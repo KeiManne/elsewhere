@@ -259,37 +259,40 @@ function musicians(T,scene,d){
      round(brass,0,-.237,.179,.221,.098,.154);
      peg(steel,.048,.508,0,.026,.117)
    }else if(i===0){
-     // Teal kettle drummer wearing cork-padded bronze earphones.
-     drum(jade,0,.114,0,.833,.532);
-     globe(jade,0,.353,0,.864,.316,.854);
-     drum(brass,0,.328,0,.875,.044);
-     drum(brass,0,-.143,0,.846,.055);
-     round(black,0,.136,.364,.659,.281,.242);
+     // A repurposed survey head. The old scope moves with the downbeat.
+     drum(graphite,0,-.089,0,.829,.192);
+     part(new T.SphereGeometry(.5,28,12,0,PI*2,0,PI/2),alloy,0,-.044,0,.896,1.055,.896);
+     for(let j=0;j<10;j++){
+       const plate=new T.SphereGeometry(.5,6,4,j*PI/5,.544,.33,j%2?.68:.491);
+       part(plate,jade,0,-.044,0,.916,1.075,.916)
+     }
+     drum(jade,0,-.029,0,.924,.143);drum(copper,0,-.113,0,.929,.037);
+     bezel(graphite,-.092,.168,.392,.276,.112);
+     bezel(brass,-.092,.168,.457,.231,.04);
+     globe(glass,-.092,.168,.474,.192,.193,.094);
+     bezel(aqua,-.139,.204,.519,.039,.012,true);
+     bezel(scarlet,.138,.02,.448,.063,.024,true);
      for(const s of sides){
-       bezel(brass,s*.143,.149,.474,.199,.066);
-       bezel(graphite,s*.143,.149,.515,.164,.036);
-       bezel(aqua,s*.143,.149,.537,.106,.026,true);
-       part(cap,ivory,s*.131,.178,.555,.042,.033,.012,0,0,0,true);
        side(black,s*.424,.105,0,.391,.125);
        side(brass,s*.491,.105,0,.346,.092);
        side(copper,s*.55,.105,0,.235,.044)
      }
      wire(brass,.033,[-.526,.146,0],[-.479,.477,.002],[0,.645,.002],[.479,.477,.002],[.526,.146,0]);
-     for(let j=-2;j<=2;j++)strip(ivory,j*.062,-.068,.414,.033,.057,.029)
    }else{
-     // Brushed vermilion horn player, binocular lenses under a peaked hood.
-     round(wine,0,.133,0,.836,.566,.633);
-     round(brass,0,.371,.095,.99,.084,.844,-.052);
-     round(wine,0,.446,0,.734,.146,.621);
-     for(let j=0;j<3;j++)peg(alloy,(j-1)*.219,.546,-.076,.106,.074);
+     // The horn player still wears the ivory flight mask from the mail run.
+     globe(ivory,0,.223,-.024,.817,.814,.804);
+     drum(black,0,.161,0,.823,.195,.841);
+     drum(wine,0,.301,0,.847,.067);
+     round(black,0,.112,.399,.143,.316,.112);
      for(const s of sides){
-       side(brass,s*.434,.099,.02,.255,.141);
-       bezel(brass,s*.179,.174,.348,.286,.197);
-       bezel(graphite,s*.179,.174,.462,.226,.042);
-       bezel(ivory,s*.179,.174,.491,.154,.041,true);
-       bezel(black,s*.154,.18,.519,.076,.018)
+       round(ivory,s*.186,-.004,.218,.287,.213,.32,-.18,0,s*.24);
+       side(steel,s*.384,.12,0,.296,.117);
+       side(wine,s*.452,.12,0,.224,.031);
+       for(let j=0;j<3;j++)box(graphite,s*(.141+j*.047),-.017,.387,.019,.079,.022,0,0,s*.24);
+       wire(copper,.026,[s*.376,.089,.064],[s*.39,-.087,.143],[s*.224,-.161,.236],[s*.079,-.079,.262])
      }
-     for(let j=-2;j<=2;j++)box(graphite,j*.06,-.044,.319,.023,.126,.024)
+     bezel(graphite,0,-.052,.299,.159,.061);
+     bezel(brass,0,-.052,.352,.102,.064)
    }
    const head=mount(strand,0,i===1?.983:.82,0);
    const hands=[],tools=[];

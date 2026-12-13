@@ -296,9 +296,20 @@ export function watchModels(T,scene,tex){
        arm.rotation.set(.094+s*.514*swing-.019*breath-.69*wind-1.88*impact+.34*flinch,-s*(.13+.33*wind),s*(.112+.59*wind+.287*flinch));
        fore.rotation.set(-.383-.166*move-1.38*wind+.255*impact-.3*flinch,0,-s*.056)
      }
-     shadow.material.opacity=.89/(1+lift)
+     shadow.rotation.x=-PI*.5;shadow.material.opacity=.89/(1+lift)
    }
-   return {full,pose}
+   let glance=0;
+   function greet(x,z,px,pz,t,dt,reduced){
+     const incline=-Math.atan(.38);
+     pose(x,z,0,reduced?0:t,0,0,0,0,0,1);
+     full.position.y=(z-6.55)*.38+.029;
+     for(const limb of limbs)limb.boot.rotation.x+=incline;
+     shadow.rotation.x+=incline;
+     const watch=pz>z-1&&hypot(px-x,pz-z)<10?atan2(px-x,max(.2,pz-z)):0;
+     glance+=(max(-1.1,min(1.1,watch))-glance)*(reduced?1:1-Math.exp(-dt*6.8));
+     helmet.rotation.y+=glance;helmet.rotation.x+=incline*.74
+   }
+   return {full,pose,greet}
  }
  return {root,suits:Array.from({length:4},(_,i)=>suit(i))}
 }

@@ -1,3 +1,5 @@
+import {garden} from './sunflower.js';
+import valePrint from './valePrint.jpg';
 import {roomLight} from './roomLight.js';
 import {walking} from './walking.js';
 import {terminal} from './computer.js';
@@ -191,8 +193,8 @@ export function house(T,scene,camera,api){
  board(wood,4.66,.854,-1.25,1.37,.127,3.48);solid(4.66,-1.25,1.37,3.48);
  for(let x of [4.13,5.2])for(let z of [-2.86,.32])rod(ink,x,.42,z,.049,.85,.049);
  lamp(4.87,-2.72,.93,.727,.79);
- terminal(T,scene,4.66,.918,-2.09);
- use(4.38,-2.09,()=>'Use Keith’s computer',()=>api.browse(),2.28);
+ const pc=terminal(T,scene,api,4.66,.918,-2.09);
+ use(4.38,-2.09,()=>'Use Keith’s computer',()=>api.browse('resume'),2.28);
  for(let k=0;k<3;k++)box(k%2?ink:green,4.76,.98+k*.103,-.115,.53,.1,.774,0,k*.08);
  const page=texture(420,550,(g,w,h)=>{
    g.fillStyle='#fff2d6';g.fillRect(0,0,w,h);g.fillStyle='#b7371e';g.font='italic 63px Georgia';g.fillText('Timespan',39,98);
@@ -227,6 +229,7 @@ export function house(T,scene,camera,api){
    orbitSpeed=orbitSpeed===1?28:1;api.foley(orbitSpeed===1?'windClock':'switch');
    if(orbitSpeed>1)api.discover('orrery','A year goes by in a second here.')
  },1.95);
+ const clock=objects.at(-1);
  // A wall of books, with the tiny volumes batched by material.
  const palette=[0xbc3921,0x39312b,0xe3c490,0x3c6257,0x885444,0x613422,0x3c4453];
  for(let i=0;i<6;i++){
@@ -245,46 +248,37 @@ export function house(T,scene,camera,api){
  }
 
  light(1,2.5,2.71,6);solid(0,4.46,11.4,.56);
- function foliage(x,z,scale){
+ function foliage(x,z,scale,prune=false){
    part(pot,0xb75532,x,.31*scale,z,.348*scale,.62*scale,.348*scale);
    rod(0x301d17,x,.61*scale,z,.32*scale,.04,.32*scale);
    for(let j=0;j<21;j++){
      const a=j*2.4,p=.33+(j%5)*.26,h=.46+rng()*.46;
-     orb(j%2?0x486038:0x688144,x+.383*scale*sin(a)*sin(p),(.716+.331*cos(p))*scale,z+.383*scale*cos(a)*sin(p),.12*scale,h*scale,.057*scale,p,a)
+     // Leave the pour and the paper label clear of the near leaves.
+     const size=prune?(cos(a)>0?.49:.79):1;
+     orb(j%2?0x486038:0x688144,x+.383*size*scale*sin(a)*sin(p),(.617+size*(.099+.331*cos(p)))*scale,z+.383*scale*size*cos(a)*sin(p),.12*scale,h*scale*size,.057*scale,p,a)
    }
    solid(x,z,.7*scale,.7*scale)
  }
- foliage(-4.35,-3.86,1.48);foliage(4.58,3.26,1.42);foliage(1.26,-3.79,.82);
- const bloom=new T.Group();scene.add(bloom);bloom.position.set(1.26,.66,-3.79);
- const flower=new T.Group();bloom.add(flower);flower.position.y=.93;
- const stem=new T.Mesh(tube,new T.MeshLambertMaterial({color:green}));stem.scale.set(.021,.99,.021);stem.position.y=.41;bloom.add(stem);
- const petals=new T.MeshLambertMaterial({color:0xff8314,emissive:0x671a00});
- for(let i=0;i<13;i++){
-   const a=i*2*PI/13;
-   const petal=new T.Mesh(ball,petals);petal.position.set(.19*sin(a),.19*cos(a),.01);
-   petal.scale.set(.068,.164,.042);petal.rotation.z=-a;flower.add(petal)
- }
- const eye=new T.Mesh(ball,new T.MeshLambertMaterial({color:0x672509}));eye.scale.set(.146,.146,.087);flower.add(eye);
- // The paper tag peeks out from the rim as the stem opens.
- const tag=texture(384,219,(c,w,h)=>{
-   c.fillStyle='#fff0c6';c.fillRect(0,0,w,h);c.fillStyle='#302b19';
-   c.font='italic 44px Georgia';c.textAlign='center';
-   c.fillText('Building',192,54);c.fillText('a beautiful',192,109);c.fillText('garden.',192,169)
- });
- const marker=image(tag,1.33,.93,-3.135,.344,.196,-.07,-.32);
- rod(walnut,1.33,.66,-3.40,.009,.71,.01,.686);
- let grown=api.has('sunflower'),progress=grown?1:0;
- marker.visible=grown;
- use(1.26,-3.79,()=>grown?'Look at the sunflower':'Water the plant',()=>{
-   if(!grown){grown=true;api.foley('pour',.85);api.discover('sunflower','The sunflower’s open. Have a look outside.')}
-   else api.note('There’s a tiny note in the pot. “Building a beautiful garden.”')
- },1.98);
+ foliage(-4.35,-3.86,1.48);foliage(4.58,3.26,1.42);foliage(1.26,-3.79,.82,true);
+ const plant=garden(T,scene,api,texture,image);
+ use(1.26,-3.79,plant.label,plant.use,1.98);
+ solid(2.036,-3.467,.276,.29);
  light(-1.58,2.31,2.4,5);
  box(paper,-3.97,1.505,4.181,.307,.185,.022,0,0,.095);
  box(red,-4.06,1.553,4.163,.061,.062,.012,0,0,.095);
  for(let i=0;i<3;i++)box(walnut,-3.923,1.483-.019*i,4.161,.124,.006,.011,0,0,.095);
  use(-3.85,3.95,()=>'Check the bookshelf',()=>api.read({title:'A letter tucked inside a book',body:'The envelope is open. There’s a little red stamp in the corner.',link:'letters',linkText:'Read Keith’s letters'}),1.95);
- const bookshelf=objects.at(-1),clock=objects.at(-3);
+ const bookshelf=objects.at(-1);
+ // A print from the actual walk across the brook, waiting to go up.
+ if(api.has('valley-block')||api.has('valley-letter')){
+   const print=loader.load(valePrint);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
+   box(ink,3.18,.468,-4.47,1.205,.93,.058,-.236,-.09);
+   box(0xffedd3,3.178,.475,-4.431,1.158,.878,.015,-.236,-.09);
+   image(print,3.175,.505,-4.425,1.044,.767,-.09,-.236);
+   use(3.18,-4.23,()=>'Pick up the print',()=>{
+     api.foley('paper',.65);api.read({title:'Blossom Vale',image:valePrint,kicker:'On the back of the print',body:'I went back for the flowers. He was still waiting on the bridge.'})
+   },1.67)
+ }
  // The stand stays put between visits. The four postmarks are the ones
  // in the player's book. Reading the notice leaves a chart in its place.
  const mx=1.18,mz=.65,facing=.47,stamps=api.post.stamps;
@@ -360,16 +354,16 @@ export function house(T,scene,camera,api){
    const x=position.x,z=position.z;
    if(clear(x+dx*dt,z))position.x+=dx*dt;else dx=0;
    if(clear(position.x,z+dz*dt))position.z+=dz*dt;else dz=0;
+   plant.update(dt,t,input);
+   if(plant.focus){
+     // Turn in place. A drag or a step immediately gives the player the view.
+     const x=position.x-1.26,z=position.z+3.704,angle=Math.atan2(x,z)-yaw;
+     const k=api.reduced?1:1-exp(-dt*6.4);
+     yaw+=Math.atan2(sin(angle),cos(angle))*k;
+     pitch+=(-Math.atan2(.25,hypot(x,z))-pitch)*k
+   }
    camera.position.copy(position);camera.rotation.set(pitch,yaw,0,'YXZ');
    gait.step(dt,hypot(position.x-x,position.z-z),camera,input.aim?0:api.motion.amount*.59);
-   if(grown)progress=api.reduced?1:min(1,progress+dt*.63);
-   marker.visible=progress>.62;marker.position.y=.74+.23*progress;
-   bloom.visible=grown;
-   if(grown){
-     bloom.scale.setScalar(max(.001,progress*(2-progress)));
-     flower.rotation.y=api.reduced?0:.21*sin(t*1.16);
-     flower.scale.setScalar(max(.001,progress*progress))
-   }
    if(!api.reduced||orbitSpeed>1)angle+=dt*orbitSpeed;
    for(let i=0;i<4;i++)planets[i].rotation.z=2.443*i+angle*(2*PI/28)/(1+i*.94);
    let best=Infinity;near=null;
@@ -392,7 +386,7 @@ export function house(T,scene,camera,api){
    ]
  }
  let print=0;
- function equip(id){if(id==='computer'){api.browse();return}(id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
+ function equip(id){if(id==='computer'){api.browse('resume');return}(id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
  const freeLight=roomLight(T,scene,'house',dusk);
- return {dispose:freeLight,get entering(){return door.moving},update,action,chart,items,equip}
+ return {dispose:freeLight,refresh:pc.refresh,get entering(){return door.moving},update,action,chart,items,equip}
 }

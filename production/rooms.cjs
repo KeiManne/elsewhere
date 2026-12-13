@@ -1,0 +1,155 @@
+// node production/rooms.cjs output-dir [path/to/standalone.html]
+// Scripted inputs for reproducible views. Capture timing with sirocco-reel.cjs.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const setup=require('../roam/smoke.cjs');
+const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
+const [dir,game]=process.argv.slice(2);
+if(!dir)throw Error('Supply an output folder');
+const url=pathToFileURL(path.resolve(game||__dirname+'/../roam/index.html')).href;
+fs.mkdirSync(dir,{recursive:true});
+async function run(browser,width,height){
+ const touch=width<800,suffix=touch?'-touch':'';
+ const p=await browser.newPage({offline:true,viewport:{width,height},reducedMotion:'reduce',hasTouch:touch,isMobile:touch});
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|gl_invalid|framebuffer is incomplete|context lost/i.test(m.text()))errors.push(m.text().slice(0,200))});
+ await p.addInitScript(setup);
+ await p.addInitScript(()=>{
+   let seed=4851;
+   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   const advance=window.tick;
+   window.tick=(n=1,ms=50)=>advance(ms===50?n*3:n,ms===50?1000/60:ms);
+   localStorage.setItem('km.mute','yes');
+   if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz','valley-block','altima','liner-blade']));
+   window.start=()=>{click('#start');tick(26)};
+   window.pc=()=>{tap('KeyI');click('[data-item=computer]');click('.inspect .action');tick(6)};
+   window.order=()=>{
+     mapTo('jazz');
+     if(innerWidth<800)move('L',5);
+     move('W',21);move('A',41);tick(3);
+     test(prompted().includes('from Ren'),'reach Ren')
+   };
+   window.pose=()=>{window.drawNow=true;tick(1,16.67);window.drawNow=false};
+ });
+ async function shot(name,steps){
+   await p.evaluate(steps);await p.evaluate(()=>pose());
+   assert.deepEqual(errors,[]);
+   await p.screenshot({path:path.join(dir,name+suffix+'.jpg'),type:'jpeg',quality:93});
+   console.log(width,name,await p.evaluate(()=>at()+' '+prompted()))
+ }
+ await p.goto(url);
+ await shot('three',()=>{start();mapTo('house');test(prompted()==='Check your stamps','three stamps')});
+ await p.evaluate(()=>{
+   tap('KeyE');test($('#book').open&&!found().includes('coordinates'),'fourth stamp still needed');test(!$('.parcel'),'no early delivery');click('#close')
+ });
+ await shot('bar',()=>{mapTo('jazz');tick(31)});
+ await shot('interrupted',()=>{
+   order();tap('KeyE');tick(27);tap('KeyR');tick(85);
+   test(!localStorage.getItem('km.chiefs.round'),'no quote spent on interrupted pour')
+ });
+ await shot('served',()=>{
+   order();tap('KeyE');tick(69);
+   test($('.renLine figcaption').textContent==='Miles Davis','first drink')
+ });
+ await shot('keys',()=>{
+   tap('KeyR');move('W',26,'Put a record');tap('KeyE');tick(18);
+   const keys=[...document.querySelectorAll('.pocketKeys button')].map(b=>b.getBoundingClientRect());
+   const stick=$('#joystick').getBoundingClientRect(),use=$('#interact').getBoundingClientRect();
+   const apart=(a,b)=>a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom;
+   test(keys.length===8&&keys.every(r=>r.top===keys[0].top&&r.width>30&&apart(r,use)&&apart(r,stick)),'playable keys')
+ });
+ await p.evaluate(()=>{tap('KeyE');tick(12);test($('.pocketKeys').hidden,'needle up')});
+ await shot('bags',()=>{
+   mapTo('gym');move('W',12);move('A',32);move('W',8,'Hit the bag');
+   test(prompted()==='Hit the bag','walk to a bag');tap('KeyE');tick(7)
+ });
+ await shot('turf',()=>{
+   tap('KeyR');move('D',27);move('W',46,'Spar');test(prompted().includes('Spar'),'side entrance')
+ });
+ await shot('round',()=>{
+   tap('KeyE');tick(72);test(!$('.round-clock').hidden,'enter from turf');
+   tap('KeyG');tick(13);tap('KeyX');tick(8)
+ });
+ await shot('rematch',()=>{
+   tick(651);test(!$('#loss')&&prompted().includes('Spar again'),'second round');
+   test(Number(localStorage.getItem('integr8.hits'))>0,'best score')
+ });
+ await shot('garden',()=>{
+   mapTo('house');move('W',52,'Water');tap('KeyE');tick(40);
+   test(prompted().includes('sunflower')&&found().includes('sunflower'),'water the plant')
+ });
+ await shot('tag',()=>{tap('KeyE');tick(3);test($('#toast').textContent.includes('Building a beautiful garden.'),'garden tag')});
+ await shot('updated',()=>{
+   order();test(prompted()==='Order another from Ren','Ren remembers');tap('KeyE');tick(69);
+   test($('.renLine figcaption').textContent==='Douglas Adams','next quote');
+   tap('KeyR');move('D',12);move('W',27,'Read');tap('KeyE');
+   test($('#book').textContent.includes('watering'),'changed note');click('#close')
+ });
+ await shot('writing',()=>{pc();click('[data-route=writing]');test(document.querySelectorAll('.reader a').length>=6,'writing archive')});
+ await shot('advice',()=>{
+   click('.reader a[href$="essay-on-advice.html"]');
+   test($('.reader h1').textContent==='On Advice'&&!$('.reader nav.toc'),'one contents menu');
+   test($('.monitor').scrollWidth<=$('.monitor').clientWidth+1,'no overflow')
+ });
+ await shot('section',()=>{
+   click('.toc-fold summary');click('.reader a[href="#the-sampling-problem"]');
+   test($('.monitor').scrollTop>100,'contents jump');
+   test(!$('.toc-fold').open,'contents collapses')
+ });
+ const saved=await p.evaluate(()=>{
+   const n=$('.monitor');n.scrollTop=n.scrollHeight*.413;
+   const pos=n.scrollTop;
+   click('#close');
+   const key='km.elsewhere.v1';localStorage.setItem(key,JSON.stringify([...found(),'circuit-box']));
+   return pos
+ });
+ await p.reload();
+ await shot('four',()=>{start();mapTo('house');test(prompted()==='Read the forwarding notice','four stamps')});
+ await shot('desk',()=>{
+   move('L',2);move('D',9);move('W',44);move('L',13);tick(10);test(prompted().includes('computer'),'walk to desk')
+ });
+ await shot('resume',()=>{tap('KeyE');tick(6);test($('.reader .essay-title')?.textContent==='On Advice','return to the essay')});
+ const actual=await p.evaluate(()=>$('.monitor').scrollTop);
+ assert.ok(Math.abs(actual-saved)<4,'resume at '+saved+', got '+actual);
+ await p.evaluate(()=>{
+   click('.shelf');click('.reader a[href$="essay-on-advice.html"]');
+   click('.reader a[href="#fn-1"]');const y=$('.monitor').scrollTop;
+   click('.fn-n');test($('.monitor').scrollTop<y,'footnote returns to article');
+   click('[data-route=gallery]');
+   if(!$('.monitor iframe')){
+     const prints=document.querySelectorAll('.prints button');
+     test(prints.length===15,'offline photographs');
+     prints[2].click();prints[4].click();
+     test(prints[4].getAttribute('aria-expanded')==='true'&&prints[2].getAttribute('aria-expanded')==='false','one print open');
+     prints[4].click()
+   }
+   click('[data-route=letters]');test($('.monitor iframe')||$('.reader')?.textContent.trim(),'letters available');
+   click('#close');mapTo('jazz');mapTo('house');tap('KeyE');
+   test(found().includes('coordinates')&&!found().includes('answer'),'address without answer');
+   click('#close');test(found().includes('sunflower')&&found().includes('phil-spar'),'visits remembered')
+ });
+ await p.evaluate(()=>{
+   mapTo('dunes');tap('KeyT');
+   for(let i=0;i<550&&prompted()!=='Land on Alba';i++)tick();
+   tap('KeyE');tick(65);move('W',96,'Pick up the paper');tap('KeyE');
+   test($('.answer [aria-label="42"]'),'delivery intact');
+   click('#close');tick(2);test(found().includes('ren-call'),'callback')
+ });
+ await shot('refill',()=>{
+   order();test(prompted()==='Order another from Ren','return to the bar');
+   test(!localStorage.getItem('km.chiefs.refill'),'melted ice');
+   tap('KeyE');tick(70);test(localStorage.getItem('km.chiefs.refill')==='1','fresh ice')
+ });
+ await p.reload();
+ await p.evaluate(()=>{
+   $('#traveller').value='Other reader';click('#start');click('#stay');tick(5);tap('KeyP');
+   test(!$('.stamped')&&!$('[data-job=answer]'),'new player has no stamps');click('#close');
+   test(localStorage.getItem('km.elsewhere.bookmark')&&!localStorage.getItem('km.player.1.km.elsewhere.bookmark'),'separate reading history')
+ });
+ assert.deepEqual(errors,[]);await p.close();
+ console.log('PASS',width,height,'bookmark',saved,actual)
+}
+(async()=>{
+ const b=await chromium.launch({channel:'chromium',args:['--enable-gpu',process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader']});
+ try{await run(b,1366,810);await run(b,375,740)}finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

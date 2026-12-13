@@ -1,5 +1,6 @@
+import {bookmark,titles} from './reading.js';
 import screen from './desktop.jpg';
-export function terminal(T,scene,x=2.55,y=.743,z=2.04){
+export function terminal(T,scene,api,x=2.55,y=.743,z=2.04){
  const root=new T.Group();root.position.set(x,y,z);root.rotation.y=-1.59;scene.add(root);
  const shell=0xb4a68e,trim=0x2d2121;
  const cube=new T.BoxGeometry(),keys=[],matrix=new T.Object3D();
@@ -21,5 +22,31 @@ export function terminal(T,scene,x=2.55,y=.743,z=2.04){
  face.position.set(0,.36,.235);root.add(face);
  const lamp=new T.PointLight(0xffb368,.37,1.91);
  lamp.position.set(0,.49,.59);root.add(lamp);
- return new T.Vector3(x,y+.36,z)
+ // The two computers share the player's last open essay. Repaint only
+ // when leaving the reader, including when the title stayed the same.
+ const paper=document.createElement('canvas');paper.width=540;paper.height=350;
+ const c=paper.getContext('2d');
+ let saved;
+ function refresh(){
+   const entry=bookmark(api.storage);
+   if(!entry)return;
+   if(!saved){
+     saved=new T.CanvasTexture(paper);saved.colorSpace=T.SRGBColorSpace;saved.anisotropy=4;
+     face.material.map=saved;map.dispose()
+   }
+   c.fillStyle='#f9edcf';c.fillRect(0,0,540,350);
+   c.fillStyle='#b63524';c.font='italic 31px Georgia';c.fillText('Keith',35,48);
+   c.fillStyle='#331d16';c.font='bold 52px Georgia';
+   const lines=[''];
+   for(const word of titles[entry.id].split(' ')){
+     const line=(lines.at(-1)+' '+word).trim();
+     if(c.measureText(line).width>463)lines.push(word);else lines[lines.length-1]=line
+   }
+   lines.slice(0,3).forEach((line,i)=>c.fillText(line,35,119+i*52,470));
+   c.fillStyle='#9f9376';
+   for(let i=122+lines.length*52;i<317;i+=17)c.fillRect(36,i,430-55*Math.cos(i),5);
+   c.fillStyle='#b8321c';c.fillRect(0,339,540*entry.offset,11);saved.needsUpdate=true
+ }
+ refresh();
+ return {position:new T.Vector3(x,y+.36,z),refresh}
 }

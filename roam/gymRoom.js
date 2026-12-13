@@ -1,3 +1,4 @@
+import {regulars} from './gymRegulars.js';
 import {gymMark} from './gymMark.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 // Integr8. One unit is a metre. The front doors sit on z=0, facing in.
@@ -15,6 +16,7 @@ const fixtures=[
 
 export function gymRoom(T,scene,camera,api={}){
  const root=new T.Group();scene.add(root);
+ const members=regulars(T,root,api);
  let open=false,fallen=false,time=0;
  function blocked(x,z){
    if(abs(x)>8.433||z< -24.451||z>(abs(x)<1.14?.18:-.549))return true;
@@ -125,20 +127,20 @@ export function gymRoom(T,scene,camera,api={}){
  const brand=0x1959bc;
  scene.background=new T.Color(0x23324b);
  scene.fog=new T.FogExp2(0x344462,.015);
- const fill=new T.HemisphereLight(0xc6dbff,0xb9b5b2,.97);root.add(fill);
+ const fill=new T.HemisphereLight(0xa8c6fe,0x938988,.76);root.add(fill);
  // The ceiling and lighting truss stay out of the shadow map. A single
  // raking key picks up both fighters, the hanging bags and the loose pads.
- const key=new T.DirectionalLight(0xffecd4,2.04);
+ const key=new T.DirectionalLight(0xffeed9,1.77);
  key.position.set(7.8,17,-1.4);key.target.position.set(0,0,-12.5);root.add(key,key.target);
  key.castShadow=true;key.shadow.mapSize.set(1536,1536);
  Object.assign(key.shadow.camera,{left:-15,right:15,top:14,bottom:-14,near:1,far:41});
  key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00024;key.shadow.normalBias=.017;
- const rim=new T.DirectionalLight(0x79acff,1.23);rim.position.set(-3.56,2.11,-8);root.add(rim);
- spot(-.65,4.653,-11.4,0xfff6e8,18.68,8.1);
+ const rim=new T.DirectionalLight(0x8abaff,1.38);rim.position.set(-3.56,2.11,-8);root.add(rim);
+ spot(-.65,3.712,-10.189,0xfff5e4,21.26,6.25);
  spot(5.97,3.818,-12.53,0xc2eaff,14.2,6.92);
  spot(-4.574,3.627,-6.78,0xffedd8,12.3,6.276);
  spot(2.37,2.874,-.4,0xffab72,19.28,8.84);
- spot(-.43,3.544,-21.257,0xbfe7ff,14.745,7.344);
+ spot(-3.58,3.525,-21.257,0xbfe7ff,22.175,7.344);
  // An overhead light bake keeps subtle shadows beneath the rails and bags.
  const mat=map(1296,1800,(c,w,h)=>{
    c.scale(72,72);c.translate(9,25);
@@ -175,7 +177,11 @@ export function gymRoom(T,scene,camera,api={}){
    for(let i=0;i<46200;i++){
      c.fillStyle=i%2?'#05271748':'#c1e17c3a';c.fillRect(3.72+rand()*2.6,-23+rand()*20,.012,.028+rand()*.032)
    }
-   for(const x of [-6.3,-1,4.59])for(const z of [-3.62,-9.58,-14.276,-20.16])pool(x,z,4.395,4.434,'#d9eaff38');
+   for(const x of [-5.744,-.65,4.772])for(let i=0;i<6;i++){
+     const z=-2.047-4.071*i;
+     pool(x,z,3.32,3.26,'#bfd9ff4e');
+     pool(x,z,1.87,1.92,'#fff8cd53')
+   }
    for(const x of [-9,9])for(const z of [-1,-6,-11,-16,-21,-25])pool(x,z,2.25,6.44,'#00071180');
    // The light from Ocean Drive breaks up at the door frames and fades
    // into the white mat. Coordinates follow the mullions at the entrance.
@@ -286,7 +292,16 @@ export function gymRoom(T,scene,camera,api={}){
      const g=c.createRadialGradient(x,z,.63,x,z,121);g.addColorStop(0,'#19193298');g.addColorStop(1,'#19193200');c.fillStyle=g;
      c.fillRect(x-121,z-121,242,242)
    }
-   c.globalAlpha=.31;gymMark(c,308,482,408,'#175899');c.globalAlpha=1;
+   // Rope and corner spill. Rub through the weave in the two pivot zones.
+   const wash=c.createRadialGradient(512,502,104,512,502,641);
+   wash.addColorStop(0,'#ffedd809');wash.addColorStop(.53,'#33589821');wash.addColorStop(1,'#10254f97');
+   c.fillStyle=wash;c.fillRect(0,0,w,h);
+   for(let i=0;i<472;i++){
+     const a=i*1.236,r=141+97*Math.sin(33.1*i),x=512+r*Math.cos(a),y=512+r*Math.sin(a);
+     c.strokeStyle=i%7?'#8d745613':'#61472c20';
+     c.beginPath();c.ellipse(x,y,14+i%32,11+i%16,a,a,a+.36+i%5*.18);c.stroke()
+   }
+   c.globalAlpha=.35;gymMark(c,308,482,408,'#175899');c.globalAlpha=1;
    for(let i=0;i<4;i++){
      // Canvas edging, seam, and two contrasting strips of corner tape.
      const shade=c.createLinearGradient(0,0,0,178);
@@ -300,7 +315,8 @@ export function gymRoom(T,scene,camera,api={}){
    for(let i=0;i<h;i+=3){c.fillStyle='#44382708';c.fillRect(0,i,w,1)}
    noise(c,w,h,26)
  });
- panel(root,rx,ry,rz,7.077,7.077,fabric,0,false,-PI/2).receiveShadow=true;
+ const canvas=mesh(root,new T.PlaneGeometry(7.077,7.077),new T.MeshStandardMaterial({map:fabric,bumpMap:fabric,bumpScale:.008,roughness:.82}),rx,ry,rz);
+ canvas.rotation.x=-PI/2;canvas.receiveShadow=true;
  for(let j=0;j<3;j++){
    const y=(j+1)*.16,z=-7.179-j*.323;
    box(rx,y*.5,z,1.189,y,.33,0x262e39);
@@ -635,12 +651,36 @@ export function gymRoom(T,scene,camera,api={}){
    }
    flush(rotor)
  }
+ // The laminated card at the steps keeps this player's best round.
+ const card=map(640,272,()=>{});
+ function scorecard(best){
+   const c=card.image.getContext('2d');
+   c.fillStyle='#e1deca';c.fillRect(0,0,640,272);
+   c.fillStyle='#243458';c.fillRect(0,0,640,68);c.fillStyle='#faf6e8';
+   c.font='bold 38px sans-serif';c.fillText('CLEAN HITS     /     30 SEC',28,47);
+   c.strokeStyle='#98a5b3';c.lineWidth=2;
+   for(let i=110;i<264;i+=48){c.beginPath();c.moveTo(28,i);c.lineTo(612,i);c.stroke()}
+   c.fillStyle='#292c32';c.font='italic bold 63px Georgia';
+   c.fillText(best===null?'First round':'Your best',28,149);
+   c.fillStyle='#2b4787';c.fillText(best===null?'?':String(best),488,149);
+   c.fillStyle='#ad3024';c.font='italic 48px Georgia';c.fillText('No shoes. Ta, Phil.',32,239);
+   card.needsUpdate=true
+ }
+ scorecard(api.storage.getItem('integr8.hits'));
+ box(rx-1.132,1.01,rz+rh+.08,.641,.306,.028,0x573726);
+ panel(root,rx-1.132,1.01,rz+rh+.098,.608,.259,card);
+ box(rx-1.132,1.16,rz+rh+.114,.172,.052,.018,steel);flush();
  const kitPanel=map(1024,178,(c,w,h)=>{
-   c.fillStyle='#163969';c.fillRect(0,0,w,h);c.fillStyle='#fffaf2';c.font='bold 81px sans-serif';c.textAlign='center';c.fillText('PUT THE PADS BACK',512,118,958)
+   c.fillStyle='#163969';c.fillRect(0,0,w,h);c.fillStyle='#fffaf2';c.font='bold 81px sans-serif';c.textAlign='center';c.fillText(api.has?.('phil-chase')?'KEITH. LEAVE THEM.':'PUT THE PADS BACK',512,118,958)
  });
  panel(root,8.924,2.739,-12.988,3.063,.562,kitPanel,-PI/2);
  let opening=0,slide=0,bell=0;
- function ringBell(){bell=.42;api.foley('bell')}
+ function ringBell(){
+   bell=.42;
+   const x=rx+rh-camera.position.x,z=rz+rh-camera.position.z;
+   const right=camera.matrixWorld.elements;
+   api.foley('bell',1,.72*(x*right[0]+z*right[2])/max(1,hypot(x,z)))
+ }
  function knock(){if(!fallen){fallen=true;time=0}}
  function reset(){
    fallen=false;time=0;open=false;opening=bell=0;flex(0);
@@ -676,6 +716,7 @@ export function gymRoom(T,scene,camera,api={}){
    for(const {s,leaf} of leaves)leaf.position.x=s*slide*1.402;
    for(const [i,o] of fans.entries())o.rotation.x=still?0:t*(6.787+i*.531);
    tick(t,remaining);
+   members(dt,t,player,remaining,fallen);
    entrance.visible=cam.z<-.042;
    // A ringside camera can cross two ropes at once near a corner. The
    // walk-in gap is independent, so it can close again during the bout.
@@ -728,5 +769,5 @@ export function gymRoom(T,scene,camera,api={}){
      if(s.visible){s.position.set(pad.position.x,.009,pad.position.z);s.rotation.set(-PI/2,pad.rotation.y,0,'YXZ')}
    }
  }
- return {ring,gate,trouble,blocked,knock,reset,setOpen,ringBell,bagCentre,hitBag,update,bags:bagLine}
+ return {ring,gate,trouble,blocked,knock,reset,setOpen,ringBell,scorecard,bagCentre,hitBag,update,bags:bagLine}
 }

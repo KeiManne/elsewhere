@@ -110,13 +110,12 @@ try{
      mapTo('dunes');mapTo('city');move('D',33);move('W',14,'Go upstairs');tap('KeyE');for(let i=0;i<44&&at()==='city';i++)tick();test(at()==='jazz'&&$('#where').textContent==='Chiefs','find Chiefs');
      move('D',9);tap('KeyE');
      test($('#book').open&&$('.monitor'),'bar computer');
+     const frame=$('.monitor iframe');
+     if(frame)test(frame.src.endsWith('/index.html#home'),'bar computer website');
+     else test($('.monitor .reader h1'),'portable homepage');
      click('[data-route=writing]');
-     if(location.pathname.includes('/boards/play/roam/')){
-       test($('.monitor iframe')?.src.endsWith('/writing.html'),'bar computer website')
-     }else{
-       click('.monitor .reader a[href$="essay-on-advice.html"]');
-       test($('.monitor .reader .essay-title')?.textContent.includes('Advice'),'portable reading archive')
-     }
+     click('.monitor .reader a[href$="essay-on-advice.html"]');
+     test($('.monitor .reader .essay-title')?.textContent.includes('Advice'),'offline essay');
      click('#close');tap('KeyR');
      move('W',26,'Put a record');tap('KeyE');test(found().includes('record'),'record');
      tap('Digit5');tap('KeyR');move('D',12);move('W',27,'Read');tap('KeyE');

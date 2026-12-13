@@ -309,7 +309,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     });
     box(x,start+.47*rows,z+.04,w+.04,.068,.62,trim,wood)
   }
-  rack(-2.03,-3,2.88,2,.054);
+  rack(-2.03,-3,2.88,1,.054);
   function amp(x,y,z){
     box(x,y,z,1.04,.29,.46,iron);
     box(x,y,z+.235,1.01,.273,.023,0x9d9280,null,'polish');
@@ -323,19 +323,23 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     for(let i=0;i<2;i++)cyl(x+.2+.178*i,y,z+.282,.066,.086,gun,null,'polish',PI/2);
     led(x+.075,y-.07,z+.28,.014,.014,.02,0xff2d0a,4)
   }
-  amp(-2.03,1.17,-3.02);
+  amp(-2.03,.701,-3.02);
   for(const x of [-2.94,-1.11]){
-    box(x,1.16,-2.97,.72,.255,.52,0x514534,wood);
+    box(x,.692,-2.97,.72,.255,.52,0x514534,wood);
     for(let j=0;j<5;j++){
-      box(x,1.052+j*.052,-2.703,.692,.036,.018,iron);led(x+.285,1.052+j*.052,-2.69,.026,.014,.011,0xe55d16,.87)
+      box(x,.584+j*.052,-2.703,.692,.036,.018,iron);led(x+.285,.584+j*.052,-2.69,.026,.014,.011,0xe55d16,.87)
     }
   }
   function sleeve(x,y,z,size,id,ry=0){
     box(x,y,z,size+.062,size+.062,.04,iron,wood,'surface',0,ry);
     plane(x+Math.sin(ry)*.023,y,z+Math.cos(ry)*.023,size,size,white,covers[id],'surface',0,ry)
   }
-  sleeve(-2.03,2.192,-3.313,1.54,0);
-  repeat(12,i=>box(-3.411+(i%6)*.087+(i<6?0:2.314),2.194,-3.301,.056,1.89,.088,0xab8960,wood));
+  // The record cabinet doubles as a low riser. Its front stops at the aisle.
+  box(-2.03,.897,-2.853,2.9,.097,1.068,trim,wood);
+  box(-2.03,.89,-2.31,2.86,.014,.01,gold,null,'polish');
+  shadow(-2.16,-2.746,1.39,.65,.947);
+  box(-2.03,3.258,-3.14,2.91,.294,.228,trim,wood);
+  repeat(2,i=>box(-3.403+i*2.743,2.065,-3.158,.115,2.21,.187,trim,wood));
   // Back wall and a listening bench behind the photographer.
   rack(-.41,3.18,5.94,2,.05);
   repeat(5,i=>sleeve(-2.81+i*1.19,2.085,3.73,.94,(i+2)%5,PI));
@@ -465,13 +469,13 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     grain(g,w,h,31)
   });
   for(const [x,z,hue] of [[-3.48,-.74,0xffb249],[-2.33,-.74,0xffd594],[-3.17,1.68,0xf68332]]){
-    const drop=x===-2.33?.245:0;
+    const drop=x===-2.33?-.219:0;
     cyl(x,3.14-drop/2,z,.009,.838+drop,iron);cyl(x,2.79-drop,z,.048,.193,iron);
     part(ball,x,2.642-drop,z,.251,.264,.251,hue,lantern,'lit',0,0,0,2.36);
     cyl(x,2.372-drop,z,.049,.019,iron);
     glow(x+.073,2.59-drop,z+.323,1.91,0xff962f,.35)
   }
-  lamp(-3.422,1.079,-.92);
+  lamp(-3.922,1.079,-.92);
   // Trailing leaves and their stems grow towards the street light.
   const vine=V(3.51,3.13,-3.05);
   cyl(vine.x,3.32,vine.z,.007,.48,iron);

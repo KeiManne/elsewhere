@@ -40,7 +40,7 @@ const lines=JSON.parse(read('voices/lines.json'));
 const voices=Object.fromEntries(Object.entries(lines).map(([line,id])=>[line,'data:audio/mpeg;base64,'+fs.readFileSync('voices/'+id+'.mp3').toString('base64')]));
 const styles=(read('style.css')+read('departures.css')+read('loadout.css')+read('weaponWheel.css')+read('gym.css')+read('../sun/arcade.css')).replaceAll('@@GRAIN@@',asset('paper/grain-1.webp','image/webp')).replace('@@PAPER@@',asset('paper/clouds-1.jpg','image/jpeg'));
 const photos=[5,8,10,12,13].map(id=>asset('photos/thumb/p'+String(id).padStart(2,'0')+'.jpg','image/jpeg'));
-const code=es.buildSync({absWorkingDir:__dirname,entryPoints:['main.js'],loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl'},bundle:true,write:false,format:'iife',target:'es2021',minify:true,legalComments:'none',define:{ARCHIVE:JSON.stringify(require('./archive.cjs')),ICONS:JSON.stringify(icons),PHOTOS:JSON.stringify(photos)}}).outputFiles[0].text;
+const code=es.buildSync({absWorkingDir:__dirname,entryPoints:['main.js'],loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl'},bundle:true,write:false,format:'iife',target:'es2021',minify:true,legalComments:'none',define:{SITE_FILES:String(fs.existsSync('../../journey/writing.html')),ARCHIVE:JSON.stringify(require('./archive.cjs')),ICONS:JSON.stringify(icons),PHOTOS:JSON.stringify(photos)}}).outputFiles[0].text;
 for(const embed of [false,true]){
  const subst={...icons,VOICES:JSON.stringify(voices),MODE:embed?'embedded':'',LOGO:logo,FAVICON:asset('brand/icon-condensed.svg','image/svg+xml'),CSS:styles.replace('@@HEIGHT@@',embed?'552px':'100dvh'),BUNDLE:code.replace(/<\/script/gi,'<\\/script')};
  fs.writeFileSync(embed?'inline.html':'index.html',html.replace(/@@(\w+)@@/g,(_,k)=>subst[k]))

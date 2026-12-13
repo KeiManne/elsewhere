@@ -1,0 +1,251 @@
+{
+  "source": "Chromium offline with HUD, sound and screen recording. Intervals between animation callbacks in ms. Touch is emulated.",
+  "takes": {
+    "lastcall-desk": {
+      "render": [
+        1280,
+        720
+      ],
+      "samples": 1100,
+      "p95": 16.7,
+      "over50": 3,
+      "peak": 400,
+      "atSeconds": 17.2193,
+      "from": "jazz",
+      "to": "city",
+      "crossings": [
+        {
+          "ms": 233.3,
+          "atSeconds": 4.1697,
+          "from": "city",
+          "to": "jazz"
+        },
+        {
+          "ms": 400,
+          "atSeconds": 17.2193,
+          "from": "jazz",
+          "to": "city"
+        }
+      ]
+    },
+    "latepress-desk": {
+      "render": [
+        1280,
+        720
+      ],
+      "samples": 545,
+      "p95": 16.8,
+      "over50": 0,
+      "peak": 16.8,
+      "atSeconds": 8.9704,
+      "from": "jazz",
+      "to": "jazz",
+      "crossings": []
+    },
+    "bluecorner-desk": {
+      "render": [
+        1280,
+        720
+      ],
+      "samples": 1958,
+      "p95": 16.8,
+      "over50": 4,
+      "peak": 283.3,
+      "atSeconds": 0.9076000000000001,
+      "from": "gym",
+      "to": "city",
+      "crossings": [
+        {
+          "ms": 283.3,
+          "atSeconds": 0.9076000000000001,
+          "from": "gym",
+          "to": "city"
+        },
+        {
+          "ms": 150,
+          "atSeconds": 2.6075999999999997,
+          "from": "city",
+          "to": "gym"
+        },
+        {
+          "ms": 266.7,
+          "atSeconds": 12.4406,
+          "from": "gym",
+          "to": "city"
+        },
+        {
+          "ms": 183.3,
+          "atSeconds": 32.0898,
+          "from": "city",
+          "to": "gym"
+        }
+      ]
+    },
+    "roundtrip-desk": {
+      "render": [
+        1280,
+        720
+      ],
+      "samples": 2352,
+      "p95": 16.7,
+      "over50": 0,
+      "peak": 16.8,
+      "atSeconds": 38.8498,
+      "from": "gym",
+      "to": "gym",
+      "crossings": []
+    },
+    "gardentag-desk": {
+      "render": [
+        1280,
+        720
+      ],
+      "samples": 712,
+      "p95": 16.7,
+      "over50": 1,
+      "peak": 166.6,
+      "atSeconds": 4.3627,
+      "from": "house",
+      "to": "house",
+      "crossings": []
+    },
+    "desk-desk": {
+      "render": [
+        1280,
+        720
+      ],
+      "samples": 334,
+      "p95": 16.7,
+      "over50": 0,
+      "peak": 16.8,
+      "atSeconds": 4.6078,
+      "from": "house",
+      "to": "house",
+      "crossings": []
+    },
+    "lastcall-touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "samples": 1180,
+      "p95": 16.8,
+      "over50": 3,
+      "peak": 316.7,
+      "atSeconds": 18.3723,
+      "from": "jazz",
+      "to": "city",
+      "crossings": [
+        {
+          "ms": 183.3,
+          "atSeconds": 4.3228,
+          "from": "city",
+          "to": "jazz"
+        },
+        {
+          "ms": 316.7,
+          "atSeconds": 18.3723,
+          "from": "jazz",
+          "to": "city"
+        }
+      ]
+    },
+    "latepress-touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "samples": 576,
+      "p95": 16.7,
+      "over50": 0,
+      "peak": 16.8,
+      "atSeconds": 9.308399999999999,
+      "from": "jazz",
+      "to": "jazz",
+      "crossings": []
+    },
+    "bluecorner-touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "samples": 2008,
+      "p95": 16.8,
+      "over50": 4,
+      "peak": 233.3,
+      "atSeconds": 0.8911,
+      "from": "gym",
+      "to": "city",
+      "crossings": [
+        {
+          "ms": 233.3,
+          "atSeconds": 0.8911,
+          "from": "gym",
+          "to": "city"
+        },
+        {
+          "ms": 150.1,
+          "atSeconds": 2.6744,
+          "from": "city",
+          "to": "gym"
+        },
+        {
+          "ms": 200,
+          "atSeconds": 12.6906,
+          "from": "gym",
+          "to": "city"
+        },
+        {
+          "ms": 149.9,
+          "atSeconds": 32.7731,
+          "from": "city",
+          "to": "gym"
+        }
+      ]
+    },
+    "roundtrip-touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "samples": 2388,
+      "p95": 16.7,
+      "over50": 0,
+      "peak": 16.8,
+      "atSeconds": 39.301199999999994,
+      "from": "gym",
+      "to": "gym",
+      "crossings": []
+    },
+    "gardentag-touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "samples": 764,
+      "p95": 16.7,
+      "over50": 0,
+      "peak": 16.8,
+      "atSeconds": 12.418,
+      "from": "house",
+      "to": "house",
+      "crossings": []
+    },
+    "desk-touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "samples": 342,
+      "p95": 16.7,
+      "over50": 0,
+      "peak": 16.8,
+      "atSeconds": 5.208,
+      "from": "house",
+      "to": "house",
+      "crossings": []
+    }
+  },
+  "sha256": "9291f0ea539a8ee1778bb2223ef73ade622bdd698684bd8ecb3686763b58c63b",
+  "browser": "158.0.8127.18"
+}

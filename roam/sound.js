@@ -8,8 +8,10 @@ const chords=[
  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,52,55,60,71],
  [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
 ];
+const melody=[[57,60,64,0],[62,0,59,57],[55,0,0,0],[0,0,52,55],[57,60,65,64],[59,0,57,55],[52,55,59,0],[57,0,0,0]];
 const partials={
  keys:[0,1,.27,.069,.044,.016],bass:[0,1,.51,.21,.11,.06],
+ reed:[0,1,.54,.38,.11,.172,.083,.048,.035,.019],
  pluck:[0,1,.52,.27,.057,.16,.072,.04,.026],lead:[0,1,.11,.34,.094,.12,.06],
  motor:[0,1,.43,.21,.15,.04,.11,.05,.02,.04]
 };
@@ -48,6 +50,23 @@ function track(place,master,noise,waves){
  function note(key,at,length,level=.03,voice='keys',attack=.015){
    const hz=440*2**((key-69)/12),out=envelope(at,length,level,attack);
    out.connect(echo);begin(osc(hz,voice),out,at,length)
+ }
+ // The tenor is on the riser. Dry sound tracks the bell, the return
+ // stays in the room. Use a mono centre on engines without StereoPanner.
+ const stage=place==='lounge'&&ctx.createStereoPanner?.();
+ if(stage)stage.connect(bus);
+ function tenor(key,at,len){
+   const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;
+   out.connect(echo);
+   const reed=begin(osc(hz,'reed'),out,at,len);
+   reed.detune.setValueAtTime(-42,at);reed.detune.setTargetAtTime(0,at,.038);
+   reed.detune.setTargetAtTime(-21,at+len*.82,.08);
+   const wobble=ctx.createGain();wobble.gain.value=0;wobble.connect(reed.detune);
+   wobble.gain.setTargetAtTime(11,at+len*.3,.09);
+   begin(osc(5.1),wobble,at,len);
+   v.setValueAtTime(0,at);v.linearRampToValueAtTime(.044,at+.073);
+   v.linearRampToValueAtTime(.031,at+len*.7);v.linearRampToValueAtTime(0,at+len);
+   noiseBand(gain(out,.23),1850,.64,at,len)
  }
  function hit(kind,at,level){
    if(kind==='kick'||kind==='rim'||kind==='pad'||kind==='snare'){
@@ -92,7 +111,9 @@ function track(place,master,noise,waves){
      note(k,time,11,.046,'sine',2.2);note(k+12.07,time+.28,8,.012,'sine',1.6)
    }else if(place==='lounge'){
      if(!n)note(chords[bar][0],time,3.52,.048,'bass',.19);
-     if(n===2||!n)note(chords[bar][2],time+.21,2.3,.012)
+     if(n===2||!n)note(chords[bar][2],time+.21,2.3,.012);
+     const key=melody[bar][n];
+     if(key)tenor(key,time+(n%2?.092:.008),beat*(melody[bar][n+1]===0?1.62:.78))
    }else if(place==='jazz'){
      const chord=chords[bar];
      if(!n||n===2&&!(bar%2))note(chord[0]+(n?7:0),time,2.1,.082,'bass',.03);
@@ -141,6 +162,9 @@ function track(place,master,noise,waves){
  }
  schedule();const timer=setInterval(schedule,125);
  return {
+   bearing(pan){
+     if(stage&&Math.abs(pan-stage.pan.value)>.012)stage.pan.setTargetAtTime(pan,ctx.currentTime,.053)
+   },
    drive(speed){
      if(!motor||Math.abs(speed-previous)<.07)return;
      previous=speed;
@@ -154,12 +178,14 @@ function track(place,master,noise,waves){
      motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
      volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)
    },
-   stop(){
+   stop(stairs){
      clearInterval(timer);
      const now=ctx.currentTime;
-     bus.gain.setTargetAtTime(0,now,.043);
-     for(const node of sources)node.stop(now+.26);
-     setTimeout(()=>{echo.disconnect();bus.disconnect()},300)
+     // The door stays open while the player walks downstairs. Let the
+     // last chord ring out through it. Mute and visibility still gate output.
+     bus.gain.setTargetAtTime(0,now,stairs?.427:.043);
+     for(const node of sources)node.stop(now+(stairs?1.92:.26));
+     setTimeout(()=>{echo.disconnect();bus.disconnect()},stairs?2000:300)
    }
  }
 }
@@ -180,9 +206,9 @@ export function makeSound(){
      waves[key]=ctx.createPeriodicWave(new Float32Array(values.length),new Float32Array(values))
    }
  }
- function sync(){
+ function sync(stairs=false){
    if(!ctx)return;
-   clearTimeout(timer);music?.stop();music=null;
+   clearTimeout(timer);music?.stop(stairs===true);music=null;
    if(channel){
      const old=channel;old.gain.setTargetAtTime(0,ctx.currentTime,.018);
      setTimeout(()=>old.disconnect(),150);channel=foley=null
@@ -206,10 +232,11 @@ export function makeSound(){
      if(on&&!ctx)init();
      enabled=on;sync()
    },
-   change(id,v=null){
+   change(id,v=null,pan=0){
      speed=v==null?-1:Math.abs(v);
-     if(id!==area){area=id;sync()}
-     else music?.drive(speed)
+     if(id!==area){const stairs=id==='city'&&(area==='jazz'||area==='lounge');area=id;sync(stairs)}
+     else music?.drive(speed);
+     if(id==='lounge')music?.bearing(pan)
    },
    foley(kind,weight,pan){foley?.(kind,weight,pan)},
    collision(hit){

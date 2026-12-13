@@ -34,7 +34,7 @@ function boxer(T,scene,phil,api){
      if(Math.floor(2*gait.cycle+contact)!==before){
        const turf=pos.y<.08&&pos.x>3.72&&pos.x<6.32&&pos.z< -3;
        const strength=(phil?.36:.64)*clamp(speed*.37,.43,1.28);
-       api.foley(turf?'grass':'wood',strength);
+       api.foley(turf?'grass':pos.y>.5?'canvas':'mat',strength,phil?.26:-.14);
        if(!turf&&abs(gait.side)>.53)api.foley('scrape',strength*.24,gait.side*.29)
      }
    }
@@ -54,6 +54,7 @@ export function gym(T,scene,camera,api){
  api.hud.append(hud,call);
  const [mine,his]=hud.querySelectorAll('em'),clock=hud.querySelector('b');
  let breakaway=false,runTime=0,bagFocus=0;
+ let best=Number(api.storage.getItem('integr8.hits')||0);
  let state,age,heading,pitch,target,bag,tip,side,round,loss,score,tally,guard,next,combo,flash=0;
  const origin=V(),start=V(),aim=V(),oldCamera=V(),oldView=new T.Quaternion();
  function say(text,seconds){
@@ -80,7 +81,6 @@ export function gym(T,scene,camera,api){
      {...bags[2],name:'Heavy bags',icon:'gym'},{x:0,z:0,name:'Ocean Drive',icon:'city'}]}
  }
  function items(){
-   const best=Number(api.storage.getItem('integr8.hits')||0);
    return [{id:'round',name:'Spar with Phil',icon:'gym',description:'One round. Thirty seconds. See how many clean hits you can land.'+(api.has('phil-spar')?' Your best so far is '+best+'.':''),action:'Show ring'},
     {id:'pads',name:'Phil’s kick shields',icon:'gym',description:'“I’ve just stacked those, Keith.”',action:'Show shields'},
     {id:'heavy',name:'Heavy bags',icon:'gym',description:'Walk up to a bag and try a punch or a kick.',action:'Show bags'}]
@@ -158,9 +158,9 @@ export function gym(T,scene,camera,api){
      me.root.rotation.y=turn(me.root.rotation.y,face(p,centre),1-exp(-dt*14));
      depth=distance(p,centre)-.225
    }
-   const onSide=p.x>3.12&&p.x<5.24&&abs(p.z-ring.z)<3.08;
+   const onSide=p.x>3.12&&p.x<6.32&&abs(p.z-ring.z)<3.08;
    target=distance(p,trouble)<2.12?'pads':distance(p,gate)<2.05||onSide?'ring':bag?'bag':abs(p.x)<1.47&&p.z> -1.06?'exit':'';
-   api.prompt(({pads:'Knock over Phil’s kick shields',ring:'Spar with Phil · 30 sec',exit:'Back to Ocean Drive',bag:'Hit the bag'})[target]||'');
+   api.prompt(({pads:'Knock over Phil’s kick shields',ring:api.has('phil-spar')?'Spar again · Your best is '+best:'Spar with Phil · 30 sec',exit:'Back to Ocean Drive',bag:'Hit the bag'})[target]||'');
    me.advance(dt,kind=>{
      if(!bag)return;
      const force=kind==='kick'?1:.69;
@@ -184,15 +184,16 @@ export function gym(T,scene,camera,api){
    camera.lookAt(x,floor+.99,z);
    lens(narrow?62:49)
  }
+ const pivot=V(3.53,0,-6.05);
  function climb(dt,t){
    // The turf also leads to the front steps. Walk round the post before climbing.
-   const via=start.x>2.9,lead=via?1.65:0;
+   const via=start.x>2.9;
+   const bend=via?distance(start,pivot)/5.32:0,lead=via?bend+.781:0;
    const u=clamp((age-lead)/1.47);
    if(age<lead){
-     const pivot=V(3.53,0,-6.05);
-     if(age<.89)p.lerpVectors(start,pivot,age/.89);
-     else p.lerpVectors(pivot,origin.set(gate.x,0,-6.1),(age-.89)/.76);
-     me.root.rotation.y=age<.89?PI:PI/2
+     if(age<bend)p.lerpVectors(start,pivot,age/bend);
+     else p.lerpVectors(pivot,origin.set(gate.x,0,-6.1),(age-bend)/.781);
+     me.root.rotation.y=turn(me.root.rotation.y,age<bend?face(start,pivot):PI/2,1-exp(-dt*19))
    }else{
      p.x=(via?gate.x:start.x)+(gate.x-(via?gate.x:start.x))*ease(u*2.7);
      p.z=(via?-6.1:start.z)*(1-u)+(ring.z+1.07)*u;
@@ -205,7 +206,7 @@ export function gym(T,scene,camera,api){
    if(age<lead){heading=turn(heading,me.root.rotation.y,1-exp(-dt*5));walkView();oldCamera.copy(camera.position);oldView.copy(camera.quaternion)}
    else{camera.position.lerp(oldCamera,1-blend);camera.quaternion.slerp(oldView,1-blend)}
    if(u>=1){
-     phase('spar');api.vehicle('','W S move  ·  A D circle  ·  X punch  ·  G kick  ·  Space guard');room.ringBell();say('Land as many clean hits as you can.',1.35);
+     phase('spar');api.vehicle('','W S move  ·  A D circle  ·  X punch  ·  G kick  ·  Space guard');room.ringBell();say(api.has('phil-spar')?'Beat your best of '+best+'.':'Land as many clean hits as you can.',1.65);
      mine.textContent=his.textContent='0'
    }
  }
@@ -261,8 +262,7 @@ export function gym(T,scene,camera,api){
    ringView(dt);
    if(round>=30){
      phase('down');api.foley('glove',1.55);
-     const best=Number(api.storage.getItem('integr8.hits')||0);
-     api.storage.setItem('integr8.hits',String(max(best,score)));
+     best=max(best,score);api.storage.setItem('integr8.hits',String(best));room.scorecard(best);
      api.speak('Phil','Righto, Keith. Ready to start?');loss=knockout(api,'“Righto, Keith. Ready to start?”')
    }
  }
@@ -271,8 +271,8 @@ export function gym(T,scene,camera,api){
    ringView(dt);
    if(api.motion.amount){const b=api.motion.amount*ease(age/2.8);camera.translateY(b*1.16);camera.rotateX(-b*.22)}
    if(loss.update(dt)){
-     const result=score===1?'You landed one clean hit.':('You landed '+score+' clean hits.');
-     reset(true);walkView();api.discover('phil-spar',result+' Phil says that was the warm-up.')
+     const result=!score?'Phil hasn’t broken a sweat.':score===1?'You landed one clean hit.':('You landed '+score+' clean hits.');
+     reset(true);walkView();api.discover('phil-spar',result+(score?' Phil says that was the warm-up.':''))
    }
  }
  function troubleRun(dt,t,input){
@@ -280,7 +280,7 @@ export function gym(T,scene,camera,api){
      const d=distance(start,trouble);
      p.lerpVectors(start,aim.set(trouble.x,0,trouble.z),max(0,1-1.33/d)*ease(age/.267))
    }
-   me.advance(dt,()=>{room.knock();api.foley(api.reduced?'pads':'glove');say('“Keith. I just stacked those.”',1.86);room.setOpen()});
+   me.advance(dt,()=>{room.knock();api.foley(api.reduced?'pads':'glove');say(api.has('phil-chase')?'“Outside, Keith.”':'“Keith. I just stacked those.”',1.86);room.setOpen()});
    const u=clamp((age-.48)/1.39);
    q.set(ring.x,ring.y*(1-ease((u-.69)/.27)),ring.z-.47+5.99*u);
    // Let Phil get out of the ring even if the player hesitates.
@@ -293,7 +293,7 @@ export function gym(T,scene,camera,api){
    }
    if(input.z||input.boost||age>5.85)breakaway=true;
    if(!breakaway){
-     if(age>=3.1&&age-dt<3.1)say('“Outside, Keith.”',2.6);
+     if(!api.has('phil-chase')&&age>=3.1&&age-dt<3.1)say('“Outside, Keith.”',2.6);
      me.root.rotation.y=turn(me.root.rotation.y,PI,dt*6);me.show(t);
      phil.root.rotation.y=u<1?PI:face(q,p);phil.show(t,age<3.1?'run':'idle',4.7);
      // Orbit the stack once it has come down. A straight line between

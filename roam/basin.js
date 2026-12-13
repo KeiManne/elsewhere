@@ -1,5 +1,5 @@
 import {print} from './placements.js';
-import {firmament} from './sky.js';
+import {firmament,surfaceSun} from './sky.js';
 import {desertFloor} from "./sand.js";
 import {height as h,rim,border} from './terrain.js';
 import {noiseMap} from '../src/sand.js';
@@ -11,7 +11,7 @@ export function create(T,scene,camera){
  const V=(x,y,z)=>new T.Vector3(x,y,z);
  const noise=noiseMap(T,rand);
  const {wind,sky,space}=firmament(T,scene,noise);
- const foot=desertFloor(T,scene,noise,sky.material.uniforms.twilight);
+ const foot=desertFloor(T,scene,noise,sky.material.uniforms);
  const sun=new T.DirectionalLight(0xffd392,3.85);
  sun.castShadow=true;
  Object.assign(sun.shadow.camera,{left:-33,right:33,top:27,bottom:-27,near:1,far:165});
@@ -74,24 +74,36 @@ export function create(T,scene,camera){
    const top=h(x,z)+3+rand()*6;
    adobe(x,z,3.3+rand()*1.5,top,[0x99432a,0xc57b4a,0x5d3630,0xac6443][i%4],i%3?0:0xc3864e)
  }
- // Irregular shelves of oxidised sandstone wrap around the ridgeline.
- const mesa=new T.CylinderGeometry(.49,1,1,13,4),mp=mesa.attributes.position;
- for(let i=0;i<mp.count;i++){
-   const x=mp.getX(i),z=mp.getZ(i),f=1+.08*sin(x*9+z*3)+.045*cos(z*16.2);
-   mp.setXYZ(i,x*f,mp.getY(i)+.122*sin(4*x+z*6)+.04*cos(23*z),z*f)
+ // Each bluff has a buried foot, a fluted face and a weathered cap.
+ // Run one continuous profile from bottom to top. Interlocking the
+ // buttresses hides the seams even at the bottom of the outer basin.
+ function formation(seed){
+   const widths=[.64,.656,.737,.704,.77,.741,.792,.82,.78,.884,.936,1.06,1.24];
+   const levels=[.5,.481,.434,.399,.369,.334,.276,.13,.08,-.08,-.17,-.31,-.5];
+   const g=new T.CylinderGeometry(1,1,1,19,widths.length-1);
+   const p=g.attributes.position;
+   for(let i=0;i<p.count;i++){
+     const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x)+seed;
+     const j=Math.round((.5-p.getY(i))*(widths.length-1));
+     const cut=.13*cos(4*a)+.081*sin(7*a)+.054*cos(9*a);
+     const y=levels[j],ledge=.026*sin(2*a+seed)+.021*cos(a*5+y*3);
+     const f=widths[j]*(1+cut+.038*sin(11*a+5*y));
+     p.setXYZ(i,x*f+.11*y,y+ledge+.059*x,z*f+.068*y)
+   }
+   g.computeVertexNormals();
+   return g
  }
- const skyline=mesa.clone();
+ const mesa=formation(.7),skyline=formation(2.41);
  for(let j=0;j<4;j++)for(let i=0;i<59;i++){
    const side=j%2?-1:1;
    const x=j<2?side*(rim+7):(i-29)*11.6,z=j<2?(i-29)*11.6:side*(rim+7);
    if((z<0&&abs(x-border.city.x)<70)||(abs(z+18)<46&&x<0)||(abs(z)<85&&x>0))continue;
    const tower=6+rand()**2*13,high=(z< -20&&x>-50&&x<10)?.23:1;
-   let y=h(x,z)-5,w=7+rand()*6;
-   for(let k=0;k<6;k++){
-     const dy=(k%3===2?.034:.24)*tower*high;
-     solid(skyline,x,y+dy*.5,z,w*(k%3===2?1.1:1),dy*1.23,w*1.09,[0x7e4027,0x995838,0x693322,0x884630,0x5e3027,0x9f5e46][k],.27*j+.18*i);
-     y+=dy;w*=.94
-   }
+   const w=7+rand()*6,y=h(x,z)-12,angle=.27*j+.18*i;
+   const relief=high*(tower*1.28+6.5*sin(i*.78)+2.7*sin(i*2.97));
+   const wall=11+relief;
+   solid(skyline,x,y+wall*.5,z,w*1.43,wall,w*1.36,0x865038,angle);
+   if(i%3)solid(skyline,x-6*side,y+wall*.27,z-5.3*side,w*.71,wall*.64,w*.59,0x916444,2.43*angle)
  }
  // House walls. Sunport owns its own collision.
  solids.push([-146,123,5.09,2.95]);
@@ -114,7 +126,8 @@ export function create(T,scene,camera){
    if((abs(x+146)<24&&abs(z-118)<24)||Math.hypot(x+98,z+79)<34||Math.hypot(x-93,z-44)<30)continue;
    const size=3+rand()*11,top=5+rand()*22,b=h(x,z)-3;
    if((z>39&&abs(x)<118)||(z>90&&i%3)||abs(x)<90&&z<0)continue;
-   for(let j=0;j<4;j++)solid(mesa,x,b+top*(j*.24+.1),z,size*(1.1-j*.132),top*.34,size*(1.02-.11*j),[0x693829,0x8b4c2d,0xa4633b,0x8e4e33][j],theta);
+   solid(mesa,x,b+top*.45,z,size*.91,top*1.13,size*.88,0x925337,theta);
+   solid(mesa,x+size*.46,b+top*.174,z+size*.22,size*.39,top*.75,size*.45,0x75513d,theta*.57);
    solids.push([x,z,size*.87,size*.9])
  }
  // Blend the tree line and kerbs out onto the sand before entering each neighbourhood.
@@ -165,7 +178,12 @@ export function create(T,scene,camera){
      float streaks=texture2D(mineral,q*vec2(.69,.013)).r;
      float seams=texture2D(mineral,q*vec2(.014,.52)).r;
      float fine=texture2D(mineral,q*.32).b;
+     float strata=wall.y+.44*sin(.17*q.x)+.136*sin(.61*q.x)+.31*streaks;
+     float seam=pow(max(0.,cos(strata*3.7)),9.)*(1.-smoothstep(.09,.69,fwidth(strata)));
      diffuseColor.rgb*=clamp(streaks*.93+seams*.67+.39*fine,.2,1.53);
+     if(abs(wall.x)>292.||abs(wall.z)>292.){
+       diffuseColor.rgb*=.78+.28*seams-.32*seam+.098*sin(strata*1.42);
+     }
    `);
  };
  for(const [geo,arr] of batches){
@@ -183,7 +201,7 @@ export function create(T,scene,camera){
  function update(dt,t,player,ride=true,reduced=false,contacts=null){
    if(meadow)meadow.value+=dt;
    foot.hero.value.copy(player);wind.value=foot.time.value=t;
-   sun.target.position.copy(player);sun.position.set(player.x-38,player.y+12,player.z-65);
+   sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player);
    for(const {g,original,w} of poles){
      const pos=g.attributes.position;
      for(let i=0;i<pos.count;i++){
@@ -196,7 +214,7 @@ export function create(T,scene,camera){
    foot.drift(dt,t,player,ride,reduced,contacts);
 
  }
- return {sky,space,sun,bloom,blocked,block,ground:h,surfaceY:foot.surfaceY,press:foot.drift.press,update}
+ return {sky,space,sun,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
 }
 
 // The last ray leaves a trail of wildflowers, starting at the sundial.

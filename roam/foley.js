@@ -31,6 +31,55 @@ export function effects(master,grain){
    if(kind==='swing'){
      voice(0,.29,313,2150,.29,.78,-.22);voice(.046,.31,1372,156,.39,1.3,.45);return
    }
+   if(kind==='knock'||kind==='crateReply'){
+     const reply=kind==='crateReply';
+     for(const delay of reply?[0,.081,.284]:[0,.179]){
+       const k=reply?1.43:1;
+       voice(delay,.16,249*k,107*k,.067);
+       voice(delay,.11,931*k,320*k,.162,.83,.13)
+     }
+     if(reply)voice(.37,.19,504,969,.022,0,.05,.041);
+     return
+   }
+   if(kind==='fruit'){
+     for(let i=0;i<8;i++)voice(.022*i,.07,3620-i*193,962,.109,.83,.04);
+     voice(.157,.184,374,116,.039);return
+   }
+   if(kind==='fillFlask'){
+     voice(0,.16,376,144,.078);
+     voice(.04,1.43,2740,986,.113,.65,sidePan,.26);
+     for(let i=0;i<10;i++){
+       const at=.18+i*.13+.024*Math.cos(i*16),f=361+i*27;
+       voice(at,.096,f,f*1.46,.041,0,.12);
+       voice(at,.12,1470,413,.082,.79,.17)
+     }
+     voice(1.41,.17,313,126,.056);return
+   }
+   if(kind==='stopper'||kind==='tea'){
+     const cup=kind==='tea';
+     voice(0,.16,272,102,.06);
+     voice(.019,.41,cup?1414:880,cup?1409:687,.037,0,sidePan);
+     if(cup)voice(.146,.48,1552,1543,.032,0,.37);
+     return
+   }
+   if(kind==='skiffLand'){
+     voice(0,.36,111,38,.114*strength);
+     voice(.012,.43,490,96,.33*strength,.64,-.37,.032);
+     voice(.037,.46,1150,164,.21*strength,.71,.43,.052);
+     voice(.114,.24,204,145,.027*strength,0,.19);return
+   }
+   if(kind==='burrow'){
+     // A low beating pair travels through the bed before the ridge breaks.
+     voice(0,1.87,41,54,.102*strength,0,0,.57);
+     voice(.048,1.7,82,103,.041*strength,0,-.11,.48);
+     voice(.067,1.82,96,387,.31*strength,.67,.17,.73);return
+   }
+   if(kind==='breakSand'){
+     voice(0,1.48,93,34,.137*strength,0,sidePan,.068);
+     voice(.021,1.34,264,68,.48*strength,.61,sidePan,.116);
+     voice(.113,1.24,1420,213,.189*strength,.68,sidePan,.28);
+     voice(.39,.89,2810,833,.075*strength,.75,sidePan*.53,.13);return
+   }
    if(kind==='passing'){
      // The tyre wash arrives before the exhaust note drops behind you.
      voice(0,.66,2640,490,.137*strength,.64,sidePan,.129);

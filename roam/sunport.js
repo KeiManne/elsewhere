@@ -649,15 +649,15 @@ export function sunport(T,scene,h,api,sx,sz){
      oval(ivory,a-.018,y+.035,.142,.02,.024,.009)
    }
    metal.mount(eyeGroup,linenFinish);
-   function pose(dt,t,speed,turn,attention){
+   function pose(dt,t,speed,turn,attention,speech=0){
      const diff=turn+PI-root.rotation.y;
      root.rotation.y+=atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*4));
-     head.rotation.set(.068*sin(t*1.78+id)-attention*.056,.167*sin(t*1.316),.068*cos(t*1.1));
+     head.rotation.set(.068*sin(t*1.78+id)-attention*.056+.085*speech,.167*sin(t*1.316),.068*cos(t*1.1));
      chest.position.y=.793+.013*sin(t*2.05);
      eyeGroup.scale.y=1-.956*max(0,min(1,(sin(t*1.635+id)-.984)*74));
      arms[0].rotation.x=-.104-.079*sin(t*2)-attention*(.628+.238*sin(t*4));
      arms[0].rotation.z=-.047-attention*.205;
-     arms[1].rotation.x=-.187-.174*sin(t*1.369)
+     arms[1].rotation.x=-.187-.174*sin(t*1.369)-.48*speech
    }
    crew.push({name,text,root,pose,x,z,home:heading-PI})
  }
@@ -678,7 +678,16 @@ export function sunport(T,scene,h,api,sx,sz){
  metal.mount(cargo,enamel);
  for(const a of sides)light.box(amber,a*.117,.539,.511,.065,.047,.017);
  light.mount(cargo,lit);
+ // Two eyes peer through the louvres when the passenger hears a knock.
+ const hatch=new T.Group();cargo.add(hatch);
+ for(const s of sides){
+   light.part(ball,amber,s*.096,.664,.512,.061,.05,.023);
+   light.part(ball,black,s*.096,.665,.533,.018,.039,.007)
+ }
+ light.mount(hatch,lit);
+ let curious=0;
  const walkers=[villager(T,3,true),villager(T,2,true)];
+ walkers[0].route='Saltwell';walkers[1].route='Red Steps';
  for(const walker of walkers)port.add(walker.root);
  // Ground shadows soften near the boots. Keep them in one draw while traders pass.
  const people=[...crew,...walkers],patch=new T.CircleGeometry(1,16).rotateX(-half);
@@ -710,29 +719,52 @@ export function sunport(T,scene,h,api,sx,sz){
    near=null;port.visible=distance<210;
    if(!port.visible)return;
    let limit=ride?3.91:2.83;
-   cargo.rotation.z=api.reduced?0:.079*sin(t*23)*max(0,cos(t*1.88))**6;
+   const old=curious;curious=max(0,curious-dt);
+   if(old>2.62&&curious<=2.62)api.foley('crateReply');
+   hatch.visible=curious>0&&curious<2.66&&(api.reduced||abs(cos(5*curious))>.083);
+   cargo.rotation.z=api.reduced?0:.069*sin(t*23)*(curious>2.23?1:max(0,cos(t*1.88))**6);
    for(const [j,walker] of walkers.entries()){
      walker.root.visible=distance<44;
      if(!walker.root.visible)continue;
      const time=api.reduced?0:t,lane=j?-15.354:12.581;
-     const phase=time*.229+j*PI*.82,u=lane+(j?4.53:2.384)*sin(phase),w=j?21.568:-10.016;
+     const w=j?21.568:-10.016;
+     walker.phase??=j*PI*.82;
+     const stop=hypot(x-walker.root.position.x,z-w)<4.3;
+     if(!api.reduced&&!stop)walker.phase+=dt*.229;
+     const phase=walker.phase,u=lane+(j?4.53:2.384)*sin(phase);
      walker.root.position.set(u,ground(u,w),w);
-     walker.pose(dt,time+j,api.reduced?0:abs(cos(phase))*1.029,cos(phase)<0?half:-half,0)
+     const gaze=stop?atan2(u-x,w-z):cos(phase)<0?half:-half;
+     walker.pose(dt,time+j,api.reduced||stop?0:abs(cos(phase))*(j?1.04:.55),gaze,stop?1:0);
+     const d=hypot(u-x,w-z);
+     if(d<limit){near=walker;limit=d}
    }
    for(const [j,g] of dishes.entries())g.rotation.y=j*2.49+(api.reduced?0:.87*sin(t*.367+j));
    for(const p of crew){
      const dx=p.x-x,dz=p.z-z,d=hypot(dx,dz);
      p.root.visible=d<48;
-     if(p.root.visible)p.pose(dt,api.reduced?0:t+p.x,0,d<6?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),d<5.3?1:0);
+     if(p.root.visible)p.pose(dt,api.reduced?0:t+p.x,0,d<6?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),d<5.3?1:0,api.mouth(p.name));
      if(d<limit){limit=d;near=p}
    }
    contacts()
  }
  function use(){
    if(!near)return false;
-   const {name,text}=near;
-   api.speak(name,text);
+   const {name,text,route}=near;
+   if(route){api.route(route);api.foley('stamp');return true}
+   if(name==='Taro')api.speak(name,text,'Mark the Singing Flats',()=>api.route('The Singing Flats'));
+   else if(name==='Rook')api.speak(name,text,'Knock twice',()=>{curious=3.1;api.foley('knock')});
+   else if(name==='Vell'&&!api.storage.getItem('km.vell.fruit')){
+     api.speak(name,text,'Try a purple one',()=>{
+       api.storage.setItem('km.vell.fruit','1');api.foley('fruit');
+       api.note('Tastes like an orange. You remember paying for it tomorrow.',3.8)
+     })
+   }else api.speak(name,text);
    return true
  }
- return {shuttle,ramp,update,blocked,use,get prompt(){return near?'Talk to '+near.name:''}}
+ const world=p=>p&&{x:p.root.position.x+sx,z:p.root.position.z+sz};
+ return {shuttle,ramp,update,blocked,use,
+   speaker:name=>world(crew.find(p=>p.name===name)),
+   get focus(){return world(near)},
+   get prompt(){return !near?'':near.route?'Ask for directions':'Talk to '+near.name}
+ }
 }

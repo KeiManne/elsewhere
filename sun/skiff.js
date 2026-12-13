@@ -238,7 +238,7 @@ export function makeSkiff(T,scene,makeHead){
   dustGeo.setAttribute('fade',fade);
   const dust=new T.Points(dustGeo,dustMat);dust.frustumCulled=false;body.add(dust);
   let bank=0,pace=0,phase=0;
-  function update(dt,time,speed=0,steer=0){
+  function update(dt,time,speed=0,steer=0,trim=0,travel=0){
     if(!root.visible)return;
     const t=still?0:time;
     const moving=min(1,abs(speed)/26);
@@ -247,8 +247,11 @@ export function makeSkiff(T,scene,makeHead){
     body.position.y=.042*sin(2.2*t)+.009*sin(6.8*t)+pace*.053;
     body.rotation.set(-.034*pace+.011*sin(2.07*t),0,-bank*(still?.055:.193));
     pilot.rotation.z=-.11*bank;
-    head.rotation.set(.052*pace-.042+.014*sin(t*2),-.32*bank+.061*sin(.76*t),.066*bank);
-    glow.uniforms.force.value=pace+.058*sin(29*t);
+    // The rider braces over the saddle and takes up the landing in his knees.
+    pilot.rotation.x=still?0:.53*trim+.28*travel;
+    pilot.position.y=1.105+(still?0:.28*min(0,travel));
+    head.rotation.set(.052*pace-.042+.014*sin(t*2)-.64*pilot.rotation.x,-.32*bank+.061*sin(.76*t),.066*bank);
+    glow.uniforms.force.value=pace+max(0,trim*3-travel)+.043*sin(29*t);
     for(const [i,fan] of fans.entries())fan.rotation.z=(i-.5)*t*(3+pace*13);
     for(const m of flares)m.scale.setScalar(.96+.29*pace+.024*sin(17*t));
     for(let i=0;i<2;i++){

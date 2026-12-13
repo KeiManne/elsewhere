@@ -4,7 +4,8 @@ import {convoy} from './convoy.js';
 const {PI,sin,cos,min,max}=Math;
 const smooth=x=>(x=min(1,max(0,x)),x*x*(3-2*x));
 export function transfer(T,scene,camera,api,port,area,sx,sz){
- const station=deathStar(T,area.space),traffic=convoy(T,scene);
+ const sky=area.sky.material.uniforms;
+ const station=deathStar(T,sky),traffic=convoy(T,scene);
  const {shuttle,ramp}=port,base=shuttle.position.y;
  station.scale.setScalar(stationSite.r);station.position.copy(stationSite);station.rotation.set(.26,.18,0);
  area.station=station;
@@ -42,7 +43,7 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
      camera.fov=narrow?84:54;camera.updateProjectionMatrix();return
    }
    if(!cut){
-     cut=true;area.space.value=1;area.sky.material.uniforms.shuttle.value=1;scene.fog=null;scene.attach(shuttle);
+     cut=true;area.space.value=1;sky.shuttle.value=1;sky.lightAxis.value.set(-34,20,28).normalize();scene.fog=null;scene.attach(shuttle);
      station.position.copy(centre);station.scale.setScalar(100);station.rotation.set(0,0,0);
      area.sun.color.set(0xbedaff);area.sun.castShadow=false;
      scene.children.forEach(o=>{if(o.isHemisphereLight){o.color.set(0x7b96bb);o.groundColor.set(0x647599)}});
@@ -59,7 +60,7 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
    shuttle.position.copy(flying).add(centre);
    shuttle.rotation.set(-.05*wide,.24*wide,-.33*sin(u*PI*2)*wide);
    shuttle.scale.setScalar(1-.81*v);
-   area.sun.target.position.copy(shuttle.position);area.sun.position.copy(shuttle.position).add(new T.Vector3(-34,20,28))
+   area.sun.target.position.copy(shuttle.position);area.sun.position.copy(shuttle.position).addScaledVector(sky.lightAxis.value,48)
  }
  return {board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();api.root.classList.remove('taking-off')}}
 }

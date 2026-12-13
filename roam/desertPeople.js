@@ -239,7 +239,7 @@ export function villager(T,id,wrapped=false){
  tube.dispose();finish(node=>node===eyes?lens:node===fittings?metal:cloth);
  root.scale.setScalar([.975,1.085,1.02,.945,.998][id]);root.rotation.y=PI;
  let stride=0,walking=0,hello=0;
- function pose(dt,t,pace,turn,attention){
+ function pose(dt,t,pace,turn,attention,speech=0){
    const delta=turn-root.rotation.y;
    root.rotation.y+=atan2(sin(delta),cos(delta))*(1-exp(-dt*5));
    walking+=(min(1,pace/1.09)-walking)*(1-exp(-dt*10));
@@ -248,10 +248,10 @@ export function villager(T,id,wrapped=false){
    body.position.y=.914+.024*walking*sin(2*stride)+.006*sin(t*2.31);
    body.rotation.set(-.052*walking,.11*walking*cos(stride),.019*sin(t*1.47));
    cape.rotation.set(-.041-.124*walking+.029*sin(t*2.13),.093*sin(t*2.06),.029*sin(t*1.37));
-   head.rotation.set(.027*sin(t*2.3)+.061*hello,.31*sin(t*.7)*(1-hello)-body.rotation.y,.037*sin(t*.8));
+   head.rotation.set(.027*sin(t*2.3)+.061*hello+.053*speech,.31*sin(t*.7)*(1-hello)-body.rotation.y,.037*sin(t*.8));
    eyes.scale.y=1-.969*max(0,min(1,(sin(t*1.83)-.992)*148));
    for(const {s,arm,leg,elbow} of limbs){
-     const wave=walking*s*cos(stride),raise=s<0?hello*(.62+.38*sin(t*1.7)):0;
+     const wave=walking*s*cos(stride),raise=s<0?hello*(.62+.38*sin(t*1.7)):.45*speech;
      leg.rotation.x=.347*wave;
      leg.position.y=.858-.042*wave*wave+.074*max(0,-s*sin(stride))*walking;
      arm.rotation.x=-.155-.291*wave+.38*raise;

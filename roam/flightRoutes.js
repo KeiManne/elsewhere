@@ -2,14 +2,16 @@
 import * as T from 'three';
 import {flight} from './flight.js';
 import {height} from './terrain.js';
-import {stationSite} from './sky.js';
+import {stationSite,surfaceSun,orbitalSun} from './sky.js';
 import assert from 'node:assert/strict';
 const item={classList:{add(){},remove(){}},textContent:'',style:{},dataset:{},querySelector(){return {...this}},insertBefore(){},appendChild(){},remove(){},focus(){}};
 globalThis.document={createElement:()=>({...item})};
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,16/9,.046,14500);
 scene.fog=new T.FogExp2(0xc18e68,.0063);
 scene.add(new T.HemisphereLight(0xffe1d4,0xe58874,1.58));
-const sky=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({uniforms:{ascent:{value:0},twilight:{value:0}}}));
+const homeLight=new T.Vector3(...surfaceSun).normalize(),spaceLight=new T.Vector3(...orbitalSun).normalize();
+const lightAxis={value:homeLight.clone()};
+const sky=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({uniforms:{lightAxis,ascent:{value:0},twilight:{value:0}}}));
 const area={sun:new T.DirectionalLight(),station:new T.Group(),sky,space:{value:0},ground:height,press(){},update(){}};
 const ship={root:new T.Group(),update(){}};ship.root.add(new T.Group());
 scene.add(sky,ship.root,area.sun,area.station);
@@ -23,6 +25,8 @@ function tick(){
  air.update(1/60,t+=1/60,input);
  const q=camera.quaternion.angleTo(last)*180/Math.PI;
  assert.ok(Number.isFinite(q),'invalid camera');
+ assert.ok(Math.abs(lightAxis.value.lengthSq()-1)<1e-6,'invalid solar direction');
+ if(area.space.value===1)assert.ok(lightAxis.value.distanceTo(spaceLight)<1e-6,'orbital sunlight');
  if(!air.active)return;
  if(q>spin){spin=q;worst=[routes,air.position.toArray(),player.toArray(),t]}
  jump=Math.max(jump,air.position.distanceTo(oldPos));
@@ -37,6 +41,7 @@ for(const x of [-260,-195,-130,-65,0,65,130,195,260])for(const z of [-260,-195,-
  air.target(2);
  for(let i=0;i<3000&&air.active;i++)tick();
  assert.ok(!air.active,'cannot return '+JSON.stringify({x,z,boost,target}));
+ assert.ok(lightAxis.value.distanceTo(homeLight)<1e-6,'sun direction after return');
  routes++
 }
 assert.equal(routes,324);

@@ -58,7 +58,7 @@ export function house(T,scene,camera,api){
  const dusk=sky.material.uniforms.twilight,night=new T.Color(0x332b44);
  dusk.value=api.has('coordinates')?1:0;
  const sun=new T.DirectionalLight(0xffc881,5.4);
- sun.position.set(-8,5,-16);sky.material.uniforms.localSun.value=sun.position;sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+ sun.position.set(-8,5,-16);sky.material.uniforms.lightAxis.value.copy(sun.position).normalize();sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
  Object.assign(sun.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:.3,far:34});
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;
  scene.add(sun,sun.target,new T.HemisphereLight(0xffe2c3,0xed9961,.68));

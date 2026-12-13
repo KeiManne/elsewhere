@@ -178,7 +178,7 @@ export function makeTraveller(T,surfaceY=height){
  let settle=0,lastSpeed=0;
  const previous=new T.Vector3();
  let cycle=0,speed=0,air=0,touch=0,drift=0,previousYaw=null,wasUp=false;
- function update(dt,t,pace,alt=0,v=0){
+ function update(dt,t,pace,alt=0,v=0,shelter=0){
    const smooth=n=>1-exp(-dt*n);
    const delta=previousYaw===null?0:root.rotation.y-previousYaw;previousYaw=root.rotation.y;
    drift+=(clamp(atan2(sin(delta),cos(delta))/max(.001,dt),-4,4)*.25-drift)*smooth(6);
@@ -284,9 +284,9 @@ export function makeTraveller(T,surfaceY=height){
      const phase=u*(n?7.13:8.83)-gust+n*1.42,k=v-.5;
      const twist=.74*sin(phase*.857+2*n)+.298*sin(phase*2.11);
      const width=(n?.079:.144)*(1-.278*u)*(.886+.114*sin(5*u));
-     const length=(n?.833:1.443)*u,angle=.277+.891*run+.142*air+drift*.572;
+     const length=(n?.833:1.443)*u,angle=.277+.891*run+.142*air+drift*.572+.61*shelter;
      const x=-.091-length*cos(angle)+u*(.092*sin(phase*.66)+wind)+u**10*(.022*sin(14*v)+k*.086);
-     const y=-.017-(n?.251:.154)*u+.127*sin(phase)*u+.078*u*sin(.66*gust+u*3)+cos(twist)*k*width-.016*v*air;
+     const y=-.017-(n?.251:.154)*u-.36*shelter*u*u+.127*sin(phase)*u+.078*u*sin(.66*gust+u*3)+cos(twist)*k*width-.016*v*air;
      const z=.114+length*sin(angle)+.091*u*cos(phase*.83)+sin(twist)*k*width+.009*sin(v*9+phase);
      p.setXYZ(i,x,y,z)
    })

@@ -1,0 +1,120 @@
+// Record the ordinary local build at wall speed. Use a fresh directory.
+// FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
+// Omit the shot names for the six desktop and portrait checks.
+const path=require('node:path'),{createHash}=require('node:crypto');
+const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
+const {chromium}=require('playwright');
+const game=path.resolve(__dirname,'../roam/index.html'),ff=process.env.FFMPEG||'ffmpeg';
+const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
+if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+const folder=path.resolve(process.argv[2]);
+const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
+execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
+const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
+(async()=>{
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
+ try{
+ for(const mode of modes){
+   const [zone,device]=mode.split('-'),touch=device==='touch';
+   const prefix=path.join(folder,mode);
+   if(['.mp4','.json','.webm'].some(ext=>fs.existsSync(prefix+ext)))throw Error('Shot already exists at '+prefix);
+   const viewport=touch?{width:390,height:844}:{width:1280,height:720};
+   const p=await browser.newPage({offline:true,viewport,deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
+   const errors=[];
+   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
+   await p.addInitScript(()=>{
+     localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+     let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+     const link=AudioNode.prototype.connect;
+     AudioNode.prototype.connect=function(dest,...other){
+       if(dest===this.context.destination){window.tapBus=this.context.createMediaStreamDestination();link.call(this,window.tapBus)}
+       return link.call(this,dest,...other)
+     }
+   });
+   await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(6000);
+   const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
+   await hit('#start');await hit('#arrival button');
+   if(zone==='summon'||zone==='port'){
+     if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
+   }
+   if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
+   await nap(650);
+   const c=await p.context().newCDPSession(p), frames=[];
+   c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:r.data})});
+   const width=touch?780:1280,height=touch?1688:720;
+   await c.send('Page.startScreencast',{format:'jpeg',quality:89,maxWidth:width,maxHeight:height,everyNthFrame:1});
+   const at=await p.evaluate(()=>{
+     if(document.querySelector('#sound').getAttribute('aria-pressed')!=='true')throw Error('Muted');
+     const chunks=[],audio=new MediaRecorder(window.tapBus.stream,{mimeType:'audio/webm;codecs=opus'}),trace=[];
+     const done=new Promise(r=>audio.onstop=r);
+     audio.ondataavailable=e=>chunks.push(e.data);
+     const start=performance.now();
+     function frame(now){
+       const v=sel=>document.querySelector(sel)?.textContent?.trim();
+       trace.push([+(now-start).toFixed(1),v('#boundary:not([hidden])'),v('#loss:not([hidden]) strong'),v('#interact span'),v('#toast:not([hidden])'),document.querySelector('#stage').dataset.place]);
+       if(audio.state==='recording')requestAnimationFrame(frame)
+     }
+     window.finish=async()=>{
+       audio.stop();await done;
+       const blob=new Blob(chunks,{type:'audio/webm'});
+       const data=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
+       return {data,trace}
+     };
+     audio.start();requestAnimationFrame(frame);return performance.timeOrigin+start
+   });
+   // Inject the same inputs that drive the unmodified page. No clock override.
+   const stick=await p.locator('#joystick').boundingBox();
+   const press=async(code,time)=>{
+     if(touch){
+       const x=code==='a'?-33:code==='d'?33:0,y=code==='w'?-33:code==='s'?33:0;
+       await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:stick.x+stick.width/2+x,y:stick.y+stick.height/2+y,id:43}]});
+       await nap(time);
+       await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+     }else{
+       await p.keyboard.down(code);await nap(time);await p.keyboard.up(code)
+     }
+   };
+   await nap(410);
+   if(zone==='summon'){
+     await press('a',444);await nap(590);await press('w',6030);await nap(950);
+     const text=await p.locator('#interact span').textContent();
+     if(text.includes('Call the worm')){if(touch)await hit('#interact');else await p.keyboard.press('e');await nap(12750)}
+     else throw Error('Missed the flats. Check the approach and try again.')
+   }else if(zone==='skiff'){
+     await press('d',640);await nap(512);await press('w',10900);await nap(630)
+   }else if(zone==='edge'){
+     await press('d',1275);await nap(560);
+     if(!touch)await p.keyboard.down('Shift');
+     await press('w',touch?13240:7510);
+     if(!touch)await p.keyboard.up('Shift');
+     await nap(10100);
+   }else if(zone==='port'){
+     await press('w',9650);await nap(7460)
+   }else if(zone==='opening'){
+     await nap(3950);await press('w',6500);await nap(870);
+   }
+   const {data,trace}=await p.evaluate(()=>finish());
+   const render=await p.evaluate(()=>{const c=document.querySelector('#world canvas');return [c.width,c.height]});
+   console.log('screen',mode,browser.version(),render);
+   await c.send('Page.stopScreencast');
+   if(errors.length)throw Error(errors.join(', '));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),render,at,trace,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.webm',Buffer.from(data,'base64'));
+   const dir=fs.mkdtempSync(prefix+'-frames-');
+   const manifest=[];
+   const clip=frames.filter(r=>r.time>=at);
+   for(const [f,r] of clip.entries()){
+     fs.writeFileSync(dir+'/'+f+'.jpg',Buffer.from(r.data,'base64'));
+     manifest.push("file '"+f+".jpg'","duration "+(Math.max(1,(clip[f+1]?.time||r.time+16)-r.time)/1000).toFixed(4));
+   }
+   if(!clip.length)throw Error('Missing frames');
+   fs.writeFileSync(dir+'/frames.txt',manifest.join('\n'));
+   await p.close();
+   console.log(mode,clip.length,trace.length,JSON.stringify([...new Set(trace.flatMap(a=>a.slice(1)).filter(Boolean))]).slice(0,500));
+   execFileSync(ff,['-loglevel','error','-f','concat','-safe','0','-i',dir+'/frames.txt','-i',prefix+'.webm',
+     '-r','30','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
+     '-c:a','aac','-b:a','160k','-movflags','+faststart',prefix+'.mp4']);
+   fs.rmSync(dir,{recursive:true})
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

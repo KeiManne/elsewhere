@@ -1,7 +1,9 @@
 import {height,crest,border} from './terrain.js';
 import {spindrift} from './spindrift.js';
+import {sandBed,displacement} from './sandBed.js';
+import {surfaceSun} from './sky.js';
 const abs=Math.abs;
-export function desertFloor(T,scene,noise,twilight) {
+export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
  const geom=new T.PlaneGeometry(1,1,370,370);
  geom.rotateX(-Math.PI/2);
  const pos=geom.attributes.position;
@@ -22,32 +24,42 @@ export function desertFloor(T,scene,noise,twilight) {
    const dz=pos.getZ(row)-pos.getZ(row-n);
    let up=row-n;
    for(let i=row;i<row+n;i++){
-     const x=pos.getX(i)-dz*38/65;
+     const x=pos.getX(i)-dz*surfaceSun[0]/surfaceSun[2];
      while(up<row-2&&pos.getX(up+1)<x)up++;
      const u=(x-pos.getX(up))/(pos.getX(up+1)-pos.getX(up));
      if(u<0||u>1)continue;
      const a=pos.getY(up)+lee[up],b=pos.getY(up+1)+lee[up+1];
-     lee[i]=Math.max(0,a+(b-a)*u-dz*12/65-pos.getY(i))
+     lee[i]=Math.max(0,a+(b-a)*u+dz*surfaceSun[1]/surfaceSun[2]-pos.getY(i))
    }
  }
  geom.setAttribute('lee',new T.BufferAttribute(lee,1));
  geom.computeVertexNormals();
+ const bed=sandBed(T);
  const mat=new T.ShaderMaterial({
    lights:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.lights,{
-     map:{value:noise},hero:{value:new T.Vector3()},time:{value:0},windTime:{value:0},
+     map:{value:noise},hero:{value:new T.Vector3()},time:{value:0},windTime:{value:0},pass:{value:0},
      soleA:{value:new T.Vector4()},soleB:{value:new T.Vector4()},keel:{value:new T.Vector3(0,-1,0)},
      pulse:{value:new T.Vector4(0,0,-10,0)}
    }]),
    vertexShader:`
     #include <common>
     #include <shadowmap_pars_vertex>
+    ${displacement}
     attribute float lee;
+    varying float pressure;
     varying float cover;
     varying vec3 vPoint,vN;
     void main(){
       vec3 transformedNormal=normalMatrix*normal;
       vec4 worldPosition=modelMatrix*vec4(position,1.);
-      vPoint=worldPosition.xyz;vN=normal;cover=lee;
+      vec3 dune=upheaval(worldPosition.xz);
+      worldPosition.y+=dune.x;
+      vPoint=worldPosition.xyz;
+      vN=normalize(normal-normal.y*vec3(dune.y,0.,dune.z));
+      cover=max(0.,lee-dune.x);
+      vec2 d=vPoint.xz-shadeHead.xy;
+      float contact=max(0.,1.-dot(d,d)*shadeHead.z);
+      pressure=contact*contact*shadeHead.w+min(.33,max(0.,-.21*dune.x));
       #include <shadowmap_vertex>
       gl_Position=projectionMatrix*viewMatrix*worldPosition;
     }`,
@@ -58,9 +70,10 @@ export function desertFloor(T,scene,noise,twilight) {
     uniform bool receiveShadow;
     #include <shadowmask_pars_fragment>
     uniform sampler2D map;
-    uniform vec3 hero,keel;
-    uniform float time,windTime,twilight;
+    uniform vec3 hero,keel,lightAxis;
+    uniform float time,windTime,twilight,pass;
     uniform vec4 pulse;
+    varying float pressure;
     varying float cover;
     varying vec3 vPoint,vN;
     uniform vec4 soleA,soleB;
@@ -72,11 +85,14 @@ export function desertFloor(T,scene,noise,twilight) {
     float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
     void main(){
       vec3 toPoint=vPoint-cameraPosition;
-      if(vPoint.z < ${border.city.z+6.9} && abs(vPoint.x-${border.city.x}.)<63. && distance(hero.xz,vec2(${border.city.x}.,${border.city.z}.))<90. && cameraPosition.z>hero.z)discard;
-      if(vPoint.x>${border.circuit.x+13}. && abs(vPoint.z)<85. && distance(hero.xz,vec2(${border.circuit.x}.,0.))<90. && cameraPosition.x<hero.x)discard;
+      if(pass==${border.city.pass}. && vPoint.z < ${border.city.z+2.6}+.45*sin(vPoint.x*1.4) && abs(vPoint.x-${border.city.x}.)<63.)discard;
+      // Let meadow tiles break the edge of the sand in whole blocks.
+      if(pass==${border.valley.pass}. && abs(vPoint.z+${-border.valley.z}.)<39.9 && vPoint.x>${border.valley.x-70}. &&
+         vPoint.x<${border.valley.x+2}.+floor(2.*hash(vec2(floor(vPoint.z),1.))))discard;
+      if(pass==${border.circuit.pass}. && vPoint.x>${border.circuit.x+13}. && abs(vPoint.z)<85.)discard;
       float dist=length(toPoint);
       vec2 p=vPoint.xz;
-      vec3 sun=normalize(vec3(-38.,12.,-65.));
+      vec3 sun=lightAxis;
       vec3 a=texture2D(map,p*.012).rgb;
       vec3 b=texture2D(map,p*.07).rgb;
       vec3 grain=texture2D(map,p*.66).rgb;
@@ -170,7 +186,7 @@ export function desertFloor(T,scene,noise,twilight) {
       vec2 pod=vec2(dot(local,keel.xy),dot(local,vec2(-keel.y,keel.x)));
       float hull=dot(pod*vec2(.77,1.04),pod*vec2(.77,1.04));
       float shadeAtFeet=mix(.45*exp(-2.6*length(local)),.52*exp(-hull),keel.z);
-      sand*=1.-shadeAtFeet*exp(-max(0.,hero.y-vPoint.y));
+      sand*=(1.-pressure)*(1.-shadeAtFeet*exp(-max(0.,hero.y-vPoint.y)));
       sand+=vec3(.266,.227,.166)*mica*(1.-smoothstep(.46,.93,sand.g)*.74);
       // Wind wears away paired wheel ruts. The north route forks around
       // Sunport to the city. The old east-west crossing joins the two gates.
@@ -208,7 +224,8 @@ export function desertFloor(T,scene,noise,twilight) {
     }`
  });
  const field=new T.Mesh(geom,mat);field.receiveShadow=true;scene.add(field);
- mat.uniforms.twilight=twilight;
- const drift=spindrift(T,scene,pos,mat.uniforms);
- return {...mat.uniforms,drift,surfaceY:drift.surfaceY};
+ mat.uniforms.twilight=twilight;mat.uniforms.lightAxis=lightAxis;
+ Object.assign(mat.uniforms,bed.uniforms);
+ const drift=spindrift(T,scene,pos,mat.uniforms,bed);
+ return {...mat.uniforms,drift,bed,surfaceY:drift.surfaceY};
 }

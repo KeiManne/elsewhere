@@ -177,6 +177,11 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
  #places button.here{color:var(--red)}
 }
 @media(max-width:385px){#stage:not(.cover) nav a{font-size:0}#stage:not(.cover) nav a .ic{width:17px;height:17px}}
+/* Leave the two moons clear above the horizon. Keep the stick, action
+   and subtitles below the radar on tall, one-handed layouts. */
+@container (max-width:660px) and (min-height:530px){
+ #stage[data-place=dunes] #radar{top:min(calc(65cqh - var(--size) / 2),calc(100cqh - var(--low) - var(--size) - 183px))}
+}
 @media(max-height:490px){#radar{--size:71px}#book.atlas .spread{display:grid;grid-template-columns:1fr 1fr}#atlas{max-width:258px}}
 .valleyPack .materials{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:13px 0}
 .valleyPack .materials button{display:flex;flex-direction:column;gap:4px;font:15px/1 var(--serif);padding:7px 3px;background:#64452c18;border:1px solid #845b3136}
@@ -218,6 +223,10 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #footer #launch{margin-left:auto}
 #stage[data-place=dunes]:not(.airborne) #toast{top:auto;bottom:calc(var(--low) + 57px);max-width:min(475px,52%)}
 #stage[data-place=dunes] #interact:not([hidden])~#toast{display:none}
+/* Leave the rider visible when the chase camera tilts up at a crossing. */
+@container(min-width:1080px){
+ #stage[data-place=dunes]:not(.airborne) #toast{bottom:var(--low);max-width:min(450px,32cqw)}
+}
 @media(max-width:660px),(pointer:coarse){
  #stage[data-place=dunes]:not(.airborne) #toast{bottom:calc(var(--low) + 118px);max-width:80%;left:50%;right:auto;translate:-50% 0}
 }

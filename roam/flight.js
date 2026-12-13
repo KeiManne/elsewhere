@@ -1,7 +1,7 @@
 import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
 import {cloudDeck} from './cloudDeck.js';
-import {bodies,stationSite,orbitalSun} from './sky.js';
+import {bodies,stationSite,surfaceSun,orbitalSun} from './sky.js';
 import {glider} from './wings.js';
 
 const {cos,sin,abs,min,max,exp,round,atan2,asin,PI}=Math;
@@ -17,7 +17,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const station=planets[3],hold=station.r+40;
  const home=planets[2],up=V(0,1,0),origin=V(),entry=V(),p=V(),forward=V(),lift=V(),away=V(),right=V(),wanted=V(),look=V();
  const zero=V(),identity=new T.Quaternion(),eye=new T.PerspectiveCamera(),matrix=new T.Matrix4(),q=new T.Quaternion();
- const axis=V(...orbitalSun).normalize(),vacuumSun=axis.clone().multiplyScalar(75);
+ const vacuumSun=V(...orbitalSun).normalize();
  const chase=new T.Quaternion(),bearing=V(),ceiling=V(),normal=V();
  const sky=area.sky.material.uniforms,fill=scene.children.find(o=>o.isHemisphereLight);
  const sand=fill.groundColor.clone(),zenith=fill.color.clone(),strength=fill.intensity;
@@ -31,7 +31,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    uniforms:{...sky,aerial:{value:0}},defines:{AERIAL:1},side:T.BackSide,transparent:true,depthWrite:false,
  }));
  canopy.frustumCulled=false;canopy.renderOrder=-90;canopy.visible=false;area.sky.add(canopy);
- const clouds=cloudDeck(T,scene),fleet=mailFleet(T,scene);
+ const clouds=cloudDeck(T,scene,sky.lightAxis),fleet=mailFleet(T,scene,sky.lightAxis);
  const wings=glider(T,skiff);
  const tailDust=skiff.root.getObjectByProperty('isPoints',true);
  const stream=particles(T,scene);
@@ -77,6 +77,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const reveal=smooth((h-40)/36),glare=twilight*reveal*(1-space);
    sky.ascent.value=space<1?h:0;
    area.space.value=space;
+   // From the house the sun is just below the local horizon. Keep the
+   // glint on that bearing as the horizon falls away, in either direction.
+   const axis=sky.lightAxis.value.set(...surfaceSun).normalize();
+   axis.y-=(axis.y+.315)*twilight*smooth(h/35);
+   axis.normalize().lerp(vacuumSun,space).normalize();
    canopy.visible=space<1&&h>16;
    canopy.material.uniforms.aerial.value=smooth((h-16)/53);
    scene.fog.density=thickness*(1-space);
@@ -100,7 +105,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    area.sun.intensity=(3.85-3.08*twilight)*(1-space)+3.8*glare+space*(.13+4.81*light);
    area.sun.color.copy(warm).lerp(sunset,glare).lerp(white,space);
    area.sun.target.position.copy(p);
-   area.sun.position.set(-38,12,-65).lerp(vacuumSun,space).add(p)
+   area.sun.position.copy(p).addScaledVector(axis,76)
  }
  let ice=null,departFor=null,lastH=0,brake=0,emerge=0;
  const orbitView=[];

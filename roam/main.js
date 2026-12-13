@@ -112,7 +112,7 @@ function start(){
    if(id==='dunes'||id==='city')camera.fov=camera.aspect<.87?69:58;
    if(id==='jazz'||id==='house')camera.fov=camera.aspect<.87?78:65;
    camera.updateProjectionMatrix();level?.resize?.();
-   if(guide.active()&&level?.render)level.render(renderer,camera,horizon,level.airborne)
+   if(guide.active()&&level?.render)renderLevel()
  }
  function release(resource=scene,instance=level){
    if(!resource)return;
@@ -193,14 +193,22 @@ function start(){
      })
    }
  }
- function horizon(){
-   if(!next?.level||next.warming||id!=='dunes'||level.airborne)return;
-   const area=next.scene,key=next.dest,g=border[key];
+ // Only cut the sand away when the other side is ready to draw from this
+ // exact camera. In particular, reversing during city warmup must show ground.
+ function renderLevel(){
+   const visible=level.pass&&!level.airborne&&next?.level&&!next.warming&&faceGate(next.dest);
+   if(level.pass)level.pass.value=visible?border[next.dest].pass:0;
+   level.render(renderer,camera,visible?horizon:null,level.airborne)
+ }
+ function faceGate(key){
+   const g=border[key];
    const pos=coords(key,camera.position.x,camera.position.z);
    here.copy(camera);here.position.set(pos.x,camera.position.y-g.y,pos.z);
    here.quaternion.premultiply(rotate.setFromAxisAngle(vertical,-g.heading));here.updateMatrixWorld();
-   if(here.getWorldDirection(forward).z>=-.025)return;
-   const sky=area.background,hook=area.onBeforeRender;
+   return here.getWorldDirection(forward).z<-.025
+ }
+ function horizon(){
+   const area=next.scene,sky=area.background,hook=area.onBeforeRender;
    area.background=null;area.onBeforeRender=()=>{};
    for(const o of next.sky)o.visible=false;
    renderer.clippingPlanes=next.edge;
@@ -243,8 +251,9 @@ function start(){
      paths.dunes={x,z:z+(ship?5:-4),heading:ship?0:Math.PI,ride:paths.dunes?.ride??true,crossed:id}
    }
    if(dest==='dunes'&&restore&&border[id]){
-     const gate=border[id];
-     paths.dunes={x:gate.x,z:gate.z,heading:gate.heading,ride:paths.dunes?.ride??true,crossed:id}
+     const gate=border[id],last=paths.dunes;
+     const lane=last?.crossed===id?coords(id,last.x,last.z).x:0;
+     paths.dunes={x:gate.x,z:gate.z,heading:gate.heading,ride:last?.ride??true,crossed:id,lane}
    }
    release();ticks.reset();gear.reset(dest);id=dest;level=null;then=t=0;
    const data=places[id],beach=id==='city'&&api.camp.beach,garage=id==='city'&&api.camp.garage,cantina=id==='liner'&&api.camp.cantina;
@@ -456,7 +465,7 @@ function start(){
    voices.tick(dt);gear.tick(level,t,cover);
    sound.change(level.soundArea||id,level.motorSpeed);
    poses.draw(camera,current,mix);
-   camera.updateMatrixWorld();level.render(renderer,camera,horizon,level.airborne);
+   camera.updateMatrixWorld();renderLevel();
    poses.restore();
    if(crossing)passage();
    else if(dt&&next?.build)buildStep();

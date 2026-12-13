@@ -10,7 +10,15 @@ export const bodies=[
 ];
 // The shuttle, orbital course and patrol must use the same centre and radius.
 export const stationSite={name:'Death Star',key:'station',x:268,y:305,z:-1040,r:111,airspace:195};
-export const orbitalSun=[.36,.86,.39];
+// The surface is a local tangent plane. The flight rig carries its bearing
+// into the orbital frame with altitude. All receivers read the same axis.
+export const surfaceSun=[-38,12,-65],orbitalSun=[.36,.86,.39];
+export const airColumn=`
+ float airColumn(float elevation,float twilight,float space){
+   float dust=exp(-max(0.,elevation)*4.85);
+   return (1.-space)*(1.-.66*twilight)*(.29+.70*dust);
+ }
+`;
 // Alba's prime meridian is rotated relative to Sirocco's. Keep the map, the
 // address on the envelope and the local horizon tied to that same longitude.
 const meridian=-48.8;
@@ -40,7 +48,7 @@ export function firmament(T,scene,noise,frame){
    defines:frame?{SURFACE:1}:{},
    depthWrite:false,side:T.BackSide,uniforms:{
      skyAxes:{value:frame?.axes||new T.Matrix3()},skyOrigin:{value:frame?.origin||new T.Vector3()},
-     localSun:{value:new T.Vector3(-.526,.14,-1)},lightAxis:{value:new T.Vector3(...orbitalSun).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
+     lightAxis:{value:new T.Vector3(...(frame?orbitalSun:surfaceSun)).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
      aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,ascent:{value:0},aerial:{value:1},
      uNoise:{value:noise},albedo:map(colour),relief:map(heights)},
    vertexShader:`
@@ -58,7 +66,8 @@ export function firmament(T,scene,noise,frame){
    fragmentShader:`
    uniform float wind,space,shuttle,twilight,ascent,aerial;uniform sampler2D uNoise,albedo,relief;
    uniform vec4 aMoon,bMoon,home,station;
-   uniform vec3 lightAxis,localSun;
+   uniform vec3 lightAxis;
+   ${airColumn}
    varying vec3 ray,observer;
    float n(vec2 p){return texture2D(uNoise,p).r-.5;}
    float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -170,15 +179,24 @@ export function firmament(T,scene,noise,frame){
      float incidence=dot(normal,lightAxis);
      float illumination=pow(max(.0,dot(micro,lightAxis)),.54)*smoothstep(-.14,.06,incidence);
      float grain=n(uv*53.)+.48*n(uv*147.);
-     vec3 tint=mix(vec3(1.,.842,.68),vec3(.73,.86,1.),kind);
+     vec3 tint=mix(vec3(1.,.859,.697),vec3(.81,.872,.963),kind);
      vec3 stone=(rock*1.65+(.059+.111*nearRock)*grain)*tint;
      vec3 lit=stone*(vec3(.096,.146,.232)+.96*illumination);
      lit+=vec3(.18,.16,.15)*pow(1.-z,4.)*(.5+.5*incidence);
      lit=lit/(1.+max(0.,max(lit.r,max(lit.g,lit.b))-.79)*.87);
-     vec3 glow=mix(vec3(.82,.49,.337),vec3(.49,.585,.659),kind);
-     float air=(1.-space)*(.27+.68*exp(-max(.0,d.y)*6.))*(1.-.77*twilight);
-     vec3 moon=mix(lit,glow*.61+.33*c,air);
-     moon+=vec3(.28,.17,.08)*(1.-space)*illumination*(1.-twilight);
+     // Earthshine lifts the unlit face. The same column of dust that
+     // veils the station washes out the lower limb first.
+     float air=airColumn(d.y,twilight,space);
+     float day=(1.-space)*(1.-twilight);
+     vec3 reflected=stone*mix(vec3(.37,.24,.16),vec3(.15,.21,.32),kind);
+     lit+=reflected*day*(1.-illumination);
+     vec3 glow=mix(vec3(.97,.66,.42),vec3(.54,.67,.81),kind);
+     vec3 sky=mix(c,glow,.24*day);
+     // The last sunlit strip is narrower than a pixel at the far limb.
+     float edgeSun=smoothstep(.01,.43,dot(normal,lightAxis)+.22);
+     lit+=day*edgeSun*pow(1.-z,2.)*vec3(.73,.52,.29);
+     lit=mix(lit,vec3(dot(lit,vec3(.3,.55,.15))),kind*day*.44);
+     vec3 moon=mix(lit,sky,air)+day*illumination*vec3(.29,.19,.081)*(1.-air);
      return mix(moon,c,limb);
    }
    void main(){
@@ -186,7 +204,7 @@ export function firmament(T,scene,noise,frame){
      #ifdef AERIAL
        if(d.y>.08)discard;
      #endif
-     vec3 sun=normalize(localSun);
+     vec3 sun=lightAxis;
      float ds=distance(d,sun);
      float day=max(0.,dot(d,sun));
      float a=max(.0,d.y);
@@ -220,10 +238,10 @@ export function firmament(T,scene,noise,frame){
      }
      if(space>0.||twilight>.0)c=mix(c,cosmos(d),max(space,.87*twilight));
 
-     float vacuum=distance(d,lightAxis);
      c+=(1.-space)*(1.-twilight)*(vec3(.68,.437,.20)*exp(-ds*9.)+vec3(.28,.27,.26)*exp(-ds*22.));
-     c+=space*vec3(1.,.68,.31)*exp(-vacuum*46.);
-     c=mix(c,max(c,vec3(3.7,2.73,1.79)),max((1.-space)*(1.-twilight)*(1.-smoothstep(.037,.039,ds)),space*(1.-smoothstep(.026,.028,vacuum))));
+     c+=space*vec3(1.,.68,.31)*exp(-ds*46.);
+     float radius=mix(.038,.027,space);
+     c=mix(c,max(c,vec3(3.7,2.73,1.79)),(1.-twilight*(1.-space))*(1.-smoothstep(radius-.001,radius+.001,ds)));
      bool nearHome=distance(observer,home.xyz)<distance(observer,aMoon.xyz);
      if(!nearHome&&space>.0)c=body(c,d,home,2.);
      #ifdef SURFACE
@@ -269,8 +287,7 @@ export function firmament(T,scene,noise,frame){
        float dip=sqrt(max(.0,1.-pow(home.w/(home.w+ascent),2.)));
        float height=mix(d.y+dip,dot(d,normalize(radial))+sqrt(max(.0,1.-home.w*home.w/dot(radial,radial))),smoothstep(76.,169.,ascent));
        float weather=smoothstep(5.,47.,ascent)*(1.-smoothstep(111.,173.,ascent));
-       vec3 duskSun=normalize(vec3(-.738,-.395,-1.));
-       float glint=distance(d,duskSun),heat=exp(-glint*3.);
+       float glint=ds,heat=exp(-glint*3.);
        float line=exp(-abs(height)*14.);
        float billow=n(d.xz*3.+d.y*7.)+.45*n(d.xz*13.)+.21*n(d.xz*54.);
        vec3 deck=mix(vec3(.89,.53,.31),vec3(.16,.144,.245),twilight)+.17*billow;

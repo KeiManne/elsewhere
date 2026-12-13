@@ -658,7 +658,7 @@ export function* buildCity(T,scene,camera,api,saved){
        walkDoor(jazz);return
      }
      if(!chase&&!stopping&&!crossing&&abs(p.x)<4.62&&p.z>=62.48&&p.z-oldZ>.1*dt&&api.cross){
-       crossing=true;api.cross('dunes',{ride:!!car,speed:car?abs(velocity):0});return
+       crossing=true;api.cross('dunes',{ride:!!car,speed:car?abs(velocity):0,lane:p.x});return
      }
      hero.root.visible=true;
      const height=pierfront.deck(p.x,p.z)?.033:0;

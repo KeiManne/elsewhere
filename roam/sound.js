@@ -71,6 +71,9 @@ function track(place,master,noise,waves){
      const mast=gain(bus,.003);pulse(mast.gain,.28,.0026);begin(osc(hz),mast)
    }
  }else if(place==='dunes'){
+   // The fans wind down when Keith steps off. The wind remains in the scene.
+   volume=gain(bus,0);motor=begin(osc(51,'bass'),volume);
+   pulse(motor.frequency,2.9,.51);
    for(const [hz,level,rate,depth] of [[187,.56,.104,.48],[1060,.099,.139,.72]]){
      const air=gain(bus,level),band=noiseBand(air,hz,.65,start);
      pulse(air.gain,rate,level*depth);pulse(band.frequency,rate*.67,hz*.26)
@@ -141,6 +144,12 @@ function track(place,master,noise,waves){
    drive(speed){
      if(!motor||Math.abs(speed-previous)<.07)return;
      previous=speed;
+     if(place==='dunes'){
+       const load=Math.min(1,Math.abs(speed)/26);
+       motor.frequency.setTargetAtTime(51+67*load,ctx.currentTime,.136);
+       volume.gain.setTargetAtTime(speed<0?0:.012+.034*load,ctx.currentTime,.123);
+       return
+     }
      const idle=place==='circuit'?71:place==='orbit'?43:35,v=Math.min(42,Math.abs(speed));
      motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
      volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)

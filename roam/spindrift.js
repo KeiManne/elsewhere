@@ -1,13 +1,16 @@
 import {crest} from './terrain.js';
+import {displacement} from './sandBed.js';
 
 // Use the terrain's actual triangles for both skimming grains and footprints.
 // Invert the compressed grid in sand.js, then interpolate over its diagonal.
 const bed=`
   uniform sampler2D reliefMap;
   uniform float time;
-  uniform vec3 hero;
+  uniform vec3 hero,lightAxis;
   const vec2 wind=vec2(-.38,.925);
+  ${displacement}
   float ground(vec2 p){
+    float lift=upheaval(p).x;
     // Undo the row shift in sand.js before looking up its height samples.
     float r=p.y-133.;
     p.x+=(.43*r+9.*sin(.042*r)+.65*sin(.15*r))*smoothstep(48.,96.,p.y)*(1.-smoothstep(216.,270.,p.y));
@@ -21,17 +24,17 @@ const bed=`
     vec2 t=fract(xy);
     float b=texelFetch(reliefMap,i+ivec2(1,0),0).r;
     float c=texelFetch(reliefMap,i+ivec2(0,1),0).r;
-    if(t.x+t.y<1.)return b*t.x+c*t.y+(1.-t.x-t.y)*texelFetch(reliefMap,i,0).r;
-    return b*(1.-t.y)+c*(1.-t.x)+(t.x+t.y-1.)*texelFetch(reliefMap,i+ivec2(1),0).r;
+    if(t.x+t.y<1.)return lift+b*t.x+c*t.y+(1.-t.x-t.y)*texelFetch(reliefMap,i,0).r;
+    return lift+b*(1.-t.y)+c*(1.-t.x)+(t.x+t.y-1.)*texelFetch(reliefMap,i+ivec2(1),0).r;
   }
 `;
 
-export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,windTime}){
+export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,windTime,lightAxis},bedforms){
  const n=Math.sqrt(pos.count),heights=new Float32Array(pos.count);
  for(let i=0;i<pos.count;i++)heights[i]=pos.getY(i);
  const atlas=new T.DataTexture(heights,n,n,T.RedFormat,T.FloatType);
  atlas.needsUpdate=true;
- const uniforms={time,hero,map,reliefMap:{value:atlas},visibility:{value:1}};
+ const uniforms={...bedforms.uniforms,lightAxis,time,hero,map,reliefMap:{value:atlas},visibility:{value:1}};
  const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
    transparent:true,depthWrite:false,uniforms,vertexShader:bed+vertexShader,
    fragmentShader:'uniform float visibility;\n'+fragmentShader
@@ -94,7 +97,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      wear=smoothstep(0.,30.,age);
      vec2 d=stepDir,right=vec2(-d.y,d.x);
      vec2 p=impact.xy+right*v.x*mix(.148,.44,skid)+d*v.y*mix(.235,.42,skid);
-     lightDir=vec2(dot(right,vec2(-.46,-.89)),dot(d,vec2(-.46,-.89)));
+     lightDir=vec2(dot(right,lightAxis.xz),dot(d,lightAxis.xz));
      float y=ground(p);
      fade=(1.-smoothstep(6.,30.,age))*(1.-smoothstep(12.,32.,distance(hero.xz,p)));
      gl_Position=projectionMatrix*viewMatrix*vec4(p.x,y+.016,p.y,1.);
@@ -105,11 +108,15 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    void main(){
      vec2 grain=texture2D(map,v*.21).gb-.5;
      float cut=v.x+.094*grain.x-.045*side;
+     cut+=wear*(.28*grain.y-.13*side);
      float trailWidth=abs(cut);
      float drag=(1.-smoothstep(.07,.76,trailWidth))*(1.-smoothstep(.14,.94,abs(v.y)));
      float lip=1.-smoothstep(0.,.24,abs(trailWidth-.63));
      float lit=smoothstep(-.23,.31,cut*lightDir.x);
-     vec4 trail=vec4(mix(vec3(.29,.107,.053),vec3(.99,.767,.48),lit),(.14*drag+.092*lip*max(0.,1.-dot(v,v)))*(.95+grain.y*.56));
+     // A compressed channel with a ragged sunward lip, scoured by wind.
+     vec3 bank=mix(vec3(.25,.123,.072),vec3(1.,.815,.56),lit);
+     float crest=.171*lip*max(0.,1.-dot(v,v));
+     vec4 trail=vec4(mix(vec3(.253,.137,.082),bank,lip),(.162*drag+crest)*(.91+grain.y*.53));
      vec2 q=v*vec2(1.57,1.39);
      q.x*=1.08+.28*exp(-32.*pow(abs(q.y+.22),2.))-.17*smoothstep(.19,.48,q.y);
      q.x+=.09*side*q.y;
@@ -188,7 +195,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    void place(vec2 p,float h,float size,float seed){
      vec3 point=vec3(p.x,ground(p)+h,p.y);above=h;
      vec3 q=point-cameraPosition;
-     light=pow(max(0.,dot(normalize(q),normalize(vec3(-38.,12.,-65.)))),3.);
+     light=pow(max(0.,dot(normalize(q),lightAxis)),3.);
      fade*=smoothstep(1.5,4.2,length(q))*(.66+.63*light);
      flow=vec2(seed*13.-time*.043,seed*2.+time*.032)+v*vec2(size,.094);
      gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
@@ -216,7 +223,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      // viewed edge-on reads as a bright line through the landscape.
      float width=1.6+abs(dot(wind,right))*(2.8+s.z*5.)+s.w*1.7;
      vec2 p=origin+right*(v.x*width)+wind*(v.y*.44);
-     float gust=.5+.5*sin(time*.94+6.28*s.w);
+     float gust=.5+.5*sin(time*1.31-dot(origin,wind)*.27+s.w*1.2);
      float height=.31+s.w*.91;
      float crest=ground(origin)-.5*(ground(origin+wind*4.)+ground(origin-wind*4.));
      fade=(.092+.35*smoothstep(-.19,.54,crest))*(.53+.47*gust)*(1.-smoothstep(34.,47.,distance(origin,hero.xz)));
@@ -229,11 +236,12 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      v=position.xy;float drive=step(1.5,abs(impact.w)),a=t*mix(1.55,.75,drive);
      float seed=fract(float(gl_InstanceID)*.618034);
      vec2 side=vec2(-stepDir.y,stepDir.x);
-     vec2 p=impact.xy+t*(wind*(.79+seed)+side*sign(impact.w)*drive*(1.35+seed));
+     vec2 p=impact.xy+t*(wind*(.81+seed+1.53*t)+side*sign(impact.w)*drive*(1.19+seed));
      vec2 right=vec2(viewMatrix[0].x,viewMatrix[2].x);
      float size=mix(.24,.294,drive)*abs(impact.w)*(.73+seed*.46+1.94*a);
      p+=right*v.x*size+stepDir*(v.x*(seed-.5)*.62+v.y*.27);
-     fade=(1.-smoothstep(.0,1.,a))*mix(.89,.32,drive)*min(1.19,.37+.35*abs(impact.w));
+     fade=(1.-smoothstep(.09,1.,a))*mix(.89,.34,drive)*min(1.19,.37+.35*abs(impact.w));
+     fade*=mix(1.,smoothstep(0.,.09,a),drive);
      place(p,size*(v.y+.38+.49*a),.139,seed);
    }`,tint);
  // Solve the same terrain grid as ground() for the traveller's foot rig.
@@ -249,8 +257,9 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    const shift=crest(z)*T.MathUtils.smoothstep(z,48,96)*(1-T.MathUtils.smoothstep(z,216,270));
    const u=grid(x+shift),v=grid(z),i=Math.floor(u)+n*Math.floor(v);
    const dx=u%1,dz=v%1;
-   if(dx+dz<1)return heights[i]*(1-dx-dz)+heights[i+1]*dx+heights[i+n]*dz;
-   return heights[i+1]*(1-dz)+heights[i+n]*(1-dx)+heights[i+n+1]*(dx+dz-1)
+   const lift=bedforms.lift(x,z);
+   if(dx+dz<1)return lift+heights[i]*(1-dx-dz)+heights[i+1]*dx+heights[i+n]*dz;
+   return lift+heights[i+1]*(1-dz)+heights[i+n]*(1-dx)+heights[i+n+1]*(dx+dz-1)
  }
  let last=null,index=0,step=0;
  function mark(x,z,power,ux,uz,stamp){
@@ -289,13 +298,16 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    }
    if(ride&&above<.15&&d>.001&&d<=dt*32){
      const ux=dx/d,uz=dz/d;
+     const yaw=keel.value.x*uz-keel.value.y*ux;
+     const slip=Math.max(-1,Math.min(1,yaw*.44/dt));
      keel.value.set(ux,uz,1);
      const power=1.68+.70*Math.min(1,d/(dt*26));
      for(step+=d;step>=.31;){
        step-=.31;
        for(const side of [-1,1]){
-         const wide=side*.69;
-         mark(p.x-step*ux-wide*uz,p.z-step*uz+wide*ux,side*power,ux,uz,t)
+         const wide=side*.69-slip*.092;
+         const load=Math.max(1.64,power-side*slip*.59);
+         mark(p.x-step*ux-wide*uz,p.z-step*uz+wide*ux,side*load,ux,uz,t-dt*step/d)
        }
      }
    }else step=0;

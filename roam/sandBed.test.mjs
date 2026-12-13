@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {buildSync} from 'esbuild';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {sandBed} from './sandBed.js';
@@ -16,6 +17,36 @@ test('a district exit keeps its lane on both rotated roads and at the city',()=>
    const p=turnout(name,110);
    assert.ok(Math.abs(coords(name,p.x,p.z).x)<8,'return within the verges')
  }
+});
+
+test('the same terrain survives disposal without carrying footprints or a worm into another visit',async()=>{
+ // The sky module also imports photographs. The ground test needs only the sun vector.
+ const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['sand.js'],
+   bundle:true,write:false,format:'esm',loader:{'.jpg':'empty','.png':'empty','.webp':'empty'}});
+ const {desertFloor}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+ function visit(){
+   const scene=new T.Scene();
+   const floor=desertFloor(T,scene,new T.Texture(),{twilight:{value:0},lightAxis:{value:new T.Vector3()}});
+   const mesh=scene.children.find(o=>o.geometry?.attributes.lee);
+   return {floor,geometry:mesh.geometry}
+ }
+ const a=visit();
+ a.floor.bed.shade.z=1;a.floor.bed.set(0,3,8,2,4);
+ a.floor.soleA.value.set(1,2,3,4);
+ a.geometry.dispose();
+ const b=visit();
+ for(const name of ['position','normal','lee','uv']){
+   const x=a.geometry.attributes[name],y=b.geometry.attributes[name];
+   assert.notEqual(x,y);
+   assert.equal(x.array,y.array)
+ }
+ assert.notEqual(a.geometry.index,b.geometry.index);
+ assert.equal(a.geometry.index.array,b.geometry.index.array);
+ assert.notEqual(a.floor.soleA.value,b.floor.soleA.value);
+ assert.equal(b.floor.bed.lift(3,8),0);
+ assert.equal(a.floor.bed.lift(3,8),2);
+ assert.equal(a.floor.surfaceY(12,47),b.floor.surfaceY(12,47));
+ b.geometry.dispose()
 });
 
 test('pressure lifts and excavates the bed without a discontinuity at the edge',()=>{

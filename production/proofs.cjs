@@ -1,5 +1,6 @@
 // node proofs.cjs /path/to/captures
-// Each of previous-full, final-full and mobile comes from roam/journeys.cjs.
+// Use roam/journeys.cjs for previous-full, final-full, mobile and optionally
+// previous-mobile. Include before-intro and after-intro from roam/intro.cjs.
 const fs=require('node:fs'), path=require('node:path');
 const root=process.argv[2];
 if(!root) throw Error('Pass the folder containing previous-full, final-full and mobile.');
@@ -17,10 +18,16 @@ const captions={
  band:'The cantina band', house:'Keith’s house', garden:'The sunflower',
  flight:'The flight to Alba', alba:'Landing on Alba', paper:'The paper under the rock'
 };
+const oldPhone=fs.existsSync(path.join(root,'previous-mobile','shots.json'));
 const shots=JSON.parse(read(root,'previous-full','shots.json')).map(({name})=>{
  const file=name+'.jpg';
- return {title:captions[name]||name, before:jpeg('previous-full',file), now:jpeg('final-full',file), phone:jpeg('mobile',file)};
+ return {title:captions[name]||name, before:jpeg('previous-full',file), now:jpeg('final-full',file), phone:jpeg('mobile',file),oldPhone:oldPhone?jpeg('previous-mobile',file):undefined};
 });
+if(['before-intro','after-intro'].every(dir=>fs.existsSync(path.join(root,dir,'intro-phone.jpg')))){
+ const opening=(dir,format)=>jpeg(dir+'-intro','intro-'+format+'.jpg');
+ shots.unshift({title:'The first four choices',before:opening('before','desktop'),now:opening('after','desktop'),
+   oldPhone:opening('before','phone'),phone:opening('after','phone')})
+}
 const extras=path.join(root,'extras');
 if(fs.existsSync(extras)){
  for(const file of fs.readdirSync(extras).filter(f=>/\.jpg$/i.test(f)).sort()){
@@ -119,7 +126,7 @@ button:enabled:active:not(#photo),label:active{opacity:.62}
 const shots=${JSON.stringify(shots).replaceAll('<','\\u003c')};
 const el=id=>document.getElementById(id);
 const select=document.querySelector('select'), roll=el('roll'), photo=el('photo');
-let index=0, preference=matchMedia('(max-aspect-ratio: 3/4)').matches?'phone':'now';
+let index=0, phone=matchMedia('(max-aspect-ratio: 3/4)').matches, earlier=false;
 const number=n=>String(n+1).padStart(2,'0');
 shots.forEach(({title,now},i)=>{
  select.add(new Option(number(i)+'   '+title,i));
@@ -133,26 +140,39 @@ shots.forEach(({title,now},i)=>{
  button.onclick=()=>show(i);
  roll.append(button);
 });
-function show(i,view=preference){
+function show(i,view){
  index=(i+shots.length)%shots.length;
  const shot=shots[index];
- if(shot[view]) preference=view;
- const mode=shot[preference]?preference:'now';
- document.querySelector('main').classList.toggle('portrait',mode==='phone');
+ if(view==='phone'&&shot.phone){
+   phone=!phone;
+   if(!shot.oldPhone)earlier=false;
+ }
+ if(view==='before'&&shot.before){
+   earlier=true;
+   if(!shot.oldPhone)phone=false;
+ }
+ if(view==='now'){
+   earlier=false;
+   if(!shot.oldPhone)phone=false;
+ }
+ const portrait=phone&&!!shot.phone;
+ const before=earlier&&!!shot.before&&(!portrait||!!shot.oldPhone);
+ const mode=portrait?(before?'oldPhone':'phone'):(before?'before':'now');
+ document.querySelector('main').classList.toggle('portrait',portrait);
  el('title').textContent=shot.title;
  el('count').textContent=number(index)+' / '+shots.length;
  select.selectedIndex=index;
  for(const button of el('views').children){
    button.hidden=!shot[button.id];
-   button.setAttribute('aria-pressed',button.id===mode);
+   button.setAttribute('aria-pressed',button.id==='phone'?portrait:button.id===(before?'before':'now'));
  }
  photo.firstChild.src=shot[mode];
- photo.firstChild.alt=shot.title+', '+el(mode).textContent;
+ photo.firstChild.alt=shot.title+', '+(before?'before':'now')+', '+(portrait?'emulated phone':'desktop');
  photo.disabled=!shot.before;
- const compare=mode==='now'?'before':'now';
+ const compare=before?'now':'before';
  photo.setAttribute('aria-label',shot.before?'Show '+el(compare).textContent+' for '+shot.title:shot.title);
  photo.onclick=()=>show(index,compare);
- el('hint').textContent=shot.before?'Click the photo to compare. Use the arrow keys to move.':'Only the current view was captured.';
+ el('hint').textContent=shot.before?'Click the photo to compare. Use ← and → to move.':'Only the current view was captured.';
  const previous=roll.querySelector('[aria-current]');
  previous?.removeAttribute('aria-current');
  if(previous) previous.tabIndex=-1;

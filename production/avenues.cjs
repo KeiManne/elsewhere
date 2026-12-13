@@ -1,12 +1,14 @@
-// node production/avenues.cjs [game.html] [runs] [circuit]
-// The optional circuit run measures the same direct and return jumps.
+// node production/avenues.cjs [game.html] [runs] [circuit|house]
+// House measures the forwarding notice through the first frame of flight.
 // Time the real offline entry points, including the last pixel from the GPU.
 // WebGL call durations include driver waits. They aren't GPU execution times.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{createHash}=require('node:crypto'),assert=require('node:assert/strict');
 const game=path.resolve(process.argv[2]||path.join(__dirname,'../roam/index.html'));
-function driver(){
- localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz']));
+function driver(destination){
+ const flags=['dunes','jazz'];
+ if(destination==='house')flags.push('house','altima','valley-block','circuit-box','liner-blade');
+ localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
  let queue=[],clock=1000;
  window.requestAnimationFrame=fn=>queue.push(fn);
  window.tick=()=>{
@@ -68,8 +70,9 @@ function run({approach,destination}){
      return value
    }
  }
- function jump(area){
-   $('#map').click();const link=$('[data-go="'+area+'"]');sync();
+ function jump(area,launch=false){
+   if(launch)$('#interact').click();else $('#map').click();
+   const link=launch?$('.notice .action'):$('[data-go="'+area+'"]');sync();
    sample={links:0,program:0,textures:0,buffers:0};
    const start=now();link.click();const submitted=now();sync();const end=now();
    if(state()!==area||!sample.first||gl.getError()||gl.isContextLost())throw Error('Failed switch to '+area);
@@ -78,12 +81,18 @@ function run({approach,destination}){
    return {total:round(end-start),untilFirstResource:round(first-start),links,program:round(program),textures:round(textures),
      buffers:round(buffers),other:round(submitted-first-program-textures-buffers),readback:round(end-submitted)}
  }
+ if(destination==='house'){
+   const first=jump('house'),launch=jump('dunes',true);
+   if(!$('#stage').classList.contains('airborne'))throw Error('Missed launch');
+   return {first,launch}
+ }
  const first=jump(destination);jump('dunes');
  return {first,back:jump(destination)}
 }
 (async()=>{
+ const destination=process.argv[4]||'city';
+ assert(['city','circuit','house'].includes(destination),'Unknown destination');
  const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
- const destination=process.argv[4]==='circuit'?'circuit':'city';
  const data={destination,sha256:createHash('sha256').update(fs.readFileSync(game)).digest('hex'),version:b.version(),runs:[]};
  try{
    for(let i=0;i<(Number(process.argv[3])||3);i++){
@@ -92,7 +101,7 @@ function run({approach,destination}){
        const p=await b.newPage({offline:true,viewport:{width:1512,height:922},deviceScaleFactor:2,reducedMotion:mode==='motion'?'no-preference':'reduce'});
        const errors=[];
        p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text())});
-       await p.addInitScript(driver);await p.goto(pathToFileURL(game).href);await p.waitForTimeout(650);
+       await p.addInitScript(driver,destination);await p.goto(pathToFileURL(game).href);await p.waitForTimeout(650);
        row[mode]=await p.evaluate(run,{approach:mode!=='map',destination});
        assert.deepEqual(errors,[]);await p.close()
      }

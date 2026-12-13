@@ -3,7 +3,11 @@ import {spindrift} from './spindrift.js';
 import {sandBed,displacement} from './sandBed.js';
 import {surfaceSun} from './sky.js';
 const abs=Math.abs;
-export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
+// Only the pressure field, footprints and wind change between visits.
+// Keep the fixed grid on the CPU. Every scene owns its GPU buffers so
+// leaving a district can still dispose the entire scene normally.
+let grid;
+function makeGrid(T){
  const geom=new T.PlaneGeometry(1,1,370,370);
  geom.rotateX(-Math.PI/2);
  const pos=geom.attributes.position;
@@ -34,6 +38,17 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
  }
  geom.setAttribute('lee',new T.BufferAttribute(lee,1));
  geom.computeVertexNormals();
+ return geom
+}
+
+export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
+ grid??=makeGrid(T);
+ const geom=new T.BufferGeometry();
+ geom.setIndex(new T.BufferAttribute(grid.index.array,1));
+ for(const [name,a] of Object.entries(grid.attributes)){
+   geom.setAttribute(name,new T.BufferAttribute(a.array,a.itemSize))
+ }
+ const pos=geom.attributes.position;
  const bed=sandBed(T);
  const mat=new T.ShaderMaterial({
    lights:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.lights,{

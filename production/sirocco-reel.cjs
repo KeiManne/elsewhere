@@ -6,7 +6,7 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|lastcall|latepress|bluecorner|roundtrip|gardentag|desk)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|lastcall|latepress|bluecorner|roundtrip|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -22,13 +22,14 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const p=await browser.newPage({offline:true,viewport,deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
+   const morning=zone==='morning';
    const rooms=['lastcall','latepress','bluecorner','roundtrip','gardentag','desk'].includes(zone);
    const space=['mail','shelf','patrol','abort','porch'].includes(zone);
    await p.addInitScript(zone=>{
      const flags=['dunes','house','jazz'];
      if(['mail','porch','gardentag'].includes(zone))flags.push('altima','liner-blade','valley-block','circuit-box');
      if(zone==='mail')flags.push('coordinates');
-     localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
+     if(zone!=='morning')localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
      const link=AudioNode.prototype.connect;
      AudioNode.prototype.connect=function(dest,...other){
@@ -38,7 +39,10 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    },zone);
    await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(6000);
    const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
-   await hit('#start');await hit('#arrival button');
+   if(morning){
+     await hit('#sound');
+     await p.fill('#traveller','Gus');
+   }else{await hit('#start');await hit('#arrival button')}
    if(zone==='summon'||zone==='port'||zone==='orchard'){
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
@@ -65,7 +69,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:r.data})});
    const width=touch?780:1280,height=touch?1688:720;
    await c.send('Page.startScreencast',{format:'jpeg',quality:89,maxWidth:width,maxHeight:height,everyNthFrame:1});
-   const at=await p.evaluate(()=>{
+   const at=await p.evaluate(morning=>{
      if(document.querySelector('#sound').getAttribute('aria-pressed')!=='true')throw Error('Muted');
      const chunks=[],audio=new MediaRecorder(window.tapBus.stream,{mimeType:'audio/webm;codecs=opus'}),trace=[];
      const done=new Promise(r=>audio.onstop=r);
@@ -78,6 +82,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        if(row[5]==='circuit')row.push(v('#racehud .effect'),v('.place'),v('.velocity span'),v('.lap b'));
        if(['jazz','house','gym'].includes(row[5]))row.push(v('#subtitles span'),v('.renLine:not([hidden]) figcaption'),v('.round-clock:not([hidden]) b'),v('.monitor h1'));
        if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles span'));
+       if(morning)row.push(v('#post span'),v('#book[open] #booktop'),v('#departures:not([hidden]) h2'));
        trace.push(row);
        if(audio.state==='recording')requestAnimationFrame(frame)
      }
@@ -88,11 +93,11 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        return {data,trace}
      };
      audio.start();requestAnimationFrame(frame);return performance.timeOrigin+start
-   });
+   },morning);
    // Inject the same inputs that drive the unmodified page. No clock override.
-   const stick=await p.locator('#joystick').boundingBox();
    const press=async(code,time)=>{
      if(touch){
+       const stick=await p.locator('#joystick').boundingBox();
        const x=code==='a'?-33:code==='d'?33:0,y=code==='w'?-33:code==='s'?33:0;
        await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:stick.x+stick.width/2+x,y:stick.y+stick.height/2+y,id:43}]});
        await nap(time);
@@ -102,7 +107,13 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      }
    };
    await nap(410);
-   if(rooms){
+   if(morning){
+     try{await require('./morning-ride.cjs').play({p,c,hit,touch,press,nap})}
+     catch(e){
+       await p.screenshot({path:prefix+'-error.jpg'});
+       console.error((await p.locator('#stage').innerText()).slice(0,900),errors);throw e
+     }
+   }else if(rooms){
      await require('./room-ride.cjs')({zone,p,c,hit,touch,press,nap})
    }else if(space){
      await require('./flight-ride.cjs')({zone,p,c,hit,touch,press,nap})
@@ -146,6 +157,10 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    if(!clip.length)throw Error('Missing frames');
    fs.writeFileSync(dir+'/frames.txt',manifest.join('\n'));
+   if(morning){
+     await require('./morning-ride.cjs').resume({p,hit,touch,nap});
+     if(errors.length)throw Error(errors.join(', '));
+   }
    await p.close();
    console.log(mode,clip.length,trace.length,JSON.stringify([...new Set(trace.flatMap(a=>a.slice(1,space?8:undefined)).filter(Boolean))]).slice(0,500));
    execFileSync(ff,['-loglevel','error','-f','concat','-safe','0','-i',dir+'/frames.txt','-i',prefix+'.webm',

@@ -11,7 +11,7 @@ import {places as map} from './places.js';
 import {noiseMap,height} from '../src/sand.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export function house(T,scene,camera,api){
+export function* buildHouse(T,scene,camera,api){
  const {PI,sin,cos,min,max,hypot,abs,exp}=Math,V=(...a)=>new T.Vector3(...a);
  let seed=7185;
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -54,6 +54,7 @@ export function house(T,scene,camera,api){
  function light(x,y,z,power,tint=0xffad59,reach=5){
    const l=new T.PointLight(tint,power,reach,2);l.position.set(x,y,z);scene.add(l);return l
  }
+ yield;
  const {sky,wind}=firmament(T,scene,noiseMap(T,rng));
  sky.material.uniforms.skyOrigin.value.set(map.house.pos[0],0,map.house.pos[1]);
  scene.fog=new T.FogExp2(0xe8aa79,.016);
@@ -129,6 +130,7 @@ export function house(T,scene,camera,api){
    light(x,start+h,z,5*size)
  }
  lamp(-3.5,-2.55,0,1.8,1.25);solid(-3.5,-2.55,.42,.42);
+ yield;
  const rug=texture(512,512,(g,w,h)=>{
    g.fillStyle='#b33f29';g.fillRect(0,0,w,h);
    g.strokeStyle='#efbc89';
@@ -193,6 +195,7 @@ export function house(T,scene,camera,api){
  board(wood,4.66,.854,-1.25,1.37,.127,3.48);solid(4.66,-1.25,1.37,3.48);
  for(let x of [4.13,5.2])for(let z of [-2.86,.32])rod(ink,x,.42,z,.049,.85,.049);
  lamp(4.87,-2.72,.93,.727,.79);
+ yield;
  const pc=terminal(T,scene,api,4.66,.918,-2.09);
  use(4.38,-2.09,()=>'Use Keith’s computer',()=>api.browse('resume'),2.28);
  for(let k=0;k<3;k++)box(k%2?ink:green,4.76,.98+k*.103,-.115,.53,.1,.774,0,k*.08);
@@ -260,6 +263,7 @@ export function house(T,scene,camera,api){
    solid(x,z,.7*scale,.7*scale)
  }
  foliage(-4.35,-3.86,1.48);foliage(4.58,3.26,1.42);foliage(1.26,-3.79,.82,true);
+ yield;
  const plant=garden(T,scene,api,texture,image);
  use(1.26,-3.79,plant.label,plant.use,1.98);
  solid(2.036,-3.467,.276,.29);
@@ -387,6 +391,7 @@ export function house(T,scene,camera,api){
  }
  let print=0;
  function equip(id){if(id==='computer'){api.browse('resume');return}(id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
+ yield;
  const freeLight=roomLight(T,scene,'house',dusk);
  return {dispose:freeLight,refresh:pc.refresh,get entering(){return door.moving},update,action,chart,items,equip}
 }

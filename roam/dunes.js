@@ -15,11 +15,15 @@ import {sietches} from './sietch.js';
 import {places,main} from './places.js';
 const {sin,cos,min,max,PI,exp,abs,hypot}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
-export function dunes(T,scene,camera,api,saved){
+export function* buildDunes(T,scene,camera,api,saved){
  const area=create(T,scene,camera),{ground:h,surfaceY,block,blocked:outside}=area;
+ yield;
  const villages=sietches(T,scene,api,area);
+ yield;
  const [sx,sz]=places.liner.pos,port=sunport(T,scene,h,api,sx,sz);
+ yield;
  const patrols=sunPatrol(T,scene,area.surfaceY,api,sx,sz);
+ yield;
  const transit=transfer(T,scene,camera,api,port,area,sx,sz);
  function board(info){
    transit.board(info);
@@ -29,13 +33,14 @@ export function dunes(T,scene,camera,api,saved){
  const blocked=area.blocked=(x,z)=>outside(x,z)||villages.blocked(x,z)||port.blocked(x,z)||patrols.blocked(x,z);
  if(api.has('sunflower'))area.bloom(api.cover||api.reduced);
  const V=(...a)=>new T.Vector3(...a);
+ yield;
  const skiff=makeSkiff(T,scene,keithHead),pilot=makeTraveller(T,area.surfaceY);
  function sing(){
    api.audio(true);api.beep(55,1.84);api.beep(109.4,2.24);api.beep(166,.91)
  }
+ yield;
  const worm=wildlife(T,scene,api,h,area.block,area.bed);
  const start=api.cover||api.camp.ridge?133:2;
- delete api.camp.ridge;
  const cam=V(),player=V(0,h(0,start),start);
  scene.add(pilot.root);
  const cube=new T.BoxGeometry(),parts=[],lit=[],d=new T.Object3D(),color=new T.Color();
@@ -113,6 +118,7 @@ export function dunes(T,scene,camera,api,saved){
  const stake=new T.Group();
  box(0,.93,0,.074,2.28,.076,ink);light(0,2.1,0,.29,.39,.29,0x82ffcc);
  batch(parts,stake);batch(lit,stake);stake.visible=false;scene.add(stake);
+ yield;
  const orbital=flight(T,scene,camera,api,area,skiff,player,()=>{
     transit.orbit(0,stationSite,false);
     trim=lean=heave=sink=pace=alt=rise=v=turn=dx=dz=look=tilt=roll=watch=0;heading=0;pitch=-.109;player.y=h(player.x,player.z);
@@ -433,8 +439,8 @@ export function dunes(T,scene,camera,api,saved){
    else api.discardNext()
  }
  const alert=document.createElement('div');alert.id='boundary';alert.hidden=true;
- alert.setAttribute('role','status');api.root.appendChild(alert);
- const film=document.createElement('div');film.id='loss';film.hidden=true;api.root.appendChild(film);
+ alert.setAttribute('role','status');
+ const film=document.createElement('div');film.id='loss';film.hidden=true;
  film.innerHTML='<div><strong>Wiped out</strong><span></span></div>';film.setAttribute('role','status');
  const world=api.root.querySelector('#world'),fade=api.root.querySelector('#transition');
  let squadron=null,danger=0,caught='',customs=null,loss=0,clock=0;
@@ -568,5 +574,13 @@ export function dunes(T,scene,camera,api,saved){
      else if(!villages.use()&&canCall()){calling=true;v=ride?4.9:3.6}
    }
  }
- return {park:orbital.park,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();api.root.classList.remove('caught')},get caught(){return !!caught},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ // The previous area owns the controls until the fade ends. A parked
+ // flight keeps these same elements across the walk on Alba.
+ function mount(){
+   delete api.camp.ridge;
+   api.root.append(transit.skip,alert,film);
+   const footer=api.root.querySelector('#footer');
+   footer.insertBefore(orbital.button,footer.querySelector('#switch'))
+ }
+ return {mount,park:orbital.park,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();api.root.classList.remove('caught')},get caught(){return !!caught},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

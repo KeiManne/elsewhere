@@ -1,13 +1,15 @@
 // node production/arrivals.cjs [game.html] [fresh runs] [visits per world]
 // Use a single visit for timing. Repeat visits count live WebGL objects instead.
 // EW_FALLBACK=1 hides floating point targets, then loses and restores WebGL.
-// Real input, frame clock, audio and saves. No game hooks or network.
+// EW_MAIL=1 starts with four stamps, then measures the house and lift-off.
+// Real input, frame clock and audio. No game hooks or network.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{createHash}=require('node:crypto'),assert=require('node:assert/strict');
 const game=path.resolve(process.argv[2]||path.join(__dirname,'../roam/index.html'));
-const fallback=process.env.EW_FALLBACK==='1';
+const mail=process.env.EW_MAIL==='1',fallback=process.env.EW_FALLBACK==='1';
 const runs=+(process.argv[3]||1),visits=+(process.argv[4]||1);
-if(fallback)assert.equal(visits,1);
+if(mail)assert(!fallback);
+if(fallback||mail)assert.equal(visits,1);
 assert(Number.isInteger(runs)&&runs>0&&Number.isInteger(visits)&&visits>0);
 
 function countResources(){
@@ -29,10 +31,10 @@ function countResources(){
 function measure(){
  const stage=document.querySelector('#stage'),gl=document.querySelector('#world canvas').getContext('webgl2');
  document.addEventListener('click',event=>{
-   const button=event.target.closest('[data-depart]');
+   const button=event.target.closest('[data-depart],[data-job=house],.notice .action');
    if(!button)return;
    window.sample=null;
-   const id=button.dataset.depart,start=performance.now();
+   const id=button.dataset.depart||button.dataset.job||'dunes',start=performance.now();
    let last=start,peak=0,first=0,post=0,frames=0;
    function frame(){
      const now=performance.now(),gap=now-last;last=now;
@@ -96,14 +98,20 @@ async function visit(browser,touch){
      const proto=WebGL2RenderingContext.prototype,get=proto.getExtension;
      proto.getExtension=function(name){return name==='EXT_color_buffer_float'?null:get.call(this,name)}
    });
+   if(mail)await p.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',
+     JSON.stringify(['dunes','jazz','altima','valley-block','circuit-box','liner-blade'])));
    await p.goto(pathToFileURL(game).href);
    if(fallback)await p.fill('#traveller','Aster');
    await press('#start');
    const renderer=await p.evaluate(measure);
-   for(let i=0;i<visits;i++)for(const id of ['city','valley','circuit','liner']){
-     if(samples.length){await press('#post');await press('#destinations-link')}
+   if(mail&&await p.isVisible('#arrival button'))await press('#arrival button');
+   const route=mail?['house','dunes']:['city','valley','circuit','liner'];
+   for(let i=0;i<visits;i++)for(const id of route){
+     if(mail)await press(id==='house'?'#post':'#interact');
+     else if(samples.length){await press('#post');await press('#destinations-link')}
      await p.waitForTimeout(visits>1?180:650);
-     await press('[data-depart='+id+']');
+     const destination=mail?(id==='house'?'[data-job=house]':'.notice .action'):'[data-depart='+id+']';
+     await press(destination);
      await p.waitForFunction(id=>window.sample?.id===id,id);
      const {error,...sample}=await p.evaluate(()=>window.sample);
      assert.equal(error,0,id+' WebGL error '+error);
@@ -112,6 +120,10 @@ async function visit(browser,touch){
      assert.equal(await p.locator('#stage').getAttribute('data-place'),id);
      assert.equal(await p.locator('.linerCrew').count(),id==='liner'?1:0);
      assert.equal(await p.getAttribute('#sound','aria-pressed'),'true');
+     if(id==='dunes'){
+       assert(await p.isVisible('#stage.airborne'));
+       for(const sel of ['#launch','#skip-trip','#boundary','#loss','.flight'])assert.equal(await p.locator(sel).count(),1,sel)
+     }
      if(fallback&&id==='city'){
        await press('#switch');
        await p.locator('#post[aria-label*="1 of 4"]').waitFor()
@@ -129,7 +141,7 @@ async function visit(browser,touch){
 }
 (async()=>{
  const b=await chromium.launch(process.platform==='darwin'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:{args:['--enable-unsafe-swiftshader']});
- const results={fallback,sha256:createHash('sha256').update(fs.readFileSync(game)).digest('hex'),chromium:b.version(),runs:[]};
+ const results={mail,fallback,sha256:createHash('sha256').update(fs.readFileSync(game)).digest('hex'),chromium:b.version(),runs:[]};
  try{
    for(let i=0;i<runs;i++)for(const touch of [false,true])results.runs.push(await visit(b,touch));
    console.log(JSON.stringify(results,(k,v)=>typeof v==='number'?Math.round(v*10)/10:v,2))

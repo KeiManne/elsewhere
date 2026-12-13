@@ -12,13 +12,13 @@ import * as T from 'three';
 import {journal} from './field.js';
 import {controls} from './input.js';
 import {places,firstPerson} from './places.js';
-import {dunes} from './dunes.js';
+import {buildDunes} from './dunes.js';
 import {gym} from './gym.js';
 import {buildCity} from './city.js';
 import {buildMoon} from './moon.js';
 import {post} from './post.js';
 import {tribute} from './tribute.js';
-import {house} from './house.js';
+import {buildHouse} from './house.js';
 import {jazz} from './jazz.js';
 import {buildCircuit} from './circuit.js';
 import {buildValley} from './valley.js';
@@ -30,7 +30,10 @@ import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
 const $=s=>document.querySelector(s),root=$('#stage'),world=$('#world'),book=$('#book'),inside=$('#inside');
 const icons=ICONS,photos=PHOTOS;
-const areas={dunes,house,gym,jazz},builders={city:buildCity,liner:buildLiner,circuit:buildCircuit,valley:buildValley,moon:buildMoon};
+const areas={gym,jazz},builders={
+ dunes:buildDunes,city:buildCity,liner:buildLiner,circuit:buildCircuit,
+ valley:buildValley,house:buildHouse,moon:buildMoon
+};
 // Reduced motion and immediate crossings use the very same constructors.
 function buildNow(dest,...args){
  if(!builders[dest])return areas[dest](...args);
@@ -334,6 +337,7 @@ function start(){
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
      level=buildNow(id,T,scene,camera,api,restore?paths[id]:undefined);fit()
    }
+   if(!takeoff)level.mount?.();
    lightScene(id,scene,level);
    if(!cover){
     remember(id);

@@ -36,11 +36,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const wings=glider(T,skiff);
  const tailDust=skiff.root.getObjectByProperty('isPoints',true);
  const stream=particles(T,scene);
- const footer=api.root.querySelector('#footer'),where=api.root.querySelector('#where');
+ const where=api.root.querySelector('#where');
  const launch=document.createElement('button'),hud=document.createElement('div');
  launch.id='launch';launch.title=api.mobile()?'Take off or return to Sirocco':'Take off or return to Sirocco (T)';
  launch.innerHTML=api.icons.rocket+'<span>Fly to the moons</span><kbd>T</kbd>';
- footer.insertBefore(launch,footer.querySelector('#switch'));
  hud.className='flight';hud.hidden=true;api.hud.appendChild(hud);
  hud.innerHTML='<div class="readings"><small></small><strong></strong><output></output></div><div class="aim"></div><button class="reverse">Look back <kbd>V</kbd></button>';
  const title=hud.querySelector('strong'),status=hud.querySelector('small'),readout=hud.querySelector('output'),aim=hud.querySelector('.aim');

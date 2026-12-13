@@ -14,7 +14,6 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
  const centre=new T.Vector3(0,910,0),flying=new T.Vector3();
  const skip=document.createElement('button');
  skip.id='skip-trip';skip.textContent='Skip flight  →';skip.hidden=true;
- api.root.appendChild(skip);
  let age=0,go=false,cut=false,done=false,info;
  function dock(){
    if(done)return;
@@ -68,5 +67,5 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
    shuttle.scale.setScalar(.605);
    area.sun.target.position.copy(shuttle.position);area.sun.position.copy(shuttle.position).addScaledVector(sky.lightAxis.value,48)
  }
- return {board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();api.root.classList.remove('taking-off')}}
+ return {skip,board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();api.root.classList.remove('taking-off')}}
 }

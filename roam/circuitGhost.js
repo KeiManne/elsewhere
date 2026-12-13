@@ -50,7 +50,7 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
        const elapsed=sample[0];
        times.push(elapsed);
        if(!best||elapsed<best.rows[n][0]){
-         best={rows,driver:me.i,bike:me.bike};
+         best={rows,driver:me.i,bike:me.bike,lap:lap+1};
          try{storage.setItem(key,JSON.stringify(best))}catch{}
          newLap=true
        }
@@ -105,6 +105,6 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
    return v.v
  }
  return {cross,show,reset,times,sample,get runUp(){return runUp},
-   get driver(){return best?.driver},get bike(){return best?.bike},get enabled(){return enabled},toggle(){enabled=!enabled},
+   get finalLap(){return best?.lap===2},get driver(){return best?.driver},get bike(){return best?.bike},get enabled(){return enabled},toggle(){enabled=!enabled},
    get delta(){return enabled?delta:null},get fastest(){return best?.rows[n][0]},get newLap(){return newLap}}
 }

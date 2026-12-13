@@ -58,6 +58,24 @@ async function drive(browser,touch){
  const speed=async()=>Number(await label('#racehud .velocity span'));
  const effect=()=>label('#racehud .effect');
  const power=new Set();
+ const slide=async on=>{
+   const b=await page.locator(on?'[data-control=jump]':'[data-control=drive]').boundingBox();
+   await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:b.x+b.width/2,y:b.y+b.height/2}]});
+   assert.equal(await page.locator('#thumbs[data-slide]').count(),Number(on))
+ };
+ async function rotate(id){
+   if(!touch)return;
+   for(const [width,height] of [[844,390],[320,568],[390,844]]){
+     await page.setViewportSize({width,height});await tick(2);
+     await page.waitForTimeout(65);await photo(id+'-'+width);
+     const hidden=await page.evaluate(()=>[...document.querySelectorAll('#garage button,.summary button,.backgrid,#interact,[data-control=drive]')].filter(button=>{
+       const b=button.getBoundingClientRect();
+       if(!b.width||!b.height||!button.checkVisibility())return false;
+       return !button.contains(document.elementFromPoint(b.x+b.width*.5,b.y+b.height*.5))
+     }).map(v=>v.textContent));
+     assert.deepEqual(hidden,[],id+' '+width)
+   }
+ }
  async function race(ride){
    await press('#garage .ride button:'+(ride==='kart'?'first':'last')+'-child');await tick(3);
    await photo(ride+'-grid');
@@ -68,15 +86,17 @@ async function drive(browser,touch){
    assert.ok((await save()).stamps.includes('circuit-box'),'stamp before finish');
    assert.equal(await label('#interact span'),'Boost');power.add('Boost');await tap('e');
    await tick(9);assert.equal(await label('#interact span'),'');
-   await hold('Space');await tick(10);await hold('d');await tick(14);await hold('d',false);await tick(27);
+   if(touch)await slide(true);else await hold('Space');
+   await tick(10);await hold('d');await tick(14);await hold('d',false);await tick(27);
    await photo(ride+'-drift');assert.match(await effect(),/Release|Super|Hoop/);
-   await hold('Space',false);await tick(13);await photo(ride+'-grip');
+   if(touch)await slide(false);else await hold('Space',false);
+   await tick(13);await photo(ride+'-grip');
    await hold('a');await tick(53);await photo(ride+'-rail');await hold('a',false);
    await hold('w',false);
    if(touch){await press('#map');await press('#rescue')}else await page.keyboard.press('r');
    await tick(touch?6:5);assert.match(await label('#toast'),/racing line/);
    await hold('w');await tick(29);await photo(ride+'-rescue');
-   let shoot=0,lap=1;
+   let shoot=0,lap=1,jumps=0;
    for(let i=0;i<70;i++){
      const state=await page.evaluate(()=>{
        for(let n=0;n<185;n++){
@@ -93,14 +113,26 @@ async function drive(browser,touch){
        assert.equal(await page.locator('#racehud .gap').isVisible(),true)
      }
      if(state.ramp){
-       await tick(103);await tap('Space');await tick(11);await photo(ride+'-air'+lap);
-       await tick(45);await photo(ride+'-land'+lap)
+       jumps++;await tick(17);await photo(ride+'-ramp'+lap);
+       await page.evaluate(()=>{
+         for(let n=0;n<126;n++){
+           tick(1,1000/60);
+           if($('.effect').textContent.startsWith('Tap '))return
+         }
+         throw Error('No jump prompt')
+       });
+       await tap('Space');await tick(15);await photo(ride+'-air'+lap);
+       assert.equal(await effect(),'Air spin');
+       await tick(25);await photo(ride+'-apex'+lap);
+       await tick(32);await photo(ride+'-land'+lap);assert.match(await label('#toast'),/Clean landing/)
      }else if(state.prompt){
        power.add(state.prompt);await tap('e');await tick(5)
      }else if(++shoot<=4)await photo(ride+'-sector'+shoot)
    }
    assert.equal(await label('#interact span'),'Race again');
    await hold('w',false);await tick(133);await photo(ride+'-result');
+   assert.equal(jumps,2);
+   if(ride==='bike')await rotate('results');
    const result=await save(),rows=result.ghost.rows;
    assert.equal(rows.length,513);assert(rows.every((r,i)=>i===0?r[0]===0:r[0]>rows[i-1][0]));
    assert.equal(result.stamps.filter(k=>k==='podium').length,1);assert(result.total>0);
@@ -120,6 +152,7 @@ async function drive(browser,touch){
  const second=await race('bike');
  assert.equal(second.driver,13);assert(second.total<=first.total);
  await press('.summary .watch');await tick(146);await photo('watch');
+ await rotate('playback');
  const clock=()=>label('#racehud .chron span');
  assert.equal(await label('#interact span'),'Pause');await press('#interact');await tick(5);
  const paused=await clock();await tick(60);assert.equal(await clock(),paused);
@@ -135,9 +168,10 @@ async function drive(browser,touch){
  assert.deepEqual((await save()).ghost,second.ghost);
  assert.equal(await page.locator('#garage .ride button:last-child').getAttribute('aria-pressed'),'true');
  assert.match(await label('#garage .watch'),new RegExp(endTime));
- await photo('return');await press('#garage .watch');await tick(97);
+ await rotate('lineup');await photo('return');await press('#garage .watch');await tick(97);
  await press('.backgrid');await tick(4);
  assert.deepEqual(await save(),second);
+ assert.equal(power.size,6);
  await page.close();
  return {items:[...power].sort(),best:second.total}
 }

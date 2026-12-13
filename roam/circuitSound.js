@@ -1,32 +1,85 @@
-// The motor and music belong to the shared mixer. Limit this layer to sounds
-// that vary continuously with the course, the throttle and tyre contact.
+// Build one loop for the grandstand. Stagger the vowels and the two
+// sides of each handclap so a pass never sounds like a single whistle.
+function grandstand(ctx){
+ const rate=16000,n=rate*4,buffer=ctx.createBuffer(2,n,rate);
+ let seed=410;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ for(let c=0;c<2;c++){
+   const a=buffer.getChannelData(c);
+   for(let j=0;j<42;j++){
+     const start=Math.floor(n*random()),len=Math.floor(rate*(.28+.81*random()));
+     const hz=162+random()*292,level=(.012+.023*random())*(c?.65:1);
+     let phase=0;
+     for(let i=0;i<len;i++){
+       const u=i/len,env=4*u*(1-u);
+       phase+=6.283185*hz/rate*(1+.34*env-.19*u+.052*random());
+       const wave=Math.sin(phase);
+       a[(start+i)%n]+=level*env*(wave+.47*Math.sin(phase*2)+.29*Math.sin(phase*3))
+     }
+   }
+   for(let j=0;j<273;j++){
+     const start=Math.floor(n*random()),level=.03+.17*random();
+     let old=0;
+     for(let i=0;i<720;i++){
+       const sample=random()*2-1;
+       a[(start+i)%n]+=level*(sample-.52*old)*Math.exp(-i/108);
+       old=sample
+     }
+   }
+ }
+ return buffer
+}
+
+// The shared mixer owns music and engine idle. This layer follows the
+// nearest rival, the tyres and the surfaces along the course.
 export function circuitSound(api){
- let mix;
+ let mix,stands;
  function start(output){
    const ctx=output.context,bus=ctx.createGain(),now=ctx.currentTime;
    bus.gain.value=0;bus.connect(output);
-   const source=ctx.createBufferSource(),motor=ctx.createOscillator();
+   const source=ctx.createBufferSource(),fans=ctx.createBufferSource(),applause=ctx.createGain();
    const bed=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
    const data=bed.getChannelData(0);
    for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1;
    source.buffer=bed;source.loop=true;
-   function voice(q,pan=0){
-     const gain=ctx.createGain(),pitch=q?ctx.createBiquadFilter():motor;
+   fans.buffer=stands??=grandstand(ctx);fans.loop=true;
+   applause.gain.value=0;fans.connect(applause);applause.connect(bus);
+   const live=[source,fans];
+   function voice(q,pan){
+     const gain=ctx.createGain(),pitch=q?ctx.createBiquadFilter():ctx.createOscillator();
      if(q){pitch.type='bandpass';pitch.Q.value=q;source.connect(pitch)}
+     else {pitch.type='triangle';live.push(pitch)}
      pitch.connect(gain);gain.gain.value=0;
-     if(pan&&ctx.createStereoPanner){
-       const p=ctx.createStereoPanner();p.pan.value=pan;gain.connect(p);p.connect(bus)
+     let stereo;
+     if(pan!==undefined&&ctx.createStereoPanner){
+       stereo=ctx.createStereoPanner();stereo.pan.value=pan;gain.connect(stereo);stereo.connect(bus)
      }else gain.connect(bus);
-     return (at,hz,level)=>{
+     return (at,hz,level,side)=>{
        pitch.frequency.setTargetAtTime(hz,at,.055);
-       gain.gain.setTargetAtTime(level,at,.043)
+       gain.gain.setTargetAtTime(level,at,.043);
+       if(stereo&&side!==undefined)stereo.pan.setTargetAtTime(side,at,.061)
      }
    }
    const wind=voice(.69),tyres=voice(5.3),crowd=voice(1.5,-.61),echo=voice(0);
-   motor.type='triangle';motor.start(now);source.start(now);
+   const spray=voice(.81),motor=voice(0),pack=voice(0,0);
+   for(const n of live)n.start(now);
    let next=now;
    return {
-     drive(v,skid,tunnel,stand,air,rev,boost){
+     horn(){
+       const at=ctx.currentTime,out=ctx.createGain();
+       out.gain.value=0;out.connect(bus);
+       for(const [delay,length] of [[0,.37],[.52,.62]]){
+         const t=at+delay;
+         out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(.022,t+.041);
+         out.gain.exponentialRampToValueAtTime(.0001,t+length)
+       }
+       for(const hz of [119,179.3,241]){
+         const o=ctx.createOscillator();o.type='triangle';
+         o.frequency.setValueAtTime(hz*.967,at);o.frequency.linearRampToValueAtTime(hz,at+.077);
+         o.connect(out);o.start(at);o.stop(at+1.15)
+       }
+     },
+     drive({v,skid,tunnel,stand,air,rev,boost,wet,bike,me,field}){
        const at=ctx.currentTime;
        if(at<next)return;
        next=at+.024;
@@ -34,24 +87,39 @@ export function circuitSound(api){
        bus.gain.cancelScheduledValues(at);
        bus.gain.setTargetAtTime(1,at,.021);
        bus.gain.setTargetAtTime(0,at+.11,.052);
-       wind(at,325+v*14,.111*(v/49)**2+.057*air+.042*boost);
-       tyres(at,826+7*v+82*skid,.27*skid);
-       crowd(at,506+103*stand,.225*stand);
-       echo(at,141+6.09*v+rev*99,.018*tunnel+.011*rev)
+       wind(at,325+v*14,.088*(v/49)**2+.041*air+.042*boost);
+       tyres(at,826+7*v+82*skid,.24*skid);
+       spray(at,2190+12*v,.083*wet*Math.min(1,v/40)*(1-air));
+       crowd(at,506+103*stand,.15*stand);
+       applause.gain.setTargetAtTime(.54*stand,at,.081);
+       const rpm=bike?133+5.47*v:81+2.34*v;
+       motor(at,rpm+rev*72+boost*35,.008+.014*v/49+.011*rev+.007*air);
+       echo(at,rpm*2.03+rev*99,.018*tunnel+.011*rev);
+       let rival=null,near=16;
+       if(field)for(const r of field){
+         if(r===me)continue;
+         const dist=Math.hypot(me.s-r.s,me.x-r.x);
+         if(dist<near){near=dist;rival=r}
+       }
+       if(rival){
+         const shift=Math.max(-34,Math.min(34,(rival.speed-v)*Math.sign(me.s-rival.s)));
+         pack(at,(rival.bike?121:76)+3.15*rival.speed+shift,.036*(1-near/16),
+           Math.max(-1,Math.min(1,(rival.x-me.x)*.28)))
+       }else pack(at,120,0)
      },
      stop(){
        const at=ctx.currentTime;
        bus.gain.cancelScheduledValues(at);
        bus.gain.setTargetAtTime(0,at,.012);
        source.onended=()=>bus.disconnect();
-       motor.stop(at+.09);source.stop(at+.09)
+       for(const n of live)n.stop(at+.09)
      }
    }
  }
  function stop(){mix?.stop();mix=null}
- function drive(v,skid,tunnel,stand,air,rev,boost){
+ function drive(state){
    if(!api.audible||!api.output){stop();return}
-   mix??=start(api.output);mix.drive(v,skid,tunnel,stand,air,rev,boost)
+   mix??=start(api.output);mix.drive(state)
  }
- return {drive,stop}
+ return {drive,stop,horn(){mix?.horn()}}
 }

@@ -1,11 +1,12 @@
 import {decal} from './placements.js';
 import {separateField,railContact} from './kartContact.js';
-import {circuitLight,markerLight} from './circuitLight.js';
+import {circuitLight,markerLight,brine,saltSpray} from './circuitLight.js';
 import {circuitSound} from './circuitSound.js';
+import {ferry} from './circuitFerry.js';
 import {harbour} from './harbour.js';
 import {kart,riders} from './kart.js';
 import {racingLine} from './circuitLine.js';
-import {jumpStep,rampRise,compression,passingLane} from './kartMotion.js';
+import {jumpStep,rampRise,highLine,compression,passingLane} from './kartMotion.js';
 import {lapBook} from './circuitGhost.js';
 // Race coordinates are distance around a closed spline and metres across the road.
 // Keep racing physics separate from the chase camera, even on steep banked turns.
@@ -83,9 +84,12 @@ export function circuit(T,scene,camera,api){
    terrain.box(c,v.x,v.y,v.z,w,h,d,rot,glow)
  }
  const pitExit=length*.026;
- const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit};
- const {animate,tunnelStart,tunnelEnd}=harbour(setup);
- const ramp=length*.58;
+ // Leave enough clearance for the faster jump and the camera behind it.
+ const cape=.646;
+ const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape};
+ const {animate,tunnelStart,tunnelEnd,sunlight,noise}=harbour(setup);
+ const spray=saltSpray(T,scene,sunlight);
+ const ramp=length*.58,packet=ferry(setup,ramp);
  const n=544,step=length/n;
  const positions=[],colours=[],uv=[],paint=new T.Color();
  let metres=0;
@@ -101,7 +105,7 @@ export function circuit(T,scene,camera,api){
    const s=i*step,a=road(s),b=road(s+step);
    metres=s;
    // Subdivide the cambered surface so its paint stays on top in banked turns.
-   for(let lane=-7;lane<7;lane++)strip(a,b,lane,lane+1,0,0,0x5c606d);
+   for(let lane=-7;lane<7;lane++)strip(a,b,lane,lane+1,0,0,0x696872);
    // Outer-rail arrow boards mark the tightening radius, facing the driver.
    if(abs(a.bend)>.018&&i%5===0&&s>28&&s<length-31){
      const side=-Math.sign(a.bend),marker=road(s,side*7.54,1.72);
@@ -186,14 +190,14 @@ export function circuit(T,scene,camera,api){
  grain.anisotropy=8;
  asphalt.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const tarmac=new T.Mesh(asphalt,new T.MeshStandardMaterial({map:grain,roughness:.79,metalness:.03,bumpMap:grain,bumpScale:.007,vertexColors:true,side:T.DoubleSide}));
- const roadLight=circuitLight(T,tarmac.material,tunnelStart,tunnelEnd);
+ const roadLight=circuitLight(T,tarmac.material,tunnelStart,tunnelEnd,length,sunlight,noise);
  tarmac.receiveShadow=true;scene.add(tarmac);
  const banner=decal(T,scene,'finish',8.76,1.12,0,0,0);
  if(banner){
    const {v,rot}=road(-.415,0,7.41);
    banner.position.copy(v);banner.quaternion.copy(rot)
  }
- const gates=[0,.35,.61,.803];
+ const gates=[0,.35,cape,.803];
  for(const k of gates){
    const s=k*length;
    for(const side of [-1,1]){
@@ -240,7 +244,7 @@ export function circuit(T,scene,camera,api){
    for(let i=-1;i<=1;i++)for(const d of [-1,1])prop(s+i*1.94,x+d*.87,.09,2,.06,.6,0xffde65,true,d*-.49);
  }
  for(let k=0;k<17;k++){
-   const s=ramp-6.4+k*.4,h=.08+k*.047;
+   const s=ramp-6.4+k*.4,h=rampRise(-6.4+k*.4);
    prop(s,0,h*.5,13.77,h,.49,0x056c8c);
    if(k%5===2)for(const side of [-1,1])for(let j=-2;j<=2;j++)prop(s,2.63*j+side*.58,h+.091,1.33,.051,.51,0x9dfdf4,true,-.395*side);
  }
@@ -353,8 +357,7 @@ export function circuit(T,scene,camera,api){
  });
  // Front and rear wheels sit on the painted road. Ease onto the raised
  // arrow plates instead of hiding the bottom of the wheel inside them.
- const sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow);
- const sunlight=sun.position.clone().sub(sun.target.position).normalize();
+
  function surface(s,x){
    const d=wrap(s);
    if(d<.8||d>length-1)return .043;
@@ -558,6 +561,7 @@ export function circuit(T,scene,camera,api){
      const r=garage(i,cycle);r.root.visible=true;
      r.s=-21+k*3.66;r.x=[0,-4,3.8,-1.9,2.1,-4][k];
      r.slow=r.burst=r.bubble=r.speed=r.hit=r.vx=r.delay=r.tool=r.lift=r.twist=r.load=r.glance=r.lastSpeed=0;
+     r.express=false;
      r.box=r.slip=r.air=r.vy=r.spring=r.springV=r.passTime=r.carve=0;
      r.width=cycle?.668:1.29;r.half=cycle?1.69:1.58;r.limit=cycle?6.12:6.055;
      fleet.push(r)
@@ -590,7 +594,7 @@ export function circuit(T,scene,camera,api){
    trick=spin=pursuit=countdown=0;beeTarget=null;rank=6;item=-1;hud.hidden=true;selector.hidden=false;
    launch=false;draft=landing=cheer=burst=finishTime=camLane=bank=lean=kick=bump=airTap=0;
    rail=railSide=railStrength=passSound=0;
-   tyreMarks.count=markIndex=emit=trailHead=0;inking=false;
+   spray.reset();tyreMarks.count=markIndex=emit=trailHead=0;inking=false;
    for(const p of puffs)p.age=1;
    for(const sweet of sweets)sweet.life=0;
    for(const p of prizes)p.lap=-1;
@@ -610,7 +614,8 @@ export function circuit(T,scene,camera,api){
  function playback(dt){
    const end=laps.fastest/1000;
    if(!watching.paused){
-     clock=min(end,clock+dt);
+     const previous=clock;clock=min(end,clock+dt);
+     if(laps.finalLap&&laps.sample(previous*1000).s<ramp-111&&laps.sample(clock*1000).s>=ramp-111)sound.horn();
      if(clock>=end){watching.paused=true;api.prompt('Play again')}
    }
    const v=laps.sample(clock*1000);
@@ -622,7 +627,7 @@ export function circuit(T,scene,camera,api){
    if(!started)return;
    me.x=course.line(me.s);steer=horizontal=penalty=drift=spin=pursuit=0;held=false;
    camLane=me.x;lean=sliding=me.air=me.lift=me.vy=me.spring=me.springV=trick=hop=airTap=0;
-   me.vx=0;inking=false;
+   me.vx=0;me.express=false;inking=false;
    me.hit=me.twist=me.glance=rail=railStrength=bump=landing=0;
    api.note('Back on the racing line.',1.35)
  }
@@ -639,7 +644,7 @@ export function circuit(T,scene,camera,api){
    if(!started&&(name==='prevDriver'||name==='nextDriver')){choose(driver+(name==='prevDriver'?-1:1));wasSteering=true;return}
    if(name==='jump'&&countdown>0&&countdown<=.54){launch=true;api.beep(737,.078);return}
    if(name==='jump'&&started&&!countdown&&!finished){
-     if(me.air>.1&&!trick){trick=me.air;api.beep(836,.11)}
+     if(me.air>.1&&!trick){trick=me.air;api.note('');api.beep(836,.11)}
      else if(!me.air)airTap=.19;
      return
    }
@@ -679,6 +684,9 @@ export function circuit(T,scene,camera,api){
    if(distance>0&&distance<approach&&(!row.split||(r.i+r.box+lap)%2===0)){
      lane+=(closestBox(row,lane).x-lane)*min(1,(approach-distance)*.067)
    }
+   // The outside ramp only opens once the packet boat has cleared it.
+   if(previous>length&&r.i%2&&s>ramp-49&&s<ramp)lane=-4.24;
+   if(r.express)lane=3;
    // Commit to the nearest opening. A blocked driver queues rather than
    // snapping left and right between two equally tempting gaps.
    let braking=1,leader=null,range=13;
@@ -716,7 +724,8 @@ export function circuit(T,scene,camera,api){
    const goal=(r.slow?6:small?cruise*.57:r.burst?(expert?48.3:42.7):cruise-cornerCost)*braking;
    r.speed+=(goal-r.speed)*(1-exp(-dt*(r.slow?9:3.13)));
    r.s+=dt*r.speed/clamp(1-bend*r.x,.85,1.15);
-   const phase=jumpStep(r,previous,ramp+max(0,floor(previous/length))*length,dt);
+   const phase=jumpStep(r,previous,ramp+max(0,floor(previous/length))*length,dt,previous>=length);
+   if(phase==='launch'&&r.express){r.speed=max(48,r.speed);r.burst=max(r.burst,1.32)}
    if(phase==='land'){
      r.springV-=3.75;
      if(abs(r.s-me.s)<11)api.foley('bodywork',.23,(r.x-me.x)*.068)
@@ -825,7 +834,8 @@ export function circuit(T,scene,camera,api){
    // The rear steps out on entry. Countersteer trims the line without
    // instantly reversing the slide. Bikes carve a tighter inside arc.
    const aim=held?steer*.79+sliding*(bike?.36:.29):steer;
-   const lateral=aim*min(speed*.58,(held?13.6:12.2)*(bike?1.17:1))+pull;
+   // The gold ramp points across the bend. Steer against it to stay left.
+   const lateral=(me.express?6.7:0)+aim*min(speed*.58,(held?13.6:12.2)*(bike?1.17:1))+pull;
    // Let an unsteered car roll off the kerb. The inside line still
    // needs a steering input, and a sustained push into a rail costs time.
    const edge=clamp((abs(me.x)-4.38)*.7,0,1)*(1-abs(steer));
@@ -855,8 +865,13 @@ export function circuit(T,scene,camera,api){
    const before=me.s;
    me.s+=speed*dt/clamp(1-bend*me.x,.85,1.15);
    const start=ramp+max(0,floor(me.s/length))*length;
-   const phase=jumpStep(me,before,start,dt);
+   me.speed=speed;
+   const phase=jumpStep(me,before,start,dt,before>=length);
    if(phase==='launch'){
+     if(me.express){
+       push(1.38);speed=max(48,speed);horizontal=6.7;
+       api.foley('flyby',.53,-.78)
+     }
      if(airTap>0)trick=me.air;
      api.beep(658,.116);api.foley('swing')
    }else if(phase==='land'){
@@ -916,7 +931,10 @@ export function circuit(T,scene,camera,api){
      push(min(1.62,.63+chain*.18));burstAt(r.group.position,0x39ffd7);
      api.beep(694+min(6,chain)*81,.13)
    }
-   if(before<start-54&&me.s>=start-54)api.note(api.mobile()?'Tap Drift midair for a landing boost.':'Press Space midair for a landing boost.',2.6);
+   if(lap===1&&before<start-111&&me.s>=start-111){
+     sound.horn();api.note('The ferry’s leaving. Take the gold ramp on the left.',1.85)
+   }
+   if(before<start-45&&me.s>=start-45)api.note(api.mobile()?'Tap Drift midair for a landing boost.':'Press Space midair for a landing boost.',2.1);
    for(const p of pads)if(abs(p.s-s)<3.4&&abs(p.x-me.x)<2.73){
      if(!boost){api.beep(577,.085);push(1.09)}
    }
@@ -946,6 +964,8 @@ export function circuit(T,scene,camera,api){
    if(watching)playback(dt);
    else if(dt>0)race(dt,input);
    animate(quiet?0:t,me.s,started);
+   const second=watching?laps.finalLap:me.s>=length;
+   packet(dt,quiet?0:clock,wrap(me.s)-ramp,second,quiet);
    let frame;
    const {amount,impacts,speed:speedFX}=api.motion;
    const air=me.lift,flight=me.air,coast=finished?amount*(1-exp(-finishTime*1.04)):0;
@@ -978,9 +998,9 @@ export function circuit(T,scene,camera,api){
      // Leave the player's lane clear for the camera after a close finish.
      const s=r.s+coast*(i?r.s>me.s?34:11:21),lane=r.x;
      const gap=wrap(s)-ramp;
-     const rise=rampRise(gap);
+     const gold=highLine(i?s>=length:second,lane),rise=rampRise(gap,gold);
      const p=road(s,lane,surface(s,lane)+rise);
-     if(rise)p.rot.multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),min(.117,rise*.68)));
+     if(rise)p.rot.multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),min(gold?.193:.117,rise*.68)));
      r.root.position.copy(p.v);r.root.quaternion.copy(p.rot);
      if(!i&&preview)r.root.rotateY((PI-(r.bike?.94:.68)+(quiet?0:sin(t*.6)*.09))*preview*preview*(3-2*preview));
      r.root.visible=!i||!started||me.s-r.s<3.16||abs(me.x-r.x)>2.52||me.s-r.s>11;
@@ -1027,6 +1047,10 @@ export function circuit(T,scene,camera,api){
      }
      const day=clamp(max(tunnelStart-wrap(s),wrap(s)-tunnelEnd)*.23,0,1);
      r.ground(lift,sunlight,day,braking);
+     const wet=brine(wrap(s)/length);
+     if(wet&&dt&&!quiet&&!finished&&r.root.visible&&r.speed>11&&!lift&&abs(s-me.s)<52){
+       spray.wake(r,p.right,wet,t)
+     }
      const skid=!quiet&&started&&!finished&&!lift&&r.speed>11&&abs(r.s-me.s)<37&&
        (i?abs(r.vx)>4&&abs(p.bend)>.02:held||spin||input.z<-.25||
          abs(horizontal)>7.1&&abs(lean)>.42||abs(p.bend)*speed*speed>29);
@@ -1036,13 +1060,14 @@ export function circuit(T,scene,camera,api){
        const crowd=clamp(1-abs(s-length*Math.round(s/length)-9)/55,0,1);
        if(started&&!watching?.paused&&finishTime<3.1){
          const slip=!finished&&lift===0?clamp((held?.36:0)+abs(horizontal)*.047+rail*1.34+(spin?.44:0),0,1):0;
-         sound.drive(finished?0:speed,slip,1-day,crowd*(finished?1:.57),
-           min(1,lift*.53),countdown?.36+.58*launch+.17*sin(t*19):0,finished?0:kick)
+         sound.drive({v:finished?0:speed,skid:slip,tunnel:1-day,stand:crowd*(finished?1:.57),
+           air:min(1,lift*.53),rev:countdown?.36+.58*launch+.17*sin(t*19):0,boost:finished?0:kick,
+           wet,bike,me,field:watching||finished?null:fleet})
        }else sound.stop()
      }
      if(fire&&r.root.visible&&!finished&&(squat||launchPhase||skid)){
        const strength=squat?.51+.32*squat:launchPhase?!i&&launch?1.23:.88:i?.48:spin?.98:held?.81:.51;
-       rubber(r,-1,strength,p.right);rubber(r,1,strength,p.right)
+       rubber(r,-1,strength*(1-.44*wet),p.right);rubber(r,1,strength*(1-.44*wet),p.right)
      }
      r.axles[0].hub.rotation.y=-turn*(r.bike?.15:.16)+(i?r.carve:slide)*.32;
      if(!started&&!i){r.head.rotation.y=.39+(quiet?0:sin(t*2)*.113);r.head.rotation.z=quiet?0:sin(t*1.5)*.06}
@@ -1055,6 +1080,7 @@ export function circuit(T,scene,camera,api){
      });
      if(!i)frame=p
    });
+   spray.update(t,!quiet&&!finished&&started);
    smoke.visible=!quiet;
    if(!quiet)dissipate(dt);
    sparks.visible=rail>0&&!quiet&&!finished&&!flight;
@@ -1183,7 +1209,7 @@ export function circuit(T,scene,camera,api){
      const limit=narrow?.22:.19;
      camera.rotateY(-Math.atan2((x-clamp(x,-limit,limit))*span*camera.aspect,-driverAnchor.z))
    }
-   const status=finished?'':countdown?launch?'Ready!':api.mobile()?'Drift on 1':'Space on 1':auto?'Autopilot':spin?'Spun out':trick?'Air spin':flight?(api.mobile()?'Tap Drift':'Tap Space'):flash?'Hoop boost'+(chain>1?' ×'+chain:''):grip?'Bubble '+Math.ceil(grip)+' s':drift>1.27?'Super drift':drift>.32?(api.mobile()?'Release Drift':'Release Space'):boost>0?'Turbo':draft?'Slipstream':slip>.26?'Drafting':'';
+   const status=finished?'':countdown?launch?'Ready!':api.mobile()?'Drift on 1':'Space on 1':spin?'Spun out':trick?'Air spin':flight?(api.mobile()?'Tap Drift':'Tap Space'):auto?'Autopilot':flash?'Hoop boost'+(chain>1?' ×'+chain:''):grip?'Bubble '+Math.ceil(grip)+' s':drift>1.27?'Super drift':drift>.32?(api.mobile()?'Release Drift':'Release Space'):boost>0?'Turbo':draft?'Slipstream':slip>.26?'Drafting':'';
    const slot=finished?-1:item;
    display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed,drift,effectText:status,slot,rolling:roll,count:countdown,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
    if(waypoint&&hypot(frame.v.x-waypoint.x,frame.v.z-waypoint.z)<8)waypoint=null
@@ -1348,7 +1374,7 @@ function raceDisplay(api,route,power,use,watch,reset){
    }
    if(done)return;
    if(watching){
-     const label=(watching.paused?'Paused':'Best lap')+' · '+riders[laps.driver].name;
+     const label=(time>=laps.fastest/1000?'Finished':watching.paused?'Paused':'Best lap')+' · '+riders[laps.driver].name;
      if(replayLabel.textContent!==label)replayLabel.textContent=label
    }
    gap.hidden=laps.delta===null;

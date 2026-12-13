@@ -52,6 +52,28 @@ test('air time follows gravity, distance follows entry speed and the next lap re
  assert.ok(Math.abs(high.peak-jump(45,30).peak)<.02);
  assert.ok(Math.abs(high.range-jump(45,120).range)<.9)
 });
+test('only a moving racer on the gold side of the last lap cuts the bend',()=>{
+ function run(x,second,speed=35,hz=60){
+   const a=car(99.9,x,speed);
+   a.s+=speed/hz;
+   assert.equal(jumpStep(a,99.9,100,1/hz,second),'launch');
+   const express=a.express;
+   let peak=0;
+   for(let i=0;i<hz*2;i++){
+     const before=a.s;a.s+=(express?49:speed)/hz;
+     if(jumpStep(a,before,100,1/hz,second)==='land'){
+       assert.equal(a.express,false);
+       return {express,peak,distance:a.s-100}
+     }
+     peak=Math.max(peak,a.lift)
+   }
+   assert.fail('Missed the landing')
+ }
+ const gold=run(-4,true);
+ assert.ok(gold.express&&gold.peak>5&&gold.peak<6&&gold.distance<70);
+ assert.ok(!run(-4,false).express&&!run(1,true).express&&!run(-4,true,16).express);
+ assert.ok(Math.abs(gold.peak-run(-4,true,49,30).peak)<.02)
+});
 test('overlapping lanes are clear when a rival is overhead',()=>{
  const a=car(21,0,42),b=car(21,0,30);a.lift=3;
  assert.equal(separateField([a,b],1000,false),0);assert.equal(a.x,0)
@@ -97,6 +119,9 @@ test('the ghost records two exact crossings and plays the saved driver to the fi
  assert.equal(replay.delta,null);
  replay.reset();assert.equal(replay.times.length,0);
  assert.equal(replay.fastest,25600);
- const record=JSON.parse(store.get('km.salt.splits.v1'));record.rows[300][0]=1;
+ const record=JSON.parse(store.get('km.salt.splits.v1'));
+ delete record.lap;store.set('km.salt.splits.v1',JSON.stringify(record));
+ assert.equal(make().fastest,25600);assert.equal(make().finalLap,false);
+ record.rows[300][0]=1;
  store.set('km.salt.splits.v1',JSON.stringify(record));assert.equal(make().fastest,undefined)
 });

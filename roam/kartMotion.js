@@ -1,19 +1,22 @@
 // Metres above the spline. Each driver uses the same ramp for rendering,
 // collision and timing. Only integrate the part of the tick past the lip.
 const {abs,sqrt,min,max,round}=Math;
-export const rampRise=gap=>gap<0&&gap>=-6.4?.08+(gap+6.4)*.1175:0;
-export function jumpStep(r,before,lip,dt){
+export const rampRise=(gap,gold=false)=>gap<=0&&gap>=-6.4?.08+(gap+6.4)*(gold?.195625:.1175):0;
+export const highLine=(second,x)=>second&&x< -1.63;
+export function jumpStep(r,before,lip,dt,second=false){
+ const high=highLine(second,r.x);
  const launch=before<lip&&r.s>=lip;
  if(launch){
    dt*=(r.s-lip)/(r.s-before);
-   r.lift=.832;
-   r.vy=7.8+min(48,r.speed)*.116;
+   r.express=high&&r.speed>=18;
+   r.lift=rampRise(0,high);
+   r.vy=r.express?14.55:7.8+min(48,r.speed)*.116;
    r.air=(r.vy+sqrt(r.vy*r.vy+54*r.lift))/27
  }
- if(!r.air){r.lift=rampRise(r.s-lip);return}
+ if(!r.air){r.lift=rampRise(r.s-lip,high);return}
  r.air=max(0,r.air-dt);
  if(!r.air){
-   r.lift=r.vy=0;
+   r.lift=r.vy=0;r.express=false;
    return 'land'
  }
  r.lift+=dt*(r.vy-13.5*dt);r.vy-=27*dt;

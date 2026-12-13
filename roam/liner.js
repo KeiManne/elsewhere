@@ -817,7 +817,7 @@ export function* buildLiner(T,scene,camera,api){
  use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86);
  use(-9.09,43.72,'Talk to the red twin',()=>{bar.focus('Red twin');api.speak('Red twin','Three swings in a row gets the crowd going.')},0,1.97);
  use(-10.25,47.62,'Talk to the blue twin',()=>{bar.focus('Blue twin');api.speak('Blue twin','My brother reckons he’s the pretty one. We came out of the same mould.')},0,1.97);
- let look=null;
+ let look=null,shoulder=0;
  const contact=(combo,slam)=>watch.active?watch.attack(x,z,combo,slam):spar.hit(x,z,combo,slam,deck);
  function strike(){
    if(!equipped&&(blade||amber))equip(selected);
@@ -962,6 +962,13 @@ export function* buildLiner(T,scene,camera,api){
    }
    spar.update(dt,time,x,z,alt,base);
    watch.update(dt,time,x,z,alt,deck,base);
+   // Slide out of the courier's silhouette while the greeter speaks.
+   // Steering and the first-person view always use the player's heading.
+   const guard=watch.greeting;
+   const facing=guard&&current&&!first&&hypot(vx,vz)<.3?Math.atan2(x-guard.x,z-guard.z):null;
+   const overlap=facing===null?0:clamp((cos(yaw-facing)-.83)/.17,0,1);
+   const offset=guard&&!reduced?Math.sign(guard.x)*.81*overlap*api.motion.amount:0;
+   shoulder+=(offset-shoulder)*(1-exp(-dt*7.9));
    for(const sign of baySigns)sign.visible=!watch.lock;
    const bob=!travel&&alt===0?api.motion.amount*.042*sin(elapsed*2.63)*min(1,hypot(vx,vz)*.24):0;
    if(watch.active)watch.frame(dt,x,z);
@@ -970,7 +977,7 @@ export function* buildLiner(T,scene,camera,api){
      camera.rotation.set(pitch,yaw,0,'YXZ')
    }else{
      const ringsideView=x< -4.5&&z>35.75&&z<54.38;
-     chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:ringsideView?max(4.3,hypot(vx,vz)):hypot(vx,vz));
+     chase(dt,x,base,z,yaw+shoulder,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:ringsideView?max(4.3,hypot(vx,vz)):hypot(vx,vz));
      if(!deck&&z>50&&z<65&&abs(x)<4.4&&cos(yaw)>.15){
        const u=clamp((z-50)/5,0,1)*clamp((65-z)/4,0,1)*clamp((4.4-abs(x))/2.4,0,1)*clamp((cos(yaw)-.15)/.46,0,1);
        const k=u*u*(3-2*u),side=clamp((59-z)/3,0,1);
@@ -992,7 +999,7 @@ export function* buildLiner(T,scene,camera,api){
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
-   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
+   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
    if(rec.screen){actor.hide();bar.model.visible=false}
    prismRig.update(dt,time,blade,armed,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);

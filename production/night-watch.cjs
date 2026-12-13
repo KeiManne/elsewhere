@@ -89,9 +89,9 @@ async function journey(browser,touch){
  const section=process.argv.find(v=>v.startsWith('--section='))?.slice(10);
  if(!section||section==='shift'){
    await go('liner');await walk('W',73);await walk('D',16);
-   await stop('ramp-moss','Talk to Moss');await talk();await line('yesterday');
+   await stop('ramp-moss','Talk to Moss');await talk();await line('yesterday');await tick(33);await stop('moss-reply');
    await go('liner');await walk('W',66);await walk('A',16);
-   await stop('ramp-clove','Talk to Clove');await talk();await line('cloud duty');
+   await stop('ramp-clove','Talk to Clove');await talk();await line('cloud duty');await tick(33);await stop('clove-reply');
    await press('#exit');await wait('dunes')
  }
  if(!section||section==='arrival'){

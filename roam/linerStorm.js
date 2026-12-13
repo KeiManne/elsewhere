@@ -299,6 +299,13 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
    return bots.some(b=>b.rig.full.visible&&hypot(x-b.x,z-b.z)<(b===chief?1.1:.83))
  }
  return {point:desk,blocked,get lock(){return lock},align,pushBack,get active(){return active},get hurt(){return hurt},update,frame,attack,finish,
+   get greeting(){
+     if(root.visible&&!active&&!visits()){
+       if(api.speaker===names[0])return bots[0];
+       if(api.speaker===names[1])return bots[1]
+     }
+     return null
+   },
    get unlocked(){return visits()},get cleared(){return won},get worn(){return worn},cloud:rain.cloud,
    toggle(){worn=!worn},
    brief(){api.beep(74,.38);api.beep(166,.22);api.speak('Drummer',won?'“Gale’s finally got some sleep. Do you want to play the encore?”':'“Gale called in a storm because we skipped his request. Get past the four sentries in Bay 02 and find out what he wanted.”',

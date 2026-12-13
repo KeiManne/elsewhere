@@ -1,5 +1,5 @@
 // Small block rigs share one geometry and a palette of dyed timber and wool.
-export function creatures(T,scene,api,get,liquid){
+export function creatures(T,scene,api,get,liquid,canReach){
  const {PI,sin,cos,hypot,floor,atan2,min,max,exp}=Math;
  const cube=new T.BoxGeometry(),paints=new Map();
  function joint(parent,x,y,z){
@@ -11,8 +11,8 @@ export function creatures(T,scene,api,get,liquid){
  }
  // Cool skylight under the boughs. Keep the long sun shadows aligned
  // with the bright opening above the western bank.
- scene.add(new T.HemisphereLight(0xb5d7ff,0xffc397,1.41));
- const sun=new T.DirectionalLight(0xffebc5,3.96);sun.position.set(-45,48,19);sun.castShadow=true;
+ scene.add(new T.HemisphereLight(0xb2cff9,0xfac1a8,1.51));
+ const sun=new T.DirectionalLight(0xffe1b6,4.77);sun.position.set(-39,38,-28);sun.castShadow=true;
  const resolution=api.mobile()?1536:2048;
  sun.shadow.mapSize.set(resolution,resolution);
  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:132});
@@ -129,15 +129,83 @@ export function creatures(T,scene,api,get,liquid){
  add(pin,gold,0,0,-.016,.025,.025,.017);
  bind(pin);
  keeper.root.position.set(2.78,6,12.35);keeper.root.rotation.y=Math.PI;
- const mouth=add(keeper.head,ink,0,-.069,-.265,.111,.016,.019);
+ const mouth=add(keeper.head,ink,0,-.069,-.265,.099,.016,.019);
+ const lids=joint(keeper.head,0,.041,-.296);
+ for(const side of [-1,1]){
+   add(lids,ochre,side*.127,0,0,.11,.086,.01);
+   add(lids,ink,side*.127,-.016,-.008,.102,.013,.01);
+   add(keeper.head,ink,side*.054,-.057,-.266,.022,.018,.018)
+ }
+ bind(lids);
  const board=joint(keeper.arms[1],0,-.61,0);
  add(board,0x205863,0,-.11,.037,.32,.084,.306);
  add(board,0x60dca6,0,-.115,.044,.299,.104,.284);
  for(const s of [-1,1])add(board,cream,s*.052,-.174,.035,.117,.018,.032).rotation.y=-s*.57;
  bind(board);
+ // A red collar bell caught under the footbridge. The cord follows its
+ // plank. If someone takes the plank, the bell comes to rest on the bed.
+ function bell(parent,x,y,z,size){
+   const b=joint(parent,x,y,z);
+   add(b,gold,0,0,0,.24,.205,.24);
+   add(b,0xffdb75,0,.104,0,.14,.064,.14);
+   add(b,ink,0,-.036,0,.25,.027,.25);
+   add(b,gold,0,-.096,0,.192,.099,.192);
+   add(b,rust,0,.174,0,.06,.1,.056);
+   add(b,cream,.095,.036,-.08,.059,.034,.089);
+   bind(b);b.scale.setScalar(size);
+   return b
+ }
+ const foundBell=bell(scene,.5,4.3,6.63,1.16);
+ const cord=add(foundBell,rust,0,.408,0,.049,.432,.046);
+ let rang=false;
+ function ring(pan,volume){
+   if(!api.audible||!api.output)return;
+   const ctx=api.output.context,now=ctx.currentTime,ear=ctx.createStereoPanner?.();
+   if(ear){ear.pan.value=pan;ear.connect(api.output)}
+   for(const [hz,amp,delay] of [[1468,.043,0],[3789,.013,0],[1847,.023,.085]]){
+     const oscillator=ctx.createOscillator(),gain=ctx.createGain(),start=now+delay;
+     oscillator.frequency.value=hz;oscillator.connect(gain);gain.connect(ear||api.output);
+     gain.gain.setValueAtTime(0,start);
+     gain.gain.linearRampToValueAtTime(amp*volume,start+.005);
+     gain.gain.exponentialRampToValueAtTime(.00001,start+.45);
+     oscillator.start(start);oscillator.stop(start+.46);
+     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();if(delay)ear?.disconnect()}
+   }
+ }
+ // Long hind feet, folding ears and a short white tail distinguish the
+ // hares on the two banks even when they're still.
+ function hare(root,head,coat){
+   const ears=[],legs=[];
+   add(root,coat,0,.282,.029,.377,.373,.526);
+   add(root,cream,0,.257,-.149,.304,.304,.228);
+   add(head,coat,0,0,0,.38,.344,.358);
+   add(head,cream,0,-.068,-.166,.284,.161,.139);
+   add(head,0xc36762,0,-.022,-.245,.075,.05,.027);
+   for(const side of [-1,1]){
+     add(head,ink,side*.142,.046,-.172,.058,.08,.05);
+     add(head,0xfff8de,side*.15,.067,-.199,.022,.028,.011);
+     const ear=joint(head,side*.098,.133,.019);ears.push(ear);
+     add(ear,coat,0,.197,0,.118,.393,.088);
+     add(ear,0xe68c86,0,.188,-.044,.067,.281,.012);
+     add(ear,0x5e4237,0,.394,0,.102,.058,.077);
+     const leg=joint(root,side*.142,.153,.143);legs.push(leg);
+     add(leg,coat,0,.014,0,.15,.263,.241);
+     add(leg,cream,0,-.102,-.082,.13,.108,.35);
+     add(root,cream,side*.082,.106,-.188,.095,.207,.13)
+   }
+   const tail=joint(root,0,.298,.304);
+   add(tail,cream,0,0,0,.152,.159,.144);
+   bind(root,head,tail,...ears,...legs);
+   return {tail,legs,ears}
+ }
  const pets=[];
  for(const [i,x,z] of [[0,-2.7,16],[1,-4.9,19],[2,4.7,-3],[3,1.77,-15],[4,-11.7,10.4]]){
    const root=joint(scene,x,6,z),head=joint(root,0,.562,-.256),tone=i%2?cream:0xe3731c;
+   if(i===1||i===3){
+     const parts=hare(root,head,i===1?0x9f7360:cream);
+     pets.push({root,head,...parts,x,z,i,stroke:0,stride:0,pace:0});
+     continue
+   }
    add(root,tone,0,.34,0,.45,.405,.659);add(head,tone,0,0,0,.497,.419,.386);
    add(root,cream,0,.242,-.286,.32,.226,.125);
    add(head,cream,0,-.098,-.19,.33,.161,.175);add(head,ink,0,-.04,-.274,.09,.061,.053);
@@ -165,6 +233,7 @@ export function creatures(T,scene,api,get,liquid){
    const collar=!i&&add(root,rust,0,.413,-.251,.471,.072,.251);
    pets.push({root,head,legs,tail,collar,x,z,i,stroke:0,stride:0,pace:0})
  }
+ const charm=bell(pets[0].root,0,.334,-.353,.41);
  // A stepped contact patch pins each moving figure to the voxel below it.
  const shadows=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0x241522,transparent:true,opacity:.18,depthWrite:false,toneMapped:false}),24);
  shadows.frustumCulled=false;scene.add(shadows);
@@ -180,7 +249,8 @@ export function creatures(T,scene,api,get,liquid){
      stub.updateMatrix();shadows.setMatrixAt(shadows.count++,stub.matrix)
    }
  }
- let offer=0,closest=null,tame=api.has('grove-fox'),fed=api.storage.getItem('km.yui.gift')==='yes';
+ let recovered=api.has('vale-bell');
+ let offer=0,bow=0,closest=null,tame=api.has('grove-fox'),fed=api.storage.getItem('km.yui.gift')==='yes';
  function update(dt,t,p,yaw,pitch,bob,step,jumping,swing,third){
    shadows.count=0;
    hero.root.visible=third;
@@ -189,14 +259,30 @@ export function creatures(T,scene,api,get,liquid){
      contact(p,1.02);hero.root.position.copy(p);hero.root.rotation.y=yaw;hero.head.rotation.x=pitch;
      hero.gait(bob,step,jumping,swing)
    }
+   let bed=4;while(bed>0&&!get(0,bed-1,6))bed--;
+   cord.visible=get(0,5,6)===2;
+   foundBell.position.y=cord.visible?4.29:bed+.18;
+   foundBell.visible=!recovered&&!get(0,floor(foundBell.position.y),6);
+   foundBell.rotation.z=cord.visible&&!api.reduced?.061*sin(t*2):0;
+   charm.visible=recovered&&tame;
+   charm.rotation.z=api.reduced?0:sin(pets[0].stride)*.32;
+   const reach=foundBell.visible&&p.y<4.55&&foundBell.position.distanceTo(p)<2.82&&
+     canReach(.5,foundBell.position.y,6.63);
+   if(reach&&!rang&&dt){rang=true;ring(0,.31)}
    const dx=2.78-p.x,dz=12.35-p.z,near=hypot(dx,dz),d=atan2(dx,dz)-keeper.root.rotation.y;
-   keeper.root.rotation.y+=atan2(sin(d),cos(d))*(1-exp(-dt*8));
+   const angle=atan2(sin(d),cos(d));
+   keeper.root.rotation.y+=angle*(1-exp(-dt*5));
+   keeper.head.rotation.y=max(-.61,min(.61,angle))*.72;
+   bow=max(0,bow-dt);
    offer+=((!fed&&near<3.2?1:0)-offer)*(1-exp(-dt*9));
    board.visible=!fed;
    keeper.arms[1].rotation.x=.14+offer*1.19;
    keeper.arms[0].rotation.x=.065+(api.reduced?0:.05*sin(t*2));
-   keeper.head.rotation.x=api.reduced?0:.039*sin(t*2)+offer*.028;
-   mouth.scale.y=.018+.051*api.mouth('Yui');
+   keeper.head.rotation.x=api.reduced?0:.034*sin(t*2)+offer*.028-.32*sin(PI*bow);
+   keeper.head.rotation.z=api.reduced?0:.044*offer*cos(t*.94);
+   const voice=api.mouth('Yui');
+   lids.visible=!api.reduced&&((t+.13*sin(t*1.82))%4.58<.117||bow>.35&&bow<.61);
+   mouth.scale.y=.016+.055*voice;mouth.scale.x=.104-.027*voice;
    let floorY=floor(keeper.root.position.y);
    while(floorY>0&&!get(2,floorY-1,12))floorY--;
    while(get(2,floorY,12))floorY++;
@@ -204,17 +290,21 @@ export function creatures(T,scene,api,get,liquid){
    contact(keeper.root.position,.92);
    closest=null;let best=2.57;
    for(const pet of pets){
-     const {root,head,legs,tail,collar,x,z,i}=pet;
+     const {root,head,legs,tail,ears,collar,x,z,i}=pet;
      const pos=root.position,dist=hypot(pos.x-p.x,pos.z-p.z),follow=!i&&tame;
      const flee=dist<4&&step>.92&&!follow,curious=dist<2.52&&!flee;
      const tx=follow?p.x-1.18*cos(yaw):flee?pos.x+(pos.x-p.x)*1.63:x+1.97*cos(t*.51+i),
        tz=follow?p.z+1.18*sin(yaw):flee?pos.z+(pos.z-p.z)*1.63:z+1.25*sin(t*.79+i);
      const a=atan2(pos.x-tx,pos.z-tz),dr=hypot(pos.x-tx,pos.z-tz);
      pet.stroke=max(0,pet.stroke-dt);
-     const pause=pet.stroke>0||curious&&!follow&&dist>.9;
+     const pause=pet.stroke>0||curious&&!follow;
      const goal=pause?0:min(dr*2.3,follow?6.4:flee?4.3:1.54);
      pet.pace+=(goal-pet.pace)*(1-exp(-dt*11));
-     const speed=pet.pace;
+     // Store the hop phase independently of the ground sample so the
+     // animal can't climb a two-block wall at the top of its stride.
+     if(ears&&dt)pet.stride=(pet.stride+dt*(flee?3.75:2.13))%1;
+     const spring=ears?max(0,sin(PI*min(1,pet.stride*1.44))):0;
+     const speed=pet.pace*(ears?2.26*spring:1);
      const u=pos.x-speed*dt*sin(a),v=pos.z-speed*dt*cos(a);
      let ground=floor(pos.y+.02);
      while(ground>0&&!get(floor(u),ground-1,floor(v)))ground--;
@@ -223,39 +313,60 @@ export function creatures(T,scene,api,get,liquid){
      const moving=!water&&ground>=1&&ground<=pos.y+1.1&&max(Math.abs(u),Math.abs(v))<39;
      if(moving){
        pos.x=u;pos.z=v;pos.y+=(ground-pos.y)*(1-exp(-dt*18));
-       pet.stride+=speed*dt*7
+       if(!ears)pet.stride+=speed*dt*7
      }else if(follow&&dist>8&&!jumping&&!liquid(p.x,p.z)){
        // Catch up on solid ground behind the player when a channel cuts the route.
        const bx=p.x+1.8*sin(yaw),bz=p.z+1.8*cos(yaw),ix=floor(bx),iz=floor(bz),iy=floor(p.y);
        if(get(ix,iy-1,iz)&&!get(ix,iy,iz))pos.set(bx,iy,bz)
      }
-     contact(pos,.91);
+     contact(pos,ears?.703:.91);
      const desired=curious||pet.stroke?atan2(pos.x-p.x,pos.z-p.z):a,d=desired-root.rotation.y;
      root.rotation.y+=atan2(sin(d),cos(d))*(1-exp(-dt*8));
      const lean=sin(PI*pet.stroke),slow=api.reduced?.21:1;
-     head.rotation.x+=((curious?.29:.067*sin(t*2.8+i))-head.rotation.x)*(1-exp(-dt*8));
+     head.rotation.x+=((curious?.29:.067*sin(t*2.8+i))-.12*lean-head.rotation.x)*(1-exp(-dt*8));
      head.rotation.z=lean*.35*slow;
-     head.position.z=-.256-.091*lean*slow;
-     tail.rotation.x=-.4-.423*lean*slow;
-     tail.rotation.y=sin(t*(curious?11:4)+i)*(.32+lean*.39)*slow;
-     if(collar)collar.visible=tame;
-     legs.forEach((o,j)=>o.rotation.x=(j===0||j===3?1:-1)*sin(pet.stride)*min(.58,speed*.47)*(moving?1:0));
-     // A companion trotting beside the player shouldn't hide the mining hint.
-     const ahead=(p.x-pos.x)*sin(yaw)+(p.z-pos.z)*cos(yaw);
-     if(dist<best&&Math.abs(p.y-pos.y)<2.35&&(!follow||ahead>dist*.22||pet.stroke>0)){best=dist;closest=i}
+     if(ears){
+       const hop=moving?.269*spring*min(1,pet.pace*.78):0;
+       // Keep the root on the ground. All the visible pieces rise together.
+       for(const node of root.children){
+         node.userData.restY??=node.position.y;
+         node.position.y=node.userData.restY+hop
+       }
+       head.position.y=.479+hop-.103*lean;
+       ears.forEach((ear,j)=>{
+         ear.rotation.z=(j?1:-1)*(.134+lean*(j?.28:.93));
+         ear.rotation.x=.097+.115*slow*sin(t*2.74+j*2.91)+hop*2.97+lean*.83
+       });
+       for(const leg of legs)leg.rotation.x=-hop*2.48;
+     }else{
+       head.position.z=-.256-.091*lean*slow;
+       tail.rotation.x=-.4-.423*lean*slow;
+       tail.rotation.y=sin(t*(curious?11:4)+i)*(.32+lean*.39)*slow;
+       if(collar)collar.visible=tame;
+       legs.forEach((o,j)=>o.rotation.x=(j===0||j===3?1:-1)*sin(pet.stride)*min(.58,speed*.47)*(moving?1:0));
+     }
+     if(dist<best&&Math.abs(p.y-pos.y)<2.35&&canReach(pos.x,pos.y+.52,pos.z)){
+       best=dist;closest=i
+     }
    }
    shadows.instanceMatrix.needsUpdate=true;
-   if(near<2.47&&Math.abs(p.y-floorY)<3)return 'Talk to Yui';
-   if(closest!==null)return !closest&&!tame?'Befriend the fox':'Pet the fox';
+   if(reach)return 'Take the bell';
+   if(near<2.65&&Math.abs(p.y-floorY)<3&&canReach(2.78,floorY+1.42,12.35))return 'Talk to Yui';
+   if(closest!==null)return pets[closest].ears?'Pet the hare':!closest&&!tame?'Befriend the fox':'Pet the fox';
    return ''
  }
  function use(prompt){
-   if(prompt==='Talk to Yui'){
-     api.speak('Yui',fed?'“That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.”':'“Tea is at the little house on the other side of the river. Take a springboard. I usually go in through the roof.”',fed?null:'Take the springboard',()=>{fed=true;api.gift();api.storage.setItem('km.yui.gift','yes')});
+   if(prompt==='Take the bell'&&!recovered){
+     recovered=true;ring(0,.87);
+     api.discover('vale-bell',tame?'You found the fox’s bell. He’s got it back on his collar.':'Tiny teeth marks on the cord. The fox might want this back.')
+   }else if(prompt==='Talk to Yui'){
+     api.speak('Yui',fed?'“That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.”':'“Tea is at the little house on the other side of the river. Take a springboard. I usually go in through the roof.”',fed?null:'Take the springboard',()=>{fed=true;bow=1;api.gift();api.storage.setItem('km.yui.gift','yes')});
    }else if(closest!==null){
-     if(!closest&&!tame){tame=true;api.discover('grove-fox','The little fox will follow you around the grove.')}
-     else api.note('The fox leans into your hand.',1.7);
-     pets[closest].stroke=1;api.foley('grass',.35);api.beep(786,.13)
+     if(!closest&&!tame){
+       tame=true;api.discover('grove-fox',recovered?'The bell fits. The fox follows you.':'The little fox will follow you around the grove.')
+     }else api.note(pets[closest].ears?'The hare folds one ear over your thumb.':'The fox leans into your hand.',1.7);
+     pets[closest].stroke=1;api.foley('grass',.35);
+     if(!closest&&recovered)ring(0,.87)
    }
  }
  return {update,use,model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}

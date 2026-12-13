@@ -118,6 +118,10 @@ async function journey(browser,touch){
    assert.equal(await page.evaluate(()=>at()),'dunes',dest+' approach');
    await stop(dest+'-road');
    await move('W',280,dest);await settle(dest,dest+'-in');
+   if(dest==='valley')await page.evaluate(()=>{
+     test(prompted()!=='Back to the dunes','exit hidden while looking into the Vale');
+     if(!found().includes('valley-block'))test($('.v-hint').textContent.includes('Yui'),'arrival directions')
+   });
    if(dest==='valley'||dest==='city')await move('S',440,'dunes');
    else await press('#exit');
    await settle('dunes',dest+'-out');

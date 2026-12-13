@@ -1,0 +1,88 @@
+// Real controls, wall clock and an empty inventory. No injected positions.
+module.exports=async function play({zone,p,c,hit,touch,nap,press}){
+ const finger=(type,x,y)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{id:8,x,y}]});
+ async function look(dx,dy,duration=325){
+   const k=touch?1.75:1,n=Math.ceil(duration/(touch?34:16));
+   const x=touch?(dx<0?331:65):622,y=touch?328:334;
+   if(touch)await finger('touchStart',x,y);
+   else{await p.mouse.move(x,y);await p.mouse.down()}
+   const start=Date.now();
+   for(let i=1;i<=n;i++){
+     const u=i/n,a=u*u*(3-2*u);
+     await (touch?finger('touchMove',x+dx*a/k,y+dy*a/k):p.mouse.move(x+dx*a,y+dy*a));
+     await nap(start+duration*u-Date.now())
+   }
+   if(touch)await finger('touchEnd');else await p.mouse.up();
+   await nap(110)
+ }
+ async function use(button,key,ms){
+   if(touch){
+     const b=await p.locator('[data-control='+button+']').boundingBox();
+     await finger('touchStart',b.x+b.width/2,b.y+b.height/2);await nap(ms);await finger('touchEnd')
+   }else{await p.keyboard.down(key);await nap(ms);await p.keyboard.up(key)}
+ }
+ async function together(control,walk,duration){
+   const b=await p.locator('[data-control='+control+']').boundingBox();
+   const joy=await p.locator('#joystick').boundingBox();
+   const finger=(move,button)=>c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
+     ...move?[{id:22,x:joy.x+joy.width/2,y:joy.y+joy.height/2-33}]:[],
+     ...button?[{id:24,x:b.x+b.width/2,y:b.y+b.height/2}]:[]
+   ]});
+   const jump=control==='jump',key=jump?'Space':'c',forward='ArrowUp';
+   if(touch)await finger(jump,!jump);else await p.keyboard.down(jump?forward:key);
+   await nap(walk);
+   if(touch)await finger(true,true);else await p.keyboard.down(jump?key:forward);
+   if(jump){
+     await nap(72);
+     if(touch){await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await finger(true,false)}
+     else await p.keyboard.up(key)
+   }
+   await nap(duration);
+   if(touch)await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   else{await p.keyboard.up(forward);if(!jump)await p.keyboard.up(key)}
+ }
+ if(zone==='orchard'){
+   // Ride across the actual seam. Let the establishing shot play and
+   // back out onto the skiff without a shortcut or a map transition.
+   const here=()=>p.locator('#stage').getAttribute('data-place');
+   await press('a',599);await nap(733);await press('w',20240);await nap(3660);
+   if(await here()!=='valley')throw Error('Missed the orchard on approach');
+   await press('s',3310);await nap(1460);
+   if(await here()!=='dunes')throw Error('Did not cross back to the dunes')
+ }else if(zone==='bell'){
+   await nap(570);await press('d',815);await nap(360);await press('w',3092);await nap(515);
+   await look(-449,-60,1125);await nap(465);
+   await together('crouch',1230,641);await nap(410);await hit('#interact');await nap(540);
+   await together('crouch',320,1570);await nap(1080);
+   await look(445,-44,936);await look(445,32,809);await nap(970)
+ }else if(zone==='tea'){
+   await nap(380);await use('primary','x',610);await nap(722);
+   await press('w',847);await nap(290);await press('d',294);await nap(278);
+   await press('w',526);await nap(320);await look(150,0,510);
+   await hit('#interact');await nap(5700);await hit('#reply');await nap(690);
+   await look(-150,0,468);await press('a',294);await nap(350);
+   await press('w',4750);await nap(540);await hit('#interact');await nap(1290);
+   await look(449,79,921);await press('w',865);await nap(470);await use('secondary','g',68);
+   await nap(440);await look(0,-66,317);await together('jump',119,1586);
+   await nap(931);await press('a',423);await nap(643);await hit('#interact');await nap(2022);
+   await hit('#interact');await nap(1750)
+ }else if(zone==='brook'){
+   await nap(850);await press('d',816);await nap(290);await press('w',835);await nap(360);
+   await look(0,76);await nap(380);await use('primary','x',774);await nap(1850);
+   await press('w',touch?357:372);await nap(680);await look(0,180);await nap(430);
+   await use('secondary','g',96);await nap(680);
+   console.log('Bank',await p.evaluate(()=>[localStorage.getItem('km.valley.v1'),localStorage.getItem('km.valley.loose')]));
+   await look(-277,-262,940);await nap(670);await look(277,0,720);
+   await press('w',1100);await nap(480);await look(-270,-49,775);await nap(760);
+   await look(270,25,750);await press('s',540);await nap(625)
+ }else{
+   await nap(750);await look(0,-81);await nap(1020);await look(0,81);
+   await use('primary','x',610);await nap(1070);await press('w',875);await nap(770);
+   await hit('#bag');await nap(570);await hit('[data-product="3"]');await hit('.v-make');await nap(860);
+   await hit('.v-foot button');await nap(340);
+   await look(0,-62);await press('w',1905);await nap(570);
+   await look(388,0,950);await nap(1230);await look(-388,0,955);
+   await press('w',3200);await nap(270);await hit('#interact');await nap(1450);
+   await hit('#exit');await nap(1450)
+ }
+};

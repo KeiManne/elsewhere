@@ -6,7 +6,7 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round|kart|bike|finish)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -34,14 +34,15 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(6000);
    const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
    await hit('#start');await hit('#arrival button');
-   if(zone==='summon'||zone==='port'){
+   if(zone==='summon'||zone==='port'||zone==='orchard'){
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
    const station=['band','ramp','duel','round'].includes(zone);
    const circuit=['kart','bike','finish'].includes(zone);
-   if(station||circuit){
-     await hit('#map');await hit(circuit?'[data-go=circuit]':zone==='ramp'?'[data-go=liner]':'[data-go=cantina]');
+   const vale=['brook','grove','bell','tea'].includes(zone);
+   if(station||circuit||vale){
+     await hit('#map');await hit(vale?'[data-go=valley]':circuit?'[data-go=circuit]':zone==='ramp'?'[data-go=liner]':'[data-go=cantina]');
      await nap(580);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -60,6 +61,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        const v=sel=>document.querySelector(sel)?.textContent?.trim();
        const row=[+(now-start).toFixed(1),v('#boundary:not([hidden])'),v('#loss:not([hidden]) strong'),v('#interact span'),v('#toast:not([hidden])'),document.querySelector('#stage').dataset.place];
        if(row[5]==='circuit')row.push(v('#racehud .effect'),v('.place'),v('.velocity span'),v('.lap b'));
+       if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles span'));
        trace.push(row);
        if(audio.state==='recording')requestAnimationFrame(frame)
      }
@@ -84,7 +86,9 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      }
    };
    await nap(410);
-   if(circuit){
+   if(vale||zone==='orchard'){
+     await require('./vale-ride.cjs')({zone,p,c,hit,touch,nap,press})
+   }else if(circuit){
      await require('./salt-ride.cjs')({zone,p,c,hit,touch,nap})
    }else if(station){
      await require('./night-ride.cjs')({zone,p,hit,touch,press,nap})

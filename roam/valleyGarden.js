@@ -1,13 +1,13 @@
 // Fine timber work, planted borders and the tea service share the voxel grid.
 // Rebuild only after an edit. No trim survives the loss of its support.
-export function garden(T,scene,api,get,liquid){
+export function garden(T,scene,api,get,liquid,camera){
  const {floor,sin,cos,PI,min,max,hypot}=Math;
  const cube=new T.BoxGeometry(),paint=new T.MeshLambertMaterial(),dummy=new T.Object3D(),tint=new T.Color();
  function batch(n,parent=scene){
    const m=new T.InstancedMesh(cube,paint,n);
    m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.count=0;parent.add(m);return m
  }
- const woods=batch(1800),beds=batch(8200),blossoms=batch(225);
+ const woods=batch(1800),beds=batch(12400),blossoms=batch(225);
  const brass=0xeeb14c,ink=0x34202a,timber=0x733822,red=0xc2391c,cream=0xffecc0,tea=0x37694d;
  let group=woods;
  function box(x,y,z,w,h,d,c,turn=0,tilt=0){
@@ -68,6 +68,29 @@ export function garden(T,scene,api,get,liquid){
        for(const h of [7.46,8.57])box(x+.5,h,cz+k+.5,1,.062,.12,timber)
      }
    }
+   // The tea room has open shutters facing the garden. A tile can be
+   // taken off the roof without leaving a floating ridge or window.
+   for(let x=9;x<=21;x++)for(let z=-17;z<=-6;z++){
+     const e=min(x-9,21-x,z+17,-6-z),y=11+min(3,e);
+     if(get(x,y,z)!==8)continue;
+     for(const u of [.13,.64])box(x+u,y+1.037,z+.5,.11,.088,.999,0x39475b);
+     if(e===0){
+       if(z===-17||z===-6){
+         box(x+.5,y+.07,z+.5,1,.16,1.23,ink);
+         box(x+.5,y+.17,z+.5,1,.039,1.24,brass)
+       }
+       if(x===9||x===21){
+         box(x+.5,y+.07,z+.5,1.24,.16,1,ink);
+         box(x+.5,y+.17,z+.5,1.25,.039,1,brass)
+       }
+     }
+     if((e<3||x%3===0)&&get(x,y-1,z)===0)box(x+.5,y-.082,z+.5,.16,.164,1,timber)
+   }
+   for(const z of [-17,-6])for(let x=10;x<=20;x++)if(get(x,10,z)===4){
+     box(x+.5,10.174,z+.5,1,.173,1.1,timber);
+     box(x+.5,10.08,z+.5,1,.032,1.113,brass);
+     if(x%3===0)box(x+.5,9.883,z+.5,.36,.22,1.4,red)
+   }
    for(const x of [10,20])for(const z of [-16,-7]){
      if(get(x,6,z)===11)box(x+.5,6.18,z+.5,1.13,.36,1.13,ink);
      if(get(x,9,z)===11){
@@ -87,7 +110,12 @@ export function garden(T,scene,api,get,liquid){
    }
    for(let x=13;x<18;x++)for(const z of [-13,-12])if(get(x,6,z)===2){
      box(x+.5,6.93,z+.5,.999,.104,1.04,timber);
-     box(x+.5,6.832,z+.5,.998,.037,1.03,brass)
+     box(x+.5,6.832,z+.5,.998,.037,1.03,brass);
+     if(x===13||x===17){
+       box(x+.5,6.391,z+.5,1.018,.765,1.018,timber);
+       box(x+.5,6.62,z+.5,1.026,.13,1.023,ink);
+       box(x+.5,6.393,z+.5,1.032,.08,.17,brass)
+     }
    }
    if(get(7,5,-10)===7&&!get(7,6,-10)){
      for(const s of [-1,1]){
@@ -102,9 +130,76 @@ export function garden(T,scene,api,get,liquid){
    box(.5,7.093,-10.951,.32,.043,.045,brass);
    group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
  }
- const debris=[];
+ // Scatter along the exposed edges of the actual leaves. The coordinate
+ // seed keeps a new hole from moving petals on the far side of the valley.
+ const fringe=batch(5600),wind={value:0};
+ fringe.material=paint.clone();
+ fringe.material.onBeforeCompile=s=>{
+   s.uniforms.gust=wind;
+   s.vertexShader='uniform float gust;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 q=instanceMatrix[3].xyz;
+     float pulse=sin(gust*1.71+q.x*.81+q.z*.21);
+     transformed.x+=.042*pulse/max(.05,length(instanceMatrix[0].xyz));
+     transformed.y+=.018*pulse/max(.05,length(instanceMatrix[1].xyz));`);
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+     outgoingLight+=diffuseColor.rgb*vec3(.29,.221,.195);
+     #include <opaque_fragment>`)
+ };
+ function fringeLeaves(){
+   group=fringe;group.count=0;
+   const blush=[0xffc4ba,0xc64365,0xff8d9e,0xffafbf,0xffdfcf,0xf86d89];
+   for(let x=-22;x<=22;x++)for(let z=-21;z<=27;z++)for(let y=7;y<=19;y++){
+     if(get(x,y,z)!==5)continue;
+     let n=(x*73856093^z*19349663^y*83492791)>>>0;
+     const next=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
+     const below=!get(x,y-1,z);
+     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[0,0]]){
+       if(dx||dz){if(get(x+dx,y,z+dz))continue}
+       else if(!below||next()<.55)continue;
+       const cx=x+.5+dx*.478+(dx?0:next()*.69-.345);
+       const cz=z+.5+dz*.478+(dz?0:next()*.69-.345);
+       const cy=y+(dx||dz?next()*.78+.04:-.017),spread=.5+next()*.73;
+       box(cx,cy,cz,.44*spread,.238*spread,.414*spread,blush[floor(next()*6)],0,(next()-.5)*.32);
+       box(cx+.125,cy-.045,cz-.117,.21,.163,.226,blush[floor(next()*6)]);
+       if(!below||next()>.24)continue;
+       const len=2+floor(next()*4);
+       for(let k=0;k<len;k++){
+         const w=.214-.022*k;
+         box(cx+.037*sin(k),cy-.14*(k+1),cz+.063*cos(k),w,.168,w,blush[(k+2)%6])
+       }
+     }
+   }
+   group.instanceMatrix.needsUpdate=true;
+   if(group.count)group.instanceColor.needsUpdate=true
+ }
+ // The bow wave pushes the nearest leaves under. Keep the flowers attached
+ // and only upload this small batch while a swimmer disturbs the surface.
+ const debris=[],pads=[],floating=batch(480);
+ function floatPads(force=false){
+   let changed=force;
+   const eye=camera.position;
+   for(const pad of pads){
+     const near=max(0,1-hypot(pad.x-eye.x,pad.z-eye.z,eye.y-5.74)/.94);
+     const dip=near*near*(3-2*near)*.42;
+     if(Math.abs(dip-pad.dip)>.001){pad.dip=dip;changed=true}
+   }
+   if(!changed)return;
+   group=floating;group.count=0;
+   for(const {x,z,dip,bud} of pads){
+     box(x,5.752-dip,z,.34,.022,.188,0x54843d);
+     box(x-.051,5.754-dip,z,.178,.026,.311,0x719f3b);
+     if(bud){
+       box(x,5.794-dip,z,.157,.085,.083,0xffcae1);
+       box(x,5.797-dip,z,.082,.077,.169,0xff97b2);
+       box(x,5.841-dip,z,.069,.034,.064,brass)
+     }
+   }
+   group.instanceMatrix.needsUpdate=true;
+   if(force&&group.count)group.instanceColor.needsUpdate=true
+ }
  function plants(){
-   group=beds;group.count=0;debris.length=0;
+   group=beds;group.count=0;debris.length=pads.length=0;
    let m=143;
    const next=()=>((m=Math.imul(1664525,m)+1013904223>>>0)/4294967296);
    const colours=[0xff8137,0xffca34,0xfff8d6,0xe64931,0xcd9bea];
@@ -113,9 +208,11 @@ export function garden(T,scene,api,get,liquid){
      const v=n<33?11+next()*14:next()*55-24;
      const hue=colours[n%colours.length];
      for(let j=0;j<7;j++){
-       const x=u+next()*2-1,z=v+next()*2-1,ix=floor(x),iz=floor(z),size=.17+next()*.28,a=next()*PI;
+       const x=u+next()*2-1,z=v+next()*2-1,ix=floor(x),iz=floor(z),bud=.17+next()*.28,a=next()*PI;
        let y=5;while(get(ix,y,iz))y++;
        if(get(ix,y-1,iz)!==1||get(ix,y,iz))continue;
+       // Keep the waterline and floating pickups visible between the flowers.
+       const size=liquid(ix-1,iz)||liquid(ix+1,iz)||liquid(ix,iz-1)||liquid(ix,iz+1)?bud*.51:bud;
        box(x,y+size/2,z,.034,size,.034,0x497832);
        box(x+.057,y+size*.45,z,.154,.047,.07,0x639031,0,.44);
        box(x-.056,y+size*.32,z,.14,.04,.08,0x497832,0,-.62);
@@ -125,31 +222,75 @@ export function garden(T,scene,api,get,liquid){
      }
    }
    for(let x=-24;x<=24;x++)for(let z=-21;z<=26;z++){
+     m=(x*73856093^z*19349663^317)>>>0;
+     if(liquid(x,z)&&!get(x,4,z)){
+       let bottom=4;while(bottom>0&&!get(x,bottom-1,z))bottom--;
+       for(let i=0;i<3;i++){
+         const a=.15+.7*next(),d=.15+.7*next(),h=.05+next()*.118;
+         box(x+a,bottom+h*.47,z+d,.21,h,.187,i%2?0x43696b:0x8ab39c,next()*PI)
+       }
+       if(next()<.4){
+         const cx=x+.29+next()*.42,cz=z+.27+next()*.46;
+         for(let i=-1;i<=1;i++){
+           const h=.18+.36*next();
+           box(cx+i*.093,bottom+.46*h,cz+.07*i,.058,h,.085,i===1?0x3f926d:0x216856,0,-.35*i)
+         }
+       }
+       if(!get(x,5,z)&&next()<.16){
+         const u=x+.18+next()*.64,v=z+.18+next()*.64;
+         pads.push({x:u,z:v,bud:next()<.34,dip:0});
+       }
+     }
      let y=5;while(get(x,y,z))y++;
      if(y<6||x===2&&z===12)continue;
      const b=get(x,y-1,z);
      if((b===1||b===3)&&(liquid(x-1,z)||liquid(x+1,z)||liquid(x,z-1)||liquid(x,z+1))){
        for(let j=0;j<5;j++){
-         const h=.24+next()*.47;
+         const h=(.22+next()*.46)*(b===1?.51:1);
          box(x+next(),y+h*.45,z+next(),.057,h,.071,j%2?0x91b52e:0x538536,0,(next()-.5)*.49)
        }
      }
      if(y>10)continue;
+     if(b===1&&next()<.71){
+       const a=x+.12+next()*.76,d=z+.12+next()*.76,h=.09+next()*.19;
+       box(a,y+h*.45,d,.038,h,.051,0x6f9f35,0,.46);
+       box(a+.085,y+h*.57,d,.046,h*1.17,.053,0x9bb63e,0,-.36);
+       box(a+.013,y+h*.374,d-.063,.061,h*.78,.036,0x456e2e,.61,.15)
+     }
+     m=(x*19349663^z*73856093^191)>>>0;
      let canopy=y+1;while(canopy<y+10&&!get(x,canopy,z))canopy++;
      if(get(x,canopy,z)!==5)continue;
      for(let i=0;i<2;i++)box(x+next(),y+.012,z+next(),.11,.019,.075,i?0xf9afae:0xf4889e,next()*PI);
      if(debris.length<blossoms.instanceMatrix.count&&next()<.55)debris.push([x+next(),y,z+next(),canopy-y,next()])
    }
-   group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
+   group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true;
+   floatPads(true)
  }
- function rebuild(){joinery();plants();last=undefined}
- const flag=batch(3),pot=batch(12),tray=batch(16),steam=batch(9);
+ function rebuild(x,y,z,previous,value){
+   if(y===undefined||Math.abs(x)<=21&&Math.abs(z)<=30&&y>=5&&y<=14)joinery();
+   if(y===undefined||y<=19&&Math.abs(x)<=25&&Math.abs(z)<=27)plants();
+   if(y===undefined||previous===5||value===5||y>=6&&y<=20&&(
+     get(x-1,y,z)===5||get(x+1,y,z)===5||get(x,y+1,z)===5||get(x,y,z-1)===5||get(x,y,z+1)===5))fringeLeaves();
+   last=undefined
+ }
+ const set=new T.Group(),stand=new T.Group();scene.add(stand);stand.add(set);
+ stand.position.set(13.91,0,-11.69);stand.rotation.y=-PI/2;
+ set.position.set(-13.92,0,11.5);
+ const flag=batch(3),pot=batch(16,set),tray=batch(21,set),steam=batch(9,set),cup=batch(10);
+ const rest=new T.Vector3(13.91,7.108,-11.92),lip=new T.Vector3();
+ const liquidTea=new T.Mesh(new T.BoxGeometry(.196,.016,.196),new T.MeshLambertMaterial({color:0x9d6223}));
+ cup.add(liquidTea);
  group=flag;flag.position.set(1.04,7.48,-11.46);
  box(0,.41,0,.08,.91,.08,brass);
  box(0,.74,.18,.103,.245,.39,red);
  box(0,.74,.32,.112,.13,.11,cream);
  group=pot;
  box(0,.173,0,.41,.29,.36,tea);
+ for(const y of [.082,.259])box(0,y,0,.415,.02,.369,brass);
+ for(const side of [-1,1]){
+   box(0,.169,.181*side,.087,.092,.013,cream,0,.78);
+   box(0,.169,.194*side,.049,.051,.014,tea,0,.78)
+ }
  box(0,.34,0,.345,.068,.29,cream);
  box(0,.406,0,.12,.064,.12,brass);
  box(-.26,.233,0,.24,.096,.112,tea,0,-.55);
@@ -158,7 +299,7 @@ export function garden(T,scene,api,get,liquid){
  box(.335,.18,0,.052,.18,.07,brass);
  for(const side of [-1,1])box(-.21,.078,side*.16,.171,.068,.081,brass);
  group=tray;
- box(13.89,7.018,-11.5,1.52,.036,.67,ink);
+ box(13.89,7.018,-11.5,1.27,.036,.67,ink);
  box(14.186,7.11,-11.51,.46,.15,.405,timber);
  for(const side of [-1,1]){
    box(13.92,7.154,-11.51+side*.223,.064,.24,.061,brass);
@@ -166,9 +307,19 @@ export function garden(T,scene,api,get,liquid){
    box(13.92,7.26,-11.51+side*.289,.058,.058,.021,brass)
  }
  box(13.69,7.073,-11.5,.391,.057,.38,red);
- box(13.69,7.164,-11.5,.242,.171,.242,cream);
- box(13.69,7.22,-11.5,.246,.026,.246,0x39516d);
- box(13.69,7.251,-11.5,.188,.013,.188,0x985319);
+ for(const side of [-1,1]){
+   box(13.89,7.058,-11.5+side*.315,1.25,.047,.038,red);
+   box(13.89,7.085,-11.5+side*.315,1.25,.016,.023,brass)
+ }
+ // A shallow celadon cup with a real hollow. Only the liquid rises.
+ group=cup;
+ box(0,.025,0,.222,.05,.222,cream);
+ for(const side of [-1,1]){
+   box(0,.074,side*.107,.24,.12,.026,cream);
+   box(side*.107,.074,0,.026,.12,.193,cream);
+   box(0,.115,side*.108,.246,.021,.03,0x39516d);
+   box(side*.108,.115,0,.03,.021,.19,0x39516d)
+ }
  // A pressed flower slips from the envelope when the letter comes out.
  const flower=batch(5);
  group=flower;
@@ -177,16 +328,32 @@ export function garden(T,scene,api,get,liquid){
    box(0,s*.063,0,.104,.09,.019,0xffbad7)
  }
  box(0,0,.013,.059,.061,.033,brass);
- let serve=0,mail=api.has('valley-letter'),fall=0,last;
+ const teaKey='km.valley.tea';
+ let framing=false,raised=0,full=api.storage.getItem(teaKey)==='full',serve=0,sip=0,mail=api.has('valley-letter'),fall=0,last;
  function table(p){
-   return tray.visible&&hypot(p.x-13.86,p.y-6,p.z+11.5)<2.4
+   if(!tray.visible||hypot(p.x-rest.x,p.y-6,p.z-rest.z)>=2.56)return '';
+   return full?'Drink tea':'Pour tea'
  }
  function pour(){
-   if(serve>0||!tray.visible)return;
-   serve=1.34;api.foley('pour',.63)
+   if(serve||sip||!tray.visible)return;
+   if(full){sip=1.27;api.foley('tea',.45)}
+   else{serve=1.34;framing=true;api.foley('pour',.63)}
+ }
+ // At arm’s length the spout can sit outside a narrow field of view.
+ // Follow the pour only while the player keeps the camera still.
+ const frame=new T.Quaternion(),pourAngle=new T.Euler(0,0,0,'YXZ');
+ function followPour(input,third,amount){
+   if(!framing||!serve||!amount)return;
+   if(third||input.x||input.z||input.lookX||input.lookY||input.jump){framing=false;return}
+   const u=min(1,(1.34-serve)*3.6,serve*3.2),x=stand.position.x-camera.position.x,z=stand.position.z-camera.position.z;
+   const turn=Math.atan2(-x,-z),pitch=Math.atan2(7.32-camera.position.y,hypot(x,z));
+   pourAngle.set(pitch,turn,0);
+   camera.quaternion.slerp(frame.setFromEuler(pourAngle),amount*u*u*(3-2*u))
  }
  function letter(){if(!mail)fall=1.2;mail=true}
  function update(dt,t){
+   floatPads();
+   wind.value=t;
    fall=max(0,fall-dt);
    flower.visible=fall>0&&!api.reduced;
    if(flower.visible){
@@ -196,9 +363,23 @@ export function garden(T,scene,api,get,liquid){
    }
    const lowered=mail?-1.49:0;
    flag.rotation.x+=(lowered-flag.rotation.x)*(api.reduced||!dt?1:1-Math.exp(-10*dt));
-   tray.visible=pot.visible=[13,14].every(x=>get(x,6,-12)===2&&!get(x,7,-12));
+   tray.visible=pot.visible=cup.visible=[13,14].every(x=>[-13,-12].every(z=>get(x,6,z)===2&&!get(x,7,z)));
+   if(!tray.visible)serve=sip=0;
    const k=serve>0?min(1,serve*3,(1.34-serve)*4):0,u=k*k*(3-2*k);
-   if(serve>0&&serve<=dt)api.foley('glass',.46);
+   if(serve>0&&serve<=dt||sip>0&&sip<=dt){
+     full=serve>0;api.storage.setItem(teaKey,full?'full':'empty');api.foley('glass',.36)
+   }
+   const lift=sip>0?min(1,sip*2.9,(1.27-sip)*2.54):0;
+   const raise=raised=api.reduced?0:lift*lift*(3-2*lift);
+   cup.position.copy(rest);cup.rotation.set(0,0,0);cup.scale.setScalar(1-.25*raise);
+   if(raise){
+     lip.set(.061,-.122,-.43).applyQuaternion(camera.quaternion).add(camera.position);
+     cup.position.lerp(lip,raise);cup.position.y+=.138*sin(raise*PI);
+     cup.quaternion.slerp(camera.quaternion,raise);cup.rotateX(.57*raise)
+   }
+   const fill=full?(sip>0?max(0,min(1,3.3*(sip-.48))):1):serve>0?min(1,max(0,1.78*(1.06-serve))):0;
+   liquidTea.visible=fill>0;liquidTea.position.y=.05+.077*fill;
+   sip=max(0,sip-dt);
    serve=max(0,serve-dt);
    // Keep the brass journals centred in the two bearings throughout the pour.
    pot.rotation.z=u*.72;
@@ -206,10 +387,11 @@ export function garden(T,scene,api,get,liquid){
    pot.position.x+=13.92;pot.position.y+=7.26;pot.position.z=-11.51;
    group=steam;group.count=0;
    if(tray.visible){
-     if(u>.91)box(13.694,7.306,-11.5,.044,.113,.045,0xd78b3d);
+     if(u>.91)box(13.694,7.288,-11.5,.036,.141,.036,0xd78b3d);
      for(let i=0;i<5;i++){
        const rise=(t*.7+i*.2)%1;
-       box(13.69+sin(6*rise+2*t)*.054,7.29+rise*.42,-11.5,.032,.036,.031,0xf3e6d8)
+       const pouring=fill>.16&&!sip;
+       box((pouring?13.69:14.16)+sin(6*rise+2*t)*.054,(pouring?7.24:7.61)+rise*.403,-11.5,.028,.032,.029,0xf3e6d8)
      }
      group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
    }
@@ -218,10 +400,13 @@ export function garden(T,scene,api,get,liquid){
    for(const [x,y,z,span,phase] of debris){
      const gust=sin(.9*t+x*.4+z*.19);
      const altitude=(phase*span-t*.74+10000)%span;
-     box(x+gust*.49,y+altitude,z+.33*cos(t+phase*6),.116,.024,.077,phase>.5?0xffb2c5:0xffdae1,phase*6+t*.63,gust+t*1.61)
+     const px=x+gust*.49,py=y+altitude,pz=z+.33*cos(t+phase*6);
+     const scale=min(1,max(0,(hypot(px-camera.position.x,py-camera.position.y,pz-camera.position.z)-.44)*1.7));
+     if(!scale)continue;
+     box(px,py,pz,.116*scale,.024*scale,.077*scale,phase>.5?0xffb2c5:0xffdae1,phase*6+t*.63,gust+t*1.61)
    }
    if(group.count)group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
  }
  rebuild();
- return {update,rebuild,table,pour,letter}
+ return {update,rebuild,table,pour,followPour,letter,get sipping(){return raised},get serving(){return serve>0||sip>0}}
 }

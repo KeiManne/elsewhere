@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {floodplain} from './valeWater.js';
+import {lightGrid} from './valleyLight.js';
+
+test('a roof cuts out daylight and a moved lamp cannot shine through a wall',()=>{
+ const n=12,at=(x,y,z)=>x+n*(z+n*y),blocks=new Uint8Array(n**3);
+ for(let x=1;x<11;x++)for(let z=1;z<11;z++)blocks[at(x,7,z)]=8;
+ const roof=at(6,7,6),floor=at(6,1,6),left=at(5,3,5),right=at(7,3,5);
+ const {field,change}=lightGrid(blocks,n),put=(i,b)=>{blocks[i]=b;change(i)};
+ const dark=field[floor*2];
+ assert.ok(dark<135);
+ put(roof,0);assert.equal(field[floor*2],255);
+ put(roof,5);assert.equal(field[floor*2],187);
+ put(roof,8);assert.equal(field[floor*2],dark);
+ put(left,6);assert.ok(field[right*2+1]>0);
+ for(let z=0;z<n;z++)for(let y=0;y<n;y++)put(at(6,y,z),8);
+ assert.equal(field[right*2+1],0);
+ put(left,0);put(right,6);assert.equal(field[left*2+1],0);
+ put(right,0);assert.equal(field.some((v,i)=>i%2&&v),false)
+});
+
+test('incremental light survives edges, including the corners where chunks meet',()=>{
+ const n=17,blocks=new Uint8Array(n**3);
+ let seed=382;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const {field,change}=lightGrid(blocks,n);
+ for(let i=0;i<350;i++){
+   const k=i<4?[0,n-1,n*n,blocks.length-1][i]:Math.floor(rand()*blocks.length);
+   blocks[k]=[0,1,6,7,8][Math.floor(rand()*5)];change(k);
+   if(i%23===0)assert.deepEqual(field,lightGrid(blocks,n).field);
+ }
+ assert.deepEqual(field,lightGrid(blocks,n).field)
+});
+
+test('a restored dam drains only the cut channel and keeps the stacked deck dry',()=>{
+ const area=13*13,blocks=new Uint8Array(6*area),wet=new Uint8Array(area);
+ const inside=(x,y,z)=>x>=-6&&x<=6&&z>=-2&&z<=10;
+ const at=(x,y,z)=>x+6+(z+2)*13+y*area;
+ const get=(x,y,z)=>blocks[at(x,y,z)];
+ blocks.fill(3,5*area);
+ for(let x=-6;x<=6;x++)blocks[at(x,5,6)]=Math.abs(x)<=2?2:0;
+ const source=[[-6,6]],reflow=()=>floodplain(get,inside,at,wet,source);
+ assert.equal(reflow().length,13);
+ assert.equal(wet[at(0,0,6)],2);
+ assert.equal(wet[at(6,0,6)],1);
+ blocks[at(4,5,7)]=blocks[at(4,5,8)]=0;
+ assert.equal(reflow().length,15);
+ blocks[at(4,5,7)]=3;reflow();
+ assert.equal(wet[at(4,0,8)],0);
+ blocks[at(1,4,6)]=8;reflow();
+ assert.equal(wet[at(2,0,6)],0);
+ assert.equal(wet[at(-5,0,6)],1);
+ blocks[at(1,4,6)]=blocks[at(1,5,6)]=0;reflow();
+ assert.equal(wet[at(1,0,6)],1);
+ assert.equal(wet[at(6,0,6)],1)
+});

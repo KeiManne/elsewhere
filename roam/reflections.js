@@ -22,10 +22,11 @@ export function reflection(T,scene,geometry,surface){
        vec3 eye=normalize(cameraPosition-world);
        float grazing=pow(1.-min(1.,abs(${metal||water?'eye.y':'eye.z'})),4.);
        ${water?`
-         vec2 v=floor(world.xz*12.)/12.;
-         uv.y+=.009*sin(8.3*v.y+clock*1.6+v.x)+.006*cos(v.x*3.-clock);
-         uv.x+=.0035*sin(3.5*v.x+clock*.7+v.y);
-         float opacity=.22+.46*grazing;
+         vec2 v=floor(world.xz*24.)/24.;
+         float chop=sin(8.3*v.y+clock*1.6+v.x)+.62*cos(v.x*3.-clock+sin(4.*v.y));
+         uv.y+=.011*chop+.0032*sin(19.*v.y+7.*v.x-2.*clock);
+         uv.x+=.0044*sin(3.5*v.x+clock*.7+v.y);
+         float opacity=.092+.59*sqrt(grazing)+.021*chop;
        `:metal?`
          float grain=fract(sin(dot(floor(world.xz*vec2(13.,121.)),vec2(13.4,7.9)))*392.);
          uv.y+=.003*(grain-.5);
@@ -43,7 +44,7 @@ export function reflection(T,scene,geometry,surface){
        #include <colorspace_fragment>
      }`
  };
- const panel=new Reflector(geometry,{textureWidth:metal?512:384,textureHeight:288,multisample:0,clipBias:.0001,shader});
+ const panel=new Reflector(geometry,{textureWidth:water?640:metal?512:384,textureHeight:water?448:288,multisample:0,clipBias:.0001,shader});
  const pass=panel.onBeforeRender,u=panel.material.uniforms;
  panel.material.transparent=true;panel.material.depthWrite=false;panel.renderOrder=1;
  if(metal||water)panel.rotation.x=-Math.PI/2;

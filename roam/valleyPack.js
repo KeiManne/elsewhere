@@ -286,6 +286,11 @@ const style=`
 @media(pointer:coarse),(max-width:650px){
  .valley-belt{bottom:calc(var(--low) + 116px)}.valley-belt button{width:8.9cqw}
  .valley-belt output{bottom:calc(100% + 40px)}.v-hint{bottom:calc(100% + 8px);top:auto;font-size:12px}
+ #stage[data-place=valley] #playing.choosing #conversation:has(#subtitles[hidden]){
+   top:auto;bottom:calc(var(--low) + 185px)!important
+ }
+ #stage[data-place=valley] #playing.choosing #radar,
+ #stage[data-place=valley] #playing:has(#conversation:not([hidden])) #toast{visibility:hidden}
  #stage[data-place=valley] #bag:after,#stage[data-place=valley] #where,.valley-belt button:before,#book.valleyPack [data-slot]:before{display:none}
 }
 @container(max-width:530px){
@@ -303,6 +308,9 @@ const style=`
  #book.valleyPack .v-plan small,#book.valleyPack .v-foot span,#book.valleyPack h3 small{font-size:11px}
  #book.valleyPack .v-make,#book.valleyPack .v-foot button{padding:8px 10px;font-size:13px}
  #book.valleyPack [data-block] small{right:2px;bottom:1px;font-size:11px}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #stage[data-place=valley] #playing.choosing #conversation:has(#subtitles[hidden]){bottom:calc(var(--low) + 57px)!important}
 }
 @media(max-height:450px){.valley-belt{bottom:17px;width:45%}.valley-belt button{width:10.5%}.v-hint{font-size:11px}.valley-belt output{display:none}}
 `;

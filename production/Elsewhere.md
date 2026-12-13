@@ -239,7 +239,7 @@ Keith’s house looks occupied. The last article you opened is still on the moni
 
 Keep the cubes, quick first-person movement and the empty inventory. Use [Complementary Unbound](https://www.complementary.dev/shaders/) for atmosphere and [Minecraft Vibrant Visuals](https://www.minecraft.net/en-us/vibrant-visuals-update) for how to keep blocks legible in rich lighting. Use Keith’s river and maple photographs to choose where the bank steps down, how light passes through leaves and how much country is visible beyond the bridge.
 
-Remove the block that casts a shadow across the river. Sunlight should reach the water, the reflection should change, and a loose item should land on a real surface. Place the block back. Test the same edit after leaving and reloading. Rebuild only the changed chunk and affected edges. Update skylight and local light through the voxel grid. Bake distant hills and immutable buildings separately. A flood or a dam can be a later experiment once single-block edits hold up.
+Remove the block that casts a shadow across the river. Sunlight should reach the water, the reflection should change, and a loose item should land on a real surface. Place the block back. Test the same edit after leaving and reloading. Rebuild only the changed chunk and affected edges. Update skylight and local light through the voxel grid. Bake distant hills and immutable buildings separately. [The riverbank test](Blossom-Vale.md) now opens a channel, catches the stone and puts it back. Check the bell under the bridge before and after making friends with the fox.
 
 ### Salt Circuit
 

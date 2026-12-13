@@ -3,6 +3,9 @@ import {workshop} from './valleyPack.js';
 import {quarry} from './valleyDig.js';
 import {creatures} from './grove.js';
 import {garden} from './valleyGarden.js';
+import {daylight} from './valleyLight.js';
+import {range} from './valleyRange.js';
+import {underBridge} from './valeWater.js';
 import {stream} from './valleyStream.js';
 // A small editable alpine garden. The same cell array drives meshing, picking and collision.
 export function valley(T,scene,camera,api){
@@ -66,21 +69,13 @@ export function valley(T,scene,camera,api){
    texel(6,1+8*(n%2),1+floor(n/2)*8,5,5,'#ffed9a');
    texel(6,2+8*(n%2),2+floor(n/2)*8,3,3,'#fffdd6')
  }
+ // Perforated leaf tiles let the sun pick out the path below. The same
+ // alpha mask is used by the colour and depth passes.
+ for(const [u,v,w,h] of [[0,2,2,2],[7,0,3,1],[14,12,2,3],[4,7,2,1],[10,4,1,2],[8,10,1,1],[1,14,2,1],[13,1,1,2],[5,12,1,2],[12,8,1,1]]){
+   ctx.clearRect(80+u,v,w,h)
+ }
  const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;
  map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapLinearFilter;
- const surface=new T.MeshLambertMaterial({map,vertexColors:true,toneMapped:false});
- // The lanterns light the timber around them, including when moved or crafted.
- surface.onBeforeCompile=s=>{
-   s.vertexShader='attribute float amber; varying float vAmber;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-     #include <begin_vertex>
-     vAmber=amber;`);
-   s.fragmentShader='varying float vAmber;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-     float tile=floor(vMapUv.x*16.);
-     if(tile==6.)outgoingLight+=diffuseColor.rgb*vec3(2.25,1.36,.57);
-     else outgoingLight+=vAmber*(diffuseColor.rgb+.035)*vec3(1.2,.52,.12);
-     if(tile==5.)outgoingLight+=diffuseColor.rgb*vec3(.20,.13,.09);
-     #include <opaque_fragment>`)
- };
  const R=40,W=2*R,H=44,A=W*W,waterLevel=5.74,blocks=new Uint8Array(A*H);
  const inside=(x,y,z)=>x>=-R&&x<R&&z>=-R&&z<R&&y>=0&&y<H;
  const at=(x,y,z)=>x+R+(z+R)*W+y*A;
@@ -150,6 +145,13 @@ export function valley(T,scene,camera,api){
    }
  }
  bridge(0,5,5);bridge(-19,6,7);
+ // Keep both stone abutments and the timber piers solid. Dive between them.
+ for(const [cx,cz] of [[0,5],[-19,6]]){
+   for(let x=cx-4;x<=cx+4;x++)for(let z=cz-2;z<=cz+2;z++){
+     if(get(x,5,z)===11||!underBridge(x,z)&&get(x,5,z))continue;
+     set(x,4,z,0);set(x,3,z,0);set(x,2,z,8)
+   }
+ }
  // A wind gate frames the letterbox at the far end of the path.
  for(const side of [-3,3]){
    fill(side,5,-6,1,9,1,4);fill(side,6,-6,1,2,1,8);
@@ -249,19 +251,8 @@ export function valley(T,scene,camera,api){
    for(let x=-2;x<=2;x++)if(get(x,11,-6)!==4)plaque.visible=false
  }
  beam();
- const glow=new Float32Array(blocks.length);
- function lanterns(){
-   glow.fill(0);
-   for(let n=blocks.indexOf(6);n>=0;n=blocks.indexOf(6,n+1)){
-     const x=n%W-R,z=floor(n/W)%W-R,y=floor(n/A);
-     for(let i=-3;i<=4;i++)for(let j=-3;j<=4;j++)for(let k=-3;k<=4;k++){
-       if(!inside(x+i,y+j,z+k))continue;
-       const d=(i-.5)**2+(j-.5)**2+(k-.5)**2;
-       if(d<16)glow[at(x+i,y+j,z+k)]+=(1-d/16)**2/(1+d*.55)
-     }
-   }
- }
- lanterns();
+ const light=daylight(T,blocks,W,H,map,flooded,waterLevel);
+ const {surface}=light;
  const chunks=new Map();
  // For each face, orient the two in-plane axes and bake a little contact shade at each corner.
  const faces=[
@@ -269,26 +260,30 @@ export function valley(T,scene,camera,api){
    [0,0,1,1,0,0,0,1,0,1.02],[0,0,-1,-1,0,0,0,1,0,.93],
    [0,1,0,1,0,0,0,0,-1,1],[0,-1,0,1,0,0,0,0,1,.62]
  ];
- const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+ const flipTiles=new Set([1,5,7,9,10,11,12,13]);
  function chunk(cx,cz){
-   const id=cx+':'+cz,coords=[],uv=[],col=[],amber=[],indices=[];
+   const id=cx+':'+cz,coords=[],uv=[],col=[],indices=[],normals=[];
    for(let z=cz;z<cz+16;z++)for(let x=cx;x<cx+16;x++)for(let y=0;y<H;y++){
-     const b=get(x,y,z);if(!b)continue;
-     for(const [i,j,k,u,v,w,q,r,s,shading] of faces){
+     const cell=at(x,y,z),b=blocks[cell];if(!b)continue;
+     // Interior cells have no faces. Edges of the field still need their outside walls.
+     if(x>-R&&x<R-1&&z>-R&&z<R-1&&blocks[cell+A]&&(!y||blocks[cell-A])&&
+       blocks[cell-1]&&blocks[cell+1]&&blocks[cell-W]&&blocks[cell+W])continue;
+     for(let side=0;side<6;side++){
+       const face=faces[side],i=face[0],j=face[1],k=face[2];
        const xx=x+i,yy=y+j,zz=z+k;
        if(get(xx,yy,zz)||yy<0)continue;
        const slot=b===1?(j===0?13:j<0?10:1):b;
        const index=coords.length/3;
        const hue=((x*139+z*61+y*19)&31)/31-.5;
-       const flip=hue>0&&[1,5,7,9,10,11,12,13].includes(slot);
-       for(const [du,dv] of corners){
-         const a=u*du,d=v*du,c=w*du,e=q*dv,f=r*dv,g=s*dv;
+       const flip=hue>0&&flipTiles.has(slot);
+       for(let corner=0;corner<4;corner++){
+         const du=corner===0||corner===3?-1:1,dv=corner<2?-1:1;
+         const a=face[3]*du,d=face[4]*du,c=face[5]*du,e=face[6]*dv,f=face[7]*dv,g=face[8]*dv;
          const X=x+.5+.5*(i+a+e),Y=y+.5+.5*(j+d+f),Z=z+.5+.5*(k+c+g);
-         coords.push(X,Y,Z);
-         amber.push(inside(X,Y,Z)?glow[at(X,Y,Z)]:0);
+         coords.push(X,Y,Z);normals.push(i,j,k);
          uv.push((slot+.5+(flip?-.451:.451)*du)/16,.5+.451*dv);
          const ao=!!get(xx+a,yy+d,zz+c)+!!get(xx+e,yy+f,zz+g)+!!get(xx+a+e,yy+d+f,zz+c+g);
-         const sh=b===6?1:shading*(1-.17*ao)*(1+hue*(b===5||b===7?.36:.13));
+         const sh=b===6?1:face[9]*(1-.17*ao)*(1+hue*(b===5||b===7?.36:.13));
          col.push(sh,sh*(b===5?1+hue*.46:1),sh*(b===5?1+hue*.28:1))
        }
        indices.push(index,index+1,index+2,index,index+2,index+3)
@@ -297,36 +292,44 @@ export function valley(T,scene,camera,api){
    const geo=new T.BufferGeometry();
    geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-   geo.setAttribute('amber',new T.Float32BufferAttribute(amber,1));
-   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(indices);geo.computeVertexNormals();
+   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(indices);
+   geo.setAttribute('normal',new T.Int8BufferAttribute(normals,3));
    let m=chunks.get(id);
    if(m){m.geometry.dispose();m.geometry=geo}
    else{m=new T.Mesh(geo,surface);m.castShadow=m.receiveShadow=true;chunks.set(id,m);scene.add(m)}
  }
  for(let z=-R;z<R;z+=16)for(let x=-R;x<R;x+=16)chunk(x,z);
  function edit(x,y,z,v){
-   const lamp=v===6||get(x,y,z)===6;
-   set(x,y,z,v);revision++;if(y===11&&z===-6)beam();if(y===5)brook.flood();
-   if(lamp)lanterns();
+   const previous=get(x,y,z);
+   set(x,y,z,v);revision++;if(y===11&&z===-6)beam();if(y<=5)brook.flood();
+   light.change(at(x,y,z));
+   details.rebuild(x,y,z,previous,v);
    edits.set(at(x,y,z),v);
    try{api.storage.setItem(key,JSON.stringify([...edits]))}catch{}
    const start=u=>floor((u+R)/16)*16-R;
-   const reach=lamp?4:1;
+   const reach=1;
    for(let i=start(x-reach);i<=start(x+reach);i+=16)
      for(let k=start(z-reach);k<=start(z+reach);k+=16)if(inside(i,0,k))chunk(i,k)
  }
- scene.fog=new T.FogExp2(0xc3d8df,.0168);
+ const air=new T.FogExp2(0xc9d9e9,.0144),submerged=new T.FogExp2(0x247b86,.139);
+ scene.fog=air;
  const sky=new T.Mesh(new T.SphereGeometry(128,32,20),new T.ShaderMaterial({
-   side:T.BackSide,depthWrite:false,vertexShader:`
+   side:T.BackSide,depthWrite:false,uniforms:{seconds:light.clock},vertexShader:`
     varying vec3 v;
     void main(){v=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}
    `,fragmentShader:`
     varying vec3 v;
+    uniform float seconds;
+    float cloud(vec2 p){
+      vec2 s=sin(p*.85+.72*cos(p.yx*1.24));
+      return (s.x+s.y)*.29+.14*cos(p.x*3.2-p.y*1.84)+.097*sin(p.x*5.31+p.y*4.)+
+        .12*sin(11.8*p.x+cos(4.*p.y))*cos(7.9*p.y)+.064*sin(18.*p.y+9.*p.x);
+    }
     void main(){
       vec3 d=normalize(v);
       float h=max(0.,d.y);
       vec3 color=mix(vec3(1.,.857,.707),vec3(.16,.565,.802),smoothstep(-.07,.54,h));
-      vec3 p=normalize(vec3(-.236,.401,-1.));
+      vec3 p=normalize(vec3(-.279,.348,-1.));
       vec3 diff=d-p;
       float dotR=length(diff);
       color+=vec3(.49,.21,.08)*exp(-4.*dotR);
@@ -337,23 +340,25 @@ export function valley(T,scene,camera,api){
       float plane=diff.y-.3*diff.x;
       float ring=length(vec2(diff.x,plane*5.8));
       if(d.z<0.&&(plane<0.||sphere<.1))color+=vec3(.45,.34,.19)*float(ring>.176&&ring<.233)*(.65+.35*sin(ring*500.));
-      float sun=length(d-normalize(vec3(-45.,48.,19.)));
+      // Wide drifts resolve to stair steps, like the outline of the mountains.
+      if(d.y>.025){
+        vec2 q=floor(d.xz/(d.y+.055)*vec2(118.,81.))/vec2(28.,17.);
+        q.x+=.039*seconds;
+        float puff=cloud(q);
+        float edge=cloud(q+.095);
+        vec3 wool=mix(vec3(.887,.83,.846),vec3(1.,.97,.86),smoothstep(.19,.53,edge));
+        color=mix(color,wool,.78*smoothstep(.17,.34,puff)*smoothstep(.025,.22,h));
+      }
+      float sun=length(d-normalize(vec3(-39.,38.,-28.)));
       color+=vec3(1.,.81,.55)*(.64*exp(-5.*sun)+1.1*(1.-smoothstep(.048,.051,sun)));
       gl_FragColor=sRGBTransferEOTF(vec4(color,1.));
       #include <colorspace_fragment>
     }`
  }));
  sky.frustumCulled=false;sky.renderOrder=-10;scene.add(sky);
- const cloud=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xfff3d9,toneMapped:false,transparent:true,opacity:.78,depthWrite:false,fog:false}),42);
- const dummy=new T.Object3D();
- for(let i=0;i<42;i++){
-   dummy.position.set((rand()-.5)*162,18+rand()*19,-48-rand()*28);
-   dummy.scale.set(4+rand()*21,.33+rand()*.7,1+rand()*4);
-   dummy.updateMatrix();cloud.setMatrixAt(i,dummy.matrix)
- }
- scene.add(cloud);
+ range(T,scene);
  const brook=stream(T,scene,api,get,inside,at,flooded,sources,liquid,waterLevel,river);
- const details=garden(T,scene,api,get,liquid);
+ const details=garden(T,scene,api,get,liquid,camera);
  const border=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.012,1.012,1.012)),new T.LineBasicMaterial({color:0xfff2b7,toneMapped:false}));
  scene.add(border);
  const held=new T.Group();scene.add(held);
@@ -368,11 +373,11 @@ export function valley(T,scene,camera,api){
  detail(0,-.064,-.141,.19,.191,.018,0x242632);
  detail(0,-.047,-.174,.155,.17,.077,0xbe7950);
  const block=new T.Mesh(new T.BoxGeometry(.235,.235,.235),new T.MeshBasicMaterial({map,toneMapped:false,depthTest:false,depthWrite:false,transparent:true,vertexColors:true}));
- const uv0=block.geometry.attributes.uv,baseUV=uv0.array.slice(),light=[];
+ const uv0=block.geometry.attributes.uv,baseUV=uv0.array.slice(),shades=[];
  for(let i=0;i<24;i++){
-   const value=[.72,.48,1,.44,.91,.68][floor(i/4)];light.push(value,value,value)
+   const value=[.72,.48,1,.44,.91,.68][floor(i/4)];shades.push(value,value,value)
  }
- block.geometry.setAttribute('color',new T.Float32BufferAttribute(light,3));
+ block.geometry.setAttribute('color',new T.Float32BufferAttribute(shades,3));
  block.position.set(0,.085,-.223);block.rotation.y=.34;block.renderOrder=14;held.add(block);
  let current=0,swipe=0,revision=0;
  function name(b){return b===15?'Springboard':names[b-1]}
@@ -436,7 +441,23 @@ export function valley(T,scene,camera,api){
    vx=vy=vz=yaw=0;pitch=-.28;grounded=true
  }
  spawn();
- const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid);
+ // Test the segment from the eye to the character, including player-built
+ // walls. In portrait a character must be closer to the centre of the view.
+ function canReach(x,y,z){
+   const dx=x-p.x,dy=y-p.y-eye,dz=z-p.z,len=hypot(dx,dy,dz);
+   if((dx*direction.x+dy*direction.y+dz*direction.z)<len*(camera.aspect<.86?.75:.54))return false;
+   const steps=Math.ceil(len*7);
+   for(let i=1;i<steps;i++){
+     const f=i/steps;
+     if(get(floor(p.x+dx*f),floor(p.y+eye+dy*f),floor(p.z+dz*f)))return false
+   }
+   return true
+ }
+ function listener(){
+   const dx=2.78-p.x,dz=12.35-p.z;
+   return {x:p.x,z:p.z,pan:.71*(cos(yaw)*dx-sin(yaw)*dz)/max(1,hypot(dx,dz))}
+ }
+ const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid,canReach);
  function arrive(info){
    p.set(clamp(info.lane??.5,-8,8),6,30.5);
    while(blocked(p.x,p.y,p.z))p.y++;
@@ -460,9 +481,12 @@ export function valley(T,scene,camera,api){
    if((input.jump||jumpBuffer>0)&&(coyote>0||wet)){
      vy=wet?6.5:8.18;grounded=false;jumpBuffer=coyote=0;
    }
-   vy=max(-26,vy-(wet?11:24)*dt);
+   if(wet&&!input.jump&&vy<3){
+     const force=input.crouch?-13:clamp((waterLevel-1.39-p.y)*27,-11,17);
+     vy+=(force-6.1*vy)*dt
+   }else vy=max(-26,vy-(wet?11:24)*dt);
    const dx=vx*dt,dz=vz*dt,dy=vy*dt;
-   const edge=(x,z)=>crouch&&grounded&&!blocked(x,p.y-.09,z,true);
+   const edge=(x,z)=>crouch&&!wet&&grounded&&!blocked(x,p.y-.09,z,true);
    const bump=grounded&&!crouch&&moving>.2&&blocked(p.x+dx,p.y,p.z+dz)&&!blocked(p.x+dx,p.y+1.01,p.z+dz);
    obstacle=bump?obstacle+dt:0;
    if(obstacle>.11&&input.touch&&input.z>0)jumpBuffer=.13;
@@ -531,7 +555,7 @@ export function valley(T,scene,camera,api){
  }
  function changed(){
    if(!api.has('valley-block'))api.discover('valley-block','The council has approved your renovation.');
-   details.rebuild();target=aim()
+   target=aim()
  }
  function swing(){
    swingAge=.225;swipe=1;
@@ -570,11 +594,15 @@ export function valley(T,scene,camera,api){
    if(name==='use'){
      if(prompt==='Read the letter')read();
      else if(prompt==='Back to the dunes')api.exit();
-     else if(prompt==='Pour tea')details.pour();
+     else if(prompt==='Pour tea'||prompt==='Drink tea')details.pour();
      else if(prompt)crowd.use(prompt);
      return
    }
-   if(name!=='primary'&&name!=='secondary')return;
+   if(name==='inspect'){
+     if(target&&get(target.x,target.y,target.z)===14)read();
+     return
+   }
+   if(name!=='primary'&&name!=='secondary'||details.serving)return;
    if(!target){api.note('Aim at the face of a nearby block.',1.5);return}
    const {x,y,z,px,py,pz}=target;
    if(get(x,y,z)===14){read();return}
@@ -604,19 +632,25 @@ export function valley(T,scene,camera,api){
    const motion=amount*min(1,hypot(vx,vz)/4.89);
    camera.position.copy(p);camera.position.y+=eye+sin(bob)*.033*motion-landing*.109*impacts;
    camera.rotation.set(pitch,yaw,0,'YXZ');
+   details.followPour(input,third,amount);
    camera.updateMatrixWorld();target=aim();
    if(pickupAge>0&&(pickupAge-=dt)<=0)pack.draw();
-   extract(dt,input.mine);dig.update(dt,t,p);
-   border.visible=!!target;
+   extract(dt,input.mine&&!details.serving);dig.update(dt,t,p,third?null:camera);
+   border.visible=!!target&&!details.serving;
    if(target)border.position.set(target.x+.5,target.y+.5,target.z+.5);
-   ghost.visible=outline.visible=!!(current&&target&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
+   ghost.visible=outline.visible=!!(current&&target&&!details.serving&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
    if(ghost.visible){
      ghost.position.set(target.px+.5,target.py+.5,target.pz+.5);
      outline.position.copy(ghost.position)
    }
-   const nearMail=hypot(p.x-.5,p.y-6,p.z+11.5)<3.35;
+   const nearMail=hypot(p.x-.5,p.y-6,p.z+11.5)<3.35&&
+     (target&&get(target.x,target.y,target.z)===14||canReach(.5,7.42,-10.9));
    const animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
-   const text=nearMail?'Read the letter':p.z>29&&abs(p.x)<10?'Back to the dunes':details.table(p)?'Pour tea':animal;
+   const ambient=api.reduced?0:t;
+   details.update(dt,ambient);
+   const tea=details.table(p);
+   const atGate=p.z>29&&abs(p.x)<10;
+   const text=details.serving?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to the dunes':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
    if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
    held.visible=!third;
    if(third){
@@ -628,11 +662,17 @@ export function valley(T,scene,camera,api){
      }
      camera.lookAt(p.x+direction.x*5,p.y+1.46+direction.y*5,p.z+direction.z*5)
    }
-   if(text!==prompt){prompt=text;label.hidden=!!text;api.prompt(text)}
+   if(text!==prompt){prompt=text;api.prompt(text)}
+   label.hidden=!!text||details.serving;
    const drop=dig.nearest,touch=input.touch;
-   const help=text?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
+   const help=text||details.serving?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
+     inWater?(touch?'Hold Crouch to dive. Jump to climb out.':'Hold C to dive. Space to climb out.'):
      obstacle>.15?(touch?'Tap Jump to climb the step.':'Press Space to jump.'):
+     p.z>22&&abs(p.x)<10&&cos(yaw)>.6&&!api.has('valley-block')?'Follow the lanterns. Yui’s by the bridge.':
      drop&&hypot(p.x-drop.x,p.z-drop.z)<10?'Walk up to the '+name(drop.b).toLowerCase()+' to pick it up.':
+     target&&get(target.x,target.y,target.z)===15?'Jump onto the springboard and keep moving forward.':
+     target?.x===7&&target.y===5&&target.z===-10&&current===15?(touch?'Tap Place, then jump onto the springboard.':'Right-click, then jump onto the springboard.'):
+     current===15&&p.z<0&&p.x<9?'Set the springboard on the green tile by the tea house.':
      target&&get(target.x,target.y,target.z)===14?(touch?'Tap Break to read the letter.':'Click to read the letter.'):
      !target?'Aim at a nearby block.':
      !current&&pack.empty?(touch?'Hold Break to dig ':'Hold X or the left mouse button to dig ')+name(get(target.x,target.y,target.z)).toLowerCase():
@@ -644,15 +684,17 @@ export function valley(T,scene,camera,api){
    swipe=max(0,swipe-5*dt);
    const digging=!!mining||swingAge>0;
    pick.visible=pack.pick&&digging;
-   block.visible=!!current&&!digging;
+   block.visible=!!current&&!digging&&!details.sipping;
    const swing=api.reduced?0:sin(PI*swipe),ratio=min(1,camera.aspect/1.24);
    const bounce=sin(bob)*.021*motion+clamp(-vy*.006,-.056,.054)*amount-landing*.047*impacts;
    held.position.set((.517-(digging?.227:.095)*swing)*ratio,-.385+(digging?.18:.084)*swing+bounce,-.52-.12*swing);
+   if(details.sipping)held.position.lerp(probe.set(.171,-.201,-.323),details.sipping);
    held.position.applyQuaternion(camera.quaternion).add(camera.position);
    held.quaternion.copy(camera.quaternion);held.rotateY(.27+swing*.46);held.rotateX(-.22+swing*(pick.visible?-1.25:.25));
    held.scale.setScalar(.77+.23*ratio);
-   const ambient=api.reduced?0:t;
-   brook.update(dt,ambient,p,yaw);details.update(dt,ambient)
+   light.clock.value=ambient;
+   scene.fog=camera.position.y<waterLevel&&liquid(camera.position.x,camera.position.z)?submerged:air;
+   brook.update(dt,ambient,p,yaw)
  }
- return {get portrait(){return crowd.model},update,action,inventory,chart,arrive,preview(on){crowd.preview(on);held.visible=false;border.visible=ghost.visible=outline.visible=false},recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();belt.remove()}}
+ return {get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on){crowd.preview(on);held.visible=false;border.visible=ghost.visible=outline.visible=false},recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
 }

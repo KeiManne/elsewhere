@@ -1,3 +1,4 @@
+import {floodplain} from './valeWater.js';
 import {reflection} from './reflections.js';
 
 // The river, reflection, foam and fish read the same flood fill as the player.
@@ -12,75 +13,145 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
  const tiles=new T.PlaneGeometry(1,1).rotateX(-PI/2);
  const bank=new T.InstancedBufferAttribute(new Float32Array(flooded.length*4),4);
  tiles.setAttribute('bank',bank);
- const water=new T.InstancedMesh(tiles,new T.ShaderMaterial({
-   uniforms:{clock:time,rings:{value:rings}},transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-   vertexShader:`attribute vec4 bank;
-     varying vec3 world;varying vec4 edge;
-     void main(){
-       vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);
-       edge=bank+vec4(position.x,-position.x,position.z,-position.z)+.5;
-       world=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;
-     }`,
-   fragmentShader:`uniform float clock;uniform vec3 rings[4];
-     varying vec3 world;varying vec4 edge;
-     void main(){
-       vec2 uv=floor(world.xz*20.)/20.;
-       float wave=sin(uv.x*2.-clock+sin(uv.y*3.+clock*.6))+cos(uv.y*10.+1.2*clock+uv.x*.7);
-       float bank=min(min(edge.x,edge.y),min(edge.z,edge.w));
-       float shallow=1.-smoothstep(.01,.91,bank);
-       float froth=1.-smoothstep(.024,.071,bank-wave*.029);
-       for(int i=0;i<4;i++){
-         float age=rings[i].z;
-         if(age>=1.4)continue;
-         float d=length(uv-rings[i].xy)-sqrt(age)*1.24;
-         froth+=max(0.,1.-age*.715)*(1.-smoothstep(.014,.068,min(abs(d),abs(d+.21))));
-       }
-       vec3 eye=normalize(cameraPosition-world);
-       float fresnel=pow(1.-abs(eye.y),3.);
-       vec3 col=mix(vec3(.03,.376,.422),vec3(.25,.761,.688),.28+floor(wave*3.)*.044+.42*shallow);
-       col=mix(col,vec3(.31,.695,.752),fresnel*.62);
-       float sparkle=smoothstep(1.72,1.99,wave);
-       col+=vec3(.52,.45,.34)*(froth+sparkle);
-       gl_FragColor=sRGBTransferEOTF(vec4(col,.52+.27*fresnel+.13*shallow));
-       #include <colorspace_fragment>
-     }`
- }),flooded.length);
+ const flow=new T.InstancedBufferAttribute(new Float32Array(flooded.length*2),2);
+ tiles.setAttribute('streamBed',flow);
+ const sheet=new T.MeshLambertMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,toneMapped:false});
+ sheet.onBeforeCompile=s=>{
+   s.uniforms.clock=time;s.uniforms.rings={value:rings};
+   s.vertexShader=`
+     attribute vec4 bank;
+     attribute vec2 streamBed;
+     varying vec3 world;
+     varying vec4 edge;
+     varying vec2 bed;
+   `+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     edge=bank+vec4(position.x,-position.x,position.z,-position.z)+.5;
+     world=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+     bed=streamBed;`);
+   s.fragmentShader=`
+     uniform float clock;
+     uniform vec3 rings[4];
+     varying vec3 world;
+     varying vec4 edge;
+     varying vec2 bed;
+   `+s.fragmentShader.replace('#include <opaque_fragment>',`
+     vec2 q=world.xz;
+     vec2 uv=floor(q*32.)/32.;
+     float a=sin(uv.x*3.21-clock*1.4+sin(uv.y*3.6+clock*.68));
+     float b=cos(uv.y*11.+1.35*clock+uv.x*1.91);
+     float wave=a+b+sin(dot(uv,vec2(7.2,19.1))-clock*2.)*.44;
+     float bank=min(min(edge.x,edge.y),min(edge.z,edge.w));
+     float shallow=1.-smoothstep(.01,.89,bank);
+     float froth=1.-smoothstep(.018,.057,bank-wave*.028);
+     float ripples=0.;
+     for(int i=0;i<4;i++){
+       float age=rings[i].z;
+       if(age>=1.4)continue;
+       float d=length(q-rings[i].xy)-sqrt(age)*1.24;
+       ripples+=max(0.,1.-age*.715)*(1.-smoothstep(.014,.058,min(abs(d),abs(d+.21))));
+     }
+     vec3 eye=normalize(cameraPosition-world);
+     float fresnel=pow(1.-abs(eye.y),3.);
+     float light=clamp(reflectedLight.directDiffuse.r*1.08,0.,1.);
+     float depth=smoothstep(.65,3.12,bed.x);
+     vec3 colour=mix(vec3(.024,.296,.283),vec3(.009,.115,.158),depth);
+     colour=mix(colour,vec3(.17,.53,.368),.44*shallow);
+     colour*=vec3(.41,.58,.69)+light*vec3(.67,.52,.47);
+     colour+=vec3(.025,.059,.061)*wave;
+     vec3 n=normalize(vec3(.078*a,1.,.13*b+.055*wave));
+     float shine=pow(max(0.,dot(reflect(-eye,n),normalize(vec3(-39.,38.,-28.)))),76.);
+     float glitter=smoothstep(2.03,2.37,wave);
+     vec3 foam=vec3(.5,.77,.77)*(.39+.66*light);
+     float surge=1.-smoothstep(.02,.62,clock-bed.y);
+     outgoingLight=max(colour,vec3(.001))+foam*(.34*froth+.89*ripples+.26*surge)+
+       vec3(1.,.86,.52)*light*(glitter*.4+shine*3.);
+     diffuseColor.a=clamp(.31+.21*depth+.26*fresnel+.14*shallow+.32*ripples+.23*froth+.57*shine,.24,.96);
+     if(!gl_FrontFacing){
+       outgoingLight=mix(vec3(.016,.158,.213),vec3(.236,.63,.719),light*.56+.3+.093*wave)+foam*ripples;
+       diffuseColor.a=.58+.34*fresnel;
+     }
+     #include <opaque_fragment>`)
+ };
+ const water=new T.InstancedMesh(tiles,sheet,flooded.length);
+ water.receiveShadow=true;
+
  water.frustumCulled=false;scene.add(water);
  const mirror=reflection(T,scene,new T.BufferGeometry(),'river');
  mirror.position.y=level+.001;
  mirror.material.uniforms.clock=time;
- let last;
+ let last,started=false;
  function flood(){
    last=undefined;
-   flooded.fill(0);water.count=0;
-   const queue=[];
-   function enqueue(x,z){
-     if(!inside(x,5,z)||get(x,5,z)||liquid(x,z))return;
-     flooded[at(x,0,z)]=1;queue.push([x,z])
-   }
-   for(const [x,z] of sources)enqueue(x,z);
-   for(const [x,z] of queue){
-     enqueue(x-1,z);enqueue(x+1,z);enqueue(x,z-1);enqueue(x,z+1)
-   }
+   const previous=started?flooded.slice():null;
+   const queue=floodplain(get,inside,at,flooded,sources);
+   water.count=0;
    const cells=[];
    for(const [x,z] of queue){
+     const i=at(x,0,z);
+     if(flooded[i]===2)continue;
+     const opened=previous&&!previous[i]&&!api.reduced;
+     if(opened)splash(x+.5,z+.5);
+     let top=4;while(top>0&&!get(x,top,z))top--;
+     flow.setXY(water.count,level-top-1,opened?time.value:-10);
      bank.setXYZW(water.count,+liquid(x-1,z),+liquid(x+1,z),+liquid(x,z-1),+liquid(x,z+1));
      water.setMatrixAt(water.count++,dummy.matrix.makeTranslation(x+.5,level,z+.5));
      cells.push(x,-z,0,x,-z-1,0,x+1,-z,0, x+1,-z,0,x,-z-1,0,x+1,-z-1,0);
    }
-   water.instanceMatrix.needsUpdate=bank.needsUpdate=true;
+   started=true;
+   water.instanceMatrix.needsUpdate=bank.needsUpdate=flow.needsUpdate=true;
    mirror.geometry.dispose();mirror.geometry=new T.BufferGeometry();
    mirror.geometry.setAttribute('position',new T.Float32BufferAttribute(cells,3));
    mirror.visible=cells.length>0
  }
  flood();
- // The shoals turn upstream under the two bridges. Skip any cut-off channel.
- const koi=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),14*5);
- koi.frustumCulled=false;scene.add(koi);
+ // The smallest school swims through the shaded arch, below the deck.
+ // Keep the eyes, fins and forked tail in the same draw as the bodies.
+ const scales=new T.MeshLambertMaterial();
+ scales.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+     outgoingLight+=diffuseColor.rgb*.31;
+     #include <opaque_fragment>`)
+ };
+ const koi=new T.InstancedMesh(new T.BoxGeometry(),scales,18*13);
+ koi.castShadow=koi.receiveShadow=true;koi.frustumCulled=false;scene.add(koi);
  const tint=new T.Color();
- for(let i=0;i<14;i++){
-   const scale=i%3===1?0xff7826:0xffedbc;
-   [scale,0xe05424,0x412624,scale,scale].forEach((c,j)=>koi.setColorAt(i*5+j,tint.set(c)))
+ function school(t,p){
+   let count=0;
+   for(let i=0;i<18;i++){
+     const arch=i>=14;
+     const a=t*(.37+i%3*.044)+i*3.79;
+     const x=arch?.5+3.93*cos(a):[-8,7,-22][i%3]+3.21*cos(a);
+     const z=arch?6.91+.41*sin(a):river(x)+.66*sin(a*2+i);
+     const near=Math.hypot(x-p.x,z-p.z);
+     const dx=-(arch?3.93:3.21)*sin(a);
+     const dz=arch?.41*cos(a):1.32*cos(a*2+i)+dx*(.4074*cos(x*.194)+.3808*cos(x*.34));
+     const heading=Math.atan2(dx,dz);
+     const y=(arch?3.67:level-.48-.105*(i%3))+.084*sin(t*1.7+i);
+     const h=floor(y-.15),l=sin(heading),k=cos(heading);
+     if(!liquid(x,z)||get(floor(x),h,floor(z))||get(floor(x-.4*l),h,floor(z-.4*k))||
+       get(floor(x+.3*l),h,floor(z+.3*k)))continue;
+     const tone=i%3===1?0xffa026:0xfff4d4,patch=i%3===2?0x30242b:0xed4a13;
+     const wag=.44*sin(t*(near<1.7?9:5.8)+i);
+     function part(side,d,up,w,high,len,c,turn=0){
+       dummy.position.set(x+l*d+k*side,y+up,z+k*d-l*side);
+       dummy.rotation.set(0,heading+turn,0);dummy.scale.set(w,high,len);
+       dummy.updateMatrix();koi.setMatrixAt(count,dummy.matrix);koi.setColorAt(count++,tint.set(c))
+     }
+     part(0,0,0,.182,.184,.421,tone);
+     part(0,.174,-.012,.147,.13,.199,tone);
+     part(0,.11,.062,.189,.082,.105,patch);
+     part(0,-.097,.06,.188,.082,.084,0xec5a23);
+     part(0,-.032,.113,.043,.068,.142,tone);
+     for(const side of [-1,1]){
+       part(side*.079,.222,.011,.034,.04,.046,0x241823);
+       part(side*.115,-.015,-.043,.08,.028,.133,tone,side*(-.54+.57*wag));
+       part(.155*sin(wag),-.337,side*.061,.052,.087,.128,patch,wag)
+     }
+     part(.041*sin(wag),-.24,0,.103,.104,.16,tone,wag*.53)
+   }
+   koi.count=count;koi.instanceMatrix.needsUpdate=true;
+   if(count)koi.instanceColor.needsUpdate=true
  }
  // Pan the current towards nearby wet cells. Dams and excavated channels
  // move the audible bank just as they move the foam.
@@ -114,7 +185,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    }
    pan?.pan.setTargetAtTime(.67*balance/(weight+.01),now,.13);
    volume.gain.setTargetAtTime(min(1,weight*.28)*(api.speaker?.008:.024),now,.16);
-   band.frequency.setTargetAtTime(p.y+1.56<level?362:817+87*sin(now*1.71),now,.14)
+   band.frequency.setTargetAtTime(p.y+1.56<level?208:817+87*sin(now*1.71),now,.14)
  }
  function dispose(){
    if(!noise)return;
@@ -128,22 +199,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    listen(dt,p,yaw);
    for(const r of rings)r.z=api.reduced?5:r.z+dt;
    if(last===t)return;
-   last=time.value=t;
-   let count=0;
-   for(let i=0;i<14;i++){
-     const a=t*(.37+i%3*.044)+i*3.79,x=[-8,7,-22][i%3]+3.21*cos(a),z=river(x)+.66*sin(a*2+i);
-     if(!liquid(x,z)||!liquid(x-.3,z)||!liquid(x+.3,z))continue;
-     const yaw=Math.atan2(-3.21*sin(a),1.32*cos(a*2+i)-sin(a)*3.21*.39*(cos(x*.194)+cos(x*.34)));
-     const y=level-.23+.052*sin(t*1.7+i),wag=.41*sin(t*7+i);
-     function part(d,h,w,l,turn=0){
-       dummy.position.set(x+sin(yaw)*d,y+h,z+cos(yaw)*d);
-       dummy.rotation.set(0,yaw+turn,0);dummy.scale.set(w,.089,l);
-       dummy.updateMatrix();koi.setMatrixAt(count++,dummy.matrix)
-     }
-     part(0,0,.157,.43);part(.128,.022,.16,.13);part(.08,.025,.169,.041);
-     part(-.237,0,.089,.105,wag);part(-.31,0,.16,.098,wag)
-   }
-   koi.count=count;koi.instanceMatrix.needsUpdate=true
+   last=time.value=t;school(t,p)
  }
  return {flood,splash,update,dispose}
 }

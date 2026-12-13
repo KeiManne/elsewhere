@@ -4,6 +4,8 @@
 
 The film runs for 26 seconds at normal speed. It cuts between three trips and has no sound. The camera gallery uses the same inputs before and after the update. Its extra views include staged close-ups. Phone views come from Chromium emulation.
 
+[Compare the two drives through Port Nami](Avenues.md) for the latest gate timings, street changes and a local recording with sound.
+
 ## How the game starts
 
 After **Start playing**, choose a scene to go straight to its first job. Each stamp shows a view from the game and names the work that inspired it. **Start in the dunes** leaves the route up to you. Open **Missions**, then **Worlds**, to see the stamps you’ve earned or pick a different place. Your next visit skips the explanation.

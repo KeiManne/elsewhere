@@ -52,7 +52,12 @@ function monitor(){
    await check('city',()=>{click('#map');click('[data-go=beach]');tick(6);test($('#switch span').textContent==='Get out','driving')});
    await check('dunes',()=>{tap('KeyQ');tick(10)},true);
    await check('city',()=>{key('KeyS');for(let i=0;i<60&&at()==='dunes';i++)tick();key('KeyS',false);tick(2)});
-   for(const id of ['gym','circuit','valley','house','liner'])await check(id,destination=>mapTo(destination),false);
+   for(const id of ['gym','circuit'])await check(id,destination=>mapTo(destination));
+   await check('circuit',()=>{key('KeyW');tick(8)},2);
+   await check('circuit',()=>{click('#sound');tick(4)},false,true);
+   await check('circuit',()=>{click('#sound');tick(4)},2);
+   await check('circuit',()=>{key('KeyW',false);tap('KeyR');tick(2)},2);
+   for(const id of ['valley','house','liner'])await check(id,destination=>mapTo(destination));
    await check('liner',()=>{click('#map');click('[data-go=cantina]');tick(6);test(found().includes('liner-cantina'),'cantina')});
    await check('liner',()=>{tap('KeyI');click('[data-item=shuttle]');click('.inspect .action');tick(8)});
    await check('jazz',()=>mapTo('jazz'));

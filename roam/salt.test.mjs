@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {separateField,railContact} from './kartContact.js';
+import {jumpStep,compression,passingLane} from './kartMotion.js';
+import {lapBook} from './circuitGhost.js';
+
+function car(s,x,speed,bike=false){
+ return {s,x,speed,bike,vx:0,lift:0,air:0,vy:0,hit:0,twist:0,slow:0,width:bike?.668:1.29,
+   half:bike?1.69:1.58,inverse:bike?1.29:1,limit:bike?6.12:6.055}
+}
+test('a kart at the rail and a bike at the lap seam exchange one impulse',()=>{
+ const a=car(999,6,40),b=car(1,5.95,26,true);
+ const force=separateField([a,b],1000,false);
+ assert.ok(force>.5&&a.speed<40&&b.speed>26);
+ assert.ok(b.s+1000-a.s>=a.half+b.half);
+ assert.equal(separateField([a,b],1000,false),0);
+ const c=car(3,4.65,20,true),d=car(3,6.04,21);
+ c.vx=8;separateField([c,d],1000,false);
+ assert.ok(d.x<=d.limit&&d.x-c.x>=d.width+c.width);
+ assert.ok(c.vx<0)
+});
+test('rail cost depends on angle and protection, touching again does not reflect twice',()=>{
+ function brush(vx,bike=false,shield=false){
+   const r={...car(1,6.21,33,bike),vx};
+   const impact=railContact(r,shield,true);
+   assert.equal(impact.side,1);assert.ok(r.vx<=0&&r.x<=r.limit);
+   assert.equal(railContact(r,false,false),null);return r.speed
+ }
+ assert.ok(brush(1)>32);assert.ok(brush(12)<26);
+ assert.ok(brush(12,true)<brush(12));assert.equal(brush(12,true,true),33)
+});
+test('air time follows gravity, distance follows entry speed and the next lap re-arms',()=>{
+ function jump(speed,hz){
+   const r=car(99.83,0,speed);
+   let hits=0,peak=0;
+   for(let f=0;f<hz*2;f++){
+     const before=r.s;r.s+=speed/hz;
+     const event=jumpStep(r,before,100,1/hz);
+     if(event==='launch')hits++;
+     peak=Math.max(peak,r.lift);
+     if(event==='land'){
+       assert.equal(r.lift,0);assert.equal(hits,1);assert(!r.air);
+       r.s=1100.2;assert.equal(jumpStep(r,1099.8,1100,1/hz),'launch');
+       return {peak,range:before-100}
+     }
+   }
+   assert.fail('No touchdown')
+ }
+ const low=jump(18,60),high=jump(45,60);
+ assert.ok(low.peak<high.peak&&high.range>low.range*2);
+ assert.ok(Math.abs(high.peak-jump(45,30).peak)<.02);
+ assert.ok(Math.abs(high.range-jump(45,120).range)<.9)
+});
+test('only a moving racer on the gold side of the last lap cuts the bend',()=>{
+ function run(x,second,speed=35,hz=60){
+   const a=car(99.9,x,speed);
+   a.s+=speed/hz;
+   assert.equal(jumpStep(a,99.9,100,1/hz,second),'launch');
+   const express=a.express;
+   let peak=0;
+   for(let i=0;i<hz*2;i++){
+     const before=a.s;a.s+=(express?49:speed)/hz;
+     if(jumpStep(a,before,100,1/hz,second)==='land'){
+       assert.equal(a.express,false);
+       return {express,peak,distance:a.s-100}
+     }
+     peak=Math.max(peak,a.lift)
+   }
+   assert.fail('Missed the landing')
+ }
+ const gold=run(-4,true);
+ assert.ok(gold.express&&gold.peak>5&&gold.peak<6&&gold.distance<70);
+ assert.ok(!run(-4,false).express&&!run(1,true).express&&!run(-4,true,16).express);
+ assert.ok(Math.abs(gold.peak-run(-4,true,49,30).peak)<.02)
+});
+test('overlapping lanes are clear when a rival is overhead',()=>{
+ const a=car(21,0,42),b=car(21,0,30);a.lift=3;
+ assert.equal(separateField([a,b],1000,false),0);assert.equal(a.x,0)
+});
+test('the suspension compresses on landing, rebounds and settles',()=>{
+ const r={spring:0,springV:0};
+ let low=0,high=0;
+ for(let i=0;i<90;i++){
+   const y=compression(r,i===0?1:0,1/60);low=Math.min(low,y);high=Math.max(high,y);
+   if(i<2)assert.ok(y<0)
+ }
+ assert.ok(low<-.065&&low>-.18&&high>.003);
+ assert.ok(Math.abs(r.spring)<.0001)
+});
+test('a slower kart ahead leaves a pass to the right, blocked rivals brake',()=>{
+ const a=car(10,0,35),b=car(18,-.1,19),left=car(15,-3.8,27),right=car(15,3.8,27);
+ assert.ok(passingLane(a,b,[a,b,left],1000)>2);
+ assert.equal(passingLane(a,b,[a,b,left,right],1000),null)
+});
+
+test('the ghost records two exact crossings and plays the saved driver to the finish',()=>{
+ const store=new Map(),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+ const make=()=>lapBook({T,length:1024,scene:new T.Scene(),road:s=>({v:new T.Vector3(s,0,0),rot:new T.Quaternion()})},storage,()=>({body:new T.Group()}),7);
+ const laps=make(),r={s:-1,x:0,lift:0,i:6,bike:true};
+ for(let i=1;i<=1025;i++){
+   r.s+=2;r.x=i%17/10;
+   laps.cross(r,r.s-2,i*.05,.05,0,i===257?[0,82,1,1]:i===258?[0,51,1,1]:null)
+ }
+ assert.deepEqual(laps.times,[25600,25600]);
+ assert.equal(laps.runUp,25);
+ const replay=make();assert.equal(replay.fastest,25600);assert.equal(replay.driver,6);assert(replay.bike);
+ assert.equal(replay.sample(0).s,0);
+ assert.equal(replay.sample(25600).s,1024);
+ assert.equal(replay.sample(33300).s,1024);
+ assert.equal(replay.sample(12800).s,512);
+ assert.equal(replay.sample(12800).speed,40);
+ assert.ok(Math.abs(replay.sample(12825).twist-.665)<.0001);
+ assert.equal(replay.sample(12850).twist,.51);
+ assert.deepEqual(replay.sample(1234),laps.sample(1234));
+ const s={s:0,x:0,lift:0};
+ replay.cross(s,-1,0,.05,0);
+ assert.equal(replay.show(s,12.8).x,512);
+ assert.equal(replay.show(s,25.6),undefined);
+ replay.toggle();assert.equal(replay.show(s,5),undefined);
+ assert.equal(replay.delta,null);
+ replay.reset();assert.equal(replay.times.length,0);
+ assert.equal(replay.fastest,25600);
+ const record=JSON.parse(store.get('km.salt.splits.v1'));
+ record.moves[111]=[0,340,0,0];store.set('km.salt.splits.v1',JSON.stringify(record));
+ assert.equal(make().sample(12850).twist,0);
+ delete record.moves;delete record.lap;store.set('km.salt.splits.v1',JSON.stringify(record));
+ assert.equal(make().fastest,25600);assert.equal(make().finalLap,false);
+ record.rows[300][0]=1;
+ store.set('km.salt.splits.v1',JSON.stringify(record));assert.equal(make().fastest,undefined)
+});

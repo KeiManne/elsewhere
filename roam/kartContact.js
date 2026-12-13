@@ -55,10 +55,18 @@ export function separateField(field,length,protectedDriver){
        a.s-=ns*correction*share;b.s+=ns*correction*(1-share);
        const closing=(a.vx-b.vx)*nx+(a.speed-b.speed)*ns;
        if(closing<=0)continue;
-       const force=closing*(1.09+.24*abs(nx));
-       a.speed=max(0,a.speed-ns*force*share);
-       b.speed=max(0,b.speed+ns*force*(1-share));
-       a.vx-=nx*force*share;b.vx+=nx*force*(1-share);
+       // A car pinned against a rail cannot take an outward impulse.
+       // Recompute the effective mass along the collision normal so the
+       // passing bike glances off instead of pushing both cars into the wall.
+       const wallA=-nx*a.x>0&&abs(a.x)>=a.limit-.001;
+       const wallB=nx*b.x>0&&abs(b.x)>=b.limit-.001;
+       const mass=ma*(wallA?ns*ns:1)+mb*(wallB?ns*ns:1);
+       if(mass<.001)continue;
+       const force=closing*(1.09+.24*abs(nx))/mass;
+       a.speed=max(0,a.speed-ns*force*ma);
+       b.speed=max(0,b.speed+ns*force*mb);
+       if(!wallA)a.vx-=nx*force*ma;
+       if(!wallB)b.vx+=nx*force*mb;
        if(shield)b.slow=max(b.slow,.82);
        const kick=min(1,closing*.114);
        if(kick>=a.hit)a.twist=nx*kick;

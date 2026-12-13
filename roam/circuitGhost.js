@@ -11,7 +11,12 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
       &&Array.isArray(b.rows)&&b.rows.length===n+1&&b.rows.every((r,i,a)=>Array.isArray(r)&&r.length===4&&r.every(Number.isInteger)
       &&(i?r[0]>a[i-1][0]:r[0]===0)&&r[0]<86400000&&abs(r[1])<=630&&r[2]>=0&&r[2]<600&&abs(r[3])<=100))best=b
  }catch{}
- let rows=[],start=null,lap=0,ref=null,cursor=1,lastX=0,lastY=0,delta=null,newLap=false,model=null,pose='',enabled=true;
+ // Older laps have no animation track. A damaged animation must never
+ // invalidate the line or the personal best it belongs to.
+ const valid=m=>m===null||(Array.isArray(m)&&m.length===4&&m.every(Number.isInteger)&&
+   abs(m[0])<=161&&abs(m[1])<=100&&m[2]>=0&&m[2]<=3&&(m[3]===0||m[3]===1));
+ if(best&&(!Array.isArray(best.moves)||best.moves.length!==n+1||!best.moves.every(valid)))delete best.moves;
+ let rows=[],moves=[],start=null,lap=0,ref=null,runUp=0,lastX=0,lastY=0,delta=null,newLap=false,model=null,pose='',enabled=true;
  const times=[];
  const material=new T.ShaderMaterial({
    transparent:true,depthWrite:false,uniforms:{fade:{value:1}},
@@ -35,26 +40,26 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
  });
  function hide(){if(model)model.visible=false}
  function reset(){
-   start=null;lap=0;ref=null;cursor=1;times.length=0;rows=[];delta=null;newLap=false;hide()
+   start=null;lap=0;ref=null;runUp=0;times.length=0;rows=[];moves=[];delta=null;newLap=false;hide()
  }
- function cross(me,previous,clock,dt,lean){
+ function cross(me,previous,clock,dt,lean,move=null){
    if(lap===2)return;
    let next=lap*length+rows.length*step;
    while(next<=me.s&&lap<2){
      const q=me.s>previous?mix(previous,me.s,next):1;
      const t=clock-dt*(1-q),x=round(100*lerp(lastX,me.x,q)),h=round(100*lerp(lastY,me.lift,q));
-     if(start===null){ref=best;start=t}
+     if(start===null){ref=best;start=t;runUp=round(t*1000)}
      const sample=[round(1000*(t-start)),x,h,round(lean*100)];
-     rows.push(sample);
+     rows.push(sample);moves.push(move);
      if(rows.length===n+1){
        const elapsed=sample[0];
        times.push(elapsed);
        if(!best||elapsed<best.rows[n][0]){
-         best={rows,driver:me.i,bike:me.bike};
+         best={rows,moves,driver:me.i,bike:me.bike,lap:lap+1};
          try{storage.setItem(key,JSON.stringify(best))}catch{}
          newLap=true
        }
-       lap++;start=t;rows=[[0,x,h,sample[3]]];cursor=1;
+       lap++;start=t;rows=[[0,x,h,sample[3]]];moves=[move];
        if(lap===1)ref=best
      }
      next=lap*length+rows.length*step
@@ -65,14 +70,30 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
      delta=round((clock-start)*1000-lerp(ref.rows[i][0],ref.rows[i+1][0],u-i))
    }else delta=null
  }
+ // Time trial playback and an in-race ghost must pass the same point
+ // at the same time. Search the 513 saved splits, including after rewind.
+ function sample(ms,record=best){
+   const r=record.rows;
+   let lo=0,hi=n;
+   while(hi-lo>1){
+     const mid=(lo+hi)>>1;
+     if(r[mid][0]<=ms)lo=mid;else hi=mid
+   }
+   const a=r[lo],b=r[hi],q=mix(a[0],b[0],ms);
+   const seconds=(b[0]-a[0])*.001;
+   const move=record.moves?.[lo],next=record.moves?.[hi];
+   // Don't wind the vehicle backwards when an air spin ends.
+   const turn=move?.[1]||0,end=next?.[1]||0;
+   const twist=turn&&Math.sign(turn)===Math.sign(end)?lerp(turn,end,q):turn;
+   return {move,twist:twist*.01,s:(lo+q)*step,x:lerp(a[1],b[1],q)/100,h:lerp(a[2],b[2],q)/100,
+     turn:lerp(a[3],b[3],q)/100,speed:min(60,step/seconds),vy:(b[2]-a[2])*.01/seconds}
+ }
  function show(me,clock){
    hide();
    if(!enabled||!ref||lap===2||start===null)return;
    const ms=(clock-start)*1000,r=ref.rows;
    if(ms>=r[n][0])return;
-   while(cursor<n&&r[cursor][0]<ms)cursor++;
-   const a=r[cursor-1],b=r[cursor],q=mix(a[0],b[0],ms),s=(cursor-1+q)*step;
-   const x=lerp(a[1],b[1],q)/100,h=lerp(a[2],b[2],q)/100,turn=lerp(a[3],b[3],q)/100;
+   const {s,x,h,turn,twist,move}=sample(ms,ref);
    const v=road(s,x,h+.055),gap=s+lap*length-me.s;
    const fade=mix(1.85,5.8,Math.hypot(gap,me.x-x))*mix(-1,3,gap)*mix(97,64,gap);
    if(fade>.015){
@@ -88,10 +109,11 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
      }
      model.visible=true;material.uniforms.fade.value=.83*fade;
      model.scale.setScalar(1);model.position.copy(v.v);model.quaternion.copy(v.rot);
-     model.rotateY(-turn*.28);model.rotateZ(turn*(ref.bike?-.45:.058))
+     model.rotateY(-turn*.28-Math.sign(move?.[0]||0)*(ref.bike?.185:.337)+Math.PI*2*(twist>0?1-twist*twist:-twist));model.rotateZ(turn*(ref.bike?-.45:.058))
    }
    return v.v
  }
- return {cross,show,reset,times,get enabled(){return enabled},toggle(){enabled=!enabled},
+ return {cross,show,reset,times,sample,get runUp(){return runUp},
+   get finalLap(){return best?.lap===2},get driver(){return best?.driver},get bike(){return best?.bike},get enabled(){return enabled},toggle(){enabled=!enabled},
    get delta(){return enabled?delta:null},get fastest(){return best?.rows[n][0]},get newLap(){return newLap}}
 }

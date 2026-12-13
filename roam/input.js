@@ -4,7 +4,7 @@ export function controls($,send,status){
   const match={KeyP:'post',KeyT:'launch',KeyV:'view',KeyX:'swing',KeyI:'bag',KeyB:'bag',KeyG:'tool',KeyM:'map',KeyQ:'exit',Escape:'escape',KeyE:'use',KeyF:'switch',Space:'jump',Enter:'use',KeyR:'reset'};
   const key=k=>Number(held.has(k));
   function center(){joy=null;x=z=0;knob.style.transform=''}
-  function clear(){held.clear();lastForward=-1;sprint=false;repeat=0;drag=null;dx=dy=0;center()}
+  function clear(){releaseSlide();held.clear();lastForward=-1;sprint=false;repeat=0;drag=null;dx=dy=0;center()}
   function unlock(){
     if(document.pointerLockElement===view)document.exitPointerLock?.();
     held.delete('primary');held.delete('secondary');repeat=dx=dy=0;drag=null
@@ -88,8 +88,18 @@ export function controls($,send,status){
     x=u*gain;z=-v*gain;knob.style.transform='translate('+x*32+'px,'+-z*32+'px)'
   };
   stick.onlostpointercapture=center;
+  // A second finger doesn't produce a click on touch browsers. Otherwise
+  // the player has to release the throttle before spending a power-up.
+  $('#stage').addEventListener('pointerup',e=>{
+    if(e.pointerType==='touch'&&!e.isPrimary&&status().id==='circuit'&&
+       e.target.closest('#interact,#racehud .gearbox:enabled'))send('use')
+  });
+  function releaseSlide(){
+    if(held.delete('slide'))$('#thumbs').removeAttribute('data-slide')
+  }
   function buttons(id){
-    driving=id==='driving';
+    releaseSlide();
+    driving=id==='driving'||id==='circuit';
     const list={duel:['jump Guard','tool Kick','swing Punch'],chase:['jump Jump','boost Run','tool Kick','swing Punch'],gym:['jump Guard','boost Run','tool Kick','swing Punch'],moon:['jump Jump','view View'],valley:['primary Break','secondary Place','crouch Crouch','jump Jump','view View'],circuit:['jump Drift','drive Go'],jazz:[],house:[],liner:['tool Saber','swing Swing','boost Run','jump Jump'],city:['jump Jump','boost Sprint'],dunes:['jump Jump','boost Boost']};
     list.armed=['jump Jump','boost Sprint','swing Fire'];
     list.bat=['jump Jump','boost Sprint','swing Swing'];
@@ -101,6 +111,19 @@ export function controls($,send,status){
       button.textContent=label;button.dataset.control=k;
       button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);held.add(k);repeat=.32;send(k)};
       button.onlostpointercapture=()=>held.delete(k);
+      if(id==='circuit'&&k==='drive'){
+        // Keep one thumb on the stick. Roll the other left for Drift,
+        // then back to Go to release the boost without lifting.
+        button.onpointermove=e=>{
+          if(!button.hasPointerCapture(e.pointerId)||!held.has(k))return;
+          const left=button.getBoundingClientRect().left;
+          if(e.clientX>left)releaseSlide();
+          else if(e.clientX<left-7&&!held.has('slide')){
+            held.add('slide');$('#thumbs').dataset.slide='';send('jump')
+          }
+        };
+        button.onlostpointercapture=()=>{held.delete(k);releaseSlide()}
+      }
       $('#thumbs').append(button)
     }
   }
@@ -110,7 +133,7 @@ export function controls($,send,status){
     const throttle=pedal||z||key('drive')||key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown');
     const data={x:x||key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft'),z:throttle,
       lookX:dx+dt*520*(key('KeyL')-key('KeyJ')),lookY:dy+dt*340*(key('KeyK')-key('KeyU')),
-      boost:!!(key('ShiftLeft')||key('ShiftRight')||key('boost')),jump:!!(key('Space')||key('jump')),crouch:!!(key('KeyC')||key('crouch'))};
+      boost:!!(key('ShiftLeft')||key('ShiftRight')||key('boost')),jump:!!(key('Space')||key('jump')||key('slide')),crouch:!!(key('KeyC')||key('crouch'))};
     if(status().id==='city'){
       // Dragging still turns the camera. A stationary mouse hold repeats
       // the arcade action, without adding a second click on release.

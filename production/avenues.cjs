@@ -1,4 +1,5 @@
-// node production/avenues.cjs [game.html] [runs]
+// node production/avenues.cjs [game.html] [runs] [circuit]
+// The optional circuit run measures the same direct and return jumps.
 // Time the real offline entry points, including the last pixel from the GPU.
 // WebGL call durations include driver waits. They aren't GPU execution times.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
@@ -13,7 +14,7 @@ function driver(){
    for(const fn of list)fn(clock)
  }
 }
-function run(approach){
+function run({approach,destination}){
  const $=s=>document.querySelector(s),state=()=>$('#stage').dataset.place;
  const gl=$('#world canvas').getContext('webgl2'),pixel=new Uint8Array(4);
  const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
@@ -77,21 +78,22 @@ function run(approach){
    return {total:round(end-start),untilFirstResource:round(first-start),links,program:round(program),textures:round(textures),
      buffers:round(buffers),other:round(submitted-first-program-textures-buffers),readback:round(end-submitted)}
  }
- const first=jump('city');jump('dunes');
- return {first,back:jump('city')}
+ const first=jump(destination);jump('dunes');
+ return {first,back:jump(destination)}
 }
 (async()=>{
  const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
- const data={sha256:createHash('sha256').update(fs.readFileSync(game)).digest('hex'),version:b.version(),runs:[]};
+ const destination=process.argv[4]==='circuit'?'circuit':'city';
+ const data={destination,sha256:createHash('sha256').update(fs.readFileSync(game)).digest('hex'),version:b.version(),runs:[]};
  try{
    for(let i=0;i<(Number(process.argv[3])||3);i++){
      const row={};
-     for(const mode of ['map','gate','motion']){
+     for(const mode of destination==='city'?['map','gate','motion']:['map']){
        const p=await b.newPage({offline:true,viewport:{width:1512,height:922},deviceScaleFactor:2,reducedMotion:mode==='motion'?'no-preference':'reduce'});
        const errors=[];
        p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text())});
        await p.addInitScript(driver);await p.goto(pathToFileURL(game).href);await p.waitForTimeout(650);
-       row[mode]=await p.evaluate(run,mode!=='map');
+       row[mode]=await p.evaluate(run,{approach:mode!=='map',destination});
        assert.deepEqual(errors,[]);await p.close()
      }
      data.runs.push(row);console.error(JSON.stringify(row))

@@ -12,6 +12,8 @@ The film runs for 26 seconds at normal speed. It cuts between three trips and ha
 
 [Take the Sunport shuttle](Night-Watch.md) for the docking test, the cantina comparisons and the night shift in Bay 02.
 
+[Race the ferry on Salt Circuit](Salt-Circuit.md) to see both rides, check the lap times and watch the fastest lap again.
+
 ## How the game starts
 
 After **Start playing**, choose a scene to go straight to its first job. Each stamp shows a view from the game and names the work that inspired it. **Start in the dunes** leaves the route up to you. Open **Missions**, then **Worlds**, to see the stamps you’ve earned or pick a different place. Your next visit skips the explanation.

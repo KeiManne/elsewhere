@@ -1,17 +1,18 @@
 import {noiseMap} from '../src/sand.js';
 
-export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V,red,cream,black,cylinder,pitExit}){
+export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V,red,cream,black,cylinder,pitExit,cape}){
  const {sin,cos,PI,hypot}=Math,water=-10.9;
- scene.fog=new T.FogExp2(0xffe1c4,.0042);
- scene.add(new T.HemisphereLight(0xc7e3ff,0xe6ad99,1.89));
- const sun=new T.DirectionalLight(0xffdeb0,3.95);
- sun.position.set(254,162,149);sun.target.position.set(51,0,0);scene.add(sun,sun.target);
+ scene.fog=new T.FogExp2(0xffe3c6,.00375);
+ scene.add(new T.HemisphereLight(0xc0e4ff,0xffbf88,1.68));
+ const sun=new T.DirectionalLight(0xffdfb0,5.24);
+ sun.position.set(254,102,149);sun.target.position.set(51,0,0);scene.add(sun,sun.target);
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
  Object.assign(sun.shadow.camera,{left:-193,right:193,top:207,bottom:-207,near:2,far:598});
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.19;sun.shadow.bias=-.0003;
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.125;sun.shadow.bias=-.00021;
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 
- const uniforms={noise:{value:noiseMap(T,random)},time:{value:0}};
+ const sunlight=sun.position.clone().sub(sun.target.position).normalize();
+ const uniforms={sunDirection:{value:sunlight},noise:{value:noiseMap(T,random)},time:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(1,24,12),new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,vertexShader:`
    varying vec3 ray;
@@ -19,15 +20,18 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    fragmentShader:`
    varying vec3 ray;
    uniform sampler2D noise;
+   uniform vec3 sunDirection;
    uniform float time;
    float n(vec2 v){return texture2D(noise,v).r-.5;}
    void main(){
      vec3 d=normalize(ray);
-     float a=max(.02,d.y),sun=distance(d,normalize(vec3(203.,162.,149.)));
-     vec3 c=mix(vec3(.037,.443,.737),vec3(1.,.877,.744),exp(-a*3.78));
+     float a=max(.02,d.y),sun=distance(d,sunDirection);
+     vec3 c=mix(vec3(.026,.528,.817),vec3(1.,.862,.724),exp(-a*5.4));
      vec2 uv=d.xz/a*.038+vec2(time*.0007,0.);
      float cloud=.86*n(uv)+.41*n(uv*2.)+.23*n(uv*4.)+.12*n(uv*8.)+.042*n(uv*25.);
-     vec3 silver=mix(vec3(.83,.856,.902),vec3(1.,.981,.918),smoothstep(.064,.17,cloud));
+     float rim=n(uv+vec2(.021,.037))-.44*cloud;
+     vec3 silver=mix(vec3(.72,.798,.876),vec3(1.,.981,.918),smoothstep(-.12,.13,cloud-rim));
+     silver+=vec3(.33,.21,.11)*smoothstep(.08,.19,rim)*exp(-1.8*sun);
      c=mix(c,silver,smoothstep(.048,.188,cloud)*.93*smoothstep(.04,.16,a));
      float r=distance(d,normalize(vec3(.27,.29,-1.)));
      c=mix(c,vec3(1.,.823,.664),.52*(1.-smoothstep(.117,.119,r)));
@@ -62,6 +66,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
     }`,
    fragmentShader:`
     uniform sampler2D noise,depthMap;
+    uniform vec3 sunDirection;
     uniform float time; varying vec3 at;
     void main(){
       float d=length(at-cameraPosition);
@@ -76,7 +81,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
       vec3 deep=vec3(.019,.259,.411),lagoon=vec3(.124,.81,.788);
       vec3 c=mix(deep,lagoon,clamp(w.x*.86+shelf*.46+ripple.x*.19,0.,1.));
       c=mix(c,vec3(.689,.886,.951),.52*fresnel);
-      float sparkle=max(0.,dot(reflect(-v,n),normalize(vec3(203.,162.,149.))));
+      float sparkle=max(0.,dot(reflect(-v,n),sunDirection));
       c+=vec3(1.,.87,.63)*(1.29*pow(sparkle,156.)+.32*pow(sparkle,18.));
       float ripples=smoothstep(.163,.225,ripple.x*.53+crest.x*.51+.074*sin(p.y*5.+time*1.4));
       float foam=smoothstep(.54,.79,shelf+.58*ripple.x+.45*crest.y)*(.45+.55*smoothstep(-.12,.13,crest.y));
@@ -89,6 +94,35 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
     }`}));
  sea.rotation.x=-PI/2;sea.position.y=water;scene.add(sea);
  const {part,box}=terrain;
+ // Limewash picks up blue light from the sea at the foot of each building.
+ // Break the broad faces up with faint trowel marks and rain beneath sills.
+ const lime=new T.MeshLambertMaterial();
+ lime.onBeforeCompile=shader=>{
+   shader.uniforms.coatNoise=uniforms.noise;
+   shader.vertexShader='varying vec3 wallPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     wallPoint=(instanceMatrix*vec4(position,1.)).xyz;
+   `);
+   shader.fragmentShader='uniform sampler2D coatNoise;varying vec3 wallPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec2 uv=vec2(wallPoint.x+wallPoint.z,wallPoint.y);
+     vec2 stain=texture2D(coatNoise,uv*vec2(.18,.023)).rg;
+     float plaster=texture2D(coatNoise,uv*.49).r;
+     float wet=1.-smoothstep(-10.7,-5.6,wallPoint.y+stain.y*.86);
+     outgoingLight*=.63+.36*stain.x+.29*plaster;
+     outgoingLight*=mix(vec3(1.),vec3(.37,.66,.79),wet);
+     #include <opaque_fragment>
+   `)
+ };
+ const masonry=new T.BoxGeometry();
+ const glass=new T.MeshPhongMaterial({shininess:91,specular:0x998780});
+ glass.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+     outgoingLight+=vec3(.19,.44,.63)*(.36+.29*ray.y)*smoothstep(-.09,.08,ray.y);
+     outgoingLight+=vec3(.29,.18,.09)*(1.-smoothstep(.03,.19,abs(ray.y)));
+     #include <opaque_fragment>
+   `)
+ };
  const clear=(x,z,r)=>!samples.some(p=>hypot(p.x-x,p.z-z)<r+9);
  const rock=new T.DodecahedronGeometry(1),cone=new T.ConeGeometry(1,1,10),hull=new T.CylinderGeometry(1,.71,1,12);
  // The same stone runs through the headland and the little islands. A dark
@@ -105,8 +139,14 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      float seam=texture2D(grain,p*vec2(.014,.061)).r;
      float edge=texture2D(grain,p*.031).g;
      float salt=cliff.y+10.9+seam*.72-.37;
-     float layers=sin(cliff.y*1.51+cliff.x*.074+seam*3.4);
-     outgoingLight*=.77+.33*seam+.091*edge-.102*smoothstep(.66,.92,layers);
+     vec2 fine=texture2D(grain,p*vec2(.064,.155)).rg;
+     float layers=cliff.y*1.17+cliff.x*.105+seam*2.6+fine.x*.44;
+     float ledge=sin(layers*2.74+edge*3.1);
+     float split=smoothstep(.71,.983,ledge)*smoothstep(.15,.82,fine.y);
+     float wash=smoothstep(.37,.65,seam+.075*sin(layers));
+     outgoingLight*=mix(vec3(.98,.64,.57),vec3(1.35,1.19,1.),wash);
+     outgoingLight*=.72+.37*seam+.19*edge+.18*fine.x-.25*split;
+     outgoingLight+=vec3(.083,.062,.047)*smoothstep(.77,.91,sin(layers+.15))*(.42+.72*fine.y);
      outgoingLight*=mix(vec3(.28,.51,.62),vec3(1.),smoothstep(1.,2.7,salt));
      outgoingLight+=vec3(.43,.55,.58)*(1.-smoothstep(.38,.95,salt));
      #include <opaque_fragment>
@@ -120,6 +160,24 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    leaf.setXYZ(j,-u*(.14+.93*sin(v*PI)**.7),v*(1.04-v*1.41)-.21*Math.abs(u),v)
  }
  palmLeaf.computeVertexNormals();
+ const leaves=new T.MeshLambertMaterial({side:T.DoubleSide});
+ leaves.onBeforeCompile=s=>{
+   s.uniforms.breeze=uniforms.time;
+   s.vertexShader='uniform float breeze;varying vec2 frond;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     frond=uv;
+     float phase=instanceMatrix[3].x*.26+instanceMatrix[0].x*2.;
+     transformed.y+=uv.y*uv.y*(.062*sin(breeze*1.83+phase)+.04*cos(breeze*3.12+phase*3.));
+   `);
+   s.fragmentShader='varying vec2 frond;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     float rib=abs(frond.x-.5),vein=sin(frond.y*93.+rib*6.8);
+     float barb=smoothstep(.19,.45,rib);
+     if(vein>1.-.36*barb)discard;
+     outgoingLight*=.74+frond.y*.52+vein*.089;
+     outgoingLight+=vec3(.13,.18,.024)*(1.-smoothstep(0.,.03,rib));
+     #include <opaque_fragment>
+   `)
+ };
  const bark=new T.CylinderGeometry(.146,.274,1,8);
  function palm(x,y,z,h){
    part(bark,0x8e5f43,x,y+h*.5,z,1,h,1,[0,0,.059]);
@@ -129,12 +187,12 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    }
    for(let j=0;j<9;j++){
      const a=j*PI*2/9,r=1.36+random()*.56;
-     part(palmLeaf,[0x237958,0x57882e,0x7c9d39][j%3],x-h*.03,y+h,z,.85,r*2.36,r*2.04,[.235*sin(4*a),a,.19*cos(2*a),'YXZ'])
+     part(palmLeaf,[0x237958,0x57882e,0x7c9d39][j%3],x-h*.03,y+h,z,.85,r*2.36,r*2.04,[.235*sin(4*a),a,.19*cos(2*a),'YXZ'],leaves)
    }
  }
  function villa(x,z,y,w,h,d,i,front=false){
    const c=colours[i%6];
-   box(c,x,y+h*.5,z,w,h,d);
+   part(masonry,c,x,y+h*.5,z,w,h,d,null,lime);
    box(cream,x,y+h-.11,z,w+.6,.43,d+.56);
    box(0xa45540,x,y+h+.25,z,w+.19,.45,d+.18);
    box(0xd96e50,x,y+h+.68,z,w*.816,.48,d*.825);
@@ -145,8 +203,8 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      const yy=y+h+1-j*3.42;
      for(let k=-1;k<=1;k++){
        const pane=[0x1b3c58,0x235069,0x21475d,0x304e5e][(k+1+i+j)%4];
-       box(pane,x+side*w*.501,yy,z+k*d*.288,.12,1.97,d*.149);
-       box(pane,x+k*w*.286,yy,z+dir*d*.501,w*.151,1.97,.12);
+       part(masonry,pane,x+side*w*.501,yy,z+k*d*.288,.12,1.97,d*.149,null,glass);
+       part(masonry,pane,x+k*w*.286,yy,z+dir*d*.501,w*.151,1.97,.12,null,glass);
        if(!front)continue;
        for(const axis of [0,1]){
          const width=axis?d:w,span=width*.149;
@@ -210,9 +268,16 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    if(!clear(x,z,29))continue;
    const r=11+random()*16,h=5+random()*17+(k-135)*.29;
    shoal(x,z,r,r);
+   // A broad shoulder under each house keeps the grass above the rock
+   // without leaving a green cap balanced on the point of a boulder.
    part(rock,0xac7351,x,water-6,z,r,h+6,r,[0,a,0],sandstone);
-   part(rock,0x637d42,x,h+water-6,z,r*.82,6,r*.84);
-   villa(x,z,h+water-6,10+random()*7,7+random()*16,9+random()*7,j)
+   part(rock,0xc88961,x,water-5+(h-4)*.5,z,r*.93,h*.66+5,r*.93,[0,a+.3,0],sandstone);
+   part(rock,0x698545,x,h+water-7.2,z,r*.79,4.9,r*.82);
+   villa(x,z,h+water-5.1,10+random()*7,7+random()*16,9+random()*7,j);
+   for(let k=0;k<7;k++){
+     const b=a+PI*k*.28571;
+     part(rock,[0x215848,0x417655,0x80983c][k%3],x+cos(b)*r*.53,h+water-4.2,z+sin(b)*r*.53,1.62,2.83+sin(b),1.83)
+   }
  }
  for(let j=0;j<9;j++){
    const z=15-j*15;
@@ -226,18 +291,38 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    const q=road(62+j*13.5,-10);
    palm(q.v.x,q.v.y-3,q.v.z,8+random()*3)
  }
+ // Basalt shelves with crumbling edges, topped with salt grass. Keep
+ // the widest part behind the rail, even at the apex of the right bend.
+ const bluff=new T.CylinderGeometry(1,1,2,19,18),bp=bluff.attributes.position;
+ for(let i=0;i<bp.count;i++){
+   const x=bp.getX(i),y=bp.getY(i),z=bp.getZ(i);
+   const r=1-.052*sin(y*24+z)-.051*cos(13*x+z*11)-.12*y-.09*y*y;
+   bp.setXYZ(i,x*r,y+.041*sin(x*5+z*3)+.014*sin(y*9+z*11),z*r)
+ }
+ bluff.computeVertexNormals();
+ const shrub=new T.IcosahedronGeometry(1,1),flower=new T.IcosahedronGeometry(1);
  for(let j=0;j<18;j++){
-   const s=length*(.47+j*.0126),p=road(s,17);
-   shoal(p.v.x,p.v.z,12,11);
-   part(rock,0xbb815e,p.v.x,water-5,p.v.z,10+random()*3,16+random()*5,10,null,sandstone);
-   const q=road(s,13);
-   part(rock,0x799545,q.v.x,2,q.v.z,5,3.5,4);
-   palm(p.v.x,.3,p.v.z,8+random()*7)
+   const s=length*(.47+j*.0126),p=road(s,18.9);
+   const x=p.v.x,z=p.v.z,r=9.35+random()*1.16,h=16+random()*5,top=water-5+h;
+   shoal(x,z,12,11);
+   part(bluff,0xc18c63,x,water-5,z,r,h,10.57,[0,j*.479,0],sandstone);
+   part(shrub,0x71973e,x,top-.61,z,7.73,1.43,8.3);
+   for(let k=-4;k<=4;k++){
+     const a=k*.247,sx=x-p.right.x*6.79*cos(a)+p.f.x*7.5*sin(a);
+     const sz=z-p.right.z*6.79*cos(a)+p.f.z*7.5*sin(a);
+     const sy=top-.21+.63*cos(k*5+j*13),b=1.2+.36*sin(k*9+j*4);
+     part(shrub,[0x327442,0x45752b,0x80a93c][(k+4)%3],sx,sy,sz,1.54,b,1.63);
+     if(k%2)for(let f=0;f<6;f++){
+       const u=cos(2.74*f)*1.14,v=sin(2.74*f)*1.14;
+       part(flower,[0xff6036,0xffdc74,0xff8787][(j+f)%3],sx+u,sy+.68*b,sz+v,.21,.23,.236)
+     }
+   }
+   palm(x,top-.25,z,8+random()*7)
  }
  for(let j=0;j<28;j++){
    const s=length*(.437+j*.0068),p=road(s,-51+14*sin(3.74*j));
    const x=p.v.x,z=p.v.z,r=6+3*cos(j*4.14),h=r*(1.31+.57*cos(j*2.9));
-   if(!clear(x,z,r+5))continue;
+   if(!clear(x,z,r+5)||(x>109&&x<218&&z>147))continue;
    shoal(x,z,r,r);
    part(rock,0xa66b4d,x,water-3,z,r,h,r,[.12,j,.09],sandstone);
    if(j%3!==2&&h>6)part(rock,0x729344,x,water+.79*h-3,z,r*.73,2.15,r*.67,[.068,j,0])
@@ -245,7 +330,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  lighthouse(34,-78,27);lighthouse(156,92,21);lighthouse(-110,27,34);
  // Waterfront moorings and striped sails.
  const sailPos=[],sailColours=[],sailPaint=new T.Color();
- for(const [x,z,r] of [[23,-16,1],[29,-47,.82],[47,-39,.98],[75,-76,1.4],[93,-111,1.18],[134,-77,1.5],[55,57,1.28],[33,29,1],[-27,74,1.31],[20,152,1.52],[0,-210,1.73],[229,0,1.3],[138,205,1.5]]){
+ for(const [x,z,r] of [[23,-16,1],[29,-47,.82],[47,-39,.98],[75,-76,1.4],[93,-111,1.18],[134,-77,1.5],[55,57,1.28],[33,29,1],[-27,74,1.31],[20,152,1.52],[0,-210,1.73],[229,0,1.3],[78,218,1.5]]){
    if(!clear(x,z,5*r))continue;
    const y=water+1;shoal(x,z,5.35*r,12.4*r);
    part(hull,cream,x,y,z,5*r,4*r,12*r);
@@ -281,7 +366,8 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  scene.add(new T.Mesh(sails,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
  // The crowd ripples in the direction of travel. Arms pivot at the shoulder,
  // each pair following the passing field with a slightly different delay.
- const stand=new T.Group(),supporters=batch(stand),arm=new T.BoxGeometry().translate(0,.48,0);
+ const stand=new T.Group(),supporters=batch(stand),arm=new T.SphereGeometry(.5,7,5).translate(0,.48,0);
+ const fan=new T.SphereGeometry(1,9,6);
  const crowdTime={value:0},cheer={value:0},rowZ={value:0};
  scene.add(stand);
  for(let row=0;row<5;row++){
@@ -292,11 +378,16 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      const z=21-j*1.43+random()*.29;
      if(random()<.16)continue;
      const shirt=[0x118ba5,red,0xf1ab26,cream,0x774686][(j+row)%5];
-     supporters.part(rock,shirt,x,y+.61,z,.428,.59,.425);
-     supporters.part(rock,[0x784232,0xeaa66e,0xbe7d55,0x9c5b3b][(j+row)%4],x,y+1.26,z,.328,.348,.322);
-     if(j%3)supporters.part(cylinder,j%3===1?red:cream,x+.073,y+1.507,z,.389,.206,.389);
+     supporters.part(fan,shirt,x,y+.61,z,.428,.59,.425);
+     supporters.part(fan,[0x784232,0xeaa66e,0xbe7d55,0x9c5b3b][(j+row)%4],x,y+1.26,z,.328,.348,.322);
+     if(j%3){
+       const cap=j%3===1?red:cream;
+       supporters.part(fan,cap,x+.015,y+1.494,z,.347,.201,.35);
+       supporters.part(fan,cap,x+.319,y+1.445,z,.239,.046,.301)
+     }else supporters.part(fan,0x493135,x-.11,y+1.43,z,.291,.24,.355);
+     supporters.part(fan,0x602121,x+.302,y+1.169,z,.037,.064,.08);
      for(const side of [-1,1]){
-       supporters.box(black,x+.29,y+1.29,z+.116*side,.044,.079,.041);
+       supporters.part(fan,black,x+.304,y+1.289,z+.112*side,.031,.048,.033);
        supporters.part(arm,shirt,x+.063,y+.844,z+side*.303,.169,.643,.16,[side*.48,0,-.21]);
        supporters.box(0x29324a,x+.319,y+.23,z+.17*side,.442,.48,.283)
      }
@@ -313,7 +404,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      float bounce=sin(crowdTime*6.+floor(seat.z*.69)*2.+floor(seat.x)*4.);
      transformed.y+=pulse*(.17+.15*bounce)/length(instanceMatrix[1].xyz);
      #ifdef ARM
-       float angle=1.86-.81*pulse+.59*bounce;
+       float angle=1.63-.94*pulse+.47*bounce;
        float h=transformed.y;
        transformed.x+=h*sin(angle)*3.8;
        transformed.y=h*cos(angle);
@@ -358,7 +449,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    const panel=new T.Mesh(new T.PlaneGeometry(w,1.19),new T.MeshBasicMaterial({map,toneMapped:false}));
    const p=road(s-.53,0,7.426);panel.position.copy(p.v);panel.quaternion.copy(p.rot);scene.add(panel)
  }
- sign(0,'Salt Circuit',9.12);sign(length*.35,'La Marina',9.12);sign(length*.61,'Cape Alto',9.12);sign(length*.803,'Port Nami',9.12);
+ sign(0,'Salt Circuit',9.12);sign(length*.35,'La Marina',9.12);sign(length*cape,'Cape Alto',9.12);sign(length*.803,'Port Nami',9.12);
  // Concrete cut-and-cover tunnel with glimpses of open sea.
  const tunnelStart=length*.218,tunnelEnd=length*.302;
  for(let s=tunnelStart,i=0;s<tunnelEnd;s+=3.41,i++){
@@ -401,5 +492,5 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    cheer.value=running&&t?1:0;
    balloons.forEach(({g,h},i)=>{g.position.y=h+Math.sin(i+t*.57)*1.62;g.rotation.y=t*.058})
  }
- return {animate,tunnelStart,tunnelEnd}
+ return {animate,tunnelStart,tunnelEnd,sunlight,noise:uniforms.noise.value}
 }

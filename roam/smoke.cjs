@@ -126,9 +126,15 @@ try{
      for(const id of ['alba','vesper']){
        if(id==='vesper')tap('KeyF');
        for(let n=0;n<580&&!found().includes(id);n++)tick();
-       test(found().includes(id)&&!prompted().includes('Land'),'orbit without address '+id)
+       test(found().includes(id),'orbit '+id);
+       if(id==='alba')test(!prompted().includes('Land'),'Alba still needs the address');
+       else test(prompted()==='Land on Vesper','the weather station is open without an address')
      }
-     key('KeyW',false);tap('KeyI');
+     key('KeyW',false);tap('KeyE');tick(175);
+     test(prompted()==='Take off','Vesper landing');
+     move('W',205,'Read the weather log');tap('KeyE');tick(8);
+     test(found().includes('ice-log')&&!found().includes('coordinates'),'weather log is optional');
+     tap('KeyI');
      test(!!$('[data-item=dunes]'),'return course');click('[data-item=dunes]');click('.inspect .action');
      for(let n=0;n<710&&air();n++)tick();
      test(!air()&&!$('#launch').hidden,'return to sand')

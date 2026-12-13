@@ -9,10 +9,10 @@ export function director(T,$,api,places,inputs){
  let take=null;
  function begin(id,player,level,crossing=false){
    const repeat=seen.has(id);
-   if(api.reduced||level.locked||repeat&&!crossing)return;
+   if(api.reduced||level.locked||repeat&&!crossing&&id!=='moon')return;
    seen.add(id);
    const start=level.chart?.();
-   take={id,player,level,elapsed:0,start,duration:repeat?2.15:id==='gym'?2.7:id==='moon'?2.88:id==='house'||id==='jazz'?3.35:4.25};
+   take={id,player,level,elapsed:0,start,duration:id==='moon'?2.88+level.approach:repeat?2.15:id==='gym'?2.7:id==='house'||id==='jazz'?3.35:4.25};
    inputs.unlock();
    slate.querySelector('small').textContent=id==='dunes'?'A journey with '+api.player:id==='moon'?'Final delivery':id==='jazz'||id==='house'?'Off the map':'Elsewhere';
    slate.querySelector('h2').textContent=places[id].name;
@@ -22,7 +22,7 @@ export function director(T,$,api,places,inputs){
  }
  function stop(){
    if(!take)return;
-   if(take.id==='moon'&&take.elapsed<2.8)take.level.recover();
+   if(take.id==='moon'&&take.elapsed<2.8+take.level.approach)take.level.recover();
    if(take.id==='valley')take.level.preview(false);
    take=null;slate.hidden=true;api.root.classList.remove('cinema')
  }

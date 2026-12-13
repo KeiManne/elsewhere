@@ -63,6 +63,15 @@ export function effects(master,grain){
      voice(.22,.68,2614,287,.19*k,1.1,sidePan);
      return
    }
+   if(kind==='cloud'){
+     voice(0,.98,290,83,.31*strength,.69,-.29);voice(.13,1.26,2020,280,.16*strength,.52,.4);
+     return
+   }
+   if(kind==='iceStep'){
+     voice(0,.18,3910,761,.12*strength,.8,sidePan);
+     voice(.029,.26,742,160,.18*strength,1.6,sidePan);
+     return
+   }
    if(kind==='windup'){
      voice(0,1.14,127,51,.11);voice(.42,.64,255,1711,.41,.86);return
    }

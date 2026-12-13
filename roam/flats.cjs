@@ -1,5 +1,5 @@
-const {chromium}=require(require.resolve('playwright',{paths:[process.env.HOME+'/.claude/skills/gstack']})),setup=require('./smoke.cjs'),assert=require('node:assert/strict');
-(async()=>{const b=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']})),setup=require('./smoke.cjs'),assert=require('node:assert/strict');
+(async()=>{const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
 try{for(const mobile of [true,false]){
  const p=await b.newPage({offline:true,reducedMotion:mobile?'reduce':'no-preference',isMobile:mobile,hasTouch:mobile,viewport:mobile?{width:375,height:720}:{width:1280,height:720}});
  const errors=[];

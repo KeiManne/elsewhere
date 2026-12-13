@@ -1,7 +1,7 @@
 // Location shots are rendered from a second camera. World time carries on for
 // atmosphere, but the player, timers and collisions wait until control resumes.
 const smooth=x=>(x=Math.min(1,Math.max(0,x)),x*x*(3-2*x));
-const credits={dunes:'Dune: Part Two',valley:'Minecraft',liner:'LEGO Star Wars II',city:'Grand Theft Auto V & VI',circuit:'Mario Kart Wii'};
+export const inspirations={dunes:'Dune: Part Two',valley:'Minecraft',liner:'LEGO Star Wars II',city:'Grand Theft Auto V & VI',circuit:'Mario Kart Wii'};
 export function director(T,$,api,places,inputs){
  const seen=new Set(),slate=$('#arrival'),title=slate.querySelector('div');
  const camera=new T.PerspectiveCamera(),target=new T.Vector3(),origin=new T.Vector3();
@@ -16,7 +16,7 @@ export function director(T,$,api,places,inputs){
    inputs.unlock();
    slate.querySelector('small').textContent=id==='dunes'?'A journey with '+api.player:id==='moon'?'Final delivery':id==='jazz'||id==='house'?'Off the map':'Elsewhere';
    slate.querySelector('h2').textContent=places[id].name;
-   slate.querySelector('p').textContent=credits[id]?'Inspired by '+credits[id]:'';
+   slate.querySelector('p').textContent=inspirations[id]?'Inspired by '+inspirations[id]:'';
    title.style.opacity='0';slate.hidden=false;api.root.classList.add('cinema');
    api.foley('arrive')
  }

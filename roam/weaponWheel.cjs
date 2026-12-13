@@ -19,7 +19,7 @@ async function run(browser,phone){
    if(phone)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
    await tick()
  }
- await page.evaluate(()=>{click('#start');tick(3);mapTo('city')});
+ await page.evaluate(()=>{click('#start');if(!$('#departures').hidden)click('#stay');tick(3);mapTo('city')});
  const slots=['glock','ak','shotgun','bat'];
  for(const id of [...slots,'none']){
    if(phone)await press('#weapons');else await page.keyboard.press('Tab');
@@ -73,7 +73,7 @@ async function run(browser,phone){
  if(phone){
    await page.setViewportSize({width:568,height:320});
    await page.goto(pathToFileURL(__dirname+'/inline.html').href);
-   await page.evaluate(()=>{click('#start');tick(3);mapTo('city')});
+   await page.evaluate(()=>{click('#start');if(!$('#departures').hidden)click('#stay');tick(3);mapTo('city')});
    await press('#weapons');await press('[data-weapon=bat]');
    assert.equal(await equipped(),'bat','landscape embedded wheel');
    await press('#thumbs [data-control=swing]');assert.equal(await uses(),1)

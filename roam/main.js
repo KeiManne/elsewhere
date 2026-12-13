@@ -1,3 +1,4 @@
+import {departures} from './departures.js';
 import {openWheel,weaponHud} from './weaponWheel.js';
 import {sceneLight} from './cityLight.js';
 import {cityHero} from './cityHero.js';
@@ -91,6 +92,9 @@ function start(){
  const credits=tribute($,api,page,close,begin,stats);api.credits=credits.show;
  const gear=journal($,api,found,icons);
  const film=director(T,$,api,places,inputs);
+ const opening=()=>{credits.arrive('dunes');note(mail.intro(),10);film.begin('dunes',camera,level)};
+ const guide=departures($,api,go,focus,opening);
+ api.showWorlds=()=>guide.show(false);
  let quality=1,total=0,frames=0;
  function fit(){
    const w=world.clientWidth,h=world.clientHeight;if(!w||!h)return;
@@ -259,6 +263,7 @@ function start(){
    draw(0)
  }
  function travel(dest,restore=false){
+   guide.close();
    if(busy||!places[dest])return;
    if(book.open)close();cover=false;busy=true;inputs.free();
    const curtain=$('#transition');
@@ -280,8 +285,9 @@ function start(){
      mail.render();enter('dunes')
    }
    if($('#sound').getAttribute('aria-pressed')===null&&profiles.storage.getItem('km.mute')!=='yes')audio(true);
+   const first=!found.has('dunes')&&!mail.stamps.length&&!found.has('coordinates');
    cover=false;root.classList.remove('cover');remember('dunes');stats.start();beep(395,.2);focus();
-   credits.arrive('dunes');note(mail.intro(),10);film.begin('dunes',camera,level);
+   if(first)guide.show(true);else opening();
  }
  function stopArcade(){
    voices.stop();arcade?.();arcade=null;$('#arcade').hidden=true;$('#ui').hidden=false;inputs.clear();then=0;focus()
@@ -353,6 +359,10 @@ function start(){
  }
  function send(cmd){
    if(busy||level?.caught)return;
+   if(guide.active()){
+     if(cmd==='escape'||cmd==='start'||cmd==='use'||cmd==='jump'){guide.continue();return}
+     guide.close()
+   }
    if(level?.entering){if(cmd==='switch'||cmd==='escape')level.cancelDoor?.();return}
    if(level?.locked&&['map','exit','post','bag','wheel','wheelTap','reset','escape'].includes(cmd))return;
    if(film.playing){
@@ -361,7 +371,7 @@ function start(){
    }
    if(arcade){if(cmd==='close')stopArcade();return}
    if(book.open){if(cmd==='close'||cmd==='escape'||cmd==='map')close();return}
-   if(cover){begin();if(cmd==='start'||cmd==='primary')return;film.stop()}
+   if(cover){begin();if(guide.active()||cmd==='start'||cmd==='primary')return;film.stop()}
    if(voices.control(cmd))return;
    if(cmd==='post'){mail.open();return}
    if(cmd==='map'||cmd==='escape'){atlas();return}
@@ -393,6 +403,10 @@ function start(){
  book.onclick=e=>{if(e.target!==book||!e.detail)return;const b=book.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()};
  function draw(dt,wall=dt){
    const data=inputs.read(dt);
+   if(guide.active()){
+     if(!data.x&&!data.z)return;
+     guide.close();note(mail.intro(),10)
+   }
    if(cover&&(data.x||data.z||data.lookX||data.lookY)){begin();return}
    if(film.playing){
      if(film.interrupt(data))film.stop();

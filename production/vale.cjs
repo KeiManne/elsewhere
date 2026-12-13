@@ -1,0 +1,252 @@
+// Play on a fresh, offline profile. smoke.cjs supplies a 60 Hz test clock and
+// suppresses intermediate draws. For sound and frame pacing use sirocco-reel.cjs.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const setup=require('../roam/smoke.cjs');
+const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
+const folder=process.argv[2],steady=process.argv.includes('--steady');
+if(folder)fs.mkdirSync(folder,{recursive:true});
+async function play(browser,touch){
+ const mode=touch?'touch':'desk',errors=[];
+ const page=await browser.newPage({offline:true,isMobile:touch,hasTouch:touch,deviceScaleFactor:touch?2:1,
+   viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:steady?'reduce':'no-preference'});
+ const cd=await page.context().newCDPSession(page);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,500))});
+ await page.addInitScript(setup);
+ await page.addInitScript(()=>{
+   if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+   localStorage.setItem('km.captions','on');
+   let seed=421;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ });
+ const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
+ const saved=()=>page.evaluate(()=>({
+   stock:JSON.parse(localStorage.getItem('km.valley.inventory.v2')),
+   loose:JSON.parse(localStorage.getItem('km.valley.loose')||'[]'),
+   edits:JSON.parse(localStorage.getItem('km.valley.v1')||'[]'),
+   tea:localStorage.getItem('km.valley.tea'),gift:localStorage.getItem('km.yui.gift'),found:found()
+ }));
+ async function centre(selector){
+   const b=await page.locator(selector).first().boundingBox();
+   assert(b,selector+' is missing');
+   return {x:b.x+b.width/2,y:b.y+b.height/2}
+ }
+ async function tap(selector){
+   const {x,y}=await centre(selector);
+   assert(await page.evaluate(([s,x,y])=>document.elementFromPoint(x,y)?.closest(s)!=null,[selector,x,y]),'Covered control '+selector);
+   if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y)
+ }
+ const use=async(reply=false)=>touch?tap(reply?'#reply':'#interact'):page.keyboard.press('f');
+ const dispatch=(type,touchPoints=[])=>cd.send('Input.dispatchTouchEvent',{type,touchPoints});
+ const keys={up:'ArrowUp',down:'ArrowDown',left:'a',right:'d',primary:'x',secondary:'g',crouch:'c',jump:'Space'};
+ const held=new Set();
+ async function hold(...actions){
+   if(!touch){
+     for(const a of actions){await page.keyboard.down(keys[a]);held.add(a)}
+     return
+   }
+   const fingers=[];
+   for(const a of actions){
+     const axis=['up','down','left','right'].includes(a);
+     const q=await centre(axis?'#joystick':'[data-control='+a+']');
+     if(axis){q.x+=a==='right'?33:a==='left'?-33:0;q.y+=a==='up'?-33:a==='down'?33:0}
+     fingers.push({...q,id:axis?11:13})
+   }
+   await dispatch('touchStart',fingers)
+ }
+ async function release(cancel=false){
+   if(touch)return dispatch(cancel?'touchCancel':'touchEnd');
+   for(const a of held)await page.keyboard.up(keys[a]);held.clear()
+ }
+ async function drive(a,n,rest=20){
+   await hold(a);await tick(n);await release();await tick(rest)
+ }
+ async function look(dx,dy){
+   if(touch){
+     const x=dx>0?42:340,y=dy< -350?386:296;
+     await dispatch('touchStart',[{x,y,id:5}]);
+     await dispatch('touchMove',[{id:5,x:x+dx/1.75,y:y+dy/1.75}]);await dispatch('touchEnd')
+   }else{
+     const y=dy< -350?558:322;
+     await page.mouse.move(620,y);await page.mouse.down();
+     await page.mouse.move(620+dx,y+dy,{steps:4});await page.mouse.up()
+   }
+   await tick(3)
+ }
+ async function photo(name,prompt){
+   const actual=await page.evaluate(()=>{
+     drawNow=true;tick(1,1000/60);drawNow=false;
+     const gl=$('#world canvas').getContext('webgl2');
+     test(!gl.getError()&&!gl.isContextLost(),'WebGL context');
+     return prompted()
+   });
+   if(folder){
+     await page.waitForTimeout(70);
+     await page.screenshot({path:path.join(folder,mode+'-'+name+'.jpg'),quality:93})
+   }
+   assert.deepEqual(errors,[],name+' webGL');
+   if(prompt!==undefined)assert.equal(actual,prompt,mode+' '+name+' prompt: '+actual)
+ }
+ async function visit(){
+   await tap('#map');await tap('[data-go=valley]');await page.waitForTimeout(500);
+   await tick(5);
+   if(await page.locator('#arrival button').isVisible())await tap('#arrival button');
+   await tick(14);assert.equal(await page.evaluate(()=>at()),'valley')
+ }
+ async function arrive(){
+   await page.goto(url);await tick(3);await tap('#start');await tick(3);
+   if(await page.locator('#arrival button').isVisible())await tap('#arrival button');
+   await tick(28);await visit()
+ }
+ async function rotate(stage,controls){
+   if(!touch)return;
+   for(const [width,height] of [[844,390],[320,568],[390,844]]){
+     await page.setViewportSize({width,height});await tick(3);
+     await page.waitForTimeout(95);await photo(stage+'-'+width);
+     const blocked=await page.evaluate(selectors=>[...document.querySelectorAll(selectors)].filter(el=>{
+       const b=el.getBoundingClientRect();
+       if(!b.width||!b.height)return true;
+       return b.left<0||b.top<0||b.right>innerWidth||b.bottom>innerHeight||
+         !el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+     }).map(el=>el.id||el.className||el.textContent),controls);
+     assert.deepEqual(blocked,[],stage+' at '+width+'px')
+   }
+ }
+ async function reset(){
+   if(touch){await tap('#map');await tap('#rescue')}else await page.keyboard.press('r');
+   await tick(21)
+ }
+ const progress=label=>console.log(mode,label);
+ try{
+   await arrive();
+   assert.equal((await saved()).stock,null);
+   await drive('left',38);await look(-383,-63);await photo('hare','Pet the hare');
+   await use();await tick(28);await photo('ears');
+   await look(501,145);await drive('up',20);await photo('fox','Befriend the fox');
+   await use();await tick(25);await photo('friend','Pet the fox');
+   assert((await saved()).found.includes('grove-fox'));await reset();
+   progress('hare and fox');
+
+   if(touch){
+     await hold('primary');await tick(9);await release(true);await tick(52);
+     assert.equal((await saved()).edits.length,0,'cancelled break')
+   }else{
+     await page.mouse.click(620,322);await page.waitForTimeout(65);
+     assert.equal(await page.evaluate(()=>document.pointerLockElement?.id),'world','capture');
+     await page.mouse.down();await tick(8);await page.keyboard.press('e');await tick(3);
+     await page.mouse.up();await page.waitForTimeout(70);
+     assert(await page.evaluate(()=>!document.pointerLockElement&&$('#book').open),'bag frees mouse');
+     await page.keyboard.press('e');await tick(44);
+     assert.equal((await saved()).edits.length,0,'interrupted break')
+   }
+   await rotate('layout','#bag,#map,#exit,#joystick,#thumbs button,.valley-belt button');
+   await photo('path');await look(0,-92);await photo('canopy');await look(0,92);
+   await hold('primary');await tick(21);await photo('crack');await tick(14);await release();await tick(23);await photo('drop');
+   let s=await saved();
+   assert.deepEqual(s.edits,[[42840,0]]);assert.equal(s.loose[0][0],12);assert.equal(s.stock,null);
+   await arrive();assert.equal((await saved()).loose.length,1,'loose after reload');
+   await drive('up',50);await photo('pickup');
+   s=await saved();assert.equal(s.stock.stock[12],1);assert.equal(s.loose.length,0);
+   await tap('#bag');await tick(3);await photo('pack');await tap('[data-product="3"]');await tap('.v-make');
+   await tap('.v-quick button:nth-child(1)');await tap('.v-quick button:nth-child(4)');await photo('made');
+   await tap('.v-foot button');await tick(4);await tap('.valley-belt [data-slot="1"]');
+   if(touch)await tap('.valley-belt [data-slot="4"]');
+   else{await page.mouse.move(620,322);await page.mouse.wheel(0,110);await page.waitForTimeout(70);assert.equal((await saved()).stock.active,1);await page.keyboard.press('4')}
+   s=await saved();assert.equal(s.stock.stock[3],2);assert.equal(s.stock.active,3);
+   assert.equal(s.stock.slots[3],3);assert.equal(s.stock.stock[12],0);
+   progress('release, mining, loose save, crafting, hotbar');
+
+   await drive('right',18);await drive('up',32);await look(150,0);await photo('guide','Talk to Yui');
+   await use();await tick(25);await photo('yui');await rotate('reply','#reply,#bag,#map');await use(true);await tick(32);await photo('gift');
+   s=await saved();assert.equal(s.gift,'yes');assert.equal(s.stock.stock[15],1);
+   await look(-150,0);await drive('left',18);await drive('up',87);await photo('bridge');
+   await look(403,-27);await photo('east');await look(-403,27);
+   await drive('up',199);await photo('letter','Read the letter');await use();await tick(36);await photo('petal');
+   assert((await saved()).found.includes('valley-letter'));
+   await look(449,79);await drive('up',52);await photo('jade');await drive('secondary',1);await photo('board');
+   assert((await saved()).edits.some(([i,b])=>i===40847&&b===15),'springboard on jade');
+   await look(0,-66);
+   await hold('up');await tick(7);await hold('up','jump');await tick(2);await release();await hold('up');await tick(28);await photo('jump');
+   await tick(17);await photo('rise');await tick(19);await photo('peak');
+   await tick(18);await photo('roof');await tick(12);await release();await tick(39);await photo('landing');
+   await look(0,-534);await photo('covered');await drive('primary',59,8);await photo('sky');
+   await tick(74);await look(0,35);await photo('tile');
+   assert.equal((await saved()).stock.stock[8],1,'the tile falls to the floor');
+   await drive('secondary',1);await photo('sealed');
+   assert((await saved()).edits.some(([i,b])=>i===92053&&b===8),'same roof tile replaced');
+   await look(0,499);
+   await drive('left',25);await photo('tray','Pour tea');await use();await tick(30);await photo('pour');
+   await tick(67);await photo('full','Drink tea');assert.equal((await saved()).tea,'full');
+   await use();await tick(39);await photo('sip');await tick(50);await photo('empty','Pour tea');
+   assert.equal((await saved()).tea,'empty');
+   await use();await tick(87);assert.equal((await saved()).tea,'full');
+   await look(-448,-76);await look(-449,-74);await drive('up',76);await photo('leave');
+   progress('Yui, mail, springboard, roof, pour and drink');
+
+   await arrive();s=await saved();assert.equal(s.tea,'full');
+   assert.equal(s.stock.stock[15],0);assert.equal(s.stock.stock[3],2);
+   await drive('right',18);await drive('up',82);await look(150,0);await photo('return','Talk to Yui');
+   await use();await tick(19);await page.waitForTimeout(120);await photo('memory');
+   assert(await page.evaluate(()=>$('#reply').hidden),'no second gift');
+   assert.match(await page.locator('#subtitles span').textContent(),/He sleeps at the foot of my bed now/);
+   await reset();
+   progress('returning conversation');
+
+   // Remove a stone on the east bank. Let it bob, collect it, and close the breach.
+   await drive('right',49);await drive('up',50);await look(0,76);await photo('bank');
+   await hold('primary');await tick(30);await photo('cut');await tick(15);await release();await tick(64);await photo('open');
+   s=await saved();assert(s.edits.some(([i,b])=>i===36284&&b===0));assert.equal(s.loose[0][0],3);
+   await drive('up',24);await tick(28);await photo('caught');assert.equal((await saved()).stock.stock[3],3);
+   if(touch)await tap('.valley-belt [data-slot="4"]');else await page.keyboard.press('4');
+   await look(0,167);await drive('secondary',1);await photo('closed');
+   s=await saved();assert(s.edits.some(([i,b])=>i===36284&&b===3));assert.equal(s.stock.stock[3],2);
+   assert.deepEqual(s.loose,[]);
+   await arrive();assert.deepEqual((await saved()).edits,s.edits);
+   progress('riverbank, pickup, dam, saved roof and bank');
+   await drive('right',49);await drive('up',186);await photo('pool');await look(-449,-60);
+   await hold('crouch');await tick(62);await photo('dive');
+   await hold('up','crouch');await tick(37);await photo('bell','Take the bell');await release();
+   await use();await tick(25);await photo('under');assert((await saved()).found.includes('vale-bell'));
+   await hold('up','crouch');await tick(81);await release();await tick(55);await photo('west');
+   await look(449,0);await look(449,0);await photo('across');
+   await reset();await drive('down',151);await tick(29);await photo('desert');
+   assert.equal(await page.evaluate(()=>at()),'dunes');await visit();await tick(65);await look(-445,155);await photo('collar');
+   s=await saved();assert(s.found.includes('vale-bell')&&s.found.includes('grove-fox')&&s.found.includes('valley-block'));
+   assert.equal(s.found.filter(k=>k==='valley-block').length,1);
+   assert.deepEqual(errors,[]);
+   progress('swim beneath bridge, lost bell, desert crossing and return');
+
+   // A separate migration fixture. The old pack mixed starter supplies with
+   // gathered materials. Only the surplus should appear before a manual claim.
+   await page.evaluate(()=>{
+     const old=Array(16).fill(0);
+     Object.assign(old,{2:24,5:7,7:10,8:11,11:2,12:1});
+     localStorage.removeItem('km.valley.inventory.v2');
+     localStorage.setItem('km.valley.pack',JSON.stringify(old))
+   });
+   await arrive();await tap('#bag');await tick(3);
+   await photo('legacy');
+   assert.equal(await page.locator('.v-quick [data-block="2"]').count(),0);
+   for(const product of [3,2,2,6,4,15,13]){
+     await tap('[data-product="'+product+'"]');assert(await page.locator('.v-make').isEnabled(),'recipe '+product);
+     await tap('.v-make')
+   }
+   await photo('pick');s=await saved();assert.equal(s.stock.stock[13],1);assert(await page.locator('.v-make').isDisabled());
+   assert.deepEqual([2,3,4,5,6,7,8,11,12,15].map(i=>s.stock.stock[i]),[1,0,4,0,0,0,0,0,0,1]);
+   await tap('.v-claim');await tick(2);
+   assert.equal((await saved()).stock.stock[2],25);
+   await arrive();await tap('#bag');await tick(2);assert.equal(await page.locator('.v-claim').count(),0);
+   assert.equal((await saved()).stock.stock[2],25);
+   await tap('.v-foot button');await tick(4);
+   assert.deepEqual(errors,[]);
+   progress('all recipes and one-time migration')
+ }catch(e){
+   console.error(mode,await saved());throw e
+ }finally{await page.close()}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
+ try{
+   for(const touch of [false,true])if(!process.argv.includes(touch?'--desk':'--touch'))await play(browser,touch)
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

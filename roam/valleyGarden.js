@@ -173,9 +173,33 @@ export function garden(T,scene,api,get,liquid,camera){
    group.instanceMatrix.needsUpdate=true;
    if(group.count)group.instanceColor.needsUpdate=true
  }
- const debris=[];
+ // The bow wave pushes the nearest leaves under. Keep the flowers attached
+ // and only upload this small batch while a swimmer disturbs the surface.
+ const debris=[],pads=[],floating=batch(480);
+ function floatPads(force=false){
+   let changed=force;
+   const eye=camera.position;
+   for(const pad of pads){
+     const near=max(0,1-hypot(pad.x-eye.x,pad.z-eye.z,eye.y-5.74)/.94);
+     const dip=near*near*(3-2*near)*.42;
+     if(Math.abs(dip-pad.dip)>.001){pad.dip=dip;changed=true}
+   }
+   if(!changed)return;
+   group=floating;group.count=0;
+   for(const {x,z,dip,bud} of pads){
+     box(x,5.752-dip,z,.34,.022,.188,0x54843d);
+     box(x-.051,5.754-dip,z,.178,.026,.311,0x719f3b);
+     if(bud){
+       box(x,5.794-dip,z,.157,.085,.083,0xffcae1);
+       box(x,5.797-dip,z,.082,.077,.169,0xff97b2);
+       box(x,5.841-dip,z,.069,.034,.064,brass)
+     }
+   }
+   group.instanceMatrix.needsUpdate=true;
+   if(force&&group.count)group.instanceColor.needsUpdate=true
+ }
  function plants(){
-   group=beds;group.count=0;debris.length=0;
+   group=beds;group.count=0;debris.length=pads.length=0;
    let m=143;
    const next=()=>((m=Math.imul(1664525,m)+1013904223>>>0)/4294967296);
    const colours=[0xff8137,0xffca34,0xfff8d6,0xe64931,0xcd9bea];
@@ -214,13 +238,7 @@ export function garden(T,scene,api,get,liquid,camera){
        }
        if(!get(x,5,z)&&next()<.16){
          const u=x+.18+next()*.64,v=z+.18+next()*.64;
-         box(u,5.752,v,.34,.022,.188,0x54843d);
-         box(u-.051,5.754,v,.178,.026,.311,0x719f3b);
-         if(next()<.34){
-           box(u,5.794,v,.157,.085,.083,0xffcae1);
-           box(u,5.797,v,.082,.077,.169,0xff97b2);
-           box(u,5.841,v,.069,.034,.064,brass)
-         }
+         pads.push({x:u,z:v,bud:next()<.34,dip:0});
        }
      }
      let y=5;while(get(x,y,z))y++;
@@ -245,7 +263,8 @@ export function garden(T,scene,api,get,liquid,camera){
      for(let i=0;i<2;i++)box(x+next(),y+.012,z+next(),.11,.019,.075,i?0xf9afae:0xf4889e,next()*PI);
      if(debris.length<blossoms.instanceMatrix.count&&next()<.55)debris.push([x+next(),y,z+next(),canopy-y,next()])
    }
-   group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
+   group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true;
+   floatPads(true)
  }
  function rebuild(x,y,z,previous,value){
    if(y===undefined||Math.abs(x)<=21&&Math.abs(z)<=30&&y>=5&&y<=14)joinery();
@@ -333,6 +352,7 @@ export function garden(T,scene,api,get,liquid,camera){
  }
  function letter(){if(!mail)fall=1.2;mail=true}
  function update(dt,t){
+   floatPads();
    wind.value=t;
    fall=max(0,fall-dt);
    flower.visible=fall>0&&!api.reduced;

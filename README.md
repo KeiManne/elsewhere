@@ -43,6 +43,8 @@ node approach.cjs /tmp/elsewhere/vesper --ice --touch --low
 node flightBench.cjs
 node ../production/salt-circuit.cjs /tmp/elsewhere/salt
 node ../production/salt-circuit.cjs /tmp/elsewhere/salt-steady --steady
+node ../production/vale.cjs /tmp/elsewhere/vale
+node ../production/vale.cjs /tmp/elsewhere/vale-steady --steady
 node ../production/avenues.cjs index.html 3 circuit
 node ../production/measure.cjs index.html 3 > /tmp/elsewhere/timings.json
 ```

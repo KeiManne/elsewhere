@@ -66,7 +66,11 @@ After four stamps, go to Keith’s house. Look for the envelope on the little ta
 
 Stay on course for Alba and look above the left wing. A mail ship crosses the route with four smaller craft. Once in orbit, choose **Land on Alba**. Follow the skiff down into the crater, walk over to the paper and turn it over. The stamps appear in the order you earned them. If you had a drink at Chiefs, listen for Ren.
 
-Or switch to Vesper. You can land there before you’ve earned a single stamp. Follow the lights to the weather station and read the log. Walk back to the skiff to take off.
+Walk back to the skiff to fly home from Alba. It takes you to the spot where you launched. The Desert shortcut still works if you want to skip the return flight.
+
+You can land on Vesper before you’ve earned a single stamp. Follow the lights to the mast and print the weather report. If you change your mind during takeoff, choose **Land again**.
+
+[Watch both flights with sound](Perilune.mp4) or [check the portrait view](Perilune-touch.mp4). The [flight notes](Perilune.md) cover the route, the first landing and the remaining pause at Keith’s house.
 
 ### What belongs to every player
 

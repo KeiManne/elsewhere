@@ -69,12 +69,15 @@ Keep a copy of the earlier standalone HTML before rebuilding. From `roam`, run t
 
 ```sh
 node journeys.cjs /tmp/elsewhere/previous-full /path/to/earlier.html
+node journeys.cjs /tmp/elsewhere/previous-mobile /path/to/earlier.html --touch
 node journeys.cjs /tmp/elsewhere/final-full
 node journeys.cjs /tmp/elsewhere/mobile --touch
 node ../production/proofs.cjs /tmp/elsewhere
 ```
 
-Open the generated [camera gallery](production/Journeys.html) and press B for the earlier build, N for the current one and P for the phone view. Additional JPEGs in `/tmp/elsewhere/extras` appear after the matched views. The gallery and review movies stay local.
+Open the generated [camera gallery](production/Journeys.html) and press B for the earlier build, N for the current one and P to switch between desktop and phone emulation. Clicking a photo switches builds in the same framing.
+
+To include the opening, run `node intro.cjs /tmp/elsewhere/before-intro` in the earlier build’s `roam` folder. Run `node intro.cjs /tmp/elsewhere/after-intro` in the new one. Then rerun `proofs.cjs`. Additional JPEGs in `/tmp/elsewhere/extras` appear after the matched views. The gallery and review movies stay local.
 
 ## Rebuild the lighting
 

@@ -1,0 +1,191 @@
+{
+  "source": "Offline Chromium. Wall clock and audio from the game. Touch uses a 390 × 844 emulated viewport. Frame intervals in ms with recording enabled.",
+  "takes": {
+    "touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "stamps": [
+        12.4739,
+        23.8568,
+        37.8563,
+        48.3059
+      ],
+      "notice": 58.5388,
+      "land": 80.7212,
+      "paper": 91.7375,
+      "answer": 92.9208,
+      "end": 127.7527,
+      "samples": 7602,
+      "p95": 16.8,
+      "over50": 7,
+      "peak": {
+        "ms": 266.6,
+        "at": 5.3409,
+        "from": "dunes",
+        "to": "city",
+        "worstNearby": 266.6
+      },
+      "switches": [
+        {
+          "ms": 266.6,
+          "at": 5.3409,
+          "from": "dunes",
+          "to": "city",
+          "worstNearby": 266.6
+        },
+        {
+          "ms": 100,
+          "at": 18.3738,
+          "from": "city",
+          "to": "valley",
+          "worstNearby": 100
+        },
+        {
+          "ms": 166.7,
+          "at": 29.49,
+          "from": "valley",
+          "to": "circuit",
+          "worstNearby": 166.7
+        },
+        {
+          "ms": 250,
+          "at": 43.3394,
+          "from": "circuit",
+          "to": "liner",
+          "worstNearby": 250
+        },
+        {
+          "ms": 83.3,
+          "at": 53.9556,
+          "from": "liner",
+          "to": "house",
+          "worstNearby": 83.3
+        },
+        {
+          "ms": 200,
+          "at": 61.422,
+          "from": "house",
+          "to": "dunes",
+          "worstNearby": 200
+        },
+        {
+          "ms": 16.5,
+          "at": 81.5711,
+          "from": "dunes",
+          "to": "moon",
+          "worstNearby": 16.8
+        },
+        {
+          "ms": 16.8,
+          "at": 103.8537,
+          "from": "moon",
+          "to": "dunes",
+          "worstNearby": 16.8
+        },
+        {
+          "ms": 66.7,
+          "at": 126.2527,
+          "from": "dunes",
+          "to": "valley",
+          "worstNearby": 66.7
+        }
+      ]
+    },
+    "desk": {
+      "render": [
+        1280,
+        720
+      ],
+      "stamps": [
+        12.3775,
+        23.577,
+        37.4265,
+        47.9094
+      ],
+      "notice": 58.0256,
+      "land": 80.2913,
+      "paper": 91.191,
+      "answer": 92.2909,
+      "end": 126.9895,
+      "samples": 7540,
+      "p95": 16.7,
+      "over50": 7,
+      "peak": {
+        "ms": 366.7,
+        "at": 42.9429,
+        "from": "circuit",
+        "to": "liner",
+        "worstNearby": 366.7
+      },
+      "switches": [
+        {
+          "ms": 283.4,
+          "at": 5.3111,
+          "from": "dunes",
+          "to": "city",
+          "worstNearby": 283.4
+        },
+        {
+          "ms": 83.3,
+          "at": 18.1605,
+          "from": "city",
+          "to": "valley",
+          "worstNearby": 83.3
+        },
+        {
+          "ms": 149.9,
+          "at": 29.0934,
+          "from": "valley",
+          "to": "circuit",
+          "worstNearby": 149.9
+        },
+        {
+          "ms": 366.7,
+          "at": 42.9429,
+          "from": "circuit",
+          "to": "liner",
+          "worstNearby": 366.7
+        },
+        {
+          "ms": 100.1,
+          "at": 53.4925,
+          "from": "liner",
+          "to": "house",
+          "worstNearby": 100.1
+        },
+        {
+          "ms": 283.4,
+          "at": 60.9922,
+          "from": "house",
+          "to": "dunes",
+          "worstNearby": 283.4
+        },
+        {
+          "ms": 16.6,
+          "at": 81.0746,
+          "from": "dunes",
+          "to": "moon",
+          "worstNearby": 16.8
+        },
+        {
+          "ms": 16.7,
+          "at": 103.1238,
+          "from": "moon",
+          "to": "dunes",
+          "worstNearby": 16.8
+        },
+        {
+          "ms": 83.3,
+          "at": 125.4895,
+          "from": "dunes",
+          "to": "valley",
+          "worstNearby": 83.3
+        }
+      ]
+    }
+  },
+  "sha256": "f2467bceade1c2b19d7715df3cf54ccdd5d4b362a944cdd490f383793b6aede0",
+  "browser": "158.0.8127.18"
+}

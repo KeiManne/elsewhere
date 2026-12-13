@@ -1,5 +1,7 @@
 # Elsewhere
 
+[Follow the current route order](Route-order.md) for the cinematic pass and the Melbourne references. Keep the full checks below for each return visit.
+
 [Play the local build](../roam/index.html) · [Compare the game cameras](Journeys.html) · [Watch the two landings](Approaches.mp4)
 
 The short landing film runs for 26 seconds without sound. The camera gallery compares 24 scenes on desktop and in Chromium phone emulation.
@@ -429,4 +431,4 @@ After the routes hold up in motion, follow [the release checks and shooting plan
 
 Start with a real iPhone and an Android phone. Have five people drive from Lucky’s to the lanterns without coaching. Record where the first missed turn happens. The goal is for at least four people to park unaided. Repeat the flight on a warm phone and keep the first frame after each crossing in the timing report.
 
-The next engineering priority is the pause on arrival. Measure scene construction, shader compilation and texture upload separately. Try preparing a single destination while it is still out of view. Keep it only if arriving feels faster and turning around leaves memory stable.
+[The arrival measurements](Arrivals.md) cover the first round of changes. Recheck the crossings as new art and sound go in. Keep any remaining pauses on the [release list](Release.md).

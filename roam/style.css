@@ -177,6 +177,11 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
  #places button.here{color:var(--red)}
 }
 @media(max-width:385px){#stage:not(.cover) nav a{font-size:0}#stage:not(.cover) nav a .ic{width:17px;height:17px}}
+/* Leave the two moons clear above the horizon. Keep the stick, action
+   and subtitles below the radar on tall, one-handed layouts. */
+@container (max-width:660px) and (min-height:530px){
+ #stage[data-place=dunes] #radar{top:calc(56cqh - var(--size) / 2)}
+}
 @media(max-height:490px){#radar{--size:71px}#book.atlas .spread{display:grid;grid-template-columns:1fr 1fr}#atlas{max-width:258px}}
 .valleyPack .materials{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:13px 0}
 .valleyPack .materials button{display:flex;flex-direction:column;gap:4px;font:15px/1 var(--serif);padding:7px 3px;background:#64452c18;border:1px solid #845b3136}

@@ -1,4 +1,4 @@
-import {orbitalSun} from './sky.js';
+import {airColumn} from './sky.js';
 // The Death Star. Unit sphere. Local +Z faces the arrival lane.
 // The bay runs from (0,-.13,1.04) down to .58 along the docking axis.
 const {PI,sin,cos,abs,max,min,round,sqrt}=Math,turn=PI*2;
@@ -7,11 +7,9 @@ const silver=0xbbc4c5,ivory=0xf2debc,copper=0xcf6230,gold=0xf0a252;
 const ice=0x40d4ff,amber=0xffac46;
 const hull=[slate,steel,steel,0x657986,0x99a3ac,silver,0xacb1ae,0x748493,0x87939c];
 
-function skin(T,space){
- // Keep the planet-side warmth and the blue light from the starboard
- // approach even in the title sky, which doesn't have a local light rig.
+function skin(T,{space,twilight,lightAxis}){
  return new T.ShaderMaterial({
-   side:T.DoubleSide,vertexColors:true,uniforms:{space,solar:{value:new T.Vector3(...orbitalSun).normalize()}},
+   side:T.DoubleSide,vertexColors:true,uniforms:{space,twilight,solar:lightAxis},
    vertexShader:`
     attribute float layer;
     varying vec3 paint,p,n,eye;varying float layerId,elevation;
@@ -23,7 +21,8 @@ function skin(T,space){
     }`,
    fragmentShader:`
     varying vec3 paint,p,n,eye;varying float layerId,elevation;
-    uniform float space;uniform vec3 solar;
+    uniform float space,twilight;uniform vec3 solar;
+    ${airColumn}
     float hash(vec2 p){
       vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
       a+=dot(a,a.yzx+33.33);
@@ -85,17 +84,18 @@ function skin(T,space){
       if(layerId>3.9)base=paint*shade*.84+vec3(.009,.012,.018);
       gl_FragColor=vec4(base,1.);
       #include <tonemapping_fragment>
-      if(layerId>1.5&&layerId<3.9)gl_FragColor.rgb=mix(paint,vec3(1.),clamp((layerId-1.72)*.222,0.,.54));
+      if(layerId>1.5&&layerId<3.9)gl_FragColor.rgb=mix(paint,vec3(1.),clamp((layerId-1.72)*.222,0.,.54))*mix(.19,1.,space);
       // Blend the atmosphere in linear light before display conversion.
       float dust=exp(-max(0.,elevation)*4.8);
-      vec3 air=mix(vec3(.34,.38,.45),vec3(.98,.66,.41),dust);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,sRGBTransferEOTF(vec4(air,1.)).rgb,(1.-space)*(.24+.30*dust));
+      vec3 air=mix(vec3(.24,.33,.41),vec3(.99,.72,.49),dust);
+      air=mix(air,vec3(.17,.15,.23),twilight);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,sRGBTransferEOTF(vec4(air,1.)).rgb,airColumn(elevation,twilight,space));
       #include <colorspace_fragment>
     }`
  })
 }
 
-export function deathStar(T,space={value:1}){
+export function deathStar(T,sky){
  const root=new T.Group();root.name='Death Star';
  let seed=41607;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -223,9 +223,9 @@ export function deathStar(T,space={value:1}){
  const mesh=new T.BufferGeometry();
  for(const [name,values,size] of [['position',pos,3],['color',col,3],['layer',layer,1]])mesh.setAttribute(name,new T.Float32BufferAttribute(values,size));
  mesh.setIndex(idx);mesh.computeVertexNormals();
- root.add(new T.Mesh(mesh,skin(T,space)));
+ root.add(new T.Mesh(mesh,skin(T,sky)));
  const halo=new T.ShaderMaterial({
-   side:T.BackSide,uniforms:{space},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+   side:T.BackSide,uniforms:{space:sky.space},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
    vertexShader:`varying float a;void main(){
      vec4 p=modelViewMatrix*vec4(position,1.);
      a=dot(normalize(normalMatrix*normal),normalize(-p.xyz));

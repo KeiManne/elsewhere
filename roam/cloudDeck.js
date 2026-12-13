@@ -48,13 +48,13 @@ function field(T){
  return [volume,dust]
 }
 
-export function cloudDeck(T,scene){
+export function cloudDeck(T,scene,sun){
  let veil;
  function create(){
    const [billows,dust]=field(T);
    const mat=new T.ShaderMaterial({
      depthWrite:false,transparent:true,
-     uniforms:{bank:{value:billows},curl:{value:dust},centre:{value:new T.Vector3()},
+     uniforms:{sun,bank:{value:billows},curl:{value:dust},centre:{value:new T.Vector3()},
        age:{value:0},strength:{value:0},blue:{value:0},dusk:{value:0},samples:{value:28},mist:{value:0}},
      vertexShader:`
        varying vec3 sight;
@@ -67,7 +67,7 @@ export function cloudDeck(T,scene){
      fragmentShader:`
        uniform highp sampler3D bank,curl;
        uniform float age,strength,dusk,blue,mist;
-       uniform vec3 centre;
+       uniform vec3 centre,sun;
        uniform int samples;
        varying vec3 sight;
        void main(){
@@ -78,7 +78,6 @@ export function cloudDeck(T,scene){
          float start=max(1.8,min(t1,t2)),end=min(286.,max(t1,t2));
          if(end<=start&&mist==0.)discard;
          end=max(end,start);
-         vec3 sun=normalize(vec3(-.58,.39,-1.));
          float phase=pow(max(0.,dot(d,sun)),7.);
          vec3 shade=mix(vec3(.185,.157,.171),vec3(.078,.156,.284),blue);
          vec3 rim=mix(vec3(1.48,.903,.51),vec3(1.01,1.21,1.44),blue);

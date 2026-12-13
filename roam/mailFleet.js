@@ -1,8 +1,8 @@
-import {bodies,orbitalSun} from './sky.js';
+import {bodies} from './sky.js';
 
 // The post run crosses the Alba lane once. Both the camera and the pilot can
 // go around the whole convoy. Its clock and position are independent of either.
-export function mailFleet(T,scene){
+export function mailFleet(T,scene,sun){
  const fleet=new T.Group();
  fleet.visible=false;scene.add(fleet);
  fleet.rotation.set(.086,1.132,-.21,'YXZ');
@@ -33,14 +33,14 @@ export function mailFleet(T,scene){
    fleet.visible=visible;
    if(!visible)return;
    place(t);
-   if(!fleet.children.length)build(T,fleet,tenders)
+   if(!fleet.children.length)build(T,fleet,tenders,sun)
  }
  return {clear,update,hide(){fleet.visible=false}}
 }
 
 // Loft closed sections along the keel. The hull, cargo racks, lamps and four
 // tenders share one draw. A second draw adds the light around the drive bells.
-function build(T,fleet,tenders){
+function build(T,fleet,tenders,sun){
  const vertices=[],colours=[],lamps=[],indices=[],glow=[],radii=[],size=[];
  const ink=new T.Color();
  const dark=0x20293a,rib=0x515c69,plate=0x87919b,shell=0xc1c0b5,red=0xbd4329,copper=0xaa7854;
@@ -177,7 +177,6 @@ function build(T,fleet,tenders){
    }
  }
  const planets={value:bodies.map(b=>new T.Vector4(b.x,b.y,b.z,b.r))};
- const sun={value:new T.Vector3(...orbitalSun).normalize()};
  // Sky bodies are analytic and write no depth. Clip each fragment at the
  // true limb, including when the stern and bow straddle opposite sides.
  const limb=`

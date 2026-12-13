@@ -1,13 +1,13 @@
 // In the western flats a filter feeder swims through the loose sand.
 // Every joint travels the same arc, measured along the spine in metres.
-export function wildlife(T,scene,api,h,blocked){
+export function wildlife(T,scene,api,h,blocked,bed){
  const {PI,sin,cos,min,max,abs,hypot,floor,sqrt,exp}=Math,tau=2*PI;
  const clamp=x=>max(0,min(1,x)),V=(...p)=>new T.Vector3(...p);
  let seed=67073;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const animal=new T.Group(),head=new T.Group();
  animal.visible=false;scene.add(animal);animal.add(head);
- const count=40,step=1.39,tail=step*(count-1);
+ const count=48,step=1.39,tail=step*(count-1);
  // The crown opens as a muscular iris. A continuous skin runs from the
  // first vertebra, over the rim and all the way down the feeding canal.
  const ground=scene.children.find(m=>m.material?.uniforms?.hero);
@@ -78,7 +78,7 @@ export function wildlife(T,scene,api,h,blocked){
  const scales=[];
  for(let i=0;i<count;i++){
    const u=i/(count-1);
-   scales.push((1-.96*u**2.37)*(1+.12*sin(u*PI*1.21)+.023*cos(7.8*i)))
+   scales.push((1-.94*u**4.7)*(1+.073*sin(u*PI*1.21)+.014*cos(7.8*i)))
  }
  const skin=membrane(true);
  // Radius, depth and pigmentation along the head, then down into the dark.
@@ -209,12 +209,9 @@ export function wildlife(T,scene,api,h,blocked){
    cloud.frustumCulled=false;animal.add(cloud);
    return cloud
  }
- // Reuse the dune shader so the raised rings meet the sand with no texture seam.
- function breach(){
-   const geo=new T.PlaneGeometry(32,32,48,48);geo.rotateX(-PI/2);
-   const p=geo.attributes.position,base=new Float32Array(p.count),radius=new Float32Array(p.count);
-   const mound=new T.Mesh(geo,ground?.material||new T.MeshLambertMaterial({color:0xc58547}));
-   mound.receiveShadow=true;mound.frustumCulled=false;animal.add(mound);
+ // The vent opens when the nose breaks through. Count seconds from the
+ // crossing, including the fraction of the first step after contact.
+ function breach(index){
    const count=4320,drift=new Float32Array(count*3),start=new Float32Array(count*3);
    for(let i=0;i<count;i++){
      const a=tau*random(),r=2.1+random()*1.5,spread=1.9+random()*11;
@@ -235,7 +232,7 @@ export function wildlife(T,scene,api,h,blocked){
          vec3 p=vec3(position.x,.07+.19*fract(drift.y*2.4),position.z);
          p.xz+=drift.xz*(1.-exp(-t*1.53))*.93;
          p.xz+=vec2(-.47,.67)*t*t;
-         p.y+=t*(drift.y-t*11.4);
+         p.y+=t*(drift.y-t*11.4)/scale;
          vec4 mv=modelViewMatrix*vec4(p*scale,1.);
          gl_Position=projectionMatrix*mv;
          alpha=(1.-smoothstep(.41,.19+drift.y/11.4,t))*smoothstep(1.,6.,-mv.z);
@@ -252,28 +249,30 @@ export function wildlife(T,scene,api,h,blocked){
        }`
    }));
    spray.frustumCulled=false;animal.add(spray);
-   let station=0,scale=1;
+   let station=0,age=0,started=false;
    function place(point,at,size){
-     const {x,z}=point;scale=size;station=at;
-     spray.position.set(x,h(x,z),z);front.position.copy(spray.position);uniforms.scale.value=size;
-     for(let i=0;i<p.count;i++){
-       const dx=(i%49-24)*scale*2/3,dz=(floor(i/49)-24)*scale*2/3;
-       radius[i]=hypot(dx,dz)/scale+.31*sin(dx*3+dz);
-       base[i]=h(x+dx,z+dz)-.134;p.setXYZ(i,x+dx,base[i],z+dz)
-     }
+     station=at;started=false;age=0;
+     spray.position.set(point.x,h(point.x,point.z),point.z);
+     front.position.copy(spray.position);uniforms.scale.value=size
    }
-   return {place,update(s,lift=1){
-     const age=(s-station)/14;
-     spray.visible=age>=0&&age<5.21;mound.visible=age>-.45&&age<4.9;
-     front.visible=age>=0&&age<7.61;uniforms.age.value=age;
-     if(!mound.visible)return;
-     const wave=max(0,age)*4.95,fade=lift*clamp((age+.45)*2.1)*clamp((4.7-age)*.63);
-     for(let i=0;i<p.count;i++){
-       const r=radius[i],ring=1.66*exp(-((r-wave)**2)*.49)+.56*exp(-((r+2.85-wave)**2)*.71),foam=1.88*exp(-((r-3.11)**2)*.22);
-       p.setY(i,base[i]+fade*scale*(ring+foam)*clamp((15-r)*.37))
-     }
-     p.needsUpdate=true;geo.computeVertexNormals()
-   }}
+   function show(seconds,lift=1){
+     const scale=uniforms.scale.value;
+     spray.visible=seconds>=0&&seconds<5.68;
+     front.visible=seconds>=0&&seconds<7.61;uniforms.age.value=seconds;
+     // A wider, lower berm remains after the narrow column subsides.
+     const fade=lift*smooth(seconds/.29)*(1-smooth((seconds-2.15)/3.85));
+     const width=scale*(7.9+min(4,max(0,seconds))*1.17);
+     const {x,z}=spray.position;
+     bed.set(index,x,z,fade*scale*2.57,width);
+     bed.set(index+1,x,z,-fade*scale*3.69,width*.59)
+   }
+   function advance(old,s,dt){
+     if(!started&&s>=station){
+       started=true;age=s>old?dt*clamp((s-station)/(s-old)):0
+     }else if(started)age+=dt;
+     show(started?age:-1)
+   }
+   return {place,show,advance}
  }
  // Sand spills from creases in the moving hide. A small history of
  // body transforms lets a released grain keep its actual launch position
@@ -284,19 +283,20 @@ export function wildlife(T,scene,api,h,blocked){
  flurry.setAttribute('position',new T.BufferAttribute(streaks,3));
  const lines=48,sites=12,transforms=new Float32Array(lines*sites*16);
  const poses=new T.DataTexture(transforms,sites*4,lines,T.RGBAFormat,T.FloatType);
- const history={value:0},elapsed={value:0},size={value:1};
+ const elapsed={value:0},size={value:1};
  const falling=new T.Points(flurry,new T.ShaderMaterial({
-   uniforms:{poses:{value:poses},history,elapsed,size},depthWrite:false,transparent:true,
+   uniforms:{poses:{value:poses},elapsed,size},depthWrite:false,transparent:true,
    vertexShader:`
     uniform sampler2D poses;
-    uniform int history;
     uniform float elapsed,size;
     varying float light,alpha;
     void main(){
-      float age=fract(position.y+elapsed*.84)*1.19;
+      float age=fract(position.y+elapsed/1.19)*1.19;
       int k=4*int(position.z*12.);
-      int j=(history-int(floor(age*30.))+48)%48;
-      vec4 p=texelFetch(poses,ivec2(k+3,j),0);
+      // Address the birth frame directly. Rounding age and clock independently
+      // makes a grain jump between two different launch positions.
+      int j=int(floor((elapsed-age)*30.+.0001))%48;
+      vec4 p=texelFetch(poses,ivec2(k+3,max(0,j)),0);
       if(age>elapsed||p.w==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       vec3 right=texelFetch(poses,ivec2(k,j),0).xyz;
       vec3 up=texelFetch(poses,ivec2(k+1,j),0).xyz;
@@ -304,7 +304,7 @@ export function wildlife(T,scene,api,h,blocked){
       float a=position.x*6.283;
       vec3 n=cos(a)*right+sin(a)*up;
       vec3 outflow=n*(1.05+age*.32+position.z*.12)+forward*(position.y*2.+age*2.5);
-      outflow+=vec3(-.57,-7.3,.94)*age*age*size;
+      outflow+=vec3(-.41,-11.4,1.)*age*age;
       vec4 mv=viewMatrix*vec4(p.xyz+outflow,1.);
       light=fract(position.z*137.);
       alpha=smoothstep(0.,.07,age)*(1.-smoothstep(.48,1.19,age))*smoothstep(1.,5.,-mv.z);
@@ -325,34 +325,44 @@ export function wildlife(T,scene,api,h,blocked){
  function cache(t){
    falling.visible=!api.reduced;
    if(!falling.visible)return;
+   elapsed.value=t;
    if(saved<0)transforms.fill(0);
    const frame=max(0,floor(t*30));
    if(frame===saved)return;
    for(let at=saved<0?frame:max(frame-lines+1,saved+1);at<=frame;at++){
-     history.value=at%lines;
-     const start=history.value*sites*16;
+     const start=(at%lines)*sites*16;
      transforms.fill(0,start,start+sites*16);
      for(let i=0;i<sites&&i*2<spine.count;i++){
        const m=i*32;
        transforms.set(spine.instanceMatrix.array.subarray(m,m+16),start+i*16)
      }
    }
-   saved=frame;poses.needsUpdate=true;size.value=scale;elapsed.value=t
+   saved=frame;poses.needsUpdate=true;size.value=scale
  }
- const up=breach(),down=breach(),path=[],distances=[];
+ const up=breach(4),down=breach(6),path=[],distances=[],shelves=[];
  const point=V(),ahead=V(),f=V(),right=V(),top=V(),axis=V(0,1,0),basis=new T.Matrix4();
  const dummy=new T.Object3D(),last=V();
- let total=0,s=0,active=false,seen=false,first=true,heard=false,cool=0,scale=1,near=false,approach=0,fall=0;
+ let total=0,s=0,seconds=0,active=false,seen=false,first=true,heard=false,cool=0,scale=1,near=false,approach=0,fall=0;
  function launch(x,z,dx,dz,close){
-   scale=close?1.43:1.08;near=close;active=true;s=0;saved=-1;
+   scale=close?1.43:1.08;near=close;active=true;s=seconds=0;saved=-1;bed.clear();
    path.length=distances.length=0;total=0;animal.visible=true;
-   const base=h(x,z),peak=close?15.8:14;
+   const base=h(x,z);
+   // The pilot can come over a knife edge at speed. Carry the arch over
+   // the high side too, leaving room for the skiff and the chase camera.
+   let high=base;
+   if(close)for(let d=-10;d<=10;d+=2)high=max(high,h(x-d*dz,z+d*dx));
+   const peak=close?15.3+min(8,high-base):12.7;
    let buried=true;
+   // A steep push out of the bed, a moment of hang and a long, low dive.
+   // Measure the curved path once so vertebrae keep their separation.
    for(let j=0;j<=156;j++){
-     const k=j/156,run=(k-.5)*58*scale,sway=3.8*sin(k*tau);
+     const k=j/156,run=(k-.5)*52*scale,sway=-4.4*cos(k*PI*1.46)+1.8*sin(2*tau*k);
      const xx=x+run*dx-sway*dz,zz=z+run*dz+sway*dx;
-     const y=base-12+(peak+12)*sin(PI*k);
-     const p=V(xx,y+(h(xx,zz)-base)*(1-sin(PI*k))*.81,zz);
+     const arc=4*k*(1-k)*(1+.84*(.5-k))*.961;
+     const shelf=h(xx,zz);
+     const y=shelf-13+(peak+13)*arc+(base-shelf)*arc*arc*.71;
+     shelves[j]=shelf;
+     const p=V(xx,y,zz);
      if(j)total+=p.distanceTo(path[j-1]);
      path.push(p);distances.push(total);
      const under=p.y<h(p.x,p.z);
@@ -362,19 +372,24 @@ export function wildlife(T,scene,api,h,blocked){
      }
      buried=under
    }
-   // Roll a low, quiet note beneath a nearby breach.
-   if(close&&api.audible)api.beep(45,1.98)
+   if(close&&api.audible)api.foley('burrow',.87)
  }
- function along(at,out){
+ function along(at,out,settle=0){
    at=clamp(at/total)*total;
    let i=max(0,min(155,floor(156*at/total)));
    while(i>0&&distances[i]>at)i--;
    while(i<155&&distances[i+1]<at)i++;
-   return out.copy(path[i]).lerp(path[i+1],(at-distances[i])/(distances[i+1]-distances[i]))
+   const k=(at-distances[i])/(distances[i+1]-distances[i]);
+   out.copy(path[i]).lerp(path[i+1],k);
+   if(settle){
+     const shelf=shelves[i]+(shelves[i+1]-shelves[i])*k;
+     out.y-=max(0,out.y-shelf+2.94*scale)*settle
+   }
+   return out
  }
  const flats=p=>hypot(p.x+81,p.z+45);
  function crossing(player,angle,speed,called=false){
-   const reach=called?28:min(84,44+speed*2.15);
+   const reach=called?30:min(86,56+speed*2.15);
    for(const turn of [0,.26,-.26,.51,-.51,.87,-.87])for(const lead of [reach,reach-5,reach+4]){
      const ux=-sin(angle+turn),uz=-cos(angle+turn);
      const x=player.x+lead*ux,z=player.z+lead*uz;
@@ -390,11 +405,14 @@ export function wildlife(T,scene,api,h,blocked){
  }
  function pose(t,openJaw){
    iris.morphTargetInfluences[0]=1-openJaw*(.972+.028*cos(t*5.6));
+   const draw=i=>capture?0:smooth((i/(count-1)-.46)/.41);
    let shown=0;
    for(let i=0;i<count;i++){
      const at=s-i*step*scale;
      if(at<=0||at>=total-.02)continue;
-     along(at,point);along(at+.65,ahead);
+     // Only the leading muscle groups can lift the full weight. The tail
+     // ploughs through the bed, instead of hanging unsupported in the air.
+     along(at,point,draw(i));along(at+.65,ahead,draw(i-.65/(step*scale)));
      f.subVectors(ahead,point).normalize();right.crossVectors(axis,f).normalize();top.crossVectors(f,right);
      basis.makeBasis(right,top,f);dummy.quaternion.setFromRotationMatrix(basis);
      dummy.rotateZ(.073*sin(i*.32-t*2.3));dummy.position.copy(point);
@@ -404,7 +422,29 @@ export function wildlife(T,scene,api,h,blocked){
      dummy.updateMatrix();spine.setMatrixAt(shown,dummy.matrix);spine.setColorAt(shown++,tint.setScalar(.83+.1*sin(i*7.2)))
    }
    spine.count=shown;if(shown)spine.instanceColor.needsUpdate=true;
-   head.visible=s<total;spine.instanceMatrix.needsUpdate=true;
+   head.visible=s>0&&s<total;spine.instanceMatrix.needsUpdate=true;
+ }
+ // Follow the nose while it is still under the sand. Push a bow wave
+ // ahead of it and throw the displaced trough out to either side.
+ function pressure(){
+   along(s,point);along(s+.65,ahead);
+   const x=point.x,z=point.z,gap=point.y-h(x,z);
+   f.subVectors(ahead,point);f.y=0;f.normalize();
+   const r=scale*3.39,drive=smooth((s+1)/6)*smooth((total-s)/7);
+   const depth=drive*(1-smooth((abs(gap+r*.97)-r*.5)/(r*1.67)));
+   const lift=r*depth*(api.reduced?.21:.52);
+   bed.set(0,x+f.x*r,z+f.z*r,lift,2.5*r);
+   bed.set(1,x-f.x*r,z-f.z*r,-lift*.72,2.23*r);
+   bed.set(2,x-f.z*r,z+f.x*r,lift*.46,1.65*r);
+   bed.set(3,x+f.z*r,z-f.x*r,lift*.46,1.65*r);
+   const sun=max(0,gap)*.38;
+   bed.shade.set(x+.51*sun,z+.86*sun,1/(2.45*r+sun)**2,
+     .45*drive*smooth((gap+2*r)/(1.6*r))*(1-smooth((gap-r)/(2.9*r))))
+ }
+ function roar(player,yaw,source){
+   if(!api.audible)return;
+   const dx=source.x-player.x,dz=source.z-player.z,d=hypot(dx,dz);
+   api.foley('breakSand',.45+.71*clamp(1-d/80),.81*(dx*cos(yaw)-dz*sin(yaw))/max(1,d))
  }
  // A second, tighter arc puts the tips of the jaws either side of the skiff.
  // The collars still follow their true travelled distance along the spine.
@@ -412,7 +452,7 @@ export function wildlife(T,scene,api,h,blocked){
  const smooth=u=>(u=clamp(u),u*u*(3-2*u));
  let capture=false,age=0,hit=0,angle=0,side=1;
  function strike(player,yaw,camera){
-   capture=true;age=0;saved=-1;scale=1.78;animal.visible=true;
+   capture=true;age=0;saved=-1;bed.clear();scale=1.78;animal.visible=true;
    target.copy(player);from.copy(camera.position);
    camera.getWorldDirection(focus);
    // Choose a clear line for the animal and the camera, even in a trough.
@@ -441,7 +481,7 @@ export function wildlife(T,scene,api,h,blocked){
    const entry=path.findIndex(p=>p.y>=h(p.x,p.z));
    up.place(path[max(0,entry)],0,api.reduced?.79:1.37);
    down.place(target,0,api.reduced?.74:1.59);
-   if(api.audible)api.beep(51,1.41)
+   if(api.audible)api.foley('burrow',1.16)
  }
  function eat(dt,t,player,yaw,camera){
    if(!capture)strike(player,yaw,camera);
@@ -449,9 +489,10 @@ export function wildlife(T,scene,api,h,blocked){
    const u=age/2.04;
    s=hit*(u+.039*sin(tau*u));
    const gape=smooth((age-.31)/.93)*(1-smooth((age-1.96)/.24));
-   pose(t,gape);cache(age);
-   up.update(14*(age-.12));down.update(14*(age-1.78),smooth((age-1.99)/.22));
-   if(api.audible&&prev<2.04&&age>=2.04){api.beep(42,.92);api.beep(79,.28)}
+   pose(t,gape);cache(age);pressure();
+   up.show(age-.12);down.show(age-1.78,smooth((age-1.99)/.22));
+   if(prev<.12&&age>=.12)roar(player,yaw,point);
+   if(prev<2.04&&age>=2.04)roar(player,yaw,target);
    // Sweep off-axis so the rider remains visible between the approaching jaws.
    // A fixed wide shot replaces the sweep and impact shake for reduced motion.
    const reduced=api.reduced,portrait=camera.aspect<.9;
@@ -480,7 +521,7 @@ export function wildlife(T,scene,api,h,blocked){
  }
  function update(dt,t,player,yaw=0){
    if(capture){
-     capture=active=animal.visible=false;near=true;heard=false;cool=6;first=false;
+     bed.clear();capture=active=animal.visible=false;near=true;heard=false;cool=6;first=false;
      last.copy(player)
    }
    if(api.cover){last.copy(player);return}
@@ -488,7 +529,7 @@ export function wildlife(T,scene,api,h,blocked){
    last.copy(player);
    const open=player.x<-53||player.x>56||player.z<-91||player.z>54;
    const marked=flats(player)<42;
-   if(active&&!near&&open&&(marked||s>total+10)){active=false;animal.visible=false}
+   if(active&&!near&&open&&(marked||s>total+10)){bed.clear();active=false;animal.visible=false}
    if(!active){
      cool=max(0,cool-dt);
      if(marked)return;
@@ -500,10 +541,13 @@ export function wildlife(T,scene,api,h,blocked){
      else return;
      first=false
    }
-   const old=s;s+=dt*(api.reduced?11.9:13.3+3.19*abs(cos(s/total*PI)));
+   const old=s;seconds+=dt;
+   const rise=clamp((s-approach)/(fall-approach));
+   s+=dt*(api.reduced?12.4:17.1-5.7*sin(PI*rise)+1.7*rise);
    const openJaw=clamp((s-approach+5)*.122)*clamp((fall-s)*.114);
-   pose(t,openJaw);cache(s/14);
-   up.update(s);down.update(s);
+   pose(t,openJaw);cache(seconds);pressure();
+   up.advance(old,s,dt);down.advance(old,s,dt);
+   if(near&&old<approach&&s>=approach)roar(player,yaw,point);
    if(near&&!seen&&s>approach&&s<fall+tail){
      along(min(total*.67,s*.72),point);
      if(hypot(point.x-player.x,point.z-player.z)<49)heard=true;
@@ -512,9 +556,9 @@ export function wildlife(T,scene,api,h,blocked){
        if(!api.has?.('sand-song'))api.discover('sand-song','You heard the sand sing.')
      }
    }
-   if(near&&api.audible&&old<fall&&s>=fall)api.beep(55,.89);
+   if(near&&old<fall&&s>=fall){along(fall,point);roar(player,yaw,point)}
    if(s>total+tail*scale+12){
-      active=false;animal.visible=false;cool=near?5.6:11.7
+      bed.clear();active=false;animal.visible=false;cool=near?5.6:11.7
    }
  }
  // Reserve the Flats for a deliberate call. The animal still surfaces

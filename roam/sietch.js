@@ -80,7 +80,23 @@ export function sietches(T,scene,api,area){
    const disc=new T.Mesh(geometry,shadow);scene.add(disc);
    return disc
  }
- let flask,tea;
+ let flask,tea,stream,handle,level,fill=0,serving=0;
+ // Rafi completes the walk while the courtyard is out of sight.
+ let visiting=api.has('water-run');
+ function bottleGlass(parent,x,y,z,size){
+   const stand=group(parent,x,y,z),blue=batch(stand);
+   stand.scale.setScalar(size);
+   blue.pot(0x12385b,0,.058,0,.251,.116,.251);
+   blue.orb(0x185094,0,.477,0,.334,.501,.329);
+   blue.pot(0x3289d7,0,.929,0,.132,.295,.132);
+   blue.pot(bronze,0,1.086,0,.165,.067,.165);
+   blue.pot(0x0c2736,0,1.12,0,.121,.007,.121);
+   for(const v of [.352,.637])blue.pot(0x83d4da,0,v,0,.331,.049,.325);
+   blue.part(arc,bronze,.279,.831,0,.208,.231,.183);
+   blue.box(iron,0,.475,.317,.081,.526,.033);
+   blue.finish();
+   return stand
+ }
  function refuge(origin,east){
    const {x,z}=origin,side=east?-1:1,base=ground(x,z);
    const root=group(scene,x,base,z);if(east)root.rotation.y=PI;
@@ -261,13 +277,25 @@ export function sietches(T,scene,api,area){
      }
      sails.orb(iron,0,0,0,.483,.483,.391);sails.orb(sun,0,0,.26,.248,.248,.184);
      sails.finish();turbines.push(wheel);
-     const blue=batch(root);
-     blue.orb(0x2374da,u,y+1.454,w,.323,.535,.322);
-     blue.pot(0x3d8dde,u,y+1.913,w,.143,.297,.143);
-     blue.pot(bronze,u,y+2.072,w,.179,.088,.179);
-     for(const v of [1.35,1.562])blue.pot(0x99f2ff,u,y+v,w,.327,.078,.327);
-     blue.part(arc,bronze,u+.279,y+1.821,w,.202,.235,.183);
-     flask=blue.finish();
+     // The collector feeds a downpipe, tap and sight glass. The stream
+     // starts at the spout and reaches the neck before the level rises.
+     const sill=y+.94;
+     pot(iron,u,sill-.02,w,.418,.073,.418);
+     line(bronze,u-.52,sill-.16,w-.29,u-.52,hub-.53,w-.29,.067);
+     line(bronze,u-.52,sill+1.83,w-.29,u,sill+1.83,w,.066);
+     pot(bronze,u,sill+1.734,w,.075,.219,.075);
+     for(const a of [1.64,1.82])pot(iron,u,sill+a,w,.086,.044,.086);
+     handle=group(root,u-.21,sill+1.83,w-.12);
+     const valve=batch(handle);
+     valve.pot(bronze,0,.089,0,.046,.178,.046);
+     valve.box(0xa52812,0,.193,0,.39,.064,.102);valve.finish();
+     flask=bottleGlass(root,u,sill,w,1);
+     const glass=batch(root,light);glass.pot(0x8ee5fc,0,.225,0,.027,.449,.021);
+     level=glass.finish();level.position.set(u,sill+.258,w+.343);
+     const pour=batch(root,light);
+     pour.pot(0x7bd2df,0,-.268,0,.038,.54,.03);
+     pour.pot(0xfff2cf,-.021,-.244,.018,.012,.488,.012);
+     stream=pour.finish();stream.position.set(u,sill+1.62,w)
    }else{
      const u=2.188,w=1.84,y=land(u,w);
      pot(soil,u,y-.264,w,.559,1.742,.559);pot(iron,u,y+.576,w,.609,.084,.609);
@@ -281,7 +309,10 @@ export function sietches(T,scene,api,area){
        cups.pot(pale,u+.202*k,y+.729,w+.336,.108,.195,.108);
        cups.pot(soil,u+.202*k,y+.822,w+.336,.096,.018,.096)
      }
-     tea=cups.finish()
+     tea=group(root,u,y+.623,w);tea.userData.rest=tea.position.y;
+     const tray=cups.finish();tea.add(tray);tray.position.set(-u,-y-.623,-w);
+     // The returned flask sits beside the kettle and the two cups.
+     bottleGlass(tea,.332,0,-.137,.48)
    }
    rock.finish();work.finish();lamps.finish();
    function person(id,name,u,w,walk=0){
@@ -308,10 +339,25 @@ export function sietches(T,scene,api,area){
    }
    return false
  }
- function update(dt,t,player,ride){
+ function update(dt,t,player,ride,carrier){
    near=null;
    const time=api.reduced?0:t,complete=api.has('water-run'),held=api.has('water-flask');
-   flask.visible=!held;tea.visible=complete;
+   if(complete&&hypot(player.x-steps.x,player.z-steps.z)>46&&hypot(player.x-well.x,player.z-well.z)>46)visiting=true;
+   level.visible=!held;tea.visible=complete;
+   flask.visible=!complete;
+   if(held&&!complete&&flask.parent!==carrier){
+     carrier.add(flask);flask.scale.setScalar(.37);
+     if(ride)flask.position.set(.328,1.061,.963);
+     else flask.position.set(.236,.823,.224);
+     flask.rotation.z=-.156
+   }
+   if(serving>0){serving=max(0,serving-dt*2.3);tea.position.y=tea.userData.rest+.18*serving*serving}
+   if(fill>0&&fill<1)fill=min(1,fill+dt/1.51);
+   const flow=Math.min(1,fill*9,(1-fill)*7);
+   handle.rotation.y=flow*PI*.49;
+   level.scale.y=max(.001,(fill-.09)/.91);
+   stream.visible=flow>0&&!held;
+   if(stream.visible)stream.scale.set(.91+.13*sin(time*39),min(1,fill*13),flow);
    let limit=ride?4.9:3.49;
    if(!held&&hypot(player.x-bottle.x,player.z-bottle.z)<limit){near=bottle;limit=0}
    for(const fan of turbines)fan.rotation.z=-.48*time;
@@ -326,6 +372,10 @@ export function sietches(T,scene,api,area){
      pos.needsUpdate=true;mesh.geometry.computeVertexNormals()
    }
    for(const n of people){
+     if(visiting&&n.id===2&&n.site===well){
+       n.worldX=steps.x+3.51;n.worldZ=steps.z+2.86;
+       n.side=1;n.started=false;n.site=steps
+     }
      const {root,worldX,worldZ,side,walk,id}=n,p=root.position;
      root.visible=n.shadow.visible=hypot(player.x-worldX,player.z-worldZ)<45;
      if(!root.visible)continue;
@@ -341,19 +391,24 @@ export function sietches(T,scene,api,area){
        pos.needsUpdate=true
      }
      const dx=tx-player.x,dz=tz-player.z,range=hypot(dx,dz);
-     const home=walk?atan2(-cos(u),-.66*cos(2*u)):side>0?PI:0;
+     const home=walk?atan2(-cos(u),-.66*cos(2*u)):id===2&&visiting?-1.85:side>0?PI:0;
      const direction=range<6.46&&!speed?atan2(dx,dz):home;
-     n.pose(dt,time+id,speed,direction,range<5?1:0);
+     n.pose(dt,time+id,speed,direction,range<5?.67:0,api.mouth(n.name));
      if(range<limit){near=n;limit=range}
    }
    if(!near)return '';
-   if(near===bottle)return 'Take the blue flask';
+   if(near===bottle)return !fill?'Fill the blue flask':fill<1?'':'Take the blue flask';
    if(near.id===0&&held&&!complete)return 'Give Ama her flask';
    return 'Talk to '+near.name
  }
  function use(){
    if(!near)return false;
    if(near===bottle){
+     if(fill<1){
+       if(!fill){fill=.001;api.foley('fillFlask')}
+       return true
+     }
+     api.foley('stopper');
      api.discover('water-flask','You picked up Ama’s flask.');
      api.read({title:'A blue flask',kicker:'Saltwell',body:'Someone’s scratched a note into the lid. “If you’re reading this, Rafi, I still want my flask back. Ama, Red Steps.”',button:'Find Ama',run:()=>api.route(steps.name)});
      return true
@@ -362,6 +417,7 @@ export function sietches(T,scene,api,area){
    const say=(body,button,run)=>api.speak(name,body,button,run);
    if(!id&&held&&!done){
      say('He filled it up. I might forgive him after all. How do you take your tea?','Strong, thanks',()=>{
+       serving=api.reduced?0:1;api.foley('tea');
        api.discover('water-run','Ama poured you a cup of mint tea. The kettle’s always on at Red Steps.')
      })
    }else if((id===0||id===2)&&!held){
@@ -380,7 +436,10 @@ export function sietches(T,scene,api,area){
    ][id]);
    return true
  }
- return {blocked,update,use,get points(){
+ return {blocked,update,use,
+   speaker:name=>people.find(n=>n.name===name)?.root.position,
+   get focus(){return near===bottle?bottle:near?.root.position},
+   get points(){
    return api.has('water-errand')&&!api.has('water-flask')?[steps,well,bottle]:[steps,well]
  }}
 }

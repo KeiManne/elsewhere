@@ -1,0 +1,96 @@
+// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel]
+// Fixed 60 Hz reference cameras, using the real controls with a seeded save.
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
+const setup=require('./smoke.cjs'),touch=process.argv.includes('--touch'),low=process.argv.includes('--low'),quick=process.argv.includes('--quick');
+const reel=process.argv.includes('--reel');
+const folder=path.resolve(process.argv[2]+(touch?'-touch':'')+(low?'-low':''));fs.mkdirSync(folder,{recursive:true});
+(async()=>{const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
+try{
+ const p=await b.newPage({offline:true,reducedMotion:touch?'reduce':'no-preference',viewport:touch?{width:390,height:844}:reel?{width:1280,height:720}:{width:1152,height:684},hasTouch:touch,isMobile:touch});
+ const errors=[];
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+ p.on('console',m=>{if(/shader error|gl_invalid|invalid_framebuffer/i.test(m.text())){errors.push(m.text());console.error(m.text())}});
+ await p.addInitScript(setup);
+ await p.addInitScript(({low})=>{
+   const advance=window.tick;
+   window.tick=(n=1,ms=1000/60)=>advance(n,ms);
+   if(low){
+      const proto=WebGL2RenderingContext.prototype,get=proto.getExtension;
+      proto.getExtension=function(a){return a==='EXT_color_buffer_float'?null:get.call(this,a)}
+   }
+   let seed=4851;
+   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   localStorage.setItem('km.mute','yes');
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(['house','jazz','coordinates','altima','liner-blade','valley-block','circuit-box']));
+ },{low});
+ await p.goto(pathToFileURL(__dirname+'/index.html').href);await p.waitForTimeout(180);
+ async function frame(name,n=0){
+   if(typeof n==='function')await p.evaluate(n);else await p.evaluate(n=>tick(n),n);
+   const state=await p.evaluate(()=>{window.drawNow=true;tick();window.drawNow=false;return [at(),prompted(),$('.flight output')?.textContent]});
+   if(errors.length)throw Error(errors.join('\n'));console.log(name,state.join(' '));
+   await p.screenshot({path:path.join(folder,name+'.jpg'),type:'jpeg',quality:94});
+ }
+ await p.evaluate(()=>{click('#start');tick(270);tap('KeyM');click('[data-go=house]')});await p.waitForTimeout(650);
+ await p.evaluate(()=>{tick(220);test(at()==='house','house');tap('KeyP');click('[data-job=launch]')});await p.waitForTimeout(650);
+ // Capture every other simulation frame. Encode as 30 fps for normal speed.
+ if(reel){
+   let n=0;
+   const clip=async count=>{
+     for(let i=0;i<count;i++){
+       await p.evaluate(()=>{window.drawNow=true;tick(2);window.drawNow=false});
+       if(errors.length)throw Error(errors.join('\n'));
+       await p.screenshot({path:path.join(folder,String(n++).padStart(4,'0')+'.jpg'),type:'jpeg',quality:94})
+     }
+     console.log(n,await p.evaluate(()=>[at(),prompted()]))
+   };
+   await clip(276);
+   await p.evaluate(()=>{for(let i=0;i<2400&&prompted()!=='Land on Alba';i++)tick();test(prompted()==='Land on Alba','Alba orbit');tick(80)});
+   await clip(45);
+   await p.evaluate(()=>tap('KeyE'));await p.waitForTimeout(620);
+   await clip(181);
+   await p.evaluate(()=>{tap('KeyR');tick(4);tap('KeyM');click('[data-go=dunes]')});await p.waitForTimeout(610);
+   await p.evaluate(()=>{tick(270);tap('KeyI');click('[data-item=vesper]');click('.inspect .action');for(let i=0;i<2300&&prompted()!=='Land on Vesper';i++)tick();test(prompted()==='Land on Vesper','ice orbit');tick(70)});
+   await clip(36);
+   await p.evaluate(()=>tap('KeyE'));await clip(236);
+   return
+ }
+ if(process.argv.includes('--ice')){
+   await frame('iceOrbit',()=>{tick(60);tap('KeyF');for(let i=0;i<2400&&prompted()!=='Land on Vesper';i++)tick();test(prompted()==='Land on Vesper','Vesper orbit');tick(45)});
+   await frame('iceApproach',()=>{tap('KeyE');tick(26+(matchMedia('(prefers-reduced-motion: reduce)').matches?0:97))});
+   await frame('iceClouds',32);
+   await frame('iceShelf',85);
+   await frame('icePad',104);
+   await frame('iceWalk',90);
+   await frame('iceWeather',()=>{move('W',410,'Read the weather log');test(prompted()==='Read the weather log','weather station');tap('KeyE');tick(4);test(found().includes('ice-log'),'log')});
+   await frame('iceReturn',()=>{move('S',465,'Take off');test(prompted()==='Take off','skiff');tap('KeyE');tick(137)});
+   await frame('iceLift',()=>{tick(110);test(prompted()==='Land on Vesper','orbit restored')});
+   await frame('sandAgain',()=>{tap('KeyT');for(let i=0;i<2400&&$('#stage').classList.contains('airborne');i++)tick();test(!$('#stage').classList.contains('airborne'),'return from Vesper');tick(3)});
+   return
+ }
+ await frame('launch',5);await frame('start',48);await frame('low',33);await frame('lower',12);await frame('climb',13);await frame('rise',26);await frame('orbitEdge',35);await frame('flight',170);await frame('behind',()=>tap('KeyV'));await p.evaluate(()=>tap('KeyV'));
+ if(!quick) await frame('approach',450);
+ await frame('orbit',()=>{for(let i=0;i<2200&&prompted()!=='Land on Alba';i++)tick();test(prompted()==='Land on Alba','orbit');tick(100)});
+ if(!quick)await frame('earthrise',()=>{key('KeyW');tick(460);key('KeyW',false)});
+ await p.evaluate(()=>tap('KeyE'));await p.waitForTimeout(650);
+ if(!touch){await frame('highBasin',44);await frame('shelf',76);await frame('landing',98);await frame('settle',66);await frame('touchdown',32);await frame('basin',84)}else await frame('basin',4);
+ await frame('paper',()=>{move('W',280,'Pick up the paper');tick(32)});
+ await frame('pickup',()=>{tap('KeyE');test(found().includes('answer'),'note');click('#close');tick(36)});
+ if(!quick){
+   await frame('tracks',()=>{tap('KeyV');tick(24)});
+   await p.evaluate(()=>{tap('KeyV');tap('KeyR');tick(5);key('KeyA');key('KeyW');for(let i=0;i<105&&!prompted().includes('Sirocco');i++)tick();key('KeyA',false);key('KeyW',false);tick(5);test(prompted().includes('Sirocco'),'return pad')});
+   await frame('pad',2);await p.evaluate(()=>tap('KeyE'));
+   if(!touch){await frame('depart',47);await frame('takeoff',32);await p.evaluate(()=>tick(70))}
+   await p.waitForTimeout(650);
+   await frame('return',6);
+   await frame('station',()=>{tap('KeyI');click('[data-item=station]');click('.inspect .action');for(let i=0;i<980&&$('#boundary').hidden;i++)tick();test(!$('#boundary').hidden,'station alert');tick(35)});
+   await frame('escape',()=>{tap('KeyE');tick(97)});
+   await frame('manual',()=>{move('A',24);test(prompted()==='Resume course','steering');tick(16)});
+   await frame('descending',()=>{tap('KeyT');for(let i=0;i<2400&&$('.flight small').textContent!=='Descending';i++)tick();test($('.flight small').textContent==='Descending','descent');tick(41)});
+   await frame('descent',26);
+   await frame('back',136);
+   await p.evaluate(()=>{test(!$('#stage').classList.contains('airborne'),'return to sand');tap('KeyT');tick(115);tap('KeyT');tick(22);tap('KeyF');tap('KeyF');tick(94);test($('#stage').classList.contains('airborne'),'second climb');key('KeyW');for(let i=0;i<1600&&!found().includes('vesper');i++)tick();test(found().includes('vesper'),'Vesper');key('KeyW',false);tick(34)});
+   await frame('vesper',33);
+   await p.evaluate(()=>{tap('KeyT');for(let i=0;i<2400&&$('#stage').classList.contains('airborne');i++)tick();test(!$('#stage').classList.contains('airborne'),'return from Vesper')});
+ }
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})

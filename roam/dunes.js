@@ -140,7 +140,7 @@ export function dunes(T,scene,camera,api,saved){
     hints();api.note('You’re back on the skiff.',1.7)
  }
  function items(){
-   const moons=[['alba','Alba','The larger moon has broad, dark plains.'],['vesper','Vesper','Look for the smaller, pale blue moon.']].map(([id,name,text],i)=>({
+   const moons=[['alba','Alba','The larger moon has broad, dark plains.'],['vesper','Vesper','Land on the ice and visit the weather station.']].map(([id,name,text],i)=>({
      id,name,icon:'orbit',description:api.has(id)?(i?'A chip of blue basalt from Vesper.':'A sliver of pearl-coloured rock from Alba.'):text,
      active:orbital.active&&orbital.targetIndex===i,action:orbital.active?'Set course':'Take off'
    }));
@@ -511,5 +511,5 @@ export function dunes(T,scene,camera,api,saved){
      else if(!villages.use()&&canCall()){calling=true;v=ride?4.9:3.6}
    }
  }
- return {portrait:pilot.root,get vehicle(){return skiff.root},update,action,chart,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();api.root.classList.remove('caught')},get caught(){return !!caught},get soundArea(){return orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {portrait:pilot.root,get vehicle(){return skiff.root},update,action,chart,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();api.root.classList.remove('caught')},get caught(){return !!caught},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

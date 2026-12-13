@@ -55,7 +55,7 @@ export function cloudDeck(T,scene){
    const mat=new T.ShaderMaterial({
      depthWrite:false,transparent:true,
      uniforms:{bank:{value:billows},curl:{value:dust},centre:{value:new T.Vector3()},
-       age:{value:0},strength:{value:0},blue:{value:0},dusk:{value:0},samples:{value:28}},
+       age:{value:0},strength:{value:0},blue:{value:0},dusk:{value:0},samples:{value:28},mist:{value:0}},
      vertexShader:`
        varying vec3 sight;
        void main(){
@@ -66,7 +66,7 @@ export function cloudDeck(T,scene){
        }`,
      fragmentShader:`
        uniform highp sampler3D bank,curl;
-       uniform float age,strength,dusk,blue;
+       uniform float age,strength,dusk,blue,mist;
        uniform vec3 centre;
        uniform int samples;
        varying vec3 sight;
@@ -76,7 +76,8 @@ export function cloudDeck(T,scene){
          float dy=abs(d.y)<.0001?.0001:d.y;
          float t1=(35.-ro.y)/dy,t2=(109.-ro.y)/dy;
          float start=max(1.8,min(t1,t2)),end=min(286.,max(t1,t2));
-         if(end<=start)discard;
+         if(end<=start&&mist==0.)discard;
+         end=max(end,start);
          vec3 sun=normalize(vec3(-.58,.39,-1.));
          float phase=pow(max(0.,dot(d,sun)),7.);
          vec3 shade=mix(vec3(.185,.157,.171),vec3(.078,.156,.284),blue);
@@ -103,6 +104,12 @@ export function cloudDeck(T,scene){
            }
            t+=stride;
          }
+         if(mist>0.){
+           float gust=texture(curl,d*.29+vec3(0.,age*.03,.0)).r;
+           float haze=smoothstep(.0,.93,mist*(.92+.19*gust));
+           vec3 vapour=vec3(.60,.764,.95)*(.82+.23*gust);
+           sum=mix(sum,vapour,haze);trans*=1.-haze;
+         }
          if(trans>.998)discard;
          gl_FragColor=vec4(sum/(1.-trans),strength*(1.-trans));
          #include <colorspace_fragment>
@@ -111,13 +118,13 @@ export function cloudDeck(T,scene){
    veil=new T.Mesh(new T.PlaneGeometry(2,2),mat);
    veil.frustumCulled=false;veil.renderOrder=-85;scene.add(veil)
  }
- return (t,origin,h,blue=0,dusk=0)=>{
+ return (t,origin,h,blue=0,dusk=0,mist=0)=>{
    const fade=T.MathUtils.smoothstep(h,8,33)*(1-T.MathUtils.smoothstep(h,115,175));
-   if(!fade){if(veil)veil.visible=false;return}
+   if(!fade&&!mist){if(veil)veil.visible=false;return}
    if(!veil)create();
    veil.visible=true;
    const u=veil.material.uniforms;
    u.centre.value.copy(origin);u.age.value=t;u.blue.value=blue;u.dusk.value=dusk;
-   u.samples.value=scene.userData.lowPower?13:30;u.strength.value=fade
+   u.samples.value=scene.userData.lowPower?13:30;u.mist.value=mist;u.strength.value=Math.max(fade,mist)
  }
 }

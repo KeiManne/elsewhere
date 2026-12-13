@@ -44,9 +44,9 @@ function basin(random){
 function regolith(T,scene,ground,noise,sun){
  const cells=326,n=cells+1,g=new T.PlaneGeometry(2,2,cells,cells);g.rotateX(-PI/2);
  const p=g.attributes.position;
- const warp=v=>v*(18+243*v**6);
+ const warp=v=>v*(18+243*v**6+354*v**16);
  for(let i=0;i<p.count;i++){
-   const x=warp(p.getX(i)),z=warp(p.getZ(i));p.setXYZ(i,x,ground(x,z),z)
+   const x=warp(p.getX(i)),z=warp(p.getZ(i));p.setXYZ(i,x,ground(x,z)-.00077*max(0,hypot(x,z)-130)**2,z)
  }
  g.computeVertexNormals();
  const mat=new T.ShaderMaterial({
@@ -331,7 +331,10 @@ export function moon(T,scene,camera,api){
  const padY=ground(pad.x,pad.z)-.112;
  // Hide the rider after touchdown, including the trouser mesh on the saddle.
  const rider=body.children.filter(o=>o.isGroup&&o.position.y>1||o.isMesh&&o.material.roughness===.94);
- let age=api.reduced?3:0,x=0,z=-6.2,y=ground(x,z),vy=0,air=false,yaw=PI,pitch=level;
+ // Keep touchdown, compression and the walk on the same clock. A new
+ // approach starts 3.2 seconds earlier without changing the handoff.
+ const approach=api.reduced||!api.motion.amount?0:3.2;
+ let age=api.reduced?3:-approach,x=0,z=-6.2,y=ground(x,z),vy=0,air=false,yaw=PI,pitch=level;
  let stride=0,dip=0,compression=0;
  let vx=0,vz=0,walk=0,landed=false,looked=false,prompt='',nearPaper=false,nearPad=false,departure=0;
  const start=()=>{age=3;landed=true;stride=dip=compression=x=vx=vz=vy=walk=departure=0;z=-6.2;y=ground(x,z);yaw=PI;pitch=level;air=looked=nearPaper=nearPad=false;api.prompt('');prompt=''};
@@ -358,12 +361,14 @@ export function moon(T,scene,camera,api){
    }
    const lift=clamp((departure-.36)/1.28),rise=lift*lift;
    const contact=age-1.86,land=1-smooth(0,1.86,age),drift=(1-smooth(.06,2.86,age))*api.motion.amount;
-   const travel=max(0,-contact/1.86),touch=contact>=0&&!landed;
+   const travel=max(0,-contact/(1.86+approach)),touch=contact>=0&&!landed;
    const spring=contact>=0?-.113*sin(contact*19)*exp(-contact*8):0;
-   ship.root.position.set(pad.x-2.44*land+6*rise*lift,padY+7.4*travel*travel+travel+spring+5.6*rise,pad.z-16*land*land+4.6*rise*lift);
-   ship.root.rotation.set(.18*land+.31*rise,PI+.91-.92*land,.19*land-.106*rise,'YXZ');
+   const descent=approach?travel*travel:land*land;
+   const arc=approach?sin(travel*PI):0;
+   const liftHeight=(approach?113:7.4)*travel*travel+travel;
+   ship.root.position.set(pad.x-2.44*land+arc*12+6*rise*lift,padY+liftHeight+spring+5.6*rise,pad.z-(approach?142:16)*descent+4.6*rise*lift);
+   ship.root.rotation.set((approach?-.27*travel:.18*land)+.31*rise,PI+.91-.92*land+.21*arc,.19*land-.28*arc-.106*rise,'YXZ');
    const power=land+lift;
-   wings(t,smooth(.03,.51,power),power);
    if(age<3.6||departure){
      ship.update(dt,api.reduced?0:departure?t:min(t,1.86),power*13,0);
      sand.visible=false;
@@ -423,6 +428,16 @@ export function moon(T,scene,camera,api){
    const bob=.037*stride*sin(walk*PI/.93)*api.motion.amount+dip*api.motion.impacts;
    camera.position.set(x+1.1*drift,y+1.66+bob+drift*drift*9.2,z-23*drift*drift);
    camera.rotation.set(pitch-.139*drift,yaw+.075*drift,.063*drift*api.motion.amount,'YXZ');
+   if(approach&&age<1.86){
+     const weight=1-smooth(.08,1.86,age);
+     const pos=ship.root.position;
+     const distance=camera.aspect<.84?14:9.7;
+     exitView.position.set(pos.x-arc*3.7,pos.y+4.1+3.7*travel,pos.z-distance);
+     exitView.lookAt(pos.x,pos.y+1.03,pos.z);
+     exitView.rotateZ(-.078*arc);
+     camera.position.lerp(exitView.position,weight);
+     camera.quaternion.slerp(exitView.quaternion,weight)
+   }
    const lens=(camera.aspect<.84?71:60)+drift*5*api.motion.speed;
    if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
    explorer.root.visible=follow&&age>=2.55;
@@ -455,6 +470,6 @@ export function moon(T,scene,camera,api){
    return list
  }
  const exitEye=new T.Vector3(),exitView=new T.PerspectiveCamera(),startEye=new T.Vector3(),startView=new T.Quaternion();
- return {portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():leave(),
+ return {approach,portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():leave(),
    chart:()=>({x,z,yaw,hide:true,ground,points:api.has('answer')?[pad]:[paper,pad]})}
 }

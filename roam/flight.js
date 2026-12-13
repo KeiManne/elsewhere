@@ -1,3 +1,4 @@
+import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
 import {cloudDeck} from './cloudDeck.js';
 import {bodies,stationSite,orbitalSun} from './sky.js';
@@ -101,6 +102,30 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    area.sun.target.position.copy(p);
    area.sun.position.set(-38,12,-65).lerp(vacuumSun,space).add(p)
  }
+ let ice=null,departFor=null,lastH=0,brake=0,emerge=0;
+ const orbitView=[];
+ function landIce(){
+   if(rear)reverse();
+   brake=0;
+   orbitView.length=0;
+   for(const child of scene.children)if(child.visible&&child!==skiff.root){
+     orbitView.push(child);child.visible=false
+   }
+   area.space.value=0;
+   view.hidden=true;aim.hidden=true;where.textContent='Ice shelf';
+   api.vehicle('Fly to Alba','W A S D walk  ·  Drag to look');
+   speed=0;ice=iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status)
+ }
+ function leaveIce(){
+   if(!ice)return;
+   ice.dispose();ice=null;emerge=1;
+   for(const child of orbitView)child.visible=true;
+   orbitView.length=0;
+   view.hidden=false;area.space.value=1;
+   const dest=departFor;departFor=null;
+   if(dest!==null)target(dest);
+   label();cut=true
+ }
  const nextMoon=()=>selected===0||selected===3?1:0;
  function label(){
    const back=selected===2;
@@ -110,7 +135,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    where.textContent=mode==='orbit'?'Low orbit':high?'Space':'Sirocco';
    title.textContent=planets[selected].name;
    api.vehicle('Fly to '+planets[nextMoon()].name,'W boost  ·  S brake  ·  A D steer  ·  Drag to turn');
-   api.prompt(selected===3?'Fly to Alba':!locked?'Resume course':mode==='orbit'&&!selected&&api.has('coordinates')?'Land on Alba':'');
+   api.prompt(selected===3?'Fly to Alba':!locked?'Resume course':mode==='orbit'&&selected===1?'Land on Vesper':mode==='orbit'&&!selected&&api.has('coordinates')?'Land on Alba':'');
    status.textContent=mode==='hold'?'Holding position':mode==='orbit'?'In orbit':mode==='down'?'Descending':mode==='up'?'Launching':locked?'On course':'Free flight'
  }
  function begin(yaw,index=0){
@@ -129,6 +154,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    label()
  }
  function finish(){
+   leaveIce();brake=emerge=0;
    if(rear)reverse();
    stream.visible=false;above(false);area.station.visible=true;
    p.copy(origin);light(0,0);clouds(0,origin,0);fleet.hide();
@@ -138,6 +164,8 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    api.prompt('');where.textContent='Sirocco';label();onLand()
  }
  function target(i){
+   if(brake){brake=0;label()}
+   if(ice){departFor=i;ice.leave();return}
    if(!mode||mode==='down'&&i===2)return;
    if(mode==='up'&&i===2)mode='down';
    else if(mode==='down'&&i!==2)mode='up';
@@ -146,11 +174,23 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    locked=true;selected=i;api.beep(350+i*90,.26);label()
  }
  function command(cmd){
+   if(ice){
+     if(cmd==='switch')target(0);
+     if(cmd==='exit'||cmd==='launch')target(2);
+     if(cmd==='use'||cmd==='primary')ice.use();
+     return
+   }
    if(cmd==='view')reverse();
    if(cmd==='switch')target(nextMoon());
    if(cmd==='launch'||cmd==='exit')target(2);
    if(cmd==='use'||cmd==='primary'){
-     if(selected===3)target(0);
+     if(mode==='orbit'&&selected===1){
+       if(brake)return;
+       if(api.reduced){landIce();return}
+       if(rear)reverse();
+       brake=.001;api.prompt('');api.note('');status.textContent='Descending';api.foley('cloud')
+     }
+     else if(selected===3)target(0);
      else if(!selected&&mode==='orbit'&&api.has('coordinates'))api.go('moon');
      else target(selected)
    }
@@ -161,14 +201,15 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const tilt=(Number(input.jump)-Number(input.crouch))*dt;
    const steer=input.x*dt*1.39+input.lookX*.0036;
    const pitch=tilt-input.lookY*.0035;
-   if(locked&&(abs(steer)>.0003||abs(pitch)>.0003)){
+   if(!brake&&locked&&(abs(steer)>.0003||abs(pitch)>.0003)){
      locked=false;mode='flight';label()
    }
    if(mode==='hold')return;
    if(mode==='orbit'){
      // Parallel transport along a great circle. Looking down a little keeps
      // the crater field and its approaching horizon in the same shot.
-     const r=b.r*1.17+(p.distanceTo(b.centre)-b.r*1.17)*exp(-dt*3);
+     const radius=b.r*(1.17-.127*smooth(brake));
+     const r=radius+(p.distanceTo(b.centre)-radius)*exp(-dt*(brake?7:3));
      speed+=(b.r*(input.z<0?.036:input.z>0||input.boost?.31:.143)-speed)*approach(dt,2);
      away.copy(p).sub(b.centre).normalize();
      right.crossVectors(forward,away).normalize();
@@ -255,6 +296,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
  }
  function update(dt,t,input){
+   if(brake>0&&(brake+=dt/1.62)>=1)landIce();
+   if(ice){
+     if(!ice.update(dt,t,input))return;
+     leaveIce()
+   }
    travel+=dt;contact-=dt;
    const stage=mode==='up'||mode==='down';
    const rising=mode==='up';
@@ -282,7 +328,12 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    above(space>=.995);
    if(!high)area.update(dt,t,p,true,api.reduced);
    light(space,h);
-   clouds(travel,origin,stage?h:0,0,twilight);
+   emerge=max(0,emerge-dt*1.34);
+   const vapour=Math.max(emerge,smooth((brake-.37)/.62));
+   if(vapour)clouds(travel,p,0,1,0,vapour);
+   else clouds(travel,origin,stage?h:0,0,twilight);
+   if(stage&&((rising&&h>=34&&lastH<34)||(!rising&&h<118&&lastH>=118)))api.foley('cloud',rising?.68:1);
+   lastH=h;
    if(stage&&downwash!==(h>.44)){
      downwash=h>.44;
      if(!api.reduced)area.press(origin.x,origin.z,t,downwash?.77:1.12);
@@ -328,7 +379,12 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      const angle=.432-.521*smooth((camera.aspect-.48)/.86);
      bearing.applyAxisAngle(ceiling,climb*twilight*angle)
    }
-   const height=2.86+3.7*cruise+climb*1.81+load*.28*amount;
+   const entryBank=stage&&!rising?climb*amount:0;
+   if(entryBank){
+     bearing.applyAxisAngle(ceiling,.19*entryBank);
+     ceiling.applyAxisAngle(bearing,-.052*entryBank)
+   }
+   const height=2.86+entryBank*4.6+1.8*brake+3.7*cruise+climb*1.81+load*.28*amount;
    look.copy(bearing).multiplyScalar(rear?-distance:distance).addScaledVector(ceiling,-height);
    eye.position.copy(p).sub(look);
    eye.up.copy(ceiling);eye.lookAt(wanted.copy(p).addScaledVector(ceiling,2.46));
@@ -361,7 +417,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
    const b=planets[selected];
    const range=selected===2?p.distanceTo(origin):p.distanceTo(b.centre)-b.r;
-   const detail=(mode==='orbit'?'Altitude ':'')+round(max(0,range))+' m   ·   '+round(speed)+' m/s';
+   // Orbital space is compressed. Only the local tangent frame reports
+   // metres to the landing pad.
+   const detail=brake||emerge?'Crossing the cloud deck':mode==='orbit'?round(speed)+' m/s':
+     round(max(0,range))+' m   ·   '+round(speed)+' m/s';
    if(readout.textContent!==detail)readout.textContent=detail;
    aim.hidden=locked||rear;
    if(!locked&&!rear){
@@ -372,10 +431,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
  }
  return {begin,update,command,target,finish,button:launch,
-   get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
+   get onIce(){return !!ice},get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
    get speed(){return speed},get targetIndex(){return selected},
-   dispose(){launch.remove();api.root.classList.remove('airborne');api.markers.hidden=false}}
+   dispose(){ice?.dispose();launch.remove();api.root.classList.remove('airborne');api.markers.hidden=false}}
 }
 
 // A repeating volume of ice grains in fixed world coordinates. Each mark spans

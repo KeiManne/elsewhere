@@ -3,7 +3,7 @@ import {effects} from './foley.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
 // An area owns its instruments, schedule and delay line, including pending notes.
-const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:76,arcade:120,jazz:72,lounge:61,liner:64,orbit:56,moon:48,dunes:60/5.4};
+const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:76,arcade:120,jazz:72,lounge:61,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
 const chords=[
  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,52,55,60,71],
  [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
@@ -64,7 +64,13 @@ function track(place,master,noise,waves){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
  let motor,volume,previous=-1;
- if(place==='dunes'){
+ if(place==='ice'){
+   const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
+   pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
+   for(const hz of [278,417.45]){
+     const mast=gain(bus,.003);pulse(mast.gain,.28,.0026);begin(osc(hz),mast)
+   }
+ }else if(place==='dunes'){
    for(const [hz,level,rate,depth] of [[187,.56,.104,.48],[1060,.099,.139,.72]]){
      const air=gain(bus,level),band=noiseBand(air,hz,.65,start);
      pulse(air.gain,rate,level*depth);pulse(band.frequency,rate*.67,hz*.26)
@@ -110,6 +116,8 @@ function track(place,master,noise,waves){
      const k=[50,57,62,64,69,66,62,57][step%8];
      note(k,time,5.36,.039,'keys',.37);
      if(!n)note(k-12,time,6.7,.03,'sine',.56)
+   }else if(place==='ice'){
+     if(n===0)note([73,76,83,71][bar%4],time,4.25,.023,'sine',.74)
    }else if(place==='moon'){
      // A single glassy radio reply in the quiet, with no air or engine.
      if(!n){

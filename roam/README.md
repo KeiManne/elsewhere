@@ -51,6 +51,10 @@ Open the envelope and choose any job. You can leave as soon as you get the stamp
 
 When you have four stamps, visit Keith’s house. Read the forwarding notice on the little table. The skiff can fly itself to Alba. You can also drag to steer and press E to resume guidance. Land when prompted and look under the rock. You can read the paper again from the envelope.
 
+### The weather station
+
+Choose **Vesper** in Inventory or switch moons with F during flight. Once in orbit, select **Land on Vesper**. Walk to the mast and read the log. Go back to the skiff to take off. The trip is optional and works before you have the coordinates for Alba.
+
 ## Detours
 
 In the desert, look for Ama at Red Steps. She’s been waiting a while for Rafi to return her flask. In Port Nami, look for the bubble gun and confetti blaster near Pier 8. Press E to pick one up, X to play and G to swap. Try the three stars.
@@ -91,7 +95,7 @@ From this folder, run `node build.cjs` to generate the full game and the embedde
 
 ## Publishing a build
 
-After the tests pass, run `node ../../../tools/pack-elsewhere.cjs` from this folder. It builds the copy that opens from **Go Exploring** on the homepage. Run `node voices.cjs --site` to check the audio files in both versions. Deploy from `personal-site/mockups`. The game loads when a visitor presses **Play the game**. Check that Back returns to the same spot and that reopening the game remembers the visitor’s name.
+Only the full site workspace contains the packaging tools. After the tests pass there, run `node ../../../tools/pack-elsewhere.cjs` from this folder. It builds the copy that opens from **Go Exploring** on the homepage. Run `node voices.cjs --site` to check the audio files in both versions. Deploy from `personal-site/mockups`. The game loads when a visitor presses **Play the game**. Check that Back returns to the same spot and that reopening the game remembers the visitor’s name.
 
 All nine sponsor placements in [sponsors.js](./sponsors.js) start empty. A placement takes a name, optional colours and optional local artwork. Rebuild to see it. There’s no checkout or tracking.
 

@@ -36,10 +36,10 @@ fs.mkdirSync(folder,{recursive:true});
  await photo('city',()=>move('W',39));
  await photo('valley',()=>{mapTo('valley');tick(50)});
  await photo('circuit',()=>{mapTo('circuit');tick(42)});
+ // The first job is on the hangar ramp. Frame the actual pickup and its ship.
  await photo('liner',()=>{
-   mapTo('dunes');tap('KeyI');click('[data-item=station]');click('.inspect .action');
-   for(let i=0;i<680&&$('#boundary').hidden;i++)tick();
-   test(!$('#boundary').hidden,'station approach')
+   mapTo('liner');tick(75);
+   test(prompted().includes('Take the blue'),'hangar pickup')
  });
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

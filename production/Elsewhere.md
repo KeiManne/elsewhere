@@ -2,7 +2,9 @@
 
 [Play the local build](../roam/index.html) · [Compare the game cameras](Journeys.html) · [Watch the two landings](Approaches.mp4)
 
-The film runs for 26 seconds at normal speed. It cuts between three trips and has no sound. The camera gallery uses the same inputs before and after the update. Its extra views include staged close-ups. Phone views come from Chromium emulation.
+The short landing film runs for 26 seconds without sound. The camera gallery compares 24 scenes on desktop and in Chromium phone emulation.
+
+[Follow one player from the opening to Alba and back](Morning.md) for the new recordings with game sound, the timing checks and the remaining pauses.
 
 [Compare the two drives through Port Nami](Avenues.md) for the latest gate timings, street changes and a local recording with sound.
 

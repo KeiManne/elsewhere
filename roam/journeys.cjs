@@ -47,7 +47,12 @@ fs.mkdirSync(folder,{recursive:true});
  await frame('handoff',()=>{tap('KeyE');tick(16);test(found().includes('boss'),'delivery')});
  await frame('gym',()=>{mapTo('gym');tick(70)});
  await frame('chiefs',()=>{mapTo('jazz');tick(70)});
- await frame('ren',()=>{move('W',21);move('A',41);tap('KeyE');tick(27)});
+ await frame('ren',()=>{
+   if(innerWidth<800)move('L',5);
+   move('W',21);move('A',41);tick(3);
+   test(prompted().includes('from Ren'),'reach Ren before ordering');
+   tap('KeyE');tick(27)
+ });
  await frame('record',()=>{tap('KeyR');move('W',26,'Put a record');tap('KeyE');tick(35)});
  await frame('valley',()=>{mapTo('valley');tick(60)});
  await frame('grid',()=>{mapTo('circuit');tick(45)});

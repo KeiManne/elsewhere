@@ -12,7 +12,14 @@ async function visit(browser,label,width,height,destination,file='index.html'){
  p.setDefaultTimeout(20000);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- const press=s=>touch?p.locator(s).tap():p.locator(s).click();
+ // The opt-in keyboard run exercises native button activation without a mouse.
+ // Keep the default desktop run on actual pointer events.
+ const press=async s=>{
+   const button=p.locator(s);
+   if(touch)return button.tap();
+   if(process.env.EW_KEYBOARD!=='1')return button.click();
+   await button.focus();await button.press('Enter')
+ };
  const focused=s=>p.evaluate(s=>document.activeElement.matches(s),s);
  const guide=p.locator('#departures');
  const choose=async id=>{
@@ -103,7 +110,7 @@ async function visit(browser,label,width,height,destination,file='index.html'){
      await choose(destination)
    }
    assert.deepEqual(errors,[]);
-   console.log('PASS',label,width+'x'+height,destination,'scroll',layout.scroll+'px')
+   console.log('PASS',label,touch?'touch':process.env.EW_KEYBOARD==='1'?'keyboard':'mouse',width+'x'+height,destination,'scroll',layout.scroll+'px')
  }catch(e){if(errors.length)console.error(errors);throw e}finally{await p.close()}
 }
 (async()=>{

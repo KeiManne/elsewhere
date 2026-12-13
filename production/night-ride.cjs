@@ -4,7 +4,12 @@ module.exports=async function ride({zone,p,hit,touch,press,nap}){
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
  const label=()=>p.locator('#interact span').textContent();
  const walk=async(key,ms)=>{await press(key,ms);await nap(435)};
- if(zone==='duel'){
+ if(zone==='dance'){
+   // One complete chorus at 141 bpm. Leave both performers in shot.
+   await nap(14400);
+   await swing();await nap(550);
+   if(!await p.locator('.sparDisplay').isVisible())throw Error('The twins missed the invitation')
+ }else if(zone==='duel'){
    await walk('w',500);await walk('d',600);await walk('w',741);
    if(!(await label()).includes('drummer'))throw Error('Missed the drummer, found '+await label());
    await use();await nap(5020);await hit('#reply');await nap(740);

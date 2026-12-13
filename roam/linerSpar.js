@@ -110,7 +110,7 @@ export function sparring(T,scene,api,tex,award,shove){
    if(bots.every(b=>!b.hp))end(true);
    return look
  }
- function pose(b,dt,t,x,z){
+ function pose(b,dt,t,x,z,music){
    const {boxes,studs,lamps,blink,wind,floor}=b;
    const count=[0,0,0];
    const yaw=PI/2;
@@ -121,7 +121,7 @@ export function sparring(T,scene,api,tex,award,shove){
    b.shade.position.set(b.x,floor+.014,b.z);b.shade.visible=!!b.hp||rise>.3;
    b.ring.position.set(b.x,floor+.023,b.z);b.ring.visible=wind>0;
    b.ring.scale.setScalar(1.4+.9*load);b.ring.material.opacity=1-load*.59;
-   if(!b.crate)rig.pose(b,dt,t,x,z,load,jab,rise);
+   if(!b.crate)rig.pose(b,dt,t,x,z,load,jab,rise,music);
    for(let i=0;i<b.pieces.length;i++){
      const p=b.pieces[i];
      if(p.mesh&&p.air<0)continue;
@@ -168,7 +168,7 @@ export function sparring(T,scene,api,tex,award,shove){
      batch.count=count[k];batch.instanceMatrix.needsUpdate=true;if(batch.count)batch.instanceColor.needsUpdate=true
    }
  }
- function update(dt,t,x,z,alt,base){
+ function update(dt,t,x,z,alt,base,music){
    display=max(0,display-dt);hurt=max(0,hurt-dt);
    if(!display&&!active&&!panel.hidden)panel.hidden=true;
    loot.update(dt,x,z,base+.94+alt);
@@ -238,7 +238,7 @@ export function sparring(T,scene,api,tex,award,shove){
      }
      b.floor=floorAtBar(b.x,b.z);
      b.ring.visible=b.shade.visible=false;
-     if(near)pose(b,dt,t,x,z)
+     if(near)pose(b,dt,t,x,z,active||cooldown||r<1.58?null:music)
    }
    rig.finish()
  }

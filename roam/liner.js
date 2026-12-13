@@ -962,7 +962,7 @@ export function* buildLiner(T,scene,camera,api){
      const text=near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
-   spar.update(dt,time,x,z,alt,base);
+   spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck));
    watch.update(dt,time,x,z,alt,deck,base);
    // Slide out of the courier's silhouette while the greeter speaks.
    // Steering and the first-person view always use the player's heading.
@@ -997,7 +997,9 @@ export function* buildLiner(T,scene,camera,api){
    motes.position.y=.31*sin(time*.65);
    bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,!input.lookX&&!input.lookY&&!recovery&&!spar.active);
    rec.update(dt,time,x,z,deck,!first&&!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery);
-   const armed=equipped&&!rec.resting&&!bar.framing;
+   // Keep the glowing prop out of the sightline between the two dancers.
+   const watching=bar.inside&&!first&&!spar.active&&!recovery&&!watch.active&&hypot(x+9.67,z-45.68)<3.4;
+   const armed=equipped&&!rec.resting&&!bar.framing&&!watching;
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;

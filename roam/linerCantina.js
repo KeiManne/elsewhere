@@ -145,13 +145,20 @@ function companion(T,scene,d){
  const tool=mount(shell,-.298,.211,.457);
  const socket=new T.Object3D();socket.position.set(.41,-.08,.91);socket.rotation.set(0,-PI/2,0);pip.add(socket);
  let focus=0;
- function animate(dt,t,yaw,speed,awake,driven,wake){
+ function animate(dt,t,yaw,speed,awake,driven,wake,music){
    const local=atan2(sin(yaw-pip.rotation.y),cos(yaw-pip.rotation.y));
    focus+=(max(-1.91,min(1.91,local))-focus)*(1-exp(-dt*8.2));
    head.rotation.y=focus+(awake?.18*sin(t*2.16):-.163)+wake*.687*sin(wake*8);
    head.rotation.x=(awake?.012:.035)*cos(t*3.1);
    body.rotation.z=awake?-.012+.053*sin(t*2.7)+.08*speed:0;
    body.rotation.x=(driven?.13:.08)*speed;
+   if(music!=null){
+     // Even the little unit on the table knows the last four beats.
+     const nod=sin(PI*music);
+     head.rotation.x+=.097*nod;
+     head.rotation.y+=.41*nod*Math.max(0,-sin(PI*music/4));
+     body.rotation.z+=.05*nod
+   }
    reply.visible=awake&&(wake>.01||sin(t*2.71)>.411);signal.visible=!reply.visible;
    tool.rotation.y=-1.82+1.65*wake;tool.scale.z=.24+.76*wake;
    for(const [i,foot] of feet.entries()){
@@ -446,6 +453,9 @@ function jumpTune(api){
        }
        next+=beat;step++
      }
+     // next already includes the scheduling lookahead. Back out that lead
+     // so the band and the dancers land on what the player can hear.
+     return max(0,step+(now-next)/beat)
    },
    dispose(){bus?.disconnect();filter?.disconnect();pan?.disconnect()}
  }
@@ -453,7 +463,7 @@ function jumpTune(api){
 export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
  const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,mint=0x83c6b8,ocean=0x355358;
  const song=jumpTune(api);
- let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0;
+ let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0,count=0,hint=0;
  const club=new T.Group();scene.add(club);
  flush();group(club);
  function cluster(){
@@ -673,6 +683,18 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
+   rhythm(t,x,z,yaw,deck){
+     const here=!deck&&x< -4.5&&z>35.75&&z<54.38;
+     if(here!==inside)downbeat=t;
+     // Outside the room, only the sound passing through the arch reaches you.
+     const range=hypot(x+17.89,z-45.59),opening=hypot(x+4.5,z-45.68);
+     const clear=deck?0:here?1:ease(1-opening/16);
+     const level=(here?.55-.013*range:.19*clear*clear)*(api.speaker ? .43 : 1);
+     const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
+     const position=song.update(!!(clear&&api.audible&&!document.hidden),level,.58*azimuth,here?1:.031+.18*clear);
+     count=position??max(0,(t-downbeat)/beat);
+     return here&&!(rival>=0&&glance)?count:null
+   },
    update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins,free){
      const here=x< -4.5&&z>35.75&&z<54.38;
      if(!here||first||!free||hypot(vx,vz)>.27||alt>.05)glance=0;
@@ -712,21 +734,24 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      walls[0].visible=first||!here||camera.position.z>36.1;
      walls[1].visible=first||!here||camera.position.z<53.9;
      if(here!==inside){
-       inside=here;downbeat=t;
-       if(here)api.discover('liner-cantina',api.mobile?.()?'Tap Swing three times to spar with the twins.':'Press X three times to spar with the twins.')
+       inside=here;hint=0;
+       if(here&&!api.has('liner-cantina'))api.discover('liner-cantina','')
      }
-     // Outside the room, only the sound passing through the arch reaches you.
-     const range=hypot(x+17.89,z-45.59),opening=hypot(x+4.5,z-45.68);
-     const clear=inside?1:ease(1-opening/16);
-     const level=(inside?.55-.013*range:.19*clear*clear)*(api.speaker ? .43 : 1);
-     const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
-     song.update(!!(clear&&api.audible&&!document.hidden),level,.58*azimuth,inside?1:.031+.18*clear);
+     // Leave the first two bars to the dancers. Only offer the side game
+     // when someone has stopped to watch and nothing else needs a reply.
+     if(here&&hint>=0){
+       if(!free||!twins[0].hp||!twins[1].hp||hypot(x+9.67,z-45.68)>3.2)hint=-1;
+       else if((hint+=dt)>beat*8&&!api.speaker&&!glance&&hypot(vx,vz)<.1){
+         if(!api.has('liner-pin'))api.note(api.mobile?.()?'Tap Swing near a twin to spar.':'Press X near a twin to spar.',2.6);
+         hint=-1
+       }
+     }
      if(encore>=0){
        encore+=dt;
        if(encore>3.95||!here){if(here)api.note(notice,3.2);encore=-1}
      }
      for(let i=0;i<3;i++){
-       const phase=(t-downbeat)*PI/beat+i*1.7;
+       const phase=count*PI+i*1.7;
        const player=trio[i],actor=player.root;
        actor.visible=here||z>29&&z<60;
        if(actor.visible)actor.position.set(-17.89,8.62,45.59+(i-1)*4.09);
@@ -735,7 +760,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const lift=card.visible?(api.reduced?1:Math.min(1,age/.24,(3.87-encore)/.32)):0;
        const reach=1-(1-lift)**3;
        if(actor.visible){
-         player.act(t-downbeat,phase,reach);
+         player.act(count*beat,phase,reach);
          stage[i].material.opacity=api.reduced?.34:.27+.14*(.5+.5*cos(phase))+.13*reach
        }
        if(!card.visible)continue;
@@ -778,7 +803,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      shade.visible=pip.visible;wash.visible=met&&pip.visible;
      shade.position.set(pip.position.x,floor+.058,pip.position.z);
      wash.position.set(pip.position.x,floor+.063,pip.position.z);
-     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,waking)
+     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,waking,here&&!api.reduced&&!playing&&!waking&&speed<.02?count:null)
    },
    dispose(){song.dispose()}
  }

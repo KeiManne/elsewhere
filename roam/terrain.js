@@ -2,13 +2,20 @@ import {height as dune} from '../src/sand.js';
 const {abs,sin,cos,max,min,sqrt}=Math;
 export const rim=330;
 export const border={
-  city:{x:76,z:-270,y:0,heading:0,depth:62.48,halfWidth:63},
-  valley:{x:-267,z:-18,y:-6,heading:Math.PI/2,depth:31,halfWidth:40},
-  circuit:{x:270,z:0,y:-.32,heading:-Math.PI/2,depth:30,halfWidth:85}
+  city:{pass:1,x:76,z:-270,y:0,heading:0,depth:62.48,halfWidth:63},
+  valley:{pass:2,x:-267,z:-18,y:-6,heading:Math.PI/2,depth:31,halfWidth:40},
+  circuit:{pass:3,x:270,z:0,y:-.32,heading:-Math.PI/2,depth:30,halfWidth:85}
 };
 export function coords(key,x,z){
   const g=border[key],u=x-g.x,v=z-g.z;
   return {x:u*cos(g.heading)-v*sin(g.heading),z:g.depth+u*sin(g.heading)+v*cos(g.heading)}
+}
+// The lane is measured across the local road. Leave three metres of sand
+// on the far side of the line so reverse gear works immediately on return.
+export function turnout(key,lane){
+  const g=border[key],width=key==='city'?2.6:key==='valley'?7:4.4;
+  const across=max(-width,min(width,lane??0));
+  return {x:g.x+cos(g.heading)*across+3*sin(g.heading),z:g.z-sin(g.heading)*across+3*cos(g.heading)}
 }
 export function crest(z){
   const v=z-133;

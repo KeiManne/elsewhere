@@ -238,10 +238,10 @@ export function firmament(T,scene,noise,frame){
      }
      if(space>0.||twilight>.0)c=mix(c,cosmos(d),max(space,.87*twilight));
 
-     float vacuum=ds;
      c+=(1.-space)*(1.-twilight)*(vec3(.68,.437,.20)*exp(-ds*9.)+vec3(.28,.27,.26)*exp(-ds*22.));
-     c+=space*vec3(1.,.68,.31)*exp(-vacuum*46.);
-     c=mix(c,max(c,vec3(3.7,2.73,1.79)),max((1.-space)*(1.-twilight)*(1.-smoothstep(.037,.039,ds)),space*(1.-smoothstep(.026,.028,vacuum))));
+     c+=space*vec3(1.,.68,.31)*exp(-ds*46.);
+     float radius=mix(.038,.027,space);
+     c=mix(c,max(c,vec3(3.7,2.73,1.79)),(1.-twilight*(1.-space))*(1.-smoothstep(radius-.001,radius+.001,ds)));
      bool nearHome=distance(observer,home.xyz)<distance(observer,aMoon.xyz);
      if(!nearHome&&space>.0)c=body(c,d,home,2.);
      #ifdef SURFACE
@@ -287,8 +287,7 @@ export function firmament(T,scene,noise,frame){
        float dip=sqrt(max(.0,1.-pow(home.w/(home.w+ascent),2.)));
        float height=mix(d.y+dip,dot(d,normalize(radial))+sqrt(max(.0,1.-home.w*home.w/dot(radial,radial))),smoothstep(76.,169.,ascent));
        float weather=smoothstep(5.,47.,ascent)*(1.-smoothstep(111.,173.,ascent));
-       vec3 duskSun=normalize(vec3(sun.x,-.315,sun.z));
-       float glint=distance(d,duskSun),heat=exp(-glint*3.);
+       float glint=ds,heat=exp(-glint*3.);
        float line=exp(-abs(height)*14.);
        float billow=n(d.xz*3.+d.y*7.)+.45*n(d.xz*13.)+.21*n(d.xz*54.);
        vec3 deck=mix(vec3(.89,.53,.31),vec3(.16,.144,.245),twilight)+.17*billow;

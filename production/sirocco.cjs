@@ -25,13 +25,21 @@ async function journey(browser,touch){
    const b=await page.locator(selector).boundingBox();assert(b,selector);
    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
  };
- const move=async (code,n)=>{
-   if(!touch)return page.evaluate(([k,n])=>{key(k);tick(n,1000/60);key(k,false)},['Key'+code,n]);
+ const move=async (code,n,until)=>{
+   const play=k=>page.evaluate(([k,n,until])=>{
+     if(k)key(k);
+     for(let i=0;i<n;i++){
+       if(until&&(at()===until||$('#skip-trip')?.hidden===false))break;
+       tick(1,1000/60)
+     }
+     if(k)key(k,false)
+   },[k,n,until]);
+   if(!touch)return play('Key'+code);
    const b=await page.locator('#joystick').boundingBox();assert(b,'stick');
    const x=b.x+b.width/2+(code==='D'?34:code==='A'?-34:0);
    const y=b.y+b.height/2+(code==='W'?-34:code==='S'?34:0);
    await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-   await tick(n);
+   await play(null);
    await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
  };
  async function stop(label,expected){
@@ -52,10 +60,13 @@ async function journey(browser,touch){
    if(await page.locator('#arrival button').isVisible())await press('#arrival button');
    await tick(44)
  }
- async function road(turn,n){
+ async function reset(){
    if(touch){await press('#map');await press('#rescue')}
    else await page.keyboard.press('r');
-   await tick(5);await move(turn<0?'A':'D',Math.abs(turn));await tick(44);
+   await tick(5)
+ }
+ async function road(turn,n){
+   await reset();await move(turn<0?'A':'D',Math.abs(turn));await tick(44);
    await move('W',n);await press('#switch');await tick(29)
  }
  const talk=async()=>{await press('#interact');await tick(3)};
@@ -68,7 +79,7 @@ async function journey(browser,touch){
    test(b.top>innerHeight*.4&&b.bottom<$('#joystick').getBoundingClientRect().top,'clear sky and stick')
  });
  await road(-22,565);await stop('ask','Talk to Ama');
- await talk();await line('last winter');await reply();
+ await talk();await line('last winter');await tick(61);await stop('ama');await reply();
  await page.evaluate(()=>test(found().includes('water-errand'),'errand saved'));
  await road(49,421);await stop('collector','Fill the blue flask');
  await talk();await tick(40);await stop('stream');
@@ -83,14 +94,40 @@ async function journey(browser,touch){
  await begin();await road(-22,565);await stop('visit','Talk to Ama');
  await talk();await line('left the leaves in');
  await road(-1,545);await stop('fruit','Talk to Vell');
- await talk();await line('half price');await reply();await tick(10);
+ await talk();await line('half price');await tick(67);await stop('seller');await reply();await tick(10);
  await talk();await line('refund');
  await road(-1,563);await stop('queue','Talk to Nila');
- await talk();await line('delivering ice');
+ await talk();await line('delivering ice');await tick(55);await stop('ice');
  await page.evaluate(()=>{test(at()==='dunes'&&!$('#stage').classList.contains('taking-off'),'stay beside the ramp');
    for(const key of ['water-run','water-flask','jazz','house'])test(found().filter(s=>s===key).length===1,key)});
+ const mode=touch?'390x844 touch':'1280x720 keyboard';
+ console.log('PASS',mode,'pump, interrupted errand, tea, return, fruit, queue and existing save');
+ async function settle(place,shot){
+   // The map curtain uses wall time. The shuttle and arrivals use game time.
+   if(await page.locator('#skip-trip').isVisible())await tick(422);
+   await page.waitForTimeout(435);await tick(3);
+   if(await page.locator('#arrival button').isVisible())await press('#arrival button');
+   await tick(4);assert.equal(await page.evaluate(()=>at()),place,shot);
+   await stop(shot)
+ }
+ for(const [dest,turn,n] of [['valley',-36,1162],['circuit',38,1162],['liner',0,551],['city',5,1690]]){
+   await begin();
+   if(dest!=='city')await reset();
+   if(turn)await move(turn<0?'A':'D',Math.abs(turn));
+   await tick(44);await move('W',n);
+   assert.equal(await page.evaluate(()=>at()),'dunes',dest+' approach');
+   await stop(dest+'-road');
+   await move('W',280,dest);await settle(dest,dest+'-in');
+   if(dest==='valley'||dest==='city')await move('S',440,'dunes');
+   else await press('#exit');
+   await settle('dunes',dest+'-out');
+   await move('S',240,dest);
+   if(dest==='liner'&&await page.locator('#skip-trip').isVisible()){await press('#skip-trip');await tick(4)}
+   await settle(dest,dest+'-again');
+   await page.evaluate(()=>test(found().includes('water-run')&&found().includes('jazz'),'old and new saves'));
+   console.log('PASS',mode,dest,'approach, exit and immediate return')
+ }
  assert.deepEqual(errors,[]);
- console.log('PASS',touch?'390x844 touch':'1280x720 keyboard','pump, interrupted errand, tea, return, fruit, queue and existing save');
  await page.close()
 }
 (async()=>{

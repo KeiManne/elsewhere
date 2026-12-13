@@ -11,13 +11,17 @@ export function wildlife(T,scene,api,h,blocked,bed){
  // The crown opens as a muscular iris. A continuous skin runs from the
  // first vertebra, over the rim and all the way down the feeding canal.
  const ground=scene.children.find(m=>m.material?.uniforms?.hero);
+ // As the head dives, the first visible collar changes. Keep its pigment
+ // fixed to the original ring instead of restarting the texture at zero.
+ const firstCollar={value:0};
  const armor=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide});
  if(ground)armor.onBeforeCompile=shader=>{
    shader.uniforms.grit=ground.material.uniforms.map;
-   shader.vertexShader='varying vec3 dermis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   shader.uniforms.firstCollar=firstCollar;
+   shader.vertexShader='uniform float firstCollar;varying vec3 dermis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       dermis=position;
       #ifdef USE_INSTANCING
-        dermis.xy*=3.28;dermis.z+=float(gl_InstanceID)*1.39;
+        dermis.xy*=3.28;dermis.z-=(float(gl_InstanceID)+firstCollar)*1.39;
       #endif`);
    shader.fragmentShader='uniform sampler2D grit;varying vec3 dermis;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       vec2 coord=vec2(atan(dermis.y,dermis.x)*.31830989,dermis.z*.164+dermis.x*.045);
@@ -27,6 +31,9 @@ export function wildlife(T,scene,api,h,blocked,bed){
       diffuseColor.rgb*=.12+n.r*.84+.36*fleck.r+bark*.53;
       float pits=texture2D(grit,dermis.xz*.38+dermis.y*.33).b;
       float folds=sin(174.*coord.x+fleck.r*4.+n.g*2.93);
+      // Broad mineral striations continue over the much finer flexure folds.
+      float crust=texture2D(grit,coord*vec2(2.,.093)+.028*n.r).r;
+      diffuseColor.rgb*=mix(vec3(.63,.67,.71),vec3(1.46,1.38,1.14),smoothstep(.18,.83,crust));
       diffuseColor.rgb*=.99+.32*(pits-.5)+.115*folds*(1.-smoothstep(8.,48.,length(vViewPosition)));
       diffuseColor.rgb+=diffuseColor.rgb*vec3(.59,.49,.31)*smoothstep(.72,.95,n.b+.18*fleck.g);
    `);
@@ -342,7 +349,7 @@ export function wildlife(T,scene,api,h,blocked,bed){
  const up=breach(4),down=breach(6),path=[],distances=[],shelves=[];
  const point=V(),ahead=V(),f=V(),right=V(),top=V(),axis=V(0,1,0),basis=new T.Matrix4();
  const dummy=new T.Object3D(),last=V();
- let total=0,s=0,seconds=0,active=false,seen=false,first=true,heard=false,cool=0,scale=1,near=false,approach=0,fall=0;
+ let total=0,s=0,seconds=0,passing=false,active=false,seen=false,first=true,heard=false,cool=0,scale=1,near=false,approach=0,fall=0;
  function launch(x,z,dx,dz,close){
    scale=close?1.43:1.08;near=close;active=true;s=seconds=0;saved=-1;bed.clear();
    path.length=distances.length=0;total=0;animal.visible=true;
@@ -396,7 +403,7 @@ export function wildlife(T,scene,api,h,blocked,bed){
      if(abs(x)>273||abs(z)>273||!called&&abs(x)<62&&z>-107&&z<64)continue;
      const hits=run=>blocked?.(x-run*uz,z+run*ux);
      if([-28,-23,-19,0,19,23,28].some(hits))continue;
-     launch(x,z,-uz,ux,true);s=approach-(called?19:6);return
+     launch(x,z,-uz,ux,true);passing=!called;s=approach-(called?19:6);return
    }
    // Facing the walls of Red Steps leaves no clear run ahead. The open
    // channel just south of the flats always has room for the full arc.
@@ -405,7 +412,7 @@ export function wildlife(T,scene,api,h,blocked,bed){
  }
  function pose(t,openJaw){
    iris.morphTargetInfluences[0]=1-openJaw*(.972+.028*cos(t*5.6));
-   const draw=i=>capture?0:smooth((i/(count-1)-.46)/.41);
+   const draw=i=>capture?0:smooth((i/(count-1)-.32)/.66);
    let shown=0;
    for(let i=0;i<count;i++){
      const at=s-i*step*scale;
@@ -416,7 +423,8 @@ export function wildlife(T,scene,api,h,blocked,bed){
      f.subVectors(ahead,point).normalize();right.crossVectors(axis,f).normalize();top.crossVectors(f,right);
      basis.makeBasis(right,top,f);dummy.quaternion.setFromRotationMatrix(basis);
      dummy.rotateZ(.073*sin(i*.32-t*2.3));dummy.position.copy(point);
-     const r=3.39*scale*scales[i];
+     if(!shown)firstCollar.value=i;
+     const r=3.39*scale*scales[i]*(1+.014*cos(.51*i-t*3));
      dummy.scale.set(r,r,scale);
      if(!i){head.position.copy(point);head.quaternion.copy(dummy.quaternion);head.scale.setScalar(scale*1.13)}
      dummy.updateMatrix();spine.setMatrixAt(shown,dummy.matrix);spine.setColorAt(shown++,tint.setScalar(.83+.1*sin(i*7.2)))
@@ -452,7 +460,7 @@ export function wildlife(T,scene,api,h,blocked,bed){
  const smooth=u=>(u=clamp(u),u*u*(3-2*u));
  let capture=false,age=0,hit=0,angle=0,side=1;
  function strike(player,yaw,camera){
-   capture=true;age=0;saved=-1;bed.clear();scale=1.78;animal.visible=true;
+   capture=true;age=s=0;saved=-1;bed.clear();scale=1.78;animal.visible=true;
    target.copy(player);from.copy(camera.position);
    camera.getWorldDirection(focus);
    // Choose a clear line for the animal and the camera, even in a trough.
@@ -478,20 +486,23 @@ export function wildlife(T,scene,api,h,blocked,bed){
      if(i===85)hit=total;
      path.push(p);distances.push(total)
    }
-   const entry=path.findIndex(p=>p.y>=h(p.x,p.z));
-   up.place(path[max(0,entry)],0,api.reduced?.79:1.37);
+   // The head emerges later behind a high dune. Trigger the spray and
+   // rumble at that crossing, even when the warning started on a slope.
+   const entry=max(0,path.findIndex(p=>p.y>=h(p.x,p.z)));
+   approach=max(.001,distances[entry]-3.4);
+   up.place(path[entry],approach,api.reduced?.79:1.37);
    down.place(target,0,api.reduced?.74:1.59);
    if(api.audible)api.foley('burrow',1.16)
  }
  function eat(dt,t,player,yaw,camera){
    if(!capture)strike(player,yaw,camera);
-   const prev=age;age+=dt;
+   const prev=age,old=s;age+=dt;
    const u=age/2.04;
    s=hit*(u+.039*sin(tau*u));
    const gape=smooth((age-.31)/.93)*(1-smooth((age-1.96)/.24));
    pose(t,gape);cache(age);pressure();
-   up.show(age-.12);down.show(age-1.78,smooth((age-1.99)/.22));
-   if(prev<.12&&age>=.12)roar(player,yaw,point);
+   up.advance(old,s,dt);down.show(age-1.78,smooth((age-1.99)/.22));
+   if(old<approach&&s>=approach)roar(player,yaw,point);
    if(prev<2.04&&age>=2.04)roar(player,yaw,target);
    // Sweep off-axis so the rider remains visible between the approaching jaws.
    // A fixed wide shot replaces the sweep and impact shake for reduced motion.
@@ -567,6 +578,18 @@ export function wildlife(T,scene,api,h,blocked,bed){
  update.summon=(player,yaw)=>{
    if(active)return;
    first=false;heard=true;crossing(player,yaw,0,true)
+ };
+ update.reset=()=>{
+   passing=false;near=capture;cool=capture?6:0;first=!capture;
+   active=capture=heard=animal.visible=false;bed.clear()
+ };
+ // Follow the rising shoulder for an unsolicited crossing only. The
+ // player keeps steering the original course even while looking up.
+ update.sighting=(out,manual)=>{
+   if(manual)passing=false;
+   if(!passing||!near||!active||capture||s>fall+5)return false;
+   along(min(s,.47*approach+.53*fall),out);
+   return true
  };
  update.eat=eat;
  return update

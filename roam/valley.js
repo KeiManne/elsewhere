@@ -438,7 +438,7 @@ export function valley(T,scene,camera,api){
  spawn();
  const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid);
  function arrive(info){
-   p.set(clamp(info.lane||.5,-8,8),6,30.5);
+   p.set(clamp(info.lane??.5,-8,8),6,30.5);
    while(blocked(p.x,p.y,p.z))p.y++;
    third=false
  }
@@ -617,7 +617,7 @@ export function valley(T,scene,camera,api){
    const nearMail=hypot(p.x-.5,p.y-6,p.z+11.5)<3.35;
    const animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
    const text=nearMail?'Read the letter':p.z>29&&abs(p.x)<10?'Back to the dunes':details.table(p)?'Pour tea':animal;
-   if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0});
+   if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
    held.visible=!third;
    if(third){
      camera.getWorldDirection(direction);

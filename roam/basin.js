@@ -214,7 +214,7 @@ export function create(T,scene,camera){
    foot.drift(dt,t,player,ride,reduced,contacts);
 
  }
- return {sky,space,sun,bloom,blocked,block,ground:h,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
+ return {sky,space,sun,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
 }
 
 // The last ray leaves a trail of wildflowers, starting at the sundial.

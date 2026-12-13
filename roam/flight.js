@@ -77,7 +77,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const reveal=smooth((h-40)/36),glare=twilight*reveal*(1-space);
    sky.ascent.value=space<1?h:0;
    area.space.value=space;
-   const axis=sky.lightAxis.value.set(...surfaceSun).normalize().lerp(vacuumSun,space).normalize();
+   // From the house the sun is just below the local horizon. Keep the
+   // glint on that bearing as the horizon falls away, in either direction.
+   const axis=sky.lightAxis.value.set(...surfaceSun).normalize();
+   axis.y-=(axis.y+.315)*twilight*smooth(h/35);
+   axis.normalize().lerp(vacuumSun,space).normalize();
    canopy.visible=space<1&&h>16;
    canopy.material.uniforms.aerial.value=smooth((h-16)/53);
    scene.fog.density=thickness*(1-space);

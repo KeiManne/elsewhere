@@ -6,7 +6,7 @@ import {interceptors} from './interceptors.js';
 import {flight} from './flight.js';
 import {sunport} from './sunport.js';
 import {transfer} from './transfer.js';
-import {border,coords,rim} from './terrain.js';
+import {border,coords,rim,turnout} from './terrain.js';
 import {create} from './basin.js';
 import {makeTraveller} from './rover.js';
 import {wildlife} from './worm.js';
@@ -133,9 +133,9 @@ export function dunes(T,scene,camera,api,saved){
  }
  orbital.button.onclick=()=>{api.root.querySelector('#world').focus({preventScroll:true});action('launch')};
  function recover(){
-    squadron?.hide();danger=0;alert.hidden=true;
+    squadron?.hide();danger=0;alert.hidden=true;worm.reset();
     if(orbital.active)orbital.finish();
-    player.set(0,h(0,2),2);ride=true;zoom=false;
+    player.set(0,h(0,2),2);ride=true;zoom=false;closeUp=bankView=riseView=0;face=guard=near=crossed=null;
     trim=lean=heave=sink=look=heading=walkYaw=alt=v=dx=dz=pace=tilt=roll=turn=stall=watch=0;pitch=-.109;calling=false;
     hints();api.note('You’re back on the skiff.',1.7)
  }
@@ -190,7 +190,8 @@ export function dunes(T,scene,camera,api,saved){
  function hints(){
    api.vehicle(ride?'Dismount':'Ride skiff',ride?places.dunes.keys:'WASD walk  ·  Shift run  ·  E interact')
  }
- let face=null;
+ const shoulder=V();
+ let face=null,closeUp=0,bankView=0,riseView=0;
  let heave=0,sink=0,roll=0,watch=0,calling=false,trim=0,lean=0;
  let rise=0,introAngle=0,ride=true,heading=0,turn=0,look=0,pitch=-.109,walkYaw=0,pace=0,alt=0,v=0,tilt=0,dx=0,dz=0;
  function toggle(){
@@ -230,10 +231,19 @@ export function dunes(T,scene,camera,api,saved){
      if(pace>.1){const a=Math.atan2(-dx,-dz)-walkYaw;walkYaw+=Math.atan2(sin(a),cos(a))*follow(18)}
    }
    if(x||z||lookX||lookY||ride)face=null;
+   // A merchant at the edge of the player's reach can be behind the
+   // lens on a phone. Keep them over one shoulder, yield to the next input.
+   const conversation=face&&!zoom&&!api.reduced;
+   closeUp+=((conversation?1:0)-closeUp)*follow(6);
    if(face){
      const a=Math.atan2(player.x-face.x,player.z-face.z);
      const delta=Math.atan2(sin(a-walkYaw),cos(a-walkYaw));
-     walkYaw+=delta*follow(9)
+     walkYaw+=delta*follow(9);
+     if(conversation){
+       const pan=Math.atan2(sin(a-heading),cos(a-heading));
+       const margin=camera.aspect<.85?.39:.62;
+       heading+=clamp(pan-clamp(pan,-margin,margin),-.64,.64)*follow(5.2)
+     }
    }
    pitch=clamp(pitch-lookY*.0033,-.81,.28);
    // Deep sand slows outward motion, leaving the full warning time to turn.
@@ -264,7 +274,19 @@ export function dunes(T,scene,camera,api,saved){
    }else stall=0;
    watch=max(0,watch-dt*(x||z?4:1));
    const breach=T.MathUtils.smoothstep(watch,0,2)*(1-T.MathUtils.smoothstep(watch,4.8,6.8));
-   const fov=zoom?27:(camera.aspect<.87?69:58)+api.motion.speed*(abs(pace)*.35+6*breach);
+   // Frame the crossing through the chase camera. The nose enters from
+   // one edge on narrow screens. Keep the skiff and the slope below it.
+   let attention=0,pan=0;
+   if(ride&&api.motion.amount&&worm.sighting(shoulder,lookX||lookY||zoom)){
+     const u=player.x-shoulder.x,w=player.z-shoulder.z;
+     const a=heading+look,depth=u*sin(a)+w*cos(a);
+     const offset=Math.atan2(u*cos(a)-w*sin(a),depth);
+     attention=api.motion.amount*T.MathUtils.smoothstep(depth,2,15)*(1-T.MathUtils.smoothstep(abs(offset),.46,.93));
+     pan=attention*clamp(offset,-.38,.38)*(camera.aspect<.87?.81:.27)
+   }
+   bankView+=(pan-bankView)*follow(3.7);
+   riseView+=(attention-riseView)*follow(4.1);
+   const fov=zoom?27:(camera.aspect<.87?69:58)+api.motion.speed*(abs(pace)*.35+6*breach+12*riseView);
    if(abs(fov-camera.fov)>.025){camera.fov+=(fov-camera.fov)*(api.motion.speed?follow(8):1);camera.updateProjectionMatrix()}
    const floorY=surfaceY(player.x,player.z);
    // A jump is ballistic in world space. Carry the launch slope into the
@@ -327,12 +349,12 @@ export function dunes(T,scene,camera,api,saved){
      skiff.root.position.copy(player);skiff.root.position.y+=max(heave,clearance);
      skiff.root.rotation.set(pitch,heading,bank,'YXZ');skiff.update(dt,t,pace,turn,trim,heave)
    }else{
-     pilot.root.position.copy(player);pilot.root.rotation.y=walkYaw;pilot.update(dt,t,pace,alt,v)
+     pilot.root.position.copy(player);pilot.root.rotation.y=walkYaw;pilot.update(dt,t,pace,alt,v,closeUp)
    }
-   const yaw=heading+look;
+   const yaw=heading+look+bankView;
    const highDune=smoothRidge(pz);
-   const range=highDune*(ride?4:1.5)+(ride?8:5.45)+(camera.aspect<.93?1.15:0)+api.motion.speed*abs(pace)*.037;
-   const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79)+highDune*.92;
+   const range=highDune*(ride?4:1.5)+(ride?8:5.45-closeUp*1.27)+(camera.aspect<.93?1.15:0)+api.motion.speed*abs(pace)*.037;
+   const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79-.24*closeUp)+highDune*.92;
    let actual=range;
    for(let i=.52;i<range;i+=.4){
       if(area.block(px+sin(yaw)*i,pz+cos(yaw)*i)){actual=max(.56,i-.34);break}
@@ -357,7 +379,7 @@ export function dunes(T,scene,camera,api,saved){
    // the current view to manual control without a snap back to the dunes.
    const glance=api.motion.amount*.158*breach;
    if(lookY||lookX){watch=0;pitch=min(.28,pitch+glance)}
-   camera.rotation.set(pitch+up+introAngle*.15+(watch?glance:0),yaw+introAngle,api.motion.amount*lean*.032,'YXZ');
+   camera.rotation.set(pitch+up+introAngle*.15+(watch?glance:0)+riseView*.26,yaw+introAngle,api.motion.amount*lean*.032,'YXZ');
    if(ride&&(actual<2.15||zoom))skiff.root.visible=false;
    if(!ride&&(actual<1||zoom))pilot.root.visible=false;
 
@@ -377,8 +399,8 @@ export function dunes(T,scene,camera,api,saved){
  const ndc=V();
  let crossed,guard=saved?api.arrival?.from||saved.crossed||stops.find(s=>hypot(s.x-player.x,s.z-player.z)<6.5)?.key:null;
  if((api.arrival||saved?.crossed)&&border[guard]){
-   const g=border[guard];
-   player.x=g.x+sin(g.heading)*3;player.z=g.z+cos(g.heading)*3;
+   const g=border[guard],out=turnout(guard,api.arrival?.lane??saved?.lane);
+   player.x=out.x;player.z=out.z;
    player.y=h(player.x,player.z);heading=walkYaw=g.heading+PI;
    ride=api.arrival?.ride??saved?.ride??true;pace=ride?min(21,api.arrival?.speed||0):0;hints()
  }
@@ -546,5 +568,5 @@ export function dunes(T,scene,camera,api,saved){
      else if(!villages.use()&&canCall()){calling=true;v=ride?4.9:3.6}
    }
  }
- return {portrait:pilot.root,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();api.root.classList.remove('caught')},get caught(){return !!caught},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();api.root.classList.remove('caught')},get caught(){return !!caught},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

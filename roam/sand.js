@@ -37,7 +37,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
  const bed=sandBed(T);
  const mat=new T.ShaderMaterial({
    lights:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.lights,{
-     map:{value:noise},hero:{value:new T.Vector3()},time:{value:0},windTime:{value:0},
+     map:{value:noise},hero:{value:new T.Vector3()},time:{value:0},windTime:{value:0},pass:{value:0},
      soleA:{value:new T.Vector4()},soleB:{value:new T.Vector4()},keel:{value:new T.Vector3(0,-1,0)},
      pulse:{value:new T.Vector4(0,0,-10,0)}
    }]),
@@ -71,7 +71,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     #include <shadowmask_pars_fragment>
     uniform sampler2D map;
     uniform vec3 hero,keel,lightAxis;
-    uniform float time,windTime,twilight;
+    uniform float time,windTime,twilight,pass;
     uniform vec4 pulse;
     varying float pressure;
     varying float cover;
@@ -85,8 +85,11 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
     void main(){
       vec3 toPoint=vPoint-cameraPosition;
-      if(vPoint.z < ${border.city.z+6.9} && abs(vPoint.x-${border.city.x}.)<63. && distance(hero.xz,vec2(${border.city.x}.,${border.city.z}.))<90. && cameraPosition.z>hero.z)discard;
-      if(vPoint.x>${border.circuit.x+13}. && abs(vPoint.z)<85. && distance(hero.xz,vec2(${border.circuit.x}.,0.))<90. && cameraPosition.x<hero.x)discard;
+      if(pass==${border.city.pass}. && vPoint.z < ${border.city.z+2.6}+.45*sin(vPoint.x*1.4) && abs(vPoint.x-${border.city.x}.)<63.)discard;
+      // Let meadow tiles break the edge of the sand in whole blocks.
+      if(pass==${border.valley.pass}. && abs(vPoint.z+${-border.valley.z}.)<39.9 && vPoint.x>${border.valley.x-70}. &&
+         vPoint.x<${border.valley.x+2}.+floor(2.*hash(vec2(floor(vPoint.z),1.))))discard;
+      if(pass==${border.circuit.pass}. && vPoint.x>${border.circuit.x+13}. && abs(vPoint.z)<85.)discard;
       float dist=length(toPoint);
       vec2 p=vPoint.xz;
       vec3 sun=lightAxis;

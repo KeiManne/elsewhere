@@ -1,0 +1,48 @@
+// Run with sirocco-reel.cjs, e.g. /tmp/grid kart-desk bike-touch.
+// The same throttle, turn and drift holds also drive the old build.
+async function pedals(p,c,touch){
+ const active=new Map();
+ return async (key,down=true)=>{
+   if(!touch)return p.keyboard[down?'down':'up'](key);
+   const id={w:1,Space:2,d:3,a:3,e:4}[key];
+   const target={w:'[data-control=drive]',Space:'[data-control=jump]',e:'#interact'};
+   if(down){
+     const rect=await p.locator(target[key]||'#joystick').boundingBox();
+     if(!rect)throw Error('Missing control '+key);
+     const offset=key==='a'?-32:key==='d'?32:0;
+     active.set(id,{x:rect.x+rect.width/2+offset,y:rect.y+rect.height/2,id})
+   }
+   await c.send('Input.dispatchTouchEvent',{type:down?'touchStart':'touchEnd',touchPoints:[active.get(id)]})
+   if(!down)active.delete(id);
+ }
+}
+module.exports=async function ride({zone,p,c,hit,touch,nap}){
+ const hold=await pedals(p,c,touch);
+ const tap=async k=>{await hold(k);await nap(70);await hold(k,false)};
+ if(zone==='bike')await hit('#garage .ride button:last-child');
+ else if(zone==='finish')await hit('#garage button[aria-label="Next driver"]');
+ await nap(570);
+ await hold('w');await nap(1310);await tap('Space');
+ await nap(2390);
+ if(await p.locator('#interact').isVisible())await tap('e');
+ await nap(75);await hold('Space');await nap(160);
+ await hold('d');await nap(240);await hold('d',false);await nap(580);await hold('Space',false);
+ await nap(1510);await hold('a');await nap(650);await hold('a',false);
+ await nap(960);
+ if(await p.locator('#interact').isVisible())await tap('e');
+ await nap(2950);
+ if(zone==='finish'){
+   const start=Date.now();
+   while(!await p.locator('#racehud.done').isVisible()){
+     if(Date.now()-start>115000)throw Error('Race did not finish');
+     if(await p.locator('#interact').isVisible()&&!await p.locator('#racehud.done').isVisible())await tap('e');
+     await nap(370)
+   }
+   await hold('w',false);await nap(3890);
+   await hit('#interact');await nap(1650);await hit('#exit');await nap(2160)
+ }else{
+   await nap(3080);await hold('Space');await nap(890);await hold('Space',false);await nap(3690);await hold('w',false);
+   await nap(720)
+ }
+};
+module.exports.pedals=pedals;

@@ -1,0 +1,150 @@
+// Play the two laps with the same physical inputs at desktop and phone widths.
+// The smoke clock suppresses draws between photos. Record at normal speed
+// with sirocco-reel.cjs separately. No coordinates or save edits to win.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('node:fs');
+const setup=require('../roam/smoke.cjs'),{pedals}=require('./salt-ride.cjs');
+const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
+const folder=process.argv[2],steady=process.argv.includes('--steady');
+if(folder)fs.mkdirSync(folder,{recursive:true});
+async function drive(browser,touch){
+ const page=await browser.newPage({offline:true,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
+   viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:steady?'reduce':'no-preference'});
+ const cd=await page.context().newCDPSession(page),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,680))});
+ await page.addInitScript(setup);
+ await page.addInitScript(()=>{
+   if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+   let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ });
+ const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
+ const press=async selector=>{
+   const b=await page.locator(selector).boundingBox();assert(b,selector);
+   const x=b.x+b.width/2,y=b.y+b.height/2;
+   if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y)
+ };
+ const hold=await pedals(page,cd,touch),tap=async k=>{await hold(k);await hold(k,false);await tick(2)};
+ const label=sel=>page.locator(sel).textContent({timeout:950});
+ async function photo(id){
+   await page.evaluate(()=>{
+     drawNow=true;tick(1,1000/60);drawNow=false;
+     const gl=$('#world canvas').getContext('webgl2');
+     test(!gl.getError()&&!gl.isContextLost(),'WebGL context')
+   });
+   if(folder){
+     await page.waitForTimeout(65);
+     await page.screenshot({path:path.join(folder,(touch?'touch-':'desk-')+id+'.jpg'),quality:95})
+   }
+   assert.deepEqual(errors,[],id)
+ }
+ const moveTo=async dest=>{
+   if(dest==='dunes')await press('#exit');
+   else {await press('#map');await press('[data-go='+dest+']')}
+   await page.waitForTimeout(215);await tick(5);await page.waitForTimeout(305);
+   if(await page.locator('#arrival button').isVisible())await press('#arrival button');
+   await tick(6);assert.equal(await page.evaluate(()=>at()),dest)
+ };
+ async function enter(){
+   if(page.url()===url)await page.reload();else await page.goto(url);
+   await tick(3);await press('#start');await tick(2);
+   if(await page.locator('#arrival button').isVisible())await press('#arrival button');
+   await tick(34);await moveTo('circuit')
+ }
+ const save=()=>page.evaluate(()=>({
+   total:+localStorage.getItem('km.salt.harbour'),driver:+localStorage.getItem('km.salt.driver'),
+   ghost:JSON.parse(localStorage.getItem('km.salt.splits.v1')),stamps:found()
+ }));
+ const speed=async()=>Number(await label('#racehud .velocity span'));
+ const effect=()=>label('#racehud .effect');
+ const power=new Set();
+ async function race(ride){
+   await press('#garage .ride button:'+(ride==='kart'?'first':'last')+'-child');await tick(3);
+   await photo(ride+'-grid');
+   await hold('w');await tick(78);await tap('Space');await tick(6);
+   assert.equal(await effect(),'Ready!');await photo(ride+'-ready');
+   await tick(42);assert.ok(await speed()>95,'launch');await photo(ride+'-launch');
+   await tick(88);
+   assert.ok((await save()).stamps.includes('circuit-box'),'stamp before finish');
+   assert.equal(await label('#interact span'),'Boost');power.add('Boost');await tap('e');
+   await tick(9);assert.equal(await label('#interact span'),'');
+   await hold('Space');await tick(10);await hold('d');await tick(14);await hold('d',false);await tick(27);
+   await photo(ride+'-drift');assert.match(await effect(),/Release|Super|Hoop/);
+   await hold('Space',false);await tick(13);await photo(ride+'-grip');
+   await hold('a');await tick(53);await photo(ride+'-rail');await hold('a',false);
+   await hold('w',false);
+   if(touch){await press('#map');await press('#rescue')}else await page.keyboard.press('r');
+   await tick(touch?6:5);assert.match(await label('#toast'),/racing line/);
+   await hold('w');await tick(29);await photo(ride+'-rescue');
+   let shoot=0,lap=1;
+   for(let i=0;i<70;i++){
+     const state=await page.evaluate(()=>{
+       for(let n=0;n<185;n++){
+         tick(1,1000/60);
+         const t=$('#toast');
+         if(prompted()||(!t.hidden&&t.textContent.includes('midair'))||$('.lap b').textContent[0]=== '2'&&!window.lastLap)break
+       }
+       if($('.lap b').textContent[0]==='2')window.lastLap=true;
+       return {prompt:prompted(),lap:window.lastLap?2:1,ramp:!$('#toast').hidden&&$('#toast').textContent.includes('midair')}
+     });
+     if(state.prompt==='Race again')break;
+     if(state.lap!==lap){
+       lap=2;await tick(36);await photo(ride+'-lap');assert.ok((await save()).ghost);
+       assert.equal(await page.locator('#racehud .gap').isVisible(),true)
+     }
+     if(state.ramp){
+       await tick(103);await tap('Space');await tick(11);await photo(ride+'-air'+lap);
+       await tick(45);await photo(ride+'-land'+lap)
+     }else if(state.prompt){
+       power.add(state.prompt);await tap('e');await tick(5)
+     }else if(++shoot<=4)await photo(ride+'-sector'+shoot)
+   }
+   assert.equal(await label('#interact span'),'Race again');
+   await hold('w',false);await tick(133);await photo(ride+'-result');
+   const result=await save(),rows=result.ghost.rows;
+   assert.equal(rows.length,513);assert(rows.every((r,i)=>i===0?r[0]===0:r[0]>rows[i-1][0]));
+   assert.equal(result.stamps.filter(k=>k==='podium').length,1);assert(result.total>0);
+   console.log(touch?'touch':'desk',ride,result.driver,(await label('.summary')).trim(),rows.at(-1)[0],Array.from(power));
+   return result
+ }
+ await enter();
+ await press('#garage [aria-label="Next driver"]');await tick(4);assert.match(await label('#garage output'),/Kit/);
+ await press('#garage [aria-label="Previous driver"]');await tick(4);assert.match(await label('#garage output'),/Keith/);
+ const first=await race('kart');
+ assert.equal(first.driver,12);
+ await press('#interact');await tick(19);await photo('rematch');
+ await press('#garage .echo');assert.equal(await page.locator('#garage .echo').getAttribute('aria-pressed'),'false');
+ await press('#garage .echo');await press('#garage .pro');
+ assert.equal(await page.locator('#garage .pro').getAttribute('aria-pressed'),'true');
+ await page.evaluate(()=>{window.lastLap=false});
+ const second=await race('bike');
+ assert.equal(second.driver,13);assert(second.total<=first.total);
+ await press('.summary .watch');await tick(146);await photo('watch');
+ const clock=()=>label('#racehud .chron span');
+ assert.equal(await label('#interact span'),'Pause');await press('#interact');await tick(5);
+ const paused=await clock();await tick(60);assert.equal(await clock(),paused);
+ assert.equal(await label('#interact span'),'Resume');await press('#interact');await tick(180);
+ assert.notEqual(await clock(),paused);
+ await tick(Math.ceil(second.ghost.rows.at(-1)[0]*.06));
+ assert.equal(await label('#interact span'),'Play again');
+ const endTime=await clock();await photo('watch-end');
+ await press('#interact');await tick(18);assert.notEqual(await clock(),endTime);
+ await press('.backgrid');await tick(5);assert.equal(await page.locator('#garage').isVisible(),true);
+ assert.deepEqual(await save(),second,'watching leaves the race and driver saves untouched');
+ await moveTo('dunes');await photo('exit');await enter();
+ assert.deepEqual((await save()).ghost,second.ghost);
+ assert.equal(await page.locator('#garage .ride button:last-child').getAttribute('aria-pressed'),'true');
+ assert.match(await label('#garage .watch'),new RegExp(endTime));
+ await photo('return');await press('#garage .watch');await tick(97);
+ await press('.backgrid');await tick(4);
+ assert.deepEqual(await save(),second);
+ await page.close();
+ return {items:[...power].sort(),best:second.total}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
+ try{
+   const desktop=await drive(browser,false),touch=await drive(browser,true);
+   console.log({desktop,touch});assert.deepEqual(touch,desktop)
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

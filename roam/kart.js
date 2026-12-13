@@ -126,6 +126,7 @@ function contactShadow(T,root,bike){
 export function kart({T,scene,batch,cylinder,cream,black,brass},i,bike){
  const {PI}=Math,{coat,paint,trim}=riders[i],root=new T.Group(),body=new T.Group(),head=new T.Group();
  scene.add(root);root.add(body);
+ body.rotation.order='YXZ';
  const ball=new T.SphereGeometry(1,16,11),dot=new T.SphereGeometry(1,9,6);
  const across=[0,0,PI/2],front=[PI/2,0,0];
  const {part,box,finish}=batch(body,paint),suspension=new T.Group(),axles=[];
@@ -282,7 +283,17 @@ export function kart({T,scene,batch,cylinder,cream,black,brass},i,bike){
      suit(0x343740,side*.186,.38,-.259,.085,.223,.077,[0,0,-side*.34]);
      suit(0xb0a9a3,side*.133,.224,-.318,.013,.149,.014,[0,0,-side*.16])
    }
-   suit(hide,0,.462,.12,.45,.112,.4)
+   suit(hide,0,.462,.12,.45,.112,.4);
+   // Short cream neckerchief, with a double stitched vermilion tip.
+   suit(0xf0d7aa,0,.492,.04,.445,.086,.39);
+   cloth.position.set(-.224,.463,.342);
+   scarf.part(ball,0xf6e4be,0,0,.392,.105,.032,.506);
+   scarf.part(ball,0xe34824,0,0,.747,.078,.035,.069);
+   scarf.part(ball,0xedb55c,.088,-.021,.24,.074,.027,.376,[.22,.39,.06]);
+   for(const s of [-1,1]){
+     suit(0x484656,s*.317,.247,.302,.055,.058,.07);
+     suit(0xbd492c,s*.326,.258,.34,.026,.035,.04)
+   }
  }else{
    // Folded scarf and a tiny gold buckle above the seat.
    suit(trim,0,.491,.03,.505,.151,.426);
@@ -407,27 +418,43 @@ export function kart({T,scene,batch,cylinder,cream,black,brass},i,bike){
  }
  h.finish();gaze.finish();finishPaint(T,body);
  const contact=contactShadow(T,root,bike);
+ const chassis=new T.Quaternion(),roadYaw=new T.Quaternion(),axis=new T.Vector3(0,1,0);
  // The seat and the suspension have separate pivots. A boost pulls the
  // rider forward, while a bump throws them back against the seat.
- function pose(t,turn,run,rev,lift,shock,cheer,hit,squat){
+ function pose(t,turn,run,rev,lift,shock,cheer,hit,squat,load){
    const lean=turn*(bike?.185:.24),wave=Math.sin(t*12+i);
-   rider.rotation.set(-squat*.25-run*.114+shock*.14+hit*.26+rev*.075,-turn*.125,-lean+hit*.23*wave);
-   rider.position.y=.89+seat-squat*.11-shock*.094+cheer*.11;
+   rider.rotation.set(-squat*.25-run*.114+shock*.14+hit*.26+rev*.075+load*1.1,-turn*.125,-lean+hit*.23*wave);
+   rider.position.x=turn*(bike?.079:.037);
+   rider.position.y=.89+seat-squat*.11-shock*.094+cheer*.11+Math.min(.094,lift*.034);
    head.rotation.y=-turn*.31+cheer*.66;
-   head.rotation.z=lean*.45+wave*.08*cheer;
-   head.rotation.x=.14*squat+.052*wave*rev-shock*.19+.068*run;
+   head.rotation.z=lean*.45+wave*.08*cheer+(bike?turn*.143:0);
+   head.rotation.x=.14*squat+.052*wave*rev-shock*.19+.068*run-load*1.4;
    const blink=Math.max(0,1-Math.abs((t+i*.71)%4.23-3.36)*14);
    eyes.scale.y=1-.94*blink;
    eyes.position.y=eyeY*(1-eyes.scale.y);
    arm.rotation.order='ZXY';
    arm.rotation.z=cheer*(.61+.26*wave);arm.rotation.x=cheer*1.54;
-   cloth.rotation.set(.82-run*.91+.14*wave,-.12+turn*.72+.126*wave,.29*wave);
+   cloth.rotation.set(.91-run*.89+(.04+.085*run)*wave,(keith?-.17:.17)+turn*.55+.112*wave,.27*wave);
  }
  function ground(lift,sun,lit,braking){
    tail.color.setRGB(braking?3.5:.48,braking?.131:.008,.003);
-   // The rider leans with the sprung body. A kart axle stays level.
-   if(!bike)suspension.rotation.z=-body.rotation.z;
-   suspension.rotation.x=lift?0:-Math.min(0,body.rotation.x);
+   // Ground the axles in the banked road frame, independent of chassis
+   // roll and suspension travel. Keep the rear contact during a wheelie.
+   if(lift>.001){
+     suspension.position.set(0,0,0);suspension.quaternion.identity()
+   }else{
+     chassis.copy(body.quaternion).invert();
+     roadYaw.setFromAxisAngle(axis,body.rotation.y);
+     suspension.quaternion.multiplyQuaternions(chassis,roadYaw);
+     suspension.position.set(0,-body.position.y/body.scale.y,0).applyQuaternion(chassis);
+     if(bike){
+       suspension.rotateZ(body.rotation.z);
+       suspension.position.y+=.044*Math.abs(body.rotation.z);
+       const pitch=Math.max(0,body.rotation.x);
+       suspension.rotateX(pitch);
+       suspension.position.y+=1.13*Math.sin(pitch)
+     }
+   }
    contact.ground(body,lift,sun,lit)
  }
  return {root,body,head,jets,bike,i,axles,pose,ground,tyres:contact.tyres,direction:contact.direction,s:0,x:0,slow:0}

@@ -13,7 +13,7 @@ npm run build
 
 Open [the game](roam/index.html) in a browser with WebGL 2. If you send the generated file to a friend, the geometry, textures, audio and reading archive travel with it. Web fonts and outbound links still need a connection. The browser keeps progress separately for each player name.
 
-[Controls and routes](roam/README.md) · [Art direction and review criteria](production/Elsewhere.md) · [Scene timings](production/journey-timings.json) · [Flight timings](production/flight-timings.json)
+[Controls and routes](roam/README.md) · [Art direction and review criteria](production/Elsewhere.md) · [Release checks and films](production/Release.md) · [Scene timings](production/journey-timings.json) · [Flight timings](production/flight-timings.json)
 
 The site and game have separate release steps. A merge to this repository does not update the website. The site owner can use the packaging instructions in the full workspace.
 
@@ -33,6 +33,7 @@ Run the focused checks from the game folder. They use disposable browser profile
 
 ```sh
 cd roam
+node intro.cjs /tmp/elsewhere/opening
 node audio.cjs
 node voices.cjs
 node continuity.cjs /tmp/elsewhere/return
@@ -44,6 +45,18 @@ node ../production/measure.cjs index.html 3 > /tmp/elsewhere/timings.json
 ```
 
 The timing scripts were tested on macOS with Chromium and Metal. Run them alone. The touch tests use Chromium emulation. Check a physical phone before making a claim about mobile frame rate.
+
+For a second browser engine, install the matching Playwright browsers and repeat the journey from the game folder.
+
+```sh
+npx playwright install webkit firefox
+EW_BROWSER=webkit node intro.cjs
+EW_BROWSER=webkit node smoke.cjs
+EW_BROWSER=firefox node intro.cjs
+EW_BROWSER=firefox node smoke.cjs
+```
+
+The opening checks use real input events and the browser clock. The longer story test advances time in steps and skips drawing. Its gym joystick sequence uses Chromium’s debugging protocol, so the other two engines stop after touch flight. WebKit on a Mac and Firefox with touch events cannot establish how a physical phone performs.
 
 ## Compare two builds
 

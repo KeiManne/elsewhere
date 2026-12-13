@@ -4,7 +4,7 @@ import {circuitLight,markerLight,brine,saltSpray} from './circuitLight.js';
 import {circuitSound} from './circuitSound.js';
 import {ferry} from './circuitFerry.js';
 import {harbour} from './harbour.js';
-import {kart,riders} from './kart.js';
+import {kart,kartParts,riders} from './kart.js';
 import {racingLine} from './circuitLine.js';
 import {jumpStep,rampRise,highLine,compression,passingLane} from './kartMotion.js';
 import {lapBook} from './circuitGhost.js';
@@ -86,7 +86,7 @@ export function circuit(T,scene,camera,api){
  const pitExit=length*.026;
  // Leave enough clearance for the faster jump and the camera behind it.
  const cape=.646;
- const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape};
+ const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape,parts:kartParts(T)};
  const {animate,tunnelStart,tunnelEnd,sunlight,noise}=harbour(setup);
  const spray=saltSpray(T,scene,sunlight);
  const ramp=length*.58,packet=ferry(setup,ramp);
@@ -458,7 +458,7 @@ export function circuit(T,scene,camera,api){
  #garage>button:first-of-type .ic{rotate:180deg}
  #stage:has(#garage:not([hidden])) #keys{visibility:hidden}
  #stage:has(#racehud:is(.done,.watching):not([hidden])) #touch{display:none}
- #stage[data-place=circuit]:has(#racehud.watching) #interact{bottom:var(--low)}
+ #stage[data-place=circuit]:has(#racehud:is(.done,.watching)) #interact{bottom:var(--low)}
  #stage[data-place=circuit]:has(#racehud.watching) #keys{display:none}
  #stage:has(#garage:not([hidden])) #thumbs [data-control=jump]{display:none}
  @media(pointer:fine){
@@ -511,12 +511,15 @@ export function circuit(T,scene,camera,api){
  function refreshGhost(){
    echo.parentElement.hidden=!laps.fastest;echo.setAttribute('aria-pressed',laps.enabled);
    echo.textContent='Ghost '+(laps.enabled?'on':'off');
+   pro.setAttribute('aria-pressed',expert);pro.textContent=expert?'Pro rivals ✓':'Pro rivals';
    selector.querySelector('.watch').textContent='Watch '+formatTime(laps.fastest||0)
  }
  const keith=riders.length-1;
  let best=0,driver=keith,bike=false,me;
  try{
    best=Number(api.storage.getItem('km.salt.harbour'))||0;
+   expert=api.storage.getItem('km.salt.pro')==='1';
+   if(api.storage.getItem('km.salt.ghost')==='0')laps.toggle();
    // IDs 0..11 are saved karts and bikes for the original six drivers.
    const pick=Number(api.storage.getItem('km.salt.driver')??12);
    if(Number.isInteger(pick)&&pick>=0&&pick<12){driver=pick%6;bike=pick>=6}
@@ -526,13 +529,16 @@ export function circuit(T,scene,camera,api){
  let roll=0,slip=0,small=0,auto=0,beeTarget=null,beeS=0,beeX=0,sliding=0,hop=0,wasSteering=false;
  let launch=false,draft=0,landing=0,cheer=0,burst=0,finishTime=0,camLane=0,bank=0,lean=0,kick=0,bump=0,airTap=0;
  let hits=0,chain=0,flash=0,warning=0,winTime=false,sparkColour=null;
+ let callout='',until=0;
+ function report(text,life=1.25){callout=text;until=clock+life}
  let rail=0,railSide=0,railStrength=0,passSound=0,releaseToStart=false,throttling=false;
  function dropSweet(r){
    const drop=sweets.find(a=>!a.life);
    if(!drop)return;
    Object.assign(drop,{x:r.x,s:r.s-2.8,owner:r,life:9});
    const p=road(drop.s,drop.x,.05);
-   drop.g.position.copy(p.v);drop.g.quaternion.copy(p.rot)
+   drop.g.position.copy(p.v);drop.g.quaternion.copy(p.rot);
+   return true
  }
  function burstAt(pos,colour=null){
    if(quiet)return;
@@ -562,7 +568,7 @@ export function circuit(T,scene,camera,api){
      r.s=-21+k*3.66;r.x=[0,-4,3.8,-1.9,2.1,-4][k];
      r.slow=r.burst=r.bubble=r.speed=r.hit=r.vx=r.delay=r.tool=r.lift=r.twist=r.load=r.glance=r.lastSpeed=0;
      r.express=false;
-     r.box=r.slip=r.air=r.vy=r.spring=r.springV=r.passTime=r.carve=0;
+     r.box=r.slip=r.air=r.vy=r.spring=r.springV=r.passTime=r.carve=r.charge=0;
      r.width=cycle?.668:1.29;r.half=cycle?1.69:1.58;r.limit=cycle?6.12:6.055;
      fleet.push(r)
    }
@@ -575,8 +581,11 @@ export function circuit(T,scene,camera,api){
  choices.forEach((b,i)=>b.onclick=()=>{
    if(started)return;
    if(b.classList.contains('watch'))watch();
-   else if(b===echo){laps.toggle();refreshGhost()}
-   else if(b===pro){expert=!expert;pro.setAttribute('aria-pressed',expert);pro.textContent=expert?'Pro rivals ✓':'Pro rivals'}
+   else if(b===echo||b===pro){
+     if(b===echo)laps.toggle();else expert=!expert;
+     refreshGhost();
+     try{api.storage.setItem(b===echo?'km.salt.ghost':'km.salt.pro',String(Number(b===echo?laps.enabled:expert)))}catch{}
+   }
    else choose(driver+(i<2?i*2-1:0),i<2?bike:i===3);
    api.beep(425+i*46,.06);
    api.root.querySelector('#world').focus({preventScroll:true})
@@ -588,7 +597,7 @@ export function circuit(T,scene,camera,api){
      hud.classList.remove('watching')
    }
    choose(driver);
-   laps.reset();refreshGhost();hits=chain=flash=warning=0;winTime=false;
+   laps.reset();refreshGhost();hits=chain=flash=warning=until=0;winTime=false;
    started=finished=held=wasSteering=false;
    clock=boost=grip=speed=steer=horizontal=drift=checkpoint=penalty=roll=slip=small=auto=beeS=beeX=sliding=hop=0;
    trick=spin=pursuit=countdown=0;beeTarget=null;rank=6;item=-1;hud.hidden=true;selector.hidden=false;
@@ -614,13 +623,19 @@ export function circuit(T,scene,camera,api){
  function playback(dt){
    const end=laps.fastest/1000;
    if(!watching.paused){
-     const previous=clock;clock=min(end,clock+dt);
-     if(laps.finalLap&&laps.sample(previous*1000).s<ramp-111&&laps.sample(clock*1000).s>=ramp-111)sound.horn();
+     clock=min(end,clock+dt);
      if(clock>=end){watching.paused=true;api.prompt('Play again')}
    }
    const v=laps.sample(clock*1000);
+   if(laps.finalLap&&me.s<ramp-111&&v.s>=ramp-111)sound.horn();
    me.s=v.s;me.x=v.x;me.lift=v.h;me.vy=v.vy;me.air=v.h>.9;
-   speed=me.speed=v.speed;steer=lean=v.turn
+   speed=me.speed=v.speed;steer=lean=v.turn;
+   const [slide,,thrust,shield]=v.move||[0,0,0,0];
+   watching.spin=max(0,v.twist);
+   spin=max(0,-v.twist)*.714;
+   if(watching.spin)me.air=true;
+   held=!!slide;sliding=Math.sign(slide);drift=max(0,abs(slide)-1)/100;
+   boost=thrust;flash=thrust===2;grip=shield
  }
  function recover(){
    if(finished||watching){reset();return}
@@ -634,7 +649,10 @@ export function circuit(T,scene,camera,api){
  function action(name){
    if(watching){
      if(name==='use'){
-       if(clock>=laps.fastest/1000){clock=0;camLane=0}
+       if(clock>=laps.fastest/1000){
+         clock=camLane=trailHead=markIndex=tyreMarks.count=0;inking=false;spray.reset();
+         for(const p of puffs)p.age=1
+       }
        watching.paused=!watching.paused;
        api.prompt(watching.paused?'Resume':'Pause')
      }
@@ -657,10 +675,13 @@ export function circuit(T,scene,camera,api){
    if(item===3){
      const order=fleet.slice(1).sort((a,b)=>a.s-b.s);
      beeTarget=order.find(r=>r.s>me.s)||order[order.length-1];
-     beeS=me.s;beeX=me.x;
+     beeS=me.s;beeX=me.x;report('Chasing '+riders[beeTarget.i].name,1.84);
    }
    if(item===4)auto=4;
-   if(item===5)dropSweet(me);
+   if(item===5){
+     if(!dropSweet(me)){report('Track full. Hold on.');return}
+     report('Taffy down')
+   }
    cheer=.57;
    if(item===0)api.foley('flyby',.37);
    if(item===1)api.foley('bell',.33);
@@ -719,9 +740,20 @@ export function circuit(T,scene,camera,api){
    const sharp=max(abs(course.bend(ahead)),abs(course.bend(ahead+10))*.81);
    const carve=r.speed>22&&sharp>.022&&!r.passTime&&!r.air&&!r.slow?Math.sign(course.bend(ahead)):0;
    r.carve+=(carve-r.carve)*(1-exp(-dt*6.8));
+   if(expert||i>=4){
+     // The front two and the Pro riders carry a slide through a bend and spend it on exit.
+     // Braking to avoid a rival or being spun out breaks the charge.
+     if(braking<1||r.slow||r.air)r.charge=0;
+     else if(carve)r.charge=min(1.2,r.charge+dt);
+     else if(r.charge){
+       if(r.charge>.44)r.burst=max(r.burst,.37+.42*r.charge);
+       r.charge=0
+     }
+   }
    const cornerCost=clamp(sharp*119-1.9,0,6.65)*(r.bike?.8:1);
-   const cruise=(expert?34.4:26.8)+i*.91+1.54*sin(.66*clock+i)+clamp((me.s-r.s)*.041,expert?-1.7:-4,4.5);
-   const goal=(r.slow?6:small?cruise*.57:r.burst?(expert?48.3:42.7):cruise-cornerCost)*braking;
+   const pace=expert?34.4+i*.91:27.1+i*1.32;
+   const cruise=pace+1.54*sin(.66*clock+i)+clamp((me.s-r.s)*(expert?.041:.073),expert?-1.7:-4,4.5);
+   const goal=(r.slow?6:small?cruise*.57:r.burst?(expert?48.3:i>=4?45.3:42.7):cruise-cornerCost)*braking;
    r.speed+=(goal-r.speed)*(1-exp(-dt*(r.slow?9:3.13)));
    r.s+=dt*r.speed/clamp(1-bend*r.x,.85,1.15);
    const phase=jumpStep(r,previous,ramp+max(0,floor(previous/length))*length,dt,previous>=length);
@@ -793,7 +825,9 @@ export function circuit(T,scene,camera,api){
      beeS+=Math.sign(delta)*dt*min(100,56+abs(delta)*.5);
      beeX+=(beeTarget.x-beeX)*(1-exp(-dt*6));
      if(abs(delta)<3.48){
-       if(beeTarget.bubble)beeTarget.bubble=0;else beeTarget.slow=1.57;
+       const who=riders[beeTarget.i].name;
+       if(beeTarget.bubble){beeTarget.bubble=0;report(who+' lost a bubble')}
+       else {beeTarget.slow=1.57;report(who+' spun out')}
        burstAt(beeTarget.root.position);beeTarget=null;api.beep(233,.2)
      }
    }
@@ -912,7 +946,11 @@ export function circuit(T,scene,camera,api){
        if(r===a.owner||abs(r.s-a.s)>1.24||abs(r.x-a.x)>1.43)continue;
        if(r.lift>.46||r===me&&(hop>.07||spin))continue;
        if(r===me){if(!grip&&!auto)loseGrip();else api.beep(931,.11)}
-       else if(r.bubble)r.bubble=0;else r.slow=1.06;
+       else if(r.bubble)r.bubble=0;
+       else {
+         r.slow=1.06;
+         if(a.owner===me){report(riders[r.i].name+' hit your taffy');api.foley('plastic',.47)}
+       }
        burstAt(a.g.position);a.life=0;break
      }
    }
@@ -920,7 +958,12 @@ export function circuit(T,scene,camera,api){
    if(!draft&&!boost&&!spin&&slip>.74){draft=1.22;slip=0;api.beep(580,.12)}
    rank=1+fleet.slice(1).filter(r=>r.s>me.s).length;
    const lap=max(0,floor(me.s/length)),s=wrap(me.s);
-   laps.cross(me,before,clock,dt,lean);
+   // Keep the replay compact. Save only the visible motion at each
+   // timing point. A playback never executes an item or a collision.
+   const turn=trick?Math.round(100*me.air/trick):spin?-Math.round(100*spin/.714):0;
+   const slide=held?sliding*(1+Math.round(100*drift)):0;
+   const thrust=flash?2:boost||auto||draft?1:0;
+   laps.cross(me,before,clock,dt,lean,slide||turn||thrust||grip?[slide,turn,thrust,Number(!!grip)]:null);
    if(before<course.rings[0].s-50&&me.s>=course.rings[0].s-50)api.note('Drive through the green hoops for a boost.',2.21);
    for(const r of course.rings){
      const at=r.s+lap*length;
@@ -961,7 +1004,10 @@ export function circuit(T,scene,camera,api){
 
  function update(dt,t,input){
    quiet=api.reduced;
-   if(watching)playback(dt);
+   if(watching){
+     if(watching.paused)dt=0;
+     playback(dt);t=clock
+   }
    else if(dt>0)race(dt,input);
    animate(quiet?0:t,me.s,started);
    const second=watching?laps.finalLap:me.s>=length;
@@ -983,7 +1029,7 @@ export function circuit(T,scene,camera,api){
    const fire=!quiet&&emit>=.04;
    if(fire)emit%=.04;
    const impact=sin(PI*landing/.33)+bump*sin(t*35),shock=quiet?0:impact;
-   const slide=held?sliding:0;
+   const slide=held?sliding:0,stunt=watching?watching.spin:trick?flight/trick:0;
    const ghost=laps.show(me,clock);
    lean+=((steer*.64+slide*.36)-lean)*(1-exp(-dt*10.4));
    let closest=null,near=4.9;
@@ -1014,7 +1060,7 @@ export function circuit(T,scene,camera,api){
      const turn=i?started?clamp(p.bend*17+r.vx*.11,-1,1):0:lean;
      const rapid=quiet?0:min(1,(i?r.speed:speed)/38)*(1-coast);
      const hit=i?min(1,r.slow*3):min(1,spin*3);
-     const win=quiet?0:finished?i?0:.75+.25*sin(t*6):i?r.air&&r.i%2?sin(PI*min(r.air,1)):0:trick?sin(PI*flight/trick):held?0:sin(PI*clamp(cheer/.68,0,1));
+     const win=quiet?0:finished?i?0:.75+.25*sin(t*6):i?r.air&&r.i%2?sin(PI*min(r.air,1)):0:stunt?sin(PI*stunt):held?0:sin(PI*clamp(cheer/.68,0,1));
      r.pose(quiet?0:t,turn,rapid,rev,lift,i?(quiet?0:r.hit):shock,win,quiet?0:max(hit,r.hit),squat,r.load);
      // Two drivers glance towards one another on a close pass. Keep their
      // hands on the wheel and return their gaze to the road before the turn.
@@ -1037,7 +1083,7 @@ export function circuit(T,scene,camera,api){
        r.body.rotation.x+=kick*(bike?.218:.068)-.055*shock+.02*rev;
        r.body.position.y+=kick*(bike?.25:.069);
        if(spin)r.body.rotation.y+=2*PI*spin/.714;
-       if(trick)r.body.rotation.y+=2*PI*(1-(flight/trick)**2)
+       if(stunt)r.body.rotation.y+=2*PI*(1-stunt*stunt)
      }
      for(const {hub,r:radius} of r.axles)hub.rotation.x=-s/radius;
      if(squat||launchPhase){
@@ -1055,7 +1101,7 @@ export function circuit(T,scene,camera,api){
        (i?abs(r.vx)>4&&abs(p.bend)>.02:held||spin||input.z<-.25||
          abs(horizontal)>7.1&&abs(lean)>.42||abs(p.bend)*speed*speed>29);
      if(!i){
-       if(skid)markTyres(r,p.up);
+       if(skid&&dt)markTyres(r,p.up);
        else inking=false;
        const crowd=clamp(1-abs(s-length*Math.round(s/length)-9)/55,0,1);
        if(started&&!watching?.paused&&finishTime<3.1){
@@ -1076,7 +1122,7 @@ export function circuit(T,scene,camera,api){
        jet.scale.y=countdown?.15+.51*abs(rev):i?r.burst?1.39:.24:boost||auto||draft?1.86+.2*sin(t*24):drift>.3?.7:.02+speed*.006;
        if(!quiet)jet.scale.y*=1+.065*sin(t*42+side*3.32+i);
        jet.position.z=z+jet.scale.y*.5;
-       jet.material.color.set(!i&&flash?0x39ffd7:!i&&drift>.3?drift>1.27?0xff8ed9:drift>.77?0xffdc2a:0x70ffec:0xffc33d)
+       jet.material.color.set(i&&r.charge>.44?0x64dfff:!i&&flash?0x39ffd7:!i&&drift>.3?drift>1.27?0xff8ed9:drift>.77?0xffdc2a:0x70ffec:0xffc33d)
      });
      if(!i)frame=p
    });
@@ -1177,13 +1223,17 @@ export function circuit(T,scene,camera,api){
    }
    const narrow=camera.aspect<.81;
    const fast=speedFX*min(1,speed/46)*(1-coast);
-   const fov=!started?(narrow?67:47):(narrow?71:55)+fast*11+speedFX*kick*4.75-coast*6;
+   const showcase=preview*preview*(3-2*preview);
+   const fov=(narrow?71:55)-(narrow?4:8)*showcase+fast*11+speedFX*kick*4.75-coast*6;
    if(camera.fov!==fov||camera.far!==800){camera.fov=fov;camera.near=.075;camera.far=800;camera.updateProjectionMatrix()}
-   if(!started){
-     const dist=narrow?7.34:7.91;
-     camera.position.copy(frame.v).addScaledVector(frame.f,-dist).addScaledVector(frame.up,2.61);
-     camera.up.set(0,1,0);camera.lookAt(frame.v.clone().addScaledVector(frame.up,narrow?1.1:1.38));return
+   // Carry the grid framing through the first count. A landscape phone
+   // needs room below the front tyres for both rows of driver controls.
+   function lineup(){
+     const low=camera.aspect>1.93;
+     camera.position.copy(frame.v).addScaledVector(frame.f,narrow?-7.36:low?-8.2:-7.27).addScaledVector(frame.up,2.36);
+     camera.up.set(0,1,0);camera.lookAt(frame.v.clone().addScaledVector(frame.up,low?1.029:narrow?1.06:1.22))
    }
+   if(!started){lineup();return}
    // Let the kart move across the frame before its chase rig catches up.
    camLane+=(me.x-camLane)*(1-exp(-dt*(held?6.6:10.6)));
    bank+=(clamp(-frame.bend*1.21-lean*.036,-.067,.067)-bank)*(1-exp(-dt*6));
@@ -1196,7 +1246,10 @@ export function circuit(T,scene,camera,api){
    if(coast){
      const a=(me.x<0?1:-1)*coast*2.73;
      camera.position.copy(frame.v).addScaledVector(frame.right,7.7*sin(a)).addScaledVector(frame.f,-8.4*cos(a)).addScaledVector(frame.up,3.93-1.57*coast);
-     camera.lookAt(frame.v.clone().addScaledVector(frame.up,1.38));
+     // The small portrait results sit below the driver. The taller
+     // portrait has its split times above the driver's shoulders.
+     const room=narrow?(api.root.clientHeight<686?-.68:1.62):0;
+     camera.lookAt(frame.v.clone().addScaledVector(frame.up,1.38+coast*room));
    }else{
      camera.lookAt(look.v);camera.rotateZ(bank*amount);
      // The road can drop away under the camera just as the front wheels
@@ -1209,7 +1262,29 @@ export function circuit(T,scene,camera,api){
      const limit=narrow?.22:.19;
      camera.rotateY(-Math.atan2((x-clamp(x,-limit,limit))*span*camera.aspect,-driverAnchor.z))
    }
-   const status=finished?'':countdown?launch?'Ready!':api.mobile()?'Drift on 1':'Space on 1':spin?'Spun out':trick?'Air spin':flight?(api.mobile()?'Tap Drift':'Tap Space'):auto?'Autopilot':flash?'Hoop boost'+(chain>1?' ×'+chain:''):grip?'Bubble '+Math.ceil(grip)+' s':drift>1.27?'Super drift':drift>.32?(api.mobile()?'Release Drift':'Release Space'):boost>0?'Turbo':draft?'Slipstream':slip>.26?'Drafting':'';
+   if(showcase>0){
+     const end=camera.position.clone(),target=camera.quaternion.clone();
+     lineup();camera.position.lerp(end,1-showcase);camera.quaternion.slerp(target,1-showcase)
+   }
+   // Give the driver instructions while there's still time to act. A
+   // result from an item behind the camera has lower priority.
+   let status='';
+   if(!finished&&!watching){
+     if(countdown)status=launch?'Ready!':api.mobile()?'Drift on 1':'Space on 1';
+     else if(spin)status='Spun out';
+     else if(trick)status='Air spin';
+     else if(flight)status=api.mobile()?'Tap Drift':'Tap Space';
+     else if(drift>1.27)status='Super drift';
+     else if(drift>.32)status=api.mobile()?'Release Drift':'Release Space';
+     else if(auto)status='Autopilot '+Math.ceil(auto)+' s';
+     else if(flash)status='Hoop boost'+(chain>1?' ×'+chain:'');
+     else if(clock<until)status=callout;
+     else if(small)status='Tiny rivals '+Math.ceil(small)+' s';
+     else if(grip)status='Bubble '+Math.ceil(grip)+' s';
+     else if(boost)status='Turbo';
+     else if(draft)status='Slipstream';
+     else if(slip>.26)status='Drafting'
+   }
    const slot=finished?-1:item;
    display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed,drift,effectText:status,slot,rolling:roll,count:countdown,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
    if(waypoint&&hypot(frame.v.x-waypoint.x,frame.v.z-waypoint.z)<8)waypoint=null
@@ -1293,7 +1368,7 @@ function raceDisplay(api,route,power,use,watch,reset){
    #racehud.watching .podium,#racehud.watching canvas{bottom:calc(var(--low) + 52px)}
  }
  #racehud .summary .total{border-top:1px solid #fff7dc88;padding-top:6px;color:#ffda62}
- #racehud.done :is(.effect,.velocity,.drift,.gearbox,canvas,.timing),#stage:has(#racehud.done) #keys{display:none}
+ #racehud.done :is(.effect,.velocity,.drift,.gearbox,canvas,.timing),#stage:has(#racehud.done:not([hidden])) #keys{display:none}
  @container(max-width:660px){
    #stage[data-place=circuit]:has(#racehud:not([hidden])) #toast{top:calc(var(--top) + 189px);left:50%;max-width:77%}
    #stage[data-place=circuit]:has(#racehud.done) #toast{display:none}
@@ -1309,6 +1384,14 @@ function raceDisplay(api,route,power,use,watch,reset){
  #racehud .drop{position:absolute;top:29%;left:50%;translate:-50% -50%;font-size:clamp(69px,min(16cqw,23cqh),190px);transform:rotate(-6deg);letter-spacing:-.046em}
  #racehud .drop.go{color:#64ffc8;text-shadow:0 .046em 0 #08a7a5,.034em .084em 0 #171928}
  #stage:has(#racehud:not([hidden])) #toast{max-width:43%;font:italic 800 clamp(12px,1.6cqw,19px)/1.22 Arial,sans-serif;background:#1b1d2df2;border-bottom:3px solid #ffd844}
+ @container(max-width:640px) and (max-height:685px) and (min-height:461px){
+   #racehud.done .podium{bottom:var(--low)}
+   #racehud .summary{top:auto;bottom:calc(var(--low) + 57px);left:var(--pad);display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;transform:none}
+   #racehud .summary b,#racehud .summary .watch{grid-column:1/-1}
+   #racehud .summary span{gap:4px;margin:0}
+   #racehud .summary .total{padding:0;border:0}
+   #racehud .summary .watch{margin:1px 0 0;min-height:37px}
+ }
  #stage:has(#racehud:not([hidden])) #interact{border:2px solid #1b1930;box-shadow:0 4px 0 #1b1930;background:#ffdc4d;transform:skewX(-8deg)}
  #stage:has(#racehud:not([hidden])) #interact span{font:italic 900 15px/1 Arial,sans-serif;text-transform:uppercase}
  @media(pointer:coarse),(max-width:650px){
@@ -1329,7 +1412,9 @@ function raceDisplay(api,route,power,use,watch,reset){
    #racehud .itemname{display:none}
    #racehud .effect{left:calc(100% + 9px);bottom:auto;top:10%}
    #racehud .gearbox[data-live=false]{display:none}
-   #racehud .summary{top:calc(var(--top) + 55px);font-size:11px}
+   #racehud .summary{top:calc(var(--top) + 49px);font-size:11px;padding:6px 9px}
+   #racehud .summary span{margin-top:3px}
+   #racehud .summary .watch{margin-top:6px;min-height:37px}
  }
  </style>
  <div class="podium"><div class="effect" hidden></div><output class="place"></output>

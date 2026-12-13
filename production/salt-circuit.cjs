@@ -68,7 +68,7 @@ async function drive(browser,touch){
    for(const [width,height] of [[844,390],[320,568],[390,844]]){
      await page.setViewportSize({width,height});await tick(2);
      await page.waitForTimeout(65);await photo(id+'-'+width);
-     const hidden=await page.evaluate(()=>[...document.querySelectorAll('#garage button,.summary button,.backgrid,#interact,[data-control=drive]')].filter(button=>{
+     const hidden=await page.evaluate(()=>[...document.querySelectorAll('#exit,#map,#garage button,.summary button,.backgrid,#interact,[data-control=drive]')].filter(button=>{
        const b=button.getBoundingClientRect();
        if(!b.width||!b.height||!button.checkVisibility())return false;
        return !button.contains(document.elementFromPoint(b.x+b.width*.5,b.y+b.height*.5))
@@ -134,9 +134,17 @@ async function drive(browser,touch){
    assert.equal(jumps,2);
    if(ride==='bike')await rotate('results');
    const result=await save(),rows=result.ghost.rows;
+   assert.equal(result.ghost.moves.length,513);
+   assert.ok(result.ghost.moves.some(v=>v?.[1]>0),'spin saved');
+   assert.ok(Math.abs(await page.evaluate(()=>{
+     const cells=[...document.querySelectorAll('.summary span strong')].map(o=>{
+       const [minutes,seconds]=o.textContent.split(':').map(Number);return 60*minutes+seconds
+     });
+     return cells[0]+cells[1]+cells[2]-cells[4]
+   }))<.021,'lap splits include the standing start');
    assert.equal(rows.length,513);assert(rows.every((r,i)=>i===0?r[0]===0:r[0]>rows[i-1][0]));
    assert.equal(result.stamps.filter(k=>k==='podium').length,1);assert(result.total>0);
-   console.log(touch?'touch':'desk',ride,result.driver,(await label('.summary')).trim(),rows.at(-1)[0],Array.from(power));
+   console.log(touch?'touch':'desk',ride,result.driver,await label('.place'),(await label('.summary')).trim(),rows.at(-1)[0],Array.from(power));
    return result
  }
  await enter();
@@ -158,13 +166,20 @@ async function drive(browser,touch){
  const paused=await clock();await tick(60);assert.equal(await clock(),paused);
  assert.equal(await label('#interact span'),'Resume');await press('#interact');await tick(180);
  assert.notEqual(await clock(),paused);
+ const apex=second.ghost.rows.find((r,i)=>second.ghost.moves[i]?.[1]>59&&second.ghost.moves[i]?.[1]<77);
+ assert.ok(apex);
+ const [min,sec]=String(await clock()).split(':').map(Number);
+ await tick(Math.round((apex[0]/1000-min*60-sec)*60));await photo('watch-jump');
  await tick(Math.ceil(second.ghost.rows.at(-1)[0]*.06));
  assert.equal(await label('#interact span'),'Play again');
  const endTime=await clock();await photo('watch-end');
  await press('#interact');await tick(18);assert.notEqual(await clock(),endTime);
  await press('.backgrid');await tick(5);assert.equal(await page.locator('#garage').isVisible(),true);
  assert.deepEqual(await save(),second,'watching leaves the race and driver saves untouched');
+ await press('#garage .echo');
  await moveTo('dunes');await photo('exit');await enter();
+ assert.equal(await page.locator('#garage .pro').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#garage .echo').getAttribute('aria-pressed'),'false');
  assert.deepEqual((await save()).ghost,second.ghost);
  assert.equal(await page.locator('#garage .ride button:last-child').getAttribute('aria-pressed'),'true');
  assert.match(await label('#garage .watch'),new RegExp(endTime));

@@ -100,7 +100,7 @@ test('the ghost records two exact crossings and plays the saved driver to the fi
  const laps=make(),r={s:-1,x:0,lift:0,i:6,bike:true};
  for(let i=1;i<=1025;i++){
    r.s+=2;r.x=i%17/10;
-   laps.cross(r,r.s-2,i*.05,.05,0)
+   laps.cross(r,r.s-2,i*.05,.05,0,i===257?[0,82,1,1]:i===258?[0,51,1,1]:null)
  }
  assert.deepEqual(laps.times,[25600,25600]);
  assert.equal(laps.runUp,25);
@@ -110,6 +110,8 @@ test('the ghost records two exact crossings and plays the saved driver to the fi
  assert.equal(replay.sample(33300).s,1024);
  assert.equal(replay.sample(12800).s,512);
  assert.equal(replay.sample(12800).speed,40);
+ assert.ok(Math.abs(replay.sample(12825).twist-.665)<.0001);
+ assert.equal(replay.sample(12850).twist,.51);
  assert.deepEqual(replay.sample(1234),laps.sample(1234));
  const s={s:0,x:0,lift:0};
  replay.cross(s,-1,0,.05,0);
@@ -120,7 +122,9 @@ test('the ghost records two exact crossings and plays the saved driver to the fi
  replay.reset();assert.equal(replay.times.length,0);
  assert.equal(replay.fastest,25600);
  const record=JSON.parse(store.get('km.salt.splits.v1'));
- delete record.lap;store.set('km.salt.splits.v1',JSON.stringify(record));
+ record.moves[111]=[0,340,0,0];store.set('km.salt.splits.v1',JSON.stringify(record));
+ assert.equal(make().sample(12850).twist,0);
+ delete record.moves;delete record.lap;store.set('km.salt.splits.v1',JSON.stringify(record));
  assert.equal(make().fastest,25600);assert.equal(make().finalLap,false);
  record.rows[300][0]=1;
  store.set('km.salt.splits.v1',JSON.stringify(record));assert.equal(make().fastest,undefined)

@@ -139,8 +139,14 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      float seam=texture2D(grain,p*vec2(.014,.061)).r;
      float edge=texture2D(grain,p*.031).g;
      float salt=cliff.y+10.9+seam*.72-.37;
-     float layers=sin(cliff.y*1.51+cliff.x*.074+seam*3.4);
-     outgoingLight*=.77+.33*seam+.091*edge-.102*smoothstep(.66,.92,layers);
+     vec2 fine=texture2D(grain,p*vec2(.064,.155)).rg;
+     float layers=cliff.y*1.17+cliff.x*.105+seam*2.6+fine.x*.44;
+     float ledge=sin(layers*2.74+edge*3.1);
+     float split=smoothstep(.71,.983,ledge)*smoothstep(.15,.82,fine.y);
+     float wash=smoothstep(.37,.65,seam+.075*sin(layers));
+     outgoingLight*=mix(vec3(.98,.64,.57),vec3(1.35,1.19,1.),wash);
+     outgoingLight*=.72+.37*seam+.19*edge+.18*fine.x-.25*split;
+     outgoingLight+=vec3(.083,.062,.047)*smoothstep(.77,.91,sin(layers+.15))*(.42+.72*fine.y);
      outgoingLight*=mix(vec3(.28,.51,.62),vec3(1.),smoothstep(1.,2.7,salt));
      outgoingLight+=vec3(.43,.55,.58)*(1.-smoothstep(.38,.95,salt));
      #include <opaque_fragment>
@@ -154,6 +160,24 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    leaf.setXYZ(j,-u*(.14+.93*sin(v*PI)**.7),v*(1.04-v*1.41)-.21*Math.abs(u),v)
  }
  palmLeaf.computeVertexNormals();
+ const leaves=new T.MeshLambertMaterial({side:T.DoubleSide});
+ leaves.onBeforeCompile=s=>{
+   s.uniforms.breeze=uniforms.time;
+   s.vertexShader='uniform float breeze;varying vec2 frond;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     frond=uv;
+     float phase=instanceMatrix[3].x*.26+instanceMatrix[0].x*2.;
+     transformed.y+=uv.y*uv.y*(.062*sin(breeze*1.83+phase)+.04*cos(breeze*3.12+phase*3.));
+   `);
+   s.fragmentShader='varying vec2 frond;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     float rib=abs(frond.x-.5),vein=sin(frond.y*93.+rib*6.8);
+     float barb=smoothstep(.19,.45,rib);
+     if(vein>1.-.36*barb)discard;
+     outgoingLight*=.74+frond.y*.52+vein*.089;
+     outgoingLight+=vec3(.13,.18,.024)*(1.-smoothstep(0.,.03,rib));
+     #include <opaque_fragment>
+   `)
+ };
  const bark=new T.CylinderGeometry(.146,.274,1,8);
  function palm(x,y,z,h){
    part(bark,0x8e5f43,x,y+h*.5,z,1,h,1,[0,0,.059]);
@@ -163,7 +187,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    }
    for(let j=0;j<9;j++){
      const a=j*PI*2/9,r=1.36+random()*.56;
-     part(palmLeaf,[0x237958,0x57882e,0x7c9d39][j%3],x-h*.03,y+h,z,.85,r*2.36,r*2.04,[.235*sin(4*a),a,.19*cos(2*a),'YXZ'])
+     part(palmLeaf,[0x237958,0x57882e,0x7c9d39][j%3],x-h*.03,y+h,z,.85,r*2.36,r*2.04,[.235*sin(4*a),a,.19*cos(2*a),'YXZ'],leaves)
    }
  }
  function villa(x,z,y,w,h,d,i,front=false){
@@ -267,13 +291,33 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    const q=road(62+j*13.5,-10);
    palm(q.v.x,q.v.y-3,q.v.z,8+random()*3)
  }
+ // Basalt shelves with crumbling edges, topped with salt grass. Keep
+ // the widest part behind the rail, even at the apex of the right bend.
+ const bluff=new T.CylinderGeometry(1,1,2,19,18),bp=bluff.attributes.position;
+ for(let i=0;i<bp.count;i++){
+   const x=bp.getX(i),y=bp.getY(i),z=bp.getZ(i);
+   const r=1-.052*sin(y*24+z)-.051*cos(13*x+z*11)-.12*y-.09*y*y;
+   bp.setXYZ(i,x*r,y+.041*sin(x*5+z*3)+.014*sin(y*9+z*11),z*r)
+ }
+ bluff.computeVertexNormals();
+ const shrub=new T.IcosahedronGeometry(1,1),flower=new T.IcosahedronGeometry(1);
  for(let j=0;j<18;j++){
-   const s=length*(.47+j*.0126),p=road(s,17);
-   shoal(p.v.x,p.v.z,12,11);
-   part(rock,0xbb815e,p.v.x,water-5,p.v.z,10+random()*3,16+random()*5,10,null,sandstone);
-   const q=road(s,13);
-   part(rock,0x799545,q.v.x,2,q.v.z,5,3.5,4);
-   palm(p.v.x,.3,p.v.z,8+random()*7)
+   const s=length*(.47+j*.0126),p=road(s,18.9);
+   const x=p.v.x,z=p.v.z,r=9.35+random()*1.16,h=16+random()*5,top=water-5+h;
+   shoal(x,z,12,11);
+   part(bluff,0xc18c63,x,water-5,z,r,h,10.57,[0,j*.479,0],sandstone);
+   part(shrub,0x71973e,x,top-.61,z,7.73,1.43,8.3);
+   for(let k=-4;k<=4;k++){
+     const a=k*.247,sx=x-p.right.x*6.79*cos(a)+p.f.x*7.5*sin(a);
+     const sz=z-p.right.z*6.79*cos(a)+p.f.z*7.5*sin(a);
+     const sy=top-.21+.63*cos(k*5+j*13),b=1.2+.36*sin(k*9+j*4);
+     part(shrub,[0x327442,0x45752b,0x80a93c][(k+4)%3],sx,sy,sz,1.54,b,1.63);
+     if(k%2)for(let f=0;f<6;f++){
+       const u=cos(2.74*f)*1.14,v=sin(2.74*f)*1.14;
+       part(flower,[0xff6036,0xffdc74,0xff8787][(j+f)%3],sx+u,sy+.68*b,sz+v,.21,.23,.236)
+     }
+   }
+   palm(x,top-.25,z,8+random()*7)
  }
  for(let j=0;j<28;j++){
    const s=length*(.437+j*.0068),p=road(s,-51+14*sin(3.74*j));
@@ -322,7 +366,8 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  scene.add(new T.Mesh(sails,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
  // The crowd ripples in the direction of travel. Arms pivot at the shoulder,
  // each pair following the passing field with a slightly different delay.
- const stand=new T.Group(),supporters=batch(stand),arm=new T.BoxGeometry().translate(0,.48,0);
+ const stand=new T.Group(),supporters=batch(stand),arm=new T.SphereGeometry(.5,7,5).translate(0,.48,0);
+ const fan=new T.SphereGeometry(1,9,6);
  const crowdTime={value:0},cheer={value:0},rowZ={value:0};
  scene.add(stand);
  for(let row=0;row<5;row++){
@@ -333,11 +378,16 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      const z=21-j*1.43+random()*.29;
      if(random()<.16)continue;
      const shirt=[0x118ba5,red,0xf1ab26,cream,0x774686][(j+row)%5];
-     supporters.part(rock,shirt,x,y+.61,z,.428,.59,.425);
-     supporters.part(rock,[0x784232,0xeaa66e,0xbe7d55,0x9c5b3b][(j+row)%4],x,y+1.26,z,.328,.348,.322);
-     if(j%3)supporters.part(cylinder,j%3===1?red:cream,x+.073,y+1.507,z,.389,.206,.389);
+     supporters.part(fan,shirt,x,y+.61,z,.428,.59,.425);
+     supporters.part(fan,[0x784232,0xeaa66e,0xbe7d55,0x9c5b3b][(j+row)%4],x,y+1.26,z,.328,.348,.322);
+     if(j%3){
+       const cap=j%3===1?red:cream;
+       supporters.part(fan,cap,x+.015,y+1.494,z,.347,.201,.35);
+       supporters.part(fan,cap,x+.319,y+1.445,z,.239,.046,.301)
+     }else supporters.part(fan,0x493135,x-.11,y+1.43,z,.291,.24,.355);
+     supporters.part(fan,0x602121,x+.302,y+1.169,z,.037,.064,.08);
      for(const side of [-1,1]){
-       supporters.box(black,x+.29,y+1.29,z+.116*side,.044,.079,.041);
+       supporters.part(fan,black,x+.304,y+1.289,z+.112*side,.031,.048,.033);
        supporters.part(arm,shirt,x+.063,y+.844,z+side*.303,.169,.643,.16,[side*.48,0,-.21]);
        supporters.box(0x29324a,x+.319,y+.23,z+.17*side,.442,.48,.283)
      }
@@ -354,7 +404,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      float bounce=sin(crowdTime*6.+floor(seat.z*.69)*2.+floor(seat.x)*4.);
      transformed.y+=pulse*(.17+.15*bounce)/length(instanceMatrix[1].xyz);
      #ifdef ARM
-       float angle=1.86-.81*pulse+.59*bounce;
+       float angle=1.63-.94*pulse+.47*bounce;
        float h=transformed.y;
        transformed.x+=h*sin(angle)*3.8;
        transformed.y=h*cos(angle);

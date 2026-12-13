@@ -19,8 +19,11 @@ async function pedals(p,c,touch){
 module.exports=async function ride({zone,p,c,hit,touch,nap}){
  const hold=await pedals(p,c,touch);
  const tap=async k=>{await hold(k);await nap(70);await hold(k,false)};
- if(zone==='bike')await hit('#garage .ride button:last-child');
- else if(zone==='finish')await hit('#garage button[aria-label="Next driver"]');
+ if(zone==='bike'||(zone==='finish'&&touch))await hit('#garage .ride button:last-child');
+ if(zone==='finish'){
+   await hit('#garage button[aria-label="Next driver"]');await nap(720);
+   await hit('#garage button[aria-label="Previous driver"]')
+ }
  await nap(570);
  await hold('w');await nap(1310);await tap('Space');
  await nap(2390);
@@ -33,13 +36,24 @@ module.exports=async function ride({zone,p,c,hit,touch,nap}){
  await nap(2950);
  if(zone==='finish'){
    const start=Date.now();
-   while(!await p.locator('#racehud.done').isVisible()){
+   let spun=false;
+   for(;;){
+     const state=await p.evaluate(()=>({
+       done:document.querySelector('#racehud').classList.contains('done'),
+       item:document.querySelector('#interact span').textContent,
+       air:document.querySelector('#racehud .effect').textContent.startsWith('Tap ')
+     }));
+     if(state.done||state.item==='Race again')break;
      if(Date.now()-start>115000)throw Error('Race did not finish');
-     if(await p.locator('#interact').isVisible()&&!await p.locator('#racehud.done').isVisible())await tap('e');
-     await nap(370)
+     if(state.air&&!spun)await tap('Space');
+     else if(state.item&&await p.locator('#interact').isVisible())await tap('e');
+     spun=state.air;
+     await nap(76)
    }
-   await hold('w',false);await nap(3890);
-   await hit('#interact');await nap(1650);await hit('#exit');await nap(2160)
+   await hold('w',false);await nap(3780);
+   await hit('.summary .watch');await nap(3160);
+   await hit('#interact');await nap(1270);await hit('#interact');await nap(2010);
+   await hit('.backgrid');await nap(1650);await hit('#exit');await nap(2160)
  }else{
    await nap(3080);await hold('Space');await nap(890);await hold('Space',false);await nap(3690);await hold('w',false);
    await nap(720)

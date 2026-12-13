@@ -213,3 +213,20 @@ export function cooler(T,parent){
  }
  const item=sample.clone();parent.add(item);return item
 }
+
+// The handle is 515 mm above the base in the baked model. Follow the wrist,
+// not the hips, and pivot the loaded box at the grip as the shoulders turn.
+export function carryCooler(T,hero){
+ const box=cooler(T,hero.root),{arm,elbow}=hero.limbs.find(l=>l.s===1);
+ const pivot=new T.Vector3(),hand=new T.Vector3();
+ function hold(bend=0){
+   const swing=arm.rotation.x*.157;
+   arm.rotation.set(-.098+swing+1.03*bend,-.04,.421-.13*bend);
+   elbow.rotation.set(.247+.046*bend,0,-.052);
+   elbow.localToWorld(hand.set(-.006,-.354,-.01));
+   hero.root.worldToLocal(hand);
+   box.rotation.set(-swing*.54-.103*bend,0,-.034);
+   box.position.copy(hand).sub(pivot.set(0,.515,0).applyQuaternion(box.quaternion))
+ }
+ return {box,hold}
+}

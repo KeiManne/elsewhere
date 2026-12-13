@@ -17,17 +17,22 @@ export function fittings(T,room,api){
    shader.fragmentShader='varying vec3 surface,side;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 p=surface;
-     float window=smoothstep(-.7,4.3,p.z-p.y*1.4);
+     float window=smoothstep(-1.5,2.88,p.z-p.y*1.4);
+     // Project the west mullions onto the tiled aisle. Deep shadows cool
+     // towards the freezers while red counter light bounces off the kickboard.
      float grille=abs(fract((p.x-.51*p.z+.34)*.415)-.5);
-     float sun=window*smoothstep(.012,.054,grille);
-     float light=.62+.14*side.y+.1*side.z-.09*side.x;
+     float sun=window*smoothstep(.026,.06,grille);
+     sun*=1.-.82*smoothstep(.38,.54,abs(p.x-.51*p.z+1.5))*(1.-smoothstep(1.72,1.8,abs(p.x-.51*p.z+1.5)));
+     float light=.51+.13*side.y+.08*side.z-.079*side.x;
      float aisle=abs(abs(p.x)-1.826);
      float baseShadow=1.-smoothstep(.68,1.4,max(aisle,abs(p.z)-.94));
      float wallShadow=smoothstep(4.,5.4,abs(p.x))+.65*(1.-smoothstep(-4.4,-2.86,p.z));
      float contact=1.-.39*max(baseShadow,wallShadow)*(1.-smoothstep(.02,.58,p.y));
      float tube=1.-smoothstep(.4,1.89,abs(abs(p.x)-3.17));
      light+=tube*.18+.12*smoothstep(1.,3.4,p.y);
-     vec3 warmth=vec3(1.,.97,.89)+sun*vec3(.83,.38,.11);
+     float skirt=1.-smoothstep(.0,.43,max(aisle-.733,abs(p.z-.055)-1.614));
+     contact*=1.-.56*skirt*(1.-smoothstep(.08,.46,p.y));
+     vec3 warmth=vec3(.94,.95,1.04)+sun*vec3(1.66,.82,.22);
      diffuseColor.rgb*=contact*light*warmth;
    `)
  };
@@ -107,18 +112,14 @@ export function fittings(T,room,api){
  box(0,3.34,-4.204,2.543,.758,1.22,plum);
  box(0,3,-6.391,3.57,.156,1.47,slate);
  lit.box(0,2.896,-6.31,2.61,.062,.137,0xb1feff);
- // Mix two sorts of checkout gear and a display of paperbacks.
- box(-3.321,1.721,3.091,.066,.713,.067,plum);
- box(-3.315,2.03,3.107,.712,.336,.13,slate);
- sign(-3.312,2.027,3.176,.658,.275,'$8.00','#122d35','#91ffee');
+ // Paperbacks face the street. The till faces the customer in the aisle.
  for(let j=0;j<8;j++)box(-3.51+.57*sin(j*2),.88,3.735,j%3?.23:.211,.29,.083,j%3?0xffc864:0x3faeb0,.08*sin(j),0);
- box(-4.24,2.96,2.87,1.94,.416,.11,red);
- sign(-4.24,2.96,2.941,1.91,.424,'CHECKOUT','#842827','#ffeab1');
- for(const s of [-1,1])rod(-4.24+s*.78,3.674,2.87,-4.24+s*.78,3.063,2.87,.02,slate);
+ box(-4.31,2.96,2.87,.116,.466,1.98,red);
+ for(const s of [-1,1])rod(-4.31,3.674,2.87+s*.78,-4.31,3.063,2.87+s*.78,.02,slate);
  shell.finish();lit.finish();
  let open=0,near=false;
  function slide(dt,force){
-   if(!near&&force)api.beep(686,.07);
+   if(!near&&force)api.foley('shopBell',.72);
    near=force;
    open=api.reduced?+near:max(0,min(1,open+(force?3.55:-2.61)*dt));
    const ease=open*open*(3-2*open);
@@ -131,7 +132,7 @@ export function fittings(T,room,api){
 // direction in which the shelf opens and leave the caps and cardboard exposed.
 export function labels(T,parent){
  const sheet=document.createElement('canvas');sheet.width=768;sheet.height=192;
- const ctx=sheet.getContext('2d'),p=[],uv=[];
+ const ctx=sheet.getContext('2d'),p=[],uv=[],tone=[],index=[];
  const words=['PIP','Tide','Jam','SUN','No. 8','Mint'];
  const stock=['#c3282e','#00878e','#953363','#dc691a','#173d65','#39734e'];
  const text=['#ffecaf','#ffffe9','#ffcc94','#fff1d2','#cfedf5','#fff0cb'];
@@ -147,18 +148,51 @@ export function labels(T,parent){
    ctx.font='bold 15px monospace';ctx.fillText(i===3?'ORANGE':'PORT NAMI',0,65);
    ctx.restore()
  }
+ // A sliver of white above the ink supplies the rim and cap reflections.
+ ctx.fillStyle='white';ctx.fillRect(0,0,12,12);
  function label(i,x,y,z,w,h,a=0){
    const r=Math.cos(a)*w*.5,d=-sin(a)*w*.5;
    for(const [s,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
      p.push(x+s*r,y+t*h*.5,z+s*d);
-     uv.push((i+.5+s*.48)/6,.5+t*.484)
+     uv.push((i+.5+s*.455)/6,.5+t*.426);
+     const k=(.62+t*.14+s*.038)*(z<0?.86:1);
+     tone.push(k,k*.94,k*.89);index.push(p.length/3-1)
+   }
+ }
+ // One indexed mesh for all of the printed stock. The foil highlight bends
+ // around the rolled shoulders. Only front rows need a full profile.
+ const can=[[.84,0,.24],[1,.06,.9],[1,.11,.3],[1,.11],[1,.9],[1,.9,.8],[.86,.95,.39],[.91,1,1.54],[0,1,.7]];
+ const bottle=[[.9,0,.14],[1,.055,.35],[1,.12,.23],[1,.12],[1,.66],[1,.66,.26],[.92,.718,.34],[.46,.846,.45],[.4,.926,.19],[.49,.93,.91],[.49,1,.75],[0,1,1]];
+ function drink(i,x,y,z,a,tall){
+   const path=tall?bottle:can,r=tall?.077:.083,h=tall?.367:.297,base=p.length/3;
+   // Hide the seam at the rear.
+   for(let j=-6;j<=6;j++){
+     const b=j*PI/6,dx=sin(a+b)*r,dz=Math.cos(a+b)*r;
+     const gleam=.28+.59*max(0,Math.cos(b))+.89*Math.cos(b+.52)**30;
+     for(let k=0;k<path.length;k++){
+       const [radius,t,rim]=path[k];
+       p.push(x+dx*radius,y+t*h,z+dz*radius);
+       if(rim){
+         uv.push(.007,.976);
+         tone.push(rim*gleam*.77,rim*gleam*.854,rim*gleam)
+       }else{
+         uv.push((i+.5+max(-.47,min(.47,j*.164)))/6,k===3?.04:.957);
+         const light=gleam*(k===3?.69:1.04);
+         tone.push(light*.94,light,light*(z< -3?1.19:.94))
+       }
+       if(j<6&&k<path.length-1){
+         const v=base+(j+6)*path.length+k,next=v+path.length;
+         index.push(v,next,v+1,v+1,next,next+1)
+       }
+     }
    }
  }
  function finish(){
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   geo.setAttribute('color',new T.Float32BufferAttribute(tone,3));geo.setIndex(index);
    const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-   parent.add(new T.Mesh(geo,new T.MeshBasicMaterial({map,toneMapped:false})))
+   parent.add(new T.Mesh(geo,new T.MeshBasicMaterial({map,vertexColors:true,toneMapped:false})))
  }
- return {label,finish}
+ return {label,drink,finish}
 }

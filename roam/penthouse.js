@@ -1,5 +1,6 @@
 import cityPlate from '../assets/photos/mid/p12.jpg';
 import {cooler} from './garage.js';
+import {garageReceipt} from './garageReceipt.js';
 import {human} from './cityPeople.js';
 import {salon,wheelPeriod,winsRed} from './volgaSalon.js';
 import {scenery} from './boardwalk.js';
@@ -18,8 +19,8 @@ function tower(T,scene){
  const block=group(T,scene,5.53,0,liftDoor.z);
  block.rotation.y=-PI/2;
  const {box,rod,dot,sign,finish}=scenery(T,block);
- box(0,19,-5.52,8.46,38,8.79,0x40303a);
- for(let i=-4;i<=4;i++)box(i,20,-1.08,.12,34.7,.87,0x715154);
+ box(0,20.75,-5.52,8.46,34.5,8.79,0x40303a);
+ for(let i=-4;i<=4;i++)box(i,20.25,-1.08,.12,34.2,.87,0x715154);
  for(let k=0;k<14;k++){
    const y=5.25+2.28*k;
    box(0,y-.86,-.96,8.45,.15,.23,0x211b29);
@@ -40,13 +41,44 @@ function tower(T,scene){
  }
  rod(0,39,-5.5,0,45,-5.5,.135,ink);dot(0,45,-5.5,.22,0xff492b);
  // A brass lift in a row of shuttered businesses. The old marquee projects over the kerb.
- box(0,2.19,-.47,8.65,4.4,.94,0x3d272d);
+ // Leave the centre of the podium hollow. The lift has enough depth to
+ // close behind a passenger, even when the camera stays out by the car.
+ box(0,3.64,-.47,8.65,1.49,.94,0x3d272d);
+ box(0,1.42,-2.52,8.65,3.01,.18,0x271821);
+ box(0,.027,-1.19,2.68,.055,2.838,0x56202a);
+ box(0,2.853,-1.18,2.67,.054,2.54,0x592c2c);
+ box(0,2.805,-1.15,1.9,.038,1.88,ivory);
+ for(let i=-3;i<=3;i++)box(.28*i,2.781,-1.15,.015,.022,1.92,brass);
+ for(let i=-1;i<=1;i++)box(0,2.78,-1.15+.68*i,1.94,.022,.018,brass);
+ for(const x of [-1.12,1.12])box(x,.06,-1.16,.029,.009,2.342,brass);
+ for(const z of [-2.25,-.063])box(0,.06,z,2.264,.009,.029,brass);
+ for(let i=-7;i<=7;i++){
+   box(i*.163,1.48,-2.405,.149,2.901,.093,i%2?0x84422c:0x713523);
+   box(i*.163,1.17,-2.347,.017,2.45,.016,brass)
+ }
+ for(const y of [.2,1.036,2.671])box(0,y,-2.329,2.61,.058,.058,brass);
+ for(const z of [.05,.125,.2])box(0,.058,z,2.49,.023,.037,brass);
+ const panels=[];
  for(const side of [-1,1]){
    for(let j=0;j<17;j++)box(2.87*side,.098+j*.164,.026,2.18,.155,.087,j%3?0x503e40:0x493535);
    box(side*1.6,1.45,.01,.23,2.9,.23,ink);
-   box(side*.61,1.45,.038,1.19,2.9,.087,0x714040);
+   box(side*2.81,1.45,-1.24,3.03,2.96,2.48,0x3d272d);
+   for(let j=0;j<8;j++){
+     box(side*1.288,1.46,-.22-j*.29,.052,2.86,.277,0x7c422b);
+     box(side*1.251,1.03,-.22-j*.29,.067,.071,.295,brass)
+   }
+   const panel=group(T,block);panels.push(panel);
+   const face=scenery(T,panel);
+   face.box(side*.608,1.447,-.07,1.206,2.894,.087,0x482734);
+   for(let i=0;i<10;i++){
+     face.box(side*(.119+i*.109),1.45,-.023,.081,2.89,.017,i%2?0x643736:0x713B37)
+   }
+   for(const x of [.036,.091,1.15])face.box(side*x,1.45,-.001,.024,2.89,.041,brass);
    for(let k=0;k<3;k++)box(side*(1.26+.072*k),1.45,.142,.035,2.86,.075,brass);
-   for(let i=0;i<3;i++)rod(side*.09,1.5-i*.32,.097,side*1.15,2.32-i*.32,.097,.04,brass);
+   for(let i=0;i<3;i++)face.rod(side*.09,1.5-i*.32,-.01,side*1.15,2.32-i*.32,-.01,.04,brass);
+   face.finish();
+   box(side*1.555,1.244,.153,.134,.369,.063,brass);
+   dot(side*1.555,1.294,.2,.046,ivory);
    dot(1.54*side,2.19,.175,.134,ivory)
  }
  box(0,3,-.06,4.54,.19,2.05,ink);
@@ -58,7 +90,11 @@ function tower(T,scene){
    dot(x,h,.026,h,0x262030);box(x,h*2,.026,.075,.143,.077,0x3f3841)
  }
  for(let i=0;i<3;i++)box(-2.87+i*.24,1.44+.2*sin(4*i),.096,.39,.64,.019,[0x926a58,0x9c4538,0xcda678][i],.12-i*.095);
- finish()
+ finish();
+ return k=>{
+   const width=1.203*smooth(k);
+   panels[0].position.x=-width;panels[1].position.x=width
+ }
 }
 
 function panel(T,parent,x,y,z,w,h,canvas){
@@ -194,8 +230,7 @@ function suite(T,scene,reduced){
  runner(T,room);
  for(const s of [-1,1])for(let i=-36;i<=36;i++)box(i*.074,.012,.58+s*4.13,.03,.012,.084,0xb98a65);
  // A garage invoice is tucked under the near catch on the cash case.
- box(-3.118,.884,2.777,.231,.008,.42,ivory,0,0,.715);
- for(let i=0;i<5;i++)box(-3.113,.964-i*.027,2.696+i*.031,.171,.004,.012,i===0?wine:ink,0,0,.715);
+ const receipt=garageReceipt(T,room);
  // Inlaid desk with a green banker's lamp and a brass model of the twin moons.
  box(0,.53,-2.76,4.62,1.02,1.22,walnut);
  for(let i=-20;i<=20;i++)box(i*.11,.51,-2.13,.037,.9,.077,0x371925);
@@ -232,7 +267,7 @@ function suite(T,scene,reduced){
  const play=salon(T,room,reduced,shadeAt);
  const glow=new T.PointLight(0xffb976,0,4.5);glow.position.set(4.28,2.74,.8);room.add(glow);
  const stamp=shadeAt(.85,-2.59,.83,.61);stamp.position.y=1.166;
- return {room,boris,parcel,play,glow,stamp,shadow:shadeAt(0,0,1.32,1.02)}
+ return {room,boris,parcel,play,glow,stamp,receipt,shadow:shadeAt(0,0,1.32,1.02)}
 }
 
 // The doors sit between the player and the camera until the lift arrives.
@@ -269,12 +304,12 @@ function lift(T,room){
  }
 }
 
-export function penthouse(T,scene,camera,api,hero){
- tower(T,scene);
+export function penthouse(T,scene,camera,api,hero,parcel){
+ const portal=tower(T,scene);
  let den,doors,exterior,sky,reflect,fog,lens,step=1,returning=false,angle=0,place=0,pan=0,pitch=0;
  const player=new T.Vector3(),bg=new T.Color(0x211628);
  const origin=new T.Vector3();
- let clock=0,called=-1,applause=0,focus=0;
+ let clock=0,called=-1,applause=0,focus=0,reading=false;
  const atDesk=()=>abs(player.x)<=1.61&&player.z<-.64;
  const atTable=()=>player.x< -1.61&&player.z<1.57;
  const atCash=()=>player.x<-1.61&&player.z>=1.57&&player.z<4.56;
@@ -291,7 +326,7 @@ export function penthouse(T,scene,camera,api,hero){
  }
  const atLift=()=>abs(player.x)<1.6&&player.z>3.83;
  function home(){
-   player.set(0,.046,3.39);called=-1;applause=focus=0;angle=pan=pitch=0;step=1;returning=false;
+   reading=false;player.set(0,.046,3.39);called=-1;applause=focus=0;angle=pan=pitch=0;step=1;returning=false;
    api.vehicle('','WASD move  ·  Drag to look  ·  E interact')
  }
  function enter(){
@@ -302,7 +337,7 @@ export function penthouse(T,scene,camera,api,hero){
    sky=scene.background;reflect=scene.onBeforeRender;fog=scene.fog;lens=camera.fov;
    scene.onBeforeRender=()=>{};scene.background=bg;scene.fog=null;den.room.visible=true;
    home();place=api.has('boss')?1:0;step=api.reduced?1:0;
-   hero.root.visible=true;api.prompt('');api.note('');api.foley('metal',.46);
+   hero.root.visible=true;api.prompt('');api.note('');api.foley('liftRide',.86);
    update(0,0,{x:0,z:0})
  }
  function leave(){
@@ -315,7 +350,7 @@ export function penthouse(T,scene,camera,api,hero){
    if(step<1||returning)return;
    if(atLift()){
      if(api.reduced)return 'leave';
-     returning=true;api.prompt('');api.foley('switch');return
+     returning=true;api.prompt('');api.foley('liftSlide',.76);return
    }
    if(atTable()){
      if(called!==-1)return;
@@ -328,13 +363,14 @@ export function penthouse(T,scene,camera,api,hero){
      return
    }
    if(atCash()){
-     api.foley('receipt');
-     api.note('Lucky’s Garage. Remove dent, $180. Put dent back, $180.',4.6);return
+     reading=!reading;api.foley('paper');api.note('');
+     if(reading)api.storage.setItem('km.volga.receipt','1');
+     return
    }
    if(!atDesk()&&player.z>3.82){api.note('The lift is at the end of the red carpet.',2.25);return}
    if(!atDesk()){api.note('Boris is by the window. Walk back to the lift to leave.',2.35);return}
    if(!api.has('boss')){
-     hero.root.localToWorld(origin.set(.39,.31,.038));
+     parcel.box.getWorldPosition(origin);
      api.discover('boss','Boris gave you a mini cooler.');api.speak('Boris Orlov','You can keep this one. I’ve got another six at home.');
    }else api.speak('Boris Orlov','Do me a favour. If anyone asks, I came up through the ranks. My mum still thinks I run the lift.')
  }
@@ -342,11 +378,13 @@ export function penthouse(T,scene,camera,api,hero){
    const prev=step;
    step=clamp(step+dt*(returning?-1.24:.65));
    if(returning&&step===0)return 'leave';
-   if(prev<.62&&step>=.62)api.foley('bell',.55);
+   if(!returning&&prev<.62&&step>=.62){api.foley('bell',.55);api.foley('liftSlide',.82)}
+   if(returning&&prev>.67&&step<=.67)api.foley('liftRide',.52);
    doors(step,!returning);
    const ready=step===1&&!returning;
    const run=ready?(input.boost?6.11:4.09)/max(1,hypot(input.x,input.z)):0;
    const dx=run*input.x,dz=-run*input.z;
+   if(reading&&(dx||dz||input.lookX||input.lookY)){reading=false;api.foley('paper')}
    const x=player.x,z=player.z;
    if(clear(x+dx*dt,z))player.x+=dx*dt;
    if(clear(player.x,z+dz*dt))player.z+=dz*dt;
@@ -423,9 +461,10 @@ export function penthouse(T,scene,camera,api,hero){
    const centre=(tx+(side*4.437-tx)*close)*k,eye=1.84-(.567-.149*near)*k;
    camera.lookAt(centre+((left?-4.68:4.73)-centre)*focus,eye+(1.09-eye)*focus,(player.z-1.61)*(1-focus)+.22*focus);
    camera.rotateY(pan);camera.rotateX(pitch);
+   den.receipt(camera,reading,api.reduced||!ready||!dt,dt);
    api.prompt(!ready?'':atDesk()?api.has('boss')?'Talk to Boris':'Give Boris the cooler':atLift()?'Take the lift down':
-     atTable()?called===-1?'Call red':'Ball in play':atCash()?'Read the garage receipt':atStage()&&!applause?(api.has('boss')?'Applaud':'Call for an encore'):'');
+     atTable()?called===-1?'Call red':'Ball in play':atCash()?reading?'Fold the receipt':'Read the garage receipt':atStage()&&!applause?(api.has('boss')?'Applaud':'Call for an encore'):'');
    if(ready&&atLift()&&player.z>4.42&&input.z<0)return use()
  }
- return {get inside(){return !!den?.room.visible},enter,leave,update,use,home}
+ return {get inside(){return !!den?.room.visible},portal,speaker:name=>name==='Croupier'?{x:-5.997,z:.451}:den.boris.root.position,enter,leave,update,use,home}
 }

@@ -21,7 +21,8 @@ import {create} from '../sun/port.js';
 import {coast} from './coast.js';
 import {cityHero} from './cityHero.js';
 import {motorPool,gearbox} from './cars.js';
-import {garage,bay,cooler} from './garage.js';
+import {garage,bay,carryCooler} from './garage.js';
+import {printReceipt} from './garageReceipt.js';
 import {penthouse,liftDoor} from './penthouse.js';
 const {PI,sin,cos,min,max,hypot,abs,atan2,exp}=Math;
 // Fast travel needs the whole street immediately. A skiff approaching
@@ -85,9 +86,9 @@ export function* buildCity(T,scene,camera,api,saved){
  let runCam=0,reverseCam=0,lookDelay=0,shoulderView=0;
  let shoulderStep=0,heelStep=0,lastPass=-1;
  yield;
- const mart=market(T,scene,camera,api,hero);
- const den=penthouse(T,scene,camera,api,hero),parcel=cooler(T,hero.root);
- parcel.position.set(.39,.31,.038);parcel.scale.setScalar(.91);
+ const parcel=carryCooler(T,hero);
+ const mart=market(T,scene,camera,api,hero,parcel);
+ const den=penthouse(T,scene,camera,api,hero,parcel);
  const carrying=()=>api.has('parcel')&&!api.has('boss');
  const working=()=>api.has('altima')&&!api.has('parcel');
  const ready=()=>!api.has('altima')&&close===altima&&!car;
@@ -127,7 +128,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const jazz=V(4.83,0,9.19),pier=V(-3.4,0,-59);
  const pin=document.createElement('button');pin.className='pin';pin.innerHTML='<span>'+api.icons.vinyl+' Chiefs</span>';api.markers.append(pin);
  let car=null,close=null,near=null,heading=saved?.yaw??(camera.aspect<.73?-.112:0),look=0,pitch=-.078,yaw=heading,v=0,velocity=0,alt=0,turn=0;
- let fare=saved?.fare||false,drop=false,board=false,club=null,lastLabel='-',game=null;
+ let fare=saved?.fare||false,drop=false,board=false,approach=null,lastLabel='-',game=null;
  if(saved?.cars){
    pool.cars.forEach(({root},i)=>{const [x,z,a]=saved.cars[i];root.position.set(x,0,z);root.rotation.y=a});
    car=pool.cars[saved.seat]||null
@@ -166,7 +167,7 @@ export function* buildCity(T,scene,camera,api,saved){
  if(!road.safe(p.x,p.z,car,heading))rescue(false);
  if(api.camp.jazzReturn){
    delete api.camp.jazzReturn;
-   car=null;street(jazz,{x:4.04,yaw:PI/2});clubWalk(true)
+   car=null;street(jazz,{x:4.04,yaw:PI/2});walkDoor(jazz,true)
  }
  if(api.camp.gymReturn){
    delete api.camp.gymReturn;
@@ -193,7 +194,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(car){car.root.position.copy(p);car.root.rotation.y=a}
  }
  function rescue(announce=true){
-   if(gesture||stopping||feet.fall)return;
+   if(gesture||stopping||approach||feet.fall)return;
    if(den.inside){den.home();return}
    if(mart.inside){mart.home();return}
    if(ride){endRide();return}
@@ -212,7 +213,10 @@ export function* buildCity(T,scene,camera,api,saved){
    park(null)
  }
  function disembark(done){
-   if(done==='leave'){den.leave();street(liftDoor)}
+   if(done==='leave'){
+     den.leave();street(liftDoor,{x:4.636,yaw:-PI/2});
+     if(!api.reduced)walkDoor(liftDoor,true)
+   }
  }
  function retry(){shopping('retry')}
  function shopping(done){
@@ -249,16 +253,18 @@ export function* buildCity(T,scene,camera,api,saved){
    'The navy coupé is parked outside Integr8 MMA. Phil usually walks.'
  ];
  function items(){
-   if(den.inside)return [{id:'down',name:'The Volga',icon:'city',description:'Take the lift down to Ocean Drive.',action:'Take lift'}];
+   const slip=api.storage.getItem('km.volga.receipt')?[{id:'invoice',name:'Garage receipt',icon:'ticket',description:'Eli’s bill for the dent in the Altima. Boris owes him $360.',action:'Read receipt'}]:[];
+   if(den.inside)return [{id:'down',name:'The Volga',icon:'city',description:'Take the lift down to Ocean Drive.',action:'Take lift'},...slip];
    if(mart.inside){
      const items=[{id:'leave',name:'Afterglow Mart',icon:'shop',description:mart.playing?'Stop the clock and head back outside.':'Step outside onto the waterfront.',action:'Leave shop'}];
      if(!mart.playing)items.push({id:'soda',name:'The Soda Job',icon:'wheel',description:'Grab three gold cans and reach the Pacific Wheel in 35 seconds.',action:'Play'});
-     return items
+     return items.concat(slip)
    }
    if(ride)return [{id:'step',name:'Pacific Wheel',icon:'wheel',description:'Return to the queue at Pier 8.',action:'Step off'}];
    return [
      ...(api.has('boss')?[{id:'mini',name:'Mini cooler',icon:'stash',description:'Boris packed a smaller cooler inside the one you delivered. You get to keep this one.'}]:
        carrying()?[{id:'parcel',name:'Daydream',icon:'stash',description:'Take the pink cooler to Boris Orlov. The lift at the Volga goes straight to his penthouse.',action:'Mark lift'}]:[]),
+     ...slip,
      ...(!api.has('altima')?[{id:'garage',name:'Lucky’s Garage',icon:'key',description:'Look for the battered Nissan Altima in the garage at South Beach.',action:'Mark garage'}]:[]),
      ...pool.cars.map((a,i)=>({id:'car'+i,name:a.name,model:a.root,icon:i===0?'key':'car',action:a===car?'Repark':'Call car',active:a===car,
        locked:a===altima&&!api.has('altima'),
@@ -274,7 +280,12 @@ export function* buildCity(T,scene,camera,api,saved){
    ]
  }
  function equip(id){
-   if(gesture||stopping||feet.fall)return;
+   if(gesture||stopping||approach||feet.fall)return;
+   if(id==='invoice'&&api.storage.getItem('km.volga.receipt')){
+     api.read({title:'Lucky’s Garage',kicker:'Port Nami  /  Job 0818',
+       body:'<img style="display:block;margin:auto;width:min(100%,34vh)" alt="Remove dent $180. Put dent back $180. Boris owes Eli $360." src="'+printReceipt().toDataURL()+'">'});
+     return
+   }
    if(den.inside){if(id==='down')disembark('leave');return}
    if(mart.inside){if(id==='leave')mart.exit();if(id==='soda')mart.start();return}
    if(id==='arcade'||id==='orbit'||id==='job'){api.route({arcade:'Sunjack',orbit:'Low Orbit',job:'Afterglow Mart'}[id]);return}
@@ -291,6 +302,16 @@ export function* buildCity(T,scene,camera,api,saved){
    const index=pool.cars.findIndex((c,i)=>id==='car'+i);
    if(index>=0&&(pool.cars[index]!==altima||api.has('altima'))){park(pool.cars[index]);api.beep(220,.12);api.note(car.name+' is ready.',1.8)}
  }
+ // Keep dialogue in the room where it started. Map position deliberately
+ // stays on Ocean Drive so the next visit resumes at the parked car.
+ function listener(name){
+   const {x,z}=hero.root.position;
+   if(!mart.inside&&!den.inside)return {x:p.x,z:p.z,deck:'street'};
+   const clerk=mart.inside,source=clerk?mart.clerk:den.speaker(name);
+   const right=camera.matrixWorld.elements,dx=source.x-x,dz=source.z-z;
+   const pan=.72*(right[0]*dx+right[2]*dz)/max(1,hypot(dx,dz));
+   return {x,z,deck:clerk?'mart':'volga',pan}
+ }
  function chart(){
    const points=pool.cars.filter(c=>c!==car&&(c!==altima||api.has('altima'))).map(c=>({x:c.root.position.x,z:c.root.position.z,name:c.name,icon:'car'}));
    if(!api.has('altima'))points.push({...bay,name:'Lucky’s Garage',icon:'key'});
@@ -305,7 +326,7 @@ export function* buildCity(T,scene,camera,api,saved){
    return {x:p.x,z:p.z,yaw:heading+look,indoors,hide:indoors||!!ride,speed:car?Math.round(abs(velocity)*3.6):null,points}
  }
  function freeHands(){
-   return !car&&!chase&&!getaway&&!carrying()&&!gesture&&!stopping&&!feet.fall&&!club&&!mart.inside&&!den.inside&&!ride
+   return !car&&!chase&&!getaway&&!carrying()&&!gesture&&!stopping&&!feet.fall&&!approach&&!mart.inside&&!den.inside&&!ride
  }
  const legend=()=>{
    const armed=kit.armed&&freeHands();
@@ -351,9 +372,10 @@ export function* buildCity(T,scene,camera,api,saved){
  function enterShop(kind='use'){mart.enter({p,yaw,heading,kind})}
  // Keep p on the last safe stretch of pavement for a return from upstairs.
  // The actor walks through the real doorway and rises with each tread.
- function clubWalk(out=false,gym=false){
-   const z=gym?gymDoor.z:jazz.z,pace=3.38;
-   const start=V(6.77,0,z),kerb=V(4.986,0,z);
+ function walkDoor(door,out=false){
+   const gym=door===gymDoor,lift=door===liftDoor,martDoor=door===shopDoor;
+   const z=door.z,pace=lift||martDoor?3.96:3.38;
+   const start=V(lift?6.688:6.77,0,z),kerb=V(4.986,0,z);
    const clear=(a,b)=>{
      const n=Math.ceil(a.distanceTo(b)*6);
      for(let i=1;i<=n;i++)if(!road.safe(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
@@ -365,18 +387,30 @@ export function* buildCity(T,scene,camera,api,saved){
      if(via)path.splice(1,0,via);
      else if(!out){api.note('The entrance is blocked. Try the other side of the car.',2.6);return}
    }
+   if(martDoor)path.pop();
    if(out)path.reverse();
    const cameraStart=camera.position.clone(),rotation=camera.quaternion.clone();
    const body=hero.root,pos=body.position;
-   const approach=path.reduce((sum,q,i)=>i?sum+q.distanceTo(path[i-1]):0,0);
+   const distance=path.reduce((sum,q,i)=>i?sum+q.distanceTo(path[i-1]):0,0);
    api.clear();api.note('');api.prompt('');api.vehicle('','');
    lastLabel='-';board=false;look=alt=v=0;
    body.visible=true;pos.copy(path.shift());
    if(out)body.rotation.y=PI/2;
-   let elapsed=0;
-   club=(dt,t)=>{
+   let elapsed=0,opening=out?1:0,closing=false;
+   if(lift)den.portal(opening);
+   approach=(dt,t)=>{
      elapsed+=dt;
+     if(lift){
+       if(!closing&&!out&&hypot(pos.x-5.53,pos.z-z)<2.41){
+         if(!opening&&dt)api.foley('liftSlide',.67,.11);
+         opening=min(1,opening+dt*2.64)
+       }
+       if(closing)opening=max(0,opening-dt*3.37);
+       den.portal(opening)
+     }
+     if(martDoor)mart.street(dt,t,pos);
      let stride=dt*pace;
+     if(lift&&!out&&opening<.83&&path.length===1)stride=0;
      while(path.length){
        const q=path[0],d=hypot(pos.x-q.x,pos.z-q.z);
        if(d>.001){
@@ -386,21 +420,35 @@ export function* buildCity(T,scene,camera,api,saved){
        if(stride<d){pos.x+=(q.x-pos.x)*stride/d;pos.z+=(q.z-pos.z)*stride/d;break}
        pos.copy(path.shift());stride-=d
      }
-     pos.y=gym?0:max(0,(pos.x-5.799)*.582);
-     hero.update(dt,t,min(4.1,pace));
+     pos.y=lift?.055*min(1,max(0,(pos.x-5.235)/.27)):gym||martDoor?0:max(0,(pos.x-5.799)*.582);
+     hero.update(dt,t,path.length&&stride?min(4.1,pace):0);
      if(body.userData.footfall)api.foley(pos.x>5.88?'wood':'stone',.73);
-     if(out){
+     if(lift){
+       // One shoulder-height take from the passenger door to the lobby.
+       // Stay outside the cabin so the panels close cleanly across the lens.
+       const f=out||api.reduced?1:min(1,elapsed/.46),a=f*f*(3-2*f);
+       const offset=min(.77,camera.aspect*.84);
+       camera.position.set(min(2.91,pos.x-3.52),2.095,pos.z+offset);
+       camera.lookAt(pos.x+.39,1.26,pos.z+(z-pos.z)*.204);
+       camera.position.lerp(cameraStart,1-a);camera.quaternion.slerp(rotation,1-a)
+     }else if(out){
        const range=min(3.89,7.987-pos.x);
        camera.position.set(pos.x+range,1.716+pos.y*.66,pos.z-.411);
        camera.rotation.set(-.151,PI/2,0,'YXZ')
      }else{
-       const f=min(1,elapsed*pace/min(approach*.65,1.99)),a=f*f*(3-2*f);
+       const f=min(1,elapsed*pace/min(distance*.65,1.99)),a=f*f*(3-2*f);
        camera.position.set(pos.x-3.083,2.01+pos.y*.53,pos.z+.404).lerp(cameraStart,1-a);
        camera.rotation.set(-.154,-PI/2,0,'YXZ');camera.quaternion.slerp(rotation,1-a)
      }
      camera.fov=baseLens();camera.updateProjectionMatrix();camera.updateMatrixWorld();
      if(!path.length){
-       if(out){club=null;boom=3.89;api.clear()}
+       if(lift&&opening>0){
+         if(!closing)api.foley('liftSlide',.6);
+         closing=true;return
+       }
+       if(out){approach=null;boom=3.89;api.clear()}
+       else if(lift){approach=null;den.enter()}
+       else if(martDoor){approach=null;p.copy(kerb);yaw=heading=-PI/2;enterShop()}
        else api.go(gym?'gym':'jazz')
      }
    }
@@ -408,20 +456,23 @@ export function* buildCity(T,scene,camera,api,saved){
  function greet(){
    if(feet.fall||alt>0)return;
    if(atGym()){
-     if(car)drive(()=>clubWalk(false,true),gymDoor);else clubWalk(false,true);
+     if(car)drive(()=>walkDoor(gymDoor),gymDoor);else walkDoor(gymDoor);
      return
    }
    if(ready()||returning()){drive();return}
-   if(atLift()&&!getaway){if(car)drive(()=>den.enter(),liftDoor);else den.enter();return}
+   if(atLift()&&!getaway){if(car)drive(()=>walkDoor(liftDoor),liftDoor);else walkDoor(liftDoor);return}
    if(atShop()&&!getaway&&!(car&&carrying())){
-     if(car)drive(()=>enterShop(),shopDoor);else enterShop();return
+     if(car)drive(()=>walkDoor(shopDoor),shopDoor);
+     else if(abs(p.z-shopDoor.z)>1.13||p.x<4.23)walkDoor(shopDoor);
+     else enterShop();
+     return
    }
    if(atRide()&&!getaway){boardRide();return}
    if(drop){
      fare=false;drop=false;meetAtPier();api.foley('ferry');api.discover('pier','Zia’s written on the back of your ticket. “Look for the orange lanterns. Chiefs is upstairs.”');
      return
    }
-   if(board){if(car)drive(()=>clubWalk(),jazz);else clubWalk();return}
+   if(board){if(car)drive(()=>walkDoor(jazz),jazz);else walkDoor(jazz);return}
    if(game){api.play(game);return}
    if(toys.near){if(kit.armed)kit.stow();toys.use();return}
    if(near){
@@ -441,7 +492,7 @@ export function* buildCity(T,scene,camera,api,saved){
  pin.onclick=()=>{if(board)greet();else api.note('The stairs are behind the red doors by the orange lanterns.')};
  function action(name){
    if(chase?.finishing){chase.action(name);return}
-   if(gesture||stopping||feet.fall)return;
+   if(gesture||stopping||approach||feet.fall)return;
    if(den.inside){if(name==='use')disembark(den.use());return}
    if(mart.inside){if(name==='use')shopping(mart.use());return}
    if(ride){if(name==='use')endRide();return}
@@ -465,12 +516,18 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  const ray=V(),dest=V(4.91,4.07,jazz.z);
  function update(dt,t,input){
+   advance(dt,t,input);
+   if(!mart.inside){
+     parcel.box.visible=hero===streetHero&&carrying()&&!car&&!gesture;
+     if(parcel.box.visible)parcel.hold()
+   }
+ }
+ function advance(dt,t,input){
    sight.y=0;
    const {x,z,boost,lookX,lookY}=input;
    shore.motionTime.value=api.reduced?0:t;
    shore.track(mart.inside?mart.position:p);
    if(!freeHands()){toys.suspend();if(kit.armed)kit.suspend()}
-   parcel.visible=carrying()&&!car&&!gesture;
    if(chase?.finishing){
      dash.suspend();
      town.update(dt,t,p);
@@ -492,11 +549,11 @@ export function* buildCity(T,scene,camera,api,saved){
      }
      return
    }
-   if(club){
+   if(approach){
      dash.suspend();pin.hidden=arrow.hidden=true;
      pierfront.update(dt,api.reduced,0);town.update(dt,t,hero.root.position);
      pool.update(dt,road,p,null,residents,null,t);
-     club(dt,t);return
+     approach(dt,t);return
    }
    if(den.inside){
      dash.suspend();pin.hidden=arrow.hidden=true;
@@ -578,13 +635,16 @@ export function* buildCity(T,scene,camera,api,saved){
        view.update(dt,velocity,bodyRoll)
      }
      if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-gymDoor.z)<1.016){
-       clubWalk(false,true);return
+       walkDoor(gymDoor);return
      }
      if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-shopDoor.z)<1.2){
        enterShop('walk');return
      }
+     if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-liftDoor.z)<.87&&api.has('parcel')){
+       walkDoor(liftDoor);return
+     }
      if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-jazz.z)<.96){
-       clubWalk();return
+       walkDoor(jazz);return
      }
      if(!chase&&!stopping&&!crossing&&abs(p.x)<4.62&&p.z>=62.48&&p.z-oldZ>.1*dt&&api.cross){
        crossing=true;api.cross('dunes',{ride:!!car,speed:car?abs(velocity):0});return
@@ -602,7 +662,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(gesture&&gesture.tick(dt,t)){
      finishDoor();
-     if(mart.inside||den.inside||ride||club)return
+     if(mart.inside||den.inside||ride||approach)return
    }
    mart.street(dt,t,p);
    close=null;let nearest=4.6;
@@ -709,8 +769,8 @@ export function* buildCity(T,scene,camera,api,saved){
    pin.hidden=board||!arrow.hidden||!api.has('jazz')||ray.z>=1||abs(ray.x)>.81||abs(ray.y)>.69;
    pin.style.left='clamp(85px,'+(1+ray.x)*50+'%,calc(100% - 85px))';pin.style.top=(1-ray.y)*50+'%'
  }
- return {render:light.draw,warm:light.approach,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,items,equip,recover:rescue,
+ return {render:light.draw,warm:light.approach,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,
    cancelDoor(){if(!chase)gesture?.cancel()},
    get weapons(){return freeHands()?kit:null},get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||club)},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){light.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||approach)},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){light.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

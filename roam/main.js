@@ -55,7 +55,7 @@ function start(){
  const inputs=controls($,send,status),weaponButton=$('#weapons');
  const mobile=()=>getComputedStyle($('#touch')).display!=='none';
  const focus=()=>world.focus({preventScroll:true});
- const voices=dialogue($,sound,profiles.storage,()=>level?.chart?.(),focus,found);
+ const voices=dialogue($,sound,profiles.storage,name=>level?.listener?.(name)??level?.chart?.(),focus,found);
  const remember=name=>{
    if(found.has(name))return;
    found.add(name);profiles.save(found);

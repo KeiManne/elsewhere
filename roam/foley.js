@@ -162,6 +162,38 @@ export function effects(master,grain){
      voice(.064,.152,3160,809,.157,.98,.29);
      voice(.148,.105,1450,481,.166,.67,.19);return
    }
+   if(kind==='liftSlide'){
+     for(const edge of [-.28,.28]){
+       voice(0,.36,350,740,.096*strength,2.3,edge,.108);
+       voice(.12,.239,2150,550,.124*strength,3.1,edge,.05)
+     }
+     voice(.302,.166,196,68,.123*strength,0,sidePan);
+     voice(.313,.134,3060,216,.29*strength,.89,sidePan);return
+   }
+   if(kind==='liftRide'){
+     // The cable takes the load before the motor climbs through the cabin.
+     voice(0,.242,124,54,.094*strength);
+     voice(.033,1.07,63,123,.046*strength,0,0,.26);
+     voice(.054,.967,197,407,.111*strength,2.5,-.21,.24);
+     voice(.536,.485,601,109,.137*strength,1.71,.23,.193);
+     voice(.917,.11,226,88,.065*strength);return
+   }
+   if(kind==='shopBell'){
+     voice(0,.45,930,322,.11*strength,.85,-.21);
+     for(const [delay,hz] of [[.025,1244],[.165,932]]){
+       voice(delay,.74,hz,hz*.999,.046*strength,0,.14);
+       voice(delay,.3,hz*2.03,hz*2.02,.008*strength,0,.16)
+     }
+     return
+   }
+   if(kind==='cooler'){
+     // Plastic bail takes the weight, then two cubes hit the lid.
+     voice(0,.16,288,104,.11*strength,0,sidePan);
+     voice(.008,.11,2800,590,.31*strength,.92,sidePan);
+     voice(.104,.24,1240,1192,.027*strength,0,sidePan);
+     voice(.113,.183,2900,1250,.17*strength,2.3,sidePan);
+     voice(.186,.15,1974,1852,.019*strength,0,sidePan);return
+   }
    if(kind==='receipt'){
      for(let i=0;i<8;i++)voice(.029*i,.064,2100,990,.08,.97,-.38);
      voice(.24,.18,1450,4070,.12,.88,-.31);return

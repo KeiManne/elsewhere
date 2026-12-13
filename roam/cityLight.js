@@ -143,7 +143,7 @@ export function sceneLight(T,scene,reflection,area){
  const world=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  scene.userData.mainView=world;
  const shade=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
- const key=reflection||area==='house'?scene.children.find(x=>x.isDirectionalLight&&x.castShadow):null;
+ const key=reflection||area==='house'||area==='valley'?scene.children.find(x=>x.isDirectionalLight&&x.castShadow):null;
  const toSun=new T.Vector3(-.21,.205,-1).normalize();
  const finish=new T.Vector3();
  const uniforms={finish:{value:finish},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
@@ -236,7 +236,7 @@ export function sceneLight(T,scene,reflection,area){
      renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
-   if(area==='house')toSun.copy(key.position).normalize();
+   if(area==='house'||area==='valley')toSun.copy(key.position).normalize();
    const {width:w,height:h}=renderer.domElement;
    if(world.width!==w||world.height!==h){
      const first=samples===undefined;

@@ -48,9 +48,8 @@ export function controls($,send,status){
     if(e.button===2){if(status().id==='valley'){held.add('secondary');repeat=.32}send('secondary');return}
     view.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0};
     if(e.pointerType==='mouse'&&status().auto)drag.auto=0;
-    if(status().id==='valley'&&e.pointerType==='mouse'){
-      held.add('primary');send('primary')
-    }
+    // An unlocked drag turns the view. Only a deliberate hold breaks a block.
+    if(status().id==='valley'&&e.pointerType==='mouse')drag.mine=0;
   };
   // Mouse events keep the first click (to capture the pointer) separate from mining.
   view.addEventListener('mousedown',e=>{
@@ -66,7 +65,7 @@ export function controls($,send,status){
     if(!drag||drag.id!==e.pointerId||document.pointerLockElement===view)return;
     const u=e.clientX-drag.x,v=e.clientY-drag.y,f=e.pointerType==='touch'?1.75:1;
     dx+=u*f;dy+=v*f;drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.abs(u)+Math.abs(v);
-    if(drag.d>=5)held.delete('primary')
+    if(drag.d>=5&&drag.mine!=null)held.delete('primary')
   };
   view.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return;
@@ -75,10 +74,17 @@ export function controls($,send,status){
     const {id,cover}=status();
     if(cover)return send('start');
     if((id==='valley'||id==='liner')&&e.pointerType==='mouse'&&view.requestPointerLock){
-      try{view.requestPointerLock()?.catch(()=>send('primary'))}catch{send('primary')}
+      if(id==='valley')send('inspect');
+      const fallback=()=>{if(id!=='valley')send('primary')};
+      try{view.requestPointerLock()?.catch(fallback)}catch{fallback()}
     }else if(id!=='valley')send('primary')
   };
-  view.onlostpointercapture=()=>{drag=null;held.delete('primary')};
+  view.onlostpointercapture=e=>{
+    if(drag?.id!==e.pointerId)return;
+    if(drag.mine!=null)held.delete('primary');
+    drag=null
+  };
+  view.onpointercancel=e=>{if(e.pointerType==='mouse')held.delete('secondary')};
   stick.onpointerdown=e=>{if(joy!==null)return;joy=e.pointerId;stick.setPointerCapture(joy);stick.onpointermove(e)};
   stick.onpointermove=e=>{
     if(joy!==e.pointerId)return;
@@ -141,6 +147,9 @@ export function controls($,send,status){
       data.firing=held.has('swing')||held.has('KeyX')||!!drag?.repeated
     }
     if(status().id==='valley'){
+      if(drag?.mine!=null&&drag.d<5&&!drag.repeated&&(drag.mine+=dt)>.095){
+        drag.repeated=true;held.add('primary');send('primary')
+      }
       data.crouch=data.crouch||data.boost;
       data.boost=!!(sprint||key('ControlLeft')||key('ControlRight'));
       data.mine=held.has('primary')||held.has('KeyX');

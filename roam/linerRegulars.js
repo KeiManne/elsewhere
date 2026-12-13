@@ -5,7 +5,7 @@ const sat=x=>min(1,max(0,x));
 
 // Two delayed pilots and the attendant behind the tap. Local +Z looks
 // towards the table. The forearm carries the hand and cup as a single joint.
-export function regulars(T,club,api,use){
+export function regulars(T,club,api,use,focus){
  const {mount,part,round,peg,disc}=droidKit(T);
  const orb=new T.SphereGeometry(.5,18,13),cone=new T.CylinderGeometry(.34,.5,1,16);
  const oval=(...a)=>part(orb,...a);
@@ -102,9 +102,10 @@ export function regulars(T,club,api,use){
  const kit=patron('Kit',-14.22,52.48,2.37,0x884627,0x76907c,true);
  const ollo=patron('Ollo',-7.01,52.54,-2.41,0x32454f,0xbf7947,true);
  const roz=patron('Roz',-12.87,37.04,.14,0x363232,0x839c94,false);
- use(-14.66,50.53,'Talk to Kit',()=>api.speak('Kit','I told him my flight was delayed. He took the engines off to have a look.'),0,2.37);
- use(-6.63,50.45,'Talk to Ollo',()=>api.speak('Ollo',api.has('liner-pin')?'I’ve watched him give out sixes for twelve years.':'Watch the horn player when he holds up your score.'),0,2.14);
- use(-12.87,38.39,'Talk to Roz',()=>api.speak('Roz',api.has('liner-tab')?'You’re all square. Same again?':api.has('liner-pip')?'Quick, ring the bell on the next table before he nods off again.':'That blue droid ordered a round, then fell asleep when I brought the bill.'),0,2.67);
+ function greet(name,line){focus(name);api.speak(name,line)}
+ use(-14.66,50.53,'Talk to Kit',()=>greet('Kit','I told him my flight was delayed. He took the engines off to have a look.'),0,2.37);
+ use(-6.63,50.45,'Talk to Ollo',()=>greet('Ollo',api.has('liner-pin')?'I’ve watched him give out sixes for twelve years.':'Watch the horn player when he holds up your score.'),0,2.14);
+ use(-12.87,38.39,'Talk to Roz',()=>greet('Roz',api.has('liner-tab')?'You’re all square. Same again?':api.has('liner-pip')?'Quick, ring the bell on the next table before he nods off again.':'That blue droid ordered a round, then fell asleep when I brought the bill.'),0,2.67);
  return (dt,t,x,z,cheer,fill)=>{
    kit(dt,t,x,z,cheer,fill);ollo(dt,t,x,z,cheer,fill);roz(dt,t,x,z,cheer,fill)
  }

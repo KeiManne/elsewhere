@@ -458,7 +458,36 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
  }
  club.position.y=-drop;
  const room=vault(T,club,fleck,block),{doorway,walls}=room;
- const patrons=regulars(T,club,api,use);
+ // Frame the person across the table, or the object being handled. The
+ // chase camera keeps tracking underneath this shot. A look or step ends it.
+ const eye=new T.PerspectiveCamera();
+ let glance=0,blend=0,rival=-1,turnTo=null;
+ function focus(name){
+   const narrow=camera.aspect<.86;
+   rival=-1;turnTo=null;
+   switch(name){
+     case 'Red twin':case 'Blue twin':
+       rival=name==='Red twin'?0:1;glance=rival?4.66:3.1;return;
+     case 'Drummer':case 'Pianist':case 'Horn player':{
+       const z=sources[name][1],dz=name==='Pianist'?.86:name==='Drummer'?-1.33:1.31;
+       eye.position.set(-14.34,9.49,z+dz);eye.lookAt(-17.7,8.415,z);glance=4.76;break
+     }
+     case 'Kit':
+       eye.position.set(-11.55,8.88,50.95);eye.lookAt(-14.18,8.023,52.42);glance=4.73;break;
+     case 'Ollo':
+       eye.position.set(-9.72,8.75,50.74);eye.lookAt(-7.09,8.012,52.51);glance=3.95;break;
+     case 'Roz':
+       eye.position.set(-14.88,8.95,39.9);eye.lookAt(-12.87,8.25,37.13);glance=3.42;break;
+     case 'Pip':
+       eye.position.set(-10.61,8.45,49.06);eye.lookAt(-13,7.47,50.925);glance=1.05;break;
+     case 'Receipt':
+       eye.position.set(-8.46,8.68,49.79);eye.lookAt(-8.442,7.133,50.804);glance=2.31;break;
+     case 'Tap':
+       eye.position.set(-11.27,8.676,39.72);eye.lookAt(-10.081,8.287,38.132);glance=2.21;break
+   }
+   if(narrow)eye.translateZ(.54)
+ }
+ const patrons=regulars(T,club,api,use,focus);
  const sources={Roz:[-12.87,37.04],Ollo:[-7.01,52.54],Kit:[-14.22,52.48],
    'Red twin':[-9.09,43.72],'Blue twin':[-10.25,47.62],Pianist:[-17.89,45.59],Drummer:[-17.89,41.5],'Horn player':[-17.89,49.68]};
  group(doorway);
@@ -471,6 +500,7 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
    bounce.rotation.y=PI/2;return bounce
  });
  // A dark walnut upright with worn ivory keys.
+ const keys=cluster();
  box(-16.998,8.008,45.552,.911,1.414,5.37,0x523322);
  for(const s of [-1,1]){
    const z=45.55+s*2.54;
@@ -484,11 +514,11 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
  for(const y of [7.54,8.51])box(-16.626,y,45.552,.094,.056,5.21,brass);
  for(let k=0;k<18;k++){
    const z=43.01+k*.298;
-
    box(-16.75,8.84,z,.74,.16,.28,cream,0,0,-.36);
    if(![2,6].includes(k%7))box(-16.61,8.88,z+.121,.48,.076,.113,ink,0,0,-.36);
    box(-16.452,7.89,z,.041,.531,.034,k%5?0x624432:brass)
  }
+ flush();group(club);keys.scale.z=.684;keys.position.z=45.55*(1-keys.scale.z);
  // A drip tray, working soda tap and stacks of cups within reach of the counter.
  const tapX=-10.08;
  box(tapX,8.062,38.13,1.19,.112,.91,ink);
@@ -500,8 +530,12 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
  for(const s of [-1,1]){
    for(let k=0;k<4;k++){
      const x=tapX+s*(1.17+k*.5);
-     part(cyl,x,8.22,38.21,.154,.355,.154,k%2?ocean:cream);
-     part(cyl,x,8.397,38.21,.124,.013,.124,ink)
+     const z=38.18+.11*sin(x*3.8);
+     const h=.244+.091*((s+k+2)%3);
+     part(cyl,x,8.01+h/2,z,.137,h,.137,k%2?ocean:cream);
+     part(cyl,x,8.01+h,z,.142,.018,.142,brass);
+     part(cyl,x,8.022+h,z,.127,.011,.127,ink);
+     part(cyl,x,8.071,z,.14,.026,.14,brass)
    }
  }
  part(cyl,tapX,8.23,38.31,.173,.174,.173,ocean);
@@ -526,17 +560,34 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
    spot(x,6.532,z,4.93,3.88,0,.84);
    block(x,z,2.14,2.14)
  }
- box(-8.22,7.681,50.72,.658,.024,.977,cream,.3);
- for(let i=0;i<5;i++)box(-8.22+.044*i-.09,7.699,50.42+i*.142,.417,.015,.034,ink,.3);
+ // The receipt is readable on the table. Its ink changes once, on payment.
+ const paper=document.createElement('canvas');paper.width=256;paper.height=384;
+ const receipt=new T.CanvasTexture(paper);receipt.colorSpace=T.SRGBColorSpace;receipt.anisotropy=4;
+ const slip=new T.Mesh(new T.PlaneGeometry(.668,1.002),new T.MeshBasicMaterial({map:receipt,toneMapped:false}));
+ slip.position.set(-8.22,7.69,50.72);slip.rotation.set(-PI/2,PI+.3,0,'YXZ');club.add(slip);
+ function printBill(paid){
+   const c=paper.getContext('2d');
+   c.fillStyle='#eaddbc';c.fillRect(0,0,256,384);c.fillStyle='#38291c';
+   c.textAlign='center';c.font='bold 30px Georgia';c.fillText('The Odd Nuts',128,53);
+   c.font='bold 15px monospace';c.fillText('TABLE 04   /   PIP',128,88);
+   c.fillRect(25,105,206,2);c.fillRect(25,223,206,2);
+   c.font='bold 19px monospace';c.textAlign='left';
+   c.fillText('3   Soda water',26,148);c.fillText('1   Bowl of nuts',26,184);
+   c.font='italic 18px Georgia';c.fillText('Please ring the bell.',30,343);
+   if(paid){
+     c.save();c.translate(122,275);c.rotate(-.129);c.fillStyle=c.strokeStyle='#9d2b19';
+     c.lineWidth=6;c.strokeRect(-76,-35,152,70);c.textAlign='center';c.font='bold 49px monospace';c.fillText('PAID',0,16);c.restore()
+   }
+   receipt.needsUpdate=true
+ }
  part(cyl,-8.87,7.704,51.22,.291,.101,.291,brass);
  part(lens,-8.87,7.792,51.22,.252,.184,.252,brass);
  part(cyl,-8.87,7.99,51.22,.075,.12,.075,ink);
  const seal=cluster();
- part(cyl,-8.18,7.719,50.77,.197,.011,.197,0x9c3222);
- part(cyl,-8.18,7.73,50.77,.13,.011,.13,cream);
- part(cyl,-8.18,7.74,50.77,.106,.011,.106,0x9c3222);
+ part(new T.TorusGeometry(.089,.031,7,24),0,0,0,1,1,.498,0xadb9bf,0,PI/2);
  flush();group(club);
- seal.visible=api.has('liner-tab');
+ seal.visible=api.has('liner-tab');seal.position.set(-8.613,7.703,50.64);
+ let tip=-1;printBill(seal.visible);
  const kit=workshop(T);
  const trio=musicians(T,club,kit);
  // The house band doubles as the judging panel. The last player has a
@@ -583,7 +634,7 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
  const bladeAction=use(-13,45.7,'Take the amber saber',takeAmber,0,3.56);
  const friend=use(-13,51,'Wake the little droid',()=>{
    if(met)return;
-   met=arriving=true;bill.label='Settle Pip’s bill';waking=api.reduced?0:1;api.beep(627,.14);
+   focus('Pip');met=arriving=true;bill.label='Settle Pip’s bill';waking=api.reduced?0:1;api.beep(627,.14);
    api.speak?.('Pip','You’re picking up the bill, right?');
    api.discover('liner-pip','Open Inventory and choose Pip. He can hover and pull in nuts.')
  },0,3.48);
@@ -594,19 +645,20 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
      return
    }
    if(met){
-     bill.label='Read the receipt';seal.visible=true;
+     focus('Receipt');bill.label='Read the receipt';seal.visible=true;tip=0;
      api.discover('liner-tab','Pip paid the bill.');api.speak('Roz','He tipped me a washer. I’ve been looking for one that size.');
      return
    }
    api.read?.({kicker:'The Odd Nuts  /  Table 4',title:'One small repair',body:'“Someone left a little blue droid at the next table. Could you wake him up? He’s the only one who knows how to pay the bill.”'})
  },0,2.88);
  use(-10,37.8,'Check the tap',()=>{
-   if(fill===0||fill===1){fill=.001;api.foley('switch');api.foley('pour',.8)}
+   if(fill===0||fill===1){focus('Tap');fill=.001;api.foley('switch');api.foley('pour',.8)}
    api.note('Sparkling water. There’s a handwritten label on the tap. “Please stop asking for oil.”')
  },0,3.2);
  return {
    source:name=>name==='Pip'?[pip.position.x,pip.position.z]:sources[name],
    verdict(message){notice=message;encore=0;song.verdict()},
+   focus,get framing(){return blend>0},get look(){return glance?turnTo:null},
    get inside(){return inside},silence(){song.update(false)},get playing(){return playing},get met(){return met},model:pip,socket,partner,
    item:()=>({id:'pip',name:'Pip',icon:'robot',description:met?'Pip hovers after a jump and pulls in loose nuts.':'Wake the robot on a cantina table.',action:playing?'Play as knight':'Play as Pip',locked:!met,active:playing}),
    hidden:(a,taken)=>a===bladeAction&&taken||a===friend&&met,
@@ -616,14 +668,37 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
      playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
-   update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins){
+   update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins,free){
      const here=x< -4.5&&z>35.75&&z<54.38;
+     if(!here||first||!free||hypot(vx,vz)>.27||alt>.05)glance=0;
+     if(!here||first)blend=0;
+     glance=max(0,glance-dt);
+     if(glance||blend){
+       if(rival>=0&&glance){
+         // Both brothers step aside for passing players. Track the shoulder
+         // they actually planted rather than the empty spot at their mark.
+         const b=twins[rival],narrow=camera.aspect<.86;
+         turnTo=atan2(x-b.x,z-b.z);
+         const a=turnTo+b.side*1.03,d=narrow?3.64:2.87;
+         eye.position.set(min(-5.5,b.x+d*sin(a)),7.642,b.z+d*cos(a));
+         eye.lookAt(b.x+.39*sin(turnTo),7.22,b.z+.39*cos(turnTo))
+       }
+       blend=api.motion.amount===0?Number(glance>0):glance?min(1,blend+dt*2.94):max(0,blend-dt*4.2);
+       const k=blend*blend*(3-2*blend);
+       camera.position.lerp(eye.position,k);camera.quaternion.slerp(eye.quaternion,k)
+     }
      club.visible=z>17&&z<64&&x<24;
      if(club.visible)room.update(x,base+1+alt,z,twins);
      if(club.visible)patrons(dt,t,x,z,encore>=0&&encore<2.6,fill);
      if(fill>0&&fill<1){
        fill=min(1,fill+dt*.91);
        if(fill===1&&here)api.foley('glass',.74)
+     }
+     if(tip>=0){
+       tip=api.reduced?1:min(1,tip+dt*1.46);
+       const u=sin(PI*tip);
+       seal.position.y=7.703+.39*u;seal.rotation.x=PI*2*tip;
+       if(tip===1){tip=-1;printBill(true);api.foley('metal',.32)}
      }
      pour.visible=fill>0&&fill<1;pour.scale.y=.91-.32*fill;
      drink.visible=fill>0;drink.scale.y=.08+.92*fill;

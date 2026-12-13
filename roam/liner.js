@@ -816,6 +816,9 @@ export function liner(T,scene,camera,api){
    vx=dx*16;vz=dz*16;vy=4;alt=.01;api.beep(91,.19)
  });
  // Bay 02 stays open to the rest of the hangar until a visitor volunteers.
+ // Backing up to the nursery used to trap the camera against the shutter.
+ // Swing beside the courier, then follow through the opening under its lintel.
+ const aftEye=new T.PerspectiveCamera();
  let beforeWatch;
  const watch=weatherWatch(T,scene,camera,api,tex,use,(a,b)=>{
    x=a;z=b;deck=0;first=false;yaw=watch.active?0:PI/2;pitch=-.105;
@@ -827,11 +830,11 @@ export function liner(T,scene,camera,api){
      beforeWatch=equipped;equipped=true
    }else if(beforeWatch!==undefined){equipped=beforeWatch;beforeWatch=undefined}
  });
- use(-16.7,41.45,'Ask the drummer about Gale',()=>watch.brief(),0,2.83);
- use(-16.41,45.62,'Talk to the pianist',()=>api.speak('Pianist',watch.cleared?'“We’re doing requests again. Quietly.”':'“Ask the drummer at the end of the stage about the storm.”'),0,2.68);
- use(-16.7,49.67,'Talk to the horn player',()=>{api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86);
- use(-9.09,43.72,'Talk to the red twin',()=>api.speak('Red twin','Three swings in a row gets the crowd going.'),0,1.97);
- use(-10.25,47.62,'Talk to the blue twin',()=>api.speak('Blue twin','My brother reckons he’s the pretty one. We came out of the same mould.'),0,1.97);
+ use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83);
+ use(-16.41,45.62,'Talk to the pianist',()=>{bar.focus('Pianist');api.speak('Pianist',watch.cleared?'“We’re doing requests again. Quietly.”':'“Ask the drummer at the end of the stage about the storm.”')},0,2.68);
+ use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86);
+ use(-9.09,43.72,'Talk to the red twin',()=>{bar.focus('Red twin');api.speak('Red twin','Three swings in a row gets the crowd going.')},0,1.97);
+ use(-10.25,47.62,'Talk to the blue twin',()=>{bar.focus('Blue twin');api.speak('Blue twin','My brother reckons he’s the pretty one. We came out of the same mould.')},0,1.97);
  let look=null;
  const contact=(combo,slam)=>watch.active?watch.attack(x,z,combo,slam):spar.hit(x,z,combo,slam,deck);
  function strike(){
@@ -981,7 +984,14 @@ export function liner(T,scene,camera,api){
      camera.rotation.set(pitch,yaw,0,'YXZ')
    }else{
      const ringsideView=x< -4.5&&z>35.75&&z<54.38;
-     chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:ringsideView?max(4.3,hypot(vx,vz)):hypot(vx,vz))
+     chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:ringsideView?max(4.3,hypot(vx,vz)):hypot(vx,vz));
+     if(!deck&&z>50&&z<65&&abs(x)<4.4&&cos(yaw)>.15){
+       const u=clamp((z-50)/5,0,1)*clamp((65-z)/4,0,1)*clamp((4.4-abs(x))/2.4,0,1)*clamp((cos(yaw)-.15)/.46,0,1);
+       const k=u*u*(3-2*u),side=clamp((59-z)/3,0,1);
+       aftEye.position.set(1.33+side*2.62,9.45,z-3.98);
+       aftEye.lookAt(0,8.1,z+1.28);
+       camera.position.lerp(aftEye.position,k);camera.quaternion.slerp(aftEye.quaternion,k)
+     }
    }
    space(time,camera);
    if(open&&door<1){
@@ -990,13 +1000,13 @@ export function liner(T,scene,camera,api){
    }
    spill.material.opacity=.54*door;
    motes.position.y=.31*sin(time*.65);
-   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots);
+   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,!input.lookX&&!input.lookY&&!recovery&&!spar.active);
    rec.update(dt,time,x,z,deck,!first&&!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery);
-   const armed=equipped&&!rec.resting;
+   const armed=equipped&&!rec.resting&&!bar.framing;
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
-   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
+   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
    if(rec.screen){actor.hide();bar.model.visible=false}
    prismRig.update(dt,time,blade,armed,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);

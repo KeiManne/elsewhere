@@ -56,7 +56,8 @@ async function journey(browser,touch){
    assert.deepEqual(errors,[],label);if(expected)assert.equal(await prompt(),expected,label)
  }
  async function begin(){
-   await page.goto(url);await tick(3);await press('#start');await tick(2);
+   if(page.url()===url)await page.reload();else await page.goto(url);
+   await tick(3);await press('#start');await tick(2);
    if(await page.locator('#arrival button').isVisible())await press('#arrival button');
    await tick(44)
  }
@@ -108,18 +109,18 @@ async function journey(browser,touch){
  }
  if(!section||section==='band'){
  await go('cantina');await tick(206);await stop('band');
- await walk('D',13);await walk('W',14);await stop('red','Talk to the red twin');await talk();await line('swings');
- await walk('A',31);await walk('W',11);await stop('blue','Talk to the blue twin');await talk();await line('mould');
+ await walk('D',13);await walk('W',14);await stop('red','Talk to the red twin');await talk();await line('swings');await tick(22);await stop('red-close');
+ await walk('A',31);await walk('W',11);await stop('blue','Talk to the blue twin');await talk();await line('mould');await tick(22);await stop('blue-close');
  await walk('W',9);await walk('A',16);await stop('pip','Wake the little droid');await talk();await flags('liner-pip');await tick(63);await stop('companion');
- await walk('W',32);await stop('kit','Talk to Kit');await talk();await line('engines');
- await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(25);await flags('liner-tab');await stop('paid','Read the receipt');
- await walk('S',14);await stop('ollo','Talk to Ollo');await talk();await line('score');
+ await walk('W',32);await stop('kit','Talk to Kit');await talk();await line('engines');await tick(39);await stop('delayed');
+ await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(49);await flags('liner-tab');await stop('paid','Read the receipt');
+ await walk('S',14);await stop('ollo','Talk to Ollo');await talk();await line('score');await tick(42);await stop('critic');
  await walk('W',29);await walk('D',98);await stop('tap','Check the tap');await talk();await tick(26);await stop('pour');
- await walk('W',21);await stop('roz','Talk to Roz');await talk();await line('square');
+ await walk('W',21);await stop('roz','Talk to Roz');await talk();await line('square');await tick(43);await stop('barmaid');
  await walk('A',55);await stop('amber','Take the amber saber');await talk();await flags('liner-amber');
- await walk('S',16);await walk('A',39);await walk('W',56);await stop('horn','Talk to the horn player');await talk();await line('Tuesday');
- await walk('D',37);await stop('keys','Talk to the pianist');await talk();await line('storm');
- await walk('D',37);await stop('drums','Ask the drummer about Gale');await talk();await line('sentries');
+ await walk('S',16);await walk('A',39);await walk('W',56);await stop('horn','Talk to the horn player');await talk();await line('Tuesday');await tick(30);await stop('valves');
+ await walk('D',37);await stop('keys','Talk to the pianist');await talk();await line('storm');await tick(32);await stop('chord');
+ await walk('D',37);await stop('drums','Ask the drummer about Gale');await talk();await line('sentries');await tick(32);await stop('solo');
  await page.keyboard.press('Escape');await tick(5);
  await go('cantina');await tick(48);await stop('return');await swing();await swing();await swing();await tick(30);
  await stop('score');await lineOfScore();await flags('liner-pin');await tick(256);await stop('reform');
@@ -139,7 +140,8 @@ async function journey(browser,touch){
    await walk('S',192);await stop('postal');await walk('D',294);await stop('pax','Play Last Saucer');await talk();await reply();
    await talk();await tick(65);await stop('turn');
    await walk('A',69);await walk('D',69);await stop('paused','Resume Last Saucer');
-   await begin();await go('liner');await walk('S',192);await walk('D',294);await stop('saved','Resume Last Saucer');
+   await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers saved'));
+   await begin();await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers restored'));await go('liner');await walk('S',192);await walk('D',294);await stop('saved','Resume Last Saucer');
    await talk();await line('seat');await reply();assert.match(await prompt(),/5 left/);
    await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(62);
    await stop('dishes');await flags('liner-dishes');await page.keyboard.press('Escape');

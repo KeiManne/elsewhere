@@ -348,12 +348,12 @@ export function gale(T,root,tex,api){
  const palm=new T.Vector3();
  const pool=new T.Mesh(new T.PlaneGeometry(3.3,2.31),new T.MeshBasicMaterial({color:0x080715,map:tex,transparent:true,opacity:.9,depthWrite:false}));
  pool.rotation.x=-PI/2;pool.position.y=.064;full.add(pool);
- function pose(x,z,yaw,t,pace,charge,impact,flinch,lift,appear,bind){
+ function pose(x,z,yaw,t,pace,charge,impact,flinch,lift,appear,bind,pressure=0){
    full.position.set(x,0,z);full.rotation.y=yaw;
    rig.scale.setScalar(1.245+min(1,lift*.71)*.685);grip.quaternion.identity();
    rig.position.y=lift;
    pool.material.opacity=.91/(1+lift);
-   body.rotation.x=.011-.088*flinch-.048*charge+.067*impact;
+   body.rotation.x=bind?.082-.146*pressure+.013*sin(t*4.3):.011-.088*flinch-.048*charge+.067*impact;
    body.rotation.y=.09+.089*charge-.29*impact;
    body.position.z=-body.rotation.x*.92;
    body.position.y=.005*sin(t*2.1)+.012*charge;
@@ -367,14 +367,16 @@ export function gale(T,root,tex,api){
    cast.upper.rotation.set(-.11-1.17*charge-.676*impact,.19,-.247-.37*charge);
    cast.fore.rotation.x=-.42-.57*charge-.49*impact;
    cast.hand.rotation.set(-.68-.93*sin(charge*PI*.86),.54+.89*clamp(charge*4),-.21);
-   grip.burn.intensity=bind?9.6:2.38;
+   grip.burn.intensity=bind?8.8+pressure*3.2:2.38;
    grip.burn.position.y=bind?.184:.413;
    if(bind){
-     guard.upper.rotation.set(-.64,.11,.01);
+     head.rotation.x+=.09*pressure;
+     eyes.scale.y*=.87-.18*pressure;
+     cast.fore.rotation.x-=.29+.21*pressure;
+     guard.upper.rotation.set(-.64+.16*pressure,.11,.01);
      guard.fore.rotation.x=-1.18;guard.hand.rotation.set(1.58,0,-.16);
      guard.hand.getWorldQuaternion(parentQ);grip.getWorldPosition(world);
      grip.quaternion.setFromUnitVectors(normal,world.subVectors(bind,world).normalize()).premultiply(parentQ.invert());
-     body.rotation.x=.04
    }
    cast.hand.localToWorld(palm.set(0,-.147,.012));
    light.intensity=3.46+charge*3.77+impact*1.44;

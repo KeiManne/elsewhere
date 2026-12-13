@@ -237,6 +237,11 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
      const goal=atan2(x+.65+7.45*turn,z-45.68);
      return yaw+atan2(sin(goal-yaw),cos(goal-yaw))*(reduced?1:1-Math.exp(-dt*8))
    },
+   source(name){
+     if(name==='Dot')return [guidePoint.x,guidePoint.z];
+     if(name==='Latch')return [home,start];
+     if(name==='Zip')return [zip.position.x,zip.position.z]
+   },
    point,guidePoint,action,update,leave,dispose:leave,get active(){return active},get magnetic(){return enabled},
    item:()=>gifted?
      {id:'magnet',name:'Latch’s magnet',icon:'robot',model:magnet,description:'Pull in loose nuts from across the aisle.',action:enabled?'Stow':'Equip',active:enabled}:

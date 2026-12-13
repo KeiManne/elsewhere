@@ -290,6 +290,7 @@ function start(){
     remember(id);
     credits.arrive(id);
     if(id==='house'&&mail.ready&&!found.has('coordinates'))note('Read the envelope on the little table.',3);
+    else if(id==='liner'&&!cantina&&found.has('liner-blade'))note(found.has('liner-cantina')?'The bridge lift is straight ahead. Bay 01 takes you back to Sunport.':'Ask Dot on the ramp to show you the way to the band.',3.6);
     else if(beach||id==='city'&&arrival?.ride)note('Turn left at the Beach sign.',2.15);
     else if(!level.locked&&id!=='valley'&&!cantina&&!garage&&(!restore||!paths[id]))note(mobile()?data.touch:data.hint,3.35);
     if(id==='dunes'&&found.has('sunflower')&&!found.has('bloom')){

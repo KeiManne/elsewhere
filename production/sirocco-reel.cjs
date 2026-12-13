@@ -4,9 +4,9 @@
 const path=require('node:path'),{createHash}=require('node:crypto');
 const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
-const game=path.resolve(__dirname,'../roam/index.html'),ff=process.env.FFMPEG||'ffmpeg';
+const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -38,6 +38,12 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
+   const station=['band','ramp','duel','round'].includes(zone);
+   if(station){
+     await hit('#map');await hit(zone==='ramp'?'[data-go=liner]':'[data-go=cantina]');
+     await nap(580);
+     if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
+   }
    await nap(650);
    const c=await p.context().newCDPSession(p), frames=[];
    c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:r.data})});
@@ -75,7 +81,9 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      }
    };
    await nap(410);
-   if(zone==='summon'){
+   if(station){
+     await require('./night-ride.cjs')({zone,p,hit,touch,press,nap})
+   }else if(zone==='summon'){
      await press('a',444);await nap(590);await press('w',6030);await nap(950);
      const text=await p.locator('#interact span').textContent();
      if(text.includes('Call the worm')){if(touch)await hit('#interact');else await p.keyboard.press('e');await nap(12750)}
@@ -89,7 +97,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(!touch)await p.keyboard.up('Shift');
      await nap(10100);
    }else if(zone==='port'){
-     await press('w',9650);await nap(7460)
+     await press('w',9650);await nap(11760)
    }else if(zone==='opening'){
      await nap(3950);await press('w',6500);await nap(870);
    }

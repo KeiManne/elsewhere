@@ -1,10 +1,11 @@
-// Two spring-loaded sparring partners. Every coloured brick belongs to the robot
-// before, during and after the bout, so the debris can rebuild in reverse.
+import {twinRig} from './linerTwins.js';
+import {floorAtBar} from './linerVault.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 const {sin,cos,exp,PI,abs,hypot,min,max}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
 export function sparring(T,scene,api,tex,award,shove){
- const bots=[],crates=[],ink=0x20182b,orange=0xff961a,cream=0xffe9bd;
+ const rig=twinRig(T,scene,api,tex);
+ const bots=[],crates=[],ink=0x20182b,orange=0xb48351,cream=0xffd89a;
  const shell=new RoundedBoxGeometry(1,1,1,1,.09);
  const pin=new T.CylinderGeometry(1,1,1,10);
  const plastic=new T.MeshPhongMaterial({shininess:62,specular:0x8a7162});
@@ -15,53 +16,34 @@ export function sparring(T,scene,api,tex,award,shove){
  let active=false,cooldown=0,hearts=3,hurt=0,previous='',score=0,display=0,move='';
  for(const side of [-1,1,-2,2,-3,3,-4,4]){
    const crate=abs(side)>=2,cargo=abs(side)>=3;
-   const red=side<0,coat=red?0xe94135:0x2495bf,mouth=red?0xf6ff7a:0x6dfbff;
-   const baseX=cargo?(side===-3?-5.73:side*.95):crate?(red?-8:-10.65):red?-9.09:-10.25;
-   const baseZ=cargo?(abs(side)===3?4.2:-10.1):crate?(red?41.1:49.24):45.67+side*1.95;
-   const b={x:baseX,z:baseZ,baseX,baseZ,side,crate,cargo,floor:cargo?.02:6.5,hp:3,vx:0,vz:0,blink:0,wind:0,delay:red?1.4:2.6};
+   const red=side<0,coat=red?0x924933:0x346371;
+   const baseX=cargo?(side===-3?-5.73:side*.95):crate?(red?-6.48:-6.5):red?-9.09:-10.25;
+   const baseZ=cargo?(abs(side)===3?4.2:-10.1):crate?(red?40.7:48.25):45.67+side*1.95;
+   const b={x:baseX,z:baseZ,baseX,baseZ,side,crate,cargo,floor:cargo?.02:floorAtBar(baseX,baseZ),hp:3,vx:0,vz:0,blink:0,wind:0,delay:red?1.4:2.6};
    const pieces=[];
-   function piece(c,x,y,z,w,h,d,studs=0,health=0,mitt=0,neon=false){
-     pieces.push({c,x,y,z,w,h,d,studs,health,mitt,neon,air:-1,at:new T.Vector3(),rot:new T.Quaternion()})
-   }
    if(crate){
+     function piece(c,x,y,z,w,h,d,studs=0,neon=false){
+       pieces.push({c,x,y,z,w,h,d,studs,neon,air:-1,at:new T.Vector3(),rot:new T.Quaternion()})
+     }
      for(const s of [-1,1]){
        piece(ink,0,.65+s*.47,0,1.32,.29,1.23,3);
        piece(orange,s*.38,.65,0,.247,.82,1.27,1);
-       piece(cream,0,.65,s*.634,.26,.26,.073,0,0,0,true)
+       piece(cream,0,.65,s*.634,.26,.26,.073,0,true)
      }
      piece(coat,0,.65,0,1.25,.728,1.18);
-   }else{
-     piece(ink,0,.4,0,.59,.53,.54);
-     piece(coat,0,.83,0,.86,.53,.62,2);
-     piece(cream,0,.76,.322,.59,.158,.06);
-     piece(ink,0,1.16,0,.58,.18,.54);
-     piece(coat,0,1.46,0,red?.96:1.12,red?.62:.5,.81,2);
-     piece(ink,0,1.49,.403,.859,.307,.094);
-     piece(mouth,0,1.316,.449,.27,.036,.035,0,0,0,true);
-     piece(red?cream:orange,0,1.836,0,.705,.144,.61,2,3);
-     for(const s of [-1,1]){
-       piece(ink,s*.252,.172,.086,.36,.328,.551);
-       piece(orange,s*.255,.242,.322,.345,.112,.102);
-       piece(mouth,s*.19,1.524,.464,.112,.154,.031,0,0,0,true);
-       piece(orange,s*.51,1.489,.049,.222,.325,.295,1,2);
-       piece(ink,s*.486,.89,.196,.183,.327,.5);
-       piece(cream,s*.53,.958,.516,.372,.375,.327,0,0,s);
-       piece(red?0xff5639:0x22d5e2,s*.525,1.018,.731,.461,.417,.383,1,0,s)
+     b.boxes=new T.InstancedMesh(shell,plastic,pieces.length);
+     b.boxes.castShadow=b.boxes.receiveShadow=true;
+     b.studs=new T.InstancedMesh(pin,plastic,16);
+     b.lamps=new T.InstancedMesh(shell,lit,8);
+     for(const batch of [b.boxes,b.studs,b.lamps]){
+       batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.frustumCulled=false;scene.add(batch)
      }
-     for(let i=-1;i<=1;i++)piece(mouth,i*.148,.756,.36,.102,.097,.03,0,0,0,true);
-   }
-   const boxes=new T.InstancedMesh(shell,plastic,pieces.length);
-   boxes.castShadow=boxes.receiveShadow=true;
-   const studs=new T.InstancedMesh(pin,plastic,16);
-   const lamps=new T.InstancedMesh(shell,lit,8);
-   for(const batch of [boxes,studs,lamps]){
-     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.frustumCulled=false;scene.add(batch)
    }
    const ring=new T.Mesh(warning,new T.MeshBasicMaterial({color:0xff5734,transparent:true,depthWrite:false,toneMapped:false}));
    const shade=new T.Mesh(new T.PlaneGeometry(2.14,2.14),shadow);
    ring.rotation.x=shade.rotation.x=-PI/2;
    scene.add(shade,ring);
-   Object.assign(b,{pieces,boxes,studs,lamps,ring,shade});
+   Object.assign(b,{pieces,ring,shade});
    (crate?crates:bots).push(b)
  }
  const panel=document.createElement('div');panel.className='sparDisplay';panel.hidden=true;
@@ -82,8 +64,9 @@ export function sparring(T,scene,api,tex,award,shove){
  });
  function scatter(b,dx,dz){
    loot.burst(b,b.hp?3:10);
+   if(b.hp)return;
    for(const p of b.pieces){
-     if(p.air>=0||p.health<b.hp)continue;
+     if(p.air>=0)continue;
      p.air=0;p.origin=p.at.clone();
      p.spd=new T.Vector3(dx*2+(Math.random()-.5)*5,2.4+Math.random()*3.76,dz*2+(Math.random()-.5)*5);
      p.roll=3+Math.random()*7
@@ -126,9 +109,9 @@ export function sparring(T,scene,api,tex,award,shove){
    return look
  }
  function pose(b,dt,t,x,z){
-   const {boxes,studs,lamps,side,blink,wind,floor}=b;
+   const {boxes,studs,lamps,blink,wind,floor}=b;
    const count=[0,0,0];
-   const yaw=b.crate?PI/2:Math.atan2(x-b.x,z-b.z),wobble=api.reduced||b.crate?0:sin(t*6.45+side);
+   const yaw=PI/2;
    const load=clamp(wind*1.76,0,1),jab=max(0,1-abs(wind-.14)*8);
    const wait=b.crate?b.reset:cooldown;
    const reform=wait>0&&wait<.78?1-wait/.78:0;
@@ -136,14 +119,13 @@ export function sparring(T,scene,api,tex,award,shove){
    b.shade.position.set(b.x,floor+.014,b.z);b.shade.visible=!!b.hp||rise>.3;
    b.ring.position.set(b.x,floor+.023,b.z);b.ring.visible=wind>0;
    b.ring.scale.setScalar(1.4+.9*load);b.ring.material.opacity=1-load*.59;
+   if(!b.crate)rig.pose(b,dt,t,x,z,load,jab,rise);
    for(let i=0;i<b.pieces.length;i++){
      const p=b.pieces[i];
-     const dx=p.x+p.mitt*load*.094,dz=p.z+(p.mitt===side?jab*.77-load*.23:0);
-     const ax=b.x+dx*cos(yaw)+dz*sin(yaw),az=b.z+dz*cos(yaw)-dx*sin(yaw);
-     const y=floor+p.y*(1-.12*load+.12*blink)+.05*(1+wobble)+blink*.52;
+     if(p.mesh&&p.air<0)continue;
+     if(!p.mesh)p.at.set(b.x+p.z,floor+p.y,b.z-p.x);
      if(p.air<0){
-       p.at.set(ax,y,az);form.rotation.set(0,yaw,side*(blink*.63+.048*wobble),'YXZ');
-       p.rot.copy(form.quaternion)
+       form.rotation.set(0,yaw,0);p.rot.copy(form.quaternion)
      }else{
        p.air+=dt;
        const stop=floor+p.h/2+.018;
@@ -160,9 +142,14 @@ export function sparring(T,scene,api,tex,award,shove){
          form.rotation.set(0,yaw+angle,min(1,max(0,p.origin.y-stop))*sin(angle)*2.4,'YXZ');
          p.rot.copy(form.quaternion)
        }
-       if(rise>0){form.rotation.set(0,yaw,0);p.rot.slerp(form.quaternion,rise)}
-       p.at.set(ax,y,az).lerp(p.origin,1-rise);
+       if(rise>0){form.rotation.set(0,yaw,0);p.rot.slerp(p.home||form.quaternion,rise)}
+       if(p.mesh)p.at.copy(p.target);
+       p.at.lerp(p.origin,1-rise);
        p.at.y+=sin(PI*rise)*1.04
+     }
+     if(p.mesh){
+       form.position.copy(p.at);form.quaternion.copy(p.rot);form.scale.setScalar(1);form.updateMatrix();
+       p.mesh.setMatrixAt(p.slot,form.matrix);continue
      }
      const mode=p.neon?2:0,idx=count[mode]++,batch=p.neon?lamps:boxes;
      form.position.copy(p.at);form.quaternion.copy(p.rot);form.scale.set(p.w,p.h,p.d);form.updateMatrix();
@@ -174,6 +161,7 @@ export function sparring(T,scene,api,tex,award,shove){
        studs.setMatrixAt(count[1],form.matrix);studs.setColorAt(count[1]++,colour)
      }
    }
+   if(!b.crate)return;
    for(const [k,batch] of [boxes,studs,lamps].entries()){
      batch.count=count[k];batch.instanceMatrix.needsUpdate=true;if(batch.count)batch.instanceColor.needsUpdate=true
    }
@@ -203,6 +191,8 @@ export function sparring(T,scene,api,tex,award,shove){
      active=false;cooldown=1.2;panel.hidden=true;
      for(const b of bots)b.vx=b.vz=0
    }
+   const near=x<13&&z>23&&z<61;
+   rig.begin(t,near);
    for(const b of bots){
      const r=max(.001,hypot(x-b.x,z-b.z));
      const dx=(x-b.x)/r,dz=(z-b.z)/r;
@@ -231,10 +221,26 @@ export function sparring(T,scene,api,tex,award,shove){
        b.x=clamp(b.x+b.vx*dt,-15.91,-5.5);b.z=clamp(b.z+b.vz*dt,39.16,49.2);
        b.vx*=exp(-dt*7);b.vz*=exp(-dt*7)
      }
-     pose(b,dt,t,x,z)
+     // Let a courier walk right through the crowd. The twins sidestep
+     // towards their respective corners before the shoulders overlap.
+     if(b.hp&&near){
+       const space=active?.92:1.42;
+       const shift=max(0,space-hypot(b.x-x,b.z-z));
+       if(shift>0){
+         b.x-=dx*shift*.89;
+         b.z+=shift*(-dz*.84+.26*b.side)
+       }
+       const other=bots[b.side<0?1:0];
+       if(other.hp&&hypot(b.x-other.x,b.z-other.z)<1.02)b.z+=b.side*dt*3.2;
+       b.x=clamp(b.x,-15.91,-5.5);b.z=clamp(b.z,39.52,49.19)
+     }
+     b.floor=floorAtBar(b.x,b.z);
+     b.ring.visible=b.shade.visible=false;
+     if(near)pose(b,dt,t,x,z)
    }
+   rig.finish()
  }
- return {hit,update,blocked,get active(){return active},get hurt(){return hurt},dispose(){panel.remove()}}
+ return {bots,hit,update,blocked,get active(){return active},get hurt(){return hurt},dispose(){panel.remove()}}
 }
 
 // A short bounce gives each piece time to land before it arcs into the player's hand.

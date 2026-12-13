@@ -1,3 +1,4 @@
+import {floorAtBar} from './linerVault.js';
 // Loose hex nuts lead down the ramp. The same five parts can rebuild the little delivery flyer.
 export function fasteners(T,scene,api,tex,use,has){
  const {sin,cos,PI,hypot,min,max}=Math;
@@ -7,7 +8,7 @@ export function fasteners(T,scene,api,tex,use,has){
    route.push([sin(j*.58)*.55,max(0,(z-6.55)*.38),z,0])
  }
  for(let j=0;j<9;j++)route.push([sin(j*.87)*.67,6.45,25+3.12*j,0]);
- for(let j=1;j<4;j++)route.push([-3*j,6.45,45.7,0]);
+ for(let j=1;j<4;j++)route.push([-3*j,floorAtBar(-3*j,45.7),45.7,0]);
  for(let j=0;j<6;j++)route.push([sin(j*.71)*1.1,26.1,-34+2.68*j,1]);
  const ring=new T.TorusGeometry(.17,.065,6,6),rim=new T.TorusGeometry(.196,.02,5,6);
  const batch=new T.InstancedMesh(ring,new T.MeshPhongMaterial({shininess:87,specular:0xffebc0,emissive:0x512008}),route.length);

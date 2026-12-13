@@ -1,3 +1,5 @@
+import {regulars} from './linerRegulars.js';
+import {vault,drop,floorAtBar} from './linerVault.js';
 import {droidKit} from './linerDroids.js';
 import {postalEnamel} from './linerPatina.js';
 
@@ -389,7 +391,7 @@ const score=[
 ];
 const beat=60/141;
 function jumpTune(api){
- let ctx,bus,reed,piano,step=0,next=0,active=false;
+ let ctx,bus,pan,filter,reed,piano,step=0,next=0,active=false,last=0;
  const wave=partials=>ctx.createPeriodicWave(new Float32Array(partials.length),new Float32Array(partials));
  function play(key,at,len,vol,tone,bend=0){
    const o=ctx.createOscillator(),g=ctx.createGain(),hz=440*2**((key-69)/12);
@@ -408,18 +410,26 @@ function jumpTune(api){
      for(const [key,offset] of [[78,0],[81,.18],[62,.36],[86,1.41]])
        play(key,start+offset,.49,.115,reed,.074)
    },
-   update(on){
+   update(on,volume=0,side=0,openness=1){
+
      if(!on&&!active)return;
      if(!ctx){
        if(!api.output)return;
-       ctx=api.output.context;bus=ctx.createGain();bus.gain.value=0;bus.connect(api.output);
+       ctx=api.output.context;bus=ctx.createGain();bus.gain.value=0;
+       pan=ctx.createStereoPanner?.();filter=ctx.createBiquadFilter();filter.Q.value=.37;
+       bus.connect(filter);filter.connect(pan||api.output);pan?.connect(api.output);
        reed=wave([0,1,.24,.45,.09,.21,.011,.08]);piano=wave([0,1,.47,.16,.12,.08,.02])
      }
      const now=ctx.currentTime;
      if(active!==on){
-       active=on;bus.gain.setTargetAtTime(on?.56:0,now,.047);
-       if(!on)return;
+       active=on;last=-1;
+       if(!on){bus.gain.setTargetAtTime(0,now,.047);return}
        step=0;next=now+.028;
+     }
+     if(now-last>.057){
+       last=now;bus.gain.setTargetAtTime(volume,now,.071);
+       filter.frequency.setTargetAtTime(480+10300*openness,now,.094);
+       pan?.pan.setTargetAtTime(side,now,.091)
      }
      if(next<now-.2)next=now+.03;
      while(next<now+.18){
@@ -434,11 +444,11 @@ function jumpTune(api){
        next+=beat;step++
      }
    },
-   dispose(){bus?.disconnect()}
+   dispose(){bus?.disconnect();filter?.disconnect();pan?.disconnect()}
  }
 }
-export function cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
- const {PI,sin,cos}=Math,ink=0x1f1626,maroon=0x762534,red=0xc13830,cream=0xffe499,brass=0xf6a32f,mint=0x28fbd2,pink=0xff5766,ocean=0x147173;
+export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
+ const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,mint=0x83c6b8,ocean=0x355358;
  const song=jumpTune(api);
  let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0;
  const club=new T.Group();scene.add(club);
@@ -446,95 +456,69 @@ export function cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,
  function cluster(){
    flush();const g=new T.Group();club.add(g);group(g);return g
  }
- function brick(x,y,z,w,d,h,c,studs=true){
-   box(x,y,z,w-.022,h-.018,d-.022,c);
-   if(studs)for(let i=0;i<Math.round(w/.49);i++)for(let j=0;j<Math.round(d/.49);j++)
-     part(cyl,x-w/2+.245+.49*i,y+h*.5+.048,z-d/2+.245+.49*j,.142,.114,.142,c)
- }
- const y0=6.45;
- // A tiled floor, masonry arch and a line of pendant lamps.
- for(let i=0;i<15;i++)for(let j=0;j<18;j++)
-   box(-5.39-i,y0,36.25+j,.978,.049,.98,(i+j)%2?0x672f2b:0xcb6442);
- const doorway=cluster(),walls=[];
- for(const s of [-1,1]){
-   walls.push(cluster());
-   const wall=45+s*9.35;
-   block(-12.42,wall,15.85,.41);
-   block(-4.84,45.68+s*5.925,.59,6.15);
-   for(let j=0;j<14;j++){
-     for(let i=0;i<8;i++){
-       const tint=[maroon,0x973834,0x8a2a25,0xab4934][(i+17*j)%4];
-       brick(-19.8+2*i+(j%2)*.97,6.74+j*.52,wall,1.99,.49,.52,tint,j===13)
+ club.position.y=-drop;
+ const room=vault(T,club,fleck,block),{doorway,walls}=room;
+ // Frame the person across the table, or the object being handled. The
+ // chase camera keeps tracking underneath this shot. A look or step ends it.
+ const eye=new T.PerspectiveCamera();
+ let glance=0,blend=0,rival=-1,turnTo=null;
+ function focus(name){
+   const narrow=camera.aspect<.86;
+   rival=-1;turnTo=null;
+   switch(name){
+     case 'Red twin':case 'Blue twin':
+       rival=name==='Red twin'?0:1;glance=rival?4.66:3.1;return;
+     case 'Drummer':case 'Pianist':case 'Horn player':{
+       const z=sources[name][1],dz=name==='Pianist'?.86:name==='Drummer'?-1.33:1.31;
+       eye.position.set(-14.34,9.49,z+dz);eye.lookAt(-17.7,8.415,z);glance=4.76;break
      }
+     case 'Kit':
+       eye.position.set(-11.55,8.88,50.95);eye.lookAt(-14.18,8.023,52.42);glance=4.73;break;
+     case 'Ollo':
+       eye.position.set(-9.72,8.75,50.74);eye.lookAt(-7.09,8.012,52.51);glance=3.95;break;
+     case 'Roz':
+       eye.position.set(-14.88,8.95,39.9);eye.lookAt(-12.87,8.25,37.13);glance=3.42;break;
+     case 'Pip':
+       eye.position.set(-10.61,8.45,49.06);eye.lookAt(-13,7.47,50.925);glance=1.05;break;
+     case 'Receipt':
+       eye.position.set(-8.46,8.68,49.79);eye.lookAt(-8.442,7.133,50.804);glance=2.31;break;
+     case 'Tap':
+       eye.position.set(-11.27,8.676,39.72);eye.lookAt(-10.081,8.287,38.132);glance=2.21;break
    }
-   flush();group(doorway);
-   for(let j=0;j<14;j++){
-     const span=2.85-Math.max(0,j-6)*.32;
-     const count=9-span;
-     for(let i=0;i<3;i++)
-       brick(-4.84,6.74+j*.52,45.68+s*(span+count*(i+.5)/3),.55,count/3,.52,[red,maroon,0xbf5234][(i+j)%3],j===13);
-     neon(-4.49,6.74+j*.52,45.68+s*(span+.09),.11,.46,.13,cream)
-   }
-   flush();group(club);
-   for(let i=0;i<9;i++){
-     const x=-5.8-1.63*i;
-     neon(x,6.497,45.68+s*2.27,1.49,.029,.076,i%3?brass:cream);
-     if(i%2===0){
-       const z=45.66+s*4.67;
-       part(cyl,x,12.88,z,.038,2.44,.038,ink);
-       part(oct,x,11.57,z,.58,.58,.58,brass);
-       part(lens,x,11.26,z,.36,.34,.36,cream,0,0,0,true);
-       spot(x,6.533,z,4.7,4.7,brass,.34)
-     }
-   }
+   if(narrow)eye.translateZ(.54)
  }
- flush();group(doorway);
- sign('CANTINA',-4.44,11.94,45.7,5.05,1.22,'#ffc342',PI/2);
+ const patrons=regulars(T,club,api,use,focus);
+ const sources={Roz:[-12.87,37.04],Ollo:[-7.01,52.54],Kit:[-14.22,52.48],
+   'Red twin':[-9.09,43.72],'Blue twin':[-10.25,47.62],Pianist:[-17.89,45.59],Drummer:[-17.89,41.5],'Horn player':[-17.89,49.68]};
+ group(doorway);
+ sign('CANTINA',-4.46,12.84,45.7,3.61,.77,'#eac497',PI/2);
  group(club);
- // Rear stage, gilded organ pipes, piano and little seated musicians.
- box(-20.11,9.93,45.29,.29,7.28,18.63,maroon);
- for(const s of [-1,1]){
-   for(let j=0;j<8;j++)box(-19.93,7.05+j*.93,45.25+s*7.89,.18,.92,2.87,j%2?0x8d3234:0x742935);
- }
- box(-18.6,6.87,45.4,3.56,.79,14,ocean);block(-18.6,45.4,3.56,14);
- for(let j=0;j<19;j++){
-   const z=39.1+j*.69,h=2.67+1.9*(1+sin(j*.58));
-   part(cyl,-19.75,7+h/2,z,.28,h,.28,brass);
-   part(cyl,-19.75,7+h,z,.32,.14,.32,cream,0,0,0,true);
-   neon(-16.79,6.87,z,.045,.12,.54,j%3?mint:pink)
- }
- sign('THE ODD NUTS',-18.62,11.72,45.58,6.69,1.1,'#ffbf5b',PI/2);
- // Three footlights follow the band. Each reflector is aimed at one player.
  const stage=[-1,0,1].map(i=>{
-   const z=45.59+4.09*i,c=i===0?brass:i<0?mint:pink;
-   part(cyl,-16.97,7.34,z,.26,.16,.26,ink);
-   part(cyl,-16.97,7.432,z,.198,.041,.198,c,0,0,0,true);
-   const bounce=spot(-19.37,9.67,z,5.1,6.6,c,.29,true);bounce.rotation.y=PI/2;
-   return bounce
+   const z=45.59+4.09*i;
+   spot(-17.91,7.326,z,2.85,3.44,0,.86);
+   const bounce=spot(-19.22,9.67,z,4.05,5.16,i===0?0xffca7c:0xe49044,.26,true);
+   bounce.rotation.y=PI/2;return bounce
  });
+ // A dark walnut upright with worn ivory keys.
+ const keys=cluster();
+ box(-16.998,8.008,45.552,.911,1.414,5.37,0x523322);
+ for(const s of [-1,1]){
+   const z=45.55+s*2.54;
+   part(cyl,-16.72,7.68,z,.138,1.89,.138,0x3a2217);
+   for(const y of [6.843,7.2,8.46])part(cyl,-16.72,y,z,.164,.121,.164,brass);
+   part(cyl,-16.72,6.62,z,.194,.31,.194,ink);
+   spot(-16.64,6.464,z,1.92,1.42,0,.92)
+ }
+ box(-16.47,8.64,45.55,.39,.19,5.53,0x452318);
+ box(-16.532,7.846,45.55,.131,.81,4.79,0x2d1a13);
+ for(const y of [7.54,8.51])box(-16.626,y,45.552,.094,.056,5.21,brass);
  for(let k=0;k<18;k++){
    const z=43.01+k*.298;
-   box(-16.91,8.008,z,.79,1.424,.28,ink);
    box(-16.75,8.84,z,.74,.16,.28,cream,0,0,-.36);
    if(![2,6].includes(k%7))box(-16.61,8.88,z+.121,.48,.076,.113,ink,0,0,-.36);
-   neon(-16.506,7.96,z,.041,.11+.42*Math.abs(sin(k*1.21)),.081,k%5?brass:mint)
+   box(-16.452,7.89,z,.041,.531,.034,k%5?0x624432:brass)
  }
- // Bar and shelves of bottles. A small brass service bell marks the companion.
- for(let i=0;i<8;i++){
-   const x=-6.94-1.03*i;
-   brick(x,7.09,37.86,1.03,1.46,1.24,i%3?ocean:maroon);
-   brick(x,7.84,37.86,1.03,1.68,.22,brass);
-   for(let j=0;j<3;j++){
-     const y=7.94+j*.96;
-     box(x,y,36.17,1.06,.12,.67,brass);
-     for(const dx of [-.21,.19]){
-       const c=[mint,cream,pink,0x6cb1ff][(i+j+(dx<0?1:0))%4];
-       part(oct,x+dx,y+.263,36.18,.125,.412,.125,c,0,0,0,true);
-       part(cyl,x+dx,y+.5,36.18,.068,.195,.068,c,0,0,0,true)
-     }
-   }
- }
- block(-10.5,37.86,8.24,1.68);
+ flush();group(club);keys.scale.z=.684;keys.position.z=45.55*(1-keys.scale.z);
  // A drip tray, working soda tap and stacks of cups within reach of the counter.
  const tapX=-10.08;
  box(tapX,8.062,38.13,1.19,.112,.91,ink);
@@ -546,8 +530,12 @@ export function cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,
  for(const s of [-1,1]){
    for(let k=0;k<4;k++){
      const x=tapX+s*(1.17+k*.5);
-     part(cyl,x,8.22,38.21,.154,.355,.154,k%2?ocean:cream);
-     part(cyl,x,8.397,38.21,.124,.013,.124,ink)
+     const z=38.18+.11*sin(x*3.8);
+     const h=.244+.091*((s+k+2)%3);
+     part(cyl,x,8.01+h/2,z,.137,h,.137,k%2?ocean:cream);
+     part(cyl,x,8.01+h,z,.142,.018,.142,brass);
+     part(cyl,x,8.022+h,z,.127,.011,.127,ink);
+     part(cyl,x,8.071,z,.14,.026,.14,brass)
    }
  }
  part(cyl,tapX,8.23,38.31,.173,.174,.173,ocean);
@@ -568,15 +556,38 @@ export function cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,
    const z=50.96;
    part(cyl,x,7,z,.23,1.04,.23,brass);
    part(cyl,x,7.56,z,1.22,.21,1.22,ocean);
-   part(cyl,x,7.46,z,1.23,.074,1.23,mint,0,0,0,true);
+   part(cyl,x,7.46,z,1.23,.056,1.23,brass);
    spot(x,6.532,z,4.93,3.88,0,.84);
    block(x,z,2.14,2.14)
  }
- box(-8.22,7.681,50.72,.658,.024,.977,cream,.3);
- for(let i=0;i<5;i++)box(-8.22+.044*i-.09,7.699,50.42+i*.142,.417,.015,.034,ink,.3);
+ // The receipt is readable on the table. Its ink changes once, on payment.
+ const paper=document.createElement('canvas');paper.width=256;paper.height=384;
+ const receipt=new T.CanvasTexture(paper);receipt.colorSpace=T.SRGBColorSpace;receipt.anisotropy=4;
+ const slip=new T.Mesh(new T.PlaneGeometry(.668,1.002),new T.MeshBasicMaterial({map:receipt,toneMapped:false}));
+ slip.position.set(-8.22,7.69,50.72);slip.rotation.set(-PI/2,PI+.3,0,'YXZ');club.add(slip);
+ function printBill(paid){
+   const c=paper.getContext('2d');
+   c.fillStyle='#eaddbc';c.fillRect(0,0,256,384);c.fillStyle='#38291c';
+   c.textAlign='center';c.font='bold 30px Georgia';c.fillText('The Odd Nuts',128,53);
+   c.font='bold 15px monospace';c.fillText('TABLE 04   /   PIP',128,88);
+   c.fillRect(25,105,206,2);c.fillRect(25,223,206,2);
+   c.font='bold 19px monospace';c.textAlign='left';
+   c.fillText('3   Soda water',26,148);c.fillText('1   Bowl of nuts',26,184);
+   c.font='italic 18px Georgia';c.fillText('Please ring the bell.',30,343);
+   if(paid){
+     c.save();c.translate(122,275);c.rotate(-.129);c.fillStyle=c.strokeStyle='#9d2b19';
+     c.lineWidth=6;c.strokeRect(-76,-35,152,70);c.textAlign='center';c.font='bold 49px monospace';c.fillText('PAID',0,16);c.restore()
+   }
+   receipt.needsUpdate=true
+ }
  part(cyl,-8.87,7.704,51.22,.291,.101,.291,brass);
  part(lens,-8.87,7.792,51.22,.252,.184,.252,brass);
  part(cyl,-8.87,7.99,51.22,.075,.12,.075,ink);
+ const seal=cluster();
+ part(new T.TorusGeometry(.089,.031,7,24),0,0,0,1,1,.498,0xadb9bf,0,PI/2);
+ flush();group(club);
+ seal.visible=api.has('liner-tab');seal.position.set(-8.613,7.703,50.64);
+ let tip=-1;printBill(seal.visible);
  const kit=workshop(T);
  const trio=musicians(T,club,kit);
  // The house band doubles as the judging panel. The last player has a
@@ -615,41 +626,80 @@ export function cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,
  part(cyl,.022,.786,0,.037,1.12,.037,0xfff5dd,0,0,0,true);
  const glow=spot(0,.77,0,1.5,2.32,brass,.86,true);glow.rotation.y=PI/2;
  amber.position.set(-13,7.88,45.7);
- flush();group(scene);
+ flush();group(club);
  part(oct,-13,6.97,45.7,.52,1.03,.52,brass);
  part(cyl,-13,7.51,45.7,.5,.082,.5,cream,0,0,0,true);
  block(-13,45.7,.86,.86);
+ flush();group(scene);
  const bladeAction=use(-13,45.7,'Take the amber saber',takeAmber,0,3.56);
  const friend=use(-13,51,'Wake the little droid',()=>{
    if(met)return;
-   met=arriving=true;waking=1;api.beep(627,.14);
+   focus('Pip');met=arriving=true;bill.label='Settle Pip’s bill';waking=api.reduced?0:1;api.beep(627,.14);
    api.speak?.('Pip','You’re picking up the bill, right?');
    api.discover('liner-pip','Open Inventory and choose Pip. He can hover and pull in nuts.')
  },0,3.48);
- use(-8.22,51,'Check the bill',()=>{
+ const bill=use(-8.22,51,seal.visible?'Read the receipt':met?'Settle Pip’s bill':'Check the bill',()=>{
    api.foley('bell',.39);
+   if(seal.visible){
+     api.read({kicker:'The Odd Nuts  /  Table 4',title:'Paid in full',body:'Three sparkling waters, a bowl of nuts and one small washer for Roz. Signed, Pip.'});
+     return
+   }
+   if(met){
+     focus('Receipt');bill.label='Read the receipt';seal.visible=true;tip=0;
+     api.discover('liner-tab','Pip paid the bill.');api.speak('Roz','He tipped me a washer. I’ve been looking for one that size.');
+     return
+   }
    api.read?.({kicker:'The Odd Nuts  /  Table 4',title:'One small repair',body:'“Someone left a little blue droid at the next table. Could you wake him up? He’s the only one who knows how to pay the bill.”'})
  },0,2.88);
  use(-10,37.8,'Check the tap',()=>{
-   if(!api.audible)api.audio?.(true);
-   if(fill===0||fill===1){fill=api.reduced?1:.001;api.foley('switch')}
+   if(fill===0||fill===1){focus('Tap');fill=.001;api.foley('switch');api.foley('pour',.8)}
    api.note('Sparkling water. There’s a handwritten label on the tap. “Please stop asking for oil.”')
  },0,3.2);
  return {
+   source:name=>name==='Pip'?[pip.position.x,pip.position.z]:sources[name],
    verdict(message){notice=message;encore=0;song.verdict()},
+   focus,get framing(){return blend>0},get look(){return glance?turnTo:null},
    get inside(){return inside},silence(){song.update(false)},get playing(){return playing},get met(){return met},model:pip,socket,partner,
    item:()=>({id:'pip',name:'Pip',icon:'robot',description:met?'Pip hovers after a jump and pulls in loose nuts.':'Wake the robot on a cantina table.',action:playing?'Play as knight':'Play as Pip',locked:!met,active:playing}),
    hidden:(a,taken)=>a===bladeAction&&taken||a===friend&&met,
    equip(id){
      if(id!=='pip')return;
      if(!met){api.note('Wake Pip at a table in the cantina.');return}
-     playing=!playing;arriving=true;api.beep(playing?523:210,.15);
+     playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
-   update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked){
+   update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins,free){
      const here=x< -4.5&&z>35.75&&z<54.38;
+     if(!here||first||!free||hypot(vx,vz)>.27||alt>.05)glance=0;
+     if(!here||first)blend=0;
+     glance=max(0,glance-dt);
+     if(glance||blend){
+       if(rival>=0&&glance){
+         // Both brothers step aside for passing players. Track the shoulder
+         // they actually planted rather than the empty spot at their mark.
+         const b=twins[rival],narrow=camera.aspect<.86;
+         turnTo=atan2(x-b.x,z-b.z);
+         const a=turnTo+b.side*1.03,d=narrow?3.64:2.87;
+         eye.position.set(min(-5.5,b.x+d*sin(a)),7.642,b.z+d*cos(a));
+         eye.lookAt(b.x+.39*sin(turnTo),7.22,b.z+.39*cos(turnTo))
+       }
+       blend=api.motion.amount===0?Number(glance>0):glance?min(1,blend+dt*2.94):max(0,blend-dt*4.2);
+       const k=blend*blend*(3-2*blend);
+       camera.position.lerp(eye.position,k);camera.quaternion.slerp(eye.quaternion,k)
+     }
      club.visible=z>17&&z<64&&x<24;
-     if(fill>0&&fill<1)fill=min(1,fill+dt*1.07);
+     if(club.visible)room.update(x,base+1+alt,z,twins);
+     if(club.visible)patrons(dt,t,x,z,encore>=0&&encore<2.6,fill);
+     if(fill>0&&fill<1){
+       fill=min(1,fill+dt*.91);
+       if(fill===1&&here)api.foley('glass',.74)
+     }
+     if(tip>=0){
+       tip=api.reduced?1:min(1,tip+dt*1.46);
+       const u=sin(PI*tip);
+       seal.position.y=7.703+.39*u;seal.rotation.x=PI*2*tip;
+       if(tip===1){tip=-1;printBill(true);api.foley('metal',.32)}
+     }
      pour.visible=fill>0&&fill<1;pour.scale.y=.91-.32*fill;
      drink.visible=fill>0;drink.scale.y=.08+.92*fill;
      // Cut away only the near wall when the chase arm trails outside the room.
@@ -658,9 +708,14 @@ export function cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,
      walls[1].visible=first||!here||camera.position.z<53.9;
      if(here!==inside){
        inside=here;downbeat=t;
-       if(here)api.discover('liner-cantina',api.mobile?.()?'Tap Swing near the twins to spar. Jump and swing for a diving strike.':'Press X near the twins to spar. Try three swings in a row or swing in midair.')
+       if(here)api.discover('liner-cantina',api.mobile?.()?'Tap Swing three times to spar with the twins.':'Press X three times to spar with the twins.')
      }
-     song.update(inside&&api.audible&&!document.hidden);
+     // Outside the room, only the sound passing through the arch reaches you.
+     const range=hypot(x+17.89,z-45.59),opening=hypot(x+4.5,z-45.68);
+     const clear=inside?1:ease(1-opening/16);
+     const level=(inside?.55-.013*range:.19*clear*clear)*(api.speaker ? .43 : 1);
+     const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
+     song.update(!!(clear&&api.audible&&!document.hidden),level,.58*azimuth,inside?1:.031+.18*clear);
      if(encore>=0){
        encore+=dt;
        if(encore>3.95||!here){if(here)api.note(notice,3.2);encore=-1}
@@ -688,28 +743,37 @@ export function cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,
      }
      amber.visible=!taken;amber.position.y=7.88+.06*sin(t*2.4);
      const speed=min(1,hypot(vx,vz)/7);
-     waking=max(0,waking-dt*.57);
-     let look=atan2(51-z,x+13),floor=7.68;
+     const wasUp=waking>.39;
+     waking=max(0,waking-dt*.67);
+     let look=atan2(51-z,x+13),floor=7.665-drop;
      if(met){
        follow(dt,x,z,yaw,first,arriving,blocked);
        const dx=partner.x-x,dz=partner.z-z;
        look=atan2(dz,-dx);
-       floor=base;
+       floor=playing?base:partner.z>=30?floorAtBar(partner.x,partner.z):base;
        if(!playing&&base<6.46&&abs(partner.x)<4.44&&partner.z<23.72)floor=min(6.45,max(0,(partner.z-6.55)*.38));
        const face=playing?(speed>.01?atan2(-vz,vx):yaw+PI/2):look;
        if(playing)look=face;
        pip.rotation.y+=atan2(sin(face-pip.rotation.y),cos(face-pip.rotation.y))*(arriving||api.reduced?1:1-exp(-dt*4.37));
        arriving=false;pip.visible=!(playing&&first);
        pip.scale.setScalar(playing?.759:.613);
-       pip.position.set(playing?x:partner.x,floor+(playing?.623+alt:.727)+.061*sin(t*3)+.18*waking,playing?z:partner.z)
+       pip.position.set(playing?x:partner.x,floor+.708*pip.scale.y+(playing?alt:0),playing?z:partner.z);
+       if(waking>.39&&here){
+         // Pip swivels on the table before he hops down beside you.
+         const u=ease((.92-waking)/.53),s=u*u*(3-2*u);
+         const table=7.665-drop;
+         pip.position.x=-13+(partner.x+13)*s;pip.position.z=51+(partner.z-51)*s;
+         pip.position.y+=(table-floor)*(1-s)+.74*sin(u*PI);
+         if(hypot(pip.position.x+13,pip.position.z-51)<1.22)floor=table
+       }else if(wasUp&&here)api.foley('metal',.63)
      }else{
        pip.visible=here||z>28&&z<60;
-       pip.position.set(-13,8.075+.008*sin(t*1.7),51);pip.rotation.y=.798
+       pip.position.set(-13,floor+.708*pip.scale.y,51);pip.rotation.y=.798
      }
      shade.visible=pip.visible;wash.visible=met&&pip.visible;
      shade.position.set(pip.position.x,floor+.058,pip.position.z);
      wash.position.set(pip.position.x,floor+.063,pip.position.z);
-     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,api.reduced?0:waking)
+     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,waking)
    },
    dispose(){song.dispose()}
  }

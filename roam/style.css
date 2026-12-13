@@ -403,7 +403,10 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #cc{white-space:nowrap}
 @media (max-width:750px),(pointer:coarse){#playing:has(#conversation:not([hidden]) #subtitles:not([hidden])) #radar{visibility:hidden}#playing #conversation{top:calc(var(--top) + 109px);bottom:auto!important}#reply kbd{display:none}#conversation:not([hidden])~#toast{visibility:hidden}#subtitles{font-size:17px}#book .mapfoot{flex-wrap:wrap}}
 @container(max-height:500px){#playing #conversation{top:calc(var(--top) + 58px);bottom:auto;width:min(62%,580px)}#subtitles{font-size:15px}}
-.nightwatch #playing #conversation{top:calc(var(--top) + 76px);bottom:auto;pointer-events:none}
+.nightwatch #playing #conversation{top:auto;bottom:calc(var(--low) + 38px);pointer-events:none}
+@media (max-width:750px),(pointer:coarse){.nightwatch #playing #conversation{top:calc(var(--top) + 167px)}}
+.nightwatch #playing:has(.bind:not([hidden])) #conversation{top:calc(var(--top) + 76px);bottom:auto}
+@container(max-height:500px){.nightwatch #playing #conversation{top:auto;bottom:10px!important}.nightwatch #subtitles b{display:none}}
 .taking-off #ui>header,.taking-off #playing>:not(#conversation){visibility:hidden}
 #skip-trip{position:absolute;right:var(--pad);top:var(--top);z-index:7;font:15px var(--mono);text-shadow:0 1px 8px #000}
 .bind{--time:1;position:absolute;left:50%;bottom:21%;transform:translateX(-50%);min-width:max-content;pointer-events:auto;background:#180d1ee8;border:1px solid #ffedc8;border-radius:30px;color:#fff6df;font:20px var(--serif);padding:8px 18px;gap:6px;box-shadow:0 2px 16px #160620a3}

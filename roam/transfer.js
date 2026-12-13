@@ -49,17 +49,23 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
      scene.children.forEach(o=>{if(o.isHemisphereLight){o.color.set(0x7b96bb);o.groundColor.set(0x647599)}});
      api.foley('windup',.5)
    }
-   const u=(age-2.15)/4.75,v=u*u*(1.73-.73*u),wide=(1-v)**2;
-   const z=485-405*v;
-   const cx=wide*91,cy=wide*62-13;
-   traffic(u,centre);
-   camera.position.set(cx,centre.y+cy,z);camera.lookAt(64*wide,centre.y-13+23*wide,0);
-   camera.rotateZ(.036*sin(u*6.28)*api.motion.amount);camera.fov=(narrow?78:45)+15*smooth((u-.38)/.6);
+   // Keep the airframe at a fixed scale from the orbital cut. Brake
+   // before the lip, lower the feet first, then let the camera settle.
+   const u=(age-2.15)/4.75,v=smooth(u+.34*u*(1-u)),wide=(1-v)**2;
+   const dockView=smooth((u-.734)/.266),lower=smooth((u-.747)/.221);
+   if(age-dt<5.49&&age>=5.49)api.foley('flyby',.36,-.45);
+   if(age-dt<6.72&&age>=6.72){api.foley('liftSlide',.48);api.foley('metal',.84)}
+   const z=485-402*v;
+   const cx=wide*91+1.74*dockView,cy=wide*62-13-.59*dockView;
+   traffic(v,centre);
+   camera.position.set(cx,centre.y+cy,z);camera.lookAt(64*wide,centre.y-13+23*wide-2.48*dockView,68*dockView);
+   camera.rotateZ(.036*sin(u*6.28)*api.motion.amount);camera.fov=(narrow?78:45)+11*smooth((u-.38)/.42)-(narrow?1:8)*dockView;
    camera.updateProjectionMatrix();
-   flying.set(69*wide,-14+wide*50,z-79+v*56);
+   flying.set(69*wide,-15.3+wide*50-2.51*lower,z-69+v*54);
+   station.userData.apron.copy(flying).multiplyScalar(.01);
    shuttle.position.copy(flying).add(centre);
    shuttle.rotation.set(-.05*wide,.24*wide,-.33*sin(u*PI*2)*wide);
-   shuttle.scale.setScalar(1-.81*v);
+   shuttle.scale.setScalar(.605);
    area.sun.target.position.copy(shuttle.position);area.sun.position.copy(shuttle.position).addScaledVector(sky.lightAxis.value,48)
  }
  return {board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();api.root.classList.remove('taking-off')}}

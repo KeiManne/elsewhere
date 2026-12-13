@@ -1,7 +1,8 @@
+import {surveyIce} from './blueBasin.js';
 import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
 import {cloudDeck} from './cloudDeck.js';
-import {bodies,stationSite,surfaceSun,orbitalSun} from './sky.js';
+import {bodies,stationSite,surfaceSun,orbitalSun,landingFrame} from './sky.js';
 import {glider} from './wings.js';
 
 const {cos,sin,abs,min,max,exp,round,atan2,asin,PI}=Math;
@@ -44,7 +45,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  hud.innerHTML='<div class="readings"><small></small><strong></strong><output></output></div><div class="aim"></div><button class="reverse">Look back <kbd>V</kbd></button>';
  const title=hud.querySelector('strong'),status=hud.querySelector('small'),readout=hud.querySelector('output'),aim=hud.querySelector('.aim');
  const view=hud.querySelector('.reverse');
- let rear=false,cut=false,recoil=0;
+ let rear=false,cut=false,recoil=0,inShadow=false;
  function reverse(){
    rear=!rear;cut=true;
    view.firstChild.data=rear?'Look ahead ':'Look back ';
@@ -99,6 +100,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      const reflected=clamp((body.r/dist)**2*(.38-.62*along/dist),0,1);
      albedo.lerp(body===home?sunset:body===planets[0]?white:cool,reflected)
    }
+   const shadow=space===1?fleet.shade(p,travel):0;
+   if(shadow>.7&&!inShadow){
+     inShadow=true;api.foley('postRun',.83,rear?.32:-.32)
+   }else if(shadow<.04)inShadow=false;
+   light*=1-shadow;
    fill.color.copy(zenith).lerp(cool,space);
    fill.groundColor.copy(sand).lerp(albedo,space);
    fill.intensity=strength*(1-space)+.87*space;
@@ -107,8 +113,13 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    area.sun.target.position.copy(p);
    area.sun.position.copy(p).addScaledVector(axis,76)
  }
- let ice=null,departFor=null,lastH=0,brake=0,emerge=0;
+ let ice=null,departFor=null,lastH=0,brake=0,emerge=0,flare=0,entryLean=0;
  const orbitView=[];
+ let survey=null,site=null;
+ function mapIce(){
+   survey??=surveyIce(T);
+   site??=survey.next().value
+ }
  function landIce(){
    if(rear)reverse();
    brake=0;
@@ -118,8 +129,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
    area.space.value=0;
    view.hidden=true;aim.hidden=true;where.textContent='Ice shelf';
-   api.vehicle('Fly to Alba','W A S D walk  ·  Drag to look');
-   speed=0;ice=iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status)
+   while(!site)mapIce();
+   speed=0;ice=iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site);
+   survey=site=null
  }
  function leaveIce(){
    if(!ice)return;
@@ -145,7 +157,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function begin(yaw,index=0){
    if(mode)return;
-   cut=false;
+   cut=false;inShadow=false;lastH=flare=entryLean=0;
    api.discardNext();api.markers.hidden=true;
    origin.copy(player);origin.y=area.ground(origin.x,origin.z);
    entry.copy(origin);entry.y+=181;
@@ -159,19 +171,41 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    label()
  }
  function finish(){
-   leaveIce();brake=emerge=0;
+   leaveIce();brake=emerge=0;survey=site=null;api.discardNext();
    if(rear)reverse();
    stream.visible=false;above(false);area.station.visible=true;
    p.copy(origin);light(0,0);clouds(0,origin,0);fleet.hide();
    wings(0,0,0);hud.hidden=true;launch.hidden=false;
    api.markers.hidden=false;api.root.classList.remove('airborne');
-   mode='';speed=0;
+   mode='';speed=emerge=0;
    api.prompt('');where.textContent='Sirocco';label();onLand()
  }
+ function park(){
+   if(rear)reverse();
+   launch.hidden=true;api.root.classList.remove('airborne');api.markers.hidden=false
+ }
+ function departAlba(){
+   const frame=landingFrame(T);
+   // Convert the last point on the local climb into the orbital sky. Keep
+   // the original Sirocco entry point, even after a long walk on Alba.
+   p.set(8.6,118,98.2).applyMatrix3(frame.axes).add(frame.origin);
+   forward.set(0,.38,1).normalize().applyMatrix3(frame.axes);
+   lift.set(0,1,0).applyMatrix3(frame.axes);
+   chase.setFromRotationMatrix(matrix.lookAt(zero,forward,lift));
+   speed=previous=131;cruise=.83;load=bank=0;cut=true;
+   api.root.classList.add('airborne');api.markers.hidden=true;
+   target(2)
+ }
  function target(i){
-   if(brake){brake=0;label()}
-   if(ice){departFor=i;ice.leave();return}
+   if(brake){emerge=max(emerge,smooth((brake-.37)/.62));brake=0;label()}
+   if(ice){
+     if(i===1){departFor=null;ice.returnToIce()}
+     else{departFor=i;ice.leave()}
+     return
+   }
    if(!mode||mode==='down'&&i===2)return;
+   if(i!==1)survey=site=null;
+   if(i!==0&&selected===0)api.discardNext();
    if(mode==='up'&&i===2)mode='down';
    else if(mode==='down'&&i!==2)mode='up';
    else if(mode==='orbit'&&i===selected)return;
@@ -182,7 +216,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(ice){
      if(cmd==='switch')target(0);
      if(cmd==='exit'||cmd==='launch')target(2);
-     if(cmd==='use'||cmd==='primary')ice.use();
+     if(cmd==='use'||cmd==='primary'){
+       if(ice.climbing)departFor=null;
+       ice.use()
+     }
      return
    }
    if(cmd==='view')reverse();
@@ -190,13 +227,13 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(cmd==='launch'||cmd==='exit')target(2);
    if(cmd==='use'||cmd==='primary'){
      if(mode==='orbit'&&selected===1){
-       if(brake)return;
+       if(brake){target(1);return}
        if(api.reduced){landIce();return}
        if(rear)reverse();
-       brake=.001;api.prompt('');api.note('');status.textContent='Descending';api.foley('cloud')
+       brake=.001;api.prompt('Pull up');api.note('');status.textContent='Descending';api.foley('cloud')
      }
      else if(selected===3)target(0);
-     else if(!selected&&mode==='orbit'&&api.has('coordinates'))api.go('moon');
+     else if(!selected&&mode==='orbit'&&api.has('coordinates'))api.cross('moon',{});
      else target(selected)
    }
  }
@@ -384,12 +421,14 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      const angle=.432-.521*smooth((camera.aspect-.48)/.86);
      bearing.applyAxisAngle(ceiling,climb*twilight*angle)
    }
-   const entryBank=stage&&!rising?climb*amount:0;
+   entryLean+=((stage&&!rising?1:0)-entryLean)*approach(dt,6);
+   flare+=(brake-flare)*approach(dt,8);
+   const entryBank=climb*entryLean*amount;
    if(entryBank){
      bearing.applyAxisAngle(ceiling,.19*entryBank);
      ceiling.applyAxisAngle(bearing,-.052*entryBank)
    }
-   const height=2.86+entryBank*4.6+1.8*brake+3.7*cruise+climb*1.81+load*.28*amount;
+   const height=2.86+entryBank*4.6+1.8*flare+3.7*cruise+climb*1.81+load*.28*amount;
    look.copy(bearing).multiplyScalar(rear?-distance:distance).addScaledVector(ceiling,-height);
    eye.position.copy(p).sub(look);
    eye.up.copy(ceiling);eye.lookAt(wanted.copy(p).addScaledVector(ceiling,2.46));
@@ -424,6 +463,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const range=selected===2?p.distanceTo(origin):p.distanceTo(b.centre)-b.r;
    // Orbital space is compressed. Only the local tangent frame reports
    // metres to the landing pad.
+   // Build the landing site's terrain over the final approach. The job
+   // can be cancelled at any point without releasing the active sky.
+   if(!selected&&locked&&range<1260&&api.has('coordinates'))api.prepare?.('moon');
+   if(!site&&(brake||api.reduced&&selected===1&&locked&&range<750))mapIce();
    const detail=brake||emerge?'Crossing the cloud deck':mode==='orbit'?round(speed)+' m/s':
      round(max(0,range))+' m   ·   '+round(speed)+' m/s';
    if(readout.textContent!==detail)readout.textContent=detail;
@@ -435,10 +478,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      aim.style.top=50-clamp(50*point.y*(point.z>1?-1:1),-31,31)+'%'
    }
  }
- return {begin,update,command,target,finish,button:launch,
+ return {begin,update,command,target,finish,park,departAlba,button:launch,
    get onIce(){return !!ice},get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
-   get speed(){return speed},get targetIndex(){return selected},
+   get speed(){return speed},get targetIndex(){return departFor??selected},
    dispose(){ice?.dispose();launch.remove();api.root.classList.remove('airborne');api.markers.hidden=false}}
 }
 

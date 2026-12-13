@@ -1,3 +1,5 @@
+import {routes} from './post.js';
+import {tracks,landingGear} from './landing.js';
 import {makeTraveller} from './rover.js';
 import {keithHead} from './keith.js';
 import {landingFlag} from './placements.js';
@@ -41,11 +43,12 @@ function basin(random){
  }
 }
 
-function regolith(T,scene,ground,noise,sun){
+function* regolith(T,scene,ground,noise,sun){
  const cells=326,n=cells+1,g=new T.PlaneGeometry(2,2,cells,cells);g.rotateX(-PI/2);
  const p=g.attributes.position;
  const warp=v=>v*(18+243*v**6+354*v**16);
  for(let i=0;i<p.count;i++){
+   if(i%8192===0)yield;
    const x=warp(p.getX(i)),z=warp(p.getZ(i));p.setXYZ(i,x,ground(x,z)-.00077*max(0,hypot(x,z)-130)**2,z)
  }
  g.computeVertexNormals();
@@ -180,7 +183,7 @@ function basalt(T,scene,ground,rand,solids,noise){
  }
 }
 
-function delivery(T,scene,ground,noise){
+function delivery(T,scene,ground,noise,api){
  const base=ground(paper.x,paper.z);
  const stone=mineral(T,noise,0x777579);
  function add(g,m,x,y,z){
@@ -215,6 +218,17 @@ function delivery(T,scene,ground,noise){
  for(const [u,v] of [[0,0],[0,1],[0,2],[1,1],[2,0],[2,2],[2,3],[2,4],[3,3],[4,2],[4,3],[4,4]]){
    ink.beginPath();ink.arc(91-u*9,312-v*9,3.5,0,PI*2);ink.fill()
  }
+ // From the pad we see the back of the sheet. Match the ink, artwork
+ // and order of the four postmarks on the note when it turns over.
+ api.post.stamps.forEach((id,i)=>{
+   const {art,ink:colour}=routes.find(route=>route.id===id);
+   const mark=new Path2D(api.icons[art].match(/ d="([^"]+)"/)[1]);
+   ink.save();ink.translate(390-i*100,148+5*cos(2*i));ink.scale(-2,2);
+   ink.rotate(.19*sin(3.9*i-.5));ink.strokeStyle=colour;ink.lineWidth=1.62;
+   ink.lineCap=ink.lineJoin='round';
+   ink.beginPath();ink.arc(0,0,19,0,2*PI);ink.stroke();
+   ink.translate(-12,-12);ink.stroke(mark);ink.restore()
+ });
  ink.fillStyle='#c5bda8';ink.fillRect(0,199,480,2);ink.fillRect(239,0,2,400);
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
  const page=add(leaf,new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xfff6e1,emissiveIntensity:.48,roughness:.73,side:T.DoubleSide}),0,.97,-.325);
@@ -235,77 +249,14 @@ function delivery(T,scene,ground,noise){
  }
 }
 
-// A ring of sole impressions. Ejected dust follows ballistic arcs in low gravity.
-function tracks(T,scene,ground,rand){
- const c=document.createElement('canvas');c.width=64;c.height=128;
- const brush=c.getContext('2d');brush.fillStyle='#171720';brush.beginPath();
- brush.roundRect(8,7,48,114,19);brush.fill();brush.fillStyle='#53525b';
- for(let i=0;i<9;i++)brush.fillRect(12,16+i*11,40,5);
- const printMap=new T.CanvasTexture(c);printMap.colorSpace=T.SRGBColorSpace;
- const tread=new T.InstancedMesh(new T.PlaneGeometry(.177,.343).rotateX(-PI/2),
-   new T.MeshBasicMaterial({map:printMap,transparent:true,depthWrite:false,opacity:.61,polygonOffset:true,polygonOffsetFactor:-1}),128);
- tread.count=0;tread.frustumCulled=false;
- const geo=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(480*3),3);
- geo.setAttribute('position',p);
- const motes=new T.Points(geo,new T.PointsMaterial({color:0xfff4db,size:.012,opacity:.54,transparent:true,depthWrite:false}));
- motes.frustumCulled=false;geo.setDrawRange(0,0);scene.add(tread,motes);
- const dummy=new T.Object3D(),normal=new T.Vector3(),dust=[];let step=0;
- function kick(x,z,power){
-   for(let i=0;i<power*17&&dust.length<480;i++){
-     const a=rand()*6.28;
-     const speed=(.11+rand()**2*.66)*(power>2?3:1);
-     dust.push({x,y:ground(x,z)+.06,z,dx:cos(a)*speed,dz:sin(a)*speed,dy:.3+rand()*.96})
-   }
- }
- function print({x,z,ux,uz,side},reduced){
-   const dx=(ground(x+.058,z)-ground(x-.058,z))/.116;
-   const dz=(ground(x,z+.092)-ground(x,z-.092))/.184;
-   dummy.position.set(x,ground(x,z)+.009,z);
-   dummy.quaternion.setFromUnitVectors(dummy.up,normal.set(-dx,1,-dz).normalize());
-   dummy.rotateY(Math.atan2(-ux,-uz)-side*.08);dummy.updateMatrix();
-   tread.setMatrixAt(step++%128,dummy.matrix);tread.count=min(128,step);tread.instanceMatrix.needsUpdate=true;
-   if(!reduced)kick(x,z,1)
- }
- function update(dt){
-   if(!dust.length)return;
-   for(let i=dust.length-1;i>=0;i--){
-     const a=dust[i];a.x+=dt*a.dx;a.z+=dt*a.dz;a.dy-=dt*1.62;a.y+=a.dy*dt;
-     if(a.dy<0&&a.y<ground(a.x,a.z))dust.splice(i,1)
-   }
-   for(let i=0;i<dust.length;i++){const a=dust[i];p.setXYZ(i,a.x,a.y,a.z)}
-   p.needsUpdate=true;geo.setDrawRange(0,dust.length)
- }
- return {kick,print,update}
+// Map access and a fast landing can finish the same build immediately.
+export function moon(...args){
+ const build=buildMoon(...args);
+ let result;
+ do{result=build.next()}while(!result.done);
+ return result.value
 }
-
-// Each spring reaches the rendered triangle under its shoe. These four
-// contact points also seed the first grains to leave the landing site.
-function landingGear(T,scene,ground,feet){
- const pads=new T.InstancedMesh(new T.CylinderGeometry(.132,.167,.049,12),new T.MeshStandardMaterial({color:0x353039,roughness:.57}),4);
- const legs=new T.InstancedMesh(new T.CylinderGeometry(.035,.048,1,9),new T.MeshStandardMaterial({color:0xb68b57,metalness:.5,roughness:.32}),4);
- for(const part of [pads,legs]){
-   part.frustumCulled=false;part.castShadow=part.receiveShadow=true;scene.add(part)
- }
- const d=new T.Object3D();
- return (root,extension,touch)=>{
-   pads.visible=legs.visible=extension>.002;
-   if(!pads.visible)return;
-   for(let i=0;i<4;i++){
-     d.position.set(i%2?.684:-.684,.51,i<2?.878:-.88).applyQuaternion(root.quaternion).add(root.position);
-     const {x,y,z}=d.position;
-     const bed=ground(x,z)+.018;
-     const length=max(.03,min(.56*extension,y-bed));
-     d.position.y=y-length;d.scale.set(extension,extension,extension);
-     d.updateMatrix();pads.setMatrixAt(i,d.matrix);
-     d.position.y=y-length*.5;d.scale.set(1,length,1);
-     d.updateMatrix();legs.setMatrixAt(i,d.matrix);
-     if(touch)feet.kick(x,z,5)
-   }
-   pads.instanceMatrix.needsUpdate=legs.instanceMatrix.needsUpdate=true
- }
-}
-
-export function moon(T,scene,camera,api){
+export function* buildMoon(T,scene,camera,api){
  let seed=90726;
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const relief=basin(rand),noise=noiseMap(T,rand);
@@ -316,15 +267,18 @@ export function moon(T,scene,camera,api){
  Object.assign(sun.shadow.camera,{left:-24,right:24,top:15,bottom:-15,near:12,far:106});
  sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00009;sun.shadow.normalBias=.015;
  scene.add(sun,sun.target,new T.HemisphereLight(0x899cc2,0x776156,.38));
- const ground=regolith(T,scene,relief,noise,frame.sun);
+ const ground=yield* regolith(T,scene,relief,noise,frame.sun);
+ yield;
  const solids=[[0,paper.z,1.36],[pad.x,pad.z,1.67]];
  basalt(T,scene,ground,rand,solids,noise);
- const page=delivery(T,scene,ground,noise),feet=tracks(T,scene,ground,rand);
+ yield;
+ const page=delivery(T,scene,ground,noise,api),feet=tracks(T,scene,ground,rand);
  const ship=makeSkiff(T,scene,keithHead),wings=glider(T,ship),body=ship.root.children[0];
  const gear=landingGear(T,scene,ground,feet);
  const plumes=body.children.filter(o=>o.material?.uniforms?.force);
  const sand=body.children.find(o=>o.isPoints);
  landingFlag(T,scene,ground);
+ yield;
  const explorer=makeTraveller(T,ground);scene.add(explorer.root);
  let follow=false,bearing=PI;
  const level=.022;
@@ -339,7 +293,9 @@ export function moon(T,scene,camera,api){
  let vx=0,vz=0,walk=0,landed=false,looked=false,prompt='',nearPaper=false,nearPad=false,departure=0;
  const start=()=>{age=3;landed=true;stride=dip=compression=x=vx=vz=vy=walk=departure=0;z=-6.2;y=ground(x,z);yaw=PI;pitch=level;air=looked=nearPaper=nearPad=false;api.prompt('');prompt=''};
  function leave(){
-   if(api.reduced||!api.motion.amount||departure||!nearPad){api.exit();return}
+   if(departure)return;
+   if(!nearPad){api.exit();return}
+   if(api.reduced||!api.motion.amount){api.cross('dunes',{ascent:true});return}
    startEye.copy(camera.position);startView.copy(camera.quaternion);
    departure=.001;api.prompt('');api.foley('windup')
  }
@@ -357,27 +313,32 @@ export function moon(T,scene,camera,api){
    if(departure){
      if(departure<.47&&departure+dt>=.47)feet.kick(pad.x,pad.z,15);
      departure+=dt;
-     if(departure>1.64){api.exit();return}
+     if(departure>=3.45){api.cross('dunes',{ascent:true});return}
    }
-   const lift=clamp((departure-.36)/1.28),rise=lift*lift;
+   const lift=clamp((departure-.36)/3.09),rise=lift*lift;
    const contact=age-1.86,land=1-smooth(0,1.86,age),drift=(1-smooth(.06,2.86,age))*api.motion.amount;
    const travel=max(0,-contact/(1.86+approach)),touch=contact>=0&&!landed;
    const spring=contact>=0?-.113*sin(contact*19)*exp(-contact*8):0;
    const descent=approach?travel*travel:land*land;
    const arc=approach?sin(travel*PI):0;
    const liftHeight=(approach?113:7.4)*travel*travel+travel;
-   ship.root.position.set(pad.x-2.44*land+arc*12+6*rise*lift,padY+liftHeight+spring+5.6*rise,pad.z-(approach?142:16)*descent+4.6*rise*lift);
-   ship.root.rotation.set((approach?-.27*travel:.18*land)+.31*rise,PI+.91-.92*land+.21*arc,.19*land-.28*arc-.106*rise,'YXZ');
-   const power=land+lift;
+   // Climb along local +Z towards Sirocco. The next camera takes over at
+   // the same altitude and bearing in Alba's orbital frame.
+   const altitude=liftHeight+118*rise*lift;
+   const yawTurn=.91*(1-smooth(.14,.67,lift));
+   ship.root.position.set(pad.x-2.44*land+arc*12+5.2*smooth(.06,.65,lift),padY+altitude+spring,pad.z-(approach?142:16)*descent+101*rise);
+   ship.root.rotation.set((approach?-.27*travel:.18*land)+.37*smooth(.1,.8,lift),PI+yawTurn-.92*land+.21*arc,.19*land-.28*arc-.14*sin(lift*PI),'YXZ');
+   const power=max(min(1,travel*1.46),lift);
    if(age<3.6||departure){
-     ship.update(dt,api.reduced?0:departure?t:min(t,1.86),power*13,0);
+     ship.update(dt,api.reduced?0:departure?t:min(t,1.86),power*16,0,0,spring*2);
      sand.visible=false;
+     wings(t,smooth(.08,8.2,altitude),power,ship.root.rotation.z,departure?.6:-.35*power);
      for(const glow of plumes)glow.scale.multiplyScalar(1.-smooth(1.72,2.34,age)+smooth(0,.47,departure));
-     gear(ship.root,(1-smooth(.0,.39,power)),touch&&!api.reduced)
+     gear(ship.root,1-smooth(1.15,6.8,altitude),touch&&!api.reduced)
    }
    if(touch){
      landed=true;
-     if(!api.reduced){api.foley('bodywork',.39);api.beep(64,.31)}
+     if(!api.reduced)api.foley('gear',.68)
    }
    if(age>1.71)for(const mesh of rider){
      mesh.visible=age<2.21||departure>.23;
@@ -386,9 +347,13 @@ export function moon(T,scene,camera,api){
    page(dt,api.has('answer'),api.reduced);
    if(departure){
      explorer.root.visible=false;
-     const blend=smooth(0,.59,departure);
-     camera.position.lerpVectors(startEye,exitEye.set(pad.x-4.6,padY+1.87+rise,pad.z-4.7),blend);
-     exitView.position.copy(camera.position);exitView.lookAt(ship.root.position);
+     const blend=smooth(0,.63,departure),join=smooth(.17,.75,lift);
+     const pos=ship.root.position,dist=camera.aspect<.84?14:9.7;
+     exitEye.set(pad.x-4.6,padY+1.87,pad.z-4.7);
+     exitEye.lerp(exitView.position.set(pos.x,pos.y+3.7+rise*1.38,pos.z-dist),join);
+     camera.position.lerpVectors(startEye,exitEye,blend);
+     exitView.position.copy(camera.position);
+     exitView.lookAt(pos.x,pos.y+1.01+rise*2.4,pos.z);
      camera.quaternion.slerpQuaternions(startView,exitView.quaternion,blend);
      feet.update(dt);return
    }
@@ -404,13 +369,20 @@ export function moon(T,scene,camera,api){
      x+=vx*dt;z+=vz*dt;
      for(const [sx,sz,r] of solids){
        const dx=x-sx,dz=z-sz,d=Math.sqrt(dx*dx+dz*dz);
-       if(d<r&&d>0){x=sx+dx*r/d;z=sz+dz*r/d}
+       if(d<r&&d>0){
+         const nx=dx/d,nz=dz/d,impact=min(0,vx*nx+vz*nz);
+         x=sx+nx*r;z=sz+nz*r;vx-=nx*impact;vz-=nz*impact
+       }
      }
      const limit=max(1,hypot(x,z)/22);x/=limit;z/=limit;
      const h=ground(x,z);
      if(air){
        vy-=1.62*dt;y+=vy*dt;
-       if(y<=h){compression=max(-3,vy);air=false;vy=0;y=h;if(!api.reduced)feet.kick(x,z,4);api.beep(74,.16)}
+       if(y<=h){
+         compression=max(-3,vy);air=false;vy=0;y=h;
+         if(!api.reduced)feet.kick(x,z,4);
+         api.foley('moonBoot',min(1,-compression/2.18))
+       }
      }else{
        y+=(h-y)*(1-exp(-dt*17));
        const pace=hypot(x-oldX,z-oldZ);walk+=pace;
@@ -459,8 +431,8 @@ export function moon(T,scene,camera,api){
      camera.lookAt(x-.48*sin(yaw),y+1.09+.66*sin(pitch)+bob*.6,z-.48*cos(yaw))
    }
    feet.update(dt);
-   nearPaper=age>=2.55&&d<2.47;
-   nearPad=age>=2.55&&hypot(x-pad.x,z-pad.z)<3.18;
+   nearPaper=!air&&age>=2.55&&d<2.47;
+   nearPad=!air&&age>=2.55&&hypot(x-pad.x,z-pad.z)<3.18;
    const label=nearPaper?(!api.has('answer')?'Pick up the paper':'Read the note in your pocket'):nearPad?'Fly back to Sirocco':'';
    if(label!==prompt){api.prompt(label);prompt=label}
  }
@@ -470,6 +442,6 @@ export function moon(T,scene,camera,api){
    return list
  }
  const exitEye=new T.Vector3(),exitView=new T.PerspectiveCamera(),startEye=new T.Vector3(),startView=new T.Quaternion();
- return {approach,portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():leave(),
+ return {approach,portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():api.exit(),
    chart:()=>({x,z,yaw,hide:true,ground,points:api.has('answer')?[pad]:[paper,pad]})}
 }

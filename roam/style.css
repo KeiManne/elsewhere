@@ -222,7 +222,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 
 #footer #launch{margin-left:auto}
 #stage[data-place=dunes]:not(.airborne) #toast{top:auto;bottom:calc(var(--low) + 57px);max-width:min(475px,52%)}
-#stage[data-place=dunes] #interact:not([hidden])~#toast{display:none}
+#stage[data-place=dunes]:not(.airborne) #interact:not([hidden])~#toast{display:none}
 /* Leave the rider visible when the chase camera tilts up at a crossing. */
 @container(min-width:1080px){
  #stage[data-place=dunes]:not(.airborne) #toast{bottom:var(--low);max-width:min(450px,32cqw)}

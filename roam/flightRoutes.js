@@ -4,7 +4,7 @@ import {flight} from './flight.js';
 import {height} from './terrain.js';
 import {stationSite,surfaceSun,orbitalSun} from './sky.js';
 import assert from 'node:assert/strict';
-const item={classList:{add(){},remove(){}},textContent:'',style:{},dataset:{},querySelector(){return {...this}},insertBefore(){},appendChild(){},remove(){},focus(){}};
+const item={firstChild:{},setAttribute(){},classList:{add(){},remove(){}},textContent:'',style:{},dataset:{},querySelector(){return {...this}},insertBefore(){},appendChild(){},remove(){},focus(){}};
 globalThis.document={createElement:()=>({...item})};
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,16/9,.046,14500);
 scene.fog=new T.FogExp2(0xc18e68,.0063);
@@ -32,7 +32,8 @@ function tick(){
  jump=Math.max(jump,air.position.distanceTo(oldPos));
  gap=Math.min(gap,air.position.distanceTo(stationSite)-stationSite.airspace)
 }
-for(const x of [-260,-195,-130,-65,0,65,130,195,260])for(const z of [-260,-195,-130,-65,0,65,130,195,260])for(const boost of [true,false])for(const target of [0,1]){
+const rows=[-260,-195,-130,-65,0,65,130,195,260];
+for(const x of rows)for(const z of rows)for(const boost of [true,false])for(const target of [0,1]){
  player.set(x,height(x,z),z);input.boost=boost;arrived=false;
  air.begin(0,target);camera.quaternion.identity();
  for(let i=0;i<2600&&!arrived;i++)tick();
@@ -48,4 +49,40 @@ assert.equal(routes,324);
 assert.ok(gap>0,'autopilot entered the patrol radius');
 assert.ok(spin<3,'camera swung at '+JSON.stringify(worst));
 assert.ok(jump<11,'one step travelled more than 11 metres');
-console.log({routes,minimumClearance:gap,maxTurn:spin,maxTravel:jump});
+// Walkers launch from the same lunar pad, but their home positions differ.
+// Switching from the tangent plane to world space is not a simulation step.
+let launches=0;
+for(const x of rows)for(const z of rows)for(const boost of [true,false]){
+ player.set(x,height(x,z),z);input.boost=boost;arrived=false;
+ air.begin(0);
+ for(let i=0;i<2600&&!arrived;i++)tick();
+ assert.ok(arrived);
+ air.park();air.departAlba();
+ air.update(1/60,t+=1/60,input);
+ assert.equal(air.targetIndex,2);
+ for(let n=0;n<3000&&air.active;n++)tick();
+ assert.ok(!air.active&&air.position.distanceTo(player)<.001,'wrong home pad '+[x,z,boost]);
+ launches++
+}
+assert.equal(launches,162);
+assert.ok(gap>0&&jump<11&&spin<3,'unsafe departure '+[gap,jump,spin]);
+console.log({routes,launches,minimumClearance:gap,maxTurn:spin,maxTravel:jump});
+
+// Looking through the stern camera must not move the convoy or repeat its call.
+input.boost=false;
+function crossing(rear){
+ let calls=0;
+ api.foley=kind=>{if(kind==='postRun')calls++};
+ player.set(-138.5,height(-138.5,115.4),115.4);
+ air.begin(.19);camera.quaternion.identity();
+ const samples=[];
+ for(let i=0;i<800;i++){
+   if(rear&&(i===480||i===694))air.command('view');
+   tick();
+   samples.push(air.position.x,air.position.y,air.position.z,area.sun.intensity)
+ }
+ air.finish();
+ assert.equal(calls,1,'one transponder per crossing');
+ return samples
+}
+assert.deepEqual(crossing(true),crossing(false));

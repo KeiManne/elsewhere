@@ -1,7 +1,9 @@
+import {weather} from './weather.js';
+import {tracks,landingGear} from './landing.js';
 import {noiseMap} from '../src/sand.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-const {PI,sin,cos,abs,hypot,min,max,floor}=Math;
+const {PI,sin,cos,abs,hypot,min,max,floor,round}=Math;
 const turn=2*PI;
 function smooth(a,b,v){
  const t=max(0,min(1,(v-a)/(b-a)));
@@ -10,7 +12,7 @@ function smooth(a,b,v){
 
 // The lake is level. Only the drifts and the ridges of compressed ice rise
 // above it. Use the same warped grid for the walk and the rendered surface.
-function shelf(T,random){
+function* shelf(T,random){
  const seed=Float32Array.from({length:65536},random);
  function noise(x,z){
    const i=floor(x),j=floor(z),a=smooth(0,1,x-i),b=smooth(0,1,z-j);
@@ -35,9 +37,10 @@ function shelf(T,random){
  grid.rotateX(-PI/2);
  const p=grid.attributes.position,warp=v=>v*(75+252*v**6);
  for(let i=0;i<p.count;i++){
+   if(i%6144===0)yield;
    const x=warp(p.getX(i)),z=warp(p.getZ(i));p.setXYZ(i,x,relief(x,z),z)
  }
- grid.computeVertexNormals();
+ yield;grid.computeVertexNormals();
  function index(v){
    let a=0,b=count;
    while(b-a>1){const m=(a+b)>>1;if(p.getX(m)>v)b=m;else a=m}
@@ -153,19 +156,51 @@ function dawn(T,root,uniforms){
  sky.frustumCulled=false;sky.renderOrder=100;root.add(sky)
 }
 
+// Only the hardware above the clear ice needs a second view. Reuse its
+// world transforms and last shadow map. The glacier and sky stay out of it.
+function reflection(T,scene,models){
+ const target=new T.WebGLRenderTarget(1,1,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+ const eye=new T.PerspectiveCamera(),flip=new T.Matrix4().makeScale(1,-1,1);
+ const invert=new T.Vector3(-1,1,1),clear=new T.Color();
+ eye.matrixAutoUpdate=false;
+ const image=new T.Scene(),amount={value:0},previous=scene.onBeforeRender;
+ image.matrixWorldAutoUpdate=false;image.fog=scene.fog;
+ image.children.push(...models);
+ scene.onBeforeRender=function(renderer,current,view,...rest){
+   previous.call(this,renderer,current,view,...rest);
+   amount.value=scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float')?0:1-smooth(12,24,view.position.y);
+   if(amount.value<=0)return;
+   const source=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),shadows=renderer.shadowMap.autoUpdate;
+   renderer.getClearColor(clear);
+   try{
+     const k=420/max(renderer.domElement.width,renderer.domElement.height);
+     target.setSize(max(1,round(k*renderer.domElement.width)),max(1,round(k*renderer.domElement.height)));
+     eye.matrix.copy(view.matrixWorld).scale(invert).premultiply(flip);
+     eye.matrixWorldNeedsUpdate=true;eye.projectionMatrix.copy(view.projectionMatrix);
+     eye.projectionMatrixInverse.copy(view.projectionMatrixInverse);
+     eye.near=view.near;eye.far=view.far;
+     renderer.shadowMap.autoUpdate=false;
+     renderer.setClearColor(0,0);renderer.setRenderTarget(target);renderer.render(image,eye)
+   }finally{
+     renderer.setRenderTarget(source);renderer.setClearColor(clear,alpha);renderer.shadowMap.autoUpdate=shadows
+   }
+ };
+ return {iceImage:{value:target.texture},amount,dispose(){scene.onBeforeRender=previous;target.dispose()}}
+}
+
 function lake(T,root,grid,uniforms){
  const mat=new T.ShaderMaterial({
   lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...uniforms},
   vertexShader:`
    #include <common>
    #include <shadowmap_pars_vertex>
-   varying vec3 p,face;
+   varying vec3 p,face;varying vec4 projected;
    void main(){
      vec3 transformedNormal=normalMatrix*normal;
      vec4 worldPosition=modelMatrix*vec4(position,1.);
      p=worldPosition.xyz;face=normal;
      #include <shadowmap_vertex>
-     gl_Position=projectionMatrix*viewMatrix*worldPosition;
+     projected=projectionMatrix*viewMatrix*worldPosition;gl_Position=projected;
    }`,
   fragmentShader:`
    #include <common>
@@ -174,8 +209,10 @@ function lake(T,root,grid,uniforms){
    uniform bool receiveShadow;
    #include <shadowmask_pars_fragment>
    `+air+`
-   uniform sampler2D faults;
-   varying vec3 p,face;
+   uniform sampler2D faults,iceImage;
+   uniform float amount;
+   uniform vec3 craft;
+   varying vec3 p,face;varying vec4 projected;
    void main(){
      vec3 v=normalize(cameraPosition-p);
      vec2 q=p.xz;
@@ -201,11 +238,21 @@ function lake(T,root,grid,uniforms){
      water=mix(water,vec3(.83,.978,1.),min(1.,crack*1.34));
      water+=vec3(1.,.51,.24)*(pow(glint,38.)*.35+pow(glint,580.)*1.2)*light;
      water*=.78+.22*light;
+     if(amount>0.&&p.y<.03){
+       vec2 uv=.5+.5*projected.xy/projected.w*vec2(-1.,1.);
+       uv+=vec2(fleck*.006,(grit.g-.5)*.027+(drift.g-.5)*.018);
+       vec4 ghost=texture2D(iceImage,uv,1.1);
+       float shine=amount*(.28+.43*fresnel)*(1.-crack)*(1.-smoothstep(.0,.03,p.y));
+       water+=(sqrt(max(ghost.rgb,vec3(0.)))*vec3(.81,.91,.98)-water*ghost.a)*shine;
+     }
      water+=.037*fleck+.055*(grit.r-.5);
      vec3 snowcap=mix(vec3(.43,.654,.852),vec3(1.,.957,.891),sqrt(direct));
      snowcap*=.95+.175*(drift.r-.5)+.092*fleck+.082*(grit.g-.5);
      vec3 c=mix(water,snowcap,powder);
      c*=1.-.48*exp(-.59*dot(q+vec2(0.,26.),q+vec2(0.,26.)));
+     vec2 sock=abs(q-craft.xz)-vec2(.684,.88);
+     float anchor=.33*exp(-.86*dot(q-craft.xz,q-craft.xz))+.54*exp(-23.*dot(sock,sock));
+     c*=1.-anchor*(1.-smoothstep(-.05,1.2,craft.y));
      colour(mist(c,p));
    }`
  });
@@ -333,15 +380,27 @@ function instruments(T,root){
  box(0,1.35,z,1.115,1.08,.698,red);
  box(0,1.92,z-.04,1.29,.095,.914,pearl);
  box(0,1.52,z+.334,.94,.39,.076,ink);
- for(let i=0;i<12;i++){
-   const h=.043+.13*(.5+.5*sin(i*3.35+i*i*.75));
-   box(-.364+i*.044,1.426+h*.5,z+.375,.027,h,.012,0x99f4ec,0,lamps)
+ // The sight hood stands proud of a metal bezel. A separate plate under
+ // the glass guides the roll of paper out over the door.
+ box(0,1.754,z+.397,1.04,.038,.215,ink);
+ for(const x of [-.467,.467])box(x,1.527,z+.393,.024,.421,.104,steel);
+ for(const y of [1.327,1.712])box(0,y,z+.373,.949,.019,.047,steel);
+ box(-.135,1.16,z+.361,.543,.226,.035,ink);
+ box(-.135,1.208,z+.389,.477,.038,.066,steel);
+ box(-.135,1.178,z+.4,.428,.019,.042,0x090f17);
+ for(let j=0;j<4;j++)box(-.135,.984-j*.035,z+.354,.492,.018,.051,ink);
+ for(const x of [-.493,.493])for(const y of [.91,1.794]){
+   add(new T.CylinderGeometry(.024,.025,.028,8).rotateX(PI/2),x,y,z+.372,pearl);
+   box(x,y,z+.387,.032,.006,.006,ink)
  }
- for(let i=0;i<3;i++)box(.306,1.422+.091*i,z+.376,.144,.045,.018,i===1?red:0xffdf90,0,lamps);
- for(let j=0;j<5;j++)box(-.135,1.167-j*.051,z+.35,.553,.027,.04,ink);
- for(const x of [-.495,.495])for(const y of [.91,1.794])box(x,y,z+.357,.042,.042,.036,steel);
  box(.338,1.045,z+.354,.175,.221,.042,pearl);
  box(.338,1.082,z+.379,.131,.036,.019,red);
+ // Three stays share a swivel with the orange windsock.
+ bar([0,2.96,z-.51],[1.6,2.96,z-.69],.031,steel);
+ bar([.67,2.96,z-.61],[1.58,3.58,z-.69],.022,ink);
+ bar([1.58,2.96,z-.69],[1.58,3.62,z-.69],.029,pearl);
+ for(let i=0;i<3;i++)bar([1.58,3.58,z-.69],[1.92,3.58+.226*cos(i*turn/3),z-.69+.226*sin(i*turn/3)],.009,ink);
+ add(new T.TorusGeometry(.226,.012,6,22).rotateY(PI/2),1.92,3.58,z-.69,steel);
  // A loose loop of lead still hangs under the recorder.
  const lead=new T.CatmullRomCurve3([V(-.5,1.27,z),V(-.76,.85,z-.19),V(-.66,.48,z-.26),V(-.18,.63,z-.37),V(-.17,.89,z-.37)]);
  add(new T.TubeGeometry(lead,18,.019,6,false),0,0,0,ink);
@@ -384,7 +443,7 @@ function instruments(T,root){
  merge(parts);merge(lamps,true);
  const anemometer=merge(rotor);
  anemometer.position.set(0,4.87,z-.46);
- return anemometer
+ return weather(T,root,anemometer,z)
 }
 
 // Wind carries a thin layer of powder over the ice. World positions wrap
@@ -416,15 +475,24 @@ function spindrift(T,root,random){
      }`
  });
  const powder=new T.Points(g,m);powder.frustumCulled=false;root.add(powder);
- return (dt,position,reduced)=>{
+ return (dt,position,reduced,air)=>{
    powder.visible=!reduced&&(position?.y??0)<17;
-   if(powder.visible)wind.value+=dt
+   if(powder.visible)wind.value+=dt*air/12
  }
 }
 
-export function blueBasin(T,scene){
+// Prepare the map a section at a time on final approach. Until attachment
+// this holds only CPU data. A pilot who changes course can drop it outright.
+export function* surveyIce(T){
  let seed=15609;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const snow=noiseMap(T,random);yield;
+ const cracks=faults(T,random);yield;
+ const {grid,ground}=yield* shelf(T,random);
+ return {snow,cracks,grid,ground,random}
+}
+
+export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
  const root=new T.Group(),previousFog=scene.fog;
  scene.add(root);scene.fog=new T.FogExp2(0xa4d3e8,.0065);
  const direction=new T.Vector3(.245,.119,-1).normalize();
@@ -434,24 +502,28 @@ export function blueBasin(T,scene){
  key.shadow.mapSize.set(1024,1024);
  Object.assign(key.shadow.camera,{left:-23,right:23,top:17,bottom:-17,near:1,far:130});
  key.shadow.bias=-.00031;key.shadow.normalBias=.018;
- root.add(key,key.target,new T.HemisphereLight(0xc8e2ff,0x97bad8,1.89));
- const snow=noiseMap(T,random),cracks=faults(T,random);
+ const skyLight=new T.HemisphereLight(0xc8e2ff,0x97bad8,1.89),equipment=new T.Group();
+ root.add(key,key.target,skyLight,equipment);
  const uniforms={snow:{value:snow},sun:{value:direction},faults:{value:cracks}};
- const {grid,ground}=shelf(T,random);
  dawn(T,root,uniforms);
- lake(T,root,grid,uniforms);
+ const mirror=reflection(T,scene,[ship,equipment,key,skyLight]);
+ lake(T,root,grid,{...uniforms,iceImage:mirror.iceImage,amount:mirror.amount,craft:{value:ship.position}});
  seracs(T,root,ground,random,uniforms);
- const rotor=instruments(T,root),drift=spindrift(T,root,random);
+ const recorder=instruments(T,equipment),drift=spindrift(T,root,random);
+ const feet=tracks(T,root,ground,random,true),gear=landingGear(T,equipment,ground,feet);
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
  return {
-   ground,
+   ground,gear,feet,sun:direction,print:recorder.print,
    update(dt,t,position){
-     rotor.rotation.y+=dt*(reduced?.matches ? .51 : 2.85+.65*sin(t*.77));
-     drift(dt,position,reduced?.matches)
+     const speed=recorder.update(dt,t,position,reduced?.matches);
+     drift(dt,position,reduced?.matches,speed);feet.update(dt)
    },
    dispose(){
-     root.removeFromParent();
-     root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+     mirror.dispose();root.removeFromParent();
+     root.traverse(o=>{
+       if(o.isInstancedMesh)o.dispose();
+       o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()
+     });
      key.shadow.dispose();cracks.dispose();snow.dispose();
      scene.fog=previousFog
    }

@@ -15,7 +15,7 @@ export function dialogue($,sound,storage,position,focus,found){
    const old=active;active=null;
    old.request.abort();clearTimeout(old.timer);
    if(old.source){old.source.onended=null;old.source.stop();old.source.disconnect()}
-   old.gain?.disconnect()
+   old.gain?.disconnect();old.pan?.disconnect()
    sound.duck(false);panel.hidden=true;answer.hidden=true;caption.hidden=true;
    $('#playing').classList.remove('choosing')
  }
@@ -29,7 +29,7 @@ export function dialogue($,sound,storage,position,focus,found){
  }
  function finish(){
    if(!active)return;
-   active.gain?.disconnect();active.heard?.();active.source=null;sound.duck(false);
+   active.gain?.disconnect();active.pan?.disconnect();active.heard?.();active.source=null;sound.duck(false);
    if((active.name==='Pip'||active.name==='Oren')&&!active.run){active.timer=setTimeout(stop,1300);return}
    if(!active.run)return stop();
    active.timer=setTimeout(stop,12000)
@@ -43,7 +43,7 @@ export function dialogue($,sound,storage,position,focus,found){
    if(!active)return;
    active.request.abort();
    if(active.source){
-     active.source.onended=null;active.source.stop();active.source.disconnect();active.gain.disconnect();active.source=null
+     active.source.onended=null;active.source.stop();active.source.disconnect();active.gain.disconnect();active.pan?.disconnect();active.source=null
    }
    sound.duck(false);clearTimeout(active.timer);fallback(active)
  }
@@ -61,7 +61,11 @@ export function dialogue($,sound,storage,position,focus,found){
      sound.duck(true);
      const source=turn.source=context.createBufferSource();
      source.buffer=buffer;
-     const gain=turn.gain=context.createGain();source.connect(gain);gain.connect(dest);
+     const gain=turn.gain=context.createGain();source.connect(gain);
+     if(turn.origin?.pan!=null&&context.createStereoPanner){
+       turn.pan=context.createStereoPanner();turn.pan.pan.value=turn.origin.pan;
+       gain.connect(turn.pan);turn.pan.connect(dest)
+     }else gain.connect(dest);
      source.onended=()=>{if(active===turn)finish()};turn.start=context.currentTime;source.start()
    }catch{
      if(!turn.request.signal.aborted){clearTimeout(turn.timer);fallback(turn)}
@@ -70,7 +74,7 @@ export function dialogue($,sound,storage,position,focus,found){
  function speak(name,text,button,run,radio=false){
    stop();
    if(!text||document.hidden)return;
-   const turn=active={name,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(),request:new AbortController()};
+   const turn=active={name,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(name),request:new AbortController()};
    panel.hidden=false;
    answer.hidden=!turn.run;
    if(turn.run){
@@ -94,12 +98,13 @@ export function dialogue($,sound,storage,position,focus,found){
  function tick(dt){
    if(!active?.origin||(check-=dt)>0)return;
    check=.14;
-   const p=position(),q=active.origin;
+   const p=position(active.name),q=active.origin;
    if(!p||p.deck!==q.deck)return stop();
    const d=Math.hypot(p.x-q.x,p.z-q.z);
    if(d>4.7)return stop();
    if(active.source){
      const gain=active.gain;
+     if(active.pan)active.pan.pan.setTargetAtTime(p.pan??0,gain.context.currentTime,.065);
      gain.gain.setTargetAtTime(1/(1+.27*Math.max(0,d-1)**2),gain.context.currentTime,.061)
    }
  }

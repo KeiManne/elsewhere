@@ -466,7 +466,7 @@ export function motorPool(T,scene){
    }
    return true
  }
- function plan(b,road,car){
+ function plan(b,road,car,residents){
    // Only plan around abandoned cars. Leave pedestrians and oncoming
    // vehicles room to move by braking, never by skipping along the spline.
    if(b.pass){
@@ -478,12 +478,16 @@ export function motorPool(T,scene){
      sample(b,b.travel+b.direction*m,test);
      if(!parked())continue;
      const length=max(3,m-1);
-     for(const shift of [2.27,-2.27,3.16,-3.16,4.59]){
+     // On Ocean Drive a pass to the right would trap pedestrians between
+     // the passing car and the shop windows. Use the open side of the road.
+     const waterfront=test.x<4&&test.z<17&&test.z> -53;
+     for(const shift of waterfront?[-2.27,-2.79,-3.16,-3.46,-3.68,-4.09]:[2.27,-2.27,3.16,-3.16,4.59]){
        b.pass={start:b.travel,length,shift};
        let clear=true;
        for(let d=.5;d<=length+18;d+=.65){
          sample(b,b.travel+b.direction*d,test);
-         if(parked()||!road.safe(test.x,test.z,b,test.yaw,true)){clear=false;break}
+         if(parked()||!road.safe(test.x,test.z,b,test.yaw,true)||
+            residents.some(({root})=>root.visible&&overlap(root.position.x,root.position.z,0,.49,0,test))){clear=false;break}
        }
        if(clear)return
      }
@@ -517,12 +521,18 @@ export function motorPool(T,scene){
      other.impact(nx*cos(a)-nz*sin(a),-nx*sin(a)-nz*cos(a),min(1,speed/17));
      other.push={x:-nx*shove,z:-nz*shove}
    }else if(traffic.includes(other)){
-     other.kick=(nx*sin(other.yaw)+nz*cos(other.yaw))*shove;
+     const along=nx*sin(other.yaw)+nz*cos(other.yaw);
+     // In a queue a tap from behind must not restart the driver's reaction timer.
+     if(along>0&&speed<4.5){
+       if(!other.pause)other.pace+=along*shove;
+       return
+     }
+     other.kick=along*shove;
      other.pause=.39+shove*.081;
      other.pace=0
    }
  }
- function update(dt,road,p,car,residents=[],reserve,t=0){
+ function update(dt,road,p,car,residents=[],reserve,t=0,crossing=null){
    for(const b of cars){
      if(!b.push)continue;
      if(b===car){b.push=null;continue}
@@ -545,7 +555,7 @@ export function motorPool(T,scene){
    }
    for(let i=0;i<traffic.length;i++){
      const b=traffic[i];
-     if((b.check-=dt)<=0){plan(b,road,car);b.check=.21}
+     if((b.check-=dt)<=0){plan(b,road,car,residents);b.check=.21}
      function free(delta,padding){
        sample(b,b.travel+delta*b.direction,test);
        const {x,z,yaw,width,length}=test;
@@ -558,6 +568,12 @@ export function motorPool(T,scene){
      // Local distance, rather than elapsed world time, drives each vehicle.
      // Look ahead to brake for traffic and check the next pose before committing.
      let target=min(signalLimit(b,t),b.pass?7.2:b.cruise);
+     // Leave space for the runner outside the mart. Let cars already on
+     // the crossing clear it, otherwise both the driver and runner wait.
+     if(crossing&&abs(b.x)<4.6&&cos(b.yaw)>.93){
+       const room=b.z-b.length-crossing.z-1.48;
+       if(room>=-.12&&room>=b.pace*b.pace/20-.12)target=min(target,Math.sqrt(12*max(0,room)))
+     }
      for(let m=1;m<=b.pace*b.pace/12+2.2;m+=1.15){
        if(free(m,.11))continue;
        target=min(target,Math.sqrt(12*max(0,m-2.2)));break
@@ -572,7 +588,8 @@ export function motorPool(T,scene){
      if(speed&&dt){
        const steps=Math.ceil(abs(speed)*dt/.17),stride=speed*dt/steps;
        for(let n=0;n<steps;n++){
-         if(!free(stride,b.kick?0:.012)){b.pace=b.kick=0;break}
+         // Brake with a margin ahead, but allow a touching bumper to pull clear after a shunt.
+         if(!free(stride,0)){b.pace=b.kick=0;break}
          b.travel+=stride*b.direction;b.x=test.x;b.z=test.z;b.yaw=test.yaw
        }
      }

@@ -64,6 +64,19 @@ test('a nudge moves a parked car under a metre, and a rear shunt clears',()=>{
  assert.ok(b.pace>0&&b.pause===0)
 });
 
+test('bumper taps in traffic do not keep the lead driver stopped',()=>{
+ const pool=cars(),p={x:-40,z:-40},road=lanes(()=>false,pool.cars,pool.traffic);
+ pool.start(road,p,null);
+ const b=pool.traffic[1],start=b.travel;
+ pool.shunt(b,Math.sin(b.yaw),Math.cos(b.yaw),10,road,null);
+ for(let i=0;i<90;i++){
+   if(i%8===0)pool.shunt(b,Math.sin(b.yaw),Math.cos(b.yaw),1,road,null);
+   pool.update(dt,road,p,null)
+ }
+ assert.equal(b.pause,0);
+ assert.ok(b.pace>1&&(b.travel-start)*b.direction>1)
+});
+
 test('pedestrians step clear or a trapped pedestrian brings the car to rest',()=>{
  const pier={collision:()=>false,deck:()=>false};
  for(const trapped of [false,true])for(let i=0;i<20;i++){

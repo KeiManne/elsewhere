@@ -6,6 +6,8 @@ The film runs for 26 seconds at normal speed. It cuts between three trips and ha
 
 [Compare the two drives through Port Nami](Avenues.md) for the latest gate timings, street changes and a local recording with sound.
 
+[Follow the cooler from Lucky’s to the Volga and back](Delivery.md) for the shop, lift and penthouse recordings, the saved receipt and the timed run to the wheel.
+
 ## How the game starts
 
 After **Start playing**, choose a scene to go straight to its first job. Each stamp shows a view from the game and names the work that inspired it. **Start in the dunes** leaves the route up to you. Open **Missions**, then **Worlds**, to see the stamps you’ve earned or pick a different place. Your next visit skips the explanation.

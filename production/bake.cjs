@@ -1,19 +1,38 @@
-// node bake.cjs [paths per floor texel]. Rebuild the room lightmaps and probes.
+// node bake.cjs [paths per floor texel] [room names]. Rebuild the lightmaps and probes.
 // Uses the actual game meshes. No running game, server or player data needed.
 const path=require('node:path'),os=require('node:os'),fs=require('node:fs'),{execFileSync}=require('node:child_process');
 const es=require('esbuild');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const rooms={
  house:{origin:[-5.6,0,-4.7],size:[11.2,4.2,9.4]},
- jazz:{origin:[-4.7,0,-3.4],size:[8.7,3.66,7.2]}
+ jazz:{origin:[-4.7,0,-3.4],size:[8.7,3.66,7.2]},
+ mart:{origin:[5.4,.019,-12.91],size:[12.2,3.75,12.92]},
+ volga:{origin:[-7.2,.019,-5.9],size:[14.4,5.35,11.8]}
 };
 async function extract(page,name,room){
  const raw=await page.evaluate(({name,origin,size})=>{
-   const {T,create,house}=window.source;
+   const {T,create,house,market,suite}=window.source;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
    const lamps=[];
+   let shell=scene;
    if(name==='house'){
      house(T,scene,camera,{has:()=>false,post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})})
+   }else if(name==='mart'){
+     market(T,scene,camera,{reduced:true});
+     shell=scene.children[0];shell.updateMatrixWorld(true);
+     // The till and the ice room face along world X. Place the emitters in
+     // the fixture's local space, just clear of the diffuser geometry.
+     const light=(x,y,z,...rgb)=>lamps.push([...shell.localToWorld(new T.Vector3(x,y,z)).toArray(),...rgb]);
+     for(const x of [-3.38,0,3.38])for(const z of [-2.458,.01,2.435])light(x,3.27,z,.91,1.04,1.28);
+     light(0,2.63,-5.94,.51,2.51,3.39);
+     light(0,1.92,4.38,4.66,2.08,.89);
+     light(-3.12,2.68,3.122,1.75,.96,.42);
+   }else if(name==='volga'){
+     shell=suite(T,scene,true).room;
+     for(const o of shell.children)if(o.isPointLight&&o.intensity>0){
+       lamps.push([...o.position.toArray(),...o.color.toArray().map(k=>k*o.intensity*.51)])
+     }
+     lamps.push([0,4.11,-.77,2.69,1.62,.61],[-4.1,2.52,.21,.96,.63,.25]);
    }else{
      create({THREE:T,scene,camera,externalGait:true});
      lamps.push([-1.82,2.47,-.67,2.65,1.44,.54],[-2.16,2.93,-2.39,1.51,.74,.29],
@@ -23,10 +42,10 @@ async function extract(page,name,room){
    scene.updateMatrixWorld(true);
    const faces=[],a=new T.Vector3(),b=a.clone(),c=b.clone(),u=a.clone(),v=b.clone();
    const m=new T.Matrix4(),albedo=new T.Color();
-   for(const mesh of scene.children){
+   for(const mesh of shell.children){
      const mat=mesh.material;
      if(!mesh.isMesh||mat.transparent||mat.isShaderMaterial||!mat.vertexColors&&!mesh.isInstancedMesh)continue;
-     if(mat.isMeshBasicMaterial&&!mat.vertexColors)continue;
+     if(mat.isMeshBasicMaterial&&!mat.vertexColors&&!(name==='mart'&&mesh.isInstancedMesh&&mat.userData.shop))continue;
      const {index,attributes:{position,color}}=mesh.geometry;
      const vertices=index?index.count:position.count;
      for(let instance=0;instance<(mesh.isInstancedMesh?mesh.count:1);instance++){
@@ -41,6 +60,7 @@ async function extract(page,name,room){
          c.fromBufferAttribute(position,index?index.getX(i+2):i+2).applyMatrix4(m);
          if(name==='jazz'&&(Math.max(a.z,b.z,c.z)< -3.73||Math.min(a.z,b.z,c.z)>4.04||Math.min(a.x,b.x,c.x)>4.26))continue;
          if(name==='house'&&Math.max(a.z,b.z,c.z)< -5.1)continue;
+         if(name==='volga'&&Math.max(a.z,b.z,c.z)< -6)continue;
          // Filaments, bottle labels and foliage smaller than a few cm have
          // negligible diffuse influence at the sample spacing used here.
          if(u.subVectors(b,a).cross(v.subVectors(c,a)).lengthSq()<1e-5)continue;
@@ -69,17 +89,21 @@ async function extract(page,name,room){
    const skipLight={name:'unlit',setup(b){
      b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export function roomLight(){}'}))
    }};
-   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {house} from '../roam/house.js';window.source={T,create,house}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
+   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';window.source={T,create,house,market,suite}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
+   const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);
+   const previous=only.length?JSON.parse(fs.readFileSync(file)):{};
+   for(const name of only)if(!Object.hasOwn(rooms,name))throw Error('Unknown room '+name);
    for(const [name,room] of Object.entries(rooms)){
+     if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
      const input=await extract(p,name,room);
-     const pixels=execFileSync(exe,[name==='house'?'1':'0',process.argv[2]||'192'],{input,stdio:['pipe','pipe','inherit']});
+     const pixels=execFileSync(exe,[({house:'1',volga:'2',mart:'3'})[name]||'0',process.argv[2]||'192'],{input,stdio:['pipe','pipe','inherit']});
      if(pixels.length!==45056)throw Error('Incomplete bake in '+name);
      room.data=pixels.toString('base64');
      const red=pixels.filter((_,i)=>i%4===0);
      console.log(name,'red range',Math.min(...red),Math.max(...red),'mean',Math.round(red.reduce((x,y)=>x+y,0)/red.length))
    }
-   fs.writeFileSync(path.join(__dirname,'../roam/roomLight.json'),JSON.stringify(rooms)+'\n')
+   fs.writeFileSync(file,JSON.stringify(rooms)+'\n')
  }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

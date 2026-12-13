@@ -12,6 +12,7 @@ const pockets=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,
 export const wheelPeriod=8.2;
 const pocket=game=>(game*11+7)%pockets.length;
 export const winsRed=game=>red.has(pockets[pocket(game)]);
+export const result=game=>pockets[pocket(game)]+' '+(!pocket(game)?'green':winsRed(game)?'red':'black');
 
 // The Volga suite is built on the first lift ride. None of these props are
 // part of the harbour scene while the player is walking or driving outside.
@@ -152,6 +153,14 @@ export function salon(T,room,reduced,shadeAt){
  round(wx,1.159,tz,.351,.089,oak);hoop(wx,1.204,tz,.329,gold);
  round(wx,1.286,tz,.063,.232,gold);oval(wx,1.398,tz,.069,.083,.069,cream);
  const ball=group(room),ivory=scenery(T,ball,light);ivory.dot(0,0,0,.033,cream);ivory.finish();
+ // The croupier writes the last result on a bar napkin. It stays on the
+ // rail after the ball is swept up, including the next time Keith visits.
+ const paper=document.createElement('canvas');paper.width=384;paper.height=288;
+ const stamp=paper.getContext('2d'),linen=new T.CanvasTexture(paper);
+ linen.colorSpace=T.SRGBColorSpace;linen.anisotropy=4;
+ const napkin=new T.Mesh(new T.PlaneGeometry(.446,.335),new T.MeshBasicMaterial({map:linen,toneMapped:false}));
+ napkin.rotation.set(-PI*.5,0,.169);room.add(napkin);
+ let written='',slide=1;
  const bets=group(room),stack=scenery(T,bets,wood);
  for(let j=0;j<4;j++)stack.box(0,.012+j*.029,0,.081,.025,.08,j%2?gold:scarlet,0,j*1.97);
  stack.finish();shadeAt(tx,tz,4.213,3.061);
@@ -305,8 +314,22 @@ export function salon(T,room,reduced,shadeAt){
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(c))});room.add(mesh)
  }
  staticProps.finish();warm.finish();
- return (dt,t,wheelTime,voice)=>{
+ return (dt,t,wheelTime,voice,encore,repeat,last)=>{
    if(reduced)t=0;
+   if(last&&last!==written){
+     stamp.fillStyle='#ffeec4';stamp.fillRect(0,0,384,288);
+     stamp.strokeStyle='#b77757';stamp.lineWidth=4;stamp.strokeRect(11,11,362,266);
+     stamp.fillStyle='#5a2033';stamp.textAlign='center';stamp.font='italic bold 64px Georgia';
+     stamp.fillText('The Volga',192,96);
+     stamp.font='bold 57px monospace';stamp.fillText(last,192,210);
+     slide=!written&&!dt||reduced?1:0;
+     linen.needsUpdate=true;written=last
+   }
+   napkin.visible=!!written;
+   if(written){
+     slide=min(1,slide+dt*1.68);
+     napkin.position.set(tx+.346+smooth(slide)*1.178,1.073+.154*sin(slide*PI),tz-.346);
+   }
    const round=wheelTime/wheelPeriod,game=Math.floor(round),phase=round-game;
    // The wheel coasts to the next pocket. The ball slows independently
    // before falling in, and the croupier reaches to clear the table.
@@ -337,17 +360,24 @@ export function salon(T,room,reduced,shadeAt){
      }
    }
    const beat=t*3.055;
+   // Finish the phrase facing the audience, then return to the same count.
+   const bow=smooth((encore-.12)/.28)*(1-smooth((encore-.62)/.38));
+   const flourish=repeat?sin(PI*encore):0;
    for(const {a,s,x,z,base,fan,marks} of performers){
      const step=sin(beat+s*.132),bounce=cos(2*beat);
      a.update(dt,t,0);
      a.root.position.set(x+.107*step,.357+.012*bounce,z+.075*cos(beat));
-     fan.rotation.set(.132,.285*cos(beat*1.5),s*.384*sin(beat*.916));
+     fan.rotation.set(.132+flourish*.635,.285*cos(beat*1.5),s*(.384*sin(beat*.916)+bow*.416));
      a.root.rotation.y=base+.37*cos(beat+s*.346)+s*turn*smooth((beat/turn%4-2.96)/.96);
-     a.body.rotation.z=-step*.131;a.head.rotation.y=-.311*cos(beat);
+     const face=base-.45-a.root.rotation.y;
+     a.root.rotation.y+=Math.atan2(sin(face),cos(face))*bow;
+     a.body.rotation.x-=.541*bow;a.head.rotation.x+=.174*bow;
+     a.body.rotation.z=-step*.131*(1-bow);a.head.rotation.y=-.311*cos(beat)*(1-bow);
      for(const {s:side,arm,elbow,hip,knee,shoe} of a.limbs){
-       const lift=max(0,-side*step);
+       const lift=max(0,-side*step)*(1-bow);
        arm.rotation.z=side*(side===-s?2.103+.584*sin(beat):.742+.477*sin(beat*.5+side*s*1.781));
-       arm.rotation.x=.177*step;elbow.rotation.x=side===-s?.33+.135*lift:1.048+.514*lift;
+       arm.rotation.z+=(side*(side===-s?1.389+flourish: .256)-arm.rotation.z)*bow;
+       arm.rotation.x=.177*step+bow*.684;elbow.rotation.x=side===-s?.33+.135*lift:1.048+.514*lift;
        hip.rotation.x=.154+lift*.528;knee.rotation.x=-.309-.872*lift;
        hip.rotation.z=side*(.155+.211*lift);shoe.rotation.x=.164-.192*lift;
        const contact=marks[side===1?1:0];

@@ -21,7 +21,8 @@ export function roomLight(T,scene,id,dusk={value:0}){
    const m=mesh.material;
    if(!m||visited.has(m))return;
    const bar=m.isMeshBasicMaterial&&m.vertexColors&&['surface','polish'].includes(m.customProgramCacheKey());
-   if(!bar&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
+   const shop=id==='mart'&&m.userData.shop;
+   if(!bar&&!shop&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
    visited.add(m);
    const shade=m.onBeforeCompile,key=m.customProgramCacheKey();
    m.customProgramCacheKey=()=>key+'-roomLight-'+id;
@@ -38,6 +39,12 @@ export function roomLight(T,scene,id,dusk={value:0}){
        uniform sampler2D bakedFloor;
        uniform vec3 roomOrigin,roomSize;
        uniform float nightfall;
+       float windowAt(vec3 p){
+         vec3 uvw=(p-roomOrigin)/roomSize;
+         float sun=texture(bounceVolume,uvw).a;
+         if(p.y<.24)sun=mix(texture2D(bakedFloor,uvw.xz).a,sun,smoothstep(.046,.24,p.y));
+         return sun;
+       }
        vec3 irradianceAt(vec3 p){
          vec3 uvw=(p-roomOrigin)/roomSize;
          vec3 e=texture(bounceVolume,uvw).rgb;
@@ -46,7 +53,23 @@ export function roomLight(T,scene,id,dusk={value:0}){
          return e*e*(1.-smoothstep(.0,.035,length(outside)))*(1.-nightfall*.94);
        }
      `+shader.fragmentShader;
-     if(bar){
+     if(shop){
+       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+         float through=windowAt(roomPoint);
+         outgoingLight*=mix(vec3(.64,.72,.86),vec3(1.275,1.107,.91),through);
+         outgoingLight+=diffuseColor.rgb*1.55*irradianceAt(roomPoint);
+         #include <opaque_fragment>
+       `);
+     }else if(id==='volga'){
+       shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
+         float through=windowAt(roomPoint);
+         float floorWeight=1.-smoothstep(.055,.35,roomPoint.y);
+         reflectedLight.directDiffuse*=mix(.59-.28*floorWeight,1.,through);
+         reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.72*irradianceAt(roomPoint)
+           +vec3(1.14,.556,.164)*through*(.81*floorWeight+.13));
+         #include <aomap_fragment>
+       `);
+     }else if(bar){
        shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb=diffuseColor.rgb*lit',`
          lit=lit*.78+1.52*irradianceAt(roomPoint);
          diffuseColor.rgb=diffuseColor.rgb*lit`);

@@ -1,0 +1,417 @@
+{
+  "browser": "158.0.8127.18",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+  "power": "AC, low power off",
+  "notes": "Milliseconds. measure.cjs uses a fixed clock with reduced motion and a pixel readback. The capture clock below uses ordinary motion and no readback. Phone layout and input are emulated. The grove and orchard controls ran alongside other tests. Use the isolated river clips for frame pacing.",
+  "before": {
+    "sha256": "565ae1669ed6d92666979c3ae8c4c01f426047cd3463a1a5cce4eab6665fa20f",
+    "runs": [
+      {
+        "arrival": 110.8,
+        "p50": 2.4,
+        "p95": 2.5,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 89.8,
+        "p50": 2.4,
+        "p95": 2.7,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 93.6,
+        "p50": 2.4,
+        "p95": 2.5,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  },
+  "beforeTerrainOptimisation": {
+    "sha256": "57c5bc8a17b82a90b341afa8468cccd8b2565d9dcdb71ba929396339daacf2fc",
+    "runs": [
+      {
+        "arrival": 110.1,
+        "p50": 2.8,
+        "p95": 3,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 108.5,
+        "p50": 2.8,
+        "p95": 2.9,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 103.1,
+        "p50": 2.8,
+        "p95": 3.1,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  },
+  "firstCut": {
+    "sha256": "e7733c5f04ff4d5cdb75bea237aab69de8f1e7ec5c3c0b2fdfe55b462d4b647a",
+    "runs": [
+      {
+        "arrival": 90.9,
+        "p50": 2.9,
+        "p95": 3.3,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 84.6,
+        "p50": 2.9,
+        "p95": 3.2,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 86.4,
+        "p50": 2.9,
+        "p95": 3,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  },
+  "final": {
+    "sha256": "556848b03c48a2f87c3e0fbdba954e5947d50fc2255a7b04a247b20a217a61e1",
+    "runs": [
+      {
+        "arrival": 92.9,
+        "p50": 3,
+        "p95": 3.4,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 92.7,
+        "p50": 3,
+        "p95": 5.7,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 84.7,
+        "p50": 2.9,
+        "p95": 3.4,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  },
+  "mapShortcutDiagnostics": {
+    "method": "Separate instrumented builds. Four fresh contexts each. Time building 25 terrain meshes, submitting the initial draw, then waiting for WebGL readback.",
+    "originalMesher": {
+      "chunks": [
+        41.5,
+        42.8,
+        41.7,
+        43.7
+      ],
+      "firstDraw": [
+        48.8,
+        43.3,
+        47.2,
+        43.9
+      ],
+      "readback": [
+        9.9,
+        9.1,
+        9,
+        9.7
+      ]
+    },
+    "axisNormalsAndInteriorCulling": {
+      "chunks": [
+        16.9,
+        21.1,
+        18.3,
+        19.7
+      ],
+      "firstDraw": [
+        101.7,
+        46.1,
+        45.3,
+        45.2
+      ],
+      "readback": [
+        9.6,
+        9.8,
+        9.4,
+        7.3
+      ]
+    }
+  },
+  "recordings": {
+    "before-brook-desk": {
+      "build": "before",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.8,
+      "callbacks": 1069,
+      "capturedFrames": 1071,
+      "p95": 16.8,
+      "max": 16.8,
+      "longestEndsAt": 730.8,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -44.7,
+      "peakDbFS": -16.2
+    },
+    "before-brook-touch": {
+      "build": "before",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 18.77,
+      "callbacks": 1127,
+      "capturedFrames": 1129,
+      "p95": 16.8,
+      "max": 16.8,
+      "longestEndsAt": 83.1,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -45.0,
+      "peakDbFS": -16.6
+    },
+    "bell-desk": {
+      "build": "firstCut",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 16.47,
+      "callbacks": 989,
+      "capturedFrames": 990,
+      "p95": 16.7,
+      "max": 16.8,
+      "longestEndsAt": 150.2,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -45.1,
+      "peakDbFS": -21.2
+    },
+    "bell-touch": {
+      "build": "firstCut",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 17.0,
+      "callbacks": 1021,
+      "capturedFrames": 1023,
+      "p95": 16.8,
+      "max": 16.8,
+      "longestEndsAt": 20,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -44.9,
+      "peakDbFS": -21.8
+    },
+    "grove-desk": {
+      "build": "firstCut",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 21.25,
+      "callbacks": 1261,
+      "capturedFrames": 1188,
+      "p95": 16.7,
+      "max": 250,
+      "longestEndsAt": 20217,
+      "over50": 1,
+      "crossings": [
+        [
+          20217,
+          "valley",
+          "dunes"
+        ]
+      ],
+      "meanDbFS": -40.5,
+      "peakDbFS": -16.7
+    },
+    "grove-touch": {
+      "build": "firstCut",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.6,
+      "callbacks": 1283,
+      "capturedFrames": 1206,
+      "p95": 16.7,
+      "max": 250.1,
+      "longestEndsAt": 20571.2,
+      "over50": 1,
+      "crossings": [
+        [
+          20571.2,
+          "valley",
+          "dunes"
+        ]
+      ],
+      "meanDbFS": -40.4,
+      "peakDbFS": -16.5
+    },
+    "tea-desk": {
+      "build": "firstCut",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.73,
+      "callbacks": 1845,
+      "capturedFrames": 1848,
+      "p95": 16.8,
+      "max": 16.8,
+      "longestEndsAt": 82.3,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -27.2,
+      "peakDbFS": -6.2
+    },
+    "tea-touch": {
+      "build": "firstCut",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.95,
+      "callbacks": 1918,
+      "capturedFrames": 1921,
+      "p95": 16.7,
+      "max": 16.8,
+      "longestEndsAt": 453.3,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -27.4,
+      "peakDbFS": -6.5
+    },
+    "orchard-desk": {
+      "build": "firstCut",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.43,
+      "callbacks": 1803,
+      "capturedFrames": 1801,
+      "p95": 16.8,
+      "max": 283.3,
+      "longestEndsAt": 26168.4,
+      "over50": 3,
+      "crossings": [
+        [
+          21418.5,
+          "dunes",
+          "valley"
+        ],
+        [
+          25885.1,
+          "valley",
+          "dunes"
+        ]
+      ],
+      "meanDbFS": -29.5,
+      "peakDbFS": -10.2
+    },
+    "orchard-touch": {
+      "build": "firstCut",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 30.59,
+      "callbacks": 1815,
+      "capturedFrames": 1817,
+      "p95": 16.8,
+      "max": 233.3,
+      "longestEndsAt": 26272.2,
+      "over50": 3,
+      "crossings": [
+        [
+          21439.1,
+          "dunes",
+          "valley"
+        ],
+        [
+          26038.9,
+          "valley",
+          "dunes"
+        ]
+      ],
+      "meanDbFS": -29.6,
+      "peakDbFS": -12.0
+    },
+    "brook-desk": {
+      "build": "final",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.83,
+      "callbacks": 1070,
+      "capturedFrames": 1071,
+      "p95": 16.8,
+      "max": 16.8,
+      "longestEndsAt": 209.5,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -44.6,
+      "peakDbFS": -16.3
+    },
+    "brook-touch": {
+      "build": "final",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 18.77,
+      "callbacks": 1127,
+      "capturedFrames": 1129,
+      "p95": 16.7,
+      "max": 16.8,
+      "longestEndsAt": 351.7,
+      "over50": 0,
+      "crossings": [],
+      "meanDbFS": -44.8,
+      "peakDbFS": -16.2
+    }
+  }
+}

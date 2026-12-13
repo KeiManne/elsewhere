@@ -12,6 +12,14 @@ const honey=0xffc16a,white=0xffedd2,teal=0x45706c;
 // Warm light escapes the acoustic chambers, and an oblique shaft crosses the
 // dance floor from the louvres over the benches. The same projection lights
 // the dust and the stone. No additional scene lights or render targets.
+export const louvre=`
+     float pane(vec3 p){
+       vec2 uv=vec2(p.x-(54.-p.z)*.38,p.y+(54.-p.z)*.617);
+       float frame=1.-smoothstep(1.,1.075,max(abs(uv.x+13.8)*.256,abs(uv.y-11.82)*1.06));
+       float rib=smoothstep(.07,.146,abs(fract((uv.x+13.8)*.57)-.5));
+       return frame*rib*smoothstep(.011,.095,abs(uv.y-11.72));
+     }
+`;
 function limestone(T,noise){
  return new T.ShaderMaterial({
    vertexColors:true,uniforms:{grain:{value:noise},courier:{value:new T.Vector3()},red:{value:new T.Vector3()},blue:{value:new T.Vector3()}},
@@ -26,12 +34,7 @@ function limestone(T,noise){
      varying vec3 wall,tint,normalW;
      uniform sampler2D grain;
      uniform vec3 courier,red,blue;
-     float pane(vec3 p){
-       vec2 uv=vec2(p.x-(54.-p.z)*.38,p.y+(54.-p.z)*.617);
-       float frame=1.-smoothstep(1.,1.075,max(abs(uv.x+13.8)*.256,abs(uv.y-11.82)*1.06));
-       float rib=smoothstep(.07,.146,abs(fract((uv.x+13.8)*.57)-.5));
-       return frame*rib*smoothstep(.011,.095,abs(uv.y-11.72));
-     }
+     ${louvre}
      // The feet and shoulders trace a softened shadow in the same
      // direction as the bars of light. An airborne courier clears the floor.
      float silhouette(vec3 p,vec3 actor,float width){
@@ -93,6 +96,17 @@ function limestone(T,noise){
          vec3 reflected=reflect(-eye,N);
          vec3 glint=vec3(1.,.687,.337)*pow(max(0.,dot(reflected,sun)),14.)*ray;
          glint+=vec3(.73,.384,.16)*exp(-abs(reflected.z-(arch-p.z)*.19)*11.)*max(0.,-reflected.x);
+         // The lower half of each arch reflects in the patches of worn
+         // limestone. Each pool breaks apart at the tile joints.
+         vec3 view=reflected+vec3(scratch.r-.5,0.,mottled.b-.5)*.105;
+         if(view.x<-.16){
+           float span=(-18.33-p.x)/view.x;
+           vec3 q=p+span*view;
+           float centre=clamp(floor((q.z-45.59)/4.09+.5),-1.,1.)*4.09+45.59;
+           vec2 bulb=vec2((q.z-centre)*1.55,q.y-9.);
+           float ring=exp(-abs(length(bulb)-1.72)*2.6);
+           glint+=vec3(1.,.451,.127)*(ring*.49+.38*exp(-.54*dot(bulb,bulb)))*wear;
+         }
          light+=glint*water*2.86;
        }
        vec3 colour=paint*light*ao;
@@ -256,7 +270,7 @@ export function vault(T,club,noise,block){
  const {courier,red,blue}=clayFinish.uniforms;
  return {doorway,walls,update(x,y,z,[a,b]){
    courier.value.set(x,y,z);
-   red.value.set(a.x,a.hp?a.floor+1:-100,a.z);
-   blue.value.set(b.x,b.hp?b.floor+1:-100,b.z)
+   red.value.set(a.hipX??a.x,a.hp?a.floor+1:-100,a.hipZ??a.z);
+   blue.value.set(b.hipX??b.x,b.hp?b.floor+1:-100,b.hipZ??b.z)
  }}
 }

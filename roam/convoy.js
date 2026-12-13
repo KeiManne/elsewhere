@@ -2,7 +2,7 @@
 // The carrier uses one baked mesh. The escorts share their geometry and paint.
 export function convoy(T,scene){
  const fleet=new T.Group();scene.add(fleet);fleet.visible=false;
- const hull=0x77869c,light=0xe5edff,steel=0x374455,glass=0x0d121e;
+ const hull=0x667284,light=0xe5edff,steel=0x374455,glass=0x0d121e;
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,16,12),drum=new T.CylinderGeometry(1,1,1,20);
  const matrix=new T.Object3D(),vec=new T.Vector3(),color=new T.Color();
  let pos=[],rgb=[],tris=[];
@@ -53,7 +53,7 @@ export function convoy(T,scene){
        const r=j/6;
        box(0x2b3547,x,(cos(a)*2-dy/2)*r,(sin(a)*1.93-dz/2)*r,.014,r*Math.hypot(dy,dz),.016,Math.atan2(dz,dy))
      }
-     box(light,x,cos(a)*2-dy/2,sin(a)*1.93-dz/2,.156,Math.hypot(dy,dz),.121,Math.atan2(dz,dy));
+     box(0x889aa8,x,cos(a)*2-dy/2,sin(a)*1.93-dz/2,.156,Math.hypot(dy,dz),.121,Math.atan2(dz,dy));
      box(hull,x,cos(a),sin(a)*.965,.118,1.987,.067,Math.atan2(sin(a)*1.93,cos(a)*2));
      box(steel,x+s*.079,cos(a)*1.92,sin(a)*1.85,.031,.19,.14,a)
    }
@@ -119,36 +119,48 @@ export function convoy(T,scene){
    s.vertexShader='varying vec3 plate;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplate=position;');
    s.fragmentShader='varying vec3 plate;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
      vec2 cell=vec2(plate.z+plate.y*.34,plate.x+plate.y*.66)*vec2(.39,.63);
-     cell.x+=floor(cell.y)*.519;
+     float width=length(fwidth(cell));cell.x+=floor(cell.y)*.519;
      vec2 seam=abs(fract(cell)-.5);
-     float resolved=1.-smoothstep(.23,.88,length(fwidth(cell)));
+     float resolved=1.-smoothstep(.23,.88,width);
      float value=fract(dot(floor(cell),vec2(.3791,.7141)));
      float joins=smoothstep(.406,.483,max(seam.x,seam.y));
      float surface=mix(1.,.77+value*.46-.34*joins,resolved);
      float earth=1.-smoothstep(-3.,2.,plate.y);
-     outgoingLight+=diffuseColor.rgb*vec3(.145,.225,.323)*earth;
-     outgoingLight*=surface;
-     if(vColor.r>.62)outgoingLight+=vec3(.76,.88,1.);
+     outgoingLight+=diffuseColor.rgb*vec3(.092,.131,.18)*earth;
+     vec2 deck=vec2(plate.z+plate.x*.18,plate.x-plate.y*.94)*vec2(1.72,4.18);
+     float fade=1.-smoothstep(.35,1.2,length(fwidth(deck)));
+     deck.x+=.316*floor(deck.y);
+     vec3 h=fract(floor(deck).xyx*vec3(.131,.293,.174));
+     h+=dot(h,h.zxy+19.19);
+     float tile=fract(h.y*(h.x+h.z));
+     float grooved=step(.91,fract(deck.y));
+     outgoingLight*=surface*(1.+fade*(.43*(tile-.5)-.28*grooved));
+     if(vColor.r>.62)outgoingLight+=vec3(.27,.4,.52);
      #include <opaque_fragment>`)
  };
- const glow=new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false,fog:false});
- const edge=new T.SpriteMaterial({color:0x709aff,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
+ const glow=new T.MeshBasicMaterial({color:0xf3f8ff,toneMapped:false,fog:false});
+ const edge=new T.SpriteMaterial({color:0x91baff,opacity:.54,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
  const c=canvas.getContext('2d'),a=c.createRadialGradient(64,64,0,64,64,64);
  a.addColorStop(0,'white');a.addColorStop(.29,'#ffffff94');a.addColorStop(1,'#ffffff00');
  c.fillStyle=a;c.fillRect(0,0,128,128);edge.map=new T.CanvasTexture(canvas);
  for(const [x,y,r] of drives){
    const core=new T.Mesh(drum,glow);core.position.set(x,y,51.92);core.rotation.x=PI/2;core.scale.set(r*.735,.34,r*.735);ship.add(core);
-   const aura=new T.Sprite(edge);aura.position.set(x,y,53);aura.scale.setScalar(r*3.45);ship.add(aura)
+   const aura=new T.Sprite(edge);aura.position.set(x,y,53);aura.scale.setScalar(r*2.94);ship.add(aura)
  }
  cube.dispose();ball.dispose();
- function update(u,centre){
-   fleet.visible=true;fleet.position.copy(centre);ship.scale.setScalar(1);ship.position.set(123+u*16,54,204-u*53);
-   ship.rotation.set(-.13,.53+u*.25,-.105);
+ function update(u,centre,x,y,z,narrow){
+   fleet.visible=true;fleet.position.copy(centre);ship.scale.setScalar(narrow?.95:1.36);
+   // A nearer formation moves against the distant hull. It clears the
+   // docking lane before the shuttle pitches into the lock.
+   const peel=T.MathUtils.smoothstep(u,.32,.86);
+   ship.position.set(x+(narrow?15:102)+u*(narrow?46:92)+peel*495,y+(narrow?88:51)+u*68,z-374+u*320);
+   ship.rotation.set(-.046,.396+u*.17-peel*1.48,-.132-peel*.12);
    for(const [i,o] of escorts.entries()){
      const s=i%2?-1:1;
-     o.position.set(47+(i-3)*17-91*u,4-19*i%53+22*u,325-i*21-u*244);
-     o.rotation.set(-.03,-.26,s*(.16+.55*sin(i+u*6)));o.scale.setScalar(2.2+.6*(i%3))
+     const lane=(i-3)*22;
+     o.position.set(x+(narrow?0:46)+lane+s*(u*66+peel*475),y-17-(19*i%41)+22*u,z-148-i*20+u*270);
+     o.rotation.set(-.03,-.26-s*peel*1.22,s*(.16+.55*sin(i+u*6)));o.scale.setScalar(1.53+.43*(i%3))
    }
  }
  // All traffic orbits inside the flight computer's clearance radius.

@@ -145,13 +145,20 @@ function companion(T,scene,d){
  const tool=mount(shell,-.298,.211,.457);
  const socket=new T.Object3D();socket.position.set(.41,-.08,.91);socket.rotation.set(0,-PI/2,0);pip.add(socket);
  let focus=0;
- function animate(dt,t,yaw,speed,awake,driven,wake){
+ function animate(dt,t,yaw,speed,awake,driven,wake,music){
    const local=atan2(sin(yaw-pip.rotation.y),cos(yaw-pip.rotation.y));
    focus+=(max(-1.91,min(1.91,local))-focus)*(1-exp(-dt*8.2));
    head.rotation.y=focus+(awake?.18*sin(t*2.16):-.163)+wake*.687*sin(wake*8);
    head.rotation.x=(awake?.012:.035)*cos(t*3.1);
    body.rotation.z=awake?-.012+.053*sin(t*2.7)+.08*speed:0;
    body.rotation.x=(driven?.13:.08)*speed;
+   if(music!=null){
+     // Even the little unit on the table knows the last four beats.
+     const nod=sin(PI*music);
+     head.rotation.x+=.097*nod;
+     head.rotation.y+=.41*nod*Math.max(0,-sin(PI*music/4));
+     body.rotation.z+=.05*nod
+   }
    reply.visible=awake&&(wake>.01||sin(t*2.71)>.411);signal.visible=!reply.visible;
    tool.rotation.y=-1.82+1.65*wake;tool.scale.z=.24+.76*wake;
    for(const [i,foot] of feet.entries()){
@@ -259,37 +266,40 @@ function musicians(T,scene,d){
      round(brass,0,-.237,.179,.221,.098,.154);
      peg(steel,.048,.508,0,.026,.117)
    }else if(i===0){
-     // Teal kettle drummer wearing cork-padded bronze earphones.
-     drum(jade,0,.114,0,.833,.532);
-     globe(jade,0,.353,0,.864,.316,.854);
-     drum(brass,0,.328,0,.875,.044);
-     drum(brass,0,-.143,0,.846,.055);
-     round(black,0,.136,.364,.659,.281,.242);
+     // A repurposed survey head. The old scope moves with the downbeat.
+     drum(graphite,0,-.089,0,.829,.192);
+     part(new T.SphereGeometry(.5,28,12,0,PI*2,0,PI/2),alloy,0,-.044,0,.896,1.055,.896);
+     for(let j=0;j<10;j++){
+       const plate=new T.SphereGeometry(.5,6,4,j*PI/5,.544,.33,j%2?.68:.491);
+       part(plate,jade,0,-.044,0,.916,1.075,.916)
+     }
+     drum(jade,0,-.029,0,.924,.143);drum(copper,0,-.113,0,.929,.037);
+     bezel(graphite,-.092,.168,.392,.276,.112);
+     bezel(brass,-.092,.168,.457,.231,.04);
+     globe(glass,-.092,.168,.474,.192,.193,.094);
+     bezel(aqua,-.139,.204,.519,.039,.012,true);
+     bezel(scarlet,.138,.02,.448,.063,.024,true);
      for(const s of sides){
-       bezel(brass,s*.143,.149,.474,.199,.066);
-       bezel(graphite,s*.143,.149,.515,.164,.036);
-       bezel(aqua,s*.143,.149,.537,.106,.026,true);
-       part(cap,ivory,s*.131,.178,.555,.042,.033,.012,0,0,0,true);
        side(black,s*.424,.105,0,.391,.125);
        side(brass,s*.491,.105,0,.346,.092);
        side(copper,s*.55,.105,0,.235,.044)
      }
      wire(brass,.033,[-.526,.146,0],[-.479,.477,.002],[0,.645,.002],[.479,.477,.002],[.526,.146,0]);
-     for(let j=-2;j<=2;j++)strip(ivory,j*.062,-.068,.414,.033,.057,.029)
    }else{
-     // Brushed vermilion horn player, binocular lenses under a peaked hood.
-     round(wine,0,.133,0,.836,.566,.633);
-     round(brass,0,.371,.095,.99,.084,.844,-.052);
-     round(wine,0,.446,0,.734,.146,.621);
-     for(let j=0;j<3;j++)peg(alloy,(j-1)*.219,.546,-.076,.106,.074);
+     // The horn player still wears the ivory flight mask from the mail run.
+     globe(ivory,0,.223,-.024,.817,.814,.804);
+     drum(black,0,.161,0,.823,.195,.841);
+     drum(wine,0,.301,0,.847,.067);
+     round(black,0,.112,.399,.143,.316,.112);
      for(const s of sides){
-       side(brass,s*.434,.099,.02,.255,.141);
-       bezel(brass,s*.179,.174,.348,.286,.197);
-       bezel(graphite,s*.179,.174,.462,.226,.042);
-       bezel(ivory,s*.179,.174,.491,.154,.041,true);
-       bezel(black,s*.154,.18,.519,.076,.018)
+       round(ivory,s*.186,-.004,.218,.287,.213,.32,-.18,0,s*.24);
+       side(steel,s*.384,.12,0,.296,.117);
+       side(wine,s*.452,.12,0,.224,.031);
+       for(let j=0;j<3;j++)box(graphite,s*(.141+j*.047),-.017,.387,.019,.079,.022,0,0,s*.24);
+       wire(copper,.026,[s*.376,.089,.064],[s*.39,-.087,.143],[s*.224,-.161,.236],[s*.079,-.079,.262])
      }
-     for(let j=-2;j<=2;j++)box(graphite,j*.06,-.044,.319,.023,.126,.024)
+     bezel(graphite,0,-.052,.299,.159,.061);
+     bezel(brass,0,-.052,.352,.102,.064)
    }
    const head=mount(strand,0,i===1?.983:.82,0);
    const hands=[],tools=[];
@@ -443,6 +453,9 @@ function jumpTune(api){
        }
        next+=beat;step++
      }
+     // next already includes the scheduling lookahead. Back out that lead
+     // so the band and the dancers land on what the player can hear.
+     return max(0,step+(now-next)/beat)
    },
    dispose(){bus?.disconnect();filter?.disconnect();pan?.disconnect()}
  }
@@ -450,7 +463,7 @@ function jumpTune(api){
 export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
  const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,mint=0x83c6b8,ocean=0x355358;
  const song=jumpTune(api);
- let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0;
+ let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0,count=0,hint=0;
  const club=new T.Group();scene.add(club);
  flush();group(club);
  function cluster(){
@@ -670,6 +683,18 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
+   rhythm(t,x,z,yaw,deck){
+     const here=!deck&&x< -4.5&&z>35.75&&z<54.38;
+     if(here!==inside)downbeat=t;
+     // Outside the room, only the sound passing through the arch reaches you.
+     const range=hypot(x+17.89,z-45.59),opening=hypot(x+4.5,z-45.68);
+     const clear=deck?0:here?1:ease(1-opening/16);
+     const level=(here?.55-.013*range:.19*clear*clear)*(api.speaker ? .43 : 1);
+     const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
+     const position=song.update(!!(clear&&api.audible&&!document.hidden),level,.58*azimuth,here?1:.031+.18*clear);
+     count=position??max(0,(t-downbeat)/beat);
+     return here&&!(rival>=0&&glance)?count:null
+   },
    update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins,free){
      const here=x< -4.5&&z>35.75&&z<54.38;
      if(!here||first||!free||hypot(vx,vz)>.27||alt>.05)glance=0;
@@ -709,21 +734,24 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      walls[0].visible=first||!here||camera.position.z>36.1;
      walls[1].visible=first||!here||camera.position.z<53.9;
      if(here!==inside){
-       inside=here;downbeat=t;
-       if(here)api.discover('liner-cantina',api.mobile?.()?'Tap Swing three times to spar with the twins.':'Press X three times to spar with the twins.')
+       inside=here;hint=0;
+       if(here&&!api.has('liner-cantina'))api.discover('liner-cantina','')
      }
-     // Outside the room, only the sound passing through the arch reaches you.
-     const range=hypot(x+17.89,z-45.59),opening=hypot(x+4.5,z-45.68);
-     const clear=inside?1:ease(1-opening/16);
-     const level=(inside?.55-.013*range:.19*clear*clear)*(api.speaker ? .43 : 1);
-     const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
-     song.update(!!(clear&&api.audible&&!document.hidden),level,.58*azimuth,inside?1:.031+.18*clear);
+     // Leave the first two bars to the dancers. Only offer the side game
+     // when someone has stopped to watch and nothing else needs a reply.
+     if(here&&hint>=0){
+       if(!free||!twins[0].hp||!twins[1].hp||hypot(x+9.67,z-45.68)>3.2)hint=-1;
+       else if((hint+=dt)>beat*8&&!api.speaker&&!glance&&hypot(vx,vz)<.1){
+         if(!api.has('liner-pin'))api.note(api.mobile?.()?'Tap Swing near a twin to spar.':'Press X near a twin to spar.',2.6);
+         hint=-1
+       }
+     }
      if(encore>=0){
        encore+=dt;
        if(encore>3.95||!here){if(here)api.note(notice,3.2);encore=-1}
      }
      for(let i=0;i<3;i++){
-       const phase=(t-downbeat)*PI/beat+i*1.7;
+       const phase=count*PI+i*1.7;
        const player=trio[i],actor=player.root;
        actor.visible=here||z>29&&z<60;
        if(actor.visible)actor.position.set(-17.89,8.62,45.59+(i-1)*4.09);
@@ -732,7 +760,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const lift=card.visible?(api.reduced?1:Math.min(1,age/.24,(3.87-encore)/.32)):0;
        const reach=1-(1-lift)**3;
        if(actor.visible){
-         player.act(t-downbeat,phase,reach);
+         player.act(count*beat,phase,reach);
          stage[i].material.opacity=api.reduced?.34:.27+.14*(.5+.5*cos(phase))+.13*reach
        }
        if(!card.visible)continue;
@@ -775,7 +803,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      shade.visible=pip.visible;wash.visible=met&&pip.visible;
      shade.position.set(pip.position.x,floor+.058,pip.position.z);
      wash.position.set(pip.position.x,floor+.063,pip.position.z);
-     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,waking)
+     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,waking,here&&!api.reduced&&!playing&&!waking&&speed<.02?count:null)
    },
    dispose(){song.dispose()}
  }

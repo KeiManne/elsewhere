@@ -116,10 +116,27 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  const masonry=new T.BoxGeometry();
  const glass=new T.MeshPhongMaterial({shininess:91,specular:0x998780});
  glass.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.vertexShader='varying vec3 windowCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     // Use the wide face of this instance, whichever way the villa faces.
+     float u=length(instanceMatrix[0].xyz)>length(instanceMatrix[2].xyz)?position.x:position.z;
+     windowCoord=vec3(u+.5,position.y+.5,fract(dot(instanceMatrix[3].xyz,vec3(.137,.782,.641))));
+   `);
+   shader.fragmentShader='varying vec3 windowCoord;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-     outgoingLight+=vec3(.19,.44,.63)*(.36+.29*ray.y)*smoothstep(-.09,.08,ray.y);
-     outgoingLight+=vec3(.29,.18,.09)*(1.-smoothstep(.03,.19,abs(ray.y)));
+     float seed=windowCoord.z;
+     float angle=abs(dot(normal,normalize(vViewPosition)));
+     vec2 pane=windowCoord.xy;
+     float recess=1.-smoothstep(.71,.956,pane.y);
+     float drape=pane.x+.109*(ray.x+ray.z);
+     float fold=.5+.5*sin(64.*drape+seed*5.);
+     float fabric=smoothstep(.21+.23*seed,.231+.23*seed,abs(drape-.5));
+     vec3 shade=mix(vec3(.024,.043,.065),vec3(.168,.106,.055),step(.76,seed));
+     outgoingLight=mix(shade,vec3(.246,.18,.108)*(.76+.24*fold),fabric)*(.39+.61*recess);
+     float sky=smoothstep(-.09,.19,ray.y);
+     vec3 scene=mix(vec3(.202,.139,.092),vec3(.225,.494,.795),sky);
+     outgoingLight+=scene*(.173+.57*pow(1.-angle,3.))*(.32+.68*recess);
+     outgoingLight+=vec3(.85,.671,.426)*pow(max(0.,dot(ray,normalize(vec3(203.,102.,149.)))),87.);
      #include <opaque_fragment>
    `)
  };
@@ -170,10 +187,13 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      transformed.y+=uv.y*uv.y*(.062*sin(breeze*1.83+phase)+.04*cos(breeze*3.12+phase*3.));
    `);
    s.fragmentShader='varying vec2 frond;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-     float rib=abs(frond.x-.5),vein=sin(frond.y*93.+rib*6.8);
-     float barb=smoothstep(.19,.45,rib);
-     if(vein>1.-.36*barb)discard;
-     outgoingLight*=.74+frond.y*.52+vein*.089;
+     float rib=abs(frond.x-.5);
+     float joint=frond.y*117.-rib*11.+.42*sin(frond.y*38.);
+     float vein=sin(joint),detail=1.-smoothstep(1.7,4.8,fwidth(joint));
+     float barb=smoothstep(.056,.49,rib);
+     if(vein*detail>1.-.82*barb)discard;
+     outgoingLight*=.64+frond.y*.56+vein*.16*detail;
+     outgoingLight+=vec3(.092,.142,.017)*barb*frond.y;
      outgoingLight+=vec3(.13,.18,.024)*(1.-smoothstep(0.,.03,rib));
      #include <opaque_fragment>
    `)
@@ -349,11 +369,15 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    box(black,x,y+14*r,z,.18,21*r,.18);
    for(const a of [-PI*.34,PI*.611]){
      for(const [k,from,to] of [[cream,0,4],[red,4,5],[cream,5,12],[red,12,13],[cream,13,17]]){
-       const w=7.4*(1-from/17),v=7.4*(1-to/17),vertices=[0,from,0,w,from,0,v,to,0,0,from,0,v,to,0,0,to,0];
+       // Cut the canvas into panels. Pull the two edges tight and leave
+       // a belly towards the leeward side, with seams at each attachment.
        sailPaint.set(k);
-       for(let i=0;i<vertices.length;i+=3){
-         sailPos.push(x+cos(a)*vertices[i]*r,y+(vertices[i+1]+6)*r,z-sin(a)*vertices[i]*r);
-         sailColours.push(sailPaint.r,sailPaint.g,sailPaint.b)
+       for(let j=0;j<8;j++)for(const i of [0,1,3,0,3,2]){
+         const h=i>1?to:from,u=(j+(i&1))/8,w=7.4*(1-h/17);
+         const bow=w*sin(u*PI)*.161*(a>0?1:-1);
+         sailPos.push(x+(cos(a)*w*u+sin(a)*bow)*r,y+(h+6)*r,z+(cos(a)*bow-sin(a)*w*u)*r);
+         const light=.72+.34*sin(.46+u*PI)-.12*(j%2);
+         sailColours.push(sailPaint.r*light,sailPaint.g*light,sailPaint.b*light)
        }
      }
    }

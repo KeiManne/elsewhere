@@ -6,14 +6,16 @@ const tar=0x19191e,band=0x292a2b,silver=0x515960,steel=0x394149,brass=0xb4804f,
       sand=0xe3c79e,bone=0xffe5c3,oxide=0xa67356,gunmetal=0x2b3439,
       bright=0xfde4b2,relay=0xff5525,cell=0x89f0ff;
 
-export function foundry(T,root,sunward,twins=false){
+export function foundry(T,root,sunward,louvre=''){
+ const twins=!!louvre;
  const panel=new T.MeshStandardMaterial({vertexColors:true,roughness:.378,metalness:.44});
  const clock={value:0};
+ if(twins)panel.defines={CANTINA:1};
  panel.onBeforeCompile=s=>{
    s.uniforms.clock=clock;s.uniforms.sunward={value:sunward};
    const pre='varying vec3 plate; varying float polish;\n';
    s.vertexShader=pre+'attribute float surface;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplate=position;polish=surface;');
-   s.fragmentShader=pre+'uniform float clock;uniform vec3 sunward;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+   s.fragmentShader=pre+louvre+'uniform float clock;uniform vec3 sunward;\n'+s.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 q=fract(floor(plate*211.)*.1031);
      q+=dot(q,q.zyx+31.32);
@@ -40,6 +42,18 @@ export function foundry(T,root,sunward,twins=false){
      outgoingLight+=mix(vec3(.14,.093,.048),vec3(.116,.142,.16),alloy)*edge;
      outgoingLight+=vec3(.059,.065,.076)*streak*polish+sun*vec3(.32,.232,.147)*polish;
      outgoingLight+=vec3(.042,.056,.074)*alloy*diffuseColor.rgb.b;
+     #ifdef CANTINA
+       // Use the same window projection as the stone. A moving shoulder
+       // catches the sun only as it crosses a gap in the louvres.
+       vec3 p=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+       vec3 N=inverseTransformDirection(normal,viewMatrix);
+       float slot=pane(p);
+       float warm=pow(max(0.,dot(r,normalize(vec3(-1.,.26,.17)))),8.);
+       float bay=pow(max(0.,dot(r,normalize(vec3(1.,.34,-.24)))),11.);
+       outgoingLight*=vec3(.59,.496,.45)+.31*slot;
+       outgoingLight+=vec3(1.,.643,.318)*slot*(.42*max(0.,dot(N,sunward))+.83*sun);
+       outgoingLight+=vec3(.73,.308,.091)*warm+vec3(.23,.424,.54)*bay;
+     #endif
      if(polish>1.5)outgoingLight=vColor.rgb*(1.55+.39*cos(clock*4.));
      #include <opaque_fragment>
    `)

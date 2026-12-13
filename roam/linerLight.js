@@ -210,7 +210,12 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
    get arc(){return Math.sin(swipe*Math.PI)},
    get twirl(){return move===3?swipe*swipe*(3-2*swipe):0},
    update(dt,t,inBag,on,walk,elapsed,look,reduced,amber,socket,first,align){
-     stand.holder.visible=!inBag;stand.holder.position.y=5.26+.05*Math.sin(t*2);
+     // The rising ramp puts the chase camera just above the stand as
+     // Moss starts talking. Retract the display before it fills the lens.
+     stand.holder.position.y=5.26+.05*Math.sin(t*2);
+     const display=inBag?0:T.MathUtils.smoothstep(camera.position.distanceTo(stand.holder.position),1.72,3.51);
+     stand.holder.visible=!inBag;
+     stand.rod.visible=display>0;stand.rod.scale.y=display;
      if(warm!==amber){
        warm=amber;carried.tint(amber);hand.tint(amber);
        spill.color.set(amber?0xff8e17:0x21dfff)
@@ -224,7 +229,7 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
      audio.update(on,!!api.audible,amber,arc+walk*.12);
      hand.holder.visible=first&&u>0;carried.holder.visible=!first&&u>0;
      if(u===0){
-       spill.position.copy(stand.holder.position);spill.position.y+=.55;spill.intensity=inBag?0:7;
+       spill.position.copy(stand.holder.position);spill.position.y+=.55;spill.intensity=display*7;
        return
      }
      const h=first?hand:carried;

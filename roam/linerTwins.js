@@ -1,11 +1,25 @@
 // The off-duty patrol keep their armoured castings. Each joint also becomes
 // one loose part for the scoring gag, so it returns to its own hinge.
+import {louvre} from './linerVault.js';
 import {foundry} from './sunPatrol.js';
 const {min,max,sin,cos,exp,atan2,hypot,abs,acos,PI}=Math;
 const turn=(a,b)=>atan2(sin(b-a),cos(b-a));
+// Two bars of footwork, a held point, then a reply. On the second pass
+// they swap leads. The follower is half a beat late and checks the other.
+function ease(n){n=max(0,min(1,n));return n*n*(3-2*n)}
+export function duet(count,side){
+ const lead=(count%32<16)===(side<0),q=count%16;
+ const late=lead?0:.5;
+ const held=ease((q-7.54-late)*2.4)*ease((11.45+late-q)*2);
+ const peek=ease((q-9.1)*3)*ease((11.1-q)*3);
+ const weight=side*sin(PI*count)*(1-held);
+ const kick=ease(q-3.3)*ease(7.8-q)+ease((q-11.9)*2)*ease(15.74-q);
+ const leadArm=side*(lead?1:-1);
+ return {weight,held,peek,kick,leadArm}
+}
 export function twinRig(T,scene,api,tex){
  const root=new T.Group();scene.add(root);
- const {frames,pieces,clock}=foundry(T,root,new T.Vector3(-.38,.617,1).normalize(),true);
+ const {frames,pieces,clock}=foundry(T,root,new T.Vector3(-.38,.617,1).normalize(),louvre);
  const {chest,head,arms,thigh,shin,foot,l}=frames[1];
  const stripe=new T.InstancedMesh(new T.CylinderGeometry(.14,.138,.104,16),new T.MeshPhongMaterial({shininess:28,emissive:0x191313}),4);
  const patch=new T.InstancedMesh(new T.PlaneGeometry(.77,1.02),new T.MeshBasicMaterial({map:tex,color:0x110c0a,transparent:true,depthWrite:false,opacity:.96}),4);
@@ -20,9 +34,17 @@ export function twinRig(T,scene,api,tex){
    for(const part of pieces)if(part.count)part.instanceMatrix.needsUpdate=true;
    if(stripe.count)stripe.instanceColor.needsUpdate=true
  }
- function pose(b,dt,t,x,z,load,jab,rise){
+ function pose(b,dt,t,x,z,load,jab,rise,music){
    const {floor,side,blink}=b;
-   const aim=atan2(x-b.x,z-b.z);
+   const on=music!=null&&b.hp>0;
+   b.swing??=0;
+   b.swing+=(Number(on)-b.swing)*(1-exp(-dt*14));
+   if(on)b.count=music;
+   const amount=b.swing*(api.reduced?.21:1);
+   const {weight,held,peek,kick,leadArm}=duet(b.count||0,side);
+   const sway=weight*amount,point=held*amount;
+   const bearing=atan2(x-b.x,z-b.z);
+   const aim=bearing+turn(bearing,PI/2+side*.16)*amount*.86;
    if(!b.feet){
      b.yaw=aim;b.feet=[{},{}];b.pivot=0
    }
@@ -32,7 +54,8 @@ export function twinRig(T,scene,api,tex){
    const breathe=api.reduced?0:sin(t*2.03+side*1.41);
    // One foot takes the weight until the opposite toe has landed. Positions
    // stay in deck space while the waist turns towards the player.
-   let hip=1.142-.144*load+.014*breathe-.045*lean;
+   const shift=.152*sway-.098*side*point;
+   let hip=1.142-.144*load+.014*breathe-.045*lean-amount*(.121-.085*weight*weight)+.065*point;
    for(let i=0;i<2;i++){
      const f=feet[i],dir=i?1:-1;
      const offset=dir*.235,reach=dir*side*.145;
@@ -53,11 +76,15 @@ export function twinRig(T,scene,api,tex){
        }
      }
      const dx=f.x-b.x,dz=f.z-b.z;
-     f.offset=dx*c-dz*s;f.reach=dx*s+dz*c;
-     f.y=.115+.125*sin(PI*f.phase);
+     // The support foot stays in world space. Only the unloaded foot
+     // leaves the floor. The existing two-link knee solver follows it.
+     const lift=f.phase===1?max(0,-sway*dir)**2:0;
+     f.offset=dx*c-dz*s-shift;f.reach=dx*s+dz*c+lift*(.09+.34*kick);
+     f.y=.115+.125*sin(PI*f.phase)+lift*(.112+.207*kick);
      hip=min(hip,f.y+Math.sqrt(max(.33,4*l*l-f.reach*f.reach-(f.offset-dir*.167)**2))-.007)
    }
-   local.position.set(b.x,floor+hip,b.z);local.rotation.set(0,yaw,0);local.updateMatrix();hips.copy(local.matrix);
+   b.hipX=b.x+shift*c;b.hipZ=b.z-shift*s;
+   local.position.set(b.hipX,floor+hip,b.hipZ);local.rotation.set(0,yaw,0);local.updateMatrix();hips.copy(local.matrix);
    let index=0;
    function joint(mesh,parent,px,py,pz,rx=0,ry=0,rz=0,h=.28){
      local.position.set(px,py,pz);local.rotation.set(rx,ry,rz,mesh===shin||mesh===thigh?'ZXY':'YXZ');local.updateMatrix();
@@ -72,15 +99,18 @@ export function twinRig(T,scene,api,tex){
      // Airborne joints are integrated by the same solver as the crates.
      piece.slot=mesh.count++;if(piece.air<0)mesh.setMatrixAt(piece.slot,frame)
    }
-   const twist=side*(.26*load-.48*jab)+.28*turn(yaw,aim);
-   joint(chest,hips,0,0,0,.121+.23*load+.166*jab-.64*lean,twist,side*(.039*breathe+.172*lean),.82);body.copy(frame);
-   joint(head,body,0,.652,.036,-.08+.062*breathe+.12*load,turn(yaw,aim)*.43-twist*.61,0,.37);
+   const twist=side*(.26*load-.48*jab)+.28*turn(yaw,aim)+.37*sway+.34*point*leadArm;
+   joint(chest,hips,0,0,0,.121+.23*load+.166*jab-.64*lean,twist,side*(.039*breathe+.172*lean)+.189*sway+.161*point*side,.82);body.copy(frame);
+   joint(head,body,0,.652,.036,-.08+.062*breathe+.12*load,turn(yaw,aim)*.43-twist*.61+side*peek*amount,-.17*sway,.37);
    for(let i=0;i<2;i++){
      const dir=i?1:-1,f=feet[i],strike=dir===side?jab:0;
      const raised=.5+side*dir*.13-.16*load+strike*1.04;
-     joint(arms[i].upper,body,dir*.436,.619,0,-raised,dir*.066,dir*(.196+.19*load),.5);elbow.copy(frame);
+     const high=dir===leadArm?point:0;
+     const sweep=(.42+.39*dir*weight)*amount;
+     const reach=.196+.19*load+sweep*(1-point)+high*2.09;
+     joint(arms[i].upper,body,dir*.436,.619,0,-raised+.31*sway*dir+.42*high,dir*.066,dir*reach,.5);elbow.copy(frame);
      joint(stripe,elbow,0,-.123,.005,0,0,0,.16);
-     joint(arms[i].lower,elbow,0,-.347,.027,-1.31+.23*breathe*dir+strike*1.21,-dir*.32,0,.45);
+     joint(arms[i].lower,elbow,0,-.347,.027,-1.31+.23*breathe*dir+strike*1.21+1.21*high+.56*dir*sway,-dir*.32,dir*sweep*.39,.45);
      const d=hip-f.y,angle=atan2(f.offset-dir*.167,d),down=hypot(d,f.offset-dir*.167);
      const bend=acos(min(1,hypot(down,f.reach)/(2*l))),slope=-atan2(f.reach,down)-bend;
      joint(thigh,hips,dir*.167,0,0,slope,0,angle,.46);
@@ -89,7 +119,9 @@ export function twinRig(T,scene,api,tex){
      joint(shin,hips,dir*.167+knee*sin(angle),-knee*cos(angle),-l*sin(slope),slope+2*bend,0,angle,.37);
      joint(foot,hips,f.offset,-d,f.reach,0,turn(yaw,f.yaw)+dir*.096,0,.23);
      if(b.hp||rise>.5){
-       local.position.set(f.x+.065*s,floor+.014,f.z+.065*c);local.rotation.set(-PI/2,f.yaw,0,'YXZ');local.updateMatrix();
+       const shadow=1-.52*min(1,(f.y-.115)*3);
+       local.position.set(f.x+.065*s,floor+.014,f.z+.065*c);local.rotation.set(-PI/2,f.yaw,0,'YXZ');
+       local.scale.setScalar(shadow);local.updateMatrix();local.scale.setScalar(1);
        patch.setMatrixAt(patch.count++,local.matrix)
      }
    }

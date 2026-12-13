@@ -10,8 +10,8 @@ const point=(x,z)=>({x:X+x,z:Z+z});
 // call the next discharge. The violet wave sweeps out across the whole pad.
 export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  const {root,suits}=watchModels(T,scene,tex);
- // Both entry points are outside the crew's range. Keep Gale's lights out
- // of the hangar shader until the player approaches Bay 02.
+ // Moss and Clove meet new arrivals. After the cantina visit they
+ // rejoin the night shift in Bay 02, out of sight of the band.
  root.visible=false;
  suits.push(gale(T,root,tex,api));
  const visits=()=>api.has('liner-cantina');
@@ -20,6 +20,7 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  let focusX=X,focusZ=Z;
  let progress=api.has('liner-watch'),won=api.has('liner-storm'),worn=won;
  const idle=[point(2.6,-2.41),point(-2.6,-2.41),point(-3.3,.58),point(.68,.37),point(0,-2)];
+ const ramp=[{x:2.04,z:10.66},{x:-2.03,z:11.51}];
  const names=['Moss','Clove','Beacon','Rupert','Gale'];
  const quips=['“I do the forecast. I’ve got an excellent view of yesterday.”','“I’m on cloud duty. It’s one cloud.”','“He only wanted the band to turn it down.”','“I asked for a transfer. They moved me two metres left.”','“I had a lovely time. I’m going back to bed.”'];
  const bots=suits.map((rig,i)=>{
@@ -250,7 +251,8 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
    }
  }
  function update(dt,t,x,z,alt,deck,base){
-   root.visible=!deck&&(active||hypot(x-X,z-Z)<24);
+   const greet=!active&&!visits()&&!progress;
+   root.visible=!deck&&(active||greet&&z<32||hypot(x-X,z-Z)<24);
    rain.update(t,x,base+alt,z,worn&&!active);
    if(!root.visible)return;
    border.visible=active;warning.visible=wave.visible=false;
@@ -260,10 +262,15 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
    booth.label=won?'Replay the night shift':progress?'Challenge Gale':'Challenge the night shift';
    if(!active){
      for(const b of bots){
+       const post=greet&&ramp[b.i];
        const visible=b.i===4?progress:!progress||won;
        b.rig.full.visible=visible;
        b.chat.r=visible?1.97:0;
-       if(visible)b.rig.pose(b.x=idle[b.i].x,b.z=idle[b.i].z,atan2(x-b.x,z-b.z),t,0,0,0,0,0,1)
+       if(!visible)continue;
+       const pos=post||idle[b.i];
+       b.x=b.chat.x=pos.x;b.z=b.chat.z=pos.z;
+       if(post)b.rig.greet(b.x,b.z,x,z,t,dt,reduced);
+       else b.rig.pose(b.x,b.z,atan2(x-b.x,z-b.z),t,0,0,0,0,0,1)
      }
      return
    }
@@ -288,10 +295,17 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  }
  function blocked(x,z){
    if(active)return hypot(x-X,z-Z)>6.14;
-   if(!root.visible||abs(x-X)>5||abs(z-Z)>4)return false;
+   if(!root.visible)return false;
    return bots.some(b=>b.rig.full.visible&&hypot(x-b.x,z-b.z)<(b===chief?1.1:.83))
  }
  return {point:desk,blocked,get lock(){return lock},align,pushBack,get active(){return active},get hurt(){return hurt},update,frame,attack,finish,
+   get greeting(){
+     if(root.visible&&!active&&!visits()){
+       if(api.speaker===names[0])return bots[0];
+       if(api.speaker===names[1])return bots[1]
+     }
+     return null
+   },
    get unlocked(){return visits()},get cleared(){return won},get worn(){return worn},cloud:rain.cloud,
    toggle(){worn=!worn},
    brief(){api.beep(74,.38);api.beep(166,.22);api.speak('Drummer',won?'“Gale’s finally got some sleep. Do you want to play the encore?”':'“Gale called in a storm because we skipped his request. Get past the four sentries in Bay 02 and find out what he wanted.”',

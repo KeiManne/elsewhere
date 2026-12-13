@@ -163,22 +163,21 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    api.speak('Dot','Follow me. If anyone asks, I’m delivering the bill.',null,null,true);
    api.beep(740,.113)
  },0,range);
- function direct(dt,t,x,z){
+ function direct(dt,x,z){
    if(escort){
      escort+=dt;
      if(z<startZ-6||x< -5.1||z>51||active)escort=0
    }
-   // Stay just ahead, even if the player stops. Fly back if they turn away.
+   // Stay just ahead, even if the player stops. Roll back if they turn away.
    // Wait beside the jamb, clear of the player's line through the arch.
    const goal=escort?min(47.63,max(startZ,z+4.3)):startZ;
    guidePoint.z+=max(-dt*13,min(dt*13,goal-guidePoint.z));
    const bend=smooth((guidePoint.z-44.78)/2.85);
    guidePoint.x=-2.41-1.03*bend;
    const floor=min(6.45,(guidePoint.z-6.55)*.38);
-   dot.position.set(guidePoint.x,floor+1.51+(reduced?0:.098*sin(t*3))+.146*bend,guidePoint.z);
+   dot.position.set(guidePoint.x,floor+(floor<6.45?.653:.591),guidePoint.z);
    const facing=atan2(x-dot.position.x,z-dot.position.z)-dot.rotation.y;
    dot.rotation.y+=atan2(sin(facing),cos(facing))*(reduced?1:1-Math.exp(-dt*13));
-   dot.rotation.x=reduced?0:.019*sin(t*3);dot.rotation.z=reduced?0:-.23*sin(bend*PI);
    directions.x=dot.position.x;directions.z=dot.position.z;
    directions.r=escort||guidePoint.z>startZ+.01?0:range
  }
@@ -186,7 +185,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    if(active)shift(dt);
    station.visible=active||!deck&&hypot(x-home,z-start)<47;
    zip.visible=active||!deck&&hypot(x-home,z-end)<45;
-   dot.visible=z>9&&!active;direct(dt,t,x,z);
+   dot.visible=z>9&&!active;direct(dt,x,z);
    guide.visible=active;magnet.visible=enabled;
    const flash=active&&launch?sin(PI*clamp(launch/.34)):0;
    const celebrate=active&&burst?sin(burst*PI/.64):0;

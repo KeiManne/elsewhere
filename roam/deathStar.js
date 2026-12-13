@@ -1,26 +1,33 @@
 import {airColumn} from './sky.js';
 // The Death Star. Unit sphere. Local +Z faces the arrival lane.
-// The bay runs from (0,-.13,1.04) down to .58 along the docking axis.
+// The bay is authored around (0, -13, 100) at a scale of 100 per unit.
+// Its front is on the near limb in the shuttle shot, under the equator.
+export const stationRadius=500;
+export const bayOrigin={x:0,y:-.043,z:.999};
 const {PI,sin,cos,abs,max,min,round,sqrt}=Math,turn=PI*2;
-const navy=0x1b263e,black=0x0c1220,slate=0x3d5064,steel=0x76899a;
-const silver=0xbbc4c5,ivory=0xf2debc,copper=0xcf6230,gold=0xf0a252;
+const navy=0x1b263e,black=0x0c1220,slate=0x383f50,steel=0x748091;
+const silver=0xbbc4c5,ivory=0xf2debc,copper=0x875337,gold=0xf0a252;
 const ice=0x40d4ff,amber=0xffac46;
-const hull=[slate,steel,steel,0x657986,0x99a3ac,silver,0xacb1ae,0x748493,0x87939c];
 
 function skin(T,{space,twilight,lightAxis},lock){
  return new T.ShaderMaterial({
    side:T.DoubleSide,vertexColors:true,uniforms:{space,twilight,solar:lightAxis,lock},
    vertexShader:`
-    attribute float layer;
-    varying vec3 paint,p,n,eye;varying float layerId,elevation;
+    attribute float layer;uniform vec3 solar;
+    varying vec3 paint,p,n,eye,key;varying float layerId,elevation;
     void main(){
-      vec4 v=modelViewMatrix*vec4(position,1.);
-      elevation=normalize((modelMatrix*vec4(position,1.)).xyz-cameraPosition).y;
-      eye=-v.xyz;paint=color;p=position;n=normalMatrix*normal;layerId=layer;
+      // Keep the landing bay in local deck coordinates. In the wider
+      // shot it occupies less than a tenth of the station diameter.
+      vec3 pos=position;
+      if(layer>.5&&layer<3.9)pos=vec3(0.,${bayOrigin.y},${bayOrigin.z})+(position-vec3(0.,-.13,1.))*${100/stationRadius};
+      vec4 v=modelViewMatrix*vec4(pos,1.);
+      key=normalize((vec4(solar,0.)*modelMatrix).xyz);
+      elevation=normalize((modelMatrix*vec4(pos,1.)).xyz-cameraPosition).y;
+      eye=-v.xyz;paint=color;p=position;n=normalMatrix*(layer<.5||layer>4.5?pos:normal);layerId=layer;
       gl_Position=projectionMatrix*v;
     }`,
    fragmentShader:`
-    varying vec3 paint,p,n,eye;varying float layerId,elevation;
+    varying vec3 paint,p,n,eye,key;varying float layerId,elevation;
     uniform float space,twilight;uniform vec3 solar,lock;
     ${airColumn}
     float hash(vec2 p){
@@ -28,63 +35,108 @@ function skin(T,{space,twilight,lightAxis},lock){
       a+=dot(a,a.yzx+33.33);
       return fract((a.x+a.y)*a.z);
     }
+    // Longitude and latitude stay fixed to the hull. Only resolve courses
+    // wide enough for the camera, particularly when seen from the desert.
+    float course(vec2 q,vec2 footprint,float seam){
+      vec2 id=floor(q),uv=fract(q);
+      float value=hash(id);
+      float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+      float line=1.-smoothstep(.0,seam,edge);
+      float small=1.-smoothstep(.36,1.16,max(footprint.x,footprint.y));
+      return 1.+small*((value-.5)*.45-line*.24);
+    }
+    vec3 cladding(vec3 p,float face,float view,float layer){
+      float r=length(p.xz);
+      vec2 uv=vec2(atan(p.x,p.z),p.y);
+      vec2 footprint=fwidth(uv);
+      vec2 broad=uv*vec2(8.,20.);
+      broad.x+=floor(broad.y)*.393;
+      vec2 strake=uv*vec2(34.,84.);
+      strake.x+=floor(strake.y)*.843;
+      vec2 fine=uv*vec2(78.,352.);
+      fine.x+=floor(fine.y)*.619;
+      // Long radiator galleries carry recesses and pipe runs at a
+      // different scale to the surrounding square service panels.
+      vec2 rack=uv*vec2(10.,54.);
+      rack.x+=floor(rack.y)*.38;
+      float id=hash(floor(rack));
+      float inset=(1.-smoothstep(.32,.41,abs(fract(rack.y)-.5)))*step(.77,id);
+      float slats=step(.22,fract(rack.x*22.));
+      float trench=1.-inset*(.25+.21*slats)*(1.-smoothstep(.002,.015,footprint.y));
+      float density=trench*course(broad,footprint*vec2(8.,20.),.017)
+                   *course(strake,footprint*vec2(34.,84.),.088)
+                   *course(fine,footprint*vec2(78.,352.),.148);
+      float terraces=hash(vec2(1.,floor(p.y*47.)));
+      float under=step(.22,terraces);
+      float yard=step(4.5,layer);
+      float shade=step(5.5,layer);
+      float day=max(0.,face);
+      vec3 white=vec3(.184,.246,.386)*day;
+      vec3 bounce=vec3(.008,.015,.034)*max(0.,-p.y);
+      vec3 base=(white+bounce+vec3(.0016,.003,.006))*density*(.56+.44*under);
+      base*=mix(1.,.094+shade*.48,yard);
+      // The equatorial channel reads as a continuous incision. Far below
+      // it the unplated decks leave only thin rows of service lights.
+      float aa=clamp(footprint.y,.0002,.03);
+      float y=abs(p.y);
+      float belt=1.-smoothstep(.0067-aa,.0067+aa,y);
+      float lip=1.-smoothstep(.00025,.00145+aa,abs(y-.0094));
+      base*=1.-.88*belt;
+      base+=white*lip*.57;
+      vec2 block=vec2(uv.x*46.,p.y*141.);
+      block.x+=floor(block.y)*.337;
+      float row=hash(floor(block));
+      float windows=smoothstep(.89,1.,row);
+      float ports=1.-smoothstep(.026,.057+aa*72.,abs(fract(block.y)-.41));
+      float slots=mix(.42,step(.55,fract(12.*block.x)),1.-smoothstep(.018,.126,footprint.x*46.));
+      float pinpricks=windows*ports*slots/(1.+aa*640.);
+      base+=vec3(.65,.81,1.)*(pinpricks+.016*lip*(.55+hash(vec2(floor(uv.x*626.),0.))));
+      base+=vec3(.042,.098,.188)*pow(1.-view,5.)*(.14+day);
+      return base;
+    }
     void main(){
+      vec3 V=normalize(eye),N=normalize(n),sun=mat3(viewMatrix)*solar;
       vec2 gate=abs(vec2(p.x,p.y+.13));
-      if(layerId<3.9&&dot(normalize(p),normalize(vec3(-.23,.448,.875)))>.936)discard;
-      if(layerId<.5&&p.z>.49&&gate.x<.165&&gate.y<.065&&gate.x+gate.y<.211)discard;
-      vec3 V=normalize(eye),N=normalize(n);
-      if(dot(N,V)<0.)N=-N;
-      // The station's terminator stays fixed when the pilot banks or turns.
-      vec3 sun=mat3(viewMatrix)*solar;
-      vec3 cold=mat3(viewMatrix)*normalize(vec3(-.27,-.71,.51));
-      float day=max(dot(N,sun),0.),edge=pow(max(0.,1.-dot(N,V)),3.2);
-      vec3 shine=vec3(1.,.78,.53)*pow(max(0.,dot(N,normalize(V+sun))),23.);
-      vec3 shade=vec3(.013,.022,.043)+vec3(.81,.86,.95)*day+
-        vec3(.15,.081,.045)*max(0.,dot(N,cold));
-      vec3 base=paint*shade+shine*.205;
-      if(layerId<.5){
-        // Inset the small repair panels and seal the deepest channels.
-        vec2 panel=vec2(atan(p.x,p.z)*17.,asin(clamp(p.y,-1.,1.))*34.);
-        panel.x+=hash(vec2(floor(panel.y),0.))*13.;
-        float tile=hash(floor(panel));
-        float density=1.-smoothstep(.12,.63,max(fwidth(panel.x),fwidth(panel.y)));
-        vec2 edgeOf=abs(fract(panel)-.5);
-        float seams=smoothstep(.437,.5,max(edgeOf.x,edgeOf.y));
-        base*=mix(1.,.79+.39*tile-seams*.37,density);
-        base*=.51+.49*smoothstep(.953,.997,length(p));
+      vec3 base;
+      vec3 axis=normalize(vec3(-.385,.408,.83));
+      float edge=pow(max(0.,1.-abs(dot(N,V))),3.2);
+      if(layerId<.5||layerId>4.5){
+        if(dot(normalize(p),axis)>.9568)discard;
+        vec2 opening=abs(vec2(p.x,p.y+${-bayOrigin.y}))*${(stationRadius/100).toFixed(1)};
+        if(p.z>.89&&opening.x<.169&&opening.y<.068&&opening.x+opening.y<.221)discard;
+        float facing=dot(N,V);
+        base=cladding(p,dot(N,sun),clamp(abs(facing),0.,1.),layerId);
+        if(facing<0.)base*=.065;
+      }else if(layerId>3.9){
+        // Project the lip along the local sun vector onto the excavated
+        // bowl. Its shadow moves with the sun, never with the camera.
+        float h=dot(p,axis),angle=dot(axis,key);
+        vec3 q=p-axis*h;
+        float span=length(q);
+        vec3 ray=p+key*max(0.,.961-h)/max(.001,angle);
+        float vis=(1.-smoothstep(.265,.292,length(ray-.961*axis)))*step(.0,angle);
+        float light=max(.0,dot(N,sun))*vis;
+        float rings=1.-smoothstep(.28,.5,abs(fract(span*86.)-.5));
+        float rib=1.-smoothstep(.02,.047,abs(fract(atan(q.y,q.x)*19.1)-.5));
+        float parsed=1.-smoothstep(.002,.009,fwidth(span));
+        base=vec3(.003,.006,.013)+vec3(.18,.25,.37)*light;
+        base*=.88+(.19*rings+.17*rib)*parsed;
+        base*=.25+.75*smoothstep(.024,.061,span);
+        base+=vec3(.008,.018,.035)*smoothstep(.21,.29,span);
+        base+=vec3(.012,.027,.048)*smoothstep(.16,.29,span)*max(0.,-dot(key,q)*4.);
+        base+=vec3(.008,.012,.02)*parsed*rings;
+        if(span>.283)base+=vec3(.136,.167,.235)*max(0.,dot(N,sun));
+      }else{
+        if(dot(N,V)<0.)N=-N;
+        float day=max(dot(N,sun),0.);
+        base=paint*(vec3(.022,.035,.059)+vec3(.76,.82,.97)*day);
+        float portal=max(max(gate.x-.161,gate.y-.065),.74*(gate.x+gate.y-.204));
+        if(p.z>.56)base+=vec3(.012,.08,.155)*exp(-abs(portal)*53.)*smoothstep(.6,1.03,p.z);
+        if(layerId>1.5)base=paint*(layerId-1.);
       }
-      // Light from the freight throat spills across the frame and the
-      // neighbouring panels. Keep the glancing edge of each rail luminous.
-      float portal=max(max(gate.x-.161,gate.y-.065),.74*(gate.x+gate.y-.204));
-      if(p.z>.56)base+=vec3(.027,.47,.88)*exp(-abs(portal)*51.)*smoothstep(.6,1.03,p.z);
-      float rim=exp(-abs(length(p)-1.378)*91.);
-      base+=rim*vec3(.012,.17,.41);
-      vec2 grainAt=(p.xy+p.zz*.371)*960.;
-      float grain=hash(floor(grainAt));
-      base*=1.+.08*(grain-.5)*(1.-smoothstep(.5,1.5,length(fwidth(grainAt))));
-      base+=edge*(vec3(.041,.091,.178)+vec3(1.04,.59,.14)*day);
-      if(layerId>1.5&&layerId<3.9)base=paint*(layerId-1.);
-      if(layerId<.6){
-        vec2 grid=vec2(atan(p.x,p.z)*55.,asin(clamp(p.y,-1.,1.))*135.);
-        vec2 footprint=fwidth(grid);
-        grid.x+=floor(grid.y)*.246;
-        float cell=hash(floor(grid));
-        float edgeLine=smoothstep(.467,.5,abs(fract(grid.y)-.5));
-        vec3 steel=vec3(.89,.955,1.06)*dot(base,vec3(.28,.58,.14));
-        float visibility=1.-smoothstep(.24,.91,max(footprint.x,footprint.y));
-        base=mix(steel,base,.28)*mix(.91,.73+.37*cell-.16*edgeLine,visibility);
-        if(abs(p.y)<.018)base*=.08;
-        if(cell>.84){
-          float gap=abs(fract(grid.y)-.17),pixel=max(.01,footprint.y*.5);
-          float window=(1.-smoothstep(.058-pixel,.058+pixel,gap))*min(1.,.074/pixel);
-          float ribs=mix(.58,step(.45,fract(grid.x*6.)),1.-smoothstep(.034,.15,footprint.x));
-          base+=mix(vec3(.61,.8,1.),vec3(1.,.49,.16),step(.967,cell))*ribs*window;
-        }
-      }
-      if(layerId>3.9)base=paint*shade*.84+vec3(.009,.012,.018);
       // The inside of the pressure lock is sheltered from the sun.
       // Glancing reflections stay fixed to the runway while the ship settles.
-      bool bay=layerId>.5&&p.z>.575&&p.z<1.032&&gate.x<.159&&gate.y<.061;
+      bool bay=layerId>.5&&layerId<3.9&&p.z>.575&&p.z<1.032&&gate.x<.159&&gate.y<.061;
       if(bay&&layerId<1.5){
         float rib=abs(fract((p.z-.615)*20.+.5)-.5);
         float spill=exp(-rib*8.);
@@ -108,7 +160,7 @@ function skin(T,{space,twilight,lightAxis},lock){
           base+=vec3(.095,.38,.69)*wheel*castOff;
           base*=1.-.78*wheel*(1.-castOff);
         }
-        base+=vec3(.084,.092,.098)*edge*.42;
+        base+=vec3(.084,.092,.098)*edge*.19;
       }
       gl_FragColor=vec4(base,1.);
       #include <tonemapping_fragment>
@@ -153,76 +205,67 @@ export function deathStar(T,sky){
    quad(p[0],p[1],p[2],p[3],tint,k);quad(p[7],p[6],p[5],p[4],tint,k)
  }
  const band=(theta,r,y)=>[sin(theta)*r,y,cos(theta)*r];
- const radial=a=>{
-   const sa=sin(a),ca=cos(a);
-   return (x,y,z)=>[ca*x+sa*z,y,ca*z-sa*x]
- };
  function strip(a,b,y1,y2,r1,r2,c,k=0){
    quad(band(a,r1,y1),band(b,r1,y1),band(b,r2,y2),band(a,r2,y2),c,k)
  }
  const radius=y=>sqrt(max(0,1-y*y));
- // Two engineering trenches, a recessed polar cap and large, individually
- // stepped, bevel-edged castings in offset courses between them.
- const courses=[-1,-.969,-.922,-.867,-.814,-.779,-.713,-.628,-.552,-.477,-.413,-.351,-.293,-.182,-.039,-.013,.013,.081,.167,.232,.287,.364,.428,.52,.611,.697,.741,.785,.858,.909,.951,.984,1];
- for(let j=0;j<courses.length-1;j++){
-   const y0=courses[j],y1=courses[j+1],y=(y0+y1)*.5;
-   const trench=[4,9,15,24].includes(j),r=radius(y),cut=j===15?.041:trench?.021:.011;
-   const n=max(12,round(41*r)),width=turn/n;
-   const angle=j*.376,depth=y=>max(0,radius(y)-cut);
+ // Three layers of construction. In the open sector, deck ends cross
+ // the limb at different depths. There is no complete sphere behind it.
+ const courses=96;
+ for(let j=0;j<courses;j++){
+   const low=sin((j/courses-.5)*PI),high=sin(((j+1)/courses-.5)*PI);
+   const y=(low+high)/2,r=radius(y);
+   const belt=abs(y)<.056;
+   const cut=belt?PI:Math.asin(min(.95,.155+.23*sin(y*12)**2+.455*max(0,1-abs(y)*4)+.205*random()))+.08;
+   const rear=belt?PI:PI-.52+random()*.32;
+   // Outer plates sit flush. A second, deeper skin breaks into fingers
+   // along the open edge. Build both sides of the silhouette.
+   const n=max(28,round(144*r)),step=turn/n;
    for(let i=0;i<n;i++){
-     const a=angle+i*width,b=a+width;
-     for(let l=0;l<3;l++)strip(a+l*width/3,a+(l+1)*width/3,y0,y1,depth(y0),depth(y1),trench?navy:slate);
-     if(trench){
-       for(const v of [y0,y1])strip(a,b,v,v,depth(v),radius(v)+.004,navy);
-       const m=radial(a),len=width*r;
-       box(0,y,r-.023,.012,y1-y0,.052,steel,0,m);
-       for(let l=0;l<5;l++){
-         const t=a+(l+.5)*width/5;
-         const h=.004+random()*.011,u=y+(random()-.5)*.022;
-         strip(t-width*.068,t+width*.068,u,u+h,depth(u)+.014,depth(u+h)+.014,random()<.45?amber:ice,random()<.67?2.48:0);
-         if(l===2)box(len*.43,y-.009,r-.025,len*.47,.008,.031,black,0,m)
-       }
+     const a=-PI+i*step,b=a+step;
+     if(a<cut||a>=rear){
+       strip(a,b,low,high,radius(low),radius(high),steel);
        continue
      }
-     const top=y1===1?1:y1-.0018,low=y0===-1?-1:y0+.0018;
-     const bevel=.002,off=random()*.0095;
-     const panel=i%15===0&&j%3===0?copper:hull[Math.floor(random()*hull.length)];
-     const q=a+.002,p=b-.002;
-     for(let l=0;l<3;l++){
-       const fa=q+(p-q)*l/3,fb=q+(p-q)*(l+1)/3;
-       strip(fa,fb,low,low+bevel,depth(low),radius(low+bevel)+off,slate);
-       strip(fa,fb,low+bevel,top-bevel,radius(low+bevel)+off,radius(top-bevel)+off,panel);
-       strip(fa,fb,top-bevel,top,radius(top-bevel)+off,depth(top),steel)
-     }
-     for(const v of [q,p])quad(band(v,depth(low),low),band(v,radius(low+bevel)+off,low+bevel),band(v,radius(top-bevel)+off,top-bevel),band(v,depth(top),top),slate);
-     if(y>-.27&&y<.013&&cos(a)>.944)continue;
-     if(random()<.39){
-       const u=y-.009,d=radius(u)+.012;
-       strip(q+.006,p-.009,u,u+.013,d,radius(u+.013)+.012,navy);
-       for(let l=0;l<4;l++){
-         if(random()<.32)continue;
-         const v=q+.012+l*(p-q)*.223;
-         strip(v,v+.011,u+.004,u+.008,d+.001-y*.004/r,d+.001-y*.008/r,random()<.3?ice:amber,2.52)
-       }
-     }
-     if(random()<.16&&r>.67){
-       const m=radial(a+.34*width);
-       box(0,y,r+.006,.043,.022,.022,slate,0,m);
-       box(.008,y+.004,r+.02,.017,.007,.013,silver,0,m)
+     const excavated=min(a-cut,rear-a);
+     if(excavated<.15+random()*.26){
+       const inset=.04+random()*.083;
+       strip(a,b,low,high,radius(low)*(1-inset),radius(high)*(1-inset),slate,5)
      }
    }
+   if(belt)continue;
+   for(let row=0;row<6;row++){
+     const deep=random(),v=low+(row+.37)*(high-low)/6;
+     const depth=radius(v)*(.73+.265*deep),h=(high-low)*(.026+.089*random());
+     const end=cut+.13+random()*(y<0?.88:.81);
+     if(random()>.22)strip(cut-.12,end,v,v+h,depth,depth,steel,6);
+     if(random()>.48)strip(rear-.52*random(),rear+.11,v,v+h,depth,depth,slate,6);
+     // Spar ends, cross beams and gaps open to space between the decks.
+     const t=cut+.03+random()*.58;
+     if(random()<.48)strip(t,t+.009,v-h,v+.028,depth,depth,steel,6);
+     if(row===1&&random()<.67)strip(end-.006,end,v-.012,v+.018,depth,depth-.042,slate,5)
+   }
  }
- // Concave aperture. Each inner ring steps down along the dish's own axis.
- const axis=new T.Vector3(-.23,.448,.875).normalize();
+ // One dark equatorial trench, with the upper and lower lips proud of the shell.
+ for(let j=0;j<180;j++){
+   const a=turn*j/180,b=turn*(j+1)/180;
+   for(const s of [-1,1]){
+     const y=.0085*s;
+     strip(a,b,y,y+s*.002,1.003,1.003,steel,6);
+     strip(a,b,y,y,1.003,.998,slate,5)
+   }
+ }
+ // A dished inner shell with a recessed hub. Its perimeter is below
+ // the plane of the outer plates to leave a narrow occlusion seam.
+ const axis=new T.Vector3(-.385,.408,.83).normalize();
  const right=new T.Vector3().crossVectors(new T.Vector3(0,1,0),axis).normalize();
  const up=new T.Vector3().crossVectors(axis,right);
  const shell=(a,r,h)=>axis.clone().multiplyScalar(h).addScaledVector(right,r*cos(a)).addScaledVector(up,r*sin(a)).toArray();
- const rim=[[.359,.937],[.355,.943],[.343,.944],[.336,.936],[.326,.938],[.316,.921],[.29,.888],[.236,.841],[.17,.814],[.118,.793],[.086,.791],[.084,.803],[.051,.805],[.043,.773],[0,.77]];
- for(let j=1;j<rim.length;j++)for(let i=0;i<120;i++){
-   const a=turn*i/120,b=turn*(i+1)/120;
+ const rim=[[.297,.957],[.291,.962],[.285,.963],[.282,.958],[.278,.958],[.276,.947],[.252,.925],[.21,.884],[.17,.856],[.118,.83],[.086,.818],[.055,.809],[.046,.813],[.042,.797],[0,.797]];
+ for(let j=1;j<rim.length;j++)for(let i=0;i<112;i++){
+   const a=turn*i/112,b=turn*(i+1)/112;
    const [r0,h0]=rim[j-1],[r1,h1]=rim[j];
-   const c=j<4?0x768597:j===11||i%15===0?0x111929:j>12?0x111523:j<7?0x344052:0x253344;
-   quad(shell(a,r0,h0),shell(b,r0,h0),shell(b,r1,h1),shell(a,r1,h1),i%6===0&&j<11?0x394352:c,4);
+   quad(shell(a,r0,h0),shell(b,r0,h0),shell(b,r1,h1),shell(a,r1,h1),slate,4)
  }
  // Eight-sided freight lock. The central opening is real, with many nested
  // arches shrinking to the service shutter and two converging landing strips.
@@ -295,19 +338,8 @@ export function deathStar(T,sky){
  mesh.setIndex(idx);mesh.computeVertexNormals();
  const lock={value:new T.Vector3(0,1,2)};
  root.userData.apron=lock.value;
- root.add(new T.Mesh(mesh,skin(T,sky,lock)));
- const halo=new T.ShaderMaterial({
-   side:T.BackSide,uniforms:{space:sky.space},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-   vertexShader:`varying float a;void main(){
-     vec4 p=modelViewMatrix*vec4(position,1.);
-     a=dot(normalize(normalMatrix*normal),normalize(-p.xyz));
-     gl_Position=projectionMatrix*p;
-   }`,
-   fragmentShader:`uniform float space;varying float a;void main(){
-     gl_FragColor=vec4(.44,.71,1.,.29*(.25+.75*space)*smoothstep(.01,.34,abs(a)));
-     #include <colorspace_fragment>
-   }`
- });
- root.add(new T.Mesh(new T.SphereGeometry(1.017,80,48),halo));
+ const shellMesh=new T.Mesh(mesh,skin(T,sky,lock));
+ shellMesh.name='Station, exposed decks and delivery lock';
+ root.add(shellMesh);
  return root
 }

@@ -7,7 +7,7 @@ const {PI,cos,sin,min,max,atan2,hypot}=Math;
 const steel=0x657788,ash=0x242f43,ink=0x0c1425,cream=0xffe8bd,orange=0xff6722,
       brass=0xf3ab45,white=0xffffda,ice=0x7efaff;
 const nickel=0xc5c6c5,copper=0xad6836,saffron=0xd96a16,sky=0x177c9a,glass=0x0a3043,
-      teal=0x078998,red=0xff3631,amber=0xffbe57,verm=0xd94622;
+      teal=0x078998,red=0xff3631,amber=0xffbe57;
 const sides=[-1,1];
 
 // Each joint is a single painted assembly with separate self-lit inserts.
@@ -68,7 +68,6 @@ export function droids(T,scene,tex){
  const edge=(c,x,y,z,d)=>part(ring,c,x,y,z,d,d,d);
  const hoop=(c,x,y,z,d)=>part(ring,c,x,y,z,d,d,d,PI/2);
  const bezel=(c,x,y,z,d,l)=>part(collar,c,x,y,z,d,l,d,PI/2);
- const taper=(c,x,y,z,w,h,d)=>part(cowl,c,x,y,z,w,d,h,PI/2);
  const lamp=(c,x,y,z,w,h=w)=>part(cap,c,x,y,z,w,h,w*.58,0,0,0,true);
  function hose(c,r,...knots){
    const path=new T.CatmullRomCurve3(knots.map(q=>new T.Vector3(...q)));
@@ -148,34 +147,30 @@ export function droids(T,scene,tex){
    peg(nickel,s*.281,1.489,.069,.059,.284)
  }
  const chassis=mount(station);
- // Asymmetric inspection head. The off-axis rangefinder has a separate
- // motor, and the counterweight at the back doubles as a cooling grille.
- round(ash,0,.006,-.059,1.128,.668,.811);
- round(saffron,0,.038,-.003,1.26,.622,.82);
- round(ink,0,.003,.319,1.196,.542,.317);
- round(saffron,-.121,.331,.01,1.189,.143,.956,-.047);
- box(cream,-.421,.407,.01,.174,.011,.863,-.047);
- box(steel,-.053,.261,-.453,.969,.063,.085);
- for(let i=0;i<7;i++)box(ash,-.363+.119*i,.002,-.44,.071,.342,.047);
- for(const s of sides){
-   side(ink,s*.618,.009,-.023,.515,.105);
-   side(steel,s*.685,.009,-.023,.419,.067);
-   side(saffron,s*.728,.009,-.023,.336,.051);
-   side(copper,s*.765,.009,-.023,.158,.032);
-   side(ash,s*.792,.009,-.023,.077,.032);
-   hose(ink,.029,[s*.466,.153,-.316],[s*.598,.224,-.491],[s*.596,-.104,-.55],[s*.357,-.18,-.419])
+ // Latch turns the entire canopy to inspect the next parcel. Segmented
+ // enamel plates sit proud of the spun metal, clear of the optical carriage.
+ const blue=0x2146a3;
+ part(half,nickel,0,-.225,0,1.43,1.39,1.43);
+ for(let j=0;j<12;j++){
+   const panel=new T.SphereGeometry(.5,5,4,j*PI/6,.465,.26,j%3?.53:.755);
+   part(panel,j%4===3?steel:blue,0,-.225,0,1.453,1.409,1.453)
  }
- optic(-.173,.003,.504,.704,brass,sky);
- grille(.372,-.147,.474,.256,.129,3);
- for(let j=0;j<3;j++)strip(j===0?ice:brass,-.59,.104-j*.074,.486,.056,.026,.019);
- peg(ash,-.439,.433,-.065,.111,.159);peg(nickel,-.439,.628,-.065,.032,.287);
- part(cap,brass,-.439,.774,-.065,.096,.115,.096,0,0,0,true);
+ for(const [c,y,d,h] of [[ash,-.247,1.43,.126],[blue,-.162,1.459,.13],[nickel,-.095,1.452,.033],[steel,.47,.33,.029]])
+   part(collar,c,0,y,0,d,h,d);
+ for(let i=0;i<18;i++){
+   const a=i*PI/9;
+   box(i%3?blue:ash,.657*sin(a),.007,.657*cos(a),.177,.132,.064,0,a)
+ }
+ optic(-.173,.003,.659,.403,blue,ink);
+ grille(.189,-.155,.713,.188,.105,3);
+ lamp(red,.162,.014,.699,.093);
+ lamp(ice,-.436,-.118,.588,.056);
  const head=mount(chassis,0,1.865,.117);
- const pupil=iris(head,-.173,.003,.504,.704,ice);
- bezel(steel,0,0,-.035,.323,.158);
- optic(0,0,.035,.306,nickel,saffron);
- lamp(amber,0,0,.131,.086);
- const finder=mount(head,.36,.101,.531);
+ const pupil=iris(head,-.173,.003,.659,.403,ice);
+ bezel(steel,0,0,-.035,.205,.148);
+ optic(0,0,.035,.209,nickel,saffron);
+ lamp(amber,0,0,.102,.059);
+ const finder=mount(head,.36,.091,.523);
  const arms=[];
  for(const s of sides){
    side(ink,0,0,0,.357,.252);side(brass,s*.137,0,0,.224,.06);
@@ -225,27 +220,26 @@ export function droids(T,scene,tex){
    for(const y of [.588,1.421])box(ash,0,y,-.603,1.34,.103,.163)
  }
  const tub=mount(zip);
- // Encased binoculars, an overhanging sunshade and two swept aerials.
- round(ash,0,0,-.028,1.498,.526,.572);
- round(teal,0,.046,-.105,1.454,.641,.597);
- round(ink,0,.003,.231,1.38,.432,.296);
- round(cream,0,.298,.106,1.633,.113,.707,-.113);
- box(teal,.394,.365,.074,.23,.028,.653,-.113);
- box(ash,0,-.248,.29,.322,.115,.163);
- for(let j=0;j<3;j++)strip(j===1?amber:ice,-.088+.088*j,-.245,.379,.04,.031,.018);
+ // Zip's long, narrow pilot mask sits above the cargo tub. The cheek
+ // plates leave the optical strip visible even when the pilot looks down.
+ peg(ink,0,-.268,-.098,.271,.498);
+ part(cap,brass,0,.16,-.056,.729,.847,.968);
+ round(cream,0,.202,-.034,.653,.521,1.201,-.179);
+ round(ash,0,.121,.354,.656,.301,.455);
+ round(cream,0,.298,.224,.679,.224,.822,.057);
+ part(cowl,cream,0,-.131,.518,.406,.686,.468,-.311);
+ part(collar,copper,0,-.43,.61,.339,.086,.382,-.311);
+ for(let j=0;j<4;j++)box(ink,0,.026-j*.089,.757+.009*j,.146,.039,.038,-.14);
  for(const s of sides){
-   side(ink,s*.718,-.021,-.024,.397,.186);side(steel,s*.829,-.021,-.024,.284,.064);
-   side(teal,s*.875,-.021,-.024,.213,.048);
-   part(tube,ash,s*.752,.247,-.253,.106,.528,.106,0,0,-s*.534);
-   part(tube,copper,s*.914,.52,-.253,.047,.266,.047,0,0,-s*.534);
-   lamp(amber,s*.974,.631,-.253,.072);
-   optic(s*.313,.019,.381,.423,nickel,sky)
+   side(steel,s*.346,.163,-.188,.303,.092);
+   side(ash,s*.406,.163,-.188,.187,.037);
+   round(saffron,s*.283,.004,.141,.083,.214,.577,.423);
+   peg(ash,s*.137,.482,-.466,.05,.377);
+   peg(nickel,s*.137,.743,-.466,.021,.266)
  }
  const visor=mount(zip,0,1.978,-.506);
- for(const s of sides){
-   lamp(ice,s*.313,.022,0,.116,.144);lamp(white,s*.313-.009,.042,.021,.064)
- }
- const scan=mount(visor,0,0,.503);
+ for(const s of sides)lamp(amber,s*.239,.124,0,.104,.048);
+ const scan=mount(visor,0,0,.586);
  const jets=[],fans=[];
  for(const s of sides){
    part(cowl,ash,0,-.064,0,.949,.694,.949);
@@ -295,49 +289,37 @@ export function droids(T,scene,tex){
  disc(ice,0,-.261,-.155,.143,.03,true);
  const magnet=mount(scene);magnet.visible=false;
 
- // Dot's cancellation wheel is built around a glass reader. Twin hinged
- // flight vanes fold up to clear the letter as it comes out of the slot.
- bezel(ash,0,.036,-.076,.842,.487);
- taper(cream,0,.063,.122,.921,.896,.372);
- edge(copper,0,.057,.254,.737);
- bezel(ash,0,.041,-.279,.801,.143);
- bezel(verm,0,.036,-.347,.579,.122);
- optic(0,.08,.308,.601,verm,brass);
+ // Dot's six access rings belong to the rolling shell. Her inspection
+ // camera balances independently, looking back at the courier on the ramp.
+ const dot=mount(scene),radius=.57;
+ part(new T.SphereGeometry(.5,32,24),cream,0,0,0,1.14,1.14,1.14);
+ const panel=new T.SphereGeometry(.5,28,4,0,PI*2,.348,.229);
  for(const s of sides){
-   side(ink,s*.439,.014,0,.331,.169);
-   side(copper,s*.523,.014,0,.243,.058);
-   hose(ash,.021,[s*.289,-.194,.202],[s*.421,-.263,.161],[s*.336,-.437,.119],[s*.234,-.354,.102]);
-   lamp(s>0?ice:amber,s*.369,.149,.267,.046)
- }
- peg(ash,0,.473,-.123,.074,.208);
- peg(nickel,0,.634,-.123,.028,.158);
- lamp(amber,0,.731,-.123,.063);
- round(verm,0,-.312,.18,.652,.253,.455);
- box(ink,0,-.332,.418,.543,.092,.069);
- part(cowl,steel,0,-.441,-.046,.416,.241,.416);
- hoop(copper,0,-.518,-.046,.421);
- part(collar,ice,0,-.582,-.046,.339,.071,.339,0,0,0,true);
- const dot=mount(scene),wings=[],fins=[];
- const reader=iris(dot,0,.08,.308,.601,amber);
- box(cream,0,-.13,0,.47,.26,.036);
- for(const s of sides)box(verm,s*.112,-.067,.023,.257,.019,.009,0,0,s*.53);
- disc(copper,0,-.124,.039,.066,.017);
- const letter=mount(dot,0,-.352,.462);letter.rotation.x=-.286;
- for(const s of sides){
-   round(ash,s*.166,0,0,.387,.11,.34);
-   round(verm,s*.179,.052,0,.381,.063,.311);
-   side(copper,s*.296,.018,.162,.091,.146);
-   part(tube,nickel,s*.246,.009,-.138,.063,.329,.063,0,0,PI/2);
-   const wing=mount(dot,s*.509,.028,-.019);wings.push(wing);
-   for(let j=0;j<3;j++){
-     const len=.51-j*.091;
-     round(j===0?cream:steel,s*len*.5,-.012,.124-j*.138,len,.073,.118,0,s*.202,.03*s);
-     box(verm,s*len*.761,.028,.096-j*.138,.078,.013,.117,0,s*.202)
+   for(const [x,y,z,rx,rz] of [[s,0,0,0,-s*PI/2],[0,s,0,s<0?PI:0,0],[0,0,s,s*PI/2,0]]){
+     part(panel,orange,0,0,0,1.156,1.156,1.156,rx,0,rz);
+     for(const [dist,d,c] of [[.544,.398,steel],[.554,.353,cream],[.567,.216,nickel],[.577,.092,glass]])
+       part(collar,c,x*dist,y*dist,z*dist,d,.018,d,rx,0,rz)
    }
-   lamp(s<0?amber:ice,s*.466,.023,.042,.06);
-   fins.push(mount(wing,s*.354,.013,0))
  }
- const dotShade=pool(scene,2.51,1.51,6.53);
+ const ball=mount(dot);
+ part(half,cream,0,.064,0,.844,.805,.844);
+ for(const [c,y,d,h] of [[ash,0,.76,.07],[steel,.052,.859,.064],[orange,.116,.849,.069],[nickel,.169,.824,.028],[orange,.457,.257,.022]])
+   part(collar,c,0,y,0,d,h,d);
+ for(let j=0;j<13;j++){
+   const a=j*2*PI/13;
+   box(j%3?steel:orange,.338*sin(a),.268,.338*cos(a),.09,.076,.041,0,a)
+ }
+ optic(-.102,.288,.308,.276,ash,glass);
+ lamp(white,-.158,.337,.389,.038);
+ bezel(ash,.159,.228,.349,.144,.061);
+ lamp(red,.159,.228,.381,.041);
+ for(const s of sides){
+   peg(steel,.174,.414,s*.071,.044,.16);
+   peg(nickel,.174,.523,s*.071,.021,s<0?.235:.429)
+ }
+ const dome=mount(dot,0,.523,0),dotShade=pool(scene,1.72,1.54,6.53);
+ const spin=new T.Quaternion(),delta=new T.Quaternion(),axis=new T.Vector3(),last=new T.Vector3();
+ let rolling=false;
  function animate(t,x,z,working,kick,celebrate,dt,reduced,escort){
    // Frame-rate independent servos. Coarse head movement trails the eye by
    // a fraction of a second. A quicker nod confirms each successful catch.
@@ -359,8 +341,6 @@ export function droids(T,scene,tex){
    pupil.scale.y=blink(t*1.014,1.12);
    for(let i=0;i<2;i++){
      arms[i].rotation.x=.619*kick+.111*celebrate+(working?0:.045*sin(t*2.41+i));
-     wings[i].rotation.z=sides[i]*(.105+.076*sin(t*4.49)+.173*escort);
-     fins[i].rotation.z=sides[i]*(.203+.121*sin(t*4.49-.68)-.3*escort);
      jets[i].rotation.z=-zip.rotation.z*.77;
      jets[i].rotation.x=-zip.rotation.x*.58+.068*sin(t*1.7);
      fans[i].rotation.y=sides[i]*t*12.64
@@ -374,9 +354,14 @@ export function droids(T,scene,tex){
    visor.rotation.x=working?.064+.188*celebrate:.175+.055*sin(t*1.36);
    scan.scale.y=blink(t*1.17,.697);
    scan.position.x=.023*sin(t*2.4)+.056*limit(toward-visor.rotation.y,.55);
-   reader.position.x=.029*sin(t*1.91);reader.position.y=.08+.024*cos(t*1.33);
-   reader.scale.y=blink(t*1.49,.096);
-   letter.scale.y=.84+.16*cos(t*1.41)+.14*escort;
+   if(rolling&&!reduced){
+     axis.set(dot.position.z-last.z,0,last.x-dot.position.x);
+     const step=axis.length();
+     if(step>1e-5)spin.premultiply(delta.setFromAxisAngle(axis.normalize(),hypot(step,dot.position.y-last.y)/radius)).normalize()
+   }
+   last.copy(dot.position);rolling=true;
+   ball.quaternion.copy(dot.quaternion).invert().multiply(spin);
+   dome.rotation.set(.031*sin(t*2.53)-.113*escort,.093*sin(t*1.27),.051*sin(t*2.21));
    shadow.position.set(zip.position.x,.065,zip.position.z);wash.position.copy(shadow.position);
    wash.position.y+=.012;wash.material.opacity=min(.45,.41/zip.position.y);
    const floor=min(6.45,(dot.position.z-6.55)*.38);

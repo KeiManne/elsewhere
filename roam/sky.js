@@ -22,6 +22,21 @@ export const airColumn=`
 // Alba's prime meridian is rotated relative to Sirocco's. Keep the map, the
 // address on the envelope and the local horizon tied to that same longitude.
 const meridian=-48.8;
+export const orbitalLimb=`
+ vec3 orbitalLimb(vec3 d,vec3 c,float drift){
+  // A grazing view through the upper atmosphere from the shuttle.
+  float h=d.y+.289-.198*d.x+.284*d.x*d.x;
+  if(h<0.){
+    vec2 p=vec2(d.x*.42+drift,sqrt(-h)*1.23);
+    float vapour=n(p)+.57*n(p*2.6)+.33*n(p*6.8)+.13*n(p*18.);
+    float bank=smoothstep(-.18,.34,vapour);
+    c=mix(vec3(.045,.125,.28),vec3(.45,.61,.79),bank)*(.75+.27*d.x);
+  }
+  c+=vec3(.106,.388,.97)*exp(-abs(h)*(h>0.?89.:21.));
+  c+=vec3(.65,.86,1.)*exp(-abs(h)*357.);
+  return c;
+ }`;
+
 export function landingFrame(T){
  const [alba,,home]=bodies;
  const lat=-(8+19/60)*Math.PI/180,lon=(31.2-meridian)*Math.PI/180;
@@ -70,6 +85,7 @@ export function firmament(T,scene,noise,frame){
    ${airColumn}
    varying vec3 ray,observer;
    float n(vec2 p){return texture2D(uNoise,p).r-.5;}
+   ${orbitalLimb}
    float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
    const vec2 dx=vec2(.00097656,0.),dy=vec2(0.,.00195312);
    float randomCell(vec2 p){
@@ -220,16 +236,7 @@ export function firmament(T,scene,noise,frame){
      if(shuttle>.5){
        vec3 stars=cosmos(d);
        c=stars*(.068+.91*smoothstep(.18,.45,stars.g));
-       // A grazing view through the upper atmosphere from the shuttle.
-       float h=d.y+.289-.198*d.x+.284*d.x*d.x;
-       if(h<0.){
-         vec2 p=vec2(d.x*.42,sqrt(-h)*1.23);
-         float vapour=n(p)+.57*n(p*2.6)+.33*n(p*6.8)+.13*n(p*18.);
-         float bank=smoothstep(-.18,.34,vapour);
-         c=mix(vec3(.045,.125,.28),vec3(.45,.61,.79),bank)*(.75+.27*d.x);
-       }
-       c+=vec3(.106,.388,.97)*exp(-abs(h)*(h>0.?89.:21.));
-       c+=vec3(.65,.86,1.)*exp(-abs(h)*357.);
+       c=orbitalLimb(d,c,0.);
        gl_FragColor=vec4(c,1.);
       gl_FragColor=sRGBTransferEOTF(gl_FragColor);
       #include <colorspace_fragment>

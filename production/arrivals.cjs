@@ -35,7 +35,14 @@ function measure(){
    if(!button)return;
    window.sample=null;
    const id=button.dataset.depart||button.dataset.job||'dunes',start=performance.now();
-   let last=start,peak=0,first=0,post=0,frames=0;
+   // Count new programs linked under the fade and after the scene changes.
+   // The latter includes the destination's first draw and twelve more frames.
+   const link=gl.linkProgram;
+   let last=start,peak=0,first=0,post=0,frames=0,earlyLinks=0,lateLinks=0;
+   gl.linkProgram=function(program){
+     if(stage.dataset.place===id)lateLinks++;else earlyLinks++;
+     return link.call(this,program)
+   };
    function frame(){
      const now=performance.now(),gap=now-last;last=now;
      if(!first){
@@ -44,7 +51,8 @@ function measure(){
      }else{
        post=Math.max(post,gap);
        if(++frames===12){
-         window.sample={id,peak,first,post,render:[gl.drawingBufferWidth,gl.drawingBufferHeight],error:gl.getError(),live:window.live};
+         gl.linkProgram=link;
+         window.sample={id,peak,first,post,earlyLinks,lateLinks,render:[gl.drawingBufferWidth,gl.drawingBufferHeight],error:gl.getError(),live:window.live};
          return
        }
      }

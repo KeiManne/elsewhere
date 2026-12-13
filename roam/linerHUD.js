@@ -98,15 +98,21 @@ export function shipHUD(T,scene,api,actor,bar,nuts,toggle){
      canvas.getContext('2d').drawImage(im,0,0);el.replaceChildren(canvas)
    })
  }
- if(!portraits){
-   const prev=scene.onBeforeRender;
-   scene.onBeforeRender=function(renderer,...args){
-     scene.onBeforeRender=prev;prev.call(scene,renderer,...args);
-     portraits=photograph(T,renderer,actor.model,bar.model);fill()
-   }
+ // A short approach can skip part of the warm-up. Keep a one-shot fallback.
+ const prev=scene.onBeforeRender;
+ function prepare(renderer){
+   if(scene.onBeforeRender===onDeck)scene.onBeforeRender=prev;
+   portraits??=photograph(T,renderer,actor.model,bar.model);
+   fill()
  }
+ function onDeck(renderer,...args){
+   scene.onBeforeRender=prev;prev.call(scene,renderer,...args);
+   prepare(renderer)
+ }
+ if(!portraits)scene.onBeforeRender=onDeck;
  let old=-1,known,playing,last;
  return {
+   prepare:portraits?null:prepare,
    update(first,on,amber,owned){
      hud.classList.toggle('visor',first);
      if(nuts.count!==old){

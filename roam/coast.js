@@ -129,12 +129,20 @@ const asphalt=`
        // Dark patches in the aggregate catch a broken reflection of the
        // shop fronts and sky. The roughest pavement has a wider glint.
        float polish=smoothstep(.39,.79,.62*scars+.31*aggregate+.14*ruts+.11*salt-.51*wear);
+       // Water pools in short runs below the kerb. Keep the crossing and
+       // its paint dry. The low water surface reflects a sharper shopfront.
+       float lip=4.58-curb;
+       float basin=.62*scars+.38*aggregate+.068*(grit.r-.5)-.34;
+       float pool=smoothstep(.0,.044,lip)*(1.-smoothstep(basin-.034,basin+.028,lip*.47));
+       pool*=smoothstep(5.8,8.6,crossing);
+       polish=mix(polish,1.,pool);
        vec2 wobble=vec2(n(p*vec2(8.,2.)),n(p*vec2(2.,9.)))-.5;
-       vec2 smear=(wobble+(grit.gb-.5)*1.44)*vec2(.037,.118)*(1.-.65*polish);
+       vec2 smear=(wobble+(grit.gb-.5)*1.44)*vec2(.037,.118)*(1.-.65*polish)*(1.-.84*pool);
        vec3 reflected=texture2D(reflections,clamp(uv+smear,.006,.994)).rgb;
        reflected+=texture2D(reflections,clamp(uv-.57*smear,.006,.994)).rgb;
        vec3 reflection=pow(max(vec3(0.),reflected*.5),vec3(.4545));
-       c=mix(c,reflection,(.058+.47*polish)*pow(1.-v.y,2.2));
+       float fresnel=pow(max(0.,1.-v.y),2.2);
+       c=mix(c*(1.-.29*pool),reflection,(.058+.47*polish)*fresnel+pool*(.161+.195*fresnel));
        float gloss=highlight(v,(grit.gb-.5)*1.34+.04*wobble,clamp(.63-.19*polish+.56*wear,.39,.72));
        c+=vec3(1.,.711,.429)*light*min(.92,gloss*(.022+.074*polish));
        // Reflect the working brake lamps in the polished wheel tracks.

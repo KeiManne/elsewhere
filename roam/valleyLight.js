@@ -87,6 +87,17 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
      float hue=dot(diffuseColor.rgb,vec3(.3,.57,.13));
      float ambient=mix(.24,1.07,vAir.r);
      vec3 sky=reflectedLight.indirectDiffuse*ambient;
+     vec3 sun=normalize(vec3(-39.,38.,-28.));
+     // Sample across the face, one texel inside the atlas border. Warm
+     // bevels follow the plank seams and the pixel cuts in the stone.
+     vec2 cell=fract(vMapUv*vec2(16.,1.));
+     vec2 edge=min(cell,1.-cell);
+     float width=max(fwidth(cell.x),fwidth(cell.y));
+     if(tile==2.||tile==3.||tile==8.||tile==11.||tile==12.){
+       float bevel=(1.-smoothstep(.05,.089,min(edge.x,edge.y)))*(1.-smoothstep(.034,.116,width));
+       float lit=edge.x<edge.y?step(.5,cell.x):step(.5,cell.y);
+       sky*=1.+bevel*(.38*lit-.31);
+     }
      vec3 direct=reflectedLight.directDiffuse;
      // Cool skylight and warm light that has come through timber and paper.
      float glow=vAir.g*vAir.g;
@@ -95,16 +106,26 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
      if(tile==5.||tile==7.){
        float rim=pow(1.-max(.0,dot(eye,N)),3.);
        vec3 inner=tile==5.?vec3(.27,.11,.097):vec3(.073,.24,.022);
-       outgoingLight+=inner*(.36+.64*vAir.r)*(.25+hue+.74*rim);
+       float transmit=pow(max(0.,dot(-eye,sun)),4.)*vAir.r;
+       outgoingLight+=inner*(.33+.67*vAir.r)*(.19+hue+.84*rim+1.13*transmit);
      }
      // A broken strip of reflected sky on the lacquered rail, planks and slate.
      if(tile==2.||tile==4.||tile==8.||tile==11.){
        float fresnel=pow(1.-max(0.,dot(N,eye)),4.);
-       float shine=pow(max(0.,dot(reflect(-eye,N),normalize(vec3(-39.,38.,-28.)))),27.);
+       float shine=pow(max(0.,dot(reflect(-eye,N),sun)),27.);
        outgoingLight+=(.22+hue)*(.32*fresnel*vec3(.33,.54,.72)*ambient+
           1.74*shine*direct);
      }
      // The same occupancy texture that fills a channel also tints its bed.
+     if(vStone.y<waterline+1.24&&N.y<.5){
+       // A vertical bank gets reflected skylight from the adjacent wet
+       // cell. Diverting the water removes it on the same edit.
+       float adjacent=texture2D(wetMap,(vStone.xz+.45*N.xz)/${width}.+.5).r;
+       float sill=vStone.y-waterline;
+       float ripple=.72+.28*sin(18.*sill+4.*sin(dot(vStone.xz,vec2(3.,2.))+tide)+2.*tide);
+       float wet=step(.001,adjacent)*smoothstep(-.14,.08,sill)*(1.-smoothstep(.02,1.24,sill));
+       outgoingLight+=wet*ripple*vAir.r*(diffuseColor.rgb+.036)*vec3(.073,.314,.372);
+     }
      if(vStone.y<waterline+.12){
        vec2 uv=(vStone.xz+.04*N.xz)/${width}.+.5;
        if(texture2D(wetMap,uv).r>.001){

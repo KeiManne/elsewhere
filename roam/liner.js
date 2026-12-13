@@ -1,3 +1,4 @@
+import {orbitalLimb} from './sky.js';
 import {floorAtBar} from './linerVault.js';
 import {reflection} from './reflections.js';
 import {fleet} from './linerFleet.js';
@@ -26,46 +27,18 @@ function horizon(T,scene,random){
    fragmentShader:`varying vec3 ray;
     uniform sampler2D grain;
     uniform float angle;
-    float n(vec2 p){return texture2D(grain,p).r;}
+    float n(vec2 p){return texture2D(grain,p).r-.5;}
+    ${orbitalLimb}
     float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
     void main(){
       vec3 p=normalize(ray);
-      vec3 L=normalize(vec3(-.45,.098,-1.));
+      vec3 L=normalize(vec3(-.55,.37,-1.));
       float sun=distance(p,L);
-      float band=abs(p.y-.41*p.x+.03+.21*(n(p.xy*.82)-.5));
-      vec3 c=vec3(.024,.022,.076)+vec3(.21,.205,.37)*exp(-band*6.)*n(p.xy+p.z*.15);
-      c+=vec3(1.,.391,.118)*(.041/(sun+.009))*smoothstep(.75,1.,dot(L,p));
-      c+=vec3(1.,.58,.28)*exp(-abs(p.y-L.y)*190.)*exp(-sun*4.);
-      c=mix(vec3(1.,1.,.906),c,smoothstep(.024,.026,sun));
-      vec3 C=normalize(vec3(.20,-.22,-1.));
-      vec3 a=normalize(cross(vec3(0.,1.,0.),C)),b=cross(C,a);
-      vec2 pos=vec2(dot(p,a),dot(p,b))/.433;
-      float d=length(pos);
-      vec2 row=mat2(.954,-.3,.3,.954)*pos;
-      float ring=length(row*vec2(1.,4.9));
-      if(dot(C,p)>0.){
-       c+=vec3(1.,.59,.26)*.16*exp(-abs(d-1.)*22.);
-       if(d<1.){
-         vec3 r=vec3(pos,sqrt(max(0.,1.-d*d)));
-         vec2 q=pos+r.z*.48;
-         float w=pos.y*.88-pos.x*.24+r.z*.22;
-         float t=n(q*.39+r.z*.13+angle);
-         float layer=n(vec2(q.x*.08+angle,w+(.5-t)*.141));
-         float f=n(vec2(q.x*.32+angle,w*6.)+layer*.11);
-         float swirled=n(q*6.+f*1.2);
-         float u=clamp(layer*1.54+f*.75+swirled*.29-1.,0.,1.);
-         vec3 rock=mix(vec3(.767,.25,.095),vec3(1.,.834,.568),u);
-         float shade=dot(r,normalize(vec3(.95,.54,-.45)));
-         c=rock*smoothstep(-.36,.86,shade)+vec3(.108,.052,.088);
-         c+=vec3(1.,.82,.45)*pow(1.-r.z,3.)*smoothstep(-.45,.45,shade);
-         c+=vec3(1.,.68,.4)*.45*exp(-abs(d-1.)*130.);
-       }
-       if((d>=1.||row.y>0.)&&ring>1.25&&ring<2.42){
-         float density=.32+.135*sin(ring*380.)+.09*sin(ring*43.)+.13*cos(ring*18.);
-         if(ring>1.81&&ring<1.93)density*=.08;
-         c=mix(c,vec3(1.,.83,.63),density*(1.-smoothstep(2.16,2.46,ring)));
-       }
-      }
+      vec3 c=vec3(.013,.018,.033);
+      c+=vec3(1.,.68,.41)*(.019/(sun+.009))*smoothstep(.82,1.,dot(L,p));
+      c=mix(vec3(1.,1.,.906),c,smoothstep(.014,.016,sun));
+      // The bay windows face down towards the same cloud band as the shuttle.
+      if(p.z<0.)c=orbitalLimb(p-vec3(0.,.346,0.),c,angle);
       if(p.z>.8){
         vec2 moon=(p.xy-vec2(.05,.155))/.264;
         float radius=length(moon);
@@ -73,7 +46,7 @@ function horizon(T,scene,random){
         if(radius<1.){
           float elev=sqrt(1.-radius*radius);
           float shade=dot(vec3(moon,elev),normalize(vec3(-1.,.31,-.15)));
-          float ridge=n(moon*.34+elev*.28)+.25*n(moon*2.);
+          float ridge=.625+n(moon*.34+elev*.28)+.25*n(moon*2.);
           c=mix(vec3(.13,.043,.12),vec3(1.,.56,.19)*(.51+ridge*.74),smoothstep(-.28,.7,shade));
           c+=vec3(1.,.41,.17)*pow(1.-elev,3.);
         }
@@ -87,7 +60,7 @@ function horizon(T,scene,random){
  const stars=[];
  for(let i=0;i<11500;i++){
    const ang=random()*2*PI,v=random()*2-1,r=Math.sqrt(1-v*v),x=cos(ang)*r,z=sin(ang)*r;
-   if(x*.2-v*.22-z>.924||z>.8&&hypot(x-.05,v-.155)<.264)continue;
+   if(z<0&&v-.057-.198*x+.284*x*x<0||z>.8&&hypot(x-.05,v-.155)<.264)continue;
    stars.push(x*360,v*360,z*360)
  }
  const geometry=new T.BufferGeometry();
@@ -102,18 +75,18 @@ export function* buildLiner(T,scene,camera,api){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const space=horizon(T,scene,random);
  yield;
- scene.fog=new T.FogExp2(0x5c5261,.0072);
+ scene.fog=new T.FogExp2(0x536479,.0076);
  camera.near=.05;camera.far=660;
  const copper=0xa54725,orange=0xee6729,steel=0x556478,hull=0xa8a4a0,ink=0x1d2636,dark=0x0e1523,cream=0xf4e2be,red=0xc3361f,gold=0xffbc67,ice=0x8edfff,white=0xfff4dc;
- const ambient=new T.HemisphereLight(0xb8d7ff,0xd78a6f,1.33);
- const light=new T.DirectionalLight(0xffc587,3.9);light.position.set(-39,42,-51);
+ const ambient=new T.HemisphereLight(0xb8d7ff,0xe19475,1.06);
+ const light=new T.DirectionalLight(0xffddae,4.65);light.position.set(-39,42,-51);
  light.target.position.set(0,0,-6);scene.add(light.target);
  light.castShadow=true;light.shadow.mapSize.set(1536,1536);
  Object.assign(light.shadow.camera,{left:-43,right:43,top:41,bottom:-41,near:1,far:138});
  light.shadow.normalBias=.032;light.shadow.bias=-.00029;
  const sheen=reflection(T,scene,new T.PlaneGeometry(51.94,71.94),'deck');
  sheen.position.set(0,.004,-6);
- const rim=new T.DirectionalLight(0x6fb4fa,1.18);rim.position.set(14,18,23);
+ const rim=new T.DirectionalLight(0x78b8ff,.94);rim.position.set(14,18,23);
  scene.add(ambient,light,rim);
  function lamp(x,y,z,c,p,r){
    const s=new T.PointLight(c,p,r,1.74);s.position.set(x,y,z);scene.add(s);return s
@@ -839,12 +812,14 @@ export function* buildLiner(T,scene,camera,api){
      beforeWatch=equipped;equipped=true
    }else if(beforeWatch!==undefined){equipped=beforeWatch;beforeWatch=undefined}
  });
+ // Give the shader warm-up the same crew and lights as the opening shot.
+ watch.update(0,0,x,z,0,deck,0);
  use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83);
  use(-16.41,45.62,'Talk to the pianist',()=>{bar.focus('Pianist');api.speak('Pianist',watch.cleared?'“We’re doing requests again. Quietly.”':'“Ask the drummer at the end of the stage about the storm.”')},0,2.68);
  use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86);
  use(-9.09,43.72,'Talk to the red twin',()=>{bar.focus('Red twin');api.speak('Red twin','Three swings in a row gets the crowd going.')},0,1.97);
  use(-10.25,47.62,'Talk to the blue twin',()=>{bar.focus('Blue twin');api.speak('Blue twin','My brother reckons he’s the pretty one. We came out of the same mould.')},0,1.97);
- let look=null;
+ let look=null,shoulder=0;
  const contact=(combo,slam)=>watch.active?watch.attack(x,z,combo,slam):spar.hit(x,z,combo,slam,deck);
  function strike(){
    if(!equipped&&(blade||amber))equip(selected);
@@ -987,8 +962,15 @@ export function* buildLiner(T,scene,camera,api){
      const text=near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
-   spar.update(dt,time,x,z,alt,base);
+   spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck));
    watch.update(dt,time,x,z,alt,deck,base);
+   // Slide out of the courier's silhouette while the greeter speaks.
+   // Steering and the first-person view always use the player's heading.
+   const guard=watch.greeting;
+   const facing=guard&&current&&!first&&hypot(vx,vz)<.3?Math.atan2(x-guard.x,z-guard.z):null;
+   const overlap=facing===null?0:clamp((cos(yaw-facing)-.83)/.17,0,1);
+   const offset=guard&&!reduced?Math.sign(guard.x)*.81*overlap*api.motion.amount:0;
+   shoulder+=(offset-shoulder)*(1-exp(-dt*7.9));
    for(const sign of baySigns)sign.visible=!watch.lock;
    const bob=!travel&&alt===0?api.motion.amount*.042*sin(elapsed*2.63)*min(1,hypot(vx,vz)*.24):0;
    if(watch.active)watch.frame(dt,x,z);
@@ -997,7 +979,7 @@ export function* buildLiner(T,scene,camera,api){
      camera.rotation.set(pitch,yaw,0,'YXZ')
    }else{
      const ringsideView=x< -4.5&&z>35.75&&z<54.38;
-     chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:ringsideView?max(4.3,hypot(vx,vz)):hypot(vx,vz));
+     chase(dt,x,base,z,yaw+shoulder,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:ringsideView?max(4.3,hypot(vx,vz)):hypot(vx,vz));
      if(!deck&&z>50&&z<65&&abs(x)<4.4&&cos(yaw)>.15){
        const u=clamp((z-50)/5,0,1)*clamp((65-z)/4,0,1)*clamp((4.4-abs(x))/2.4,0,1)*clamp((cos(yaw)-.15)/.46,0,1);
        const k=u*u*(3-2*u),side=clamp((59-z)/3,0,1);
@@ -1015,11 +997,13 @@ export function* buildLiner(T,scene,camera,api){
    motes.position.y=.31*sin(time*.65);
    bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,!input.lookX&&!input.lookY&&!recovery&&!spar.active);
    rec.update(dt,time,x,z,deck,!first&&!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery);
-   const armed=equipped&&!rec.resting&&!bar.framing;
+   // Keep the glowing prop out of the sightline between the two dancers.
+   const watching=bar.inside&&!first&&!spar.active&&!recovery&&!watch.active&&hypot(x+9.67,z-45.68)<3.4;
+   const armed=equipped&&!rec.resting&&!bar.framing&&!watching;
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
-   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
+   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
    if(rec.screen){actor.hide();bar.model.visible=false}
    prismRig.update(dt,time,blade,armed,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);
@@ -1099,5 +1083,5 @@ export function* buildLiner(T,scene,camera,api){
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,update,action,chart,listener,items,equip,get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,prepareHUD:crewHUD?.prepare,update,action,chart,listener,items,equip,get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

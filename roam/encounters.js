@@ -1,0 +1,47 @@
+// Only completed exchanges count. Event replies stay true after a reload.
+// Each cue distinguishes one subject, so a callback can't replace a different quest.
+export const replies=[
+ ["Idris","I’m practising","They let me back on the pier. I have to use a tennis ball."],
+ ["Jude","I’ve spent","Found my cab. I was leaning on it."],
+ ["Pia","You got a pass","They punched my ticket today. Seven years and he finally looked."],
+ ["Noor","I took a towel","Did you take a towel? Good. What did the paper say?","answer"],
+ ["Sol","A bloke","You’re from the Vale too? Just leave the lemon tree alone.","valley-block"],
+ ["Mira","If you’re off","What was the answer? Hang on, let me get a pen.","answer"],
+ ["Ari","I asked the pianist","He knows the first four bars of my song. I know the last four. We’re getting there."],
+ ["Luka","Please tell me","I watched it back. The seagull’s in focus. I’m not."],
+ ["Eli","Boris gave","You know what he paid me to fix that dent? A little pink cooler."],
+ ["Boris Orlov","Do me a favour","Mum came by. I did six trips up and down in that lift."],
+ ["Zia","Remember that ferry","The next one’s at six. I’ve stopped asking which day."],
+ ["Zia","You found Chiefs","I gave Ren my ferry ticket. He put it up behind the bar."],
+ ["Phil","Righto, Keith","Back for another round, Keith? I’ll put the kettle on.","phil-spar"],
+ ["Ama","There’s mint tea","Strong, wasn’t it? I left the leaves in.","water-run"],
+ ["Rafi","She made","I’ve got my own flask now. She tied it to my belt."],
+ ["Tali","I carry","You took that flask back? That was half my post.","water-run"],
+ ["Nim","One turn","I’ve been waiting for a breeze since breakfast. These are my last clean socks."],
+ ["Solan","Stand here","You heard it too. Everyone at Saltwell thinks I’m humming.","sand-song"],
+ ["Yui","That fox","He sleeps at the foot of my bed now. I get the other end.","grove-fox"],
+ ["Taro","I can sell","I redrew your map this morning. There goes the wind."],
+ ["Vell","The purple","You were here tomorrow. You asked for a refund."],
+ ["Rook","If customs","The socks have eaten through the crate."],
+ ["Lookout","You didn’t","Good news. They moved the gate."],
+ ["Pianist","We’re doing","He asked for a lullaby. We’re on the ninth verse."],
+ ["Blue twin","My brother","I swapped helmets with him. Mum still knew."],
+ ["Milo","It’s my first","Second landing. I’m keeping my eyes open for this one."],
+ ["Bram","I’ve been keeping","I started counting in plates. Pax keeps washing them."],
+ ["Tove","I wrote a poem","I can see my window from here. I really should go and turn that light off."],
+ ["Pax","You win.","You win again. Can we at least let the pans soak?"],
+ ["Pax","You’re on dishes","You missed a bit. Same pan as last time."],
+ ["Drummer","Gale’s finally","Another encore? All right. This time I’ll use brushes."],
+ ["Zip","If you see","I brought soup today. I don’t know why I did that."],
+ ["Race control","Final lap","Last lap. Bring it home.","podium"]
+];
+
+export function recall(storage,found,name,line){
+ const row=replies.find(([actor,cue])=>name===actor&&line.startsWith(cue));
+ if(!row)return {line};
+ const [,cue,after,event]=row;
+ if(event)return {line:found.has(event)?after:line};
+ const key='km.talk.'+name+'.'+cue;
+ if(storage.getItem(key)==='1')return {line:after};
+ return {line,heard:()=>storage.setItem(key,'1')}
+}

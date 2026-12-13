@@ -1,0 +1,176 @@
+// The short sounds share a noise recording generated once on the audio clock.
+export function effects(master,grain){
+ const ctx=master.context;
+ const surfaces={
+   sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
+   metal:[161,2360,.08,.29],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
+ };
+ let last=0,side=1;
+ function play(kind,strength=1,sidePan=0){
+   const now=ctx.currentTime;
+   function voice(delay,length,start,end,volume,q,pan=0){
+     const at=now+delay,env=ctx.createGain(),tone=!q;
+     const src=tone?ctx.createOscillator():ctx.createBufferSource();
+     const filter=tone?src:ctx.createBiquadFilter();
+     if(!tone){src.buffer=grain;filter.type='bandpass';filter.Q.value=q;src.connect(filter)}
+     filter.frequency.setValueAtTime(start,at);filter.frequency.exponentialRampToValueAtTime(end,at+length);
+     filter.connect(env);env.gain.setValueAtTime(.0001,at);
+     env.gain.exponentialRampToValueAtTime(volume,at+.009);env.gain.exponentialRampToValueAtTime(.0001,at+length);
+     if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;env.connect(p);p.connect(master)}else env.connect(master);
+     if(tone)src.start(at);else src.start(at,Math.random()*.26);
+     src.stop(at+length+.012)
+   }
+   if(kind==='pop'||kind==='rattle'||kind==='boom'){
+     const big=kind==='boom',fast=kind==='rattle',speed=.95+Math.random()*.1;
+     voice(0,fast?.095:.16,5200*speed,540,fast?.52:.78,.72,sidePan);
+     voice(0,big?.42:.21,big?135:218,41,big?.29:.18);
+     voice(.015,big?.52:.19,big?930:1480,83,big?.81:.49,.65);
+     voice(.093,big?.54:.23,1900,312,fast?.09:.19,1,-.43);
+     return
+   }
+   if(kind==='swing'){
+     voice(0,.29,313,2150,.29,.78,-.22);voice(.046,.31,1372,156,.39,1.3,.45);return
+   }
+   if(kind==='scrape'){
+     voice(0,.19,1120,460,.24*strength,.71,sidePan);
+     voice(.013,.135,3310,1780,.15*strength,1.3,sidePan);
+     return
+   }
+   if(kind==='plastic'||kind==='bodywork'||kind==='post'||kind==='masonry'){
+     const soft=kind==='plastic',ring=kind==='post',car=kind==='bodywork';
+     const side=Math.min(.87,Math.max(-.87,sidePan));
+     const k=Math.max(.08,Math.min(1,strength)),d=.099+.21*k;
+     // First contact, the chassis taking the load, then loose trim settling.
+     voice(0,d,soft?218:ring?147:112,soft?74:36,(soft?.094:.22)*k,0,side);
+     voice(0,d*.7,soft?1074:1980,soft?320:109,(soft?.39:.74)*k,.71,side);
+     if(ring||car){
+       voice(.014,ring?.53:.26,ring?788:428,ring?712:359,.047*k,0,side);
+       voice(.023,.17,3940,902,.38*k,1.12,side)
+     }
+     if(k>.22){
+       voice(.058,.156,722,154,.29*k,.86,side*.66);
+       voice(.125,.13,2420,660,.177*k,1.27,side*.45)
+     }
+     return
+   }
+   if(kind==='flyby'){
+     // As the engine clears the listener, two close harmonics drop in pitch.
+     const k=strength;
+     voice(0,.83,470,116,.36*k,3.2,sidePan);
+     voice(.08,.65,719,154,.34*k,5.7,sidePan);
+     voice(.14,.57,1045,220,.26*k,9.2,sidePan);
+     voice(.19,.8,174,47,.13*k,0,sidePan*.73);
+     voice(.22,.68,2614,287,.19*k,1.1,sidePan);
+     return
+   }
+   if(kind==='windup'){
+     voice(0,1.14,127,51,.11);voice(.42,.64,255,1711,.41,.86);return
+   }
+   if(kind==='smack'){
+     voice(0,.28,242,37,.27);voice(.014,.36,2206,123,.62,.86);
+     voice(.15,.66,362,1382,.061);voice(.16,.83,495,2291,.029);
+     voice(.96,.52,1818,1825,.037);voice(.97,.48,2723,2717,.019);return
+   }
+   if(kind==='bell'){
+     for(const [hz,gain] of [[742,.065],[1168,.035],[1669,.027],[2316,.016]]){
+       voice(0,1.29,hz,hz*.996,gain*strength)
+     }
+     voice(0,.087,4200,960,.18,1);return
+   }
+   if(kind==='tumble'){
+     voice(0,.22,126,44,.125*strength);
+     voice(.014,.19,1060,260,.45*strength,.63);
+     voice(.082,.28,3700,820,.13*strength,.78);
+     return
+   }
+   if(kind==='glove'){
+     voice(0,.164,164,53,.15*strength);
+     voice(.006,.14,996,123,.39*strength,.66);
+     voice(0,.093,3617,625,.18*strength,.76);return
+   }
+   if(kind==='pads'){
+     for(const offset of [0,.13,.27,.39])voice(offset,.18,592,84,.32,.62);
+     return
+   }
+   if(kind==='loss'){
+     voice(0,.82,114,23,.34);
+     voice(0,.37,560,61,.36,.65);
+     voice(.026,1.14,104,34,.27,1.5);
+     voice(.12,1.64,191,86,.08);
+     voice(.14,1.65,196,89,.062);
+     voice(.26,1.6,1133,1104,.016);
+     return
+   }
+   if(kind==='arrive'){
+     voice(0,1.87,98,97,.051);voice(.23,1.56,147,146,.046,0,-.32);
+     voice(.48,1.76,220,220,.022,0,.27);voice(.77,1.25,440,438,.008);
+     return
+   }
+   if(kind==='pour'){
+     // The bottle gulps as air gets back in. The resonant pitch rises with the level.
+     for(let i=0;i<7;i++){
+       const t=i*.14,hz=435+i*68;
+       voice(t,.22,hz,hz*2,.078*strength,2.6,.09);
+       voice(t+.04,.123,144+i*9,232+i*18,.019*strength);
+       voice(t+.013,.18,2380,3210,.043*strength,.91,.12)
+     }
+     return
+   }
+   if(kind==='glass'){
+     for(const hz of [1124,1820,3220]){
+       voice(0,.25,hz,hz*.996,.021*strength);
+       voice(.087,.39,hz*1.15,hz*1.13,.016*strength)
+     }
+     voice(0,.115,224,83,.093*strength);return
+   }
+   if(kind==='ferry'){
+     for(const hz of [146,185,220,294]){
+       voice(0,1.63,hz*.984,hz,.031,0,-.53);
+       voice(.32,1.73,hz,hz*.992,.009,0,.38)
+     }
+     voice(.19,.27,3457,889,.15,.82,.24);return
+   }
+   if(kind==='needle'){
+     voice(0,.049,1580,270,.12,1.18);
+     for(const d of [.029,.083,.22,.294,.46])voice(d,.023,3600,768,.067,.69);
+     voice(0,.72,1920,777,.041,.64);return
+   }
+   if(kind==='windClock'){
+     for(let i=0;i<6;i++){
+       voice(i*.07,.052,2800,1185,.094,1.39);
+       voice(i*.07+.019,.044,896,374,.024)
+     }
+     return
+   }
+   if(kind==='paper'){
+     voice(0,.129,770,2770,.22,.69,-.35);
+     voice(.064,.152,3160,809,.157,.98,.29);
+     voice(.148,.105,1450,481,.166,.67,.19);return
+   }
+   if(kind==='receipt'){
+     for(let i=0;i<8;i++)voice(.029*i,.064,2100,990,.08,.97,-.38);
+     voice(.24,.18,1450,4070,.12,.88,-.31);return
+   }
+   if(kind==='roulette'){
+     for(let i=0;i<8;i++){
+       const pan=Math.sin(i*1.28)*.44;
+       voice(i*.046+i*i*.006,.08,1160,584,.026,0,pan);
+       voice(i*.046+i*i*.006,.055,3040,1100,.069,1.1,pan)
+     }
+     return
+   }
+   if(kind==='stamp'){voice(0,.095,185,58,.12);voice(.019,.16,1512,274,.21,.84);return}
+   if(kind==='switch'){voice(0,.053,1090,570,.025);voice(.006,.054,2160,1130,.03,1);return}
+   if(!surfaces[kind]||now-last<.102||strength<.03)return;
+   last=now;side*=-1;
+   const [heel,hz,duration,amount]=surfaces[kind],v=Math.min(1.5,strength),k=.84+Math.random()*.31;
+   voice(0,.117,heel*k,49,.062*v,0,side*.19);
+   voice(.004,duration,hz*k,hz*.29,.22*v,.7,side*.19);
+   voice(.049,duration*.73,hz*1.8,hz*1.07,amount*.22*v,1.2,side*.19);
+   if(kind==='sand'||kind==='grass'){
+     for(let i=0;i<6;i++)voice(.02+Math.random()*.098,.035,1200+Math.random()*3100,460,.037*v,2,side*.28)
+   }
+   if(kind==='metal'){voice(.01,.24,427*k,401*k,.021*v);voice(.014,.29,739*k,702*k,.008*v)}
+ }
+ return play
+}

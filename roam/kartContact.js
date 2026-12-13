@@ -1,0 +1,73 @@
+// Contact in metres along (s) and across (x) the course. The tyre envelope
+// is a rounded rectangle, so clipping a rear corner can turn into a pass.
+const {min,max,abs,hypot,sign,round}=Math;
+// The rail only reflects the outward speed. A glancing scrape costs less
+// than turning into the wall, and sustained contact can't keep kicking back.
+export function railContact(r,protectedDriver,first){
+ if(abs(r.x)<=6.12)return null;
+ const side=sign(r.x),outward=max(0,side*r.vx);
+ const severity=min(1,outward/12.5),tangent=r.speed;
+ r.x=side*6.055;
+ r.vx-=side*outward*(1+(first?.49:.07));
+ if(!protectedDriver){
+   if(first)r.speed*=1-(r.bike?.34:.248)*severity;
+   else r.speed=max(0,r.speed-outward*(r.bike?.46:.35))
+ }
+ return {material:'metal',speed:outward,tangent,side,severity}
+}
+
+export function separateField(field,length,protectedDriver){
+ let strongest=0;
+ // Multiple sweeps let the impulse pass through a close pack at the rail.
+ for(let pass=0;pass<6;pass++){
+   let touching=false;
+   for(let i=0;i<field.length-1;i++){
+     const a=field[i];
+     for(let j=i+1;j<field.length;j++){
+       const b=field[j];
+       let ds=b.s-a.s;ds-=length*round(ds/length);
+       if(abs(ds)>3.62||abs(b.lift-a.lift)>1.44)continue;
+       const dx=b.x-a.x,w=a.width+b.width,l=a.half+b.half;
+       const sx=w-abs(dx),ss=l-abs(ds);
+       if(sx<=0||ss<=0)continue;
+       const radius=min(.68,w*.43),cx=max(0,radius-sx),cs=max(0,radius-ss);
+       const corner=hypot(cx,cs);
+       if(corner>=radius)continue;
+       let nx=0,ns=0,depth;
+       if(corner>.001){
+         nx=sign(dx)*cx/corner;ns=sign(ds)*cs/corner;depth=radius-corner
+       }else if(sx<ss){
+         nx=sign(dx)||1;depth=sx
+       }else{
+         ns=sign(ds)||1;depth=ss
+       }
+       touching=true;
+       const shield=protectedDriver&&i===0;
+       const ma=shield?.085:a.inverse,mb=b.inverse;
+       const share=ma/(ma+mb);
+       const correction=depth+.002;
+       // A wall cannot absorb a positional correction. Pass the unused
+       // distance to the other driver so nobody is pushed through it.
+       const oldA=a.x,oldB=b.x;
+       a.x=max(-a.limit,min(a.limit,a.x-nx*correction*share));
+       b.x=max(-b.limit,min(b.limit,b.x+nx*correction+(a.x-oldA)));
+       a.x=max(-a.limit,min(a.limit,oldA-nx*correction+(b.x-oldB)));
+       a.s-=ns*correction*share;b.s+=ns*correction*(1-share);
+       const closing=(a.vx-b.vx)*nx+(a.speed-b.speed)*ns;
+       if(closing<=0)continue;
+       const force=closing*(1.09+.24*abs(nx));
+       a.speed=max(0,a.speed-ns*force*share);
+       b.speed=max(0,b.speed+ns*force*(1-share));
+       a.vx-=nx*force*share;b.vx+=nx*force*(1-share);
+       if(shield)b.slow=max(b.slow,.82);
+       const kick=min(1,closing*.114);
+       if(kick>=a.hit)a.twist=nx*kick;
+       if(kick>=b.hit)b.twist=-nx*kick;
+       a.hit=max(a.hit,kick);b.hit=max(b.hit,kick);
+       if(!i)strongest=max(strongest,kick)
+     }
+   }
+   if(!touching)break
+ }
+ return strongest
+}

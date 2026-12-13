@@ -1,0 +1,77 @@
+{
+  "conditions": "City Altima, z=11.27 toward wall z=0, initial speed 18 m/s, full throttle, measure after 0.3 s of contact including impact frame. Unmodified approach and speed response in city.js before the first movement pass.",
+  "results": [
+    {
+      "degreesFromNormal": 0,
+      "updatesPerSecond": 30,
+      "contactSpeed": 22,
+      "speedAfterContact": 0.05557579272857725,
+      "x": 0,
+      "z": 2.1595364178896355
+    },
+    {
+      "degreesFromNormal": 0,
+      "updatesPerSecond": 60,
+      "contactSpeed": 22,
+      "speedAfterContact": 0.027727262128692517,
+      "x": 0,
+      "z": 2.1473910757015373
+    },
+    {
+      "degreesFromNormal": 0,
+      "updatesPerSecond": 120,
+      "contactSpeed": 22,
+      "speedAfterContact": 0.013863635020327576,
+      "x": 0,
+      "z": 2.1454478102236036
+    },
+    {
+      "degreesFromNormal": 50,
+      "updatesPerSecond": 30,
+      "contactSpeed": 22,
+      "speedAfterContact": 4.164548785596339,
+      "x": -13.305372435941678,
+      "z": 2.18061132604612
+    },
+    {
+      "degreesFromNormal": 50,
+      "updatesPerSecond": 60,
+      "contactSpeed": 22,
+      "speedAfterContact": 1.1540360512756644,
+      "x": -12.276382287732329,
+      "z": 2.18300373707829
+    },
+    {
+      "degreesFromNormal": 50,
+      "updatesPerSecond": 120,
+      "contactSpeed": 22,
+      "speedAfterContact": 0.39981397774539723,
+      "x": -11.591411449067985,
+      "z": 2.175944857365559
+    },
+    {
+      "degreesFromNormal": 78,
+      "updatesPerSecond": 30,
+      "contactSpeed": 22,
+      "speedAfterContact": 20.800607185300006,
+      "x": -52.237256306990865,
+      "z": 1.4633171462775059
+    },
+    {
+      "degreesFromNormal": 78,
+      "updatesPerSecond": 60,
+      "contactSpeed": 22,
+      "speedAfterContact": 17.986686802409412,
+      "x": -51.77619190768577,
+      "z": 1.4696964442894587
+    },
+    {
+      "degreesFromNormal": 78,
+      "updatesPerSecond": 120,
+      "contactSpeed": 22,
+      "speedAfterContact": 13.185754405867158,
+      "x": -51.094542043066866,
+      "z": 1.4669241918319256
+    }
+  ]
+}

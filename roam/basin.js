@@ -1,0 +1,250 @@
+import {print} from './placements.js';
+import {firmament} from './sky.js';
+import {desertFloor} from "./sand.js";
+import {height as h,rim,border} from './terrain.js';
+import {noiseMap} from '../src/sand.js';
+
+export function create(T,scene,camera){
+ const {sin,cos,PI,abs,max,min,exp}=Math;
+ let seed=19314;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const V=(x,y,z)=>new T.Vector3(x,y,z);
+ const noise=noiseMap(T,rand);
+ const {wind,sky,space}=firmament(T,scene,noise);
+ const foot=desertFloor(T,scene,noise,sky.material.uniforms.twilight);
+ const sun=new T.DirectionalLight(0xffd392,3.85);
+ sun.castShadow=true;
+ Object.assign(sun.shadow.camera,{left:-33,right:33,top:27,bottom:-27,near:1,far:165});
+ sun.shadow.mapSize.set(2048,2048);
+ sun.shadow.bias=-.00024;sun.shadow.normalBias=.026;
+ scene.add(sun,sun.target,new T.HemisphereLight(0xffe1d4,0xe58874,1.58));
+ scene.fog=new T.FogExp2(0xc18e68,.0063);
+ const solids=[],batches=new Map(),cube=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0);
+ const dummy=new T.Object3D(),col=new T.Color();
+ const ochre=0x77391e, black=0x20191b;
+ function solid(geo,x,y,z,w,l,d,color,yaw=0,roll=0,lean=0){
+   dummy.position.set(x,y,z);dummy.scale.set(w,l,d);dummy.rotation.set(lean,yaw,roll,'YXZ');dummy.updateMatrix();
+   if(!batches.has(geo))batches.set(geo,[]);
+   batches.get(geo).push([dummy.matrix.clone(),col.set(color).clone()]);
+ }
+ const box=(...args)=>solid(cube,...args),rock=(...args)=>solid(stone,...args);
+ const poles=[];
+ function flag(x,y,z,high,width,len,relay=false){
+   box(x,y+high*.5,z,.064,high,.064,0x281e1b);
+   const g=new T.PlaneGeometry(width,len,16,6);
+   g.translate(-width/2,0,0);
+   const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0xb4200d,emissive:0x530e03,side:T.DoubleSide,roughness:1}));
+   const ad=relay&&print(T,'relay',width/len);
+   if(ad){mesh.material.map=ad;mesh.material.color.set(0xffffff);mesh.material.emissive.set(0x000000)}
+   mesh.position.set(x,y+high-len*.54,z);mesh.castShadow=true;scene.add(mesh);
+   poles.push({mesh,g,original:g.attributes.position.array.slice(),w:width});
+ }
+ // A small cluster of wind towers marks the last pass before Port Nami.
+ const drum=new T.CylinderGeometry(1,1,1,16),dome=new T.SphereGeometry(1,16,8,0,2*PI,0,PI/2);
+ const litCube=cube.clone(),glint=(...args)=>solid(litCube,...args);
+ // Rooftop terraces, cooling towers, antennas and verandas.
+ function adobe(x,z,w,top,tint,cap){
+   const base=h(x,z)-3,depth=w*.89;
+   box(x,(top+base)/2,z,w,top-base,depth,tint);
+   solids.push([x,z,w*.5+.48,depth*.5+.48]);
+   box(x,top,z,w+.28,.38,depth+.28,0x5a3023);
+   box(x,top+.2,z,w+.16,.18,depth+.16,tint);
+   if(cap){
+     solid(drum,x,top+.48,z,w*.385,.53,w*.385,0x4c2e2b);
+     solid(dome,x,top+.73,z,w*.351,w*.31,w*.351,cap);
+     box(x,top+1+w*.31,z,.063,1.38,.068,0x382124)
+   }else{
+     for(let j=0;j<2;j++){
+       let bx=x+(j-.5)*w*.51;
+       box(bx,top+.78,z,w*.18,.96,w*.32,tint);
+       for(let k=0;k<3;k++)box(bx,top+.85+.146*k,z+w*.165,w*.164,.08,.036,0x281a1c)
+     }
+   }
+   for(let j=0;j<4;j++){
+     let px=x+(j-1.5)*w*.21;
+     for(let k=0;k<2;k++){
+       let y=top-.85-k*1.7;
+       box(px,y,z+depth*.5,w*.132,.89,.32,0x231722);
+       if(rand()<.55)glint(px,y,z+depth*.5+.18,w*.082,.58,.03,rand()<.5?0xffc666:0xff8942)
+     }
+   }
+ }
+ for(let i=0;i<17;i++){
+   const x=border.city.x+(i%2?-1:1)*(16+(i%5)*4.9),z=border.city.z+5+Math.floor(i/5)*6.85+rand();
+   const top=h(x,z)+3+rand()*6;
+   adobe(x,z,3.3+rand()*1.5,top,[0x99432a,0xc57b4a,0x5d3630,0xac6443][i%4],i%3?0:0xc3864e)
+ }
+ // Irregular shelves of oxidised sandstone wrap around the ridgeline.
+ const mesa=new T.CylinderGeometry(.49,1,1,13,4),mp=mesa.attributes.position;
+ for(let i=0;i<mp.count;i++){
+   const x=mp.getX(i),z=mp.getZ(i),f=1+.08*sin(x*9+z*3)+.045*cos(z*16.2);
+   mp.setXYZ(i,x*f,mp.getY(i)+.122*sin(4*x+z*6)+.04*cos(23*z),z*f)
+ }
+ const skyline=mesa.clone();
+ for(let j=0;j<4;j++)for(let i=0;i<59;i++){
+   const side=j%2?-1:1;
+   const x=j<2?side*(rim+7):(i-29)*11.6,z=j<2?(i-29)*11.6:side*(rim+7);
+   if((z<0&&abs(x-border.city.x)<70)||(abs(z+18)<46&&x<0)||(abs(z)<85&&x>0))continue;
+   const tower=6+rand()**2*13,high=(z< -20&&x>-50&&x<10)?.23:1;
+   let y=h(x,z)-5,w=7+rand()*6;
+   for(let k=0;k<6;k++){
+     const dy=(k%3===2?.034:.24)*tower*high;
+     solid(skyline,x,y+dy*.5,z,w*(k%3===2?1.1:1),dy*1.23,w*1.09,[0x7e4027,0x995838,0x693322,0x884630,0x5e3027,0x9f5e46][k],.27*j+.18*i);
+     y+=dy;w*=.94
+   }
+ }
+ // House walls. Sunport owns its own collision.
+ solids.push([-146,123,5.09,2.95]);
+ for(let i=0;i<113;i++){
+   let x=(rand()-.5)*121,z=(rand()-.5)*120-17;
+   if(Math.abs(x)<6&&z>-28)continue;
+   for(let j=0;j<13;j++){
+     const a=x+rand()*5,b=z+rand()*1.9,s=(.03+rand()**4)*(.098+rand()**6*.88);
+     rock(a,h(a,b)-.1*s,b,s*1.4,s*.94,s*.96,rand()<.4?0x703721:0x4a291a,rand(),rand()*.5);
+   }
+ }
+ for(let j=0;j<6;j++){
+   const x=-8.5-j*1.2,z=1.8+rand()*2.3;
+   rock(x,h(x,z)-.23,z,1.4,1.8*rand(),1.24,0x522b24,rand(),rand()*.4)
+ }
+ // Pools of rock, not a solid wall. The old trade routes pass between them.
+ for(let i=0;i<118;i++){
+   const theta=i*2.4,r=71+rand()*224,x=sin(theta)*r,z=cos(theta)*r;
+   if((abs(x-border.city.x)<45&&z<0)||(abs(z+13)<44&&abs(x)>48))continue;
+   if((abs(x+146)<24&&abs(z-118)<24)||Math.hypot(x+98,z+79)<34||Math.hypot(x-93,z-44)<30)continue;
+   const size=3+rand()*11,top=5+rand()*22,b=h(x,z)-3;
+   if((z>39&&abs(x)<118)||(z>90&&i%3)||abs(x)<90&&z<0)continue;
+   for(let j=0;j<4;j++)solid(mesa,x,b+top*(j*.24+.1),z,size*(1.1-j*.132),top*.34,size*(1.02-.11*j),[0x693829,0x8b4c2d,0xa4633b,0x8e4e33][j],theta);
+   solids.push([x,z,size*.87,size*.9])
+ }
+ // Blend the tree line and kerbs out onto the sand before entering each neighbourhood.
+ for(const side of [-1,1]){
+   for(let j=0;j<13;j++){
+     const x=border.valley.x+31-j*2.24,z=-18+side*(8+rand()*4),y=h(x,z);
+     for(let u=0;u<3;u++){
+       box(x,y-.26+u*.56,z+side*u*1.49,2.3,1.01,1.95,0x935330);
+       box(x,y+.24+u*.56,z+side*u*1.49,2.31,.26,1.95,0x6e8b35)
+     }
+     if(j%3===0){
+       box(x,y+2.21,z,.61,5.78,.66,0x492a1f);
+       for(let k=0;k<25;k++){
+         const a=cos(k*2.4)*1.68,b=sin(k*2.4)*1.78;
+         box(x+a,y+4.73+rand()*1.94,z+b,1.55,1.5,1.51,[0xff9da4,0xef7a88,0xffbbc1][k%3])
+       }
+     }
+   }
+   for(let j=0;j<39;j++){
+     const x=border.circuit.x-39+j,z=side*6.39,y=h(x,z);
+     box(x,y+.13,z,1.02,.41,.68,j%6<3?0xcf3518:0xffedc6);
+     if(j%18===0)flag(x,y,z,3.9,1.42,.79)
+   }
+   for(let j=0;j<14;j++){
+     const x=border.city.x+side*(9.7+rand()*1.7),z=border.city.z+42-j*2.61,y=h(x,z);
+     const scale=1.58+rand()*2.4;
+     rock(x,y+.12,z,scale*1.4,scale,scale,0x865137,rand(),.06);
+     if(j%3===0){
+       const top=y+7.7+rand()*4;
+       box(x,.5*(y+top),z,.44,top-y+.21,.52,0x42272a,.2,side*.032);
+       for(let k=0;k<13;k++){
+         const a=k*2.4,length=2+rand()*1.8;
+         for(let f=0;f<5;f++){
+           const r=length*(f+.5)*.2;
+           box(x+cos(a)*r,top+.63*sin(f*.84)-.088*f,z+sin(a)*r,length*.29,.13,.71-.103*f,k%2?0x254736:0x382f25,-a,.55-f*.31)
+         }
+       }
+     }
+   }
+ }
+ const matte=new T.MeshStandardMaterial({roughness:.91});
+ // Veins and wind erosion are cut in world space, so courses line up across stones.
+ matte.onBeforeCompile=shader=>{
+   shader.uniforms.mineral={value:noise};
+   shader.vertexShader='varying vec3 wall;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwall=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;');
+   shader.fragmentShader='uniform sampler2D mineral;varying vec3 wall;\n'+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+     vec2 q=vec2(wall.x*.79+wall.z,wall.y);
+     float streaks=texture2D(mineral,q*vec2(.69,.013)).r;
+     float seams=texture2D(mineral,q*vec2(.014,.52)).r;
+     float fine=texture2D(mineral,q*.32).b;
+     diffuseColor.rgb*=clamp(streaks*.93+seams*.67+.39*fine,.2,1.53);
+   `);
+ };
+ for(const [geo,arr] of batches){
+   const set=new T.InstancedMesh(geo,geo===litCube?new T.MeshBasicMaterial({toneMapped:false}):matte,arr.length);
+   arr.forEach(([m,c],i)=>{set.setMatrixAt(i,m);set.setColorAt(i,c)});
+   set.castShadow=geo!==skyline&&geo!==litCube;set.receiveShadow=geo!==skyline;
+   scene.add(set);
+ }
+ const block=(x,z)=>solids.some(([u,v,a,b])=>abs(x-u)<a&&abs(z-v)<b);
+ function blocked(x,z){return abs(x)>rim||abs(z)>rim||block(x,z)}
+ let meadow;
+ function bloom(instant){
+   if(!meadow)meadow=wakeFlowers(T,scene,rand,blocked,instant)
+ }
+ function update(dt,t,player,ride=true,reduced=false,contacts=null){
+   if(meadow)meadow.value+=dt;
+   foot.hero.value.copy(player);wind.value=foot.time.value=t;
+   sun.target.position.copy(player);sun.position.set(player.x-38,player.y+12,player.z-65);
+   for(const {g,original,w} of poles){
+     const pos=g.attributes.position;
+     for(let i=0;i<pos.count;i++){
+       const u=-original[i*3]/w,v=original[i*3+1];
+       pos.setY(i,v-u*.21+.16*u*sin(t*3.5-u*7.3+v));
+       pos.setZ(i,u*(.32*sin(t*4.1-u*8+v)+.19*sin(t*1.8-u*6.)))
+     }
+     pos.needsUpdate=true;g.computeVertexNormals()
+   }
+   foot.drift(dt,t,player,ride,reduced,contacts);
+
+ }
+ return {sky,space,sun,bloom,blocked,block,ground:h,surfaceY:foot.surfaceY,press:foot.drift.press,update}
+}
+
+// The last ray leaves a trail of wildflowers, starting at the sundial.
+function wakeFlowers(T,scene,rand,blocked,instant){
+ const {sin,cos,PI,hypot}=Math,points=[],colours=[],ages=[],flowers=[];
+ function face(a,b,c,colour){
+   points.push(...a,...b,...c);
+   const tint=new T.Color(colour);
+   for(let j=0;j<3;j++)colours.push(tint.r,tint.g,tint.b)
+ }
+ const tip=[.07,.48,0],leaf=0x779846;
+ face([-.021,-.09,0],[.022,-.09,0],tip,leaf);
+ face([0,-.09,-.019],[0,-.09,.019],tip,leaf);
+ face([0,0,0],[.09,.16,.005],[.24,.27,.04],0x7e9c43);
+ face([0,.06,0],[-.08,.23,-.05],[-.21,.31,.01],0x4e7440);
+ for(let j=0;j<5;j++){
+   const a=j*2*PI/5,petal=(delta,r,y)=>[.07+cos(a+delta)*r,y,sin(a+delta)*r];
+   const l=petal(-.72,.132,.535),m=petal(0,.17,.59+.04*sin(a)),r=petal(.72,.132,.535);
+   face(tip,l,m,0xffffff);face(tip,m,r,0xffe5cb);
+   face([.07,.54,0],petal(-.66,.075,.527),petal(.66,.075,.527),0xffaa16)
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+ const clock={value:instant?12:0};
+ for(let j=0;j<122;j++){
+   const base=j<15?[8+(rand()-.5)*17,-28+rand()*11]:[(rand()-.5)*89,(rand()-.5)*84-14];
+   const colour=[0xfc4111,0xffce53,0xfff3c4,0xe22e12,0xf27610][j%5];
+   for(let i=0;i<16;i++){
+     const x=base[0]+(rand()-.5)*6,z=base[1]+(rand()-.5)*3.1+.54*sin(.8*x);
+     if(blocked(x,z))continue;
+     flowers.push([x,z,.47+rand()*.97,rand()>.21?colour:0xffe9b7]);
+     ages.push(hypot(x-8,z+31)*.056+rand()*.34)
+   }
+ }
+ g.setAttribute('germination',new T.InstancedBufferAttribute(new Float32Array(ages),1));
+ const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+ mat.onBeforeCompile=shader=>{
+   shader.uniforms.spring=clock;
+   shader.vertexShader='attribute float germination; uniform float spring;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     vec3 transformed=position*smoothstep(0.,.76,spring-germination);
+     transformed.x+=transformed.y*transformed.y*.19*sin(spring*2.5+instanceMatrix[3].x*.75);
+   `)
+ };
+ const field=new T.InstancedMesh(g,mat,flowers.length),d=new T.Object3D(),c=new T.Color();
+ flowers.forEach(([x,z,size,colour],i)=>{
+   d.position.set(x,h(x,z)-.03,z);d.rotation.set(rand()*.37,rand()*PI*2,rand()*.48-.24);
+   d.scale.setScalar(size);d.updateMatrix();field.setMatrixAt(i,d.matrix);field.setColorAt(i,c.set(colour))
+ });
+ scene.add(field);return clock
+}

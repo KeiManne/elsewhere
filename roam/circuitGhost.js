@@ -1,0 +1,97 @@
+// Log crossings at fixed track distances rather than once per frame, so a
+// laptop and a phone produce equally small laps. Times are in milliseconds.
+export function lapBook({T,scene,road,length},storage,garage,drivers){
+ const key='km.salt.splits.v1',n=512,step=length/n;
+ const {min,max,abs,round,floor}=Math,lerp=(a,b,q)=>a+(b-a)*q;
+ const mix=(a,b,s)=>min(1,max(0,(s-a)/(b-a)));
+ let best=null;
+ try{
+   const b=JSON.parse(storage.getItem(key));
+   if(Number.isInteger(b?.driver)&&b.driver>=0&&b.driver<drivers&&typeof b.bike==='boolean'
+      &&Array.isArray(b.rows)&&b.rows.length===n+1&&b.rows.every((r,i,a)=>Array.isArray(r)&&r.length===4&&r.every(Number.isInteger)
+      &&(i?r[0]>a[i-1][0]:r[0]===0)&&r[0]<86400000&&abs(r[1])<=630&&r[2]>=0&&r[2]<600&&abs(r[3])<=100))best=b
+ }catch{}
+ let rows=[],start=null,lap=0,ref=null,cursor=1,lastX=0,lastY=0,delta=null,newLap=false,model=null,pose='',enabled=true;
+ const times=[];
+ const material=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:{fade:{value:1}},
+   vertexShader:`
+    varying float edge;
+    varying float y;
+    void main(){
+      vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
+      edge=1.-abs(dot(normalize(normalMatrix*mat3(instanceMatrix)*normal),normalize(p.xyz)));
+      y=p.y;
+      gl_Position=projectionMatrix*p;
+    }`,
+   fragmentShader:`
+    varying float edge;
+    varying float y;
+    uniform float fade;
+    void main(){
+      float k=.56*edge+.13*smoothstep(.4,.7,sin(y*19.));
+      gl_FragColor=vec4(.42+k,.78+k*.6,1.,fade*(.16+k));
+    }`
+ });
+ function hide(){if(model)model.visible=false}
+ function reset(){
+   start=null;lap=0;ref=null;cursor=1;times.length=0;rows=[];delta=null;newLap=false;hide()
+ }
+ function cross(me,previous,clock,dt,lean){
+   if(lap===2)return;
+   let next=lap*length+rows.length*step;
+   while(next<=me.s&&lap<2){
+     const q=me.s>previous?mix(previous,me.s,next):1;
+     const t=clock-dt*(1-q),x=round(100*lerp(lastX,me.x,q)),h=round(100*lerp(lastY,me.lift,q));
+     if(start===null){ref=best;start=t}
+     const sample=[round(1000*(t-start)),x,h,round(lean*100)];
+     rows.push(sample);
+     if(rows.length===n+1){
+       const elapsed=sample[0];
+       times.push(elapsed);
+       if(!best||elapsed<best.rows[n][0]){
+         best={rows,driver:me.i,bike:me.bike};
+         try{storage.setItem(key,JSON.stringify(best))}catch{}
+         newLap=true
+       }
+       lap++;start=t;rows=[[0,x,h,sample[3]]];cursor=1;
+       if(lap===1)ref=best
+     }
+     next=lap*length+rows.length*step
+   }
+   lastX=me.x;lastY=me.lift;
+   if(ref&&lap<2){
+     const u=max(0,me.s/step-lap*n),i=min(n-1,floor(u));
+     delta=round((clock-start)*1000-lerp(ref.rows[i][0],ref.rows[i+1][0],u-i))
+   }else delta=null
+ }
+ function show(me,clock){
+   hide();
+   if(!enabled||!ref||lap===2||start===null)return;
+   const ms=(clock-start)*1000,r=ref.rows;
+   if(ms>=r[n][0])return;
+   while(cursor<n&&r[cursor][0]<ms)cursor++;
+   const a=r[cursor-1],b=r[cursor],q=mix(a[0],b[0],ms),s=(cursor-1+q)*step;
+   const x=lerp(a[1],b[1],q)/100,h=lerp(a[2],b[2],q)/100,turn=lerp(a[3],b[3],q)/100;
+   const v=road(s,x,h+.055),gap=s+lap*length-me.s;
+   const fade=mix(1.85,5.8,Math.hypot(gap,me.x-x))*mix(-1,3,gap)*mix(97,64,gap);
+   if(fade>.015){
+     const id=ref.driver+'/'+ref.bike;
+     if(id!==pose){
+       if(model){
+         scene.remove(model);model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
+       }
+       // The echo shares the actual driver's geometry, never their physics.
+       model=garage(ref.driver,ref.bike).body.clone();
+       model.traverse(o=>{if(o.isInstancedMesh)o.material=material;else if(o.isMesh)o.visible=false});
+       scene.add(model);pose=id
+     }
+     model.visible=true;material.uniforms.fade.value=.83*fade;
+     model.scale.setScalar(1);model.position.copy(v.v);model.quaternion.copy(v.rot);
+     model.rotateY(-turn*.28);model.rotateZ(turn*(ref.bike?-.45:.058))
+   }
+   return v.v
+ }
+ return {cross,show,reset,times,get enabled(){return enabled},toggle(){enabled=!enabled},
+   get delta(){return enabled?delta:null},get fastest(){return best?.rows[n][0]},get newLap(){return newLap}}
+}

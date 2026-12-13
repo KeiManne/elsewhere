@@ -1,0 +1,99 @@
+# Elsewhere
+
+Play [Elsewhere](https://keithjmenezes.com/elsewhere) or open [the offline version](./index.html) in a browser with WebGL 2. Enter a name to keep your progress on this device. Leave it blank to play as Guest. The game works offline. The web fonts and links to other sites need a connection.
+
+## Controls
+
+Walk with WASD and drag to look around. On a phone, steer with your left thumb and drag the other side of the screen to look. Move or tap Skip to leave an opening shot.
+
+| Key | What it does |
+| --- | --- |
+| P | Open the envelope. Choose a job or pick Player to turn the 3D model and see your outfit. |
+| M | Open the map. Pick a place to travel there or mark a spot on the local map. |
+| I or B | Open **Inventory**. What you carry changes with the area. |
+| E | Use what’s in front of you. In Blossom Vale this opens your inventory. |
+| F | Get in or out of a car. In Blossom Vale, use it to talk. |
+| R | Get unstuck. This can restart the current activity. |
+| Q | Return to the desert. From Chiefs or Integr8 MMA, you’ll go back to the street. |
+
+## Take a drive through Port Nami
+
+[Watch both art passes on Ocean Drive](../production/Ocean-Drive.mp4). The lower half shows the [current local build](./index.html). Look for the light coming through the palms as Keith drives towards the pier.
+
+[The first comparison](../production/Port-Nami.mp4) shows the game on the site on 13 December 2026 above the first art pass.
+
+Look for Keith in the windows as you leave Integr8. Nearby shop windows [reflect people and traffic](./portGlazing.js) in real time. When the game reduces graphics quality, the windows keep the buildings across the road. The [street textures](./surfaces/README.md) are part of the offline game.
+
+Press M and choose **Ocean Drive** to start in a car. To try the doors, use a new player name and pick **Lucky’s Garage** instead. Press F to get in. Press it again as Keith reaches for the door to cancel.
+
+The camera stays behind the car. Steer with A and D, accelerate with W and hold S to brake and reverse. Space pulls the handbrake. On touchscreens, steer with your left thumb and use **Go** or **Brake / Reverse** with your right. Open **Camera settings** on the map to adjust camera movement, impacts and speed effects across the game.
+
+On foot in Port Nami, press **Tab** or tap **Weapons**. You can also choose **Inventory** and then **Weapons**. Press 1 for the Glock, 2 for the AK-47, 3 for the shotgun or 4 for the baseball bat. Press 0 or choose **Unarmed** to put it away. Click or press X for the arcade action. On a phone, tap **Fire** or **Swing**. The bins and cones near Pier 8 will go flying.
+
+Open **Inventory** on a Port Nami street to see **Quick select**. Choose [**Arcades**](../production/Quick-select.png) and use the arrows to get to the pier toys in slots 3 and 4. **Mark on map** will show you where to pick them up.
+
+On foot in Port Nami, hold C to walk or Shift to sprint. Press Space to jump. Tap it again in midair while running to send Keith sprawling. He gets back up on his own.
+
+## Two ways to reach the Death Star
+
+Take the passenger shuttle from Sunport to get aboard. For the riskier trip, open **Inventory** on Sirocco with I. Choose **Death Star** and **Approach**. Once the fighters launch you have five seconds to leave. Press E for Alba or F for Vesper. On a phone, tap the moon you want. If you stay, you wake up on High Dunes with your stamps.
+
+## The four stamps
+
+Open the envelope and choose any job. You can leave as soon as you get the stamp.
+
+| Where | How to get the stamp | What else to try |
+| --- | --- | --- |
+| Death Star | Pick up the blue saber on the ramp. | Break open a crate with X. Collect five gold nuts to fix the little mail plane. The lift takes you to the bridge. |
+| Blossom Vale | Hold the left mouse button or X to break a block. | Walk over it, press E and choose a recipe. Right-click or press G to place a block where the outline appears. On a phone, use Break, Inventory and Place. |
+| Salt Circuit | Hold W or Go and drive through an item box. | Steer with A and D. Hold Space through a bend, then let go to boost. E uses your item. |
+| Port Nami | Find the Altima at Lucky’s Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower. Look for the amber lanterns by the arcade to find Chiefs. |
+
+When you have four stamps, visit Keith’s house. Read the forwarding notice on the little table. The skiff can fly itself to Alba. You can also drag to steer and press E to resume guidance. Land when prompted and look under the rock. You can read the paper again from the envelope.
+
+## Detours
+
+In the desert, look for Ama at Red Steps. She’s been waiting a while for Rafi to return her flask. In Port Nami, look for the bubble gun and confetti blaster near Pier 8. Press E to pick one up, X to play and G to swap. Try the three stars.
+
+Walk through the desert market and board the shuttle to the Death Star. Take the ramp up to the crew room to play Last Saucer. Help Latch sort the mail or follow Dot to the cantina. Ask the drummer about the night shift. You can take on the sentries in Bay 02 and come back later for Gale. The checkpoint survives a reload.
+
+At Chiefs, order a drink from Ren. He’ll quote something from [Keith’s Cosmos collection](https://www.cosmos.so/keithjmenezes/quotes). You can use the computer here or at Keith’s house to read the site.
+
+## Reading the private session report
+
+On Keith’s Mac, double-click [Play report.command](./Play%20report.command) to refresh the local report. It uses the signed-in Vercel account. The report groups repeat visits by browser profile. Two people who use the same name on different devices stay separate.
+
+Play data starts when someone starts the game on keithjmenezes.com. It includes the player name, random profile and session IDs, time by place, stamps, coordinates and whether the player found the answer. If someone closes the tab abruptly, the last minute of play can be missing. The game updates the session every minute, at milestones and on exit.
+
+Open Credits and choose **Play data** to turn off reporting on this device. Offline games and browsers with Global Privacy Control or Do Not Track enabled skip reporting. [Private storage](https://vercel.com/docs/vercel-blob/private-storage) keeps records for 60 days. Refreshing the report replaces the local snapshot.
+
+## Sound
+
+Sound starts when you play. Use the speaker to mute it. You can turn subtitles on from the map. Pip and Oren always get subtitles, and muting the game turns them on for everyone. Each place has its own score. In Port Nami you’ll hear the engine once you get in a car. At Chiefs, put a record on and use keys 1 to 8 to play along.
+
+## Sparring with Phil
+
+Choose **Integr8 MMA** on the map or walk through the glass doors beside High Tide on Ocean Drive. The steps lead into the ring. Press E there to spar for 30 seconds. Use X to punch, G to kick and Space to guard. On a phone, tap Punch or Kick and hold Guard. Check your gym bag for your best score.
+
+Phil just stacked the kick shields by the turf on the right. Knock them over and press W or tap **Run outside**. The navy coupé is parked by the door. Press F to get in. When Phil catches you, you’ve got five seconds to fight back.
+
+You wake up beside the ring after a spar or outside the gym after a chase. You keep everything, including your stamps and the paper from the moon.
+
+## Changing the names
+
+Open [Elsewhere Names.xlsx](./Elsewhere%20Names.xlsx). Sort the whole table by **Order**. Add your choices under **New name** and put dialogue ideas or Easter eggs in **Notes**. Leave the ID with its row. Two people can have the same name.
+
+Workbook edits take effect after someone applies them to the game. `python3 review_names.py` prints proposed changes in priority order. It also accepts the path to an edited [CSV](./Elsewhere%20Names.csv). Use the IDs to check dialogue, signs and map labels together before applying an edit.
+
+## Building locally
+
+From this folder, run `node build.cjs` to generate the full game and the embedded version. Run `node --test *.test.mjs` to check movement, contact and timing. Run `node streetLight.cjs` to check the street lighting after a screen rotation and a return trip from the desert. Run `node cameraTouch.cjs` to test the camera settings and touch controls in Chromium. Run `node inventoryControls.cjs` to open Inventory in each area. Run `node weaponWheel.cjs` to check the Port Nami wheel, shortcuts and touch controls. Run `node smoke.cjs` to test the routes and saves. Run `node audio.cjs` to check the browser’s audio output as you travel and mute the game. Run `node voices.cjs` to check every recorded line and the controls for conversations. The build uses Three.js and esbuild from the parent project. Tests need Playwright and Chromium.
+
+## Publishing a build
+
+After the tests pass, run `node ../../../tools/pack-elsewhere.cjs` from this folder. It builds the copy that opens from **Go Exploring** on the homepage. Run `node voices.cjs --site` to check the audio files in both versions. Deploy from `personal-site/mockups`. The game loads when a visitor presses **Play the game**. Check that Back returns to the same spot and that reopening the game remembers the visitor’s name.
+
+All nine sponsor placements in [sponsors.js](./sponsors.js) start empty. A placement takes a name, optional colours and optional local artwork. Rebuild to see it. There’s no checkout or tracking.
+
+[The playtest notes](./AUDIT.md) explain the browser limits and remaining gaps. The lunar maps come from [NASA’s Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720/).
+

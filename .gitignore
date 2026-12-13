@@ -1,0 +1,27 @@
+node_modules/
+.DS_Store
+.env*
+*.log
+# Output from the two standalone game builds
+/roam/index.html
+/roam/inline.html
+/production/*.html
+/production/*.mp4
+/production/*.png
+# Local early versions. Only their shared components ship with Elsewhere.
+/index.html
+/inline.html
+/build.cjs
+/ideas/
+/.impeccable/
+/src/*
+!/src/jazz.js
+!/src/sand.js
+/sun/*
+!/sun/arcade.css
+!/sun/arcade.js
+!/sun/skiff.js
+!/sun/port.js
+/roam/*Names.*
+/roam/Play report.command
+/roam/review_names.py

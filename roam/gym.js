@@ -1,0 +1,345 @@
+import {gymRoom} from './gymRoom.js';
+import {fighter} from './gymFighters.js';
+import {knockout} from './knockout.js';
+
+const {PI,sin,cos,atan2,hypot,min,max,exp,abs}=Math;
+const clamp=(x,a=0,b=1)=>max(a,min(b,x));
+const ease=x=>clamp(x)**2*(3-2*clamp(x));
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
+const face=(a,b)=>atan2(a.x-b.x,a.z-b.z);
+const turn=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a));
+const reach=kind=>kind==='kick'?1.48:1.23;
+function boxer(T,scene,phil,api){
+ const body=fighter(T,phil,api.reduced),pos=body.root.position,previous=pos.clone();
+ scene.add(body.root);
+ const gait={cycle:0,forward:1,side:0,rate:1.54};
+ let action='',age=0,duration=1,last=0;
+ function play(kind,seconds){action=kind;age=0;duration=seconds||1}
+ function advance(dt,contact){
+   if(!action)return;
+   const mark=duration*.45;
+   if(age<mark&&age+dt>=mark&&(action==='punch'||action==='kick'))contact(action);
+   age+=dt;if(age>=duration)action=''
+ }
+ function show(t,stance='idle',speed=0,contactDepth=null){
+   const dt=t-last,dx=pos.x-previous.x,dz=pos.z-previous.z,d=hypot(dx,dz);
+   previous.copy(pos);last=t;
+   if(!action&&speed&&dt>0&&d>.0005&&d<.24){
+     const a=body.root.rotation.y,run=stance==='run';
+     gait.forward=(-dx*sin(a)-dz*cos(a))/d;gait.side=(dx*cos(a)-dz*sin(a))/d;
+     speed=min(7,d/dt);gait.rate=run?2.08:clamp(1.02+.237*speed,1.18,2.08);
+     const contact=run?clamp(1.63/speed,.22,.411):.504;
+     const before=Math.floor(2*gait.cycle+contact);
+     gait.cycle+=dt*gait.rate;
+     if(Math.floor(2*gait.cycle+contact)!==before){
+       const turf=pos.y<.08&&pos.x>3.72&&pos.x<6.32&&pos.z< -3;
+       const strength=(phil?.36:.64)*clamp(speed*.37,.43,1.28);
+       api.foley(turf?'grass':'wood',strength);
+       if(!turf&&abs(gait.side)>.53)api.foley('scrape',strength*.24,gait.side*.29)
+     }
+   }
+   gait.depth=contactDepth;
+   body.pose(action||stance,age/duration,t,speed,0,gait)
+ }
+ return {...body,pos,play,show,advance,get action(){return action}}
+}
+export function gym(T,scene,camera,api){
+ const room=gymRoom(T,scene,camera,api),{ring,gate,trouble,bags}=room;
+ const me=boxer(T,scene,false,api),phil=boxer(T,scene,true,api),p=me.pos,q=phil.pos;
+ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+ const hud=document.createElement('div'),call=document.createElement('div');
+ hud.className='round-clock';hud.hidden=true;
+ hud.innerHTML='<div>Keith <em>0</em></div><b>0:30</b><div><em>0</em> Phil</div>';
+ call.className='round-call';call.setAttribute('role','status');call.hidden=true;
+ api.hud.append(hud,call);
+ const [mine,his]=hud.querySelectorAll('em'),clock=hud.querySelector('b');
+ let breakaway=false,runTime=0,bagFocus=0;
+ let state,age,heading,pitch,target,bag,tip,side,round,loss,score,tally,guard,next,combo,flash=0;
+ const origin=V(),start=V(),aim=V(),oldCamera=V(),oldView=new T.Quaternion();
+ function say(text,seconds){
+   if(text.startsWith('“')){api.speak('Phil',text);text=''}
+   call.textContent=text;call.hidden=!text;tip=seconds
+ }
+ function phase(name){
+   state=name;age=0;target='';api.prompt('');api.note('');say('',0);
+   api.root.classList.toggle('phil',name!=='floor');
+   hud.hidden=name!=='spar';api.clear()
+ }
+ function reset(rematch=false){
+   phase('floor');room.reset();api.vehicle('','WASD move  ·  E use  ·  X punch  ·  G kick  ·  Space guard');
+   p.set(rematch?gate.x:0,0,rematch?-6.13:-1.53);q.set(ring.x,ring.y,ring.z-.47);
+   phil.root.rotation.y=PI;me.root.rotation.y=heading=0;pitch=.09;
+   me.play('',0);phil.play('',0);bag=null;flash=bagFocus=0;loss=null;
+   score=tally=combo=0;guard=false;next=1.2;side=0;round=0;
+   hud.classList.remove('late');clock.textContent='0:30';mine.textContent=his.textContent='0'
+ }
+ reset();
+ function chart(){
+   return {x:p.x,z:p.z,yaw:heading,hide:state!=='floor',points:[
+     {...gate,name:'Spar with Phil',icon:'gym'},{...trouble,name:'Phil’s kick shields',icon:'gym'},
+     {...bags[2],name:'Heavy bags',icon:'gym'},{x:0,z:0,name:'Ocean Drive',icon:'city'}]}
+ }
+ function items(){
+   const best=Number(api.storage.getItem('integr8.hits')||0);
+   return [{id:'round',name:'Spar with Phil',icon:'gym',description:'One round. Thirty seconds. See how many clean hits you can land.'+(api.has('phil-spar')?' Your best so far is '+best+'.':''),action:'Show ring'},
+    {id:'pads',name:'Phil’s kick shields',icon:'gym',description:'“I’ve just stacked those, Keith.”',action:'Show shields'},
+    {id:'heavy',name:'Heavy bags',icon:'gym',description:'Walk up to a bag and try a punch or a kick.',action:'Show bags'}]
+ }
+ function equip(id){api.route(chart().points[{round:0,pads:1,heavy:2}[id]].name)}
+ function action(key){
+   if(state==='trouble'&&age>.28){
+     if(['use','primary','boost'].includes(key))breakaway=true;
+     return
+   }
+   if(state!=='floor'&&state!=='spar')return;
+   const use=key==='use'||key==='primary';
+   if(state==='floor'&&use&&target){
+     if(target==='exit'){api.exit();return}
+     if(target==='ring'){
+       phase('climb');room.setOpen();start.copy(p);oldCamera.copy(camera.position);oldView.copy(camera.quaternion);
+       me.play('',0);api.foley('wood');return
+     }
+   }
+   const kind=key==='tool'||key==='secondary'?'kick':key==='swing'||key==='primary'||key==='use'&&target==='bag'?'punch':'';
+   if(state==='floor'&&target==='pads'&&(use||kind)){
+     phase('trouble');breakaway=false;runTime=0;api.vehicle('',' ');start.copy(p);me.root.rotation.y=face(p,trouble);
+     me.play('kick',.64);api.foley('switch');return
+   }
+   if(!kind||me.action||state==='spar'&&round>=29.12)return;
+   if(state==='floor'&&bag)me.root.rotation.y=face(p,bag);
+   me.play(kind,kind==='kick'?.62:.365)
+ }
+ function lens(fov){
+   if(abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
+ }
+ function walkView(){
+   const narrow=camera.aspect<.86,r=narrow?3.6:3.08;
+   const s=sin(heading),c=cos(heading),off=narrow?.32:.58;
+   const dx=s*r+c*off,dz=c*r-s*off;
+   let f=1;
+   // Keep a clear boom inside the perimeter. At the foyer the wall cuts away.
+   for(let i=.14;i<1;i+=.046){
+     const x=p.x+dx*i,z=p.z+dz*i;
+     if(abs(x)>8.61||z< -24.61||z>-.33&&abs(x)>2.6||
+        (abs(x-ring.x)<3.49&&abs(z-ring.z)<3.49)||bags.some(b=>hypot(x-b.x,z-b.z)<.38)){
+       f=i;break
+     }
+   }
+   camera.position.set(p.x+dx*f,1.6+pitch*r+.95*(1-f),p.z+dz*f);
+   aim.set(p.x-s*2.45,1.31-pitch*1.65,p.z-c*2.45);
+   if(narrow&&p.x>3.4){
+     const pull=ease((3.65-distance(p,trouble))/1.7)*.57;
+     aim.x+=(trouble.x-aim.x)*pull;aim.z+=(trouble.z-aim.z)*pull
+   }
+   if(narrow&&bagFocus)aim.x+=bagFocus;
+   camera.lookAt(aim);
+   lens(narrow?73:62)
+ }
+ function floor(dt,t,input){
+   heading-=input.lookX*.0049;pitch=clamp(pitch+input.lookY*.0028,-.19,.63);
+   const speed=(input.boost?6.52:3.93)*(me.action?.26:input.jump?.45:1)/max(1,hypot(input.x,input.z));
+   const dx=speed*(input.x*cos(heading)-input.z*sin(heading)),dz=speed*(-input.x*sin(heading)-input.z*cos(heading));
+   const x=p.x,z=p.z;
+   const n=1+Math.floor(speed*dt/.11);
+   for(let i=0;i<n;i++){
+     if(!room.blocked(p.x+dx*dt/n,p.z))p.x+=dx*dt/n;
+     if(!room.blocked(p.x,p.z+dz*dt/n))p.z+=dz*dt/n
+   }
+   if(abs(p.x)<1.1&&p.z>-.16&&dz>0){api.exit();return}
+   const amount=hypot(p.x-x,p.z-z),pace=amount/max(.001,dt);
+   if(amount>.001&&!me.action)me.root.rotation.y=turn(me.root.rotation.y,atan2(-dx,-dz),1-exp(-dt*18));
+   bag=null;
+   for(const b of bags)if(distance(b,p)<(bag?distance(bag,p):1.55))bag=b;
+   const focus=bag?(bag.x-p.x)*.63:0;
+   bagFocus+=(focus-bagFocus)*(1-exp(-dt*12));
+   let depth=null;
+   if(bag&&me.action){
+     const centre=room.bagCentre(bag,me.action==='kick');
+     me.root.rotation.y=turn(me.root.rotation.y,face(p,centre),1-exp(-dt*14));
+     depth=distance(p,centre)-.225
+   }
+   const onSide=p.x>3.12&&p.x<5.24&&abs(p.z-ring.z)<3.08;
+   target=distance(p,trouble)<2.12?'pads':distance(p,gate)<2.05||onSide?'ring':bag?'bag':abs(p.x)<1.47&&p.z> -1.06?'exit':'';
+   api.prompt(({pads:'Knock over Phil’s kick shields',ring:'Spar with Phil · 30 sec',exit:'Back to Ocean Drive',bag:'Hit the bag'})[target]||'');
+   me.advance(dt,kind=>{
+     if(!bag)return;
+     const force=kind==='kick'?1:.69;
+     if(room.hitBag(p.x,p.z,force)){
+       api.foley('glove',force);api.foley('tumble',force*.42)
+     }
+   });
+   me.show(t,input.jump?'block':pace>4.31?'run':pace>.17?'walk':'idle',pace,depth);
+   phil.root.rotation.y=turn(phil.root.rotation.y,face(q,p),1-exp(-dt*3));phil.show(t);
+   walkView()
+ }
+ function ringView(dt){
+   const narrow=camera.aspect<.85;
+   side=turn(side,face(p,q),api.reduced?1:1-exp(-dt*10));
+   const a=side+(narrow?.58:1.06),d=distance(p,q);
+   const r=(narrow?3.32:2.71)+max(0,d-1.3)*(narrow?.81:.46);
+   const x=(p.x+q.x)*.5,z=(p.z+q.z)*.5;
+   const recoil=api.motion.impacts*.053*flash;
+   const floor=ring.y;
+   camera.position.set(x+sin(a)*(r+recoil),floor+1.59+.21*d+recoil,z+cos(a)*(r+recoil));
+   camera.lookAt(x,floor+.99,z);
+   lens(narrow?62:49)
+ }
+ function climb(dt,t){
+   // The turf also leads to the front steps. Walk round the post before climbing.
+   const via=start.x>2.9,lead=via?1.65:0;
+   const u=clamp((age-lead)/1.47);
+   if(age<lead){
+     const pivot=V(3.53,0,-6.05);
+     if(age<.89)p.lerpVectors(start,pivot,age/.89);
+     else p.lerpVectors(pivot,origin.set(gate.x,0,-6.1),(age-.89)/.76);
+     me.root.rotation.y=age<.89?PI:PI/2
+   }else{
+     p.x=(via?gate.x:start.x)+(gate.x-(via?gate.x:start.x))*ease(u*2.7);
+     p.z=(via?-6.1:start.z)*(1-u)+(ring.z+1.07)*u;
+     p.y=ring.y*ease((-p.z-6.79)/1.28);me.root.rotation.y=0
+   }
+   phil.root.rotation.y=PI;me.show(t,age<lead?'run':'walk',3);phil.show(t);
+   if(age>=lead&&p.z< -8.52)room.setOpen(false);
+   side=0;ringView(dt);
+   const blend=ease((age-lead+.01)/1.35);
+   if(age<lead){heading=turn(heading,me.root.rotation.y,1-exp(-dt*5));walkView();oldCamera.copy(camera.position);oldView.copy(camera.quaternion)}
+   else{camera.position.lerp(oldCamera,1-blend);camera.quaternion.slerp(oldView,1-blend)}
+   if(u>=1){
+     phase('spar');api.vehicle('','W S move  ·  A D circle  ·  X punch  ·  G kick  ·  Space guard');room.ringBell();say('Land as many clean hits as you can.',1.35);
+     mine.textContent=his.textContent='0'
+   }
+ }
+ function within(a){
+   const range=ring.half-.45;
+   a.x=clamp(a.x,ring.x-range,ring.x+range);a.z=clamp(a.z,ring.z-range,ring.z+range)
+ }
+ function move(a,angle,forward,right){
+   a.x+=right*cos(angle)-forward*sin(angle);a.z-=right*sin(angle)+forward*cos(angle);within(a)
+ }
+ function spar(dt,t,input){
+   round+=dt;clock.textContent='0:'+String(max(0,Math.ceil(30-round))).padStart(2,'0');
+   if(round>25)hud.classList.add('late');
+   const final=round>=29.06;
+   const facing=face(p,q);
+   guard=input.jump&&!me.action&&!final;
+   const step=(!final?dt:0)*(guard?1.36:me.action?.97:input.boost?3.17:2.53)/max(1,hypot(input.x,input.z));
+   move(p,facing,step*input.z,step*input.x);
+   const gap=distance(p,q),a=face(q,p);
+   const advance=clamp((gap-1.065)*6,-1.7,final?11:3.26);
+   const pace=final?1:phil.action?.22:1;
+   move(q,a,advance*pace*dt,final?0:sin(round*2.42)*.71*pace*dt);
+   const separation=.91-distance(p,q);
+   if(separation>0){move(p,facing,-separation*.5,0);move(q,a,-separation*.5,0)}
+   me.root.rotation.y=face(p,q);phil.root.rotation.y=face(q,p);
+   if(final){
+     if(round>=29.645&&phil.action!=='kick')phil.play('kick',.78)
+   }else if(!phil.action&&round>=next&&distance(p,q)<1.34&&round<28.73){
+     combo++;const kick=combo%3===0;
+     phil.play(kick?'kick':'punch',kick?.83:.595);
+     next=round+(combo%4===1?.741:1.35+.36*cos(combo*.84));
+   }
+   me.advance(dt,kind=>{
+     if(final||distance(p,q)>reach(kind))return;
+     const parry=phil.action==='block'||!phil.action&&(score+combo)%4===3;
+     api.foley('glove',parry?.43:.89);flash=parry?.34:.64;
+     if(parry){phil.play('block',.31);say('Phil blocked it.',.48);return}
+     mine.textContent=String(++score);
+     if(!phil.action||kind==='kick'&&combo%2===0)phil.play('hit',.271);
+     move(q,a,kind==='kick'?-.32:-.14,0)
+   });
+   phil.advance(dt,kind=>{
+     if(final||distance(p,q)>reach(kind))return;
+     api.foley('glove',guard?.37:1);flash=guard?.23:1;
+     if(guard){say('Blocked',.38);return}
+     his.textContent=String(++tally);me.play('hit',.286);
+     move(p,facing,kind==='kick'?-.35:-.12,0)
+   });
+   const speed=step*hypot(input.x,input.z)/max(dt,.001);
+   me.show(t,guard?'block':speed>.1?'walk':'idle',speed);
+   const shuffle=hypot(advance,final?0:sin(round*2.42)*.71);
+   phil.show(t,shuffle>.26?'walk':'idle',shuffle);
+   ringView(dt);
+   if(round>=30){
+     phase('down');api.foley('glove',1.55);
+     const best=Number(api.storage.getItem('integr8.hits')||0);
+     api.storage.setItem('integr8.hits',String(max(best,score)));
+     api.speak('Phil','Righto, Keith. Ready to start?');loss=knockout(api,'“Righto, Keith. Ready to start?”')
+   }
+ }
+ function down(dt,t){
+   me.pose('down',clamp(age/.87),t);phil.pose('win',clamp((age-.44)/.75),t);
+   ringView(dt);
+   if(api.motion.amount){const b=api.motion.amount*ease(age/2.8);camera.translateY(b*1.16);camera.rotateX(-b*.22)}
+   if(loss.update(dt)){
+     const result=score===1?'You landed one clean hit.':('You landed '+score+' clean hits.');
+     reset(true);walkView();api.discover('phil-spar',result+' Phil says that was the warm-up.')
+   }
+ }
+ function troubleRun(dt,t,input){
+   if(age<=.51){
+     const d=distance(start,trouble);
+     p.lerpVectors(start,aim.set(trouble.x,0,trouble.z),max(0,1-1.33/d)*ease(age/.267))
+   }
+   me.advance(dt,()=>{room.knock();api.foley(api.reduced?'pads':'glove');say('“Keith. I just stacked those.”',1.86);room.setOpen()});
+   const u=clamp((age-.48)/1.39);
+   q.set(ring.x,ring.y*(1-ease((u-.69)/.27)),ring.z-.47+5.99*u);
+   // Let Phil get out of the ring even if the player hesitates.
+   if(u>.76)room.setOpen(false);
+   if(u===1)q.x+=4.26*ease((age-1.87)/1.17);
+   if(age<=.51){me.show(t);phil.show(t);walkView();return}
+   if(age-dt<=.51){
+     start.copy(p);api.prompt('Run outside');api.vehicle('','W to run  ·  E to head for the door');
+     oldCamera.copy(camera.position);oldView.copy(camera.quaternion)
+   }
+   if(input.z||input.boost||age>5.85)breakaway=true;
+   if(!breakaway){
+     if(age>=3.1&&age-dt<3.1)say('“Outside, Keith.”',2.6);
+     me.root.rotation.y=turn(me.root.rotation.y,PI,dt*6);me.show(t);
+     phil.root.rotation.y=u<1?PI:face(q,p);phil.show(t,age<3.1?'run':'idle',4.7);
+     // Orbit the stack once it has come down. A straight line between
+     // these views passes through Keith's head and the flying shields.
+     const w=api.reduced?1:ease((age-.85)/1.02),r=distance(oldCamera,p);
+     const end=min(1.28,8.32-p.x),radius=r+(hypot(end,3.01)-r)*w;
+     const from=face(oldCamera,p),to=atan2(end,-3.01);
+     let arc=turn(from,to,1)-from;
+     if(p.x>6.22&&abs(arc)>1.73&&sin(from+arc*.5)>0)arc-=Math.sign(arc)*2*PI;
+     const angle=from+w*arc;
+     camera.position.set(clamp(p.x+sin(angle)*radius,3.19,8.42),oldCamera.y+(2.34-oldCamera.y)*w+.38*sin(w*PI),p.z+cos(angle)*radius);
+     aim.set(0,0,-r).applyQuaternion(oldView).add(oldCamera);
+     // Keep Keith in portrait framing even when kicking from the wall.
+     const line=p.x-end*(-4.45-p.z)/3.01;
+     aim.lerp(origin.set(p.x,1.04,p.z),ease(w*2.3)).lerp(origin.set(clamp(2.74,line-1.26,line+1.26),1.11,-4.45),ease((w-.82)/.18));
+     camera.lookAt(aim);lens(camera.aspect<.86?72:62);
+     return
+   }
+   // The first input commits Keith to the route around the corner post.
+   if(!runTime){api.prompt('');api.vehicle('',' ');say('',0)}
+   runTime+=dt;
+   const turnAt=origin.set(4.71,0,-4.46);
+   if(runTime<1.36){
+     p.lerpVectors(start,turnAt,runTime/1.36);me.root.rotation.y=face(start,turnAt)
+   }else{
+     const v=clamp((runTime-1.36)/1.05);
+     p.lerpVectors(turnAt,aim.set(0,0,0),v);me.root.rotation.y=face(turnAt,aim);
+     q.lerp(aim.set(1,0,-1.56),v)
+   }
+   phil.root.rotation.y=u<1?PI:face(q,p);
+   phil.show(t,age<3.04||runTime>1.36?'run':'idle',5.5);me.show(t,'run',6);
+   camera.position.set(p.x-1.54,2.62,p.z+3.69);
+   camera.lookAt((p.x*3+q.x)/4,1.11,p.z-.4);lens(camera.aspect<.86?76:64);
+   if(runTime>=2.41){api.camp.phil=true;api.exit()}
+ }
+ function update(dt,t,input){
+   age+=dt;flash=max(0,flash-dt*5.42);
+   if(tip>0&&(tip-=dt)<=0)call.hidden=true;
+   if(state==='floor')floor(dt,t,input);
+   else if(state==='climb')climb(dt,t);
+   else if(state==='spar')spar(dt,t,input);
+   else if(state==='down')down(dt,t);
+   else troubleRun(dt,t,input);
+   const inRing=state==='spar'||state==='down';
+   room.update(dt,t,p,inRing||state==='climb'&&p.y>=ring.y&&p.z< -8.11,inRing?Math.ceil(max(0,30-round)):null)
+ }
+ function dispose(){loss?.dispose();api.root.classList.remove('phil');room.dispose?.()}
+ return {portrait:me.root,update,items,equip,action,chart,dispose,recover:()=>reset(),get locked(){return state!=='floor'},get caught(){return !!loss}}
+}

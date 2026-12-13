@@ -1,0 +1,434 @@
+// Painted open-wheel racers. The driver leans independently of the chassis.
+export const riders=[
+  {name:'Kit',kind:'Fennec',coat:0xdb7534,paint:0xe93416,trim:0xffe5a4},
+  {name:'Mako',kind:'Penguin',coat:0x172f47,paint:0x05acba,trim:0xffca21},
+  {name:'Fenn',kind:'Hare',coat:0xfff3de,paint:0xb14989,trim:0xff8f9d},
+  {name:'Fig',kind:'Frog',coat:0x83b644,paint:0x345b45,trim:0xf2df44},
+  {name:'Ollie',kind:'Otter',coat:0x8c5033,paint:0xffaa13,trim:0x24234a},
+  {name:'Sol',kind:'Dune rider',coat:0x372939,paint:0xbc4225,trim:0xf6c374},
+  {name:'Keith',kind:'Local driver',coat:0xce8659,paint:0xe81c1f,trim:0xfff1cc}
+];
+// All parts still use the race's instance batches, including the time-trial
+// ghost. The hard coat reflects the strip of sky above the grandstand.
+function finishPaint(T,root){
+ const lacquer=new T.MeshPhongMaterial({shininess:103,specular:0x916c64});
+ lacquer.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 viewDir=normalize(vViewPosition);
+    vec3 worldRay=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
+    float rim=pow(1.-clamp(dot(normal,viewDir),0.,1.),3.);
+    float line=pow(max(0.,1.-abs(worldRay.y-.35)),19.);
+    float line2=pow(max(0.,1.-abs(worldRay.y-.82)),12.);
+    float sky=smoothstep(-.14,.72,worldRay.y);
+    vec3 warm=vec3(1.,.855,.69);
+    vec3 coat=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
+    outgoingLight=coat*vec3(.928,.786,.841)+reflectedLight.directSpecular;
+    outgoingLight+=warm*(.126*line+.027*line2)+vec3(.215,.32,.54)*(.37*rim+.018*sky);
+    #include <opaque_fragment>
+   `)
+ };
+ const satin=new T.MeshPhongMaterial({shininess:30,specular:0x22232a});
+ satin.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+     float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+     outgoingLight+=vec3(.045,.069,.128)*rim;
+     #include <opaque_fragment>
+   `)
+ };
+ root.traverse(o=>{
+   if(!o.isInstancedMesh)return;
+   if(o.material.isMeshPhongMaterial)o.material=lacquer;
+   else if(o.material.isMeshLambertMaterial)o.material=satin
+ })
+}
+
+// Smooth, flattened fairing sections. A low wide lip rises into the
+// central bonnet, with space left for the driver's ankles on each side.
+function fairing(T,part,paint,trim){
+ const rows=[[-1.706,.345,.015,.017],[-1.69,.358,.255,.064],[-1.648,.383,.471,.118],[-1.552,.435,.585,.195],
+  [-1.42,.514,.596,.255],[-1.27,.574,.544,.308],[-1.056,.638,.49,.359],[-.908,.679,.468,.365],
+  [-.774,.711,.424,.349],[-.665,.718,.388,.293],[-.57,.668,.338,.212],[-.519,.612,.191,.123],[-.501,.58,.012,.012]];
+ function shell(sections,start,end,n,colour,pad){
+   const pos=[],idx=[];
+   for(const [j,[z,y,w,r]] of sections.entries())for(let i=0;i<=n;i++){
+     const a=start+(end-start)*i/n,b=Math.cos(a);
+     pos.push(w*Math.sin(a)*(1-.126*b),y+(r+pad)*b,z);
+     if(j&&i){
+       const u=j*(n+1)+i-1,v=u+1;
+       idx.push(u-n-1,u,v,v,v-n-1,u-n-1)
+     }
+   }
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   g.setIndex(idx);g.computeVertexNormals();part(g,colour,0,0,0,1,1,1)
+ }
+ shell(rows,Math.PI,Math.PI*3,48,paint,0);
+ const strip=rows.slice(2,-2);
+ shell(strip,.208,.365,3,trim,.004);
+ shell(strip,.415,.484,2,trim,.004)
+}
+
+// The harbour bakes a static shadow map once. Project the moving shapes onto
+// the banked road separately, with a small dark contact patch under each tyre.
+function contactShadow(T,root,bike){
+ const uniforms={sun:{value:new T.Vector2()},narrow:{value:Number(bike)},air:{value:0},light:{value:1}};
+ const shade=new T.Mesh(new T.PlaneGeometry(7.6,7.6),new T.ShaderMaterial({
+   uniforms,transparent:true,depthWrite:false,toneMapped:false,
+   vertexShader:`
+     varying vec2 ground;
+     void main(){
+       ground=vec2(position.x,-position.y);
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+     }`,
+   fragmentShader:`
+     varying vec2 ground;
+     uniform vec2 sun;
+     uniform float narrow,air,light;
+     float shadow(vec2 p,vec2 size,float blur){
+       return 1.-smoothstep(1.-blur,1.+blur,length(p/size));
+     }
+     void main(){
+       vec2 wheel=mix(vec2(1.01,.93),vec2(0.,1.13),narrow);
+       vec2 tread=mix(vec2(.342,.29),vec2(.238,.31),narrow);
+       vec2 width=mix(vec2(1.07,1.64),vec2(.51,1.33),narrow);
+       vec2 p=ground;
+       float tyre=shadow(abs(p)-wheel,tread,.52);
+       float base=shadow(p,width,.58);
+       float ao=max(.86*tyre,.76*base)/(1.+5.*air);
+       vec2 q=p-sun*air;
+       float blur=.18+.12*air;
+       float projection=shadow(q-sun*.65,width,blur);
+       projection=max(projection,shadow(abs(q-sun*.36)-wheel,tread*1.52,blur));
+       projection=max(projection,shadow(q-sun*1.32,vec2(.57,.61),blur));
+       projection=max(projection,shadow(q-sun*1.97,vec2(.663,.704),blur));
+       float alpha=max(ao,.442*projection*light/(1.+air*.67));
+       gl_FragColor=vec4(.056,.035,.092,alpha);
+     }`
+ }));
+ root.add(shade);
+ shade.rotation.order='YXZ';shade.rotation.x=-Math.PI/2;
+ const turn=new T.Quaternion(),normal=new T.Vector3(0,1,0),local=new T.Vector3();
+ const tyres=[new T.Vector3(),new T.Vector3()],direction=new T.Vector3();
+ function ground(body,lift,sun,lit){
+   const scale=body.scale.x;
+   turn.setFromAxisAngle(normal,body.rotation.y).premultiply(root.quaternion);
+   shade.rotation.y=body.rotation.y;shade.scale.setScalar(scale);shade.position.y=.027;
+   shade.visible=lift<3.1;
+   direction.set(0,0,1).applyQuaternion(turn);
+   for(let j=0;j<2;j++)tyres[j].set((j*2-1)*(bike?.061:1.012)*scale,.034,(bike?1.13:.932)*scale)
+     .applyQuaternion(turn).add(root.position);
+   local.copy(sun).applyQuaternion(turn.invert());
+   uniforms.sun.value.set(local.x,local.z).multiplyScalar(-1/Math.max(.52,local.y));
+   uniforms.air.value=lift/scale;uniforms.light.value=lit
+ }
+ return {ground,tyres,direction}
+}
+
+export function kart({T,scene,batch,cylinder,cream,black,brass},i,bike){
+ const {PI}=Math,{coat,paint,trim}=riders[i],root=new T.Group(),body=new T.Group(),head=new T.Group();
+ scene.add(root);root.add(body);
+ const ball=new T.SphereGeometry(1,16,11),dot=new T.SphereGeometry(1,9,6);
+ const across=[0,0,PI/2],front=[PI/2,0,0];
+ const {part,box,finish}=batch(body,paint),suspension=new T.Group(),axles=[];
+ body.add(suspension);
+ const oval=(...a)=>part(ball,...a),rod=(...a)=>part(cylinder,...a);
+ const gloss=0xfff8ed,steel=0x969899,sole=0x241522;
+ const tyre=new T.LatheGeometry([[.49,-.592],[.718,-.658],[.838,-.642],[.931,-.551],[.981,-.435],
+  [.997,-.274],[.996,-.234],[.958,-.222],[.958,-.187],[1,-.179],[1,.179],[.958,.187],[.958,.222],[.996,.234],
+  [.997,.274],[.981,.435],[.931,.551],[.838,.642],[.718,.658],[.49,.592]].map(a=>new T.Vector2(...a)),32);
+ const bead=new T.TorusGeometry(1,.048,5,24);
+ const hubcap=new T.CylinderGeometry(1,1,1,20);
+ const tail=new T.MeshBasicMaterial({toneMapped:false});
+ for(const end of [-1,1]){
+   const hub=new T.Group(),wheel=batch(hub),rod=(...args)=>wheel.part(hubcap,...args);
+   const z=end*(bike?1.13:.932),r=bike?.56:end===1?.494:.441,half=bike?.171:r*.61;
+   hub.rotation.order='YXZ';hub.position.set(0,r,z);suspension.add(hub);axles.push({hub,r});
+   rod(black,0,0,0,.074,bike?.41:2.11,.074,across);
+   for(const side of bike?[0]:[-1,1]){
+     const x=side*1.012;
+     wheel.part(tyre,0x1c1a22,x,0,0,r,half/.657,r,across);
+     rod(0x211f27,x,0,0,.579*r,half*1.89,.579*r,across);
+     for(const outward of bike?[-1,1]:[side]){
+       const face=x+outward*half;
+       const ring=(offset,radius,c)=>{
+         const w=r*radius;wheel.part(bead,c,face+outward*offset,0,0,w,w,w,[0,PI/2,0])
+       };
+       ring(0,.759,0x292530);ring(-.009,.588,0xed9e31);
+       rod(0x554650,face,0,0,.562*r,.038,.562*r,across);
+       rod(0x1e1d29,face+outward*.02,0,0,.474*r,.017,.474*r,across);
+       for(let j=0;j<5;j++){
+         const a=2*PI*j/5;
+         wheel.box(0xeaa843,face+outward*.039,Math.cos(a)*r*.33,Math.sin(a)*r*.33,.052,r*.454,.068,[a+.184,0,0]);
+         wheel.part(dot,gloss,face+outward*.063,Math.cos(a)*r*.459,Math.sin(a)*r*.459,.014,.019,.019)
+       }
+       rod(0xde7d26,face+outward*.064,0,0,.173*r,.067,.173*r,across);
+       rod(steel,face+outward*.104,0,0,.101*r,.019,.101*r,across)
+     }
+   }
+   wheel.finish()
+ }
+ if(bike){
+   oval(paint,0,.91,-.15,.475,.54,1.16,[.23,0,0]);
+   oval(trim,0,.893,.018,.482,.217,1.07,[.25,0,0]);
+   oval(black,0,1.084,.291,.415,.158,.635);
+   oval(paint,0,1.16,.864,.412,.12,.596,[.11,0,0]);
+   oval(0xfff1da,0,1.107,1.354,.225,.062,.067,null,tail);
+   oval(cream,0,1.24,-1.1,.289,.19,.175,null,true);
+   oval(0x284454,0,1.515,-.918,.332,.247,.16,[.51,0,0]);
+   rod(black,0,1.47,-.773,.052,1.2,.052,across);
+   for(const side of [-1,1]){
+     rod(brass,.232*side,.961,-.999,.056,1.004,.056,[.348,0,0]);
+     rod(black,.232*side,.723,.696,.074,1.11,.074,[-1.18,0,0]);
+     oval(paint,side*.229,1.03,-1.18,.063,.119,.453,[.061,0,0]);
+     oval(black,side*.352,.641,.019,.156,.171,.298);
+   }
+ }else{
+   const base=i===6?0x15468b:0x242534;
+   box(0x1d1c28,0,.288,.038,1.465,.16,2.375);
+   fairing(T,part,paint,trim);
+   oval(base,0,.241,-1.21,.768,.126,.576);
+   oval(paint,0,.355,-1.186,.762,.115,.585);
+   oval(black,0,.567,.457,.652,.46,.684);
+   oval(paint,0,.881,.593,.686,.51,.261);
+   oval(0x292130,0,.921,.516,.603,.42,.235);
+   box(0x302a35,0,.667,.934,1.167,.574,.617);
+   for(let j=0;j<6;j++)box(j%2?steel:0x5b4d54,0,.56+j*.065,1.25,.74,.034,.035);
+   for(const side of [-1,1]){
+     const x=side*.815;
+     oval(paint,x,.489,-.045,.342,.266,.481);
+     oval(base,x,.338,-.045,.349,.144,.496);
+     oval(trim,x,.538,-.032,.343,.042,.469);
+     oval(base,side*.567,.316,-1.054,.159,.138,.52,[.064,side*.09,0]);
+     oval(trim,side*.507,.411,-1.166,.129,.067,.378,[.019,-side*.089,0]);
+     // Recessed round lights and their spun alloy bezels.
+     for(const [k,r] of [.109,.089,.073].entries()){
+       part(hubcap,[black,steel,0xffe495][k],side*.431,.514,-1.568-k*.017,r,.034,r,[1.826,-side*.42,0],k===2)
+     }
+     for(let j=0;j<3;j++)box(0x18141b,side*1.139,.509,.055-j*.093,.027,.124,.048,[-.41,0,0]);
+     box(0x121621,side*.53,.981,1.006,.095,.666,.138,[.267,0,0]);
+     oval(paint,side*1.006,1.276,1.083,.088,.184,.354,[.128,0,0]);
+     oval(0xfff1da,side*.435,.934,1.247,.162,.069,.044,null,tail);
+     oval(gloss,side*.459,.948,1.284,.054,.014,.012,null,true);
+     // Exhaust shields peeking out behind the shoulders.
+     rod(0x43414b,side*.558,.979,.76,.122,.62,.122,[.49,0,side*.31]);
+     rod(steel,side*.637,1.224,.898,.145,.119,.145,[.49,0,side*.31]);
+     rod(black,side*.654,1.274,.93,.112,.047,.112,[.49,0,side*.31])
+   }
+   oval(paint,0,1.31,1.102,1.049,.099,.394,[.178,0,0]);
+   oval(trim,0,1.259,1.432,.961,.032,.058,[.166,0,0]);
+   for(const s of [-1,1])for(let n=0;n<2;n++)box(trim,s*(.693+n*.094),1.375,1.107,.046,.024,.327,[.178,0,s*.17])
+ }
+ const jets=[];
+ for(const side of [-1,1]){
+   const x=side*(bike?.346:.48),y=bike?.86:.553,z=bike?1.47:1.565;
+   rod(0x665f64,x,y,z-.24,.147,.52,.147,[PI*.528,0,0]);
+   rod(brass,x,y+.012,z,.155,.074,.155,front);
+   rod(black,x,y+.013,z+.043,.117,.024,.117,front);
+   const flame=new T.MeshBasicMaterial({color:0xffba40,toneMapped:false,transparent:true,depthWrite:false});
+   flame.onBeforeCompile=program=>{
+     program.vertexShader='varying float reach;\n'+program.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       reach=position.y+.5;
+     `);
+     program.fragmentShader='varying float reach;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
+       outgoingLight=mix(vec3(1.7,1.39,.783),outgoingLight,smoothstep(.03,.49,reach));
+       diffuseColor.a*=1.-smoothstep(.17,.97,reach);
+       #include <opaque_fragment>
+     `)
+   };
+   const jet=new T.Mesh(new T.ConeGeometry(.13,1,14),flame);
+   jet.renderOrder=1;
+   jet.rotation.x=PI/2;jet.position.set(x,y+.02,z+.046);jet.visible=false;body.add(jet);jets.push({jet,z:z+.05});
+ }
+ const seat=bike?.249:0;
+ const rider=new T.Group(),arm=new T.Group(),cloth=new T.Group();
+ body.add(rider);rider.add(head,arm,cloth);rider.position.y=.89+seat;
+ const keith=i===6,hide=0x191d2a,sleeveColour=keith?hide:paint;
+ const jacket=batch(rider),sleeve=batch(arm),scarf=batch(cloth);
+ const suit=(...a)=>jacket.part(ball,...a);
+ suit(black,0,.097,.129,.482,.495,.399,[bike?-.49:-.07,0,0]);
+ suit(sleeveColour,0,.26,.087,.498,.395,.423);
+ arm.position.set(-.413,.293,.026);
+ if(!bike){
+   const steer=new T.TorusGeometry(1,.146,9,34);
+   jacket.part(steer,0x1b1720,0,.166,-.693,.443,.443,.443,[-.68,0,0]);
+   jacket.part(cylinder,0x3d3441,0,.081,-.769,.082,.36,.082,[.687,0,0]);
+   jacket.part(cylinder,black,0,.166,-.693,.128,.099,.128,[.896,0,0]);
+   jacket.part(cylinder,0xf2a439,0,.137,-.743,.087,.026,.087,[.896,0,0]);
+   for(const s of [-1,1])jacket.box(steel,s*.227,.175,-.698,.396,.045,.089,[0,0,s*.108])
+ }
+ for(const side of [-1,1]){
+   const pieces=side<0?sleeve:jacket;
+   const x=side*(bike?.508:.416),y=bike?.313:.258,z=bike?-.704:-.759;
+   const limb=(c,px,py,pz,w,h,d,rot=null)=>pieces.part(ball,c,px+(side<0?.413:0),py-(side<0?.293:0),pz-(side<0?.026:0),w,h,d,rot);
+   limb(sleeveColour,.477*side,.293,-.142,.211,.186,.385,[-.073,-side*.315,0]);
+   limb(sleeveColour,.516*side,.216,-.46,.171,.166,.285,[.193,side*.349,0]);
+   limb(0xcccdd2,.477*side,y-.024,-.589,.174,.171,.093,[.207,side*.31,0]);
+   limb(gloss,x,y,z,.184,.169,.178);
+   for(let j=0;j<3;j++){
+     const a=side*(j-1);
+     limb(gloss,x+a*.074,y+.015-(j===2?.022:0),z-.118,.069,.136,.083,[-.129,.208*a,-side*.19])
+   }
+   limb(0xf1eee4,x-side*.128,y+.076,z-.038,.093,.092,.134,[.189,side*.387,.112*side]);
+   oval(black,side*.425,.801+seat,-.205,.191,.21,.352,[-.204,0,0]);
+   if(!bike){
+     oval(0x774528,side*.524,.65,-.597,.184,.236,.268,[.371,-side*.319,0]);
+     oval(0xac6335,side*.534,.689,-.718,.176,.182,.217,[.214,-side*.33,0]);
+     oval(sole,side*.562,.567,-.812,.178,.11,.21,[.445,-side*.267,0])
+   }
+ }
+ if(keith){
+   suit(0xfff8ed,0,.285,-.287,.159,.252,.06);
+   for(const side of [-1,1]){
+     suit(0x343740,side*.186,.38,-.259,.085,.223,.077,[0,0,-side*.34]);
+     suit(0xb0a9a3,side*.133,.224,-.318,.013,.149,.014,[0,0,-side*.16])
+   }
+   suit(hide,0,.462,.12,.45,.112,.4)
+ }else{
+   // Folded scarf and a tiny gold buckle above the seat.
+   suit(trim,0,.491,.03,.505,.151,.426);
+   cloth.position.set(.185,.51,.342);
+   scarf.part(ball,trim,0,0,.368,.121,.058,.494);
+   scarf.part(ball,trim,-.177,-.023,.26,.091,.052,.376,[0,-.33,0]);
+   scarf.part(ball,paint,0,0,.65,.104,.052,.047);
+   suit(brass,0,.472,-.404,.129,.116,.064);
+ }
+ finish();jacket.finish();sleeve.finish();scarf.finish();
+ const h=batch(head),p=(...args)=>h.part(args[4]<.075?dot:ball,...args);
+ const eyes=new T.Group(),gaze=batch(eyes),eye=(...args)=>gaze.part(args[4]<.04?dot:ball,...args);
+ head.add(eyes);
+ head.position.set(0,1.02,bike?-.205:-.057);
+ const dark=0x21191d,eyeY=i===3?.355:.012;
+ function look(s,x,z,iris){
+   const y=eyeY,q=[0,-s*.31,0],cx=x-s*.012;
+   eye(gloss,x,y,z,.122,.139,.061,q);
+   eye(dark,cx,y-.004,z-.047,.083,.105,.036,q);
+   eye(iris,cx,y-.005,z-.055,.076,.095,.037,q);
+   eye(0x161523,cx-s*.004,y+.001,z-.068,.056,.076,.031,q);
+   eye(0xfffdf6,cx-.019,y+.047,z-.096,.021,.024,.012,q);
+   eye(0xfffdf6,cx+.022,y-.043,z-.097,.009,.01,.009,q)
+ }
+ // The smile curves back into the cheeks, with the corners turned up.
+ function smile(x,y,z,w,r){
+   const arc=ball.clone(),pos=arc.attributes.position;
+   for(let k=0;k<pos.count;k++){
+     const u=pos.getX(k);
+     pos.setY(k,pos.getY(k)+.72*u*u);
+     pos.setZ(k,pos.getZ(k)+1.28*u*u)
+   }
+   arc.computeVertexNormals();
+   h.part(arc,0x431923,x,y,z,w,r,.042);
+   h.part(arc,gloss,x,y+r*.452,z-.034,w*.753,r*.237,.017);
+   h.part(arc,0xeb6b6e,x,y-r*.599,z-.022,w*.55,r*.303,.019)
+ }
+ if(keith){
+   const rim=new T.TorusGeometry(1,.077,8,36),knit=0x18171c,gold=0xffbb35;
+   const line=(a,b,r,c=dark)=>{
+     const A=new T.Vector3(...a),B=new T.Vector3(...b),u=B.clone().sub(A);
+     const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),u.clone().normalize());
+     h.part(cylinder,c,(A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2,r,u.length()+r,r,q)
+   };
+   h.part(new T.SphereGeometry(1,42,30),coat,0,-.002,-.006,.644,.604,.617);
+   h.part(new T.SphereGeometry(1,40,24),0x21181a,0,.12,.109,.646,.529,.563);
+   p(knit,0,.383,.016,.678,.424,.656);
+   const cuff=new T.CylinderGeometry(1,1,1,48);
+   h.part(cuff,0x24242b,0,.399,.009,.682,.174,.655,[-.08,0,0]);
+   for(let j=0;j<64;j++){
+     const a=j*PI/32,x=.681*Math.sin(a),z=.655*Math.cos(a);
+     h.part(dot,0x212127,x,.399+.08*z,z+.009,.019,.094,.019,[-.08,0,0])
+   }
+   p(knit,0,.318,.007,.683,.033,.657,[-.08,0,0]);
+   smile(0,-.307,-.555,.201,.092);
+   p(dark,0,-.488,-.362,.123,.054,.077);
+   p(dark,0,-.532,-.251,.196,.068,.133);
+   p(0xe9a074,0,-.112,-.628,.125,.098,.115);
+   for(const s of [-1,1]){
+     p(coat,s*.613,-.057,-.012,.113,.166,.14);
+     p(0xac5636,s*.652,-.067,-.085,.07,.102,.076);
+     p(0xdd8556,s*.666,-.101,-.133,.049,.058,.043);
+     look(s,s*.21,-.572,0x8a4f2d);
+     p(dark,s*.16,.216,-.58,.082,.035,.027,[0,-s*.31,s*.29]);
+     p(dark,s*.266,.212,-.534,.107,.036,.031,[0,-s*.462,-s*.324]);
+     p(dark,s*.107,-.196,-.58,.129,.036,.038,[0,-s*.205,-s*.117]);
+     p(dark,s*.215,-.207,-.546,.044,.023,.033,[0,-s*.35,-s*.69]);
+     h.part(rim,dark,s*.228,.012,-.644,.196,.183,.199,[0,-s*.28,0]);
+     line([.414*s,.042,-.588],[.546*s,.078,-.418],.017);
+     line([.546*s,.078,-.418],[.643*s,.069,-.034],.017);
+     p(0xcf9557,.428*s,.05,-.573,.019,.019,.022)
+   }
+   line([-.043,.057,-.696],[.043,.057,-.696],.017);
+   h.part(rim,gold,.66,-.202,-.072,.078,.088,.135,[0,.8,0]);
+ }else{
+   p(coat,0,0,0,.656,.604,.607);
+   // Each courier has a different profile and face, goggles pushed up for the starting grid.
+   for(const side of [-1,1]){
+     const x=side*.237;
+     if(i===5){
+       if(side<0)p(0x603e2e,0,-.02,-.312,.54,.48,.365);
+       p(0x3a2932,.36*side,.34,-.26,.225,.214,.322);
+       p(0x171c2e,x,.028,-.661,.142,.095,.044);
+       p(0x65e7fe,x,.029,-.695,.066,.058,.027);
+       p(0xebf8ff,x-.021,.044,-.719,.021,.021,.016);
+       p(0x923825,0,-.27,-.25,.644,.263,.508,[.085,0,side*.045]);
+       p(0xda7643,0,-.203,-.305,.641,.061,.456,[.03,.12,side*.084]);
+       p(0x68432a,0,.364,-.021,.61,.162,.586,[0,0,side*.16]);
+       if(side<0)p(0xaf6135,0,.408,.049,.57,.113,.561);
+       p(0xa75b28,.59*side,-.032,.071,.092,.146,.143);
+       continue
+     }
+     if(i===0||i===2){
+       const height=i===2?.54:.392;
+       const rot=[i===2?.23:0,0,-side*(i===2?.142:.43)];
+       p(i===0?black:coat,side*.387,.398+height*.39,.02,.194,height,.149,rot);
+       p(i===0?coat:0xffb39e,side*.387,.388+height*.39,-.041,.143,height*.827,.136,rot)
+     }
+     if(i===4){p(coat,side*.492,.367,0,.186,.185,.118);p(0x482730,side*.492,.374,-.042,.114,.116,.118)}
+     if(i===1)p(cream,x,-.046,-.426,.308,.344,.162);
+     if(i===3)p(coat,x*1.33,.346,-.221,.235,.239,.208);
+     look(side,i===3?x*1.33:x,i===3?-.405:-.554,[0x6c341c,0x27558a,0x90466a,0x255039,0x88492f][i]);
+     if(i!==1&&i!==3)p(cream,side*.126,-.157,-.516,.204,.112,.131);
+     if(i!==3){
+       p(black,x,.305,-.461,.219,.16,.125);
+       p(brass,x,.306,-.472,.197,.137,.131);
+       p(0x1c4059,x,.306,-.481,.172,.115,.131);
+       p(0x97eafa,x+.053,.345,-.604,.061,.017,.013,[0,0,.37]);
+     }
+   }
+   if(i===3){
+     p(cream,0,-.217,-.457,.454,.237,.159);
+     smile(0,-.126,-.599,.252,.12)
+   }
+   else if(i!==5)p(i===1?0xff9e1f:black,0,-.123,-.652,i===1?.181:.092,.065,.064);
+   if(i!==5&&i!==3)smile(0,i===1?-.202:-.246,i===1?-.581:-.605,.152,.066);
+   if(i===1)p(0xffbf2b,0,-.27,-.614,.13,.04,.084);
+   if(i!==3){
+     p(black,0,.247,.004,.669,.087,.58);
+     p(trim,0,.242,.017,.679,.044,.576)
+   }
+ }
+ h.finish();gaze.finish();finishPaint(T,body);
+ const contact=contactShadow(T,root,bike);
+ // The seat and the suspension have separate pivots. A boost pulls the
+ // rider forward, while a bump throws them back against the seat.
+ function pose(t,turn,run,rev,lift,shock,cheer,hit,squat){
+   const lean=turn*(bike?.185:.24),wave=Math.sin(t*12+i);
+   rider.rotation.set(-squat*.25-run*.114+shock*.14+hit*.26+rev*.075,-turn*.125,-lean+hit*.23*wave);
+   rider.position.y=.89+seat-squat*.11-shock*.094+cheer*.11;
+   head.rotation.y=-turn*.31+cheer*.66;
+   head.rotation.z=lean*.45+wave*.08*cheer;
+   head.rotation.x=.14*squat+.052*wave*rev-shock*.19+.068*run;
+   const blink=Math.max(0,1-Math.abs((t+i*.71)%4.23-3.36)*14);
+   eyes.scale.y=1-.94*blink;
+   eyes.position.y=eyeY*(1-eyes.scale.y);
+   arm.rotation.order='ZXY';
+   arm.rotation.z=cheer*(.61+.26*wave);arm.rotation.x=cheer*1.54;
+   cloth.rotation.set(.82-run*.91+.14*wave,-.12+turn*.72+.126*wave,.29*wave);
+ }
+ function ground(lift,sun,lit,braking){
+   tail.color.setRGB(braking?3.5:.48,braking?.131:.008,.003);
+   // The rider leans with the sprung body. A kart axle stays level.
+   if(!bike)suspension.rotation.z=-body.rotation.z;
+   suspension.rotation.x=lift?0:-Math.min(0,body.rotation.x);
+   contact.ground(body,lift,sun,lit)
+ }
+ return {root,body,head,jets,bike,i,axles,pose,ground,tyres:contact.tyres,direction:contact.direction,s:0,x:0,slow:0}
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-AU" @@MODE@@>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elsewhere · Keith Menezes</title>
+<link rel="icon" type="image/svg+xml" href="@@FAVICON@@">
+<link rel="stylesheet" href="https://use.typekit.net/bqq7iwr.css">
+<style>@@CSS@@</style></head>
+<body>
+<main id="stage" class="cover" data-place="dunes">
+<div id="world" tabindex="0" role="application" aria-label="Explore Sirocco. Move with WASD. Press M for the map and controls."></div>
+<canvas id="passage" aria-hidden="true"></canvas>
+<div id="vignette"></div>
+<section id="ui">
+<header><a data-site class="km" aria-label="Keith Menezes">@@LOGO@@</a>
+<span id="where"></span>
+<nav><button id="sound" aria-label="Turn sound on">@@mute@@</button>
+<button id="post" title="Missions (P)" aria-live="polite">@@mail@@ <span></span></button>
+<button id="bag" aria-label="Inventory (I)" title="Inventory (I)">@@bag@@ <span>Inventory</span></button>
+<button id="map" title="Map (M)" aria-label="Map and controls">@@map@@ <span>Map</span></button>
+<a data-site>Enter site @@out@@</a></nav></header>
+<div id="intro">
+<h1>What’s the meaning <em>of life?</em></h1>
+<form id="signin">
+<label for="traveller">Player name</label>
+<div class="signature"><input id="traveller" type="text" maxlength="26" placeholder="Traveller" autocomplete="off" list="players" spellcheck="false" aria-describedby="saved"><datalist id="players"></datalist>
+<button id="start" class="paper" type="submit"><span>Start playing</span> @@arrow@@</button></div><output id="saved" for="traveller" aria-live="polite"></output>
+</form>
+<button id="dedication">Inspired by <em>Dune: Part Two</em><span>See all credits</span></button>
+</div>
+<div id="playing">
+<button id="radar" aria-label="Open local map" hidden><canvas width="300" height="300"></canvas><b>N</b><output hidden></output></button>
+<button id="weapons" type="button" title="Weapon wheel (Tab)" hidden></button>
+<div id="markers"></div><div id="reticle"></div><div id="special"></div>
+<div id="footer">
+<button id="exit" hidden>@@arrow@@ <span>Desert</span></button>
+<div id="keys"></div>
+<button id="switch" hidden>@@ride@@ <span></span><kbd>F</kbd></button>
+</div>
+<button id="interact" class="paper" hidden><kbd>E</kbd><span></span> @@arrow@@</button>
+<div id="touch"><div id="joystick"><i></i></div><div id="thumbs"></div></div>
+<section id="conversation" hidden>
+<div id="subtitles" role="status" hidden><b></b><span></span></div>
+<button id="reply" class="paper" hidden><kbd>E</kbd><span></span> @@arrow@@</button>
+</section>
+<div id="toast" role="status" hidden></div>
+</div>
+</section>
+<div id="arcade" hidden></div>
+<dialog id="book" aria-labelledby="heading">
+<div class="bar"><span id="booktop"></span><button id="close" aria-label="Close">@@close@@</button></div>
+<div id="inside"></div></dialog>
+<section id="arrival" hidden><div><small></small><h2></h2><p></p></div><button>Skip @@arrow@@</button></section>
+<div id="transition"></div>
+<div id="error" hidden>Open this game in a browser with WebGL 2.<a data-site>Enter site @@arrow@@</a></div>
+</main>
+<script type="application/json" id="voice-bank">@@VOICES@@</script>
+<script>@@BUNDLE@@</script>
+</body></html>

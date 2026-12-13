@@ -1,0 +1,44 @@
+/* The fight clock and the result live with the 3D scene. */
+#stage.phil #inspired,#stage.phil #exit,#stage.phil #radar,#stage.phil nav>:not(#sound),#stage.phil .km,#stage.phil #where,#stage.phil #nami-place{display:none}
+#stage.phil #ui>header{left:auto}
+#stage.phil #keys{margin:auto}
+.round-clock,.pursuit{position:absolute;top:calc(var(--top) + 4px);left:50%;translate:-50%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 5px #04102070);color:#fff;font:700 15px/1 Arial,sans-serif}
+.round-clock{width:min(530px,78%);text-transform:uppercase;letter-spacing:.04em}
+.round-clock>div{flex:1;background:linear-gradient(98deg,#092141,#175899);padding:11px 16px 9px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #69b4fb;transform:skew(-8deg)}
+.round-clock>div:first-child{background:linear-gradient(98deg,#ad252d,#4b0d1d);border-color:#ff6754}
+.round-clock em{font-size:13px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.92}
+.round-clock b{font:900 25px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.045em;background:#f8f5ed;color:#0e1521;transform:skew(-8deg);padding:12px;min-width:88px;text-align:center}
+.round-clock.late b{color:#b00c28}
+.round-call{position:absolute;left:50%;translate:-50%;bottom:calc(var(--low) + 72px);text-align:center;background:#08111fde;padding:8px 14px;font:italic 19px/1.2 var(--italic);border-radius:3px;max-width:90%;width:max-content}
+.pursuit{padding:10px 14px;background:#111724e8;gap:16px;border-bottom:3px solid #f75844;font-style:italic;width:max-content;max-width:74%;line-height:1.1}
+.pursuit b{font:700 14px/1 var(--mono);color:#ffc3a1;white-space:nowrap}
+#stage.phil #loss span{font-family:var(--serif);font-size:clamp(17px,2.2cqw,28px);padding:.48em 16px 0;letter-spacing:0}
+#stage.phil #loss strong{letter-spacing:-.055em}
+#stage.phil[data-place=city] #thumbs:has([data-control=tool]),#stage[data-place=gym] #thumbs{width:152px;gap:6px}
+#stage[data-place=gym] #thumbs button{min-width:68px;padding:0 7px}
+@media (max-width:700px),(pointer:coarse){
+ .round-call{bottom:calc(var(--low) + 123px);font-size:16px}
+ #stage.phil #footer{left:auto}
+}
+@container(max-width:600px){
+ .round-clock{font-size:12px;left:14px;translate:0;width:calc(100% - 82px)}
+ .round-clock>div{padding:9px 8px 7px}
+ .round-clock em{font-size:11px}
+ .round-clock b{font-size:19px;min-width:59px;padding:11px 4px}
+ .pursuit{font-size:14px;left:var(--pad);translate:0;gap:10px;padding:10px}
+ #stage[data-place=gym] #interact{font-size:16px;max-width:94%;padding:6px 12px}
+}
+@container(max-height:460px){
+ .round-call{bottom:50px;max-width:42%;font-size:15px}
+ .round-clock{scale:.84;transform-origin:top center}
+ #stage.phil #switch{top:8px}
+}
+#stage.phil[data-place=gym] #playing:has(#interact:not([hidden])) .round-call{top:calc(var(--top) + 48px);bottom:auto;max-width:90%}
+#stage.phil[data-place=gym] #playing:has(#interact:not([hidden])) #thumbs{display:none}
+.duelling .pursuit{border:0;min-width:190px;justify-content:space-between}
+.duelling .pursuit::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#ff6450;transform:scaleX(var(--round,1));transform-origin:left}
+#stage.duelling #joystick{visibility:hidden}
+@media (pointer:coarse),(max-width:700px){
+ #stage.phil.duelling[data-place=city] #thumbs:has([data-control=tool]){width:100%;right:0;padding-inline:var(--pad);justify-content:flex-end}
+ #stage.duelling [data-control=jump]{margin-right:auto}
+}

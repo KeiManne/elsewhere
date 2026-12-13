@@ -1,0 +1,230 @@
+import {score} from './scores.js';
+import {effects} from './foley.js';
+
+// Keep the whole game on one audio clock unlocked by the sound button.
+// An area owns its instruments, schedule and delay line, including pending notes.
+const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:76,arcade:120,jazz:72,lounge:61,liner:64,orbit:56,moon:48,dunes:60/5.4};
+const chords=[
+ [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,52,55,60,71],
+ [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
+];
+const partials={
+ keys:[0,1,.27,.069,.044,.016],bass:[0,1,.51,.21,.11,.06],
+ pluck:[0,1,.52,.27,.057,.16,.072,.04,.026],lead:[0,1,.11,.34,.094,.12,.06],
+ motor:[0,1,.43,.21,.15,.04,.11,.05,.02,.04]
+};
+function gain(to,value){
+ const g=to.context.createGain();g.gain.value=value;g.connect(to);return g
+}
+function track(place,master,noise,waves){
+ const ctx=master.context,start=ctx.currentTime,beat=60/bpm[place],bus=gain(master,0);
+ const sources=new Set(),echo=ctx.createDelay(1);
+ bus.gain.setTargetAtTime(1,start,.09);
+ echo.delayTime.value=({dunes:.48,jazz:.156,orbit:.54,moon:.65,valley:.36})[place]||.183;
+ echo.connect(gain(bus,place==='gym'?.026:.13));
+ echo.connect(gain(echo,.24));
+ function begin(src,to,at=start,duration){
+   src.connect(to);sources.add(src);src.onended=()=>sources.delete(src);
+   src.start(at);
+   if(duration)src.stop(at+duration+.02);
+   return src
+ }
+ function osc(hz,voice){
+   const src=ctx.createOscillator();src.frequency.value=hz;
+   if(waves[voice])src.setPeriodicWave(waves[voice]);
+   return src
+ }
+ function noiseBand(to,hz,q,at,length){
+   const band=ctx.createBiquadFilter();band.type='bandpass';band.frequency.value=hz;band.Q.value=q;band.connect(to);
+   const src=ctx.createBufferSource();src.buffer=noise;src.loop=!length;
+   begin(src,band,at,length);return band
+ }
+ function envelope(at,length,level,attack){
+   const out=gain(bus,0),v=out.gain;
+   v.setValueAtTime(0,at);v.linearRampToValueAtTime(level,at+attack);
+   v.exponentialRampToValueAtTime(.00004,at+length);
+   return out
+ }
+ function note(key,at,length,level=.03,voice='keys',attack=.015){
+   const hz=440*2**((key-69)/12),out=envelope(at,length,level,attack);
+   out.connect(echo);begin(osc(hz,voice),out,at,length)
+ }
+ function hit(kind,at,level){
+   if(kind==='kick'||kind==='rim'||kind==='pad'||kind==='snare'){
+     const [hi,lo,len]=({kick:[151,44,.29],rim:[830,523,.083],pad:[202,76,.167],snare:[226,151,.144]})[kind];
+     const src=begin(osc(hi),envelope(at,len,level*1.45,.003),at,len);
+     src.frequency.exponentialRampToValueAtTime(lo,at+len*.41);
+     if(kind==='kick'||kind==='rim')return
+   }
+   const [hz,duration,q]=({hat:[7260,.078,1.15],snare:[2150,.195,.88],pad:[880,.134,.65],rope:[1440,.15,1.14]})[kind];
+   const band=noiseBand(envelope(at,duration,level*3,kind==='rope'?.051:.004),hz,q,at,duration);
+   if(kind==='rope')band.frequency.exponentialRampToValueAtTime(4690,at+.114)
+ }
+ function pulse(param,rate,amount){
+   const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
+ }
+ let motor,volume,previous=-1;
+ if(place==='dunes'){
+   for(const [hz,level,rate,depth] of [[187,.56,.104,.48],[1060,.099,.139,.72]]){
+     const air=gain(bus,level),band=noiseBand(air,hz,.65,start);
+     pulse(air.gain,rate,level*depth);pulse(band.frequency,rate*.67,hz*.26)
+   }
+ }else if(place==='liner'){
+   // The ship's two generators beat slightly out of phase.
+   for(const hz of [54.9,55.23,110.4])begin(osc(hz,'bass'),gain(bus,.013))
+ }else if(place==='city'||place==='circuit'||place==='orbit'){
+   volume=gain(bus,0);motor=begin(osc(36,place==='orbit'?'keys':'motor'),volume);
+   pulse(motor.frequency,place==='circuit'?11:5.7,place==='orbit'?.16:.71)
+ }
+ function play(step,time){
+   const bar=(step>>2)&7,n=step%4;
+   if(place==='dunes'){
+     const k=[38,45,50,41,38,48,45,53][step%8];
+     note(k,time,11,.046,'sine',2.2);note(k+12.07,time+.28,8,.012,'sine',1.6)
+   }else if(place==='lounge'){
+     if(!n)note(chords[bar][0],time,3.52,.048,'bass',.19);
+     if(n===2||!n)note(chords[bar][2],time+.21,2.3,.012)
+   }else if(place==='jazz'){
+     const chord=chords[bar];
+     if(!n||n===2&&!(bar%2))note(chord[0]+(n?7:0),time,2.1,.082,'bass',.03);
+     if(!n||n===2&&bar%2){
+       for(let i=1;i<5;i++)note(chord[i],time+(n?beat*.66:.038)+i*.013,n?1.46:3.65,n?.022:.037)
+     }
+     if(n===1||n===3&&!(bar%2))note(chord[n===1?3:2]+12,time+beat*.65,1.78,.023);
+     if(n%2)noiseBand(envelope(time,.36,.068,.038),4500,1.15,time,.36)
+   }else if(place==='shop'){
+     // A small overhead speaker, with the bass rolled off.
+     if(n!==3)note([64,71,76,0,69,66,62,0,59,66,71,0,62,69,66,0][step%16],time,.81,.024,'keys')
+   }else if(place==='penthouse'){
+     const k=[38,38,34,33,38,41,34,37][bar];
+     if(!n){note(k,time,3.62,.052,'bass');note(k+19,time+.034,3,.02)}
+     if(n===2){hit('rim',time,.019);note(k+25,time+.12,1.56,.029,'pluck')}
+   }else if(place==='arcade'){
+     if(!n)note(36+bar%4,time,.48,.029,'bass');
+     note([60,67,72,76,69,72,64,62][step%8],time,.28,.017,'lead')
+   }else if(place==='liner'){
+     if(!n)note([45,41,38,40][bar%4],time,4.8,.036,'bass',.46);
+     if(step%8===1){note(81,time,.61,.017,'sine');note(76,time+.235,.9,.012,'sine')}
+     if(n===2)hit('rim',time,.009)
+   }else if(place==='orbit'){
+     const k=[50,57,62,64,69,66,62,57][step%8];
+     note(k,time,5.36,.039,'keys',.37);
+     if(!n)note(k-12,time,6.7,.03,'sine',.56)
+   }else if(place==='moon'){
+     // A single glassy radio reply in the quiet, with no air or engine.
+     if(!n){
+       const k=[74,69,66,73,71,64,69,62][bar];
+       note(k,time,4.86,.031,'sine',.048);note(k+12.04,time+.053,3,.008,'sine',.11);
+       note(k-24,time+.57,5.25,.025,'sine',.78)
+     }
+   }else score(place,step,time,beat,note,hit)
+ }
+ let step=0,next=start+.047;
+ function schedule(){
+   const now=ctx.currentTime;
+   // Skip elapsed beats after a slow frame. Never replay a backlog.
+   while(next<now+.34){
+     if(next>=now-.04)play(step,next);
+     step++;next+=beat
+   }
+ }
+ schedule();const timer=setInterval(schedule,125);
+ return {
+   drive(speed){
+     if(!motor||Math.abs(speed-previous)<.07)return;
+     previous=speed;
+     const idle=place==='circuit'?71:place==='orbit'?43:35,v=Math.min(42,Math.abs(speed));
+     motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
+     volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)
+   },
+   stop(){
+     clearInterval(timer);
+     const now=ctx.currentTime;
+     bus.gain.setTargetAtTime(0,now,.043);
+     for(const node of sources)node.stop(now+.26);
+     setTimeout(()=>{echo.disconnect();bus.disconnect()},300)
+   }
+ }
+}
+
+
+export function makeSound(){
+ let ctx,output,bed,underlay,noise,channel,foley,music,timer,area='dunes',enabled=false,speed=-1;
+ const waves={};
+ function init(){
+   const Audio=window.AudioContext||window.webkitAudioContext;
+   if(!Audio)return;
+   ctx=new Audio();output=gain(ctx.destination,0);
+   underlay=gain(output,1);bed=gain(underlay,1);
+   noise=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
+   const samples=noise.getChannelData(0);
+   for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+   for(const [key,values] of Object.entries(partials)){
+     waves[key]=ctx.createPeriodicWave(new Float32Array(values.length),new Float32Array(values))
+   }
+ }
+ function sync(){
+   if(!ctx)return;
+   clearTimeout(timer);music?.stop();music=null;
+   if(channel){
+     const old=channel;old.gain.setTargetAtTime(0,ctx.currentTime,.018);
+     setTimeout(()=>old.disconnect(),150);channel=foley=null
+   }
+   if(!enabled||document.hidden){
+     output.gain.setTargetAtTime(0,ctx.currentTime,.009);
+     timer=setTimeout(()=>ctx.suspend().catch(()=>{}),310);return
+   }
+   ctx.resume().catch(()=>{});output.gain.setTargetAtTime(1,ctx.currentTime,.012);
+   channel=gain(output,1);foley=effects(channel,noise);
+   if(bpm[area]){
+     music=track(area,gain(bed,.56),noise,waves);music.drive(speed)
+   }
+ }
+ document.addEventListener('visibilitychange',sync);
+ return {
+   get output(){return output},
+   duck(on){if(bed)bed.gain.setTargetAtTime(on?.29:1,ctx.currentTime,on?.041:.21)},
+   enable(on){
+     if(enabled===on)return;
+     if(on&&!ctx)init();
+     enabled=on;sync()
+   },
+   change(id,v=null){
+     speed=v==null?-1:Math.abs(v);
+     if(id!==area){area=id;sync()}
+     else music?.drive(speed)
+   },
+   foley(kind,weight,pan){foley?.(kind,weight,pan)},
+   collision(hit){
+     if(!foley||!enabled||document.hidden)return;
+     const k=Math.min(1,hit.speed/20),kind=hit.material;
+     const scrape=hit.tangent>hit.speed*1.4;
+     if(scrape)foley('scrape',Math.min(1,hit.tangent/19),hit.side);
+     foley(kind==='plastic'?'plastic':kind==='metal'?'post':kind==='wall'?'masonry':'bodywork',Math.sqrt(k),hit.side);
+     if(k<.2||scrape)return;
+     const at=ctx.currentTime;
+     underlay.gain.cancelScheduledValues(at);
+     underlay.gain.setTargetAtTime(1-.63*k,at,.007);
+     underlay.gain.setTargetAtTime(1,at+.08,.085)
+   },
+   piano(hz){
+     if(!channel||!Number.isFinite(hz))return;
+     // A soft electric piano. The tine rings longer than the hammer.
+     const at=ctx.currentTime;
+     for(const [ratio,volume,life] of [[1,.094,1.42],[2.006,.033,.83],[3.014,.016,.52],[6.76,.013,.106]]){
+       const o=ctx.createOscillator(),g=gain(channel,0);
+       o.frequency.value=hz*ratio;o.connect(g);
+       g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(volume,at+.008);
+       g.gain.exponentialRampToValueAtTime(.0001,at+life);o.start(at);o.stop(at+life+.02)
+     }
+   },
+   beep(hz=530,len=.09){
+     if(!channel)return;
+     const at=ctx.currentTime,o=ctx.createOscillator(),g=gain(channel,0);
+     o.frequency.value=hz;o.connect(g);
+     g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.064,at+.012);
+     g.gain.exponentialRampToValueAtTime(.0001,at+Math.max(.05,len));
+     o.start();o.stop(at+len+.07)
+   }
+ }
+}

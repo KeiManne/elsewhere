@@ -1,0 +1,359 @@
+import {avenuePalms} from './portPalms.js';
+import cloudPlate from '../assets/photos/mid/p10.jpg';
+import {headland} from './portHills.js';
+import asphaltMap from './surfaces/pavement.jpg';
+import asphaltFinish from './surfaces/pavementR.jpg';
+import concreteMap from './surfaces/footpath.jpg';
+import concreteFinish from './surfaces/footpathR.jpg';
+
+const sky=`
+ varying vec3 ray;
+ uniform sampler2D clouds;
+ void main(){
+   vec3 d=normalize(ray),sun=normalize(vec3(-.21,.205,-1.));
+   float h=max(0.,d.y),r=length(d-sun);
+   vec2 bearing=normalize(d.xz+vec2(.000001));
+   float warm=exp(-r*2.47);
+   // Sample only the cloud deck above the islands in Keith's photograph.
+   // Two continuous horizontal projections keep the seam out of the sky.
+   vec2 uv=vec2(.5+.47*bearing.x,.596+.57*h);
+   vec3 cloud=texture2D(clouds,uv).rgb;
+   vec3 reverse=texture2D(clouds,vec2(.5+.46*bearing.y,uv.y+.027)).rgb;
+   cloud=mix(cloud,reverse,.45*smoothstep(.45,.95,abs(bearing.x)));
+   vec3 zenith=mix(vec3(.06,.182,.372),vec3(.33,.438,.728),exp(-h*2.43));
+   float deck=(1.-smoothstep(.49,.72,h))*smoothstep(.022,.118,h)*step(.01,dot(cloud,cloud));
+   vec3 c=mix(zenith,cloud*cloud*vec3(1.02,1.,1.08),.82*deck);
+   c=mix(c,vec3(.94,.628,.414),.81*exp(-h*7.3));
+   c+=vec3(.415,.187,.062)*warm+vec3(.06,.042,.034)*exp(-h*10.);
+   c+=vec3(1.31,.77,.32)*exp(-r*13.)+vec3(1.66,.799,.353)*exp(-r*41.);
+   c=mix(c,vec3(28.,20.,12.),1.-smoothstep(.0108,.013,r));
+   // The mountains beyond the coast. Leave open sky over the western bay.
+   for(int i=0;i<3;i++){
+     float k=float(i);
+     vec2 ridge=bearing*(4.4+1.6*k)+vec2(2.9,6.7)*k;
+     float high=(.042+.123*strata(ridge)-.033*k)*(.58+.42*smoothstep(-.93,-.17,bearing.x));
+     float facets=n(ridge*6.+vec2(15.,-8.)*h);
+     vec3 rock=mix(vec3(.601,.428,.412),vec3(.102,.131,.183),.315*k);
+     rock+=warm*vec3(.405,.2,.096)+.039*(facets-.5);
+     rock=mix(rock,vec3(.76,.471,.378),.32*smoothstep(.0,.058,high-h));
+     c=mix(c,rock,(1.-smoothstep(high-.0008,high+.0008,d.y))*.93);
+   }
+   if(d.y<0.)c=mix(c,vec3(.21,.322,.445),smoothstep(.0,.032,-d.y));
+   gl_FragColor=vec4(max(c,0.),1.);
+   #include <colorspace_fragment>
+ }`;
+
+const asphalt=`
+ #include <common>
+ #include <packing>
+ #include <shadowmap_pars_fragment>
+ uniform bool receiveShadow;
+ #include <shadowmask_pars_fragment>
+ varying vec3 wp;varying vec4 clip;
+ uniform sampler2D reflections;
+ uniform sampler2D shade;
+ uniform sampler2D pavement,pavementR,concrete,concreteR;
+ // The scan stores albedo variation in R and tangent-space normal XY in GB.
+ // The larger, rotated second sample breaks the repetition on a long drive.
+ vec3 mineral(sampler2D scan,vec2 uv){
+   vec3 a=texture2D(scan,uv).rgb;
+   vec3 b=texture2D(scan,uv.yx*.63+.46).rbg;
+   vec3 surface=mix(a,b,.33);
+   return dot(surface,surface)<.001?vec3(.5):surface;
+ }
+ float highlight(vec3 eye,vec2 slope,float rough){
+   vec3 halfway=normalize(eye+normalize(vec3(-.21,.205,-1.)));
+   float nh=max(0.,dot(halfway,normalize(vec3(slope.x,1.,slope.y))));
+   float a2=rough*rough*rough*rough;
+   float div=nh*nh*(a2-1.)+1.;
+   return a2/max(.001,div*div);
+ }
+ uniform vec2 visitor;
+ float stripe(float v,float w){return 1.-smoothstep(w,w+max(.008,fwidth(v)),abs(v));}
+ void main(){
+   vec2 p=wp.xz,uv=clip.xy/clip.w*.5+.5;
+   if(p.y>69.4&&p.x> -8.5)discard;
+   uv.x=1.-uv.x;
+   vec3 v=normalize(cameraPosition-wp);
+   float d=distance(cameraPosition,wp);
+   vec2 slice=abs(mod(p+vec2(15.,0.),vec2(30.,40.))-vec2(15.,20.));
+   float curb=min(slice.x,slice.y),crossing=max(slice.x,slice.y);
+   float pixel=max(length(dFdx(p)),length(dFdy(p)));
+   float dust=mix(n(p*87.),.5,smoothstep(.003,.018,pixel));
+   float salt=mix(n(p*29.),.5,smoothstep(.009,.056,pixel));
+   float aggregate=strata(p*.83);
+   vec3 bakedLight=texture2D(shade,(p-vec2(-55.,-84.))/vec2(132.,156.)).rgb;
+   float baked=bakedLight.r;
+   float light=baked;
+   #if NUM_DIR_LIGHT_SHADOWS > 0
+     light=mix(getShadowMask()*mix(.12,1.,bakedLight.b),baked,smoothstep(17.,24.,length(p-visitor)));
+   #endif
+   float roll=36.*(smoothstep(24.,35.,p.y)*(1.-smoothstep(54.,69.,p.y))+smoothstep(22.,33.,-p.y)*(1.-smoothstep(43.,54.,-p.y)));
+   float edge=p.x+8.5+roll;
+   bool pier=(abs(p.y-19.)<5.||abs(p.y+59.)<5.)&&p.x>-33.;
+   vec3 c;
+   if((edge>0.||pier)&&p.x<71.&&p.y>-81.){
+     if(p.x< -8.5){
+       float rib=n(p*vec2(1.2,14.4));
+       c=mix(vec3(.825,.625,.415),vec3(.996,.866,.659),.56*aggregate+.17*salt+.19*dust+.08*rib);
+       c*=.67+.33*smoothstep(.25,3.2,edge+.5*aggregate);
+       if(p.x> -22.&&p.y>=32.&&p.y<53.){
+         c=vec3(.34,.319,.30)+.064*salt+.096*aggregate;
+         c+=vec3(.55,.375,.079)*stripe(mod(p.y-32.,2.96),.075)*step(2.45,abs(p.x+15.25));
+       }
+       if(pier)c=mix(vec3(.44,.269,.21),vec3(.62,.43,.31),hash(floor(p*vec2(.36,2.5))));
+     }else if(curb<4.68&&p.x> -4.68){
+       vec3 grit=mineral(pavement,p/3.);
+       float wear=texture2D(pavementR,p/3.).r-.77;
+       float grain=.17*dust+.18*salt+.32*aggregate+.33*grit.r;
+       c=vec3(.264,.254,.25)+.17*(grain-.5)+.31*(grit.r-.5);
+       c*=1.-.26*smoothstep(3.82,4.74,curb);
+       float scars=strata(p*vec2(.44,.24));
+       // Tar seams follow the street. A few utility cuts have been resurfaced.
+       vec2 road=slice.x<slice.y?p:p.yx;
+       float seam=abs(fract(road.x*.421+.069*n(.33*p)+.021*aggregate)-.5);
+       c*=1.-.21*stripe(seam,.005)*smoothstep(.32,.51,scars)*smoothstep(4.,6.,crossing);
+       vec2 cell=road/vec2(2.28,6.7),id=floor(cell);
+       float cut=hash(id);
+       vec2 local=abs(fract(cell)-.5)*vec2(2.28,6.7);
+       vec2 sides=local-vec2(.34+.61*hash(id+.63),.64+2.19*hash(id+.94));
+       float border=max(sides.x,sides.y)+.139*(salt-.5)+.081*(aggregate-.5);
+       float repair=step(.748,cut)*smoothstep(4.7,5.6,crossing)*(1.-smoothstep(.17,.57,pixel));
+       float joint=1.-smoothstep(.014,.043+pixel,abs(border));
+       float tar=1.-smoothstep(-.017-pixel,.017+pixel,border);
+       c*=1.-repair*(joint*.31+tar*(.12+.17*scars));
+       c+=.039*n(p*.325);
+       float ruts=(1.-smoothstep(.08,.47,abs(abs(curb-2.25)-.813)))*smoothstep(3.,7.,crossing);
+       c*=1.-(.091+.178*scars)*ruts;
+       // Dark patches in the aggregate catch a broken reflection of the
+       // shop fronts and sky. The roughest pavement has a wider glint.
+       float polish=smoothstep(.39,.79,.62*scars+.31*aggregate+.14*ruts+.11*salt-.51*wear);
+       vec2 wobble=vec2(n(p*vec2(8.,2.)),n(p*vec2(2.,9.)))-.5;
+       vec2 smear=(wobble+(grit.gb-.5)*1.44)*vec2(.037,.118)*(1.-.65*polish);
+       vec3 reflected=texture2D(reflections,clamp(uv+smear,.006,.994)).rgb;
+       reflected+=texture2D(reflections,clamp(uv-.57*smear,.006,.994)).rgb;
+       vec3 reflection=pow(max(vec3(0.),reflected*.5),vec3(.4545));
+       c=mix(c,reflection,(.062+.39*polish)*pow(1.-v.y,2.2));
+       float gloss=highlight(v,(grit.gb-.5)*1.34+.04*wobble,clamp(.63-.19*polish+.56*wear,.39,.72));
+       c+=vec3(1.,.711,.429)*light*min(.92,gloss*(.021+.054*polish));
+       float paint=smoothstep(.24,.54,.53*aggregate+.31*salt+.23*grit.r-.14*abs(wear));
+       paint*=.69+.35*grit.r;
+       float line=stripe(curb-.122,.052)*smoothstep(4.55,4.75,crossing);
+       c=mix(c,vec3(1.,.702,.237),line*paint);
+       c=mix(c,vec3(.897,.847,.695),stripe(curb-4.295,.05)*paint*smoothstep(4.6,5.,crossing));
+       c=mix(c,vec3(.109,.087,.095),stripe(curb-4.634,.043));
+       // Paint belongs to the tarmac: it wears in the wheel tracks, catches
+       // the sun and stays under the shadows, including through the junction.
+       if(crossing>4.7&&crossing<8.1&&curb<4.22&&p.y<64.&&p.y> -68.){
+         float crossbar=stripe(crossing-6.03,.76);
+         float zebra=stripe(mod(curb+.344,.688)-.344,.19)*crossbar*step(curb,3.72);
+         float stop=stripe(crossing-7.46,.128)*smoothstep(.15,.29,curb);
+         float strength=clamp(paint*(.89-.28*ruts)+.21*(salt-.5),.04,.94);
+         c=mix(c,vec3(.839,.805,.739)*(.84+.23*grit.r)+.026*gloss,strength*max(zebra,stop));
+       }
+       if(abs(p.x)<4. && p.y>49. && p.y<52.){
+         float wing=abs(curb-2.23);
+         float paintV=50.9-p.y;
+         float mark=stripe(paintV-sign(p.x)*(.5-.92*wing),.095);
+         mark*=step(wing,.87)*step(abs(paintV),.74)*(1.-smoothstep(.033,.084,pixel));
+         c=mix(c,vec3(1.,.746,.316)*(.82+.27*grit.r),mark*paint);
+       }
+       // Cast iron service covers, worn down on the raised ribs.
+       vec2 drain=vec2(curb-1.22,mod(road.y+4.6,22.)-11.);
+       float disk=length(drain),metal=1.-smoothstep(.34,.355+pixel,disk);
+       if(metal>.0){
+         vec2 knurl=drain*mat2(17.,-17.,17.,17.);
+         float peak=max(sin(knurl.x*3.14),sin(knurl.y*3.14));
+         float rib=step(.78,peak)*(1.-smoothstep(.013,.041,pixel));
+         float rim=stripe(disk-.281,.009)+stripe(disk-.338,.011);
+         c=mix(c,vec3(.127,.116,.111)+.083*grain+.103*rib-.087*rim+.009*gloss,metal)
+           +vec3(.113,.089,.06)*stripe(disk-.32,.006);
+       }
+     }else{
+       vec3 stone=mineral(concrete,p*.4);
+       float wear=texture2D(concreteR,p*.4).r-.78;
+       vec2 cell=p*vec2(.61,.708),id=floor(cell),q=fract(cell)-.5;
+       vec2 crease=abs(q)+.0025*(stone.gb-.5);
+       float joint=min(crease.x,crease.y);
+       float border=1.-smoothstep(.007,.038+pixel,joint);
+       float edge=1.-smoothstep(.0,.006+pixel,joint);
+       float stain=smoothstep(.35,.69,.63*aggregate+.22*salt+.23*stone.r);
+       c=vec3(.568,.521,.458)+.24*(stone.r-.5)+.069*hash(id)+.107*(stain-.5);
+       c*=1.-.28*edge-.12*border;
+       float bevel=(border-edge)*sign(crease.x<crease.y?q.x:q.y);
+       c+=.091*bevel*(.38+.62*light);
+       float kerb=curb-4.68+.028*(stone.r-.5);
+       if(p.x> -5.&&kerb<.24){
+         float paint=smoothstep(.235,.53,.43*stone.r+.27*salt+.31*aggregate);
+         c=mix(c,vec3(.69,.18,.108),stripe(kerb-.086,.093)*paint*.89);
+         c*=1.-.39*stripe(kerb-.191,.006);
+       }
+       c*=1.-.27*smoothstep(5.5,5.95,curb);
+       float sheen=highlight(v,(stone.gb-.5)*1.3,clamp(.64+wear,.55,.74));
+       c+=vec3(1.,.73,.48)*light*.026*sheen;
+     }
+     c*=mix(vec3(.487,.597,.739),vec3(1.218,1.084,.945),light);
+     c*=1.-.19*exp(-2.1*dot(visitor-p,visitor-p));
+   }else if(p.x>=71.){
+     c=mix(vec3(.262,.218,.175),vec3(.722,.568,.439),.3+.47*aggregate);
+   }else{
+     vec2 swell=vec2(n(p*vec2(2.,.45)+time*.32),n(p*vec2(7.,1.9)-time*.61))-.5;
+     vec3 refl=texture2D(reflections,clamp(uv+swell*vec2(.034,.147),vec2(.005),vec2(.995))).rgb;
+     c=mix(vec3(.128,.388,.476),vec3(.4,.748,.709),smoothstep(-21.,0.,edge))* (.94+.2*aggregate);
+     c=mix(c,pow(max(vec3(.0),refl),vec3(.465)),.16+.36*pow(1.-v.y,3.));
+     c+=vec3(.998,.773,.54)*smoothstep(.45,.506,swell.y+.07*aggregate)*.88;
+     float foam=smoothstep(-2.2,.0,edge+.51*sin(time*1.25+.34*p.y)+.35*aggregate);
+     c=mix(c,vec3(1.,.969,.834),foam*(.41+.42*salt)*smoothstep(.4,2.4,roll));
+   }
+   c=mix(c,vec3(.95,.718,.603),smoothstep(36.,220.,d)*.71);
+   gl_FragColor=vec4(pow(max(c+.007*(hash(gl_FragCoord.xy)-.5),vec3(0.)),vec3(2.2)),1.);
+   #include <colorspace_fragment>
+ }`;
+
+const facade=`
+ varying vec2 face; varying vec3 tint; varying vec3 pos; varying float west;
+ void main(){
+   vec3 base=pow(tint,vec3(.4545))*(1.75-west);
+   float distanceToLens=distance(pos,cameraPosition);
+   vec2 p=face*vec2(.69,.324);
+   float h=hash(floor(p)),row=hash(vec2(floor(p.y),9.));
+   vec2 f=fract(p);float aperture=step(.18,f.y)*step(f.y,.827)*step(.08,f.x)*step(f.x,.866)*step(west,1.42);
+   vec3 pane=mix(vec3(.162,.232,.285),vec3(.547,.633,.656),.55*h+.2*row+.12*west);
+   pane=mix(pane,vec3(1.,.628,.332),step(.791,h)*.65);
+   pane*=.66+.31*step(f.y,.76)+.06*step(.57,f.x);
+   base=mix(base,pane,aperture);
+   base*=.85+.134*step(f.y,.927)+.041*n(face*6.);
+   vec3 haze=mix(vec3(.982,.663,.476),vec3(.708,.643,.587),smoothstep(.0,48.,pos.y));
+   base=mix(base,haze,1.-exp(-.000079*distanceToLens*distanceToLens));
+   gl_FragColor=vec4(pow(max(base,vec3(.0)),vec3(2.2)),1.);
+   #include <colorspace_fragment>
+ }`;
+
+// The shadow map is baked once. A whole avenue of feathery palm crowns
+// costs four instanced draws and a single lookup on the pavement.
+export function coast(T,scene,cutaway){
+ const {PI}=Math;
+ let seed=4285;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=2048;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,2048,2048);
+ ctx.scale(2048/132,2048/156);ctx.translate(55,84);
+ ctx.fillStyle='#29ffff';ctx.strokeStyle='#141414';
+ for(const x of [5.48,35.48])for(const z of [-53.54,-13.54,26.46]){
+   ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+19.26,z);ctx.lineTo(x+23.8,z+15);
+   ctx.lineTo(x+23.8,z+40);ctx.lineTo(x+4.8,z+40);ctx.lineTo(x,z+27);ctx.fill()
+ }
+ // The long shadows fall towards the public lot in the evening.
+ for(const [x,z] of [[-29,45],[-30,-39]]){
+   ctx.fillRect(x-2,z-1.88,4.45,3.81);
+   ctx.beginPath();ctx.moveTo(x-2,z);ctx.lineTo(x+2,z);
+   ctx.lineTo(x+4.33,z+10);ctx.lineTo(x+.6,z+10);ctx.fill()
+ }
+ for(const [x,z] of [[-34,-44],[-24,-35],[-34,34],[-29,54]]){
+   for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(x+1.15+i*2.35,z+4.8+(i%2)*2.61,1.06,1.43,0,0,2*PI);ctx.fill()}
+ }
+ const trees=[];
+ for(const x of [-6.36,5.09,24.89,35.11,54.87,65.16]){
+   for(const z of [-69,-50,-39,-28,-11,1,12,29,40,51]){
+     if(x===5.09&&z>-12&&z<13||x===-6.36&&z===12)continue;
+     // Keep the trunk clear of Café Leo's fire stairs and canopy.
+     const at=x===5.09&&z===-50?-54.39:z;
+     const tree=[x,at+(rand()-.5)*1.3,10+rand()*6];
+     // Shop awnings fill the South Beach pavement.
+     if(x!==5.09||z<0)trees.push(tree)
+   }
+ }
+ for(const z of [-42,-33,34,43,51])trees.push([z<0?-14:-22.3,z,8+rand()*5]);
+ for(const side of [-1,1])for(const x of [7,12.5,18,23,36,43,49,54,66])trees.push([x,side*72.2,10+rand()*8]);
+ for(const x of [-38,-30,-23,-19,-14,-7,4,16,19,26,29,42,55,60,76])trees.push([x,-112-rand()*5,8+rand()*7]);
+ const motionTime={value:0};
+ avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime);
+ const shade=new T.CanvasTexture(canvas);shade.flipY=false;shade.anisotropy=4;
+ // Both the sea reflection and the main view share one shadow pass. The
+ // light follows the player in whole shadow texels to keep edges stable.
+ const sun=new T.Vector3(-.21,.205,-1).normalize(),size=1536;
+ const right=new T.Vector3(sun.z,0,-sun.x).normalize();
+ const up=new T.Vector3().crossVectors(sun,right),anchor=new T.Vector3();
+ let key;
+ function track(p){
+   if(!key)return;
+   const snap=(x,range)=>Math.round(x*size/range)*range/size;
+   anchor.set(p.x,0,p.z);
+   key.target.position.copy(anchor);
+   for(const [axis,width] of [[right,52],[up,32]]){
+     const u=axis.dot(anchor);
+     key.target.position.addScaledVector(axis,snap(u,width)-u)
+   }
+   key.position.copy(key.target.position).addScaledVector(sun,113);
+   key.shadow.needsUpdate=true
+ }
+ function setup(source,fill,ground){
+   key=source;key.castShadow=true;scene.add(key.target);
+   key.color.setHex(0xffcd92);key.intensity=6.25;
+   fill.color.setHex(0x82abf9);fill.position.set(31,34,18);fill.intensity=.48;
+   const skyLight=scene.children.find(o=>o.isHemisphereLight);
+   skyLight.color.setHex(0xb8cff5);skyLight.groundColor.setHex(0xb57759);skyLight.intensity=1.23;
+   scene.fog.color.setHex(0xb6a698);scene.fog.density=.0054;boulevard(T,scene,cutaway);
+   const shadow=key.shadow;shadow.autoUpdate=false;shadow.mapSize.set(size,size);
+   Object.assign(shadow.camera,{left:-26,right:26,top:16,bottom:-16,near:1,far:177});
+   shadow.camera.updateProjectionMatrix();shadow.bias=-.000134;shadow.normalBias=.022;
+   track({x:0,z:12});
+   ground.receiveShadow=true;const m=ground.material;m.lights=true;
+   const loader=new T.TextureLoader();
+   for(const [key,src] of Object.entries({pavement:asphaltMap,pavementR:asphaltFinish,concrete:concreteMap,concreteR:concreteFinish})){
+     const tex=loader.load(src);
+     tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
+     m.uniforms[key]={value:tex}
+   }
+   Object.assign(m.uniforms,T.UniformsUtils.clone(T.UniformsLib.lights));
+   m.vertexShader=`
+     #include <common>
+     #include <shadowmap_pars_vertex>
+     varying vec3 wp;varying vec4 clip;
+     void main(){
+       vec3 transformedNormal=normalMatrix*normal;
+       vec4 worldPosition=modelMatrix*vec4(position,1.);
+       #include <shadowmap_vertex>
+       wp=worldPosition.xyz;clip=projectionMatrix*viewMatrix*worldPosition;gl_Position=clip;
+     }`
+ }
+ const clouds=new T.TextureLoader().load(cloudPlate);
+ return {sky,clouds,motionTime,asphalt,facade,shade,setup,track,trees}
+}
+
+// Poles and sagging spans share one draw along all three avenues.
+function boulevard(T,scene,cutaway){
+ const pieces=[],o=new T.Object3D(),col=new T.Color();
+ const add=(x,y,z,w,h,d,c,az=0,roll=0)=>{
+   o.position.set(x,y,z);o.rotation.set(0,az,roll,'YXZ');o.scale.set(w,h,d);o.updateMatrix();
+   pieces.push([o.matrix.clone(),c])
+ };
+ headland(T,scene);
+ const steel=0x333335;
+ const cable=(ax,ay,az,bx,by,bz,sag,width)=>{
+   const n=11,dx=(bx-ax)/n,dz=(bz-az)/n;
+   let y=ay;
+   for(let j=0;j<n;j++){
+     const t=(j+1)/n,v=ay+t*(by-ay)-4*t*(1-t)*sag;
+     add(ax+dx*(j+.5),(y+v)*.5,az+dz*(j+.5),Math.hypot(dx,dz,v-y)+.007,width,width,steel,Math.atan2(-dz,dx),Math.atan2(v-y,Math.hypot(dx,dz)));
+     y=v
+   }
+ };
+ for(const x of [-5.31,24.83,54.66]){
+   for(let i=0;i<=6;i++){
+     const z=52-i*18;
+     add(x,4.16,z,.147,8.32,.147,0x3b2e27);
+     add(x,7.94,z,1.36,.11,.103,steel);
+     for(const s of [-1,1]){
+       const u=x+s*.52;
+       add(u,8.066,z,.11,.19,.113,steel);
+       if(i)cable(u,8.14,z,u,8.14,z+18,.33,.021)
+     }
+     if(i%2&&x<40)cable(x,7.57,z,x+14,7.19,z+6,.62,.032)
+   }
+ }
+ const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),pieces.length);
+ mesh.material.onBeforeCompile=cutaway;
+ pieces.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,col.set(c))});scene.add(mesh)
+}
+

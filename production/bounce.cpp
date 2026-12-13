@@ -1,0 +1,161 @@
+// Offline diffuse path tracing for Elsewhere. Bake the floor in texture space
+// and the remaining indirect light in a volume. No native code runs in-game.
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <thread>
+#include <vector>
+using namespace std;
+struct V {
+ float x,y,z;
+ V operator+(V b) const { return {x+b.x,y+b.y,z+b.z}; }
+ V operator-(V b) const { return {x-b.x,y-b.y,z-b.z}; }
+ V operator*(V b) const { return {x*b.x,y*b.y,z*b.z}; }
+ V operator*(float k) const { return {x*k,y*k,z*k}; }
+ float axis(int d) const {return d==0?x:d==1?y:z;}
+};
+float dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+V cross(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+V norm(V a){return a*(1.f/sqrtf(max(1.e-16f,dot(a,a))));}
+V low(V a,V b){return {min(a.x,b.x),min(a.y,b.y),min(a.z,b.z)};}
+V high(V a,V b){return {max(a.x,b.x),max(a.y,b.y),max(a.z,b.z)};}
+struct Face{V a,b,c,paint;};
+struct Triangle{V p,u,v,colour,normal,centre;};
+struct Node{
+ V lo{1e5f,1e5f,1e5f},hi{-1e5f,-1e5f,-1e5f};
+ int left=0,right=0,first=0,count=0;
+};
+vector<Triangle> mesh;
+vector<Node> tree;
+int split(int first,int end){
+ Node n;
+ for(int i=first;i<end;i++){
+   const auto &t=mesh[i];
+   for(V p:{t.p,t.p+t.u,t.p+t.v}){n.lo=low(n.lo,p);n.hi=high(n.hi,p);}
+ }
+ int at=tree.size();tree.emplace_back();
+ if(end-first<=6){n.first=first;n.count=end-first;}
+ else{
+   V size=n.hi-n.lo;
+   int axis=size.x>size.y?0:1;
+   if(size.z>size.axis(axis))axis=2;
+   int mid=(first+end)/2;
+   nth_element(mesh.begin()+first,mesh.begin()+mid,mesh.begin()+end,[=](const Triangle& a,const Triangle& b){return a.centre.axis(axis)<b.centre.axis(axis);});
+   n.left=split(first,mid);n.right=split(mid,end);
+ }
+ tree[at]=n;return at;
+}
+struct Ray{
+ V o,d,inv;
+ float span;
+ const Triangle* hit=nullptr;
+ Ray(V a,V b,float len=30):o(a),d(b),inv{1/(b.x+1e-16f),1/(b.y+1e-16f),1/(b.z+1e-16f)},span(len){}
+ void trace(int i=0,bool any=false){
+   const auto& node=tree[i];
+   V a=(node.lo-o)*inv,b=(node.hi-o)*inv,l=low(a,b),h=high(a,b);
+   if(max(max(l.x,l.y),max(l.z,0.f))>min(min(h.x,h.y),min(h.z,span)))return;
+   if(!node.count){trace(node.left,any);if(!any||!hit)trace(node.right,any);return;}
+   for(int j=node.first;j<node.first+node.count;j++){
+     const auto& tri=mesh[j];
+     V h=cross(d,tri.v),s=o-tri.p;
+     float det=dot(tri.u,h);
+     if(fabsf(det)<1e-9f)continue;
+     float u=dot(s,h)/det;
+     if(u<0||u>1)continue;
+     V q=cross(s,tri.u);float v=dot(d,q)/det;
+     if(v<0||v+u>1)continue;
+     float t=dot(tri.v,q)/det;
+     if(t>.0004f&&t<span){hit=&tri;span=t;if(any)return;}
+   }
+ }
+};
+struct Seeds{
+ uint32_t state;
+ float unit(){state^=state<<13;state^=state>>17;state^=state<<5;return (state>>8)*(1.f/16777216);}
+ V sphere(){
+   float y=2*unit()-1,r=sqrtf(max(0.f,1-y*y)),a=unit()*6.2831853f;
+   return {r*cosf(a),y,r*sinf(a)};
+ }
+};
+struct Lamp{V p,rgb;};
+vector<Lamp> lamps;
+bool home;
+// Next-event estimation after the first hit only. Direct light and specular
+// highlights stay live. The day map fades as the player collects the letter.
+V direct(V p,V n,Seeds& rng){
+ V sum{};
+ for(const auto& light:lamps){
+   V delta=light.p-p+rng.sphere()*.11f;
+   V d=norm(delta);
+   float nd=dot(n,d);
+   if(nd<=0)continue;
+   float d2=dot(delta,delta);
+   Ray shadow(p,d,sqrtf(d2)-.024f);shadow.trace(0,true);
+   if(!shadow.hit)sum=sum+light.rgb*(nd/(.16f+d2));
+ }
+ if(home){
+   V d=norm(V{-.429f,.268f,-.86f}+rng.sphere()*.014f);
+   if(dot(n,d)>0){
+     Ray shadow(p,d);shadow.trace(0,true);
+     if(!shadow.hit)sum=sum+V{1.72f,1.11f,.62f}*dot(n,d);
+   }
+ }
+ return sum;
+}
+V radiance(V source,bool floor,int samples,int id){
+ Seeds rng{0x13573219u+uint32_t(id)*0x9e3779b9u};
+ V total{};
+ for(int i=0;i<samples;i++){
+   V d=rng.sphere(),p=source,weight{1,1,1};
+   if(floor)d=norm(d+V{0,1,0});
+   for(int bounce=0;bounce<3;bounce++){
+     Ray path(p,d);path.trace();
+     if(!path.hit){
+       total=total+weight*(home?V{.23f,.21f,.195f}:V{.036f,.083f,.162f});
+       break;
+     }
+     const auto& hit=*path.hit;
+     V n=dot(hit.normal,d)<0?hit.normal:hit.normal*(-1);
+     p=p+d*path.span+n*.0025f;
+     weight=weight*hit.colour;
+     total=total+weight*direct(p,n,rng);
+     if(max(weight.x,max(weight.y,weight.z))<.014f)break;
+     d=norm(n+rng.sphere());
+   }
+ }
+ return total*(1.f/samples);
+}
+int main(int argc,char** argv){
+ if(argc!=3)return 1;
+ home=atoi(argv[1])!=0;int rays=atoi(argv[2]);if(rays<1)return 1;
+ V size,origin;int count;
+ if(!fread(&origin,sizeof(V),1,stdin)||!fread(&size,sizeof(V),1,stdin)||!fread(&count,sizeof(int),1,stdin)||count<0||count>64)return 2;
+ lamps.resize(count);
+ if(fread(lamps.data(),sizeof(Lamp),count,stdin)!=size_t(count))return 2;
+ Face f;
+ while(fread(&f,sizeof(f),1,stdin)){
+   V u=f.b-f.a,v=f.c-f.a;
+   mesh.push_back({f.a,u,v,f.paint,norm(cross(u,v)),(f.a+f.b+f.c)*(1.f/3)});
+ }
+ if(mesh.empty())return 3;
+ split(0,mesh.size());
+ constexpr int M=96,H=8,N=16,texels=M*M,total=texels+H*N*N;
+ vector<unsigned char> pixels(total*4);
+ atomic<int> task{0};vector<thread> workers;
+ for(int t=0;t<6;t++)workers.emplace_back([&]{
+   for(;;){
+     int i=task++;if(i>=total)break;
+     int j=i-texels;
+     bool floor=j<0;
+     V uv=floor?V{(i%M+.5f)/M,.012f/size.y,(i/M+.5f)/M}:V{(j%N+.5f)/N,(j/N%H+.5f)/H,(j/N/H+.5f)/N};
+     V c=radiance(origin+size*uv,floor,floor?rays:2*rays,i);
+     for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
+     pixels[i*4+3]=255;
+   }
+ });
+ for(auto& w:workers)w.join();
+ fprintf(stderr,"%zu triangles, %d floor texels, %d probes\n",mesh.size(),texels,total-texels);
+ return fwrite(pixels.data(),1,pixels.size(),stdout)==pixels.size()?0:4;
+}

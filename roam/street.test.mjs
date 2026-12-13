@@ -1,0 +1,163 @@
+// Run node --test street.test.mjs. No browser, beacon or user profile is involved.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {streetProps} from './streetProps.js';
+import {human,walkResidents} from './cityPeople.js';
+import {streetActions} from './streetActions.js';
+import {bay,garage} from './garage.js';
+import {lanes,overlap} from './lanes.js';
+import {motorPool} from './cars.js';
+import {driveView} from './driveView.js';
+
+const dt=1/60;
+const body={width:1.04,length:2.145};
+function withCanvas(make){
+ // Only the texture artwork requires a DOM.
+ global.document={createElement:()=>({getContext:()=>({fillRect(){},strokeRect(){},fillText(){},createRadialGradient:()=>({addColorStop(){}})})})};
+ try{return make(T,new T.Scene())}finally{delete global.document}
+}
+const cars=()=>withCanvas(motorPool);
+
+test('kerb props have different weights, settle and survive a return trip',()=>{
+ for(const [kind,speed,min,max] of [['cone',19,.9,1],['bin',19,.9,1],['post',3,0,0],['post',12,.45,.6],['pole',22,0,0]]){
+   const props=streetProps(T,new T.Scene());
+   const item=props.snapshot().find(p=>p.kind===kind);
+   const p={x:item.x,z:item.z+body.length+item.r-.04};
+   const impact=props.step(p,body,0,speed,dt);
+   assert.ok(impact.hit&&impact.velocity>=speed*min&&impact.velocity<=speed*max,kind);
+   for(let n=0;n<150;n++)props.step(p,null,0,0,dt);
+   const saved=props.snapshot();
+   const result=saved.find(p=>p.kind===kind);
+   assert.equal(result.fallen,max>0);
+   assert.equal(result.height,0);
+   if(max>0)assert.equal(result.tilt,Math.PI/2);
+   assert.deepEqual(streetProps(T,new T.Scene(),saved).snapshot(),saved)
+ }
+});
+
+test('the suspension carries driver weight, responds on the struck side and settles',()=>{
+ const car=cars().cars.at(-1),{chassis}=car;
+ car.door(-1,1);car.door(-1,0);
+ const update=()=>car.update(dt,0,0,0,true,false);
+ update();assert.ok(chassis.position.y<0&&chassis.rotation.z>0);
+ for(let i=0;i<80;i++)update();
+ car.impact(1,1,1);update();
+ assert.ok(chassis.rotation.x<0&&chassis.rotation.z<0&&chassis.position.y<-.016);
+ for(let n=0;n<60;n++)update();
+ assert.ok(Math.abs(chassis.position.y+.016)<.0003&&Math.abs(chassis.rotation.x)<.0003);
+ assert.ok(Math.abs(chassis.rotation.z-.005)<.0003)
+});
+
+test('a nudge moves a parked car under a metre, and a rear shunt clears',()=>{
+ const pool=cars(),p={x:-40,z:-40},road=lanes(()=>false,pool.cars,pool.traffic);
+ pool.start(road,p,null);
+ const car=pool.cars[0],oldZ=car.root.position.z;
+ pool.shunt(car,0,1,2.1,road,null);
+ for(let n=0;n<85;n++)pool.update(dt,road,p,null);
+ assert.ok(oldZ>car.root.position.z&&oldZ-car.root.position.z<1);
+ const b=pool.traffic[1],start=b.travel;
+ pool.shunt(b,Math.sin(b.yaw),Math.cos(b.yaw),10,road,null);
+ pool.update(dt,road,p,null);assert.ok((b.travel-start)*b.direction>0&&b.pace===0);
+ for(let n=0;n<100;n++)pool.update(dt,road,p,null);
+ assert.ok(b.pace>0&&b.pause===0)
+});
+
+test('pedestrians step clear or a trapped pedestrian brings the car to rest',()=>{
+ const pier={collision:()=>false,deck:()=>false};
+ for(const trapped of [false,true])for(let i=0;i<20;i++){
+   const yaw=i*.314,car={...body,root:new T.Object3D()},r=car.root.position;
+   car.root.rotation.y=yaw;
+   const person={x:0,z:-30,root:new T.Object3D(),pause:0,clock:0,attention:0,wave:0,update(){}};
+   const props=streetProps(T,new T.Scene());
+   person.root.position.z=person.z;const v=5+i*1.31;
+   r.set(Math.sin(yaw)*20,0,Math.cos(yaw)*20+person.z);
+   const road=lanes(()=>false,[car]);
+   let moving=v;
+   for(let n=0;n<26/(v*dt)&&moving;n++){
+     r.x-=Math.sin(yaw)*moving*dt;r.z-=Math.cos(yaw)*moving*dt;
+     moving=props.step(r,car,yaw,moving,dt,[person]).velocity;
+     walkResidents([person],dt,0,r,car,moving,false,pier,trapped?()=>false:road.clear);
+     const q=person.root.position;
+     assert.ok(!overlap(q.x,q.z,0,.3,0,car))
+   }
+   if(trapped)assert.equal(moving,0);
+   else assert.ok(moving>0,'pedestrian made way '+i)
+ }
+});
+
+test('clear the garage on its natural heading, without bumping any props',()=>{
+ const props=streetProps(T,new T.Scene()),p={x:bay.x,z:bay.z};
+ for(let n=0;n<110;n++){
+   p.x-=Math.sin(bay.yaw)*22*dt;p.z-=Math.cos(bay.yaw)*22*dt;
+   assert.equal(props.step(p,body,bay.yaw,22,dt).hit,null)
+ }
+});
+
+test('the door-side spring compresses as Keith sits, then unloads before he shuts the door',()=>{
+ for(const side of [-1,1]){
+   const car=cars().cars.at(-1);
+   car.door(side,1,.78);car.update(dt,0,0,0,false,false);
+   assert.ok(car.chassis.rotation.z*side<0&&car.chassis.position.y<0);
+   car.door(side,0);
+   for(let i=0;i<90;i++)car.update(dt,0,0,0,true,false);
+   const before=car.chassis.position.y,tilt=car.chassis.rotation.z;
+   car.door(side,1,.26);car.update(dt,0,0,0,true,false);
+   assert.ok((car.chassis.rotation.z-tilt)*side>0&&car.chassis.position.y>before)
+ }
+});
+
+test('garage shutter clearance is independent of camera preferences',()=>{
+ const doors=[withCanvas(garage),withCanvas(garage)];
+ const x=bay.x-3.47*Math.sin(bay.yaw),z=bay.z-3.47*Math.cos(bay.yaw);
+ for(let i=0;i<30;i++){
+   for(const [idx,door] of doors.entries()){
+     door.update(dt,bay,idx===1,false);
+     assert.equal(door.blocked(x,z),(i+1)*dt*2.27<.72)
+   }
+ }
+});
+
+test('the chase view compresses towards contact and settles within 400 ms',()=>{
+ const camera=new T.PerspectiveCamera(),motion={amount:0,impacts:1};
+ const view=driveView(camera,motion);
+ function frame(clearance=5){
+   camera.position.set(0,0,0);camera.rotation.set(0,0,0);
+   view.update(dt,0,0);view.apply(0,clearance)
+ }
+ view.kick(1,1,1);frame();
+ assert.ok(camera.position.z<0&&camera.position.y<0&&camera.rotation.z<0);
+ for(let i=1;i<24;i++)frame();
+ assert.ok(camera.position.length()<.01&&Math.abs(camera.rotation.z)<.001);
+ view.reset();view.kick(1,0,-1);frame(0);
+ assert.equal(camera.position.z,0,'reverse kick respects wall clearance');
+ motion.impacts=0;view.kick(1,1,1);frame();
+ assert.equal(camera.position.length(),0);assert.equal(camera.quaternion.angleTo(new T.Quaternion()),0);
+ motion.impacts=1;frame();
+ assert.equal(camera.position.length(),0,'no delayed kick on re-enable')
+});
+
+test('arcade actions move street props, respect walls and clear on a seat change',()=>{
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(),hero=human(T,0,false);
+ const props=streetProps(T,scene),bin=props.snapshot().find(q=>q.kind==='bin');
+ const p=new T.Vector3(bin.x,0,bin.z+1.3);
+ camera.position.set(p.x,1.38,p.z+3);camera.lookAt(bin.x,.68,bin.z);
+ hero.root.position.copy(p);scene.add(hero.root);
+ const sounds=[],api={foley:kind=>sounds.push(kind)},road=lanes(()=>true);
+ const kit=streetActions(T,scene,camera,api,hero,p,road,props,[],{putAway(){}});
+ function frames(n){
+   for(let i=0;i<n;i++){
+     hero.update(dt,i*dt);kit.update(dt,false);props.step(p,null,0,0,dt)
+   }
+ }
+ kit.pick('glock');kit.trigger();frames(20);
+ assert.ok(!props.snapshot().some(q=>q.fallen),'blocked by scenery');
+ road.blocked=()=>false;
+ kit.pick('bat');kit.trigger();frames(4);
+ assert.ok(!props.snapshot().some(q=>q.fallen),'waits for the swing');
+ frames(12);
+ assert.ok(props.snapshot().some(q=>q.kind==='bin'&&q.fallen&&q.spin>0));
+ assert.ok(sounds.includes('plastic'));
+ kit.pick('shotgun');kit.trigger();kit.suspend();frames(2);
+ assert.equal(kit.uses,2,'no queued action after changing context')
+});

@@ -1,0 +1,45 @@
+import {height as dune} from '../src/sand.js';
+const {abs,sin,cos,max,min,sqrt}=Math;
+export const rim=330;
+export const border={
+  city:{x:76,z:-270,y:0,heading:0,depth:62.48,halfWidth:63},
+  valley:{x:-267,z:-18,y:-6,heading:Math.PI/2,depth:31,halfWidth:40},
+  circuit:{x:270,z:0,y:-.32,heading:-Math.PI/2,depth:30,halfWidth:85}
+};
+export function coords(key,x,z){
+  const g=border[key],u=x-g.x,v=z-g.z;
+  return {x:u*cos(g.heading)-v*sin(g.heading),z:g.depth+u*sin(g.heading)+v*cos(g.heading)}
+}
+export function crest(z){
+  const v=z-133;
+  return .43*v+9*sin(v*.042)+.65*sin(v*.15)
+}
+export function height(x,z){
+  // The three roads meet the neighbouring terrain at grade.
+  let y=dune(x,z);
+  const far=min(1,max(0,(sqrt(x*x+z*z)-48)/80));
+  y+=far*(4.8*sin(.042*x+.025*z)+2.7*cos(.032*z-.054*x));
+  // A field of transverse dunes. The lee side falls at a much sharper angle
+  // than the windward slope. The crest is continuous all the way to the ridge.
+  if(z>39){
+    const f=min(1,(z-39)/64),mix=f*f*(3-2*f),v=z-133;
+    const line=x+crest(z);
+    const u=(line+1500)%125;
+    const ridge=max(-27,-min(u*.65,(125-u)*.31));
+    const roll=3.9*cos(.039*z+.016*x)+2.4*sin(.071*x-.044*z);
+    const bed=26+ridge+roll+2.2*sin(z*.075+x*.016)+.069*v;
+    y+=(bed+.085*y-y)*mix
+  }
+  function blend(offset,elevation,width){
+    const t=max(0,min(1,(width-offset)/(width*.62)));
+    y+=(elevation-y)*t*t*(3-2*t)
+  }
+  // Keep the actual landing strips level, with undisturbed dunes between them.
+  const c=border.city,v=border.valley,r=border.circuit;
+  blend(max(abs(x-c.x)-18,z-c.z-27),-.13,25);
+  blend(max(abs(z-v.z)-11,x-v.x-22),.02,23);
+  blend(max(abs(z-r.z)-12,r.x-x-29),.04,23);
+  blend(max(abs(x)-26,abs(z+129)-23),0,18);
+  blend(max(abs(x+146)-8,abs(z-118)-8),13,15);
+  return y
+}

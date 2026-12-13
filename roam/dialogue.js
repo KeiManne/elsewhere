@@ -1,0 +1,126 @@
+import {recall} from './encounters.js';
+
+// Only the current actor has the floor. The web build fetches one short line
+// at a time. The standalone file carries those same MP3s in its voice bank.
+export function dialogue($,sound,storage,position,focus,found){
+ const bank=JSON.parse($('#voice-bank').textContent);
+ $('#voice-bank').remove();
+ const panel=$('#conversation'),caption=$('#subtitles'),answer=$('#reply');
+ let active=null,check=0;
+ const cc=()=>storage.getItem('km.captions')==='on';
+ const enabled=()=>$('#sound').getAttribute('aria-pressed')==='true';
+ const clean=text=>text.replace(/^[“"]|[”"]$/g,'');
+ function stop(){
+   if(!active)return;
+   const old=active;active=null;
+   old.request.abort();clearTimeout(old.timer);
+   if(old.source){old.source.onended=null;old.source.stop();old.source.disconnect()}
+   old.gain?.disconnect()
+   sound.duck(false);panel.hidden=true;answer.hidden=true;caption.hidden=true;
+   $('#playing').classList.remove('choosing')
+ }
+ function show(){
+   if(!active)return;
+   caption.hidden=!active.forced&&!cc()&&enabled();
+   if(!caption.hidden){
+     caption.querySelector('b').textContent=active.name;
+     caption.querySelector('span').textContent=active.line
+   }
+ }
+ function finish(){
+   if(!active)return;
+   active.gain?.disconnect();active.heard?.();active.source=null;sound.duck(false);
+   if((active.name==='Pip'||active.name==='Oren')&&!active.run){active.timer=setTimeout(stop,1300);return}
+   if(!active.run)return stop();
+   active.timer=setTimeout(stop,12000)
+ }
+ function fallback(turn){
+   if(active!==turn)return;
+   clearTimeout(turn.timer);turn.forced=true;show();
+   turn.timer=setTimeout(finish,Math.max(2900,turn.line.length*61))
+ }
+ function mute(){
+   if(!active)return;
+   active.request.abort();
+   if(active.source){
+     active.source.onended=null;active.source.stop();active.source.disconnect();active.gain.disconnect();active.source=null
+   }
+   sound.duck(false);clearTimeout(active.timer);fallback(active)
+ }
+ async function play(turn){
+   const dest=sound.output,ref=bank[turn.line];
+   if(!dest||!enabled()||!ref)return fallback(turn);
+   const {context}=dest;
+   try{
+     if(context.state!=='running')await context.resume();
+     const response=await fetch(ref,{signal:turn.request.signal});
+     if(!response.ok)throw Error('Missing voice');
+     const buffer=await context.decodeAudioData(await response.arrayBuffer());
+     if(active!==turn||turn.request.signal.aborted)return;
+     clearTimeout(turn.timer);
+     sound.duck(true);
+     const source=turn.source=context.createBufferSource();
+     source.buffer=buffer;
+     const gain=turn.gain=context.createGain();source.connect(gain);gain.connect(dest);
+     source.onended=()=>{if(active===turn)finish()};turn.start=context.currentTime;source.start()
+   }catch{
+     if(!turn.request.signal.aborted){clearTimeout(turn.timer);fallback(turn)}
+   }
+ }
+ function speak(name,text,button,run,radio=false){
+   stop();
+   if(!text||document.hidden)return;
+   const turn=active={name,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(),request:new AbortController()};
+   panel.hidden=false;
+   answer.hidden=!turn.run;
+   if(turn.run){
+     $('#playing').classList.add('choosing');
+     answer.querySelector('kbd').textContent=$('#interact kbd').textContent;
+     answer.querySelector('span').textContent=button
+   }
+   show();check=0;
+   turn.timer=setTimeout(()=>{if(active===turn){turn.request.abort();fallback(turn)}},2700);
+   play(turn)
+ }
+ function accept(){
+   if(!active?.run)return false;
+   const run=active.run;active.heard?.();stop();focus();run();return true
+ }
+ function control(cmd){
+   if(!active)return false;
+   if(cmd==='escape'){stop();return true}
+   return cmd==='use'&&accept()
+ }
+ function tick(dt){
+   if(!active?.origin||(check-=dt)>0)return;
+   check=.14;
+   const p=position(),q=active.origin;
+   if(!p||p.deck!==q.deck)return stop();
+   const d=Math.hypot(p.x-q.x,p.z-q.z);
+   if(d>4.7)return stop();
+   if(active.source){
+     const gain=active.gain;
+     gain.gain.setTargetAtTime(1/(1+.27*Math.max(0,d-1)**2),gain.context.currentTime,.061)
+   }
+ }
+ // Read a short window from the line already playing. This keeps a pause
+ // in the speech silent on the character's face, even at a low frame rate.
+ function mouth(name){
+   if(!active?.source||name!==active.name)return 0;
+   const {source,start}=active,buf=source.buffer;
+   const offset=Math.max(0,Math.floor((source.context.currentTime-start)*buf.sampleRate));
+   const pcm=buf.getChannelData(0),end=Math.min(offset+900,pcm.length);
+   let sum=0;
+   for(let i=offset;i<end;i+=16)sum+=Math.abs(pcm[i]);
+   return Math.min(1,sum*.178)
+ }
+ function settings(){
+   const button=$('#cc');
+   function label(){button.setAttribute('aria-pressed',String(cc()));button.textContent=cc()?'Subtitles on':'Subtitles off'}
+   button.onclick=()=>{storage.setItem('km.captions',cc()?'off':'on');label()};label()
+ }
+ answer.onclick=accept;
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+ window.addEventListener('pagehide',stop);
+ return {speak,mouth,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get speaker(){return active?.source?active.name:null}}
+}

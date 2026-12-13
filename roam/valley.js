@@ -1,0 +1,658 @@
+import {decal} from './placements.js';
+import {workshop} from './valleyPack.js';
+import {quarry} from './valleyDig.js';
+import {creatures} from './grove.js';
+import {garden} from './valleyGarden.js';
+import {stream} from './valleyStream.js';
+// A small editable alpine garden. The same cell array drives meshing, picking and collision.
+export function valley(T,scene,camera,api){
+ const {abs,min,max,sin,cos,PI,sqrt,floor,hypot,exp}=Math;
+ const clamp=(x,a,b)=>max(a,min(x,b));
+ let seed=4462;
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ const names=['Meadow','Cedar planks','Limestone','Vermilion','Cherry blossom','Glowing amber','Jade','Slate','Snow','Earth','Cedar log','Sandstone','Brass pick'];
+ const colours=[0x000000,0x83ab45,0xb67946,0xeac187,0xbd3824,0xfb93a6,0xffdf69,0x377f62,0x51546c,0xfff1dc,0x805234,0x77422f,0xb68c62,0x739842,0xde6246,0x4ecfa6];
+ const palette=colours.map(hex=>new T.Color(hex));
+ const atlas=document.createElement('canvas');atlas.width=256;atlas.height=16;
+ const ctx=atlas.getContext('2d');
+ for(let n=0;n<colours.length;n++){
+   const paint=(x,y,w,h,k=1,u=n)=>{
+     ctx.fillStyle=palette[u].clone().multiplyScalar(k).getStyle();
+     ctx.fillRect(n*16+x,y,w,h)
+   };
+   paint(0,0,16,16);
+   for(let j=0;j<58;j++){
+     const x=floor(rand()*15),y=floor(rand()*15);
+     const shift=n===2||n===3||n===8||n===12;
+     paint(x,y,min(16-x,shift?2+floor(rand()*5):1+floor(rand()*2)),n===11?min(16-y,6):1+floor(rand()*2),.69+rand()*.66)
+   }
+   if(n===2||n===4||n===8)for(let j=0;j<4;j++){
+     paint(0,j*4,16,1,.61);paint((j%2)*8+3,j*4,1,4,.66)
+   }
+   if(n===13){
+     for(let j=0;j<16;j++)paint(j,3+floor(rand()*3),1,13,.85+rand()*.4,10)
+   }
+   if(n===5)for(let j=0;j<6;j++)paint(floor(rand()*14),floor(rand()*14),2,2,.93,9);
+   if(n===6){
+     for(const u of [0,14]){paint(u,0,2,16,.7,11);paint(0,u,16,2,.7,11)}
+     paint(7,1,1,14,.8,2);paint(1,7,14,1,.8,2)
+   }
+   if(n===15){
+     paint(1,1,14,14,.72,8);paint(2,2,12,12,1,15);
+     for(let j=0;j<2;j++)for(let i=0;i<5;i++){
+        paint(3+i,7-i+j*4,2,2,1.2,9);paint(11-i,7-i+j*4,2,2,1.2,9)
+     }
+   }
+   if(n===14){
+     paint(3,5,10,7,1,9);
+     for(let i=0;i<5;i++){paint(3+i,5+i,1,1,.45,4);paint(12-i,5+i,1,1,.45,4)}
+   }
+ }
+ // Sparse flecks, veins and joints break up the repeated tiles without
+ // advancing the terrain's generator (old save coordinates must still match).
+ function texel(tile,x,y,w,h,c){
+   ctx.fillStyle=c;ctx.fillRect(tile*16+x,y,w,h)
+ }
+ for(let n=0;n<7;n++){
+   const x=(5*n+3)%13,y=(n*n+2*n)%14;
+   texel(1,x,y,2,1,'#75943d');texel(1,x+1,y+1,1,1,'#c4d977');
+   texel(5,x,y,2,1,'#d86f88');texel(5,x+1,y+1,2,1,'#ffe0d4');
+   texel(11,x,y,1,min(16-y,4),'#4b2922');
+   texel(12,x,y,3,1,n%2?'#a07956':'#ce9d67');
+   texel(7,x,y,2,1,'#266347');texel(7,x+1,y+1,2,1,'#4d9a62')
+ }
+ for(let n=0;n<4;n++){
+   for(const b of [2,4,8])texel(b,0,n*4+1,16,1,'#fff9a929');
+   texel(6,1+8*(n%2),1+floor(n/2)*8,5,5,'#ffed9a');
+   texel(6,2+8*(n%2),2+floor(n/2)*8,3,3,'#fffdd6')
+ }
+ const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;
+ map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapLinearFilter;
+ const surface=new T.MeshLambertMaterial({map,vertexColors:true,toneMapped:false});
+ // The lanterns light the timber around them, including when moved or crafted.
+ surface.onBeforeCompile=s=>{
+   s.vertexShader='attribute float amber; varying float vAmber;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vAmber=amber;`);
+   s.fragmentShader='varying float vAmber;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     float tile=floor(vMapUv.x*16.);
+     if(tile==6.)outgoingLight+=diffuseColor.rgb*vec3(2.25,1.36,.57);
+     else outgoingLight+=vAmber*(diffuseColor.rgb+.035)*vec3(1.2,.52,.12);
+     if(tile==5.)outgoingLight+=diffuseColor.rgb*vec3(.20,.13,.09);
+     #include <opaque_fragment>`)
+ };
+ const R=40,W=2*R,H=44,A=W*W,waterLevel=5.74,blocks=new Uint8Array(A*H);
+ const inside=(x,y,z)=>x>=-R&&x<R&&z>=-R&&z<R&&y>=0&&y<H;
+ const at=(x,y,z)=>x+R+(z+R)*W+y*A;
+ const get=(x,y,z)=>inside(x,y,z)?blocks[at(x,y,z)]:0;
+ function set(x,y,z,b){if(inside(x,y,z))blocks[at(x,y,z)]=b}
+ function fill(x,y,z,w,h,d,b){
+   for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)for(let k=z;k<z+d;k++)set(i,j,k,b)
+ }
+ const river=x=>5.5+2.1*sin(.194*x)+1.12*sin(.34*x);
+ for(let z=-R;z<R;z++)for(let x=-R;x<R;x++){
+   const edge=max(abs(x),abs(z));
+   const bank=abs(z-river(x)),flood=clamp((bank-2.6)*.42,0,1);
+   const distance=hypot(x,z*.74),rise=clamp((distance-10)/15,0,1)*clamp((abs(x)-2)/5+max(0,-z-17)*.23,0,1);
+   const rim=clamp((edge-25)/15,0,1);
+   const hills=(3.6+1.4*sin(x*.27+cos(z*.24))+1.7*sin(z*.34-x*.14))*rise;
+   const cliffs=rim**1.48*(13+5*sin(x*.34+z*.27)+3*sin(x*.73-z*.36)+4*cos(z*.24+x*.18))+.24*rand();
+   const edgeHeight=floor(4+flood*(2+hills+cliffs));
+   const falloff=z>20?clamp((abs(x)-10)*.09,0,1)*clamp((40-z)*.11,0,1):1;
+   const high=z>20?6+floor((edgeHeight-6)*falloff):edgeHeight;
+   for(let y=0;y<high;y++){
+     let b=y<high-3?8:10;
+     if(y===high-1)b=high>17+rand()*2?9:high>13?12:bank<5.1?3:abs(x)<1.7&&z<24&&z>-17?12:1;
+     else if(y>12)b=12;
+     set(x,y,z,b)
+   }
+ }
+ function height(x,z){let y=H;while(y>0&&!get(x,y-1,z))y--;return y}
+ // Vary the silhouette as well as the blossom colours.
+ function tree(x,z,pink){
+   const y=height(x,z),t=4+floor(rand()*3);
+   if(y<6||y>15||get(x,y-1,z)!==1)return;
+   fill(x,y,z,1,t,1,11);
+   if(pink){
+     for(const [dx,dy,dz] of [[-2,-1,0],[2,0,1],[0,0,-2],[0,1,0]]){
+       set(x+Math.sign(dx),y+t+dy-2,z+Math.sign(dz),11);
+       for(let i=-2;i<=2;i++)for(let k=-2;k<=2;k++)for(let j=-1;j<=1;j++){
+         const a=x+dx+i,b=y+t+dy+j,c=z+dz+k;
+         if(i*i+k*k+3*j*j<4.5+rand()*3&&!get(a,b,c))set(a,b,c,5)
+       }
+     }
+   }else{
+     for(let j=1;j<=t+1;j++){
+       const r=j>t-1?0:j===t-1||j===t-3?1:2;
+       for(let i=-r;i<=r;i++)for(let k=-r;k<=r;k++){
+         if(abs(i)+abs(k)<=r+rand()*1.6)set(x+i,y+1+j,z+k,j>t&&y>12?9:7)
+       }
+     }
+   }
+ }
+ for(let i=0;i<175;i++){
+   const x=floor(rand()*65)-32,z=floor(rand()*65)-32;
+   if(abs(x)<11&&z>-22||abs(x)<5||abs(x+19)<5||abs(z-river(x))<5)continue;
+   tree(x,z,rand()<.15)
+ }
+ for(const [x,z] of [[-7,12],[6,15],[9,-6],[-10,-4],[-7,-14],[6,-17],[-8,22]])tree(x,z,true);
+ function bridge(x,z,len){
+   const from=z-len;
+   for(let k=from;k<=z+len;k++){
+     fill(x-2,5,k,5,1,1,2);
+     for(const side of [-2,2]){
+       const pier=(k-from)%len===0;
+       set(x+side,6,k,4);
+       if(pier){
+         fill(x+side,2,k,1,6,1,11);set(x+side,8,k,6);set(x+side,9,k,8)
+       }
+     }
+   }
+ }
+ bridge(0,5,5);bridge(-19,6,7);
+ // A wind gate frames the letterbox at the far end of the path.
+ for(const side of [-3,3]){
+   fill(side,5,-6,1,9,1,4);fill(side,6,-6,1,2,1,8);
+   set(side,10,-5,6);
+ }
+ fill(-4,11,-6,9,1,1,4);fill(0,12,-6,1,1,1,11);
+ fill(-5,13,-6,11,1,1,4);fill(-5,14,-6,11,1,1,8);
+ for(const side of [-6,6]){set(side,14,-6,4);set(side,15,-6,8)}
+ fill(-1,5,-13,3,1,3,8);set(0,6,-12,11);set(0,7,-12,14);
+ for(const side of [-2,2]){set(side,6,-13,8);set(side,7,-13,6)}
+ // Low banks at the path edge keep the first few steps out of the water.
+ for(let x=-2;x<=2;x++)for(let z=11;z<=15;z++)if(!get(x,5,z))set(x,5,z,3);
+ // The path starts at the desert crossing. Leave room to pass the loose
+ // sandstone on either side, with a solid paving stone under the drop.
+ fill(3,5,12,1,1,1,2);
+ fill(-1,5,24,3,1,16,12);
+ fill(-1,5,15,3,1,1,3);
+ // Two cherry trees meet over the postbox. Keep the view through the
+ // gate clear and leave the seeded forest untouched for returning players.
+ for(const s of [-1,1]){
+   fill(s*3,6,-14,1,5,1,11);
+   set(s*2,10,-14,11);set(s,11,-14,11);
+   fill(s*2-2,11,-15,5,2,3,5);
+   fill(s*2-1,12,-16,3,1,5,5);
+   fill(s*3-1,10,-13,3,1,1,5)
+ }
+ // A cedar tea house cut into the eastern bank.
+ for(let x=9;x<=21;x++)for(let z=-17;z<=-6;z++){
+   fill(x,1,z,1,5,1,3);fill(x,6,z,1,25,1,0);
+   if(x>=10&&x<=20&&z>=-16&&z<=-7)set(x,5,z,2)
+ }
+ for(let x=9;x<=21;x++)for(let z=-17;z<=-6;z++){
+   const edge=min(x-9,21-x,z+17,-6-z);
+   set(x,11+min(edge,3),z,8);
+   if(!edge)set(x,10,z,4);
+   if(edge===1&&((x===10||x===20)&&(z===-16||z===-7)))fill(x,6,z,1,6,1,11)
+ }
+ for(const x of [11,15,19]){set(x,9,-6,6);set(x,6,-15,6)}
+ fill(13,6,-13,5,1,2,2);set(15,7,-12,6);
+ // A spur at the letter leads to Yui's shortcut. The springboard on the
+ // jade tile clears the red sill, then the open skylight drops into the room.
+ fill(2,5,-11,7,1,2,3);
+ fill(6,5,-12,3,1,4,2);
+ set(7,5,-10,7);
+ fill(9,11,-11,3,3,2,0);
+ for(const z of [-12,-9])set(9,11,z,6);
+ // Two open-front cedar cottages flank the path back to the desert. Build
+ // before applying saved edits, so a player can still take them apart.
+ for(const sign of [-1,1]){
+   const cx=sign*12,cz=sign>0?24:26;
+   for(let i=-4;i<=4;i++)for(let k=-4;k<=4;k++){
+     const x=cx+i,z=cz+k,r=max(abs(i),abs(k));
+     // Clear the seeded canopy before laying the roof and the sleeping mat.
+     fill(x,6,z,1,11,1,0);
+     if(r<=3){
+       set(x,5,z,2);
+       if(r===3){
+         const post=abs(i)===3&&abs(k)===3;
+         if(post)fill(x,6,z,1,4,1,11);
+         else if(i!==-sign*3||abs(k)>1){
+           set(x,6,z,2);
+           if(abs(k)===3&&abs(i)===2||i===sign*3)fill(x,7,z,1,2,1,3);
+           set(x,9,z,4)
+         }
+       }
+     }
+     set(x,10+min(2,4-r),z,8)
+   }
+   for(const end of [-1,1])set(cx-sign*3,8,cz+end*2,6);
+   fill(cx+sign,6,cz-2,1,1,4,2);set(cx+sign,7,cz,6);
+   fill(cx-1,6,cz+2,3,1,1,4);set(cx+sign,6,cz+2,9);
+   for(let x=2;x<9;x++)set(x*sign,5,cz,12)
+ }
+ // Only columns connected to the original stream can flood. A cut through
+ // the bank fills nearby channels. Rebuilding a dam drains the dry side.
+ const sources=[],flooded=new Uint8Array(A);
+ for(let z=-R;z<R;z++)for(let x=-R;x<R;x++){
+   if(!get(x,5,z)&&abs(z-river(x))<3)sources.push([x,z])
+ }
+ const liquid=(x,z)=>x>=-R&&x<R&&z>=-R&&z<R&&!!flooded[floor(x)+R+(floor(z)+R)*W];
+ const key='km.valley.v1';
+ const edits=new Map();
+ try{
+   for(const [idx,val] of JSON.parse(api.storage.getItem(key)||'[]')){
+     if(Number.isInteger(idx)&&idx>=A&&idx<blocks.length&&Number.isInteger(val)&&val>=0&&(val<=12||val===15)&&blocks[idx]!==14){
+       blocks[idx]=val;edits.set(idx,val)
+     }
+   }
+ }catch{}
+ // An older save may already have dug through the path here.
+ if(!edits.has(at(0,5,15))&&!edits.has(at(0,6,15)))set(0,6,15,12);
+
+ const plaque=decal(T,scene,'gate',4.9,.89,.5,11.5,-4.985);
+ function beam(){
+   if(!plaque)return;
+   plaque.visible=true;
+   for(let x=-2;x<=2;x++)if(get(x,11,-6)!==4)plaque.visible=false
+ }
+ beam();
+ const glow=new Float32Array(blocks.length);
+ function lanterns(){
+   glow.fill(0);
+   for(let n=blocks.indexOf(6);n>=0;n=blocks.indexOf(6,n+1)){
+     const x=n%W-R,z=floor(n/W)%W-R,y=floor(n/A);
+     for(let i=-3;i<=4;i++)for(let j=-3;j<=4;j++)for(let k=-3;k<=4;k++){
+       if(!inside(x+i,y+j,z+k))continue;
+       const d=(i-.5)**2+(j-.5)**2+(k-.5)**2;
+       if(d<16)glow[at(x+i,y+j,z+k)]+=(1-d/16)**2/(1+d*.55)
+     }
+   }
+ }
+ lanterns();
+ const chunks=new Map();
+ // For each face, orient the two in-plane axes and bake a little contact shade at each corner.
+ const faces=[
+   [1,0,0,0,0,-1,0,1,0,.82],[-1,0,0,0,0,1,0,1,0,.98],
+   [0,0,1,1,0,0,0,1,0,1.02],[0,0,-1,-1,0,0,0,1,0,.93],
+   [0,1,0,1,0,0,0,0,-1,1],[0,-1,0,1,0,0,0,0,1,.62]
+ ];
+ const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+ function chunk(cx,cz){
+   const id=cx+':'+cz,coords=[],uv=[],col=[],amber=[],indices=[];
+   for(let z=cz;z<cz+16;z++)for(let x=cx;x<cx+16;x++)for(let y=0;y<H;y++){
+     const b=get(x,y,z);if(!b)continue;
+     for(const [i,j,k,u,v,w,q,r,s,shading] of faces){
+       const xx=x+i,yy=y+j,zz=z+k;
+       if(get(xx,yy,zz)||yy<0)continue;
+       const slot=b===1?(j===0?13:j<0?10:1):b;
+       const index=coords.length/3;
+       const hue=((x*139+z*61+y*19)&31)/31-.5;
+       const flip=hue>0&&[1,5,7,9,10,11,12,13].includes(slot);
+       for(const [du,dv] of corners){
+         const a=u*du,d=v*du,c=w*du,e=q*dv,f=r*dv,g=s*dv;
+         const X=x+.5+.5*(i+a+e),Y=y+.5+.5*(j+d+f),Z=z+.5+.5*(k+c+g);
+         coords.push(X,Y,Z);
+         amber.push(inside(X,Y,Z)?glow[at(X,Y,Z)]:0);
+         uv.push((slot+.5+(flip?-.451:.451)*du)/16,.5+.451*dv);
+         const ao=!!get(xx+a,yy+d,zz+c)+!!get(xx+e,yy+f,zz+g)+!!get(xx+a+e,yy+d+f,zz+c+g);
+         const sh=b===6?1:shading*(1-.17*ao)*(1+hue*(b===5||b===7?.36:.13));
+         col.push(sh,sh*(b===5?1+hue*.46:1),sh*(b===5?1+hue*.28:1))
+       }
+       indices.push(index,index+1,index+2,index,index+2,index+3)
+     }
+   }
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   geo.setAttribute('amber',new T.Float32BufferAttribute(amber,1));
+   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(indices);geo.computeVertexNormals();
+   let m=chunks.get(id);
+   if(m){m.geometry.dispose();m.geometry=geo}
+   else{m=new T.Mesh(geo,surface);m.castShadow=m.receiveShadow=true;chunks.set(id,m);scene.add(m)}
+ }
+ for(let z=-R;z<R;z+=16)for(let x=-R;x<R;x+=16)chunk(x,z);
+ function edit(x,y,z,v){
+   const lamp=v===6||get(x,y,z)===6;
+   set(x,y,z,v);revision++;if(y===11&&z===-6)beam();if(y===5)brook.flood();
+   if(lamp)lanterns();
+   edits.set(at(x,y,z),v);
+   try{api.storage.setItem(key,JSON.stringify([...edits]))}catch{}
+   const start=u=>floor((u+R)/16)*16-R;
+   const reach=lamp?4:1;
+   for(let i=start(x-reach);i<=start(x+reach);i+=16)
+     for(let k=start(z-reach);k<=start(z+reach);k+=16)if(inside(i,0,k))chunk(i,k)
+ }
+ scene.fog=new T.FogExp2(0xc3d8df,.0168);
+ const sky=new T.Mesh(new T.SphereGeometry(128,32,20),new T.ShaderMaterial({
+   side:T.BackSide,depthWrite:false,vertexShader:`
+    varying vec3 v;
+    void main(){v=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}
+   `,fragmentShader:`
+    varying vec3 v;
+    void main(){
+      vec3 d=normalize(v);
+      float h=max(0.,d.y);
+      vec3 color=mix(vec3(1.,.857,.707),vec3(.16,.565,.802),smoothstep(-.07,.54,h));
+      vec3 p=normalize(vec3(-.236,.401,-1.));
+      vec3 diff=d-p;
+      float dotR=length(diff);
+      color+=vec3(.49,.21,.08)*exp(-4.*dotR);
+      float bands=floor((d.y-.17*d.x)*100.)/100.;
+      vec3 moon=mix(vec3(.9,.38,.24),vec3(1.,.895,.63),.6+.2*sin(80.*bands)+.2*cos(31.*bands));
+      float sphere=1.-smoothstep(.128,.13,dotR);
+      color=mix(color,moon*(1.-smoothstep(-.05,.12,diff.x)*.44),sphere*.8);
+      float plane=diff.y-.3*diff.x;
+      float ring=length(vec2(diff.x,plane*5.8));
+      if(d.z<0.&&(plane<0.||sphere<.1))color+=vec3(.45,.34,.19)*float(ring>.176&&ring<.233)*(.65+.35*sin(ring*500.));
+      float sun=length(d-normalize(vec3(-45.,48.,19.)));
+      color+=vec3(1.,.81,.55)*(.64*exp(-5.*sun)+1.1*(1.-smoothstep(.048,.051,sun)));
+      gl_FragColor=sRGBTransferEOTF(vec4(color,1.));
+      #include <colorspace_fragment>
+    }`
+ }));
+ sky.frustumCulled=false;sky.renderOrder=-10;scene.add(sky);
+ const cloud=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xfff3d9,toneMapped:false,transparent:true,opacity:.78,depthWrite:false,fog:false}),42);
+ const dummy=new T.Object3D();
+ for(let i=0;i<42;i++){
+   dummy.position.set((rand()-.5)*162,18+rand()*19,-48-rand()*28);
+   dummy.scale.set(4+rand()*21,.33+rand()*.7,1+rand()*4);
+   dummy.updateMatrix();cloud.setMatrixAt(i,dummy.matrix)
+ }
+ scene.add(cloud);
+ const brook=stream(T,scene,api,get,inside,at,flooded,sources,liquid,waterLevel,river);
+ const details=garden(T,scene,api,get,liquid);
+ const border=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.012,1.012,1.012)),new T.LineBasicMaterial({color:0xfff2b7,toneMapped:false}));
+ scene.add(border);
+ const held=new T.Group();scene.add(held);
+ const cubeGeo=new T.BoxGeometry();
+ function detail(x,y,z,a,b,c,color){
+   const mesh=new T.Mesh(cubeGeo,new T.MeshBasicMaterial({color,toneMapped:false,depthTest:false,depthWrite:false,transparent:true}));
+   mesh.position.set(x,y,z);mesh.scale.set(a,b,c);mesh.renderOrder=12;held.add(mesh);return mesh
+ }
+ detail(0,-.105,.088,.18,.23,.42,0x1b202a);
+ detail(0,-.064,-.09,.19,.19,.106,0x343743);
+ detail(0,-.064,-.113,.192,.192,.013,0x575361);
+ detail(0,-.064,-.141,.19,.191,.018,0x242632);
+ detail(0,-.047,-.174,.155,.17,.077,0xbe7950);
+ const block=new T.Mesh(new T.BoxGeometry(.235,.235,.235),new T.MeshBasicMaterial({map,toneMapped:false,depthTest:false,depthWrite:false,transparent:true,vertexColors:true}));
+ const uv0=block.geometry.attributes.uv,baseUV=uv0.array.slice(),light=[];
+ for(let i=0;i<24;i++){
+   const value=[.72,.48,1,.44,.91,.68][floor(i/4)];light.push(value,value,value)
+ }
+ block.geometry.setAttribute('color',new T.Float32BufferAttribute(light,3));
+ block.position.set(0,.085,-.223);block.rotation.y=.34;block.renderOrder=14;held.add(block);
+ let current=0,swipe=0,revision=0;
+ function name(b){return b===15?'Springboard':names[b-1]}
+ const pack=workshop(api,atlas,name,hold);
+ const {belt,label,hint,inventory}=pack;
+ const ghost=new T.Mesh(block.geometry,new T.MeshBasicMaterial({map,transparent:true,opacity:.29,depthWrite:false,toneMapped:false}));
+ const outline=new T.LineSegments(border.geometry,new T.LineBasicMaterial({color:0x91ffe0,transparent:true,opacity:.92,toneMapped:false}));
+ ghost.scale.setScalar(.992/.235);scene.add(ghost,outline);
+ // The first-person tools and placement outline belong to the main eye only.
+ camera.layers.enable(1);
+ for(const o of [held,ghost,outline,border])o.layers.set(1);
+ const pick=new T.Group();held.add(pick);
+ function part(x,y,z,w,h,d,c){
+   const piece=detail(x,y,z,w,h,d,c);pick.add(piece);return piece
+ }
+ part(0,.105,-.128,.038,.51,.038,0x99552b);
+ part(0,.333,-.132,.067,.083,.28,0xf9ba4d);
+ part(0,.362,-.135,.07,.03,.31,0xffda64);
+ part(0,.335,-.142,.079,.075,.068,0x894036);
+ for(const sign of [-1,1]){
+   part(0,.294,-.13+sign*.152,.064,.059,.068,0xc47b32);
+   part(0,.255,-.13+sign*.185,.056,.065,.047,0xffc95e)
+ }
+ pick.rotation.z=.19;
+ held.traverse(o=>o.layers.set(1));
+ const dig=quarry(T,scene,api,map,palette,get,waterLevel,liquid,brook.splash,b=>{
+   pack.earn(b);api.beep(676,.094);
+   pickupAge=1.15;label.textContent='+1 '+name(b)
+ });
+ let pickupAge=0;
+ function hold(n){
+   current=n;pickupAge=0;
+   for(let i=0;i<24;i++){
+     const face=floor(i/4),side=n===1&&face!==2?face===3?10:13:n;
+     uv0.setXY(i,(side+.05+.9*baseUV[i*2])/16,.05+.9*baseUV[i*2+1])
+   }
+   uv0.needsUpdate=true
+ }
+ pack.draw();
+ function tile(x,z){
+   const y=height(x,z),b=get(x,y-1,z);
+   return y<waterLevel&&liquid(x,z)?'#4996ac':'#'+colours[b].toString(16).padStart(6,'0')
+ }
+ let third=false;
+ function chart(){
+   return {x:p.x,z:p.z,yaw,tile,revision,points:[{x:2.78,z:12.35,name:'Yui',icon:'person'},{x:.5,z:31,name:'Desert',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
+ }
+ const p=new T.Vector3(),direction=new T.Vector3(),probe=new T.Vector3(),sight=new T.Vector3();
+ let yaw=0,pitch=-.28,vx=0,vy=0,vz=0,grounded=false,jumpBuffer=0,coyote=0,bob=0,eye=1.62,prompt='',target=null;
+ const radius=.297;
+ function blocked(x,y,z,crouch=false){
+   const yTop=floor(y+(crouch?1.49:1.79));
+   if(y<0||x<-R+radius||x>R-radius||z<-R+radius||z>R-radius)return true;
+   for(let i=floor(x-radius);i<=x+radius;i++)for(let k=floor(z-radius);k<=z+radius;k++)
+     for(let j=floor(y);j<=yTop;j++)if(get(i,j,k))return true;
+   return false
+ }
+ function spawn(){
+   p.set(.5,6,20.5);
+   while(blocked(p.x,p.y,p.z))p.y++;
+   vx=vy=vz=yaw=0;pitch=-.28;grounded=true
+ }
+ spawn();
+ const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid);
+ function arrive(info){
+   p.set(clamp(info.lane||.5,-8,8),6,30.5);
+   while(blocked(p.x,p.y,p.z))p.y++;
+   third=false
+ }
+ if(api.arrival)arrive(api.arrival);
+
+ let stride=0,landing=0,obstacle=0,inWater=false;
+ function physics(dt,input){
+   let crouch=input.crouch||blocked(p.x,p.y,p.z);
+   const wet=p.y<waterLevel-.19&&liquid(p.x,p.z);
+   if(wet&&!inWater&&dt)dig.step(p,.85,true);
+   inWater=wet;
+   coyote=grounded?.095:max(0,coyote-dt);
+   jumpBuffer=max(0,jumpBuffer-dt);
+   const moving=hypot(input.x,input.z);
+   const speed=(wet?3.65:crouch?1.84:input.boost?7.16:4.89)/max(1,moving);
+   const factor=1-exp(-dt*(grounded?22:wet?14:6.2));
+   vx+=(speed*(cos(yaw)*input.x-sin(yaw)*input.z)-vx)*factor;
+   vz+=(speed*(-sin(yaw)*input.x-cos(yaw)*input.z)-vz)*factor;
+   if((input.jump||jumpBuffer>0)&&(coyote>0||wet)){
+     vy=wet?6.5:8.18;grounded=false;jumpBuffer=coyote=0;
+   }
+   vy=max(-26,vy-(wet?11:24)*dt);
+   const dx=vx*dt,dz=vz*dt,dy=vy*dt;
+   const edge=(x,z)=>crouch&&grounded&&!blocked(x,p.y-.09,z,true);
+   const bump=grounded&&!crouch&&moving>.2&&blocked(p.x+dx,p.y,p.z+dz)&&!blocked(p.x+dx,p.y+1.01,p.z+dz);
+   obstacle=bump?obstacle+dt:0;
+   if(obstacle>.11&&input.touch&&input.z>0)jumpBuffer=.13;
+   if(!blocked(p.x+dx,p.y,p.z,crouch)&&!edge(p.x+dx,p.z))p.x+=dx;else vx=0;
+   if(!blocked(p.x,p.y,p.z+dz,crouch)&&!edge(p.x,p.z+dz))p.z+=dz;else vz=0;
+   if(blocked(p.x,p.y+dy,p.z,crouch)){
+     if(dy< -dt*3&&!grounded){
+       landing=min(1,-vy/10);if(!wet)dig.step(p,.56+landing*.33,false)
+     }
+     grounded=dy<0;
+     if(grounded)p.y=floor(p.y+.0001);
+     vy=0
+   }else{p.y+=dy;grounded=false}
+   if(grounded&&!crouch&&onSpringboard()){
+     vy=14.8;grounded=false;coyote=0;api.foley('wood',.68);api.beep(531,.125)
+   }
+   if(grounded||wet){
+     const travel=hypot(vx,vz)*dt;
+     bob+=travel*2;stride+=travel;
+     if(stride>1.54){
+       stride-=1.54;
+       if(!crouch)dig.step(p,input.boost?.62:wet?.54:.39,wet)
+     }
+   }
+   eye+=((crouch?1.27:1.62)-eye)*(1-exp(-dt*25))
+ }
+ // The same footprint that stops the fall should compress the spring.
+ function onSpringboard(){
+   for(let x=floor(p.x-radius);x<=p.x+radius;x++)for(let z=floor(p.z-radius);z<=p.z+radius;z++)
+     if(get(x,floor(p.y-.01),z)===15)return true;
+   return false
+ }
+ function aim(){
+   // Use the player's eye even on a re-pick after an edit in third person.
+   // Head bob, the landing dip and camera clearance must not move the target.
+   const origin=sight.copy(p);origin.y+=eye;
+   direction.set(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch));
+   // Traverse voxel faces in order, including at shallow angles and corners.
+   let x=floor(origin.x),y=floor(origin.y),z=floor(origin.z);
+   const sx=Math.sign(direction.x),sy=Math.sign(direction.y),sz=Math.sign(direction.z);
+   const dx=abs(1/direction.x),dy=abs(1/direction.y),dz=abs(1/direction.z);
+   let tx=sx?(sx>0?x+1-origin.x:origin.x-x)*dx:Infinity;
+   let ty=sy?(sy>0?y+1-origin.y:origin.y-y)*dy:Infinity;
+   let tz=sz?(sz>0?z+1-origin.z:origin.z-z)*dz:Infinity;
+   while(min(tx,ty,tz)<7.8){
+     const px=x,py=y,pz=z;
+     if(tx<=ty&&tx<=tz){x+=sx;tx+=dx}
+     else if(ty<=tz){y+=sy;ty+=dy}
+     else{z+=sz;tz+=dz}
+     if(get(x,y,z))return {x,y,z,px,py,pz}
+   }
+   return null
+ }
+ function fits({px,py,pz}){
+   if(!inside(px,py,pz)||get(px,py,pz))return false;
+   return !(px+1>p.x-radius&&px<p.x+radius&&py+1>p.y&&py<p.y+1.8&&pz+1>p.z-radius&&pz<p.z+radius)
+ }
+ function read(){
+   details.letter();api.foley('paper');
+   api.discover('valley-letter','A letter from Keith reads “What shall I do today?” A pressed cherry blossom falls out.');
+   api.beep(659,.19)
+ }
+ let mining=null,swingAge=0,gap=0;
+ function stop(){
+   mining=null;dig.fracture(null)
+ }
+ function changed(){
+   if(!api.has('valley-block'))api.discover('valley-block','The council has approved your renovation.');
+   details.rebuild();target=aim()
+ }
+ function swing(){
+   swingAge=.225;swipe=1;
+   dig.hit(mining, mining.b,false)
+ }
+ function begin(){
+   if(!target||mining)return;
+   const {x,y,z}=target,b=get(x,y,z);
+   if(y===0){api.note('The bedrock holds up the valley.',2);return}
+   if(!b||b===14)return;
+   const duration=[0,.37,.59,.73,.58,.23,.32,.27,.92,.22,.36,.68,.56][b]||.48;
+   mining={...target,b,progress:0,duration:duration*(pack.pick?.5:1)};
+   swing()
+ }
+ function extract(dt,heldDown){
+   gap=max(0,gap-dt);swingAge=max(0,swingAge-dt);
+   if(mining&&(!heldDown||!target||target.x!==mining.x||target.y!==mining.y||target.z!==mining.z))stop();
+   if(!mining&&!gap&&heldDown&&target?.y>0)begin();
+   if(!mining)return;
+   const {x,y,z,b}=mining;
+   mining.progress+=dt/mining.duration;
+   if(mining.progress<1){
+     dig.fracture(mining,mining.progress);
+     if(!swingAge)swing();
+     return
+   }
+   dig.hit(mining,b,true);edit(x,y,z,0);
+   dig.add(b,x+.5,y+.51,z+.5);gap=.13;stop();changed()
+ }
+ function action(name){
+   if(name==='view'){third=!third;return}
+   if(name==='reset'){spawn();return}
+   if(name==='jump'){jumpBuffer=.15;return}
+   if(/^digit[1-9]$/.test(name)){pack.choose(+name.slice(-1)-1);return}
+   if(name==='prev'||name==='next'){pack.choose(pack.active+(name==='next'?1:-1));return}
+   if(name==='use'){
+     if(prompt==='Read the letter')read();
+     else if(prompt==='Back to the dunes')api.exit();
+     else if(prompt==='Pour tea')details.pour();
+     else if(prompt)crowd.use(prompt);
+     return
+   }
+   if(name!=='primary'&&name!=='secondary')return;
+   if(!target){api.note('Aim at the face of a nearby block.',1.5);return}
+   const {x,y,z,px,py,pz}=target;
+   if(get(x,y,z)===14){read();return}
+   if(name==='primary'){begin();return}
+   stop();
+   if(!current){
+     api.note(pack.empty?(api.mobile()?'Hold Break, then walk up to the block.':'Hold X, then walk up to the block.'):'Choose a block from your hotbar.',2);
+     return
+   }
+   if(!fits(target)){api.note('Take a step back to make room.',1.5);return}
+   edit(px,py,pz,current);dig.place(px,py,pz,current);pack.spend();
+   swipe=1;changed()
+ }
+ function update(dt,t,input){
+   yaw-=input.lookX*.0035;
+   pitch=clamp(pitch-input.lookY*.0033,-1.548,1.548);
+   input.touch=api.mobile();
+   const steps=max(1,Math.ceil(dt*110));
+   for(let n=0;n<steps;n++)physics(dt/steps,input);
+   landing*=exp(-dt*10);
+   const {amount,impacts,speed}=api.motion;
+   const lens=(camera.aspect<.85?80:76)+(input.boost&&input.z>0?4*speed:0);
+   const fov=!speed||dt===0?lens:camera.fov+(lens-camera.fov)*(1-exp(-dt*9));
+   if(camera.near!==.04||camera.far!==200||camera.fov!==fov){
+     camera.near=.04;camera.far=200;camera.fov=fov;camera.updateProjectionMatrix()
+   }
+   const motion=amount*min(1,hypot(vx,vz)/4.89);
+   camera.position.copy(p);camera.position.y+=eye+sin(bob)*.033*motion-landing*.109*impacts;
+   camera.rotation.set(pitch,yaw,0,'YXZ');
+   camera.updateMatrixWorld();target=aim();
+   if(pickupAge>0&&(pickupAge-=dt)<=0)pack.draw();
+   extract(dt,input.mine);dig.update(dt,t,p);
+   border.visible=!!target;
+   if(target)border.position.set(target.x+.5,target.y+.5,target.z+.5);
+   ghost.visible=outline.visible=!!(current&&target&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
+   if(ghost.visible){
+     ghost.position.set(target.px+.5,target.py+.5,target.pz+.5);
+     outline.position.copy(ghost.position)
+   }
+   const nearMail=hypot(p.x-.5,p.y-6,p.z+11.5)<3.35;
+   const animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
+   const text=nearMail?'Read the letter':p.z>29&&abs(p.x)<10?'Back to the dunes':details.table(p)?'Pour tea':animal;
+   if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0});
+   held.visible=!third;
+   if(third){
+     camera.getWorldDirection(direction);
+     for(let i=1;i<=22;i++){
+       probe.copy(camera.position).addScaledVector(direction,-.18);probe.y+=.029;
+       if(get(floor(probe.x),floor(probe.y),floor(probe.z)))break;
+       camera.position.copy(probe)
+     }
+     camera.lookAt(p.x+direction.x*5,p.y+1.46+direction.y*5,p.z+direction.z*5)
+   }
+   if(text!==prompt){prompt=text;label.hidden=!!text;api.prompt(text)}
+   const drop=dig.nearest,touch=input.touch;
+   const help=text?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
+     obstacle>.15?(touch?'Tap Jump to climb the step.':'Press Space to jump.'):
+     drop&&hypot(p.x-drop.x,p.z-drop.z)<10?'Walk up to the '+name(drop.b).toLowerCase()+' to pick it up.':
+     target&&get(target.x,target.y,target.z)===14?(touch?'Tap Break to read the letter.':'Click to read the letter.'):
+     !target?'Aim at a nearby block.':
+     !current&&pack.empty?(touch?'Hold Break to dig ':'Hold X or the left mouse button to dig ')+name(get(target.x,target.y,target.z)).toLowerCase():
+     !current?(touch?'Tap a block on the hotbar.':'Press 1 to 9 to choose a block.'):
+     !fits(target)?'Step back to make room.':
+     touch?'Tap Place to build'+(pack.canCraft?'  ·  Inventory to craft':''):
+     'Right-click to build'+(pack.canCraft?'  ·  E to craft':'');
+   if(help!==hint.textContent)hint.textContent=help;
+   swipe=max(0,swipe-5*dt);
+   const digging=!!mining||swingAge>0;
+   pick.visible=pack.pick&&digging;
+   block.visible=!!current&&!digging;
+   const swing=api.reduced?0:sin(PI*swipe),ratio=min(1,camera.aspect/1.24);
+   const bounce=sin(bob)*.021*motion+clamp(-vy*.006,-.056,.054)*amount-landing*.047*impacts;
+   held.position.set((.517-(digging?.227:.095)*swing)*ratio,-.385+(digging?.18:.084)*swing+bounce,-.52-.12*swing);
+   held.position.applyQuaternion(camera.quaternion).add(camera.position);
+   held.quaternion.copy(camera.quaternion);held.rotateY(.27+swing*.46);held.rotateX(-.22+swing*(pick.visible?-1.25:.25));
+   held.scale.setScalar(.77+.23*ratio);
+   const ambient=api.reduced?0:t;
+   brook.update(dt,ambient,p,yaw);details.update(dt,ambient)
+ }
+ return {get portrait(){return crowd.model},update,action,inventory,chart,arrive,preview(on){crowd.preview(on);held.visible=false;border.visible=ghost.visible=outline.visible=false},recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();belt.remove()}}
+}

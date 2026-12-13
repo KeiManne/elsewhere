@@ -1,0 +1,77 @@
+{
+  "conditions": "City Altima, z=11.27 toward wall z=0, initial speed 18 m/s, full throttle, measure after 0.3 s of contact including impact frame. Movement build using roadContact.js.",
+  "results": [
+    {
+      "degreesFromNormal": 0,
+      "updatesPerSecond": 30,
+      "contactSpeed": 22,
+      "speedAfterContact": 0,
+      "x": 0,
+      "z": 2.1450028824920713
+    },
+    {
+      "degreesFromNormal": 0,
+      "updatesPerSecond": 60,
+      "contactSpeed": 22,
+      "speedAfterContact": 0,
+      "x": 1.9413237552749165e-22,
+      "z": 2.1450108036950497
+    },
+    {
+      "degreesFromNormal": 0,
+      "updatesPerSecond": 120,
+      "contactSpeed": 22,
+      "speedAfterContact": 0,
+      "x": 3.235539592124861e-24,
+      "z": 2.145001604361938
+    },
+    {
+      "degreesFromNormal": 50,
+      "updatesPerSecond": 30,
+      "contactSpeed": 22,
+      "speedAfterContact": 16.126618579508133,
+      "x": -15.599311015619056,
+      "z": 2.143134673500547
+    },
+    {
+      "degreesFromNormal": 50,
+      "updatesPerSecond": 60,
+      "contactSpeed": 22,
+      "speedAfterContact": 16.228080216635092,
+      "x": -15.596254722279886,
+      "z": 2.1430622078155372
+    },
+    {
+      "degreesFromNormal": 50,
+      "updatesPerSecond": 120,
+      "contactSpeed": 22,
+      "speedAfterContact": 16.197532396304904,
+      "x": -15.708978553660138,
+      "z": 2.143025128683133
+    },
+    {
+      "degreesFromNormal": 78,
+      "updatesPerSecond": 30,
+      "contactSpeed": 22,
+      "speedAfterContact": 21.936442335385657,
+      "x": -52.458820350778005,
+      "z": 1.425256024552244
+    },
+    {
+      "degreesFromNormal": 78,
+      "updatesPerSecond": 60,
+      "contactSpeed": 22,
+      "speedAfterContact": 21.968194989299047,
+      "x": -52.43637178066932,
+      "z": 1.4251864565179986
+    },
+    {
+      "degreesFromNormal": 78,
+      "updatesPerSecond": 120,
+      "contactSpeed": 22,
+      "speedAfterContact": 21.98409054769177,
+      "x": -52.60334181435428,
+      "z": 1.4252257772143204
+    }
+  ]
+}

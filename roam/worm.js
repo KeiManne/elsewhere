@@ -1,0 +1,529 @@
+// In the western flats a filter feeder swims through the loose sand.
+// Every joint travels the same arc, measured along the spine in metres.
+export function wildlife(T,scene,api,h,blocked){
+ const {PI,sin,cos,min,max,abs,hypot,floor,sqrt,exp}=Math,tau=2*PI;
+ const clamp=x=>max(0,min(1,x)),V=(...p)=>new T.Vector3(...p);
+ let seed=67073;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const animal=new T.Group(),head=new T.Group();
+ animal.visible=false;scene.add(animal);animal.add(head);
+ const count=40,step=1.39,tail=step*(count-1);
+ // The crown opens as a muscular iris. A continuous skin runs from the
+ // first vertebra, over the rim and all the way down the feeding canal.
+ const ground=scene.children.find(m=>m.material?.uniforms?.hero);
+ const armor=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide});
+ if(ground)armor.onBeforeCompile=shader=>{
+   shader.uniforms.grit=ground.material.uniforms.map;
+   shader.vertexShader='varying vec3 dermis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      dermis=position;
+      #ifdef USE_INSTANCING
+        dermis.xy*=3.28;dermis.z+=float(gl_InstanceID)*1.39;
+      #endif`);
+   shader.fragmentShader='uniform sampler2D grit;varying vec3 dermis;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 coord=vec2(atan(dermis.y,dermis.x)*.31830989,dermis.z*.164+dermis.x*.045);
+      vec3 n=texture2D(grit,coord).rgb;
+      vec3 fleck=texture2D(grit,coord*vec2(1.43,3.51)+n.r*.09).rgb;
+      float bark=smoothstep(.31,.96,n.g+.48*(fleck.r-.5));
+      diffuseColor.rgb*=.12+n.r*.84+.36*fleck.r+bark*.53;
+      float pits=texture2D(grit,dermis.xz*.38+dermis.y*.33).b;
+      float folds=sin(174.*coord.x+fleck.r*4.+n.g*2.93);
+      diffuseColor.rgb*=.99+.32*(pits-.5)+.115*folds*(1.-smoothstep(8.,48.,length(vViewPosition)));
+      diffuseColor.rgb+=diffuseColor.rgb*vec3(.59,.49,.31)*smoothstep(.72,.95,n.b+.18*fleck.g);
+   `);
+ };
+ function membrane(morph){
+   const xyz=[],rest=[],colors=[],tri=[];
+   const vert=(a,b,c,k)=>{
+     xyz.push(...a);if(morph)rest.push(...b);
+     tint.set(c).multiplyScalar(k);colors.push(tint.r,tint.g,tint.b);
+     return xyz.length/3-1
+   };
+   const strip=(n,start,prev)=>{
+     for(let j=0;j<n;j++){
+       const i=(j+1)%n;
+       tri.push(prev+j,prev+i,start+j,start+j,prev+i,start+i)
+     }
+   };
+   return {vert,strip,finish(){
+     const g=new T.BufferGeometry();
+     g.setIndex(tri);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+     if(morph){
+       const closed=new T.Float32BufferAttribute(rest,3);g.setAttribute('position',closed);
+       g.computeVertexNormals();g.morphAttributes={position:[closed],normal:[g.attributes.normal]};
+       g.deleteAttribute('normal')
+     }
+     g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.computeVertexNormals();
+     return g
+   }}
+ }
+ const tint=new T.Color(),polar=(a,r,z)=>[cos(a)*r,sin(a)*r,z];
+ const shell=membrane(false),segments=64;
+ // Flexure folds under each overlapping ring of sediment-caked scales.
+ const plates=[[-1.23,.95,0x19151a],[-1.12,1.029,0x674a37],[-1.03,1.067,0xb08a5d],
+   [-.8,1.064,0x8d6746],[-.56,1.046,0x694537],[-.42,1.053,0x926948],[-.28,1.021,0x664333],
+   [.123,.99,0x543932],[.29,.961,0x34272a],[.38,.968,0x55382f],[.72,.935,0x271d1e],[1.13,.89,0x19141c]];
+ for(let i=0;i<plates.length;i++){
+   const [z,r,c]=plates[i];
+   for(let j=0;j<segments;j++){
+     const a=j*tau/segments,ruff=.018*sin(a*9.+.67*z)+.015*cos(14*a)+.021*sin(a*4.+.87*z);
+     const ridge=(1+sin(16*a+.21*z))*.5;
+     const ring=.11*cos(a*5+z*.2)+.184*cos(a*2)-.08*sin(a*11);
+     const p=polar(a,r*(1+ruff+ridge*.031),z+ring-ridge*(i<5?.145:.049));
+     shell.vert(p,null,c,(.74+.39*ridge)*(.71+.42*random()))
+   }
+   if(i)shell.strip(segments,i*segments,(i-1)*segments)
+ }
+ const spine=new T.InstancedMesh(shell.finish(),armor,count);
+ spine.frustumCulled=false;spine.castShadow=spine.receiveShadow=true;animal.add(spine);
+ const scales=[];
+ for(let i=0;i<count;i++){
+   const u=i/(count-1);
+   scales.push((1-.96*u**2.37)*(1+.12*sin(u*PI*1.21)+.023*cos(7.8*i)))
+ }
+ const skin=membrane(true);
+ // Radius, depth and pigmentation along the head, then down into the dark.
+ const profile=[
+  [2.8,-1.6,0x231b1e],[3.14,-1.21,0x533729],[3.26,-1.19,0xb49368],
+  [3.23,-.61,0x815b40],[3.13,-.38,0x402a25],[3.28,-.41,0x67432e],[3.42,-.36,0xb7946c],
+  [3.36,.24,0x795743],[3.26,.62,0x4f372b],[3.39,.5,0x966e4b],[3.49,.66,0xb38e68],
+  [3.42,1.05,0x815b3c],[3.39,1.34,0x392725],[3.55,1.31,0xcdad82],[3.51,1.67,0x896044],
+  [3.43,2.04,0x6a4736],[3.37,2.18,0x312023],[3.46,2.11,0x896147],[3.54,2.27,0xc29869],
+  [3.52,2.55,0x90694e],[3.47,2.9,0x74503e],[3.41,3.45,0x513836],
+  [3.53,3.5,0x997353],[3.57,3.79,0x815c42],[3.56,4.27,0x906a4d],[3.54,4.64,0xb28a62],
+  [3.5,4.76,0xdec091],[3.37,4.88,0xab805c],[3.27,4.87,0x825644],[3.2,4.72,0x3e2a28],
+  [3.21,4.59,0x1b1016],[3.14,4.63,0x735345],[2.98,4.66,0xa37b5b],[2.91,4.49,0x6f3b2a],
+  [2.91,4.25,0x1c0b13],[2.87,4.21,0x63372d],[2.64,4.28,0x85573f],[2.57,4.11,0x451a14],
+  [2.55,3.95,0x1d1017],[2.43,3.92,0x6f3823],[2.35,4.01,0x70432e],[2.25,3.81,0x311316],
+  [2.17,3.54,0x11060d],[1.97,3.61,0x4b281e],[1.79,3.43,0x361615],[1.55,3.18,0x160711],
+  [1.39,3.03,0x311811],[1.28,2.89,0x0d0308],[1.03,2.74,0x140c0f],[.99,2.44,0x070207],
+  [.42,1.81,0x030107],[0,1.68,0x030105]
+ ];
+ function crown(a,r,z,closed){
+   const t=clamp((z-1.03)/3.84),pleat=powLobe(a+.11*t);
+   const wrinkle=.024*sin(19*a+.5*z)+.016*cos(38*a-.89*z)+.015*cos(9*a+.3*z);
+   const fold=cos(7*a-.38*z)+.48*sin(11*a+.39*z);
+   const lip=t*(.072*cos(7*a-.9)+.091*sin(4*a+z*.38)+.182*pleat);
+   let radius=r*(1+wrinkle+.022*fold+lip*(.3+.43*closed));
+   radius*=1-.68*closed*t*t;
+   return polar(a+.036*fold*t,radius,z+.114*fold+.081*sin(19*a)+t*t*(.43*pleat+.31*sin(4*a))+closed*.66*t)
+ }
+ function powLobe(a){return (1.-.5*Math.pow(1.+cos(7*a+.33*sin(3*a)),2))*.38}
+ const sections=182;
+ for(let i=0;i<profile.length;i++){
+   const [r,z,c]=profile[i];
+   for(let j=0;j<sections;j++){
+     const a=j*tau/sections,shade=(.7+.48*random())*(.82+.23*sin(19*a+.5*z)+.15*cos(38*a-.89*z));
+     skin.vert(crown(a,r,z,0),crown(a,r,z,1),c,shade)
+   }
+   if(i)skin.strip(sections,i*sections,(i-1)*sections)
+ }
+ // Hooked baleen grows in alternating whorls. Each filament bends inward,
+ // with a lighter edge polished where the sand flows through.
+ for(let row=0;row<7;row++){
+   const [r,z]=profile[[32,36,40,43,44,46,48][row]],num=103-row*7;
+   for(let j=0;j<num;j++){
+     const a=(j+random()*.55)*tau/num,len=(.49+random()*.62)*(1-.084*row);
+     const width=(.04+.031*random())*(1-.064*row);
+     let prev=0;
+     for(let i=0;i<4;i++){
+       const u=i/3,l=len*u,w=width*(1.02-u),tilt=(1-u*u);
+       const shape=(k,closed)=>{
+         const base=crown(a,r+.052,z,closed);
+         const out=l*(.37+.41*tilt)+cos(k)*w;
+         const inward=l*(.73+.1*u)+sin(k)*w;
+         const skew=.041*u+.019*u*u;
+         const R=hypot(base[0],base[1])-inward*(closed?.31:1);
+         return polar(Math.atan2(base[1],base[0])+skew,R,base[2]+out)
+       };
+       let index;
+       for(let n=0;n<3;n++){
+         const k=tau*n/3;
+         index=skin.vert(shape(k,0),shape(k,1),[0x522d1f,0xb48c58,0xfbe5bd,0xfff0cf][i],(.81+.16*cos(k))*(1-row*.128))
+       }
+       if(i)skin.strip(3,index-2,prev);prev=index-2
+     }
+   }
+ }
+ const iris=new T.Mesh(skin.finish(),armor);
+ iris.castShadow=iris.receiveShadow=true;head.add(iris);
+ // A front of suspended silt follows the impact. The bottom layer rolls
+ // outward over the dunes. Wind shears the caps away from the denser core.
+ function billows(uniforms){
+   const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2,2));
+   geo.instanceCount=56;
+   const puffs=new T.InstancedBufferAttribute(new Float32Array(56*4),4);
+   for(let i=0;i<56;i++){
+     const a=2.4*i+random()*.49;
+     puffs.setXYZW(i,cos(a),sin(a),random(),random())
+   }
+   geo.setAttribute('puff',puffs);
+   const material=new T.ShaderMaterial({
+     transparent:true,depthWrite:false,uniforms,
+     vertexShader:`
+       uniform float age,scale;
+       attribute vec4 puff;
+       varying vec2 q,offset;
+       varying float fade,depth,sunward;
+       void main(){
+         float base=step(20.,float(gl_InstanceID));
+         float t=age-puff.z*mix(2.5,.61,base);
+         if(t<0.||t>5.1){gl_Position=vec4(2.,2.,2.,1.);return;}
+         float life=t/5.1;
+         vec2 dir=puff.xy;
+         float size=(.55+pow(t,.58)*2.89)*(.79+.68*puff.w);
+         float front=(2.45+mix(2.44,8.9,base)*log(1.+1.82*t))*(.85+.24*puff.z);
+         vec2 xz=dir*front+vec2(-.66,.88)*t*(.7+1.26*puff.w);
+         float lift=(1.-exp(-1.63*t))*mix(4.5+puff.w*3.62,puff.w*1.53,base);
+         vec3 point=scale*vec3(xz.x,lift,xz.y);
+         vec4 mv=modelViewMatrix*vec4(point,1.);
+         q=position.xy;
+         mv.xy+=q*vec2(size*1.34,size)*scale;
+         gl_Position=projectionMatrix*mv;
+         depth=-mv.z;
+         sunward=.5+.5*dot(dir,vec2(-.47,-.88));
+         offset=puff.zw*2.+vec2(.01,-.036)*t;
+         fade=smoothstep(0.,.31,t)*(1.-smoothstep(.33,1.,life))*mix(.82,.67,base)*smoothstep(1.,7.,depth);
+       }`,
+     fragmentShader:`
+       uniform float age;
+       uniform sampler2D map;
+       varying vec2 q,offset;
+       varying float fade,depth,sunward;
+       void main(){
+         float d=dot(q,q);
+         if(d>1.)discard;
+         vec2 field=q*.115+offset;
+         vec2 v=texture2D(map,field).rg;
+         float detail=texture2D(map,field*2.84+v.x*.099+age*.013).r;
+         float density=(v.x-.5)*1.06+(v.y-.5)*.158+(detail-.5)*.55;
+         float edge=1.-smoothstep(.13,.91,d-density);
+         float light=clamp(.36+q.y*.32+sunward*.34-density*.92,0.,1.);
+         vec3 col=mix(vec3(.467,.246,.167),vec3(1.,.798,.513),light);
+         col+=vec3(.219,.104,.042)*(1.-edge)*(.54+.46*sunward);
+         col=mix(col,vec3(.91,.574,.324),smoothstep(7.,141.,depth)*.81);
+         gl_FragColor=sRGBTransferEOTF(vec4(col,.81*fade*edge*clamp(.61+density*1.84,0.,1.)));
+         #include <colorspace_fragment>
+       }`
+   });
+   const cloud=new T.Mesh(geo,material);
+   cloud.frustumCulled=false;animal.add(cloud);
+   return cloud
+ }
+ // Reuse the dune shader so the raised rings meet the sand with no texture seam.
+ function breach(){
+   const geo=new T.PlaneGeometry(32,32,48,48);geo.rotateX(-PI/2);
+   const p=geo.attributes.position,base=new Float32Array(p.count),radius=new Float32Array(p.count);
+   const mound=new T.Mesh(geo,ground?.material||new T.MeshLambertMaterial({color:0xc58547}));
+   mound.receiveShadow=true;mound.frustumCulled=false;animal.add(mound);
+   const count=4320,drift=new Float32Array(count*3),start=new Float32Array(count*3);
+   for(let i=0;i<count;i++){
+     const a=tau*random(),r=2.1+random()*1.5,spread=1.9+random()*11;
+     start.set([r*cos(a),random()*(i<2000?.72:3.38),r*sin(a)],i*3);
+     drift.set([spread*cos(a),6+random()*17,spread*sin(a)],i*3)
+   }
+   const uniforms={age:{value:0},scale:{value:1},map:ground?.material.uniforms.map||{value:null}};
+   const front=billows(uniforms);
+   const dust=new T.BufferGeometry();dust.setAttribute('position',new T.BufferAttribute(start,3));dust.setAttribute('drift',new T.BufferAttribute(drift,3));
+   const spray=new T.Points(dust,new T.ShaderMaterial({
+     transparent:true,depthWrite:false,uniforms,
+     vertexShader:`
+       uniform float age,scale;attribute vec3 drift;
+       varying float alpha,light;
+       void main(){
+         float t=age-position.y;
+         if(t<0.||t>2.28){gl_Position=vec4(2.,2.,2.,1.);return;}
+         vec3 p=vec3(position.x,.07+.19*fract(drift.y*2.4),position.z);
+         p.xz+=drift.xz*(1.-exp(-t*1.53))*.93;
+         p.xz+=vec2(-.47,.67)*t*t;
+         p.y+=t*(drift.y-t*11.4);
+         vec4 mv=modelViewMatrix*vec4(p*scale,1.);
+         gl_Position=projectionMatrix*mv;
+         alpha=(1.-smoothstep(.41,.19+drift.y/11.4,t))*smoothstep(1.,6.,-mv.z);
+         light=.5+.5*sin(position.z*132.);
+         gl_PointSize=clamp((24.+light*44.)*scale/max(1.,-mv.z),1.,5.8);
+       }`,
+     fragmentShader:`
+       varying float alpha,light;
+       void main(){
+         float r=length(gl_PointCoord-.5);
+         vec3 grain=mix(vec3(.481,.221,.132),vec3(1.,.79,.45),light);
+         gl_FragColor=sRGBTransferEOTF(vec4(grain,.91*alpha*(1.-smoothstep(.16,.5,r))));
+         #include <colorspace_fragment>
+       }`
+   }));
+   spray.frustumCulled=false;animal.add(spray);
+   let station=0,scale=1;
+   function place(point,at,size){
+     const {x,z}=point;scale=size;station=at;
+     spray.position.set(x,h(x,z),z);front.position.copy(spray.position);uniforms.scale.value=size;
+     for(let i=0;i<p.count;i++){
+       const dx=(i%49-24)*scale*2/3,dz=(floor(i/49)-24)*scale*2/3;
+       radius[i]=hypot(dx,dz)/scale+.31*sin(dx*3+dz);
+       base[i]=h(x+dx,z+dz)-.134;p.setXYZ(i,x+dx,base[i],z+dz)
+     }
+   }
+   return {place,update(s,lift=1){
+     const age=(s-station)/14;
+     spray.visible=age>=0&&age<5.21;mound.visible=age>-.45&&age<4.9;
+     front.visible=age>=0&&age<7.61;uniforms.age.value=age;
+     if(!mound.visible)return;
+     const wave=max(0,age)*4.95,fade=lift*clamp((age+.45)*2.1)*clamp((4.7-age)*.63);
+     for(let i=0;i<p.count;i++){
+       const r=radius[i],ring=1.66*exp(-((r-wave)**2)*.49)+.56*exp(-((r+2.85-wave)**2)*.71),foam=1.88*exp(-((r-3.11)**2)*.22);
+       p.setY(i,base[i]+fade*scale*(ring+foam)*clamp((15-r)*.37))
+     }
+     p.needsUpdate=true;geo.computeVertexNormals()
+   }}
+ }
+ // Sand spills from creases in the moving hide. A small history of
+ // body transforms lets a released grain keep its actual launch position
+ // while the creature pulls clear. Each particle then falls independently.
+ const grainCount=2592,flurry=new T.BufferGeometry();
+ const streaks=new Float32Array(grainCount*3);
+ for(let i=0;i<streaks.length;i++)streaks[i]=random();
+ flurry.setAttribute('position',new T.BufferAttribute(streaks,3));
+ const lines=48,sites=12,transforms=new Float32Array(lines*sites*16);
+ const poses=new T.DataTexture(transforms,sites*4,lines,T.RGBAFormat,T.FloatType);
+ const history={value:0},elapsed={value:0},size={value:1};
+ const falling=new T.Points(flurry,new T.ShaderMaterial({
+   uniforms:{poses:{value:poses},history,elapsed,size},depthWrite:false,transparent:true,
+   vertexShader:`
+    uniform sampler2D poses;
+    uniform int history;
+    uniform float elapsed,size;
+    varying float light,alpha;
+    void main(){
+      float age=fract(position.y+elapsed*.84)*1.19;
+      int k=4*int(position.z*12.);
+      int j=(history-int(floor(age*30.))+48)%48;
+      vec4 p=texelFetch(poses,ivec2(k+3,j),0);
+      if(age>elapsed||p.w==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec3 right=texelFetch(poses,ivec2(k,j),0).xyz;
+      vec3 up=texelFetch(poses,ivec2(k+1,j),0).xyz;
+      vec3 forward=texelFetch(poses,ivec2(k+2,j),0).xyz;
+      float a=position.x*6.283;
+      vec3 n=cos(a)*right+sin(a)*up;
+      vec3 outflow=n*(1.05+age*.32+position.z*.12)+forward*(position.y*2.+age*2.5);
+      outflow+=vec3(-.57,-7.3,.94)*age*age*size;
+      vec4 mv=viewMatrix*vec4(p.xyz+outflow,1.);
+      light=fract(position.z*137.);
+      alpha=smoothstep(0.,.07,age)*(1.-smoothstep(.48,1.19,age))*smoothstep(1.,5.,-mv.z);
+      gl_Position=projectionMatrix*mv;
+      gl_PointSize=clamp((17.+light*34.)*size/max(-mv.z,.1),1.,4.2);
+    }`,
+   fragmentShader:`
+    varying float light,alpha;
+    void main(){
+      vec2 p=gl_PointCoord-.5;
+      vec3 c=mix(vec3(.54,.242,.108),vec3(1.,.824,.51),light);
+      gl_FragColor=sRGBTransferEOTF(vec4(c,alpha*(1.-smoothstep(.015,.25,dot(p,p)))*.84));
+      #include <colorspace_fragment>
+    }`
+ }));
+ falling.frustumCulled=false;animal.add(falling);
+ let saved=-1;
+ function cache(t){
+   falling.visible=!api.reduced;
+   if(!falling.visible)return;
+   if(saved<0)transforms.fill(0);
+   const frame=max(0,floor(t*30));
+   if(frame===saved)return;
+   for(let at=saved<0?frame:max(frame-lines+1,saved+1);at<=frame;at++){
+     history.value=at%lines;
+     const start=history.value*sites*16;
+     transforms.fill(0,start,start+sites*16);
+     for(let i=0;i<sites&&i*2<spine.count;i++){
+       const m=i*32;
+       transforms.set(spine.instanceMatrix.array.subarray(m,m+16),start+i*16)
+     }
+   }
+   saved=frame;poses.needsUpdate=true;size.value=scale;elapsed.value=t
+ }
+ const up=breach(),down=breach(),path=[],distances=[];
+ const point=V(),ahead=V(),f=V(),right=V(),top=V(),axis=V(0,1,0),basis=new T.Matrix4();
+ const dummy=new T.Object3D(),last=V();
+ let total=0,s=0,active=false,seen=false,first=true,heard=false,cool=0,scale=1,near=false,approach=0,fall=0;
+ function launch(x,z,dx,dz,close){
+   scale=close?1.43:1.08;near=close;active=true;s=0;saved=-1;
+   path.length=distances.length=0;total=0;animal.visible=true;
+   const base=h(x,z),peak=close?15.8:14;
+   let buried=true;
+   for(let j=0;j<=156;j++){
+     const k=j/156,run=(k-.5)*58*scale,sway=3.8*sin(k*tau);
+     const xx=x+run*dx-sway*dz,zz=z+run*dz+sway*dx;
+     const y=base-12+(peak+12)*sin(PI*k);
+     const p=V(xx,y+(h(xx,zz)-base)*(1-sin(PI*k))*.81,zz);
+     if(j)total+=p.distanceTo(path[j-1]);
+     path.push(p);distances.push(total);
+     const under=p.y<h(p.x,p.z);
+     if(under!==buried){
+       if(under){fall=total;down.place(p,total-1.8,scale)}
+       else{approach=total;up.place(p,total-4,scale)}
+     }
+     buried=under
+   }
+   // Roll a low, quiet note beneath a nearby breach.
+   if(close&&api.audible)api.beep(45,1.98)
+ }
+ function along(at,out){
+   at=clamp(at/total)*total;
+   let i=max(0,min(155,floor(156*at/total)));
+   while(i>0&&distances[i]>at)i--;
+   while(i<155&&distances[i+1]<at)i++;
+   return out.copy(path[i]).lerp(path[i+1],(at-distances[i])/(distances[i+1]-distances[i]))
+ }
+ const flats=p=>hypot(p.x+81,p.z+45);
+ function crossing(player,angle,speed,called=false){
+   const reach=called?28:min(84,44+speed*2.15);
+   for(const turn of [0,.26,-.26,.51,-.51,.87,-.87])for(const lead of [reach,reach-5,reach+4]){
+     const ux=-sin(angle+turn),uz=-cos(angle+turn);
+     const x=player.x+lead*ux,z=player.z+lead*uz;
+     if(abs(x)>273||abs(z)>273||!called&&abs(x)<62&&z>-107&&z<64)continue;
+     const hits=run=>blocked?.(x-run*uz,z+run*ux);
+     if([-28,-23,-19,0,19,23,28].some(hits))continue;
+     launch(x,z,-uz,ux,true);s=approach-(called?19:6);return
+   }
+   // Facing the walls of Red Steps leaves no clear run ahead. The open
+   // channel just south of the flats always has room for the full arc.
+   if(called){launch(-81,-26,1,0,true);s=approach-19;return}
+   cool=1.1;near=true
+ }
+ function pose(t,openJaw){
+   iris.morphTargetInfluences[0]=1-openJaw*(.972+.028*cos(t*5.6));
+   let shown=0;
+   for(let i=0;i<count;i++){
+     const at=s-i*step*scale;
+     if(at<=0||at>=total-.02)continue;
+     along(at,point);along(at+.65,ahead);
+     f.subVectors(ahead,point).normalize();right.crossVectors(axis,f).normalize();top.crossVectors(f,right);
+     basis.makeBasis(right,top,f);dummy.quaternion.setFromRotationMatrix(basis);
+     dummy.rotateZ(.073*sin(i*.32-t*2.3));dummy.position.copy(point);
+     const r=3.39*scale*scales[i];
+     dummy.scale.set(r,r,scale);
+     if(!i){head.position.copy(point);head.quaternion.copy(dummy.quaternion);head.scale.setScalar(scale*1.13)}
+     dummy.updateMatrix();spine.setMatrixAt(shown,dummy.matrix);spine.setColorAt(shown++,tint.setScalar(.83+.1*sin(i*7.2)))
+   }
+   spine.count=shown;if(shown)spine.instanceColor.needsUpdate=true;
+   head.visible=s<total;spine.instanceMatrix.needsUpdate=true;
+ }
+ // A second, tighter arc puts the tips of the jaws either side of the skiff.
+ // The collars still follow their true travelled distance along the spine.
+ const target=V(),eye=V(),from=V(),focus=V(),shot=V(),swing=V();
+ const smooth=u=>(u=clamp(u),u*u*(3-2*u));
+ let capture=false,age=0,hit=0,angle=0,side=1;
+ function strike(player,yaw,camera){
+   capture=true;age=0;saved=-1;scale=1.78;animal.visible=true;
+   target.copy(player);from.copy(camera.position);
+   camera.getWorldDirection(focus);
+   // Choose a clear line for the animal and the camera, even in a trough.
+   let best=Infinity;
+   for(const turn of [0,.45,-.45,.9,-.9,1.4,-1.4,PI])for(const hand of [1,-1]){
+     const a=yaw+turn;
+     let cost=abs(turn)*3;
+     for(let d=-31;d<=14;d+=2){
+       const b=d<0?a:a+.81*hand;
+       const x=player.x+d*sin(b),z=player.z+d*cos(b);
+       if(blocked?.(x,z))cost+=13;
+       cost+=max(0,h(x,z)-target.y-abs(d)*.19)*(d>0?1:.22)
+     }
+     if(cost<best){angle=a;side=hand;best=cost}
+   }
+   const dx=sin(angle),dz=cos(angle),peak=14+min(5,max(0,h(target.x-17*dx,target.z-17*dz)-target.y)*.45);
+   path.length=distances.length=0;total=0;
+   for(let i=0;i<=156;i++){
+     const run=(i-95)*.4,sway=2.1*sin(run*.21)*smooth((-run-7)/21);
+     const y=target.y+.29+peak*(1-((run+16)/16)**2);
+     const p=V(target.x+dx*run-dz*sway,y,target.z+dz*run+dx*sway);
+     if(i)total+=p.distanceTo(path[i-1]);
+     if(i===85)hit=total;
+     path.push(p);distances.push(total)
+   }
+   const entry=path.findIndex(p=>p.y>=h(p.x,p.z));
+   up.place(path[max(0,entry)],0,api.reduced?.79:1.37);
+   down.place(target,0,api.reduced?.74:1.59);
+   if(api.audible)api.beep(51,1.41)
+ }
+ function eat(dt,t,player,yaw,camera){
+   if(!capture)strike(player,yaw,camera);
+   const prev=age;age+=dt;
+   const u=age/2.04;
+   s=hit*(u+.039*sin(tau*u));
+   const gape=smooth((age-.31)/.93)*(1-smooth((age-1.96)/.24));
+   pose(t,gape);cache(age);
+   up.update(14*(age-.12));down.update(14*(age-1.78),smooth((age-1.99)/.22));
+   if(api.audible&&prev<2.04&&age>=2.04){api.beep(42,.92);api.beep(79,.28)}
+   // Sweep off-axis so the rider remains visible between the approaching jaws.
+   // A fixed wide shot replaces the sweep and impact shake for reduced motion.
+   const reduced=api.reduced,portrait=camera.aspect<.9;
+   const turn=reduced?.59:(portrait?.17:.23)+(portrait?.36:.85)*smooth((age-.31)/1.85);
+   const a=angle+turn*side,r=(portrait?16.5:13.3)+(reduced?0:1.87*smooth((age-1.76)/.8));
+   const shake=reduced?0:.16*exp(-abs(age-2.07)*5.66);
+   eye.set(target.x+sin(a)*r,target.y+(reduced?3.3:2.05+2.2*smooth((age-1.38)/1.12)),target.z+cos(a)*r);
+   for(let d=1;d<=r;d+=.75){
+     const floor=h(target.x+sin(a)*d,target.z+cos(a)*d)+.44;
+     eye.y=max(eye.y,target.y+.67+(floor-target.y-.67)*r/d)
+   }
+   eye.y=max(eye.y,h(eye.x,eye.z)+1.18)+shake*sin(t*56);
+   const cut=reduced?1:smooth(age/.63);
+   camera.position.copy(from).lerp(eye,cut);
+   // Bisect the two sightlines so the head and rider share the vertical frame.
+   swing.copy(target);swing.y+=.28;
+   shot.copy(target).addScaledVector(f.set(sin(angle),0,cos(angle)),-(reduced?10:16-12*smooth((age-1.17)/1.09)));
+   shot.y+=reduced?17:6+13*smooth((age-.12)/.94)-10*smooth((age-1.73)/.69);
+   shot.sub(camera.position).normalize();swing.sub(camera.position).normalize();
+   shot.add(swing).normalize().lerp(focus,1-cut).normalize();
+   camera.lookAt(shot.add(camera.position));
+   if(shake)camera.rotateZ(shake*.061*cos(t*45));
+   const lens=portrait?68:reduced?63:59+5*smooth((age-.43)/.91);
+   if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
+   return age
+ }
+ function update(dt,t,player,yaw=0){
+   if(capture){
+     capture=active=animal.visible=false;near=true;heard=false;cool=6;first=false;
+     last.copy(player)
+   }
+   if(api.cover){last.copy(player);return}
+   const vx=player.x-last.x,vz=player.z-last.z,moved=hypot(vx,vz),speed=dt&&moved<2.5?moved/dt:0;
+   last.copy(player);
+   const open=player.x<-53||player.x>56||player.z<-91||player.z>54;
+   const marked=flats(player)<42;
+   if(active&&!near&&open&&(marked||s>total+10)){active=false;animal.visible=false}
+   if(!active){
+     cool=max(0,cool-dt);
+     if(marked)return;
+     if(first&&!open){launch(-36,-55,-.886,.464,false);s=approach-5}
+     else if((!cool||!near)&&open&&speed>1.2){
+       crossing(player,speed>.8?Math.atan2(-vx,-vz):yaw,speed);
+       if(!active)return
+     }else if(!cool&&!open&&speed<6){launch(-36,-55,-.886,.464,false)}
+     else return;
+     first=false
+   }
+   const old=s;s+=dt*(api.reduced?11.9:13.3+3.19*abs(cos(s/total*PI)));
+   const openJaw=clamp((s-approach+5)*.122)*clamp((fall-s)*.114);
+   pose(t,openJaw);cache(s/14);
+   up.update(s);down.update(s);
+   if(near&&!seen&&s>approach&&s<fall+tail){
+     along(min(total*.67,s*.72),point);
+     if(hypot(point.x-player.x,point.z-player.z)<49)heard=true;
+     if(heard&&s>=fall){
+       seen=true;
+       if(!api.has?.('sand-song'))api.discover('sand-song','You heard the sand sing.')
+     }
+   }
+   if(near&&api.audible&&old<fall&&s>=fall)api.beep(55,.89);
+   if(s>total+tail*scale+12){
+      active=false;animal.visible=false;cool=near?5.6:11.7
+   }
+ }
+ // Reserve the Flats for a deliberate call. The animal still surfaces
+ // unprompted elsewhere, and either encounter can earn the sand song.
+ update.canCall=player=>flats(player)<24&&!active;
+ update.summon=(player,yaw)=>{
+   if(active)return;
+   first=false;heard=true;crossing(player,yaw,0,true)
+ };
+ update.eat=eat;
+ return update
+}

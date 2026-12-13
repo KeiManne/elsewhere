@@ -1,0 +1,431 @@
+import cityPlate from '../assets/photos/mid/p12.jpg';
+import {cooler} from './garage.js';
+import {human} from './cityPeople.js';
+import {salon,wheelPeriod,winsRed} from './volgaSalon.js';
+import {scenery} from './boardwalk.js';
+const {PI,min,max,hypot,sin,cos,abs,atan2,exp}=Math;
+const clamp=x=>max(0,min(1,x));
+const smooth=x=>(x=clamp(x),x*x*(3-2*x));
+const ink=0x1a1220,brass=0xd19251,ivory=0xffdfab,walnut=0x4a2226,wine=0x8e2029;
+export const liftDoor={x:5,z:-42.5};
+
+function group(T,parent,x=0,y=0,z=0){
+ const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g
+}
+
+// Reuse the street grid. The tower skin occupies the same footprint as the old shops.
+function tower(T,scene){
+ const block=group(T,scene,5.53,0,liftDoor.z);
+ block.rotation.y=-PI/2;
+ const {box,rod,dot,sign,finish}=scenery(T,block);
+ box(0,19,-5.52,8.46,38,8.79,0x40303a);
+ for(let i=-4;i<=4;i++)box(i,20,-1.08,.12,34.7,.87,0x715154);
+ for(let k=0;k<14;k++){
+   const y=5.25+2.28*k;
+   box(0,y-.86,-.96,8.45,.15,.23,0x211b29);
+   for(let i=-4;i<4;i++){
+     box(i+.5,y,-1.04,.81,1.33,.23,(i*i+7*k+11*i*k)%9>5?0xdc8859:0x261e2b)
+   }
+   for(const side of [-1,1]){
+     box(4.24*side,y,-5.6,.14,1.35,8.62,0x2b2331);
+     for(let j=0;j<6;j++){
+       box(4.3*side,y,-2.25-j*1.34,.16,1.31,.12,0x694a4b);
+       if((j*7+k*3)%5===0)box(4.31*side,y,-2.88-j*1.34,.15,1.27,1.1,0xd67f4f)
+     }
+   }
+ }
+ for(let k=0;k<3;k++){
+   box(0,38+k,-5.52,8.9-k*1.65,1.3,9.3-k*1.7,0x493037);
+   box(0,38.4+k,-5.52,9-k*1.65,.076,9.4-k*1.7,0xff895b)
+ }
+ rod(0,39,-5.5,0,45,-5.5,.135,ink);dot(0,45,-5.5,.22,0xff492b);
+ // A brass lift in a row of shuttered businesses. The old marquee projects over the kerb.
+ box(0,2.19,-.47,8.65,4.4,.94,0x3d272d);
+ for(const side of [-1,1]){
+   for(let j=0;j<17;j++)box(2.87*side,.098+j*.164,.026,2.18,.155,.087,j%3?0x503e40:0x493535);
+   box(side*1.6,1.45,.01,.23,2.9,.23,ink);
+   box(side*.61,1.45,.038,1.19,2.9,.087,0x714040);
+   for(let k=0;k<3;k++)box(side*(1.26+.072*k),1.45,.142,.035,2.86,.075,brass);
+   for(let i=0;i<3;i++)rod(side*.09,1.5-i*.32,.097,side*1.15,2.32-i*.32,.097,.04,brass);
+   dot(1.54*side,2.19,.175,.134,ivory)
+ }
+ box(0,3,-.06,4.54,.19,2.05,ink);
+ box(0,2.95,.971,4.54,.058,.039,0xff8f52);
+ sign(0,3.61,.51,4.79,.99,'The Volga','#3e101c','#ffcd83',0,true);
+ for(const side of [-1,1])sign(0,5.41,.5,2.61,1.04,'VOLGA','#54162a','#ffa96f',side*PI*.5);
+ for(let i=0;i<4;i++){
+   const x=2.23+i*.39,h=.215+(i%2)*.105;
+   dot(x,h,.026,h,0x262030);box(x,h*2,.026,.075,.143,.077,0x3f3841)
+ }
+ for(let i=0;i<3;i++)box(-2.87+i*.24,1.44+.2*sin(4*i),.096,.39,.64,.019,[0x926a58,0x9c4538,0xcda678][i],.12-i*.095);
+ finish()
+}
+
+function panel(T,parent,x,y,z,w,h,canvas){
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,toneMapped:false}));
+ mesh.position.set(x,y,z);parent.add(mesh);return mesh
+}
+
+// Distant lights are painted once. Nearer rooftops are separate geometry for parallax.
+function skyline(T,room){
+ const canvas=document.createElement('canvas');canvas.width=3072;canvas.height=896;
+ const c=canvas.getContext('2d'),sky=c.createLinearGradient(0,0,0,896);
+ let seed=763;const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ for(const [stop,color] of [[0,'#372951'],[.29,'#a14562'],[.46,'#ff8356'],[.55,'#ffcb76'],[.9,'#672c47']])sky.addColorStop(stop,color);
+ c.fillStyle=sky;c.fillRect(0,0,3072,896);
+ const glow=c.createRadialGradient(1250,406,56,1250,406,367);
+ glow.addColorStop(0,'#ffe2a1a8');glow.addColorStop(1,'#ff9b3000');
+ const horizon=panel(T,room,0,2.85,-22,53,15.46,canvas);
+ const photo=new Image();
+ photo.onload=()=>{
+   // Keith's dusk skyline. The window only sees the middle exposure
+   // head on. Continue the edges into the two oblique views.
+   const w=1810,h=w*photo.height/photo.width;
+   for(const s of [-1,0,1]){
+     c.save();c.translate(1536+s*w,482);c.scale(s?-1:1,1);
+     c.drawImage(photo,-w/2,-h*.357,w,h);c.restore()
+   }
+   c.globalAlpha=.32;c.fillStyle=sky;c.fillRect(0,0,3072,896);c.globalAlpha=1;
+   c.fillStyle=glow;c.fillRect(0,0,3072,896);
+   c.fillStyle='#fff1bb';c.beginPath();c.arc(1250,405,52,0,2*PI);c.fill();
+   for(let i=0;i<190;i++){
+     c.fillStyle='rgba(255,230,199,.12)';c.fillRect(rand()*3072,260+rand()*198,9+rand()*94,.4+rand()*2)
+   }
+   horizon.material.map.needsUpdate=true
+ };
+ photo.src=cityPlate
+}
+
+// Two stamped fans meet at the centre of the runner. Bake the nap and
+// the window bars into the weave once, instead of drawing raised trim.
+function runner(T,room){
+ const canvas=document.createElement('canvas');canvas.width=768;canvas.height=1120;
+ const c=canvas.getContext('2d');
+ c.fillStyle='#5e122d';c.fillRect(0,0,768,1120);
+ for(const b of [14,23,38,84,94,100]){
+   c.lineWidth=b===23||b===94?4:1.6;c.strokeStyle=b===38?'#9f492d':'#c27e48';
+   c.strokeRect(b,b,768-2*b,1120-2*b)
+ }
+ c.translate(384,560);
+ for(const sign of [-1,1]){
+   c.save();c.scale(sign,sign);
+   c.strokeStyle='#d99355';c.lineWidth=2.4;
+   for(let j=-9;j<=9;j++){
+     c.save();c.translate(325,j*51);c.rotate(PI*.25);
+     c.strokeRect(-12,-12,24,24);c.fillStyle='#c7824f';c.fillRect(-6,-6,12,12);c.restore()
+   }
+   for(let j=-2;j<=2;j++){
+     c.save();c.translate(0,j*181);
+     c.strokeStyle='#a63d38';c.lineWidth=2.4;
+     for(let k=0;k<7;k++){
+       c.beginPath();c.moveTo(-278,65-k*9);c.lineTo(-206,2-k*9);
+       c.lineTo(-91,2-k*9);c.lineTo(0,85-k*9);c.stroke()
+     }
+     c.lineWidth=1.7;c.strokeStyle='#d4864a';
+     for(let k=-4;k<=4;k++){
+       c.beginPath();c.moveTo(0,11);c.lineTo(k*12,55-abs(k)*8);c.stroke()
+     }
+     c.restore()
+   }
+   c.restore()
+ }
+ c.setTransform(1,0,0,1,0,0);
+ const rays=c.createLinearGradient(0,0,0,1120);
+ rays.addColorStop(0,'#24082eab');rays.addColorStop(.35,'#ffc06b1b');rays.addColorStop(1,'#22072188');
+ c.fillStyle=rays;c.fillRect(0,0,768,1120);
+ c.transform(1,0,.41,1,0,0);
+ for(const x of [-366,-187,140,431]){c.fillStyle='#12032532';c.fillRect(x,0,15,1120)}
+ const pixels=c.getImageData(0,0,768,1120);
+ for(let i=0;i<pixels.data.length;i+=4){
+   const n=((Math.imul(i,2654435761)>>>27)-16)*.72;
+   for(let j=0;j<3;j++)pixels.data[i+j]+=n
+ }
+ c.putImageData(pixels,0,0);
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const rug=new T.Mesh(new T.PlaneGeometry(5.6,8.19),new T.MeshStandardMaterial({map,roughness:1}));
+ rug.position.set(0,.024,.58);rug.rotation.x=-PI/2;room.add(rug)
+}
+
+function suite(T,scene,reduced){
+ const room=group(T,scene);room.visible=false;
+ const material=new T.MeshStandardMaterial({roughness:.79});
+ function props(parent){
+   const batch=scenery(T,parent);
+   return {...batch,finish(){
+     batch.finish();
+     parent.children.forEach(m=>{if(m.isInstancedMesh)m.material=material})
+   }}
+ }
+ const {box,dot,rod,finish}=props(room);
+ skyline(T,room);
+ const lamp=new T.HemisphereLight(0xd9cced,0xa83342,.91);room.add(lamp);
+ const rim=new T.DirectionalLight(0xff8354,2.79);rim.position.set(-4,5,-8);room.add(rim);
+ const front=new T.DirectionalLight(0xffd4bd,.93);front.position.set(4,2,6);room.add(front);
+ for(let i=-20;i<=20;i++)box(i*.365,-.071,0,.36,.135,12,[0x583033,0x643835,0x50272a][(i+21)%3]);
+ // Parapet, mullions, brass pelmet, pleated curtains and rooftops.
+ for(let k=-6;k<=6;k++){
+   const h=1.86+sin(k*7)*1.1,z=-10.2-abs(cos(k))*4;
+   box(k*2.5,h-7,z,2.34,8,2.15,0x39243b);
+   box(k*2.5,h-2.94,z,2.48,.1,2.2,0x251627);
+   for(let j=0;j<3;j++)for(let i=-3;i<=3;i++)box(k*2.5+i*.289,h-3.45-j*.58,z+1.1,.215,.24,.06,sin(13*i+32*k+j*4)>.3?0xffc583:0x541f32);
+   box(k*2.5-.42,h-2.84,z,.78,.43,.64,0x462236);
+   if(k%2){rod(k*2.5,h-3,z,k*2.5,h-1.77,z,.024,ink);dot(k*2.5,h-1.77,z,.048,0xff4030)}
+ }
+ box(0,5.38,.4,15,.19,13.1,0x291626);
+ box(0,.22,-5.99,15,.44,.19,walnut);
+ for(const x of [-5.41,-3.51,1.41,4.42])box(x,3.74,-5.91,.073,7.5,.14,ink);
+ for(const y of [.48,4.75,5.9])box(0,y,-5.93,16,.092,.15,ink);
+ for(const s of [-1,1]){
+   box(s*7.25,3.31,0,.3,6.63,12,walnut);
+   for(let i=0;i<10;i++)box(s*(5.53+i*.17),3,-5.51+.076*(i%2),.19,6,.14,i%2?wine:0x4d0b1c);
+   box(6.21*s,2,-5.3,1.6,.16,.14,brass);
+   for(let i=0;i<24;i++)box(s*7,2.87,-5.6+.46*i,.18,5.74,.087,0x361721);
+   // Velvet half-walls to either side of the gaming floor.
+   box(6.5*s,.622,.477,.914,1.25,6.662,0x371925);
+   for(let k=-10;k<=10;k++)box(s*6.008,.614,.476+.306*k,.121,1.191,.239,k%2?0x5a2633:0x412131);
+   box(s*6.392,1.289,.477,1.111,.094,6.73,brass);
+   const x=s*4.11;
+   box(x,.05,-3.6,.68,.1,.68,brass);rod(x,0,-3.6,x,2.43,-3.6,.069,brass);
+   const shade=new T.Mesh(new T.CylinderGeometry(.33,.56,.75,12),new T.MeshBasicMaterial({color:0xffbe74,toneMapped:false}));
+   shade.position.set(x,2.21,-3.6);room.add(shade);
+   const light=new T.PointLight(0xff913b,6.8,5);light.position.set(x,2,-3.6);room.add(light)
+ }
+ runner(T,room);
+ for(const s of [-1,1])for(let i=-36;i<=36;i++)box(i*.074,.012,.58+s*4.13,.03,.012,.084,0xb98a65);
+ // A garage invoice is tucked under the near catch on the cash case.
+ box(-3.118,.884,2.777,.231,.008,.42,ivory,0,0,.715);
+ for(let i=0;i<5;i++)box(-3.113,.964-i*.027,2.696+i*.031,.171,.004,.012,i===0?wine:ink,0,0,.715);
+ // Inlaid desk with a green banker's lamp and a brass model of the twin moons.
+ box(0,.53,-2.76,4.62,1.02,1.22,walnut);
+ for(let i=-20;i<=20;i++)box(i*.11,.51,-2.13,.037,.9,.077,0x371925);
+ for(const y of [.071,.933])box(0,y,-2.075,4.66,.041,.071,brass);
+ box(0,1.058,-2.74,4.86,.163,1.52,0x27141d);
+ box(0,1.15,-2.68,1.8,.027,.81,0x275051);
+ box(-1.77,1.18,-2.73,.41,.087,.31,brass);rod(-1.77,1.2,-2.73,-1.77,1.68,-2.73,.052,brass);
+ box(-1.77,1.66,-2.73,.71,.18,.343,0x1f7762);box(-1.77,1.56,-2.73,.62,.03,.29,ivory);
+ for(let k=0;k<5;k++)box(-1.14,1.151+k*.013,-2.49,.41,.012,.54,ivory,0,sin(k)*.18);
+ for(const [x,y,r] of [[1.72,1.56,.167],[2.03,1.42,.096]]){
+   dot(x,y,-2.53,r,brass);rod(x,1.15,-2.53,x,y,-2.53,.028,brass)
+ }
+ // Pen, receipt book and a pull chain that catches light under the shade.
+ rod(-1.25,1.222,-2.413,-1.05,1.222,-2.59,.014,ink);
+ dot(-1.05,1.222,-2.59,.019,brass);
+ rod(-1.5,1.55,-2.624,-1.5,1.332,-2.624,.005,brass);dot(-1.5,1.332,-2.624,.019,brass);
+ for(let i=-2;i<=2;i++)box(-1.174,1.217,-2.485+.048*i,.21,.003,.008,0x634033);
+ finish();
+ const boris=human(T,'boris',reduced);
+ room.add(boris.root);boris.root.position.set(.18,.046,-3.64);boris.root.rotation.y=PI;
+ const parcel=cooler(T,room);parcel.scale.setScalar(.91);
+ // Contact shadows from the low window light, without another shadow pass.
+ const shade=document.createElement('canvas');shade.width=shade.height=96;
+ const context=shade.getContext('2d'),falloff=context.createRadialGradient(48,48,0,48,48,48);
+ falloff.addColorStop(0,'#150617a0');falloff.addColorStop(.54,'#15061763');falloff.addColorStop(1,'#15061700');
+ context.fillStyle=falloff;context.fillRect(0,0,96,96);
+ const soft=new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,toneMapped:false});
+ function shadeAt(x,z,w,h){
+   const blob=new T.Mesh(new T.PlaneGeometry(w,h),soft);blob.rotation.x=-PI/2;
+   blob.position.set(x,.046,z);room.add(blob);return blob
+ }
+ for(const s of [-1,1])shadeAt(s*4.11,-3.49,1.67,1.53);
+ shadeAt(.2,-2.37,6.75,3.6);
+ const play=salon(T,room,reduced,shadeAt);
+ const glow=new T.PointLight(0xffb976,0,4.5);glow.position.set(4.28,2.74,.8);room.add(glow);
+ const stamp=shadeAt(.85,-2.59,.83,.61);stamp.position.y=1.166;
+ return {room,boris,parcel,play,glow,stamp,shadow:shadeAt(0,0,1.32,1.02)}
+}
+
+// The doors sit between the player and the camera until the lift arrives.
+function lift(T,room){
+ const doors=group(T,room,0,0,5.25);
+ const wings=[-1,1].map(s=>{
+   const wing=group(T,doors),{box,rod,finish}=scenery(T,wing);
+   box(s*3,1.5,0,6,9,.066,0x31202b);
+   for(let i=0;i<12;i++)box(s*(.19+i*.14),1.5,.049,.093,9,.03,i%2?0x603333:0x552b2e);
+   for(let j=0;j<9;j++){
+     const dx=.234+j*.156;
+     box(s*dx,1.49,.077,.011,8.66,.013,j%2?0x9c5839:0x783932)
+   }
+   for(let i=0;i<3;i++)rod(s*.094,1.65-i*.39,.079,s*1.81,2.91-i*.39,.079,.027,brass);
+   for(const x of [.023,.106,1.834,1.91])box(s*x,1.6,.063,.024,9,.033,brass);
+   finish();return wing
+ });
+ const canvas=document.createElement('canvas');canvas.width=384;canvas.height=112;
+ const strip=panel(T,doors,0,2.34,.13,1.06,.31,canvas),ctx=canvas.getContext('2d');
+ let last=-1;
+ return (k,up)=>{
+   const floor=Math.round(18*smooth(k/.62));
+   if(last!==floor){
+     last=floor;ctx.fillStyle='#200e16';ctx.fillRect(0,0,384,112);
+     ctx.strokeStyle='#ca8b50';ctx.lineWidth=4;ctx.strokeRect(3,3,378,106);
+     ctx.strokeStyle='#855332';ctx.lineWidth=2;ctx.strokeRect(10,10,364,92);
+     ctx.shadowColor='#ff9054';ctx.shadowBlur=7;
+     ctx.fillStyle='#ffc17c';ctx.font='bold 72px monospace';ctx.textAlign='center';
+     ctx.fillText(floor===18?'PH':!floor?'LOBBY':(up?'▲  ':'▼  ')+floor,192,81);
+     strip.material.map.needsUpdate=true
+   }
+   const open=smooth((k-.67)/.33);doors.visible=k<1;
+   strip.visible=k<.674;wings[0].position.x=-5.5*open;wings[1].position.x=5.5*open
+ }
+}
+
+export function penthouse(T,scene,camera,api,hero){
+ tower(T,scene);
+ let den,doors,exterior,sky,reflect,fog,lens,step=1,returning=false,angle=0,place=0,pan=0,pitch=0;
+ const player=new T.Vector3(),bg=new T.Color(0x211628);
+ const origin=new T.Vector3();
+ let clock=0,called=-1,applause=0,focus=0;
+ const atDesk=()=>abs(player.x)<=1.61&&player.z<-.64;
+ const atTable=()=>player.x< -1.61&&player.z<1.57;
+ const atCash=()=>player.x<-1.61&&player.z>=1.57&&player.z<4.56;
+ const atStage=()=>player.x>1.61&&hypot(player.x-4.588,player.z+.151)<3.57;
+ // Clearance includes the arm carrying the cooler. Keep the centre aisle
+ // straight between the lift and Boris, and let guests circle the luggage.
+ function clear(x,z){
+   if(abs(x)>5.49||z< -1.59||z>4.69)return false;
+   if(x< -2.17&&z<1.51)return false;
+   if(x< -2.35&&x> -4.74&&z<3.34&&z>1.27)return false;
+   if(hypot(x+2.84,z-3.25)<.78||hypot(x+3.94,z-3.45)<.78)return false;
+   if(hypot(x-4.588,z+.151)<2.22||hypot(x-2.97,z+2.28)<.9)return false;
+   return true
+ }
+ const atLift=()=>abs(player.x)<1.6&&player.z>3.83;
+ function home(){
+   player.set(0,.046,3.39);called=-1;applause=focus=0;angle=pan=pitch=0;step=1;returning=false;
+   api.vehicle('','WASD move  ·  Drag to look  ·  E interact')
+ }
+ function enter(){
+   if(den?.room.visible)return;
+   if(!den){den=suite(T,scene,api.reduced);doors=lift(T,den.room)}
+   exterior=scene.children.filter(o=>o!==hero.root&&o.visible);
+   exterior.forEach(o=>o.visible=false);
+   sky=scene.background;reflect=scene.onBeforeRender;fog=scene.fog;lens=camera.fov;
+   scene.onBeforeRender=()=>{};scene.background=bg;scene.fog=null;den.room.visible=true;
+   home();place=api.has('boss')?1:0;step=api.reduced?1:0;
+   hero.root.visible=true;api.prompt('');api.note('');api.foley('metal',.46);
+   update(0,0,{x:0,z:0})
+ }
+ function leave(){
+   if(!den?.room.visible)return;
+   den.room.visible=false;exterior.forEach(o=>o.visible=true);
+   scene.onBeforeRender=reflect;scene.background=sky;scene.fog=fog;
+   camera.fov=lens;camera.updateProjectionMatrix();api.prompt('')
+ }
+ function use(){
+   if(step<1||returning)return;
+   if(atLift()){
+     if(api.reduced)return 'leave';
+     returning=true;api.prompt('');api.foley('switch');return
+   }
+   if(atTable()){
+     if(called!==-1)return;
+     // Match the salon's 8.2 second cycle. Bets close before the ball
+     // enters the pocket. Joining late calls the following round.
+     called=Math.floor(clock/wheelPeriod+.41);api.foley('roulette');return
+   }
+   if(atStage()){
+     if(!applause){applause=1.64;api.foley(api.has('boss')?'glove':'bell',.41)}
+     return
+   }
+   if(atCash()){
+     api.foley('receipt');
+     api.note('Lucky’s Garage. Remove dent, $180. Put dent back, $180.',4.6);return
+   }
+   if(!atDesk()&&player.z>3.82){api.note('The lift is at the end of the red carpet.',2.25);return}
+   if(!atDesk()){api.note('Boris is by the window. Walk back to the lift to leave.',2.35);return}
+   if(!api.has('boss')){
+     hero.root.localToWorld(origin.set(.39,.31,.038));
+     api.discover('boss','Boris gave you a mini cooler.');api.speak('Boris Orlov','You can keep this one. I’ve got another six at home.');
+   }else api.speak('Boris Orlov','Do me a favour. If anyone asks, I came up through the ranks. My mum still thinks I run the lift.')
+ }
+ function update(dt,t,input){
+   const prev=step;
+   step=clamp(step+dt*(returning?-1.24:.65));
+   if(returning&&step===0)return 'leave';
+   if(prev<.62&&step>=.62)api.foley('bell',.55);
+   doors(step,!returning);
+   const ready=step===1&&!returning;
+   const run=ready?(input.boost?6.11:4.09)/max(1,hypot(input.x,input.z)):0;
+   const dx=run*input.x,dz=-run*input.z;
+   const x=player.x,z=player.z;
+   if(clear(x+dx*dt,z))player.x+=dx*dt;
+   if(clear(player.x,z+dz*dt))player.z+=dz*dt;
+   const vx=player.x-x,vz=player.z-z;
+   if(vx||vz){
+     const a=atan2(-vx,-vz)-angle;angle+=atan2(sin(a),cos(a))*(1-exp(-dt*19))
+   }
+   hero.root.position.copy(player);hero.root.rotation.y=angle;hero.update(dt,t,dt?hypot(vx,vz)/dt:0);
+   if(hero.root.userData.footfall)api.foley('wood',abs(player.x)>2.8?.48:.18);
+   den.shadow.position.set(player.x+.047,.046,player.z+.124);
+   if(called!==-1&&!atTable())called=-1;
+   if(called!==-1){
+     const stop=(called+.822)*wheelPeriod;
+     clock=api.reduced?stop:min(stop,clock+dt*3.72);
+     if(clock===stop){
+       const red=winsRed(called);
+       api.foley('switch',.8);called=-1;
+       api.speak('Croupier',red?'Red. You’re up one cocktail napkin.':'Keep the napkin. It’s the only thing here on the house.')
+     }
+   }else if(!api.reduced)clock+=dt;
+   den.play(dt,t,clock,api.mouth('Croupier'));
+   if(applause>0){
+     const beat=Math.floor(applause*3.2);
+     applause=atStage()?max(0,applause-dt):0;
+     if(api.has('boss')&&applause&&beat!==Math.floor(applause*3.2))api.foley('glove',.41);
+     if(!api.reduced&&applause)for(const {arm,elbow,s} of hero.limbs){
+       // With a hand on the cooler, call for an encore with a wave.
+       if(!api.has('boss')){
+         if(s===-1){arm.rotation.z=-2.24;elbow.rotation.z=-.6+.37*sin(11*applause)}
+         continue
+       }
+       arm.rotation.x=1.07;arm.rotation.z=s*.189;
+       elbow.rotation.x=.76;elbow.rotation.z=-s*(.56+.33*cos(applause*PI*6.4))
+     }
+   }
+   den.glow.intensity=api.reduced?0:6*sin(applause*PI/1.64);
+   den.boris.update(dt,t,0,atan2(player.x-.18,3.64+player.z)*.74,api.reduced?0:atDesk()?max(0,.82-place):0);
+   den.boris.head.talk(api.mouth('Boris Orlov'));
+   den.parcel.visible=api.has('boss');
+   den.stamp.visible=den.parcel.visible&&place>.82;
+   if(den.parcel.visible){
+     const lifted=place<1;
+     place=api.reduced?1:min(1,place+dt*2.4);
+     const ease=smooth(place),reach=sin(place*PI);
+     den.parcel.position.set(.85,1.16,-2.59).lerp(origin,1-ease);
+     den.parcel.position.y+=.68*reach;
+     den.parcel.rotation.x=-.17*reach;
+     if(lifted&&place===1)api.foley('wood',.88);
+     if(place<1)hero.limbs[1].arm.rotation.x=1.41*reach
+   }
+   const mobile=camera.aspect<.9,k=smooth((step-.69)/.31),near=smooth((2.7-player.z)/4.29);
+   if(ready){
+     pan=max(-1.398,min(1.398,pan-(input.lookX||0)*.0041));
+     pitch=max(-.68,min(.858,pitch-(input.lookY||0)*.0041));
+     if(dx||dz){pan*=exp(-dt*6);pitch*=exp(-dt*6)}
+   }
+   // Frame the whole floor from the lift. Along either side of the rug the
+   // shoulder view turns towards the table or stage as the guest walks over.
+   const side=Math.sign(player.x)*smooth((abs(player.x)-1.15)/1.02)*(1-.51*near);
+   const close=abs(side)*smooth((4.39-player.z)/2.414)*(1-smooth((abs(player.x)-2.3)/2.1));
+   const fov=mobile?73:65-8*near-6*close;
+   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+   const shift=(mobile?.71:1.147)+.237*near-side*1.496;
+   const cx=player.x+shift*(1-smooth((abs(player.x)-2.4)/1.2)),tx=player.x+shift*.26+side*1.4*(1-smooth((abs(player.x)-2.4)/1.2));
+   camera.position.set((cx+(side*.511-cx)*close)*k,1.79+k*(.827-.306*near+.227*close),7.49+(player.z+3.923-7.49-min(close*1.236,.541*(player.z+1.59)))*k);
+   // The croupier stands at the far end. While the ball is rolling,
+   // clear Keith's shoulder so the landing pocket stays in the frame.
+   const frame=called!==-1?1:mobile&&atTable()? .47:mobile&&atStage()? .24:0;
+   focus+=(frame-focus)*(api.reduced?1:1-exp(-dt*8));
+   const left=player.x<0;
+   camera.position.x+=((left?-2.18:1.19)-camera.position.x)*focus;
+   camera.position.y+=(3.21-camera.position.y)*focus;
+   camera.position.z+=(3.56-camera.position.z)*focus;
+   const centre=(tx+(side*4.437-tx)*close)*k,eye=1.84-(.567-.149*near)*k;
+   camera.lookAt(centre+((left?-4.68:4.73)-centre)*focus,eye+(1.09-eye)*focus,(player.z-1.61)*(1-focus)+.22*focus);
+   camera.rotateY(pan);camera.rotateX(pitch);
+   api.prompt(!ready?'':atDesk()?api.has('boss')?'Talk to Boris':'Give Boris the cooler':atLift()?'Take the lift down':
+     atTable()?called===-1?'Call red':'Ball in play':atCash()?'Read the garage receipt':atStage()&&!applause?(api.has('boss')?'Applaud':'Call for an encore'):'');
+   if(ready&&atLift()&&player.z>4.42&&input.z<0)return use()
+ }
+ return {get inside(){return !!den?.room.visible},enter,leave,update,use,home}
+}

@@ -1,0 +1,131 @@
+export function controls($,send,status){
+  const held=new Set(),view=$('#world'),stick=$('#joystick'),knob=stick.firstElementChild;
+  let drag=null,dx=0,dy=0,x=0,z=0,joy=null,lastForward=-1,sprint=false,repeat=0,driving=false;
+  const match={KeyP:'post',KeyT:'launch',KeyV:'view',KeyX:'swing',KeyI:'bag',KeyB:'bag',KeyG:'tool',KeyM:'map',KeyQ:'exit',Escape:'escape',KeyE:'use',KeyF:'switch',Space:'jump',Enter:'use',KeyR:'reset'};
+  const key=k=>Number(held.has(k));
+  function center(){joy=null;x=z=0;knob.style.transform=''}
+  function clear(){held.clear();lastForward=-1;sprint=false;repeat=0;drag=null;dx=dy=0;center()}
+  function unlock(){
+    if(document.pointerLockElement===view)document.exitPointerLock?.();
+    held.delete('primary');held.delete('secondary');repeat=dx=dy=0;drag=null
+  }
+  function free(){unlock();clear()}
+  addEventListener('blur',clear);
+  document.addEventListener('visibilitychange',clear);
+  addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='KeyW')sprint=false});
+  addEventListener('keydown',e=>{
+    if(e.target?.matches?.('input,textarea,select'))return;
+    const k=e.code;
+    if(status().id==='valley'&&k.startsWith('Control')){held.add(k);return}
+    if(e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||e.repeat&&k!=='Space'&&!k.startsWith('Arrow'))return;
+    if(status().modal){
+      if(k==='KeyP'||k==='KeyM'||k==='KeyI'||k==='KeyB'||k==='KeyE'&&status().id==='valley'||k==='Escape'&&status().arcade)send('close');
+      return
+    }
+    if(k==='Tab'&&!status().cover&&!e.shiftKey&&(e.target===view||e.target===document.body)){
+      e.preventDefault();send('wheel');return
+    }
+    if((k==='Space'||k==='Enter')&&e.target.closest?.('button,a'))return;
+    if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
+    if(e.repeat)return;
+    if(k==='KeyW'&&status().id==='valley'){
+      const stamp=performance.now();sprint=lastForward>0&&stamp-lastForward<285;lastForward=stamp
+    }
+    held.add(k);
+    if(status().id==='circuit'&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(k))send(k==='KeyA'||k==='ArrowLeft'?'prevDriver':'nextDriver');
+    const valleyKey=status().id==='valley'&&({KeyE:'bag',KeyF:'use',KeyX:'primary',KeyG:'secondary'})[k];
+    const cmd=valleyKey||match[k]||(/^Digit[1-9]$/.test(k)||k==='Digit0'&&status().id==='city'?k.toLowerCase():'');
+    if(cmd)send(cmd)
+  });
+  view.addEventListener('contextmenu',e=>e.preventDefault());
+  view.addEventListener('wheel',e=>{
+    if(status().id==='valley'&&!status().modal){e.preventDefault();send(e.deltaY>0?'next':'prev')}
+  },{passive:false});
+  view.onpointerdown=e=>{
+    if(drag||e.button===1)return;
+    view.focus({preventScroll:true});
+    if(document.pointerLockElement===view)return;
+    if(e.button===2){if(status().id==='valley'){held.add('secondary');repeat=.32}send('secondary');return}
+    view.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0};
+    if(e.pointerType==='mouse'&&status().auto)drag.auto=0;
+    if(status().id==='valley'&&e.pointerType==='mouse'){
+      held.add('primary');send('primary')
+    }
+  };
+  // Mouse events keep the first click (to capture the pointer) separate from mining.
+  view.addEventListener('mousedown',e=>{
+    if(document.pointerLockElement!==view||e.button===1)return;
+    const cmd=e.button===2?'secondary':'primary';
+    if(status().id==='valley'){held.add(cmd);repeat=.32}
+    send(cmd)
+  });
+  addEventListener('mouseup',e=>held.delete(e.button===2?'secondary':'primary'));
+  document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)unlock()});
+  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view){dx+=e.movementX;dy+=e.movementY}});
+  view.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId||document.pointerLockElement===view)return;
+    const u=e.clientX-drag.x,v=e.clientY-drag.y,f=e.pointerType==='touch'?1.75:1;
+    dx+=u*f;dy+=v*f;drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.abs(u)+Math.abs(v);
+    if(drag.d>=5)held.delete('primary')
+  };
+  view.onpointerup=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const tap=drag.d<5&&!drag.repeated;drag=null;
+    if(!tap)return;
+    const {id,cover}=status();
+    if(cover)return send('start');
+    if((id==='valley'||id==='liner')&&e.pointerType==='mouse'&&view.requestPointerLock){
+      try{view.requestPointerLock()?.catch(()=>send('primary'))}catch{send('primary')}
+    }else if(id!=='valley')send('primary')
+  };
+  view.onlostpointercapture=()=>{drag=null;held.delete('primary')};
+  stick.onpointerdown=e=>{if(joy!==null)return;joy=e.pointerId;stick.setPointerCapture(joy);stick.onpointermove(e)};
+  stick.onpointermove=e=>{
+    if(joy!==e.pointerId)return;
+    const b=stick.getBoundingClientRect(),u=e.clientX-b.x-b.width/2,v=e.clientY-b.y-b.height/2;
+    // Ignore thumb jitter around centre. Use the whole remaining travel.
+    const radius=Math.hypot(u,v),gain=radius<=4?0:Math.min(1,(radius-4)/28)/radius;
+    x=u*gain;z=-v*gain;knob.style.transform='translate('+x*32+'px,'+-z*32+'px)'
+  };
+  stick.onlostpointercapture=center;
+  function buttons(id){
+    driving=id==='driving';
+    const list={duel:['jump Guard','tool Kick','swing Punch'],chase:['jump Jump','boost Run','tool Kick','swing Punch'],gym:['jump Guard','boost Run','tool Kick','swing Punch'],moon:['jump Jump','view View'],valley:['primary Break','secondary Place','crouch Crouch','jump Jump','view View'],circuit:['jump Drift','drive Go'],jazz:[],house:[],liner:['tool Saber','swing Swing','boost Run','jump Jump'],city:['jump Jump','boost Sprint'],dunes:['jump Jump','boost Boost']};
+    list.armed=['jump Jump','boost Sprint','swing Fire'];
+    list.bat=['jump Jump','boost Sprint','swing Swing'];
+    list.driving=['boost Boost','brake Brake / Reverse','drive Go'];
+    for(const b of $('#thumbs').children)held.delete(b.dataset.control);
+    $('#thumbs').replaceChildren();
+    for(const str of list[id]){
+      const split=str.indexOf(' '),k=str.slice(0,split),label=str.slice(split+1),button=document.createElement('button');
+      button.textContent=label;button.dataset.control=k;
+      button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);held.add(k);repeat=.32;send(k)};
+      button.onlostpointercapture=()=>held.delete(k);
+      $('#thumbs').append(button)
+    }
+  }
+  function read(dt){
+    // Two independent thumbs. Holding brake wins over a lingering Go touch.
+    const pedal=driving&&(key('brake')?-1:key('drive'));
+    const throttle=pedal||z||key('drive')||key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown');
+    const data={x:x||key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft'),z:throttle,
+      lookX:dx+dt*520*(key('KeyL')-key('KeyJ')),lookY:dy+dt*340*(key('KeyK')-key('KeyU')),
+      boost:!!(key('ShiftLeft')||key('ShiftRight')||key('boost')),jump:!!(key('Space')||key('jump')),crouch:!!(key('KeyC')||key('crouch'))};
+    if(status().id==='city'){
+      // Dragging still turns the camera. A stationary mouse hold repeats
+      // the arcade action, without adding a second click on release.
+      if(drag?.auto!=null&&drag.d<5&&(drag.auto+=dt)>.16)drag.repeated=true;
+      data.firing=held.has('swing')||held.has('KeyX')||!!drag?.repeated
+    }
+    if(status().id==='valley'){
+      data.crouch=data.crouch||data.boost;
+      data.boost=!!(sprint||key('ControlLeft')||key('ControlRight'));
+      data.mine=held.has('primary')||held.has('KeyX');
+      if(held.has('secondary')&&(repeat-=dt)<=0){
+        repeat=.21;send('secondary')
+      }
+    }
+    dx=dy=0;return data
+  }
+  return {clear,free,unlock,read,buttons}
+}

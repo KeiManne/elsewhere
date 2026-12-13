@@ -1,0 +1,16 @@
+{
+  "name": "elsewhere",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node roam/build.cjs",
+    "test": "node --test roam/*.test.mjs && node roam/smoke.cjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.0"
+  }
+}

@@ -198,7 +198,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  }
  const shoulder=V();
  let face=null,closeUp=0,bankView=0,riseView=0;
- let heave=0,sink=0,roll=0,watch=0,calling=false,trim=0,lean=0;
+ let heave=0,sink=0,roll=0,watch=0,calling=false,trim=0,lean=0,brush=0;
  let rise=0,introAngle=0,ride=true,heading=0,turn=0,look=0,pitch=-.109,walkYaw=0,pace=0,alt=0,v=0,tilt=0,dx=0,dz=0;
  function toggle(){
     ride=!ride;pace=turn=rise=dx=dz=heave=sink=trim=lean=0;
@@ -264,7 +264,32 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(!blocked(player.x,nz))player.z=nz;
    }
    // A glancing strike slides. A dead-on one steers toward the closest clear exit.
-   const lost=ride&&z&&dist>.012&&hypot(player.x-ox,player.z-oz)<dist*.41;
+   // Settle the skiff against this frame's animal before probing the sand.
+   worm(dt,t,player,heading+look);
+   brush=max(0,brush-dt);
+   const px0=player.x,pz0=player.z;
+   const touch=dt&&!still&&worm.separate(player,surfaceY(px0,pz0)+alt,heading,ride,blocked);
+   if(touch){
+     const length=hypot(player.x-px0,player.z-pz0);
+     const nx=(player.x-px0)/length,nz=(player.z-pz0)/length;
+     const into=max(0,-dx*nx-dz*nz);
+     dx+=nx*into;dz+=nz*into;
+     if(ride){
+       const dir=pace<0?-1:1;
+       pace=dir*min(abs(pace),hypot(dx,dz));
+       if(!brush&&(into>1.2||length>.055)){
+         const weight=clamp(max(into,length/dt)/19,.18,1);
+         const side=sin(heading)*nz-cos(heading)*nx;
+         heading+=dir*side*weight*.38;
+         lean-=side*weight*.86;
+         sink-=weight*3.6;trim-=dir*weight*.096;
+         api.foley('skiffBrush',.26+.82*weight,.86*side);
+         area.press(player.x,player.z,t,weight)
+       }
+     }else pace=hypot(dx,dz);
+     brush=.38
+   }
+   const lost=!touch&&ride&&z&&dist>.012&&hypot(player.x-ox,player.z-oz)<dist*.41;
    if(lost){
      stall+=dt;
      if(stall>.12){
@@ -363,7 +388,8 @@ export function* buildDunes(T,scene,camera,api,saved){
    const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79-.24*closeUp)+highDune*.92;
    let actual=range;
    for(let i=.52;i<range;i+=.4){
-      if(area.block(px+sin(yaw)*i,pz+cos(yaw)*i)){actual=max(.56,i-.34);break}
+      const x=px+sin(yaw)*i,z=pz+cos(yaw)*i;
+      if(area.block(x,z)||worm.occludes(x,targetY-sin(pitch)*i,z)){actual=max(.56,i-.34);break}
    }
    cam.x=px+sin(yaw)*actual;cam.z=pz+cos(yaw)*actual;
    const ideal=targetY-sin(pitch)*actual;
@@ -535,7 +561,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(!api.cover){edge(dt,false);if(caught)return}
    houseLight();area.update(dt,t,player,ride,api.reduced,ride?null:pilot.contacts);
    if(!ride&&dt>0)for(const step of pilot.contacts||[])if(step.impact)api.foley?.('sand',step.weight);
-   port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root);worm(dt,t,player,heading+look);
+   port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root);
    const sec=api.reduced?0:t;
    ship.scale.setScalar(.46);ship.position.set(sx-21+3.2*sin(sec*.14),18+.56*sin(sec*.48),sz-15+2.3*cos(sec*.14));
    ship.rotation.z=.042+.024*cos(sec*.14);

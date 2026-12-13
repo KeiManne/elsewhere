@@ -68,6 +68,14 @@ export function effects(master,grain){
      voice(.035,.13,431,125,.15*strength,.7,.17);
      voice(.099,.099,924,775,.017*strength,2,-.23);return
    }
+   if(kind==='skiffBrush'){
+     // Duct hits the ridge first, then sand rattles along that side.
+     voice(0,.32,153,44,.19*strength,0,sidePan,.005);
+     voice(.008,.25,1480,205,.49*strength,.69,sidePan,.012);
+     voice(.038,.61,635,73,.4*strength,.81,sidePan,.042);
+     for(let i=0;i<5;i++)voice(.045+i*.043,.155,2380-i*180,591,.18*strength/(1+i*.47),1.4,sidePan*(1-i*.18));
+     return
+   }
    if(kind==='skiffLand'){
      voice(0,.36,111,38,.114*strength);
      voice(.012,.43,490,96,.33*strength,.64,-.37,.032);

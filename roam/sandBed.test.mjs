@@ -122,3 +122,49 @@ test('the boundary responds to terrain and clears its deformation on return',()=
  }
  assert.notEqual(strike(0),strike(.21))
 });
+
+test('a skiff meets either side of the rising shoulder and can reverse clear',()=>{
+ const free=()=>false;
+ for(const reduced of [false,true])for(const hz of [30,60,120])for(const sign of [-1,1]){
+   const {worm,player}=run(reduced);
+   worm.summon(player,0);
+   for(let i=1;i<=2*hz;i++)worm(1/hz,i/hz,player);
+   const p=new T.Vector3(-110,0,-77+12*sign),yaw=sign===1?0:Math.PI;
+   let hits=0;
+   for(let i=1;i<=hz;i++){
+     p.z-=sign*26/hz;
+     worm(1/hz,2+i/hz,p,yaw);
+     if(worm.separate(p,0,yaw,true,free))hits++;
+     assert.ok(sign*(p.z+77)>4.5,'stayed on the approach side');
+     assert.ok(!worm.occludes(p.x,1,p.z),'clear of the skin')
+   }
+   assert.ok(hits>0);
+   const end=p.z;
+   for(let i=1;i<=hz;i++){
+     p.z+=sign*7/hz;worm(1/hz,3+i/hz,p,yaw);
+     worm.separate(p,0,yaw,true,free)
+   }
+   assert.ok((p.z-end)*sign>6.9)
+ }
+});
+
+test('the raised arch has clearance, the falling tail pushes a walker and reset clears the passage',()=>{
+ const {worm,player}=run(),free=()=>false;
+ worm.summon(player,0);
+ const p=new T.Vector3(-81,0,-72);
+ let contact=false;
+ for(let i=1;i<=510;i++){
+   worm(1/60,i/60,player);
+   if(i===235){
+     assert.ok(worm.occludes(p.x,14,p.z));
+     assert.equal(worm.separate(p,0,0,true,free),false);
+     assert.equal(worm.occludes(p.x,2,p.z),false)
+   }
+   if(worm.separate(p,0,0,false,free)){contact=true;break}
+ }
+ assert.ok(contact&&Math.abs(p.z+72)>.01);
+ assert.ok(worm.occludes(-81,1.39,-72)||worm.occludes(-81,1.7,-72));
+ worm.reset();
+ assert.equal(worm.occludes(-81,1.7,-72),false);
+ assert.equal(worm.separate(p.set(-81,0,-72),0,0,false,free),false)
+});

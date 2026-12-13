@@ -351,6 +351,7 @@ export function wildlife(T,scene,api,h,blocked,bed){
  const dummy=new T.Object3D(),last=V();
  let total=0,s=0,seconds=0,passing=false,active=false,seen=false,first=true,heard=false,cool=0,scale=1,near=false,approach=0,fall=0;
  function launch(x,z,dx,dz,close){
+   solid=0;
    scale=close?1.43:1.08;near=close;active=true;s=seconds=0;saved=-1;bed.clear();
    path.length=distances.length=0;total=0;animal.visible=true;
    const base=h(x,z);
@@ -410,7 +411,12 @@ export function wildlife(T,scene,api,h,blocked,bed){
    if(called){launch(-81,-26,1,0,true);s=approach-19;return}
    cool=1.1;near=true
  }
+ // Reuse the rendered centres, including the settling tail. A flat obstacle
+ // across the whole path would block the open space under the animal.
+ const body=Array.from({length:count+2},()=>new T.Vector4());
+ let solid=0;
  function pose(t,openJaw){
+   solid=0;
    iris.morphTargetInfluences[0]=1-openJaw*(.972+.028*cos(t*5.6));
    const draw=i=>capture?0:smooth((i/(count-1)-.32)/.66);
    let shown=0;
@@ -426,7 +432,13 @@ export function wildlife(T,scene,api,h,blocked,bed){
      if(!shown)firstCollar.value=i;
      const r=3.39*scale*scales[i]*(1+.014*cos(.51*i-t*3));
      dummy.scale.set(r,r,scale);
-     if(!i){head.position.copy(point);head.quaternion.copy(dummy.quaternion);head.scale.setScalar(scale*1.13)}
+     body[solid++].set(point.x,point.y,point.z,1.055*r);
+     if(!i){
+       const size=scale*1.13;
+       head.position.copy(point);head.quaternion.copy(dummy.quaternion);head.scale.setScalar(size);
+       body[solid++].set(point.x+f.x*1.35*size,point.y+f.y*1.35*size,point.z+f.z*1.35*size,3.48*size);
+       body[solid++].set(point.x+f.x*2.65*size,point.y+f.y*2.65*size,point.z+f.z*2.65*size,2.86*size)
+     }
      dummy.updateMatrix();spine.setMatrixAt(shown,dummy.matrix);spine.setColorAt(shown++,tint.setScalar(.83+.1*sin(i*7.2)))
    }
    spine.count=shown;if(shown)spine.instanceColor.needsUpdate=true;
@@ -574,6 +586,41 @@ export function wildlife(T,scene,api,h,blocked,bed){
  }
  // Reserve the Flats for a deliberate call. The animal still surfaces
  // unprompted elsewhere, and either encounter can earn the sand song.
+ // Test the skiff at both ducts and the seat, or the walker at hip and
+ // shoulder height. Resolve only the horizontal part of each cross-section.
+ update.separate=(p,y,yaw,ride,blockedAt)=>{
+   if(!active||capture||!solid)return false;
+   const ux=-sin(yaw),uz=-cos(yaw),size=ride?.97:.39;
+   const startX=p.x,startZ=p.z;
+   for(let pass=0;pass<5;pass++){
+     let depth=.00001,nx=0,nz=0;
+     for(let i=0;i<solid;i++){
+       const b=body[i],r=b.w+size,x=p.x-b.x,z=p.z-b.z;
+       if(abs(x)>r+1.1||abs(z)>r+1.1)continue;
+       for(let j=ride?-1:0;j<=1;j++){
+         const dx=x+(ride?ux*j*1.04:0),dz=z+(ride?uz*j*1.04:0);
+         const dy=y+(ride?1.02:.45+j*.94)-b.y;
+         if(dx*dx+dy*dy+dz*dz>=r*r)continue;
+         const range=hypot(dx,dz),push=sqrt(r*r-dy*dy)-range;
+         if(push<=depth)continue;
+         depth=push;nx=range?dx/range:-ux;nz=range?dz/range:-uz
+       }
+     }
+     if(!nx&&!nz)break;
+     const x=p.x+nx*depth,z=p.z+nz*depth;
+     if(!blockedAt(x,p.z))p.x=x;
+     if(!blockedAt(p.x,z))p.z=z
+   }
+   return startX!==p.x||startZ!==p.z
+ };
+ update.occludes=(x,y,z)=>{
+   if(!active||capture)return false;
+   for(let i=0;i<solid;i++){
+     const b=body[i],dx=x-b.x,dy=y-b.y,dz=z-b.z,r=b.w+.2;
+     if(dx*dx+dy*dy+dz*dz<r*r)return true
+   }
+   return false
+ };
  update.canCall=player=>flats(player)<24&&!active;
  update.summon=(player,yaw)=>{
    if(active)return;

@@ -6,7 +6,7 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|dance|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|lastcall|latepress|bluecorner|roundtrip|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(summon|brush|skiff|edge|port|opening|band|dance|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|lastcall|latepress|bluecorner|roundtrip|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -43,7 +43,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await hit('#sound');
      await p.fill('#traveller','Gus');
    }else{await hit('#start');await hit('#arrival button')}
-   if(zone==='summon'||zone==='port'||zone==='orchard'){
+   if(zone==='summon'||zone==='brush'||zone==='port'||zone==='orchard'){
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
@@ -123,11 +123,15 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await require('./salt-ride.cjs')({zone,p,c,hit,touch,nap})
    }else if(station){
      await require('./night-ride.cjs')({zone,p,hit,touch,press,nap})
-   }else if(zone==='summon'){
+   }else if(zone==='summon'||zone==='brush'){
      await press('a',444);await nap(590);await press('w',6030);await nap(950);
      const text=await p.locator('#interact span').textContent();
-     if(text.includes('Call the worm')){if(touch)await hit('#interact');else await p.keyboard.press('e');await nap(12750)}
-     else throw Error('Missed the flats. Check the approach and try again.')
+     if(!text.includes('Call the worm'))throw Error('Missed the flats. Check the approach and try again.');
+     if(touch)await hit('#interact');else await p.keyboard.press('e');
+     if(zone==='brush'){
+       await nap(860);await press('a',298);await nap(420);
+       await press('w',3700);await press('s',1540);await nap(2750)
+     }else await nap(12750)
    }else if(zone==='skiff'){
      await press('d',640);await nap(512);await press('w',10900);await nap(630)
    }else if(zone==='edge'){

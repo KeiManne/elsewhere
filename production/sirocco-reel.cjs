@@ -6,7 +6,7 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -22,15 +22,19 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const p=await browser.newPage({offline:true,viewport,deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
-   await p.addInitScript(()=>{
-     localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+   const space=['mail','shelf','patrol','abort','porch'].includes(zone);
+   await p.addInitScript(zone=>{
+     const flags=['dunes','house','jazz'];
+     if(zone==='mail'||zone==='porch')flags.push('altima','liner-blade','valley-block','circuit-box');
+     if(zone==='mail')flags.push('coordinates');
+     localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
      const link=AudioNode.prototype.connect;
      AudioNode.prototype.connect=function(dest,...other){
        if(dest===this.context.destination){window.tapBus=this.context.createMediaStreamDestination();link.call(this,window.tapBus)}
        return link.call(this,dest,...other)
      }
-   });
+   },zone);
    await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(6000);
    const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
    await hit('#start');await hit('#arrival button');
@@ -38,6 +42,10 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
+   if(zone==='porch'){
+     await hit('#map');await hit('[data-go=house]');await nap(580);
+     if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
+   }
    const station=['band','ramp','duel','round'].includes(zone);
    const circuit=['kart','bike','finish'].includes(zone);
    const vale=['brook','grove','bell','tea'].includes(zone);
@@ -60,6 +68,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      function frame(now){
        const v=sel=>document.querySelector(sel)?.textContent?.trim();
        const row=[+(now-start).toFixed(1),v('#boundary:not([hidden])'),v('#loss:not([hidden]) strong'),v('#interact span'),v('#toast:not([hidden])'),document.querySelector('#stage').dataset.place];
+       if(row[5]==='dunes'&&document.querySelector('.flight:not([hidden])'))row.push(v('.flight strong'),v('.flight small'),v('.flight output'));
        if(row[5]==='circuit')row.push(v('#racehud .effect'),v('.place'),v('.velocity span'),v('.lap b'));
        if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles span'));
        trace.push(row);
@@ -86,7 +95,9 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      }
    };
    await nap(410);
-   if(vale||zone==='orchard'){
+   if(space){
+     await require('./flight-ride.cjs')({zone,p,c,hit,touch,press,nap})
+   }else if(vale||zone==='orchard'){
      await require('./vale-ride.cjs')({zone,p,c,hit,touch,nap,press})
    }else if(circuit){
      await require('./salt-ride.cjs')({zone,p,c,hit,touch,nap})
@@ -127,7 +138,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    if(!clip.length)throw Error('Missing frames');
    fs.writeFileSync(dir+'/frames.txt',manifest.join('\n'));
    await p.close();
-   console.log(mode,clip.length,trace.length,JSON.stringify([...new Set(trace.flatMap(a=>a.slice(1)).filter(Boolean))]).slice(0,500));
+   console.log(mode,clip.length,trace.length,JSON.stringify([...new Set(trace.flatMap(a=>a.slice(1,space?8:undefined)).filter(Boolean))]).slice(0,500));
    execFileSync(ff,['-loglevel','error','-f','concat','-safe','0','-i',dir+'/frames.txt','-i',prefix+'.webm',
      '-r','30','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
      '-c:a','aac','-b:a','160k','-movflags','+faststart',prefix+'.mp4']);

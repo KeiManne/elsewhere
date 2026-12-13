@@ -13,7 +13,7 @@ export function iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site
  const inOrbit=camera.position.clone().sub(skiff.root.position).applyQuaternion(offset);
  offset.multiply(camera.quaternion);
  const lens=new T.Quaternion();
- const footpath=[[0,1.98],[-26,2.46]];
+ const footpath=[[0,1.98,0],[-26,2.56,.72]];
  const body=skiff.root.children[0],dust=body.children.find(o=>o.isPoints);
  const rider=body.children.filter(o=>o.isGroup&&o.position.y>1||o.isMesh&&o.material.roughness===.94);
  const plumes=body.children.filter(o=>o.material?.uniforms?.force);
@@ -21,7 +21,7 @@ export function iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site
  const ground=basin.ground;
  const touch=4.32,park=5.33;
  let age=0,climb=false,outbound=false,landed=false,walk=false,near='',pace=0;
- let yaw=0,pitch=0,x=.27,z=-2.37,vx=0,vz=0,pan=0,glance=0;
+ let yaw=0,pitch=0,x=0,z=-2.37,vx=0,vz=0,pan=0,glance=0;
  let time=0,entry=api.has('ice-log')?1:0,wind=0;
  const write=s=>{if(readout.textContent!==s)readout.textContent=s};
  const airborne='E turn back  ·  F fly to Alba  ·  T return home';
@@ -67,11 +67,12 @@ export function iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site
    if(r>94){x*=94/r;z*=94/r}
    // Drop the velocity into a solid so that letting go at the mast never
    // causes an extra step. The tripod sits behind a ring of anchor cables.
-   for(const [cz,limit] of footpath){
-     const d=hypot(x,z-cz);
+   // A flat front stops a held thumb sliding the pilot past the printer.
+   for(const [cz,limit,half] of footpath){
+     const cx=max(-half,min(half,x)),d=hypot(x-cx,z-cz);
      if(d<limit){
-       const a=Math.atan2(x,z-cz),sx=sin(a),sz=cos(a);
-       x=sx*limit;z=cz+sz*limit;
+       const a=Math.atan2(x-cx,z-cz),sx=sin(a),sz=cos(a);
+       x=cx+sx*limit;z=cz+sz*limit;
        const normal=min(0,sx*vx+sz*vz);vx-=sx*normal;vz-=sz*normal
      }
    }
@@ -151,7 +152,7 @@ export function iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site
      camera.lookAt(aim);
      if(join&&!outbound){
        // Go round the starboard turbine on the way down to eye level.
-       camera.position.lerp(aim.set(.27,1.63,-2.37),join);
+       camera.position.lerp(aim.set(0,1.63,-2.37),join);
        camera.position.x+=2.27*sin(join*Math.PI);
        camera.position.y+=.31*sin(join*Math.PI);
        camera.quaternion.slerp(level,join)

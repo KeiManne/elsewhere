@@ -1,7 +1,7 @@
 import {stationSite} from './sky.js';
-import {deathStar} from './deathStar.js';
+import {deathStar,stationRadius,bayOrigin} from './deathStar.js';
 import {convoy} from './convoy.js';
-const {PI,sin,cos,min,max}=Math;
+const {PI,sin,min,max}=Math;
 const smooth=x=>(x=min(1,max(0,x)),x*x*(3-2*x));
 export function transfer(T,scene,camera,api,port,area,sx,sz){
  const sky=area.sky.material.uniforms;
@@ -42,8 +42,15 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
      camera.fov=narrow?84:54;camera.updateProjectionMatrix();return
    }
    if(!cut){
-     cut=true;area.space.value=1;sky.shuttle.value=1;sky.lightAxis.value.set(-34,20,28).normalize();scene.fog=null;scene.attach(shuttle);
-     station.position.copy(centre);station.scale.setScalar(100);station.rotation.set(0,0,0);
+     cut=true;area.space.value=1;sky.shuttle.value=1;sky.lightAxis.value.set(83,46,29).normalize();scene.fog=null;scene.attach(shuttle);
+     // The planet in this shot is the sky model. The local desert tile
+     // would peek through its lower limb on tall phone screens.
+     for(const object of scene.children){
+       if(!object.isLight&&object!==area.sky&&object!==station&&object!==shuttle)object.visible=false
+     }
+     // Keep the threshold at the same world point as the larger shell.
+     station.position.set(0,centre.y-13-stationRadius*bayOrigin.y,100-stationRadius*bayOrigin.z);
+     station.scale.setScalar(stationRadius);station.rotation.set(0,0,0);
      area.sun.color.set(0xbedaff);area.sun.castShadow=false;
      scene.children.forEach(o=>{if(o.isHemisphereLight){o.color.set(0x7b96bb);o.groundColor.set(0x647599)}});
      api.foley('windup',.5)
@@ -54,13 +61,18 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
    const dockView=smooth((u-.734)/.266),lower=smooth((u-.747)/.221);
    if(age-dt<5.49&&age>=5.49)api.foley('flyby',.36,-.45);
    if(age-dt<6.72&&age>=6.72){api.foley('liftSlide',.48);api.foley('metal',.84)}
-   const z=485-402*v;
-   const cx=wide*91+1.74*dockView,cy=wide*62-13-.59*dockView;
-   traffic(v,centre);
-   camera.position.set(cx,centre.y+cy,z);camera.lookAt(64*wide,centre.y-13+23*wide-2.48*dockView,68*dockView);
+   // The outer curve absorbs the long approach. Across the threshold
+   // the camera and the feet follow the original landing trajectory.
+   const z=485-402*v+2700*wide*(1-v);
+   const cx=wide*(narrow?12:36)+1.74*dockView,cy=wide*134-13-.59*dockView;
+   const yaw=(narrow?.032:.308)*wide;
+   traffic(v,centre,cx,cy,z,narrow);
+   camera.position.set(cx,centre.y+cy,z);
+   camera.lookAt(cx+yaw*100-11.6*dockView,centre.y+cy+2.2*wide-12.6*dockView,z-100);
    camera.rotateZ(.036*sin(u*6.28)*api.motion.amount);camera.fov=(narrow?78:45)+11*smooth((u-.38)/.42)-(narrow?1:8)*dockView;
    camera.updateProjectionMatrix();
-   flying.set(69*wide,-15.3+wide*50-2.51*lower,z-69+v*54);
+   const gap=69-v*54;
+   flying.set(cx+(yaw+(narrow?.039:.139)*wide)*gap-1.74*dockView,-15.3+wide*(134-.138*gap)-2.51*lower,z-gap);
    station.userData.apron.copy(flying).multiplyScalar(.01);
    shuttle.position.copy(flying).add(centre);
    shuttle.rotation.set(-.05*wide,.24*wide,-.33*sin(u*PI*2)*wide);

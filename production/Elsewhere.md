@@ -14,6 +14,8 @@ The film runs for 26 seconds at normal speed. It cuts between three trips and ha
 
 [Race the ferry on Salt Circuit](Salt-Circuit.md) to see both rides, check the lap times and watch the fastest lap again.
 
+[Go upstairs to Chiefs](Last-Orders.md) to hear the late set, check the rematch at Integr8 and follow the note back to Keith’s house.
+
 ## How the game starts
 
 After **Start playing**, choose a scene to go straight to its first job. Each stamp shows a view from the game and names the work that inspired it. **Start in the dunes** leaves the route up to you. Open **Missions**, then **Worlds**, to see the stamps you’ve earned or pick a different place. Your next visit skips the explanation.

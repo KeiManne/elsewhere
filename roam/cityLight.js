@@ -34,7 +34,7 @@ const contact=`
    return scatter*lit*(travel/(32.*12.))*forward;
    #endif
  }
- uniform sampler2D depth;
+ uniform sampler2D depth,frame;
  uniform vec2 pixel,scale,clipPlanes;
  varying vec2 uvv;
  float distanceAt(vec2 uv){
@@ -54,6 +54,7 @@ const contact=`
    vec2 centre=(floor(uvv/pixel+.01)+.5)*pixel;
    vec3 p=point(centre);
    float occ=0.;
+   vec3 indirect=vec3(0.);
    if(p.z> -43.){
      vec3 dx=tangent(p,centre,vec2(pixel.x,0.)),dy=tangent(p,centre,vec2(0.,pixel.y));
      vec3 n=normalize(cross(dx,dy));
@@ -68,27 +69,73 @@ const contact=`
        vec3 delta=point(tap)-p;
        float d=length(delta);
        float angle=(dot(n,delta)-.004)/max(.001,d);
-       occ+=max(0.,angle-.08)*(1.-smoothstep(.14*radius,radius,d));
+       float facing=max(0.,angle-.08)*(1.-smoothstep(.14*radius,radius,d));
+       occ+=facing;
+       // Only surfaces above this tangent plane can return light. Limit
+       // the energy of emissive inserts and never sample the blurred sky.
+       if(i%2==1)indirect+=facing*min(vec3(2.),textureLod(frame,tap,0.).rgb);
        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
      }
-     occ*=1.-smoothstep(26.,43.,-p.z);
+     float fade=1.-smoothstep(26.,43.,-p.z);
+     occ*=fade;indirect*=.31*fade;
    }
-   gl_FragColor=vec4(min(.73,occ*.19),-p.z,airLight(p),1.);
+   // The fourth half-float channel holds every integer through 2047.
+   // Nearest filtering lets the resolve decode RGB before the depth-aware blur.
+   vec3 code=floor(sqrt(min(indirect,vec3(1.)))*vec3(15.,15.,7.)+.5);
+   gl_FragColor=vec4(min(.73,occ*.19),-p.z,airLight(p),dot(code,vec3(1.,16.,256.)));
  }`;
 const resolve=`
  uniform sampler2D frame,contact,depth;
  uniform vec3 finish;
  uniform vec2 pixel,clipPlanes;
  varying vec2 uvv;
+ #ifdef SEA_SPRAY
+ uniform vec2 scale;
+ // Project along the reflected ray from the banking. At the screen edge
+ // or an unconfirmed crossing, keep the sky highlight from the road shader.
+ vec3 harbour(vec3 raw,float z,float wet){
+   vec3 p=vec3((uvv-.5)*scale,-1.)*z;
+   vec3 normal=cross(dFdx(p),dFdy(p));
+   if(wet<.02||z>46.||dot(normal,normal)<1e-15)return raw;
+   vec3 ray=reflect(normalize(p),normalize(normal));
+   if(ray.z>-.08)return raw;
+   float previous=0.;
+   for(int i=0;i<15;i++){
+     float stepNo=float(i),t=.29+stepNo*(.27+.155*stepNo);
+     vec3 q=p+ray*t;
+     vec2 uv=.5+q.xy/(-q.z*scale);
+     vec2 margin=min(uv,1.-uv);
+     float edge=min(margin.x,margin.y);
+     if(edge<=0.)break;
+     float sceneZ=1./mix(clipPlanes.x,clipPlanes.y,texture2D(depth,uv).r);
+     float gap=-q.z-sceneZ;
+     if(gap>.04){
+       if(gap>t-previous+.45)break;
+       float visibility=smoothstep(0.,.064,edge)*(1.-smoothstep(18.,35.,t));
+       vec3 image=textureLod(frame,uv,1.2+.06*t).rgb;
+       return mix(raw,min(image,vec3(1.65)),.68*visibility*wet);
+     }
+     previous=t;
+   }
+   return raw;
+ }
+ #endif
+ vec3 indirect=vec3(0.);
  vec2 tap(vec2 uv,float z,inout float norm){
-   vec3 at=texture2D(contact,uv).rgb;
+   vec4 at=texture2D(contact,uv);
    float w=1./(.036+abs(at.y-z));
+   vec3 q=vec3(mod(at.a,16.),mod(floor(at.a/16.),16.),floor(at.a/256.))/vec3(15.,15.,7.);
+   indirect+=q*q*w;
    norm+=w;
    return at.rb*w;
  }
  void main(){
-   vec3 raw=texture2D(frame,uvv).rgb;
+   vec4 surface=texture2D(frame,uvv);
+   vec3 raw=surface.rgb;
    float z=1./mix(clipPlanes.x,clipPlanes.y,texture2D(depth,uvv).r);
+   #ifdef SEA_SPRAY
+     raw=harbour(raw,z,surface.a-1.);
+   #endif
    float norm=0.;
    vec2 occ=vec2(0.);
    {
@@ -98,6 +145,9 @@ const resolve=`
      occ+=tap(uvv+pixel*vec2(-1.16,-.44),z,norm);
      occ+=tap(uvv+pixel*vec2(.44,-1.16),z,norm);
      occ/=norm;
+     // Estimate reflectance from the unexposed source. Keep a dark contact
+     // at the join and let nearby lit surfaces tint the lower part of the wall.
+     raw+=indirect/norm*min(sqrt(max(raw,vec3(0.))),vec3(.65))*.36;
    }
    vec3 nearLight=textureLod(frame,uvv,2.4).rgb;
    vec3 air=textureLod(frame,uvv,5.1).rgb;
@@ -143,8 +193,8 @@ export function sceneLight(T,scene,reflection,area){
  const world=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  scene.userData.mainView=world;
  const shade=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
- const key=reflection||area==='house'||area==='valley'?scene.children.find(x=>x.isDirectionalLight&&x.castShadow):null;
- const toSun=new T.Vector3(-.21,.205,-1).normalize();
+ const key=scene.children.find(x=>x.isDirectionalLight&&x.castShadow);
+ const haze=area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
  const finish=new T.Vector3();
  const uniforms={finish:{value:finish},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
  function pass(fragmentShader){
@@ -157,6 +207,7 @@ export function sceneLight(T,scene,reflection,area){
  const ao=pass(contact),display=pass(resolve);
  if(area==='house')ao.material.defines={INTERIOR:1};
  if(area){display.material.defines={LOCAL_LIGHT:1};display.material.toneMapped=true}
+ if(area==='circuit')display.material.defines.SEA_SPRAY=1;
  // Link the street shaders as a batch. Drawing the first material straight
  // after linking it makes the driver finish each program in turn. Use the
  // real linear target so we compile the same variants as the first frame.
@@ -218,21 +269,56 @@ export function sceneLight(T,scene,reflection,area){
      warmed=true
    }finally{renderer.setRenderTarget(target);renderer.shadowMap.enabled=shadows}
  }
- function* prime(renderer,eye){
+ // Shadow maps are drawn before the colour pass with a fog-free scene.
+ // Link one opaque depth variant per face orientation and instance format.
+ const depthPass=new Map();
+ function primeShadows(renderer,eye){
+   const batch=new T.Group(),seen=new Set();
+   scene.traverseVisible(o=>{
+     if(o.isLight)batch.children.push(o);
+     if(!o.isMesh||!o.castShadow||o.customDepthMaterial||o.isSkinnedMesh)return;
+     const m=o.material;
+     if(Array.isArray(m)||m.map||m.alphaMap||m.displacementMap||m.alphaTest)return;
+     const side=m.shadowSide??(m.side===T.DoubleSide?T.DoubleSide:m.side===T.BackSide?T.FrontSide:T.BackSide);
+     const id=side*3+(o.isInstancedMesh?(o.instanceColor?2:1):0);
+     if(seen.has(id))return;
+     seen.add(id);
+     if(!depthPass.has(side))depthPass.set(side,new T.MeshDepthMaterial({side,depthPacking:T.RGBADepthPacking}));
+     const caster=Object.create(o);
+     caster.material=depthPass.get(side);caster.children=[];
+     batch.children.push(caster)
+   });
+   if(!seen.size)return;
+   const target=renderer.getRenderTarget(),enabled=renderer.shadowMap.enabled;
+   try{
+     renderer.shadowMap.enabled=true;
+     renderer.setRenderTarget(world);
+     renderer.compile(batch,eye)
+   }finally{renderer.setRenderTarget(target);renderer.shadowMap.enabled=enabled}
+ }
+ function* prime(renderer,eye,prepareHUD){
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
    compileScene(renderer,eye,textures);
+   if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
    const linked=programs.slice(first);
    yield;
    // Three defers shader checks and uniform discovery until first use.
    // Spread those driver calls across the fade as each new link completes.
+   const pending=[];
    for(const program of linked){
-     if(program.isReady()){
-       program.getUniforms();
-       yield
-     }
+     if(!program.isReady()){pending.push(program);continue}
+     program.getUniforms();
+     yield
    }
    for(const tex of textures){
      renderer.initTexture(tex);
+     yield
+   }
+   if(prepareHUD){prepareHUD(renderer);yield}
+   // Give slow links one more chance without ever waiting on the GPU.
+   for(const program of pending){
+     if(!program.isReady())continue;
+     program.getUniforms();
      yield
    }
  }
@@ -278,7 +364,6 @@ export function sceneLight(T,scene,reflection,area){
      renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
-   if(area==='house'||area==='valley')toSun.copy(key.position).normalize();
    const {width:w,height:h}=renderer.domElement;
    if(world.width!==w||world.height!==h){
      const first=samples===undefined;
@@ -298,17 +383,18 @@ export function sceneLight(T,scene,reflection,area){
    const target=renderer.getRenderTarget();
    try{
      renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
-     uniforms.sunMap.value=key?.visible?key.shadow?.map?.texture||null:null;
-     uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):1):0;
+     uniforms.sunMap.value=!airborne&&key?.visible&&key.castShadow&&haze?key.shadow.map?.texture||null:null;
+     uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze):0;
      if(uniforms.scatter.value){
        uniforms.eyeToSun.value.multiplyMatrices(key.shadow.matrix,eye.matrixWorld);
-       uniforms.toSun.value.copy(toSun).transformDirection(eye.matrixWorldInverse)
+       uniforms.toSun.value.subVectors(key.position,key.target.position).transformDirection(eye.matrixWorldInverse)
      }
      renderer.setRenderTarget(shade);renderer.render(ao,camera)
    }finally{renderer.setRenderTarget(target)}
    renderer.render(display,camera)
  }
  function dispose(){
+   for(const pass of depthPass.values())pass.dispose();
    reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
  }
  return {draw,dispose,approach,prime}

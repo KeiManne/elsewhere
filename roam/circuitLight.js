@@ -31,16 +31,18 @@ export function circuitLight(T,material,start,end,length,sunlight,noise){
      float u=road.y/lapLength;
      float water=${bands.map(([a,b])=>'tide(u,'+a+','+b+')').join('+')};
      outgoingLight*=1.-.29*shoulder;
+     float wet=0.;
      if(water>.001){
        vec2 salts=texture2D(seaMist,road*vec2(.018,.007)).rg;
-       float track=smoothstep(.27,.56,salts.x+.08*shoulder-.06*flecks);
-       float wet=water*track;
+       float rut=abs(abs(road.x)-3.15);
+       float track=smoothstep(.26,.58,salts.x+.08*shoulder-.06*flecks+.055*sin(rut*5.7));
+       wet=water*track;
        vec3 reflected=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
        float glint=max(0.,dot(reflected,sunDirection));
        // Broken reflections, with a narrow sun inside a broad lobe.
        float sparkle=.31+.62*flecks+.21*salts.y;
        vec3 sky=mix(vec3(.089,.19,.31),vec3(1.,.74,.49),pow(glint,8.));
-       vec3 sheen=sky*(.12+.63*grazing)*sparkle;
+       vec3 sheen=sky*(.18+.76*grazing)*sparkle;
        sheen+=vec3(1.,.69,.29)*(.52*pow(glint,26.)+2.3*pow(glint,128.))*sparkle;
        outgoingLight=mix(outgoingLight,outgoingLight*.63+sheen,wet);
      }
@@ -70,6 +72,11 @@ export function circuitLight(T,material,start,end,length,sunlight,noise){
        outgoingLight+=flecks*(power*(tail+water*.31*smear)+vec3(.61,.017,.006)*brake*kart.z);
      }
      #include <opaque_fragment>
+     // The floating-point scene target is opaque. Tag the wet asphalt for
+     // the resolve pass. Ordinary canvas rendering keeps its original alpha.
+     #ifndef TONE_MAPPING
+       gl_FragColor.a=1.+wet*(.13+.8*grazing)*(.58+.44*flecks);
+     #endif
    `)
  };
  return (x,s,brake,heat,colour)=>{

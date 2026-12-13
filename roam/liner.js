@@ -812,6 +812,8 @@ export function* buildLiner(T,scene,camera,api){
      beforeWatch=equipped;equipped=true
    }else if(beforeWatch!==undefined){equipped=beforeWatch;beforeWatch=undefined}
  });
+ // Give the shader warm-up the same crew and lights as the opening shot.
+ watch.update(0,0,x,z,0,deck,0);
  use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83);
  use(-16.41,45.62,'Talk to the pianist',()=>{bar.focus('Pianist');api.speak('Pianist',watch.cleared?'“We’re doing requests again. Quietly.”':'“Ask the drummer at the end of the stage about the storm.”')},0,2.68);
  use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86);
@@ -1079,5 +1081,5 @@ export function* buildLiner(T,scene,camera,api){
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,update,action,chart,listener,items,equip,get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,prepareHUD:crewHUD?.prepare,update,action,chart,listener,items,equip,get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

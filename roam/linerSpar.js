@@ -44,6 +44,8 @@ export function sparring(T,scene,api,tex,award,shove){
    ring.rotation.x=shade.rotation.x=-PI/2;
    scene.add(shade,ring);
    Object.assign(b,{pieces,ring,shade});
+   // Populate the instance colours before the hangar links its shaders.
+   if(crate)pose(b,0,0,0,0);
    (crate?crates:bots).push(b)
  }
  const panel=document.createElement('div');panel.className='sparDisplay';panel.hidden=true;
@@ -174,8 +176,8 @@ export function sparring(T,scene,api,tex,award,shove){
      if(!c.hp){
        c.reset=max(hypot(x-c.x,z-c.z)<1.55?.8:0,c.reset-dt);
        if(!c.reset){for(const p of c.pieces)p.air=-1;c.hp=3}
+       pose(c,dt,t,x,z)
      }
-     if(!c.hp||!c.init){pose(c,dt,t,x,z);c.init=!!c.hp}
    }
    if(cooldown>0){
      cooldown=max(0,cooldown-dt);

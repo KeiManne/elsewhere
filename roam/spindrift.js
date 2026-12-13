@@ -213,9 +213,10 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
        vec2 p=source+wind*(age*9.+v.y*.39);
        float billow=sin(3.14159*age);
        vec2 tangent=vec2(-.43-.378*cos(.042*r)-.0975*cos(.15*r),1.);
-       fade=.32*billow*(1.-smoothstep(48.,116.,distance(source,hero.xz)));
+       float gust=.64+.36*sin(.44*time+.113*z);
+       fade=(.23+.34*gust)*billow*(1.-smoothstep(48.,116.,distance(source,hero.xz)));
        fade*=smoothstep(.13,.53,abs(dot(right,tangent)))*smoothstep(.86,4.25,distance(p,hero.xz));
-       place(p,(.51+1.34*billow)*(v.y+.71),.32,s.w);
+       place(p,(.42+1.69*billow*gust)*(v.y+.71),.32,s.w);
        return;
      }
      vec2 origin=hero.xz+mod(s.xy*96.+wind*time*(2.7+s.z*3.)-hero.xz,96.)-48.;

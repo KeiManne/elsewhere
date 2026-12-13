@@ -69,8 +69,12 @@ async function journey(browser,touch){
 
  const flags=async(...keys)=>page.evaluate(keys=>{for(const k of keys)test(found().filter(x=>x===k).length===1,k)},keys);
  const wait=async place=>{
-   // The map uses wall-clock fades, the shuttle uses the game clock.
-   await page.waitForTimeout(205);await tick(4);await page.waitForTimeout(305);
+   // The map fade runs on the wall clock. Pump the simulation until the
+   // switch has actually run before looking for the skippable arrival.
+   await page.waitForFunction(id=>{
+     tick(1,1000/60);
+     return at()===id&&!$('#stage').inert
+   },place,{polling:35,timeout:5000});
    if(await page.locator('#arrival button').isVisible())await press('#arrival button');
    await tick(6);assert.equal(await page.evaluate(()=>at()),place)
  };

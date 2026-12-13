@@ -192,7 +192,7 @@ function start(){
    const light=next.level.lighting;
    if(!warm||!light||scene.userData.lowPower&&!next.direct)return;
    next.scene.userData.lowPower=scene.userData.lowPower;
-   next.warming=next.direct||next.dest==='liner'?light.prime(renderer,next.camera):light.approach(renderer)
+   next.warming=next.direct||next.dest==='liner'?light.prime(renderer,next.camera,next.level.prepareHUD):light.approach(renderer)
  }
  function advancePreparation(){
    if(next.build)buildStep();

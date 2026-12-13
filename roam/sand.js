@@ -168,7 +168,12 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       float direct=dot(micro,sun);
       float beam=smoothstep(-.03,.62,mix(irradiance,direct,.78))*shade;
       float bounce=smoothstep(-.76,.47,irradiance)*(.58+.42*exp(-cover*.55));
-      vec3 umber=mix(vec3(.238,.173,.184),vec3(.682,.446,.298),bounce);
+      vec3 umber=mix(vec3(.193,.153,.185),vec3(.627,.407,.279),bounce);
+      // Reflected sky cools the slip face. Near a sharp lip, fine sand
+      // blowing into shadow still catches the last sliver of direct sun.
+      float lee=smoothstep(.09,.52,-irradiance);
+      umber+=lee*vec3(.019,.051,.086);
+      float lip=exp(-abs(flank)*1.32)*ridge;
       vec3 gold=mix(vec3(.893,.542,.267),vec3(.988,.801,.556),sqrt(beam));
       vec3 sand=mix(umber,gold,pow(beam,.57));
       sand+=vec3(.032,.066,.093)*gloss*beam;
@@ -195,6 +200,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       float veil=texture2D(map,stream+vec2(drift.g*.15,drift.r*.22)).r;
       float blown=smoothstep(.47,.79,veil)*smoothstep(.36,.71,drift.r);
       sand+=vec3(.158,.131,.093)*blown*(.48+.87*gloss)*(.42+.58*shade);
+      sand+=lip*vec3(.175,.127,.071)*(.38+blown)*(1.-smoothstep(.13,.84,footprint));
       // Contact shade sits under the hull even when the low sun throws
       // its cast shadow several metres down the slope.
       vec2 local=p-hero.xz;
@@ -223,7 +229,11 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
         float occlusion=max(soleA.x<900.?imprint(p,soleA):0.,soleB.x<900.?imprint(p,soleB):0.);
         sand*=1.-.57*occlusion;
       }
-      float dust=1.-exp(-max(0.,dist-6.)*mix(.0091,.0049,smoothstep(40.,128.,hero.z)));
+      // Deeper dust gathers below the ridgelines. Integrate a falloff in
+      // height along the eye ray so near crests stay clear on the descent.
+      float depthBelow=1.-smoothstep(-5.,18.,.33*cameraPosition.y+.67*vPoint.y);
+      float density=mix(.0091,.0049,smoothstep(40.,128.,hero.z));
+      float dust=1.-exp(-max(0.,dist-6.)*density*(.76+.62*depthBelow));
       vec3 fog=mix(vec3(.832,.567,.399),vec3(1.,.713,.449),gloss);
       sand=mix(sand,fog,dust*.87);
       sand+=vec3(.039,.072,.078)*dust;

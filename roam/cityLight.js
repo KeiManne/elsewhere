@@ -176,23 +176,65 @@ export function sceneLight(T,scene,reflection,area){
      work()
    }finally{for(const [o,children] of saved)o.children=children}
  }
- function warmStreet(renderer,eye){
-   if(warmed||!renderer.extensions.has('EXT_color_buffer_float'))return;
-   const target=renderer.getRenderTarget();
+ function compileScene(renderer,eye,textures){
+   if(warmed)return;
+   const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
    try{
-     compilePasses(renderer);
-     const street=new T.Group(),seen=new Map();
+     // Chiefs runs without shadow maps. Its outgoing frame can still be
+     // on screen while the destination compiles its sunlit materials.
+     renderer.shadowMap.enabled=true;
+     const float=renderer.extensions.has('EXT_color_buffer_float'),direct=scene.userData.lowPower||!float;
+     let mirror=!!reflection;
+     const batch=new T.Group(),seen=new Map();
+     function keep(tex){
+       if(tex?.isTexture&&!tex.isRenderTargetTexture&&tex.image?.width>=512)textures.add(tex)
+     }
      scene.traverseVisible(o=>{
        if(!o.material)return;
+       if(o.isReflector&&!scene.userData.lowPower)mirror=true;
        // One finish can cover a body, a wheel and an instanced fleet.
        const flag=o.isInstancedMesh?(o.instanceColor?4:2):o.isSkinnedMesh?8:1;
        const variants=seen.get(o.material)||0;
        if(variants&flag)return;
-       seen.set(o.material,variants|flag);street.children.push(o)
+       seen.set(o.material,variants|flag);batch.children.push(o);
+       if(textures){
+         keep(o.material.map);
+         for(const u of Object.values(o.material.uniforms||{}))keep(u.value)
+       }
      });
-     flatBatch(street,()=>renderer.compile(street,eye,scene));
+     // With no post effects the screen and the reflections use different
+     // colour spaces. The unused 1px target stands in for the water or deck.
+     flatBatch(batch,()=>{
+       if(!direct)compilePasses(renderer);
+       else{
+         if(mirror){
+           if(!float)world.texture.type=T.UnsignedByteType;
+           renderer.setRenderTarget(world);renderer.compile(batch,eye,scene)
+         }
+         renderer.setRenderTarget(null)
+       }
+       renderer.compile(batch,eye,scene)
+     });
      warmed=true
-   }finally{renderer.setRenderTarget(target)}
+   }finally{renderer.setRenderTarget(target);renderer.shadowMap.enabled=shadows}
+ }
+ function* prime(renderer,eye){
+   const textures=new Set(),programs=renderer.info.programs,first=programs.length;
+   compileScene(renderer,eye,textures);
+   const linked=programs.slice(first);
+   yield;
+   // Three defers shader checks and uniform discovery until first use.
+   // Spread those driver calls across the fade as each new link completes.
+   for(const program of linked){
+     if(program.isReady()){
+       program.getUniforms();
+       yield
+     }
+   }
+   for(const tex of textures){
+     renderer.initTexture(tex);
+     yield
+   }
  }
  // While the skiff is still in the pass, draw a few materials at a time
  // into the unused 1x1 colour target. Linking alone leaves uniform lookups,
@@ -232,7 +274,7 @@ export function sceneLight(T,scene,reflection,area){
  }
  let samples;
  function draw(renderer,eye,border,airborne){
-   if(!renderer.extensions.has('EXT_color_buffer_float')||area&&scene.userData.lowPower){
+   if(scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float')){
      renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
@@ -245,10 +287,10 @@ export function sceneLight(T,scene,reflection,area){
        // Support for rendering into a float target doesn't guarantee multisampling.
        samples=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0
      }
-     world.samples=scene.userData.lowPower||w<840?0:samples;
+     world.samples=w<840?0:samples;
      world.setSize(w,h);shade.setSize(Math.ceil(w/2),Math.ceil(h/2));
      pixel.set(1/w,1/h);
-     if(first&&reflection)warmStreet(renderer,eye)
+     if(first&&reflection)compileScene(renderer,eye)
    }
    clips.set(1/eye.near,1/eye.far);
    scale.set(2/eye.projectionMatrix.elements[0],2/eye.projectionMatrix.elements[5]);
@@ -257,7 +299,7 @@ export function sceneLight(T,scene,reflection,area){
    try{
      renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
      uniforms.sunMap.value=key?.visible?key.shadow?.map?.texture||null:null;
-     uniforms.scatter.value=uniforms.sunMap.value&&!scene.userData.lowPower?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):1):0;
+     uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):1):0;
      if(uniforms.scatter.value){
        uniforms.eyeToSun.value.multiplyMatrices(key.shadow.matrix,eye.matrixWorld);
        uniforms.toSun.value.copy(toSun).transformDirection(eye.matrixWorldInverse)
@@ -269,5 +311,5 @@ export function sceneLight(T,scene,reflection,area){
  function dispose(){
    reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
  }
- return {draw,dispose,approach}
+ return {draw,dispose,approach,prime}
 }

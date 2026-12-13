@@ -10,6 +10,9 @@ const point=(x,z)=>({x:X+x,z:Z+z});
 // call the next discharge. The violet wave sweeps out across the whole pad.
 export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  const {root,suits}=watchModels(T,scene,tex);
+ // Both entry points are outside the crew's range. Keep Gale's lights out
+ // of the hangar shader until the player approaches Bay 02.
+ root.visible=false;
  suits.push(gale(T,root,tex,api));
  const visits=()=>api.has('liner-cantina');
  const reduced=api.reduced;

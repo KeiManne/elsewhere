@@ -10,7 +10,7 @@ import {jumpStep,rampRise,highLine,compression,passingLane} from './kartMotion.j
 import {lapBook} from './circuitGhost.js';
 // Race coordinates are distance around a closed spline and metres across the road.
 // Keep racing physics separate from the chase camera, even on steep banked turns.
-export function circuit(T,scene,camera,api){
+export function* buildCircuit(T,scene,camera,api){
  const {sin,cos,abs,exp,PI,max,min,floor,hypot}=Math;
  const clamp=(v,a,b)=>max(a,min(v,b)),V=(...a)=>new T.Vector3(...a);
  let quiet=api.reduced;
@@ -87,7 +87,9 @@ export function circuit(T,scene,camera,api){
  // Leave enough clearance for the faster jump and the camera behind it.
  const cape=.646;
  const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape,parts:kartParts(T)};
+ yield;
  const {animate,tunnelStart,tunnelEnd,sunlight,noise}=harbour(setup);
+ yield;
  const spray=saltSpray(T,scene,sunlight);
  const ramp=length*.58,packet=ferry(setup,ramp);
  const n=544,step=length/n;
@@ -156,6 +158,7 @@ export function circuit(T,scene,camera,api){
    if(i%6<2)strip(a,b,-.098,.098,.024,.024,0xf9f2d6);
    if(i%8===0)terrain.box(0x938372,a.v.x,a.v.y-22,a.v.z,4.2,42.6,4.2);
  }
+ yield;
  const asphalt=new T.BufferGeometry();
  asphalt.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  asphalt.setAttribute('color',new T.Float32BufferAttribute(colours,3));asphalt.computeVertexNormals();
@@ -248,6 +251,7 @@ export function circuit(T,scene,camera,api){
    prop(s,0,h*.5,13.77,h,.49,0x056c8c);
    if(k%5===2)for(const side of [-1,1])for(let j=-2;j<=2;j++)prop(s,2.63*j+side*.58,h+.091,1.33,.051,.51,0x9dfdf4,true,-.395*side);
  }
+ yield;
  const course=racingLine(setup,pads);
  terrain.finish();
 
@@ -436,6 +440,7 @@ export function circuit(T,scene,camera,api){
    if(smoke.count)smoke.instanceMatrix.needsUpdate=smoke.instanceColor.needsUpdate=true
  }
  const selector=document.createElement('section');
+ yield;
  const display=raceDisplay(api,samples,power,()=>action('use'),watch,reset),hud=display.hud;
  selector.id='garage';
  selector.innerHTML=`<style>

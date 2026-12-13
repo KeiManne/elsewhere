@@ -40,7 +40,7 @@ function monitor(){
      const m=await p.evaluate(()=>measure());
      assert.equal(m.place,place,JSON.stringify(m));assert.deepEqual(errors,[]);
      assert.equal(m.outputs,1,'All game sound should pass through one output');
-     assert.equal(m.loops,wind?2:0,'Unexpected wind '+JSON.stringify(m));
+     assert.equal(m.loops,wind===true?2:wind||0,'Unexpected wind '+JSON.stringify(m));
      assert.equal(m.sound,String(!muted));
      assert(muted?m.peak<.0001:m.peak>.001,JSON.stringify(m));
      console.log('PASS',place,'wind',m.loops,'peak',m.peak.toFixed(4))
@@ -60,6 +60,12 @@ function monitor(){
    await check('dunes',()=>mapTo('dunes'),false,true);
    await check('city',()=>{mapTo('city');click('#sound');tick(5)});
    await check('dunes',()=>{mapTo('dunes');tap('KeyT');tick(48)});
+   await check('dunes',()=>{
+     tap('KeyF');
+     for(let i=0;i<900&&prompted()!=='Land on Vesper';i++)tick();
+     test(prompted()==='Land on Vesper','ice approach');tap('KeyE');tick(144)
+   },1);
+   await check('dunes',()=>{tap('KeyF');tick(117)});
    await check('moon',()=>{for(let i=0;i<820&&!prompted().includes('Land');i++)tick();tap('KeyE');tick(8)});
  }finally{await b.close()}
 })().catch(e=>{console.error(e.stack.slice(0,630));process.exitCode=1})

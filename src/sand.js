@@ -9,17 +9,25 @@ export function height(x,z){
 }
 export function noiseMap(T,rand){
   const n=512, data=new Uint8Array(n*n*4);
-  for(let i=0;i<n*n;i++)data[i*4+3]=255;
+  // Every octave is periodic and every cell width is a power of two.
+  // Reuse the interpolation weights across rows without consuming a
+  // different sequence of random values (the next draw places scenery).
+  const blend=new Float64Array(n),amplitudes=[113,63,38,21,12,6];
   for(let k=0;k<6;k++){
-    const w=8<<k, values=Array.from({length:w*w},rand);
-    const sample=(u,v)=>values[(u%w)+(v%w)*w];
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const u=x*w/n, v=y*w/n, i=u|0,j=v|0;
-      let a=u-i,b=v-j;a*=a*(3-2*a);b*=b*(3-2*b);
-      const f=(sample(i,j)*(1-a)+sample(i+1,j)*a)*(1-b)+(sample(i,j+1)*(1-a)+sample(i+1,j+1)*a)*b;
-      const o=(x+y*n)*4;
-      data[o]+=f*[113,63,38,21,12,6][k];if(k===2)data[o+1]=f*255;
-      if(k===0)data[o+2]=rand()*255;
+    const w=8<<k,shift=6-k,step=1<<shift,values=new Float64Array(w*w);
+    for(let i=0;i<values.length;i++)values[i]=rand();
+    for(let i=0;i<n;i++){
+      const a=(i&(step-1))/step;blend[i]=a*a*(3-2*a)
+    }
+    for(let y=0;y<n;y++){
+      const j=y>>shift,row=j*w,next=((j+1)&(w-1))*w,b=blend[y];
+      for(let x=0,o=y*n*4;x<n;x++,o+=4){
+        const i=x>>shift,r=(i+1)&(w-1),a=blend[x];
+        const f=(values[row+i]*(1-a)+values[row+r]*a)*(1-b)+(values[next+i]*(1-a)+values[next+r]*a)*b;
+        data[o]+=f*amplitudes[k];
+        if(k===2)data[o+1]=f*255;
+        if(k===0){data[o+2]=rand()*255;data[o+3]=255}
+      }
     }
   }
   const map=new T.DataTexture(data,n,n,T.RGBAFormat);

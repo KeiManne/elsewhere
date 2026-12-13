@@ -1,12 +1,16 @@
 # Elsewhere
 
+[Play the local build](../roam/index.html) · [Compare the game cameras](Journeys.html) · [Watch the two landings](Approaches.mp4)
+
+The film runs for 26 seconds at normal speed. It cuts between three trips and has no sound. The camera gallery uses the same inputs before and after the update. Its extra views include staged close-ups. Phone views come from Chromium emulation.
+
 ## Fly past the Death Star
 
 [Watch the new build with sound](Worlds.mp4) or [open the game](../roam/index.html). The recording cuts between separate visits. For a safe ride to the station, go to Sunport and take the shuttle. If you want to see what happens when you turn up uninvited, press I in the desert, choose **Death Star** and hit **Approach**.
 
 Three fighters leave the station. Let the first two come past you. You have five seconds from the warning to get clear. Press E to head for Alba or F for Vesper. If you miss the window, you wake up on High Dunes. You keep the stamps.
 
-The same flight controls work on the way to either moon. In 292 trips from 73 launch points, the automatic routes kept clear of the patrol. I checked the escape on a narrow touch screen in Chromium. A real phone still needs a turn.
+The same flight controls work on the way to either moon. In 324 trips from 81 launch points, the automatic routes kept clear of the patrol. I checked the escape on a narrow touch screen in Chromium. A real phone still needs a turn.
 
 ## Drive out of Lucky’s
 
@@ -26,15 +30,11 @@ The next decision needs a real phone. Can someone steer out of the garage, stop 
 
 ## See the sunset twice
 
-**Build one continuous trip from Lucky’s Garage to Chiefs first.** If you can recognise Keith in a shop window, see his hand find the car door, drive through the light coming off the water and hear the band upstairs before you see it, we’ve solved most of the hard problems that show up everywhere else.
+After four stamps, go to Keith’s house. Look for the envelope on the little table. Read it at dusk, then fly straight up. The sun comes back over the curve of Sirocco. Turn around while you’re still climbing and you can watch it set again.
 
-There’s one moment I’d build the whole game around. You’ve collected four stamps. At Keith’s house the last stripe of sunlight moves off the envelope. You read the coordinates, step outside and take off in the dark. As you climb, the sun comes back over the curve of the planet. You can turn the skiff around, descend and lose it again.
+Stay on course for Alba and look above the left wing. A mail ship crosses the route with four smaller craft. Once in orbit, choose **Land on Alba**. Follow the skiff down into the crater, walk over to the paper and turn it over. The stamps appear in the order you earned them. If you had a drink at Chiefs, listen for Ren.
 
-You can do it as many times as you like. You’re still flying.
-
-On Alba, you lift a rock, unfold a rather ordinary piece of paper and find **42**. Let the player sit with the stupidity of the journey for a second. If they turn the paper over, the four stamps are there in the order they earned them. Through the radio, Ren asks whether they’re still coming back for their drink.
-
-The second sunset and the return call are proposals. The gallery labels each clip by source so you can compare the movement build with the earlier version and the references.
+Or switch to Vesper. You can land there before you’ve earned a single stamp. Follow the lights to the weather station and read the log. Walk back to the skiff to take off.
 
 ### What belongs to every player
 
@@ -211,7 +211,7 @@ Use a shared sun direction, altitude, heading and landmark coordinates for the g
 
 ### What we actually have
 
-The project has a working game, 101 dialogue clips, procedural characters, shader work, maps of the moon and a useful photographic archive. I found no production character rig, measured scan set or ready-to-light library of 3D objects in the game and the two reference folders. Keith’s portrait is a single 448 by 560 view. It establishes the beanie, glasses and face from one angle. A drawing of the missing profile is an interpretation.
+The project has a working game, 140 dialogue clips, procedural characters, shader work, maps of the moon and a useful photographic archive. I found no production character rig, measured scan set or ready-to-light library of 3D objects in the game and the two reference folders. Keith’s portrait is a single 448 by 560 view. It establishes the beanie, glasses and face from one angle. A drawing of the missing profile is an interpretation.
 
 Use the nine supplied references for the relevant designs and poses. Keep Keith as the player. Use the original films and games to examine lighting, motion, architecture and scale. Keep study images in this private book, outside the public asset pack. Build characters with missing source material as original residents. Keep asset origin, creator, permitted use, source path, object scale, material maps, collision, animation sockets, quality levels and a review image together. Record which parts the artist inferred.
 
@@ -255,21 +255,36 @@ Today Salt Circuit can start preparing just 91 world units from its centre. Its 
 
 ### Light, surfaces and sound
 
-Try the current procedural materials in the garage first. A reflection of a row of shop windows while the car is indoors gives the trick away. Let the roller door take over that reflection inside the bay. Check that bright edges stay quiet when driving past them. Only introduce a new format or post-processing pass when this comparison exposes a specific shortfall.
+**Three.js r180 runs the WebGL 2 renderer.** The game builds the districts, controls movement and mixes sound. Most meshes use Three.js materials. The skiff, ice, sand, sky, glass and several other surfaces have their own shader code.
 
-For a second lighting trial, use [Blender Cycles](https://docs.blender.org/manual/en/5.0/render/cycles/baking.html) to calculate bounced light for the first street and room offline. Store the result on a second set of surface coordinates. Sample the same light at points in space so Ren, the car and the moving door belong to that room. Exclude movable doors, cars and people from fixed shadows. Test the door open and shut. Blend two local lighting states if an open door leaves a black rectangle.
+The pool images Keith shared show the difference between sunlight landing on a surface and the room lighting up around it. In Chiefs, look under the bar. At the house, compare the floor beside the window with the light beneath the coffee table. Move a hand through the light and check whether it belongs in the room.
 
-Keep one direct sun and moving shadows live. Spend fine shadows near hands, feet and tyres. Use local cubemap reflections for shop glass and paint, with a single lower-resolution planar reflection where water warrants a second view. Test sky visibility through windows, light leaking through walls, glint on distant railings and the exposure change at a doorway. Bake one late afternoon first. Add a separate night state only after both can blend without a jump.
+| Technique in the reference | Where to find it in this build | What remains visible |
+| --- | --- | --- |
+| Bounced light | An offline C++ program traces up to three diffuse bounces through the actual house and bar geometry. Each room gets a 96 by 96 floor map and 2,048 colour samples in the air. The GPU blends nearby samples as objects move. | Opening a door or moving a chair leaves the original indirect light in place. The other districts still need their own lighting solutions. |
+| Direct light and shadow | The outdoor sun casts filtered shadows. Some streets cache their shadow maps. The house uses the same direction for the sun in the sky and the shadow on the floor. | Check for shadows that lag a moving hand, wheel or door. |
+| Contact and shafts | The regular path uses depth to shade tight gaps. In the city and house it samples the shadow map along the line of sight to the sun. | Lower settings skip the extra depth and light pass. The contact shade has no information outside the frame. |
+| Reflections and exposure | Selected city surfaces use a reflected view. The main pass uses high dynamic range colour and a separate grade for each area. | Reflections have a limited footprint. Exposure does not adapt continuously to the eye. |
+| Assets | Blender rounds the corners of the Afterglow cooler. Cycles shades its creases. The browser draws the result as an indexed mesh. | Large flat walls, faces and cloth still need close-up work. |
+| Atmosphere | The skiff crosses a moving, three-dimensional cloud field. The game stores how much light gets through each part of the cloud and samples that field along the camera ray. | Sirocco and Vesper have air. Alba gets a ballistic dust plume and a separate surface scene. |
 
-Render colour in linear light, then apply one display transform. Test temporal smoothing on wheel spokes, leaves and hair in motion. Reject ghosting before adding lens effects. Preserve an undistorted camera and independent movement comfort controls. Keep collision and movement on a fixed simulation step with interpolation and capped catch-up. Test at 30, 60 and 120 Hz against today’s car and block controls.
+[Ben Davis’s First Fleet](https://vesper.davis7.sh/#story) informed the scale of the close pass. Elsewhere’s mail ship and tenders are original geometry. The Vesper download grants no general reuse licence. [Lovis Odin’s Cloud Lab](https://github.com/lovisdotio/cloud-lab) informed the separation of cloud shape, fine detail and cached sunlight. The game builds its own volume and renders it in the same WebGL context as the skiff.
 
-Use one human skeleton with distinct outfits, hand and foot targets, expressions and a small set of recorded or hand-keyed movements. Use authored poses for the racers and block bodies where the proportions change. Study [Epic’s locomotion sample](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) for transitions. Build the movements on our own rig. Drive foot sounds from contact events, occlude voices through doors and give each room its own response. Keep the existing clips, captions and interruption rules.
+For motion, take frames from a clip at known intervals. Mark the moment the wheels leave the ground, the horizon at the top of the arc and the first frame after contact. Recreate that movement in the playable camera, then check the recorded trajectory against a second calculation. The reference workflows cover [gameplay footage](https://github.com/lovisdotio/video-to-game), [editable Blender scenes](https://github.com/gokayfem/video-to-blender), [shader studies](https://github.com/gokayfem/shader-skills) and [physics checks](https://github.com/gokayfem/video-to-physics).
 
 ### What to leave out of the first pass
 
-Skip a bespoke C++ path tracer until a small baked scene exposes a specific limit in Cycles. Use the city-import demo for massing ideas only. [Google’s tile policy](https://developers.google.com/maps/documentation/tile/policies) constrains exporting and caching map content. Author the block locally. Avoid streaming gameplay from a paid server, continuous global illumination everywhere, an infinite terrain generator and a new engine dependency until a recorded test shows the need.
+Keep a single renderer. Pay for a new effect where the player can see the difference. The city needs better arrivals before a larger street plan. On the next lighting pass, follow the cooler door from shut to fully open. Check the light on the floor, on the fingers and inside the fridge at each angle.
 
 ## What we measured
+
+The [new measurements](journey-timings.json) cover three passes through eight scenes and two return visits. On the M5 at 1,689 by 1,030 pixels, the 95th percentile of the warmed frame times ranged from 5 to 10 ms. Map changes took 74 to 388 ms. These measurements include a GPU readback. They exclude the time a person spends using the map.
+
+In a separate flight test at the same resolution, the climb through cloud took 8.9 ms at the 95th percentile. The automatic flight test ran 324 round trips. The nearest pass cleared the patrol by 69 metres. The largest change in camera angle was 2.8 degrees in a single 60 Hz step.
+
+The terrain generator now reuses weights across rows. In an isolated Node run, its median time dropped from 13.7 to 6.2 ms, with identical texture bytes. The longest map switch still exceeded the target.
+
+### Earlier baseline
 
 Before the movement changes, I tested the site build locally on an Apple M5 MacBook Pro with 24 GB of memory. Here are the medians across three fresh Chromium contexts. The third column is the median of each run’s slow-frame threshold, measured at the 95th percentile. All values are milliseconds.
 
@@ -286,7 +301,7 @@ Before the movement changes, I tested the site build locally on an Apple M5 MacB
 
 The file was already loaded, motion reduction was on and the camera was at each starting view. The test advances a controlled clock, waits for one pixel from the GPU, warms 12 frames and measures 60. It excludes network transfer, real display pacing and sustained play. The Port Nami first draw ranged from 296.9 to 435.4 ms. The same street on a return visit still took a median 240.6 ms. Optimising scene construction deserves equal priority with better shading.
 
-The local web HTML is 3.48 MB, about 1.85 MB using local gzip. The standalone build is 6.80 MB. Today’s 101 audio files total 2.50 MB. Downloaded bytes say little about memory once the browser opens a texture. Use [MDN’s WebGL guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) to track actual allocations against the drawing resolution.
+The earlier web build was 3.48 MB, or 1.85 MB after gzip. The current offline game is 10.11 MB and includes 140 voice clips. Downloaded bytes say little about memory once the browser opens a texture. Use [MDN’s WebGL guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) to track actual allocations against the drawing resolution.
 
 Run `node measure.cjs > repeat.json` from this folder with Chromium and Playwright installed. Compare the build hash, renderer and drawing size against [the original samples](baseline.json). The script seeds only the two hidden destinations in temporary profiles. The game files remain untouched.
 
@@ -307,32 +322,45 @@ When performance drops, first reduce reflection refresh, fog samples, distant sh
 
 ## Order of work
 
-These are estimates in focused working weeks for one lead working with agents. Each phase includes tests and a correction pass. The 14 to 22 week range assumes we reuse the existing game, hand-author the critical props and limit each area to one exceptional route before we expand. Re-estimate after the car, doorway and first crossing. A complete photoreal open world at every viewing distance has no credible delivery date yet.
+**Follow the player all the way back.** A trip to Afterglow starts at the kerb. It ends when you’ve taken the lift back down, found the car where you left it and heard what the cashier has to say on your next visit. A great shot of the counter only covers a few seconds of that trip.
 
-| Stage | Estimate | Deliverable and release decision |
+### What counts as finished
+
+Start each route with a new name. Repeat it with an old save. Leave halfway through a conversation, cross a boundary, then come back. Check which people remember you, where the objects are and whether the next instruction still makes sense. Change profiles and make sure the new player inherits none of those choices.
+
+Keep a wide shot, one close view at hand height and one view looking back towards the entrance. Record the approach at normal speed with sound. Include a missed turn, an interrupted action and a second visit. Check each recording against the source footage for the way the camera settles, the weight of moving objects and the moment a sound reaches the player.
+
+Run the same route on desktop and phone. Record the first visit separately from repeat visits. Check the normal and steady cameras, mute the game in motion and try the fallback renderer. A change in picture quality must leave the timing of a jump, a collision and a conversation intact.
+
+### Routes to check
+
+The last column gives a reason to keep working on a place even after the main objective passes. These are review criteria. The automated runs cover a subset of them.
+
+| Place | Go there and back | Look and listen for |
 | --- | --- | --- |
-| 1. Movement on the existing street | 1 week | The movement build is live. Check steering, contact, traffic, the chase camera and walking at Chiefs on a real phone. |
-| 2. One street | 2 to 3 weeks | Test the exterior door and bounced light in the garage. Then build one junction, the stairs and Chiefs in the first lighting state. Complete the rig, car entry, room sound and continuous return. Show a normal-speed phone recording beside desktop. |
-| 3. Keep moving | 1 to 2 weeks | Ship a private preview with predictive loading, shared assets, profile migration, fallback and repeatable timing. Test the outside edge of Salt Circuit and a map jump straight to the station. |
-| 4. Desert to orbit | 3 to 4 weeks | Build Red Steps, the market, a working ascent, the station exterior, docking and a return. Prove agreement between sky and terrain in both directions. |
-| 5. Inhabit the world | 2 to 3 weeks | Bring the cast, crew quarters, Pip, Gale, Volga, Integr8 and street behaviours through the same animation, material and sound reviews. |
-| 6. The two hardest exceptions | 3 to 5 weeks | Finish the editable river bend and the ferry race. Evaluate water and light after edits, collisions in a full pack and the readability of the shortcut. |
-| 7. The trip home | 2 to 4 weeks | Join the house, sunset, landing and paper. Finish the short and long routes, playtest, fix blockers, refresh the offline bundle and rehearse rollback. |
+| First visit | Start as a guest, then with a name. Read the objective, open the map, choose a route and reload. | The first instruction comes after Start. A returning player can tell which stamps are missing. |
+| Sirocco | Walk the crest, take the skiff, leave a beacon and follow it home. Visit Red Steps, Saltwell, Singing Flats and Sunport. Turn back at each crossing. | Feet leave prints. The skiff displaces sand. The wind gives way to the next place. Try the worm, then check the bag after recovery. |
+| Port Nami | Meet Zia, collect the Altima, block one door, scrape a wall, brake at the crossing and park at the pier. | Check both doors, steering, suspension, pedestrians, traffic queues and the second conversation with Zia. |
+| Afterglow and Volga | Go in on foot. Visit the till, open the cooler, collect the parcel, take the lift, finish the handoff and go back downstairs. | Watch the door clear the player. Check the receipt, roulette table and stage. Listen to the cashier on the way back. |
+| The waterfront | Take a fare, miss the Soda Job deadline, retry it and go back for the ferry. Visit the wheel, parade and arcade cabinets. | A retry has to clear old prompts and timers. A passenger who has left the car should be somewhere you can find them. |
+| Integr8 | Follow the turf to the ring. Try both entrances, the pads, a round and an escape on foot or by car. | The bag yields on contact. The bell rings once. The chase camera clears the door. Recovery keeps your stamps. |
+| Chiefs | Order a drink, interrupt the pour and come back. Play the record, sit at the keys, check the bill and open an article. | The needle and audio stop together. Ren should remember the order on reload. Listen for him again on Alba. |
+| Blossom Vale | Dig beside the river, collect the drop, try each of the six recipes and place a block. Visit Yui, the fox, the tea table and the letter. | Check water after digging, lamp light after moving a block, and pointer control after walking back into the desert. |
+| Salt Circuit | Launch on both vehicles. Use all six items, drift past the rail, take the tunnel and ramp, finish two laps and replay a best time. | A bump costs speed. Check tyre contact, bank, crowd sound and whether the ghost crosses the line on time. |
+| Sunport and the station | Take the shuttle. Visit the hangar, bunks, postal room, band and bridge. Try the twins, repair job, test flight, arcade and duel. Lose once and retry. | Pip should clear the doorway. The music should recede behind a wall. Check that the crew remembers which errands are done. |
+| Keith’s house | Try the envelope before and after four stamps. Look at the photographs, make coffee, move the orrery, water the plant and read at the desk. | Watch the light leave the room. The plant and envelope should tell the same story on the next visit. |
+| Flight | Climb through sunset, pass the mail ship, switch moons, break course, escape the patrol and reverse a descent. | Track a fixed point on the horizon through the bank. A moon should hide a ship behind it. A change of course should leave the skiff where it was. |
+| Vesper | Land without the coordinates. Walk across the blue ice, read the weather log twice, return to the skiff and take off. | Watch for a break in the clouds. Listen for the wind at the mast, then check it cuts out in orbit. |
+| Alba | Land with the coordinates, walk to the paper, turn it over, leave and open it again. | The airless landing throws grains in arcs. Compare the marks with the order of the four visits. Check Ren’s call with and without a drink at Chiefs. |
 
 ### Who makes each call
 
-Keith sets taste and decides whether a place feels familiar. Fable directs the second pass from matched captures and calls out the three biggest gaps. Astra owns implementation and integration. An independent reviewer can test performance, save compatibility and controls. Keep a single owner for the world clock, resource lifetimes and district boundaries.
+Keith sets the art direction. Fable reviews the references and matched footage. Astra implements the changes and runs the routes. A reviewer should be able to point to the frame, sound or input that needs work.
 
-Every review gets the reference, yesterday’s frame, the candidate, ten seconds in motion, and the performance trace at that spot. Compare normal gameplay before free-camera images. Check faces in shade, turn the camera the wrong way, interrupt an interaction and repeat it on touch. Record what improved and what broke. A dramatic frame from a trailer cannot pass that review by itself.
-
-Before release, rerun `smoke.cjs`, `audio.cjs`, `voices.cjs --site` and the site tests against a fresh package. Test the homepage handoff, old saves, Back, unsupported graphics, context restoration, a missing district, muted play, a skipped cutscene and all four stamps in different orders. Then replay from a fresh profile offline. Keep the previous build and its matching assets reachable for rollback.
-
-Watch first-time players with no coaching. Time the first decision, first stamp, second world, return home and lunar landing. Use existing reporting preferences and anonymous test labels for the trial. Ask where they got lost and which place they went back to after the credits. If nobody turns round at the top of the stairs, change what they can hear from the landing.
+Commit a tested change on its own branch. Check the clean build before merging to the private game repository. The site uses a separate packaging step. Before a site release, check the packaged sounds, the handoff from the homepage and the route back to an article.
 
 ### The next playtest
 
-Use a real iPhone and Android phone with a fresh profile. Record the first trip into Port Nami. Measure the delay between reaching the city and being able to steer. On the road, flag any frame longer than 50 milliseconds. Check how quickly the sound follows an impact and whether the phone gets hot after ten minutes. The desktop tests and simulated touches leave those questions open.
+Start with a real iPhone and an Android phone. Have five people drive from Lucky’s to the lanterns without coaching. Record where the first missed turn happens. The goal is for at least four people to park unaided. Repeat the flight on a warm phone and keep the first frame after each crossing in the timing report.
 
-Ask five people to leave Lucky’s and park by the lanterns. Aim for four who do it without help. Repeat one run with camera motion, impact camera and speed effects off. Check that braking distance, traffic and door timing stay the same. Test the camera with sound muted, then listen without looking. You should be able to tell a scrape from a hard stop either way.
-
-Once the driving feels right, export one garage wall and the door to Blender. Test whether bounced light can come back into the browser without a seam or a shadow where an open door used to be. Measure the download and the time to draw it before committing to a new loading system.
+The next engineering priority is the pause on arrival. Measure scene construction, shader compilation and texture upload separately. Try preparing a single destination while it is still out of view. Keep it only if arriving feels faster and turning around leaves memory stable.

@@ -144,8 +144,15 @@ try{
      }
      key('KeyW',false);tap('KeyE');tick(175);
      test(prompted()==='Take off','Vesper landing');
+     tap('KeyE');tick(3);test(prompted()==='Land again','abort before lift');
+     tap('KeyE');tick(14);test(prompted()==='Take off','back at the same door');
      move('W',205,'Read the weather log');tap('KeyE');tick(8);
      test(found().includes('ice-log')&&!found().includes('coordinates'),'weather log is optional');
+     test($('#toast').textContent.includes('Day 842')&&getComputedStyle($('#toast')).display!=='none','prompt leaves room for log');
+     move('S',185,'Take off');tap('KeyE');tick(90);
+     test(prompted()==='Land on Vesper','return to Vesper orbit');
+     tap('KeyE');tick(138);move('W',176,'Read the next entry');tap('KeyE');
+     test($('#toast').textContent.includes('Day 843'),'mast remembers the first visit');
      tap('KeyI');
      test(!!$('[data-item=dunes]'),'return course');click('[data-item=dunes]');click('.inspect .action');
      for(let n=0;n<710&&air();n++)tick();
@@ -210,7 +217,11 @@ try{
      for(let i=0;i<550&&!prompted().includes('Land');i++)tick();
      test(prompted()==='Land on Alba','landing clearance');tap('KeyE');tick(5);test(at()==='moon','arrived');tap('KeyV');tick(4);tap('KeyV');
      move('W',96,'Pick up the paper');tap('KeyE');
-     test(found().includes('answer')&&$('.answer [aria-label="42"]'),'paper');click('#close');tap('KeyQ');
+     test(found().includes('answer')&&$('.answer [aria-label="42"]'),'paper');click('.turnNote');
+     const marks=[...document.querySelectorAll('.routeMarks .postmark')].map(m=>m.textContent);
+     test(marks.length===4&&marks[2]==='Salt Circuit'&&marks[3]==='Port Nami','stamp order follows this trip');
+     click('#close');tap('KeyQ');
+     test(document.querySelectorAll('#launch').length===1&&!$('#launch').hidden,'one set of flight controls after exit');
      test(at()==='dunes','moon exit');tap('KeyP');click('[data-job=answer]');
      test($('.answer [aria-label="42"]'),'reread');click('#close')
    },

@@ -4,6 +4,7 @@
 // One tile spans 352 m. Only the two air-bearing approaches draw it.
 function field(T){
  const w=80,h=32,size=w*h*w;
+ let lo=h,hi=0;
  const pixels=new Uint8Array(size*2),shape=new Float32Array(size);
  let seed=2703;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>8)/16777216;
@@ -33,9 +34,12 @@ function field(T){
  for(let k=0;k<w;k++)for(let v=0;v<h;v++)for(let u=0;u<w;u++){
    const n=(k*h+v)*w+u;
    let path=0;
-   if(shape[n]>0)for(let j=1;j<19&&v+j<h;j++){
-     const z=(k+w-j)%w,x=(u+w-(j>>1))%w;
-     path+=shape[(z*h+v+j)*w+x]
+   if(shape[n]>0){
+     lo=Math.min(lo,v);hi=Math.max(hi,v);
+     for(let j=1;j<19&&v+j<h;j++){
+       const z=(k+w-j)%w,x=(u+w-(j>>1))%w;
+       path+=shape[(z*h+v+j)*w+x]
+     }
    }
    pixels[2*n]=shape[n]*255;pixels[2*n+1]=Math.round(255*Math.exp(-path*.48))
  }
@@ -45,16 +49,17 @@ function field(T){
  const dust=new T.Data3DTexture(Uint8Array.from({length:32**3},()=>rand()*255),32,32,32);
  dust.format=T.RedFormat;dust.minFilter=dust.magFilter=T.LinearFilter;
  dust.wrapS=dust.wrapT=dust.wrapR=T.RepeatWrapping;dust.needsUpdate=true;
- return [volume,dust]
+ // Include the half-texel fringe sampled by trilinear filtering.
+ return [volume,dust,new T.Vector2(35+(lo-.5)*74/h,35+(hi+1.5)*74/h)]
 }
 
 export function cloudDeck(T,scene,sun){
  let veil;
  function create(){
-   const [billows,dust]=field(T);
+   const [billows,dust,band]=field(T);
    const mat=new T.ShaderMaterial({
      depthWrite:false,transparent:true,
-     uniforms:{sun,bank:{value:billows},curl:{value:dust},centre:{value:new T.Vector3()},
+     uniforms:{sun:{value:new T.Vector3()},band:{value:band},bank:{value:billows},curl:{value:dust},centre:{value:new T.Vector3()},
        age:{value:0},strength:{value:0},blue:{value:0},dusk:{value:0},samples:{value:28},mist:{value:0}},
      vertexShader:`
        varying vec3 sight;
@@ -68,35 +73,40 @@ export function cloudDeck(T,scene,sun){
        uniform highp sampler3D bank,curl;
        uniform float age,strength,dusk,blue,mist;
        uniform vec3 centre,sun;
+       uniform vec2 band;
        uniform int samples;
        varying vec3 sight;
        void main(){
          vec3 ro=cameraPosition-centre, d=normalize(sight);
-         ro.xz+=vec2(1.45,-.32)*age;
+         ro.xz+=vec2(mix(1.45,-1.45,blue),-.32)*age;
          float dy=abs(d.y)<.0001?.0001:d.y;
-         float t1=(35.-ro.y)/dy,t2=(109.-ro.y)/dy;
+         float t1=(band.x-ro.y)/dy,t2=(band.y-ro.y)/dy;
          float start=max(1.8,min(t1,t2)),end=min(286.,max(t1,t2));
          if(end<=start&&mist==0.)discard;
-         end=max(end,start);
+         // Rays outside the populated slab see only the transition mist.
+         // Re-evaluating the same density thirty times has zero optical depth.
+         int steps=samples==0||end<=start||mist>.995?0:min(samples,max(6,int(ceil((end-start)*.52))));
          float phase=pow(max(0.,dot(d,sun)),7.);
          vec3 shade=mix(vec3(.185,.157,.171),vec3(.078,.156,.284),blue);
          vec3 rim=mix(vec3(1.48,.903,.51),vec3(1.01,1.21,1.44),blue);
          shade=mix(shade,vec3(.072,.058,.132),dusk);
          rim=mix(rim,vec3(1.16,.482,.159),dusk);
-         float stride=(end-start)/float(samples);
+         float stride=(end-start)/float(max(1,steps));
          float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
          float t=start+stride*(.19+.62*jitter);
          vec3 sum=vec3(0.);float trans=1.;
          for(int i=0;i<32;i++){
-           if(i>=samples||trans<.018)break;
+           if(i>=steps||trans<.018)break;
            vec3 p=ro+d*t;
-           vec2 body=texture(bank,vec3(.5+p.x/352.,(p.y-35.)/74.,.5+p.z/352.)).rg;
+           // Mirror the light cache on the shelf, where sunrise is to the east.
+           vec2 body=texture(bank,vec3(.5+mix(p.x,-p.x,blue)/352.,(p.y-35.)/74.,.5+p.z/352.)).rg;
            if(body.r>.01){
              vec3 q=p*.012+vec3(.002*age,.006*age,0.);
              float edge=texture(curl,q).r*.52+texture(curl,q*3.17).r*.28+texture(curl,q*8.1).r*.14;
              float rho=smoothstep(.005,.48,body.r-.74*edge+.186);
              float a=(1.-exp(-rho*.104*stride))*(1.-smoothstep(153.,280.,t));
              float highlight=body.g*(.68+.30*phase)+.11*(1.-rho);
+             highlight+=.28*phase*body.g*(1.-rho);
              vec3 lit=shade*(.42+.63*smoothstep(41.,82.,p.y))+rim*highlight*(.52+phase*.86);
              sum+=trans*lit*a;
              trans*=1.-a;
@@ -117,13 +127,13 @@ export function cloudDeck(T,scene,sun){
    veil=new T.Mesh(new T.PlaneGeometry(2,2),mat);
    veil.frustumCulled=false;veil.renderOrder=-85;scene.add(veil)
  }
- return (t,origin,h,blue=0,dusk=0,mist=0)=>{
+ return (t,origin,h,blue=0,dusk=0,mist=0,axis=sun.value)=>{
    const fade=T.MathUtils.smoothstep(h,8,33)*(1-T.MathUtils.smoothstep(h,115,175));
    if(!fade&&!mist){if(veil)veil.visible=false;return}
    if(!veil)create();
    veil.visible=true;
    const u=veil.material.uniforms;
-   u.centre.value.copy(origin);u.age.value=t;u.blue.value=blue;u.dusk.value=dusk;
-   u.samples.value=scene.userData.lowPower?13:30;u.mist.value=mist;u.strength.value=Math.max(fade,mist)
+   u.sun.value.copy(axis);u.centre.value.copy(origin);u.age.value=t;u.blue.value=blue;u.dusk.value=dusk;
+   u.samples.value=!fade?0:scene.userData.lowPower?13:30;u.mist.value=mist;u.strength.value=Math.max(fade,mist)
  }
 }

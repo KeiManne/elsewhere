@@ -1,0 +1,1182 @@
+{
+  "date": "2026-12-14 AEDT",
+  "base": "3c0563de5209fa7c90755b71190af5f2aec1f4f4",
+  "build": "fd75c383fff85007c32221879892327b20794e305cb6dcca329b7242973fcc08",
+  "runtimeRevision": "9400c9a",
+  "recordedBuild": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+  "recordedRevision": "0730f32",
+  "porchProbe": {
+    "method": "One separate instrumented build per viewport with performance.now() in enter and dunes. Milliseconds on the main thread. First draw includes any driver stalls, without a final GPU wait.",
+    "desktop": {
+      "release": 1,
+      "prep": 0.6,
+      "terrain": 70.6,
+      "villages": 21.3,
+      "port": 36.2,
+      "patrols": 1.5,
+      "transfer": 10.7,
+      "skiff": 10.1,
+      "worm": 12.6,
+      "buildings": 0.3,
+      "flight": 0.6,
+      "tail": 0.2,
+      "start": 0.9,
+      "draw": 121
+    },
+    "portrait": {
+      "release": 0.7,
+      "prep": 0.6,
+      "terrain": 66.1,
+      "villages": 20.9,
+      "port": 33.1,
+      "patrols": 1.4,
+      "transfer": 10.6,
+      "skiff": 9.2,
+      "worm": 10.2,
+      "buildings": 0.3,
+      "flight": 0.6,
+      "tail": 0.2,
+      "start": 0.9,
+      "draw": 75.7
+    }
+  },
+  "machine": "Apple M5, 24 GB, macOS 26.5.2, AC power. Low Power Mode off. Chromium 158.0.8127.18 with ANGLE Metal. Portrait is touch emulation on the same laptop.",
+  "methods": {
+    "steady": "Milliseconds per draw including a blocking one-pixel readback. Entries are [median, p95, max]. The initial draw is excluded. Reduced motion and a controlled clock. Fallback withholds EXT_color_buffer_float and feeds the adaptive scaler slow frames. Standard and fallback use different resolutions.",
+    "recording": "Wall-clock requestAnimationFrame gaps on a page with sound, motion and screencast. The arrival window runs from 350 ms before the marker to two seconds after. The Alba marker is the first moon HUD frame. Vesper uses 1.62 s after the descent prompt. Browser callback timing includes capture overhead. No direct GPU duration or physical phone inference.",
+    "ownership": "Ten cycles through Vesper, Alba and flight. GL creates less explicit deletes at the same point on each departure. Mute and reduced motion. The harness submits geometry at checkpoints. Counts do not measure memory bytes or garbage collection."
+  },
+  "routes": {
+    "automatic": 324,
+    "physicalDepartures": 162,
+    "minimumPatrolClearanceM": 69.01,
+    "maxTurnDegreesPerStep": 2.818,
+    "maxTravelMetresPerStep": 10.567
+  },
+  "bench": {
+    "desktop": {
+      "buffer": [
+        1689,
+        1030
+      ],
+      "framesPerSample": 60,
+      "maxCloudSamples": 30,
+      "before": {
+        "ascent": [
+          5.5,
+          5.8,
+          10.5
+        ],
+        "fleet": [
+          1.8,
+          2,
+          2.2
+        ],
+        "ice": [
+          3,
+          3.2,
+          3.3
+        ],
+        "surface": [
+          1.8,
+          1.9,
+          1.9
+        ],
+        "orbit": [
+          1.9,
+          2.1,
+          2.2
+        ],
+        "moon": [
+          2.9,
+          3.7,
+          4.4
+        ]
+      },
+      "firstPass": {
+        "ascent": [
+          5.5,
+          5.7,
+          11.3
+        ],
+        "fleet": [
+          1.8,
+          2,
+          2.1
+        ],
+        "ice": [
+          3,
+          3.3,
+          3.5
+        ],
+        "surface": [
+          1.9,
+          2,
+          2.1
+        ],
+        "orbit": [
+          2,
+          2.1,
+          2.2
+        ],
+        "moon": [
+          2.9,
+          3,
+          3.1
+        ]
+      },
+      "final": {
+        "ascent": [
+          5.5,
+          5.7,
+          10.2
+        ],
+        "fleet": [
+          1.8,
+          2,
+          2.2
+        ],
+        "ice": [
+          3,
+          3.3,
+          3.4
+        ],
+        "surface": [
+          1.9,
+          2,
+          2.1
+        ],
+        "orbit": [
+          2,
+          2.1,
+          2.2
+        ],
+        "moon": [
+          2.9,
+          3.1,
+          3.5
+        ]
+      }
+    },
+    "portrait": {
+      "buffer": [
+        682,
+        1477
+      ],
+      "framesPerSample": 60,
+      "maxCloudSamples": 30,
+      "before": {
+        "ascent": [
+          2.8,
+          3,
+          4
+        ],
+        "fleet": [
+          1.2,
+          1.3,
+          1.4
+        ],
+        "ice": [
+          1.7,
+          1.8,
+          1.9
+        ],
+        "surface": [
+          1.1,
+          1.2,
+          1.2
+        ],
+        "orbit": [
+          1.2,
+          1.3,
+          1.4
+        ],
+        "moon": [
+          2.1,
+          2.3,
+          6.5
+        ]
+      },
+      "firstPass": {
+        "ascent": [
+          2.8,
+          3,
+          5.1
+        ],
+        "fleet": [
+          1.1,
+          1.3,
+          1.5
+        ],
+        "ice": [
+          1.7,
+          3,
+          3.3
+        ],
+        "surface": [
+          1.2,
+          1.2,
+          1.3
+        ],
+        "orbit": [
+          1.2,
+          1.3,
+          1.4
+        ],
+        "moon": [
+          2.1,
+          2.3,
+          2.4
+        ]
+      },
+      "final": {
+        "ascent": [
+          2.8,
+          2.9,
+          3.3
+        ],
+        "fleet": [
+          1.2,
+          1.3,
+          1.3
+        ],
+        "ice": [
+          1.7,
+          1.9,
+          3.9
+        ],
+        "surface": [
+          1.2,
+          1.3,
+          1.3
+        ],
+        "orbit": [
+          1.2,
+          1.4,
+          1.4
+        ],
+        "moon": [
+          2.1,
+          2.2,
+          2.4
+        ]
+      }
+    },
+    "desktopFallback": {
+      "buffer": [
+        1114,
+        679
+      ],
+      "framesPerSample": 28,
+      "maxCloudSamples": 13,
+      "before": {
+        "ascent": [
+          3.2,
+          3.4,
+          11.1
+        ],
+        "fleet": [
+          1.2,
+          1.5,
+          1.6
+        ],
+        "ice": [
+          1.4,
+          4.6,
+          4.6
+        ],
+        "surface": [
+          0.9,
+          1.1,
+          1.1
+        ],
+        "orbit": [
+          1,
+          2.8,
+          2.9
+        ],
+        "moon": [
+          2.5,
+          6.4,
+          6.8
+        ]
+      },
+      "firstPass": {
+        "ascent": [
+          3.1,
+          5.3,
+          7.3
+        ],
+        "fleet": [
+          0.9,
+          1.4,
+          1.4
+        ],
+        "ice": [
+          1.4,
+          4.6,
+          5.2
+        ],
+        "surface": [
+          0.9,
+          0.9,
+          1
+        ],
+        "orbit": [
+          1,
+          2.9,
+          2.9
+        ],
+        "moon": [
+          2.5,
+          6.3,
+          6.7
+        ]
+      },
+      "final": {
+        "ascent": [
+          3.2,
+          4.4,
+          7.2
+        ],
+        "fleet": [
+          0.9,
+          1.3,
+          1.3
+        ],
+        "ice": [
+          1.4,
+          4.9,
+          5
+        ],
+        "surface": [
+          1.8,
+          2,
+          2.2
+        ],
+        "orbit": [
+          1.1,
+          3.1,
+          3.2
+        ],
+        "moon": [
+          2.9,
+          6.4,
+          6.5
+        ]
+      }
+    },
+    "portraitFallback": {
+      "buffer": [
+        514,
+        1114
+      ],
+      "framesPerSample": 28,
+      "maxCloudSamples": 13,
+      "before": {
+        "ascent": [
+          1.9,
+          6.1,
+          7.1
+        ],
+        "fleet": [
+          0.9,
+          1.9,
+          1.9
+        ],
+        "ice": [
+          1.1,
+          3.6,
+          3.6
+        ],
+        "surface": [
+          1.5,
+          2,
+          2.1
+        ],
+        "orbit": [
+          0.9,
+          2.5,
+          2.6
+        ],
+        "moon": [
+          2.8,
+          5.7,
+          6.1
+        ]
+      },
+      "firstPass": {
+        "ascent": [
+          2,
+          6.7,
+          6.9
+        ],
+        "fleet": [
+          0.9,
+          2.4,
+          2.5
+        ],
+        "ice": [
+          1.1,
+          3.6,
+          3.7
+        ],
+        "surface": [
+          0.7,
+          2,
+          2
+        ],
+        "orbit": [
+          0.9,
+          2.4,
+          2.4
+        ],
+        "moon": [
+          2.6,
+          5.3,
+          5.3
+        ]
+      },
+      "final": {
+        "ascent": [
+          1.9,
+          5.9,
+          6.8
+        ],
+        "fleet": [
+          1.3,
+          1.6,
+          1.7
+        ],
+        "ice": [
+          1.1,
+          3.7,
+          3.9
+        ],
+        "surface": [
+          0.6,
+          0.7,
+          0.7
+        ],
+        "orbit": [
+          0.9,
+          2.5,
+          2.6
+        ],
+        "moon": [
+          2.3,
+          5.6,
+          5.6
+        ]
+      }
+    }
+  },
+  "runs": {
+    "before": {
+      "mail-desk": {
+        "sha256": "556848b03c48a2f87c3e0fbdba954e5947d50fc2255a7b04a247b20a217a61e1",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 35.2,
+        "callbacks": 2103,
+        "images": 1994,
+        "peakGapMs": 150,
+        "atSec": 21.1,
+        "over50ms": 1,
+        "arrival": {
+          "markerSec": 21.1,
+          "peakGapMs": 150,
+          "atSec": 21.1
+        }
+      },
+      "mail-touch": {
+        "sha256": "556848b03c48a2f87c3e0fbdba954e5947d50fc2255a7b04a247b20a217a61e1",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 35.4,
+        "callbacks": 2114,
+        "images": 2005,
+        "peakGapMs": 133.3,
+        "atSec": 21.2,
+        "over50ms": 1,
+        "arrival": {
+          "markerSec": 21.2,
+          "peakGapMs": 133.3,
+          "atSec": 21.2
+        }
+      },
+      "shelf-desk": {
+        "sha256": "556848b03c48a2f87c3e0fbdba954e5947d50fc2255a7b04a247b20a217a61e1",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 50.1,
+        "callbacks": 3007,
+        "images": 3010,
+        "peakGapMs": 50,
+        "atSec": 25.4,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 25.3,
+          "peakGapMs": 50,
+          "atSec": 25.4
+        }
+      },
+      "shelf-touch": {
+        "sha256": "556848b03c48a2f87c3e0fbdba954e5947d50fc2255a7b04a247b20a217a61e1",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 50.6,
+        "callbacks": 3033,
+        "images": 3038,
+        "peakGapMs": 66.7,
+        "atSec": 25.5,
+        "over50ms": 1,
+        "arrival": {
+          "markerSec": 25.4,
+          "peakGapMs": 66.7,
+          "atSec": 25.5
+        }
+      }
+    },
+    "staged": {
+      "abort-desk": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 39.6,
+        "callbacks": 2374,
+        "images": 2377,
+        "peakGapMs": 66.6,
+        "atSec": 25.9,
+        "over50ms": 1
+      },
+      "abort-touch": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 40.1,
+        "callbacks": 2404,
+        "images": 2408,
+        "peakGapMs": 66.7,
+        "atSec": 26,
+        "over50ms": 1
+      },
+      "mail-desk": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 61.4,
+        "callbacks": 3681,
+        "images": 3575,
+        "peakGapMs": 66.6,
+        "atSec": 20.8,
+        "over50ms": 1,
+        "arrival": {
+          "markerSec": 20.8,
+          "peakGapMs": 66.6,
+          "atSec": 20.8
+        }
+      },
+      "mail-touch": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 61.8,
+        "callbacks": 3703,
+        "images": 3595,
+        "peakGapMs": 83.3,
+        "atSec": 21,
+        "over50ms": 1,
+        "arrival": {
+          "markerSec": 20.9,
+          "peakGapMs": 83.3,
+          "atSec": 21
+        }
+      },
+      "patrol-desk": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 14.7,
+        "callbacks": 884,
+        "images": 881,
+        "peakGapMs": 16.8,
+        "atSec": 0.3,
+        "over50ms": 0
+      },
+      "patrol-touch": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 14.9,
+        "callbacks": 892,
+        "images": 889,
+        "peakGapMs": 16.8,
+        "atSec": 0.9,
+        "over50ms": 0
+      },
+      "shelf-desk": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 51.1,
+        "callbacks": 3066,
+        "images": 3071,
+        "peakGapMs": 50,
+        "atSec": 25.4,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 25.3,
+          "peakGapMs": 50,
+          "atSec": 25.4
+        }
+      },
+      "shelf-touch": {
+        "sha256": "c642ba6da678ab3cd5cb838be3a9e10feebe9e12bbc345408426167b7a977f85",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 52.5,
+        "callbacks": 3145,
+        "images": 3149,
+        "peakGapMs": 66.7,
+        "atSec": 25.5,
+        "over50ms": 1,
+        "arrival": {
+          "markerSec": 25.4,
+          "peakGapMs": 66.7,
+          "atSec": 25.5
+        }
+      }
+    },
+    "stagedWithUploads": {
+      "mail-desk": {
+        "sha256": "62b38446fe54f2ed4c2bcb8054ade1d9530bdbada3d8fe959581f4f2083d935d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 61.3,
+        "callbacks": 3681,
+        "images": 3574,
+        "peakGapMs": 16.8,
+        "atSec": 0,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 20.8,
+          "peakGapMs": 16.8,
+          "atSec": 20.5
+        }
+      },
+      "mail-touch": {
+        "sha256": "62b38446fe54f2ed4c2bcb8054ade1d9530bdbada3d8fe959581f4f2083d935d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 61.7,
+        "callbacks": 3699,
+        "images": 3591,
+        "peakGapMs": 100.1,
+        "atSec": 47.9,
+        "over50ms": 1,
+        "arrival": {
+          "markerSec": 20.9,
+          "peakGapMs": 16.8,
+          "atSec": 21
+        }
+      }
+    },
+    "originalTake": {
+      "abort-desk": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 39.6,
+        "callbacks": 2374,
+        "images": 2378,
+        "peakGapMs": 33.3,
+        "atSec": 25.9,
+        "over50ms": 0
+      },
+      "abort-touch": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 40.1,
+        "callbacks": 2407,
+        "images": 2410,
+        "peakGapMs": 33.3,
+        "atSec": 26,
+        "over50ms": 0
+      },
+      "mail-desk": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 61.3,
+        "callbacks": 3681,
+        "images": 3575,
+        "peakGapMs": 16.8,
+        "atSec": 0.1,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 20.8,
+          "peakGapMs": 16.8,
+          "atSec": 20.8
+        }
+      },
+      "mail-touch": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 61.7,
+        "callbacks": 3701,
+        "images": 3593,
+        "peakGapMs": 33.3,
+        "atSec": 14.3,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 20.9,
+          "peakGapMs": 16.8,
+          "atSec": 20.6
+        }
+      },
+      "patrol-desk": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 14.7,
+        "callbacks": 884,
+        "images": 881,
+        "peakGapMs": 16.8,
+        "atSec": 0,
+        "over50ms": 0
+      },
+      "patrol-touch": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 14.8,
+        "callbacks": 889,
+        "images": 885,
+        "peakGapMs": 16.8,
+        "atSec": 0,
+        "over50ms": 0
+      },
+      "porch-desk": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 17,
+        "callbacks": 1003,
+        "images": 906,
+        "peakGapMs": 283.3,
+        "atSec": 3.4,
+        "over50ms": 1
+      },
+      "porch-touch": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 17.1,
+        "callbacks": 1013,
+        "images": 916,
+        "peakGapMs": 233.3,
+        "atSec": 3.4,
+        "over50ms": 1
+      },
+      "shelf-desk": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 51.1,
+        "callbacks": 3068,
+        "images": 3071,
+        "peakGapMs": 33.3,
+        "atSec": 25.4,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 25.4,
+          "peakGapMs": 33.3,
+          "atSec": 25.4
+        }
+      },
+      "shelf-touch": {
+        "sha256": "036c990139ba3e80aad6991621864af009576abf12912626229109c3e16bbb0d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 52.5,
+        "callbacks": 3147,
+        "images": 3151,
+        "peakGapMs": 33.3,
+        "atSec": 25.5,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 25.4,
+          "peakGapMs": 33.3,
+          "atSec": 25.5
+        }
+      }
+    },
+    "localReel": {
+      "abort-desk": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 39.6,
+        "callbacks": 2375,
+        "images": 2373,
+        "peakGapMs": 33.3,
+        "atSec": 25.9,
+        "over50ms": 0
+      },
+      "abort-touch": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 40.1,
+        "callbacks": 2405,
+        "images": 2408,
+        "peakGapMs": 50,
+        "atSec": 26,
+        "over50ms": 0
+      },
+      "mail-desk": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 61.3,
+        "callbacks": 3681,
+        "images": 3576,
+        "peakGapMs": 16.8,
+        "atSec": 0.3,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 20.8,
+          "peakGapMs": 16.8,
+          "atSec": 20.5
+        }
+      },
+      "mail-touch": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 61.7,
+        "callbacks": 3701,
+        "images": 3593,
+        "peakGapMs": 16.8,
+        "atSec": 0.3,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 20.9,
+          "peakGapMs": 16.8,
+          "atSec": 20.7
+        }
+      },
+      "patrol-desk": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 14.7,
+        "callbacks": 884,
+        "images": 882,
+        "peakGapMs": 16.8,
+        "atSec": 0,
+        "over50ms": 0
+      },
+      "patrol-touch": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 14.9,
+        "callbacks": 893,
+        "images": 889,
+        "peakGapMs": 16.8,
+        "atSec": 0.1,
+        "over50ms": 0
+      },
+      "porch-desk": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 16.9,
+        "callbacks": 1004,
+        "images": 908,
+        "peakGapMs": 250,
+        "atSec": 3.3,
+        "over50ms": 1
+      },
+      "porch-touch": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 17.1,
+        "callbacks": 1015,
+        "images": 917,
+        "peakGapMs": 233.3,
+        "atSec": 3.4,
+        "over50ms": 1
+      },
+      "shelf-desk": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "seconds": 51.1,
+        "callbacks": 3065,
+        "images": 3069,
+        "peakGapMs": 33.4,
+        "atSec": 25.3,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 25.3,
+          "peakGapMs": 33.4,
+          "atSec": 25.3
+        }
+      },
+      "shelf-touch": {
+        "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "seconds": 52.4,
+        "callbacks": 3146,
+        "images": 3149,
+        "peakGapMs": 33.3,
+        "atSec": 25.5,
+        "over50ms": 0,
+        "arrival": {
+          "markerSec": 25.4,
+          "peakGapMs": 33.3,
+          "atSec": 25.5
+        }
+      }
+    }
+  },
+  "loops": {
+    "desktop": {
+      "returns": 10,
+      "first": {
+        "Texture": 15,
+        "Framebuffer": 7,
+        "Renderbuffer": 3,
+        "Buffer": 605,
+        "Program": 45,
+        "VertexArray": 203
+      },
+      "last": {
+        "Texture": 15,
+        "Framebuffer": 7,
+        "Renderbuffer": 3,
+        "Buffer": 605,
+        "Program": 45,
+        "VertexArray": 203
+      },
+      "identical": true
+    },
+    "portraitFallback": {
+      "returns": 10,
+      "first": {
+        "Texture": 12,
+        "Framebuffer": 4,
+        "Renderbuffer": 1,
+        "Buffer": 278,
+        "Program": 36,
+        "VertexArray": 122
+      },
+      "last": {
+        "Texture": 12,
+        "Framebuffer": 4,
+        "Renderbuffer": 1,
+        "Buffer": 278,
+        "Program": 36,
+        "VertexArray": 122
+      },
+      "identical": true
+    }
+  },
+  "edits": {
+    "Perilune": {
+      "sha256": "bf3caf9c5cbf38e2cdc3d3904030a732b0f8af4a33d6ab494a56c098c3596517",
+      "duration": "00:01:22.43",
+      "peakDBFS": -17.6,
+      "clips": [
+        {
+          "shot": "porch",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 0.45,
+          "to": 16.754
+        },
+        {
+          "shot": "patrol",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 5.21,
+          "to": 12.602
+        },
+        {
+          "shot": "shelf",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 21.485,
+          "to": 50.887
+        },
+        {
+          "shot": "mail",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 18.039,
+          "to": 31.399
+        },
+        {
+          "shot": "mail",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 33.956,
+          "to": 43.939
+        },
+        {
+          "shot": "mail",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 55.225,
+          "to": 61.095
+        }
+      ]
+    },
+    "Perilune-touch": {
+      "sha256": "f9de9abc23de770c7f075cf825fe1b3d14c2c8ec4089d0b2e5319a93f4a4139f",
+      "duration": "00:01:24.17",
+      "peakDBFS": -17.5,
+      "clips": [
+        {
+          "shot": "porch",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 0.45,
+          "to": 16.839
+        },
+        {
+          "shot": "patrol",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 5.21,
+          "to": 12.769
+        },
+        {
+          "shot": "shelf",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 21.52,
+          "to": 52.239
+        },
+        {
+          "shot": "mail",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 18.057,
+          "to": 31.516
+        },
+        {
+          "shot": "mail",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 34.206,
+          "to": 44.273
+        },
+        {
+          "shot": "mail",
+          "sha256": "feeb3f97aef13181f978221001579014a6f859a2a5eb3b6787d9df58d8a2c757",
+          "from": 55.559,
+          "to": 61.428
+        }
+      ]
+    }
+  }
+}

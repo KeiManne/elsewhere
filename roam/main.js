@@ -15,7 +15,7 @@ import {places,firstPerson} from './places.js';
 import {dunes} from './dunes.js';
 import {gym} from './gym.js';
 import {city,buildCity} from './city.js';
-import {moon} from './moon.js';
+import {moon,buildMoon} from './moon.js';
 import {post} from './post.js';
 import {tribute} from './tribute.js';
 import {house} from './house.js';
@@ -106,6 +106,9 @@ function start(){
    const w=world.clientWidth,h=world.clientHeight;if(!w||!h)return;
    const ratio=Math.min((devicePixelRatio||1)*quality,1.75,Math.sqrt(1740000/(w*h))*quality);
    if(scene)scene.userData.lowPower=quality<.85;
+   if(next?.dest==='moon'&&quality<.85&&next.warming){
+     next.warming.return();next.warming=null
+   }
    renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
    camera.aspect=w/h;
    if(next){next.camera.aspect=w/h;next.camera.updateProjectionMatrix()}
@@ -132,7 +135,7 @@ function start(){
  }
  // The neighbouring district is drawn from the explorer's camera before the
  // controls change. Its geometry and resources stay live across the boundary.
- let next=null,crossing=null,arrival=null;
+ let next=null,crossing=null,arrival=null,orbit=null;
  const here=new T.PerspectiveCamera(),forward=new T.Vector3(),rotate=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
  function discardNext(){
    // A partial street has no level yet. Passing undefined to release
@@ -159,6 +162,7 @@ function start(){
    };
    next=slot;
    if(dest==='city')slot.build=buildCity(T,other,eye,isolated);
+   else if(dest==='moon')slot.build=buildMoon(T,other,eye,isolated);
    else ready(slot,areas[dest](T,other,eye,isolated))
  }
  function buildStep(warm=true){
@@ -167,15 +171,22 @@ function start(){
    next.build=null;
    ready(next,step.value);
    next.partial=null;
-   if(warm)next.warming=next.level.warm(renderer)
+   if(warm)next.warming=next.level.warm?.(renderer)
  }
  function ready(slot,level){
    const {scene:other,dest}=slot;
    slot.level=level;
+   if(dest==='moon'&&!scene.userData.lowPower){
+     // Use the same offscreen batches as Port Nami. Link and upload while
+     // the pilot is circling, then keep those targets for the descent.
+     level.lighting=sceneLight(T,other,null,dest);
+     level.render=level.lighting.draw;
+     level.warm=level.lighting.approach
+   }
    slot.level.update(0,0,{x:0,z:0,lookX:0,lookY:0,boost:false,jump:false,crouch:false});
    slot.sky=other.children.filter(o=>o.material?.isShaderMaterial&&o.geometry?.type==='SphereGeometry');
    const cap={city:69,valley:40,circuit:16.8}[dest];
-   slot.edge=dest==='city'?[]:[new T.Plane(new T.Vector3(0,0,-1),cap)];
+   slot.edge=cap==null||dest==='city'?[]:[new T.Plane(new T.Vector3(0,0,-1),cap)];
    if(dest==='city'){
      // The far skyline is an illusion inside the city. A building just south
      // of the road would otherwise be suspended above the incoming pass.
@@ -196,7 +207,7 @@ function start(){
  // Only cut the sand away when the other side is ready to draw from this
  // exact camera. In particular, reversing during city warmup must show ground.
  function renderLevel(){
-   const visible=level.pass&&!level.airborne&&next?.level&&!next.warming&&faceGate(next.dest);
+   const visible=level.pass&&!level.airborne&&next?.level&&!next.warming&&border[next.dest]&&faceGate(next.dest);
    if(level.pass)level.pass.value=visible?border[next.dest].pass:0;
    level.render(renderer,camera,visible?horizon:null,level.airborne)
  }
@@ -255,7 +266,17 @@ function start(){
      const lane=last?.crossed===id?coords(id,last.x,last.z).x:0;
      paths.dunes={x:gate.x,z:gate.z,heading:gate.heading,ride:last?.ride??true,crossed:id,lane}
    }
-   release();ticks.reset();gear.reset(dest);id=dest;level=null;then=t=0;
+   // Preserve the launch site, controls and warm sky for the physical
+   // return flight. Shortcuts out of the basin release both scenes.
+   const takeoff=orbit&&dest==='dunes'&&arrival?.ascent;
+   if(id==='dunes'&&dest==='moon'&&arrival?.from==='dunes'){
+     orbit={scene,camera,level,t,hud:[...api.hud.childNodes],pins:[...api.markers.childNodes]};
+     level.park()
+   }else{
+     release();
+     if(orbit&&!takeoff){release(orbit.scene,orbit.level);orbit=null}
+   }
+   ticks.reset();gear.reset(dest);id=dest;level=null;then=t=0;
    const data=places[id],beach=id==='city'&&api.camp.beach,garage=id==='city'&&api.camp.garage,cantina=id==='liner'&&api.camp.cantina;
    root.dataset.place=id;root.classList.toggle('fp',firstPerson(id));root.classList.toggle('cover',cover);
    $('#where').textContent=data.name;$('#keys').textContent=data.keys;
@@ -267,7 +288,11 @@ function start(){
    api.hud.replaceChildren();api.markers.replaceChildren();note('');prompt('');vehicle('');inputs.buttons(id);
    renderer.shadowMap.enabled=id!=='jazz';renderer.toneMappingExposure=1;
    if(garage||beach||api.camp.jazzReturn||api.camp.gymReturn)discardNext();
-   if(next?.dest===id&&!beach&&(arrival||id==='city'&&!restore)){
+   if(takeoff){
+     ({scene,camera,level,t}=orbit);
+     api.hud.append(...orbit.hud);api.markers.append(...orbit.pins);
+     orbit=null;fit();level.departAlba()
+   }else if(next?.dest===id&&!beach&&(arrival||id==='city'&&!restore)){
      try{while(next.build)buildStep(false)}catch(e){discardNext();throw e}
      next.warming?.return();
      const pending=next;next=null;pending.warming=null;
@@ -299,7 +324,7 @@ function start(){
    }
    focus();
    if(id==='dunes'&&api.camp.launch){delete api.camp.launch;level.action('launch')}
-   else if(!cover)film.begin(id,camera,level,arrival?.from==='dunes');
+   else if(!cover&&!takeoff)film.begin(id,camera,level,arrival?.from==='dunes');
    sound.change(level.soundArea||id,level.motorSpeed);
    draw(0)
  }
@@ -401,7 +426,7 @@ function start(){
    gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()});voices.settings();motion.settings()
  }
  function send(cmd){
-   if(busy||level?.caught)return;
+   if(busy||crossing||level?.caught)return;
    if(guide.active())return;
    if(level?.entering){if(cmd==='switch'||cmd==='escape')level.cancelDoor?.();return}
    if(level?.locked&&['map','exit','post','bag','wheel','wheelTap','reset','escape'].includes(cmd))return;

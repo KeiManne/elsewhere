@@ -62,6 +62,12 @@ export function effects(master,grain){
      if(cup)voice(.146,.48,1552,1543,.032,0,.37);
      return
    }
+   if(kind==='moonBoot'){
+     // Through the suit, a low double footfall and the buckle settling.
+     voice(0,.24,133,48,.12*strength,0,-.14);
+     voice(.035,.13,431,125,.15*strength,.7,.17);
+     voice(.099,.099,924,775,.017*strength,2,-.23);return
+   }
    if(kind==='skiffLand'){
      voice(0,.36,111,38,.114*strength);
      voice(.012,.43,490,96,.33*strength,.64,-.37,.032);
@@ -118,9 +124,31 @@ export function effects(master,grain){
      voice(.22,.68,2614,287,.19*k,1.1,sidePan);
      return
    }
+   if(kind==='postRun'){
+     // The freight transponder comes through the radio as the sun cuts out.
+     voice(0,.22,2300,830,.047*strength,1.7,sidePan);
+     for(const [i,hz] of [523,659,392].entries()){
+       voice(.024+i*.114,i===2?.48:.16,hz,hz*.996,.034*strength,0,sidePan*(1-i))
+     }
+     return
+   }
    if(kind==='cloud'){
      voice(0,.98,290,83,.31*strength,.69,-.29);voice(.13,1.26,2020,280,.16*strength,.52,.4);
      return
+   }
+   if(kind==='gear'){
+     // Stagger the four struts, then let the suspension ring through the seat.
+     for(const [i,pan] of [-.45,.45,-.31,.31].entries()){
+       voice(.026*i,.18,1780-i*106,305,.13*strength,2.1,pan);
+       voice(.026*i,.13,132-i*8,61,.05*strength,0,pan)
+     }
+     voice(.046,.63,98,44,.079*strength);
+     voice(.106,.38,990,360,.083*strength,4.2,-.09);
+     return
+   }
+   if(kind==='vane'){
+     voice(0,.16,1024,553,.066*strength,5.1,sidePan);
+     voice(.08,.27,702,472,.029*strength,3.6,sidePan);return
    }
    if(kind==='iceStep'){
      voice(0,.18,3910,761,.12*strength,.8,sidePan);
@@ -201,8 +229,8 @@ export function effects(master,grain){
    }
    if(kind==='windClock'){
      for(let i=0;i<6;i++){
-       voice(i*.07,.052,2800,1185,.094,1.39);
-       voice(i*.07+.019,.044,896,374,.024)
+       voice(i*.07,.052,2800,1185,.094,1.39,sidePan);
+       voice(i*.07+.019,.044,896,374,.024,0,sidePan)
      }
      return
    }

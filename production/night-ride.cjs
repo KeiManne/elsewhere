@@ -2,7 +2,33 @@
 module.exports=async function ride({zone,p,hit,touch,press,nap}){
  const swing=()=>touch?hit('[data-control=swing]'):p.keyboard.press('x');
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
- if(zone==='band'){
+ const label=()=>p.locator('#interact span').textContent();
+ const walk=async(key,ms)=>{await press(key,ms);await nap(435)};
+ if(zone==='duel'){
+   await walk('w',500);await walk('d',600);await walk('w',741);
+   if(!(await label()).includes('drummer'))throw Error('Missed the drummer, found '+await label());
+   await use();await nap(5020);await hit('#reply');await nap(740);
+   if(!(await label()).includes('Challenge'))throw Error('Missed Bay 02');
+   await use();await press('w',532);
+   for(let i=0;i<102;i++){
+     if(await p.locator('.bind').isVisible()){
+       await nap(374);await hit('.bind')
+     }else await swing();
+     await nap(277);
+     if((await label()).includes('Replay'))break
+   }
+   await nap(1420);
+   if(!(await label()).includes('Replay'))throw Error('The night shift won, retry the route.')
+ }else if(zone==='round'){
+   const find=async(key,text,ms)=>{
+     await walk(key,ms);
+     for(let i=0;i<6&&!(await label()).includes(text);i++)await walk(key,113);
+     if(!(await label()).includes(text))throw Error('Missed '+text+', got '+await label());
+     await use()
+   };
+   await walk('w',560);await find('a','Wake',521);await nap(2530);
+   await find('s','Settle',286);await nap(4090)
+ }else if(zone==='band'){
    await nap(3050);
    for(let i=0;i<3;i++){await swing();await nap(296)}
    await nap(4950);

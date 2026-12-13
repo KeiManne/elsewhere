@@ -6,7 +6,7 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(summon|skiff|edge|port|opening|band|ramp|duel|round)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -38,8 +38,9 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
-   if(zone==='band'||zone==='ramp'){
-     await hit('#map');await hit(zone==='band'?'[data-go=cantina]':'[data-go=liner]');
+   const station=['band','ramp','duel','round'].includes(zone);
+   if(station){
+     await hit('#map');await hit(zone==='ramp'?'[data-go=liner]':'[data-go=cantina]');
      await nap(580);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -80,7 +81,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      }
    };
    await nap(410);
-   if(zone==='band'||zone==='ramp'){
+   if(station){
      await require('./night-ride.cjs')({zone,p,hit,touch,press,nap})
    }else if(zone==='summon'){
      await press('a',444);await nap(590);await press('w',6030);await nap(950);

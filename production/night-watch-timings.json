@@ -1,0 +1,232 @@
+{
+  "device": "Apple M5 on AC, Low Power Mode off. Offline Chromium 158.0.8127.18 on Metal. Touch emulates 390 by 844 at 2x on this Mac.",
+  "method": "Animation callback intervals in ms during normal speed play with audio and screen capture. Other local checks overlapped some captures. PeakAt and seconds are in seconds. The separate cold map test uses reduced motion and waits for a pixel after a draw.",
+  "before": {
+    "sha256": "50bf76bc11f7a713b853724d8840189bf3b7cd916ea111aadb2349ac0d07fad2",
+    "port-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 1298,
+      "p95": 16.8,
+      "peak": 216.7,
+      "peakAt": 16.71,
+      "over50": 1,
+      "seconds": 21.85,
+      "captureLongestGap": 216.66
+    },
+    "ramp-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 651,
+      "p95": 16.7,
+      "peak": 16.8,
+      "peakAt": 0.22,
+      "over50": 0,
+      "seconds": 10.85,
+      "captureLongestGap": 16.67
+    },
+    "band-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 1076,
+      "p95": 16.8,
+      "peak": 16.8,
+      "peakAt": 0.48,
+      "over50": 0,
+      "seconds": 17.93,
+      "captureLongestGap": 16.67
+    },
+    "port-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 1301,
+      "p95": 16.8,
+      "peak": 199.9,
+      "peakAt": 16.72,
+      "over50": 1,
+      "seconds": 21.89,
+      "captureLongestGap": 199.99
+    },
+    "ramp-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 662,
+      "p95": 16.7,
+      "peak": 16.8,
+      "peakAt": 0.79,
+      "over50": 0,
+      "seconds": 11.04,
+      "captureLongestGap": 16.67
+    },
+    "band-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 1105,
+      "p95": 16.8,
+      "peak": 16.8,
+      "peakAt": 0.72,
+      "over50": 0,
+      "seconds": 18.42,
+      "captureLongestGap": 16.67
+    },
+    "map": [
+      {
+        "arrival": 236,
+        "p50": 4.5,
+        "p95": 4.7,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 211.2,
+        "p50": 4.5,
+        "p95": 4.7,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  },
+  "after": {
+    "sha256": "e10f1d5188aae04b14ddd0686ac53e446b3e5ba595b73f6218df39f4d5dcfe71",
+    "port-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 1300,
+      "p95": 16.7,
+      "peak": 283.3,
+      "peakAt": 16.8,
+      "over50": 1,
+      "seconds": 21.95,
+      "captureLongestGap": 283.32
+    },
+    "ramp-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 652,
+      "p95": 16.8,
+      "peak": 16.8,
+      "peakAt": 0.39,
+      "over50": 0,
+      "seconds": 10.87,
+      "captureLongestGap": 33.34
+    },
+    "band-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 1076,
+      "p95": 16.8,
+      "peak": 16.8,
+      "peakAt": 0.29,
+      "over50": 0,
+      "seconds": 17.94,
+      "captureLongestGap": 16.67
+    },
+    "duel-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 1350,
+      "p95": 16.7,
+      "peak": 83.3,
+      "peakAt": 11.9,
+      "over50": 1,
+      "seconds": 22.59,
+      "captureLongestGap": 83.33
+    },
+    "port-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 1295,
+      "p95": 16.7,
+      "peak": 283.4,
+      "peakAt": 16.71,
+      "over50": 1,
+      "seconds": 21.87,
+      "captureLongestGap": 283.33
+    },
+    "ramp-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 661,
+      "p95": 16.8,
+      "peak": 16.8,
+      "peakAt": 0.23,
+      "over50": 0,
+      "seconds": 11.03,
+      "captureLongestGap": 16.68
+    },
+    "band-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 1105,
+      "p95": 16.7,
+      "peak": 16.8,
+      "peakAt": 0.29,
+      "over50": 0,
+      "seconds": 18.42,
+      "captureLongestGap": 16.67
+    },
+    "duel-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 1421,
+      "p95": 16.8,
+      "peak": 50.0,
+      "peakAt": 12.57,
+      "over50": 0,
+      "seconds": 23.72,
+      "captureLongestGap": 50.0
+    },
+    "map": [
+      {
+        "arrival": 278.5,
+        "p50": 4.9,
+        "p95": 6.6,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 265.9,
+        "p50": 5.8,
+        "p95": 8.1,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  }
+}

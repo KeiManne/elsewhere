@@ -10,6 +10,8 @@ The film runs for 26 seconds at normal speed. It cuts between three trips and ha
 
 [Ride out from Sirocco](Sirocco.md) to compare the worm encounters, follow Ama’s errand and check the four crossings. The desktop and touch recordings include the game audio.
 
+[Take the Sunport shuttle](Night-Watch.md) for the docking test, the cantina comparisons and the night shift in Bay 02.
+
 ## How the game starts
 
 After **Start playing**, choose a scene to go straight to its first job. Each stamp shows a view from the game and names the work that inspired it. **Start in the dunes** leaves the route up to you. Open **Missions**, then **Worlds**, to see the stamps you’ve earned or pick a different place. Your next visit skips the explanation.
@@ -211,11 +213,9 @@ Board the shuttle you saw land earlier. See the market through its windows, foll
 
 Inside, give the crew quarters a believable shift change. Continue a half-played game when you return. Keep the original TV short. In Bay 02, use the supplied duel image for staging. Keep Gale human. His breath, expression, stance and the light on both faces should tell you when the lock starts. No giant text over the actors. Preserve the push prompt, forgiving input window and checkpoint.
 
-#### The cantina needs a different room and two different performers
+#### The Odd Nuts
 
-The current player camera looks straight down painted lanes at bright pendant bulbs and a stage. The checkerboard, red wall and rows of glowing bottles pull the eye away from the patrons. Study the [Mos Eisley room](https://www.starwars.com/databank/mos-eisley-cantina) from the doorway. Test a short descent into shadow, low worn arches, a curved service counter with overhead pipes and booths tucked into the walls. Keep the band audible around the bend. Let someone’s movement briefly interrupt the light from the entrance. The room should still read as a gathering place when the music is off.
-
-The twins in `linerSpar.js` use box models even though the patrol in `sunPatrol.js` already has articulated heavy droids. Use Keith’s formation still and the [heavy droid study](https://www.starwars.com/databank/super-battle-droid/) to compare the shoulder span, recessed head and narrow waist. Check the weight shift with the feet planted. Keep the coloured squad markings small. Pip has his own model in `linerCantina.js`. Check his dome rotation, lens and wheel contact against the blue and white companion in the supplied reference.
+Compare the [two visits](Night-Watch.md) from the ramp and the shortcut. The band plays under three arches. Kit and Ollo sit in the booths. Watch how the light falls across the brothers’ feet when they turn. Check that the sparring pair in `linerTwins.js` still matches the walking patrol in `sunPatrol.js` after a change to either model.
 
 Walk in from the ramp and repeat from the map shortcut. Talk to both twins, wake Pip, finish a round and come back for a rematch. Walk up to every musician. Leave through the crowd and make sure the route back to the lift is still clear. On the way out, compare the parked ship with the same hull seen in flight. Inspect the engine cores, seams, silhouette and scale beside a person.
 

@@ -271,8 +271,8 @@ export function house(T,scene,camera,api){
    c.font='italic 44px Georgia';c.textAlign='center';
    c.fillText('Building',192,54);c.fillText('a beautiful',192,109);c.fillText('garden.',192,169)
  });
- const marker=image(tag,1.32,.748,-3.28,.31,.177,-.07,-.37);
- rod(walnut,1.32,.6,-3.49,.009,.315,.01,-.19);
+ const marker=image(tag,1.33,.93,-3.135,.344,.196,-.07,-.32);
+ rod(walnut,1.33,.66,-3.40,.009,.71,.01,.686);
  let grown=api.has('sunflower'),progress=grown?1:0;
  marker.visible=grown;
  use(1.26,-3.79,()=>grown?'Look at the sunflower':'Water the plant',()=>{
@@ -363,7 +363,7 @@ export function house(T,scene,camera,api){
    camera.position.copy(position);camera.rotation.set(pitch,yaw,0,'YXZ');
    gait.step(dt,hypot(position.x-x,position.z-z),camera,input.aim?0:api.motion.amount*.59);
    if(grown)progress=api.reduced?1:min(1,progress+dt*.63);
-   marker.visible=progress>.62;marker.position.y=.51+.33*progress;
+   marker.visible=progress>.62;marker.position.y=.74+.23*progress;
    bloom.visible=grown;
    if(grown){
      bloom.scale.setScalar(max(.001,progress*(2-progress)));

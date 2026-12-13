@@ -158,7 +158,7 @@ export function liner(T,scene,camera,api){
    const tex=new T.CanvasTexture(board);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
    mesh.position.set(x,y,z);mesh.rotation.y=ry;group.add(mesh);
-   if(text==='NIGHT SHIFT'||text==='02')baySigns.push(mesh.material);
+   if(text==='NIGHT SHIFT'||text==='02')baySigns.push(mesh);
    return mesh
  }
  // Broad bands of reflected light sit under the runners on the flight deck.
@@ -973,7 +973,7 @@ export function liner(T,scene,camera,api){
    }
    spar.update(dt,time,x,z,alt,base);
    watch.update(dt,time,x,z,alt,deck,base);
-   for(const sign of baySigns)sign.color.setScalar(watch.lock?.046:1);
+   for(const sign of baySigns)sign.visible=!watch.lock;
    const bob=!travel&&alt===0?api.motion.amount*.042*sin(elapsed*2.63)*min(1,hypot(vx,vz)*.24):0;
    if(watch.active)watch.frame(dt,x,z);
    else if(first){
@@ -991,13 +991,15 @@ export function liner(T,scene,camera,api){
    spill.material.opacity=.54*door;
    motes.position.y=.31*sin(time*.65);
    bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots);
+   rec.update(dt,time,x,z,deck,!first&&!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery);
+   const armed=equipped&&!rec.resting;
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
-   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,equipped&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:null),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
-   prismRig.update(dt,time,blade,equipped,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
+   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
+   if(rec.screen){actor.hide();bar.model.visible=false}
+   prismRig.update(dt,time,blade,armed,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);
-   rec.update(dt,time,x,z,deck);
    nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic);
    crewHUD?.update(first,equipped,selected==='amber',blade||amber)
  }
@@ -1069,7 +1071,7 @@ export function liner(T,scene,camera,api){
    return {x,z,yaw,deck,points,hide:flotilla.active||sorter.active||watch.active}
  }
  function listener(name){
-   const source=bar.source(name);
+   const source=bar.source(name)??rec.source(name)??sorter.source(name);
    if(!source)return {x,z,deck};
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}

@@ -138,12 +138,16 @@ async function journey(browser,touch){
    if(!(await has('liner-blade')))await talk();
    await walk('S',192);await stop('postal');await walk('D',294);await stop('pax','Play Last Saucer');await talk();await reply();
    await talk();await tick(65);await stop('turn');
+   await walk('A',69);await walk('D',69);await stop('paused','Resume Last Saucer');
+   await begin();await go('liner');await walk('S',192);await walk('D',294);await stop('saved','Resume Last Saucer');
+   await talk();await line('seat');await reply();assert.match(await prompt(),/5 left/);
    await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(62);
    await stop('dishes');await flags('liner-dishes');await page.keyboard.press('Escape');
-   await walk('W',87);await stop('tv');assert.match(await prompt(),/Watch/);await talk();await tick(153);
+   await walk('W',77);await walk('A',55);await stop('berths','Pull the bunk curtain');await talk();await tick(89);await stop('bunk','Read Gale’s request');await talk();await flags('liner-request');await press('#close');await tick(12);
+   await walk('D',55);await walk('W',10);await stop('tv');assert.match(await prompt(),/Watch/);await talk();await tick(153);
    await stop('film','Leave the TV');await talk();await tick(55);
-   await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);
-   await walk('A',51);await walk('S',132);await walk('D',47);await stop('window','Talk to Milo');await talk();await line('first landing');
+   await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);await stop('verse');
+   await walk('A',51);await walk('S',132);await walk('D',47);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(66);await stop('pilot');
    await walk('W',81);await walk('A',139);await walk('S',19);await walk('A',246);await stop('homeward');
  }
  if(!section||section==='mail'){
@@ -178,6 +182,9 @@ async function journey(browser,touch){
    for(let i=0;i<30&&!(await has('liner-watch'));i++)await swing();
    await flags('liner-watch');await tick(139);await stop('storm');await press('#switch');await tick(9);await stop('checkpoint','Challenge Gale');
    await talk();await move('W',33);
+   await page.evaluate(()=>{for(let n=0;n<2700&&$('#stage').classList.contains('nightwatch');n++)tick(1,1000/60)});
+   await tick(9);await stop('retry','Challenge Gale');await flags('liner-watch');
+   assert(!(await has('liner-storm')));await talk();await move('W',33);
    let clash=0;
    for(let i=0;i<83&&!(await has('liner-storm'));i++){
      if(await page.locator('.bind').isVisible()){
@@ -186,7 +193,15 @@ async function journey(browser,touch){
      }else await swing()
    }
    assert(clash>=3);await flags('liner-storm');await tick(17);await stop('cloud','Replay the night shift');
-   await press('#exit');await wait('dunes');await go('liner');await flags('liner-storm','liner-watch');await stop('reward')
+   await press('#exit');await wait('dunes');await go('liner');await flags('liner-storm','liner-watch');await stop('reward');
+   if(!section){
+     await walk('S',192);await walk('D',231);await walk('W',60);
+     await stop('reply','Read the band’s reply');await talk();
+     assert.match(await page.locator('#book').innerText(),/lullaby/);await press('#close');
+     await walk('S',60);await walk('A',231);await walk('W',192);
+     await press('#exit');await wait('dunes');await flags('liner-storm','liner-watch','liner-blade','liner-pip','liner-pin','liner-dishes','liner-tab','liner-request','liner-flight','liner-post');
+     await stop('back-home')
+   }
  }
  assert.deepEqual(errors,[]);await page.close()
 }

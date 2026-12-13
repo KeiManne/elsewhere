@@ -93,7 +93,7 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  push.onclick=pushBack;
  function engage(x,z){
    const a=atan2(x-chief.x,z-chief.z);
-   lock={a,dx:sin(a),dz:cos(a),age:0,n:0,last:-1};
+   lock={a,dx:sin(a),dz:cos(a),age:0,n:0,last:-1,pressure:0};
    if(!binds)api.speak('Gale','I asked for one quiet night.',null,null,true);
    binds++;notches.forEach(dot=>dot.classList.remove('set'));push.hidden=false;
    panel.hidden=true;api.foley('windup',1);api.beep(123,.24)
@@ -101,11 +101,12 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  function brace(dt,t,x,z){
    const m=lock;m.age+=dt;
    if(m.age>(reduced?6:3.8)){breakLock(false);return}
-   const shift=.047*m.n+(reduced?0:.015*sin(22*t));
+   m.pressure+=(m.n*.5-m.pressure)*(reduced?1:1-exp(-dt*17));
+   const shift=.112*m.pressure+(reduced?0:.012*sin(22*t));
    joint.set(x-m.dx*(1.11+shift),1.73+shift,z-m.dz*(1.11+shift));
    shower(m.age);spark.visible=true;spark.position.copy(joint);spark.scale.setScalar(reduced?.58:.68+.083*cos(t*23)+.26*max(0,1-(m.age-m.last)*6));
    chief.x=x-2.13*m.dx;chief.z=z-2.13*m.dz;
-   chief.rig.pose(chief.x,chief.z,m.a,t,0,0,0,0,0,1,joint);
+   chief.rig.pose(chief.x,chief.z,m.a,t,0,0,0,0,0,1,joint,m.pressure);
    push.style.setProperty('--time',Math.max(0,1-m.age/(reduced?6:3.8)))
  }
  function align(saber){
@@ -270,7 +271,7 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  function frame(dt,x,z){
    const narrow=camera.aspect<.86;
    if(lock){
-     const {dx,dz,age}=lock,d=(narrow?2.64/camera.aspect:3.99)-(reduced?0:.26*smooth(age/.69));
+     const {dx,dz,age}=lock,d=(narrow?2.93/camera.aspect:3.99)-(reduced?0:.26*smooth(age/.69));
      camera.position.set(joint.x+dz*d-dx*.91,1.575,joint.z-dx*d-dz*.91);
      camera.lookAt(joint.x,1.39,joint.z);
      camera.fov=narrow?51:38;camera.updateProjectionMatrix();return

@@ -99,12 +99,14 @@ function skin(T,{space,twilight,lightAxis},lock){
           float lane=1.-smoothstep(.001,.0016,abs(gate.x-.057));
           float dist=length((p.xz-lock.xz)*vec2(16.,21.));
           float under=smoothstep(.3,1.16,dist);
-          float wheel=exp(-48.*length(vec2(abs(p.x-lock.x)-.022,p.z-lock.z-.021)));
+          vec2 gear=abs(p.xz-lock.xz)-vec2(.022,.021);
+          float wheel=exp(-length(gear*vec2(175.,112.)));
           float castOff=smoothstep(-.177,-.134,lock.y);
           base+=vec3(.93,.28,.026)*(.63*lane+.22*pair*(.35+spill));
           base+=vec3(.035,.103,.181)*pow(spill,2.)+.006;
           base*=mix(.15+.85*under,1.,castOff);
-          base+=vec3(.1,.51,.92)*wheel;
+          base+=vec3(.095,.38,.69)*wheel*castOff;
+          base*=1.-.78*wheel*(1.-castOff);
         }
         base+=vec3(.084,.092,.098)*edge*.42;
       }

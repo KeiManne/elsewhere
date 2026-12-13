@@ -96,7 +96,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(!touch)await p.keyboard.up('Shift');
      await nap(10100);
    }else if(zone==='port'){
-     await press('w',9650);await nap(7460)
+     await press('w',9650);await nap(11760)
    }else if(zone==='opening'){
      await nap(3950);await press('w',6500);await nap(870);
    }

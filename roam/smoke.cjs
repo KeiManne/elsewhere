@@ -108,7 +108,16 @@ try{
    },
    jazz(){
      mapTo('dunes');mapTo('city');move('D',33);move('W',14,'Go upstairs');tap('KeyE');for(let i=0;i<44&&at()==='city';i++)tick();test(at()==='jazz'&&$('#where').textContent==='Chiefs','find Chiefs');
-     move('D',9);tap('KeyE');test(!!$('.monitor iframe'),'bar computer');click('#close');tap('KeyR');
+     move('D',9);tap('KeyE');
+     test($('#book').open&&$('.monitor'),'bar computer');
+     click('[data-route=writing]');
+     if(location.pathname.includes('/boards/play/roam/')){
+       test($('.monitor iframe')?.src.endsWith('/writing.html'),'bar computer website')
+     }else{
+       click('.monitor .reader a[href$="essay-on-advice.html"]');
+       test($('.monitor .reader .essay-title')?.textContent.includes('Advice'),'portable reading archive')
+     }
+     click('#close');tap('KeyR');
      move('W',26,'Put a record');tap('KeyE');test(found().includes('record'),'record');
      tap('Digit5');tap('KeyR');move('D',12);move('W',27,'Read');tap('KeyE');
      test($('#book').open,'read note');click('#close');tap('KeyQ');for(let i=0;i<32&&prompted()!=='Go upstairs';i++)tick();test(at()==='city'&&prompted()==='Go upstairs','bar exit')

@@ -241,10 +241,10 @@ function start(){
  }
  // Only cut the sand away when the other side is ready to draw from this
  // exact camera. In particular, reversing during city warmup must show ground.
- function renderLevel(){
+ function renderLevel(dt=0){
    const visible=level.pass&&!level.airborne&&next?.level&&!next.direct&&!next.warming&&border[next.dest]&&faceGate(next.dest);
    if(level.pass)level.pass.value=visible?border[next.dest].pass:0;
-   level.render(renderer,camera,visible?horizon:null,level.airborne)
+   level.render(renderer,camera,visible?horizon:null,level.airborne,api.reduced?0:dt)
  }
  function faceGate(key){
    const g=border[key];
@@ -561,7 +561,7 @@ function start(){
    voices.tick(dt);gear.tick(level,t,cover);
    sound.change(level.soundArea||id,level.motorSpeed,level.soundPan);
    poses.draw(camera,current,mix);
-   camera.updateMatrixWorld();renderLevel();
+   camera.updateMatrixWorld();renderLevel(dt);
    poses.restore();
    if(crossing)passage();
    else if(dt&&next&&!busy){

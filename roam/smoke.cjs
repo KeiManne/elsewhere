@@ -35,7 +35,12 @@ try{
  const checks={
    controls(){
      test(!$('#objective')&&!$('#sharing'),'simple title screen');
-     $('#traveller').value='Aster';click('#dedication');test(document.querySelectorAll('.credits a').length===6&&!$('.credits').textContent.includes('Grand Theft Auto VI'),'combined Rockstar credit');
+     $('#traveller').value='Aster';click('#dedication');
+     for(const [game,studio] of [['Mario Kart Wii','Nintendo'],['Minecraft','Mojang Studios']]){
+       const source=[...document.querySelectorAll('.credits a')].find(a=>a.textContent.includes(game));
+       test(source?.querySelector('small')?.textContent===studio&&source.protocol==='https:',game+' creator link')
+     }
+     test(document.querySelectorAll('.credits a').length===6&&!$('.credits').textContent.includes('Grand Theft Auto VI'),'combined Rockstar credit');
      click('.tribute .action');tick(5);
      test(!$('#departures').hidden&&$('#mission-copy').textContent.includes('meaning of life')&&document.querySelectorAll('[data-depart]').length===4,'objective and four worlds after start');
      click('#stay');tick(2);tap('KeyP');click('#portrait');

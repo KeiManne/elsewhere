@@ -110,8 +110,20 @@ V direct(V p,V n,Seeds& rng){
  if(windowLight){
    V d=norm(sun+rng.sphere()*.014f);
    if(dot(n,d)>0){
-     Ray shadow(p,d);shadow.trace(0,true);
-     if(!shadow.hit)sum=sum+V{1.72f,1.11f,.62f}*dot(n,d);
+     float reach=30;
+     V beam{1.72f,1.11f,.62f};
+     if(windowLight==4){
+       // Match pane() in linerVault.js. Test visibility up to the reveal,
+       // since the emissive window behind the plaster is a projected light.
+       V w=p+d*((54.f-p.z)/d.z);
+       float rib=(w.x+13.8f)*.57f;
+       if(p.z>=52.85f||fabsf(w.x+13.8f)>4.05f||fabsf(w.y-11.82f)>.98f||
+          fabsf(w.y-11.72f)<.053f||fabsf(rib-floorf(rib)-.5f)<.108f)return sum;
+       reach=(52.85f-p.z)/d.z;
+       beam={2.85f,2.13f,1.21f};
+     }
+     Ray shadow(p,d,reach);shadow.trace(0,true);
+     if(!shadow.hit)sum=sum+beam*dot(n,d);
    }
  }
  return sum;
@@ -142,7 +154,7 @@ V radiance(V source,bool floor,int samples,int id){
 int main(int argc,char** argv){
  if(argc!=3)return 1;
  windowLight=atoi(argv[1]);int rays=atoi(argv[2]);if(rays<1)return 1;
- sun=windowLight==3?V{-.879f,.324f,-.416f}:windowLight==2?V{-.267f,.258f,-.951f}:V{-.429f,.268f,-.86f};
+ sun=windowLight==4?norm(V{-.38f,.617f,1}):windowLight==3?V{-.879f,.324f,-.416f}:windowLight==2?V{-.267f,.258f,-.951f}:V{-.429f,.268f,-.86f};
  V size,origin;int count;
  if(!fread(&origin,sizeof(V),1,stdin)||!fread(&size,sizeof(V),1,stdin)||!fread(&count,sizeof(int),1,stdin)||count<0||count>64)return 2;
  lamps.resize(count);
@@ -166,7 +178,7 @@ int main(int argc,char** argv){
      V c=radiance(origin+size*uv,floor,floor?rays:2*rays,i);
      for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
      // Use the spare channel for the window occlusion seen from the same sample.
-     pixels[i*4+3]=windowLight>=2?lroundf(255*visibleSun(origin+size*uv,i)):255;
+     pixels[i*4+3]=(windowLight==2||windowLight==3)?lroundf(255*visibleSun(origin+size*uv,i)):255;
    }
  });
  for(auto& w:workers)w.join();

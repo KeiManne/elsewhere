@@ -84,8 +84,28 @@ const contact=`
    vec3 code=floor(sqrt(min(indirect,vec3(1.)))*vec3(15.,15.,7.)+.5);
    gl_FragColor=vec4(min(.73,occ*.19),-p.z,airLight(p),dot(code,vec3(1.,16.,256.)));
  }`;
+// Read the linear image before bloom or tone mapping. The broad samples
+// keep a passing lamp from driving exposure. History stays on the GPU.
+const meter=`
+ uniform sampler2D frame,adapted;
+ uniform float elapsed;
+ void main(){
+   float luminance=0.;
+   float lod=max(0.,log2(float(min(textureSize(frame,0).x,textureSize(frame,0).y)))-2.);
+   for(int y=0;y<3;y++)for(int x=0;x<3;x++){
+     vec3 c=textureLod(frame,vec2(.2)+vec2(float(x),float(y))*.3,lod).rgb;
+     luminance+=log2(.013+clamp(dot(c,vec3(.2126,.7152,.0722)),0.,3.));
+   }
+   float target=clamp((log2(.098)-luminance/9.)*.24,-.56,.32);
+   float last=elapsed<=0.?0.:texture2D(adapted,vec2(.5)).r;
+   float stops=mix(last,target,1.-exp(-abs(elapsed)*(target<last?5.:1.37)));
+   gl_FragColor=vec4(stops,0.,0.,1.);
+ }`;
 const resolve=`
  uniform sampler2D frame,contact,depth;
+ #ifdef ADAPT
+ uniform sampler2D adapted;
+ #endif
  uniform vec3 finish;
  uniform vec2 pixel,clipPlanes;
  varying vec2 uvv;
@@ -162,6 +182,9 @@ const resolve=`
    vec3 ambient=min(air,max(raw,.002))*vec3(.057,.061,.075);
    vec3 lit=raw*(1.-occ.x*finish.x)+ambient;
    lit+=finish.y*min(glint,vec3(.62))+vec3(1.,.549,.236)*occ.y;
+   #ifdef ADAPT
+   lit*=exp2(texture2D(adapted,vec2(.5)).r);
+   #endif
    gl_FragColor=vec4(max(lit,vec3(0.))*finish.z,1.);
    #include <tonemapping_fragment>
    #else
@@ -208,13 +231,22 @@ export function sceneLight(T,scene,reflection,area){
  if(area==='house')ao.material.defines={INTERIOR:1};
  if(area){display.material.defines={LOCAL_LIGHT:1};display.material.toneMapped=true}
  if(area==='circuit')display.material.defines.SEA_SPRAY=1;
+ const eyeMeter=area==='liner'?pass(meter):null;
+ let history,reading,valid=false;
+ if(eyeMeter){
+   history=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
+   reading=history.clone();
+   uniforms.adapted={value:history.texture};uniforms.elapsed={value:0};
+   display.material.defines.ADAPT=1
+ }
  // Link the street shaders as a batch. Drawing the first material straight
  // after linking it makes the driver finish each program in turn. Use the
  // real linear target so we compile the same variants as the first frame.
  let warmed=false;
  function compilePasses(renderer){
    renderer.setRenderTarget(null);renderer.compile(display,camera);
-   renderer.setRenderTarget(world);renderer.compile(ao,camera)
+   renderer.setRenderTarget(world);renderer.compile(ao,camera);
+   if(eyeMeter)renderer.compile(eyeMeter,camera)
  }
  // A chassis is a mesh and a parent. During one synchronous batch only,
  // exclude its doors and glazing. They have their own material batches.
@@ -359,9 +391,9 @@ export function sceneLight(T,scene,reflection,area){
    warmed=true
  }
  let samples;
- function draw(renderer,eye,border,airborne){
+ function draw(renderer,eye,border,airborne,dt=0){
    if(scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float')){
-     renderer.render(scene,eye);border?.();return
+     valid=false;renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
    const {width:w,height:h}=renderer.domElement;
@@ -389,12 +421,20 @@ export function sceneLight(T,scene,reflection,area){
        uniforms.eyeToSun.value.multiplyMatrices(key.shadow.matrix,eye.matrixWorld);
        uniforms.toSun.value.subVectors(key.position,key.target.position).transformDirection(eye.matrixWorldInverse)
      }
+     if(eyeMeter){
+       uniforms.elapsed.value=valid?dt:-dt;
+       renderer.setRenderTarget(reading);
+       renderer.render(eyeMeter,camera);
+       const swap=history;history=reading;reading=swap;
+       uniforms.adapted.value=history.texture;valid=true
+     }
      renderer.setRenderTarget(shade);renderer.render(ao,camera)
    }finally{renderer.setRenderTarget(target)}
    renderer.render(display,camera)
  }
  function dispose(){
    for(const pass of depthPass.values())pass.dispose();
+   history?.dispose();reading?.dispose();eyeMeter?.material.dispose();
    reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
  }
  return {draw,dispose,approach,prime}

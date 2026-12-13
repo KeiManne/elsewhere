@@ -4,6 +4,7 @@ export function floorAtBar(x,z){
  return z>35.5&&z<54.5?6.45-drop*Math.max(0,Math.min(1,(-4.5-x)/2)):6.45
 }
 
+import {roomMaps} from './roomLight.js';
 import {droidKit} from './linerDroids.js';
 const {PI,cos,sin}=Math;
 const clay=0xb99b7d,salt=0xd7bb95,soot=0x2a2525,brass=0xb77d43,iron=0x49453f,leather=0x6c3224;
@@ -22,7 +23,7 @@ export const louvre=`
 `;
 function limestone(T,noise){
  return new T.ShaderMaterial({
-   vertexColors:true,uniforms:{grain:{value:noise},courier:{value:new T.Vector3()},red:{value:new T.Vector3()},blue:{value:new T.Vector3()}},
+   vertexColors:true,uniforms:{...roomMaps(T,'cantina'),grain:{value:noise},courier:{value:new T.Vector3()},red:{value:new T.Vector3()},blue:{value:new T.Vector3()}},
    vertexShader:`
      varying vec3 wall,tint,normalW;
      void main(){
@@ -32,7 +33,9 @@ function limestone(T,noise){
      }`,
    fragmentShader:`
      varying vec3 wall,tint,normalW;
-     uniform sampler2D grain;
+     uniform sampler2D grain,bakedFloor;
+     uniform highp sampler3D bounceVolume;
+     uniform vec3 roomOrigin,roomSize;
      uniform vec3 courier,red,blue;
      ${louvre}
      // The feet and shoulders trace a softened shadow in the same
@@ -59,7 +62,12 @@ function limestone(T,noise){
        float edge=pow(1.-max(0.,dot(eye,N)),3.);
        float polish=step(.056,tint.r)*step(tint.g,tint.r*.62);
        vec3 paint=tint*(.48+.81*mottled.r+.26*scratch.r+.23*scratch.b-.4*pits);
-       vec3 light=vec3(.046,.039,.046)+vec3(.028,.04,.086)*max(0.,dot(N,vec3(.6,.3,-.72)));
+       // A sample just inside the room keeps a wall from picking up the
+       // colour behind it. Resolve fine occlusion on the sunken floor.
+       vec3 probe=(p+N*.44-roomOrigin)/roomSize;
+       vec3 bounce=N.y>.82&&h<.08 ? texture2D(bakedFloor,(p.xz-roomOrigin.xz)/roomSize.xz).rgb
+                                  : texture(bounceVolume,probe).rgb;
+       vec3 light=vec3(.018,.022,.033)+vec3(.019,.03,.058)*max(0.,dot(N,vec3(.6,.3,-.72)))+bounce*bounce*1.95;
        float arch=clamp(floor((p.z-45.59)/4.09+.5),-1.,1.)*4.09+45.59;
        vec3 fixture=vec3(-18.4,9.18,arch)-p;
        float wash=pool(fixture,N)*smoothstep(11.2,16.8,-p.x);

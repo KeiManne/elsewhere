@@ -4,6 +4,7 @@ const path=require('node:path'),os=require('node:os'),fs=require('node:fs'),{exe
 const es=require('esbuild');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const rooms={
+ cantina:{origin:[-20.55,5.91,35.3],size:[16.16,7.65,19.4]},
  house:{origin:[-5.6,0,-4.7],size:[11.2,4.2,9.4]},
  jazz:{origin:[-4.7,0,-3.4],size:[8.7,3.66,7.2]},
  mart:{origin:[5.4,.019,-12.91],size:[12.2,3.75,12.92]},
@@ -11,12 +12,19 @@ const rooms={
 };
 async function extract(page,name,room){
  const raw=await page.evaluate(({name,origin,size})=>{
-   const {T,create,house,market,suite}=window.source;
+   const {T,create,house,market,suite,vault,drop}=window.source;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
    const lamps=[];
    let shell=scene;
-   if(name==='house'){
-     house(T,scene,camera,{has:()=>false,post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})})
+   if(name==='cantina'){
+     const club=new T.Group();scene.add(club);club.position.y=-drop;
+     vault(T,club,new T.Texture(),()=>{});
+     shell={children:[]};
+     club.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)shell.children.push(o)});
+     for(const z of [41.5,45.59,49.68])lamps.push([-18.4,9.18,z,4.5,2.15,.86]);
+     lamps.push([-9.9,9.13,37.14,1.2,2.1,3.1],[-8.22,8,50.9,1.45,.67,.24],[-13,8,51.25,1.23,.58,.21])
+   }else if(name==='house'){
+     Array.from(house(T,scene,camera,{has:()=>false,post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})}))
    }else if(name==='mart'){
      market(T,scene,camera,{reduced:true});
      shell=scene.children[0];shell.updateMatrixWorld(true);
@@ -44,7 +52,7 @@ async function extract(page,name,room){
    const m=new T.Matrix4(),albedo=new T.Color();
    for(const mesh of shell.children){
      const mat=mesh.material;
-     if(!mesh.isMesh||mat.transparent||mat.isShaderMaterial||!mat.vertexColors&&!mesh.isInstancedMesh)continue;
+     if(!mesh.isMesh||mat.transparent||mat.isShaderMaterial&&name!=='cantina'||!mat.vertexColors&&!mesh.isInstancedMesh)continue;
      if(mat.isMeshBasicMaterial&&!mat.vertexColors&&!(name==='mart'&&mesh.isInstancedMesh&&mat.userData.shop))continue;
      const {index,attributes:{position,color}}=mesh.geometry;
      const vertices=index?index.count:position.count;
@@ -87,9 +95,9 @@ async function extract(page,name,room){
    const p=await browser.newPage({offline:true});
    // A clean checkout can bake without the previous probe data.
    const skipLight={name:'unlit',setup(b){
-     b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export function roomLight(){}'}))
+     b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export function roomLight(){} export function roomMaps(){return {}}'}))
    }};
-   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';window.source={T,create,house,market,suite}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
+   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';window.source={T,create,house,market,suite,vault,drop}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
    const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);
@@ -98,7 +106,26 @@ async function extract(page,name,room){
    for(const [name,room] of Object.entries(rooms)){
      if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
      const input=await extract(p,name,room);
-     const pixels=execFileSync(exe,[({house:'1',volga:'2',mart:'3'})[name]||'0',process.argv[2]||'192'],{input,stdio:['pipe','pipe','inherit']});
+     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4'})[name]||'0',process.argv[2]||'192'],{input,stdio:['pipe','pipe','inherit']});
+     if(name==='cantina'&&process.env.EW_LIGHT_STUDY){
+       // Same scene, emitters and seeds. Paint just the walking face of the slab.
+       const f=new Float32Array(input.buffer,input.byteOffset,input.length/4);
+       const start=7+input.readInt32LE(24)*6;
+       for(const [paint,rgb] of Object.entries({blue:[.02,.036,.76],red:[.76,.036,.02]})){
+         let n=0;
+         for(let i=start;i<f.length;i+=12){
+           if(![1,4,7].every(j=>Math.abs(f[i+j]-room.origin[1])<.0001))continue;
+           // Ignore coplanar bases of the furniture.
+           if(Math.max(f[i],f[i+3],f[i+6])-Math.min(f[i],f[i+3],f[i+6])<14)continue;
+           if(Math.max(f[i+2],f[i+5],f[i+8])-Math.min(f[i+2],f[i+5],f[i+8])<19)continue;
+           f.set(rgb,i+9);n++
+         }
+         if(n!==2)throw Error('Expected two floor triangles, found '+n);
+         fs.writeFileSync(path.join(process.env.EW_LIGHT_STUDY,paint+'.bin'),bake())
+       }
+       return
+     }
+     const pixels=bake();
      if(pixels.length!==45056)throw Error('Incomplete bake in '+name);
      room.data=pixels.toString('base64');
      const red=pixels.filter((_,i)=>i%4===0);

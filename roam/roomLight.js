@@ -3,7 +3,7 @@
 // moving surfaces, so a hand or a glass can cross from one pool to the next.
 import maps from './roomLight.json' with {type:'json'};
 
-export function roomLight(T,scene,id,dusk={value:0}){
+export function roomMaps(T,id,dusk={value:0}){
  const data=maps[id],bytes=Uint8Array.from(atob(data.data),ch=>ch.charCodeAt(0));
  const floor=new T.DataTexture(bytes.subarray(0,96*96*4),96,96);
  const grid=new T.Data3DTexture(bytes.subarray(96*96*4),16,8,16);
@@ -12,9 +12,12 @@ export function roomLight(T,scene,id,dusk={value:0}){
    texture.format=T.RGBAFormat;texture.needsUpdate=true
  }
  const origin=new T.Vector3(...data.origin),size=new T.Vector3(...data.size);
- const lighting={
+ return {
    bakedFloor:{value:floor},bounceVolume:{value:grid},roomOrigin:{value:origin},roomSize:{value:size},nightfall:dusk
  };
+}
+export function roomLight(T,scene,id,dusk){
+ const lighting=roomMaps(T,id,dusk);
  const visited=new Set();
  scene.traverse(mesh=>{
    if(!mesh.isMesh||mesh.isReflector)return;
@@ -81,5 +84,5 @@ export function roomLight(T,scene,id,dusk={value:0}){
      }
    }
  });
- return ()=>{floor.dispose();grid.dispose()}
+ return ()=>{lighting.bakedFloor.value.dispose();lighting.bounceVolume.value.dispose()}
 }

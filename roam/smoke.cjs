@@ -38,7 +38,7 @@ try{
      $('#traveller').value='Aster';click('#dedication');test(document.querySelectorAll('.credits a').length===6&&!$('.credits').textContent.includes('Grand Theft Auto VI'),'combined Rockstar credit');
      click('.tribute .action');tick(5);
      test(!$('#departures').hidden&&$('#mission-copy').textContent.includes('meaning of life')&&document.querySelectorAll('[data-depart]').length===4,'objective and four worlds after start');
-     tap('KeyP');click('#portrait');
+     click('#stay');tick(2);tap('KeyP');click('#portrait');
      test($('#heading').textContent==='Keith'&&$('.portrait canvas').width>400,'Keith on the model stand');
      click('.zoom');test($('.portrait canvas').classList.contains('closeup'),'inspect player');
      click('.portrait .back');tap('KeyP');tap('KeyM');
@@ -350,7 +350,7 @@ try{
  await p.reload({waitUntil:'domcontentloaded'});
  await p.evaluate(()=>{
    test($('#traveller').value==='Aster'&&$('#saved').textContent.includes('answer'),'recognise returning traveller');
-   $('#traveller').value='Nico';click('#start');tick(4);tap('KeyP');
+   $('#traveller').value='Nico';click('#start');click('#stay');tick(4);tap('KeyP');
    test(!$('.stamped')&&!$('[data-job=answer]'),'isolated story');tap('KeyP');
    mapTo('valley');test(!$('.valley-belt canvas'),'isolated inventory')
  });

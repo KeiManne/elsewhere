@@ -10,21 +10,21 @@ const order=['city','valley','circuit','liner'];
 
 // The first choice sends the same player to the same job as the stamp book.
 // Only stills are loaded here. The four worlds don't need to run in parallel.
-export function departures($,api,go,focus,firstFlight){
+export function departures($,api,go,focus,start){
  const panel=$('#departures'),row=$('#destinations'),resume=$('#stay');
  const ui=$('#ui'),world=$('#world'),copy=$('#mission-copy'),brief=copy.textContent;
  let first=false;
  const active=()=>!panel.hidden;
  function close(){
    if(!active())return;
-   panel.hidden=true;ui.inert=false;world.inert=false;
+   api.clear();panel.hidden=true;ui.inert=false;world.inert=false;
    api.root.classList.remove('choosing');
    focus()
  }
  function choose(dest){
    close();
-   if(dest)go(dest);
-   else if(first)firstFlight()
+   if(first)start(dest);
+   else if(dest)go(dest)
  }
  function show(opening){
    first=opening;api.clear();
@@ -34,7 +34,7 @@ export function departures($,api,go,focus,firstFlight){
      item.dataset.depart=id;
      item.innerHTML='<span class="print"><img alt="" draggable="false" src="'+stills[id]+'"><span class="source">Inspired by '+inspirations[id]+'</span></span>'+
        '<strong>'+q.title+' '+api.icons.out+'</strong><span class="errand">'+q.job+'</span>';
-     item.onclick=()=>choose(id==='city'?'garage':id);
+     item.onclick=()=>choose(id===api.root.dataset.place?null:id==='city'?'garage':id);
      row.appendChild(item)
    }
    const stamps=api.post.stamps;
@@ -53,6 +53,7 @@ export function departures($,api,go,focus,firstFlight){
    panel.focus({preventScroll:true})
  }
  panel.onkeydown=e=>{
+   if(e.key==='Escape'){e.preventDefault();choose();return}
    if(e.key==='Tab'){
      // macOS can omit buttons from the browser's default tab order.
      const choices=[...row.children,resume],i=choices.indexOf(e.target);
@@ -67,5 +68,5 @@ export function departures($,api,go,focus,firstFlight){
    e.preventDefault();row.children[next].focus()
  };
  resume.onclick=()=>choose();
- return {active,show,close,continue:()=>choose()}
+ return {active,show,close}
 }

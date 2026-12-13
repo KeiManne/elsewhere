@@ -46,6 +46,10 @@ async function visit(browser,label,width,height,destination,file='index.html'){
    assert.deepEqual(layout.clipped,[],label+' inaccessible choices');
    assert(layout.overflow<=1,label+' horizontal overflow');
    if(!touch){
+     for(const key of ['t','r','q','f','w','p','i']){
+       await p.keyboard.press(key);
+       assert(await guide.isVisible(),key+' must not dismiss the guide')
+     }
      for(const [key,s] of [['Tab','[data-depart=city]'],['Tab','[data-depart=valley]'],['Shift+Tab','[data-depart=city]'],['Shift+Tab','#stay'],['Tab','[data-depart=city]'],['ArrowRight','[data-depart=valley]'],['ArrowLeft','[data-depart=city]']]){
        await p.keyboard.press(key);
        assert(await focused(s),key+' should focus '+s)
@@ -63,6 +67,13 @@ async function visit(browser,label,width,height,destination,file='index.html'){
      await guide.waitFor();
      assert.match(await p.innerText('#stay'),/Back to the game/i);
      assert.equal(await p.innerText('[data-depart=city] .errand'),'Stamp collected');
+     await p.keyboard.press('q');
+     assert(await guide.isVisible());
+     await press('[data-depart=city]');
+     await choose(destination);
+     await p.locator('#switch span',{hasText:'Get out'}).waitFor();
+     await p.keyboard.press('p');
+     await press('#destinations-link');
      await p.keyboard.press('Escape');
      await choose(destination);
      await p.reload();
@@ -77,8 +88,19 @@ async function visit(browser,label,width,height,destination,file='index.html'){
      await p.keyboard.press('Enter');
      await guide.waitFor();
      assert.equal(await p.locator('[data-depart].earned').count(),0,'new player has a separate stamp book');
+     await p.reload();
+     assert.equal(await p.innerText('#start span'),'Start playing','uncommitted choice');
+     await press('#start');
+     await guide.waitFor();
      await press('#stay');
      await choose('dunes')
+   }else if(label==='small'||label==='phone'){
+     await press('#post');
+     assert(await p.locator('#book').evaluate(b=>b.scrollWidth<=b.clientWidth+1),'missions fit');
+     await press('#destinations-link');
+     await guide.waitFor();
+     await press('#stay');
+     await choose(destination)
    }
    assert.deepEqual(errors,[]);
    console.log('PASS',label,width+'x'+height,destination,'scroll',layout.scroll+'px')

@@ -1,4 +1,4 @@
-.choosing #ui,.choosing #arrival,.choosing #toast{visibility:hidden}
+#stage.choosing :is(#ui,#arrival,#toast,#boundary){visibility:hidden}
 #departures{position:absolute;inset:0;z-index:9;overflow:auto;overscroll-behavior:contain;display:flex;outline:0;text-align:center;background:linear-gradient(170deg,#10141cda,#1d1516d9 65%,#261618dc),#170e1324}
 .itinerary{margin:auto;width:min(100%,1350px,165cqh);padding:max(20px,env(safe-area-inset-top)) max(4cqw,env(safe-area-inset-left),env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom))}
 .dispatch{font-size:14px;display:flex;align-items:center;justify-content:center;gap:13px}

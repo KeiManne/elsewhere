@@ -1,4 +1,4 @@
-// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet]
+// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet] [--turns]
 // Fixed 60 Hz reference cameras, using the real controls with a seeded save.
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
@@ -65,6 +65,23 @@ try{
    await frame('convoy',84);
    await frame('course',()=>{tap('KeyV');tick(10)});
    return
+ }
+ if(process.argv.includes('--turns')){
+   await p.evaluate(()=>{
+     const waitFor=label=>{for(let n=0;n<2400&&prompted()!==label;n++)tick();test(prompted()===label,label)};
+     tick(60);tap('KeyF');waitFor('Land on Vesper');tap('KeyE');tick(12);tap('KeyV');
+     const rear=$('.reverse'),safe=rear.hidden&&rear.getAttribute('aria-pressed')!=='true';
+     tap('KeyE');tick(3);const restored=!rear.hidden&&prompted()==='Land on Vesper';
+     tap('KeyE');waitFor('Take off');move('W',78);tick(22);
+     test($('#interact').hidden,'open ice');
+     tap('KeyF');tick(13);test(prompted()==='Land again','boarding');
+     tap('KeyE');tick(72);
+     const clear=$('#interact').hidden&&$('.flight small').textContent==='On foot';
+     test(safe&&restored&&clear,JSON.stringify({safe,restored,clear,prompt:prompted()}));
+     move('W',380,'Read the weather log');test(prompted()==='Read the weather log','walk after abort')
+   });
+   if(errors.length)throw Error(errors.join('\n'));
+   console.log('PASS braking view, pull-up and cancelled boarding on open ice');return
  }
  if(process.argv.includes('--ice')){
    await frame('iceOrbit',()=>{tick(60);tap('KeyF');for(let i=0;i<2400&&prompted()!=='Land on Vesper';i++)tick();test(prompted()==='Land on Vesper','Vesper orbit');tick(45)});

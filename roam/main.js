@@ -106,6 +106,9 @@ function start(){
    const w=world.clientWidth,h=world.clientHeight;if(!w||!h)return;
    const ratio=Math.min((devicePixelRatio||1)*quality,1.75,Math.sqrt(1740000/(w*h))*quality);
    if(scene)scene.userData.lowPower=quality<.85;
+   if(next?.dest==='moon'&&quality<.85&&next.warming){
+     next.warming.return();next.warming=null
+   }
    renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
    camera.aspect=w/h;
    if(next){next.camera.aspect=w/h;next.camera.updateProjectionMatrix()}

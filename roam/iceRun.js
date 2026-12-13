@@ -39,7 +39,7 @@ export function iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site
  }
  function returnToIce(){
    if(!climb)return;
-   climb=false;status.textContent='Descending';api.prompt('Pull up')
+   climb=false;status.textContent=landed?'Landed':'Descending';api.prompt(landed?'':'Pull up')
  }
  function use(){
    if(climb){returnToIce();return}

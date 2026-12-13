@@ -52,7 +52,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    view.setAttribute('aria-pressed',String(rear));
    api.root.querySelector('#world').focus({preventScroll:true})
  }
- view.onclick=reverse;
+ view.onclick=()=>command('view');
  let mode='',selected=0,phase=0,travel=0,cruise=0,bank=0,locked=true,speed=0,high=false;
  let load=0,previous=0,contact=0,twilight=0,downwash=false;
  const hidden=[];
@@ -197,7 +197,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    target(2)
  }
  function target(i){
-   if(brake){emerge=max(emerge,smooth((brake-.37)/.62));brake=0;label()}
+   if(brake){emerge=max(emerge,smooth((brake-.37)/.62));brake=0;view.hidden=false;label()}
    if(ice){
      if(i===1){departFor=null;ice.returnToIce()}
      else{departFor=i;ice.leave()}
@@ -222,7 +222,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      }
      return
    }
-   if(cmd==='view')reverse();
+   if(cmd==='view'&&!brake)reverse();
    if(cmd==='switch')target(nextMoon());
    if(cmd==='launch'||cmd==='exit')target(2);
    if(cmd==='use'||cmd==='primary'){
@@ -230,7 +230,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        if(brake){target(1);return}
        if(api.reduced){landIce();return}
        if(rear)reverse();
-       brake=.001;api.prompt('Pull up');api.note('');status.textContent='Descending';api.foley('cloud')
+       brake=.001;view.hidden=true;api.prompt('Pull up');api.note('');status.textContent='Descending';api.foley('cloud')
      }
      else if(selected===3)target(0);
      else if(!selected&&mode==='orbit'&&api.has('coordinates'))api.cross('moon',{});
@@ -466,6 +466,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    // Build the landing site's terrain over the final approach. The job
    // can be cancelled at any point without releasing the active sky.
    if(!selected&&locked&&range<1260&&api.has('coordinates'))api.prepare?.('moon');
+   else if(!selected&&!locked&&range>1400)api.discardNext();
    if(!site&&(brake||api.reduced&&selected===1&&locked&&range<750))mapIce();
    const detail=brake||emerge?'Crossing the cloud deck':mode==='orbit'?round(speed)+' m/s':
      round(max(0,range))+' m   ·   '+round(speed)+' m/s';

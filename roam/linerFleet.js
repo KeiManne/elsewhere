@@ -1,3 +1,4 @@
+import {mailShuttle} from './sunport.js';
 import {decal} from './placements.js';
 // Aster mail planes. Sections are cut in the local XY plane and lofted down the keel.
 // The outer skin, machinery and luminous trim each share a draw across the whole craft.
@@ -237,17 +238,21 @@ function longboat(die){
 export function fleet(T,scene,camera,api,fleck,tex,reduced){
  const die=tooling(T,fleck),red=courier(die,0xbb3421),cream=courier(die,0xc08133,true);
  const V=(...xyz)=>new T.Vector3(...xyz);
+ const arrival=mailShuttle(T);
+ arrival.shuttle.scale.setScalar(.605);
+ arrival.ramp.rotation.x=-1.55;
+
  const entries=[],glow=new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,color:0x249fff,opacity:.67});
  for(let i=1;i<=6;i++){
-   const heavy=i===3||i===5,plane=(heavy?cream:red).clone();
+   const heavy=i===3||i===5,plane=i===1?arrival.shuttle:(heavy?cream:red).clone();
    const side=i>3?1:-1;
    plane.position.set(side*13.6,0,14-17*((i-1)%3));
-   plane.rotation.y=i===4?.12:i===3?-.76:i===5?.49:i===1?-.13:.08;
+   plane.rotation.y=i===4?.12:i===3?-.76:i===5?.49:i===1?.045:.08;
    plane.traverse(o=>{if(o.isMesh&&o.material.isMeshPhongMaterial)o.castShadow=o.receiveShadow=true});
    if(i===4)decal(T,plane,"shuttle",1.11,.45,0,2.34,4.411);
    scene.add(plane);
    const gear=plane.getObjectByName('feet'),jets=[];
-   for(const s of [-1,1]){
+   if(i!==1)for(const s of [-1,1]){
      const m=glow.clone();m.color.setHex(heavy?0xf55925:0x3697f7);
      const jet=new T.Sprite(m);jet.position.set(s*2.53,2.34,4.72);plane.add(jet);jets.push(jet)
    }
@@ -329,6 +334,7 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced){
    camera.fov=lens;camera.updateProjectionMatrix()
  }
  function update(dt,t,input,clearBay,hangarVisible){
+   arrival.ramp.rotation.x=reduced?.34:-1.55+1.89*smooth((t-.16)/1.16);
    wheel.rotation.z=t*.081;gate.rotation.z=-t*.105;
    barge.position.x=93+sin(t*.11)*19;barge.position.y=22+cos(t*.17)*11;
    const pilot=airmail.plane;

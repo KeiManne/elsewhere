@@ -9,24 +9,19 @@ const amber=0xffb153,ice=0x8de6ef,sides=[-1,1];
 export function sunport(T,scene,h,api,sx,sz){
  const ground=(x,z)=>h(x+sx,z+sz);
  const port=new T.Group();port.position.set(sx,0,sz);scene.add(port);
- const base=ground(0,0),shuttle=new T.Group(),ramp=new T.Group();
- port.add(shuttle);shuttle.position.set(0,base,-10);shuttle.add(ramp);
- ramp.position.set(0,1.406,6.1);ramp.rotation.x=.34;
+ const base=ground(0,0);
  let seed=11941,near=null;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  const walls=[],dishes=[],crew=[];
- const cube=new T.BoxGeometry(),soft=new RoundedBoxGeometry(1,1,1,1,.12);
- const drum=new T.CylinderGeometry(1,1,1,16),wire=new T.CylinderGeometry(1,1,1,6);
+ const yard=shipyard(T);
+ const {batch,v,d,drum,local,lit,enamel}=yard;
  const taper=new T.CylinderGeometry(.716,1,1,16);
  const bowl=new T.SphereGeometry(1,22,8,0,tau,0,half),ball=new T.SphereGeometry(1,10,7);
- const v=new T.Vector3(),d=new T.Object3D(),c=new T.Color(),local=new T.Object3D();
- const enamel=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.56,metalness:.18});
  const linenFinish=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.81});
  linenFinish.onBeforeCompile=s=>{
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*(vec3(.11,.17,.24)+vec3(.63,.529,.48)*max(0.,dot(normal,normalize(vec3(-.51,.67,.38)))));\n#include <opaque_fragment>')
  };
  const plaster=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.96});
- const lit=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
  // Dust collects in the pores of the plaster and darkens the wall at street level.
  plaster.onBeforeCompile=s=>{
    s.vertexShader='varying vec3 adobe;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nadobe=position;');
@@ -47,45 +42,6 @@ export function sunport(T,scene,h,api,sx,sz){
    v.set(x,0,z).applyMatrix4(local.matrix);
    if(abs(sin(local.rotation.y))>.5)[w,l]=[l,w];
    walls.push([v.x,v.z,w*.5+.25,l*.5+.25])
- }
- // Bake all static parts per material. Rotating antennae and the ramp have their own pivots.
- function batch(){
-   const pos=[],col=[],index=[];
-   function add(g,tint){
-     const p=g.attributes.position,off=pos.length/3;
-     c.set(tint);d.matrix.premultiply(local.matrix);
-     for(let i=0;i<p.count;i++){
-       v.fromBufferAttribute(p,i).applyMatrix4(d.matrix);
-       pos.push(v.x,v.y,v.z);col.push(c.r,c.g,c.b)
-     }
-     if(g.index)for(const j of g.index.array)index.push(off+j);
-     else for(let j=0;j<p.count;j++)index.push(off+j)
-   }
-   function part(g,tint,x,y,z,w,b,l,rx=0,ry=0,rz=0){
-     d.position.set(x,y,z);d.scale.set(w,b,l);d.rotation.set(rx,ry,rz,'YXZ');d.updateMatrix();add(g,tint)
-   }
-   const box=(...a)=>part(cube,...a),pad=(...a)=>part(soft,...a),pot=(...a)=>part(drum,...a);
-   function line(tint,x,y,z,u,k,w,r){
-     v.set(u-x,k-y,w-z);d.scale.set(r,v.length(),r);d.position.set((u+x)*.5,(y+k)*.5,(z+w)*.5);
-     d.quaternion.setFromUnitVectors(d.up,v.normalize());d.updateMatrix();add(wire,tint)
-   }
-   function sheet(tint,a,b,e,f){
-     const start=pos.length/3;c.set(tint);
-     for(const p of [a,b,e,f]){
-       v.set(...p).applyMatrix4(local.matrix);
-       pos.push(v.x,v.y,v.z);col.push(c.r,c.g,c.b)
-     }
-     index.push(start,start+1,start+2,start+2,start+3,start)
-   }
-   function mount(parent,material){
-     if(!pos.length)return;
-     const g=new T.BufferGeometry();
-     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
-     g.setIndex(index);g.computeVertexNormals();
-     const m=new T.Mesh(g,material);m.castShadow=m.receiveShadow=material!==lit;parent.add(m);
-     pos.length=col.length=index.length=0
-   }
-   return {part,box,pad,pot,line,sheet,mount}
  }
  const stone=batch(),metal=batch(),light=batch();
  const {part,box,pad,pot,line,sheet}=metal;
@@ -359,195 +315,8 @@ export function sunport(T,scene,h,api,sx,sz){
  block(0,-10.18,8.94,12.61);
  for(const s of sides)block(s*7.201,-9.77,4.64,9.43);
  stone.mount(port,plaster);metal.mount(port,enamel);light.mount(port,lit);
- // Transport. Sections from nose to tail create a folded belly and a broad cargo hold.
- function hull(x,y,colour,rows,p=.74,n=20){
-   let prev;
-   const f=a=>Math.sign(a)*abs(a)**p;
-   for(const [z,w,r,dy=0] of rows){
-     const row=Array.from({length:n},(_,j)=>[x+w*f(cos(j*tau/n)),y+dy+r*f(sin(j*tau/n)),z]);
-     if(prev)for(let j=0;j<n;j++)sheet(colour,prev[j],prev[(j+1)%n],row[(j+1)%n],row[j]);
-     prev=row
-   }
- }
- hull(0,3.44,iron,[[-8.29,.008,.008,-.53],[-7.51,2.641,1.042,-.45],[-4.32,3.936,1.949],[-1.4,4.226,2.201],[4.18,4.36,2.243],[5.62,3.512,2.053],[5.638,.002,.002]],.501);
- hull(0,4.328,chalk,[[-7.411,1.54,.427,-.847],[-4.174,3.706,1.273],[-2.117,4.281,1.573],[3.868,4.381,1.418],[5.077,3.824,1.231],[5.108,.01,.01]],.55);
- // The glass sits above a ceramic bow. A separate brow meets the pressure shell.
- hull(0,3.607,chalk,[[-8.333,.143,.128,-.57],[-7.673,2.584,.913,-.365],[-6.189,3.546,1.173,.251],[-4.07,4.039,1.119,.41],[-3.3,4.13,1.09,.363],[-2.009,4.135,.931,.351]],.54);
- hull(0,5.219,0x21465a,[[-6.189,.11,.14,-.789],[-4.893,1.627,1.375],[-3.274,1.894,1.769],[-.828,1.907,1.653],[.344,1.57,1.38],[.599,.01,.01]],.67);
- hull(0,5.33,ivory,[[-2.748,1.883,1.709],[-.757,2.04,1.734],[1.282,2.092,1.388],[3.62,1.55,.772],[3.625,.001,.001]],.68);
- for(let j=0;j<7;j++)box(steel,0,5.789,3.866+j*.217,1.61,.238,.095,.419);
- // Recessed backlit vestibule at the top of the loading ramp.
- box(black,0,2.983,5.694,3.183,3.357,.216);
- box(0x4d2921,0,2.913,5.823,2.661,2.872,.075);
- box(black,0,2.977,5.866,2.077,2.609,.081);
- for(let k=0;k<3;k++){
-   const x=1.194-.213*k,z=5.921-k*.032;
-   for(const s of sides){
-     box(iron,x*s,3.112,z,.086,2.733-.312*k,.104);
-     light.box(k===2?amber:0xffdb86,x*s,3.329,z+.055,.031,.79-.198*k,.015)
-   }
-   box(steel,0,4.497-.157*k,z,2*x,.085,.094);
-   light.box(amber,0,4.426-.164*k,z,.826-k*.127,.039,.092)
- }
- for(let j=0;j<6;j++)box(iron,0,1.594+j*.138,5.956-j*.017,2.658-j*.123,.094,.077);
- for(const s of sides){
-   box(iron,s*.366,3.164,5.939,.689,1.811,.029);
-   box(0x2f2628,s*.366,3.156,5.956,.59,1.666,.012);
-   light.box(amber,s*.562,3.15,5.966,.019,.593,.016);
-   light.box(0xffdfa1,s*.157,3.828,5.966,.113,.045,.025);
-   box(steel,s*1.669,2.988,5.804,.384,3.61,.581);
-   box(ivory,s*1.794,2.966,6.046,.216,3.662,.29);
-   light.box(amber,s*1.413,3.022,5.849,.075,2.946,.08);
-   for(let k=0;k<5;k++)box(brass,s*1.643,1.571+k*.635,6.117,.197,.358,.193);
- }
- pad(steel,0,4.928,5.725,4.017,.513,1.01);
- light.box(0xffd598,0,4.645,5.962,2.76,.105,.336);
- for(const s of sides){
-   for(let i=0;i<6;i++){
-     box(steel,s*(2.261+i*.257),1.98,5.497,.107,.342,.236);
-     box(iron,1.92*s,4.14-i*.288,5.953,.068,.126,.118);
-     box(brass,s*(2.289+i*.178),5.582,4.516,.083,.238,.433,.403)
-   }
-   const post=(x,y,z,u,k,w,r=.064)=>line(iron,s*x,y,z,s*u,k,w,r);
-   post(.128,4.374,-6.279,.354,6.59,-4.926);
-   post(.354,6.59,-4.926,.393,6.997,-3.302);
-   post(1.39,4.677,-5.312,1.398,6.275,-4.934);
-   post(1.398,6.275,-4.934,1.371,6.728,-3.292);
-   post(1.38,6.71,-3.292,1.441,6.826,-2.726);
-   post(1.368,4.71,-5.288,1.941,5.141,-3.294,.1);
-   post(.272,3.015,-8.308,2.688,3.125,-7.624,.131);
-   post(2.677,3.147,-7.644,3.526,3.556,-6.186,.124);
-   post(3.546,3.531,-6.171,4.16,3.733,-3.419,.107);
-   box(iron,s*2.234,3.595,-7.687,.592,.291,.294,0,-s*.196);
-   light.box(0xffedcc,s*2.234,3.595,-7.836,.413,.168,.03,0,-s*.196);
-   // Ribbed port and starboard window bands remain legible above the pylons.
-   for(let j=0;j<3;j++){
-     const z=-3.329+j*.971,x=3.773+.065*j;
-     box(iron,s*x,5.334,z,.624,.62,.945,0,0,s*.46);
-     box(0x21465a,s*(x+.26),5.421,z,.148,.447,.709,0,0,s*.46);
-     box(steel,s*(x+.014),5.669,z,.27,.081,.926,0,0,s*.46)
-   }
-   // The turbine pylons are tapered, with a ceramic skin and two dark expansion gaps.
-   const x=7.271*s;
-   pad(iron,s*4.849,3.825,-.162,4.924,1.121,5.972,0,0,s*.214);
-   pad(ivory,s*5.403,4.291,-.172,3.127,.616,5.604,0,0,s*.209);
-   pad(red,s*5.264,4.656,-.145,.39,.159,5.348,0,0,s*.19);
-   hull(x,4.258,iron,[[-5.492,.013,.013],[-5.472,1.17,1.193],[-3.659,1.7,1.7],[3.92,1.691,1.691],[4.219,1.43,1.43],[4.233,.001,.001]],1,28);
-   for(const [z,l,tint,r] of [[-4.27,.773,steel,1.415],[-3.37,.647,red,1.673],[-2.068,1.871,chalk,1.749],[.741,3.406,ivory,1.802],[2.851,.626,red,1.784],[3.265,.163,ivory,1.758]]){
-     pot(tint,x,4.258,z,r,l,r,half)
-   }
-   // Rolled intake lips surround recessed, swept fan blades. Preserve the
-   // clearance above the apron and keep all the blades in the airframe batch.
-   hull(x,4.258,steel,[[-4.61,1.401,1.401],[-5.376,1.36,1.36],[-5.78,1.249,1.249],[-5.818,1.066,1.066]],1,24);
-   hull(x,4.258,iron,[[-5.812,1.068,1.068],[-5.495,.959,.959]],1,24);
-   pot(black,x,4.258,-5.498,1.031,.028,1.031,half);
-   pot(black,x,4.258,-5.577,.346,.211,.346,half);
-   pot(brass,x,4.258,-5.684,.237,.039,.237,half);
-   const polar=(a,r,z)=>[x+r*sin(a),4.258+r*cos(a),z];
-   for(let j=0;j<24;j++){
-     const a=j*PI/12;
-     sheet(j%3?steel:iron,polar(a,.31,-5.593),polar(a+.153,.31,-5.617),polar(a+.54,.977,-5.539),polar(a+.412,.977,-5.561));
-     const run=j%2?4.622:4.703;
-     sheet(j%3?iron:steel,polar(a,1.532,3.85),polar(a+.241,1.532,3.85),polar(a+.232,1.43,run),polar(a+.017,1.43,run));
-     sheet(black,polar(a+.017,1.43,run),polar(a+.232,1.43,run),polar(a+.226,1.301,run),polar(a+.023,1.301,run));
-     sheet(steel,polar(a+.023,1.301,run),polar(a+.226,1.301,run),polar(a+.241,1.217,4.328),polar(a,1.217,4.328));
-     if(j%4===0)box(steel,x+1.8*sin(a),4.258+1.8*cos(a),1.962,.192,.108,2.928,0,0,-a);
-     box(steel,x+1.64*sin(a),4.258+1.64*cos(a),3.711,.235,.139,.692,0,0,-a);
-     box(black,x+1.44*sin(a),4.258+1.44*cos(a),4.036,.11,.233,.433,0,0,-a);
-     box(steel,x+.948*sin(a),4.258+.948*cos(a),4.396,.122,.34,.147,0,0,-a+.312)
-   }
-   pot(steel,x,4.258,4.239,1.374,.17,1.374,half);
-   light.pot(ice,x,4.258,4.331,1.236,.028,1.236,half);
-   pot(black,x,4.258,4.351,1.149,.041,1.149,half);
-   pot(iron,x,4.258,4.414,.793,.222,.793,half);
-   pot(black,x,4.258,4.541,.694,.115,.694,half);
-   light.pot(0x348fb6,x,4.258,4.608,.612,.039,.612,half);
-   light.pot(ice,x,4.258,4.637,.449,.025,.449,half);
-   light.pot(0xfefff5,x,4.258,4.655,.287,.021,.287,half);
-   // Forked tailplanes. The root carries the same stripe as the nacelles.
-   const fin=(u,y,f)=>[s*(3.351+u),y,f];
-   for(const [a,b,paint] of [[0,.15,steel],[.15,.718,chalk],[.718,.825,red],[.825,.924,ivory],[.924,1,iron]]){
-     const front=t=>fin(t*1.698,5.011+t*4.257,3.661+t*1.672);
-     const rear=t=>fin(t*1.698,5.011+t*4.257,-1.236+t*4.803);
-     const outside=([x,y,z])=>[x+(.651-.049*(y-5))*s,y,z];
-     const A=front(a),B=front(b),C=rear(b),D=rear(a);
-     sheet(paint,A,B,C,D);sheet(paint,outside(D),outside(C),outside(B),outside(A));
-     sheet(paint,outside(A),outside(B),B,A);sheet(paint,D,C,outside(C),outside(D));
-     if(b===1)sheet(paint,B,outside(B),outside(C),C)
-   }
-   light.box(s<0?0xff4631:0x5af4b9,5.217*s,9.301,5.056,.291,.17,.53);
-   // Weighted hinges, rear service access and narrow pressure seals.
-   box(black,2.777*s,3.61,5.26,1.826,2.682,1.01,0,.135*s);
-   for(const y of [2.48,4.707]){
-     box(steel,2.607*s,y,5.924,.741,.114,.058,0,.135*s);
-     for(const i of [-1,1])box(iron,(2.607+i*.233)*s,y,5.971-.032*i,.066,.064,.041)
-   }
-   pad(chalk,2.773*s,3.614,5.319,1.677,2.536,1.076,0,.135*s);
-   box(red,2.702*s,3.518,5.887,1.274,.422,.086,0,.135*s);
-   for(let j=0;j<5;j++)box(iron,2.657*s,4.063+j*.122,5.917,.828,.066,.123,0,.135*s);
-   pad(black,2.717*s,2.897,5.916,.938,.541,.166,0,.135*s);
-   for(let j=0;j<3;j++)light.box(j===0?amber:ice,s*(2.456+j*.218),2.876,6.021-j*.027,.161,.176,.073);
-   for(const j of [-1,1]){
-     const a=s*3.574,z=j*3.492;
-     pad(iron,a,.215,z,1.363,.394,1.997);
-     line(steel,a,.403,z,s*2.75,1.947,z,.263);
-     line(black,a,.497,z+.602,s*3.38,2.116,z+.039,.164);
-     line(brass,a,.382,z-.456,s*2.606,1.708,z-.679,.127);
-     box(steel,a,.461,z,.982,.291,1.204)
-   }
-   for(let j=-2;j<=2;j++){
-     const z=j*1.338;
-     box(iron,s*4.221,3.264,z,.258,.714,1.264);
-     box(steel,s*4.37,3.133,z,.106,.115,.994)
-   }
- }
- // Airframe-local finish. Sand gathers low on the hull and along joints,
- // and the cockpit reflects the horizon as the transport pitches up.
- const finish=enamel.clone();
- finish.onBeforeCompile=shader=>{
-   shader.vertexShader='varying vec3 shell;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nshell=position;');
-   shader.fragmentShader='varying vec3 shell;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-     #include <color_fragment>
-     vec2 panel=vec2(shell.z*.82+shell.y*.13,abs(shell.x)*.63+shell.y*.74);
-     vec2 fw=fwidth(panel),seam=abs(fract(panel+.5)-.5);
-     vec2 groove=1.-smoothstep(vec2(.003),fw+vec2(.013),seam);
-     float edge=max(groove.x,groove.y)*(1.-smoothstep(.009,.082,max(fw.x,fw.y)));
-     vec3 n=fract(floor(shell*vec3(57.,87.,15.))*.1031);
-     n+=dot(n,n.yzx+33.33);
-     float grain=fract((n.x+n.y)*n.z);
-     float dust=1.-smoothstep(.59,3.4,shell.y+.11*sin(shell.z*4.7)+.117*grain);
-     diffuseColor.rgb*=mix(vec3(1.),vec3(.82,.59,.4),dust)*(.951+.089*grain-.36*edge);
-   `).replace('#include <opaque_fragment>',`
-     if(vColor.b>.079&&vColor.b>vColor.r*3.){
-       vec3 reflected=reflect(-normalize(vViewPosition),normal);
-       outgoingLight+=vec3(.05,.14,.21)*smoothstep(-.42,.76,reflected.y)
-                    +vec3(.14,.088,.06)*(1.-smoothstep(.012,.094,abs(reflected.y-.04)));
-     }else outgoingLight+=diffuseColor.rgb*vec3(.077,.093,.117)*smoothstep(.16,3.7,shell.y);
-     #include <opaque_fragment>`)
- };
- metal.mount(shuttle,finish);light.mount(shuttle,lit);
- box(iron,0,-.091,2.067,3.62,.18,4.132);
- // The underside becomes the pressure hatch when the boarding ramp rotates shut.
- for(const s of sides){
-   pad(steel,.808*s,-.186,2.089,1.536,.101,3.883);
-   box(chalk,s*1.44,-.245,2.089,.138,.034,3.632);
-   box(red,s*.824,-.248,1.734,1.349,.039,.387);
-   for(let j=0;j<5;j++)box(black,s*.774,-.249,2.62+j*.176,.969,.046,.081);
-   for(const z of [.644,3.542]){
-     box(iron,s*1.511,-.23,z,.492,.213,.319);
-     light.box(amber,s*1.511,-.349,z,.241,.039,.081)
-   }
- }
- pot(black,0,-.261,1.724,.726,.157,.726);
- pot(brass,0,-.343,1.724,.592,.083,.592);
- pot(iron,0,-.401,1.724,.537,.079,.537);
- for(let j=-2;j<=2;j++)light.box(ice,j*.154,-.449,1.724,.077,.022,.821-.131*abs(j));
- for(let i=0;i<16;i++)box(steel,0,.001,.159+i*.251,3.247,.041,.144);
- for(const s of sides){
-   box(chalk,s*1.727,.037,2.051,.177,.207,4.141);
-   for(let j=0;j<6;j++)light.box(amber,s*1.727,.148,.271+j*.698,.103,.017,.333)
- }
- metal.mount(ramp,finish);light.mount(ramp,lit);
+ const {shuttle,ramp}=mailShuttle(T,yard);
+ port.add(shuttle);shuttle.position.set(0,base,-10);
  // Visitors from the shoals. Each silhouette has its own fabric, face and gesture.
  function alien(id,name,text,x,z,heading){
    const seller=id===0,mapper=id===1;
@@ -767,4 +536,253 @@ export function sunport(T,scene,h,api,sx,sz){
    get focus(){return world(near)},
    get prompt(){return !near?'':near.route?'Ask for directions':'Talk to '+near.name}
  }
+}
+
+// The same transport boards at Sunport, crosses the freight lock and parks
+// in Bay 01. Both scenes own their materials and can be discarded independently.
+function shipyard(T){
+ const cube=new T.BoxGeometry(),soft=new RoundedBoxGeometry(1,1,1,1,.12);
+ const drum=new T.CylinderGeometry(1,1,1,16),wire=new T.CylinderGeometry(1,1,1,6);
+ const v=new T.Vector3(),d=new T.Object3D(),c=new T.Color(),local=new T.Object3D();
+ const enamel=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.56,metalness:.18});
+ const lit=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
+ // Bake all static parts per material. Rotating antennae and the ramp have their own pivots.
+ function batch(){
+   const pos=[],col=[],index=[];
+   function add(g,tint){
+     const p=g.attributes.position,off=pos.length/3;
+     c.set(tint);d.matrix.premultiply(local.matrix);
+     for(let i=0;i<p.count;i++){
+       v.fromBufferAttribute(p,i).applyMatrix4(d.matrix);
+       pos.push(v.x,v.y,v.z);col.push(c.r,c.g,c.b)
+     }
+     if(g.index)for(const j of g.index.array)index.push(off+j);
+     else for(let j=0;j<p.count;j++)index.push(off+j)
+   }
+   function part(g,tint,x,y,z,w,b,l,rx=0,ry=0,rz=0){
+     d.position.set(x,y,z);d.scale.set(w,b,l);d.rotation.set(rx,ry,rz,'YXZ');d.updateMatrix();add(g,tint)
+   }
+   const box=(...a)=>part(cube,...a),pad=(...a)=>part(soft,...a),pot=(...a)=>part(drum,...a);
+   function line(tint,x,y,z,u,k,w,r){
+     v.set(u-x,k-y,w-z);d.scale.set(r,v.length(),r);d.position.set((u+x)*.5,(y+k)*.5,(z+w)*.5);
+     d.quaternion.setFromUnitVectors(d.up,v.normalize());d.updateMatrix();add(wire,tint)
+   }
+   function sheet(tint,a,b,e,f){
+     const start=pos.length/3;c.set(tint);
+     for(const p of [a,b,e,f]){
+       v.set(...p).applyMatrix4(local.matrix);
+       pos.push(v.x,v.y,v.z);col.push(c.r,c.g,c.b)
+     }
+     index.push(start,start+1,start+2,start+2,start+3,start)
+   }
+   function mount(parent,material){
+     if(!pos.length)return;
+     const g=new T.BufferGeometry();
+     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+     g.setIndex(index);g.computeVertexNormals();
+     const m=new T.Mesh(g,material);m.castShadow=m.receiveShadow=material!==lit;parent.add(m);
+     pos.length=col.length=index.length=0
+   }
+   return {part,box,pad,pot,line,sheet,mount}
+ }
+ return {batch,v,d,drum,local,lit,enamel}
+}
+
+export function mailShuttle(T,yard=shipyard(T)){
+ const {batch,lit,enamel}=yard;
+ const metal=batch(),light=batch();
+ const {box,pad,pot,line,sheet}=metal;
+ const shuttle=new T.Group(),ramp=new T.Group();
+ shuttle.add(ramp);
+ ramp.position.set(0,1.406,6.1);ramp.rotation.x=.34;
+ // Transport. Sections from nose to tail create a folded belly and a broad cargo hold.
+ function hull(x,y,colour,rows,p=.74,n=20){
+   let prev;
+   const f=a=>Math.sign(a)*abs(a)**p;
+   for(const [z,w,r,dy=0] of rows){
+     const row=Array.from({length:n},(_,j)=>[x+w*f(cos(j*tau/n)),y+dy+r*f(sin(j*tau/n)),z]);
+     if(prev)for(let j=0;j<n;j++)sheet(colour,prev[j],prev[(j+1)%n],row[(j+1)%n],row[j]);
+     prev=row
+   }
+ }
+ hull(0,3.44,iron,[[-8.29,.008,.008,-.53],[-7.51,2.641,1.042,-.45],[-4.32,3.936,1.949],[-1.4,4.226,2.201],[4.18,4.36,2.243],[5.62,3.512,2.053],[5.638,.002,.002]],.501);
+ hull(0,4.328,chalk,[[-7.411,1.54,.427,-.847],[-4.174,3.706,1.273],[-2.117,4.281,1.573],[3.868,4.381,1.418],[5.077,3.824,1.231],[5.108,.01,.01]],.55);
+ // The glass sits above a ceramic bow. A separate brow meets the pressure shell.
+ hull(0,3.607,chalk,[[-8.333,.143,.128,-.57],[-7.673,2.584,.913,-.365],[-6.189,3.546,1.173,.251],[-4.07,4.039,1.119,.41],[-3.3,4.13,1.09,.363],[-2.009,4.135,.931,.351]],.54);
+ hull(0,5.219,0x21465a,[[-6.189,.11,.14,-.789],[-4.893,1.627,1.375],[-3.274,1.894,1.769],[-.828,1.907,1.653],[.344,1.57,1.38],[.599,.01,.01]],.67);
+ hull(0,5.33,ivory,[[-2.748,1.883,1.709],[-.757,2.04,1.734],[1.282,2.092,1.388],[3.62,1.55,.772],[3.625,.001,.001]],.68);
+ for(let j=0;j<7;j++)box(steel,0,5.789,3.866+j*.217,1.61,.238,.095,.419);
+ // Recessed backlit vestibule at the top of the loading ramp.
+ box(black,0,2.983,5.694,3.183,3.357,.216);
+ box(0x4d2921,0,2.913,5.823,2.661,2.872,.075);
+ box(black,0,2.977,5.866,2.077,2.609,.081);
+ for(let k=0;k<3;k++){
+   const x=1.194-.213*k,z=5.921-k*.032;
+   for(const s of sides){
+     box(iron,x*s,3.112,z,.086,2.733-.312*k,.104);
+     light.box(k===2?amber:0xffdb86,x*s,3.329,z+.055,.031,.79-.198*k,.015)
+   }
+   box(steel,0,4.497-.157*k,z,2*x,.085,.094);
+   light.box(amber,0,4.426-.164*k,z,.826-k*.127,.039,.092)
+ }
+ for(let j=0;j<6;j++)box(iron,0,1.594+j*.138,5.956-j*.017,2.658-j*.123,.094,.077);
+ for(const s of sides){
+   box(iron,s*.366,3.164,5.939,.689,1.811,.029);
+   box(0x2f2628,s*.366,3.156,5.956,.59,1.666,.012);
+   light.box(amber,s*.562,3.15,5.966,.019,.593,.016);
+   light.box(0xffdfa1,s*.157,3.828,5.966,.113,.045,.025);
+   box(steel,s*1.669,2.988,5.804,.384,3.61,.581);
+   box(ivory,s*1.794,2.966,6.046,.216,3.662,.29);
+   light.box(amber,s*1.413,3.022,5.849,.075,2.946,.08);
+   for(let k=0;k<5;k++)box(brass,s*1.643,1.571+k*.635,6.117,.197,.358,.193);
+ }
+ pad(steel,0,4.928,5.725,4.017,.513,1.01);
+ light.box(0xffd598,0,4.645,5.962,2.76,.105,.336);
+ for(const s of sides){
+   for(let i=0;i<6;i++){
+     box(steel,s*(2.261+i*.257),1.98,5.497,.107,.342,.236);
+     box(iron,1.92*s,4.14-i*.288,5.953,.068,.126,.118);
+     box(brass,s*(2.289+i*.178),5.582,4.516,.083,.238,.433,.403)
+   }
+   const post=(x,y,z,u,k,w,r=.064)=>line(iron,s*x,y,z,s*u,k,w,r);
+   post(.128,4.374,-6.279,.354,6.59,-4.926);
+   post(.354,6.59,-4.926,.393,6.997,-3.302);
+   post(1.39,4.677,-5.312,1.398,6.275,-4.934);
+   post(1.398,6.275,-4.934,1.371,6.728,-3.292);
+   post(1.38,6.71,-3.292,1.441,6.826,-2.726);
+   post(1.368,4.71,-5.288,1.941,5.141,-3.294,.1);
+   post(.272,3.015,-8.308,2.688,3.125,-7.624,.131);
+   post(2.677,3.147,-7.644,3.526,3.556,-6.186,.124);
+   post(3.546,3.531,-6.171,4.16,3.733,-3.419,.107);
+   box(iron,s*2.234,3.595,-7.687,.592,.291,.294,0,-s*.196);
+   light.box(0xffedcc,s*2.234,3.595,-7.836,.413,.168,.03,0,-s*.196);
+   // Ribbed port and starboard window bands remain legible above the pylons.
+   for(let j=0;j<3;j++){
+     const z=-3.329+j*.971,x=3.773+.065*j;
+     box(iron,s*x,5.334,z,.624,.62,.945,0,0,s*.46);
+     box(0x21465a,s*(x+.26),5.421,z,.148,.447,.709,0,0,s*.46);
+     box(steel,s*(x+.014),5.669,z,.27,.081,.926,0,0,s*.46)
+   }
+   // The turbine pylons are tapered, with a ceramic skin and two dark expansion gaps.
+   const x=7.271*s;
+   pad(iron,s*4.849,3.825,-.162,4.924,1.121,5.972,0,0,s*.214);
+   pad(ivory,s*5.403,4.291,-.172,3.127,.616,5.604,0,0,s*.209);
+   pad(red,s*5.264,4.656,-.145,.39,.159,5.348,0,0,s*.19);
+   hull(x,4.258,iron,[[-5.492,.013,.013],[-5.472,1.17,1.193],[-3.659,1.7,1.7],[3.92,1.691,1.691],[4.219,1.43,1.43],[4.233,.001,.001]],1,28);
+   for(const [z,l,tint,r] of [[-4.27,.773,steel,1.415],[-3.37,.647,red,1.673],[-2.068,1.871,chalk,1.749],[.741,3.406,ivory,1.802],[2.851,.626,red,1.784],[3.265,.163,ivory,1.758]]){
+     pot(tint,x,4.258,z,r,l,r,half)
+   }
+   // Rolled intake lips surround recessed, swept fan blades. Preserve the
+   // clearance above the apron and keep all the blades in the airframe batch.
+   hull(x,4.258,steel,[[-4.61,1.401,1.401],[-5.376,1.36,1.36],[-5.78,1.249,1.249],[-5.818,1.066,1.066]],1,24);
+   hull(x,4.258,iron,[[-5.812,1.068,1.068],[-5.495,.959,.959]],1,24);
+   pot(black,x,4.258,-5.498,1.031,.028,1.031,half);
+   pot(black,x,4.258,-5.577,.346,.211,.346,half);
+   pot(brass,x,4.258,-5.684,.237,.039,.237,half);
+   const polar=(a,r,z)=>[x+r*sin(a),4.258+r*cos(a),z];
+   for(let j=0;j<24;j++){
+     const a=j*PI/12;
+     sheet(j%3?steel:iron,polar(a,.31,-5.593),polar(a+.153,.31,-5.617),polar(a+.54,.977,-5.539),polar(a+.412,.977,-5.561));
+     const run=j%2?4.622:4.703;
+     sheet(j%3?iron:steel,polar(a,1.532,3.85),polar(a+.241,1.532,3.85),polar(a+.232,1.43,run),polar(a+.017,1.43,run));
+     sheet(black,polar(a+.017,1.43,run),polar(a+.232,1.43,run),polar(a+.226,1.301,run),polar(a+.023,1.301,run));
+     sheet(steel,polar(a+.023,1.301,run),polar(a+.226,1.301,run),polar(a+.241,1.217,4.328),polar(a,1.217,4.328));
+     if(j%4===0)box(steel,x+1.8*sin(a),4.258+1.8*cos(a),1.962,.192,.108,2.928,0,0,-a);
+     box(steel,x+1.64*sin(a),4.258+1.64*cos(a),3.711,.235,.139,.692,0,0,-a);
+     box(black,x+1.44*sin(a),4.258+1.44*cos(a),4.036,.11,.233,.433,0,0,-a);
+     box(steel,x+.948*sin(a),4.258+.948*cos(a),4.396,.122,.34,.147,0,0,-a+.312)
+   }
+   pot(steel,x,4.258,4.239,1.374,.17,1.374,half);
+   light.pot(ice,x,4.258,4.331,1.236,.028,1.236,half);
+   pot(black,x,4.258,4.351,1.149,.041,1.149,half);
+   pot(iron,x,4.258,4.414,.793,.222,.793,half);
+   pot(black,x,4.258,4.541,.694,.115,.694,half);
+   light.pot(0x348fb6,x,4.258,4.608,.612,.039,.612,half);
+   light.pot(ice,x,4.258,4.637,.449,.025,.449,half);
+   light.pot(0xfefff5,x,4.258,4.655,.287,.021,.287,half);
+   // Forked tailplanes. The root carries the same stripe as the nacelles.
+   const fin=(u,y,f)=>[s*(3.351+u),y,f];
+   for(const [a,b,paint] of [[0,.15,steel],[.15,.718,chalk],[.718,.825,red],[.825,.924,ivory],[.924,1,iron]]){
+     const front=t=>fin(t*1.698,5.011+t*4.257,3.661+t*1.672);
+     const rear=t=>fin(t*1.698,5.011+t*4.257,-1.236+t*4.803);
+     const outside=([x,y,z])=>[x+(.651-.049*(y-5))*s,y,z];
+     const A=front(a),B=front(b),C=rear(b),D=rear(a);
+     sheet(paint,A,B,C,D);sheet(paint,outside(D),outside(C),outside(B),outside(A));
+     sheet(paint,outside(A),outside(B),B,A);sheet(paint,D,C,outside(C),outside(D));
+     if(b===1)sheet(paint,B,outside(B),outside(C),C)
+   }
+   light.box(s<0?0xff4631:0x5af4b9,5.217*s,9.301,5.056,.291,.17,.53);
+   // Weighted hinges, rear service access and narrow pressure seals.
+   box(black,2.777*s,3.61,5.26,1.826,2.682,1.01,0,.135*s);
+   for(const y of [2.48,4.707]){
+     box(steel,2.607*s,y,5.924,.741,.114,.058,0,.135*s);
+     for(const i of [-1,1])box(iron,(2.607+i*.233)*s,y,5.971-.032*i,.066,.064,.041)
+   }
+   pad(chalk,2.773*s,3.614,5.319,1.677,2.536,1.076,0,.135*s);
+   box(red,2.702*s,3.518,5.887,1.274,.422,.086,0,.135*s);
+   for(let j=0;j<5;j++)box(iron,2.657*s,4.063+j*.122,5.917,.828,.066,.123,0,.135*s);
+   pad(black,2.717*s,2.897,5.916,.938,.541,.166,0,.135*s);
+   for(let j=0;j<3;j++)light.box(j===0?amber:ice,s*(2.456+j*.218),2.876,6.021-j*.027,.161,.176,.073);
+   for(const j of [-1,1]){
+     const a=s*3.574,z=j*3.492;
+     pad(iron,a,.215,z,1.363,.394,1.997);
+     line(steel,a,.403,z,s*2.75,1.947,z,.263);
+     line(black,a,.497,z+.602,s*3.38,2.116,z+.039,.164);
+     line(brass,a,.382,z-.456,s*2.606,1.708,z-.679,.127);
+     box(steel,a,.461,z,.982,.291,1.204)
+   }
+   for(let j=-2;j<=2;j++){
+     const z=j*1.338;
+     box(iron,s*4.221,3.264,z,.258,.714,1.264);
+     box(steel,s*4.37,3.133,z,.106,.115,.994)
+   }
+ }
+ // Airframe-local finish. Sand gathers low on the hull and along joints,
+ // and the cockpit reflects the horizon as the transport pitches up.
+ const finish=enamel.clone();
+ finish.onBeforeCompile=shader=>{
+   shader.vertexShader='varying vec3 shell;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nshell=position;');
+   shader.fragmentShader='varying vec3 shell;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     vec2 panel=vec2(shell.z*.82+shell.y*.13,abs(shell.x)*.63+shell.y*.74);
+     vec2 fw=fwidth(panel),seam=abs(fract(panel+.5)-.5);
+     vec2 groove=1.-smoothstep(vec2(.003),fw+vec2(.013),seam);
+     float edge=max(groove.x,groove.y)*(1.-smoothstep(.009,.082,max(fw.x,fw.y)));
+     vec3 n=fract(floor(shell*vec3(57.,87.,15.))*.1031);
+     n+=dot(n,n.yzx+33.33);
+     float grain=fract((n.x+n.y)*n.z);
+     float dust=1.-smoothstep(.59,3.4,shell.y+.11*sin(shell.z*4.7)+.117*grain);
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.82,.59,.4),dust)*(.951+.089*grain-.36*edge);
+   `).replace('#include <opaque_fragment>',`
+     if(vColor.b>.079&&vColor.b>vColor.r*3.){
+       vec3 reflected=reflect(-normalize(vViewPosition),normal);
+       outgoingLight+=vec3(.05,.14,.21)*smoothstep(-.42,.76,reflected.y)
+                    +vec3(.14,.088,.06)*(1.-smoothstep(.012,.094,abs(reflected.y-.04)));
+     }else outgoingLight+=diffuseColor.rgb*vec3(.077,.093,.117)*smoothstep(.16,3.7,shell.y);
+     #include <opaque_fragment>`)
+ };
+ metal.mount(shuttle,finish);light.mount(shuttle,lit);
+ box(iron,0,-.091,2.067,3.62,.18,4.132);
+ // The underside becomes the pressure hatch when the boarding ramp rotates shut.
+ for(const s of sides){
+   pad(steel,.808*s,-.186,2.089,1.536,.101,3.883);
+   box(chalk,s*1.44,-.245,2.089,.138,.034,3.632);
+   box(red,s*.824,-.248,1.734,1.349,.039,.387);
+   for(let j=0;j<5;j++)box(black,s*.774,-.249,2.62+j*.176,.969,.046,.081);
+   for(const z of [.644,3.542]){
+     box(iron,s*1.511,-.23,z,.492,.213,.319);
+     light.box(amber,s*1.511,-.349,z,.241,.039,.081)
+   }
+ }
+ pot(black,0,-.261,1.724,.726,.157,.726);
+ pot(brass,0,-.343,1.724,.592,.083,.592);
+ pot(iron,0,-.401,1.724,.537,.079,.537);
+ for(let j=-2;j<=2;j++)light.box(ice,j*.154,-.449,1.724,.077,.022,.821-.131*abs(j));
+ for(let i=0;i<16;i++)box(steel,0,.001,.159+i*.251,3.247,.041,.144);
+ for(const s of sides){
+   box(chalk,s*1.727,.037,2.051,.177,.207,4.141);
+   for(let j=0;j<6;j++)light.box(amber,s*1.727,.148,.271+j*.698,.103,.017,.333)
+ }
+ metal.mount(ramp,finish);light.mount(ramp,lit);
+ return {shuttle,ramp}
 }

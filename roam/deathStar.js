@@ -7,9 +7,9 @@ const silver=0xbbc4c5,ivory=0xf2debc,copper=0xcf6230,gold=0xf0a252;
 const ice=0x40d4ff,amber=0xffac46;
 const hull=[slate,steel,steel,0x657986,0x99a3ac,silver,0xacb1ae,0x748493,0x87939c];
 
-function skin(T,{space,twilight,lightAxis}){
+function skin(T,{space,twilight,lightAxis},lock){
  return new T.ShaderMaterial({
-   side:T.DoubleSide,vertexColors:true,uniforms:{space,twilight,solar:lightAxis},
+   side:T.DoubleSide,vertexColors:true,uniforms:{space,twilight,solar:lightAxis,lock},
    vertexShader:`
     attribute float layer;
     varying vec3 paint,p,n,eye;varying float layerId,elevation;
@@ -21,7 +21,7 @@ function skin(T,{space,twilight,lightAxis}){
     }`,
    fragmentShader:`
     varying vec3 paint,p,n,eye;varying float layerId,elevation;
-    uniform float space,twilight;uniform vec3 solar;
+    uniform float space,twilight;uniform vec3 solar,lock;
     ${airColumn}
     float hash(vec2 p){
       vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -82,9 +82,39 @@ function skin(T,{space,twilight,lightAxis}){
         }
       }
       if(layerId>3.9)base=paint*shade*.84+vec3(.009,.012,.018);
+      // The inside of the pressure lock is sheltered from the sun.
+      // Glancing reflections stay fixed to the runway while the ship settles.
+      bool bay=layerId>.5&&p.z>.575&&p.z<1.032&&gate.x<.159&&gate.y<.061;
+      if(bay&&layerId<1.5){
+        float rib=abs(fract((p.z-.615)*20.+.5)-.5);
+        float spill=exp(-rib*8.);
+        float top=exp(-abs(p.y+.092)*46.);
+        float window=exp(-abs(p.z-.604)*18.);
+        float pair=exp(-abs(gate.x-.064)*122.);
+        vec3 interior=vec3(.091,.136,.226)*(.6+spill*1.9)+vec3(1.,.39,.142)*(.36*top+.55*window);
+        vec3 lamp=vec3(.066,.21,.36)*top+vec3(.844,.36,.087)*window;
+        float metal=hash(floor(p.xz*vec2(21.,58.)));
+        base=paint*(interior+vec3(.045,.058,.11))*(.81+.4*metal)+.019*lamp;
+        if(p.y<-.173){
+          float lane=1.-smoothstep(.001,.0016,abs(gate.x-.057));
+          float dist=length((p.xz-lock.xz)*vec2(16.,21.));
+          float under=smoothstep(.3,1.16,dist);
+          float wheel=exp(-48.*length(vec2(abs(p.x-lock.x)-.022,p.z-lock.z-.021)));
+          float castOff=smoothstep(-.177,-.134,lock.y);
+          base+=vec3(.93,.28,.026)*(.63*lane+.22*pair*(.35+spill));
+          base+=vec3(.035,.103,.181)*pow(spill,2.)+.006;
+          base*=mix(.15+.85*under,1.,castOff);
+          base+=vec3(.1,.51,.92)*wheel;
+        }
+        base+=vec3(.084,.092,.098)*edge*.42;
+      }
       gl_FragColor=vec4(base,1.);
       #include <tonemapping_fragment>
       if(layerId>1.5&&layerId<3.9)gl_FragColor.rgb=mix(paint,vec3(1.),clamp((layerId-1.72)*.222,0.,.54))*mix(.19,1.,space);
+      if(bay&&layerId>1.5){
+        float blink=exp(-max(0.,abs(p.z-lock.z+.061)-.017)*31.);
+        gl_FragColor.rgb*=.62+.58*blink;
+      }
       // Blend the atmosphere in linear light before display conversion.
       float dust=exp(-max(0.,elevation)*4.8);
       vec3 air=mix(vec3(.24,.33,.41),vec3(.99,.72,.49),dust);
@@ -205,11 +235,49 @@ export function deathStar(T,sky){
  arch(.163,.066,1.043,.16,.063,1.044,ice,3.62);
  arch(.16,.063,1.044,.155,.059,1.032,black);
  arch(.155,.059,1.032,.137,.052,.579,navy);
- arch(.137,.052,.579,0,0,.579,black);
+ arch(.137,.052,.579,0,0,.579,slate);
+ // The abbreviated apron is in the same draw as the sphere. Two amber
+ // bars and a blue one identify the incoming mail lane on both decks.
+ box(0,-.181,.801,.241,.006,.434,steel);
+ box(0,-.118,.591,.237,.078,.022,navy);
+ box(0,-.119,.604,.242,.011,.009,copper);
+ for(let i=-10;i<=10;i++){
+   const x=i*.011;
+   box(x,-.104,.604,.009,.012,.004,i%4?ivory:gold,i%5?2.29:1);
+   box(x,-.102,.607,.001,.016,.002,black)
+ }
+ for(const s of [-1,1]){
+   // Stacked mail bins, crane rail, ribs and the landing lights.
+   for(let i=0;i<5;i++){
+     const x=s*(.053+.0146*i),h=.016+.009*(i%3);
+     box(x,-.178+h*.5,.624,.014,h,.023,i%2?copper:slate);
+     box(x,-.175+h*.5,.636,.009,.002,.001,ivory);
+     box(x,-.177+h,.636,.012,.0015,.001,black)
+   }
+   box(s*.092,-.094,.782,.005,.008,.35,copper);
+   box(s*.092,-.099,.782,.002,.004,.35,black);
+   box(s*.126,-.133,.807,.006,.005,.422,steel);
+   for(let j=0;j<9;j++){
+     const z=.627+.045*j;
+     box(s*.115,-.133,z,.013,.087,.007,slate);
+     box(s*.109,-.132,z,.004,.052,.012,navy);
+     box(s*.106,-.125,z,.002,.031,.0016,ivory,2.69);
+     box(s*.074,-.1774,z,.016,.001,.0014,amber,2.62);
+     for(let n=0;n<3;n++)box(s*.064,-.1775,z+.006+n*.006,.0019,.0016,.003,n===2?ice:amber,2.9)
+   }
+   for(let j=0;j<3;j++){
+     const x=s*(.031+.009*j);
+     box(x,-.134,.606,.006,.017,.002,j===2?ice:amber,3.26)
+   }
+ }
+ for(let n=-4;n<=4;n++){
+   box(n*.0068,-.148,.603,.0062,.057,.002,steel);
+   box(n*.0068,-.163,.6045,.0042,.002,.001,amber,2.1)
+ }
  for(let i=0;i<9;i++){
    const z=1.015-.05*i,r=.153-.002*i,h=.057-.0008*i;
    arch(r,h,z,r-.004,h-.003,z,slate);
-   arch(r-.004,h-.003,z,r-.006,h-.005,z-.002,i%3===0?amber:ice,3.78);
+   arch(r-.004,h-.003,z,r-.006,h-.005,z-.002,i%3===0?copper:steel);
    arch(r-.006,h-.005,z-.002,r-.006,h-.005,z-.007,black)
  }
  for(const s of [-1,1]){
@@ -223,7 +291,9 @@ export function deathStar(T,sky){
  const mesh=new T.BufferGeometry();
  for(const [name,values,size] of [['position',pos,3],['color',col,3],['layer',layer,1]])mesh.setAttribute(name,new T.Float32BufferAttribute(values,size));
  mesh.setIndex(idx);mesh.computeVertexNormals();
- root.add(new T.Mesh(mesh,skin(T,sky)));
+ const lock={value:new T.Vector3(0,1,2)};
+ root.userData.apron=lock.value;
+ root.add(new T.Mesh(mesh,skin(T,sky,lock)));
  const halo=new T.ShaderMaterial({
    side:T.BackSide,uniforms:{space:sky.space},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
    vertexShader:`varying float a;void main(){

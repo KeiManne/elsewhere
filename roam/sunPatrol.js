@@ -6,7 +6,7 @@ const tar=0x19191e,band=0x292a2b,silver=0x515960,steel=0x394149,brass=0xb4804f,
       sand=0xe3c79e,bone=0xffe5c3,oxide=0xa67356,gunmetal=0x2b3439,
       bright=0xfde4b2,relay=0xff5525,cell=0x89f0ff;
 
-function foundry(T,root,sunward){
+export function foundry(T,root,sunward,twins=false){
  const panel=new T.MeshStandardMaterial({vertexColors:true,roughness:.378,metalness:.44});
  const clock={value:0};
  panel.onBeforeCompile=s=>{
@@ -88,7 +88,7 @@ function foundry(T,root,sunward){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
    g.setAttribute('surface',new T.Float32BufferAttribute(surface,1));g.setIndex(idx);g.computeVertexNormals();
-   const mesh=new T.InstancedMesh(g,panel,56);
+   const mesh=new T.InstancedMesh(g,panel,twins?4:56);
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;
    mesh.castShadow=mesh.receiveShadow=true;mesh.count=0;root.add(mesh);pieces.push(mesh);
    pos=[];idx=[];colors=[];surface=[];return mesh
@@ -206,7 +206,7 @@ function foundry(T,root,sunward){
    box(tar,0,-.102,.102,size*1.816,.026,.331);
    return {chest,head,arms,thigh,shin,foot:bake(),l}
  }
- const frames=[build(false),build(true)];
+ const frames=[twins?null:build(false),build(true)];
  return {frames,pieces,clock}
 }
 

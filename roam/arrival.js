@@ -67,7 +67,7 @@ export function director(T,$,api,places,inputs){
      pose(start.x+Math.sin(a)*(19-7*s),player.position.y+8-6*s,start.z+Math.cos(a)*(19-7*s),start.x,player.position.y-1.1,start.z,50)
    }else if(id==='liner'){
      if(start.z>32)pose(-1.85,9.5,42.5+4*s,-13,7.66,46.3,52);
-     else pose(7.1-6*s,4.2+6.8*s,4.1+14*s,13.6-10*s,2.3+3*s,14-3*s,58)
+     else pose(-8.93+8*s,3.82+6.8*s,23.1-1.3*s,-13.6+10*s,2.32+3*s,15-4*s,58)
    }else if(id==='valley'){
      pose(-.82+1.58*s,10.5-1.79*s,15.65+5.34*s,1.17-.61*s,7.68,1,51)
    }else if(id==='gym'){

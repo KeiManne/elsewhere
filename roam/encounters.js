@@ -25,6 +25,8 @@ export const replies=[
  ["Rook","If customs","The socks have eaten through the crate."],
  ["Lookout","You didn’t","Good news. They moved the gate."],
  ["Pianist","We’re doing","He asked for a lullaby. We’re on the ninth verse."],
+ ["Kit","I told him my flight","They’re sending a bus."],
+ ["Red twin","Three swings","You got my good arm. Can we swap ends?","liner-pin"],
  ["Blue twin","My brother","I swapped helmets with him. Mum still knew."],
  ["Milo","It’s my first","Second landing. I’m keeping my eyes open for this one."],
  ["Bram","I’ve been keeping","I started counting in plates. Pax keeps washing them."],

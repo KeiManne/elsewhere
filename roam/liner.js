@@ -1,3 +1,4 @@
+import {floorAtBar} from './linerVault.js';
 import {reflection} from './reflections.js';
 import {fleet} from './linerFleet.js';
 import {sparring} from './linerSpar.js';
@@ -117,7 +118,7 @@ export function liner(T,scene,camera,api){
    const s=new T.PointLight(c,p,r,1.74);s.position.set(x,y,z);scene.add(s);return s
  }
  const consoleLamp=lamp(0,2,-32,0x69d9ff,28,11);
- lamp(0,3,37,0xff8e35,82,19);
+ lamp(-12.7,10.8,46.6,0xffbd78,43,13);
  lamp(0,30,-18,0xff8e35,40,18);
  const metal=new T.MeshPhongMaterial({shininess:24,specular:0x313241});
  const fleck=noiseMap(T,random);deckPaint(metal,fleck);
@@ -157,7 +158,8 @@ export function liner(T,scene,camera,api){
    const tex=new T.CanvasTexture(board);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
    mesh.position.set(x,y,z);mesh.rotation.y=ry;group.add(mesh);
-   if(text==='NIGHT SHIFT'||text==='02')baySigns.push(mesh.material)
+   if(text==='NIGHT SHIFT'||text==='02')baySigns.push(mesh.material);
+   return mesh
  }
  // Broad bands of reflected light sit under the runners on the flight deck.
  const halo=document.createElement('canvas');halo.width=halo.height=128;
@@ -221,7 +223,7 @@ export function liner(T,scene,camera,api){
      box(s*11.98,24.5,z,18.1,1,1.35,steel);
      block(23.1*s,z,4.54,2.88);
      box(5.8*s,.021,z,.16,.04,9.8,orange);
-     for(let j=0;j<6;j++)neon(6.35*s,.022,z+1.51*j,.14,.05,.61,gold);
+     for(let j=0;j<6;j++)neon(6.35*s,.022,z+1.51*j,.14,.05,.61,j%3===2?ice:gold);
    }
    for(let j=0;j<5;j++){
      const z=17-j*12;
@@ -288,6 +290,7 @@ export function liner(T,scene,camera,api){
  for(const side of [-1,1]){
    for(let j=0;j<9;j++){
      const z=30.6+j*3.28;
+     if(side<0&&z>35.6&&z<55)continue;
      box(side*4.88,11.61,z,.12,1.66,.12,steel,0,0,-side*.41);
      box(side*5.1,13,z,.36,1.97,.36,steel);
      box(side*4.26,10.86,z,1.13,.21,.25,dark);
@@ -380,10 +383,15 @@ export function liner(T,scene,camera,api){
    if(i===2)sign('NIGHT SHIFT',s*22.94,2.1,z,6.08,1.38,'#d2afff',-s*PI/2);
    if(i===4)sign('ASTER 04',s*22.94,2.1,z,5.8,1.61,'#a3f8ff',-s*PI/2);
    spot(x,.065,z,17,16,0,.94);
-   if(i!==2){
+   if(i===1){
+     // Keep the centre aisle clear. Follow the nacelles, then the narrower
+     // tail, so the player can round the corner to the boarding ramp.
+     block(x,z,11.43,5.74);block(x,z-.47,5.06,8.85);
+     use(x+.29,z+6.11,'Ride back to Sunport',api.exit,0,3.19)
+   }else if(i!==2){
      block(x,z+1.7,9.7,4.9);block(x,z-2.2,3.8,5.7)
    }
-   use(x,clamp(z+6,-36,21),i===2?'Read the flight log':i===4?'Fly Aster 04':'Inspect shuttle 0'+i,()=>{
+   use(i===1?x+6.31:x,i===1?z:clamp(z+6,-36,21),i===2?'Read the flight log':i===4?'Fly Aster 04':'Inspect shuttle 0'+i,()=>{
      if(i===4){flotilla.toggle();return}
      if(i===2)api.discover('liner-log','Shuttle 02 is overdue. Its last transmission was a request for a table at Chiefs.');
      else api.note('Shuttle 0'+i+' delivers '+['','vinyl records','','fresh fruit','letters from home','coffee beans','film canisters'][i]+'.',3)
@@ -392,7 +400,11 @@ export function liner(T,scene,camera,api){
  flush();group=hold;
  // The aft postal hold.
  box(0,.06,45,43,.12,36,ink);
- box(0,6.22,44,43,.46,30,steel);box(0,14.41,44,43,.69,30,ink);
+ // Leave an opening for the cellar floor and its inclined entrance.
+ box(8.5,6.22,44,26,.46,30,steel);
+ box(-13,6.22,32.25,17,.46,6.5,steel);
+ box(-13,6.22,56.75,17,.46,4.5,steel);
+ box(0,14.41,44,43,.69,30,ink);
  for(const side of [-1,1])box(side*11.91,10.1,58,19.12,8,1,ink);
  box(0,12.16,58,4.72,3.98,1,ink);
  sign('ORBITAL NURSERY',0,11.99,57.43,9.12,1.64,'#ffe5b1',PI);
@@ -409,9 +421,8 @@ export function liner(T,scene,camera,api){
  // The blue branch off the brass runner goes through the gaps in the freight.
  for(const side of [-1,1]){
    const x=1.83*side;
-   sign(side>0?'CREW QUARTERS':'CANTINA',x,9.89,39.24,3.21,.81,side>0?'#9fe8fa':'#ffc342',PI);
-   for(const dx of [-1.19,1.19])box(x+dx,11.93,39.35,.063,4.16,.06,ink);
-   neon(x,9.43,39.24,3.21,.053,.18,side>0?ice:gold)
+   sign(side>0?'CREW QUARTERS':'CANTINA',x,6.483,39.24,3.21,.81,side>0?'#9fe8fa':'#ffc342').rotation.set(-PI/2,0,PI);
+
  }
  for(let j=0;j<10;j++){
    const z=31.58+j*2.68;
@@ -438,9 +449,9 @@ export function liner(T,scene,camera,api){
    box(s*12.86,9.25,30,17.22,5,.45,copper);
    for(let j=0;j<6;j++){
      const z=33+j*4.5;
-     neon(s*5,13.67,z,8.3,.09,.25,white);
+     if(s>0||z<35||z>54)neon(s*5,13.67,z,8.3,.09,.25,white);
      box(s*10.4,13.88,z-.43,20,.36,.54,hull);
-     neon(s*4.16,6.48,z,.055,.03,4,gold);
+     if(s>0||z<41||z>50)neon(s*4.16,6.48,z,.055,.03,4,gold);
      for(let k=0;k<4;k++){
        const x=s*(6.2+k*3.87);
        if(j===2||j===4&&k<3||s===-1&&j>0)continue;
@@ -471,7 +482,7 @@ export function liner(T,scene,camera,api){
  flush();group=hold;
  letter.visible=!api.has('liner-post');
  use(3.25,51.75,'Open the returned letter',()=>{
-   letter.visible=false;
+   letter.visible=false;api.foley('paper');
    api.discover('liner-post','An envelope with a butterfly in place of a postcode.');
    api.read?.({title:'To Keith, at home',kicker:'Death Star  /  Undelivered mail',body:'“We tried the address you drew us. We found the garden. Lovely tomatoes, by the way. Would you mind putting a number on the house?”',link:'letters',linkText:'Read Keith’s letters'})
  },0,4);
@@ -618,7 +629,7 @@ export function liner(T,scene,camera,api){
 
  let amber=has('amber'),selected=amber?'amber':'blade';
  equipped=amber||blade;
- const bar=cantina({T,scene,camera,box,neon,part,sign,spot,block,use,flush,group:g=>group=g,cyl,lens,oct,api,
+ const bar=cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group:g=>group=g,cyl,lens,oct,api,
    takeAmber(){
      if(amber)return;
      amber=equipped=true;selected='amber';prismRig.pulse();
@@ -743,7 +754,6 @@ export function liner(T,scene,camera,api){
  const receiver=spot(-2.26,26.16,-26,5.6,5.6,ice,.22);
  let tune=0;
  use(-2.26,-26,'Tune the radio',()=>{
-   if(!api.audible)api.audio?.(true);
    if(!radio){radio=true;api.discover('liner-radio','You saved the night shift frequency to your pack.')}
    else api.note('The night shift is broadcasting a few bars of jazz.',3);
    tune=2.41
@@ -917,7 +927,7 @@ export function liner(T,scene,camera,api){
      lift.position.y=base;consoleLamp.position.y=base+2;
      if(travel>=1){
        travel=0;deck=1-deck;x=0;z=liftZ;yaw=PI;pitch=-.1;
-       api.beep(587,.32);api.note(deck?'You’re on the bridge. Try the radio or the star chart.':'The hangar. The postal hold is up the ramp.',3.5)
+       api.foley('metal',.42);api.beep(587,.32);api.note(deck?'You’re on the bridge. Try the radio or the star chart.':'The hangar. The postal hold is up the ramp.',3.5)
      }
    }else{
      if(!watch.active){
@@ -950,7 +960,7 @@ export function liner(T,scene,camera,api){
        if(drop){look=contact(3,true)??null;drop=false;api.beep(112,.19)}
      }
      if((z>56&&z<63||z>28&&z<31)&&alt>1.48){alt=1.48;vy=min(0,vy)}
-     base=deck?up:abs(x)<4.44||z>=30?clamp((z-6.55)*.38,0,6.45):0;
+     base=deck?up:z>=30?floorAtBar(x,z):abs(x)<4.44?clamp((z-6.55)*.38,0,6.45):0;
      let near=null,dist=Infinity;
      if(!watch.active)for(const a of actions){
        if(a.deck!==deck||a===blades&&blade||a===iris&&open||bar.hidden(a,amber))continue;
@@ -980,10 +990,10 @@ export function liner(T,scene,camera,api){
    }
    spill.material.opacity=.54*door;
    motes.position.y=.31*sin(time*.65);
-   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked);
+   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots);
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
-   const ay=ramp?clamp((az-6.55)*.38,0,6.45):base;
+   const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
    actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,equipped&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:null),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
    prismRig.update(dt,time,blade,equipped,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);
@@ -1055,8 +1065,14 @@ export function liner(T,scene,camera,api){
    ];
    if(!deck&&watch.unlocked)points.push(watch.point,{x:-16.7,z:41.45,name:'Drummer',icon:'vinyl'});
    if(!deck&&!blade)points.push({x:dockX,z:dockZ,name:'Blue saber',icon:'blade'});
-   if(!deck)points.push({x:13.6,z:20,name:'Aster 04',icon:'rocket'});
+   if(!deck)points.push({x:13.6,z:20,name:'Aster 04',icon:'rocket'},{x:-13.31,z:20.11,name:'Sunport',icon:'rocket'});
    return {x,z,yaw,deck,points,hide:flotilla.active||sorter.active||watch.active}
  }
- return {portrait:actor.model,update,action,chart,items,equip,get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ function listener(name){
+   const source=bar.source(name);
+   if(!source)return {x,z,deck};
+   const dx=source[0]-x,dz=source[1]-z;
+   return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
+ }
+ return {portrait:actor.model,update,action,chart,listener,items,equip,get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

@@ -1,0 +1,196 @@
+// Build first, then run node production/night-watch.cjs [capture directory].
+// Drive the shipped single file at a 60 Hz simulation step. The smoke
+// harness skips rasterisation between stops. Use live play for timing.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('node:fs');
+const setup=require('../roam/smoke.cjs');
+const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
+const folder=process.argv[2];
+if(folder)fs.mkdirSync(folder,{recursive:true});
+async function journey(browser,touch){
+ const page=await browser.newPage({offline:true,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
+   viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:process.argv.includes('--steady')?'reduce':'no-preference'});
+ const cd=await page.context().newCDPSession(page),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text())){errors.push(m.text().slice(0,400));console.error(m.text().slice(0,940))}});
+ await page.addInitScript(setup);
+ await page.addInitScript(()=>{
+   if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+   localStorage.setItem('km.captions','on');
+   let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ });
+ const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
+ const press=async selector=>{
+   if(!touch)return page.evaluate(s=>click(s),selector);
+   const b=await page.locator(selector).boundingBox();assert(b,selector);
+   await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+ };
+ const move=async (code,n,until)=>{
+   const play=k=>page.evaluate(([k,n,until])=>{
+     if(k)key(k);
+     for(let i=0;i<n;i++){
+       if(until&&(at()===until||$('#skip-trip')?.hidden===false))break;
+       tick(1,1000/60)
+     }
+     if(k)key(k,false)
+   },[k,n,until]);
+   if(!touch)return play('Key'+code);
+   const b=await page.locator('#joystick').boundingBox();assert(b,'stick');
+   const x=b.x+b.width/2+(code==='D'?34:code==='A'?-34:0);
+   const y=b.y+b.height/2+(code==='W'?-34:code==='S'?34:0);
+   await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   await play(null);
+   await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ };
+ async function stop(label,expected){
+   console.log(touch?'touch':'desk',label,await page.evaluate(()=>[at(),prompted()].join(' ')));
+   await page.evaluate(()=>{
+     drawNow=true;tick(1,1000/60);drawNow=false;
+     const gl=$('#world canvas').getContext('webgl2');
+     test(!gl.getError()&&!gl.isContextLost(),'WebGL context')
+   });
+   if(folder){
+     await page.waitForTimeout(100);
+     await page.screenshot({path:path.join(folder,(touch?'touch-':'desktop-')+label+'.jpg'),quality:95})
+   }
+   assert.deepEqual(errors,[],label);if(expected)assert.equal(await prompt(),expected,label)
+ }
+ async function begin(){
+   await page.goto(url);await tick(3);await press('#start');await tick(2);
+   if(await page.locator('#arrival button').isVisible())await press('#arrival button');
+   await tick(44)
+ }
+ async function reset(){
+   if(touch){await press('#map');await press('#rescue')}
+   else await page.keyboard.press('r');
+   await tick(5)
+ }
+
+ const flags=async(...keys)=>page.evaluate(keys=>{for(const k of keys)test(found().filter(x=>x===k).length===1,k)},keys);
+ const wait=async place=>{
+   // The map uses wall-clock fades, the shuttle uses the game clock.
+   await page.waitForTimeout(205);await tick(4);await page.waitForTimeout(305);
+   if(await page.locator('#arrival button').isVisible())await press('#arrival button');
+   await tick(6);assert.equal(await page.evaluate(()=>at()),place)
+ };
+ const go=async id=>{
+   if(id==='liner'&&await page.evaluate(()=>at()==='liner')){await press('#exit');await wait('dunes')}
+   await press('#map');await press('[data-go='+id+']');await wait(id==='cantina'?'liner':id)};
+ const walk=async(code,n)=>{await move(code,n);await tick(24)};
+ const talk=async()=>{await press('#interact');await tick(4)};
+ const reply=async()=>{await press('#reply');await tick(5)};
+ const swing=async()=>{if(touch)await press('[data-control=swing]');else await page.keyboard.press('x');await tick(18)};
+ const line=async text=>page.evaluate(text=>test($('#subtitles span').textContent.includes(text),text+' / '+$('#subtitles').textContent),text);
+ const hot=async id=>{await press('#bag');await press('[data-item='+id+']');await press('.inspect .action');await tick(17)};
+ const lineOfScore=()=>page.evaluate(()=>test(!$('.sparDisplay').hidden&&$('.sparDisplay span').textContent==='Points','score tallied'));
+ const prompt=()=>page.evaluate(()=>prompted());
+ await begin();
+ const section=process.argv.find(v=>v.startsWith('--section='))?.slice(10);
+ if(!section||section==='arrival'){
+   await reset();await move('W',800,'liner');
+   if(await page.locator('#skip-trip').isVisible()){
+     for(const [shot,n] of [['lift',83],['escort',112],['approach',85],['lock',68],['dock',44],['berth',10],['unload',37]]){await tick(n);await stop(shot)}
+     await tick(42)
+   }
+   await wait('liner');await stop('arrival','Take the blue saber');
+   await talk();await flags('liner-blade');
+   await press('#post');await page.evaluate(()=>test(!!document.querySelector('[data-job].stamped'),'stamp in mail'));await page.keyboard.press('Escape');
+   await tick(18);await stop('guide','Ask Dot about the cantina');
+   await talk();await tick(72);await move('W',118);await stop('hold');
+   await move('W',121);await stop('threshold');await move('W',53);await tick(24);await stop('descent');
+   await flags('liner-cantina');
+   await press('#exit');await wait('dunes');await stop('back');await flags('liner-blade');
+   await move('S',260,'liner');
+   if(await page.locator('#skip-trip').isVisible())await press('#skip-trip');
+   await wait('liner');await stop('skip');await flags('liner-blade');
+   await walk('W',126);await walk('A',56);await walk('S',73);await stop('freight','Inspect shuttle 01');await talk();
+   await walk('S',61);await walk('A',60);await stop('return-pad','Ride back to Sunport');await talk();await wait('dunes');await stop('delivered');await flags('liner-blade')
+ }
+ if(!section||section==='band'){
+ await go('cantina');await tick(206);await stop('band');
+ await walk('D',13);await walk('W',14);await stop('red','Talk to the red twin');await talk();await line('swings');
+ await walk('A',31);await walk('W',11);await stop('blue','Talk to the blue twin');await talk();await line('mould');
+ await walk('W',9);await walk('A',16);await stop('pip','Wake the little droid');await talk();await flags('liner-pip');await tick(63);await stop('companion');
+ await walk('W',32);await stop('kit','Talk to Kit');await talk();await line('engines');
+ await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(25);await flags('liner-tab');await stop('paid','Read the receipt');
+ await walk('S',14);await stop('ollo','Talk to Ollo');await talk();await line('score');
+ await walk('W',29);await walk('D',98);await stop('tap','Check the tap');await talk();await tick(26);await stop('pour');
+ await walk('W',21);await stop('roz','Talk to Roz');await talk();await line('square');
+ await walk('A',55);await stop('amber','Take the amber saber');await talk();await flags('liner-amber');
+ await walk('S',16);await walk('A',39);await walk('W',56);await stop('horn','Talk to the horn player');await talk();await line('Tuesday');
+ await walk('D',37);await stop('keys','Talk to the pianist');await talk();await line('storm');
+ await walk('D',37);await stop('drums','Ask the drummer about Gale');await talk();await line('sentries');
+ await page.keyboard.press('Escape');await tick(5);
+ await go('cantina');await tick(48);await stop('return');await swing();await swing();await swing();await tick(30);
+ await stop('score');await lineOfScore();await flags('liner-pin');await tick(256);await stop('reform');
+ await swing();await tick(875);await stop('timeout');await tick(262);await walk('W',28);
+ await swing();await swing();await swing();await tick(22);await stop('rematch');await lineOfScore();await tick(231);await flags('liner-pin');
+ await walk('W',14);await walk('D',16);await stop('callout','Talk to the red twin');await talk();await line('good arm');
+ await walk('S',78);await stop('gate');await flags('liner-pip','liner-tab','liner-pin','house','jazz');
+ await begin();await go('cantina');await flags('liner-tab','liner-pin','liner-pip');await walk('W',12);await walk('A',33);await stop('receipt','Read the receipt');
+ await talk();assert.match(await page.locator('#book').innerText(),/Paid in full/);await page.keyboard.press('Escape');
+ await hot('pip');await stop('drive');await hot('pip');
+ await walk('D',34);await walk('S',81);await stop('follow');await walk('D',174);await stop('ramp');
+ }
+ const has=k=>page.evaluate(k=>found().includes(k),k);
+ if(!section||section==='staff'){
+   await go('liner');
+   if(!(await has('liner-blade')))await talk();
+   await walk('S',192);await stop('postal');await walk('D',294);await stop('pax','Play Last Saucer');await talk();await reply();
+   await talk();await tick(65);await stop('turn');
+   await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(62);
+   await stop('dishes');await flags('liner-dishes');await page.keyboard.press('Escape');
+   await walk('W',87);await stop('tv');assert.match(await prompt(),/Watch/);await talk();await tick(153);
+   await stop('film','Leave the TV');await talk();await tick(55);
+   await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);
+   await walk('A',51);await walk('S',132);await walk('D',47);await stop('window','Talk to Milo');await talk();await line('first landing');
+   await walk('W',81);await walk('A',139);await walk('S',19);await walk('A',246);await stop('homeward');
+ }
+ if(!section||section==='mail'){
+   await go('liner');if(!(await has('liner-blade')))await talk();
+   await walk('W',138);await stop('sorting','Play parcel toss with Latch');await talk();await tick(25);
+   await talk();await tick(62);await stop('miss');assert.match(await prompt(),/0.3/);
+   for(let i=0;i<3;i++){
+     await page.evaluate(()=>{for(let i=0;i<460&&!prompted().includes('now');i++)tick(1,1000/60);test(prompted().includes('now'),'catch')});
+     await talk();await tick(35);if(!i)await stop('throw')
+   }
+   await tick(129);await flags('liner-magnet');await stop('won');
+   await walk('W',37);await stop('small','Rebuild the mail plane');await talk();await tick(107);await stop('built');await flags('liner-rebuilt');
+   await talk();await tick(83);await stop('wings');await walk('W',54);await walk('A',10);await stop('zip','Talk to Zip');await talk();await line('lunch');
+   await walk('D',10);await walk('W',277);await stop('lift-base','Ride up to the bridge');await talk();await tick(77);await stop('lift-half');
+   await tick(94);await stop('above','Ride down to the hangar');
+   await walk('W',100);await stop('radio','Tune the radio');await talk();await flags('liner-radio');await tick(76);
+   await walk('W',86);await stop('chart','Read the star chart');await talk();await flags('liner-sky');
+   await walk('S',172);await stop('leaving','Ride down to the hangar');await talk();await tick(173);
+   await walk('W',505);await stop('hangar');await hot('shuttle');await tick(210);await stop('04');await move('A',61);await tick(179);await stop('rings');await tick(477);await stop('landing');
+   await tick(267);await stop('parked');await flags('liner-flight');
+ }
+ if(!section||section==='post'){
+   await go('liner');if(!(await has('liner-blade')))await talk();
+   await walk('S',274);await stop('letter','Open the returned letter');await talk();await flags('liner-post');await press('#close');
+   await walk('S',43);await stop('seal','Open the seal');await talk();await tick(72);await flags('liner-garden');
+   await walk('S',175);await stop('nursery','Check the seed library');await talk();await flags('liner-seeds');await press('#close');
+   await walk('W',496);await stop('deck');
+ }
+ if(!section||section==='storm'){
+   await go('cantina');await walk('W',30);await walk('D',36);await walk('W',45);await stop('drummer','Ask the drummer about Gale');await talk();await reply();
+   await stop('night','Challenge the night shift');await talk();await move('W',33);await stop('sentries');
+   for(let i=0;i<30&&!(await has('liner-watch'));i++)await swing();
+   await flags('liner-watch');await tick(139);await stop('storm');await press('#switch');await tick(9);await stop('checkpoint','Challenge Gale');
+   await talk();await move('W',33);
+   let clash=0;
+   for(let i=0;i<83&&!(await has('liner-storm'));i++){
+     if(await page.locator('.bind').isVisible()){
+       if(!clash)await stop('bind');
+       clash++;await press('.bind');await tick(17)
+     }else await swing()
+   }
+   assert(clash>=3);await flags('liner-storm');await tick(17);await stop('cloud','Replay the night shift');
+   await press('#exit');await wait('dunes');await go('liner');await flags('liner-storm','liner-watch');await stop('reward')
+ }
+ assert.deepEqual(errors,[]);await page.close()
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
+ try{for(const touch of process.argv.includes('--desk')?[false]:process.argv.includes('--touch')?[true]:[false,true])await journey(browser,touch)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -32,7 +32,7 @@ The camera stays behind the car. Steer with A and D, accelerate with W and hold 
 
 On foot in Port Nami, press **Tab** or tap **Weapons**. You can also choose **Inventory** and then **Weapons**. Press 1 for the Glock, 2 for the AK-47, 3 for the shotgun or 4 for the baseball bat. Press 0 or choose **Unarmed** to put it away. Click or press X for the arcade action. On a phone, tap **Fire** or **Swing**. The bins and cones near Pier 8 will go flying.
 
-Open **Inventory** on a Port Nami street to see **Quick select**. Choose [**Arcades**](../production/Quick-select.png) and use the arrows to get to the pier toys in slots 3 and 4. **Mark on map** will show you where to pick them up.
+Open **Inventory** on a Port Nami street. Choose **Arcades** to mark Sunjack or Low Orbit on the map.
 
 On foot in Port Nami, hold C to walk or Shift to sprint. Press Space to jump. Tap it again in midair while running to send Keith sprawling. He gets back up on his own.
 
@@ -59,7 +59,7 @@ Choose **Vesper** in Inventory or switch moons with F during flight. Once in orb
 
 ## Detours
 
-In the desert, look for Ama at Red Steps. She’s been waiting a while for Rafi to return her flask. In Port Nami, look for the bubble gun and confetti blaster near Pier 8. Press E to pick one up, X to play and G to swap. Try the three stars.
+In the desert, look for Ama at Red Steps. She’s been waiting a while for Rafi to return her flask.
 
 Walk through the desert market and board the shuttle to the Death Star. Take the ramp up to the crew room to play Last Saucer. Help Latch sort the mail or follow Dot to the cantina. Ask the drummer about the night shift. You can take on the sentries in Bay 02 and come back later for Gale. The checkpoint survives a reload.
 

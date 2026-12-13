@@ -366,7 +366,7 @@ function start(){
    focus();
    if(id==='dunes'&&api.camp.launch){delete api.camp.launch;level.action('launch')}
    else if(!cover&&!takeoff)film.begin(id,camera,level,arrival?.from==='dunes');
-   sound.change(level.soundArea||id,level.motorSpeed,level.soundPan);
+   sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.streetSound);
    draw(0)
  }
  function travel(dest,restore=false){
@@ -559,7 +559,7 @@ function start(){
    if(level!==current)return;
    if(id==='city')weaponHud(weaponButton,current.weapons);
    voices.tick(dt);gear.tick(level,t,cover);
-   sound.change(level.soundArea||id,level.motorSpeed,level.soundPan);
+   sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.streetSound);
    poses.draw(camera,current,mix);
    camera.updateMatrixWorld();renderLevel(dt);
    poses.restore();

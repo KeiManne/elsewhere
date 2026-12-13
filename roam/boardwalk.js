@@ -92,13 +92,14 @@ function pierWood(T){
 }
 
 export const shopDoor={x:5.05,z:-6.45},queue={x:-17,z:-9};
-export function promenade(T,scene,blocked){
+export function promenade(T,scene,blocked,trunk){
  const {box,rod,dot,sign,finish,oval}=scenery(T,scene);
  const ink=0x271530,peach=0xff9c59,lemon=0xffdf8d,red=0xff5651,ice=0x73f4eb,brass=0x84464b;
  const palette=[lemon,red,ice,0xff8cc9];
  // The old pier now meets the seafront along a continuous timber deck.
  const deck=(x,z)=>x>=-32.3&&x<=-7.6&&z>=-21&&z<23.45;
  function collision(x,z){
+   if(trunk?.(x,z))return true;
    if(x< -8&&((z>=24&&z<69)||(z<=-22&&z>=-54))){
      return x<waterline(z)+.76||obstacles.some(([a,b,w,d])=>abs(x-a)<w&&abs(z-b)<d)
    }

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {streetProps} from './streetProps.js';
 import {human,walkResidents} from './cityPeople.js';
+import {trunkMap} from './portPalms.js';
+import {driveContact} from './roadContact.js';
 import {streetActions} from './streetActions.js';
 import {bay,garage} from './garage.js';
 import {lanes,overlap} from './lanes.js';
@@ -169,7 +171,7 @@ test('arcade actions move street props, respect walls and clear on a seat change
  camera.position.set(p.x,1.38,p.z+3);camera.lookAt(bin.x,.68,bin.z);
  hero.root.position.copy(p);scene.add(hero.root);
  const sounds=[],api={foley:kind=>sounds.push(kind)},road=lanes(()=>true);
- const kit=streetActions(T,scene,camera,api,hero,p,road,props,[],{putAway(){}});
+ const kit=streetActions(T,scene,camera,api,hero,p,road,props,[]);
  function frames(n){
    for(let i=0;i<n;i++){
      hero.update(dt,i*dt);kit.update(dt,false);props.step(p,null,0,0,dt)
@@ -214,4 +216,25 @@ test('both traffic loops keep moving through two minutes of stop lights',()=>{
  }
  assert.ok(waited);
  pool.traffic.forEach((b,i)=>assert.ok((b.travel-start[i])*b.direction>b.distance))
+});
+
+test('the palm hitbox follows the visible root in both directions, with room beside it',()=>{
+ const trunk=trunkMap([[-6.36,.03,12],[5.09,-54.47,14],[-22.3,43,8]]);
+ const road=lanes(trunk);
+ for(const [x,z] of [[-6.36,.03],[5.09,-54.47],[-22.3,43]]){
+   assert.equal(road.safe(x,z),false);
+   assert.equal(road.safe(x+1,z),true);
+   assert.equal(road.safe(x+1.7,z,body,0),true);
+   for(const yaw of [0,Math.PI,Math.PI/2,-Math.PI/2])for(const hz of [30,60,120]){
+     const car={...body},p={x:x+Math.sin(yaw)*5,z:z+Math.cos(yaw)*5};
+     let hit;
+     for(let i=0;i<hz&&!hit;i++)({hit}=driveContact(road,p,car,yaw,0,0,40,1/hz));
+     assert.ok(hit&&hit.speed>35);
+     assert.ok(Math.hypot(p.x-x,p.z-z)>car.length);
+     assert.ok(road.safe(p.x,p.z,car,yaw));
+     const before=Math.hypot(p.x-x,p.z-z);
+     driveContact(road,p,car,yaw,0,0,-6,1/hz);
+     assert.ok(Math.hypot(p.x-x,p.z-z)>before)
+   }
+ }
 });

@@ -62,9 +62,9 @@ async function run(browser,phone){
  assert.equal(await page.isVisible('#weapons'),true);
  if(!phone){
    await page.evaluate(()=>{
-     mapTo('dunes');mapTo('city');tap('Digit3');move('W',20,'bubble');tap('KeyE');tick(3);
-     test(found().includes('bubbles'),'pick up the pier prize');
-     test($('#weapons').dataset.equipped==='none','no overlapping items');
+     mapTo('dunes');mapTo('city');tap('Digit3');move('W',20);tick(3);
+     test(!/bubble|confetti/i.test(prompted()),'clear pavement');
+     test($('#weapons').dataset.equipped==='shotgun','walking along the pier keeps the selection');
      tap('Digit1');tick(3);test($('#weapons').dataset.equipped==='glock','swap back')
    })
  }

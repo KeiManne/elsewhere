@@ -53,7 +53,7 @@ function track(place,master,noise,waves){
  }
  // The tenor is on the riser. Dry sound tracks the bell, the return
  // stays in the room. Use a mono centre on engines without StereoPanner.
- const stage=place==='lounge'&&ctx.createStereoPanner?.();
+ const stage=(place==='lounge'||place==='city')&&ctx.createStereoPanner?.();
  if(stage)stage.connect(bus);
  function tenor(key,at,len){
    const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;
@@ -82,7 +82,7 @@ function track(place,master,noise,waves){
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
- let motor,volume,previous=-1;
+ let motor,volume,tyres,shore,road,previous=-1;
  if(place==='ice'){
    const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
    pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
@@ -102,7 +102,20 @@ function track(place,master,noise,waves){
    for(const hz of [54.9,55.23,110.4])begin(osc(hz,'bass'),gain(bus,.013))
  }else if(place==='city'||place==='circuit'||place==='orbit'){
    volume=gain(bus,0);motor=begin(osc(36,place==='orbit'?'keys':'motor'),volume);
-   pulse(motor.frequency,place==='circuit'?11:5.7,place==='orbit'?.16:.71)
+   pulse(motor.frequency,place==='circuit'?11:5.7,place==='orbit'?.16:.71);
+   if(place==='city'){
+     // No musical loop on the streets. The sea stays on the promenade.
+     const distant=gain(bus,.157);
+     pulse(noiseBand(distant,162,.68,start).frequency,.077,26);
+     shore=gain(bus,0);
+     const tide=gain(shore,.64);
+     pulse(tide.gain,.131,.32);
+     pulse(noiseBand(tide,478,.64,start).frequency,.069,80);
+     tyres=gain(stage||bus,0);
+     noiseBand(tyres,984,.54,start);
+     noiseBand(gain(tyres,1.8),242,.88,start);
+     road=gain(bus,0);noiseBand(road,663,.65,start)
+   }
  }
  function play(step,time){
    const bar=(step>>2)&7,n=step%4;
@@ -160,8 +173,20 @@ function track(place,master,noise,waves){
      step++;next+=beat
    }
  }
- schedule();const timer=setInterval(schedule,125);
+ let timer,lastTraffic=-1,lastSurf=-1;
+ if(place!=='city'){schedule();timer=setInterval(schedule,125)}
  return {
+   street({traffic,pan,surf}){
+     if(!tyres)return;
+     const now=ctx.currentTime;
+     if(Math.abs(traffic-lastTraffic)>.006){
+       tyres.gain.setTargetAtTime(.18*traffic,now,.079);lastTraffic=traffic
+     }
+     if(Math.abs(surf-lastSurf)>.012){
+       shore.gain.setTargetAtTime(.125*surf,now,.26);lastSurf=surf
+     }
+     this.bearing(pan)
+   },
    bearing(pan){
      if(stage&&Math.abs(pan-stage.pan.value)>.012)stage.pan.setTargetAtTime(pan,ctx.currentTime,.053)
    },
@@ -175,6 +200,7 @@ function track(place,master,noise,waves){
        return
      }
      const idle=place==='circuit'?71:place==='orbit'?43:35,v=Math.min(42,Math.abs(speed));
+     if(road)road.gain.setTargetAtTime(speed<0?0:.139*v/42,ctx.currentTime,.153);
      motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
      volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)
    },
@@ -232,11 +258,12 @@ export function makeSound(){
      if(on&&!ctx)init();
      enabled=on;sync()
    },
-   change(id,v=null,pan=0){
+   change(id,v=null,pan=0,street){
      speed=v==null?-1:Math.abs(v);
      if(id!==area){const stairs=id==='city'&&(area==='jazz'||area==='lounge');area=id;sync(stairs)}
      else music?.drive(speed);
-     if(id==='lounge')music?.bearing(pan)
+     if(id==='lounge')music?.bearing(pan);
+     if(id==='city'&&street)music?.street(street)
    },
    foley(kind,weight,pan){foley?.(kind,weight,pan)},
    collision(hit){

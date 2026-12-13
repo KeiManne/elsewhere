@@ -8,7 +8,7 @@ const moves={
  shotgun:{beat:.68,sound:'boom'},
  bat:{beat:.52,sound:'swing'}
 };
-export function streetActions(T,scene,camera,api,hero,p,road,props,residents,toys){
+export function streetActions(T,scene,camera,api,hero,p,road,props,residents){
  const carry=heldProps(T,hero);
  let id='none',uses=0,beat=0,age=1,queued=false,windup=false,face=0;
  const v=()=>new T.Vector3(),origin=v(),dir=v(),end=v(),tip=v(),forward=v();
@@ -85,7 +85,7 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents,toy
    queued=windup=false;age=1;beat=face=0
  }
  function pick(next){
-   suspend();toys.putAway();id=next;api.foley('switch')
+   suspend();id=next;api.foley('switch')
  }
  function update(dt,held){
    const move=moves[id];if(!move)return;
@@ -105,5 +105,5 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents,toy
    if(start&&!bat||windup&&age>=.19){contact(id);windup=false}
    if(streaks.length)draw(dt)
  }
- return {pick,update,suspend,stow(){suspend();id='none'},trigger(){queued=true},get id(){return id},get armed(){return id!=='none'},get uses(){return uses}}
+ return {pick,update,suspend,trigger(){queued=true},get id(){return id},get armed(){return id!=='none'},get uses(){return uses}}
 }

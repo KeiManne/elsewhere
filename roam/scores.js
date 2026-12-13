@@ -1,14 +1,6 @@
 // Each call owns one beat. All offsets and lengths below are fractions of a
 // beat, so a change of tempo keeps the pickups and offbeats in the pocket.
 
-// Port Nami, 90 bpm. Bass, three-note Rhodes voicing, and an answering line.
-const coast=[
- [42,57,64,68,73,76], [35,57,63,68,75,73],
- [40,56,63,66,71,68], [33,56,61,71,73,71],
- [44,59,63,66,71,75], [37,59,65,68,74,73],
- [38,57,61,64,69,68], [37,59,65,69,68,65]
-];
-
 // Circuit, 144 bpm. Paired phrases with a different turn on the second lap.
 const grid=[
  [35,59,66,71,74,78,76], [43,59,62,71,69,67,69],
@@ -34,30 +26,7 @@ export function score(place,step,at,beat,note,hit){
  const play=(pitch,offset,length,level,voice='keys',attack=.015)=>
    note(pitch,at+offset*beat,length*beat,level,voice,attack);
  const drum=(kind,offset,level)=>hit(kind,at+offset*beat,level);
- if(place==='city'){
-   const [root,lo,mid,hi,call,reply]=coast[bar];
-   const swing=.548;
-   if(!b||b===2){
-     drum('kick',0,.075);
-     play(root,0,b?.39:.77,.046,'bass',.007);
-   }else{
-     drum('snare',.018,.043);
-     if(b===1||bar%2)drum('kick',swing,.05)
-   }
-   if(b!==3||!(bar&1))drum('hat',swing,.024);
-   if(!b||b===2&&!(bar&1)||b===1&&bar&1){
-     const t=b?swing:0,len=b?.34:1.09;
-     play(lo,t,len,.022);play(mid,t+.014,len,.022);play(hi,t+.031,len,.026)
-   }
-   if(b===1)play(root+7,swing,.34,.035,'bass',.007);
-   if(b===3){
-     const next=coast[(bar+1)%8][0];
-     play(next+(bar&1?1:-1),swing,.34,.032,'bass',.009)
-   }
-   if(!b&&!(bar&1))play(call,swing,.7,.028,'pluck');
-   if(b===2&&bar%4!==3)play(second?call:reply,.018,.69,.028,'pluck');
-   if(b===3&&bar%4===1)drum('rim',.787,.026)
- }else if(place==='circuit'){
+ if(place==='circuit'){
    const [root,lo,hi,...line]=grid[bar];
    drum('kick',0,b%2?.049:.072);
    if(b%2)drum('snare',.008,.05);

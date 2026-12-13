@@ -85,13 +85,6 @@ try{
      test(found().includes('valley-letter'),'letter');
      tap('KeyR');key('KeyS');tick(70);key('KeyS',false);test(at()==='dunes','walk back')
    },
-   pierToys(){
-     mapTo('dunes');mapTo('city');test(prompted()==='Talk to Zia','Zia');
-     move('W',20,'bubble');tap('KeyE');tick(4);tap('KeyX');tick(15);
-     move('A',38,'confetti');tap('KeyE');tick(4);tap('KeyX');tick(16);
-     for(const id of ['bubbles','confetti'])test(found().includes(id),id);
-     mapTo('dunes')
-   },
    shop(){
      mapTo('city');move('W',73);move('D',32);tap('KeyE');tick(38);
      test(prompted().includes('Soda')&&$('#radar').hidden,'store');tap('KeyE');click('.action');tick(2);
@@ -241,8 +234,10 @@ try{
      mapTo('dunes');mapTo('city');tap('KeyI');
      const press=code=>$('#close').dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true,cancelable:true}));
      test(document.querySelectorAll('[data-section]').length===6,'wheel sections');
+     test(!document.querySelector('[data-item=bubbles],[data-item=confetti]'),'retired pier prizes');
      press('Digit4');test($('.pick h3').textContent==='Sunjack','arcade section');press('ArrowRight');
-     test($('.pick h3').textContent==='Low Orbit','second cabinet');press('Digit1');click('.after');click('.inspect .action');tick(46);
+     test($('.pick h3').textContent==='Low Orbit','second cabinet');press('ArrowRight');
+     test($('.pick h3').textContent==='Sunjack','two arcade cabinets');press('Digit1');click('.after');click('.inspect .action');tick(46);
      test($('#switch span').textContent==='Get out','garage choice');
      mapTo('liner');tap('KeyI');click('[data-item=shuttle]');click('.inspect .action');tick(450);
      test(found().includes('liner-flight'),'Aster');

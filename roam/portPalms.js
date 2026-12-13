@@ -43,6 +43,25 @@ function palmAtlas(T,rand){
  return map
 }
 
+// Index the flared bases from the same instances that draw the trunks.
+// The tyre sweep samples at 13.5 cm intervals. Avoid testing the entire
+// boulevard for each point on the outline of a car.
+export function trunkMap(trees){
+ const rows=new Map();
+ for(const [x,z,h] of trees){
+   const radius=Math.max(.27,.36*h/13),trunk={x,z,r2:radius*radius};
+   for(let row=Math.floor(z-radius);row<=Math.floor(z+radius);row++){
+     if(!rows.has(row))rows.set(row,[]);
+     rows.get(row).push(trunk)
+   }
+ }
+ return (x,z)=>{
+   const row=rows.get(Math.floor(z));
+   if(row)for(const t of row)if((t.x-x)**2+(t.z-z)**2<t.r2)return true;
+   return false
+ }
+}
+
 export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0}){
  const {PI,sin,cos,pow,min}=Math;
  const tint=new T.Color(),transform=new T.Object3D();

@@ -147,34 +147,37 @@ function start(){
  }
  // The neighbouring district is drawn from the explorer's camera before the
  // controls change. Its geometry and resources stay live across the boundary.
- let next=null,crossing=null,arrival=null,orbit=null;
+ let next=null,failedApproach=null,crossing=null,arrival=null,orbit=null;
  const here=new T.PerspectiveCamera(),forward=new T.Vector3(),rotate=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
  function discardNext(){
-   // A partial street has no level yet. Passing undefined to release
-   // would dispose the active desert through its default argument.
-   if(!next)return;
-   next.build?.return();next.warming?.return();
-   release(next.scene,next.level??next.partial??null);
-   next=null
+   const old=next;next=null;failedApproach=null;
+   if(!old)return;
+   try{
+     old.build?.return();old.warming?.return()
+   }finally{
+     // Undefined would select the active level in release().
+     release(old.scene,old.level??old.partial??null)
+   }
  }
  function prepare(dest,info,direct=false){
-   if(!direct&&next?.dest===dest)return;
+   if(!direct&&(next?.dest===dest||failedApproach===dest))return;
    discardNext();
    const other=new T.Scene(),eye=new T.PerspectiveCamera(direct?64:61,camera.aspect,.046,1000);
    const slot={dest,scene:other,camera:eye,direct,active:false,hud:document.createElement('div'),markers:document.createElement('div')};
    const isolated=Object.create(api);
-   if(dest==='city'||dest==='liner'){
-     const camp=direct?{...api.camp}:{};
-     Object.defineProperty(isolated,'camp',{get:()=>slot.active?api.camp:camp})
-   }
+   const camp=direct?{...api.camp}:{};
+   // A preview can read the driver's choices and loose blocks, but a
+   // passer-by should never create a save by looking through a gate.
+   const storage={getItem:api.storage.getItem,setItem:(k,v)=>{if(slot.active)api.storage.setItem(k,v)}};
    Object.defineProperties(isolated,{
+     camp:{get:()=>slot.active?api.camp:camp},storage:{value:storage},
      hud:{get:()=>slot.active?api.hud:slot.hud},
      markers:{get:()=>slot.active?api.markers:slot.markers},
      arrival:{value:dest==='city'?null:info},
      audible:{get:()=>slot.active&&audible}
    });
    for(const method of ['prompt','vehicle','note','beep','foley','speak','buttons'])isolated[method]=(...args)=>{
-      if(slot.active)api[method](...args);
+      if(slot.active)return api[method](...args);
       else slot[method]=args
    };
    next=slot;
@@ -194,6 +197,14 @@ function start(){
  function advancePreparation(){
    if(next.build)buildStep();
    else if(next.warming?.next().done)next.warming=null
+ }
+ function failedPreparation(error){
+   const dest=next?.dest;
+   discardNext();
+   // Don't keep attempting the same allocation every frame on approach.
+   // Crossing the boundary still runs the ordinary constructor once.
+   failedApproach=dest;
+   console.warn('Retrying without preparation',error)
  }
  function lightScene(dest,area,level){
    if(level.render)return;
@@ -278,6 +289,7 @@ function start(){
    }
  }
  function enter(dest,restore=false){
+   failedApproach=null;
    voices.stop();
    film.stop();
    if(level?.snapshot)paths[id]=level.snapshot();
@@ -311,13 +323,15 @@ function start(){
    $('#exit').hidden=id==='dunes';$('#exit span').textContent=id==='jazz'||id==='gym'?'City':'Desert';
    api.hud.replaceChildren();api.markers.replaceChildren();note('');prompt('');vehicle('');inputs.buttons(id);
    renderer.shadowMap.enabled=id!=='jazz';renderer.toneMappingExposure=1;
-   if(!next?.direct&&(garage||beach||api.camp.jazzReturn||api.camp.gymReturn))discardNext();
+   if(!next?.direct&&(garage||beach||cantina||api.camp.jazzReturn||api.camp.gymReturn))discardNext();
+   if(next?.dest===id&&(next.direct||arrival||id==='city'&&!restore)){
+     try{while(next.build)buildStep(false)}catch(error){failedPreparation(error)}
+   }else discardNext();
    if(takeoff){
      ({scene,camera,level,t}=orbit);
      api.hud.append(...orbit.hud);api.markers.append(...orbit.pins);
      orbit=null;fit();level.departAlba()
-   }else if(next?.dest===id&&(next.direct||arrival||id==='city'&&!restore)){
-     try{while(next.build)buildStep(false)}catch(e){discardNext();throw e}
+   }else if(next){
      next.warming?.return();
      const pending=next;next=null;pending.warming=null;
      camera=pending.camera;scene=pending.scene;level=pending.level;pending.active=true;
@@ -333,7 +347,6 @@ function start(){
      if(pending.prompt)prompt(...pending.prompt);
      if(arrival)level.arrive?.(arrival);fit()
    }else{
-     discardNext();
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
      level=buildNow(id,T,scene,camera,api,restore?paths[id]:undefined);fit()
    }
@@ -363,30 +376,39 @@ function start(){
    const curtain=$('#transition');
    curtain.style.opacity='1';
    const run=()=>{
+     root.inert=false;inputs.free();
      try{enter(dest,restore)}
      finally{busy=false;curtain.style.opacity='0';if(!reduced.matches)curtain.animate([{opacity:1},{opacity:0}],{duration:285,easing:'ease-out'})}
    };
    if(reduced.matches){run();return}
+   root.inert=true;
    const fade=curtain.animate([{opacity:0},{opacity:1}],{duration:144,easing:'ease-out'});
    const finish=()=>requestAnimationFrame(run);
    const prepared=next?.dest===dest&&dest==='city'&&!api.camp.garage&&!api.camp.beach;
-   if(restore||!builders[dest]||dest==='moon'||prepared){
+   if(orbit){release(orbit.scene,orbit.level);orbit=null}
+   if(restore||!builders[dest]||dest==='moon'||prepared&&!next.build&&!next.warming){
      fade.onfinish=finish;return
    }
    // Commit to one destination, then share the existing fade with its
    // builder. Each slice ends between complete groups of objects.
-   prepare(dest,null,true);
-   function chunk(){
+   function chunk(first){
      try{
+       if(first&&!prepared)prepare(dest,null,true);
        const end=performance.now()+8;
-       do{advancePreparation()}while((next.build||next.warming)&&performance.now()<end);
+       do{
+         // The last rendered frame stays under the fade. Free its GPU
+         // resources before uploading the destination's large textures.
+         if(level&&next.direct&&next.warming){
+           if(level.snapshot)paths[id]=level.snapshot();
+           release();level=scene=null
+         }
+         advancePreparation()
+       }while((next.build||next.warming)&&performance.now()<end);
        if(next.build||next.warming){setTimeout(chunk,0);return}
-     }catch(error){
-       discardNext();console.warn('Retrying without preparation',error)
-     }
+     }catch(error){failedPreparation(error)}
      if(fade.playState==='finished')finish();else fade.onfinish=finish
    }
-   setTimeout(chunk,0)
+   setTimeout(chunk,0,true)
  }
  function begin(){
    if(!cover)return;
@@ -542,7 +564,9 @@ function start(){
    camera.updateMatrixWorld();renderLevel();
    poses.restore();
    if(crossing)passage();
-   else if(dt&&next)advancePreparation()
+   else if(dt&&next&&!busy){
+     try{advancePreparation()}catch(error){failedPreparation(error)}
+   }
  }
  function frame(now){
    requestAnimationFrame(frame);

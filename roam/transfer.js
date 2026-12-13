@@ -67,5 +67,5 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
    shuttle.scale.setScalar(.605);
    area.sun.target.position.copy(shuttle.position);area.sun.position.copy(shuttle.position).addScaledVector(sky.lightAxis.value,48)
  }
- return {skip,board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();api.root.classList.remove('taking-off')}}
+ return {skip,board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();if(go)api.root.classList.remove('taking-off')}}
 }

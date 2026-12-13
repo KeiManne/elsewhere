@@ -482,7 +482,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    get onIce(){return !!ice},get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
    get speed(){return speed},get targetIndex(){return departFor??selected},
-   dispose(){ice?.dispose();launch.remove();api.root.classList.remove('airborne');api.markers.hidden=false}}
+   dispose(){ice?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
 }
 
 // A repeating volume of ice grains in fixed world coordinates. Each mark spans

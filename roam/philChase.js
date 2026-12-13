@@ -173,16 +173,21 @@ export function philChase(T,scene,camera,api,road,p,trees){
      for(const off of [1.54,-1.54,1.21,-1.21,1.88,-1.88,.86,-.86,2.23,-2.23]){
        const dir=angle+off,reach=road.distance(mid,dir,3.95);
        eye.set(mid.x+sin(dir)*reach,0,mid.z+cos(dir)*reach);
-       let blocked=0;
+       let blocked=0,roof=0;
        for(const target of [goal,mid,end]){
          for(let i=1;i<=12;i++){
            const {x,z}=at.lerpVectors(target,eye,i/12);
            if(palms.some(([u,v])=>hypot(x-u,z-v)<.58)){blocked+=5;break}
-           if(!road.safe(x,z)){blocked+=2;break}
+           if(road.blocked(x,z)){blocked+=3;break}
+           if(!road.clear(x,z,.18)){
+             // The first bit of parked bodywork determines how far above
+             // the roof we have to get, even if the eye itself is clear.
+             roof=max(roof,min(3.63,.79+.87*12/i));break
+           }
          }
        }
-       const score=min(3.3,reach)-blocked-abs(abs(off)-1.49)*1.75+(car?cos(dir-car.root.rotation.y-PI/2*side)*.52:0);
-       if(score>best){best=score;view=dir}
+       const score=min(3.3,reach)-blocked-roof*.49-abs(abs(off)-1.49)*1.75+(car?cos(dir-car.root.rotation.y-PI/2*side)*.52:0);
+       if(score>best){best=score;view=dir;clearRoof=roof}
      }
      at.lerpVectors(k,q,.5);at.y=1.04
    }
@@ -202,7 +207,7 @@ export function philChase(T,scene,camera,api,road,p,trees){
    const wall=road.distance(at,view,4.48);
    const reach=min(wall,3.21+(car?1-ease(u):0)+back*.74-press*.38);
    // Stay below shop signs when the camera is backed against a building.
-   const lift=min(2.57,1.8+back*.97+max(0,2.96-reach)-press*.72);
+   const lift=max(clearRoof+.27*back,min(2.57,1.8+back*.97+max(0,2.96-reach)-press*.72));
    eye.set(at.x+sin(view)*reach,lift,at.z+cos(view)*reach);
    camera.position.copy(eye);
    if(finisher){
@@ -216,14 +221,14 @@ export function philChase(T,scene,camera,api,road,p,trees){
      camera.position.z-=cos(view)*glide;
      camera.position.y+=focus*1.05*ease((reach-2.6)/.6)
    }
-   camera.lookAt(at);camera.fov=(camera.aspect<.82?68:49)+(finisher?7.5:0);camera.updateProjectionMatrix();
+   camera.lookAt(at);camera.fov=(camera.aspect<.82?68:49)+(finisher?7.5:0)-min(1,clearRoof/3.4)*8;camera.updateProjectionMatrix();
    if(loss?.update(dt)){
      if(car)car.door(side,0);
      return true
    }
    return false
  }
- let view=null;
+ let view=null,clearRoof=0;
  function dispose(){
    finisher?.dispose();loss?.dispose();hud.remove();phil.root.visible=keith.root.visible=false;
    api.root.classList.remove('phil','caught','duelling')

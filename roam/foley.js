@@ -163,11 +163,21 @@ export function effects(master,grain){
      voice(.15,.66,362,1382,.061);voice(.16,.83,495,2291,.029);
      voice(.96,.52,1818,1825,.037);voice(.97,.48,2723,2717,.019);return
    }
+   if(kind==='cord'){
+     voice(0,.122,1210,4620,.043*strength,1.12,sidePan,.037);
+     voice(.056,.07,1844,339,.145*strength,.8,sidePan,.002);return
+   }
+   if(kind==='mat'||kind==='canvas'){
+     const canvas=kind==='canvas';
+     voice(0,.102,canvas?152:104,54,.069*strength,0,sidePan,.004);
+     voice(.006,.087,canvas?1190:735,320,.156*strength,.68,sidePan,.002);
+     if(canvas)voice(.018,.206,149,78,.04*strength,0,sidePan);return
+   }
    if(kind==='bell'){
      for(const [hz,gain] of [[742,.065],[1168,.035],[1669,.027],[2316,.016]]){
-       voice(0,1.29,hz,hz*.996,gain*strength)
+       voice(0,1.29,hz,hz*.996,gain*strength,0,sidePan)
      }
-     voice(0,.087,4200,960,.18,1);return
+     voice(0,.087,4200,960,.18*strength,1,sidePan);return
    }
    if(kind==='tumble'){
      voice(0,.22,126,44,.125*strength);

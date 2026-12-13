@@ -325,7 +325,7 @@ function start(){
    focus();
    if(id==='dunes'&&api.camp.launch){delete api.camp.launch;level.action('launch')}
    else if(!cover&&!takeoff)film.begin(id,camera,level,arrival?.from==='dunes');
-   sound.change(level.soundArea||id,level.motorSpeed);
+   sound.change(level.soundArea||id,level.motorSpeed,level.soundPan);
    draw(0)
  }
  function travel(dest,restore=false){
@@ -366,7 +366,9 @@ function start(){
      $('#arcade .sa-rule').textContent=which==='orbit'?'You scored '+score+'.':'You beat Mox. He wants a rematch.'
    }})
  }
+ let saveReading;
  function close(){
+   if(saveReading){saveReading();saveReading=null;level?.refresh?.()}
    if(id==='moon'&&book.className==='answer'){
      credits.arrive('moon');
      if(profiles.storage.getItem('km.chiefs.round')!=null&&!found.has('ren-call')){
@@ -394,10 +396,10 @@ function start(){
    zoom.hidden=id==='circuit';zoom.onclick=()=>{zoom.textContent=canvas.classList.toggle('closeup')?'Full view':'Closer';turn()};
    inside.querySelector('.back').onclick=mail.open
  }
- function browse(key='home'){reader(key,page,inside,local)}
+ function browse(key='home'){saveReading=reader(key,page,inside,local,profiles.storage)}
  for(const a of document.querySelectorAll('[data-site]'))a.onclick=e=>{e.preventDefault();if(!level?.locked)browse()};
  function story({title,body,image,link,linkText,kicker,button,run}){
-   page(kicker||places[id].name,'<h2 id="heading">'+title+'</h2>'+(image!=null?'<img class="print" alt="" src="'+photos[image]+'">':'')+'<p>'+body+'</p>'+
+   page(kicker||places[id].name,'<h2 id="heading">'+title+'</h2>'+(image!=null?'<img class="print" alt="" src="'+(typeof image==='number'?photos[image]:image)+'">':'')+'<p>'+body+'</p>'+
     (link?'<a class="story" target="_blank" rel="noopener" href="'+address(link)+'">'+linkText+' '+icons.out+'</a>':'')+
     (button?'<button class="action">'+button+' '+icons.arrow+'</button>':''),'story');
    if(link)$('#book .story').onclick=e=>{e.preventDefault();browse(link)};
@@ -489,7 +491,7 @@ function start(){
    if(level!==current)return;
    if(id==='city')weaponHud(weaponButton,current.weapons);
    voices.tick(dt);gear.tick(level,t,cover);
-   sound.change(level.soundArea||id,level.motorSpeed);
+   sound.change(level.soundArea||id,level.motorSpeed,level.soundPan);
    poses.draw(camera,current,mix);
    camera.updateMatrixWorld();renderLevel();
    poses.restore();

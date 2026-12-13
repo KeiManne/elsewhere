@@ -63,6 +63,16 @@ export function bartender(T,scene,camera,api,room){
  const shadow=new T.MeshBasicMaterial({transparent:true,color:0x180800,opacity:.58,depthWrite:false});
  const pad=mesh(tumbler,new T.CircleGeometry(.093,32),shadow,0,.001);
  pad.rotation.x=-PI/2;pad.scale.set(1.24,1,1);
+ // A second water glass turns inside a folded cloth. When a customer
+ // approaches the bar Ren sets it down before taking their order.
+ const spare=group();
+ mesh(spare,new T.CylinderGeometry(.062,.054,.15,24,1,true),glass,0,.075);
+ ring(spare,.062,.15,.003,rim);cyl(spare,.054,.009,.005,glass);
+ const linen=new T.MeshLambertMaterial({color:0xeee2c5});
+ const cloth=mesh(spare,new T.SphereGeometry(1,10,8),linen,.041,.091,.022);
+ cloth.scale.set(.052,.081,.063);
+ const fold=mesh(spare,new T.BoxGeometry(.094,.122,.012),linen,.048,.031,.064);
+ fold.rotation.z=.18;
  const stream=cyl(scene,.006,1,0,new T.MeshBasicMaterial({color:0xffb846}));
  // The two arms share a fixed-length shoulder and elbow solve. Coordinates
  // for each palm come from the actual bottle and from the back of the glass.
@@ -82,14 +92,17 @@ export function bartender(T,scene,camera,api,room){
  subtitle.innerHTML='<style>.renLine{position:absolute;top:calc(var(--top) + 55px);left:50%;translate:-50% 0;width:max-content;max-width:min(83%,570px);margin:0;padding:11px 20px;background:#170c0ade;color:#fff1db;border-radius:3px;text-align:center}.renLine figcaption{font:400 12px/1 var(--mono);color:#f5c28b}@media(pointer:coarse),(max-width:660px){.renLine{top:calc(var(--top) + 97px);padding:9px 14px}}@container(max-height:475px){.renLine{top:calc(var(--top) + 42px);max-width:54%;padding:5px 10px}}</style><figcaption></figcaption>';
  api.hud.append(subtitle);
  const target={kind:'bartender',name:'Ren from Kobe',pos:V(X,1.41,-.79)};
- const focus=V(X,1.46,-1.287),service=V(-2.483,1.612,.291),neck=V(),sourceCamera=new T.Quaternion();
- let round=max(0,parseInt(api.storage.getItem(key),10)||0)%lines.length;
- let age=Infinity,served=false,previous=false,steer=false;
+ const focus=V(X,1.46,-1.287),service=V(-2.816,1.551,.102),neck=V(),sourceCamera=new T.Quaternion();
+ const prior=api.storage.getItem(key);
+ let round=max(0,parseInt(prior,10)||0)%lines.length;
+ let polish=0,age=Infinity,served=prior!=null,previous=false,steer=false;
+ // The glass in Ren’s call is still at the bar when you come back.
+ let melted=served&&api.has('ren-call')&&!api.storage.getItem('km.chiefs.refill');
  function order(){
    if(age<3.46)return;
    sourceCamera.copy(camera.quaternion);steer=true;room.focus(focus);
    api.note('');subtitle.hidden=true;
-   previous=served;age=0
+   polish=0;previous=served;age=0
  }
  function showLine(){
    const [,author,text]=lines[round];
@@ -99,6 +112,7 @@ export function bartender(T,scene,camera,api,room){
    if(!api.reduced)subtitle.animate([{opacity:0},{opacity:1}],{duration:280})
  }
  function update(dt,t,input){
+   if(age<3.13&&room.player.distanceTo(target.pos)>3.66){steer=false;age=Infinity}
    const before=age;age+=dt;
    const a=(lo,hi)=>soften((age-lo)/(hi-lo));
    const busy=age<3.43,player=room.player;
@@ -110,7 +124,10 @@ export function bartender(T,scene,camera,api,room){
    }
    if(before<1.002&&age>=1.002)api.foley('pour',.78);
    if(before<2.314&&age>=2.314)api.foley('wood',.24);
-   if(before<3.13&&age>=3.13){served=true;showLine();api.foley('glass',.67)}
+   if(before<3.13&&age>=3.13){
+     if(melted){api.storage.setItem('km.chiefs.refill','1');melted=false}
+     served=true;showLine();api.foley('glass',.67)
+   }
    if(age>10.7||player.distanceTo(target.pos)>3.66)subtitle.hidden=true;
 
    const lean=a(.091,.531)*(1-a(2.99,3.52));
@@ -122,6 +139,16 @@ export function bartender(T,scene,camera,api,room){
    body.rotation.x-=.164*lean+.105*sin(slide*PI);
    head.rotation.x=-.026-.269*lean-.111*sin(PI*a(3.14,3.75));
    head.rotation.y=look*.71*(1-lean)-.16*tilt;
+   const dry=!busy&&age>11&&player.distanceTo(target.pos)>2.52&&!api.reduced;
+   polish+=(Number(dry)-polish)*(1-Math.exp(-dt*6.1));
+   const wipe=sin(6*t)*polish;
+   spare.position.set(-2.706-.365*polish,counter+.146*polish,-1.238);
+   spare.rotation.z=.32*wipe;
+   if(polish>.001&&!busy){
+     head.rotation.x-=.17*polish;
+     hold(1,spare.position.x-.058,spare.position.y+.037,spare.position.z,polish);
+     hold(-1,spare.position.x+.079,spare.position.y+.111-.032*wipe,spare.position.z,polish)
+   }
    const angle=2.094*tilt;
    bottle.rotation.z=-angle;
    bottle.position.set(-3.648+.524*lift-.203*sin(angle),counter+.152+.354*lift,-1.239+.031*lift);
@@ -140,6 +167,7 @@ export function bartender(T,scene,camera,api,room){
    const top=.022+.109*amount;
    drink.scale.y=.002+.109*amount;drink.position.y=.02+drink.scale.y/2;
    skinTop.visible=drink.visible=amount>.005;skinTop.position.y=top;
+   cube.visible=!melted||age<3.13&&age>.328;
    cube.position.y=.073+.052*amount;cube.rotation.set(.197,.391+.224*amount,.129+.158*sin(slide*PI));
    hold(-1,-3.084,1.169,min(-1.091,z-.115),a(.062,.533)*(1-a(2.624,3.108)));
    neck.set(0,.201,0).applyQuaternion(bottle.quaternion).add(bottle.position);

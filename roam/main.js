@@ -14,7 +14,7 @@ import {controls} from './input.js';
 import {places,firstPerson} from './places.js';
 import {dunes} from './dunes.js';
 import {gym} from './gym.js';
-import {city} from './city.js';
+import {city,buildCity} from './city.js';
 import {moon} from './moon.js';
 import {post} from './post.js';
 import {tribute} from './tribute.js';
@@ -134,7 +134,9 @@ function start(){
  let next=null,crossing=null,arrival=null;
  const here=new T.PerspectiveCamera(),forward=new T.Vector3(),rotate=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
  function discardNext(){
-   if(next)release(next.scene,next.level);
+   // A partial street has no level yet. Passing undefined to release
+   // would dispose the active desert through its default argument.
+   if(next)release(next.scene,next.level??null);
    next=null
  }
  function prepare(dest,info){
@@ -148,7 +150,20 @@ function start(){
       if(slot.active)api[method](...args);
       else slot[method]=args
    };
-   slot.level=areas[dest](T,other,eye,isolated);
+   next=slot;
+   if(dest==='city')slot.build=buildCity(T,other,eye,isolated);
+   else ready(slot,areas[dest](T,other,eye,isolated))
+ }
+ function buildStep(){
+   const step=next.build.next();
+   if(!step.done)return;
+   next.build=null;
+   ready(next,step.value);
+   next.warming=next.level.warm(renderer)
+ }
+ function ready(slot,level){
+   const {scene:other,dest}=slot;
+   slot.level=level;
    slot.level.update(0,0,{x:0,z:0,lookX:0,lookY:0,boost:false,jump:false,crouch:false});
    slot.sky=other.children.filter(o=>o.material?.isShaderMaterial&&o.geometry?.type==='SphereGeometry');
    const cap={city:69,valley:40,circuit:16.8}[dest];
@@ -169,10 +184,9 @@ function start(){
        o.instanceMatrix.needsUpdate=true
      })
    }
-   next=slot
  }
  function horizon(){
-   if(!next||id!=='dunes'||level.airborne)return;
+   if(!next?.level||next.warming||id!=='dunes'||level.airborne)return;
    const area=next.scene,key=next.dest,g=border[key];
    const pos=coords(key,camera.position.x,camera.position.z);
    here.copy(camera);here.position.set(pos.x,camera.position.y-g.y,pos.z);
@@ -237,7 +251,8 @@ function start(){
    renderer.shadowMap.enabled=id!=='jazz';renderer.toneMappingExposure=1;
    if(garage)discardNext();
    if(next?.dest===id&&!beach&&(arrival||id==='city'&&!restore)){
-     const pending=next;next=null;
+     while(next.build)buildStep();
+     const pending=next;next=null;pending.warming=null;
      camera=pending.camera;scene=pending.scene;level=pending.level;pending.active=true;
      api.hud.append(...pending.hud.childNodes);api.markers.append(...pending.markers.childNodes);
      if(pending.buttons)inputs.buttons(...pending.buttons);
@@ -434,7 +449,9 @@ function start(){
    poses.draw(camera,current,mix);
    camera.updateMatrixWorld();level.render(renderer,camera,horizon,level.airborne);
    poses.restore();
-   if(crossing)passage()
+   if(crossing)passage();
+   else if(next?.build)buildStep();
+   else if(next?.warming?.next().done)next.warming=null
  }
  function frame(now){
    requestAnimationFrame(frame);

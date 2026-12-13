@@ -24,7 +24,15 @@ import {motorPool,gearbox} from './cars.js';
 import {garage,bay,cooler} from './garage.js';
 import {penthouse,liftDoor} from './penthouse.js';
 const {PI,sin,cos,min,max,hypot,abs,atan2,exp}=Math;
-export function city(T,scene,camera,api,saved){
+// Fast travel needs the whole street immediately. A skiff approaching
+// the pass can build the same scene in pieces while the dunes keep moving.
+export function city(...args){
+ const build=buildCity(...args);
+ let step;
+ do{step=build.next()}while(!step.done);
+ return step.value
+}
+export function* buildCity(T,scene,camera,api,saved){
  // Cut a soft window around Keith when the shoulder camera passes behind
  // a pedestrian, palm, pole or prize. Leave their shadows and hit tests alone.
  const sight=new T.Vector3();
@@ -46,11 +54,17 @@ export function city(T,scene,camera,api,saved){
    `)
  }
  const shore=coast(T,scene,cutaway);
- const town=create(T,scene,camera,{promenade:true,coast:shore}),pool=motorPool(T,scene),streetHero=cityHero(T,api.reduced);
+ yield;
+ const town=create(T,scene,camera,{promenade:true,coast:shore});
+ yield;
+ const pool=motorPool(T,scene);
+ yield;
+ const streetHero=cityHero(T,api.reduced);
  let hero=streetHero,chase=null,parked,controls='city';
  const p=new T.Vector3(saved?.x??-5.18,0,saved?.z??12.7);scene.add(hero.root);
  const toys=streetKit(T,scene,camera,api,streetHero,p,cutaway);
  const V=(...a)=>new T.Vector3(...a);
+ yield;
  const firstDeck=scene.children.length;
  const pierfront=promenade(T,scene,town.blocked);
  const altima=pool.cars.at(-1),shop=garage(T,scene);
@@ -60,6 +74,7 @@ export function city(T,scene,camera,api,saved){
    if(!o.isInstancedMesh||!o.material.isMeshBasicMaterial||o.material.map)return;
    o.material=timber;o.castShadow=o.receiveShadow=true
  });
+ yield;
  const road=lanes((x,z)=>pierfront.collision(x,z)||shop.blocked(x,z),pool.cars,pool.traffic);
  const props=streetProps(T,scene,saved?.props,road),motion=api.motion,view=driveView(camera,motion);
  const night=nightShift(T,scene,api.reduced);
@@ -67,6 +82,7 @@ export function city(T,scene,camera,api,saved){
  let follow=0,cameraSpeed=0,braking=false,bodyRoll=0,crossing=false,wheel=0;
  const feet=cityFoot();
  let runCam=0,reverseCam=0,lookDelay=0,shoulderView=0;
+ yield;
  const mart=market(T,scene,camera,api,hero);
  const den=penthouse(T,scene,camera,api,hero),parcel=cooler(T,hero.root);
  parcel.position.set(.39,.31,.038);parcel.scale.setScalar(.91);
@@ -82,6 +98,7 @@ export function city(T,scene,camera,api,saved){
  const atLift=()=>api.has('parcel')&&distTo(liftDoor)<(car?7:3.73);
  let boom=0,tilt=0,slide=0,impact=0,gesture=null,stopping=null;
  const baseLens=()=>camera.aspect<.87?69:58;
+ yield;
  const residents=[
    [-4.06,9.77,'Zia','Can you give me a lift to the north pier? My ferry leaves in five minutes. I’ve got a spare ticket.'],
    [3.7,1.4,'Ari','See the orange lanterns up the road? Take the red doors and go upstairs to Chiefs. I’m keeping a seat for you.'],
@@ -94,12 +111,14 @@ export function city(T,scene,camera,api,saved){
    [-13.96,-3.6,'Luka','Get the three gold cans at Afterglow Mart, then run straight to the wheel. Watch out for the floor polishers.'],
    [-4,23,'Eli','Look for the old Altima at Lucky’s Garage by South Beach. That dent was there when I found it.']
  ].map(([x,z,name,text],i)=>({...resident(T,scene,x,z,i,api.reduced),name,text}));
+ yield;
  function meetAtPier(){
    const zia=residents[0];
    zia.x=-25.8;zia.z=-60.1;zia.root.position.set(zia.x,0,zia.z)
  }
  if(api.has('pier'))meetAtPier();
  const kit=streetActions(T,scene,camera,api,streetHero,p,road,props,residents,toys);
+ yield;
  const reflection=passingTraffic(T,scene,[streetHero.root,...residents.map(n=>n.root),...pool.cars.map(c=>c.root),pool.convoy,pool.beacons]);
  const light=sceneLight(T,scene,reflection),desert=southPass(T,scene);
  for(const n of residents)n.root.traverse(m=>{if(m.isMesh)m.material.onBeforeCompile=cutaway});
@@ -659,7 +678,7 @@ export function city(T,scene,camera,api,saved){
    pin.hidden=board||!api.has('jazz')||ray.z>=1||abs(ray.x)>.81||abs(ray.y)>.69;
    pin.style.left='clamp(85px,'+(1+ray.x)*50+'%,calc(100% - 85px))';pin.style.top=(1-ray.y)*50+'%'
  }
- return {render:light.draw,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,items,equip,recover:rescue,
+ return {render:light.draw,warm:light.approach,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,items,equip,recover:rescue,
    cancelDoor(){if(!chase)gesture?.cancel()},
    get weapons(){return freeHands()?kit:null},get vehicle(){return car?.root},get character(){return hero.root},
    get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||club)},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){light.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}

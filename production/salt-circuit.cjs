@@ -186,6 +186,14 @@ async function drive(browser,touch){
  await rotate('lineup');await photo('return');await press('#garage .watch');await tick(97);
  await press('.backgrid');await tick(4);
  assert.deepEqual(await save(),second);
+ // Leaving a paused replay through Desert must not trap the next visit
+ // in playback, award another stamp or reset the driver's best.
+ await press('#garage .watch');await tick(30);await press('#interact');await tick(4);
+ assert.equal(await label('#interact span'),'Resume');
+ await moveTo('dunes');await moveTo('circuit');await photo('after-pause');
+ assert.equal(await page.locator('#garage').isVisible(),true);
+ assert.equal(await page.locator('.backgrid').isVisible(),false);
+ assert.deepEqual(await save(),second);
  assert.equal(power.size,6);
  await page.close();
  return {items:[...power].sort(),best:second.total}

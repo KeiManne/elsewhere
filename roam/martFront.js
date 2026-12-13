@@ -5,7 +5,7 @@ const plum=0x302137,red=0xb63528,cream=0xffedbe,slate=0x374352,brass=0xe4a147;
 // The shop occupies the actual Ocean Drive lot. Local -Z points down its main aisle.
 export const origin=10.41;
 export function fittings(T,room,api){
- const ink=new T.MeshBasicMaterial({toneMapped:false});
+ const ink=new T.MeshBasicMaterial({toneMapped:false});ink.userData.shop=true;
  // A west-facing window casts a warm, oblique pool of light across the floor.
  // Keep these gradients in the room's axes, even when the chase camera turns.
  ink.onBeforeCompile=shader=>{
@@ -192,7 +192,8 @@ export function labels(T,parent){
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
    geo.setAttribute('color',new T.Float32BufferAttribute(tone,3));geo.setIndex(index);
    const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-   parent.add(new T.Mesh(geo,new T.MeshBasicMaterial({map,vertexColors:true,toneMapped:false})))
+   const stock=new T.MeshBasicMaterial({map,vertexColors:true,toneMapped:false});
+   stock.userData.shop=true;parent.add(new T.Mesh(geo,stock))
  }
  return {label,drink,finish}
 }

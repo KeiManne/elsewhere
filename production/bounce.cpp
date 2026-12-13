@@ -81,7 +81,19 @@ struct Seeds{
 };
 struct Lamp{V p,rgb;};
 vector<Lamp> lamps;
-bool home;
+// 1 = south window at home, 2 = Volga skyline, 3 = the Mart shopfront.
+int windowLight;
+V sun;
+float visibleSun(V p,int id){
+ Seeds rng{0x21436587u+uint32_t(id)*0x9e3779b9u};
+ int visible=0;
+ for(int ray=0;ray<32;ray++){
+   Ray shadow(p,norm(sun+rng.sphere()*.016f));
+   shadow.trace(0,true);
+   if(!shadow.hit)visible++;
+ }
+ return visible/32.f;
+}
 // Next-event estimation after the first hit only. Direct light and specular
 // highlights stay live. The day map fades as the player collects the letter.
 V direct(V p,V n,Seeds& rng){
@@ -95,8 +107,8 @@ V direct(V p,V n,Seeds& rng){
    Ray shadow(p,d,sqrtf(d2)-.024f);shadow.trace(0,true);
    if(!shadow.hit)sum=sum+light.rgb*(nd/(.16f+d2));
  }
- if(home){
-   V d=norm(V{-.429f,.268f,-.86f}+rng.sphere()*.014f);
+ if(windowLight){
+   V d=norm(sun+rng.sphere()*.014f);
    if(dot(n,d)>0){
      Ray shadow(p,d);shadow.trace(0,true);
      if(!shadow.hit)sum=sum+V{1.72f,1.11f,.62f}*dot(n,d);
@@ -113,7 +125,7 @@ V radiance(V source,bool floor,int samples,int id){
    for(int bounce=0;bounce<3;bounce++){
      Ray path(p,d);path.trace();
      if(!path.hit){
-       total=total+weight*(home?V{.23f,.21f,.195f}:V{.036f,.083f,.162f});
+       total=total+weight*(windowLight==1?V{.23f,.21f,.195f}:V{.036f,.083f,.162f});
        break;
      }
      const auto& hit=*path.hit;
@@ -129,7 +141,8 @@ V radiance(V source,bool floor,int samples,int id){
 }
 int main(int argc,char** argv){
  if(argc!=3)return 1;
- home=atoi(argv[1])!=0;int rays=atoi(argv[2]);if(rays<1)return 1;
+ windowLight=atoi(argv[1]);int rays=atoi(argv[2]);if(rays<1)return 1;
+ sun=windowLight==3?V{-.879f,.324f,-.416f}:windowLight==2?V{-.267f,.258f,-.951f}:V{-.429f,.268f,-.86f};
  V size,origin;int count;
  if(!fread(&origin,sizeof(V),1,stdin)||!fread(&size,sizeof(V),1,stdin)||!fread(&count,sizeof(int),1,stdin)||count<0||count>64)return 2;
  lamps.resize(count);
@@ -152,7 +165,8 @@ int main(int argc,char** argv){
      V uv=floor?V{(i%M+.5f)/M,.012f/size.y,(i/M+.5f)/M}:V{(j%N+.5f)/N,(j/N%H+.5f)/H,(j/N/H+.5f)/N};
      V c=radiance(origin+size*uv,floor,floor?rays:2*rays,i);
      for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
-     pixels[i*4+3]=255;
+     // Use the spare channel for the window occlusion seen from the same sample.
+     pixels[i*4+3]=windowLight>=2?lroundf(255*visibleSun(origin+size*uv,i)):255;
    }
  });
  for(auto& w:workers)w.join();

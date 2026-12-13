@@ -192,7 +192,7 @@ export function garage(T,scene){
 let sample;
 export function cooler(T,parent){
  if(!sample){
-   const [bytes,index]=shell.map(data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0)));
+   const [bytes,...parts]=shell.map(data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0)));
    const src=new DataView(bytes.buffer),n=bytes.length/12;
    const xyz=new Float32Array(n*3),norm=new Int8Array(n*3),rgb=new Float32Array(n*3);
    const colour=new T.Color(),geometry=new T.BufferGeometry();
@@ -207,11 +207,31 @@ export function cooler(T,parent){
    geometry.setAttribute('position',new T.BufferAttribute(xyz,3));
    geometry.setAttribute('normal',new T.BufferAttribute(norm,3,true));
    geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
-   geometry.setIndex(new T.BufferAttribute(new Uint16Array(index.buffer),1));
-   sample=new T.Mesh(geometry,new T.MeshPhongMaterial({vertexColors:true,shininess:39,specular:0x292026}));
-   sample.castShadow=sample.receiveShadow=true
+   sample=new T.Group();
+   const paint=new T.MeshPhongMaterial({vertexColors:true,shininess:39,specular:0x292026});
+   // All three draw ranges share the same baked colours and coordinates.
+   for(const [i,index] of parts.entries()){
+     const part=new T.BufferGeometry();
+     for(const [name,attr] of Object.entries(geometry.attributes))part.setAttribute(name,attr);
+     part.setIndex(new T.BufferAttribute(new Uint16Array(index.buffer),1));
+     const joint=new T.Group(),mesh=new T.Mesh(part,paint);
+     if(i===1)joint.position.set(0,.321,-.185);
+     if(i===2)joint.position.y=.248;
+     mesh.position.copy(joint.position).negate();
+     mesh.castShadow=mesh.receiveShadow=true;
+     joint.add(mesh);sample.add(joint)
+   }
  }
- const item=sample.clone();parent.add(item);return item
+ // A room may attach its own probe textures to the material. Keep geometry
+ // shared across visits without retaining a previous room's shader hooks.
+ const item=sample.clone();parent.add(item);
+ const paint=item.children[0].children[0].material.clone();
+ for(const part of item.children)part.children[0].material=paint;
+ item.open=k=>{
+   item.children[2].rotation.x=1.49*Math.min(1,k*2.67);
+   item.children[1].rotation.x=-1.62*Math.max(0,(k-.375)/.625)
+ };
+ return item
 }
 
 // The handle is 515 mm above the base in the baked model. Follow the wrist,
@@ -219,10 +239,10 @@ export function cooler(T,parent){
 export function carryCooler(T,hero){
  const box=cooler(T,hero.root),{arm,elbow}=hero.limbs.find(l=>l.s===1);
  const pivot=new T.Vector3(),hand=new T.Vector3();
- function hold(bend=0){
+ function hold(bend=0,raise=0){
    const swing=arm.rotation.x*.157;
-   arm.rotation.set(-.098+swing+1.03*bend,-.04,.421-.13*bend);
-   elbow.rotation.set(.247+.046*bend,0,-.052);
+   arm.rotation.set(-.098+swing+1.03*bend+1.527*raise,-.04,.421-.13*bend-.166*raise);
+   elbow.rotation.set(.247+.046*bend+.489*raise,0,-.052);
    elbow.localToWorld(hand.set(-.006,-.354,-.01));
    hero.root.worldToLocal(hand);
    box.rotation.set(-swing*.54-.103*bend,0,-.034);

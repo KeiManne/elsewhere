@@ -1,6 +1,6 @@
 """Rebuild the shared Afterglow prop with Blender 4.5 and Cycles.
 Run with a Python environment containing bpy, or blender -b -t 4 -P cooler.py.
-Blender is an authoring dependency only. The game reads one indexed mesh.
+Blender is an authoring dependency only. The body, hinged lid and bail share one vertex buffer.
 """
 import base64, json, struct
 from pathlib import Path
@@ -17,7 +17,7 @@ scene.render.threads = 4
 scene.world = bpy.data.worlds.new('Port Nami')
 scene.world.color = (.95, .95, .95)
 paints = {}
-def part(x, y, z, w, h, d, colour, radius=0, cyl=False, slant=0):
+def part(x, y, z, w, h, d, colour, radius=0, cyl=False, slant=0, group=0):
     loc = x, -z, y
     if cyl:
         bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=w/2, depth=h, location=loc)
@@ -30,10 +30,11 @@ def part(x, y, z, w, h, d, colour, radius=0, cyl=False, slant=0):
         obj.rotation_euler.y = pi/2
     if slant:
         obj.rotation_euler.x = slant
-    if colour not in paints:
-        paint = paints[colour] = bpy.data.materials.new(colour)
+    key = colour, group
+    if key not in paints:
+        paint = paints[key] = bpy.data.materials.new(f'{colour}-{group}')
         paint.diffuse_color = tuple((c/255)**2.2 for c in bytes.fromhex(colour))+(1,)
-    obj.data.materials.append(paints[colour])
+    obj.data.materials.append(paints[key])
     if radius:
         bevel = obj.modifiers.new('Rolled edge', 'BEVEL')
         bevel.width = radius
@@ -42,16 +43,28 @@ def part(x, y, z, w, h, d, colour, radius=0, cyl=False, slant=0):
         bpy.ops.object.modifier_apply(modifier=bevel.name)
 
 pink, trim, cream, dark, foil = 'ed2667','a0113b','fff0d4','442538','c3c6c7'
-part(0,.176,0,.449,.31,.344,pink,.033)
+# Moulded basin and foam insert. The smaller box is packed below the lip.
+part(0,.106,0,.449,.17,.344,pink,.024)
+for side in [-1,1]:
+    part(0,.234,side*.154,.448,.16,.036,pink,.014)
+    part(side*.207,.234,0,.034,.16,.311,pink,.012)
+    part(0,.299,side*.16,.456,.034,.039,'ff6193',.006)
+    part(side*.21,.299,0,.036,.034,.308,'ff6193',.006)
+    part(0,.314,side*.164,.443,.009,.021,dark,.003)
+    part(side*.21,.314,0,.02,.009,.312,dark,.003)
+part(0,.185,0,.393,.042,.291,cream,.006)
+part(0,.24,0,.322,.067,.227,trim,.008)
+part(0,.27,0,.328,.028,.234,cream,.009)
+part(0,.29,0,.227,.016,.106,'e0573a',.004)
+for side in [-1,1]:
+    part(side*.134,.28,0,.024,.012,.229,'327079',.003)
 part(0,.05,0,.441,.064,.342,trim,.021)
-part(0,.289,0,.465,.029,.36,'ff6193',.009)
-part(0,.312,0,.451,.024,.348,dark,.008)
-part(0,.353,0,.478,.075,.38,cream,.025)
-part(0,.39,0,.413,.014,.317,'f7d5b6',.007)
-part(0,.514,0,.469,.044,.048,cream,.018)
-part(0,.515,0,.241,.055,.055,trim,.018)
+part(0,.353,0,.478,.075,.38,cream,.025,group=1)
+part(0,.39,0,.413,.014,.317,'f7d5b6',.007,group=1)
+part(0,.514,0,.469,.044,.048,cream,.018,group=2)
+part(0,.515,0,.241,.055,.055,trim,.018,group=2)
 for s in [-1,1]:
-    part(s*.232,.37,0,.03,.3,.044,cream,.014)
+    part(s*.232,.37,0,.03,.3,.044,cream,.014,group=2)
     part(s*.244,.248,0,.061,.019,.061,dark,.003,True)
     part(s*.255,.248,0,.041,.011,.041,foil,.003,True)
     for j in range(4):
@@ -76,9 +89,10 @@ mesh.color_attributes.active_color = ao
 scene.render.bake.target='VERTEX_COLORS'
 bpy.ops.object.bake(type='AO',target='VERTEX_COLORS')
 mesh.calc_loop_triangles()
-vertices, indices, ids = bytearray(), bytearray(), {}
+vertices, indices, ids = bytearray(), [bytearray() for _ in range(3)], {}
 for tri in mesh.loop_triangles:
-    rgb = bytes.fromhex(obj.material_slots[tri.material_index].material.name)
+    colour, group = obj.material_slots[tri.material_index].material.name.split('-')
+    rgb = bytes.fromhex(colour)
     for i in tri.loops:
         coord = mesh.vertices[mesh.loops[i].vertex_index].co
         normal = mesh.corner_normals[i].vector
@@ -89,6 +103,6 @@ for tri in mesh.loop_triangles:
         if record not in ids:
             ids[record] = len(ids)
             vertices.extend(record)
-        indices.extend(struct.pack('<H',ids[record]))
-print('Afterglow',len(ids),'vertices,',len(indices)//6,'triangles, AO', min(d.color[0] for d in ao.data),max(d.color[0] for d in ao.data))
-output.write_text(json.dumps([base64.b64encode(a).decode() for a in (vertices,indices)])+'\n')
+        indices[int(group)].extend(struct.pack('<H',ids[record]))
+print('Afterglow',len(ids),'vertices,',sum(map(len, indices))//6,'triangles, AO', min(d.color[0] for d in ao.data),max(d.color[0] for d in ao.data))
+output.write_text(json.dumps([base64.b64encode(a).decode() for a in (vertices,*indices)])+'\n')

@@ -36,7 +36,7 @@ export function city(...args){
 export function* buildCity(T,scene,camera,api,saved){
  // Cut a soft window around Keith when the shoulder camera passes behind
  // a pedestrian, palm, pole or prize. Leave their shadows and hit tests alone.
- const sight=new T.Vector3();
+ const sight=new T.Vector3(),chaseEye=new T.Vector3();
  function cutaway(shader){
    shader.uniforms.walker={value:sight};
    shader.vertexShader='uniform vec3 walker; varying vec3 gap;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -101,7 +101,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const atLift=()=>api.has('parcel')&&distTo(liftDoor)<(car?7:3.73);
  let boom=0,tilt=0,slide=0,impact=0,gesture=null,stopping=null;
  const baseLens=()=>camera.aspect<.87?69:58;
- yield;
+ yield {dispose(){mart.dispose();town.dispose?.()}};
  const residents=[
    [-4.06,9.77,'Zia','Can you give me a lift to the north pier? My ferry leaves in five minutes. I’ve got a spare ticket.'],
    [3.7,1.4,'Ari','See the orange lanterns up the road? Take the red doors and go upstairs to Chiefs. I’m keeping a seat for you.'],
@@ -254,6 +254,8 @@ export function* buildCity(T,scene,camera,api,saved){
  ];
  function items(){
    const slip=api.storage.getItem('km.volga.receipt')?[{id:'invoice',name:'Garage receipt',icon:'ticket',description:'Eli’s bill for the dent in the Altima. Boris owes him $360.',action:'Read receipt'}]:[];
+   const last=api.storage.getItem('km.volga.napkin');
+   if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called red.'});
    if(den.inside)return [{id:'down',name:'The Volga',icon:'city',description:'Take the lift down to Ocean Drive.',action:'Take lift'},...slip];
    if(mart.inside){
      const items=[{id:'leave',name:'Afterglow Mart',icon:'shop',description:mart.playing?'Stop the clock and head back outside.':'Step outside onto the waterfront.',action:'Leave shop'}];
@@ -262,8 +264,8 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(ride)return [{id:'step',name:'Pacific Wheel',icon:'wheel',description:'Return to the queue at Pier 8.',action:'Step off'}];
    return [
-     ...(api.has('boss')?[{id:'mini',name:'Mini cooler',icon:'stash',description:'Boris packed a smaller cooler inside the one you delivered. You get to keep this one.'}]:
-       carrying()?[{id:'parcel',name:'Daydream',icon:'stash',description:'Take the pink cooler to Boris Orlov. The lift at the Volga goes straight to his penthouse.',action:'Mark lift'}]:[]),
+     ...(api.has('boss')?[{id:'mini',name:'Mini cooler',model:parcel.box,icon:'stash',description:'Boris packed a smaller cooler inside the one you delivered. You get to keep this one.'}]:
+       carrying()?[{id:'parcel',name:'Daydream',model:parcel.box,icon:'stash',description:'Take the pink cooler to Boris Orlov. The lift at the Volga goes straight to his penthouse.',action:'Mark lift'}]:[]),
      ...slip,
      ...(!api.has('altima')?[{id:'garage',name:'Lucky’s Garage',icon:'key',description:'Look for the battered Nissan Altima in the garage at South Beach.',action:'Mark garage'}]:[]),
      ...pool.cars.map((a,i)=>({id:'car'+i,name:a.name,model:a.root,icon:i===0?'key':'car',action:a===car?'Repark':'Call car',active:a===car,
@@ -350,6 +352,11 @@ export function* buildCity(T,scene,camera,api,saved){
      else api.note(car?'Both doors are blocked. Pull forward a little.':'Walk round to the other door.',2.2);
      legend();return
    }
+   // At the two delivery stops the usual orbit would pass through the shop
+   // awning or the hotel facade. Follow the passenger along the pavement.
+   const centre=gesture.car.root.position;
+   if(centre.x>-.5&&centre.x<4.3&&[shopDoor,liftDoor].some(d=>abs(d.z-centre.z)<9))
+     gesture.kerb=cos(gesture.car.root.rotation.y)>=0?1:-1;
    velocity=turn=slide=alt=v=0;braking=false;lastLabel='-';legend()
  }
  function finishDoor(){
@@ -518,7 +525,7 @@ export function* buildCity(T,scene,camera,api,saved){
  function update(dt,t,input){
    advance(dt,t,input);
    if(!mart.inside){
-     parcel.box.visible=hero===streetHero&&carrying()&&!car&&!gesture;
+     parcel.box.visible=hero===streetHero&&carrying()&&!car&&(!gesture||gesture.walking);
      if(parcel.box.visible)parcel.hold()
    }
  }
@@ -562,7 +569,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(mart.inside){
      dash.suspend();pin.hidden=true;
      pierfront.update(dt,api.reduced,0);town.update(dt,t,mart.position);
-     pool.update(dt,road,p,null,residents,null,t);
+     pool.update(dt,road,p,null,residents,null,t,mart.playing&&mart.count()===3?shopDoor:null);
      const event=mart.update(dt,t,input);
      arrow.hidden=!mart.playing;arrow.style.top='13%';
      if(mart.playing)arrow.textContent=(mart.count()===3?'Get outside':mart.count()+' / 3 gold cans')+' · '+Math.ceil(mart.remaining)+' s';
@@ -581,10 +588,11 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(getaway&&!gesture&&!stopping){
      getaway=max(0,getaway-dt);
+     if(!getaway){
+       if(car)drive(retry,shopDoor);else retry();return
+     }
      if(atRide()){
        getaway=0;api.discover('soda','You made it with all three cans. Your pass for the wheel is in your pack.')
-     }else if(!getaway){
-       if(car)drive(retry,shopDoor);else retry();return
      }
    }
    let dx=0,yawStep=0;
@@ -634,16 +642,19 @@ export function* buildCity(T,scene,camera,api,saved){
        }
        view.update(dt,velocity,bodyRoll)
      }
-     if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-gymDoor.z)<1.016){
+     // During a pivot Keith takes a half-step forward. Require input into the door too.
+     const entering=!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&
+       input.x*cos(heading)-input.z*sin(heading)>.1;
+     if(entering&&abs(p.z-gymDoor.z)<1.016){
        walkDoor(gymDoor);return
      }
-     if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-shopDoor.z)<1.2){
+     if(entering&&abs(p.z-shopDoor.z)<1.2){
        enterShop('walk');return
      }
-     if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-liftDoor.z)<.87&&api.has('parcel')){
+     if(entering&&abs(p.z-liftDoor.z)<.87&&api.has('parcel')){
        walkDoor(liftDoor);return
      }
-     if(!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&abs(p.z-jazz.z)<.96){
+     if(entering&&abs(p.z-jazz.z)<.96){
        walkDoor(jazz);return
      }
      if(!chase&&!stopping&&!crossing&&abs(p.x)<4.62&&p.z>=62.48&&p.z-oldZ>.1*dt&&api.cross){
@@ -671,7 +682,9 @@ export function* buildCity(T,scene,camera,api,saved){
      if(dist<nearest){close=a;nearest=dist}
      a.update(dt,t,a===car?velocity:0,a===car?turn:0,a===car,a===car&&braking,a===car?bodyRoll:0,a===car?wheel:0)
    }
-   pool.update(dt,road,p,car,residents,gesture?.reserve,t);legend();
+   // The shop accepts a stop up to seven metres away. The same car must be reachable on the way out.
+   if(!car&&((carrying()&&atShop())||atLift())&&distTo(altima.root.position)<8.7)close=altima;
+   pool.update(dt,road,p,car,residents,gesture?.reserve,t,getaway&&!car&&p.x> -1.5?shopDoor:null);legend();
    shore.tail.set(sin(heading),cos(heading),car?(braking?1:.115):0,car===altima?0:1);
    dash.update(dt,p,car,velocity,braking,boost);
    cameraSpeed+=(abs(velocity)-cameraSpeed)*(1-exp(-dt*4.2));
@@ -730,6 +743,18 @@ export function* buildCity(T,scene,camera,api,saved){
    const shoulder=offset*boom/range;
    camera.position.set(focus.x+sin(angle)*boom+cos(angle)*shoulder,groundY+rise,focus.z+cos(angle)*boom-sin(angle)*shoulder);
    camera.rotation.set(max(-1.48,newPitch),angle,motion.amount*tilt,'YXZ');
+   if(gesture?.kerb){
+     // Hold the eye below the canopy through the reach for the handle.
+     // At full seat weight it coincides with the normal chase view.
+     const a=gesture.car.root.rotation.y;
+     const x=min(4.12,focus.x+.72*gesture.side*gesture.kerb);
+     const z=focus.z+gesture.kerb*(camera.aspect<.86?3.41:3.98);
+     const w=weight*weight*(3-2*weight);
+     camera.position.set(x,2.06,z);
+     camera.position.lerp(chaseEye.set(focus.x+sin(a)*range,1.5-sin(pitch)*range,focus.z+cos(a)*range),w);
+     camera.lookAt(focus.x,1.08+.42*w,focus.z);
+     boom=range
+   }
    if(!car&&!gesture&&!chase)sight.set(p.x,1.04+alt,p.z);
    if(car&&!gesture&&!chase?.finishing)view.apply(angle,max(0,clearance-boom));
    const fov=baseLens()+runCam*3.25*motion.speed+(car?moving*7:0);
@@ -772,5 +797,5 @@ export function* buildCity(T,scene,camera,api,saved){
  return {render:light.draw,warm:light.approach,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,
    cancelDoor(){if(!chase)gesture?.cancel()},
    get weapons(){return freeHands()?kit:null},get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||approach)},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){light.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||approach)},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){light.dispose();mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

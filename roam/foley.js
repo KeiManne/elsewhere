@@ -162,6 +162,20 @@ export function effects(master,grain){
      voice(.064,.152,3160,809,.157,.98,.29);
      voice(.148,.105,1450,481,.166,.67,.19);return
    }
+   if(kind==='clap'){
+     voice(0,.085,1330,475,.42*strength,.76,sidePan,.002);
+     voice(.008,.128,3860,1150,.255*strength,1.07,sidePan,.003);
+     voice(.057,.24,1820,725,.124*strength,.88,-sidePan*.87,.018);return
+   }
+   if(kind==='encore'){
+     // A short answer from the band, followed by the next table clapping.
+     for(const [i,hz] of [294,349,440,587].entries()){
+       voice(.107*i,.69,hz,hz*.998,.044*strength,0,sidePan,.014);
+       voice(.107*i,.31,hz*2,hz*2.002,.014*strength,0,sidePan)
+     }
+     for(let i=0;i<8;i++)voice(.49+i*.147+.029*Math.sin(i*4),.184,1760+i*136,513,.167*strength,.99,-.47+.33*Math.sin(i),.003);
+     return
+   }
    if(kind==='liftSlide'){
      for(const edge of [-.28,.28]){
        voice(0,.36,350,740,.096*strength,2.3,edge,.108);

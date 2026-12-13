@@ -1,8 +1,9 @@
 import cityPlate from '../assets/photos/mid/p12.jpg';
 import {cooler} from './garage.js';
 import {garageReceipt} from './garageReceipt.js';
+import {roomLight} from './roomLight.js';
 import {human} from './cityPeople.js';
-import {salon,wheelPeriod,winsRed} from './volgaSalon.js';
+import {salon,wheelPeriod,winsRed,result} from './volgaSalon.js';
 import {scenery} from './boardwalk.js';
 const {PI,min,max,hypot,sin,cos,abs,atan2,exp}=Math;
 const clamp=x=>max(0,min(1,x));
@@ -183,7 +184,7 @@ function runner(T,room){
  rug.position.set(0,.024,.58);rug.rotation.x=-PI/2;room.add(rug)
 }
 
-function suite(T,scene,reduced){
+export function suite(T,scene,reduced){
  const room=group(T,scene);room.visible=false;
  const material=new T.MeshStandardMaterial({roughness:.79});
  function props(parent){
@@ -251,7 +252,7 @@ function suite(T,scene,reduced){
  finish();
  const boris=human(T,'boris',reduced);
  room.add(boris.root);boris.root.position.set(.18,.046,-3.64);boris.root.rotation.y=PI;
- const parcel=cooler(T,room);parcel.scale.setScalar(.91);
+ const parcel=cooler(T,room);
  // Contact shadows from the low window light, without another shadow pass.
  const shade=document.createElement('canvas');shade.width=shade.height=96;
  const context=shade.getContext('2d'),falloff=context.createRadialGradient(48,48,0,48,48,48);
@@ -267,7 +268,7 @@ function suite(T,scene,reduced){
  const play=salon(T,room,reduced,shadeAt);
  const glow=new T.PointLight(0xffb976,0,4.5);glow.position.set(4.28,2.74,.8);room.add(glow);
  const stamp=shadeAt(.85,-2.59,.83,.61);stamp.position.y=1.166;
- return {room,boris,parcel,play,glow,stamp,receipt,shadow:shadeAt(0,0,1.32,1.02)}
+ return {room,boris,parcel,play,glow,stamp,receipt,dispose:roomLight(T,room,'volga'),shadow:shadeAt(0,0,1.32,1.02)}
 }
 
 // The doors sit between the player and the camera until the lift arrives.
@@ -308,8 +309,10 @@ export function penthouse(T,scene,camera,api,hero,parcel){
  const portal=tower(T,scene);
  let den,doors,exterior,sky,reflect,fog,lens,step=1,returning=false,angle=0,place=0,pan=0,pitch=0;
  const player=new T.Vector3(),bg=new T.Color(0x211628);
- const origin=new T.Vector3();
+ const origin=new T.Vector3(),start=new T.Vector3();
  let clock=0,called=-1,applause=0,focus=0,reading=false;
+ let last=api.storage.getItem('km.volga.napkin'),repeat=false;
+ let seen=api.storage.getItem('km.volga.encore')==='1';
  const atDesk=()=>abs(player.x)<=1.61&&player.z<-.64;
  const atTable=()=>player.x< -1.61&&player.z<1.57;
  const atCash=()=>player.x<-1.61&&player.z>=1.57&&player.z<4.56;
@@ -326,7 +329,7 @@ export function penthouse(T,scene,camera,api,hero,parcel){
  }
  const atLift=()=>abs(player.x)<1.6&&player.z>3.83;
  function home(){
-   reading=false;player.set(0,.046,3.39);called=-1;applause=focus=0;angle=pan=pitch=0;step=1;returning=false;
+   reading=false;place=api.has('boss')?1:0;player.set(0,.046,3.39);called=-1;applause=focus=0;angle=pan=pitch=0;step=1;returning=false;
    api.vehicle('','WASD move  ·  Drag to look  ·  E interact')
  }
  function enter(){
@@ -336,7 +339,7 @@ export function penthouse(T,scene,camera,api,hero,parcel){
    exterior.forEach(o=>o.visible=false);
    sky=scene.background;reflect=scene.onBeforeRender;fog=scene.fog;lens=camera.fov;
    scene.onBeforeRender=()=>{};scene.background=bg;scene.fog=null;den.room.visible=true;
-   home();place=api.has('boss')?1:0;step=api.reduced?1:0;
+   home();step=api.reduced?1:0;
    hero.root.visible=true;api.prompt('');api.note('');api.foley('liftRide',.86);
    update(0,0,{x:0,z:0})
  }
@@ -347,7 +350,7 @@ export function penthouse(T,scene,camera,api,hero,parcel){
    camera.fov=lens;camera.updateProjectionMatrix();api.prompt('')
  }
  function use(){
-   if(step<1||returning)return;
+   if(step<1||returning||api.has('boss')&&place<1)return;
    if(atLift()){
      if(api.reduced)return 'leave';
      returning=true;api.prompt('');api.foley('liftSlide',.76);return
@@ -359,7 +362,10 @@ export function penthouse(T,scene,camera,api,hero,parcel){
      called=Math.floor(clock/wheelPeriod+.41);api.foley('roulette');return
    }
    if(atStage()){
-     if(!applause){applause=1.64;api.foley(api.has('boss')?'glove':'bell',.41)}
+     if(!applause){
+       repeat=seen;seen=true;api.storage.setItem('km.volga.encore','1');
+       applause=2.08;api.foley('encore',.84,.48)
+     }
      return
    }
    if(atCash()){
@@ -370,8 +376,8 @@ export function penthouse(T,scene,camera,api,hero,parcel){
    if(!atDesk()&&player.z>3.82){api.note('The lift is at the end of the red carpet.',2.25);return}
    if(!atDesk()){api.note('Boris is by the window. Walk back to the lift to leave.',2.35);return}
    if(!api.has('boss')){
-     parcel.box.getWorldPosition(origin);
-     api.discover('boss','Boris gave you a mini cooler.');api.speak('Boris Orlov','You can keep this one. I’ve got another six at home.');
+     start.copy(player);
+     api.discover('boss','');
    }else api.speak('Boris Orlov','Do me a favour. If anyone asks, I came up through the ranks. My mum still thinks I run the lift.')
  }
  function update(dt,t,input){
@@ -382,15 +388,27 @@ export function penthouse(T,scene,camera,api,hero,parcel){
    if(returning&&prev>.67&&step<=.67)api.foley('liftRide',.52);
    doors(step,!returning);
    const ready=step===1&&!returning;
+   const prior=place,handing=api.has('boss')&&place<1;
+   if(handing)place=api.reduced?1:min(1,place+dt/1.18);
    const run=ready?(input.boost?6.11:4.09)/max(1,hypot(input.x,input.z)):0;
    const dx=run*input.x,dz=-run*input.z;
    if(reading&&(dx||dz||input.lookX||input.lookY)){reading=false;api.foley('paper')}
    const x=player.x,z=player.z;
-   if(clear(x+dx*dt,z))player.x+=dx*dt;
-   if(clear(player.x,z+dz*dt))player.z+=dz*dt;
+   if(handing&&!api.reduced){
+     player.set(.075,.046,-1.57).lerp(start,1-smooth(place/.438));
+     angle+=atan2(sin(-angle),cos(angle))*(1-exp(-dt*14))
+   }else{
+     if(clear(x+dx*dt,z))player.x+=dx*dt;
+     if(clear(player.x,z+dz*dt))player.z+=dz*dt
+   }
    const vx=player.x-x,vz=player.z-z;
-   if(vx||vz){
+   if((vx||vz)&&!handing){
      const a=atan2(-vx,-vz)-angle;angle+=atan2(sin(a),cos(a))*(1-exp(-dt*19))
+   }
+   if(!handing&&!vx&&!vz){
+     const target=atDesk()?atan2(x-.18,z+3.64):atCash()?atan2(x+3.118,z-2.777):
+       atTable()?atan2(x+4.844,z-.224):atStage()?atan2(x-4.588,z+.151):angle;
+     angle+=atan2(sin(target-angle),cos(target-angle))*(1-exp(-dt*9))
    }
    hero.root.position.copy(player);hero.root.rotation.y=angle;hero.update(dt,t,dt?hypot(vx,vz)/dt:0);
    if(hero.root.userData.footfall)api.foley('wood',abs(player.x)>2.8?.48:.18);
@@ -401,15 +419,16 @@ export function penthouse(T,scene,camera,api,hero,parcel){
      clock=api.reduced?stop:min(stop,clock+dt*3.72);
      if(clock===stop){
        const red=winsRed(called);
-       api.foley('switch',.8);called=-1;
+       last=result(called);api.storage.setItem('km.volga.napkin',last);
+       api.foley('switch',.8);api.foley('paper');called=-1;
        api.speak('Croupier',red?'Red. You’re up one cocktail napkin.':'Keep the napkin. It’s the only thing here on the house.')
      }
    }else if(!api.reduced)clock+=dt;
-   den.play(dt,t,clock,api.mouth('Croupier'));
+   den.play(dt,t,clock,api.mouth('Croupier'),api.reduced?0:applause/2.08,repeat,last);
    if(applause>0){
      const beat=Math.floor(applause*3.2);
      applause=atStage()?max(0,applause-dt):0;
-     if(api.has('boss')&&applause&&beat!==Math.floor(applause*3.2))api.foley('glove',.41);
+     if(api.has('boss')&&applause&&beat!==Math.floor(applause*3.2))api.foley('clap',.91,.09);
      if(!api.reduced&&applause)for(const {arm,elbow,s} of hero.limbs){
        // With a hand on the cooler, call for an encore with a wave.
        if(!api.has('boss')){
@@ -420,20 +439,34 @@ export function penthouse(T,scene,camera,api,hero,parcel){
        elbow.rotation.x=.76;elbow.rotation.z=-s*(.56+.33*cos(applause*PI*6.4))
      }
    }
-   den.glow.intensity=api.reduced?0:6*sin(applause*PI/1.64);
+   den.glow.intensity=api.reduced?0:8*sin(applause*PI/2.08);
    den.boris.update(dt,t,0,atan2(player.x-.18,3.64+player.z)*.74,api.reduced?0:atDesk()?max(0,.82-place):0);
    den.boris.head.talk(api.mouth('Boris Orlov'));
    den.parcel.visible=api.has('boss');
-   den.stamp.visible=den.parcel.visible&&place>.82;
+   den.stamp.visible=den.parcel.visible&&place>.395;
    if(den.parcel.visible){
-     const lifted=place<1;
-     place=api.reduced?1:min(1,place+dt*2.4);
-     const ease=smooth(place),reach=sin(place*PI);
-     den.parcel.position.set(.85,1.16,-2.59).lerp(origin,1-ease);
-     den.parcel.position.y+=.68*reach;
-     den.parcel.rotation.x=-.17*reach;
-     if(lifted&&place===1)api.foley('wood',.88);
-     if(place<1)hero.limbs[1].arm.rotation.x=1.41*reach
+     // Keith sets it on the near edge. Only after contact can Boris slide
+     // it over the blotter. The handle clears his hand before the lid opens.
+     const raised=smooth(place/.41)*(1-smooth((place-.52)/.19));
+     const set=smooth((place-.36)/.14),pull=smooth((place-.55)/.24);
+     if(place<.71)parcel.hold(0,raised);
+     if(place<.5)parcel.box.getWorldPosition(origin);
+     den.parcel.position.set(.455+.188*pull,1.162,-2.203-.566*pull).lerp(origin,1-set);
+     den.parcel.rotation.y=(1-set)*angle-.118*pull;
+     den.parcel.rotation.x=-.038*sin(PI*set);
+     den.parcel.open(smooth((place-.78)/.22));
+     den.stamp.position.x=den.parcel.position.x;den.stamp.position.z=den.parcel.position.z;
+     if(prior<.5&&place>=.5)api.foley('cooler',.91,.16);
+     if(prior<.775&&place>=.775){
+       api.note('Boris gave you a mini cooler.',2.25);
+       api.speak('Boris Orlov','You can keep this one. I’ve got another six at home.')
+     }
+     if(handing&&!api.reduced){
+       const reach=smooth((place-.31)/.28)*(1-smooth((place-.76)/.24));
+       const b=den.boris,side=b.limbs.find(l=>l.s===-1);
+       b.body.rotation.x-=.44*reach;b.head.rotation.x+=.45*reach;
+       side.arm.rotation.x+=1.416*reach;side.elbow.rotation.x+=.44*reach
+     }
    }
    const mobile=camera.aspect<.9,k=smooth((step-.69)/.31),near=smooth((2.7-player.z)/4.29);
    if(ready){
@@ -452,19 +485,19 @@ export function penthouse(T,scene,camera,api,hero,parcel){
    camera.position.set((cx+(side*.511-cx)*close)*k,1.79+k*(.827-.306*near+.227*close),7.49+(player.z+3.923-7.49-min(close*1.236,.541*(player.z+1.59)))*k);
    // The croupier stands at the far end. While the ball is rolling,
    // clear Keith's shoulder so the landing pocket stays in the frame.
-   const frame=called!==-1?1:mobile&&atTable()? .47:mobile&&atStage()? .24:0;
+   const frame=called!==-1?1:mobile&&atTable()?.47:mobile&&atStage()?.86:applause?.32:0;
    focus+=(frame-focus)*(api.reduced?1:1-exp(-dt*8));
    const left=player.x<0;
-   camera.position.x+=((left?-2.18:1.19)-camera.position.x)*focus;
+   camera.position.x+=((left?-2.18:mobile?.41:1.19)-camera.position.x)*focus;
    camera.position.y+=(3.21-camera.position.y)*focus;
-   camera.position.z+=(3.56-camera.position.z)*focus;
+   camera.position.z+=((!left&&mobile?5.21:3.56)-camera.position.z)*focus;
    const centre=(tx+(side*4.437-tx)*close)*k,eye=1.84-(.567-.149*near)*k;
-   camera.lookAt(centre+((left?-4.68:4.73)-centre)*focus,eye+(1.09-eye)*focus,(player.z-1.61)*(1-focus)+.22*focus);
+   camera.lookAt(centre+((left?-4.68:4.442)-centre)*focus,eye+((left?1.09:1.237)-eye)*focus,(player.z-1.61)*(1-focus)+.22*focus);
    camera.rotateY(pan);camera.rotateX(pitch);
    den.receipt(camera,reading,api.reduced||!ready||!dt,dt);
-   api.prompt(!ready?'':atDesk()?api.has('boss')?'Talk to Boris':'Give Boris the cooler':atLift()?'Take the lift down':
-     atTable()?called===-1?'Call red':'Ball in play':atCash()?reading?'Fold the receipt':'Read the garage receipt':atStage()&&!applause?(api.has('boss')?'Applaud':'Call for an encore'):'');
+   api.prompt(!ready||handing?'':atDesk()?api.has('boss')?'Talk to Boris':'Give Boris the cooler':atLift()?'Take the lift down':
+     atTable()?called===-1?'Call red':'':atCash()?reading?'Fold the receipt':'Read the garage receipt':atStage()&&!applause?(api.has('boss')?seen?'Applaud again':'Applaud':'Call for an encore'):'');
    if(ready&&atLift()&&player.z>4.42&&input.z<0)return use()
  }
- return {get inside(){return !!den?.room.visible},portal,speaker:name=>name==='Croupier'?{x:-5.997,z:.451}:den.boris.root.position,enter,leave,update,use,home}
+ return {dispose(){den?.dispose()},get inside(){return !!den?.room.visible},portal,speaker:name=>name==='Croupier'?{x:-5.997,z:.451}:den.boris.root.position,enter,leave,update,use,home}
 }

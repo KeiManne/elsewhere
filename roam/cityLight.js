@@ -256,7 +256,7 @@ export function sceneLight(T,scene,reflection,area){
    const target=renderer.getRenderTarget();
    try{
      renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
-     uniforms.sunMap.value=key?.shadow?.map?.texture||null;
+     uniforms.sunMap.value=key?.visible?key.shadow?.map?.texture||null:null;
      uniforms.scatter.value=uniforms.sunMap.value&&!scene.userData.lowPower?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):1):0;
      if(uniforms.scatter.value){
        uniforms.eyeToSun.value.multiplyMatrices(key.shadow.matrix,eye.matrixWorld);

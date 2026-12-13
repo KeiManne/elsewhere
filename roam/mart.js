@@ -2,6 +2,7 @@ import {human} from './cityPeople.js';
 import {fittings,origin,labels as wrappers} from './martFront.js';
 import {scenery,shopDoor} from './boardwalk.js';
 import {cooler} from './garage.js';
+import {roomLight} from './roomLight.js';
 const {PI,atan2,exp,abs,hypot,min,max,sin,cos}=Math;
 
 // Afterglow Mart shares the street scene and uses the same walking controls.
@@ -378,7 +379,8 @@ export function market(T,scene,camera,api,hero,parcel){
    const mobile=camera.aspect<.9;
    const close=api.reduced?0:max(smooth(min((1.42-beat)*3.2,beat*2.47)),smooth(min((1.82-chat)*3.7,chat*2)));
    const a=turn(heading,1.594,close);
-   const range=(mobile?3.53:3.08)+.81*smooth((player.z-3.64)/1.94);
+   const inspect=open()?smooth((-player.z-2.24)/1.83):0;
+   const range=(mobile?3.53:3.08)+.81*smooth((player.z-3.64)/1.94)-.48*inspect;
    const side=(mobile?.49:.711)+.231*close+.44*smooth((-player.z-1.35)/1.9);
    let behindX=sin(a)+cos(a)*side/range,behindZ=cos(a)-sin(a)*side/range;
    const lensX=player.x+behindX*range;
@@ -401,7 +403,7 @@ export function market(T,scene,camera,api,hero,parcel){
    const blend=api.reduced?0:smooth(entry/.49);
    if(entry>0)entry=max(0,entry-dt);
    camera.position.copy(camPos).lerp(entryPos,blend);camera.quaternion.copy(camRot).slerp(entryQ,blend);
-   const fov=(mobile?73:65)-5*close;
+   const fov=(mobile?73:65)-5*close-4*inspect;
    const next=fov+(entryFov-fov)*blend;
    if(abs(camera.fov-next)>.02){camera.fov=next;camera.updateProjectionMatrix()}
  }
@@ -434,6 +436,7 @@ export function market(T,scene,camera,api,hero,parcel){
    sliding.slide(dt,holdDoor||d<2.34);
    shutters.scale.y=open()?.025:1;
    under.visible=packageBox.visible=ring.visible=robbery()&&open();
+   packageBox.open(0);
    for(const c of cans)c.node.visible=c.ring.visible=false;
    for(const o of polishers)o.visible=false;
    circle.visible=false
@@ -458,10 +461,12 @@ export function market(T,scene,camera,api,hero,parcel){
    // wrist only after the hand reaches the handle, even on a queued exit.
    const reach=lift?smooth(min((pickup-lift)/.235,lift/.295)):0;
    const grasp=.295;
+   if(lastLift>.419&&lift<=.419)api.foley('switch');
    if(lastLift>grasp&&lift<=grasp)api.foley('cooler',.84,.27);
    packageBox.position.z=-5.687+.706*(api.reduced?1:smooth((age-.81)/.6));
    ring.visible=job&&open();
    packageBox.visible=ring.visible||lift>grasp;
+   packageBox.open(smooth((-player.z-1.82)/1.91)*(lift?1-reach:1));
    under.visible=packageBox.visible;under.position.set(.179,.307,packageBox.position.z);
    const wasX=player.x,wasZ=player.z;
    if(lift){
@@ -529,6 +534,6 @@ export function market(T,scene,camera,api,hero,parcel){
    const action=job?open()?(nearBox()?'Take Daydream':''):(nearTill()?'Hold up the shop':''):active?'':api.has('parcel')&&!api.has('boss')?'Leave with the cooler':returning()?'Talk to the clerk':'Play The Soda Job';
    api.prompt(beat||guided.length?'':atExit()?active&&count()===3?'Run to the wheel':'Leave shop':action);
  }
- return {get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},
+ return {dispose:roomLight(T,room,'mart'),get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},
    get exitPoint(){return {x:4.67,z:shopDoor.z,yaw:PI/2}},position,clerk:clerk.root.getWorldPosition(new T.Vector3()),street,exit,enter,leave,update,home,start,use,count}
 }

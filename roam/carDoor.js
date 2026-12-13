@@ -64,6 +64,7 @@ export function carDoor(road,p,car,exit,heading,hero,api,after,target){
       if(!after&&age<walk/pace+duration*.45)backingOut=true
     },
     get cancelled(){return backingOut},
+    get walking(){return !exit&&age<walk/pace},
     reserve(b){
       for(const q of path)if(overlap(q.x,q.z,0,.85,0,b))return true;
       return false

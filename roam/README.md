@@ -71,7 +71,7 @@ On Keith’s Mac, double-click [Play report.command](./Play%20report.command) to
 
 Play data starts when someone starts the game on keithjmenezes.com. It includes the player name, random profile and session IDs, time by place, stamps, coordinates and whether the player found the answer. If someone closes the tab abruptly, the last minute of play can be missing. The game updates the session every minute, at milestones and on exit.
 
-Open Credits and choose **Play data** to turn off reporting on this device. Offline games and browsers with Global Privacy Control or Do Not Track enabled skip reporting. [Private storage](https://vercel.com/docs/vercel-blob/private-storage) keeps records for 60 days. Refreshing the report replaces the local snapshot.
+Open Credits and choose **Play data**. Sharing starts checked on the live site. Turn it off and the game remembers your choice on this device. Turn it back on mid-game and a new session starts from that point. Offline games skip reporting. If Global Privacy Control, Do Not Track or blocked storage prevents sharing, the game explains why. [Private storage](https://vercel.com/docs/vercel-blob/private-storage) keeps records for 60 days. Refreshing the report replaces the local snapshot.
 
 ## Sound
 

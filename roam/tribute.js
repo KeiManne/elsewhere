@@ -27,9 +27,12 @@ export function tribute($,api,page,close,begin,stats){
    page('Elsewhere  /  Credits','<h2 id="heading">With thanks</h2><p>I love these games and these films.</p>'+
      '<div class="credits">'+list+'</div><a class="nasa" href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener">Lunar maps by NASA’s Scientific Visualization Studio '+api.icons.out+'</a>'+
      '<footer>Made by Keith Menezes as an independent tribute. None of these creators sponsored this game.</footer>'+
-     (stats.enabled?'<details class="stats"><summary>Play data</summary><p>I keep your player name, time in each place and progress for 60 days to see where people get stuck. You can play as Guest. Your save stays on this device.</p><label><input type="checkbox"> Share play data on this device</label></details>':'')+
+     (stats.enabled?'<details class="stats"><summary>Play data</summary>'+
+       (stats.blocked?'<p>'+stats.blocked+' This browser won’t share play data.</p>':
+        '<p>I keep your player name, time in each place and progress for 60 days to see where people get stuck. You can play as Guest. Your save stays on this device.</p><label><input type="checkbox" autocomplete="off"> Share play data on this device</label>')+
+       '</details>':'')+
      (api.cover?'<button class="action">Play Elsewhere '+api.icons.arrow+'</button>':''),'tribute');
-   if(stats.enabled)stats.preference($('.stats input'));
+   if(stats.enabled&&!stats.blocked)stats.preference($('.stats input'));
    const play=$('.tribute .action');if(play)play.onclick=()=>{close();begin()}
  }
  credit.onclick=show;

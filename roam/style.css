@@ -411,7 +411,8 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #signin button{white-space:nowrap}
 .tribute .stats{margin:15px 0;font:16px/1.25 var(--serif)}
 .tribute .stats summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.tribute .stats label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.tribute .stats label{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer}
+.tribute .stats input{margin:0;width:18px;height:18px;accent-color:var(--red)}
 @container(max-width:500px){#traveller{width:34cqw}#book.web{width:100%;max-width:100%;height:100%;max-height:100%;padding:0}#book.web .monitor{height:calc(100cqh - 47px)}.reader{width:88%;padding-top:23px}.reader .shelf{margin-bottom:7px}.reader .prints{grid-template-columns:1fr 1fr}}
 @container(max-height:465px){#signin .signature>*{height:38px;min-height:38px}#signin{gap:2px}#stage.cover #intro{bottom:12px}}
 

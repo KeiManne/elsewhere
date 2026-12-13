@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node roam/build.cjs",
-    "test": "node --test roam/*.test.mjs && node roam/smoke.cjs && node roam/intro.cjs"
+    "test": "node --test roam/*.test.mjs && node roam/smoke.cjs && node roam/intro.cjs && node roam/sessions.cjs"
   },
   "dependencies": {
     "three": "0.180.0"

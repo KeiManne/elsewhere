@@ -61,7 +61,6 @@ const css=`
 `;
 
 export function cityHUD(api){
- const compact=matchMedia('(max-width:660px), (pointer:coarse)');
  const root=document.createElement('div');root.id='nami-hud';
  const point=(i,r)=>{
    const a=(i*3.8-133)*Math.PI/180;
@@ -108,7 +107,9 @@ export function cityHUD(api){
      label.hidden=false;
      if(!api.reduced)label.animate([{opacity:0,transform:'translateX(-12px)'},{opacity:1,transform:'none'}],{duration:360,easing:'cubic-bezier(.21,.73,.22,1)'})
    }
-   if(!compact.matches||document.getElementById('toast')?.hidden!==false)elapsed+=dt;
+   // A toast covers the name on narrow screens. Keep the location
+   // current while it is covered, even on a fast drive past two blocks.
+   elapsed+=dt;
    if(!label.hidden){
      if(elapsed>3.8)label.hidden=true;
      else label.style.opacity=api.reduced?1:Math.min(1,(3.8-elapsed)*2.3)

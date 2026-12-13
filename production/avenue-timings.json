@@ -1,0 +1,571 @@
+{
+  "date": "2026-12-14 AEDT",
+  "engine": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+  "browser": "158.0.8127.18",
+  "viewport": [
+    1512,
+    922
+  ],
+  "deviceScaleFactor": 2,
+  "milliseconds": true,
+  "sources": [
+    "production/avenues.cjs",
+    "production/measure.cjs"
+  ],
+  "before": {
+    "commit": "df50b124d33360fc374245b42b19b9016754d2ba",
+    "sha256": "b489b0c618e473f00d9982e2ba74ff2f7cfd89a7235de9ebaa3623ad4f452a09",
+    "instrumented": [
+      {
+        "map": {
+          "first": {
+            "total": 357.6,
+            "untilFirstResource": 149.7,
+            "links": 45,
+            "program": 164.7,
+            "textures": 13.6,
+            "buffers": 2.1,
+            "other": 22.7,
+            "readback": 4.8
+          },
+          "back": {
+            "total": 218.6,
+            "untilFirstResource": 74.2,
+            "links": 40,
+            "program": 110.5,
+            "textures": 10.2,
+            "buffers": 1.5,
+            "other": 18.9,
+            "readback": 3.3
+          }
+        },
+        "gate": {
+          "peak": 319.8,
+          "postPeak": 8.9,
+          "stalls": [
+            [
+              753,
+              319.8
+            ],
+            [
+              971,
+              52.9
+            ]
+          ],
+          "arrival": {
+            "frame": 971,
+            "ms": 52.9
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 313,
+          "postPeak": 6.4,
+          "stalls": [
+            [
+              508,
+              96.4
+            ],
+            [
+              753,
+              313
+            ]
+          ],
+          "arrival": {
+            "frame": 971,
+            "ms": 34.7
+          },
+          "speed": 76
+        }
+      },
+      {
+        "map": {
+          "first": {
+            "total": 286.3,
+            "untilFirstResource": 129.2,
+            "links": 45,
+            "program": 115.8,
+            "textures": 12,
+            "buffers": 1.4,
+            "other": 23.6,
+            "readback": 4.3
+          },
+          "back": {
+            "total": 220,
+            "untilFirstResource": 75.6,
+            "links": 40,
+            "program": 111.1,
+            "textures": 10.3,
+            "buffers": 0.5,
+            "other": 18.6,
+            "readback": 3.9
+          }
+        },
+        "gate": {
+          "peak": 306.9,
+          "postPeak": 9.5,
+          "stalls": [
+            [
+              753,
+              306.9
+            ]
+          ],
+          "arrival": {
+            "frame": 971,
+            "ms": 46.4
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 307.5,
+          "postPeak": 6.3,
+          "stalls": [
+            [
+              753,
+              307.5
+            ]
+          ],
+          "arrival": {
+            "frame": 971,
+            "ms": 32.4
+          },
+          "speed": 76
+        }
+      },
+      {
+        "map": {
+          "first": {
+            "total": 285.9,
+            "untilFirstResource": 130.6,
+            "links": 45,
+            "program": 115.3,
+            "textures": 12.8,
+            "buffers": 1.4,
+            "other": 21.8,
+            "readback": 4
+          },
+          "back": {
+            "total": 221,
+            "untilFirstResource": 75.4,
+            "links": 40,
+            "program": 109.1,
+            "textures": 9.9,
+            "buffers": 1.4,
+            "other": 19.4,
+            "readback": 5.8
+          }
+        },
+        "gate": {
+          "peak": 315.7,
+          "postPeak": 9.1,
+          "stalls": [
+            [
+              753,
+              315.7
+            ]
+          ],
+          "arrival": {
+            "frame": 971,
+            "ms": 43.5
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 310.5,
+          "postPeak": 6.5,
+          "stalls": [
+            [
+              753,
+              310.5
+            ]
+          ],
+          "arrival": {
+            "frame": 971,
+            "ms": 31.5
+          },
+          "speed": 76
+        }
+      }
+    ],
+    "regular": [
+      {
+        "city": {
+          "arrival": 383.2,
+          "p50": 6.8,
+          "p95": 8.9,
+          "size": [
+            1689,
+            1030
+          ]
+        },
+        "cityAgain": {
+          "arrival": 229.6,
+          "p50": 6.8,
+          "p95": 8.8,
+          "size": [
+            1689,
+            1030
+          ]
+        }
+      },
+      {
+        "city": {
+          "arrival": 296.2,
+          "p50": 7,
+          "p95": 9,
+          "size": [
+            1689,
+            1030
+          ]
+        },
+        "cityAgain": {
+          "arrival": 232.3,
+          "p50": 6.7,
+          "p95": 8.5,
+          "size": [
+            1689,
+            1030
+          ]
+        }
+      },
+      {
+        "city": {
+          "arrival": 299.6,
+          "p50": 6.6,
+          "p95": 8.8,
+          "size": [
+            1689,
+            1030
+          ]
+        },
+        "cityAgain": {
+          "arrival": 227.6,
+          "p50": 6.7,
+          "p95": 8.9,
+          "size": [
+            1689,
+            1030
+          ]
+        }
+      }
+    ],
+    "freshProcesses": [
+      {
+        "arrival": 334.9,
+        "p50": 6.1,
+        "p95": 6.5,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 318.4,
+        "p50": 6.1,
+        "p95": 6.5,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 315.1,
+        "p50": 6.1,
+        "p95": 6.5,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  },
+  "current": {
+    "commit": "6130578f5f525e8e10ca204ab3225bbea18ccd06",
+    "sha256": "86dab59a3b3b0c4cd4b5fad812e0e101c4134463f1c03260cc97b3da53b67f0f",
+    "instrumented": [
+      {
+        "map": {
+          "first": {
+            "total": 238.2,
+            "untilFirstResource": 113.5,
+            "links": 52,
+            "program": 80.7,
+            "textures": 12.5,
+            "buffers": 1,
+            "other": 25.7,
+            "readback": 4.8
+          },
+          "back": {
+            "total": 180.1,
+            "untilFirstResource": 75.3,
+            "links": 47,
+            "program": 69.4,
+            "textures": 9.6,
+            "buffers": 1.4,
+            "other": 20.9,
+            "readback": 3.5
+          }
+        },
+        "gate": {
+          "peak": 30.9,
+          "postPeak": 9.1,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 30.9
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 30.1,
+          "postPeak": 6.2,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 23.3
+          },
+          "speed": 76
+        }
+      },
+      {
+        "map": {
+          "first": {
+            "total": 229.8,
+            "untilFirstResource": 115.6,
+            "links": 52,
+            "program": 73.9,
+            "textures": 11.5,
+            "buffers": 1.5,
+            "other": 24.2,
+            "readback": 3.1
+          },
+          "back": {
+            "total": 179,
+            "untilFirstResource": 75.5,
+            "links": 47,
+            "program": 68.5,
+            "textures": 9.5,
+            "buffers": 1.4,
+            "other": 21.2,
+            "readback": 2.9
+          }
+        },
+        "gate": {
+          "peak": 31.5,
+          "postPeak": 8.9,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 31.5
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 28.7,
+          "postPeak": 6.1,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 23.2
+          },
+          "speed": 76
+        }
+      },
+      {
+        "map": {
+          "first": {
+            "total": 240.3,
+            "untilFirstResource": 116.8,
+            "links": 52,
+            "program": 79.9,
+            "textures": 12.4,
+            "buffers": 1,
+            "other": 26.1,
+            "readback": 4.1
+          },
+          "back": {
+            "total": 180.2,
+            "untilFirstResource": 75.6,
+            "links": 47,
+            "program": 71.4,
+            "textures": 9.2,
+            "buffers": 1.1,
+            "other": 20,
+            "readback": 2.9
+          }
+        },
+        "gate": {
+          "peak": 28.9,
+          "postPeak": 9,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 28.9
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 37.3,
+          "postPeak": 8,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 26.3
+          },
+          "speed": 76
+        }
+      }
+    ],
+    "regular": [
+      {
+        "city": {
+          "arrival": 455.3,
+          "p50": 7.5,
+          "p95": 8.9,
+          "size": [
+            1689,
+            1030
+          ]
+        },
+        "cityAgain": {
+          "arrival": 187.4,
+          "p50": 6.6,
+          "p95": 7.6,
+          "size": [
+            1689,
+            1030
+          ]
+        }
+      },
+      {
+        "city": {
+          "arrival": 231,
+          "p50": 6.2,
+          "p95": 6.5,
+          "size": [
+            1689,
+            1030
+          ]
+        },
+        "cityAgain": {
+          "arrival": 187.2,
+          "p50": 6.2,
+          "p95": 6.5,
+          "size": [
+            1689,
+            1030
+          ]
+        }
+      },
+      {
+        "city": {
+          "arrival": 230.4,
+          "p50": 6.1,
+          "p95": 6.5,
+          "size": [
+            1689,
+            1030
+          ]
+        },
+        "cityAgain": {
+          "arrival": 185.6,
+          "p50": 6.1,
+          "p95": 6.5,
+          "size": [
+            1689,
+            1030
+          ]
+        }
+      }
+    ],
+    "freshProcesses": [
+      {
+        "arrival": 235.8,
+        "p50": 6.1,
+        "p95": 6.5,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 235.3,
+        "p50": 6.2,
+        "p95": 6.6,
+        "size": [
+          1689,
+          1030
+        ]
+      },
+      {
+        "arrival": 236.7,
+        "p50": 6.2,
+        "p95": 6.6,
+        "size": [
+          1689,
+          1030
+        ]
+      }
+    ]
+  },
+  "coverage": {
+    "gate": "60 Hz input with reduced motion",
+    "motion": "60 Hz input with full motion",
+    "regular": "Reduced motion, one browser per build, three fresh pages running all areas",
+    "freshProcesses": "New Chromium process each time. Alternated builds, stopped after first city visit.",
+    "postPeak": "Worst of the 18 frames immediately after the crossing",
+    "untilFirstResource": "Includes teardown, construction, update and work before first intercepted graphics call",
+    "program": "Time inside selected shader and program calls, including waits. These categories measure wall time."
+  },
+  "afterGateLabelFix": {
+    "sha256": "09348d1dfc38b52eb1a27fc76fb8bbf55fbc0dbe2405e346b389a48630f8c782",
+    "version": "158.0.8127.18",
+    "runs": [
+      {
+        "map": {
+          "first": {
+            "total": 234.5,
+            "untilFirstResource": 112.5,
+            "links": 52,
+            "program": 80.7,
+            "textures": 12.6,
+            "buffers": 1.6,
+            "other": 23.7,
+            "readback": 3.4
+          },
+          "back": {
+            "total": 178.9,
+            "untilFirstResource": 74.8,
+            "links": 47,
+            "program": 70.3,
+            "textures": 9.9,
+            "buffers": 1.6,
+            "other": 19,
+            "readback": 3.3
+          }
+        },
+        "gate": {
+          "peak": 28.6,
+          "postPeak": 11.4,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 28.6
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 32.2,
+          "postPeak": 6.4,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 23.1
+          },
+          "speed": 76
+        }
+      }
+    ],
+    "commit": "0d3ffe5d4b66b324544955747335495c8dc36e91"
+  }
+}

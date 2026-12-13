@@ -650,6 +650,10 @@ export function cityHero(T,reduced,guest=null){
    const rise=min(.092+Math.sqrt(.913**2-plant*plant),
       .983-.071*run+.004*breath*(1-walk)-(.018+.024*run)*bob)-crouch;
    const lateral=.031*walk*sin(turn*phase)+.012*idle+.044*weight;
+   if(street){
+     street.sway=(1-air)*.034*walk*sin(turn*phase);
+     street.dip=-(1-air)*(.012+.012*run)*bob-.048*land-.024*braking
+   }
    pelvis.position.set(lateral,rise,0);
    pelvis.rotation.set(0,.117*sway+.131*flight*lead+.088*weight,-.031*sway+.017*idle+.051*lean+.062*weight);
    body.position.copy(pelvis.position);

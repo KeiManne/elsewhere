@@ -119,8 +119,8 @@ const resolve=`
    c+=vec3(1.,.672,.37)*occ.y;
    c+=min(raw,air)*vec3(.033,.036,.047);
    float luma=dot(c,vec3(.2126,.7152,.0722));
-   c=mix(vec3(luma),c,.805);
-   c*=mix(vec3(.86,.962,1.074),vec3(1.077,.995,.93),smoothstep(.016,.32,luma));
+   c=mix(vec3(luma),c,.89);
+   c*=mix(vec3(.834,.96,1.105),vec3(1.088,1.014,.939),smoothstep(.016,.32,luma));
    c+=vec3(.001,.0015,.0027)*(1.-smoothstep(.0,.14,luma));
    c*=1.-.376*dot(uvv-.5,uvv-.5);
    // Preserve shadow colour and round off the brightest painted surfaces.
@@ -157,6 +157,79 @@ export function sceneLight(T,scene,reflection,area){
  const ao=pass(contact),display=pass(resolve);
  if(area==='house')ao.material.defines={INTERIOR:1};
  if(area){display.material.defines={LOCAL_LIGHT:1};display.material.toneMapped=true}
+ // Link the street shaders as a batch. Drawing the first material straight
+ // after linking it makes the driver finish each program in turn. Use the
+ // real linear target so we compile the same variants as the first frame.
+ let warmed=false;
+ function compilePasses(renderer){
+   renderer.setRenderTarget(null);renderer.compile(display,camera);
+   renderer.setRenderTarget(world);renderer.compile(ao,camera)
+ }
+ // A chassis is a mesh and a parent. During one synchronous batch only,
+ // exclude its doors and glazing. They have their own material batches.
+ function flatBatch(group,work){
+   const saved=[];
+   try{
+     for(const o of group.children)if(o.children.length){
+       saved.push([o,o.children]);o.children=[]
+     }
+     work()
+   }finally{for(const [o,children] of saved)o.children=children}
+ }
+ function warmStreet(renderer,eye){
+   if(warmed||!renderer.extensions.has('EXT_color_buffer_float'))return;
+   const target=renderer.getRenderTarget();
+   try{
+     compilePasses(renderer);
+     const street=new T.Group(),seen=new Map();
+     scene.traverseVisible(o=>{
+       if(!o.material)return;
+       // One finish can cover a body, a wheel and an instanced fleet.
+       const flag=o.isInstancedMesh?(o.instanceColor?4:2):o.isSkinnedMesh?8:1;
+       const variants=seen.get(o.material)||0;
+       if(variants&flag)return;
+       seen.set(o.material,variants|flag);street.children.push(o)
+     });
+     flatBatch(street,()=>renderer.compile(street,eye,scene));
+     warmed=true
+   }finally{renderer.setRenderTarget(target)}
+ }
+ // While the skiff is still in the pass, draw a few materials at a time
+ // into the unused 1x1 colour target. Linking alone leaves uniform lookups,
+ // textures and vertex buffers waiting for the first visible frame.
+ function* approach(renderer){
+   if(!renderer.extensions.has('EXT_color_buffer_float'))return;
+   const batch=new T.Scene(),eye=new T.PerspectiveCamera(110,1,.05,900);
+   eye.position.set(0,12,141);
+   scene.updateMatrixWorld();
+   batch.fog=scene.fog;batch.matrixWorldAutoUpdate=false;
+   const materials=new Map();
+   scene.traverseVisible(o=>{
+     if(o.isLight)batch.children.push(o);
+     if(!o.material)return;
+     if(!materials.has(o.material))materials.set(o.material,[]);
+     materials.get(o.material).push(o)
+   });
+   const lights=batch.children.length,queue=[...materials.values()];
+   const original=renderer.getRenderTarget();
+   try{compilePasses(renderer)}finally{renderer.setRenderTarget(original)}
+   yield;
+   for(let i=0;i<queue.length;i+=4){
+     batch.children.length=lights;
+     for(const parts of queue.slice(i,i+4))batch.children.push(...parts);
+     const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
+     try{
+       renderer.shadowMap.autoUpdate=false;
+       renderer.setRenderTarget(world);
+       flatBatch(batch,()=>{
+         renderer.compile(batch,eye);
+         renderer.render(batch,eye)
+       })
+     }finally{renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows}
+     yield
+   }
+   warmed=true
+ }
  let samples;
  function draw(renderer,eye,border,airborne){
    if(!renderer.extensions.has('EXT_color_buffer_float')||area&&scene.userData.lowPower){
@@ -166,14 +239,16 @@ export function sceneLight(T,scene,reflection,area){
    if(area==='house')toSun.copy(key.position).normalize();
    const {width:w,height:h}=renderer.domElement;
    if(world.width!==w||world.height!==h){
-     if(samples===undefined){
+     const first=samples===undefined;
+     if(first){
        const gl=renderer.getContext();
        // Support for rendering into a float target doesn't guarantee multisampling.
        samples=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0
      }
      world.samples=scene.userData.lowPower||w<840?0:samples;
      world.setSize(w,h);shade.setSize(Math.ceil(w/2),Math.ceil(h/2));
-     pixel.set(1/w,1/h)
+     pixel.set(1/w,1/h);
+     if(first&&reflection)warmStreet(renderer,eye)
    }
    clips.set(1/eye.near,1/eye.far);
    scale.set(2/eye.projectionMatrix.elements[0],2/eye.projectionMatrix.elements[5]);
@@ -194,5 +269,5 @@ export function sceneLight(T,scene,reflection,area){
  function dispose(){
    reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
  }
- return {draw,dispose}
+ return {draw,dispose,approach}
 }

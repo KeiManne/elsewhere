@@ -20,9 +20,9 @@ const sky=`
    vec3 cloud=texture2D(clouds,uv).rgb;
    vec3 reverse=texture2D(clouds,vec2(.5+.46*bearing.y,uv.y+.027)).rgb;
    cloud=mix(cloud,reverse,.45*smoothstep(.45,.95,abs(bearing.x)));
-   vec3 zenith=mix(vec3(.06,.182,.372),vec3(.33,.438,.728),exp(-h*2.43));
+   vec3 zenith=mix(vec3(.044,.154,.366),vec3(.276,.474,.832),exp(-h*2.43));
    float deck=(1.-smoothstep(.49,.72,h))*smoothstep(.022,.118,h)*step(.01,dot(cloud,cloud));
-   vec3 c=mix(zenith,cloud*cloud*vec3(1.02,1.,1.08),.82*deck);
+   vec3 c=mix(zenith,cloud*cloud*vec3(1.01,1.,1.09),.62*deck);
    c=mix(c,vec3(.94,.628,.414),.81*exp(-h*7.3));
    c+=vec3(.415,.187,.062)*warm+vec3(.06,.042,.034)*exp(-h*10.);
    c+=vec3(1.31,.77,.32)*exp(-r*13.)+vec3(1.66,.799,.353)*exp(-r*41.);
@@ -69,6 +69,7 @@ const asphalt=`
    return a2/max(.001,div*div);
  }
  uniform vec2 visitor;
+ uniform vec4 tail;
  float stripe(float v,float w){return 1.-smoothstep(w,w+max(.008,fwidth(v)),abs(v));}
  void main(){
    vec2 p=wp.xz,uv=clip.xy/clip.w*.5+.5;
@@ -133,9 +134,22 @@ const asphalt=`
        vec3 reflected=texture2D(reflections,clamp(uv+smear,.006,.994)).rgb;
        reflected+=texture2D(reflections,clamp(uv-.57*smear,.006,.994)).rgb;
        vec3 reflection=pow(max(vec3(0.),reflected*.5),vec3(.4545));
-       c=mix(c,reflection,(.062+.39*polish)*pow(1.-v.y,2.2));
+       c=mix(c,reflection,(.058+.47*polish)*pow(1.-v.y,2.2));
        float gloss=highlight(v,(grit.gb-.5)*1.34+.04*wobble,clamp(.63-.19*polish+.56*wear,.39,.72));
-       c+=vec3(1.,.711,.429)*light*min(.92,gloss*(.021+.054*polish));
+       c+=vec3(1.,.711,.429)*light*min(.92,gloss*(.022+.074*polish));
+       // Reflect the working brake lamps in the polished wheel tracks.
+       // The Altima has only one. Break the streaks up at aggregate scale.
+       if(tail.z>0.){
+         vec2 d=p-visitor;
+         float back=dot(d,tail.xy)-2.04;
+         if(back>0.&&back<5.){
+           float lateral=dot(d,vec2(tail.y,-tail.x))+.115*wobble.x;
+           float dx=abs(lateral)-.615;
+           float fall=exp(-back*.92-dx*dx/(.022+.047*back));
+           float wet=(.18+1.28*polish)*smoothstep(.18,.69,aggregate+.28*grit.r);
+           c+=vec3(.96,.143,.057)*fall*wet*tail.z*(lateral<0.?tail.w:1.);
+         }
+       }
        float paint=smoothstep(.24,.54,.53*aggregate+.31*salt+.23*grit.r-.14*abs(wear));
        paint*=.69+.35*grit.r;
        float line=stripe(curb-.122,.052)*smoothstep(4.55,4.75,crossing);
@@ -266,7 +280,7 @@ export function coast(T,scene,cutaway){
  for(const z of [-42,-33,34,43,51])trees.push([z<0?-14:-22.3,z,8+rand()*5]);
  for(const side of [-1,1])for(const x of [7,12.5,18,23,36,43,49,54,66])trees.push([x,side*72.2,10+rand()*8]);
  for(const x of [-38,-30,-23,-19,-14,-7,4,16,19,26,29,42,55,60,76])trees.push([x,-112-rand()*5,8+rand()*7]);
- const motionTime={value:0};
+ const motionTime={value:0},tail=new T.Vector4(0,1,0,0);
  avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime);
  const shade=new T.CanvasTexture(canvas);shade.flipY=false;shade.anisotropy=4;
  // Both the sea reflection and the main view share one shadow pass. The
@@ -305,6 +319,7 @@ export function coast(T,scene,cutaway){
      tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
      m.uniforms[key]={value:tex}
    }
+   m.uniforms.tail={value:tail};
    Object.assign(m.uniforms,T.UniformsUtils.clone(T.UniformsLib.lights));
    m.vertexShader=`
      #include <common>
@@ -318,7 +333,7 @@ export function coast(T,scene,cutaway){
      }`
  }
  const clouds=new T.TextureLoader().load(cloudPlate);
- return {sky,clouds,motionTime,asphalt,facade,shade,setup,track,trees}
+ return {sky,clouds,tail,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 
 // Poles and sagging spans share one draw along all three avenues.

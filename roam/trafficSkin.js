@@ -160,7 +160,7 @@ export function streetFleet(T,batch,finish,bulbs,count){
  };
  const convoy=new T.Group(),beacons=new T.InstancedMesh(glow.geometry(),lamps,count);
  const colour=new T.Color(),hub=new T.Object3D();
- const palette=[0x354354,0xc99736,0x9a9da2,0x651f17,0x295951,0x44597c,0xccbdb0,0x333538,0x964835,0x555e61,0x257272,0xd2b378];
+ const palette=[0x354354,0xc99736,0x9a9da2,0x651f17,0x295951,0x44597c,0xccbdb0,0x333538,0x964835,0x555e61,0x257272,0xd2b378,0x9f251c,0x778994,0x214889,0xd4d7d6];
  const bodies=[false,true].map(estate=>{
    const skin=batch();shell(skin,estate);
    const mesh=new T.InstancedMesh(skin.geometry(),finish,count/2);

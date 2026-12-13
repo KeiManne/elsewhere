@@ -4,6 +4,8 @@
 
 The short landing film runs for 26 seconds without sound. The camera gallery compares 24 scenes on desktop and in Chromium phone emulation.
 
+[See how long each destination takes to open](Arrivals.md) and replay the full trip after the loading changes.
+
 [Follow one player from the opening to Alba and back](Morning.md) for the new recordings with game sound, the timing checks and the remaining pauses.
 
 [Compare the two drives through Port Nami](Avenues.md) for the latest gate timings, street changes and a local recording with sound.

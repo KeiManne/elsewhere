@@ -1,0 +1,585 @@
+{
+  "worlds": {
+    "measured": "2026-12-14",
+    "computer": "M5 Mac on battery",
+    "browser": "Chromium 158.0.8127.18",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+    "source": {
+      "before": "d7c815e",
+      "after": "9a1bcc8",
+      "beforeSha256": "f2467bceade1c2b19d7715df3cf54ccdd5d4b362a944cdd490f383793b6aede0",
+      "afterSha256": "8113d2ce85f1a38cba7f232bc0971220b0599da8d4770c9d0f25ed4aba23f70a"
+    },
+    "runs": "Five pairs of offline runs. Fresh browser per build, fresh save per layout. The older build ran first on odd pairs. Normal motion, sound on, no capture. Browser and GPU caches may be warm.",
+    "units": "Milliseconds. peak is the longest requestAnimationFrame interval from the click through the first frame with the new scene. first is the elapsed time across the same window. post is the longest of the following 12 intervals.",
+    "results": [
+      {
+        "input": "mouse",
+        "viewport": [1512, 922],
+        "render": [1689, 1030],
+        "worlds": {
+          "city": {
+            "before": {
+              "peak": [320.5, 313.1, 310.2, 314.5, 310.1],
+              "first": [483.5, 474.6, 471.3, 475.6, 473],
+              "post": [18.5, 17.7, 16.8, 17.6, 18.7],
+              "medians": {
+                "peak": 313.1,
+                "first": 474.6,
+                "post": 17.7
+              }
+            },
+            "after": {
+              "peak": [42.8, 49.9, 55.2, 47.4, 41.9],
+              "first": [290.1, 295.1, 315.1, 288, 291],
+              "post": [16.9, 18.7, 18.4, 18.6, 18],
+              "medians": {
+                "peak": 47.4,
+                "first": 291,
+                "post": 18.4
+              }
+            }
+          },
+          "valley": {
+            "before": {
+              "peak": [117.6, 112.9, 112.1, 106.7, 107.2],
+              "first": [280.5, 274.3, 273.8, 272.1, 268.7],
+              "post": [18.5, 18.4, 16.9, 16.9, 18.5],
+              "medians": {
+                "peak": 112.1,
+                "first": 273.8,
+                "post": 18.4
+              }
+            },
+            "after": {
+              "peak": [30, 29.9, 32.5, 30.3, 32.1],
+              "first": [190.6, 190.3, 189.6, 190.6, 194.4],
+              "post": [17.4, 17.9, 17.8, 18.3, 18.3],
+              "medians": {
+                "peak": 30.3,
+                "first": 190.6,
+                "post": 17.9
+              }
+            }
+          },
+          "circuit": {
+            "before": {
+              "peak": [168.6, 167.1, 167.4, 166.5, 166.8],
+              "first": [330.6, 329.6, 328.6, 328.3, 328.2],
+              "post": [18.4, 18.3, 16.9, 17.5, 18.6],
+              "medians": {
+                "peak": 167.1,
+                "first": 328.6,
+                "post": 18.3
+              }
+            },
+            "after": {
+              "peak": [40.2, 39.7, 39.9, 38.9, 39.9],
+              "first": [180.4, 180.1, 180.8, 178.4, 179.5],
+              "post": [16.9, 18.4, 18.2, 18.2, 18.6],
+              "medians": {
+                "peak": 39.9,
+                "first": 180.1,
+                "post": 18.2
+              }
+            }
+          },
+          "liner": {
+            "before": {
+              "peak": [293.1, 281, 279.8, 280.2, 274.1],
+              "first": [454.1, 443.3, 442.4, 441.7, 435],
+              "post": [18.7, 18.3, 17, 17.1, 18.5],
+              "medians": {
+                "peak": 280.2,
+                "first": 442.4,
+                "post": 18.3
+              }
+            },
+            "after": {
+              "peak": [46.3, 46.4, 47.5, 45.7, 47.7],
+              "first": [257.9, 241.2, 243, 257.4, 241.6],
+              "post": [17, 18.6, 18.1, 18, 18.6],
+              "medians": {
+                "peak": 46.4,
+                "first": 243,
+                "post": 18.1
+              }
+            }
+          }
+        }
+      },
+      {
+        "input": "emulated touch",
+        "viewport": [390, 844],
+        "render": [682, 1477],
+        "worlds": {
+          "city": {
+            "before": {
+              "peak": [298.6, 297.5, 299.9, 296.2, 309],
+              "first": [463.3, 462.2, 464.7, 462, 474.8],
+              "post": [17.8, 18.7, 18.5, 18.6, 17.9],
+              "medians": {
+                "peak": 298.6,
+                "first": 463.3,
+                "post": 18.5
+              }
+            },
+            "after": {
+              "peak": [42, 42.5, 40.4, 40.3, 43.5],
+              "first": [331.7, 331.2, 329.8, 331.5, 332.1],
+              "post": [18.6, 17.1, 18.5, 18, 18.8],
+              "medians": {
+                "peak": 42,
+                "first": 331.5,
+                "post": 18.5
+              }
+            }
+          },
+          "valley": {
+            "before": {
+              "peak": [103.4, 103.4, 106, 104.3, 105.1],
+              "first": [267.3, 267.6, 272.2, 270, 270.1],
+              "post": [17.6, 18.4, 18, 19, 18.3],
+              "medians": {
+                "peak": 104.3,
+                "first": 270,
+                "post": 18.3
+              }
+            },
+            "after": {
+              "peak": [32.5, 32.8, 33, 30.9, 31.5],
+              "first": [186.7, 185.6, 188.1, 187.4, 184.6],
+              "post": [17.9, 17.9, 18.7, 19.7, 19.4],
+              "medians": {
+                "peak": 32.5,
+                "first": 186.7,
+                "post": 18.7
+              }
+            }
+          },
+          "circuit": {
+            "before": {
+              "peak": [152.7, 154.6, 153.5, 145.2, 153.7],
+              "first": [316.3, 317.1, 316.1, 309.6, 318],
+              "post": [18.3, 18.8, 18.1, 18, 17],
+              "medians": {
+                "peak": 153.5,
+                "first": 316.3,
+                "post": 18.1
+              }
+            },
+            "after": {
+              "peak": [39, 43.4, 41.4, 41.6, 43.1],
+              "first": [184.5, 181.6, 182, 182.3, 180.7],
+              "post": [18.4, 18.7, 18.4, 18.6, 18.5],
+              "medians": {
+                "peak": 41.6,
+                "first": 182,
+                "post": 18.5
+              }
+            }
+          },
+          "liner": {
+            "before": {
+              "peak": [257.4, 251.2, 262.1, 262.9, 263.4],
+              "first": [424.5, 416.4, 427.6, 426.9, 427.9],
+              "post": [18.7, 18.8, 17.6, 17.9, 16.8],
+              "medians": {
+                "peak": 262.1,
+                "first": 426.9,
+                "post": 17.9
+              }
+            },
+            "after": {
+              "peak": [40.6, 41.2, 41, 40.1, 42.8],
+              "first": [258, 258.6, 255.9, 256.1, 259.2],
+              "post": [17.9, 19, 18.3, 18.4, 18.2],
+              "medians": {
+                "peak": 41,
+                "first": 258,
+                "post": 18.3
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "mail": {
+    "measured": "2026-12-14",
+    "computer": "M5 Mac on battery",
+    "browser": "Chromium 158.0.8127.18",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+    "source": {
+      "before": "d7c815e",
+      "after": "43dbbc9",
+      "beforeSha256": "f2467bceade1c2b19d7715df3cf54ccdd5d4b362a944cdd490f383793b6aede0",
+      "afterSha256": "b4ba964b2ff7deff03b5f82119ecf4801fd06e2bc118c1a1771f27b0a9667138"
+    },
+    "runs": "Five pairs of offline runs. Fresh browser per build, four stamps seeded per layout. The older build ran first on odd pairs. Normal motion, sound on, no capture. Browser and GPU caches may be warm.",
+    "units": "Milliseconds. peak is the longest requestAnimationFrame interval from the click through the first frame with the new scene. first is the elapsed time across the same window. post is the longest of the following 12 intervals.",
+    "results": [
+      {
+        "input": "mouse",
+        "viewport": [1512, 922],
+        "render": [1689, 1030],
+        "worlds": {
+          "house": {
+            "before": {
+              "peak": [131.7, 109.7, 132.8, 131.5, 132.7],
+              "first": [296.7, 273, 296.4, 293.4, 296.5],
+              "post": [18.5, 18.3, 19.1, 18.8, 17.4],
+              "medians": {
+                "peak": 131.7,
+                "first": 296.4,
+                "post": 18.5
+              }
+            },
+            "after": {
+              "peak": [28.2, 28, 29.1, 28.8, 27.4],
+              "first": [184.5, 185, 183.8, 184.7, 185.8],
+              "post": [18, 18.6, 17.6, 18.8, 18.3],
+              "medians": {
+                "peak": 28.2,
+                "first": 184.7,
+                "post": 18.3
+              }
+            }
+          },
+          "dunes": {
+            "before": {
+              "peak": [233.7, 237.3, 232.5, 235.1, 237.9],
+              "first": [397.8, 401.5, 397.2, 397.9, 399.3],
+              "post": [20.4, 21.7, 21, 20.4, 20.3],
+              "medians": {
+                "peak": 235.1,
+                "first": 397.9,
+                "post": 20.4
+              }
+            },
+            "after": {
+              "peak": [35.2, 35.4, 35.7, 35.6, 35.6],
+              "first": [214.7, 207.9, 215, 231.6, 206],
+              "post": [20.4, 21.6, 20.9, 18.1, 18.9],
+              "medians": {
+                "peak": 35.6,
+                "first": 214.7,
+                "post": 20.4
+              }
+            }
+          }
+        }
+      },
+      {
+        "input": "emulated touch",
+        "viewport": [390, 844],
+        "render": [682, 1477],
+        "worlds": {
+          "house": {
+            "before": {
+              "peak": [95.7, 120.1, 118.4, 118.9, 127.8],
+              "first": [261.3, 285.9, 281.5, 283.5, 292.6],
+              "post": [17, 18.7, 18.2, 17.3, 16.8],
+              "medians": {
+                "peak": 118.9,
+                "first": 283.5,
+                "post": 17.3
+              }
+            },
+            "after": {
+              "peak": [31.5, 38.2, 38.5, 37.1, 38.6],
+              "first": [184.2, 184.7, 184, 183.9, 182.7],
+              "post": [18.5, 19, 18.8, 18.7, 18.1],
+              "medians": {
+                "peak": 38.2,
+                "first": 184,
+                "post": 18.7
+              }
+            }
+          },
+          "dunes": {
+            "before": {
+              "peak": [209.7, 210.2, 209.9, 209.2, 210.4],
+              "first": [374.3, 375.6, 374.3, 374.6, 375],
+              "post": [20.5, 21.9, 19.4, 19.5, 20.3],
+              "medians": {
+                "peak": 209.9,
+                "first": 374.6,
+                "post": 20.3
+              }
+            },
+            "after": {
+              "peak": [35.7, 35.4, 34, 35.2, 35.7],
+              "first": [231.2, 230.3, 200.3, 216.1, 231.4],
+              "post": [19.6, 22.2, 18.8, 20.3, 20.7],
+              "medians": {
+                "peak": 35.4,
+                "first": 230.3,
+                "post": 20.3
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repeatVisits": {
+    "commit": "8b5f0b0",
+    "sha256": "a83b54bb09b1d4ebaa4ca294b790c6b5e40f66c6af6ccb33c374cfa30118ad7f",
+    "reading": "After each arrival, count creations less deletions. After the hangar, mute and collect garbage before sampling audio. The visits measure object counts only. Other checks ran alongside.",
+    "results": [
+      {
+        "touch": false,
+        "visits": {
+          "city": {
+            "Texture": [77, 80, 80, 80, 80, 80, 80, 80, 80, 80],
+            "Buffer": [1267, 1549, 1549, 1549, 1549, 1549, 1549, 1549, 1549, 1549],
+            "Framebuffer": [9, 9, 9, 9, 9, 9, 9, 9, 9, 9],
+            "Renderbuffer": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+            "Program": [63, 65, 65, 65, 65, 65, 65, 65, 65, 65],
+            "VertexArray": [406, 533, 533, 533, 533, 533, 533, 533, 533, 533]
+          },
+          "valley": {
+            "Texture": [12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
+            "Buffer": [271, 281, 281, 281, 281, 281, 281, 281, 281, 281],
+            "Framebuffer": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
+            "Renderbuffer": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+            "Program": [28, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+            "VertexArray": [58, 65, 65, 65, 65, 65, 65, 65, 65, 65]
+          },
+          "circuit": {
+            "Texture": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15],
+            "Buffer": [724, 750, 750, 750, 750, 750, 750, 750, 750, 750],
+            "Framebuffer": [7, 7, 7, 7, 7, 7, 7, 7, 7, 7],
+            "Renderbuffer": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+            "Program": [43, 45, 45, 45, 45, 45, 45, 45, 45, 45],
+            "VertexArray": [83, 86, 86, 86, 86, 86, 86, 86, 86, 86]
+          },
+          "liner": {
+            "Texture": [35, 34, 34, 34, 34, 34, 34, 34, 34, 34],
+            "Buffer": [398, 433, 433, 433, 433, 433, 433, 433, 433, 433],
+            "Framebuffer": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
+            "Renderbuffer": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+            "Program": [56, 51, 51, 51, 51, 51, 51, 51, 51, 51],
+            "VertexArray": [114, 143, 143, 143, 143, 143, 143, 143, 143, 143]
+          },
+          "quietAudioNodes": [15, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+        }
+      },
+      {
+        "touch": true,
+        "visits": {
+          "city": {
+            "Texture": [77, 79, 79, 79, 79, 79, 79, 79, 79, 79],
+            "Buffer": [1145, 1372, 1372, 1372, 1372, 1372, 1372, 1372, 1372, 1372],
+            "Framebuffer": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
+            "Renderbuffer": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+            "Program": [63, 65, 65, 65, 65, 65, 65, 65, 65, 65],
+            "VertexArray": [348, 462, 462, 462, 462, 462, 462, 462, 462, 462]
+          },
+          "valley": {
+            "Texture": [12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
+            "Buffer": [271, 281, 281, 281, 281, 281, 281, 281, 281, 281],
+            "Framebuffer": [7, 7, 7, 7, 7, 7, 7, 7, 7, 7],
+            "Renderbuffer": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+            "Program": [28, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+            "VertexArray": [52, 60, 60, 60, 60, 60, 60, 60, 60, 60]
+          },
+          "circuit": {
+            "Texture": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15],
+            "Buffer": [650, 636, 636, 636, 636, 636, 636, 636, 636, 636],
+            "Framebuffer": [6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+            "Renderbuffer": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            "Program": [43, 45, 45, 45, 45, 45, 45, 45, 45, 45],
+            "VertexArray": [79, 76, 76, 76, 76, 76, 76, 76, 76, 76]
+          },
+          "liner": {
+            "Texture": [34, 34, 34, 34, 34, 34, 34, 34, 34, 34],
+            "Buffer": [344, 406, 406, 406, 406, 406, 406, 406, 406, 406],
+            "Framebuffer": [7, 7, 7, 7, 7, 7, 7, 7, 7, 7],
+            "Renderbuffer": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+            "Program": [56, 51, 51, 51, 51, 51, 51, 51, 51, 51],
+            "VertexArray": [95, 134, 134, 134, 134, 134, 134, 134, 134, 134]
+          },
+          "quietAudioNodes": [15, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+        }
+      }
+    ]
+  },
+  "baselineRecording": "morning-timings.json",
+  "recording": {
+    "source": "Offline Chromium. Wall clock and audio from the game. Touch uses a 390 \u00d7 844 emulated viewport. Frame intervals in ms with recording enabled.",
+    "takes": {
+      "touch": {
+        "render": [682, 1477],
+        "stamps": [12.8213, 24.1375, 38.0369, 48.4531],
+        "notice": 58.6528,
+        "land": 80.7185,
+        "paper": 91.7181,
+        "answer": 92.9181,
+        "end": 127.75,
+        "samples": 7659,
+        "p95": 16.8,
+        "over50": 0,
+        "peak": {
+          "ms": 33.4,
+          "at": 122.3669,
+          "from": "dunes",
+          "to": "dunes"
+        },
+        "switches": [
+          {
+            "ms": 33.3,
+            "at": 5.2715,
+            "from": "dunes",
+            "to": "city",
+            "worstNearby": 33.3
+          },
+          {
+            "ms": 16.6,
+            "at": 18.6543,
+            "from": "city",
+            "to": "valley",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 16.6,
+            "at": 29.6539,
+            "from": "valley",
+            "to": "circuit",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 33.3,
+            "at": 43.4534,
+            "from": "circuit",
+            "to": "liner",
+            "worstNearby": 33.3
+          },
+          {
+            "ms": 16.8,
+            "at": 54.053,
+            "from": "liner",
+            "to": "house",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 33.3,
+            "at": 61.4193,
+            "from": "house",
+            "to": "dunes",
+            "worstNearby": 33.3
+          },
+          {
+            "ms": 16.7,
+            "at": 81.5685,
+            "from": "dunes",
+            "to": "moon",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 16.7,
+            "at": 103.8843,
+            "from": "moon",
+            "to": "dunes",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 16.6,
+            "at": 126.25,
+            "from": "dunes",
+            "to": "valley",
+            "worstNearby": 16.8
+          }
+        ]
+      },
+      "desk": {
+        "render": [1280, 720],
+        "stamps": [12.191, 23.3239, 37.04, 47.2062],
+        "notice": 57.2225,
+        "land": 79.255,
+        "paper": 90.1712,
+        "answer": 91.2545,
+        "end": 125.8864,
+        "samples": 7548,
+        "p95": 16.7,
+        "over50": 0,
+        "peak": {
+          "ms": 50,
+          "at": 42.3231,
+          "from": "circuit",
+          "to": "liner",
+          "worstNearby": 50
+        },
+        "switches": [
+          {
+            "ms": 33.3,
+            "at": 5.1746,
+            "from": "dunes",
+            "to": "city",
+            "worstNearby": 33.4
+          },
+          {
+            "ms": 16.6,
+            "at": 17.8907,
+            "from": "city",
+            "to": "valley",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 16.7,
+            "at": 28.707,
+            "from": "valley",
+            "to": "circuit",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 50,
+            "at": 42.3231,
+            "from": "circuit",
+            "to": "liner",
+            "worstNearby": 50
+          },
+          {
+            "ms": 16.7,
+            "at": 52.6894,
+            "from": "liner",
+            "to": "house",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 16.7,
+            "at": 59.9558,
+            "from": "house",
+            "to": "dunes",
+            "worstNearby": 33.4
+          },
+          {
+            "ms": 16.7,
+            "at": 80.0383,
+            "from": "dunes",
+            "to": "moon",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 16.7,
+            "at": 102.1041,
+            "from": "moon",
+            "to": "dunes",
+            "worstNearby": 16.8
+          },
+          {
+            "ms": 16.7,
+            "at": 124.3865,
+            "from": "dunes",
+            "to": "valley",
+            "worstNearby": 16.8
+          }
+        ]
+      }
+    },
+    "sha256": "a83b54bb09b1d4ebaa4ca294b790c6b5e40f66c6af6ccb33c374cfa30118ad7f",
+    "browser": "158.0.8127.18"
+  },
+  "portable": "50e381d248a3a010e1e2cd90f642e9fb9e6a2d8c0ff6764b42f1795ee09afdf8"
+}

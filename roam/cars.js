@@ -407,7 +407,7 @@ export function motorPool(T,scene){
    car(0,'Ivory GT',-11.05,45.33,32,0xf0e4d1,PI/2),
    car(0,'Cabrillo',-19.5,48.28,30,0xb34230,-PI/2),
    car(2,'Ranger',-11.05,33.48,21,0x4c5254,PI/2),
-   car(0,'Midnight',1.84,35.45,30,0x163e76,.137),
+   car(0,'Midnight',3.4,35.45,30,0x163e76),
    car(3,'Nissan Altima',bay.x,bay.z,22,0x999685,bay.yaw)];
 
  // Both lanes share the same rolling wheels and light housings.

@@ -124,7 +124,7 @@ export function* buildCity(T,scene,camera,api,saved){
  for(const n of residents)n.root.traverse(m=>{if(m.isMesh)m.material.onBeforeCompile=cutaway});
  const jazz=V(4.83,0,9.19),pier=V(-3.4,0,-59);
  const pin=document.createElement('button');pin.className='pin';pin.innerHTML='<span>'+api.icons.vinyl+' Chiefs</span>';api.markers.append(pin);
- let car=null,close=null,near=null,heading=saved?.yaw??(camera.aspect<.73?-.76:0),look=0,pitch=-.078,yaw=heading,v=0,velocity=0,alt=0,turn=0;
+ let car=null,close=null,near=null,heading=saved?.yaw??(camera.aspect<.73?-.112:0),look=0,pitch=-.078,yaw=heading,v=0,velocity=0,alt=0,turn=0;
  let fare=saved?.fare||false,drop=false,board=false,club=null,lastLabel='-',game=null;
  if(saved?.cars){
    pool.cars.forEach(({root},i)=>{const [x,z,a]=saved.cars[i];root.position.set(x,0,z);root.rotation.y=a});
@@ -150,7 +150,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
  }else if(api.camp.beach){
    delete api.camp.beach;
-   arrive({ride:true,lane:1.83,z:58,speed:8})
+   arrive({ride:true,lane:1.25,z:58,speed:8})
  }else if(api.arrival)arrive(api.arrival);
  function resetHandling(){
    resetContact(road);view.reset(velocity);impact=0;
@@ -166,7 +166,7 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  if(api.camp.gymReturn){
    delete api.camp.gymReturn;
-   car=null;street(gymDoor,{x:4.18,yaw:0});
+   car=null;street(gymDoor,{x:4.98,yaw:0});
    if(api.camp.phil){
      delete api.camp.phil;
      chase=philChase(T,scene,camera,api,road,p,shore.trees);
@@ -480,7 +480,7 @@ export function* buildCity(T,scene,camera,api,saved){
        parked=null;
        streetHero.root.visible=true;hero=streetHero;
        velocity=turn=slide=bodyRoll=0;braking=false;resetHandling();
-       street(gymDoor,{x:4.18,yaw:0});
+       street(gymDoor,{x:4.98,yaw:0});
        api.discover('phil-chase','Phil’s put the pads back. You can go in again.');
        update(0,t,{x:0,z:0,lookX:0,lookY:0,jump:false,boost:false})
      }

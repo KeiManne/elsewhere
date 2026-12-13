@@ -86,6 +86,17 @@ test('pedestrians step clear or a trapped pedestrian brings the car to rest',()=
  }
 });
 
+test('Ocean Drive keeps the northbound lane clear and leaves a way out of the gym',()=>{
+ const pool=cars(),solstice=pool.cars[0],midnight=pool.cars.find(c=>c.name==='Midnight');
+ const road=lanes(x=>x>5.38,pool.cars),door={x:4.98,z:35.45};
+ for(let z=58;z>23;z-=.2)assert.ok(road.safe(1.25,z,solstice,0),'blocked at '+z);
+ assert.ok(road.safe(door.x,door.z,null,0));
+ assert.ok(midnight.root.position.distanceTo(new T.Vector3(door.x,0,door.z))<4.6);
+ for(const prop of streetProps(T,new T.Scene()).snapshot()){
+   assert.ok(!overlap(prop.x,prop.z,0,prop.r,0,midnight),'parked on a '+prop.kind)
+ }
+});
+
 test('clear the garage on its natural heading, without bumping any props',()=>{
  const props=streetProps(T,new T.Scene()),p={x:bay.x,z:bay.z};
  for(let n=0;n<110;n++){

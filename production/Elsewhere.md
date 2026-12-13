@@ -8,6 +8,8 @@ The film runs for 26 seconds at normal speed. It cuts between three trips and ha
 
 [Follow the cooler from Lucky’s to the Volga and back](Delivery.md) for the shop, lift and penthouse recordings, the saved receipt and the timed run to the wheel.
 
+[Ride out from Sirocco](Sirocco.md) to compare the worm encounters, follow Ama’s errand and check the four crossings. The desktop and touch recordings include the game audio.
+
 ## How the game starts
 
 After **Start playing**, choose a scene to go straight to its first job. Each stamp shows a view from the game and names the work that inspired it. **Start in the dunes** leaves the route up to you. Open **Missions**, then **Worlds**, to see the stamps you’ve earned or pick a different place. Your next visit skips the explanation.
@@ -195,11 +197,11 @@ Use Keith’s `p08.jpg` for ripple spacing and the [Dune cinematography intervie
 
 At Red Steps, follow the cool air and voices to a cistern. Let someone actually fill Rafi’s flask. Return after the errand to find him avoiding Ama in exactly the same room. Use the supplied Fremen group for fabric layers and blue eyes. Choose varied ages, builds, faces and occupations.
 
-#### What breaks the desert illusion today
+#### What to check on the next ride
 
-The first view puts three bright bodies in a row. The foreground has a low sun on the left. The moons and the station take their light from high on the right. Check the turn towards the sun, climb and descent in one take. Use the same bearing for the pilot and the visible bodies. On a narrow phone the radar covers Alba.
+The moons, station and sand now take their light from the same direction. Keep the first ridge in view during a phone rotation and check that Alba stays clear of the radar. On a flight from the house, watch the sun clear the horizon through the clouds. Turn back and check the shadows as the skiff settles.
 
-The worm travels through a smooth arc while the ground forms two stationary mounds. At playing height, the first sign should be a swell following the buried head. Watch the trough collapse behind it. Time the grains falling off the rings by elapsed time, so a faster animal cannot change gravity. Check the deliberate call, a crossing on the skiff and the boundary encounter separately. Look for contact shadows on the mound and enough warning for the player to react.
+The [three encounters](Sirocco.md) use a moving crest and trough. Watch the head break through, look for falling sand trailing the rings and listen for the second impact. Cross the path at speed and steer away during the warning. Then try the boundary again and check the bag after recovery.
 
 ### The port, the station and the night shift
 

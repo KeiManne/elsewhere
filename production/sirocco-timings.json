@@ -1,0 +1,249 @@
+{
+  "hardware": "Apple M5 with AC power and Low Power Mode off",
+  "browser": "Chromium 158.0.8127.18 with Metal",
+  "conditions": "Offline at wall speed with screen capture and audio. Each interval is the time between two animation callbacks in milliseconds. Touch is a 390 by 844 emulation at 2x on the same Mac. The canvas size was read at the end of each new run.",
+  "before": {
+    "sha256": "c194570a8ec860f9f9a2d13ba19bdbc4c2be710cb744adf5712d148ba3cfc2c6",
+    "summon-desk": {
+      "intervals": 1272,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 13893.1
+    },
+    "skiff-desk": {
+      "intervals": 787,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 5451.9
+    },
+    "edge-desk": {
+      "intervals": 1179,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 233.4,
+      "over50": 1,
+      "sandSongMessageMs": 6153.3,
+      "warningMs": 8153.2,
+      "wipeoutMs": 14203,
+      "returnMs": 17336.2
+    },
+    "summon-touch": {
+      "intervals": 1283,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 14169.2
+    },
+    "skiff-touch": {
+      "intervals": 794,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 5538
+    },
+    "edge-touch": {
+      "intervals": 1542,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 6254.5,
+      "warningMs": 13104.3,
+      "wipeoutMs": 19154,
+      "returnMs": 22103.9
+    }
+  },
+  "after": {
+    "sha256": "50bf76bc11f7a713b853724d8840189bf3b7cd916ea111aadb2349ac0d07fad2",
+    "summon-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 1272,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 14484.9
+    },
+    "skiff-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 786,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 6771
+    },
+    "edge-desk": {
+      "canvas": [
+        1280,
+        720
+      ],
+      "intervals": 1192,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 6487.7,
+      "warningMs": 8204.2,
+      "wipeoutMs": 14254,
+      "returnMs": 17203.9
+    },
+    "summon-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 1283,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 14836.9
+    },
+    "skiff-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 793,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 6838.7
+    },
+    "edge-touch": {
+      "canvas": [
+        682,
+        1477
+      ],
+      "intervals": 1541,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "sandSongMessageMs": 6691.9,
+      "warningMs": 13091.7,
+      "wipeoutMs": 19141.4,
+      "returnMs": 22091.3
+    }
+  },
+  "southGate": {
+    "sha256": "50bf76bc11f7a713b853724d8840189bf3b7cd916ea111aadb2349ac0d07fad2",
+    "version": "158.0.8127.18",
+    "runs": [
+      {
+        "map": {
+          "first": {
+            "total": 249.1,
+            "untilFirstResource": 115.9,
+            "links": 54,
+            "program": 88.2,
+            "textures": 12.9,
+            "buffers": 1.9,
+            "other": 26.5,
+            "readback": 3.7
+          },
+          "back": {
+            "total": 184.9,
+            "untilFirstResource": 77,
+            "links": 49,
+            "program": 73.6,
+            "textures": 9.4,
+            "buffers": 1.2,
+            "other": 20.6,
+            "readback": 3.1
+          }
+        },
+        "gate": {
+          "peak": 28.6,
+          "postPeak": 9.1,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 28.6
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 27.8,
+          "postPeak": 6.1,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 23.1
+          },
+          "speed": 76
+        }
+      },
+      {
+        "map": {
+          "first": {
+            "total": 237.5,
+            "untilFirstResource": 117.2,
+            "links": 54,
+            "program": 80.1,
+            "textures": 12.2,
+            "buffers": 1,
+            "other": 23.9,
+            "readback": 3.1
+          },
+          "back": {
+            "total": 183,
+            "untilFirstResource": 77.1,
+            "links": 49,
+            "program": 72.3,
+            "textures": 9.2,
+            "buffers": 1.4,
+            "other": 19.9,
+            "readback": 3.1
+          }
+        },
+        "gate": {
+          "peak": 29.7,
+          "postPeak": 9.6,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 29.7
+          },
+          "speed": 89
+        },
+        "motion": {
+          "peak": 28.1,
+          "postPeak": 6,
+          "stalls": [],
+          "arrival": {
+            "frame": 971,
+            "ms": 23.1
+          },
+          "speed": 76
+        }
+      }
+    ]
+  }
+}

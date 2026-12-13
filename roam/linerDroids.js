@@ -22,7 +22,9 @@ export function droidKit(T,tex,finish){
  function part(shape,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,lit=false){
    dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz,'YXZ');
    dummy.scale.set(w,h,d);dummy.updateMatrix();
-   const g=shape.index?shape.toNonIndexed():shape.clone();
+   // Cloning a bevelled box or arch runs its constructor a second time.
+   // The joint only needs the finished triangles, never the shape generator.
+   const g=shape.index?shape.toNonIndexed():new T.BufferGeometry().copy(shape);
    if(finish&&!lit){
      const p=g.attributes.position,m=new Float32Array(p.count*4);
      const metal=c===nickel||c===steel||c===copper||c===brass?.92:c===ink||c===ash?.53:c===glass?.84:.06;

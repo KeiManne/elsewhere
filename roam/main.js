@@ -12,24 +12,36 @@ import * as T from 'three';
 import {journal} from './field.js';
 import {controls} from './input.js';
 import {places,firstPerson} from './places.js';
-import {dunes} from './dunes.js';
+import {buildDunes} from './dunes.js';
 import {gym} from './gym.js';
-import {city,buildCity} from './city.js';
-import {moon,buildMoon} from './moon.js';
+import {buildCity} from './city.js';
+import {buildMoon} from './moon.js';
 import {post} from './post.js';
 import {tribute} from './tribute.js';
-import {house} from './house.js';
+import {buildHouse} from './house.js';
 import {jazz} from './jazz.js';
-import {circuit} from './circuit.js';
-import {valley} from './valley.js';
-import {liner} from './liner.js';
+import {buildCircuit} from './circuit.js';
+import {buildValley} from './valley.js';
+import {buildLiner} from './liner.js';
 import {openArcade} from '../sun/arcade.js';
 import {dialogue} from './dialogue.js';
 import {motionSettings} from './motionSettings.js';
 import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
 const $=s=>document.querySelector(s),root=$('#stage'),world=$('#world'),book=$('#book'),inside=$('#inside');
-const icons=ICONS,photos=PHOTOS,areas={dunes,city,moon,house,gym,jazz,valley,circuit,liner};
+const icons=ICONS,photos=PHOTOS;
+const areas={gym,jazz},builders={
+ dunes:buildDunes,city:buildCity,liner:buildLiner,circuit:buildCircuit,
+ valley:buildValley,house:buildHouse,moon:buildMoon
+};
+// Reduced motion and immediate crossings use the very same constructors.
+function buildNow(dest,...args){
+ if(!builders[dest])return areas[dest](...args);
+ const build=builders[dest](...args);
+ let step;
+ do{step=build.next()}while(!step.done);
+ return step.value
+}
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const local=location.protocol==='file:'&&location.pathname.includes('/boards/play/roam/');
 function address(key){
@@ -106,7 +118,7 @@ function start(){
    const w=world.clientWidth,h=world.clientHeight;if(!w||!h)return;
    const ratio=Math.min((devicePixelRatio||1)*quality,1.75,Math.sqrt(1740000/(w*h))*quality);
    if(scene)scene.userData.lowPower=quality<.85;
-   if(next?.dest==='moon'&&quality<.85&&next.warming){
+   if(quality<.85&&next?.warming){
      next.warming.return();next.warming=null
    }
    renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
@@ -135,35 +147,41 @@ function start(){
  }
  // The neighbouring district is drawn from the explorer's camera before the
  // controls change. Its geometry and resources stay live across the boundary.
- let next=null,crossing=null,arrival=null,orbit=null;
+ let next=null,failedApproach=null,crossing=null,arrival=null,orbit=null;
  const here=new T.PerspectiveCamera(),forward=new T.Vector3(),rotate=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
  function discardNext(){
-   // A partial street has no level yet. Passing undefined to release
-   // would dispose the active desert through its default argument.
-   if(!next)return;
-   next.build?.return();next.warming?.return();
-   release(next.scene,next.level??next.partial??null);
-   next=null
- }
- function prepare(dest,info){
-   if(next?.dest===dest)return;
-   discardNext();
-   const other=new T.Scene(),eye=new T.PerspectiveCamera(61,camera.aspect,.046,1000);
-   const slot={dest,scene:other,camera:eye,active:false,hud:document.createElement('div'),markers:document.createElement('div')};
-   const isolated=Object.create(api);
-   if(dest==='city'){
-     const camp={};
-     Object.defineProperty(isolated,'camp',{get:()=>slot.active?api.camp:camp})
+   const old=next;next=null;failedApproach=null;
+   if(!old)return;
+   try{
+     old.build?.return();old.warming?.return()
+   }finally{
+     // Undefined would select the active level in release().
+     release(old.scene,old.level??old.partial??null)
    }
-   Object.defineProperties(isolated,{hud:{value:slot.hud},markers:{value:slot.markers},arrival:{value:dest==='city'?null:info},audible:{get:()=>slot.active&&audible}});
+ }
+ function prepare(dest,info,direct=false){
+   if(!direct&&(next?.dest===dest||failedApproach===dest))return;
+   discardNext();
+   const other=new T.Scene(),eye=new T.PerspectiveCamera(direct?64:61,camera.aspect,.046,1000);
+   const slot={dest,scene:other,camera:eye,direct,active:false,hud:document.createElement('div'),markers:document.createElement('div')};
+   const isolated=Object.create(api);
+   const camp=direct?{...api.camp}:{};
+   // A preview can read the driver's choices and loose blocks, but a
+   // passer-by should never create a save by looking through a gate.
+   const storage={getItem:api.storage.getItem,setItem:(k,v)=>{if(slot.active)api.storage.setItem(k,v)}};
+   Object.defineProperties(isolated,{
+     camp:{get:()=>slot.active?api.camp:camp},storage:{value:storage},
+     hud:{get:()=>slot.active?api.hud:slot.hud},
+     markers:{get:()=>slot.active?api.markers:slot.markers},
+     arrival:{value:dest==='city'?null:info},
+     audible:{get:()=>slot.active&&audible}
+   });
    for(const method of ['prompt','vehicle','note','beep','foley','speak','buttons'])isolated[method]=(...args)=>{
-      if(slot.active)api[method](...args);
+      if(slot.active)return api[method](...args);
       else slot[method]=args
    };
    next=slot;
-   if(dest==='city')slot.build=buildCity(T,other,eye,isolated);
-   else if(dest==='moon')slot.build=buildMoon(T,other,eye,isolated);
-   else ready(slot,areas[dest](T,other,eye,isolated))
+   slot.build=builders[dest](T,other,eye,isolated)
  }
  function buildStep(warm=true){
    const step=next.build.next();
@@ -171,18 +189,35 @@ function start(){
    next.build=null;
    ready(next,step.value);
    next.partial=null;
-   if(warm)next.warming=next.level.warm?.(renderer)
+   const light=next.level.lighting;
+   if(!warm||!light||scene.userData.lowPower&&!next.direct)return;
+   next.scene.userData.lowPower=scene.userData.lowPower;
+   next.warming=next.direct||next.dest==='liner'?light.prime(renderer,next.camera):light.approach(renderer)
+ }
+ function advancePreparation(){
+   if(next.build)buildStep();
+   else if(next.warming?.next().done)next.warming=null
+ }
+ function failedPreparation(error){
+   const dest=next?.dest;
+   discardNext();
+   // Don't keep attempting the same allocation every frame on approach.
+   // Crossing the boundary still runs the ordinary constructor once.
+   failedApproach=dest;
+   console.warn('Retrying without preparation',error)
+ }
+ function lightScene(dest,area,level){
+   if(level.render)return;
+   level.lighting=sceneLight(T,area,null,dest);
+   level.render=level.lighting.draw
  }
  function ready(slot,level){
    const {scene:other,dest}=slot;
    slot.level=level;
-   if(dest==='moon'&&!scene.userData.lowPower){
-     // Use the same offscreen batches as Port Nami. Link and upload while
-     // the pilot is circling, then keep those targets for the descent.
-     level.lighting=sceneLight(T,other,null,dest);
-     level.render=level.lighting.draw;
-     level.warm=level.lighting.approach
-   }
+   // A chosen destination has no view through a gate. Keep simulation,
+   // pickups and the first conversation on hold until the player arrives.
+   if(slot.direct||dest==='liner'){lightScene(dest,other,level);return}
+   if(dest==='moon'&&!scene.userData.lowPower)lightScene(dest,other,level);
    slot.level.update(0,0,{x:0,z:0,lookX:0,lookY:0,boost:false,jump:false,crouch:false});
    slot.sky=other.children.filter(o=>o.material?.isShaderMaterial&&o.geometry?.type==='SphereGeometry');
    const cap={city:69,valley:40,circuit:16.8}[dest];
@@ -207,7 +242,7 @@ function start(){
  // Only cut the sand away when the other side is ready to draw from this
  // exact camera. In particular, reversing during city warmup must show ground.
  function renderLevel(){
-   const visible=level.pass&&!level.airborne&&next?.level&&!next.warming&&border[next.dest]&&faceGate(next.dest);
+   const visible=level.pass&&!level.airborne&&next?.level&&!next.direct&&!next.warming&&border[next.dest]&&faceGate(next.dest);
    if(level.pass)level.pass.value=visible?border[next.dest].pass:0;
    level.render(renderer,camera,visible?horizon:null,level.airborne)
  }
@@ -254,6 +289,7 @@ function start(){
    }
  }
  function enter(dest,restore=false){
+   failedApproach=null;
    voices.stop();
    film.stop();
    if(level?.snapshot)paths[id]=level.snapshot();
@@ -287,30 +323,35 @@ function start(){
    $('#exit').hidden=id==='dunes';$('#exit span').textContent=id==='jazz'||id==='gym'?'City':'Desert';
    api.hud.replaceChildren();api.markers.replaceChildren();note('');prompt('');vehicle('');inputs.buttons(id);
    renderer.shadowMap.enabled=id!=='jazz';renderer.toneMappingExposure=1;
-   if(garage||beach||api.camp.jazzReturn||api.camp.gymReturn)discardNext();
+   if(!next?.direct&&(garage||beach||cantina||api.camp.jazzReturn||api.camp.gymReturn))discardNext();
+   if(next?.dest===id&&(next.direct||arrival||id==='city'&&!restore)){
+     try{while(next.build)buildStep(false)}catch(error){failedPreparation(error)}
+   }else discardNext();
    if(takeoff){
      ({scene,camera,level,t}=orbit);
      api.hud.append(...orbit.hud);api.markers.append(...orbit.pins);
      orbit=null;fit();level.departAlba()
-   }else if(next?.dest===id&&!beach&&(arrival||id==='city'&&!restore)){
-     try{while(next.build)buildStep(false)}catch(e){discardNext();throw e}
+   }else if(next){
      next.warming?.return();
      const pending=next;next=null;pending.warming=null;
      camera=pending.camera;scene=pending.scene;level=pending.level;pending.active=true;
      api.hud.append(...pending.hud.childNodes);api.markers.append(...pending.markers.childNodes);
+     if(pending.direct){
+       if(garage)delete api.camp.garage;
+       if(beach)delete api.camp.beach;
+       if(cantina)delete api.camp.cantina;
+       if(pending.note)note(...pending.note)
+     }
      if(pending.buttons)inputs.buttons(...pending.buttons);
      if(pending.vehicle)vehicle(...pending.vehicle);
      if(pending.prompt)prompt(...pending.prompt);
      if(arrival)level.arrive?.(arrival);fit()
    }else{
-     discardNext();
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
-     level=areas[id](T,scene,camera,api,restore?paths[id]:undefined);fit()
+     level=buildNow(id,T,scene,camera,api,restore?paths[id]:undefined);fit()
    }
-   if(!level.render){
-     level.lighting=sceneLight(T,scene,null,id);
-     level.render=level.lighting.draw
-   }
+   if(!takeoff)level.mount?.();
+   lightScene(id,scene,level);
    if(!cover){
     remember(id);
     credits.arrive(id);
@@ -335,12 +376,39 @@ function start(){
    const curtain=$('#transition');
    curtain.style.opacity='1';
    const run=()=>{
+     root.inert=false;inputs.free();
      try{enter(dest,restore)}
      finally{busy=false;curtain.style.opacity='0';if(!reduced.matches)curtain.animate([{opacity:1},{opacity:0}],{duration:285,easing:'ease-out'})}
    };
    if(reduced.matches){run();return}
+   root.inert=true;
    const fade=curtain.animate([{opacity:0},{opacity:1}],{duration:144,easing:'ease-out'});
-   fade.onfinish=()=>requestAnimationFrame(run)
+   const finish=()=>requestAnimationFrame(run);
+   const prepared=next?.dest===dest&&dest==='city'&&!api.camp.garage&&!api.camp.beach;
+   if(orbit){release(orbit.scene,orbit.level);orbit=null}
+   if(restore||!builders[dest]||dest==='moon'||prepared&&!next.build&&!next.warming){
+     fade.onfinish=finish;return
+   }
+   // Commit to one destination, then share the existing fade with its
+   // builder. Each slice ends between complete groups of objects.
+   function chunk(first){
+     try{
+       if(first&&!prepared)prepare(dest,null,true);
+       const end=performance.now()+8;
+       do{
+         // The last rendered frame stays under the fade. Free its GPU
+         // resources before uploading the destination's large textures.
+         if(level&&next.direct&&next.warming){
+           if(level.snapshot)paths[id]=level.snapshot();
+           release();level=scene=null
+         }
+         advancePreparation()
+       }while((next.build||next.warming)&&performance.now()<end);
+       if(next.build||next.warming){setTimeout(chunk,0);return}
+     }catch(error){failedPreparation(error)}
+     if(fade.playState==='finished')finish();else fade.onfinish=finish
+   }
+   setTimeout(chunk,0,true)
  }
  function begin(){
    if(!cover)return;
@@ -496,8 +564,9 @@ function start(){
    camera.updateMatrixWorld();renderLevel();
    poses.restore();
    if(crossing)passage();
-   else if(dt&&next?.build)buildStep();
-   else if(dt&&next?.warming?.next().done)next.warming=null
+   else if(dt&&next&&!busy){
+     try{advancePreparation()}catch(error){failedPreparation(error)}
+   }
  }
  function frame(now){
    requestAnimationFrame(frame);

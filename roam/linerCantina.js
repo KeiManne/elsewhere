@@ -447,7 +447,7 @@ function jumpTune(api){
    dispose(){bus?.disconnect();filter?.disconnect();pan?.disconnect()}
  }
 }
-export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
+export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
  const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,mint=0x83c6b8,ocean=0x355358;
  const song=jumpTune(api);
  let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0;
@@ -487,6 +487,7 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
    }
    if(narrow)eye.translateZ(.54)
  }
+ yield;
  const patrons=regulars(T,club,api,use,focus);
  const sources={Roz:[-12.87,37.04],Ollo:[-7.01,52.54],Kit:[-14.22,52.48],
    'Red twin':[-9.09,43.72],'Blue twin':[-10.25,47.62],Pianist:[-17.89,45.59],Drummer:[-17.89,41.5],'Horn player':[-17.89,49.68]};
@@ -588,6 +589,7 @@ export function cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,
  flush();group(club);
  seal.visible=api.has('liner-tab');seal.position.set(-8.613,7.703,50.64);
  let tip=-1;printBill(seal.visible);
+ yield;
  const kit=workshop(T);
  const trio=musicians(T,club,kit);
  // The house band doubles as the judging panel. The last player has a

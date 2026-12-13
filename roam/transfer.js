@@ -14,7 +14,6 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
  const centre=new T.Vector3(0,910,0),flying=new T.Vector3();
  const skip=document.createElement('button');
  skip.id='skip-trip';skip.textContent='Skip flight  →';skip.hidden=true;
- api.root.appendChild(skip);
  let age=0,go=false,cut=false,done=false,info;
  function dock(){
    if(done)return;
@@ -25,7 +24,7 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
    if(go)return;
    info=data;
    if(api.reduced){dock();return}
-   api.clear();api.discardNext();api.note('');api.prompt('');
+   api.clear();api.prepare('liner',data);api.note('');api.prompt('');
    go=true;skip.hidden=false;api.root.classList.add('taking-off');
    api.speak('Pilot','Next stop, the Death Star. Keep your hands and feet inside the shuttle.',null,null,true);
    api.foley('arrive');api.beep(77,1.12)
@@ -68,5 +67,5 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
    shuttle.scale.setScalar(.605);
    area.sun.target.position.copy(shuttle.position);area.sun.position.copy(shuttle.position).addScaledVector(sky.lightAxis.value,48)
  }
- return {board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();api.root.classList.remove('taking-off')}}
+ return {skip,board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();if(go)api.root.classList.remove('taking-off')}}
 }

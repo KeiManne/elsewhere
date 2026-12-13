@@ -249,13 +249,6 @@ function delivery(T,scene,ground,noise,api){
  }
 }
 
-// Map access and a fast landing can finish the same build immediately.
-export function moon(...args){
- const build=buildMoon(...args);
- let result;
- do{result=build.next()}while(!result.done);
- return result.value
-}
 export function* buildMoon(T,scene,camera,api){
  let seed=90726;
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);

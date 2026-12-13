@@ -8,7 +8,7 @@ import {range} from './valleyRange.js';
 import {underBridge} from './valeWater.js';
 import {stream} from './valleyStream.js';
 // A small editable alpine garden. The same cell array drives meshing, picking and collision.
-export function valley(T,scene,camera,api){
+export function* buildValley(T,scene,camera,api){
  const {abs,min,max,sin,cos,PI,sqrt,floor,hypot,exp}=Math;
  const clamp=(x,a,b)=>max(a,min(x,b));
  let seed=4462;
@@ -244,6 +244,7 @@ export function valley(T,scene,camera,api){
  // An older save may already have dug through the path here.
  if(!edits.has(at(0,5,15))&&!edits.has(at(0,6,15)))set(0,6,15,12);
 
+ yield;
  const plaque=decal(T,scene,'gate',4.9,.89,.5,11.5,-4.985);
  function beam(){
    if(!plaque)return;
@@ -298,7 +299,10 @@ export function valley(T,scene,camera,api){
    if(m){m.geometry.dispose();m.geometry=geo}
    else{m=new T.Mesh(geo,surface);m.castShadow=m.receiveShadow=true;chunks.set(id,m);scene.add(m)}
  }
- for(let z=-R;z<R;z+=16)for(let x=-R;x<R;x+=16)chunk(x,z);
+ for(let z=-R;z<R;z+=16){
+   for(let x=-R;x<R;x+=16)chunk(x,z);
+   yield
+ }
  function edit(x,y,z,v){
    const previous=get(x,y,z);
    set(x,y,z,v);revision++;if(y===11&&z===-6)beam();if(y<=5)brook.flood();
@@ -381,6 +385,7 @@ export function valley(T,scene,camera,api){
  block.position.set(0,.085,-.223);block.rotation.y=.34;block.renderOrder=14;held.add(block);
  let current=0,swipe=0,revision=0;
  function name(b){return b===15?'Springboard':names[b-1]}
+ yield;
  const pack=workshop(api,atlas,name,hold);
  const {belt,label,hint,inventory}=pack;
  const ghost=new T.Mesh(block.geometry,new T.MeshBasicMaterial({map,transparent:true,opacity:.29,depthWrite:false,toneMapped:false}));

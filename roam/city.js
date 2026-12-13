@@ -25,14 +25,6 @@ import {garage,bay,carryCooler} from './garage.js';
 import {printReceipt} from './garageReceipt.js';
 import {penthouse,liftDoor} from './penthouse.js';
 const {PI,sin,cos,min,max,hypot,abs,atan2,exp}=Math;
-// Fast travel needs the whole street immediately. A skiff approaching
-// the pass can build the same scene in pieces while the dunes keep moving.
-export function city(...args){
- const build=buildCity(...args);
- let step;
- do{step=build.next()}while(!step.done);
- return step.value
-}
 export function* buildCity(T,scene,camera,api,saved){
  // Cut a soft window around Keith when the shoulder camera passes behind
  // a pedestrian, palm, pole or prize. Leave their shadows and hit tests alone.
@@ -794,8 +786,8 @@ export function* buildCity(T,scene,camera,api,saved){
    pin.hidden=board||!arrow.hidden||!api.has('jazz')||ray.z>=1||abs(ray.x)>.81||abs(ray.y)>.69;
    pin.style.left='clamp(85px,'+(1+ray.x)*50+'%,calc(100% - 85px))';pin.style.top=(1-ray.y)*50+'%'
  }
- return {render:light.draw,warm:light.approach,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,
+ return {lighting:light,render:light.draw,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,
    cancelDoor(){if(!chase)gesture?.cancel()},
    get weapons(){return freeHands()?kit:null},get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||approach)},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){light.dispose();mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||approach)},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

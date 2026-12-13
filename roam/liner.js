@@ -96,11 +96,12 @@ function horizon(T,scene,random){
  return (t,camera)=>{sky.material.uniforms.angle.value=t*.0008;field.position.copy(camera.position)}
 }
 
-export function liner(T,scene,camera,api){
+export function* buildLiner(T,scene,camera,api){
  let seed=8284;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const space=horizon(T,scene,random);
+ yield;
  scene.fog=new T.FogExp2(0x5c5261,.0072);
  camera.near=.05;camera.far=660;
  const copper=0xa54725,orange=0xee6729,steel=0x556478,hull=0xa8a4a0,ink=0x1d2636,dark=0x0e1523,cream=0xf4e2be,red=0xc3361f,gold=0xffbc67,ice=0x8edfff,white=0xfff4dc;
@@ -376,7 +377,9 @@ export function liner(T,scene,camera,api){
    for(const s of [-1,1])neon(s*3.84,6.49,24.6+j*1.44,.094,.027,1.19,gold)
  }
  sign('POSTAL HOLD',0,11.26,29.71,5.97,1.17,'#ffb476',PI);
+ yield;
  const flotilla=fleet(T,scene,camera,api,fleck,tex,reduced);
+ yield;
  for(let s of [-1,1])for(let j=0;j<3;j++){
    const x=13.6*s,z=14-17*j,i=(s<0?1:4)+j;
    sign('0'+i,s*22.94,5.2,z,5.8,3.8,'#fbb766',-s*PI/2);
@@ -493,6 +496,7 @@ export function liner(T,scene,camera,api){
  if(ringside)api.camp.cantina=false;
  let blade=ringside||has('blade'),equipped=blade,open=has('garden'),door=open?1:0,seedPack=has('seeds'),radio=has('radio');
  const dockX=1.93,dockZ=17.32;
+ yield;
  const prismRig=prism(T,scene,camera,tex,dockX,dockZ,api);
  const actor=knight(T,scene,tex,reduced,ringside?PI/2:0),chase=follow(T,camera,reduced);
  const nuts=fasteners(T,scene,api,tex,use,has);
@@ -629,19 +633,23 @@ export function liner(T,scene,camera,api){
 
  let amber=has('amber'),selected=amber?'amber':'blade';
  equipped=amber||blade;
- const bar=cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group:g=>group=g,cyl,lens,oct,api,
+ yield;
+ const bar=yield* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group:g=>group=g,cyl,lens,oct,api,
    takeAmber(){
      if(amber)return;
      amber=equipped=true;selected='amber';prismRig.pulse();
      api.discover('liner-amber','You found the amber saber. The blue seal in the postal hold takes either colour.')
    }
  });
+ yield;
  const rec=recreation(T,scene,camera,api,tex,use,block);
+ yield;
  const sorter=postal(T,scene,camera,api,tex,use,block,actor,!ringside&&!has('cantina')?dockZ:null);
  const controls=document.createElement('style');
  controls.textContent='.mailrun .linerCrew,.mailrun #radar,.mailrun #reticle,.mailrun #thumbs [data-control=tool],.mailrun #thumbs [data-control=swing],.mailrun #thumbs [data-control=jump]{display:none!important}';
  controls.textContent+='.parcels .linerCrew,.parcels #radar,.parcels #reticle,.parcels #touch,.parcels #markers{display:none!important}.parcels.catching #interact{background:#65ffcd;color:#0a241f}.parcels #interact{bottom:calc(var(--low) + 52px)}';
  api.hud.append(controls);
+ yield;
  const crewHUD=shipHUD(T,scene,api,actor,bar,nuts,()=>action('switch'));
  // Upper observation deck with accessible radio, orrery and navigation table.
  flush();group=bridge;
@@ -820,6 +828,7 @@ export function liner(T,scene,camera,api){
  // Swing beside the courier, then follow through the opening under its lintel.
  const aftEye=new T.PerspectiveCamera();
  let beforeWatch;
+ yield;
  const watch=weatherWatch(T,scene,camera,api,tex,use,(a,b)=>{
    x=a;z=b;deck=0;first=false;yaw=watch.active?0:PI/2;pitch=-.105;
    vx=vz=alt=vy=jumps=travel=chain=windowLeft=recovery=0;
@@ -874,15 +883,19 @@ export function liner(T,scene,camera,api){
    if(b>30&&b<57.68&&h<12.42)return solids.some(([x,z,w,d,k])=>!k&&z>31&&z<57&&a<x+w&&a>x-w&&abs(b-z)<d&&(w>1.71||d>2.3));
    return false
  }
- function update(dt,t,input){
-   const time=reduced?0:t;
+ function showRooms(){
    const onDeck=!deck&&!travel&&!flotilla.active&&!sorter.active;
    bridge.visible=!!(deck||travel||flotilla.active||z< -22);
    hangar.visible=flotilla.active||(!deck||travel||z< -30)&&z<66&&x<30;
    hold.visible=onDeck&&(z>5||cos(yaw)<0)||flotilla.active;
    garden.visible=onDeck&&(z>52||open&&z>19||x>20);
    sheen.visible=!deck&&!travel&&!flotilla.active&&z<30;
-   globe.visible=!!deck||!!travel;
+   globe.visible=!!deck||!!travel
+ }
+ showRooms();
+ function update(dt,t,input){
+   const time=reduced?0:t;
+   showRooms();
    if(globe.visible){
      holo.rotation.y=time*.25;
      receiver.material.opacity=tune>0?.58:radio?.34:.14;

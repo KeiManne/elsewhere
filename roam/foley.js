@@ -8,14 +8,14 @@ export function effects(master,grain){
  let last=0,side=1;
  function play(kind,strength=1,sidePan=0){
    const now=ctx.currentTime;
-   function voice(delay,length,start,end,volume,q,pan=0){
+   function voice(delay,length,start,end,volume,q,pan=0,attack=.009){
      const at=now+delay,env=ctx.createGain(),tone=!q;
      const src=tone?ctx.createOscillator():ctx.createBufferSource();
      const filter=tone?src:ctx.createBiquadFilter();
      if(!tone){src.buffer=grain;filter.type='bandpass';filter.Q.value=q;src.connect(filter)}
      filter.frequency.setValueAtTime(start,at);filter.frequency.exponentialRampToValueAtTime(end,at+length);
      filter.connect(env);env.gain.setValueAtTime(.0001,at);
-     env.gain.exponentialRampToValueAtTime(volume,at+.009);env.gain.exponentialRampToValueAtTime(.0001,at+length);
+     env.gain.exponentialRampToValueAtTime(volume,at+attack);env.gain.exponentialRampToValueAtTime(.0001,at+length);
      if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;env.connect(p);p.connect(master)}else env.connect(master);
      if(tone)src.start(at);else src.start(at,Math.random()*.26);
      src.stop(at+length+.012)
@@ -30,6 +30,12 @@ export function effects(master,grain){
    }
    if(kind==='swing'){
      voice(0,.29,313,2150,.29,.78,-.22);voice(.046,.31,1372,156,.39,1.3,.45);return
+   }
+   if(kind==='passing'){
+     // The tyre wash arrives before the exhaust note drops behind you.
+     voice(0,.66,2640,490,.137*strength,.64,sidePan,.129);
+     voice(.054,.71,318,102,.15*strength,1.27,sidePan,.134);
+     voice(.038,.53,118,71,.028*strength,0,sidePan,.16);return
    }
    if(kind==='scrape'){
      voice(0,.19,1120,460,.24*strength,.71,sidePan);

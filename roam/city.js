@@ -54,9 +54,10 @@ export function* buildCity(T,scene,camera,api,saved){
    `)
  }
  const shore=coast(T,scene,cutaway);
- yield;
+ // Hand off resources that aren't reachable by traversing a half-built scene.
+ yield {dispose(){shore.shade.dispose();shore.clouds.dispose()}};
  const town=create(T,scene,camera,{promenade:true,coast:shore});
- yield;
+ yield town;
  const pool=motorPool(T,scene);
  yield;
  const streetHero=cityHero(T,api.reduced);
@@ -82,6 +83,7 @@ export function* buildCity(T,scene,camera,api,saved){
  let follow=0,cameraSpeed=0,braking=false,bodyRoll=0,crossing=false,wheel=0;
  const feet=cityFoot();
  let runCam=0,reverseCam=0,lookDelay=0,shoulderView=0;
+ let shoulderStep=0,heelStep=0,lastPass=-1;
  yield;
  const mart=market(T,scene,camera,api,hero);
  const den=penthouse(T,scene,camera,api,hero),parcel=cooler(T,hero.root);
@@ -142,7 +144,7 @@ export function* buildCity(T,scene,camera,api,saved){
    delete api.camp.garage;
    const door=api.has('boss')?null:api.has('parcel')?liftDoor:api.has('altima')?shopDoor:null;
    if(door){
-     altima.root.position.set(3.06,0,door.z-3.7);altima.root.rotation.y=0;
+     altima.root.position.set(3.43,0,door.z-3.7);altima.root.rotation.y=0;
      p.set(4.67,0,door.z);heading=yaw=-PI/2
    }else{
      p.set(bay.x+1.14,0,bay.z+3.94);heading=yaw=.173;
@@ -155,7 +157,7 @@ export function* buildCity(T,scene,camera,api,saved){
  function resetHandling(){
    resetContact(road);view.reset(velocity);impact=0;
    motor.reset();follow=heading;cameraSpeed=abs(velocity);braking=false;bodyRoll=tilt=wheel=0;
-   runCam=reverseCam=lookDelay=0;feet.reset(yaw)
+   runCam=reverseCam=lookDelay=shoulderStep=heelStep=0;feet.reset(yaw)
  }
  resetHandling();
  // Old saves may have been parked half inside a shop.
@@ -176,6 +178,8 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  pool.start(road,p,car);
  const arrow=document.createElement('div');arrow.className='port-route';arrow.style.cssText='position:absolute;top:29%;left:50%;translate:-50%;background:#170e1ed9;padding:9px 14px;color:#ffe1a4;border-radius:3px;text-align:center';api.hud.append(arrow);arrow.hidden=true;
+ const needle=document.createElement('span'),mileage=document.createTextNode('');
+ needle.style.display='inline-block';needle.textContent='↑';
  function park(chosen){
    // Always pick a street with turning room and avoid parked vehicles.
    const shoulders=road.roadside(p,chosen,pool.parking);
@@ -489,7 +493,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(club){
      dash.suspend();pin.hidden=arrow.hidden=true;
      pierfront.update(dt,api.reduced,0);town.update(dt,t,hero.root.position);
-     pool.update(dt,road,p,null,residents);
+     pool.update(dt,road,p,null,residents,null,t);
      club(dt,t);return
    }
    if(den.inside){
@@ -499,7 +503,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(mart.inside){
      dash.suspend();pin.hidden=true;
      pierfront.update(dt,api.reduced,0);town.update(dt,t,mart.position);
-     pool.update(dt,road,p,null,residents);
+     pool.update(dt,road,p,null,residents,null,t);
      const event=mart.update(dt,t,input);
      arrow.hidden=!mart.playing;arrow.style.top='13%';
      if(mart.playing)arrow.textContent=(mart.count()===3?'Get outside':mart.count()+' / 3 gold cans')+' · '+Math.ceil(mart.remaining)+' s';
@@ -512,7 +516,7 @@ export function* buildCity(T,scene,camera,api,saved){
      dash.suspend();ride+=dt;arrow.hidden=pin.hidden=true;
      viewAngle-=lookX*.0049+x*dt*1.45;viewPitch=max(-.69,min(.93,viewPitch-.003*lookY+z*dt));
      pierfront.ride(camera,api.reduced,viewAngle,viewPitch);
-     town.update(dt,t,p);pool.update(dt,road,p,car,residents);
+     town.update(dt,t,p);pool.update(dt,road,p,car,residents,null,t);
      if(ride>=20)endRide();
      return
    }
@@ -563,6 +567,10 @@ export function* buildCity(T,scene,camera,api,saved){
          car.impact(hit.side,direction,force);
          view.kick(force,hit.side,direction);
          api.collision(hit);
+         if(hit.speed>5){
+           const reach=min(12,3+.53*hit.speed);
+           for(const n of residents)if(n.root.visible&&n.root.position.distanceToSquared(p)<reach*reach)n.startled=true
+         }
          if(force>.31&&motion.impacts&&api.mobile())navigator.vibrate?.(Math.round(12+force*22))
        }
        view.update(dt,velocity,bodyRoll)
@@ -601,7 +609,8 @@ export function* buildCity(T,scene,camera,api,saved){
      if(dist<nearest){close=a;nearest=dist}
      a.update(dt,t,a===car?velocity:0,a===car?turn:0,a===car,a===car&&braking,a===car?bodyRoll:0,a===car?wheel:0)
    }
-   pool.update(dt,road,p,car,residents,gesture?.reserve);legend();
+   pool.update(dt,road,p,car,residents,gesture?.reserve,t);legend();
+   shore.tail.set(sin(heading),cos(heading),car?(braking?1:.115):0,car===altima?0:1);
    dash.update(dt,p,car,velocity,braking,boost);
    cameraSpeed+=(abs(velocity)-cameraSpeed)*(1-exp(-dt*4.2));
    const moving=min(1,cameraSpeed/30)*motion.speed;
@@ -611,16 +620,33 @@ export function* buildCity(T,scene,camera,api,saved){
    if(!car||!motion.amount)follow=heading;
    else follow+=atan2(sin(delta),cos(delta))*(1-exp(-dt*(13-6.5*moving)));
    const angle=gesture?.angle??(follow+look);
+   // Trigger one pass at the shoulder, including an overtake in either direction.
+   for(const b of pool.traffic){
+     const x=b.x-p.x,z=b.z-p.z,along=x*sin(b.yaw)+z*cos(b.yaw);
+     const closing=dt?(b.along-along)/dt:0;
+     if(t-lastPass>.55&&abs(closing)>4&&abs(closing)<65&&x*x+z*z<56&&
+        (along<0)!==(b.along<0)&&b.pace>2){
+       const pan=(x*cos(angle)-z*sin(angle))/6;
+       api.foley('passing',min(1,abs(closing)/13)*(1-hypot(x,z)/9),max(-.9,min(.9,pan)));
+       lastPass=t
+     }
+     b.along=along
+   }
    const weight=gesture?.weight??(car?1:0),focus=gesture?.focus||p;
    // Start the chase camera inside the palm line, then let it pull back
    // as the car clears the roller door.
    const tightBay=(gesture?.car||car)===altima?max(0,1-distTo(bay)/6):0;
    const framing=kit.armed&&freeHands()?motion.amount:0;
    shoulderView+=(framing-shoulderView)*(1-exp(-dt*11));
+   // Keep the lens coupled to the planted foot, even when the player
+   // moves sideways. The amount switch also gates the landing response.
+   const step=!car&&!gesture&&!chase&&!framing&&!feet.fall?motion.amount:0;
+   shoulderStep+=((feet.sway||0)*step-shoulderStep)*(1-exp(-dt*16));
+   heelStep+=((feet.dip||0)*step-heelStep)*(1-exp(-dt*18));
    const range=4.66-1.26*shoulderView+runCam*.35+weight*(1.85+moving*1.28+reverseCam*.93-2.11*tightBay)+(camera.aspect<.86?.26+weight*(.74-tightBay):0);
    const foyer=!car&&!gesture&&focus.x>0&&sin(angle)>.94&&abs(focus.z-jazz.z)<.72&&abs(focus.z-jazz.z+cos(angle)*range-.411)<.91;
    const doorway=!car&&!gesture&&focus.x>0&&abs(focus.z-shopDoor.z)<.76&&sin(angle)>.94;
-   let offset=(1-weight)*min(foyer?.411:doorway?.48:.66,camera.aspect*.57);
+   let offset=(1-weight)*min(foyer?.411:doorway?.48:.66+shoulderStep*motion.amount,camera.aspect*.57);
    let clearance=foyer?min(range,7.987-focus.x):doorway?range:road.distance(focus,angle+atan2(offset,range),hypot(range,offset))*range/hypot(range,offset);
    // If only the shoulder clips a shopfront, slide towards the centre
    // before lifting the camera over the player.
@@ -632,7 +658,7 @@ export function* buildCity(T,scene,camera,api,saved){
    boom=!boom||clearance<boom?clearance:boom+(clearance-boom)*(1-exp(-dt*8));
    const tight=max(0,1-boom/(3.25+2.55*weight));
    const rise=(2.1+2.5*weight)*tight;
-   const base=1.18+.16*shoulderView+weight*(.32+moving*.43+reverseCam*.66)+alt*.38+runCam*.065-motion.amount*feet.drop;
+   const base=1.18+motion.amount*heelStep+.16*shoulderView+weight*(.32+moving*.43+reverseCam*.66)+alt*.38+runCam*.065-motion.amount*feet.drop;
    const groundY=max(.48,base-sin(pitch)*boom);
    const natural=pitch-weight*reverseCam*.103-atan2(rise,max(.8,boom))*.8;
    const newPitch=natural+weight*(-atan2(groundY+rise-.53,boom)-natural)*min(1,tight*4);
@@ -672,10 +698,13 @@ export function* buildCity(T,scene,camera,api,saved){
      const goal=getaway?queue:fare?pier:job;
      const title=getaway?'Wheel · '+Math.ceil(getaway)+' s':fare?'Ferry':goal===bay?'Garage':goal===liftDoor?'Volga lift':'Afterglow Mart';
      const a=atan2(p.x-goal.x,p.z-goal.z)-angle;
-     arrow.innerHTML='<span style="display:inline-block;transform:rotate('+-a+'rad)">↑</span> '+title+' · '+Math.round(distTo(goal))+' m'
+     if(needle.parentNode!==arrow)arrow.replaceChildren(needle,mileage);
+     needle.style.transform='rotate('+-a+'rad)';
+     const label=' '+title+' · '+Math.round(distTo(goal))+' m';
+     if(mileage.data!==label)mileage.data=label
    }
    ray.copy(dest).project(camera);
-   pin.hidden=board||!api.has('jazz')||ray.z>=1||abs(ray.x)>.81||abs(ray.y)>.69;
+   pin.hidden=board||!arrow.hidden||!api.has('jazz')||ray.z>=1||abs(ray.x)>.81||abs(ray.y)>.69;
    pin.style.left='clamp(85px,'+(1+ray.x)*50+'%,calc(100% - 85px))';pin.style.top=(1-ray.y)*50+'%'
  }
  return {render:light.draw,warm:light.approach,preview(active){desert.visible=!active},portrait:hero.root,update,action,arrive,chart,items,equip,recover:rescue,

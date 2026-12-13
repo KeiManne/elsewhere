@@ -7,7 +7,8 @@ import {human,walkResidents} from './cityPeople.js';
 import {streetActions} from './streetActions.js';
 import {bay,garage} from './garage.js';
 import {lanes,overlap} from './lanes.js';
-import {motorPool} from './cars.js';
+import {motorPool,signalLimit} from './cars.js';
+import {avenueLight} from './night.js';
 import {driveView} from './driveView.js';
 
 const dt=1/60;
@@ -171,4 +172,33 @@ test('arcade actions move street props, respect walls and clear on a seat change
  assert.ok(sounds.includes('plastic'));
  kit.pick('shotgun');kit.trigger();kit.suspend();frames(2);
  assert.equal(kit.uses,2,'no queued action after changing context')
+});
+
+test('a driver waits behind the painted stripe and clears the junction on green',()=>{
+ const b={x:1.18,z:29.73,yaw:0,pace:0,length:1.99};
+ assert.equal(avenueLight(2,0),0);
+ assert.ok(signalLimit(b,0)<.001);
+ assert.equal(avenueLight(2,5),2);
+ assert.equal(signalLimit(b,5),Infinity);
+ b.z=29;b.pace=8;
+ assert.equal(signalLimit(b,0),Infinity);
+ b.z=-29.73;b.yaw=Math.PI;b.pace=0;
+ assert.ok(signalLimit(b,4)<.001)
+});
+
+test('both traffic loops keep moving through two minutes of stop lights',()=>{
+ const pool=cars(),p={x:-40,z:-40},road=lanes(()=>false,pool.cars,pool.traffic);
+ pool.start(road,p,null);
+ const start=pool.traffic.map(b=>b.travel);
+ let waited=false;
+ for(let frame=1;frame<=7200;frame++){
+   const t=frame*dt+5;
+   pool.update(dt,road,p,null,[],null,t);
+   for(const b of pool.traffic){
+     if(b.pace<.01&&signalLimit(b,t)<.01)waited=true;
+     if(frame%6===0)assert.ok(road.clear(b.x,b.z,b.width,b.length,b.yaw,b))
+   }
+ }
+ assert.ok(waited);
+ pool.traffic.forEach((b,i)=>assert.ok((b.travel-start[i])*b.direction>b.distance))
 });

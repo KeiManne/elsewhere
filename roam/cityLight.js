@@ -119,8 +119,8 @@ const resolve=`
    c+=vec3(1.,.672,.37)*occ.y;
    c+=min(raw,air)*vec3(.033,.036,.047);
    float luma=dot(c,vec3(.2126,.7152,.0722));
-   c=mix(vec3(luma),c,.805);
-   c*=mix(vec3(.86,.962,1.074),vec3(1.077,.995,.93),smoothstep(.016,.32,luma));
+   c=mix(vec3(luma),c,.89);
+   c*=mix(vec3(.834,.96,1.105),vec3(1.088,1.014,.939),smoothstep(.016,.32,luma));
    c+=vec3(.001,.0015,.0027)*(1.-smoothstep(.0,.14,luma));
    c*=1.-.376*dot(uvv-.5,uvv-.5);
    // Preserve shadow colour and round off the brightest painted surfaces.
@@ -161,22 +161,37 @@ export function sceneLight(T,scene,reflection,area){
  // after linking it makes the driver finish each program in turn. Use the
  // real linear target so we compile the same variants as the first frame.
  let warmed=false;
+ function compilePasses(renderer){
+   renderer.setRenderTarget(null);renderer.compile(display,camera);
+   renderer.setRenderTarget(world);renderer.compile(ao,camera)
+ }
+ // A chassis is a mesh and a parent. During one synchronous batch only,
+ // exclude its doors and glazing. They have their own material batches.
+ function flatBatch(group,work){
+   const saved=[];
+   try{
+     for(const o of group.children)if(o.children.length){
+       saved.push([o,o.children]);o.children=[]
+     }
+     work()
+   }finally{for(const [o,children] of saved)o.children=children}
+ }
  function warmStreet(renderer,eye){
    if(warmed||!renderer.extensions.has('EXT_color_buffer_float'))return;
-   warmed=true;
    const target=renderer.getRenderTarget();
    try{
-     renderer.compile(display,camera);
-     renderer.setRenderTarget(world);
-     renderer.compile(ao,camera);
-     const street=new T.Group(),seen=new Set();
+     compilePasses(renderer);
+     const street=new T.Group(),seen=new Map();
      scene.traverseVisible(o=>{
-       if(!o.material||seen.has(o.material))return;
-       seen.add(o.material);
-       // Keep the live hierarchy intact while Three inspects the material.
-       street.children.push(o)
+       if(!o.material)return;
+       // One finish can cover a body, a wheel and an instanced fleet.
+       const flag=o.isInstancedMesh?(o.instanceColor?4:2):o.isSkinnedMesh?8:1;
+       const variants=seen.get(o.material)||0;
+       if(variants&flag)return;
+       seen.set(o.material,variants|flag);street.children.push(o)
      });
-     renderer.compile(street,eye,scene)
+     flatBatch(street,()=>renderer.compile(street,eye,scene));
+     warmed=true
    }finally{renderer.setRenderTarget(target)}
  }
  // While the skiff is still in the pass, draw a few materials at a time
@@ -196,6 +211,9 @@ export function sceneLight(T,scene,reflection,area){
      materials.get(o.material).push(o)
    });
    const lights=batch.children.length,queue=[...materials.values()];
+   const original=renderer.getRenderTarget();
+   try{compilePasses(renderer)}finally{renderer.setRenderTarget(original)}
+   yield;
    for(let i=0;i<queue.length;i+=4){
      batch.children.length=lights;
      for(const parts of queue.slice(i,i+4))batch.children.push(...parts);
@@ -203,8 +221,10 @@ export function sceneLight(T,scene,reflection,area){
      try{
        renderer.shadowMap.autoUpdate=false;
        renderer.setRenderTarget(world);
-       renderer.compile(batch,eye);
-       renderer.render(batch,eye)
+       flatBatch(batch,()=>{
+         renderer.compile(batch,eye);
+         renderer.render(batch,eye)
+       })
      }finally{renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows}
      yield
    }

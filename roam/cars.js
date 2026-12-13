@@ -1,3 +1,4 @@
+import {avenueLight} from './night.js';
 import {streetFleet,alloyWheel} from './trafficSkin.js';
 import {coupeSkin,coupeDoor} from './coupeSkin.js';
 import {sedanSkin} from './sedanSkin.js';
@@ -56,6 +57,19 @@ export function gearbox(){
    return {velocity,turn:steer,wheel,slip,yaw,braking:jump||brake||reverseDelay>0,roll:limit(-velocity*yawRate/21,1)}
  }
  return {step,reset}
+}
+
+// Brake to the painted line. Once committed to crossing on amber the
+// driver clears the intersection, even if the lamp changes overhead.
+export function signalLimit(b,t){
+ const lane=Math.round(b.x/30),forward=Math.cos(b.yaw);
+ if(Math.abs(forward)<.93||Math.abs(b.x-30*lane)>4.6)return Infinity;
+ const row=forward>0?Math.floor((b.z+60)/40):Math.ceil((b.z+60)/40);
+ if(row<0||row>3)return Infinity;
+ const room=Math.abs(b.z+60-row*40)-7.74-b.length;
+ const light=avenueLight(lane*4+row,t);
+ if(light===2||room<-.2||room<b.pace*b.pace/(light?12:19)-.15)return Infinity;
+ return Math.sqrt(12*Math.max(0,room))
 }
 
 // The cars share a unit wheel, and each painted shell is a single mesh.
@@ -387,7 +401,7 @@ export function motorPool(T,scene){
      }
      lens.color.setScalar(occupied?(brake?1.65:.544):.306);
      bloom.opacity=occupied?(brake?.63:.136):.02;
-     tail.opacity=occupied?(brake?.54:.093):.028;
+     tail.opacity=occupied?(brake?.205:.063):.028;
      beam.visible=occupied;
      let i=0;
      for(const side of [-1,1])for(const end of [-1,1]){
@@ -411,7 +425,7 @@ export function motorPool(T,scene){
    car(3,'Nissan Altima',bay.x,bay.z,22,0x999685,bay.yaw)];
 
  // Both lanes share the same rolling wheels and light housings.
- const count=12,{convoy,beacons,pose}=streetFleet(T,batch,enamel,lights,count);
+ const count=16,{convoy,beacons,pose}=streetFleet(T,batch,enamel,lights,count);
  const shadows=new T.InstancedMesh(flat,shadow,count);shadows.frustumCulled=false;
  const imprint=new T.Matrix4().makeRotationX(-PI/2).scale(new T.Vector3(3,5.52,1));
  imprint.setPosition(0,.025,0);
@@ -423,8 +437,8 @@ export function motorPool(T,scene){
    // The parked coupé and garage still have a clear run to this junction.
    if(gap<0)points.splice(2,6,
      [x,31],[x-.52,26.8],[x-2,24],[x-5,22.4],[18,22.29],
-     [10,22.29],[6,21.9],[3,19.2],[2.29,15],[1.86,4],[1.86,-4],[2.29,-26],
-     [2.29,-44],[2.29,-54],[3.15,-59],[6,-61.8],[12,-62.29],[29,-62.29]);
+     [10,22.29],[6,21.9],[3,19.2],[1.46,15],[1.18,4],[1.18,-4],[1.18,-26],
+     [1.18,-44],[1.42,-54],[3.15,-59],[6,-61.8],[12,-62.29],[29,-62.29]);
    return new T.CatmullRomCurve3(points.map(([u,v])=>new T.Vector3(u,0,v)),true)
  });
  const here=new T.Vector3(),ahead=new T.Vector3(),test={width:.965,length:1.99};
@@ -481,7 +495,7 @@ export function motorPool(T,scene){
    for(let i=0;i<count;i++){
      const line=lanes[i%2],distance=line.getLength();
      // Leave room at the opening crosswalk while the traveller gets their bearings.
-     const b={...test,line,distance,check:i*.022,travel:i/count*distance+(i%2?0:8),direction:i%2?-1:1,pace:0,cruise:distance*(i%2?.039:.033)};
+     const b={...test,line,distance,check:i*.022,travel:i/count*distance+(i%2?0:19),direction:i%2?-1:1,pace:0,cruise:min(14,distance*(i%2?.039:.033))};
      // Saved parking spots can be anywhere on the loop. Only choose a free
      // spawn here, never advance or respawn a blocked car during play.
      for(let j=0;j<80;j++){
@@ -508,7 +522,7 @@ export function motorPool(T,scene){
      other.pace=0
    }
  }
- function update(dt,road,p,car,residents=[],reserve){
+ function update(dt,road,p,car,residents=[],reserve,t=0){
    for(const b of cars){
      if(!b.push)continue;
      if(b===car){b.push=null;continue}
@@ -543,11 +557,12 @@ export function motorPool(T,scene){
      }
      // Local distance, rather than elapsed world time, drives each vehicle.
      // Look ahead to brake for traffic and check the next pose before committing.
-     let target=b.pass?min(7.2,b.cruise):b.cruise;
+     let target=min(signalLimit(b,t),b.pass?7.2:b.cruise);
      for(let m=1;m<=b.pace*b.pace/12+2.2;m+=1.15){
        if(free(m,.11))continue;
        target=min(target,Math.sqrt(12*max(0,m-2.2)));break
      }
+     const braking=target<b.pace-.03;
      b.pace=max(b.pace-10*dt,min(target,b.pace+4.7*dt));
      if(b.pause>0){
        b.pause=max(0,b.pause-dt);b.pace=0;
@@ -562,7 +577,7 @@ export function motorPool(T,scene){
        }
      }
      d.position.set(b.x,0,b.z);d.scale.set(1,1,1);d.rotation.set(0,b.yaw,0);d.updateMatrix();
-     pose(i,d.matrix,b,target<b.pace-.03||b.pace<.25);shadows.setMatrixAt(i,d.matrix.multiply(imprint))
+     pose(i,d.matrix,b,braking||b.pace<.25);shadows.setMatrixAt(i,d.matrix.multiply(imprint))
    }
    shadows.instanceMatrix.needsUpdate=true
  }

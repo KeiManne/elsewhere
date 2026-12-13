@@ -18,7 +18,9 @@ function run(approach){
  const gl=$('#world canvas').getContext('webgl2'),pixel=new Uint8Array(4);
  const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
  const now=()=>performance.now(),round=v=>Math.round(v*10)/10;
- tick();tick();$('#start').click();tick();sync();
+ tick();tick();$('#start').click();
+ if(!$('#arrival').hidden)$('#arrival button').click();
+ tick();sync();
  if(approach){
    // Turn off the starting crest, hold boost and keep the throttle down through the pass.
    const key=(code,down)=>document.body.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{bubbles:true,code}));
@@ -30,16 +32,22 @@ function run(approach){
      const start=now();tick();sync();
      const ms=round(now()-start);
      if(ms>50)stalls.push([i,ms]);
+     peak=Math.max(ms,peak);
      if(state()==='city'){arrival={frame:i,ms};break}
-     peak=Math.max(ms,peak)
    }
    if(!arrival)throw Error('Missed the south gate at '+state());
    key('ShiftLeft',false);
-   for(let n=0;n<18;n++){tick();sync()}
+   let postPeak=0;
+   for(let n=1;n<=18;n++){
+     const start=now();tick();sync();
+     const ms=round(now()-start);
+     if(ms>50)stalls.push([arrival.frame+n,ms]);
+     postPeak=Math.max(postPeak,ms)
+   }
    key('KeyW',false);
    const speed=Number($('#nami-dial .digits').textContent);
    if(!speed||gl.getError()||gl.isContextLost())throw Error('Lost drive or graphics on arrival');
-   return {peak,stalls,arrival,speed}
+   return {peak,postPeak,stalls,arrival,speed}
  }
  const calls={
    program:'shaderSource compileShader linkProgram getProgramInfoLog getShaderInfoLog getProgramParameter getShaderParameter getUniformLocation getAttribLocation getActiveAttrib getActiveUniform useProgram',
@@ -78,12 +86,12 @@ function run(approach){
  try{
    for(let i=0;i<(Number(process.argv[3])||3);i++){
      const row={};
-     for(const approach of [false,true]){
-       const p=await b.newPage({offline:true,viewport:{width:1512,height:922},deviceScaleFactor:2,reducedMotion:'reduce'});
+     for(const mode of ['map','gate','motion']){
+       const p=await b.newPage({offline:true,viewport:{width:1512,height:922},deviceScaleFactor:2,reducedMotion:mode==='motion'?'no-preference':'reduce'});
        const errors=[];
        p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text())});
        await p.addInitScript(driver);await p.goto(pathToFileURL(game).href);await p.waitForTimeout(650);
-       row[approach?'gate':'map']=await p.evaluate(run,approach);
+       row[mode]=await p.evaluate(run,mode!=='map');
        assert.deepEqual(errors,[]);await p.close()
      }
      data.runs.push(row);console.error(JSON.stringify(row))

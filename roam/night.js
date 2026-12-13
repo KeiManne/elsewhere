@@ -1,3 +1,9 @@
+// Each mast serves the two lanes travelling along its avenue.
+export function avenueLight(junction,t){
+ const step=(Math.floor(t*.66)+junction*3)%9;
+ return step<4?2:step<5?1:0
+}
+
 // Small details at pavement height give the seafront a readable scale.
 export function nightShift(T,scene,reduced){
  const {sin,cos,abs,min,PI}=Math;
@@ -62,8 +68,7 @@ export function nightShift(T,scene,reduced){
    if(clock!==phase){
      phase=clock;
      for(let i=0;i<signals.length;i++){
-       const step=(clock+Math.floor(i/6)*3)%9;
-       const light=step<4?2:step<5?1:0;
+       const light=avenueLight(Math.floor(i/6),t);
        bulbs.setColorAt(i,c.set(i%3===light?[0xff4527,0xffb127,0x64ffc3][light]:0x38262b))
      }
      bulbs.instanceColor.needsUpdate=true

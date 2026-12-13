@@ -1,5 +1,5 @@
 // A stamp records a first interaction. The longer jobs are for anyone who stays.
-const routes=[
+export const routes=[
  {id:'liner',keys:['liner-blade','liner-pin','liner-swing','liner-amber'],title:'Death Star',ink:'#194f66',art:'blade',job:'Pick up the blue saber on the ramp.',after:'Gale called off the storm.',extra:'Visit the cantina and ask about the night shift.',done:'liner-storm',destination:'cantina'},
  {id:'valley',keys:['valley-block','valley-letter'],title:'Blossom Vale',ink:'#526348',art:'blocks',job:'Break a block on the garden path.',after:'You found Keith’s letter and kept the flower.',extra:'Find the letter beneath the cherry trees.',done:'valley-letter'},
  {id:'circuit',keys:['circuit-box','podium'],title:'Salt Circuit',ink:'#a03d25',art:'race',job:'Drive through an item box on the first straight.',after:'Your time is in the record book.',extra:'Finish both laps. Sixth still counts.',done:'podium'},
@@ -76,8 +76,9 @@ export function post($,api,found,remember,page,go,close){
    page('Sirocco Post  /  '+count+' of 4 stamps',
      '<h2 id="heading">What’s the meaning of <em>life?</em></h2>'+
      (ready?'<section class="parcel">'+landing()+'<p>'+message+'</p><button class="action" data-job="'+dest+'">'+label+' '+api.icons.arrow+'</button></section>':'<p>'+message+'</p>')+
-     '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button></div>','postbook');
+     '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="destinations-link">Worlds '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button></div>','postbook');
    $('#booktop').textContent=api.player+'  /  '+count+' of 4 stamps';
+   $('#destinations-link').onclick=()=>{close();api.showWorlds()};
    $('#roll').onclick=api.credits;$('#portrait').onclick=api.portrait;
    for(const b of document.querySelectorAll('[data-job]'))b.onclick=()=>{
      const key=b.dataset.job;

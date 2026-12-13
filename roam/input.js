@@ -1,5 +1,5 @@
 export function controls($,send,status){
-  const held=new Set(),view=$('#world'),stick=$('#joystick'),knob=stick.firstElementChild;
+  const held=new Set(),view=$('#world'),guide=$('#departures'),stick=$('#joystick'),knob=stick.firstElementChild;
   let drag=null,dx=0,dy=0,x=0,z=0,joy=null,lastForward=-1,sprint=false,repeat=0,driving=false;
   const match={KeyP:'post',KeyT:'launch',KeyV:'view',KeyX:'swing',KeyI:'bag',KeyB:'bag',KeyG:'tool',KeyM:'map',KeyQ:'exit',Escape:'escape',KeyE:'use',KeyF:'switch',Space:'jump',Enter:'use',KeyR:'reset'};
   const key=k=>Number(held.has(k));
@@ -14,7 +14,7 @@ export function controls($,send,status){
   document.addEventListener('visibilitychange',clear);
   addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='KeyW')sprint=false});
   addEventListener('keydown',e=>{
-    if(e.target?.matches?.('input,textarea,select'))return;
+    if(!guide.hidden||e.target?.matches?.('input,textarea,select'))return;
     const k=e.code;
     if(status().id==='valley'&&k.startsWith('Control')){held.add(k);return}
     if(e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||e.repeat&&k!=='Space'&&!k.startsWith('Arrow'))return;

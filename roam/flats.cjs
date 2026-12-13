@@ -13,9 +13,9 @@ try{for(const mobile of [true,false]){
   await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});await advance(n);await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await advance(2)
  };
  if(mobile){
-  await touch('#start');await touch('#map');await touch('#rescue');
+  await touch('#start');await touch('#stay');await touch('#map');await touch('#rescue');
   await walk(-1,0,9);await advance(13);await walk(0,-1,121);await advance(18);
- }else await p.evaluate(()=>{click('#start');tick(3);tap('KeyR');tap('KeyF');key('KeyA');key('KeyW');key('ShiftLeft');tick(134);key('KeyW',false);tick(110);key('KeyA',false);key('KeyW',false);key('ShiftLeft',false);tick(15)});
+ }else await p.evaluate(()=>{click('#start');click('#stay');tick(3);tap('KeyR');tap('KeyF');key('KeyA');key('KeyW');key('ShiftLeft');tick(134);key('KeyW',false);tick(110);key('KeyA',false);key('KeyW',false);key('ShiftLeft',false);tick(15)});
  console.log(mobile?'phone':'desktop',await p.evaluate(()=>[at(),prompted(),found()]));
  await p.evaluate(()=>{test(prompted()==='Call the worm','reached flats');test(!found().includes('sand-song'),'before call')});
  if(mobile)await touch('#interact');else await p.keyboard.press('e');

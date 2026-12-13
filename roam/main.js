@@ -1,3 +1,4 @@
+import {departures} from './departures.js';
 import {openWheel,weaponHud} from './weaponWheel.js';
 import {sceneLight} from './cityLight.js';
 import {cityHero} from './cityHero.js';
@@ -91,6 +92,15 @@ function start(){
  const credits=tribute($,api,page,close,begin,stats);api.credits=credits.show;
  const gear=journal($,api,found,icons);
  const film=director(T,$,api,places,inputs);
+ function opening(destination){
+   remember('dunes');stats.start();
+   if(destination){go(destination);return}
+   credits.arrive('dunes');
+   note(mail.stamps.length?mail.intro():mobile()?'Tap the envelope to pick a job.':'Press P to pick a job.',4);
+   film.begin('dunes',camera,level)
+ }
+ const guide=departures($,api,go,focus,opening);
+ api.showWorlds=()=>guide.show(false);
  let quality=1,total=0,frames=0;
  function fit(){
    const w=world.clientWidth,h=world.clientHeight;if(!w||!h)return;
@@ -100,7 +110,8 @@ function start(){
    camera.aspect=w/h;
    if(id==='dunes'||id==='city')camera.fov=camera.aspect<.87?69:58;
    if(id==='jazz'||id==='house')camera.fov=camera.aspect<.87?78:65;
-   camera.updateProjectionMatrix();level?.resize?.()
+   camera.updateProjectionMatrix();level?.resize?.();
+   if(guide.active()&&level?.render)level.render(renderer,camera,horizon,level.airborne)
  }
  function release(resource=scene,instance=level){
    if(!resource)return;
@@ -259,6 +270,7 @@ function start(){
    draw(0)
  }
  function travel(dest,restore=false){
+   guide.close();
    if(busy||!places[dest])return;
    if(book.open)close();cover=false;busy=true;inputs.free();
    const curtain=$('#transition');
@@ -279,9 +291,11 @@ function start(){
      discardNext();
      mail.render();enter('dunes')
    }
-   if($('#sound').getAttribute('aria-pressed')===null&&profiles.storage.getItem('km.mute')!=='yes')audio(true);
-   cover=false;root.classList.remove('cover');remember('dunes');stats.start();beep(395,.2);focus();
-   credits.arrive('dunes');note(mail.intro(),10);film.begin('dunes',camera,level);
+   if($('#sound').hasAttribute('aria-pressed'))profiles.storage.setItem('km.mute',audible?'no':'yes');
+   else audio(profiles.storage.getItem('km.mute')!=='yes');
+   const first=!found.has('dunes')&&!mail.stamps.length&&!found.has('coordinates');
+   cover=false;root.classList.remove('cover');beep(395,.2);focus();
+   if(first)guide.show(true);else opening();
  }
  function stopArcade(){
    voices.stop();arcade?.();arcade=null;$('#arcade').hidden=true;$('#ui').hidden=false;inputs.clear();then=0;focus()
@@ -336,6 +350,7 @@ function start(){
    if(level.recover)level.recover();else travel(id)
  }
  function go(k){
+   if(busy)return;
    if(k==='launch'){
      if(!found.has('coordinates'))return;
      if(id==='dunes'){close();begin();level.equip('alba')}
@@ -353,6 +368,7 @@ function start(){
  }
  function send(cmd){
    if(busy||level?.caught)return;
+   if(guide.active())return;
    if(level?.entering){if(cmd==='switch'||cmd==='escape')level.cancelDoor?.();return}
    if(level?.locked&&['map','exit','post','bag','wheel','wheelTap','reset','escape'].includes(cmd))return;
    if(film.playing){
@@ -361,7 +377,7 @@ function start(){
    }
    if(arcade){if(cmd==='close')stopArcade();return}
    if(book.open){if(cmd==='close'||cmd==='escape'||cmd==='map')close();return}
-   if(cover){begin();if(cmd==='start'||cmd==='primary')return;film.stop()}
+   if(cover){begin();if(guide.active()||cmd==='start'||cmd==='primary')return;film.stop()}
    if(voices.control(cmd))return;
    if(cmd==='post'){mail.open();return}
    if(cmd==='map'||cmd==='escape'){atlas();return}
@@ -386,7 +402,7 @@ function start(){
  $('#dedication').onclick=credits.show;
  weaponButton.onclick=()=>send('wheelTap');
  $('#bag').onclick=()=>send('bag');$('#map').onclick=$('#radar').onclick=()=>send('map');$('#close').onclick=close;
- $('#sound').onclick=()=>{audio(!audible);profiles.storage.setItem('km.mute',audible?'no':'yes');focus()};
+ $('#sound').onclick=()=>{audio(!audible);if(!cover)profiles.storage.setItem('km.mute',audible?'no':'yes');focus()};
  $('#signin').onsubmit=e=>{e.preventDefault();begin()};
  for(const [selector,key] of [['#exit','exit'],['#interact','use'],['#switch','switch']])$(selector).onclick=()=>{focus();send(key)};
  book.addEventListener('cancel',e=>{e.preventDefault();close()});
@@ -423,7 +439,7 @@ function start(){
  function frame(now){
    requestAnimationFrame(frame);
    if(arcade&&visible&&!document.hidden){stats.tick('arcade',then?(now-then)*.001:0,{});then=now;return}
-   if(!visible||document.hidden||book.open||busy){then=0;ticks.reset();return}
+   if(!visible||document.hidden||book.open||busy||guide.active()){then=0;ticks.reset();return}
    const dt=then?Math.max(0,(now-then)*.001):0;
    then=now;
    if(dt>0&&dt<.25){

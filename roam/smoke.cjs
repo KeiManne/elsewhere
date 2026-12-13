@@ -1,7 +1,8 @@
 // Run node smoke.cjs after building. Advance the clock deterministically for long
 // routes. Rendering checks use a separate unmodified browser session.
 const assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
-const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
+const engines=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
+const engine=process.env.EW_BROWSER||'chromium';
 const url=pathToFileURL(__dirname+'/index.html').href;
 function setup(){
  let q=new Map(),now=1000,i=0;
@@ -22,7 +23,9 @@ function setup(){
  window.show=tag=>console.log(tag+' '+at()+' '+prompted());
 }
 module.exports=setup;
-if(require.main===module)(async()=>{const b=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+if(require.main===module)(async()=>{assert(['chromium','webkit','firefox'].includes(engine));
+const b=await engines[engine].launch(engine==='chromium'?{args:['--enable-unsafe-swiftshader']}:{});
+console.log('Browser',engine,b.version());
 try{
  const p=await b.newPage({offline:true,viewport:{width:903,height:629},reducedMotion:'reduce'});
  const errors=[];
@@ -34,8 +37,8 @@ try{
      test(!$('#objective')&&!$('#sharing'),'simple title screen');
      $('#traveller').value='Aster';click('#dedication');test(document.querySelectorAll('.credits a').length===6&&!$('.credits').textContent.includes('Grand Theft Auto VI'),'combined Rockstar credit');
      click('.tribute .action');tick(5);
-     test($('#toast').textContent.includes('four stamps')&&$('#toast').textContent.includes('moon'),'objective after start');
-     tap('KeyP');click('#portrait');
+     test(!$('#departures').hidden&&$('#mission-copy').textContent.includes('meaning of life')&&document.querySelectorAll('[data-depart]').length===4,'objective and four worlds after start');
+     click('#stay');tick(2);tap('KeyP');click('#portrait');
      test($('#heading').textContent==='Keith'&&$('.portrait canvas').width>400,'Keith on the model stand');
      click('.zoom');test($('.portrait canvas').classList.contains('closeup'),'inspect player');
      click('.portrait .back');tap('KeyP');tap('KeyM');
@@ -105,7 +108,16 @@ try{
    },
    jazz(){
      mapTo('dunes');mapTo('city');move('D',33);move('W',14,'Go upstairs');tap('KeyE');for(let i=0;i<44&&at()==='city';i++)tick();test(at()==='jazz'&&$('#where').textContent==='Chiefs','find Chiefs');
-     move('D',9);tap('KeyE');test(!!$('.monitor iframe'),'bar computer');click('#close');tap('KeyR');
+     move('D',9);tap('KeyE');
+     test($('#book').open&&$('.monitor'),'bar computer');
+     click('[data-route=writing]');
+     if(location.pathname.includes('/boards/play/roam/')){
+       test($('.monitor iframe')?.src.endsWith('/writing.html'),'bar computer website')
+     }else{
+       click('.monitor .reader a[href$="essay-on-advice.html"]');
+       test($('.monitor .reader .essay-title')?.textContent.includes('Advice'),'portable reading archive')
+     }
+     click('#close');tap('KeyR');
      move('W',26,'Put a record');tap('KeyE');test(found().includes('record'),'record');
      tap('Digit5');tap('KeyR');move('D',12);move('W',27,'Read');tap('KeyE');
      test($('#book').open,'read note');click('#close');tap('KeyQ');for(let i=0;i<32&&prompted()!=='Go upstairs';i++)tick();test(at()==='city'&&prompted()==='Go upstairs','bar exit')
@@ -347,7 +359,7 @@ try{
  await p.reload({waitUntil:'domcontentloaded'});
  await p.evaluate(()=>{
    test($('#traveller').value==='Aster'&&$('#saved').textContent.includes('answer'),'recognise returning traveller');
-   $('#traveller').value='Nico';click('#start');tick(4);tap('KeyP');
+   $('#traveller').value='Nico';click('#start');click('#stay');tick(4);tap('KeyP');
    test(!$('.stamped')&&!$('[data-job=answer]'),'isolated story');tap('KeyP');
    mapTo('valley');test(!$('.valley-belt canvas'),'isolated inventory')
  });
@@ -358,7 +370,7 @@ try{
    test($('.valley-belt [data-slot="4"]').dataset.block==='3','original player keeps builds')
  });
  console.log('PASS named profiles');
- const phone=await b.newPage({offline:true,viewport:{width:375,height:720},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const phone=await b.newPage({offline:true,viewport:{width:375,height:720},isMobile:engine!=='firefox',hasTouch:true,reducedMotion:'reduce'});
  phone.on('pageerror',e=>errors.push(e.message));
  await phone.addInitScript(setup);await phone.goto(url,{waitUntil:'domcontentloaded'});
  async function touch(selector){
@@ -367,7 +379,7 @@ try{
    await phone.touchscreen.tap(rect.x+rect.width/2,rect.y+rect.height/2);
    await phone.evaluate(()=>tick(3))
  }
- await touch('#start');await touch('#launch');await phone.evaluate(()=>tick(120));
+ await touch('#start');await touch('#stay');await touch('#launch');await phone.evaluate(()=>tick(120));
  await touch('.reverse');
  await phone.evaluate(()=>test($('.reverse').getAttribute('aria-pressed')==='true','touch rear view'));
  await touch('.reverse');await touch('#switch');
@@ -375,6 +387,8 @@ try{
  await touch('#launch');
  await phone.evaluate(()=>{tick(720);test(!$('#stage').classList.contains('airborne'),'touch return')});
  assert.deepEqual(errors,[]);console.log('PASS touch flight');
+ // Only Chromium exposes the DevTools protocol for the two-finger joystick sequence.
+ if(engine!=='chromium'){console.log('SKIP touch gym (needs CDP)');return}
  await touch('#map');await phone.locator('[data-go=gym]').scrollIntoViewIfNeeded();await touch('[data-go=gym]');
  const stick=await phone.locator('#joystick').boundingBox();
  const client=await phone.context().newCDPSession(phone);

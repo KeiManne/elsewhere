@@ -2,6 +2,8 @@
 
 Play [Elsewhere](https://keithjmenezes.com/elsewhere) or open [the offline version](./index.html) in a browser with WebGL 2. Enter a name to keep your progress on this device. Leave it blank to play as Guest. The game works offline. The web fonts and links to other sites need a connection.
 
+On your first visit, press **Start playing** and pick a stamp to go to that world. You can also start in the dunes and find your way there. Earn one stamp in each world, collect the coordinates at Keith’s house and fly to Alba. Choose **Missions** and then **Worlds** to open the four stamps again.
+
 ## Controls
 
 Walk with WASD and drag to look around. On a phone, steer with your left thumb and drag the other side of the screen to look. Move or tap Skip to leave an opening shot.

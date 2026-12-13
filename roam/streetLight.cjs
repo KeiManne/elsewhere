@@ -13,7 +13,7 @@ async function street(browser,fallback){
    proto.getExtension=function(name){return name==='EXT_color_buffer_float'?null:extension.call(this,name)}
  });
  await p.goto(pathToFileURL(__dirname+'/index.html').href);
- await p.evaluate(()=>{click('#start');tick(3);click('#map');click('[data-go=garage]');tick(2)});
+ await p.evaluate(()=>{click('#start');if(!$('#departures').hidden)click('#stay');tick(3);click('#map');click('[data-go=garage]');tick(2)});
  for(const [width,height,place] of [[390,710],[900,464],[436,520,'ridge'],[902,500,'garage']]){
    await p.setViewportSize({width,height});
    await p.waitForFunction(w=>$('#world canvas').width===w,width,{polling:40,timeout:5000});

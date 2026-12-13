@@ -25,7 +25,9 @@ async function run(browser,phone){
  }
  async function start(name){
    await page.evaluate(name=>{$('#traveller').value=name},name);
-   await press('#start');await page.evaluate(()=>{tick(2);if(!$('#arrival').hidden)$('#arrival button').click();tick(2)})
+   await press('#start');
+   if(await page.isVisible('#stay'))await press('#stay');
+   await page.evaluate(()=>{tick(2);if(!$('#arrival').hidden)$('#arrival button').click();tick(2)})
  }
  const prefs=()=>page.evaluate(()=>[$('[name=amount]').value,$('[name=impacts]').checked,$('[name=speed]').checked]);
  const open=async()=>{await press('#map');await press('#camera-settings summary')};

@@ -44,7 +44,7 @@ const identity=source=>JSON.parse(source.match(/id="voice-bank">([^<]+)/)[1]);
     AudioBufferSourceNode.prototype.stop=function(...args){this.stopped=true;return stop.apply(this,args)}
    });
    await p.goto(site?'https://play.test/elsewhere':require('node:url').pathToFileURL(file).href,{waitUntil:'domcontentloaded'});
-   await p.evaluate(()=>{tick(4);click('#start');tick(3);mapTo('city');test(!spoken.length,'quiet arrival')});
+   await p.evaluate(()=>{tick(4);click('#start');if(!$('#departures').hidden)click('#stay');tick(3);mapTo('city');test(!spoken.length,'quiet arrival')});
    assert.equal(requested.length,0);
    await p.evaluate(()=>{tap('KeyE');test(!$('#reply').hidden&&!$('#book').open,'in-world response')});
    await p.waitForFunction(()=>spoken.length===1,null,{polling:50,timeout:4400});

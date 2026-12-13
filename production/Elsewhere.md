@@ -4,6 +4,28 @@
 
 The film runs for 26 seconds at normal speed. It cuts between three trips and has no sound. The camera gallery uses the same inputs before and after the update. Its extra views include staged close-ups. Phone views come from Chromium emulation.
 
+## How the game starts
+
+After **Start playing**, choose a scene to go straight to its first job. Each stamp shows a view from the game and names the work that inspired it. **Start in the dunes** leaves the route up to you. Open **Missions**, then **Worlds**, to see the stamps you’ve earned or pick a different place. Your next visit skips the explanation.
+
+## What to compare on every pass
+
+A player should recognise the kind of world they’ve entered from a few seconds of movement with the labels covered. Then look at the same shot beside [the lighting and movement studies](#the-reference-room). Keep the character, geography and humour specific to Elsewhere. Use original assets and the material Keith provided.
+
+Before editing, pick one moment from the source and one quality example that exposes a weakness in that moment. Keep their names and timestamps with the build. Record the same action in Elsewhere at playing height, with the ordinary controls and sound. Start before contact and keep recording through recovery. Repeat in the opposite direction. A beautiful cutscene can still lead to a flat street.
+
+| Route | What should feel familiar | What should make someone stop and look |
+| --- | --- | --- |
+| Port Nami to Volga | Watch the planted foot, the time between reaching the handle and sitting, and the weight of the car after a hit. | As the car turns, a shop window picks up the dent. At the counter the same street is visible through a reflection. The cashier recognises Keith when he returns. |
+| Sirocco to Sunport | Watch the crest conceal a moving skiff, the delayed trail of dust and the size of a person against the settlement. | The shadow reaches the next ridge before the ship. Cross the ridge and see which door the merchants use. |
+| Hangar and station | Read each crew member’s movements across the room. Check the companion’s turning circle and the pause before a duel. | See the light travel along a sleeve and onto the floor. Hold after the clash and watch the room settle. |
+| Salt Circuit | Check the line into a corner, tyre contact and the exact instant grip returns. | A kart ahead throws spray across the low sun. Keep the next turn readable through it. |
+| Blossom Vale | Listen to the break, see the drop and pick it up with the same hand. | Pull a block out of the riverbank. Sunlight, shadow, water and the floating item should respond to the same hole. |
+| Orbit, Vesper and Alba | Follow a landmark through the climb, turn, cloud break and landing. | Keep the station visible at the right bearing. Watch a ship pass between the player and the light. Hear the landing gear take the weight. |
+| Chiefs, Integr8 and home | Time the threshold, a close turn past furniture and the next person’s reaction. | Look back into daylight from the dark room. Let a half-finished task or a line from an earlier visit explain who lives here. |
+
+These are targets. For each pass, record what still looks wrong, the change you made and the result on the same camera path. Identify the weakest remaining second by time and describe what the player sees or hears. If it still breaks the illusion, keep it open even when the route tests pass. Check the phone crop and motion settings before accepting the change.
+
 ## Fly past the Death Star
 
 [Watch the new build with sound](Worlds.mp4) or [open the game](../roam/index.html). The recording cuts between separate visits. For a safe ride to the station, go to Sunport and take the shuttle. If you want to see what happens when you turn up uninvited, press I in the desert, choose **Death Star** and hit **Approach**.
@@ -130,6 +152,14 @@ Use the film and game sources for specific decisions. For example, the first thi
 
 The dossier reports shipped lightmaps, probe data and a WebGL renderer for Afterlight. Its C++ baker is unavailable here. Vesper’s technical list is the creator’s description. The city footage used Unreal and a locomotion rig. None of these examples benchmarks a moving, editable, multiworld game on a phone. The local folder contains ten videos and eleven sheets. It omits the raw source archives mentioned in the notes.
 
+## How to decide when a place should move
+
+Work through one district at a time. Draw the path a new player actually takes. Where do they get their bearings, choose a direction, meet someone, earn a stamp and find a way out? If they keep opening the map, walk that stretch again and look for a blocked view, a misleading light or a dead end. Move the street or room if it makes the journey better. Keep old saves and fast travel working.
+
+Add a place when it gives somebody a good reason to go there. For example, suppose the last ferry is visible from Lucky’s. A service lane to the pier could let you catch it if you miss the turn on Ocean Drive. Drive both routes with the camera behind the car. Can a first-time driver spot the lane? Does taking it change the outcome? Does Zia acknowledge the difference? If the lane only makes the trip longer, leave it out.
+
+Write down the start and end locations, the reason for the change and the effect on the return trip. Check shortcuts, visitors who skip the job, collisions, ambient sound, the map, saved progress and how a player gets back if they abandon the route halfway through.
+
 ## Where the player goes next
 
 Each district needs a route that a new player can follow without the map. Stand at the entrance, turn the interface off and walk towards the first thing that looks useful. From there you should see a reason to keep going. Keep the map shortcuts for repeat visits. A secret can stay hidden.
@@ -161,6 +191,12 @@ Use Keith’s `p08.jpg` for ripple spacing and the [Dune cinematography intervie
 
 At Red Steps, follow the cool air and voices to a cistern. Let someone actually fill Rafi’s flask. Return after the errand to find him avoiding Ama in exactly the same room. Use the supplied Fremen group for fabric layers and blue eyes. Choose varied ages, builds, faces and occupations.
 
+#### What breaks the desert illusion today
+
+The first view puts three bright bodies in a row. The foreground has a low sun on the left. The moons and the station take their light from high on the right. Check the turn towards the sun, climb and descent in one take. Use the same bearing for the pilot and the visible bodies. On a narrow phone the radar covers Alba.
+
+The worm travels through a smooth arc while the ground forms two stationary mounds. At playing height, the first sign should be a swell following the buried head. Watch the trough collapse behind it. Time the grains falling off the rings by elapsed time, so a faster animal cannot change gravity. Check the deliberate call, a crossing on the skiff and the boundary encounter separately. Look for contact shadows on the mound and enough warning for the player to react.
+
 ### The port, the station and the night shift
 
 Study [Mos Espa](https://www.starwars.com/databank/mos-espa), the [cantina](https://www.starwars.com/databank/mos-eisley-cantina) and the [original model shop](https://www.starwars.com/news/paul-huston-on-making-models-and-history-for-star-wars-a-new-hope). Walk through a bright market into a sunken room. Put the busiest conversation just beyond the first bend. Give the traders working stalls, creatures with distinct ways of walking and small interactions you can watch to completion. Use the supplied mask, patrol and companion references for the cast. Pip’s head turns towards a sound before his body follows.
@@ -168,6 +204,14 @@ Study [Mos Espa](https://www.starwars.com/databank/mos-espa), the [cantina](http
 Board the shuttle you saw land earlier. See the market through its windows, follow an escort past the recessed dish and enter a real bay. Judge the [Death Star](https://www.starwars.com/databank/death-star) at three distances. The silhouette and shadow read first. The trench and traffic explain the scale. At the hatch you can see the same markings from both sides. Keep the shortcut for players who skip the trip.
 
 Inside, give the crew quarters a believable shift change. Continue a half-played game when you return. Keep the original TV short. In Bay 02, use the supplied duel image for staging. Keep Gale human. His breath, expression, stance and the light on both faces should tell you when the lock starts. No giant text over the actors. Preserve the push prompt, forgiving input window and checkpoint.
+
+#### The cantina needs a different room and two different performers
+
+The current player camera looks straight down painted lanes at bright pendant bulbs and a stage. The checkerboard, red wall and rows of glowing bottles pull the eye away from the patrons. Study the [Mos Eisley room](https://www.starwars.com/databank/mos-eisley-cantina) from the doorway. Test a short descent into shadow, low worn arches, a curved service counter with overhead pipes and booths tucked into the walls. Keep the band audible around the bend. Let someone’s movement briefly interrupt the light from the entrance. The room should still read as a gathering place when the music is off.
+
+The twins in `linerSpar.js` use box models even though the patrol in `sunPatrol.js` already has articulated heavy droids. Use Keith’s formation still and the [heavy droid study](https://www.starwars.com/databank/super-battle-droid/) to compare the shoulder span, recessed head and narrow waist. Check the weight shift with the feet planted. Keep the coloured squad markings small. Pip has his own model in `linerCantina.js`. Check his dome rotation, lens and wheel contact against the blue and white companion in the supplied reference.
+
+Walk in from the ramp and repeat from the map shortcut. Talk to both twins, wake Pip, finish a round and come back for a rematch. Walk up to every musician. Leave through the crowd and make sure the route back to the lift is still clear. On the way out, compare the parked ship with the same hull seen in flight. Inspect the engine cores, seams, silhouette and scale beside a person.
 
 ### Port Nami after the first block
 
@@ -301,7 +345,7 @@ Before the movement changes, I tested the site build locally on an Apple M5 MacB
 
 The file was already loaded, motion reduction was on and the camera was at each starting view. The test advances a controlled clock, waits for one pixel from the GPU, warms 12 frames and measures 60. It excludes network transfer, real display pacing and sustained play. The Port Nami first draw ranged from 296.9 to 435.4 ms. The same street on a return visit still took a median 240.6 ms. Optimising scene construction deserves equal priority with better shading.
 
-The earlier web build was 3.48 MB, or 1.85 MB after gzip. The current offline game is 10.11 MB and includes 140 voice clips. Downloaded bytes say little about memory once the browser opens a texture. Use [MDN’s WebGL guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) to track actual allocations against the drawing resolution.
+The earlier web build was 3.48 MB, or 1.85 MB after gzip. The build with the new opening is 10.24 MB, or 6.71 MB after gzip. It includes 140 voice clips. Downloaded bytes say little about memory once the browser opens a texture. Use [MDN’s WebGL guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) to track actual allocations against the drawing resolution.
 
 Run `node measure.cjs > repeat.json` from this folder with Chromium and Playwright installed. Compare the build hash, renderer and drawing size against [the original samples](baseline.json). The script seeds only the two hidden destinations in temporary profiles. The game files remain untouched.
 
@@ -355,9 +399,13 @@ The last column gives a reason to keep working on a place even after the main ob
 
 ### Who makes each call
 
-Keith sets the art direction. Fable reviews the references and matched footage. Astra implements the changes and runs the routes. A reviewer should be able to point to the frame, sound or input that needs work.
+Keith sets the art direction. Fable can direct a review. Astra implements the changes and runs the routes. Bring in Gemini Neon on xhigh for an independent second opinion when a change affects several areas or the evidence is unclear. A reviewer should be able to point to the frame, sound or input that needs work.
 
 Commit a tested change on its own branch. Check the clean build before merging to the private game repository. The site uses a separate packaging step. Before a site release, check the packaged sounds, the handoff from the homepage and the route back to an article.
+
+### The final development pass
+
+After the routes hold up in motion, follow [the release checks and shooting plan](Release.md). Profile the entire game on the target devices, simplify the code and replay the same routes. Capture the cinematic trailer and the gameplay demo from the verified build.
 
 ### The next playtest
 

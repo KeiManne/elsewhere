@@ -52,6 +52,16 @@
 <div class="bar"><span id="booktop"></span><button id="close" aria-label="Close">@@close@@</button></div>
 <div id="inside"></div></dialog>
 <section id="arrival" hidden><div><small></small><h2></h2><p></p></div><button>Skip @@arrow@@</button></section>
+<section id="departures" role="dialog" aria-modal="true" aria-labelledby="mission-title" aria-describedby="mission-copy" tabindex="-1" hidden>
+ <div class="itinerary">
+  <div class="dispatch"><span>@@LOGO@@</span> Sirocco Post</div>
+  <h2 id="mission-title">The answer’s on <em>the moon.</em></h2>
+  <p id="mission-copy">Choose your first stop. Earn a stamp in each of the four worlds, get the coordinates at Keith’s house and fly to Alba to find the meaning of life.</p>
+  <div id="destinations" role="group" aria-label="Choose a world"></div>
+  <button id="stay" class="paper"></button>
+  <span id="desert-credit">Sirocco is inspired by Dune: Part Two</span>
+ </div>
+</section>
 <div id="transition"></div>
 <div id="error" hidden>Open this game in a browser with WebGL 2.<a data-site>Enter site @@arrow@@</a></div>
 </main>

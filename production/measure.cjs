@@ -10,7 +10,7 @@ const file=path.resolve(process.argv[2]||path.join(__dirname,'../../../mockups/e
    const p=await browser.newPage({offline:true,viewport:{width:1512,height:922},deviceScaleFactor:2,reducedMotion:'reduce'});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(()=>{
-    localStorage.setItem("km.elsewhere.v1",JSON.stringify(["jazz","house"])); // Unlock the two hidden map destinations in this throwaway context.
+    localStorage.setItem("km.elsewhere.v1",JSON.stringify(["dunes","jazz","house"])); // Unlock the two hidden map destinations in this throwaway context.
     let queue=new Map(),id=0,time=1000;
     window.requestAnimationFrame=fn=>{queue.set(++id,fn);return id};
     window.cancelAnimationFrame=key=>queue.delete(key);

@@ -8,7 +8,9 @@ async function run(browser,phone){
    isMobile:phone,hasTouch:phone,reducedMotion:'reduce'});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(setup);await page.goto(url);
+ await page.addInitScript(setup);
+ await page.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','bubbles','confetti','pier-star-1'])));
+ await page.goto(url);
  const tick=(n=3)=>page.evaluate(n=>window.tick(n),n);
  const equipped=()=>page.evaluate(()=>$('#weapons').dataset.equipped);
  const uses=()=>page.evaluate(()=>Number($('#weapons').dataset.uses));
@@ -20,6 +22,13 @@ async function run(browser,phone){
    await tick()
  }
  await page.evaluate(()=>{click('#start');if(!$('#departures').hidden)click('#stay');tick(3);mapTo('city')});
+ await page.evaluate(()=>{
+   tap('KeyI');
+   test($('#book').open&&$('[data-item]')&&!$('[data-item=bubbles],[data-item=confetti]'),'old pier prizes stay out of the inventory');
+   tap('KeyI');tap('KeyM');
+   test($('[data-go=house]')&&found().includes('house'),'old house shortcut survives');
+   tap('KeyM')
+ });
  const slots=['glock','ak','shotgun','bat'];
  for(const id of [...slots,'none']){
    if(phone)await press('#weapons');else await page.keyboard.press('Tab');

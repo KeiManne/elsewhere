@@ -1,3 +1,4 @@
+import {alarmStreet,knockDown} from './cityPeople.js';
 import {heldProps} from './streetPropsHeld.js';
 
 // Short, repeatable arcade actions. The playable targets are the same kerb
@@ -33,7 +34,7 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents){
      end.copy(camera.position).addScaledVector(forward,camera.position.distanceTo(origin));
      origin.copy(end)
    }
-   for(const n of residents)if(n.root.position.distanceTo(p)<(bat?3.6:9))n.startled=true;
+   let fallen=null;
    let noise='';
    const limit=bat?2.2:32,count=wide?5:bat?3:1;
    for(let i=0;i<count;i++){
@@ -53,19 +54,33 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents){
        if(end.y<1.42&&!road.clear(end.x,end.z,.12)){target='bodywork';break}
        const knocked=props.knock(end.x,end.y,end.z,dir.x,dir.z,bat?.75:.24);
        if(knocked){target=knocked==='post'?'post':'plastic';break}
+       for(const n of residents){
+         if(!n.root.visible||n.down?.fatal)continue;
+         const a=n.root.position;
+         if(end.y>a.y+(n.down?.time>.3?.53:1.83*n.root.scale.y))continue;
+         if((a.x-end.x)**2+(a.z-end.z)**2>.12)continue;
+         knockDown(n,dir.x*Math.cos(n.root.rotation.y)-dir.z*Math.sin(n.root.rotation.y)<0?-1:1);
+         fallen=n;target='person';break
+       }
+       if(target)break
      }
      if(!bat&&!api.reduced){
        const distance=end.distanceTo(tip),delta=v().subVectors(end,tip);
        streak(tip,delta.x/.08,delta.y/.08,delta.z/.08,.08,.015,Math.min(1.9,distance*.26))
      }
-     if(!target)continue;
+     if(!target||target==='person')continue;
      noise=target;
      for(let j=0;j<(api.reduced?2:7);j++){
        const a=j*2.4;
        streak(end,Math.sin(a)*2,1+j*.45,Math.cos(a)*2,.19+j*.026,.031,.083)
      }
    }
-   if(noise)api.foley(noise,.76)
+   if(noise)api.foley(noise,.76);
+   if(fallen){
+     api.foley('tumble',.78);
+     alarmStreet(residents,fallen.root.position,11,api)
+   }
+   alarmStreet(residents,p,bat?3.6:13,api)
  }
  function draw(dt){
    let n=0;

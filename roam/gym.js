@@ -82,7 +82,7 @@ export function gym(T,scene,camera,api){
  }
  function items(){
    return [{id:'round',name:'Spar with Phil',icon:'gym',description:'One round. Thirty seconds. See how many clean hits you can land.'+(api.has('phil-spar')?' Your best so far is '+best+'.':''),action:'Show ring'},
-    {id:'pads',name:'Phil’s kick shields',icon:'gym',description:'“I’ve just stacked those, Keith.”',action:'Show shields'},
+    {id:'pads',name:'Phil’s kick shields',icon:'gym',description:'“Mate. I just stacked those.”',action:'Show shields'},
     {id:'heavy',name:'Heavy bags',icon:'gym',description:'Walk up to a bag and try a punch or a kick.',action:'Show bags'}]
  }
  function equip(id){api.route(chart().points[{round:0,pads:1,heavy:2}[id]].name)}
@@ -97,7 +97,7 @@ export function gym(T,scene,camera,api){
      if(target==='exit'){api.exit();return}
      if(target==='ring'){
        phase('climb');room.setOpen();start.copy(p);oldCamera.copy(camera.position);oldView.copy(camera.quaternion);
-       me.play('',0);api.foley('wood');return
+       me.play('',0);api.foley('wood');api.speak('Phil','Easy round, yeah?');return
      }
    }
    const kind=key==='tool'||key==='secondary'?'kick':key==='swing'||key==='primary'||key==='use'&&target==='bag'?'punch':'';
@@ -263,7 +263,7 @@ export function gym(T,scene,camera,api){
    if(round>=30){
      phase('down');api.foley('glove',1.55);
      best=max(best,score);api.storage.setItem('integr8.hits',String(best));room.scorecard(best);
-     api.speak('Phil','Righto, Keith. Ready to start?');loss=knockout(api,'“Righto, Keith. Ready to start?”')
+     api.speak('Phil','You warmed up yet?');loss=knockout(api,'“You warmed up yet?”')
    }
  }
  function down(dt,t){
@@ -272,7 +272,7 @@ export function gym(T,scene,camera,api){
    if(api.motion.amount){const b=api.motion.amount*ease(age/2.8);camera.translateY(b*1.16);camera.rotateX(-b*.22)}
    if(loss.update(dt)){
      const result=!score?'Phil hasn’t broken a sweat.':score===1?'You landed one clean hit.':('You landed '+score+' clean hits.');
-     reset(true);walkView();api.discover('phil-spar',result+(score?' Phil says that was the warm-up.':''))
+     reset(true);walkView();api.discover('phil-spar',result)
    }
  }
  function troubleRun(dt,t,input){
@@ -280,7 +280,7 @@ export function gym(T,scene,camera,api){
      const d=distance(start,trouble);
      p.lerpVectors(start,aim.set(trouble.x,0,trouble.z),max(0,1-1.33/d)*ease(age/.267))
    }
-   me.advance(dt,()=>{room.knock();api.foley(api.reduced?'pads':'glove');say(api.has('phil-chase')?'“Outside, Keith.”':'“Keith. I just stacked those.”',1.86);room.setOpen()});
+   me.advance(dt,()=>{room.knock();api.foley(api.reduced?'pads':'glove');say(api.has('phil-chase')?'“Go on. Outside.”':'“Mate. I just stacked those.”',1.86);room.setOpen()});
    const u=clamp((age-.48)/1.39);
    q.set(ring.x,ring.y*(1-ease((u-.69)/.27)),ring.z-.47+5.99*u);
    // Let Phil get out of the ring even if the player hesitates.
@@ -293,7 +293,7 @@ export function gym(T,scene,camera,api){
    }
    if(input.z||input.boost||age>5.85)breakaway=true;
    if(!breakaway){
-     if(!api.has('phil-chase')&&age>=3.1&&age-dt<3.1)say('“Outside, Keith.”',2.6);
+     if(!api.has('phil-chase')&&age>=3.1&&age-dt<3.1)say('“Go on. Outside.”',2.6);
      me.root.rotation.y=turn(me.root.rotation.y,PI,dt*6);me.show(t);
      phil.root.rotation.y=u<1?PI:face(q,p);phil.show(t,age<3.1?'run':'idle',4.7);
      // Orbit the stack once it has come down. A straight line between
@@ -330,6 +330,7 @@ export function gym(T,scene,camera,api){
    if(runTime>=2.41){api.camp.phil=true;api.exit()}
  }
  function update(dt,t,input){
+   phil.head.talk(api.mouth('Phil'));
    age+=dt;flash=max(0,flash-dt*5.42);
    if(tip>0&&(tip-=dt)<=0)call.hidden=true;
    if(state==='floor')floor(dt,t,input);

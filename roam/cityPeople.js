@@ -25,8 +25,8 @@ export function human(T,id,reduced){
  const [skin,hair,top,jean,trim,fit,style,scale,width]=staff[id]||locals[id%locals.length]||locals[0];
  const actor=cityHero(T,reduced,{local:typeof id==='number'?id:null,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id==='boris'||id===3||id===8});
  actor.root.scale.set(width,scale,scale);
- return {root:actor.root,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,update(dt,t,speed=0,look=0,gesture=0,duck=0){
-   actor.update(dt,t,speed/scale,0,0,look,gesture,duck)
+ return {root:actor.root,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
+   actor.update(dt,t,speed/scale,0,0,look,gesture,duck,fall)
  }}
 }
 export function resident(T,scene,x,z,i,reduced){
@@ -34,7 +34,33 @@ export function resident(T,scene,x,z,i,reduced){
  root.position.set(x,0,z);root.rotation.y=x<0?-PI*.5:PI*.5;
  scene.add(root);
  const act=reduced?null:streetAct(T,i,actor);
- return {x,z,...actor,act,step:i%2?-1:1,wait:0,attention:0,wave:0,pause:0,hello:0,checking:0,reduced}
+ return {x,z,...actor,index:i,fright:0,hurt:false,down:null,act,step:i%2?-1:1,wait:0,attention:0,wave:0,pause:0,hello:0,checking:0,reduced}
+}
+// A nearby impact interrupts conversations and performances. Keep the
+// reaction with the resident so leaving camera range cannot reset it.
+const calls={Zia:'Get down!',Ari:'Oi! Watch it!',Eli:'Hey! Look out!'};
+export function alarmStreet(residents,point,radius,api){
+ let voice,closest=radius;
+ for(const n of residents){
+   if(!n.root.visible||n.down)continue;
+   const a=n.root.position,d=hypot(a.x-point.x,a.z-point.z);
+   if(d>=radius)continue;
+   if(!n.fright){
+     n.startled=true;
+     if(d<closest&&calls[n.name]){voice=n;closest=d}
+   }
+   n.fright=max(n.fright||0,3.8+.37*(n.index%6))
+ }
+ if(voice&&!api.speaker)api.speak(voice.name,calls[voice.name])
+}
+export function knockDown(n,side){
+ // A single impact may touch several samples in the same frame.
+ if(n.down&&(n.down.fatal||n.down.time<.1))return;
+ if(n.down)n.down.fatal=true;
+ else n.down={side,time:0,fall:0,fatal:!!n.hurt};
+ n.hurt=true;n.startled=false;n.pause=n.wave=n.checking=n.wait=0;
+ n.fright=6;n.hello=2;
+ n.act?.play(0,0,true,0)
 }
 export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear,view=0){
  let best=3.55,near=null;
@@ -43,16 +69,30 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const n=residents[i],root=n.root,a=root.position;
    const d=hypot(p.x-a.x,p.z-a.z);
    root.visible=!(i===0&&away)&&d<51;
+   n.fright=max(0,(n.fright||0)-dt);
+   if(n.down){
+     const down=n.down;
+     down.time+=dt;
+     // Let the hips settle before the elbow takes the weight on the rise.
+     // A fatal fall lasts for this visit. It never writes a quest flag.
+     down.fall=min(.495,down.time)+(down.fatal?0:max(0,down.time-2.6));
+     if(down.fall<1.36){
+       if(root.visible)n.update(dt,down.fall,0,0,0,0,down);
+       continue
+     }
+     n.down=null;n.startled=true;n.alarm=0
+   }
    // One retreat per burst. A constant commotion mustn't herd people off the map.
    n.alarm=max(0,(n.alarm||0)-dt);
    const startled=n.startled&&!n.alarm&&root.visible;
    if(n.startled){n.startled=false;n.alarm=startled?1.6:max(n.alarm,.5)}
    if(!root.visible)continue;
    if(startled){n.wave=n.checking=0;n.hello=1.5}
-   const reacting=n.alarm>.65;
-   const duck=reacting&&!n.reduced?min(1,(1.6-n.alarm)*9,(n.alarm-.65)*3):0;
+   const reacting=n.alarm>.65||n.fright>0;
+   const duck=reacting&&!n.reduced?max(min(1,(1.6-n.alarm)*9,(n.alarm-.65)*3),
+     n.fright&&!n.pause?min(.72,n.fright*2):0):0;
    const face=atan2(a.x-p.x,a.z-p.z);
-   const chat=!car&&d<3.5;
+   const chat=!car&&d<3.5&&!n.fright;
    const stationary=i<2;
    const safe=(x,z)=>!pierfront.collision(x,z)&&(!clear||clear(x,z));
    // Project the oncoming car along the street before choosing a side to jump to.
@@ -66,19 +106,24 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    );
    const blocked=!safe(a.x,a.z);
    n.pause=max(0,n.pause-dt);
-   const flee=startled&&!stationary&&!n.reduced;
+   const flee=startled&&(!stationary||n.fright)&&(!n.reduced||n.fright);
    if((flee||danger||blocked||(!car&&d<.78))&&(!n.pause||!safe(n.escapeX,n.escapeZ))){
      const yaw=danger?heading+(side>0?PI/2:-PI/2):face;
-     const distance=danger?max(1.28,2.34-abs(side)):1.28;
+     const distance=danger?max(1.28,2.34-abs(side)):n.fright?3.4+(i%4)*.74:1.28;
      for(const shift of [0,.64,-.64,PI,PI+.64,PI-.64,1.57,-1.57]){
        const x=a.x+sin(yaw+shift)*distance,z=a.z+cos(yaw+shift)*distance;
        // A clear landing is no help if reaching it means running through a car.
-       if(safe(x,z)&&(blocked||safe((a.x+x)*.5,(a.z+z)*.5))){
-         n.escapeX=x;n.escapeZ=z;n.pause=.88;break
+       if(!safe(x,z))continue;
+       let open=true;
+       if(!blocked)for(let u=.24;u<distance;u+=.24){
+         if(!safe(a.x+sin(yaw+shift)*u,a.z+cos(yaw+shift)*u)){open=false;break}
+       }
+       if(open){
+         n.escapeX=x;n.escapeZ=z;n.pause=n.fright?distance/4.8+.26:.88;break
        }
      }
    }
-   const playing=n.act?.play(dt,d,reacting||n.pause>0,face);
+   const playing=n.act?.play(dt,d,reacting||n.pause>0||n.hurt,face);
    // Approach the ends of the pavement at a walk. Settle for a moment
    // before turning, rather than sliding backwards through the turn.
    const range=n.x< -8?1.83:i===9?4.6:i===3||i===4?3.8:2.67;
@@ -89,7 +134,7 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const dx=targetX-a.x,dz=targetZ-a.z,dist=hypot(dx,dz);
    const waiting=reacting||chat&&(!stationary||hypot(p.x-n.x,p.z-n.z)<1.38||d<1.12);
    const course=atan2(-dx,-dz),turning=wrap(course-root.rotation.y);
-   const pace=(1.13+.12*(i%4))*min(1,dist*3.2)*max(0,cos(turning));
+   const pace=(n.hurt?.72:1.13+.12*(i%4))*min(1,dist*3.2)*max(0,cos(turning));
    const step=n.pause?4.8:waiting||playing||n.wait?0:pace;
    const stride=dist>.012?min(1,dt*step/dist):0;
    let moved=0;
@@ -109,9 +154,19 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    n.attention+=(gaze-n.attention)*(1-exp(-dt*9));
    if(d>6)n.hello=0;
    if(chat)n.hello+=dt;
-   const wave=!n.reduced&&i===0&&chat&&n.hello<1.48?1:0;
+   const wave=!n.reduced&&!n.hurt&&i===0&&chat&&n.hello<1.48?1:0;
    n.wave+=((n.pause?-.43:wave)-n.wave)*(1-exp(-dt*8));
    n.update(dt,t+i*.88,moved,n.attention,duck?-.77*duck:n.wave,duck);
+   if(n.fright&&n.limbs){
+     // Some cover an ear, others look back over a shoulder as they run.
+     const side=i%2?1:0,{arm,elbow}=n.limbs[side];
+     const flinch=min(1,n.fright*2);
+     arm.rotation.x+=(.84-arm.rotation.x)*flinch;
+     arm.rotation.z+=((side?1:-1)*.42-arm.rotation.z)*flinch;
+     elbow.rotation.x+=(2.24-elbow.rotation.x)*flinch;
+     n.head.rotation.x-=.24*flinch;
+     if(n.pause)n.head.rotation.y+=(side?-.5:.5)*flinch
+   }
    if(playing)n.act.pose();
    if(stationary&&!n.reduced&&n.limbs){
      // Zia checks her ferry tickets. Ari checks the time. Both put their

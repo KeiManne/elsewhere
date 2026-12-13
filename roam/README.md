@@ -75,7 +75,7 @@ Open Credits and choose **Play data** to turn off reporting on this device. Offl
 
 ## Sound
 
-Sound starts when you play. Use the speaker to mute it. You can turn subtitles on from the map. Pip and Oren always get subtitles, and muting the game turns them on for everyone. Each place has its own score. In Port Nami you’ll hear the engine once you get in a car. At Chiefs, put a record on and use keys 1 to 8 to play along.
+Sound starts when you play. Use the speaker to mute it. You can turn subtitles on from the map. Pip and Oren always get subtitles, and muting the game turns them on for everyone. In Port Nami you can hear the surf fade as you move inland. Turn towards a passing car and you’ll hear its engine move with it. At Chiefs, put a record on and use keys 1 to 8 to play along.
 
 ## Sparring with Phil
 

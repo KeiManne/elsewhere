@@ -14,7 +14,7 @@ import {promenade,shopDoor,queue} from './boardwalk.js';
 import {market} from './mart.js';
 import {lanes} from './lanes.js';
 import {carDoor,seated} from './carDoor.js';
-import {resident,walkResidents} from './cityPeople.js';
+import {resident,walkResidents,alarmStreet} from './cityPeople.js';
 import {nightShift} from './night.js';
 import {create} from '../sun/port.js';
 import {coast} from './coast.js';
@@ -314,7 +314,16 @@ export function* buildCity(T,scene,camera,api,saved){
  // stays on Ocean Drive so the next visit resumes at the parked car.
  function listener(name){
    const {x,z}=hero.root.position;
-   if(!mart.inside&&!den.inside)return {x:p.x,z:p.z,deck:'street'};
+   if(!mart.inside&&!den.inside){
+     const n=residents.find(person=>person.name===name);
+     if(n?.down)return null;
+     let pan=0;
+     if(n){
+       const {x,z}=n.root.position,m=camera.matrixWorld.elements,dx=x-p.x,dz=z-p.z;
+       pan=.85*(m[0]*dx+m[2]*dz)/max(1,hypot(dx,dz))
+     }
+     return {x:p.x,z:p.z,deck:'street',pan}
+   }
    const clerk=mart.inside,source=clerk?mart.clerk:den.speaker(name);
    const right=camera.matrixWorld.elements,dx=source.x-x,dz=source.z-z;
    const pan=.72*(right[0]*dx+right[2]*dz)/max(1,hypot(dx,dz));
@@ -326,7 +335,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(api.has('parcel'))points.push({...liftDoor,name:'The Volga',icon:'city'});
    points.push({...gymDoor,name:'Integr8 MMA',icon:'gym'},{x:0,z:63,name:'Dunes',icon:'sun'},{...shopDoor,name:'Afterglow Mart',icon:'shop'},{...queue,name:'Pacific Wheel',icon:'wheel'});
    if(fare||api.has('pier'))points.push({x:pier.x,z:pier.z,name:'North ferry',icon:'ticket'});
-   if(!fare)points.push({x:residents[0].x,z:residents[0].z,name:'Zia',icon:'person'});
+   if(!fare&&!residents[0].down)points.push({x:residents[0].root.position.x,z:residents[0].root.position.z,name:'Zia',icon:'person'});
    points.push({x:5.2,z:4,name:'Sunjack',icon:'arcade'},{x:35.1,z:-31,name:'Low Orbit',icon:'arcade'});
    if(api.has('jazz'))points.push({x:jazz.x,z:jazz.z,name:'Chiefs',icon:'vinyl'});
    const indoors=mart.inside||den.inside;
@@ -485,7 +494,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(board){if(car)drive(()=>walkDoor(jazz),jazz);else walkDoor(jazz);return}
    if(game){api.play(game);return}
-   if(near){
+   if(near&&!near.fright&&!near.down){
      const ask=near===residents[0]&&!api.has('pier')&&!fare;
      let line=near.text;
      if(near===residents[0]&&api.has('pier'))line=api.has('jazz')?'You found Chiefs. Did Ren give you a quote instead of a receipt?':'Remember that ferry we rushed for? They cancelled it.';
@@ -636,7 +645,7 @@ export function* buildCity(T,scene,camera,api,saved){
          api.collision(hit);
          if(hit.speed>5){
            const reach=min(12,3+.53*hit.speed);
-           for(const n of residents)if(n.root.visible&&n.root.position.distanceToSquared(p)<reach*reach)n.startled=true
+           alarmStreet(residents,p,reach,api)
          }
          if(force>.31&&motion.impacts&&api.mobile())navigator.vibrate?.(Math.round(12+force*22))
        }
@@ -774,6 +783,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(gesture||stopping||feet.fall){board=false;pin.hidden=arrow.hidden=true;api.prompt('');return}
    if(freeHands())kit.update(dt,input.firing);
+   if(near?.fright||near?.down)near=null;
    board=!getaway&&p.distanceTo(jazz)<3.4;
    game=hypot(p.x-5.2,p.z-4)<2.87?'jack':hypot(p.x-35.1,p.z+31)<3.2?'orbit':null;
    drop=fare&&!!car&&p.distanceTo(pier)<4.8;

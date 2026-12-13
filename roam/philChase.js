@@ -36,6 +36,7 @@ export function philChase(T,scene,camera,api,road,p,trees){
  // Running through the same gaps as the player keeps Phil on the right side
  // of buildings. Close the distance along the whole route before the grab.
  function follow(dt,t,car,busy){
+   phil.head.talk(api.mouth('Phil'));
    age+=dt;
    if(dist(p,trail.at(-1))>.33)trail.push(p.clone());
    let left=dist(q,trail[0]);
@@ -198,8 +199,8 @@ export function philChase(T,scene,camera,api,road,p,trees){
    if(finisher){
      finisher.update(min(4,movie),t);
      if(movie>=1.05&&!impact){impact=true;api.foley('smack')}
-     if(movie>=2.6&&!loss&&car)api.speak('Phil','You can’t park there, Keith.');
-     if(movie>=2.6&&!loss)loss=knockout(api,car?'“You can’t park there, Keith.”':'Phil counted that as your free trial.')
+     if(movie>=2.6&&!loss&&car)api.speak('Phil','Can’t park there, mate.');
+     if(movie>=2.6&&!loss)loss=knockout(api,car?'“Can’t park there, mate.”':'Phil counted that as your free trial.')
    }
    const back=ease((movie-2.09)/.72);
    const focus=api.reduced?0:ease((movie-1.05)/.365)*(1-ease((movie-2.05)/.66));

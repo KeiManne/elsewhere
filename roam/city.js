@@ -133,6 +133,8 @@ export function* buildCity(T,scene,camera,api,saved){
    car=pool.cars[saved.seat]||null
  }
  function arrive(inlet){
+   // The staged scene first draws at the pier, before we know the lane.
+   dash.suspend();
    p.set(max(-2.6,min(2.6,inlet.lane||0)),0,inlet.z==null?55:max(58,min(62,inlet.z)));heading=yaw=0;car=inlet.ride?pool.cars[0]:null;
    if(car){
      car.root.position.copy(p);car.root.rotation.y=0;

@@ -36,7 +36,10 @@ async function trip(browser,frames,shortcut,touch){
      if(dest==='beach')test(!$('#nami-dial').hasAttribute('hidden')&&+$('#nami-dial .digits').textContent>0,'beach car');
      if(dest==='city')test(prompted().includes('Zia'),'on foot')
    }else{
-     check();key('KeyS');
+     check();
+     test($('#nami-place em').textContent==='South Gate','gate district');
+     test($('#toast').textContent.includes('Beach sign'),'driving directions');
+     key('KeyS');
      for(let i=0;i<450&&at()==='city';i++)tick(1,step);
      key('KeyS',false);test(at()==='dunes','reverse out');
      test(!$('#nami-hud'),'old HUD cleared');

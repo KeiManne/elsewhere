@@ -157,7 +157,8 @@ export function* buildCity(T,scene,camera,api,saved){
  function arrive(inlet){
    // Carry the lane and forward speed across the skiff-to-car handoff.
    dash.suspend();
-   p.set(max(-2.6,min(2.6,inlet.lane||0)),0,inlet.z==null?55:max(58,min(62,inlet.z)));heading=yaw=0;car=inlet.ride?pool.cars[0]:null;
+   // Leave the full chase boom on the road side of the arch in portrait.
+   p.set(max(-2.6,min(2.6,inlet.lane||0)),0,inlet.z==null?55:53.2);heading=yaw=0;car=inlet.ride?pool.cars[0]:null;
    if(car){
      car.root.position.copy(p);car.root.rotation.y=0;
      velocity=min(21,max(0,Number(inlet.speed)||0))

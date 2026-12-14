@@ -41,8 +41,12 @@ async function run(b,touch){
    mapTo('dunes');tap('KeyM');
    test($('[data-go=garage]').textContent.includes('Lucky'),'job shortcut resets');
    click('[data-go=garage]');tick(12);test(at()==='city'&&!prompted().includes('lift'),'return to garage');
-   localStorage.setItem('km.elsewhere.v1',JSON.stringify([...found(),'jazz']));
-   localStorage.setItem('km.chiefs.round','1')
+   mapTo('dunes');mapTo('city');move('D',33);move('W',14,'Go upstairs');tap('KeyE');
+   for(let i=0;i<44&&at()==='city';i++)tick();
+   test(at()==='jazz'&&found().includes('jazz'),'enter Chiefs from the street');
+   if(innerWidth<800)move('L',5);
+   move('W',21);move('A',41);tick(3);test(prompted().includes('from Ren'),'reach Ren');
+   tap('KeyE');tick(69);test(localStorage.getItem('km.chiefs.round')!=null,'finish the pour')
  });
  await p.reload();
  assert.match(await p.evaluate(()=>pier()),/Ren/);

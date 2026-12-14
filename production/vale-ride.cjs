@@ -52,6 +52,16 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await p.locator('#stage[data-place=valley]:not(.cinema)').waitFor({timeout:8400});
    await nap(650);await press('s',3310);await nap(1460);
    if(await here()!=='dunes')throw Error('Did not cross back to the dunes')
+ }else if(zone==='pasture'){
+   await nap(450);await look(372,9,972);await press('w',927);await nap(415);
+   await look(-30,0,317);
+   for(const line of [/Wrong ear/,/That’s the spot/]){
+     const prompt=await p.locator('#interact').innerText();
+     if(!prompt.includes('calf'))throw Error('Missed the calf: '+prompt);
+     await hit('#interact');await nap(418);
+     if(!line.test(await p.locator('#toast').innerText()))throw Error('Forgot the scratch');
+     await nap(2260)
+   }
  }else if(zone==='bell'){
    await nap(570);await press('d',815);await nap(360);await press('w',3092);await nap(515);
    await look(-449,-60,1125);await nap(465);

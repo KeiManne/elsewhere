@@ -317,7 +317,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
    root.rotation.y=PI*.69;
    pets.push({root,head,eyes,tail,legs,listening,x,z,i,bend:0,kind:calf?'calf':'sheep',field,stroke:0,stride:0,pace:0})
  }
- grazer(3.79,17.31,false,'east');grazer(6.45,18.77,true,'east');
+ grazer(3.77,23.91,false,'east');grazer(6.69,18.77,true,'east');
  grazer(-6.9,-8.3,true,'west');grazer(-4.79,-6.07,false,'west');
  const charm=bell(pets[0].root,0,.334,-.353,.41);
  // A stepped contact patch pins each moving figure to the voxel below it.
@@ -340,13 +340,17 @@ export function creatures(T,scene,api,get,liquid,canReach){
  let offer=0,bow=0,closest=null,tame=api.has('grove-fox'),fed=api.storage.getItem('km.yui.gift')==='yes';
  // Stop at the animal’s shoulder. Never block a jump over it, or
  // movement away if a respawn put us inside its footprint.
- function obstructs(p,dx,dz){
+ function obstructs(p,dx,dz,radius){
    for(const pet of pets){
      if(!pet.kind)continue;
      const q=pet.root.position,x=p.x-q.x,z=p.z-q.z;
-     if(p.y>=q.y+1.3||p.y+1.51<=q.y||x*dx+z*dz>=0)continue;
-     const limit=pet.kind==='calf'?1.95:1.66;
-     if((x+dx)**2+(z+dz)**2<limit*limit)return true
+     if(p.y>=q.y+1.3||p.y+1.51<=q.y||x*x+z*z>3)continue;
+     // Follow the shoulder and nose as the animal turns. Leave room to
+     // pass its flank, even if the grazer backs up against a tree.
+     const scale=pet.root.scale.x,a=pet.root.rotation.y,s=sin(a),c=cos(a);
+     const along=max((-.76-.16*pet.bend)*scale,min(.29*scale,(x+dx)*s+(z+dz)*c));
+     const u=x-along*s,v=z-along*c,limit=radius+.385*scale;
+     if(u*dx+v*dz<0&&(u+dx)**2+(v+dz)**2<limit*limit)return true
    }
    return false
  }
@@ -509,7 +513,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
      if(!closest&&recovered)ring(0,.87)
    }
  }
- function petHand(camera,held){
+ function petHand(camera,held,elbow,pat,tips,thumb){
    if(!stroking||!stroking.stroke||api.reduced)return;
    const animal=stroking,side=animal.side||1;
    const rub=.043*sin(animal.stroke*PI*5);
@@ -522,18 +526,30 @@ export function creatures(T,scene,api,get,liquid,canReach){
    }
    touch.sub(camera.position);
    if(touch.dot(camera.getWorldDirection(forward))<.35)return;
-   const f=min(1,sin(PI*animal.stroke)*1.38);
-   touch.setLength(.81).add(camera.position);
-   // Reach with the nearer hand so the animal can look up at us.
-   const shoulder=animal.kind?-side:1;
-   offset.set(shoulder*max(.342,.53*min(1,camera.aspect)),-.45,-.235).applyQuaternion(camera.quaternion).add(camera.position);
-   forward.subVectors(touch,offset);
-   turn.setFromUnitVectors(axis,forward.normalize());
+   const f=min(1,sin(PI*animal.stroke)*1.48);
+   touch.setLength(.83).add(camera.position);
+   // The fingertips follow the ear. The wrist rises and the elbow drops
+   // on each return stroke so the forearm never crosses the animal's face.
+   const sideOfView=animal.kind?-side:1,ratio=min(1,camera.aspect);
+   offset.set(sideOfView*(.36+.17*ratio+.6*rub),-.28+.8*rub,-.43).applyQuaternion(camera.quaternion).add(camera.position);
+   forward.subVectors(touch,offset).normalize();
+   turn.setFromUnitVectors(axis,forward);
    held.quaternion.slerp(turn,f);
-   const width=.526;
-   held.scale.lerp(offset.set(width,width,1.19),f);
-   offset.set(0,-.047*width,-.17*1.19).applyQuaternion(held.quaternion);
-   held.position.lerp(touch.sub(offset),f)
+   const width=.61;
+   held.scale.lerp(offset.set(width,width,.623),f);
+   offset.set(0,-.016*width,-.2).applyQuaternion(held.quaternion);
+   held.position.lerp(touch.sub(offset),f);
+   pat.visible=elbow.visible=true;
+   thumb.position.x=-.086*sideOfView;
+   pat.scale.z=.57+.43*f;
+   pat.position.z=-.174*(1-pat.scale.z);
+   for(let i=0;i<3;i++)tips[i].rotation.x=-.55+.09*i+rub*5;
+   offset.set(0,-.105,.256);held.localToWorld(offset);
+   touch.set(sideOfView*(.31+.19*ratio),-.78,-.196).applyQuaternion(camera.quaternion).add(camera.position);
+   forward.subVectors(offset,touch);
+   elbow.position.lerpVectors(offset,touch,.5);
+   elbow.scale.set(.136,.151,forward.length()+.059);
+   elbow.quaternion.setFromUnitVectors(axis,forward.normalize())
  }
  const touch=new T.Vector3(),forward=new T.Vector3(),offset=new T.Vector3();
  const turn=new T.Quaternion(),axis=new T.Vector3(0,0,-1);

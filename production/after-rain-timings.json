@@ -1,0 +1,424 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "orchard-desk",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 31.78,
+      "intervals": 1879,
+      "captured": 1764,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 250,
+      "peakAtSeconds": 26.91,
+      "over50": 3,
+      "run": "Before the return change"
+    },
+    {
+      "clip": "orchard-touch",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.35,
+      "intervals": 1862,
+      "captured": 1867,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 250,
+      "peakAtSeconds": 27.05,
+      "over50": 2,
+      "run": "Before the return change"
+    },
+    {
+      "clip": "orchard-desk",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 31.3,
+      "intervals": 1862,
+      "captured": 1864,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 100,
+      "peakAtSeconds": 22.03,
+      "over50": 3,
+      "run": "Intermediate loading pass"
+    },
+    {
+      "clip": "orchard-touch",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.38,
+      "intervals": 1864,
+      "captured": 1850,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.4,
+      "peakAtSeconds": 15.07,
+      "over50": 3,
+      "run": "Intermediate loading pass"
+    },
+    {
+      "clip": "orchard-desk",
+      "sha256": "caf6ac6fcf1b2cd30ac2c702c14ed4bbc185c981078040c6efafadc645c39aee",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 31.18,
+      "intervals": 1869,
+      "captured": 1875,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 21.82,
+      "over50": 0,
+      "run": "Terrace and both crossings"
+    },
+    {
+      "clip": "orchard-touch",
+      "sha256": "caf6ac6fcf1b2cd30ac2c702c14ed4bbc185c981078040c6efafadc645c39aee",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.37,
+      "intervals": 1880,
+      "captured": 1885,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 15.1,
+      "over50": 0,
+      "run": "Terrace and both crossings"
+    },
+    {
+      "clip": "pasture-desk",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 9.23,
+      "intervals": 554,
+      "captured": 544,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.07,
+      "over50": 0,
+      "run": "Pasture"
+    },
+    {
+      "clip": "pasture-touch",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 9.8,
+      "intervals": 588,
+      "captured": 577,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.04,
+      "over50": 0,
+      "run": "Pasture"
+    },
+    {
+      "clip": "grove-desk",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 21.35,
+      "intervals": 1272,
+      "captured": 1144,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 100,
+      "peakAtSeconds": 20.49,
+      "over50": 1,
+      "run": "Inventory shortcut"
+    },
+    {
+      "clip": "grove-touch",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.63,
+      "intervals": 1298,
+      "captured": 1208,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.79,
+      "over50": 0,
+      "run": "Inventory shortcut"
+    },
+    {
+      "clip": "brook-desk",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.78,
+      "intervals": 1067,
+      "captured": 1069,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.29,
+      "over50": 0,
+      "run": "River"
+    },
+    {
+      "clip": "brook-touch",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 18.73,
+      "intervals": 1124,
+      "captured": 1121,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.26,
+      "over50": 0,
+      "run": "River"
+    },
+    {
+      "clip": "bell-desk",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 16.42,
+      "intervals": 985,
+      "captured": 985,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.09,
+      "over50": 0,
+      "run": "Bridge"
+    },
+    {
+      "clip": "bell-touch",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 16.95,
+      "intervals": 1017,
+      "captured": 1016,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.32,
+      "over50": 0,
+      "run": "Bridge"
+    },
+    {
+      "clip": "tea-desk",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.9,
+      "intervals": 1854,
+      "captured": 1847,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.09,
+      "over50": 0,
+      "run": "Before the dialogue change"
+    },
+    {
+      "clip": "tea-touch",
+      "sha256": "b446093cd586b9480c02c6972dd8205c74b7ffe32cb5785af2bcb051cc38a335",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.88,
+      "intervals": 1913,
+      "captured": 1916,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.25,
+      "over50": 0,
+      "run": "Before the dialogue change"
+    },
+    {
+      "clip": "tea-desk",
+      "sha256": "0b6d0f89473fcd197179026430d8b22d79cbcc5335bd6ac5774b35a10fb074f0",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.68,
+      "intervals": 1841,
+      "captured": 1845,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.41,
+      "over50": 0,
+      "run": "Finish the sentence"
+    },
+    {
+      "clip": "tea-touch",
+      "sha256": "0b6d0f89473fcd197179026430d8b22d79cbcc5335bd6ac5774b35a10fb074f0",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.87,
+      "intervals": 1912,
+      "captured": 1916,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.13,
+      "over50": 0,
+      "run": "Finish the sentence"
+    },
+    {
+      "clip": "south-desk",
+      "sha256": "caf6ac6fcf1b2cd30ac2c702c14ed4bbc185c981078040c6efafadc645c39aee",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 27.17,
+      "intervals": 1617,
+      "captured": 1623,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 100,
+      "peakAtSeconds": 21.74,
+      "over50": 3,
+      "run": "Rejected scheduling experiment"
+    },
+    {
+      "clip": "south-touch",
+      "sha256": "caf6ac6fcf1b2cd30ac2c702c14ed4bbc185c981078040c6efafadc645c39aee",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 27.83,
+      "intervals": 1642,
+      "captured": 1640,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 183.3,
+      "peakAtSeconds": 22.82,
+      "over50": 4,
+      "run": "Rejected scheduling experiment"
+    },
+    {
+      "clip": "south-desk",
+      "sha256": "0b6d0f89473fcd197179026430d8b22d79cbcc5335bd6ac5774b35a10fb074f0",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 27.4,
+      "intervals": 1640,
+      "captured": 1626,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 21.95,
+      "over50": 0,
+      "run": "South Gate on separate tasks"
+    },
+    {
+      "clip": "south-touch",
+      "sha256": "0b6d0f89473fcd197179026430d8b22d79cbcc5335bd6ac5774b35a10fb074f0",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 27.82,
+      "intervals": 1665,
+      "captured": 1665,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 22.51,
+      "over50": 0,
+      "run": "South Gate on separate tasks"
+    }
+  ]
+}

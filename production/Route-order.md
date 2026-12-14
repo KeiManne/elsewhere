@@ -2,7 +2,23 @@
 
 The [14 December build](Cinema.md) includes changes across the first five routes. The complete trip passed with a fresh save on desktop and emulated touch. Real phones still need a separate check.
 
-The [Red Steps visit](Daylight.md) now includes the ride back, the tea service and both sides of the four crossings. The [station trip](Decks.md) follows the shuttle to the crew, the band and the flight back. The [Port Nami drive](Port.md) reaches the Volga and returns to the shop. Go upstairs to [Chiefs](Last-Orders.md) for a drink and a duet. [Cross the road to Integr8](Last-Orders.md#last-round-at-integr8) and beat your personal best. [Salt Circuit](Harbour.md) has a new opening, track lighting and a return test. The next stop is [Blossom Vale](Blossom-Vale.md). Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
+The [Red Steps visit](Daylight.md) now includes the ride back, the tea service and both sides of the four crossings. The [station trip](Decks.md) follows the shuttle to the crew, the band and the flight back. The [Port Nami drive](Port.md) reaches the Volga and returns to the shop. Go upstairs to [Chiefs](Last-Orders.md) for a drink and a duet. [Cross the road to Integr8](Last-Orders.md#last-round-at-integr8) and beat your personal best. [Salt Circuit](Harbour.md) has a new opening, track lighting and a return test. In [Blossom Vale](After-Rain.md), follow the river to the orchard and take the skiff back through the gate. Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
+
+## How we decide what ships
+
+Neon reviews the plan and the evidence at each checkpoint. Astra changes the game and repeats the trip. Give Neon the weakest frame, the timings for a complete crossing, the files that changed and any check that failed. Ask what to fix first, what to cut and what would change that judgment. Record what we did about each release issue here or in the route notes.
+
+Keep the Death Star name, sky, bridge sign, R2-D2, C-3PO, Stormtroopers and Super Battle Droids. Keith wants more encounters using the references he supplied. Give the cantina droids a routine the player can join and let the crew recognise the player on the walk back to the hangar. Check the timing against the live music, then walk back through the room after the duel.
+
+The first review found two problems on the road to Port Nami. A rock pushed the skiff into the wrong lane and the arrival camera caught the back of a pillar. Keep the city unloaded until the skiff passes the arch. Measure from that point to the first controllable street frame. Show the pause in the recording.
+
+## People to follow
+
+* Start the Vale with a builder. Let the player watch a block come apart and see what it turns into. Keep Yui’s trip to the tea house. Keith pointed to [Steve](https://www.minecraft.net/en-us/article/introducing-new-default-skins) for this role.
+* Give the settlement leader something to do when the sand moves. Watch how [Stilgar sizes up a stranger](https://dunenewsnet.com/2024/06/discovering-the-fremen-fighters-of-dune/) before he speaks.
+* At the Volga, watch who moves first when the boss comes in. Keith suggested [CJ](https://www.grandtheftwiki.com/File%3ACarlJohnson-GTASA-artwork.jpg) for the boss and [Lucia](https://www.rockstargames.com/VI/media/screenshots) for the ferry passenger. Keep Zia’s fare and Boris’s receipt on old saves.
+
+Use the links to study the performances. Use the game’s own cast or character material Keith supplies for the models.
 
 ## Current order
 
@@ -10,10 +26,11 @@ The [Red Steps visit](Daylight.md) now includes the ride back, the tea service a
 2. **Station and cantina.** See the [station replay](Decks.md) and the [cantina light test](decks-timings.json). Keep the ramp, crew errands, companion, band, sparring, duel, return and stamp in the replay. Check the hull from inside the cockpit and outside on the next flight.
 3. **Port Nami and Integr8.** Start on the pavement. Check what the pedestrians do after the car has passed. Use the Grand Theft Auto VI street studies for scale, traffic, light and the way people move. Watch a driver brush a tree, park and walk to the pier. Follow Zia, the shop, the lift, the handoff, Chiefs and the gym. Listen to Phil on the first round, on the return and outside. Try a save from before the pier prizes were removed.
 4. **Salt Circuit, then Blossom Vale.** Check both vehicles from selection through contact, recovery and the finish. Let a new racer read each item from the moving camera. Use Mario Kart Wii and Mario Kart World for the racing studies. In the Vale, check how the sheep and calves find their footing after a player edits the riverbank. Listen through a quiet stretch. Repeat crafting and building on touch. Keep the roster, artwork, items and score original. Keep the game and creator credits visible.
-5. **Flight, home and Alba.** Check the fleet from both sides, the patrol, Vesper’s weather station, a cancelled takeoff and the return through cloud. Revisit the house before and after the fourth stamp. Collect the paper on Alba and check what survives a reload.
+5. **Flight, home and Alba.** Keep the offline game in one file. Load the heavier districts on demand on the web. Aim for a first visit under 5 MB compressed and time the walk out of the house. Check the fleet from both sides, the patrol, Vesper’s weather station, a cancelled takeoff and the return through cloud. Revisit the house before and after the fourth stamp. Collect the paper on Alba and check what survives a reload.
 6. **Voices and conversations.** Start with Phil, Ren and the station crew. Listen to a first meeting and a return visit without watching. Can you tell who’s speaking and what changed? Then mute the scene. Check where each person looks, when they take a breath and how they listen. Give every speaking character the same review in their own setting. Keep the subtitles in time, leave space for the reply and let the player walk away.
-7. **City expansion.** Keep the pier. Walk from it into the Yarra riverfront and Melbourne CBD. Follow Little Bourke Street into Celestial Avenue. Give Times Square its own arrival and a way back. Start with real street dimensions in Blosm and Blender. Record data sources and attribution before shipping any geometry.
-8. **Release and films.** Run [the platform tests](Release.md), profile the slowest scenes and simplify the code. Record a real gameplay demo and a separate cinematic trailer from the tested build.
+7. **Second visit on foot.** Follow the crew through the station. Check the desert villages and Port Nami at arm’s length. Use the questions below to compare each location on the way back.
+8. **City expansion.** Keep the pier. Walk from it into the Yarra riverfront and Melbourne CBD. Follow Little Bourke Street into Celestial Avenue. Give Times Square its own arrival and a way back. Start with real street dimensions in Blosm and Blender. Record data sources and attribution before shipping any geometry.
+9. **Release and films.** Run [the platform tests](Release.md), profile the slowest scenes and simplify the code. Record a real gameplay demo and a separate cinematic trailer from the tested build.
 
 ## What still looks artificial
 

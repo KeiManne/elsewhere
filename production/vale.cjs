@@ -161,11 +161,15 @@ async function play(browser,touch){
       await look(275,179);await photo('gate');
       return
    }
-   for(const [turn,n,id,verb] of [[232,33,'sheep','Pet the sheep'],[372,50,'calf','Scratch the calf']]){
-     await look(turn,9);await drive('up',n);
+   for(const [turn,n,id,verb] of [[680,38,'sheep','Pet the sheep'],[372,54,'calf','Scratch the calf']]){
+     await look(turn/2,9);await look(turn/2,0);await drive('up',n);
      await photo(id,verb);
      await use();await tick(28);await photo(id+'-hello');
      assert.equal(await page.evaluate(key=>localStorage.getItem('km.vale.'+key+'.east'),id),'yes');
+     await arrive();
+     await look(turn/2,9);await look(turn/2,0);await drive('up',n);
+     await use();await tick(28);await photo(id+'-back');
+     assert.equal(await page.locator('#toast').innerText(),id==='calf'?'That’s the spot.':'She checks your pockets again.');
      await reset()
    }
    progress('pasture');

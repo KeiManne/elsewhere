@@ -496,9 +496,9 @@ export function sceneLight(T,scene,reflection,area){
    });
    const lights=batch.children.length,queue=[...materials.values()];
    const original=renderer.getRenderTarget();
-   if(area==='moon'){
-     // The flight still has a few seconds to run. Queue the terrain and
-     // sky together, then let the driver link them before the upload draw.
+   if(area==='moon'||area==='valley'){
+     // The flight or skiff still has a few seconds to run. Queue the
+     // terrain and sky, then let the driver link before the upload draw.
      const first=renderer.info.programs.length;
      compileScene(renderer,eye);
      const links=renderer.info.programs.slice(first);

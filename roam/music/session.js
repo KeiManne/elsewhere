@@ -26,7 +26,8 @@ export function session(ctx){
  };
  bands.set(ctx,band);
  if(ctx.decodeAudioData){
-   const bytes=Uint8Array.from(atob(recording.split(',')[1]),c=>c.charCodeAt(0));
+   const packed=recording.slice(recording.indexOf(',')+1);
+   const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(packed):Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
    ctx.decodeAudioData(bytes.buffer).then(sound=>{buffer=sound}).catch(()=>{})
  }
  return band

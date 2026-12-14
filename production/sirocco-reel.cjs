@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|orchard|mail|shelf|patrol|abort|porch|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -65,7 +65,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    const station=['band','dance','ramp','nursery','bridge','postcard','flyby','aster','duel','round'].includes(zone);
    const circuit=['kart','bike','finish'].includes(zone);
-   const vale=['brook','grove','bell','tea'].includes(zone);
+   const vale=['brook','grove','bell','tea','pasture'].includes(zone);
    if(station||circuit||vale){
      await hit('#map');await hit(vale?'[data-go=valley]':circuit?'[data-go=circuit]':['ramp','nursery','bridge','postcard','flyby','aster'].includes(zone)?'[data-go=liner]':'[data-go=cantina]');
      await nap(580);
@@ -195,8 +195,9 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    await p.close();
    console.log(mode,clip.length,trace.length,JSON.stringify([...new Set(trace.flatMap(a=>a.slice(1,space?8:undefined)).filter(Boolean))]).slice(0,500));
    execFileSync(ff,['-loglevel','error','-f','concat','-safe','0','-i',dir+'/frames.txt','-i',prefix+'.webm',
-     '-r','30','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
+     '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-r','30','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
      '-c:a','aac','-b:a','160k','-movflags','+faststart',prefix+'.mp4']);
+   if(!fs.statSync(prefix+'.mp4').size)throw Error('Empty recording at '+prefix);
    fs.rmSync(dir,{recursive:true})
  }
  }finally{await browser.close()}

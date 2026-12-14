@@ -48,7 +48,7 @@ async function trip(browser,frames,shortcut,touch){
    }else{
      check();
      test($('#nami-place em').textContent==='South Gate','gate district');
-     test($('#toast').textContent.includes('Beach sign'),'driving directions');
+     test($('#toast').textContent.includes('Lucky’s Garage'),'driving directions');
      key('KeyS');
      for(let i=0;i<450&&at()==='city';i++)tick(1,step);
      key('KeyS',false);await crossGate();test(at()==='dunes','reverse out');

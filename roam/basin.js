@@ -75,7 +75,7 @@ export function create(T,scene,camera){
    }
  }
  for(let i=0;i<17;i++){
-   const x=border.city.x+(i%2?-1:1)*(16+(i%5)*4.9),z=border.city.z+5+Math.floor(i/5)*6.85+rand();
+   const x=border.city.x+(i%2?-1:1)*((i%2?21:16)+(i%5)*4.9),z=border.city.z+5+Math.floor(i/5)*6.85+rand();
    const top=h(x,z)+3+rand()*6;
    adobe(x,z,3.3+rand()*1.5,top,[0x99432a,0xc57b4a,0x5d3630,0xac6443][i%4],i%3?0:0xc3864e)
  }
@@ -107,6 +107,33 @@ export function create(T,scene,camera){
  const mesa=sandstone(T,.7,38,8),skyline=sandstone(T,2.413,20,4);
  const spire=sandstone(T,3.2,31,7,.69),fin=sandstone(T,5.12,31,6,.34);
  const crestLine=sandstone(T,4.96,22,3,.49);
+ // The salt road turns behind the cliffs. The deep reveal casts a strip
+ // of shade over the skiff just before the cut to Ocean Drive.
+ const gate=border.city;
+ for(const s of [-1,1]){
+   for(let i=0;i<4;i++){
+     const x=gate.x+s*(13.9+i*8.9),z=gate.z-7.8-i*2.83;
+     const top=14.1+4.3*sin(i*3.63+s)+i*2.86;
+     solid(i%2?mesa:spire,x,top*.34,z,8.88+i,top,10+i*2.31,i%2?0x995b3a:0x9e6041,.5*s+i*.22);
+     solid(fin,x-s*1.6,top*.11,z+6.35,6.12,top*.62,4.32,0x8a5035,-.9*s);
+   }
+   for(let i=1;i<=3;i++){
+     const z=gate.z-3.03*i;
+     box(gate.x+s*7.86,3.22,z,3.48,7.44,2.86,0x63352a);
+     box(gate.x+s*6.32,5.96,z,1.31,1.62,2.93,0x793d2a,0,s*.55);
+     glint(gate.x+s*6.09,2.14,z,.04,2.08,.19,0xffcf89)
+   }
+ }
+ solid(mesa,gate.x+9.7,5.1,gate.z-44,23.5,20.5,16.3,0x92553b,-.23);
+ solid(crestLine,gate.x-15.1,7.3,gate.z-72,31,27.8,14,0xc68754,.7);
+ for(let i=0;i<6;i++){
+   const z=gate.z-1.71*i;
+   box(gate.x,7.16,z,14.88,1.25,1.61,0x6e3d30);
+   box(gate.x,6.63,z,12.32,.46,.28,0x493030)
+ }
+ box(gate.x,7.91,gate.z-.28,13.42,.94,2.15,0xbc7245);
+ box(gate.x,8.52,gate.z-.17,18.25,.28,3.14,0x4b4940);
+ for(let i=-9;i<=9;i++)box(gate.x+i*.7,7.97,gate.z+.88,.54,.71,.23,i%2?0xa65c38:0xb16c44);
  for(let j=0;j<4;j++)for(let i=0;i<59;i++){
    const side=j%2?-1:1;
    const x=j<2?side*(rim+7):(i-29)*11.6,z=j<2?(i-29)*11.6:side*(rim+7);
@@ -167,10 +194,23 @@ export function create(T,scene,camera){
        box(x,y+.24+u*.56,z+side*u*1.49,2.31,.26,1.95,0x6e8b35)
      }
      if(j%3===0){
-       box(x,y+2.21,z,.61,5.78,.66,0x492a1f);
+       // Short branches face into the opening. Use the same random stream
+       // for every tree so the other crossings keep their original layout.
+       const top=4.85+.84*cos(j*.49+side*2.1),coat=0x492a1f;
+       box(x,y+top*.5,z,.67,top,.68,coat);
+       solids.push([x,z,.75,.75]);
+       for(const sign of [-1,1]){
+         const branch=y+top-1.41+.35*sign;
+         box(x+sign*.78,branch,z,.94,.46,.59,coat);
+         box(x+sign*1.11,branch+.56,z,.49,1.01,.47,coat)
+       }
        for(let k=0;k<25;k++){
-         const a=cos(k*2.4)*1.68,b=sin(k*2.4)*1.78;
-         box(x+a,y+4.73+rand()*1.94,z+b,1.55,1.5,1.51,[0xff9da4,0xef7a88,0xffbbc1][k%3])
+         const angle=k*2.4+j*.73,r=2.41*Math.sqrt(k/25);
+         const dx=cos(angle)*r,dz=sin(angle)*r;
+         const crown=y+top+rand()*.93+1.05-r*.85;
+         const petal=[0xffa7b5,0xe77d92,0xffd2c6,0xff9e9c][(j+k)%4];
+         box(x+dx,crown,z+dz,1.27,.83+.47*(1-r/3),1.29,petal);
+         if(k%3===1)box(x+dx,crown-.55,z+dz,.63,.53,.62,0xc65a72)
        }
      }
    }
@@ -180,7 +220,9 @@ export function create(T,scene,camera){
      if(j%18===0)flag(x,y,z,3.9,1.42,.79)
    }
    for(let j=0;j<14;j++){
-     const x=border.city.x+side*(9.7+rand()*1.7),z=border.city.z+42-j*2.61,y=h(x,z);
+     // The direct line from the skiff curves in from the southwest.
+     const shoulder=side<0?2.4+.194*(42-j*2.61):0;
+     const x=border.city.x+side*(9.7+shoulder+rand()*1.7),z=border.city.z+42-j*2.61,y=h(x,z);
      const scale=1.58+rand()*2.4;
      const a=rand(),rise=1.1+.17*cos(j*3.1);
      solid(j%3?fin:spire,x,y+scale*.19,z,scale*1.15,scale*rise,scale*.95,

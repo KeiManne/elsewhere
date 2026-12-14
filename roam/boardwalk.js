@@ -218,7 +218,7 @@ export function promenade(T,scene,blocked,trunk){
  for(const x of [-36,-28])box(x,1.13,-30,.081,2.26,.081,ink);
  for(let i=0;i<8;i++)box(-32,1.453+i*.111,-30,8,.025,.014,i===7?0xffdb97:ink);
  for(let i=0;i<59;i++)box(-36+i*.138,1.818,-30,.019,.779,.019,ink);
- for(const z of [-52,-23,27,57]){
+ for(const z of [-52,-23,27,39]){
    box(-7.03,2.168,z,.116,4.34,.116,0x473434);
    for(const s of [-1,1])sign(-7.03,3.516,z+.066*s,3.592,.938,s>0?'← BEACH':'BEACH →','#17464a','#fff4d5',s>0?0:PI)
  }

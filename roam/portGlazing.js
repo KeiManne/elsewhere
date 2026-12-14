@@ -5,7 +5,7 @@ import streets from './portGlass.webp';
 // Sample the plate in the direction of the reflection, with a depth correction
 // for the opposite kerb. The wheel needs more distance than the shop opposite.
 export function glazing(T){
- const plate=new T.TextureLoader().load(streets);
+ const plate=new T.TextureLoader().load(streets,t=>t.image.decode?.().catch(()=>{}));
  plate.colorSpace=T.SRGBColorSpace;
  function sheet(rooms){
    return new T.ShaderMaterial({

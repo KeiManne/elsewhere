@@ -88,7 +88,15 @@ export function dialogue($,sound,storage,position,focus,found){
  }
  function accept(){
    if(!active?.run)return false;
-   const run=active.run;active.heard?.();stop();focus();run();return true
+   const {run,source,start}=active;
+   active.heard?.();
+   // Take an offered item immediately. Give the speaker time to land the
+   // last word if the player accepts just before the end of the line.
+   if(source&&source.buffer.duration-(source.context.currentTime-start)<1.25){
+     active.heard=active.run=null;
+     answer.hidden=true;$('#playing').classList.remove('choosing')
+   }else stop();
+   focus();run();return true
  }
  function control(cmd){
    if(!active)return false;

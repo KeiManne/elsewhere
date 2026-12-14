@@ -51,6 +51,12 @@ function track(place,master,noise,waves,answer){
    return out
  }
  function note(key,at,length,level=.03,voice='keys',attack=.015){
+   // Let the hammers speak, then carry a quiet tail over the river.
+   // The oscillator can play alone while the shared bank decodes.
+   if(place==='valley'&&voice==='keys'&&band.ready){
+     band.play(pit,'piano',key,at,length,level*3.7);
+     level*=.24
+   }
    const hz=440*2**((key-69)/12),out=envelope(at,length,level,attack);
    out.connect(echo);begin(osc(hz,voice),out,at,length)
  }
@@ -59,9 +65,9 @@ function track(place,master,noise,waves,answer){
  const stage=(place==='lounge'||place==='pressing'||place==='city'||place==='penthouse')&&ctx.createStereoPanner?.();
  if(stage)stage.connect(bus);
  const club=place==='lounge'||place==='pressing'||place==='jazz';
- const band=(club||place==='penthouse'||place==='circuit')&&session(ctx);
+ const band=(club||place==='penthouse'||place==='circuit'||place==='valley')&&session(ctx);
  const pit=band&&gain(stage||bus,club?.74:.88);
- if(pit&&place!=='circuit'&&ctx.createConvolver)reflections(pit,bus);
+ if(pit&&place!=='circuit'&&place!=='valley'&&ctx.createConvolver)reflections(pit,bus);
  function tenor(key,at,len){
    if(band.ready){band.play(pit,'tenor',key,at,len,.144,.008);return}
    const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;

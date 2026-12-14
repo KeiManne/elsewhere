@@ -242,6 +242,17 @@ export function* buildValley(T,scene,camera,api){
    const stone=Math.abs(sin(x*12.31+z*67.7));
    if(stone<edge*edge||k===2&&z%3!==1)set(x,5,z,stone<edge*.43?3:12)
  }
+ // The skiff can arrive on either shoulder, outside the trees. Cut a
+ // stepped terrace into the seeded rim before applying the owner's edits.
+ // Leave two flat rows inside the seam for dismounting and turning back.
+ for(let z=23;z<R;z++)for(let x=-R;x<R;x++){
+   if(abs(x)<10)continue;
+   const step=max(0,28-z+Math.round(sin(x*.37)));
+   const top=6+step;
+   if(height(x,z)<=top)continue;
+   fill(x,top,z,1,H-top,1,0);
+   if(get(x,top-1,z))set(x,top-1,z,step?1:z>31?3:12)
+ }
  // Only columns connected to the original stream can flood. A cut through
  // the bank fills nearby channels. Rebuilding a dam drains the dry side.
  const sources=[],flooded=new Uint8Array(A);
@@ -332,6 +343,7 @@ export function* buildValley(T,scene,camera,api){
    for(let i=start(x-reach);i<=start(x+reach);i+=16)
      for(let k=start(z-reach);k<=start(z+reach);k+=16)if(inside(i,0,k))chunk(i,k)
  }
+ const approachFog=new T.FogExp2(0xb4957b,.0081);
  const air=new T.FogExp2(0xc9d9e9,.0144),submerged=new T.FogExp2(0x247b86,.139);
  scene.fog=air;
  const vapour=new T.TextureLoader().load(alpine);vapour.wrapS=T.RepeatWrapping;
@@ -347,7 +359,7 @@ export function* buildValley(T,scene,camera,api){
       vec3 d=normalize(v);
       float h=max(0.,d.y);
       vec3 color=mix(vec3(1.,.857,.707),vec3(.16,.565,.802),smoothstep(-.07,.54,h));
-      vec3 p=normalize(vec3(-.279,.348,-1.));
+      vec3 p=normalize(vec3(-.111,.431,-1.));
       vec3 diff=d-p;
       float dotR=length(diff);
       color+=vec3(.49,.21,.08)*exp(-4.*dotR);
@@ -398,6 +410,16 @@ export function* buildValley(T,scene,camera,api){
  detail(0,-.064,-.113,.192,.192,.013,0xba6b40);
  detail(0,-.064,-.141,.19,.191,.018,0x242632);
  detail(0,-.047,-.174,.155,.17,.077,0xbe7950);
+ // Keep the closed fist for tools. Open the hand when it reaches for fur.
+ const pat=new T.Group();held.add(pat);
+ function finger(x,y,z,w,h,d,color){
+   const mesh=detail(x,y,z,w,h,d,color);mesh.renderOrder=13;pat.add(mesh);return mesh
+ }
+ const thumb=finger(-.086,-.048,-.229,.058,.073,.113,0xb36d42);
+ finger(0,-.013,-.235,.146,.085,.106,0xc77a49);
+ const tips=[-1,0,1].map((n,i)=>finger(.05*n,-.009,-.306,.048,.067,.106-.021*n*n,[0xe39e68,0xd89059,0xcc8453][i]));
+ const elbow=detail(0,0,0,.21,.233,1,0x2e3644);
+ elbow.layers.set(1);scene.add(elbow);elbow.renderOrder=11;
  const block=new T.Mesh(new T.BoxGeometry(.235,.235,.235),new T.MeshBasicMaterial({map,toneMapped:false,depthTest:false,depthWrite:false,transparent:true,vertexColors:true}));
  const uv0=block.geometry.attributes.uv,baseUV=uv0.array.slice(),shades=[];
  for(let i=0;i<24;i++){
@@ -518,8 +540,8 @@ export function* buildValley(T,scene,camera,api){
    const bump=grounded&&!crouch&&moving>.2&&blocked(p.x+dx,p.y,p.z+dz)&&!blocked(p.x+dx,p.y+1.01,p.z+dz);
    obstacle=bump?obstacle+dt:0;
    if(obstacle>.11&&input.touch&&input.z>0)jumpBuffer=.13;
-   if(!blocked(p.x+dx,p.y,p.z,crouch)&&!edge(p.x+dx,p.z)&&!crowd.obstructs(p,dx,0))p.x+=dx;else vx=0;
-   if(!blocked(p.x,p.y,p.z+dz,crouch)&&!edge(p.x,p.z+dz)&&!crowd.obstructs(p,0,dz))p.z+=dz;else vz=0;
+   if(!blocked(p.x+dx,p.y,p.z,crouch)&&!edge(p.x+dx,p.z)&&!crowd.obstructs(p,dx,0,radius))p.x+=dx;else vx=0;
+   if(!blocked(p.x,p.y,p.z+dz,crouch)&&!edge(p.x,p.z+dz)&&!crowd.obstructs(p,0,dz,radius))p.z+=dz;else vz=0;
    if(blocked(p.x,p.y+dy,p.z,crouch)){
      if(dy< -dt*3&&!grounded){
        landing=min(1,-vy/10);if(!wet)dig.step(p,.56+landing*.33,false)
@@ -721,10 +743,14 @@ export function* buildValley(T,scene,camera,api){
    held.position.applyQuaternion(camera.quaternion).add(camera.position);
    held.quaternion.copy(camera.quaternion);held.rotateY(.27+swing*.46);held.rotateX(-.22+swing*(pick.visible?-1.25:.25));
    held.scale.setScalar(.77+.23*ratio);
-   if(!third&&crowd.petting&&!digging)crowd.petHand(camera,held);
+   elbow.visible=pat.visible=false;
+   if(!third&&crowd.petting&&!digging)crowd.petHand(camera,held,elbow,pat,tips,thumb);
    light.clock.value=ambient;
    scene.fog=camera.position.y<waterLevel&&liquid(camera.position.x,camera.position.z)?submerged:air;
    brook.update(dt,ambient,p,yaw)
  }
- return {get gateDistance(){return 31.4-p.z},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on){crowd.preview(on);held.visible=false;border.visible=ghost.visible=outline.visible=false},recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
+ return {get gateDistance(){return 31.4-p.z},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on,fromSand){
+   if(fromSand)scene.fog=on?approachFog:air;
+   crowd.preview(on);held.visible=elbow.visible=false;border.visible=ghost.visible=outline.visible=false
+ },recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
 }

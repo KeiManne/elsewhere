@@ -68,10 +68,24 @@ async function trip(browser,touch){
  await step(91);await snap('gate');
  await step(125);await snap('road');
  await step(22);
+ if(!process.argv.includes('--baseline'))assert.equal(await page.evaluate(()=>$('#stage').getAttribute('aria-busy')),'true',
+   'the skiff should reach the arch without hitting a rock');
  await page.evaluate(async()=>{
    for(let i=0;i<180&&at()!=='city';i++){await new Promise(r=>setTimeout(r,12));tick(1,1000/60)}
  });
  await snap('port','city');
+ if(!process.argv.includes('--baseline')){
+   await page.evaluate(()=>{
+     const note=$('#toast'),bounds=note.getBoundingClientRect();
+     test(!note.hidden&&note.innerText.includes('Lucky’s Garage'),'directions match first landmark');
+     for(const id of ['#nami-dial','#radar']){
+       const r=$(id).getBoundingClientRect();
+       test(bounds.bottom<=r.top||bounds.top>=r.bottom||bounds.left>=r.right||bounds.right<=r.left,
+         'arrival hint collides with '+id)
+     }
+     test(!$('#nami-dial').hidden&&Number($('#nami-dial .digits').textContent)>0,'carry skiff speed through the pass')
+   })
+ }
  // At rest in the hollow, the old 580 m water plane cut across the skiff.
  await start(6);await step(814);
  await page.evaluate(()=>{key('KeyW',false);key('ShiftLeft',false)});

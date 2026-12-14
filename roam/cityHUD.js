@@ -50,7 +50,7 @@ const css=`
  #stage[data-place=city] #special .port-route{top:calc(var(--top) + 115px)!important;max-width:calc(100cqw - 198px);width:max-content;font-size:11px;line-height:1.25;padding:7px 6px}
  #stage[data-place=city] #playing:has(#toast:not([hidden])) #nami-hud:not([hidden])~.port-route{visibility:hidden}
  #stage[data-place=city] #special #nami-hud[hidden]~.port-route{top:calc(var(--top) + 51px)!important;max-width:calc(100% - 110px)}
- #stage[data-place=city] #playing:has(#nami-dial:not([hidden])) #toast{right:auto;left:50%;translate:-50% 0;max-width:calc(100% - 214px);top:calc(var(--top) + 100px);padding:5px 6px;font-size:15px}
+ #stage[data-place=city] #playing:has(#nami-dial:not([hidden])) #toast{right:auto;left:50%;translate:-50% 0;max-width:calc(100% - clamp(218px,58cqw,254px));top:calc(var(--top) + 109px);box-sizing:border-box;padding:5px 6px;font-size:15px;line-height:1.13}
 }
 @container(max-height:460px){
  #nami-place{top:calc(var(--top) + 51px);bottom:auto;left:50%;text-align:center;translate:-50% 0;max-width:38cqw}

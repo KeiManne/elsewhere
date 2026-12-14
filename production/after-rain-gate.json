@@ -1,0 +1,131 @@
+{
+ "destination": "city",
+ "sha256": "0b6d0f89473fcd197179026430d8b22d79cbcc5335bd6ac5774b35a10fb074f0",
+ "version": "158.0.8127.18",
+ "runs": [
+  {
+   "map": {
+    "first": {
+     "total": 335,
+     "untilFirstResource": 155.7,
+     "links": 53,
+     "program": 125,
+     "textures": 16.3,
+     "buffers": 2.4,
+     "other": 31.3,
+     "readback": 4.3
+    },
+    "back": {
+     "total": 266.7,
+     "untilFirstResource": 98.1,
+     "links": 48,
+     "program": 98.8,
+     "textures": 11.3,
+     "buffers": 1.4,
+     "other": 23.3,
+     "readback": 33.8
+    }
+   },
+   "gate": {
+    "peak": 55.4,
+    "approachPeak": 4.9,
+    "approachP95": 4.6,
+    "postPeak": 12.7,
+    "stalls": [
+     [
+      127,
+      50.1
+     ],
+     [
+      978,
+      55.4
+     ]
+    ],
+    "arrival": {
+     "frame": 978,
+     "ms": 55.4,
+     "transition": 354.7
+    },
+    "speed": 15
+   },
+   "motion": {
+    "peak": 50.5,
+    "approachPeak": 6.4,
+    "approachP95": 5,
+    "postPeak": 9.6,
+    "stalls": [
+     [
+      127,
+      50.5
+     ]
+    ],
+    "arrival": {
+     "frame": 978,
+     "ms": 37.8,
+     "transition": 360.1
+    },
+    "speed": 76
+   }
+  },
+  {
+   "map": {
+    "first": {
+     "total": 272.4,
+     "untilFirstResource": 141.6,
+     "links": 53,
+     "program": 82.6,
+     "textures": 14.5,
+     "buffers": 1.6,
+     "other": 28.7,
+     "readback": 3.4
+    },
+    "back": {
+     "total": 225.8,
+     "untilFirstResource": 102,
+     "links": 48,
+     "program": 83,
+     "textures": 10.6,
+     "buffers": 2.1,
+     "other": 21.1,
+     "readback": 7
+    }
+   },
+   "gate": {
+    "peak": 51.3,
+    "approachPeak": 5,
+    "approachP95": 4.6,
+    "postPeak": 16.4,
+    "stalls": [
+     [
+      127,
+      51.3
+     ]
+    ],
+    "arrival": {
+     "frame": 978,
+     "ms": 43.8,
+     "transition": 364.4
+    },
+    "speed": 15
+   },
+   "motion": {
+    "peak": 50.7,
+    "approachPeak": 5.3,
+    "approachP95": 4.6,
+    "postPeak": 9,
+    "stalls": [
+     [
+      127,
+      50.7
+     ]
+    ],
+    "arrival": {
+     "frame": 978,
+     "ms": 36.7,
+     "transition": 365.2
+    },
+    "speed": 76
+   }
+  }
+ ]
+}

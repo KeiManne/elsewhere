@@ -56,7 +56,7 @@ function drawBase(id,data){
    c.strokeStyle='#773a248c';c.lineWidth=.48;c.setLineDash([1.3,.94]);c.strokeRect(-rim,-rim,rim*2,rim*2);
    for(const g of Object.values(border))line([[0,2],[g.x,g.z]],'#744338',.84);
    c.setLineDash([]);
-   for(let x=37;x<=110;x+=11)for(let z=-333;z<border.city.z;z+=14)box(x,z,8,10,'#624335');
+   for(const side of [-1,1])box(border.city.x+side*7.83-1.7,border.city.z-8,3.4,10,'#624335');
    for(let x=-318;x<border.valley.x;x+=5)for(let z=-48;z<18;z+=5)dot(x,z,3.65,z<-15?'#758755':'#969056');
    for(let j=0;j<43;j++)dot(295+sin(j*.148)*27,cos(j*.148)*65,4.7,'#674739');
    box(-14,-139,29,6,'#573530');box(-6,-146,8,14,'#774435')

@@ -235,6 +235,22 @@ export function effects(master,grain){
      voice(.006,.087,canvas?1190:735,320,.156*strength,.68,sidePan,.002);
      if(canvas)voice(.018,.206,149,78,.04*strength,0,sidePan);return
    }
+   if(kind==='deskBell'){
+     // A spring click and a slightly mistuned pair of modes in the bowl.
+     voice(0,.056,2610,529,.19*strength,.94,sidePan,.002);
+     for(const [hz,gain,len] of [[1239,.092,.86],[1245,.052,.697],[2519,.034,.382],[3641,.021,.184]]){
+       voice(.003,len,hz,hz*.999,gain*strength,0,sidePan,.002,.015)
+     }
+     return
+   }
+   if(kind==='washer'){
+     // The edge touches first. Paper softens each of the two little rebounds.
+     for(const [at,v] of [[0,1],[.075,.58],[.116,.27]]){
+       voice(at,.055,2140,673,.33*strength*v,.68,sidePan,.002);
+       voice(at,.103,3520,3484,.063*strength*v,0,sidePan,.001)
+     }
+     voice(.077,.198,1130,3910,.103*strength,1.32,sidePan,.04);return
+   }
    if(kind==='bell'){
      for(const [hz,gain] of [[742,.065],[1168,.035],[1669,.027],[2316,.016]]){
        voice(0,1.29,hz,hz*.996,gain*strength,0,sidePan)

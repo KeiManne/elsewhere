@@ -58,6 +58,7 @@ function start(){
  let id='dunes',cover=true,scene,camera,level,then=0,t=0,clock=0,busy=false,visible=true,arcade=null;
  const paths={},status=()=>({id,cover,auto:id==='city'&&level?.weapons?.id==='ak',modal:busy||book.open||!!arcade,arcade:!!arcade});
  const inputs=controls($,send,status),weaponButton=$('#weapons');
+ const captionsOnTop=matchMedia('(max-width:750px),(pointer:coarse)');
  const mobile=()=>getComputedStyle($('#touch')).display!=='none';
  const focus=()=>world.focus({preventScroll:true});
  const voices=dialogue($,sound,profiles.storage,name=>level?.listener?.(name)??level?.chart?.(),focus,found);
@@ -590,7 +591,9 @@ function start(){
        return
      }
    }
-   if(clock>0&&(clock-=dt)<=0)$('#toast').hidden=true;
+   // Compact layouts use the same space for subtitles and rewards.
+   const covered=voices.speaking&&(id==='dunes'||captionsOnTop.matches);
+   if(clock>0&&!covered&&(clock-=dt)<=0)$('#toast').hidden=true;
    if(!cover)stats.tick(id,wall,data);
    const current=level;
    let mix=1;

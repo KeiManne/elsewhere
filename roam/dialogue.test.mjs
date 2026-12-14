@@ -71,7 +71,18 @@ test('muting a finished line keeps the reply without replaying the face',async t
  assert.equal(voices.control('use'),true);
  assert.equal(replies,1);
  assert.equal(voices.speaking,false);
- voices.speak('Phil',line,'Sure',()=>replies++);
+ let unlocked=0;
+ document.pointerLockElement={};
+ document.exitPointerLock=()=>unlocked++;
+ voices.speak('Phil',line,'Sure',()=>replies++,false,'',.6);
+ assert.equal(unlocked,1);
+ assert.equal(get('#reply').disabled,true);
+ for(const cmd of ['use','primary','secondary'])assert.equal(voices.control(cmd),true);
+ voices.tick(.5);
+ assert.equal(replies,1);
+ assert.equal(get('#reply').disabled,true);
+ voices.tick(.11);
+ assert.equal(get('#reply').disabled,false);
  get('#later').onclick();
  assert.equal(voices.speaking,false);
  assert.equal(replies,1)

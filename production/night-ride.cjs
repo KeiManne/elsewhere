@@ -73,6 +73,11 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await nap(4950);await expect('End flight');await press('a',1080);
    await nap(2310);await press('d',1240);await nap(10510);
    if((await label()).includes('End flight'))throw Error('The courier missed the pad')
+ }else if(zone==='chorus'){
+   await nap(1660);await expect('Dance with the twins');await use();await nap(1740);await expect('Step out');
+   await nap(10570);await expect('Dance again');await use();await nap(2230);
+   await walk('s',973);await nap(560);
+   if((await label())==='Step out')throw Error('Walking away did not end the dance')
  }else if(zone==='dance'){
    // One complete chorus at 141 bpm. Leave both performers in shot.
    await nap(14400);
@@ -104,7 +109,7 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await at('a',515);await at('w',181,'blue twin',4620);
    await at('w',316);await at('a',182,'Wake',3070);
    await at('w',366,'Kit',5270);
-   await at('s',962,'Settle',4270);
+   await at('s',962,'Settle',5510);
    await at('s',187,'Ollo',3850);
    await at('w',485);await at('d',1561,'glass',2240);
    await at('w',350,'Roz',3340);

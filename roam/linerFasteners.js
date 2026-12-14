@@ -57,7 +57,7 @@ export function fasteners(T,scene,api,tex,use,has,camera){
    pull(){magnetic=.37},
    item(){return {id:'nuts',icon:'stash',name:'Fasteners',count:String(count)+' / '+route.length,description:building===1?'The mail plane is ready to fly.':count>=5?'Fix the mail plane on the round pad at the foot of the ramp.':'Find five nuts to fix the mail plane at the foot of the ramp.',action:building===1?'Launch':'',locked:false}},
    launch:()=>{if(building===1)build()},
-   update(dt,t,x,y,z,deck,pip,magnet){
+   update(dt,t,x,y,z,deck,pip,magnet,floorShot=0){
      magnetic=max(0,magnetic-dt);
      if(!padHint&&!building&&count>=5&&deck===0&&z>5.7&&z<15&&Math.abs(x)<3.1&&!api.speaker){
        padHint=true;api.note('You can fix the mail plane on the round pad.',2.8)
@@ -75,7 +75,8 @@ export function fasteners(T,scene,api,tex,use,has,camera){
        const u=collected[i]?collected[i]=min(1,collected[i]+dt*4):0;
        d.position.set(a+(x-a)*u,b+.69+.091*sin(t*2.8+i)+u*(y-b+.55)+sin(u*PI)*.64,c+(z-c)*u);
        // Leave collection in world space while the chase lens passes it.
-       const scale=min(1,max(0,(camera.position.distanceTo(d.position)-1.67)*.529));
+       let scale=min(1,max(0,(camera.position.distanceTo(d.position)-1.67)*.529));
+       if(floorShot&&a>x&&c>39)scale*=1-floorShot;
        if(!scale)continue;
        d.rotation.set(.13,2.57*t+i*.43,.17*u);d.scale.setScalar((1-u*u)*scale);d.updateMatrix();
        batch.setMatrixAt(n,d.matrix);shine.setMatrixAt(n,d.matrix);

@@ -42,7 +42,7 @@ export function controls($,send,status){
     if(status().id==='valley'&&!status().modal){e.preventDefault();send(e.deltaY>0?'next':'prev')}
   },{passive:false});
   view.onpointerdown=e=>{
-    if(drag||e.button===1)return;
+    if(drag||e.button===1||$('#playing').classList.contains('choosing'))return;
     view.focus({preventScroll:true});
     if(document.pointerLockElement===view)return;
     if(e.button===2){if(status().id==='valley'){held.add('secondary');repeat=.32}send('secondary');return}
@@ -53,7 +53,7 @@ export function controls($,send,status){
   };
   // Mouse events keep the first click (to capture the pointer) separate from mining.
   view.addEventListener('mousedown',e=>{
-    if(document.pointerLockElement!==view||e.button===1)return;
+    if(document.pointerLockElement!==view||e.button===1||$('#playing').classList.contains('choosing'))return;
     const cmd=e.button===2?'secondary':'primary';
     if(status().id==='valley'){held.add(cmd);repeat=.32}
     send(cmd)
@@ -73,6 +73,7 @@ export function controls($,send,status){
     if(!tap)return;
     const {id,cover}=status();
     if(cover)return send('start');
+    if($('#playing').classList.contains('choosing'))return;
     if((id==='valley'||id==='liner')&&e.pointerType==='mouse'&&view.requestPointerLock){
       if(id==='valley')send('inspect');
       const fallback=()=>{if(id!=='valley')send('primary')};
@@ -148,6 +149,9 @@ export function controls($,send,status){
       data.firing=held.has('swing')||held.has('KeyX')||!!drag?.repeated
     }
     if(status().id==='valley'){
+      if($('#playing').classList.contains('choosing')){
+        held.delete('primary');held.delete('secondary');held.delete('KeyX');drag=null
+      }
       if(drag?.mine!=null&&drag.d<5&&!drag.repeated&&(drag.mine+=dt)>.095){
         drag.repeated=true;held.add('primary');send('primary')
       }

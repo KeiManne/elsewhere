@@ -1132,11 +1132,12 @@ export function* buildLiner(T,scene,camera,api){
        const r=hypot(x-a.x,z-a.z);
        if(r<a.r&&r<dist){near=a;dist=r}
      }
+     if(!near&&!deck&&!first&&!watch.active&&!spar.active&&!recovery&&!alt&&spar.bots.every(b=>b.hp))near=bar.invitation(x,z)??null;
      current=near;
      const text=bar.reply||talking(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
-   spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck,tune));
+   spar.update(dt,time,x,z,alt,base,bar.rhythm(t,x,z,yaw,deck,tune));
    watch.update(dt,time,x,z,alt,deck,base);
    const guard=watch.greeting;
    const facing=guard&&current&&!first&&hypot(vx,vz)<.3?Math.atan2(x-guard.x,z-guard.z):null;
@@ -1167,7 +1168,7 @@ export function* buildLiner(T,scene,camera,api){
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
-   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
+   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,dance:bar.steps,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
    const moving=deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active;
    const printing=press.step(dt,!moving&&current===press.post);
    const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first,tune?bar:null);
@@ -1175,7 +1176,7 @@ export function* buildLiner(T,scene,camera,api){
    const looking=atDesk||freight.frame(dt,moving)||printing||exchange(dt,moving);
    if(rec.screen||looking||bar.close){actor.hide();if(!bar.waking)bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
-   nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic);
+   nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic,bar.floorShot);
    crewHUD?.update(first,equipped,selected==='amber',blade||amber)
  }
  function action(name){
@@ -1200,6 +1201,7 @@ export function* buildLiner(T,scene,camera,api){
    if((name==='use'||name==='primary')&&current){
      if(talking(current))return;
      if(!bar.inside)api.beep(415,.1);
+     if(current.stop)vx=vz=0;
      current.run();
      if(sorter.active){vx=vz=0;subject=null;focusAmount=0}
      else if(talking(current)&&(watch.greeting||current.speaker==='Zip'))subject=current

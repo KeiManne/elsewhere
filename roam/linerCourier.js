@@ -1,4 +1,5 @@
 import {figure} from './cityHero.js';
+import {duet} from './linerTwins.js';
 const {PI,sin,cos,min,max,exp,abs,hypot}=Math;
 
 // The ivory hood folds back on itself at the brass lining. The face sits a little
@@ -123,13 +124,14 @@ export function knight(T,scene,texture,reduced,heading){
    oval(arm,sea,0,-.078,0,.111,.172,.136);
    cut(arm,gold,[[-.125,.113,.141],[-.154,.11,.136]]);
    cut(arm,ivory,[[-.14,.092,.113],[-.217,.094,.101],[-.302,.083,.086],[-.366,.093,.097],[-.409,.082,.088,-.021]],.056);
-   cut(arm,leather,[[-.371,.083,.098],[-.439,.083,.088,-.022],[-.61,.062,.057,-.093]]);
-   for(const y of [-.389,-.437,-.565])cut(arm,gold,[[y,.087,.091,(y+.371)*.36],[y-.02,.086,.09,(y+.371)*.36]]);
-   oval(arm,ink,0,-.642,-.107,.065,.085,.069,.04,.32);
-   for(let i=0;i<4;i++)oval(arm,leather,s*.031,-.656,-.155+i*.03,.049,.058,.022,.21*s,.3);
-   oval(arm,ink,-.044*s,-.629,-.149,.037,.057,.029,.19*s,.38);
-   if(s>0){arm.add(socket);socket.position.set(.011,-.654,-.112)}
-   limbs.push({leg,knee,arm,s})
+   const elbow=joint(arm,0,-.36,-.02),forearm=joint(elbow,0,.36,.02);
+   cut(forearm,leather,[[-.371,.083,.098],[-.439,.083,.088,-.022],[-.61,.062,.057,-.093]]);
+   for(const y of [-.389,-.437,-.565])cut(forearm,gold,[[y,.087,.091,(y+.371)*.36],[y-.02,.086,.09,(y+.371)*.36]]);
+   oval(forearm,ink,0,-.642,-.107,.065,.085,.069,.04,.32);
+   for(let i=0;i<4;i++)oval(forearm,leather,s*.031,-.656,-.155+i*.03,.049,.058,.022,.21*s,.3);
+   oval(forearm,ink,-.044*s,-.629,-.149,.037,.057,.029,.19*s,.38);
+   if(s>0){forearm.add(socket);socket.position.set(.011,-.654,-.112)}
+   limbs.push({leg,knee,arm,elbow,s})
  }
  finish(()=>paint);
 
@@ -139,7 +141,7 @@ export function knight(T,scene,texture,reduced,heading){
  return {
    model:body,socket,hide(){body.visible=shadow.visible=false},
    spring(second){if(second&&!reduced)spin=1},
-   update(dt,t,x,y,z,alt,vx,vz,elapsed,armed,sweep,hide,partner,slope,soaring,{pinOn,twirl,chain,look,hurt,lock}){
+   update(dt,t,x,y,z,alt,vx,vz,elapsed,armed,sweep,hide,partner,slope,soaring,{pinOn,twirl,chain,look,hurt,lock,dance}){
      const speed=min(1,hypot(vx,vz)*.147),stride=sin(elapsed*2.38)*speed,jumping=alt>.01;
      let turn=0;
      star.visible=pinOn;
@@ -167,13 +169,37 @@ export function knight(T,scene,texture,reduced,heading){
      head.rotation.set(.08*speed,.107*sin(t*1.36)-stride*.089,.024*cos(t*2.61));
      dress(dt,t,speed,reduced?0:sin(turn),Number(jumping),glide);
      eyes.scale.y=reduced?1:1-.95*max(0,1-abs(t%4.1-3)*17);
-     for(const {leg,knee,arm,s} of limbs){
+     // Join the same phrase as the red twin. The support leg stays long
+     // while the other knee folds and the boot lifts on the offbeat.
+     const step=dance&&duet(dance.count,-1);
+     const groove=step?dance.amount*(reduced?.39:1):0;
+     if(step){
+       const dip=Math.abs(step.weight);
+       core.rotation.x+=groove*(.11*dip+.084*step.held);
+       core.rotation.y+=groove*(.147*step.weight+.26*step.leadArm*step.held);
+       core.rotation.z+=groove*.112*step.weight;
+       head.rotation.y+=groove*(step.peek*.69*step.leadArm-.182*step.weight);
+       head.rotation.x-=groove*.108*dip
+     }
+     for(const {leg,knee,arm,elbow,s} of limbs){
+       elbow.rotation.x=0;
        knee.rotation.x=jumping?-.64:-.63*max(0,s*cos(elapsed*2.38))*speed;
        leg.rotation.x=jumping?s*.43+.109-glide*.43:s*stride*.72;
        arm.rotation.x=armed&&s>0?.87+.23*sweep+.075*stride:jumping?.073:-s*stride*.69;
        arm.rotation.z=s*(.113+(jumping?.47:0)+(armed&&s>0?.23:0)+glide*.59);
        arm.rotation.y=s>0?.57*sweep*twist:0;
        if(!armed&&chain&&s===twist)arm.rotation.x+=1.61*sweep;
+       if(step){
+         const lift=groove*max(0,s*step.weight);
+         const cue=s===step.leadArm?step.held:0;
+         const point=cue*groove;
+         leg.rotation.x+=lift*(.56+.45*step.kick)-core.rotation.x;
+         knee.rotation.x-=lift*(.96+.29*step.kick);
+         leg.rotation.z=-core.rotation.z;
+         arm.rotation.z+=s*(.38*groove+point*1.71+.33*lift);
+         arm.rotation.x+=groove*(.19*step.weight*s-.15*cue);
+         elbow.rotation.x=groove*(1.24+.34*s*step.weight)*(1-cue)
+       }else leg.rotation.z=0;
        if(lock){
          const brace=lock.pressure;
          arm.rotation.set(1.41+.157*brace,.21*s,-.061*s);

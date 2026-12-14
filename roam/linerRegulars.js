@@ -196,7 +196,7 @@ export function regulars(T,club,api,use,focus,light){
  const roz=patron('Roz',-12.87,37.04,.14,0x363232,0x839c94,false);
  function greet(name,line){focus(name);api.speak(name,line)}
  use(-14.66,50.53,'Talk to Kit',()=>greet('Kit','I told him my flight was delayed. He took the engines off to have a look.'),0,2.37,'Kit');
- use(-6.63,50.45,'Talk to Ollo',()=>greet('Ollo',api.has('liner-pin')?'I’ve watched him give out sixes for twelve years.':'Watch the horn player when he holds up your score.'),0,2.14,'Ollo');
+ use(-6.63,50.45,'Talk to Ollo',()=>greet('Ollo',api.has('liner-pin')||api.has('liner-dance')?'I’ve watched him give out sixes for twelve years.':'Watch the horn player when he holds up your score.'),0,2.14,'Ollo');
  use(-12.87,38.39,'Talk to Roz',()=>greet('Roz',api.has('liner-tab')?'You’re all square. Same again?':api.has('liner-pip')?'Quick, ring the bell on the next table before he nods off again.':'That blue droid ordered a round, then fell asleep when I brought the bill.'),0,2.67,'Roz');
  return (dt,t,x,z,cheer,fill)=>{
    kit(dt,t,x,z,cheer,fill);ollo(dt,t,x,z,cheer,fill);roz(dt,t,x,z,cheer,fill)

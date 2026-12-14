@@ -7,7 +7,7 @@ const setup=require('../roam/smoke.cjs');
 const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
 const folder=process.argv[2];
 if(folder)fs.mkdirSync(folder,{recursive:true});
-async function journey(browser,touch){
+async function journey(browser,touch,section){
  const page=await browser.newPage({offline:true,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
    viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:process.argv.includes('--steady')?'reduce':'no-preference'});
  const cd=await page.context().newCDPSession(page),errors=[];
@@ -25,7 +25,7 @@ async function journey(browser,touch){
    const b=await page.locator(selector).boundingBox();assert(b,selector);
    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
  };
- const move=async (code,n,until)=>{
+ const move=async (code,n,until,run=false)=>{
    const play=k=>page.evaluate(([k,n,until])=>{
      if(k)key(k);
      for(let i=0;i<n;i++){
@@ -34,11 +34,20 @@ async function journey(browser,touch){
      }
      if(k)key(k,false)
    },[k,n,until]);
-   if(!touch)return play('Key'+code);
+   if(!touch){
+     if(!run)return play('Key'+code);
+     await page.keyboard.down('Shift');
+     try{return await play('Key'+code)}finally{await page.keyboard.up('Shift')}
+   }
    const b=await page.locator('#joystick').boundingBox();assert(b,'stick');
    const x=b.x+b.width/2+(code==='D'?34:code==='A'?-34:0);
    const y=b.y+b.height/2+(code==='W'?-34:code==='S'?34:0);
-   await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   const points=[{x,y}];
+   if(run){
+     const r=await page.locator('[data-control="boost"]').boundingBox();
+     points.push({x:r.x+r.width/2,y:r.y+r.height/2})
+   }
+   await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
    await play(null);
    await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
  };
@@ -94,6 +103,7 @@ async function journey(browser,touch){
    await tick(5)
  }
 
+ const has=k=>page.evaluate(k=>found().includes(k),k);
  const flags=async(...keys)=>page.evaluate(keys=>{for(const k of keys)test(found().filter(x=>x===k).length===1,k)},keys);
  const wait=async place=>{
    // The map fade runs on the wall clock. Pump the simulation until the
@@ -117,7 +127,6 @@ async function journey(browser,touch){
  const lineOfScore=()=>page.evaluate(()=>test(!$('.sparDisplay').hidden&&$('.sparDisplay span').textContent==='Points','score tallied'));
  const prompt=()=>page.evaluate(()=>prompted());
  await begin();
- const section=process.argv.find(v=>v.startsWith('--section='))?.slice(10);
  if(!section||section==='shift'){
    const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
    if(audible)await press('#sound');
@@ -180,6 +189,29 @@ async function journey(browser,touch){
    await talk();await tick(42);await walk('A',35);
    assert.notEqual(await prompt(),'Close the case')
  }
+ if(section==='floor'){
+   const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
+   if(audible)await press('#sound');
+   await go('cantina');await tick(35);await stop('invitation','Dance with the twins');
+   await talk();await tick(62);await stop('floor','Step out');
+   await talk();await tick(17);await stop('feet','Dance with the twins');
+   await talk();await tick(43);await move('W',4);await tick(17);
+   assert.equal(await has('liner-dance'),false,'leaving early');
+   await stop('aborted','Dance with the twins');
+   await talk();await tick(75);await stop('dance','Step out');
+   await tick(77);await stop('stamp','Step out');await tick(106);await stop('arms','Step out');
+   await tick(130);await stop('nod','Step out');
+   await tick(102);await stop('marks');await flags('liner-dance');
+   assert.equal(await has('liner-pin'),false,'dancing does not win the sparring pin');
+   await tick(247);await stop('another','Dance again');
+   await begin();await go('cantina');await tick(22);await stop('regular','Dance again');
+   await talk();await tick(34);await swing();await swing();await swing();await tick(28);await lineOfScore();await flags('liner-pin','liner-dance');
+   await stop('crowd');await press('#exit');await wait('dunes');
+   await go('liner');if(!(await has('liner-blade')))await talk();
+   await walk('S',154);await look(1122,0);await stop('guide-back','Ask Dot about the cantina');await talk();await line('weddings');
+   await tick(75);await stop('weddings');await press('#exit');await wait('dunes');
+   if(audible)await press('#sound')
+ }
  if(!section||section==='band'){
  const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
  if(audible)await press('#sound');
@@ -190,9 +222,9 @@ async function journey(browser,touch){
  await move('W',32);await stop('kit','Talk to Kit');await talk();await line('engines');await tick(39);await stop('delayed','');
  await tick(252);await stop('kit-finished','Talk to Kit');await talk();await line('bus');
  await look(133);await tick(24);await stop('kit-away','');await look(-133);
- await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(49);await flags('liner-tab');await stop('paid','');await line('washer');
+ await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(29);await flags('liner-tab');await stop('fingers','');await tick(22);await stop('toss','');await tick(29);await stop('paid','');await line('washer');
  if(touch)await page.touchscreen.tap(165,343);else await page.keyboard.press('e');
- await tick(62);await line('washer');await stop('washer-reply','');
+ await tick(84);await line('washer');await stop('washer-reply','');
  assert.equal(await page.locator('#book').isVisible(),false,'Let Roz finish before reading the receipt');
  await tick(177);await stop('settled','Read the receipt');
  await walk('S',14);await stop('ollo','Talk to Ollo');await talk();await line('score');await tick(42);await stop('critic','');
@@ -216,7 +248,6 @@ async function journey(browser,touch){
  await walk('D',34);await walk('S',81);await stop('follow');await walk('D',174);await stop('ramp');
  if(audible)await press('#sound');
  }
- const has=k=>page.evaluate(k=>found().includes(k),k);
  if(!section||section==='press'){
    await go('liner');await walk('S',192);await walk('D',107);
    await stop('return-aisle');await walk('S',22);await stop('belt');
@@ -256,7 +287,7 @@ async function journey(browser,touch){
      if(touch)await page.touchscreen.tap(199,384);
      else{
        await page.mouse.click(622,377);await tick(1);await page.mouse.click(622,377);
-       await page.evaluate(()=>document.exitPointerLock?.())
+       assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false,'stray click leaves the cursor visible')
      }
      await tick(5);assert.equal(await page.locator('#reply span').textContent(),expected);
      assert(await page.locator('#reply').isVisible(),'kept the reply')
@@ -267,8 +298,10 @@ async function journey(browser,touch){
    await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers saved'));
    await begin();await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers restored'));await go('liner');await walk('S',192);await walk('D',294);await stop('saved','Resume Last Saucer');
    await talk();await line('seat');await tick(51);await stop('pax-resume');await reply();assert.match(await prompt(),/5 left/);
-   await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(62);
-   await stop('dishes');await flags('liner-dishes');await tick(42);await line('gloves');await stop('pax-hat');await tapAway('Play again');await line('gloves');await reply();
+   await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(53);
+   assert(await page.locator('#reply').isDisabled(),'the hat must land before a rematch');
+   await page.keyboard.press('e');await tick(9);await line('gloves');
+   await stop('dishes');await flags('liner-dishes');await tick(42);await line('gloves');assert(await page.locator('#reply').isEnabled());await stop('pax-hat');await tapAway('Play again');await line('gloves');await reply();
    await talk();await tick(66);await walk('W',18);await talk();await tick(106);
    await line('pans');await stop('my-hat');await flags('liner-dishes');await tapAway('Play again');await line('pans');
    if(touch)await press('#later');else await page.keyboard.press('Escape');
@@ -277,7 +310,7 @@ async function journey(browser,touch){
    if(audible)await press('#sound');
    await walk('S',44);await walk('D',26);await stop('scorekeeper','Talk to Bram');await talk();await line('keeping score');await tick(63);await stop('plates','');await tick(255);await talk();await line('counting in plates');await tick(52);await stop('score-back','');
    await walk('A',26);await walk('W',103);await walk('A',55);await stop('berths','Pull the bunk curtain');await talk();await tick(89);await stop('bunk','Read Gale’s request');await talk();await flags('liner-request');await press('#close');await tick(12);
-   await walk('D',55);await walk('W',10);await stop('tv');assert.match(await prompt(),/Watch/);await talk();await tick(153);
+   await walk('D',55);await move('W',11,null,true);assert.match(await prompt(),/Watch/);await talk();await tick(10);await stop('tv','Leave the TV');await tick(142);
    await stop('film','Leave the TV');await talk();await tick(55);
    await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);await stop('verse','');await tick(368);await talk();await line('see my window');await tick(94);await stop('greeting-back','');
    await walk('A',39);await walk('S',132);await move('D',40);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(44);await stop('pilot','');await tick(85);await stop('moon-glance','');await tick(193);await talk();await line('Second landing');await tick(51);await stop('pilot-back','');
@@ -298,7 +331,7 @@ async function journey(browser,touch){
    await talk();await tick(83);await stop('wings');await walk('W',54);await walk('A',10);await stop('zip','Talk to Zip');await tick(289);await stop('zip-waits','Talk to Zip');
    await talk();await line('lunch');await tick(53);await stop('zip-speaks','');
    await tick(186);await stop('zip-again','Talk to Zip');await talk();await line('soup');await tick(65);await stop('zip-soup','');
-   await walk('D',10);await walk('W',277);await stop('lift-base','Ride up to the bridge');await talk();await tick(77);await stop('lift-half');
+   await walk('D',10);await walk('W',18);await look(1122,0);await tick(86);await stop('zip-turned','Talk to Zip');await talk();await tick(52);await stop('zip-lift','');await look(-1122,0);await walk('W',259);await stop('lift-base','Ride up to the bridge');await talk();await tick(77);await stop('lift-half');
    await tick(94);await stop('above','Ride down to the hangar');
    await walk('W',100);await stop('radio','Tune the radio');
    // With the sound off, the dialogue and simulation share a clock.
@@ -380,5 +413,9 @@ async function journey(browser,touch){
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
- try{for(const touch of process.argv.includes('--desk')?[false]:process.argv.includes('--touch')?[true]:[false,true])await journey(browser,touch)}finally{await browser.close()}
+ const section=process.argv.find(v=>v.startsWith('--section='))?.slice(10);
+ try{for(const touch of process.argv.includes('--desk')?[false]:process.argv.includes('--touch')?[true]:[false,true]){
+   await journey(browser,touch,section);
+   if(!section)await journey(browser,touch,'floor')
+ }}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

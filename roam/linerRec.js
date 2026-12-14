@@ -42,6 +42,7 @@ function cartoon(T,room,camera,api,use){
    if(watch){elapsed=0;api.clear();api.beep(321,.11)}
    else api.beep(214,.095)
  },0,5.35);
+ control.stop=true;
  function draw(t){
    const pitch=ease((t-1.29)/1.56),open=ease((t-1.67)/.74)*(1-ease((t-2.866)/.19));
    const chomp=t<2.94?0:sin((t-2.94)*9.87)*(1-ease((t-3.59)/1.15));
@@ -107,7 +108,7 @@ function cartoon(T,room,camera,api,use){
  draw(elapsed);
  return function(dt,px,pz,near){
    x=px;z=pz;
-   if(watch&&(!near||hypot(x-x0,z-z0)>.51||hypot(x-32,z-32)>5.34))watch=false;
+   if(watch&&(!near||hypot(x-x0,z-z0)>.51||hypot(x-32,z-32)>control.r))watch=false;
    control.label=watch?'Leave the TV':'Watch Moon Lunch';
    if(near&&(!api.reduced||watch)){
      elapsed=(elapsed+dt)%7.83;
@@ -184,7 +185,12 @@ function saucers(T,room,camera,api,use,kit){
  const key='km.liner.saucers.v1';
  let saved=Number(api.storage.getItem(key));
  if(![3,4,5].includes(saved))saved=0;
- const ask=()=>saved?invite('Pax','I saved your seat. Still your turn.','Resume'):invite('Pax','Care for a game of Last Saucer? Take one or two. Whoever takes the last one does the dishes.','Play');
+ const finishTime=2.87,tossTime=.593;
+ function ask(){
+   if(over>finishTime-tossTime)return;
+   if(saved)invite('Pax','I saved your seat. Still your turn.','Resume');
+   else invite('Pax','Care for a game of Last Saucer? Take one or two. Whoever takes the last one does the dishes.','Play')
+ }
  const pads=sides.map((s,i)=>use(32.21,43+s*.868,'Play Last Saucer',()=>playing?take(i+1):ask(),0,2.527));
  const captain=use(36.56,43,'Play Last Saucer with Pax',ask,0,2.46);
  use(34,46.1,'Talk to Bram',()=>invite('Bram','I’ve been keeping score. We’ve run out of numbers.'),0,2.46,'Bram');
@@ -202,9 +208,9 @@ function saucers(T,room,camera,api,use,kit){
  }
  function finishRound(win){
    saved=0;api.storage.setItem(key,0);
-   playing=false;playerWon=win;over=2.87;left=wait=0;labels();
+   playing=false;playerWon=win;over=finishTime;left=wait=0;labels();
    if(win&&!api.has('liner-dishes'))api.discover('liner-dishes','You beat Pax at Last Saucer.');
-   api.speak('Pax',win?'You win. I’ll get the gloves.':'You’re on dishes. The pans have been soaking since Tuesday.','Play again',start)
+   api.speak('Pax',win?'You win. I’ll get the gloves.':'You’re on dishes. The pans have been soaking since Tuesday.','Play again',start,false,'',tossTime)
  }
  // Each saucer flies to the pad that collected it. Pax uses the handle
  // directly in front of his right hand. Keep the turn clock independent.
@@ -235,10 +241,10 @@ function saucers(T,room,camera,api,use,kit){
    }
    // Hold the hat through the punchline, including a late web take.
    // The reply can start a rematch or release the camera at any time.
-   if(over)over=api.speaker==='Pax'?max(.43,over-dt):max(0,min(.43,over)-dt);
+   if(over)over=api.speaker==='Pax'?max(.43,over-dt):max(0,over-dt);
    idle=api.reduced?0:t%7.8;
    const visible=playing?left:over?0:saved||(speaker?8:8-floor(idle/.95)%8);
-   const raised=api.reduced?0:over?sin(over*PI/2.87):0;
+   const raised=api.reduced?0:over?sin(over*PI/finishTime):0;
    const onPax=over>0&&playerWon,onKeith=over>0&&!playerWon;
    hat.visible=!api.reduced&&((over>0&&!(first&&onKeith))||!playing&&!saved&&!speaker&&idle>6.51);
    const shove=api.reduced?0:playing?reach:over||saved?0:sin((idle%.95)/.95*PI);
@@ -254,12 +260,12 @@ function saucers(T,room,camera,api,use,kit){
    pax(t,speaker?show*.63:play?shove:0,onPax?raised:0,paxLook,onPax&&landing,api.mouth('Pax'));
    bram(t,play||speaker?0:shove,onKeith?raised:0,bramLook,hat.visible&&!over&&landing,api.mouth('Bram'));
    if(hat.visible){
-     const age=over?2.87-over:idle-6.51,k=ease(age/.593);
+     const age=over?finishTime-over:idle-6.51,k=ease(age/tossTime);
      if(onKeith)landing.set(x,2.169+alt,z);
-     const bounce=Math.max(0,age-.593);
+     const bounce=Math.max(0,age-tossTime);
      hat.position.set(34+(landing.x-34)*k,1.39+(landing.y-1.39)*k+1.274*sin(k*PI)+.081*abs(sin(bounce*19))*exp(-bounce*7),43+(landing.z-43)*k);
      hat.rotation.set(.087*sin(t*6.9),t*4,.109*cos(t*7.8));
-     if(over&&age>=.593&&age-dt<.593)api.foley(onPax?'metal':'paper',.29)
+     if(over&&age>=tossTime&&age-dt<tossTime)api.foley(onPax?'metal':'paper',.29)
    }
    for(let i=pickups.length-1;i>=0;i--)if((pickups[i].t+=dt)>.38||!playing&&!over)pickups.splice(i,1);
    glowRing.material.opacity=.245+.057*sin(t*1.87)+.094*pickups.length;
@@ -290,7 +296,7 @@ function saucers(T,room,camera,api,use,kit){
      const back=max(4.39,2.49/(camera.aspect*Math.tan(camera.fov*PI/360)));
      tableView.position.set(34-back,floorY+4.59,42.86);
      if(over&&!api.reduced){
-       const age=2.87-over,k=ease(age/.481)*ease(over/.375);
+       const age=finishTime-over,k=ease(age/.481)*ease(over/.375);
        const portrait=camera.aspect<.87;
        tableView.position.lerp(centre.set(34+(playerWon?-.65:.48),floorY+2.53,43-(portrait?3.73:2.684)),k);
        centre.set(34+((playerWon?36.5:x)-34)*k,floorY+1.22+.315*k,43+(playerWon?0:z-43)*k)

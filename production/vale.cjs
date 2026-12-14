@@ -124,6 +124,13 @@ async function play(browser,touch){
      await photo('entry');
      await approach();await photo('walk','Talk to Moss');
      await use();await tick(150);await photo('bench');
+     await rotate('choosing','#reply,#later');
+     const before=await saved();
+     for(const key of ['primary','secondary']){
+       await hold(key);await tick(54);await release();await tick(8);
+       assert.equal(await page.locator('#reply').isVisible(),true);
+       assert.deepEqual((await saved()).edits,before.edits,'Keep the block intact during a reply')
+     }
      assert.equal((await saved()).stock,null,'A demonstration cannot stock the hotbar');
      await use(true);await tick(8);await photo('answer');
      await look(0,124);await photo('target');

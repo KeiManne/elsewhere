@@ -81,7 +81,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    path()
  }
  use(home,start,'Play parcel toss with Latch',begin,0,3.74);
- let nod=0,attention=0,berth=0,side=1;
+ let nod=0,attention=0,berth=0,side=1,offsetZ=0;
  const chat=use(home,end,'Talk to Zip',()=>{
    nod=.76;api.beep(628,.15);
    api.speak('Zip',gifted?'“If you see a box marked fragile, it’s my lunch.”':'“Latch does the throwing. I get the complaints.”')
@@ -197,12 +197,13 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    // height when they walk under the basket or jump up to it.
    const meet=!active&&!returnTime&&!deck&&abs(x-home)<4.83&&abs(z-end)<4.62;
    const servo=reduced?1:1-Math.exp(-dt*6.2);
-   if(attention<.01)side=z<end?-1:1;
+   if(attention<.01||abs(z-end)>1)side=z<end?-1:1;
    attention+=((meet?1:0)-attention)*servo;
    berth+=(max(-2.81,min(2.81,x-home))*.86-berth)*servo;
    const lateral=active?offset:2.94*sin(t*.67)*(1-attention)+attention*berth;
    // Back away a little so the face clears the lip of the basket.
-   const rail=end-side*attention*1.54;
+   offsetZ+=(side*1.54*Number(meet)-offsetZ)*servo;
+   const rail=end-offsetZ;
    const dip=attention*smooth((abs(z-rail)-1.31)/1.03);
    zip.position.set(home+lateral,.899+(active?0:1.84+.18*sin(t*2.1)*(1-.81*attention)-.93*dip)+depart*5+.193*celebrate,rail-depart*30);
    if(active&&!reduced)zip.position.lerp(approach,1-smooth(clock/.54));
@@ -213,10 +214,12 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
      zip.position.x-=sin(f*PI)*4.497;zip.position.z-=smooth(f)*30;
      zip.position.y+=2.64*smooth(f)+8.5*sin(f*PI)**2
    }
-   chat.x=zip.position.x;chat.r=active||returnTime?0:2.91;
+   chat.x=zip.position.x;chat.z=zip.position.z;chat.r=active||returnTime?0:2.91+abs(offsetZ);
    nod=max(0,nod-dt);
    const facing=(side<0?PI:0)+side*atan2(x-zip.position.x,max(.8,side*(z-rail)));
-   const turn=active?-.09*lateral:attention*facing-.09*lateral*(1-attention);
+   const target=active?-.09*lateral:attention*facing-.09*lateral*(1-attention);
+   const delta=target-zip.rotation.y;
+   const turn=zip.rotation.y+atan2(sin(delta),cos(delta))*(reduced||active?1:1-Math.exp(-dt*9));
    zip.rotation.set(-.21*depart+(reduced?0:.144*sin(nod*8.26)),turn,reduced?0:active?-.058*cos(phase):.067*cos(t*.67)*(1-.79*attention));
    animate(t,x,z,active,flash,celebrate,dt,reduced,!reduced&&escort?sin(PI*clamp(escort/2.36)):0,api);
    for(let j=0;j<boxes.length;j++){

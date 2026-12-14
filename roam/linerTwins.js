@@ -17,6 +17,42 @@ export function duet(count,side){
  const leadArm=side*(lead?1:-1);
  return {weight,held,peek,kick,leadArm}
 }
+// An invitation lasts one phrase. The audio clock normally leads, but a
+// mute, tab switch or late audio unlock must not restart the dance.
+export function chorus(api,finish){
+ let joined=false,previous=0,elapsed=0,last=-1;
+ const pose={count:0,amount:0};
+ const action={label:'Dance with the twins',run(){
+   if(joined){leave();return}
+   joined=true;elapsed=0;last=-1;previous=pose.count;action.label='Step out'
+ }};
+ function leave(){
+   joined=false;action.label=api.has('liner-dance')?'Dance again':'Dance with the twins'
+ }
+ leave();
+ function update(dt,count,free){
+   pose.count=count;
+   if(joined&&!free)leave();
+   if(joined){
+     const delta=count-previous;
+     elapsed+=delta>=0&&delta<.75?delta:dt*141/60;
+     previous=count;
+     const step=Math.floor(count);
+     if(last!==step){
+       if(step%4===1||step%4===3)api.foley('clap',.39,step%4===1?-.43:.43);
+       if(elapsed>=16){
+         leave();
+         if(!api.has('liner-dance'))api.discover('liner-dance','');
+         action.label='Dance again';finish()
+       }
+       last=step
+     }
+   }
+   pose.amount=max(0,min(1,pose.amount+dt*(joined?2.19:-3.94)))
+ }
+ return {action,update,get active(){return joined},get pose(){return pose.amount?pose:null}}
+}
+
 export function twinRig(T,scene,api,tex){
  const root=new T.Group();scene.add(root);
  const {frames,pieces,clock}=foundry(T,root,new T.Vector3(-.38,.617,1).normalize(),louvre);

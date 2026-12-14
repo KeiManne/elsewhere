@@ -4,6 +4,7 @@ import {oddNuts as score} from './scores.js';
 import clayPlate from './surfaces/clay.jpg';
 import {regulars} from './linerRegulars.js';
 import {vault,drop,floorAtBar} from './linerVault.js';
+import {chorus} from './linerTwins.js';
 import {droidKit} from './linerDroids.js';
 import {postalEnamel} from './linerPatina.js';
 
@@ -170,7 +171,7 @@ export function companion(T,scene,d=workshop(T)){
      foot.rotation.z=sides[i]*(.061*speed+.119*wake)
    }
  }
- return {pip,socket,animate}
+ return {pip,socket,animate,tool}
 }
 
 // Keep a short trail on the walkable surface. In the open, the companion
@@ -608,14 +609,21 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  const seal=cluster();
  part(new T.TorusGeometry(.089,.031,7,24),0,0,0,1,1,.498,0xadb9bf,0,PI/2);
  flush();group(club);
- seal.visible=api.has('liner-tab');seal.position.set(-8.613,7.703,50.64);
- let tip=-1,ring=-1;printBill(seal.visible);
+ seal.visible=api.has('liner-tab');seal.position.set(-8.518,7.706,50.616);
+ const paidAt=seal.position.clone(),release=new T.Vector3(),reachBell=new T.Vector3(),beside=new T.Vector3(-9.826,7.273,50.977);
+ let tip=-1,ring=-1,ding=0,pipHint=false;
+ function bell(){ring=0;api.foley('deskBell',.91,.16)}
+ printBill(seal.visible);
  yield;
  const kit=workshop(T);
  const trio=musicians(T,club,kit,api);
  // The house band doubles as the judging panel. The last player has a
  // perfectly respectable nine, once he gets his paddle the right way up.
- let encore=-1,notice='';
+ let encore=-1,notice='',floorShot=0;
+ const dance=chorus(api,()=>{
+   notice='';encore=0;song.fill();
+   api.foley('encore',.64)
+ });
  const cards=trio.map((_,i)=>{
    const arm=cluster();
    part(cyl,0,.95,0,.057,1.9,.057,brass);
@@ -636,7 +644,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  });
  // Pip can follow the courier through the rest of the ship.
  flush();group(scene);
- const {pip,socket,animate}=companion(T,scene,kit);
+ const {pip,socket,animate,tool}=companion(T,scene,kit);
  const {partner,follow}=escort(T,api);
  pip.scale.setScalar(.56);pip.position.set(-13,8.064,51);
  const shade=spot(0,0,0,1.9,1.52,0,.85),wash=spot(0,0,0,1.05,.91,0x66ffff,.39);
@@ -659,17 +667,20 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    if(met)return;
    focus('Pip');met=arriving=true;bill.label='Settle Pip’s bill';waking=api.reduced?0:1;api.beep(627,.14);
    api.speak?.('Pip','You’re picking up the bill, right?');
-   api.discover('liner-pip','')
+   api.discover('liner-pip','');pipHint=true
  },0,3.48);
  const bill=use(-8.22,51,seal.visible?'Read the receipt':met?'Settle Pip’s bill':'Check the bill',()=>{
-   ring=0;api.foley('bell',.84,-.19);
+   if(tip>=0)return;
+   if(!met||seal.visible)bell();
    if(seal.visible){
      api.read({kicker:'The Odd Nuts  /  Table 4',title:'Paid in full',body:'Three sparkling waters, a bowl of nuts and one small washer for Roz. Signed, Pip.'});
      return
    }
    if(met){
-     focus('Receipt');bill.label='Read the receipt';seal.visible=true;tip=0;
-     api.discover('liner-tab','');api.speak('Roz','He tipped me a washer. I’ve been looking for one that size.');
+     focus('Receipt');bill.label='Read the receipt';tip=0;waking=0;
+     // Ring on the next eighth after Pip reaches the edge of the table.
+     ding=beat*(Math.ceil(2*(count+.467/beat))*.5-count);
+     api.discover('liner-tab','');
      return
    }
    api.read?.({kicker:'The Odd Nuts  /  Table 4',title:'One small repair',body:'“Someone left a little blue droid at the next table. Could you wake him up? He’s the only one who knows how to pay the bill.”'})
@@ -679,10 +690,14 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    focus('Tap');fill=.001;api.foley('switch');api.foley('pour',.8)
  },0,3.2);
  return {
+   invitation(x,z){
+     if(!playing&&!glance&&encore<0&&!api.speaking&&x< -6.54&&x> -10.26&&abs(z-45.68)<1.28)return dance.action
+   },
+   get steps(){return dance.pose},get floorShot(){return floorShot},
    source:name=>name==='Pip'?[pip.position.x,pip.position.z]:sources[name],
    verdict(message){notice=message;encore=0;song.verdict()},
-   focus,get reply(){return !!glance&&glance!=='Tap'&&api.speaking},
-   get close(){return blend>.55&&rival<0},get waking(){return glance==='Pip'||waking>0},get framing(){return blend>0},get look(){return glance?turnTo:null},
+   focus,get reply(){return !!glance&&glance!=='Tap'&&(api.speaking||glance==='Receipt'&&tip>=0)},
+   get close(){return blend>.55&&rival<0},get waking(){return glance==='Pip'||waking>0||tip>=0},get framing(){return blend>0||dance.active||floorShot>.01},get look(){return dance.active||floorShot>.1?-PI/2:glance?turnTo:null},
    get inside(){return inside},silence(){song.update(false)},get playing(){return playing},get met(){return met},model:pip,socket,partner,
    item:()=>({id:'pip',name:'Pip',icon:'robot',description:met?'Pip hovers after a jump and pulls in loose nuts.':'Wake the robot on a cantina table.',action:playing?'Play as knight':'Play as Pip',locked:!met,active:playing}),
    hidden:(a,taken)=>a===bladeAction&&taken||a===friend&&met,
@@ -715,10 +730,10 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const paid=glance==='Receipt';
        const voice=paid?'Roz':glance;
        const spoken=api.spokenTime(voice);
-       const hold=glance==='Tap'?age<2.23:spoken>=0||glance==='Pip'&&api.speaking&&!api.speaker;
+       const hold=glance==='Tap'?age<2.23:paid&&tip>=0||spoken>=0||glance==='Pip'&&api.speaking&&!api.speaker;
        // At the pause after "washer", cut across the room to Roz. Never
        // interpolate through the dancers and the bar on the way back.
-       if(paid&&!cutaway&&spoken>1.29&&tip<0){frame('Roz');cutaway=true}
+       if(paid&&!cutaway&&spoken>1.36&&tip<0){frame('Roz');cutaway=true}
        if(!here||first||!free||alt>.05||!hold){
          if(cutaway)frame('Receipt');
          glance=''
@@ -730,6 +745,13 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
          const p=pip.position;
          eye.position.set(p.x-1.01,7.98+.31*(p.y-6.55),p.z-(camera.aspect<.86?2.74:1.96));
          eye.lookAt(p.x,p.y+.13,p.z)
+       }
+       if(glance==='Receipt'&&!cutaway&&tip>=0&&!api.reduced){
+         // Bring the little brass fingers into view, then follow the washer.
+         const v=ease((tip-ding-.03)/.61),s=v*v*(3-2*v);
+         eye.position.set(-9.217+.757*s,8.36+.38*s,48.874+.916*s);
+         eye.lookAt(-9.074+.632*s,7.235-.221*s,50.65);
+         if(camera.aspect<.86)eye.translateZ(1.81-1.27*s)
        }
        if(rival>=0&&glance){
          // Both brothers step aside for passing players. Track the shoulder
@@ -745,6 +767,19 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        camera.position.lerp(eye.position,k);camera.quaternion.slerp(eye.quaternion,k)
      }
      club.visible=z>17&&z<64&&x<24;
+     dance.update(dt,count,here&&free&&!first&&!alt&&!playing&&!glance&&twins[0].hp&&twins[1].hp);
+     const judges=!notice&&encore>=0&&encore<3.51&&floorShot>.99&&free;
+     if(!judges)floorShot=dance.active?dance.pose?.amount??0:max(0,floorShot-dt*3.51);
+     if(floorShot&&api.motion.amount&&!first){
+       const k=floorShot;
+       // Keep the three pairs of boots in shot, including on portrait.
+       const spread=camera.aspect<.86;
+       const lift=notice||encore<0?0:ease(encore*1.54);
+       eye.position.set((spread?2.17:-2.01)+lift*.72,(spread?7.72:7.31)+lift*.98,45.68-.39*cos(count*PI/8));
+       eye.lookAt(-8.84,7.02+lift*.97,45.68);
+       const mix=k*k*(3-2*k);
+       camera.position.lerp(eye.position,mix);camera.quaternion.slerp(eye.quaternion,mix)
+     }
      if(club.visible)room.update(x,base+1+alt,z,twins);
      if(club.visible)patrons(dt,t,x,z,encore>=0&&encore<2.6,fill);
      if(fill>0&&fill<1){
@@ -752,16 +787,19 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        if(fill===1){tap.label='Refill your glass';if(here)api.foley('glass',.74)}
        else tap.label=''
      }
+     if(pipHint&&!api.speaking){
+       if(here&&!playing)api.note('Choose Pip in Inventory to hover and collect nuts.',3.5);
+       pipHint=false
+     }
+     if(tip>=0){
+       const was=tip;
+       tip=api.reduced?2:tip+dt;
+       if(was<ding&&tip>=ding)bell()
+     }
      if(ring>=0){
        ring+=dt;
        plunger.position.y=7.954-(api.reduced?0:.056*sin(PI*min(1,ring/.24)));
        if(ring>=.24)ring=-1
-     }
-     if(tip>=0){
-       tip=api.reduced?1:min(1,tip+dt*1.46);
-       const u=sin(PI*tip);
-       seal.position.y=7.703+.39*u;seal.rotation.x=PI*2*tip;
-       if(tip===1){tip=-1;printBill(true);api.foley('metal',.32)}
      }
      if(club.visible)serve(api.reduced?0:t,fill);
      // Cut away only the near wall when the chase arm trails outside the room.
@@ -775,7 +813,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      // Leave the first two bars to the dancers. Only offer the side game
      // when someone has stopped to watch and nothing else needs a reply.
      if(here&&hint>=0){
-       if(!free||!twins[0].hp||!twins[1].hp||hypot(x+9.67,z-45.68)>3.2)hint=-1;
+       if(!free||dance.active||!twins[0].hp||!twins[1].hp||hypot(x+9.67,z-45.68)>3.2)hint=-1;
        else if((hint+=dt)>beat*8&&!api.speaker&&!glance&&hypot(vx,vz)<.1){
          if(!api.has('liner-pin'))api.note(api.mobile?.()?'Tap Swing near a twin to spar.':'Press X near a twin to spar.',2.6);
          hint=-1
@@ -783,7 +821,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      }
      if(encore>=0){
        encore+=dt;
-       if(encore>3.95||!here){if(here)api.note(notice,3.2);encore=-1}
+       if(encore>3.95||!here){if(here&&notice)api.note(notice,3.2);encore=-1}
      }
      for(let i=0;i<3;i++){
        const phase=count*PI+i*1.7;
@@ -836,10 +874,51 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        pip.visible=here||z>28&&z<60;
        pip.position.set(-13,floor+.708*pip.scale.y,51);pip.rotation.y=.798
      }
+     let hand=0;
+     if(tip>=0&&!api.reduced){
+       const arrive=ease(tip/.414),away=ease((tip-ding-.59)/.36);
+       const move=arrive*(1-away),k=move*move*(3-2*move);
+       pip.position.lerp(beside,k);
+       pip.position.y+=.32*sin(PI*move);
+       pip.rotation.y+=atan2(-sin(pip.rotation.y),cos(pip.rotation.y))*k;
+       look+=atan2(sin(.386-look),cos(.386-look))*k;
+       hand=ease((tip-.213)/.213)*ease((ding+.52-tip)/.249)
+     }
      shade.visible=pip.visible;wash.visible=met&&pip.visible;
      shade.position.set(pip.position.x,floor+.058,pip.position.z);
      wash.position.set(pip.position.x,floor+.063,pip.position.z);
-     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,waking,here&&!api.reduced&&!playing&&!waking&&speed<.02?count:null)
+     if(pip.visible)animate(dt,t,look,met?speed:0,met,playing,waking,here&&!api.reduced&&!playing&&!waking&&speed<.02?count:null);
+     if(tip>=0){
+       // Keep the washer in the gripper until release, then integrate its
+       // flight for .46 seconds. The dialogue can be interrupted at any time.
+       const flight=tip-ding-.159,u=ease(flight/.46);
+       if(hand){
+         // The washer pushes the button down. Aim in the panel's space,
+         // so head movement and the alternate playable scale keep contact.
+         reachBell.copy(plunger.position);
+         reachBell.y+=.128-drop+.109*ease((ding-tip)/.144);
+         tool.parent.worldToLocal(reachBell).sub(tool.position);
+         const {x,y,z}=reachBell;
+         tool.rotation.order='YXZ';
+         tool.rotation.y+=(atan2(x,z)-tool.rotation.y)*hand;
+         tool.rotation.x=-hand*(atan2(y,hypot(x,z))+.29*ease(flight/.118));
+         tool.scale.z+=hand*(reachBell.length()/.484-tool.scale.z)
+       }else tool.rotation.x=0;
+       if(u===0||flight<=dt){
+         tool.localToWorld(release.set(0,0,.484));
+         release.y+=drop
+       }
+       seal.visible=tip>.294;
+       seal.position.lerpVectors(release,paidAt,u);
+       seal.position.y+=1.037*u*(1-u);
+       seal.rotation.x=PI*2*(u-1);
+       if(flight>=.46&&flight-dt<.46||api.reduced){
+         printBill(true);
+         if(here)api.foley('washer',.92,-.12);
+         if(glance==='Receipt'||here&&first&&!api.speaking)api.speak('Roz','He tipped me a washer. I’ve been looking for one that size.')
+       }
+       if(flight>=.95){tip=-1;tool.rotation.x=0}
+     }
    },
    dispose(){song.dispose()}
  }

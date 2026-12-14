@@ -77,13 +77,15 @@ export function dialogue($,sound,storage,position,focus,found){
      if(!turn.request.signal.aborted){clearTimeout(turn.timer);fallback(turn)}
    }
  }
- function speak(name,text,button,run,radio=false,credit=''){
+ function speak(name,text,button,run,radio=false,credit='',delay=0){
    stop();
    if(!text||document.hidden)return;
-   const turn=active={name,credit,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(name),request:new AbortController()};
+   const turn=active={name,credit,delay,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(name),request:new AbortController()};
    panel.hidden=false;
    answer.hidden=!turn.run;
    if(turn.run){
+     if(document.pointerLockElement)document.exitPointerLock?.();
+     answer.disabled=delay>0;
      $('#playing').classList.add('choosing');
      answer.querySelector('kbd').textContent=$('#interact kbd').textContent;
      answer.querySelector('span').textContent=button
@@ -94,6 +96,7 @@ export function dialogue($,sound,storage,position,focus,found){
  }
  function accept(){
    if(!active?.run)return false;
+   if(active.delay>0)return true;
    const {run,source,start}=active;
    active.heard?.();
    // Take an offered item immediately. Give the speaker time to land the
@@ -109,10 +112,11 @@ export function dialogue($,sound,storage,position,focus,found){
    if(cmd==='escape'){stop();return true}
    // A stray tap on the scene must not start a new conversation over
    // a pending choice. Only the reply button and Use can accept it.
-   if(cmd==='primary'&&active.run)return true
+   if((cmd==='primary'||cmd==='secondary')&&active.run)return true;
    return cmd==='use'&&accept()
  }
  function tick(dt){
+   if(active?.delay>0&&(active.delay-=dt)<=0)answer.disabled=false;
    // Silent lines use the game clock. They pause with the scene and keep
    // their place if the player muted halfway through a recording.
    if(active?.until!=null&&!active.done){

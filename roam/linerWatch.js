@@ -49,9 +49,9 @@ export function finish(T,colour,apron){
    outgoingLight*=mix(vec3(.34,.39,.46),vec3(.95,.92,.89),lightField.a);
    outgoingLight+=diffuseColor.rgb*bounce*(1.48+face.y*.54);
    vec3 aperture=p+r*(p.z+42.)/max(.1,-r.z);
-   float bow=1.-smoothstep(.89,1.06,max(abs(aperture.x/22.),abs((aperture.y-12.)/12.)));
+   float bow=smoothstep(0.,.08,-r.z)*(1.-smoothstep(.89,1.06,max(abs(aperture.x/22.),abs((aperture.y-12.)/12.))));
    vec3 wall=p+r*(22.-sign(r.x)*p.x)/max(abs(r.x),.1);
-   float aisle=(1.-smoothstep(.14,.97,abs(wall.y-9.45)*.28))*(1.-smoothstep(.04,.16,abs(fract((wall.z+36.)*.1+.5)-.5)));
+   float aisle=smoothstep(0.,.08,abs(r.x))*(1.-smoothstep(.14,.97,abs(wall.y-9.45)*.28))*(1.-smoothstep(.04,.16,abs(fract((wall.z+36.)*.1+.5)-.5)));
    vec3 gloss=vec3(.36,.69,1.63)*bow+vec3(1.55,.72,.26)*aisle;
    outgoingLight+=gloss*(.16+.44*rim)+vec3(.042,.092,.171)*rim;
    `:'outgoingLight+=diffuseColor.rgb*.24;'}

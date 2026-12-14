@@ -53,7 +53,7 @@ export function finish(T,colour){
 
 // Bake every plate and gasket attached to a joint into a single indexed mesh.
 // The four skeletons share these meshes. Coordinates here are in metres.
-export function armour(T){
+export function armour(T,hands=false){
  const cube=new T.BoxGeometry(),orb=new T.SphereGeometry(1,10,8),disc=new T.CylinderGeometry(1,1,1,14);
  const q=new T.Object3D(),v=new T.Vector3(),c=new T.Color();
  let xyz=[],rgb=[],surfaces=[],indices=[];
@@ -213,11 +213,28 @@ export function armour(T){
    box(steel,0,-.123,.081,.066,.061,.012,.068);
    for(let k=-1;k<=1;k++)box(signal,.017*k,-.121,.089,.009,.039,.005,.068);
    loft(seal,[[-.245,.061,.057],[-.274,.06,.056],[-.288,.049,.049]]);
-   round(cloth,0,-.322,.004,.055,.069,.063);
-   box(edge,s*.045,-.316,.006,.021,.063,.087);
-   for(let k=0;k<4;k++)round(cloth,-s*.008,-.36,.047-k*.03,.05,.034,.017);
-   round(seal,-s*.028,-.323,.055,.029,.04,.025,.27);
-   const fore=bake();
+   // A wave needs a working wrist and knuckles. Only the bridge uses them.
+   let fore,palm,fingers;
+   if(hands){
+     fore=bake();
+     round(cloth,0,-.046,.004,.047,.062,.063);
+     box(edge,s*.042,-.04,.006,.021,.063,.087);
+     round(seal,-s*.03,-.048,.055,.026,.049,.025,-s*.46);
+     palm=bake();
+     for(let k=0;k<4;k++){
+       const h=[.069,.079,.073,.056][k],z=.045-k*.03;
+       round(cloth,0,-h*.5,z,.016,h*.61,.014,0,.048-.035*k);
+       round(seal,-s*.007,-h,z,.015,.025,.014,-s*.32);
+       box(steel,s*.014,-.019,z,.006,.025,.019)
+     }
+     fingers=bake()
+   }else{
+     round(cloth,0,-.322,.004,.055,.069,.063);
+     box(edge,s*.045,-.316,.006,.021,.063,.087);
+     for(let k=0;k<4;k++)round(cloth,-s*.008,-.36,.047-k*.03,.05,.034,.017);
+     round(seal,-s*.028,-.323,.055,.029,.04,.025,.27);
+     fore=bake()
+   }
    loft(cloth,[[.011,.094,.105],[-.097,.105,.105],[-.294,.082,.081],[-.443,.069,.074]]);
    loft(shell,[[-.085,.094,.106],[-.123,.106,.117],[-.236,.103,.115],[-.331,.082,.089],[-.348,.073,.081]],.82);
    plate(shell,1,[[-.075,-.144],[.059,-.131],[.081,-.208],[.044,-.302],[-.043,-.306],[-.077,-.198]],.127,.044,.15);
@@ -241,17 +258,17 @@ export function armour(T){
    box(seal,0,-.076,.194,.105,.024,.014);
    boss(steel,s*.076,.008,-.01,.026,.008);
    const boot=bake();
-   return {s,arm,fore,thigh,shin,boot}
+   return {s,arm,fore,palm,fingers,thigh,shin,boot}
  });
  return {pelvis,chest,helmet,limbs}
 }
 
 // The same flight-deck armour, now sitting down. Keep the shins under the
 // knees, then aim the forearms over the table instead of using a walk cycle.
-export function seatedCrew(T,room,stations){
- const kit=armour(T);
+export function seatedCrew(T,room,stations,hands=false){
+ const kit=armour(T,hands);
  return stations.map(([x,y,z,yaw,colour],i)=>{
-   const coat=finish(T,colour).material;
+   const {material:coat,charge}=finish(T,colour);
    function joint(parent,shape,x=0,y=0,z=0){
      const m=shape?new T.Mesh(shape,coat):new T.Group();
      m.position.set(x,y,z);parent.add(m);return m
@@ -259,25 +276,46 @@ export function seatedCrew(T,room,stations){
    const root=joint(room,null,x,y,z);
    root.rotation.y=yaw;root.scale.setScalar(1.28);
    const seat=joint(root,kit.pelvis,0,.584),chest=joint(seat,kit.chest),helmet=joint(chest,kit.helmet,0,.575,.032);
-   const arms=kit.limbs.map(({s,arm,fore,thigh,shin,boot})=>{
+   const arms=kit.limbs.map(({s,arm,fore,palm,fingers,thigh,shin,boot})=>{
      const knee=joint(seat,thigh,s*.118),lower=joint(knee,shin,0,-.445);
      knee.rotation.set(-1.46,s*.22,.02*s);lower.rotation.x=1.45;
      joint(lower,boot,0,-.445).rotation.y=s*.1;
      const elbow=joint(chest,arm,s*.296,.45),hand=joint(elbow,fore,0,-.298);
-     return {elbow,hand,s}
+     const wrist=hands&&joint(hand,palm,0,-.276),tips=hands&&joint(wrist,fingers,0,-.082);
+     return {elbow,hand,s,wrist,tips}
    });
-   return (t,move,dismay,look,landing)=>{
+   return (t,move,dismay,look,landing,act)=>{
      const sigh=sin(t*1.77+i*4);
      chest.rotation.x=.132+.025*sigh+.24*move-.23*dismay;
      helmet.rotation.set(.23-.56*dismay+.05*sigh,.15*sin(t*1.52)+look,.071*cos(t*1.11)+.136*dismay);
+     if(act){
+       charge.value=act.voice*.88;
+       chest.rotation.y=look*.33;
+       chest.rotation.z=act.ear*.091-act.wave*.074;
+       helmet.rotation.y=look*.67+.046*sin(t*1.53);
+       helmet.rotation.x+=.096*act.voice-.133*act.wave+.089*act.tap;
+       helmet.rotation.z+=.086*act.ear
+     }
      if(landing){
        helmet.updateWorldMatrix(true,false);
        landing.set(0,.421,-.022).applyMatrix4(helmet.matrixWorld);landing.y-=room.position.y
      }
-     for(const {elbow,hand,s} of arms){
+     for(const {elbow,hand,s,wrist,tips} of arms){
        const reach=s===1?move:0;
        elbow.rotation.set(-.213-reach*1.13-dismay*1.2,-s*(.198+.26*dismay),s*(.176+.57*dismay));
-       hand.rotation.set(-1.2+.879*reach-.68*dismay,.08*s,-.28*s)
+       hand.rotation.set(-1.2+.879*reach-.68*dismay,.08*s,-.28*s);
+       if(!act)continue;
+       const wave=s>0?act.wave:0,ear=s>0?act.ear:0,up=wave+ear;
+       const tap=s<0?act.tap:0,rock=wave*sin(12*act.time);
+       // The left hand lifts clear of the visor. The right keeps time on the desk.
+       elbow.rotation.x+=(-1.48-elbow.rotation.x)*up+.235*wave-.086*ear+.089*tap;
+       elbow.rotation.y+=(s*.28-elbow.rotation.y)*up-.28*wave;
+       elbow.rotation.z+=(s*.39-elbow.rotation.z)*up+.322*wave;
+       hand.rotation.x+=(-1.74-hand.rotation.x)*wave+(-2.396-hand.rotation.x)*ear+.083*tap;
+       hand.rotation.z+=.402*wave-.213*ear;
+       wrist.rotation.set(-.075+.23*ear+.15*rock,s*(-.31+1.47*wave+.38*ear),.41*rock+.21*ear);
+       tips.rotation.z=-s*(.76-.67*up-.3*tap)
+
      }
    }
  })

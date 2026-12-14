@@ -9,6 +9,8 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await walk('w',8380);await expect('bridge');await use();await nap(3020);
    await walk('w',1666);await walk('a',1267);await expect('Nessa');await use();await nap(4450);
    await walk('d',1267);await expect('Tune');await use();await nap(1850);
+   await walk('a',1267);await expect('Nessa');await use();await nap(4240);
+   await walk('d',1267);await expect('Switch off');
    await walk('w',1433);await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4290);
    await walk('s',780);await walk('a',1267);await expect('chart');await use();await nap(2760);
    await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4410)

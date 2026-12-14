@@ -265,11 +265,19 @@ async function journey(browser,touch){
    await walk('D',10);await walk('W',277);await stop('lift-base','Ride up to the bridge');await talk();await tick(77);await stop('lift-half');
    await tick(94);await stop('above','Ride down to the hangar');
    await walk('W',100);await stop('radio','Tune the radio');
+   // With the sound off, the dialogue and simulation share a clock.
+   // The live bridge reel checks the same beats against the MP3s.
+   const soundOn=await page.locator('#sound').getAttribute('aria-pressed')==='true';
+   if(soundOn)await press('#sound');
    const officer=async(code,back,name,lineText,label)=>{
      await walk(code,76);if(name==='Emil')await walk('W',47);
-     await stop(label+'-desk','Talk to '+name);await talk();await line(lineText);await tick(43);await stop(label);
+     await stop(label+'-desk','Talk to '+name);await talk();await line(lineText);await tick(43);await stop(label,'');
+     if(label==='window-seat'||label==='dad'){
+       await tick(label==='window-seat'?118:57);await stop(label+'-gesture','')
+     }
      if(name==='Emil')await walk('S',47);
-     await walk(back,76)
+     await walk(back,76);
+     assert(await page.locator('#subtitles').isHidden(),'walking away ends '+name+'’s line')
    };
    await officer('A','D','Nessa','playing tonight','nessa');
    await talk();await flags('liner-radio');await tick(76);await stop('broadcast','Switch off the radio');
@@ -278,6 +286,7 @@ async function journey(browser,touch){
    await officer('D','A','Emil','drawing','emil');
    await talk();await flags('liner-sky');await tick(49);await stop('sketch','Step back');
    await officer('D','A','Emil','wave at eight','window-seat');
+   if(soundOn)await press('#sound');
    await walk('S',172);await stop('leaving','Ride down to the hangar');await talk();await tick(173);
    await walk('W',505);await stop('hangar');
    const before=await prompt();assert.equal(await has('liner-flight'),false);

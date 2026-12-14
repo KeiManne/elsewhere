@@ -29,8 +29,9 @@ export function dialogue($,sound,storage,position,focus,found){
    }
  }
  function finish(){
-   if(!active)return;
-   active.gain?.disconnect();active.pan?.disconnect();active.heard?.();active.source=null;sound.duck(false);
+   if(!active||active.done)return;
+   active.done=true;
+   active.gain?.disconnect();active.pan?.disconnect();active.heard?.();active.heard=null;active.source=null;sound.duck(false);
    if((active.name==='Pip'||active.name==='Oren')&&!active.run){active.timer=setTimeout(stop,1300);return}
    if(!active.run)return stop();
    active.timer=setTimeout(stop,12000)
@@ -39,12 +40,12 @@ export function dialogue($,sound,storage,position,focus,found){
    if(active!==turn)return;
    clearTimeout(turn.timer);turn.forced=true;show();
    turn.track=cues[turn.line];
-   turn.epoch=performance.now()-(turn.elapsed||0);
+   turn.elapsed??=0;
    const end=turn.track?turn.track.length*50:0;
-   turn.timer=setTimeout(finish,Math.max(900,Math.max(2900,turn.line.length*61,end)-(turn.elapsed||0)))
+   turn.until=Math.max(turn.elapsed+900,2900,turn.line.length*61,end)
  }
  function mute(){
-   if(!active||active.epoch!=null)return;
+   if(!active||active.done||active.until!=null)return;
    active.request.abort();
    if(active.source){
      active.elapsed=Math.max(0,(active.source.context.currentTime-active.start)*1000);
@@ -109,6 +110,12 @@ export function dialogue($,sound,storage,position,focus,found){
    return cmd==='use'&&accept()
  }
  function tick(dt){
+   // Silent lines use the game clock. They pause with the scene and keep
+   // their place if the player muted halfway through a recording.
+   if(active?.until!=null&&!active.done){
+     active.elapsed+=dt*1000;
+     if(active.elapsed>=active.until)finish()
+   }
    if(!active?.origin||(check-=dt)>0)return;
    check=.14;
    const p=position(active.name),q=active.origin;
@@ -121,14 +128,21 @@ export function dialogue($,sound,storage,position,focus,found){
      gain.gain.setTargetAtTime(1/(1+.27*Math.max(0,d-1)**2),gain.context.currentTime,.061)
    }
  }
+ // Time from the first sample, including when a web request was slow.
+ // A missing actor is different from someone about to speak.
+ function spokenTime(name){
+   if(!active||active.done||active.name!==name)return -1;
+   if(active.source)return Math.max(0,active.source.context.currentTime-active.start);
+   return (active.elapsed||0)*.001
+ }
  // Read a short window from the line already playing. This keeps a pause
  // in the speech silent on the character's face, even at a low frame rate.
  function mouth(name){
-   if(!active||name!==active.name)return 0;
+   if(!active||active.done||name!==active.name)return 0;
    if(!active.source){
      const track=active.track;
      if(!track)return 0;
-     const f=(performance.now()-active.epoch)/50,i=Math.floor(f);
+     const f=active.elapsed/50,i=Math.floor(f);
      if(i<0||i>=track.length)return 0;
      const a=parseInt(track[i],16),b=parseInt(track[i+1]||'0',16);
      return (a+(b-a)*(f-i))/15
@@ -148,5 +162,5 @@ export function dialogue($,sound,storage,position,focus,found){
  answer.onclick=accept;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {speak,mouth,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get speaking(){return !!active},get speaker(){return active?.source?active.name:null}}
+ return {speak,mouth,spokenTime,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get speaking(){return !!active},get speaker(){return active&&!active.done?active.name:null}}
 }

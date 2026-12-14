@@ -89,9 +89,9 @@ export function* gym(T,scene,camera,api){
  reset();
  function listener(){
    const m=camera.matrixWorld.elements,dx=q.x-camera.position.x,dz=q.z-camera.position.z;
-   // Leash optional conversations to the listener. During the run to
-   // the door the pair move together. Only their stereo position changes.
-   const listener=state==='trouble'?trouble:p;
+   // The scripted climb from the turf ends at the ring. A player on
+   // that route is still listening even if the path takes them round a post.
+   const listener=state==='trouble'?trouble:state==='climb'?ring:p;
    return {x:listener.x,z:listener.z,deck:'gym',pan:.71*(dx*m[0]+dz*m[2])/max(1,hypot(dx,dz))}
  }
  function chart(){
@@ -337,8 +337,9 @@ export function* gym(T,scene,camera,api){
    if(api.motion.amount){const b=api.motion.amount*ease(age/2.8);camera.translateY(b*1.16);camera.rotateX(-b*.22)}
    if(loss.update(dt)){
      const result=!score?'Phil hasn’t broken a sweat.':score===1?'You landed one clean hit.':('You landed '+score+' clean hits.');
-     if(won)api.speak('Phil','Latte’s on the counter.');
+     const prize=won;
      reset(true);walkView();
+     if(prize)api.speak('Phil','Latte’s on the counter.');
      api.discover('phil-spar',result+(coffee.pending()?' Your coffee’s at reception.':''))
    }
  }

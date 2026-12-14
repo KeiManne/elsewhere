@@ -75,7 +75,8 @@ function drawing(T,bridge){
 
 // The officers sit in the same armour as the pair playing Last Saucer.
 // Their replies depend on actions, including visits before they first spoke.
-export function officers(T,bridge,api,use,camera,box,neon){
+export function officers(T,bridge,api,use,camera,{box,neon,part,cyl}){
+ const cushion=new RoundedBoxGeometry(1,1,1,2,.16);
  const jobs=[
    {x:11,z:-25.4,name:'Nessa',flag:'liner-radio',colour:0x238da4,
      first:'Could you get the band on the radio? My dad’s playing tonight.',
@@ -84,21 +85,38 @@ export function officers(T,bridge,api,use,camera,box,neon){
      first:'My daughter sent me a drawing. I put it on the star chart.',
      next:'That yellow window’s mine. I have to wave at eight.'}
  ];
- const actors=seatedCrew(T,bridge,jobs.map(j=>[j.x,26.154,j.z+1.02,PI,j.colour]));
+ const actors=seatedCrew(T,bridge,jobs.map(j=>[j.x,26.154,j.z+1.02,PI,j.colour]),true);
  let close=null,age=0,blend=0;
  for(const job of jobs){
    const {x,z,name}=job;
-   job.seat=z+1.02;job.look=0;
-   use(x,job.seat,'Talk to '+name,()=>{
-     close=job;age=0;
-     api.speak(name,api.has(job.flag)?job.next:job.first)
+   job.seat=z+1.02;job.look=job.attention=job.voice=job.ear=job.wave=job.tap=job.time=0;
+   job.key=use(x,job.seat,'Talk to '+name,()=>{
+     if(api.spokenTime(name)>=0)return;
+     api.note('');close=job;age=0;job.followup=api.has(job.flag);
+     api.speak(name,job.followup?job.next:job.first)
    },1,3.68);
-   box(x,26.408,z+1.33,.24,.591,.31,0x0a1019);
-   box(x,26.735,z+1.21,.968,.171,.773,0x341c1c);
-   box(x,27.19,z+1.64,1.014,1.12,.174,0x49312a);
-   box(x,27.404,z+1.735,.771,.147,.043,0x14202c);
-   neon(x,27.407,z+1.758,.29,.045,.021,job.colour);
-   for(const s of [-1,1])box(x+s*.47,26.85,z+1.4,.1,.322,.643,0x35282b);
+   // A pitched shell, individually stitched pads and the exposed pivots.
+   const hide=0x54342d,dark=0x241f21,steel=0x465159;
+   part(cyl,x,26.26,z+1.17,.34,.18,.34,dark);
+   part(cyl,x,26.49,z+1.17,.15,.32,.15,steel);
+   part(cushion,x,26.664,z+1.197,1.027,.175,.86,dark);
+   part(cushion,x,26.736,z+1.169,.992,.153,.81,hide);
+   part(cushion,x,27.252,z+1.63,1.024,1.146,.172,0x21292c,0,.128);
+   for(let k=0;k<5;k++){
+     const y=26.903+k*.19,d=z+1.416+.024*k;
+     part(cushion,x,y,d,.774,.188,.184,k===4?0x482922:hide,0,.128);
+     part(cushion,x,y+.074,d-.094,.695,.01,.007,0x986856)
+   }
+   box(x,27.463,z+1.763,.771,.147,.043,0x14202c,0,.128);
+   neon(x,27.466,z+1.789,.29,.045,.021,job.colour,0,.128);
+   for(const s of [-1,1]){
+     part(cushion,x+s*.424,27.34,z+1.491,.126,1.014,.282,0x392b27,.26*s,.128);
+     part(cushion,x+s*.436,27.345,z+1.339,.05,.937,.032,0x8b5847,.26*s,.128);
+     part(cushion,x+s*.491,26.866,z+1.255,.115,.321,.607,dark);
+     part(cushion,x+s*.49,27.028,z+1.244,.124,.063,.624,hide);
+     for(const [r,c,xx] of [[.119,dark,.54],[.083,steel,.561],[.051,job.colour,.579],[.03,dark,.592]])
+       part(cyl,x+s*xx,26.983,z+1.528,r,.028,r,c,0,0,PI/2)
+   }
  }
  drawing(T,bridge);
  const eye=new T.PerspectiveCamera(),look=new T.Vector3();
@@ -110,16 +128,35 @@ export function officers(T,bridge,api,use,camera,box,neon){
  return {
    inspect,get chart(){return card},
    source(name){const j=jobs.find(j=>j.name===name);return j?[j.x,j.seat]:null},
-   frame(dt,t,x,z,busy,first){
+   talkingTo(key){return jobs.some(j=>key===j.key&&api.spokenTime(j.name)>=0)},
+   frame(dt,t,x,z,busy,first,radio){
      age+=dt;
-     if(busy||close&&age>.65&&!api.speaking){close=null;card=false}
+     if(busy||close&&api.spokenTime(close.name)<0){close=null;card=false}
      for(let i=0;i<jobs.length;i++){
        const j=jobs[i],dx=j.x-x,dz=j.seat-z;
        const q=dx*dx+dz*dz;
-       const look=q<17?min(1.1,max(-1.1,atan2(dx,dz))):.18*sin(t*.74);
+       // React to the audio clock. If a clip is still loading nobody gestures early.
+       const seconds=api.spokenTime(j.name),answer=seconds>=0&&j.followup;
+       const listening=close===j&&!first;
+       // Nessa glances at the radio. Emil looks up past the console
+       // towards the bow when he waves, then turns back.
+       const aside=clamp((seconds-(answer?1.26:1.52))*3.36)*clamp((3.62-seconds)*3.7);
+       const look=listening?Math.sign(j.x)*(1.021-aside*(answer&&i?1.22:i?.29:.43)):q<17?min(1.12,max(-1.12,atan2(dx,dz))):.18*sin(t*.74);
        j.look+=(look-j.look)*(1-exp(-dt*7.81));
+       const k=1-exp(-dt*9.5);
+       j.voice+=(api.mouth(j.name)-j.voice)*k;
+       j.attention+=((listening?1:0)-j.attention)*k;
+       if(!i&&answer&&radio&&j.time<2.07&&seconds>=2.07)radio.fill();
+       j.time=max(0,seconds);
+       const lift=answer&&!api.reduced;
+       const wave=lift&&i===1?clamp((seconds-1.61)*2.46)*clamp((3.96-seconds)*2.45):0;
+       const ear=lift&&!i?clamp((seconds-.19)*2.8)*clamp((2.92-seconds)*2.6):0;
+       j.wave+=(wave-j.wave)*k;
+       j.ear+=(ear-j.ear)*k;
+       // Nessa taps the snare backbeat while she's tuned in.
+       j.tap=i||!radio||api.reduced?0:Math.pow(max(0,-cos(PI*radio.songBeat)),6);
        const tapping=clamp(2.42*sin(t*2.877+i*8.1)-.94);
-       actors[i](t,tapping*(close===j?.08:.58),close===j?.31:0,j.look)
+       actors[i](t,tapping*(.58-j.attention*.555),j.attention*.24,j.look,null,j)
      }
      const viewing=card||!!close&&!first;
      if(!viewing&&!blend)return false;
@@ -129,8 +166,9 @@ export function officers(T,bridge,api,use,camera,box,neon){
        look.set(-.471,27.171,-18.58)
      }else if(viewing){
        const dir=Math.sign(close.x);
-       eye.position.set(close.x-dir*(small?2.39:1.732),27.978,close.seat-1.095);
-       look.set(close.x,27.389,close.seat-.267)
+       const dolly=api.reduced?0:.14*api.motion.amount*clamp(age*.49);
+       eye.position.set(close.x-dir*((small?2.183:1.607)-dolly),27.934,close.seat-(small?1.219:.972));
+       look.set(close.x,small?27.438:27.522,close.seat-.21-.097*close.wave)
      }
      if(viewing)eye.lookAt(look);
      blend=api.reduced?Number(viewing):viewing?clamp(age/(card?.63:.51)):max(0,blend-3.75*dt);

@@ -111,8 +111,9 @@ export function bartender(T,scene,camera,api,room){
  // The glass in Ren’s call is still at the bar when you come back.
  let welcome=served,pending=false;
  let melted=served&&api.has('ren-call')&&!api.storage.getItem('km.chiefs.refill');
+ const serving=()=>age<3.46||pending||api.speaker==='Ren';
  function order(){
-   if(age<3.46||pending||steer&&api.speaking)return;
+   if(serving())return;
    sourceCamera.copy(camera.quaternion);from.copy(camera.position);
    steer=true;focus.set(X,1.46,-1.287);room.focus(focus);
    api.note('');subtitle.hidden=true;
@@ -162,7 +163,7 @@ export function bartender(T,scene,camera,api,room){
      served=pending=true;api.foley('glass',.67)
    }
    // The glass arrives on cue even if the greeting took a moment to load.
-   if(pending&&(!api.audible||!api.speaking)){pending=false;showLine()}
+   if(pending&&!api.speaking){pending=false;showLine()}
    if(!api.speaking||gone)subtitle.hidden=true;
 
    const lean=a(.091,.531)*(1-a(2.99,3.52));
@@ -227,7 +228,7 @@ export function bartender(T,scene,camera,api,room){
      stream.position.set(neck.x,neck.y-h*.5,neck.z);stream.scale.set(flow,h,flow)
    }
  }
- return {target,order,update,get busy(){return age<3.46||pending||steer&&api.speaking},get served(){return served},
+ return {target,order,update,get busy(){return serving()},get served(){return served},
    reset(){age=Infinity;close=0;steer=pending=false;subtitle.hidden=true;subtitle.classList.remove('pouring')},
    dispose(){subtitle.remove()}}
 }

@@ -407,6 +407,13 @@ function jumpTune(api){
      meter.analyser.getByteFrequencyData(meter.bins);
      return meter.bins
    },
+   fill(){
+     if(!active||!band.ready)return;
+     // Two brushes in the gap before Nessa says who is playing.
+     const at=ctx.currentTime+.013;
+     band.play(bus,'snare',59,at,.225,.62);
+     band.play(bus,'snare',62,at+beat*.373,.234,.89)
+   },
    verdict(){
      if(!active)return;
      const start=ctx.currentTime+.17;
@@ -649,7 +656,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
-   levels:song.levels,
+   levels:song.levels,fill:song.fill,get songBeat(){return count},
    rhythm(t,x,z,yaw,deck,broadcast){
      const here=!deck&&x< -4.5&&z>35.75&&z<54.38;
      if(here!==inside)downbeat=t;

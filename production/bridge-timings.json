@@ -1,0 +1,74 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "runs": [
+    {
+      "ride": "bridge-desk",
+      "series": "baseline",
+      "sha256": "f9bab965f6b9ed38b4e9e0ae361f89dd50f419b1e6e8ebfb2c90188823e1b218",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 46.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "bridge-touch",
+      "series": "baseline",
+      "sha256": "f9bab965f6b9ed38b4e9e0ae361f89dd50f419b1e6e8ebfb2c90188823e1b218",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "bridge-desk",
+      "series": "candidate",
+      "sha256": "6cbeda7da60ddd39cab6b39f8b07789855288f9c038c0f7b82452c5fc5c11b9e",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 53.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "bridge-touch",
+      "series": "candidate",
+      "sha256": "6cbeda7da60ddd39cab6b39f8b07789855288f9c038c0f7b82452c5fc5c11b9e",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 54.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

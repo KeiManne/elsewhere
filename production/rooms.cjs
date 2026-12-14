@@ -51,7 +51,9 @@ async function run(browser,width,height){
    order();tap('KeyE');tick(69);
    test($('.renLine figcaption').textContent==='Miles Davis','first drink');
    test($('#subtitles b').textContent==='Ren quoting Miles Davis','source and speaker together');
-   test(getComputedStyle($('.renLine')).display==='none','only one credit while muted')
+   test(getComputedStyle($('.renLine')).display==='none','only one credit while muted');
+   move('L',1);tick(4);tap('KeyE');tick(5);
+   test(!prompted().includes('from Ren')&&!$('#subtitles').hidden,'looking away cannot start a second pour over a quote')
  });
  await p.evaluate(()=>{
    move('D',46);tick(12);
@@ -82,13 +84,18 @@ async function run(browser,width,height){
  });
  await shot('personal-best',()=>{
    const best=Number(localStorage.getItem('integr8.hits'));
-   tap('KeyE');tick(649);
+   if($('#sound').getAttribute('aria-pressed')==='true')click('#sound');
+   tap('KeyR');move('D',27);move('W',46,'Spar');tap('KeyE');tick(43);
+   test(!$('#subtitles').hidden&&$('#subtitles span').textContent.includes('coffee'),'the offer survives the walk from the turf');
+   for(let i=0;i<50&&$('.round-clock').hidden;i++)tick();tick(608);
    test($('#loss span')?.textContent.includes('had me that time'),'rematch caption matches Phil');
    tick(61);
    test(!found().includes('phil-coffee')&&Number(localStorage.getItem('integr8.hits'))===best,'rematch alone does not win coffee');
    tap('KeyE');tick(44);
    for(let j=0;j<28;j++){tap('KeyG');tick(19)}
-   tick(150);
+   for(let j=0;j<150&&!found().includes('phil-coffee');j++)tick();
+   for(let j=0;j<90&&$('#loss');j++)tick();tick(7);
+   test(!$('#subtitles').hidden&&$('#subtitles span').textContent==='Latte’s on the counter.','prize survives the move back to the steps');
    test(found().includes('phil-coffee')&&Number(localStorage.getItem('integr8.hits'))>best,'beat personal best');
    move('S',20);move('A',12,'coffee');test(prompted().includes('coffee'),'cup on reception')
  });
@@ -178,6 +185,13 @@ async function run(browser,width,height){
    tap('KeyE');tick(70);test(localStorage.getItem('km.chiefs.refill')==='1','fresh ice');
    test($('#subtitles span').textContent==='Welcome back. The usual?','a late greeting finishes after the pour')
  });
+ if(touch){
+   await p.waitForTimeout(620);
+   await p.evaluate(()=>{
+     click('#sound');tick(6);
+     test($('#subtitles span').textContent==='Welcome back. The usual?','muting keeps the rest of the greeting')
+   })
+ }
  await p.waitForFunction(()=>{
    tick(2);
    return $('#subtitles b').textContent==='Ren quoting Oscar Wilde'&&!$('#subtitles').hidden

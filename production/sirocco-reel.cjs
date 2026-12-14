@@ -36,7 +36,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
      if(zone==='lyrebird')flags.push('pier');
-     if(zone==='nightcap')localStorage.setItem('km.captions','on');
+     if(zone==='nightcap'||zone==='bridge')localStorage.setItem('km.captions','on');
      if(zone==='mail')flags.push('coordinates');
      if(zone!=='morning'&&(zone!=='homebound'||!localStorage.getItem('km.elsewhere.v1')))localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -104,6 +104,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        const row=[+(now-start).toFixed(1),v('#boundary:not([hidden])'),v('#loss:not([hidden]) strong'),v('#interact span'),v('#toast:not([hidden])'),document.querySelector('#stage').dataset.place];
        if(row[5]==='dunes'&&document.querySelector('.flight:not([hidden])'))row.push(v('.flight strong'),v('.flight small'),v('.flight output'));
        if(row[5]==='circuit')row.push(v('#racehud .effect'),v('.place'),v('.velocity span'),v('.lap b'));
+       if(row[5]==='liner')row.push(v('#subtitles:not([hidden]) b'),v('#subtitles:not([hidden]) span'));
        if(['jazz','house','gym'].includes(row[5]))row.push(v('#subtitles:not([hidden]) span'),v('.renLine:not([hidden]) figcaption'),v('.round-clock:not([hidden]) b'),v('.monitor h1'));
        if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles:not([hidden]) span'));
        if(morning)row.push(v('#post span'),v('#book[open] #booktop'),v('#departures:not([hidden]) h2'));

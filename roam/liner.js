@@ -854,7 +854,7 @@ export function* buildLiner(T,scene,camera,api){
  fixMarker.position.set(0,.37,-1.418);fixMarker.visible=has('sky');globe.add(fixMarker);
  spot(0,29.2,-15,8,8,ice,.16,true);spot(0,26.16,-15,14,14,ice,.17);
 
- const crew=officers(T,bridge,api,use,camera,box,neon);
+ const crew=officers(T,bridge,api,use,camera,{box,neon,part,cyl});
  const chartKey=use(0,-15,'Read the star chart',()=>{
    crew.inspect();
    fixMarker.visible=true;
@@ -1106,7 +1106,7 @@ export function* buildLiner(T,scene,camera,api){
        if(r<a.r&&r<dist){near=a;dist=r}
      }
      current=near;
-     const text=freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
+     const text=deck&&crew.talkingTo(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
    spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck,tune));
@@ -1147,7 +1147,7 @@ export function* buildLiner(T,scene,camera,api){
    actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
    const moving=deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active;
    const printing=press.step(dt,!moving&&current===press.post);
-   const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first);
+   const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first,tune?bar:null);
    const looking=atDesk||freight.frame(dt,moving)||printing;
    if(rec.screen||looking||bar.close){actor.hide();bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
@@ -1173,7 +1173,10 @@ export function* buildLiner(T,scene,camera,api){
      actor.spring(jumps===1);vy=jumps?8.5:9.4;alt=max(.001,alt);jumps++;
      api.beep(jumps===1?269:442,.12)
    }
-   if((name==='use'||name==='primary')&&current){api.beep(415,.1);current.run();if(sorter.active)vx=vz=0}
+   if((name==='use'||name==='primary')&&current){
+     if(deck&&crew.talkingTo(current))return;
+     api.beep(415,.1);current.run();if(sorter.active)vx=vz=0
+   }
  }
  function equip(id){
    if(watch.active){api.note('Withdraw from the night shift to change your gear.',2);return}
@@ -1225,8 +1228,9 @@ export function* buildLiner(T,scene,camera,api){
  function listener(name){
    const source=bar.source(name)??rec.source(name)??sorter.source(name)??crew.source(name);
    if(!source)return {x,z,deck};
-   const dx=source[0]-x,dz=source[1]-z;
-   return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
+   // Measure distance from the player, but pan from the current shot.
+   const m=camera.matrixWorld.elements,dx=source[0]-camera.position.x,dz=source[1]-camera.position.z;
+   return {x,z,deck,pan:clamp((dx*m[0]+dz*m[2])/max(2,hypot(dx,dz)),-.83,.83)}
  }
  return {portrait:actor.model,arrive:flotilla.lock.enter,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

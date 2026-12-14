@@ -11,7 +11,7 @@ const rooms={
  steps:{origin:[-12,0,-5.6],size:[24,9,14.4],eye:[-.27,1.03,1.31]},
  quay:{origin:[-20,0,-146],size:[40,10,46]},
  well:{origin:[-12,0,-5.6],size:[24,9,14.4]},
- cantina:{origin:[-20.55,5.91,35.3],size:[16.16,7.65,19.4]},
+ cantina:{origin:[-20.55,5.91,35.3],size:[16.16,7.65,19.4],eye:[-10.884,8.413,39.197]},
  house:{origin:[-5.6,0,-4.7],size:[11.2,4.2,9.4]},
  jazz:{origin:[-4.7,0,-3.4],size:[8.7,3.66,7.2]},
  mart:{origin:[5.4,.019,-12.91],size:[12.2,3.75,12.92]},
@@ -94,8 +94,9 @@ async function extract(page,name,room){
      vault(T,club,new T.Texture(),()=>{});
      shell={children:[]};
      club.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)shell.children.push(o)});
-     for(const z of [41.5,45.59,49.68])lamps.push([-18.4,9.18,z,4.5,2.15,.86]);
-     lamps.push([-9.9,9.13,37.14,1.2,2.1,3.1],[-8.22,8,50.9,1.45,.67,.24],[-13,8,51.25,1.23,.58,.21])
+     for(const z of [41.5,45.59,49.68])lamps.push([-17.395,z===45.59?11.13:10.096,z,5.11,2.99,1.42]);
+     for(const x of [-14.353,-6.737])lamps.push([x,8.781,38.28,1.14,1.23,1.16]);
+     lamps.push([-10.08,9.68,38.307,1.63,2.28,3.1],[-8.22,8,50.9,1.45,.67,.24],[-13,8,51.25,1.23,.58,.21])
    }else if(name==='house'){
      Array.from(house(T,scene,camera,{has:()=>false,post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})}))
    }else if(name==='mart'){
@@ -170,7 +171,7 @@ async function extract(page,name,room){
    const skipLight={name:'unlit',setup(b){
      b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export const glossGLSL="";export function roomLight(){} export function roomMaps(){return {bakedFloor:{},bounceVolume:{}}}'}))
    }};
-   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';import {buildLiner} from '../roam/liner.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
+   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';import {buildLiner} from '../roam/liner.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner}",resolveDir:__dirname},bundle:true,loader:{'.mp3':'dataurl','.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
    const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);

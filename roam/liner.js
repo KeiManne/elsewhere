@@ -111,7 +111,7 @@ export function* buildLiner(T,scene,camera,api){
    const s=new T.PointLight(c,p,r,1.74);s.position.set(x,y,z);scene.add(s);return s
  }
  const consoleLamp=lamp(0,2,-32,0x69d9ff,28,11);
- lamp(-12.7,10.8,46.6,0xffbd78,43,13);
+ lamp(-14.32,10.84,46.31,0xffcca1,31,12.4);
  lamp(0,30,-18,0xff8e35,40,18);
  const fleck=noiseMap(T,random);
  function metal(id){
@@ -617,7 +617,7 @@ export function* buildLiner(T,scene,camera,api){
  yield;
  const prismRig=prism(T,scene,camera,tex,dockX,dockZ,api);
  const actor=knight(T,scene,tex,reduced,ringside?PI/2:0),chase=follow(T,camera,reduced);
- const nuts=fasteners(T,scene,api,tex,use,has);
+ const nuts=fasteners(T,scene,api,tex,use,has,camera);
  block(2.42,0,2.65,2.26);
  let first=false,jumps=0;
  part(oct,dockX,4.53,dockZ,.44,.94,.44,dark);
@@ -1196,7 +1196,7 @@ export function* buildLiner(T,scene,camera,api){
      camera.rotation.set(pitch,yaw,0,'YXZ')
    }else{
      const ringsideView=x< -4.5&&z>35.75&&z<54.38;
-     chase(dt,x,base,z,yaw+shoulder,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:ringsideView?max(4.3,hypot(vx,vz)):hypot(vx,vz));
+     chase(dt,x,base,z,yaw+shoulder,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:hypot(vx,vz),ringsideView&&!deck&&!travel);
      if(!deck&&z>50&&z<65&&abs(x)<4.4&&cos(yaw)>.15){
        const u=clamp((z-50)/5,0,1)*clamp((65-z)/4,0,1)*clamp((4.4-abs(x))/2.4,0,1)*clamp((cos(yaw)-.15)/.46,0,1);
        const k=u*u*(3-2*u),side=clamp((59-z)/3,0,1);
@@ -1224,7 +1224,7 @@ export function* buildLiner(T,scene,camera,api){
    const moving=deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active;
    const printing=press.step(dt,!moving&&current===press.post);
    const looking=freight.frame(dt,moving)||printing;
-   if(rec.screen||looking){actor.hide();bar.model.visible=false}
+   if(rec.screen||looking||bar.close){actor.hide();bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);
    nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic);

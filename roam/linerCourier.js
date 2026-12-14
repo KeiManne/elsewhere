@@ -185,16 +185,22 @@ export function knight(T,scene,texture,reduced,heading){
 // The chase arm tests the line behind the actor. Low props do not force a camera cut.
 export function follow(T,camera,reduced){
  const anchor=new T.Vector3(),eye=new T.Vector3();
- let reach=1,lastY,cruise=0;
- return function update(dt,x,y,z,yaw,pitch,alt,deck,travel,blocked,playingPip,speed){
+ let reach=1,lastY,cruise=0,aisle=0;
+ return function update(dt,x,y,z,yaw,pitch,alt,deck,travel,blocked,playingPip,speed,room=false){
    // Lift off the ramp while running. A slower return keeps brief stops from pumping the lens.
    const targetCruise=travel?0:min(1,speed/7.12);
    cruise=reduced?.38:cruise+(targetCruise-cruise)*(1-exp(-dt*(targetCruise>cruise?3.45:2.54)));
    const high=playingPip?.84:1.13;
-   const tilt=max(.1,min(1.21,.446+.173*cruise-(pitch+.105)*.72));
-   const length=camera.aspect<.86?6.84+1.71*cruise:7.14+2.28*cruise;
+   // Drop towards the eyeline of the band in the sunken room.
+   // Leave room under the arch and pull up for active sparring.
+   const viewing=Number(room)*(1-Math.min(1,speed/6.62));
+   aisle=reduced||lastY===undefined?viewing:aisle+(viewing-aisle)*(1-exp(-dt*4.56));
+   const tilt=max(.1,min(1.21,.446+.173*cruise-aisle*(camera.aspect<.86?.209:.273)-(pitch+.105)*.72));
+   const length=camera.aspect<.86?6.84+1.71*cruise:7.14+2.28*cruise-.668*aisle;
    const back=length*cos(tilt);
-   const dx=sin(yaw)*back,dz=cos(yaw)*back;
+   // Keep the centre of the stage visible over the player's shoulder.
+   const rail=-1.46*aisle*max(0,min(1,(x+13)*.25))*max(0,sin(yaw));
+   const dx=sin(yaw)*back+cos(yaw)*rail,dz=cos(yaw)*back-sin(yaw)*rail;
    const k=reduced||lastY===undefined||travel?1:1-exp(-dt*13);
    lastY=lastY===undefined?y:lastY+(y-lastY)*k;
    const focus=lastY+high+alt*.718;
@@ -214,7 +220,7 @@ export function follow(T,camera,reduced){
      const gap=abs((z+rear)*.5-30)-abs(z-rear)*.5;
      h=min(h,9.07+max(0,gap-1.2));
      if(rear>56.5&&rear<63)h=min(h,9.84);
-     else if(rear>=32&&rear<=56.5)h=min(h,13.41)
+     else if(rear>=32&&rear<=56.5)h=min(h,11.49+min(1.92,max(0,abs(x+dx*reach)-5.56)*.69))
    }
    eye.set(x+dx*reach,h,z+dz*reach);
    const ahead=.69+.93*cruise;

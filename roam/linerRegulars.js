@@ -1,3 +1,4 @@
+import {postalEnamel} from './linerPatina.js';
 import {droidKit} from './linerDroids.js';
 const {atan2,abs,sin,cos,exp,min,max,PI}=Math;
 const ink=0x241d1c,cream=0xe9d5a9,brass=0xaf7746,black=0x161b24;
@@ -6,7 +7,7 @@ const sat=x=>min(1,max(0,x));
 // Two delayed pilots and the attendant behind the tap. Local +Z looks
 // towards the table. The forearm carries the hand and cup as a single joint.
 export function regulars(T,club,api,use,focus){
- const {mount,part,round,peg,disc}=droidKit(T);
+ const {mount,part,round,peg,disc}=droidKit(T,null,postalEnamel(T));
  const orb=new T.SphereGeometry(.5,18,13),cone=new T.CylinderGeometry(.34,.5,1,16);
  const oval=(...a)=>part(orb,...a);
  function patron(name,x,z,yaw,coat,skin,seat){

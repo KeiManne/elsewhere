@@ -50,7 +50,8 @@ async function test(dir){
      function shot(name,material,light){
        const raw=Uint8Array.from(atob(maps[light]),c=>c.charCodeAt(0));
        const floor=uniform.bakedFloor.value,volume=uniform.bounceVolume.value;
-       floor.image.data.set(raw.subarray(0,96*96*4));volume.image.data.set(raw.subarray(96*96*4));
+       floor.image.data.set(raw.subarray(0,96*96*4));volume.image.data.set(raw.subarray(96*96*4,45056));
+       uniform.roomGloss.value.image.data.set(raw.subarray(45056));uniform.roomGloss.value.needsUpdate=true;
        floor.needsUpdate=volume.needsUpdate=true;
        for(const i of indices)paint.setXYZ(i,...(material==='red'?[.76,.036,.02]:[.02,.036,.76]));
        paint.needsUpdate=true;

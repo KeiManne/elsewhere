@@ -5,11 +5,12 @@ export function floorAtBar(x,z){
  return z>35.5&&z<54.5?6.45-drop*Math.max(0,Math.min(1,(-4.5-x)/2)):6.45
 }
 
-import {roomMaps} from './roomLight.js';
+import {roomMaps,glossGLSL} from './roomLight.js';
+import {cellar} from './linerCellar.js';
 import {droidKit} from './linerDroids.js';
 const {PI,cos,sin}=Math;
 const clay=0xb99b7d,salt=0xd7bb95,soot=0x2a2525,brass=0xb77d43,iron=0x49453f,leather=0x6c3224;
-const honey=0xffc16a,white=0xffedd2,teal=0x45706c;
+const honey=0xffc16a,white=0xffedd2;
 
 // Warm light escapes the acoustic chambers, and an oblique shaft crosses the
 // dance floor from the louvres over the benches. The same projection lights
@@ -40,6 +41,7 @@ function limestone(T,noise,surface){
      uniform vec3 roomOrigin,roomSize;
      uniform vec3 courier,red,blue;
      ${louvre}
+     ${glossGLSL}
      // The feet and shoulders trace a softened shadow in the same
      // direction as the bars of light. An airborne courier clears the floor.
      float silhouette(vec3 p,vec3 actor,float width){
@@ -73,14 +75,22 @@ function limestone(T,noise,surface){
        vec3 probe=(p+N*.44-roomOrigin)/roomSize;
        vec3 bounce=N.y>.82&&h<.08 ? texture2D(bakedFloor,(p.xz-roomOrigin.xz)/roomSize.xz).rgb
                                   : texture(bounceVolume,probe).rgb;
-       vec3 light=vec3(.018,.022,.033)+vec3(.019,.03,.058)*max(0.,dot(N,vec3(.6,.3,-.72)))+bounce*bounce*1.95;
+       // The floor integrates a cosine hemisphere. A volume probe sees the
+       // darker half of the sphere behind a wall as well as the open room.
+       float wall=1.-smoothstep(.28,.82,abs(N.y));
+       vec3 light=vec3(.014,.017,.024)+vec3(.019,.03,.058)*max(0.,dot(N,vec3(.6,.3,-.72)))+bounce*bounce*mix(1.95,2.95,wall);
        float arch=clamp(floor((p.z-45.59)/4.09+.5),-1.,1.)*4.09+45.59;
-       vec3 fixture=vec3(-18.4,9.18,arch)-p;
+       vec3 fixture=vec3(-17.395,mix(11.13,10.096,step(2.,abs(arch-45.59))),arch)-p;
        float wash=pool(fixture,N)*smoothstep(11.2,16.8,-p.x);
-       light+=vec3(1.,.49,.18)*wash*6.2;
-       light+=vec3(.155,.271,.32)*pool(vec3(-9.9,9.13,37.14)-p,N)*10.;
-       light+=vec3(.91,.379,.113)*pool(vec3(-8.22,8.,50.9)-p,N)*4.;
-       light+=vec3(.78,.39,.135)*pool(vec3(-13.,8.,51.25)-p,N)*3.2;
+       light+=vec3(1.,.61,.328)*wash*7.48*max(.114,dot(normalize(fixture),vec3(0.,1.,0.)));
+       // The cast vault is sootier above the musicians' eyeline.
+       float archTop=1.-smoothstep(-16.73,-16.21,p.x);
+       float soot=archTop*smoothstep(3.,6.3,h+(p.z-45.6)*(p.z-45.6)*.049);
+       light*=.59-.407*soot;
+       light+=vec3(.133,.213,.278)*pool(vec3(-10.08,9.68,38.307)-p,N)*9.;
+       light+=vec3(.34,.418,.413)*pool(vec3(p.x<-10.7?-14.353:-6.737,8.781,38.28)-p,N)*2.6;
+       light+=vec3(.91,.379,.113)*pool(vec3(-8.22,8.,50.9)-p,N)*3.54;
+       light+=vec3(.78,.39,.135)*pool(vec3(-13.,8.,51.25)-p,N)*2.68;
        light+=vec3(.415,.69,.98)*pool(vec3(-2.6,9.6,45.68)-p,N)*10.;
        vec3 sun=normalize(vec3(-.38,.617,1.));
        float ray=pane(p);
@@ -110,20 +120,39 @@ function limestone(T,noise,surface){
          vec3 reflected=reflect(-eye,N);
          vec3 glint=vec3(1.,.687,.337)*pow(max(0.,dot(reflected,sun)),14.)*ray;
          glint+=vec3(.73,.384,.16)*exp(-abs(reflected.z-(arch-p.z)*.19)*11.)*max(0.,-reflected.x);
-         // The lower half of each arch reflects in the patches of worn
+         // The three shades and their reed stacks reflect in the worn
          // limestone. Each pool breaks apart at the tile joints.
          vec3 view=reflected+vec3(scratch.r-.5,0.,mottled.b-.5)*.105;
          if(view.x<-.16){
            float span=(-18.33-p.x)/view.x;
            vec3 q=p+span*view;
            float centre=clamp(floor((q.z-45.59)/4.09+.5),-1.,1.)*4.09+45.59;
-           vec2 bulb=vec2((q.z-centre)*1.55,q.y-9.);
-           float ring=exp(-abs(length(bulb)-1.72)*2.6);
-           glint+=vec3(1.,.451,.127)*(ring*.49+.38*exp(-.54*dot(bulb,bulb)))*wear;
+           vec2 bulb=vec2((q.z-centre)*1.76,q.y-(abs(centre-45.59)>2.?10.:11.1));
+           float reeds=exp(-abs(fract((q.z-centre)*.848)-.48)*13.);
+           glint+=vec3(1.,.529,.209)*(.31*reeds*exp(-abs(q.y-8.71))+.823*exp(-.67*dot(bulb,bulb)))*wear;
          }
          light+=glint*water*2.86;
        }
+       // Rebuild the darker edges from foot traffic, hand grease around the
+       // rail, and reflected light from the condensation pipes in the room.
+       float bench=smoothstep(49.9,53.4,p.z);
+       float cellar=1.-smoothstep(36.,40.4,p.z);
+       float scuff=smoothstep(.32,.74,scratch.r+.218*mottled.g);
+       paint*=.67+.23*scuff+.115*scratch.g;
+       float dustBand=1.-smoothstep(.051,.364+.317*scratch.g,h);
+       if(N.y<.5)paint*=1.-.52*dustBand;
        vec3 colour=paint*light*ao;
+       if((cellar>.02||N.y>.82)&&h<2.87){
+         vec3 r=reflect(-eye,N);
+         vec3 image=roomReflection(p,r,.34+.37*mottled.b);
+         colour+=image*(cellar*(.037+edge*.17)+edge*.36)*(.59+.48*scuff)*ao;
+       }
+       colour*=.937-.38*bench*smoothstep(2.21,3.32,h);
+       colour*=1.-cellar*.639*(1.-smoothstep(35.5,38.32,p.z));
+       float burrow=smoothstep(-17.81,-14.61,p.x);
+       colour*=mix(vec3(.851,.97,1.06),vec3(1.),burrow);
+       float jamb=1.-smoothstep(.18,1.89,abs(abs(p.z-45.68)-3.96));
+       colour*=1.-.71*smoothstep(-9.7,-4.54,p.x)*jamb;
        colour*=.44+.56*smoothstep(.04,1.2,min(p.z-35.7,54.29-p.z));
        colour*=1.-.53*smoothstep(3.8,7.,h);
        colour+=edge*(.023+.045*polish)*vec3(.71,.78,.83)*ao;
@@ -135,8 +164,8 @@ function limestone(T,noise,surface){
          vec3 q=p+(float(i)+v)*.125*path;
          haze+=pane(q)*(1.-smoothstep(-8.,-6.,q.x));
        }
-       colour+=vec3(.019,.014,.009)*haze*length(path)*.088;
-       colour+=vec3(.005,.008,.012)*min(1.,length(path)*.078);
+       colour+=vec3(.031,.025,.0136)*haze*length(path)*.095;
+       colour+=vec3(.003,.005,.008)*min(1.,length(path)*.078);
        gl_FragColor=vec4(colour,1.);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
@@ -148,7 +177,6 @@ function limestone(T,noise,surface){
 export function vault(T,club,noise,block,clayPlate){
  const d=droidKit(T),{box,round,strip,peg,cap,tube,part}=d;
  const clayFinish=limestone(T,noise,reliefMap(T,club,clayPlate));
- const brassHoop=new T.TorusGeometry(1,.036,6,44);
  function batch(){
    const g=d.mount(club,0,6.45,0);
    for(const m of g.children)if(m.material.toneMapped)m.material=clayFinish;
@@ -185,32 +213,48 @@ export function vault(T,club,noise,block,clayPlate){
  box(soot,-12,7.52,45,16.7,.26,19);
  for(let i=0;i<4;i++)pipe(-6.8-i*2.65,7.16,45,18.56,.15,iron,2);
  for(let i=0;i<6;i++)pipe(-12.4,7.16,37.63+i*.284,15.7,.064,i%2?brass:iron,1);
- // The band play in three adjoining acoustic shells. The rounded aprons
- // leave a walking lane under the lip of the keyboard.
- box(0x594439,-20.18,3.99,45.01,.45,8,19.41);
+ // The old engine room. An oval opening in the refractory lining
+ // exposes the three reed stacks. The musicians stand in one recess.
+ box(0x322b29,-20.18,3.99,45.01,.45,8,19.41);
+ const proscenium=new T.Shape();
+ proscenium.moveTo(-7.3,0);proscenium.lineTo(-6.027,0);
+ proscenium.bezierCurveTo(-5.525,4.26,5.525,4.26,6.027,0);
+ proscenium.lineTo(7.3,0);proscenium.lineTo(7.3,5.27);proscenium.lineTo(-7.3,5.27);
+ proscenium.closePath();
+ const brow=new T.ExtrudeGeometry(proscenium,{curveSegments:23,depth:1.96,bevelSize:.083,bevelThickness:.076,bevelSegments:3});
+ part(brow,clay,-18.941,2.764,45.59,1,1,1,0,PI/2);
+ for(const s of [-1,1]){
+   for(let j=0;j<3;j++){
+     const z=45.59+s*(6.348+.32*j);
+     round(j===1?iron:clay,-17.935,1.42,z,2.04,2.84,.576);
+     round(iron,-17.929,.47,z,2.073,.91,.634)
+   }
+ }
  for(let i=-1;i<=1;i++){
    const z=45.59+i*4.09;
-   arch(-18.74,z,1.855,3.34,2.045,.61);
-   part(tube,iron,-18.6,.368,z,4.43,.75,4.16);
-   part(tube,brass,-18.6,.727,z,4.53,.092,4.22);
-   part(tube,0x845744,-18.6,.806,z,4.482,.094,4.22);
-   for(let j=-1;j<=1;j++){
-     const y=2.92-.54*Math.abs(j);
-     pipe(-19.44,y,z+j*.82,y*1.29,.187,iron);
-     pipe(-19.44,y,z+j*.82,y*1.25,.128,brass);
-     for(let k=0;k<7;k++)strip(k===0?white:honey,-19.232,1.74+.39*k,z+j*.82,.083,.285,.105)
+   part(tube,soot,-18.6,.368,z,4.43,.75,4.16);
+   part(tube,iron,-18.6,.727,z,4.53,.092,4.22);
+   part(tube,0x634137,-18.6,.806,z,4.482,.094,4.22);
+   for(let j=-4;j<=4;j++){
+     const t=j*.392,u=t+4.09*i;
+     const h=4.968-.054*u*u+.195*cos(3.1*j+i);
+     const x=-19.17+.054*cos(j*1.8);
+     pipe(x,1.1+h*.5,z+t,h,.185,j%3?iron:soot);
+     pipe(x,1.53,z+t,.118,.212,brass);
+     pipe(x,h+.477,z+t,.096,.209,brass);
+     if(j%3===0)strip(0xffc986,x-.13,h*.56+1.016,z+t-.207,.334,h*.84,.045)
    }
-   for(let k=-3;k<=3;k++){
-     const a=k*.18;
-     box(soot,-18.6+2.208*cos(a),.411,z+2.074*sin(a),.053,.276,.19,0,-a);
-     strip(honey,-18.6+2.24*cos(a),.411,z+2.085*sin(a),.041,.081,.124,0,-a)
+   for(let k=-6;k<=6;k++){
+     const a=k*.137;
+     box(0x342421,-18.6+2.196*cos(a),.405,z+2.074*sin(a),.061,.505,.271,0,-a);
+     if(k===0||k===4||k===-4)strip(k?honey:white,-18.6+2.238*cos(a),.367,z+2.085*sin(a),.054,.042,.081,0,-a)
    }
-   for(let j=0;j<27;j++){
-     const a=j*PI*2/27;
-     part(cap,brass,-18.339,3.225+1.743*sin(a),z+1.743*cos(a),.074,.079,.079)
-   }
-   part(brassHoop,brass,-18.385,3.225,z,1.61,1.61,1.61,0,PI/2);
-   part(brassHoop,iron,-18.419,3.225,z,1.7,1.7,1.7,0,PI/2)
+   // Suspended aluminium shades with a porcelain diffuser inside.
+   const y=5.61-1.034*i*i;
+   pipe(-17.395,5.923,z,3.31,.027,soot);
+   part(cap,iron,-17.395,y,z,.957,.504,.945);
+   part(tube,brass,-17.395,y-.107,z,.949,.078,.949);
+   part(cap,white,-17.395,y-.179,z,.773,.142,.754,0,0,0,true)
  }
  for(const s of [-1,1]){
    box(clay,-18.7,3.83,45.59+s*7.86,1.66,7.71,3.45);
@@ -255,6 +299,11 @@ export function vault(T,club,noise,block,clayPlate){
    }
    walls.push(batch())
  }
+ // Rectangular channels where the mineral plaster meets the steel posts.
+ for(const z of [40.42,50.76]){
+   for(let i=0;i<6;i++)pipe(-16.913,1.63,z+i*.105,2.93,.043,brass);
+   round(iron,-16.831,.37,z+.291,.13,.722,.724)
+ }
  // An oval zinc counter wraps around a pair of reclaimed condenser bells.
  for(const [y,h,w,r,c] of [[.55,1.1,7.46,1.62,leather],[.2,.31,7.58,1.66,soot],[1.19,.31,7.88,1.87,iron],[1.355,.069,7.86,1.86,brass],[1.424,.087,7.87,1.86,salt]]){
    round(c,-10.5,y,37.86,w,h,r);
@@ -267,22 +316,10 @@ export function vault(T,club,noise,block,clayPlate){
    box(soot,x,.69,38.678,.064,.76,.077);
    box(brass,x,.39,38.722,.063,.091,.325)
  }
- for(const s of [-1,1]){
-   const x=-10.09+s*1.779;
-   pipe(x,5.73,37.73,3.66,.168,iron);
-   for(const [y,r,h,c] of [[6.61,.37,.19,brass],[5.5,.366,.94,iron],[4.88,.45,.21,brass],[4.56,.419,.48,iron],[4.24,.292,.31,brass],[4.032,.228,.114,teal]]){
-     pipe(x,y,37.73,h,r,c)
-   }
-   for(let k=0;k<7;k++)pipe(x,5.21+k*.119,37.73,.039,.399,k%3?brass:soot);
-   part(cap,white,x,3.95,37.73,.395,.337,.395,0,0,0,true);
-   for(const dir of [-1,1]){
-     pipe(x+.56*dir,5.69,37.73,3.21,.045,brass);
-     pipe(x+.28*dir,4.13,37.73,.622,.053,brass,1)
-   }
- }
  batch();
+ cellar(T,club,clayFinish.uniforms);
  const {courier,red,blue}=clayFinish.uniforms;
- return {doorway,walls,update(x,y,z,[a,b]){
+ return {doorway,walls,light:clayFinish.uniforms,update(x,y,z,[a,b]){
    courier.value.set(x,y,z);
    red.value.set(a.hipX??a.x,a.hp?a.floor+1:-100,a.hipZ??a.z);
    blue.value.set(b.hipX??b.x,b.hp?b.floor+1:-100,b.hipZ??b.z)

@@ -1,6 +1,6 @@
 import {floorAtBar} from './linerVault.js';
 // Loose hex nuts lead down the ramp. The same five parts can rebuild the little delivery flyer.
-export function fasteners(T,scene,api,tex,use,has){
+export function fasteners(T,scene,api,tex,use,has,camera){
  const {sin,cos,PI,hypot,min,max}=Math;
  const route=[];
  for(let j=0;j<19;j++){
@@ -17,7 +17,7 @@ export function fasteners(T,scene,api,tex,use,has){
  const d=new T.Object3D(),color=new T.Color(),collected=route.map(()=>0);
  const cross=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({transparent:true,opacity:.27,map:tex,blending:T.AdditiveBlending,depthWrite:false,color:0xffbc31}),route.length);
  cross.frustumCulled=false;scene.add(cross);
- let count=0,building=has('rebuilt')?1:0,launch=0,magnetic=0;
+ let padHint=false,count=0,building=has('rebuilt')?1:0,launch=0,magnetic=0;
  const key='km.peregrine.nuts';
  try{
    const saved=JSON.parse(api.storage.getItem(key));
@@ -55,10 +55,13 @@ export function fasteners(T,scene,api,tex,use,has){
  return {
    total:route.length,get count(){return count},
    pull(){magnetic=.37},
-   item(){return {id:'nuts',icon:'stash',name:'Fasteners',count:String(count)+' / '+route.length,description:building===1?'The mail plane is ready to fly.':'Find five and rebuild the plane at the foot of the ramp.',action:building===1?'Launch':'',locked:false}},
+   item(){return {id:'nuts',icon:'stash',name:'Fasteners',count:String(count)+' / '+route.length,description:building===1?'The mail plane is ready to fly.':count>=5?'Fix the mail plane on the round pad at the foot of the ramp.':'Find five nuts to fix the mail plane at the foot of the ramp.',action:building===1?'Launch':'',locked:false}},
    launch:()=>{if(building===1)build()},
    update(dt,t,x,y,z,deck,pip,magnet){
      magnetic=max(0,magnetic-dt);
+     if(!padHint&&!building&&count>=5&&deck===0&&z>5.7&&z<15&&Math.abs(x)<3.1&&!api.speaker){
+       padHint=true;api.note('You can fix the mail plane on the round pad.',2.8)
+     }
      const radius=magnetic?6.25:magnet?5.24:pip?4.22:1.19;
      let n=0;const before=count;
      for(let i=0;i<route.length;i++){
@@ -67,15 +70,17 @@ export function fasteners(T,scene,api,tex,use,has){
        if(dt>0&&!collected[i]&&k===deck&&hypot(x-a,z-c)<radius){
          collected[i]=.001;count++;
          if(count===route.length)api.discover('liner-nuts','Every last nut. The maintenance crew are going to be furious.');
-         else if(count===5&&!building)api.note('You’ve got five. Fix the plane on the round pad at the foot of the ramp.');
          api.beep(634+count%5*71,.123);
        }
        const u=collected[i]?collected[i]=min(1,collected[i]+dt*4):0;
        d.position.set(a+(x-a)*u,b+.69+.091*sin(t*2.8+i)+u*(y-b+.55)+sin(u*PI)*.64,c+(z-c)*u);
-       d.rotation.set(.13,2.57*t+i*.43,.17*u);d.scale.setScalar(1-u*u);d.updateMatrix();
+       // Leave collection in world space while the chase lens passes it.
+       const scale=min(1,max(0,(camera.position.distanceTo(d.position)-1.67)*.529));
+       if(!scale)continue;
+       d.rotation.set(.13,2.57*t+i*.43,.17*u);d.scale.setScalar((1-u*u)*scale);d.updateMatrix();
        batch.setMatrixAt(n,d.matrix);shine.setMatrixAt(n,d.matrix);
        batch.setColorAt(n,color.set(i%5===4?0xffecbf:0xf2a01b));
-       d.scale.setScalar((1-u)*1.17);d.updateMatrix();cross.setMatrixAt(n,d.matrix);n++
+       d.scale.setScalar((1-u)*1.17*scale);d.updateMatrix();cross.setMatrixAt(n,d.matrix);n++
      }
      if(count!==before)api.storage.setItem(key,JSON.stringify(collected.flatMap((v,i)=>v?[i]:[])));
      for(const m of [batch,shine,cross]){m.count=n;m.instanceMatrix.needsUpdate=true}

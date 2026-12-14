@@ -25,12 +25,26 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
      function piece(c,x,y,z,w,h,d,studs=0,neon=false){
        pieces.push({c,x,y,z,w,h,d,studs,neon,air:-1,at:new T.Vector3(),rot:new T.Quaternion()})
      }
-     for(const s of [-1,1]){
-       piece(ink,0,.65+s*.47,0,1.32,.29,1.23,3);
-       piece(orange,s*.38,.65,0,.247,.82,1.27,1);
-       piece(cream,0,.65,s*.634,.26,.26,.073,0,true)
+     if(!cargo){
+       // The two foldback cabinets still separate along their seams.
+       piece(0x44332a,0,.563,0,1.31,1.066,1.145);
+       for(const s of [-1,1]){
+         piece(0x332b24,0,.59+s*.514,0,1.38,.153,1.233);
+         piece(0x6c5546,s*.611,.59,0,.096,.907,1.231);
+         piece(coat,0,.586,s*.587,1.136,.862,.078);
+         for(let j=0;j<6;j++)piece(ink,0,.313+j*.115,s*.636,1.047,.049,.022);
+         piece(0xe8b976,.369,.949,s*.644,.123,.036,.031,0,true);
+         piece(0x856345,s*.401,1.216,0,.056,.134,.24)
+       }
+       piece(ink,0,1.282,0,.883,.081,.19)
+     }else{
+       for(const s of [-1,1]){
+         piece(ink,0,.65+s*.47,0,1.32,.29,1.23,3);
+         piece(orange,s*.38,.65,0,.247,.82,1.27,1);
+         piece(cream,0,.65,s*.634,.26,.26,.073,0,true)
+       }
+       piece(coat,0,.65,0,1.25,.728,1.18);
      }
-     piece(coat,0,.65,0,1.25,.728,1.18);
      b.boxes=new T.InstancedMesh(shell,plastic,pieces.length);
      b.boxes.castShadow=b.boxes.receiveShadow=true;
      b.studs=new T.InstancedMesh(pin,plastic,16);

@@ -1,3 +1,5 @@
+import {session,swing,reflections} from './music/session.js';
+import {water} from './linerCellar.js';
 import {oddNuts as score} from './scores.js';
 import clayPlate from './surfaces/clay.jpg';
 import {regulars} from './linerRegulars.js';
@@ -384,7 +386,7 @@ function musicians(T,scene,d){
 
 const beat=60/141;
 function jumpTune(api){
- let ctx,bus,pan,filter,reed,piano,step=0,next=0,active=false,last=0;
+ let ctx,bus,pan,filter,reed,piano,band,room,step=0,next=0,active=false,last=0;
  const wave=partials=>ctx.createPeriodicWave(new Float32Array(partials.length),new Float32Array(partials));
  function play(key,at,len,vol,tone,bend=0){
    const o=ctx.createOscillator(),g=ctx.createGain(),hz=440*2**((key-69)/12);
@@ -401,16 +403,18 @@ function jumpTune(api){
      const start=ctx.currentTime+.17;
      // Two high notes and a flat one. The drummer corrects it a beat later.
      for(const [key,offset] of [[78,0],[81,.18],[62,.36],[86,1.41]])
-       play(key,start+offset,.49,.115,reed,.074)
+       if(band.ready)band.play(bus,offset>1?'reed':'trumpet',key,start+offset,.421,.31,.064);
+       else play(key,start+offset,.49,.115,reed,.074)
    },
    update(on,volume=0,side=0,openness=1){
 
      if(!on&&!active)return;
      if(!ctx){
        if(!api.output)return;
-       ctx=api.output.context;bus=ctx.createGain();bus.gain.value=0;
+       ctx=api.output.context;band=session(ctx);bus=ctx.createGain();bus.gain.value=0;
        pan=ctx.createStereoPanner?.();filter=ctx.createBiquadFilter();filter.Q.value=.37;
        bus.connect(filter);filter.connect(pan||api.output);pan?.connect(api.output);
+       room=reflections(filter,api.output);
        reed=wave([0,1,.24,.45,.09,.21,.011,.08]);piano=wave([0,1,.47,.16,.12,.08,.02])
      }
      const now=ctx.currentTime;
@@ -426,6 +430,7 @@ function jumpTune(api){
      }
      if(next<now-.2)next=now+.03;
      while(next<now+.18){
+       if(band.ready){swing(band,bus,score,step++,next,beat);next+=beat;continue}
        const [bass,chord,melody]=score[Math.floor(step/4)%score.length],b=step%4;
        play(bass+(b===2?7:b%2?12:0),next,b%2?.26:.49,b%2?.042:.107,piano);
        if(b%2)chord.forEach((n,i)=>play(n,next+.009*i,.225,.036,piano));
@@ -440,11 +445,11 @@ function jumpTune(api){
      // so the band and the dancers land on what the player can hear.
      return max(0,step+(now-next)/beat)
    },
-   dispose(){bus?.disconnect();filter?.disconnect();pan?.disconnect()}
+   dispose(){room?.disconnect();bus?.disconnect();filter?.disconnect();pan?.disconnect()}
  }
 }
 export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
- const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,mint=0x83c6b8,ocean=0x355358;
+ const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,ocean=0x355358;
  const song=jumpTune(api);
  let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0,count=0,hint=0;
  const club=new T.Group();scene.add(club);
@@ -457,10 +462,10 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  // Frame the person across the table, or the object being handled. The
  // chase camera keeps tracking underneath this shot. A look or step ends it.
  const eye=new T.PerspectiveCamera();
- let glance=0,blend=0,rival=-1,turnTo=null;
+ let glance=0,blend=0,rival=-1,turnTo=null,close=false;
  function focus(name){
    const narrow=camera.aspect<.86;
-   rival=-1;turnTo=null;
+   rival=-1;turnTo=null;close=name==='Tap'||name==='Receipt'||name==='Roz';
    switch(name){
      case 'Red twin':case 'Blue twin':
        rival=name==='Red twin'?0:1;glance=rival?4.66:3.1;return;
@@ -479,9 +484,9 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      case 'Receipt':
        eye.position.set(-8.46,8.68,49.79);eye.lookAt(-8.442,7.133,50.804);glance=2.31;break;
      case 'Tap':
-       eye.position.set(-11.27,8.676,39.72);eye.lookAt(-10.081,8.287,38.132);glance=2.21;break
+       eye.position.set(-9.674,8.341,39.812);eye.lookAt(narrow?-9.744:-9.965,8.041,38.256);glance=3.32;break
    }
-   if(narrow)eye.translateZ(.54)
+   if(narrow)eye.translateZ(name==='Tap'?.912:.54)
  }
  yield;
  const patrons=regulars(T,club,api,use,focus);
@@ -516,39 +521,8 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    box(-16.452,7.89,z,.041,.531,.034,k%5?0x624432:brass)
  }
  flush();group(club);keys.scale.z=.684;keys.position.z=45.55*(1-keys.scale.z);
- // A drip tray, working soda tap and stacks of cups within reach of the counter.
- const tapX=-10.08;
- box(tapX,8.062,38.13,1.19,.112,.91,ink);
- for(let n=0;n<9;n++)box(tapX-.48+n*.12,8.127,38.13,.046,.034,.76,steel);
- part(cyl,tapX,8.78,37.77,.126,1.43,.126,brass);
- part(cyl,tapX,9.36,38.037,.094,.591,.094,brass,0,PI/2);
- part(cyl,tapX,9.28,38.31,.102,.22,.102,ink);
- part(lens,tapX,9.56,37.77,.168,.212,.168,mint,0,0,0,true);
- for(const s of [-1,1]){
-   for(let k=0;k<4;k++){
-     const x=tapX+s*(1.17+k*.5);
-     const z=38.18+.11*sin(x*3.8);
-     const h=.244+.091*((s+k+2)%3);
-     part(cyl,x,8.01+h/2,z,.137,h,.137,k%2?ocean:cream);
-     part(cyl,x,8.01+h,z,.142,.018,.142,brass);
-     part(cyl,x,8.022+h,z,.127,.011,.127,ink);
-     part(cyl,x,8.071,z,.14,.026,.14,brass)
-   }
- }
- part(cyl,tapX,8.23,38.31,.173,.174,.173,ocean);
- for(let k=0;k<7;k++){
-   const a=2*k*PI/7;
-   part(cyl,tapX+.17*cos(a),8.396,38.31+.17*sin(a),.015,.46,.015,cream)
- }
- const drink=cluster();
- part(cyl,0,.166,0,.146,.332,.146,mint,0,0,0,true);
- part(cyl,0,.33,0,.159,.05,.159,cream,0,0,0,true);
- drink.position.set(tapX,8.27,38.31);
- const pour=cluster();
- part(cyl,0,-.49,0,.039,.98,.039,ivory,0,0,0,true);
- pour.position.set(tapX,9.17,38.31);
+ const serve=water(T,club,room.light);
  let fill=0;
- flush();group(club);
  for(const x of [-8.22,-13.02]){
    const z=50.96;
    part(cyl,x,7,z,.23,1.04,.23,brass);
@@ -649,14 +623,14 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    }
    api.read?.({kicker:'The Odd Nuts  /  Table 4',title:'One small repair',body:'“Someone left a little blue droid at the next table. Could you wake him up? He’s the only one who knows how to pay the bill.”'})
  },0,2.88);
- use(-10,37.8,'Check the tap',()=>{
-   if(fill===0||fill===1){focus('Tap');fill=.001;api.foley('switch');api.foley('pour',.8)}
-   api.note('Sparkling water. There’s a handwritten label on the tap. “Please stop asking for oil.”')
+ const tap=use(-10,37.8,'Fill a glass',()=>{
+   if(fill>0&&fill<1)return;
+   focus('Tap');fill=.001;api.foley('switch');api.foley('pour',.8)
  },0,3.2);
  return {
    source:name=>name==='Pip'?[pip.position.x,pip.position.z]:sources[name],
    verdict(message){notice=message;encore=0;song.verdict()},
-   focus,get framing(){return blend>0},get look(){return glance?turnTo:null},
+   focus,get close(){return close&&blend>.546},get framing(){return blend>0},get look(){return glance?turnTo:null},
    get inside(){return inside},silence(){song.update(false)},get playing(){return playing},get met(){return met},model:pip,socket,partner,
    item:()=>({id:'pip',name:'Pip',icon:'robot',description:met?'Pip hovers after a jump and pulls in loose nuts.':'Wake the robot on a cantina table.',action:playing?'Play as knight':'Play as Pip',locked:!met,active:playing}),
    hidden:(a,taken)=>a===bladeAction&&taken||a===friend&&met,
@@ -689,9 +663,9 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
          // they actually planted rather than the empty spot at their mark.
          const b=twins[rival],narrow=camera.aspect<.86;
          turnTo=atan2(x-b.x,z-b.z);
-         const a=turnTo+b.side*1.03,d=narrow?3.64:2.87;
+         const a=turnTo-b.side*.678,d=narrow?3.674:2.621;
          eye.position.set(min(-5.5,b.x+d*sin(a)),7.642,b.z+d*cos(a));
-         eye.lookAt(b.x+.39*sin(turnTo),7.22,b.z+.39*cos(turnTo))
+         eye.lookAt(b.x+.193*sin(turnTo),7.013,b.z+.193*cos(turnTo))
        }
        blend=api.motion.amount===0?Number(glance>0):glance?min(1,blend+dt*2.94):max(0,blend-dt*4.2);
        const k=blend*blend*(3-2*blend);
@@ -702,7 +676,8 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      if(club.visible)patrons(dt,t,x,z,encore>=0&&encore<2.6,fill);
      if(fill>0&&fill<1){
        fill=min(1,fill+dt*.91);
-       if(fill===1&&here)api.foley('glass',.74)
+       if(fill===1){tap.label='Refill your glass';if(here)api.foley('glass',.74)}
+       else tap.label=''
      }
      if(tip>=0){
        tip=api.reduced?1:min(1,tip+dt*1.46);
@@ -710,8 +685,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        seal.position.y=7.703+.39*u;seal.rotation.x=PI*2*tip;
        if(tip===1){tip=-1;printBill(true);api.foley('metal',.32)}
      }
-     pour.visible=fill>0&&fill<1;pour.scale.y=.91-.32*fill;
-     drink.visible=fill>0;drink.scale.y=.08+.92*fill;
+     if(club.visible)serve(api.reduced?0:t,fill);
      // Cut away only the near wall when the chase arm trails outside the room.
      doorway.visible=first||!here||camera.position.x< -5.6;
      walls[0].visible=first||!here||camera.position.z>36.1;
@@ -744,7 +718,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const reach=1-(1-lift)**3;
        if(actor.visible){
          player.act(count*beat,phase,reach);
-         stage[i].material.opacity=api.reduced?.34:.27+.14*(.5+.5*cos(phase))+.13*reach
+         stage[i].material.opacity=api.reduced?.19:.14+.07*(.5+.5*cos(phase))+.071*reach
        }
        if(!card.visible)continue;
        const z0=actor.position.z+(1-i)*.58;

@@ -179,7 +179,8 @@ async function journey(browser,touch){
  await walk('W',32);await stop('kit','Talk to Kit');await talk();await line('engines');await tick(39);await stop('delayed');
  await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(49);await flags('liner-tab');await stop('paid','Read the receipt');
  await walk('S',14);await stop('ollo','Talk to Ollo');await talk();await line('score');await tick(42);await stop('critic');
- await walk('W',29);await walk('D',98);await stop('tap','Check the tap');await talk();await tick(26);await stop('pour');
+ await walk('W',29);await walk('D',98);await stop('tap','Fill a glass');await talk();await tick(26);await stop('pour');
+ await tick(48);await stop('water','Refill your glass');
  await walk('W',21);await stop('roz','Talk to Roz');await talk();await line('square');await tick(43);await stop('barmaid');
  await walk('A',55);await stop('amber','Take the amber saber');await talk();await flags('liner-amber');
  await walk('S',16);await walk('A',39);await walk('W',56);await stop('horn','Talk to the horn player');await talk();await line('Tuesday');await tick(30);await stop('valves');

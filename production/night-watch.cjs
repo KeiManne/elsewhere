@@ -300,20 +300,23 @@ async function journey(browser,touch){
    await go('cantina');await walk('W',30);await walk('D',36);await walk('W',45);await stop('drummer','Ask the drummer about Gale');await talk();await reply();
    await stop('night','Challenge the night shift');await talk();await move('W',33);await stop('sentries');
    for(let i=0;i<30&&!(await has('liner-watch'));i++)await swing();
-   await flags('liner-watch');await tick(139);await stop('storm');await press('#switch');await tick(9);await stop('checkpoint','Challenge Gale');
+   await flags('liner-watch');await tick(139);await stop('storm');await tick(21);await stop('channel');await press('#switch');await tick(9);await stop('checkpoint','Challenge Gale');
    await talk();await move('W',33);
    await page.evaluate(()=>{for(let n=0;n<2700&&!$('#loss');n++)tick(1,1000/60);
      test($('#loss strong')?.textContent==='Wasted','Bay 02 loss')});
    await tick(51);await stop('loss');await tick(132);await stop('retry','Challenge Gale');await flags('liner-watch');
    assert(!(await has('liner-storm')));await talk();await move('W',33);
-   let clash=0;
+   let clash=0,wave=false;
    for(let i=0;i<83&&!(await has('liner-storm'));i++){
      if(await page.locator('.bind').isVisible()){
        if(!clash)await stop('bind');
+       if(clash===3)await stop('counter');
        clash++;await press('.bind');await tick(17)
+     }else if(!wave&&await page.locator('.weatherWatch small').textContent()==='Jump over the violet wave'){
+       wave=true;await tick(92);await stop('wave')
      }else await swing()
    }
-   assert(clash>=3);await flags('liner-storm');await tick(17);await stop('cloud','Replay the night shift');
+   assert(wave);assert.equal(clash,6);await flags('liner-storm');await tick(17);await stop('cloud','Replay the night shift');
    await press('#exit');await wait('dunes');await go('liner');await flags('liner-storm','liner-watch');await stop('reward');
    if(!section){
      await walk('S',192);await walk('D',231);await walk('W',60);

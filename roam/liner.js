@@ -114,7 +114,7 @@ export function* buildLiner(T,scene,camera,api){
  }
  const consoleLamp=lamp(0,2,-32,0x69d9ff,28,11);
  lamp(-14.32,10.84,46.31,0xffcca1,31,12.4);
- lamp(0,30,-18,0xff8e35,40,18);
+ const chartLight=lamp(0,30,-18,0xff8e35,40,18);
  const fleck=noiseMap(T,random);
  function metal(id){
    const mat=new T.MeshStandardMaterial({metalness:.31,roughness:.56});
@@ -661,7 +661,7 @@ export function* buildLiner(T,scene,camera,api){
  };
  const iris=use(0,57.2,'Open the seal',unseal,0,4.58);
  const grow=nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open:api.has('sunflower')});
- lamp(0,10,73,0xffc580,28,19);
+ const growLight=lamp(0,10,73,0xffc580,28,19);
  const library=seedLibrary({T,api,garden,box,neon,block,sign,use,saved:has('seeds')});
  const pollen=[];
  for(let i=0;i<508;i++)pollen.push((random()-.5)*20,random()*8+6,random()*18+62);
@@ -942,7 +942,7 @@ export function* buildLiner(T,scene,camera,api){
  let beforeWatch;
  yield;
  const watch=weatherWatch(T,scene,camera,api,tex,use,(a,b)=>{
-   x=a;z=b;deck=0;first=false;yaw=watch.active?0:PI/2;pitch=-.105;
+   x=a;z=b;deck=0;first=false;yaw=watch.active?watch.bearing:PI/2;pitch=-.105;
    vx=vz=alt=vy=jumps=travel=chain=windowLeft=recovery=0;
    current=null;lastLabel='';queued=drop=false;api.prompt('');
    if(watch.active){
@@ -950,7 +950,7 @@ export function* buildLiner(T,scene,camera,api){
      // The night shift lends a practice saber, even if the player skipped the ramp.
      beforeWatch=equipped;equipped=true
    }else if(beforeWatch!==undefined){equipped=beforeWatch;beforeWatch=undefined}
- },defeated);
+ },defeated,chartLight,growLight);
  // Give the shader warm-up the same crew and lights as the opening shot.
  watch.update(0,0,x,z,0,deck,0);
  use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83);
@@ -962,7 +962,7 @@ export function* buildLiner(T,scene,camera,api){
  const contact=(combo,slam)=>watch.active?watch.attack(x,z,combo,slam):spar.hit(x,z,combo,slam,deck);
  function strike(){
    if(!equipped&&(blade||amber))equip(selected);
-   if(equipped&&!api.has('liner-swing'))api.discover('liner-swing','Someone in the bar claps.');
+   if(equipped&&!api.has('liner-swing'))api.discover('liner-swing',bar.inside?'Someone in the bar claps.':'');
    if(recovery>0){queued=true;return}
    chain=windowLeft>0?chain%3+1:1;
    drop=alt>.18&&!bar.playing;

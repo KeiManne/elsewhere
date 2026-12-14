@@ -29,6 +29,11 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    if(!(await label()).includes('seed'))throw Error('Missed the library. Found '+await label());
    await nap(1270);await use();await nap(1940);await hit('#close');
    await turn(-1122);await walk('w',4170)
+ }else if(zone==='aster'){
+   await hit('#bag');await hit('[data-item=shuttle]');await hit('.inspect .action');
+   await nap(4950);await expect('End flight');await press('a',1080);
+   await nap(2310);await press('d',1240);await nap(10510);
+   if((await label()).includes('End flight'))throw Error('The courier missed the pad')
  }else if(zone==='dance'){
    // One complete chorus at 141 bpm. Leave both performers in shot.
    await nap(14400);

@@ -39,7 +39,9 @@ export function post($,api,found,remember,page,go,close){
    const seal=document.createElement('i'),rect=button.getBoundingClientRect();
    seal.className='stamp earned';seal.style.setProperty('--stamp',route.ink);seal.innerHTML=api.icons[route.art];
    button.appendChild(seal);
-   const dx=innerWidth/2-rect.x-rect.width/2,dy=Math.min(240,api.root.clientHeight*.31);
+   // Keep the training floor clear during the first exchange in Bay 02.
+   const onDuty=key==='liner-swing'&&api.root.classList.contains('nightwatch');
+   const dx=(onDuty?.8:.5)*innerWidth-rect.x-rect.width/2,dy=onDuty?47:Math.min(240,api.root.clientHeight*.31);
    const at=(x,y,k,r)=>'translate('+x+'px,'+y+'px) rotate('+r+'deg) scale('+k+')';
    const press=seal.animate([
      {transform:at(dx,dy,1.5,-14),opacity:0},

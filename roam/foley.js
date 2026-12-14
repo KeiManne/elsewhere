@@ -245,6 +245,48 @@ export function effects(master,grain){
      voice(.082,.28,3700,820,.13*strength,.78);
      return
    }
+   // Bay 02. The rising corona is a timing cue. Match its length to
+   // Gale's wind-up. The reflected crack comes back from the port wall.
+   if(kind==='corona'){
+     const span=1.285*strength;
+     voice(0,span+.13,149,719,.038,0,-.18,span*.89);
+     voice(0,span+.19,208,6183,.32,2.15,.19,span*.94);
+     voice(.19,span-.07,141,79,.13,0,.04,span*.76);
+     return
+   }
+   if(kind==='squall'){
+     voice(0,.119,7890,942,.63,.73,-.11,.002);
+     voice(.003,.72,1408,67,.76,.62,.16,.007);
+     voice(.014,.67,108,31,.24);
+     voice(.079,.69,1597,110,.28,1.19,-.81,.018);
+     voice(.23,1.16,420,56,.26,.98,.76,.067);return
+   }
+   if(kind==='gust'){
+     voice(0,1.29,3061,121,.48*strength,.76,-.41,.136);
+     voice(.07,.99,3602,71,.41*strength,1.36,.48,.164);
+     voice(.12,.94,497,64,.054*strength,0,0,.165);return
+   }
+   if(kind==='releaseAir'){
+     voice(0,.42,3123,578,.33,1.4,-.18,.034);
+     voice(.03,.38,318,672,.052,0,.22,.037);return
+   }
+   if(kind==='clutch'){
+     voice(0,.082,966,490,.24*strength,1.38,sidePan,.003);
+     voice(.075,.58,521,1878,.12*strength,3.5,sidePan,.37);return
+   }
+   if(kind==='snapRing'||kind==='brace'||kind==='plating'){
+     const heavy=kind==='snapRing',plate=kind==='plating',k=.95+.11*Math.random();
+     voice(0,.083,6390,1427,.47*strength,.91,sidePan,.002);
+     voice(.005,.28,1523*k,93,.61*strength,.74,-sidePan,.003);
+     voice(.008,.31,231*k,46,.15*strength,0,sidePan,.003);
+     if(plate){
+       for(let i=0;i<3;i++)voice(.057+i*.08,.16,1961*k,681*k,.29*strength/(i+1),4.1,sidePan,.003)
+     }else{
+       voice(.015,heavy?.81:.39,921*k,727*k,.036*strength,0,-.34);
+       voice(.016,heavy?.42:.26,1325*k,1256*k,.027*strength,0,.41)
+     }
+     return
+   }
    if(kind==='glove'){
      voice(0,.164,164,53,.15*strength);
      voice(.006,.14,996,123,.39*strength,.66);

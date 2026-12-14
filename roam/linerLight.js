@@ -103,7 +103,11 @@ function resonance(api){
    vol.gain.exponentialRampToValueAtTime(.0001,at+length);src.start();src.stop(at+length)
  }
  return {
-   swipe(){if(was)sweep(570,72,.38,.116,true)},
+   swipe(chain){
+     if(!was)return;
+     const power=chain===3,up=chain===2;
+     sweep(up?102:power?384:268,up?378:power?56:84,power?.39:.24,power?.073:.056,true)
+   },
    update(on,enabled,amber,motion){
      if(!ctx){
        if(!enabled||!on||!api.output)return;
@@ -218,7 +222,7 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
  }
  let u=0,swipe=0,warm,move=1;
  return {
-   pulse(chain=1){move=chain;swipe=1;audio.swipe();return true},
+   pulse(chain=1){move=chain;swipe=1;audio.swipe(chain);return true},
    get arc(){return Math.sin(swipe*Math.PI)},
    get twirl(){return move===3?swipe*swipe*(3-2*swipe):0},
    update(dt,t,inBag,on,walk,elapsed,look,reduced,amber,socket,first,align){

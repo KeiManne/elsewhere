@@ -174,7 +174,13 @@ export function knight(T,scene,texture,reduced,heading){
        arm.rotation.z=s*(.113+(jumping?.47:0)+(armed&&s>0?.23:0)+glide*.59);
        arm.rotation.y=s>0?.57*sweep*twist:0;
        if(!armed&&chain&&s===twist)arm.rotation.x+=1.61*sweep;
-       if(lock){arm.rotation.set(1.41,.21*s,-.061*s);leg.rotation.x=.19*s;core.rotation.set(-.115,.035,0)}
+       if(lock){
+         const brace=lock.pressure;
+         arm.rotation.set(1.41+.157*brace,.21*s,-.061*s);
+         knee.rotation.x=-.16*(1-s*.47)*(1-.58*brace);
+         leg.rotation.x=.19*s+.074;
+         core.rotation.set(-.081-.183*brace,.035+.041*brace,0)
+       }
      }
      shadow.position.set(x,y+.071,z);shadow.rotation.x=-PI/2-slope;
      shadow.scale.setScalar((partner?1.78:2.12)+alt*.24);shadow.material.opacity=.91/(1+alt*.6)

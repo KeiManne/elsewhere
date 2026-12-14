@@ -330,10 +330,10 @@ function crimson(T,d,hand,tex){
    const haze=new T.Mesh(plane,bloom);haze.position.y=.618;
    haze.rotation.y=j*PI/3;grip.add(haze)
  }
- const glow=new T.PointLight(0xff1d2d,2.38,2.1,1.9);glow.position.set(.03,.413,0);grip.add(glow);grip.burn=glow;return grip
+ return grip
 }
 
-export function gale(T,root,tex,api){
+export function gale(T,root,tex,api,light,glow){
  const d=tailoring(T),full=d.joint(root),rig=d.joint(full),body=d.joint(rig);
  full.name='Gale';rig.scale.setScalar(1.93);
  const {head,eyes}=portrait(T,body,d);
@@ -343,20 +343,30 @@ export function gale(T,root,tex,api){
  const cast=arm(d,body,-1),guard=arm(d,body,1);
  const grip=crimson(T,d,guard.hand,tex),world=new T.Vector3(),normal=new T.Vector3(0,1,0),parentQ=new T.Quaternion();
  const cloth=mantle(T,body);d.finish();
- const light=new T.PointLight(0x95c1ff,3.85,4.3,1.47);
- light.position.set(-.421,2.021,.764);body.add(light);
+ // The captain borrows two slots while neither the chart nor the grow
+ // lights can be seen. A change in the light count would compile a new
+ // material variant for every surface at the start of his entrance.
+ const chart=light.clone(),grow=glow.clone();
+ let lit=false;
+ function illuminate(on){
+   if(on===lit)return;
+   lit=on;
+   if(!on){light.copy(chart);glow.copy(grow);return}
+   light.color.setHex(0x95c1ff);light.distance=4.3;light.decay=1.47;
+   glow.color.setHex(0xff1d2d);glow.distance=2.1;glow.decay=1.9
+ }
  const palm=new T.Vector3();
  const pool=new T.Mesh(new T.PlaneGeometry(3.3,2.31),new T.MeshBasicMaterial({color:0x080715,map:tex,transparent:true,opacity:.9,depthWrite:false}));
  pool.rotation.x=-PI/2;pool.position.y=.064;full.add(pool);
- function pose(x,z,yaw,t,pace,charge,impact,flinch,lift,appear,bind,pressure=0){
+ function pose(x,z,yaw,t,pace,charge,impact,flinch,lift,appear,bind,pressure=0,land=0){
    full.position.set(x,0,z);full.rotation.y=yaw;
-   rig.scale.setScalar(1.245+min(1,lift*.71)*.685);grip.quaternion.identity();
+   rig.scale.setScalar(1.245);grip.quaternion.identity();
    rig.position.y=lift;
    pool.material.opacity=.91/(1+lift);
-   body.rotation.x=bind?.082-.146*pressure+.013*sin(t*4.3):.011-.088*flinch-.048*charge+.067*impact;
+   body.rotation.x=bind?.082-.146*pressure+.013*sin(t*4.3):.011-.088*flinch-.114*charge+.152*impact+.242*land;
    body.rotation.y=.09+.089*charge-.29*impact;
    body.position.z=-body.rotation.x*.92;
-   body.position.y=.005*sin(t*2.1)+.012*charge;
+   body.position.y=.005*sin(t*2.1)+.012*charge-.083*land;
    head.rotation.set(.219+.075*impact+.03*sin(t*1.92)-.084*charge,-.01-.054*charge+.047*sin(t*1.17),-.051-.047*flinch);
    mouth.scale.y=api.mouth('Gale');mouth.visible=mouth.scale.y>.06;
    eyes.scale.y=1-.88*bell((t+.26)%4.28-.17,.055);
@@ -367,8 +377,7 @@ export function gale(T,root,tex,api){
    cast.upper.rotation.set(-.11-1.17*charge-.676*impact,.19,-.247-.37*charge);
    cast.fore.rotation.x=-.42-.57*charge-.49*impact;
    cast.hand.rotation.set(-.68-.93*sin(charge*PI*.86),.54+.89*clamp(charge*4),-.21);
-   grip.burn.intensity=bind?8.8+pressure*3.2:2.38;
-   grip.burn.position.y=bind?.184:.413;
+
    if(bind){
      head.rotation.x+=.09*pressure;
      eyes.scale.y*=.87-.18*pressure;
@@ -379,8 +388,14 @@ export function gale(T,root,tex,api){
      grip.quaternion.setFromUnitVectors(normal,world.subVectors(bind,world).normalize()).premultiply(parentQ.invert());
    }
    cast.hand.localToWorld(palm.set(0,-.147,.012));
-   light.intensity=3.46+charge*3.77+impact*1.44;
-   cloth(t,charge+.39*impact+min(.41,lift*.22))
+   if(lit){
+     glow.intensity=bind?8.8+pressure*3.2:2.38;
+     grip.localToWorld(glow.position.set(.03,bind?.184:.413,0));
+     body.localToWorld(light.position.set(-.421,2.021,.764));
+     light.position.lerp(palm,.72*charge);
+     light.intensity=3.46+charge*5.71+impact*2.44
+   }
+   cloth(t,charge+.59*impact+min(.58,lift*.29)+.48*land)
  }
- return {full,pose,palm}
+ return {full,pose,palm,illuminate}
 }

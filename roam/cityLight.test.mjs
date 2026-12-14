@@ -37,20 +37,54 @@ test('the first trip prepares each visible texture once and restores the rendere
      assert.deepEqual(batch.children,[car,door,scene.children[1]]);
      assert.deepEqual(car.children,[]);
      this.info.programs.push({isReady:()=>true,getUniforms:()=>calls.push('ready')},{isReady:()=>false},
-       {isReady:()=>calls.includes('hud'),getUniforms:()=>calls.push('late')})
+       {isReady:()=>calls.includes(atlas),getUniforms:()=>calls.push('late')})
    }
  };
  const light=sceneLight(T,scene,null,'liner');
  try{
-   const warm=light.prime(renderer,camera,r=>{assert.equal(r,renderer);calls.push('hud')});
+   const warm=light.prime(renderer,camera);
    do{
      assert.equal(target,old);
      assert.equal(renderer.shadowMap.enabled,false);
      assert.equal(car.children[0],door)
    }while(!warm.next().done);
-   assert.deepEqual(calls,['ready',atlas,'hud','late'])
+   assert.deepEqual(calls,['ready',atlas,'late'])
  }finally{light.dispose()}
 })
+
+for(const interrupt of [false,true]){
+ test('the flight warms before the hangar and restores the live shuttle '+(interrupt?'on failure':'after each step'),()=>{
+   const scene=new T.Scene(),camera=new T.PerspectiveCamera(),flight=new T.Scene();
+   const mesh=()=>new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
+   const ship=mesh(),gear=mesh(),floor=mesh();
+   ship.add(gear);gear.visible=false;scene.add(floor);
+   flight.children.push(ship); // reference, no reparenting
+   const old={},calls=[];
+   let target=old;
+   const renderer={shadowMap:{enabled:true,autoUpdate:true},info:{programs:[]},
+     extensions:{has:()=>true},getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+     compile(batch){if(batch===flight)assert.deepEqual(ship.children,[])},
+     render(batch,eye){
+       const [part]=batch.children;
+       assert.equal(eye,camera);assert.notEqual(target,old);
+       assert.equal(this.shadowMap.autoUpdate,false);
+       assert.equal(part.frustumCulled,false);assert.deepEqual(part.children,[]);
+       calls.push(part);if(interrupt)throw Error('lost context')
+     }
+   };
+   const lights=sceneLight(T,scene,null,'liner');
+   function intact(){
+     assert.equal(target,old);assert.equal(renderer.shadowMap.autoUpdate,true);
+     assert.equal(ship.children[0],gear);assert.equal(gear.parent,ship);
+     assert.equal(ship.frustumCulled,true);assert.equal(floor.frustumCulled,true)
+   }
+   try{
+     const advance=()=>{for(const _ of lights.prime(renderer,camera,flight))intact()};
+     if(interrupt)assert.throws(advance,/lost context/);else advance();
+     intact();assert.deepEqual(calls,interrupt?[ship]:[ship,floor])
+   }finally{lights.dispose()}
+ })
+}
 
 for(const mode of ['low power','no float targets']){
  test('prepare only the screen variant of the scene shaders in '+mode+' mode',()=>{

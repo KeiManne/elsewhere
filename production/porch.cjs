@@ -13,7 +13,7 @@ async function visit(browser,touch,cancel,quick){
  page.setDefaultTimeout(6200);
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|INVALID_VALUE|INVALID_OPERATION|WebGL:|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost|Retrying without preparation/i.test(m.text()))errors.push(m.text().slice(0,190))});
- const hit=s=>touch?page.locator(s).first().tap():page.locator(s).first().click();
+ const hit=(s,options)=>touch?page.locator(s).first().tap(options):page.locator(s).first().click(options);
  const frames=n=>page.evaluate(n=>new Promise(done=>{function step(){if(--n<=0)done();else requestAnimationFrame(step)}requestAnimationFrame(step)}),n);
  try{
    await page.addInitScript(()=>{
@@ -125,7 +125,9 @@ async function visit(browser,touch,cancel,quick){
    await open();if(!quick)await page.waitForTimeout(1640);
    assert.deepEqual(await page.evaluate(()=>letterUploads.slice(0,6)),[]);
    if(cancel){await hit('#close');await hit('#post');await hit('[data-job=launch]')}
-   else await hit('.notice .action');
+   // Skip Playwright's two-frame stability wait for the rapid case. The
+   // button still has to receive the real pointer or touch event.
+   else await hit('.notice .action',{force:quick});
    await page.waitForFunction(()=>timing.draw);await frames(35);
    assert.equal(await page.locator('#stage.airborne #launch').count(),1);
    assert.equal(await page.locator('.flight:not([hidden])').count(),1);

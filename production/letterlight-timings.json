@@ -1,0 +1,244 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "homebound-desk",
+      "sha256": "a8ca451f93366ee74ad7f22374cae04383fe31f4ac3a9a1a8d603128b46761f8",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 63.8,
+      "intervals": 3828,
+      "captured": 3624,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.03,
+      "over50": 0
+    },
+    {
+      "clip": "homebound-touch",
+      "sha256": "a8ca451f93366ee74ad7f22374cae04383fe31f4ac3a9a1a8d603128b46761f8",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 64.18,
+      "intervals": 3850,
+      "captured": 3628,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.2,
+      "peakAtSeconds": 1.7,
+      "over50": 0
+    }
+  ],
+  "prior": {
+    "version": "158.0.8127.18",
+    "sha256": "d1ba6c046120bc995f26dc4ba534ae8d48545b0ded70cfff378eee68103a411f",
+    "runs": [
+      {
+        "mode": "desktop",
+        "cancel": false,
+        "quick": false,
+        "readPeak": 18.7,
+        "clickToDraw": 316,
+        "launchPeak": 40.9,
+        "flightPeak": 18.5,
+        "error": 0
+      },
+      {
+        "mode": "touch",
+        "cancel": false,
+        "quick": false,
+        "readPeak": 18.7,
+        "clickToDraw": 332,
+        "launchPeak": 44.9,
+        "flightPeak": 18.4,
+        "error": 0
+      }
+    ]
+  },
+  "beforeUploadOrder": {
+    "version": "158.0.8127.18",
+    "sha256": "a8ca451f93366ee74ad7f22374cae04383fe31f4ac3a9a1a8d603128b46761f8",
+    "runs": [
+      {
+        "mode": "desktop",
+        "cancel": false,
+        "quick": false,
+        "readPeak": 18.4,
+        "noticeMs": 1683,
+        "clickToDraw": 186,
+        "launchPeak": 35.3,
+        "flightPeak": 17.7,
+        "error": 0
+      },
+      {
+        "mode": "desktop",
+        "cancel": true,
+        "quick": false,
+        "readPeak": 38.4,
+        "noticeMs": 1667,
+        "closeGaps": [
+          16.5,
+          16.7,
+          16.7,
+          16.8
+        ],
+        "exitToDraw": 827,
+        "exitPeak": 20.9,
+        "clickToDraw": 182,
+        "launchPeak": 23.5,
+        "flightPeak": 18.6,
+        "error": 0
+      },
+      {
+        "mode": "desktop",
+        "cancel": false,
+        "quick": true,
+        "readPeak": 16.8,
+        "noticeMs": 40,
+        "clickToDraw": 275,
+        "launchPeak": 57.1,
+        "flightPeak": 16.8,
+        "error": 0
+      },
+      {
+        "mode": "touch",
+        "cancel": false,
+        "quick": false,
+        "readPeak": 37,
+        "noticeMs": 1696,
+        "clickToDraw": 187,
+        "launchPeak": 21.2,
+        "flightPeak": 18.5,
+        "error": 0
+      },
+      {
+        "mode": "touch",
+        "cancel": true,
+        "quick": false,
+        "readPeak": 37.9,
+        "noticeMs": 1699,
+        "closeGaps": [
+          15.7,
+          10.4,
+          15.1,
+          17.1
+        ],
+        "exitToDraw": 846,
+        "exitPeak": 28,
+        "clickToDraw": 184,
+        "launchPeak": 31.4,
+        "flightPeak": 18.6,
+        "error": 0
+      },
+      {
+        "mode": "touch",
+        "cancel": false,
+        "quick": true,
+        "readPeak": 17.8,
+        "noticeMs": 59,
+        "clickToDraw": 270,
+        "launchPeak": 41.8,
+        "flightPeak": 18.4,
+        "error": 0
+      }
+    ]
+  },
+  "final": {
+    "version": "158.0.8127.18",
+    "sha256": "c84a240f1ac792618f3b9c12a7f9c8df1e7d321100438e3fb04f769b050ae98d",
+    "runs": [
+      {
+        "mode": "desktop",
+        "cancel": false,
+        "quick": false,
+        "readPeak": 34.9,
+        "noticeMs": 1698,
+        "clickToDraw": 229,
+        "launchPeak": 38.1,
+        "flightPeak": 35.2,
+        "error": 0
+      },
+      {
+        "mode": "desktop",
+        "cancel": true,
+        "quick": false,
+        "readPeak": 35.2,
+        "noticeMs": 1699,
+        "closeGaps": [
+          32.1,
+          33.4,
+          33.4,
+          32.8
+        ],
+        "exitToDraw": 860,
+        "exitPeak": 40,
+        "clickToDraw": 230,
+        "launchPeak": 43.9,
+        "flightPeak": 35.2,
+        "error": 0
+      },
+      {
+        "mode": "desktop",
+        "cancel": false,
+        "quick": true,
+        "readPeak": 0,
+        "noticeMs": 15,
+        "clickToDraw": 343,
+        "launchPeak": 40.6,
+        "flightPeak": 35.2,
+        "error": 0
+      },
+      {
+        "mode": "touch",
+        "cancel": false,
+        "quick": false,
+        "readPeak": 35.4,
+        "noticeMs": 1728,
+        "clickToDraw": 232,
+        "launchPeak": 39.6,
+        "flightPeak": 35.2,
+        "error": 0
+      },
+      {
+        "mode": "touch",
+        "cancel": true,
+        "quick": false,
+        "readPeak": 35,
+        "noticeMs": 1732,
+        "closeGaps": [
+          33.3,
+          33.8,
+          32,
+          32.1
+        ],
+        "exitToDraw": 864,
+        "exitPeak": 39.2,
+        "clickToDraw": 232,
+        "launchPeak": 39.5,
+        "flightPeak": 35.2,
+        "error": 0
+      },
+      {
+        "mode": "touch",
+        "cancel": false,
+        "quick": true,
+        "readPeak": 34.5,
+        "noticeMs": 40,
+        "clickToDraw": 353,
+        "launchPeak": 39.8,
+        "flightPeak": 35.4,
+        "error": 0
+      }
+    ]
+  }
+}

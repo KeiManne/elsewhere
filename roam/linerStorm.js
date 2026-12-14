@@ -8,7 +8,7 @@ const point=(x,z)=>({x:X+x,z:Z+z});
 
 // The empty berth is also the weather crew's training floor. Amber circles
 // call the next discharge. The violet wave sweeps out across the whole pad.
-export function weatherWatch(T,scene,camera,api,tex,use,arrive){
+export function weatherWatch(T,scene,camera,api,tex,use,arrive,defeated){
  const {root,suits}=watchModels(T,scene,tex);
  // Moss and Clove meet new arrivals. After the cantina visit they
  // rejoin the night shift in Bay 02, out of sight of the band.
@@ -147,7 +147,7 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
    if(outcome==='won'){
      won=worn=true;
      api.discover('liner-storm','You kept Gale’s rain cloud.');api.speak('Gale','Could they play a little quieter?',null,null,true)
-   }else if(outcome==='lost')api.note(boss?'Gale takes this one. Enter Bay 02 to retry the duel.':'The night shift wins. Try again at Bay 02.',3.9);
+   }
    arrive(desk.x+.18,desk.z)
  }
  function attack(x,z,combo,drop){
@@ -175,7 +175,7 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive){
  function damage(){
    if(hurt)return;
    lives--;hurt=1.18;api.foley('glove',1);
-   if(!lives)finish('lost')
+   if(!lives)defeated(boss?'Gale wins. Try again at Bay 02.':'The night shift wins. Try again at Bay 02.')
  }
  function sentries(dt,t,x,z,alt){
    const pair=bots[0].hp||bots[1].hp?0:2;

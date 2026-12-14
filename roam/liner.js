@@ -2,6 +2,7 @@ import {orbitalLimb} from './sky.js';
 import {floorAtBar} from './linerVault.js';
 import {reflection} from './reflections.js';
 import {fleet} from './linerFleet.js';
+import {knockout} from './knockout.js';
 import {sparring} from './linerSpar.js';
 // Death Star. The cargo hold is aft of the ramp. Both decks share a glass lift.
 import {deckPaint,prism} from './linerLight.js';
@@ -790,12 +791,14 @@ export function* buildLiner(T,scene,camera,api){
  let deck=0,x=0,z=20,yaw=0,pitch=-.105,alt=0,vy=0,vx=0,vz=0,travel=0,current=null,elapsed=0,lastFov=0;
  if(ringside){x=-7.18;z=45.68;yaw=PI/2}
  let lastLabel="",won=has('pin'),pinOn=won,chain=0,windowLeft=0,recovery=0,queued=false,drop=false;
+ let loss=null;
+ function defeated(caption){loss=knockout(api,caption)}
  const spar=sparring(T,scene,api,tex,()=>{
    bar.verdict(won?'The twins want a rematch.':'The twins give you a gold pin. You can take it off in your pack.');
    if(!won){won=pinOn=true;api.discover('liner-pin','')}
  },(dx,dz)=>{
    vx=dx*16;vz=dz*16;vy=4;alt=.01;api.beep(91,.19)
- });
+ },defeated);
  // Bay 02 stays open to the rest of the hangar until a visitor volunteers.
  // Backing up to the nursery used to trap the camera against the shutter.
  // Swing beside the courier, then follow through the opening under its lintel.
@@ -811,7 +814,7 @@ export function* buildLiner(T,scene,camera,api){
      // The night shift lends a practice saber, even if the player skipped the ramp.
      beforeWatch=equipped;equipped=true
    }else if(beforeWatch!==undefined){equipped=beforeWatch;beforeWatch=undefined}
- });
+ },defeated);
  // Give the shader warm-up the same crew and lights as the opening shot.
  watch.update(0,0,x,z,0,deck,0);
  use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83);
@@ -869,6 +872,11 @@ export function* buildLiner(T,scene,camera,api){
  }
  showRooms();
  function update(dt,t,input){
+   if(loss){
+     if(!loss.update(dt))return;
+     loss=null;api.clear();
+     if(watch.active)watch.finish()
+   }
    const time=reduced?0:t;
    showRooms();
    if(globe.visible){
@@ -1083,5 +1091,5 @@ export function* buildLiner(T,scene,camera,api){
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,prepareHUD:crewHUD?.prepare,update,action,chart,listener,items,equip,get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,prepareHUD:crewHUD?.prepare,update,action,chart,listener,items,equip,get caught(){return !!loss},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

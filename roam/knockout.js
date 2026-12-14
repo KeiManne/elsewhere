@@ -1,8 +1,12 @@
-// One result for the spar and the street. Only run after the last strike lands.
-export function knockout(api,caption){
- const el=document.createElement('div'),world=api.root.querySelector('#world');
+// The boundary has its own slow-motion camera. Share the card with the fights.
+export function lossCard(){
+ const el=document.createElement('div');
  el.id='loss';el.setAttribute('role','status');
  el.innerHTML='<div><strong>Wasted</strong><span></span></div>';
+ return el
+}
+export function knockout(api,caption){
+ const el=lossCard(),world=api.root.querySelector('#world');
  el.querySelector('span').textContent=caption;
  api.root.append(el);api.root.classList.add('caught');api.clear();api.foley('loss');
  const clamp=u=>Math.max(0,Math.min(u,1));

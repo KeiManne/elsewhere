@@ -3,7 +3,7 @@ import {floorAtBar} from './linerVault.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 const {sin,cos,exp,PI,abs,hypot,min,max}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
-export function sparring(T,scene,api,tex,award,shove){
+export function sparring(T,scene,api,tex,award,shove,defeated){
  const rig=twinRig(T,scene,api,tex);
  const bots=[],crates=[],ink=0x20182b,orange=0xb48351,cream=0xffd89a;
  const shell=new RoundedBoxGeometry(1,1,1,1,.09);
@@ -78,7 +78,7 @@ export function sparring(T,scene,api,tex,award,shove){
    active=false;panel.hidden=true;cooldown=4.3;
    for(const b of bots){b.wind=0;b.vx=b.vz=0}
    if(win){award();api.beep(880,.48)}
-   else api.note('The twins take this round. Give them a second to reset.',2.8)
+   else defeated('The twins win. Give them a second to reset.')
  }
  const inBar=(x,z)=>x< -4.48&&x> -17.4&&z>36&&z<54;
  function blocked(x,z){

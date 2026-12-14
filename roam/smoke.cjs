@@ -165,7 +165,7 @@ try{
      key('KeyS');until(alerted,540,'sand warning');key('KeyS',false);
      move('W',25);test(!alerted()&&!caught(),'escape worm');
      key('KeyS');until(caught,340,'worm capture');key('KeyS',false);
-     until(()=>!$('#loss').hidden,53,'worm impact');test($('#loss strong').textContent==='Wiped out','loss scene');
+     until(()=>!$('#loss').hidden,53,'worm impact');test($('#loss strong').textContent==='Wasted','loss scene');
      until(()=>!caught(),75,'worm recovery');test(!alerted(),'worm cleared');
      function approachStation(){
        tap('KeyI');click('[data-item=station]');click('.inspect .action');
@@ -183,7 +183,7 @@ try{
      stray();tap('KeyE');test(!alerted()&&!caught(),'rejoin safe course');
      key('KeyW',false);tap('KeyR');tick(2);
      stray();until(caught,117,'patrol');key('KeyW',false);
-     until(()=>!$('#loss').hidden,53,'patrol impact');test($('#loss strong').textContent==='Wiped out','loss scene');
+     until(()=>!$('#loss').hidden,53,'patrol impact');test($('#loss strong').textContent==='Wasted','loss scene');
      until(()=>!caught(),75,'patrol recovery');
      test(!$('#stage').classList.contains('airborne')&&found().includes('liner-blade'),'respawn with stamps')
    },
@@ -312,7 +312,7 @@ try{
        test(!!$('.duelling')&&!$('#loss'),'five seconds of counters');
        tick(34);test(!$('.duelling')&&!!$('.caught')&&!$('#loss'),'arcade finish');
        tick(33);
-       test($('#loss span')?.textContent.includes(driving?'park':'free trial'),'chase result');
+       test($('#loss strong')?.textContent==='Wasted'&&$('#loss span')?.textContent.includes(driving?'park':'free trial'),'chase result');
        tick(64);
        test(!$('#loss')&&!$('.pursuit')&&prompted()==='Enter Integr8 MMA','wake up outside');
        test($('#switch span').textContent.includes('Midnight')&&found().includes('phil-chase'),'car restored');

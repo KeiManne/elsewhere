@@ -9,6 +9,7 @@ import {transfer} from './transfer.js';
 import {border,coords,rim,turnout} from './terrain.js';
 import {create} from './basin.js';
 import {makeTraveller} from './rover.js';
+import {lossCard} from './knockout.js';
 import {wildlife} from './worm.js';
 import {makeSkiff} from '../sun/skiff.js';
 import {sietches} from './sietch.js';
@@ -466,8 +467,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  }
  const alert=document.createElement('div');alert.id='boundary';alert.hidden=true;
  alert.setAttribute('role','status');
- const film=document.createElement('div');film.id='loss';film.hidden=true;
- film.innerHTML='<div><strong>Wiped out</strong><span></span></div>';film.setAttribute('role','status');
+ const film=lossCard();film.hidden=true;
  const world=api.root.querySelector('#world'),fade=api.root.querySelector('#transition');
  let squadron=null,danger=0,caught='',customs=null,loss=0,clock=0;
  function impact(dt,space){

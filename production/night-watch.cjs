@@ -199,8 +199,9 @@ async function journey(browser,touch){
    for(let i=0;i<30&&!(await has('liner-watch'));i++)await swing();
    await flags('liner-watch');await tick(139);await stop('storm');await press('#switch');await tick(9);await stop('checkpoint','Challenge Gale');
    await talk();await move('W',33);
-   await page.evaluate(()=>{for(let n=0;n<2700&&$('#stage').classList.contains('nightwatch');n++)tick(1,1000/60)});
-   await tick(9);await stop('retry','Challenge Gale');await flags('liner-watch');
+   await page.evaluate(()=>{for(let n=0;n<2700&&!$('#loss');n++)tick(1,1000/60);
+     test($('#loss strong')?.textContent==='Wasted','Bay 02 loss')});
+   await tick(51);await stop('loss');await tick(132);await stop('retry','Challenge Gale');await flags('liner-watch');
    assert(!(await has('liner-storm')));await talk();await move('W',33);
    let clash=0;
    for(let i=0;i<83&&!(await has('liner-storm'));i++){

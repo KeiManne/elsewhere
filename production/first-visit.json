@@ -1,0 +1,129 @@
+{
+  "method": "Fresh Chromium visits with local routing on the Apple M5. Count gzip bytes for HTML and original bytes for media. Sizes count each file once. Wire repeats the charge on every request. Excludes remote fonts, headers and the host page. Touch emulates 390 by 844 on the same machine.",
+  "before": {
+    "sha256": "c9c807845ce2bec455de9c1f7325f9977b91c9d96e8ad7673add160db0215e95",
+    "size": 12426307,
+    "gzip": 8050487
+  },
+  "after": {
+    "sha256": "e1b93d007190b0d231f9ec2651f3fd3ab3d3996cd51d32e6aaa10cf98fd1b146",
+    "size": 4405987,
+    "gzip": 2040710
+  },
+  "version": "158.0.8127.18",
+  "visits": [
+    {
+      "mode": "desk",
+      "sizes": {
+        "title": 4565667,
+        "choice": 4565667,
+        "dunes": 4565667,
+        "city": 6052923,
+        "back": 6052923,
+        "ascent": 6510865,
+        "orbit": 6510865,
+        "phil": 6590272
+      },
+      "wire": {
+        "title": 4565667,
+        "choice": 4565667,
+        "dunes": 4565667,
+        "city": 6052923,
+        "back": 6052923,
+        "ascent": 6510865,
+        "orbit": 6510865,
+        "phil": 6784180
+      },
+      "attempts": [],
+      "files": {
+        "elsewhere.html": 2040710,
+        "assets/elsewhere/surfaces/ef23b75a0bbe5da1.webp": 140274,
+        "assets/elsewhere/surfaces/47077a52c482fd5d.png": 572438,
+        "assets/elsewhere/surfaces/20ebaa3c10911d52.jpg": 219509,
+        "assets/elsewhere/surfaces/f8b6d1940773f77d.jpg": 355750,
+        "assets/elsewhere/surfaces/11d2a861108cfbae.jpg": 373497,
+        "assets/elsewhere/surfaces/7479766c033ad6cf.jpg": 241046,
+        "assets/elsewhere/surfaces/4cbafc23722800df.jpg": 135487,
+        "assets/elsewhere/surfaces/0866dd5b4c06277c.webp": 285918,
+        "assets/elsewhere/surfaces/3869b768c373bff7.webp": 201038,
+        "assets/elsewhere/surfaces/57d23a69c976591e.jpg": 22378,
+        "assets/elsewhere/surfaces/6ddcd6754e4fa5a5.jpg": 188179,
+        "assets/elsewhere/surfaces/cac9b9959d636d0f.jpg": 513870,
+        "assets/elsewhere/surfaces/832174bddcc5c4cf.jpg": 15900,
+        "assets/elsewhere/surfaces/f0c0ba4de45e29bf.jpg": 153554,
+        "assets/elsewhere/surfaces/ff0b62f6dfa7c498.jpg": 6075,
+        "assets/elsewhere/surfaces/6b96830549b15ec2.webp": 193908,
+        "assets/elsewhere/music/82465229b331e28d.mp3": 393392,
+        "assets/elsewhere/surfaces/f7130a1822681fa7.jpg": 457942,
+        "assets/elsewhere/surfaces/2ca320d45dd68528.jpg": 44015,
+        "assets/elsewhere/surfaces/ed566ff2908b6f69.jpg": 21907,
+        "assets/elsewhere/voices/17ce624c2325.mp3": 13485
+      }
+    },
+    {
+      "mode": "touch",
+      "sizes": {
+        "title": 4565667,
+        "choice": 4565667,
+        "dunes": 4565667,
+        "city": 6052923,
+        "back": 6052923,
+        "ascent": 6510865,
+        "orbit": 6510865,
+        "phil": 6590272
+      },
+      "wire": {
+        "title": 4565667,
+        "choice": 4565667,
+        "dunes": 4565667,
+        "city": 6052923,
+        "back": 6052923,
+        "ascent": 6510865,
+        "orbit": 6510865,
+        "phil": 6784180
+      },
+      "attempts": [],
+      "files": {
+        "elsewhere.html": 2040710,
+        "assets/elsewhere/surfaces/ef23b75a0bbe5da1.webp": 140274,
+        "assets/elsewhere/surfaces/47077a52c482fd5d.png": 572438,
+        "assets/elsewhere/surfaces/20ebaa3c10911d52.jpg": 219509,
+        "assets/elsewhere/surfaces/f8b6d1940773f77d.jpg": 355750,
+        "assets/elsewhere/surfaces/11d2a861108cfbae.jpg": 373497,
+        "assets/elsewhere/surfaces/7479766c033ad6cf.jpg": 241046,
+        "assets/elsewhere/surfaces/4cbafc23722800df.jpg": 135487,
+        "assets/elsewhere/surfaces/0866dd5b4c06277c.webp": 285918,
+        "assets/elsewhere/surfaces/3869b768c373bff7.webp": 201038,
+        "assets/elsewhere/surfaces/57d23a69c976591e.jpg": 22378,
+        "assets/elsewhere/surfaces/6ddcd6754e4fa5a5.jpg": 188179,
+        "assets/elsewhere/surfaces/cac9b9959d636d0f.jpg": 513870,
+        "assets/elsewhere/surfaces/832174bddcc5c4cf.jpg": 15900,
+        "assets/elsewhere/surfaces/f0c0ba4de45e29bf.jpg": 153554,
+        "assets/elsewhere/surfaces/ff0b62f6dfa7c498.jpg": 6075,
+        "assets/elsewhere/surfaces/6b96830549b15ec2.webp": 193908,
+        "assets/elsewhere/music/82465229b331e28d.mp3": 393392,
+        "assets/elsewhere/surfaces/f7130a1822681fa7.jpg": 457942,
+        "assets/elsewhere/surfaces/2ca320d45dd68528.jpg": 44015,
+        "assets/elsewhere/surfaces/ed566ff2908b6f69.jpg": 21907,
+        "assets/elsewhere/voices/17ce624c2325.mp3": 13485
+      }
+    }
+  ],
+  "faults": {
+    "fixture": "Packaged game with 390 ms asset delays, corrupted band recording and orbital map, and a 503 for Phil. Check the subtitles.",
+    "covered": [
+      "assets/elsewhere/music/82465229b331e28d.mp3",
+      "assets/elsewhere/surfaces/f7130a1822681fa7.jpg",
+      "assets/elsewhere/voices/17ce624c2325.mp3"
+    ],
+    "completed": [
+      "title",
+      "choice",
+      "dunes",
+      "city",
+      "back",
+      "ascent",
+      "phil"
+    ]
+  }
+}

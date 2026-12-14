@@ -12,7 +12,7 @@ scene.add(new T.HemisphereLight(0xffe1d4,0xe58874,1.58));
 const homeLight=new T.Vector3(...surfaceSun).normalize(),spaceLight=new T.Vector3(...orbitalSun).normalize();
 const lightAxis={value:homeLight.clone()};
 const sky=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({uniforms:{lightAxis,ascent:{value:0},twilight:{value:0}}}));
-const area={sun:new T.DirectionalLight(),station:new T.Group(),sky,space:{value:0},ground:height,press(){},update(){}};
+const area={loadLunarAtlas(){},sun:new T.DirectionalLight(),station:new T.Group(),sky,space:{value:0},ground:height,press(){},update(){}};
 const ship={root:new T.Group(),update(){}};ship.root.add(new T.Group());
 scene.add(sky,ship.root,area.sun,area.station);
 let arrived=false;

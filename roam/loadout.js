@@ -1,4 +1,4 @@
-import lunarMap from './lroc_color_2k.jpg';
+import lunarMap from './surfaces/lroc_1k.jpg';
 
 // Only the inventory controls are common. Each location supplies its own gear.
 const cityGroups=[

@@ -1,0 +1,131 @@
+// Track the union of requested files once per fresh visit. Use gzip on
+// the document, count media in full and refuse requests outside the fixture.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
+const faults=process.argv.includes('--faults');
+const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
+async function run(browser,touch){
+ const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:720},
+   deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
+ const seen=new Map(),errors=[],sizes={},attempts=[],wire={};
+ let sent=0;
+ page.setDefaultTimeout(18000);
+ const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
+ const mode=touch?'touch':'desk';
+ await page.addInitScript(()=>{
+   const lines=new WeakSet(),spoken=new WeakSet();
+   const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
+   Response.prototype.arrayBuffer=async function(){
+     const data=await body.call(this);
+     if(this.url.includes('/voices/'))lines.add(data);
+     return data
+   };
+   AudioBufferSourceNode.prototype.start=function(...args){
+     const result=play.apply(this,args);
+     if(spoken.has(this.buffer))window.talking=this.buffer.duration;
+     return result
+   };
+   const tex=WebGL2RenderingContext.prototype.texSubImage2D;
+   WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
+     const source=args.at(-1);
+     if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
+     return tex.apply(this,args)
+   };
+   const decode=AudioContext.prototype.decodeAudioData;
+   AudioContext.prototype.decodeAudioData=function(data,...args){
+     const size=data.byteLength,sound=decode.call(this,data,...args);
+     if(lines.has(data))sound.then(b=>spoken.add(b),()=>{});
+     if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
+     return sound
+   }
+ });
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(/WebGL:|Shader Error|GL_INVALID|INVALID_OPERATION|Context Lost/.test(m.text()))errors.push(m.text().slice(0,130))});
+ await page.route('**/*',async r=>{
+   const url=new URL(r.request().url());
+   if(url.origin!==origin||r.request().method()!=='GET')return r.abort();
+   const name=url.pathname==='/elsewhere'?'elsewhere.html':decodeURIComponent(url.pathname.slice(1));
+   const file=path.resolve(dir,name);
+   if(!file.startsWith(dir+path.sep)||!fs.existsSync(file)){
+     if(!name.startsWith('_vercel')&&name!=='favicon.ico')errors.push('Missing '+name);
+     return r.fulfill({status:404,body:''})
+   }
+   const bytes=fs.statSync(file).size;
+   seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
+   sent+=seen.get(name);
+   if(faults&&name.startsWith('assets/elsewhere/')){
+     if(name.includes('/voices/')){
+       attempts.push(name);
+       return r.fulfill({status:503,body:''})
+     }
+     if(name.includes('/music/')||name.endsWith('.jpg')&&bytes>400000&&bytes<480000){
+       attempts.push(name);
+       return r.fulfill({body:Buffer.alloc(bytes),contentType:name.endsWith('mp3')?'audio/mpeg':'image/jpeg'})
+     }
+     await new Promise(done=>setTimeout(done,390))
+   }
+   return r.fulfill({path:file})
+ });
+ async function count(stage){
+   await page.waitForLoadState('networkidle');
+   wire[stage]=sent;
+   sizes[stage]=Array.from(seen.values()).reduce((a,b)=>a+b,0);
+   if(out)await page.screenshot({path:path.join(out,mode+'-'+stage+'.jpg'),type:'jpeg',quality:90});
+   console.error(mode,stage,sizes[stage],seen.size)
+ }
+ try{
+   await page.goto(origin+'/elsewhere');await page.locator('#world canvas').waitFor();
+   await count('title');
+   await hit('#start');await page.locator('[data-depart]').first().waitFor();
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-depart] img')].filter(i=>i.naturalWidth>0).length===4);
+   await page.waitForTimeout(780);await count('choice');
+   await hit('#stay');
+   await page.locator('#stage:not(.cover)[data-place=dunes]').waitFor();
+   if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
+   await page.waitForTimeout(650);await count('dunes');
+   assert(wire.dunes<5_000_000,'First visit exceeded 5 MB');
+   assert(![...seen.keys()].some(k=>k.includes('/music/')));
+   assert(![...seen.keys()].some(k=>k.includes('/voices/')));
+   await hit('#map');await hit('[data-go=garage]');
+   await page.locator('#stage[data-place=city]').waitFor();
+   if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
+   await page.locator('#switch span',{hasText:'Steal Altima'}).waitFor();
+   await page.waitForFunction(failed=>failed?window.bandFailed:window.bandReady,faults);await count('city');await hit('#switch');
+   await page.locator('#post[aria-label*="1 of 4"]').waitFor();
+   await hit('#map');await hit('[data-go=dunes]');
+   await page.locator('#stage[data-place=dunes]').waitFor();
+   await count('back');
+   const before=new Set(seen.keys());
+   await hit('#launch');
+   await page.locator('#stage.airborne').waitFor();
+   await page.waitForTimeout(1730);await count('ascent');
+   assert([...seen.keys()].some(k=>!before.has(k)&&k.endsWith('.jpg')&&seen.get(k)>400000),'Missing orbital detail');
+   if(process.argv.includes('--orbit')){
+     await page.waitForFunction(()=>document.querySelector('.flight small')?.textContent==='In orbit',null,{timeout:45000});
+     await count('orbit')
+   }
+   assert.equal(await page.evaluate(()=>!!window.atlas),!faults,'Orbital map texture upload');
+   await hit('#map');await hit('[data-go=gym]');
+   await page.locator('#stage[data-place=gym]').waitFor();
+   if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
+   await page.keyboard.down('w');
+   try{await page.waitForFunction(()=>document.querySelector('#interact span').textContent.includes('Spar'),null,{timeout:4800})}
+   finally{await page.keyboard.up('w')}
+   await hit('#interact');
+   if(faults)await page.locator('#subtitles b',{hasText:'Phil'}).waitFor();
+   else await page.waitForFunction(()=>window.talking>0);
+   await count('phil');
+   assert([...seen.keys()].some(k=>k.includes('/voices/')));
+   assert.deepEqual(errors,[]);
+   if(faults)assert.equal(attempts.length,3);
+   return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
+ }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{await page.close()}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
+ try{
+   const visits=[];
+   for(const touch of process.argv.includes('--desktop')?[false]:[false,true])visits.push(await run(browser,touch));
+   console.log(JSON.stringify({version:browser.version(),visits},null,1))
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

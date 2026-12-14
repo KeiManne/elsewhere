@@ -16,7 +16,7 @@ export function* buildBasin(T,scene,camera){
  const V=(x,y,z)=>new T.Vector3(x,y,z);
  const noise=yield* noiseLayers(T,rand);
  yield;
- const {wind,sky,space}=firmament(T,scene,noise);
+ const {wind,sky,space,loadLunarAtlas}=firmament(T,scene,noise);
  yield;
  const foot=desertFloor(T,scene,noise,sky.material.uniforms);
  yield;
@@ -284,7 +284,7 @@ export function* buildBasin(T,scene,camera){
    foot.drift(dt,t,player,ride,reduced,contacts);
 
  }
- return {sky,space,sun,court:foot.court,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
+ return {sky,space,loadLunarAtlas,sun,court:foot.court,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
 }
 
 // The last ray leaves a trail of wildflowers, starting at the sundial.

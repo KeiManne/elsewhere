@@ -10,6 +10,7 @@ export function session(ctx){
  const band={
    get ready(){return !!buffer},
    play(bus,voice,key,at,length,volume,bend=0){
+     if(!buffer)return;
      const roots=table[voice];
      const [root,slot,span=1]=roots.reduce((a,b)=>Math.abs(a[0]-key)<=Math.abs(b[0]-key)?a:b);
      const rate=2**((key-root)/12),end=at+Math.min((span-.05)/rate,length);
@@ -25,11 +26,22 @@ export function session(ctx){
    }
  };
  bands.set(ctx,band);
- if(ctx.decodeAudioData){
-   const packed=recording.slice(recording.indexOf(',')+1);
-   const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(packed):Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
-   ctx.decodeAudioData(bytes.buffer).then(sound=>{buffer=sound}).catch(()=>{})
+ // Keep one handle per context. A later scene can join the same request.
+ // The synthesised score keeps playing if the recording is unavailable.
+ async function load(){
+   if(recording.startsWith('data:')){
+     const packed=recording.slice(recording.indexOf(',')+1);
+     const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(packed):Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
+     buffer=await ctx.decodeAudioData(bytes.buffer);
+     return
+   }
+   const request=new AbortController(),timer=setTimeout(()=>request.abort(),10000);
+   try{
+     const response=await fetch(recording,{signal:request.signal});
+     if(response.ok)buffer=await ctx.decodeAudioData(await response.arrayBuffer())
+   }finally{clearTimeout(timer)}
  }
+ if(ctx.decodeAudioData)load().catch(()=>{});
  return band
 }
 

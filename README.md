@@ -15,7 +15,13 @@ Open [the game](roam/index.html) in a browser with WebGL 2. If you send the gene
 
 [Controls and routes](roam/README.md) · [Art direction and review criteria](production/Elsewhere.md) · [Release checks and films](production/Release.md) · [Scene timings](production/journey-timings.json) · [Flight timings](production/flight-timings.json)
 
-The site and game have separate release steps. A merge to this repository does not update the website. The site owner can use the packaging instructions in the full workspace.
+## Publish a web build
+
+Run `npm run web` to make the page in `dist/elsewhere.html`. Serve the `dist` directory together. Keep the `assets` folder beside the page so that the game can request a voice when someone speaks. The original [single file](roam/index.html) still works offline.
+
+The personal site adds its own links and page metadata. After packaging the site, run `node roam/web.cjs /path/to/staged/site/elsewhere.html` on the staged copy. This rewrites that page and writes its media under `assets/elsewhere` at the site root. Keep earlier media available for people who still have the previous page open. A merge to this repository leaves the public site unchanged.
+
+Run `node production/web-visit.cjs` to check the local export. See the [first visit tests](production/First-visit.md) for the hosted page.
 
 ## Check a change
 

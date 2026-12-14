@@ -1,5 +1,9 @@
 # Surface sources
 
+## Alba
+
+The 1,024 pixel atlas, `lroc_1k.jpg`, is the first mip level of the [NASA Scientific Visualization Studio lunar colour map](https://svs.gsfc.nasa.gov/4720/). The web game swaps in the full atlas at launch.
+
 ## Port Nami
 
 The road uses Rob Tuytel’s [Asphalt 02](https://polyhaven.com/a/asphalt_02). The pavement uses [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) by Dimitrios Savva and Dario Barresi. Poly Haven publishes both scans under [CC0](https://polyhaven.com/license).

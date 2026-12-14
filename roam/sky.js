@@ -1,5 +1,6 @@
 // The colour and elevation maps are part of NASA SVS's CGI Moon Kit.
 import colour from './lroc_color_2k.jpg';
+import distant from './surfaces/lroc_1k.jpg';
 import heights from './ldem_3_8bit.jpg';
 
 // The pilot and the pixel shader share the same bodies, in scene units.
@@ -56,6 +57,25 @@ export function firmament(T,scene,noise,frame){
    const m=new T.TextureLoader().load(src);
    m.wrapS=T.RepeatWrapping;return {value:m}
  };
+ // From the dunes each moon covers less than a sixth of the sky.
+ // Request the full atlas at launch. Both sky layers share this uniform.
+ const small=typeof colour==='string'&&!colour.startsWith('data:');
+ const albedo=map(small?distant:colour);
+ let detail=!small,retired=false;
+ const retire=()=>{retired=true};
+ albedo.value.addEventListener('dispose',retire);
+ function loadLunarAtlas(){
+   if(detail||retired)return;
+   detail=true;
+   new T.TextureLoader().load(colour,full=>{
+     if(retired||full.image.width!==2048||full.image.height!==1024){
+       full.dispose();detail=false;return
+     }
+     full.wrapS=T.RepeatWrapping;
+     const old=albedo.value;albedo.value=full;
+     old.removeEventListener('dispose',retire);old.dispose()
+   },undefined,()=>{detail=false})
+ }
  const [a,b,home]=bodies.map(p=>({value:new T.Vector4(p.x,p.y,p.z,p.r)}));
 
  if(frame)a.value.w=0;
@@ -66,7 +86,7 @@ export function firmament(T,scene,noise,frame){
      skyAxes:{value:frame?.axes||new T.Matrix3()},skyOrigin:{value:frame?.origin||new T.Vector3()},
      lightAxis:{value:new T.Vector3(...(frame?orbitalSun:surfaceSun)).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
      aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,ascent:{value:0},aerial:{value:1},foreground:{value:false},
-     uNoise:{value:noise},albedo:map(colour),relief:map(heights)},
+     uNoise:{value:noise},albedo,relief:map(heights)},
    vertexShader:`
    uniform mat3 skyAxes;
    uniform vec3 skyOrigin;
@@ -327,5 +347,5 @@ export function firmament(T,scene,noise,frame){
    }`
  });
  const sky=new T.Mesh(new T.SphereGeometry(1,32,18),material);
- sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);return {wind,sky,space,twilight};
+ sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);return {wind,sky,space,twilight,loadLunarAtlas};
 }

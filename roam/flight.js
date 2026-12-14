@@ -156,6 +156,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function begin(yaw,index=0){
    if(mode)return;
+   area.loadLunarAtlas();
    cut=false;inShadow=false;lastH=flare=entryLean=0;
    api.discardNext();api.markers.hidden=true;
    origin.copy(player);origin.y=area.ground(origin.x,origin.z);

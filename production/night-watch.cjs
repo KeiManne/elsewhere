@@ -264,8 +264,20 @@ async function journey(browser,touch){
    await talk();await tick(83);await stop('wings');await walk('W',54);await walk('A',10);await stop('zip','Talk to Zip');await talk();await line('lunch');
    await walk('D',10);await walk('W',277);await stop('lift-base','Ride up to the bridge');await talk();await tick(77);await stop('lift-half');
    await tick(94);await stop('above','Ride down to the hangar');
-   await walk('W',100);await stop('radio','Tune the radio');await talk();await flags('liner-radio');await tick(76);
-   await walk('W',86);await stop('chart','Read the star chart');await talk();await flags('liner-sky');
+   await walk('W',100);await stop('radio','Tune the radio');
+   const officer=async(code,back,name,lineText,label)=>{
+     await walk(code,76);if(name==='Emil')await walk('W',47);
+     await stop(label+'-desk','Talk to '+name);await talk();await line(lineText);await tick(43);await stop(label);
+     if(name==='Emil')await walk('S',47);
+     await walk(back,76)
+   };
+   await officer('A','D','Nessa','playing tonight','nessa');
+   await talk();await flags('liner-radio');await tick(76);await stop('broadcast','Switch off the radio');
+   await officer('A','D','Nessa','little tap','dad');
+   await walk('W',86);await stop('chart','Read the star chart');
+   await officer('D','A','Emil','drawing','emil');
+   await talk();await flags('liner-sky');await tick(49);await stop('sketch','Step back');
+   await officer('D','A','Emil','wave at eight','window-seat');
    await walk('S',172);await stop('leaving','Ride down to the hangar');await talk();await tick(173);
    await walk('W',505);await stop('hangar');await hot('shuttle');await tick(210);await stop('04');await move('A',61);await tick(179);await stop('rings');await tick(477);await stop('landing');
    await tick(267);await stop('parked');await flags('liner-flight');

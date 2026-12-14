@@ -386,7 +386,7 @@ function musicians(T,scene,d){
 
 const beat=60/141;
 function jumpTune(api){
- let ctx,bus,pan,filter,reed,piano,band,room,step=0,next=0,active=false,last=0;
+ let ctx,bus,pan,filter,reed,piano,band,room,meter,step=0,next=0,active=false,last=0;
  const wave=partials=>ctx.createPeriodicWave(new Float32Array(partials.length),new Float32Array(partials));
  function play(key,at,len,vol,tone,bend=0){
    const o=ctx.createOscillator(),g=ctx.createGain(),hz=440*2**((key-69)/12);
@@ -398,6 +398,15 @@ function jumpTune(api){
    o.connect(g);g.connect(bus);o.start(at);o.stop(at+len+.021)
  }
  return {
+   levels(){
+     if(!active||!ctx?.createAnalyser)return;
+     if(!meter){
+       const analyser=ctx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.58;
+       filter.connect(analyser);meter={analyser,bins:new Uint8Array(analyser.frequencyBinCount)}
+     }
+     meter.analyser.getByteFrequencyData(meter.bins);
+     return meter.bins
+   },
    verdict(){
      if(!active)return;
      const start=ctx.currentTime+.17;
@@ -640,7 +649,8 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
-   rhythm(t,x,z,yaw,deck){
+   levels:song.levels,
+   rhythm(t,x,z,yaw,deck,broadcast){
      const here=!deck&&x< -4.5&&z>35.75&&z<54.38;
      if(here!==inside)downbeat=t;
      // Outside the room, only the sound passing through the arch reaches you.
@@ -648,7 +658,10 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      const clear=deck?0:here?1:ease(1-opening/16);
      const level=(here?.55-.013*range:.19*clear*clear)*(api.speaker ? .43 : 1);
      const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
-     const position=song.update(!!(clear&&api.audible&&!document.hidden),level,.58*azimuth,here?1:.031+.18*clear);
+     const air=broadcast&&!here;
+     const playing=(air||!!clear)&&api.audible&&!document.hidden;
+     const position=air?song.update(playing,api.speaker?.109:.361,0,.207)
+       :song.update(playing,level,.58*azimuth,here?1:.031+.18*clear);
      count=position??max(0,(t-downbeat)/beat);
      return here&&!(rival>=0&&glance)?count:null
    },

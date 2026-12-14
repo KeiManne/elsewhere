@@ -4,7 +4,23 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
  const label=()=>p.locator('#interact span').textContent();
  const walk=async(key,ms)=>{await press(key,ms);await nap(435)};
- if(zone==='nursery'){
+ const expect=async text=>{if(!(await label()).includes(text))throw Error('Missed '+text+'. Found '+await label())};
+ if(zone==='bridge'){
+   await walk('w',8380);await expect('bridge');await use();await nap(3020);
+   await walk('w',1666);await walk('a',1267);await expect('Nessa');await use();await nap(4450);
+   await walk('d',1267);await expect('Tune');await use();await nap(1850);
+   await walk('w',1433);await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4290);
+   await walk('s',780);await walk('a',1267);await expect('chart');await use();await nap(2760);
+   await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4410)
+ }else if(zone==='postcard'){
+   const turn=require('./turn.cjs')({p,c,touch,nap});
+   await walk('s',3200);await walk('d',1783);await walk('s',365);await turn(-1122);await nap(410);
+   await expect('postcard');await use();await nap(4390);await expect('mail press')
+ }else if(zone==='flyby'){
+   await walk('s',3200);await walk('d',3950);await walk('s',1017);
+   await walk('d',2850);await walk('w',766);await walk('d',166);
+   await expect('mail run');await use();await nap(7400);await use();await nap(1210)
+ }else if(zone==='nursery'){
    const turn=require('./turn.cjs')({p,c,touch,nap});
    await use();await nap(930);await turn(1122);
    await walk('w',5360);

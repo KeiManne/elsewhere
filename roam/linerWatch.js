@@ -246,6 +246,43 @@ export function armour(T){
  return {pelvis,chest,helmet,limbs}
 }
 
+// The same flight-deck armour, now sitting down. Keep the shins under the
+// knees, then aim the forearms over the table instead of using a walk cycle.
+export function seatedCrew(T,room,stations){
+ const kit=armour(T);
+ return stations.map(([x,y,z,yaw,colour],i)=>{
+   const coat=finish(T,colour).material;
+   function joint(parent,shape,x=0,y=0,z=0){
+     const m=shape?new T.Mesh(shape,coat):new T.Group();
+     m.position.set(x,y,z);parent.add(m);return m
+   }
+   const root=joint(room,null,x,y,z);
+   root.rotation.y=yaw;root.scale.setScalar(1.28);
+   const seat=joint(root,kit.pelvis,0,.584),chest=joint(seat,kit.chest),helmet=joint(chest,kit.helmet,0,.575,.032);
+   const arms=kit.limbs.map(({s,arm,fore,thigh,shin,boot})=>{
+     const knee=joint(seat,thigh,s*.118),lower=joint(knee,shin,0,-.445);
+     knee.rotation.set(-1.46,s*.22,.02*s);lower.rotation.x=1.45;
+     joint(lower,boot,0,-.445).rotation.y=s*.1;
+     const elbow=joint(chest,arm,s*.296,.45),hand=joint(elbow,fore,0,-.298);
+     return {elbow,hand,s}
+   });
+   return (t,move,dismay,look,landing)=>{
+     const sigh=sin(t*1.77+i*4);
+     chest.rotation.x=.132+.025*sigh+.24*move-.23*dismay;
+     helmet.rotation.set(.23-.56*dismay+.05*sigh,.15*sin(t*1.52)+look,.071*cos(t*1.11)+.136*dismay);
+     if(landing){
+       helmet.updateWorldMatrix(true,false);
+       landing.set(0,.421,-.022).applyMatrix4(helmet.matrixWorld);landing.y-=room.position.y
+     }
+     for(const {elbow,hand,s} of arms){
+       const reach=s===1?move:0;
+       elbow.rotation.set(-.213-reach*1.13-dismay*1.2,-s*(.198+.26*dismay),s*(.176+.57*dismay));
+       hand.rotation.set(-1.2+.879*reach-.68*dismay,.08*s,-.28*s)
+     }
+   }
+ })
+}
+
 export function watchModels(T,scene,tex){
  const root=new T.Group(),kit=armour(T);
  scene.add(root);

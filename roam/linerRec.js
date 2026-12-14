@@ -3,7 +3,7 @@ import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
 import {droidKit} from './linerDroids.js';
 import {postalEnamel} from './linerPatina.js';
-import {armour,finish} from './linerWatch.js';
+import {seatedCrew} from './linerWatch.js';
 
 const {PI,sin,cos,abs,min,max,hypot,atan2,exp,floor}=Math,turn=2*PI;
 const sides=[-1,1],floorY=6.45,ink=0x121627,steel=0x56677a,navy=0x24324b,blue=0x3593a0,
@@ -123,43 +123,6 @@ function cartoon(T,room,camera,api,use){
  }
 }
 
-// The same flight-deck armour, now sitting down. Keep the shins under the
-// knees, then aim the forearms over the table instead of using a walk cycle.
-function players(T,room){
- const kit=armour(T);
- return [0,1].map(i=>{
-   const coat=finish(T,i?0x267887:0xb64424).material;
-   function joint(parent,shape,x=0,y=0,z=0){
-     const m=shape?new T.Mesh(shape,coat):new T.Group();
-     m.position.set(x,y,z);parent.add(m);return m
-   }
-   const root=joint(room,null,i?34:36.55,0,i?46.1:43);
-   root.rotation.y=i?PI:-PI/2;root.scale.setScalar(1.28);
-   const seat=joint(root,kit.pelvis,0,.584),chest=joint(seat,kit.chest),helmet=joint(chest,kit.helmet,0,.575,.032);
-   const arms=kit.limbs.map(({s,arm,fore,thigh,shin,boot})=>{
-     const knee=joint(seat,thigh,s*.118),lower=joint(knee,shin,0,-.445);
-     knee.rotation.set(-1.46,s*.22,.02*s);lower.rotation.x=1.45;
-     joint(lower,boot,0,-.445).rotation.y=s*.1;
-     const elbow=joint(chest,arm,s*.296,.45),hand=joint(elbow,fore,0,-.298);
-     return {elbow,hand,s}
-   });
-   return (t,move,dismay,look,landing)=>{
-     const sigh=sin(t*1.77+i*4);
-     chest.rotation.x=.132+.025*sigh+.24*move-.23*dismay;
-     helmet.rotation.set(.23-.56*dismay+.05*sigh,.15*sin(t*1.52)+look,.071*cos(t*1.11)+.136*dismay);
-     if(landing){
-       helmet.updateWorldMatrix(true,false);
-       landing.set(0,.421,-.022).applyMatrix4(helmet.matrixWorld);landing.y-=floorY
-     }
-     for(const {elbow,hand,s} of arms){
-       const reach=s===1?move:0;
-       elbow.rotation.set(-.213-reach*1.13-dismay*1.2,-s*(.198+.26*dismay),s*(.176+.57*dismay));
-       hand.rotation.set(-1.2+.879*reach-.68*dismay,.08*s,-.28*s)
-     }
-   }
- })
-}
-
 function saucers(T,room,camera,api,use,kit){
  const {box,round,peg,part,cap,tube,mount,pool,strip}=kit;
  const ring=new T.TorusGeometry(1,.019,6,64);
@@ -206,7 +169,7 @@ function saucers(T,room,camera,api,use,kit){
  part(cap,silk,0,.074,0,.436,.267,.436,0,0,0,true);
  for(let i=0;i<10;i++)strip(ice,.368*cos(i*turn/10),.044,.368*sin(i*turn/10),.067,.048,.066);
  const hat=mount(room);hat.visible=false;
- const [pax,bram]=players(T,room),landing=new T.Vector3();
+ const [pax,bram]=seatedCrew(T,room,[[36.55,0,43,-PI/2,0xb64424],[34,0,46.1,PI,0x267887]]),landing=new T.Vector3();
  const pickups=[];
  const tableView=new T.PerspectiveCamera(),centre=new T.Vector3(34,floorY+1.22,43);
  let focus=0,playing=false,left=8,wait=0,dealt=0,over=0,playerWon=false,idle=0;

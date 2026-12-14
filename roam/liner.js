@@ -1,3 +1,4 @@
+import {officers,consoles} from './linerBridge.js';
 import {nursery,seedLibrary} from './linerNursery.js';
 import {outgoing} from './linerPress.js';
 import {deckWindow} from './linerWindows.js';
@@ -763,6 +764,7 @@ export function* buildLiner(T,scene,camera,api){
      }
    }
  }
+ const consoleDesk=consoles(T,{box,part,cube,cyl,lens,ring});
  for(const s of [-1,1]){
    box(s*21.8,30.3,-20,.6,12,32,ink);
    box(s*11.8,27,-35.66,18.9,2,.38,steel);
@@ -772,7 +774,7 @@ export function* buildLiner(T,scene,camera,api){
      box(s*20.3,31,z,.72,10,.81,steel,0,0,s*.19);
      neon(s*17,35.37,z,8,.11,.33,white);
      box(s*9,26.16,z,.09,.04,5.25,copper);
-     consoleAt(s*11,up,z,i%2?gold:ice);block(s*11,z,1.9,.94,1);
+     consoleDesk(s*11,z,i%2?gold:ice);block(s*11,z,1.9,.94,1);
      // Communications sockets and a flush cable duct behind each chair.
      box(s*11,26.113,z+.68,3.6,.024,4.1,0x384357);
      for(const a of [-1,1]){
@@ -780,8 +782,13 @@ export function* buildLiner(T,scene,camera,api){
        box(s*11+a*.47,27.02,z-.48,.16,.82,.11,copper);
        neon(s*11+a*.47,27.58,z-.531,.075,.36,.052,i%2?gold:ice)
      }
-     box(s*11,26.81,z+1.41,1.24,1.43,.74,steel);
-     box(s*11,27.65,z+1.76,1.22,1.41,.38,copper);block(s*11,z+1.55,1.2,.86,1)
+     if(i!==(s===1?3:1)){
+       box(s*11,26.45,z+1.41,.26,.685,.26,steel);
+       box(s*11,26.168,z+1.41,.942,.082,.878,ink);
+       box(s*11,26.789,z+1.39,1.071,.175,.772,dark);
+       box(s*11,27.237,z+1.76,1.073,1.129,.221,copper,0,.095)
+     }
+     block(s*11,z+1.46,1.2,1.13,1)
    }
    box(s*5.7,30.87,-35.57,.35,10,.4,hull,0,0,s*.23)
  }
@@ -846,27 +853,30 @@ export function* buildLiner(T,scene,camera,api){
  const fixMarker=new T.Mesh(new T.TorusGeometry(.226,.021,5,32),new T.MeshBasicMaterial({color:gold,toneMapped:false}));
  fixMarker.position.set(0,.37,-1.418);fixMarker.visible=has('sky');globe.add(fixMarker);
  spot(0,29.2,-15,8,8,ice,.16,true);spot(0,26.16,-15,14,14,ice,.17);
- block(0,-15,5.5,5.3,1);
- use(0,-15,'Read the star chart',()=>{
+
+ const crew=officers(T,bridge,api,use,camera,box,neon);
+ const chartKey=use(0,-15,'Read the star chart',()=>{
+   crew.inspect();
    fixMarker.visible=true;
    const bearing=Math.atan2(x,z+15);
    fixMarker.position.set(1.418*sin(bearing),.37,1.418*cos(bearing));fixMarker.rotation.y=bearing;
-   api.discover('liner-sky','Someone has circled a tiny blue planet and written “What shall I do today?” in the margin.')
+   if(!has('sky'))api.discover('liner-sky','')
  },1,5.9);
- consoleAt(-2.26,up,-26,gold,-1,false);block(-2.26,-26,1.82,.8,1);
+ consoleDesk(-2.26,-26,gold,-1,true);block(-2.26,-26,1.82,.8,1);
  for(const s of [-1,1]){
-   box(-2.26+s*.84,27.72,-25.56,.078,1.77,.073,steel);
-   sign('RADIO',-2.26,28.4,-25.57+s*.053,1.86,.56,'#9fe8fa',s<0?PI:0)
+   box(-2.26+s*.84,27.88,-25.551,.078,1.77,.073,steel);
+   sign('RADIO',-2.26,28.463,-25.57+s*.053,1.86,.398,'#9fe8fa',s<0?PI:0)
  }
  const dial=new T.InstancedMesh(cube,lum,15);bridge.add(dial);
  for(let i=0;i<15;i++)dial.setColorAt(i,col.set(i>11?gold:ice));
  const receiver=spot(-2.26,26.16,-26,5.6,5.6,ice,.22);
- let tune=0;
- use(-2.26,-26,'Tune the radio',()=>{
-   if(!radio){radio=true;api.discover('liner-radio','You saved the night shift frequency to your pack.')}
-   else api.note('The night shift is broadcasting a few bars of jazz.',3);
-   tune=2.41
- },1,4.4);
+ let tune=false;
+ const radioKey=use(-2.26,-26,'Tune the radio',tuneRadio,1,4.4);
+ function tuneRadio(){
+   if(!radio){radio=true;api.discover('liner-radio','You can now listen to the band from your pack.')}
+   tune=!tune;api.foley('switch');
+   if(tune&&!api.audible)api.note('Turn on sound to hear the band.',2.4)
+ }
  // The platform is an uninterrupted vertical path through the open span between decks.
  flush();group=scene;
  const liftZ=-37.95;
@@ -972,7 +982,7 @@ export function* buildLiner(T,scene,camera,api){
    if(!deck&&watch.blocked(x,z))return true;
    if(!deck&&x>20&&z>30)return rec.blocked(x,z);
    if(deck===1){
-     if(z<-39.37||z>-4.58||abs(x)>21.14||(z<-35.29&&abs(x)>2.01))return true;
+     if(hypot(x,z+15)<3.69||z<-39.37||z>-4.58||abs(x)>21.14||(z<-35.29&&abs(x)>2.01))return true;
    }else if(spar.blocked(x,z)||abs(x)>24.33||z<-40.83||z>82.45||(z>56.62&&z<62.48&&(abs(x)>1.97||door<.79))||(z>=62.48&&abs(x)>10.75)||(z>23.2&&z<30.69&&abs(x)>4.03)||(z>=30.69&&abs(x)>20.12)||(z<-35.43&&z>-40.28&&abs(x)>2.01&&abs(x)<2.76)||(z<-39.36&&abs(x)<2.76))return true;
    return solids.some(([a,b,w,d,k])=>k===deck&&abs(x-a)<w&&abs(z-b)<d)
  }
@@ -1008,11 +1018,14 @@ export function* buildLiner(T,scene,camera,api){
    const time=reduced?0:t;
    showRooms();
    if(globe.visible){
+     chartKey.label=crew.chart?'Step back':'Read the star chart';
+     radioKey.label=tune?'Switch off the radio':'Tune the radio';
      holo.rotation.y=time*.25;
-     receiver.material.opacity=tune>0?.58:radio?.34:.14;
+     const levels=tune&&!reduced?bar.levels():null;
+     receiver.material.opacity=tune?.58:radio?.34:.14;
      for(let i=0;i<15;i++){
-       const h=tune>0&&!reduced?.17+.29*abs(sin(time*13+i*.47)*cos(i*1.97+time*8)):radio?.145+.085*sin(i*2.13):.058;
-       dummy.position.set(-2.26+(i-7)*.076,27.42+h*.5,-25.67);
+       const h=levels?.071+.432*levels[i]/255:radio?.145+.085*sin(i*2.13):.058;
+       dummy.position.set(-2.26+(i-7)*.076,27.42+h*.5,-26.041);
        dummy.scale.set(.048,h,.056);dummy.rotation.set(0,0,0);dummy.updateMatrix();dial.setMatrixAt(i,dummy.matrix)
      }
      dial.instanceMatrix.needsUpdate=true;
@@ -1035,11 +1048,7 @@ export function* buildLiner(T,scene,camera,api){
    windowLeft=max(0,windowLeft-dt);recovery=max(0,recovery-dt);
    if(!recovery&&queued){queued=false;if(!travel)strike()}
 
-   if(bar.inside)tune=0;
-   if(tune>0){
-     const i=Math.floor(tune/.24);tune-=dt;
-     if(i!==Math.floor(tune/.24))api.beep([196,233,294,349,415,392,349,294,233,294,392][i],.28)
-   }
+   if(bar.inside||watch.active)tune=false;
    let base=0,gliding=false;
    liftLight.material.opacity=travel?.64:current?.z===liftZ?.53:.19;
    if(travel){
@@ -1100,7 +1109,7 @@ export function* buildLiner(T,scene,camera,api){
      const text=freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
-   spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck));
+   spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck,tune));
    watch.update(dt,time,x,z,alt,deck,base);
    // Slide out of the courier's silhouette while the greeter speaks.
    // Steering and the first-person view always use the player's heading.
@@ -1131,14 +1140,15 @@ export function* buildLiner(T,scene,camera,api){
    rec.update(dt,time,x,z,deck,!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery,first,alt);
    // Keep the glowing prop out of the sightline between the two dancers.
    const watching=bar.inside&&!first&&!spar.active&&!recovery&&!watch.active&&hypot(x+9.67,z-45.68)<3.4;
-   const armed=equipped&&z<59&&!rec.resting&&!bar.framing&&!watching;
+   const armed=equipped&&!deck&&z<59&&!rec.resting&&!bar.framing&&!watching;
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
    actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
    const moving=deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active;
    const printing=press.step(dt,!moving&&current===press.post);
-   const looking=freight.frame(dt,moving)||printing;
+   const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first);
+   const looking=atDesk||freight.frame(dt,moving)||printing;
    if(rec.screen||looking||bar.close){actor.hide();bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);
@@ -1182,7 +1192,7 @@ export function* buildLiner(T,scene,camera,api){
      equipped=selected===id?!equipped:true;selected=id;api.beep(equipped?518:210,.21)
    }else if(id==='radio'&&radio){
      if(bar.inside){api.note('Step outside to hear the radio.');return}
-     api.audio?.(true);tune=2.41;api.note('The night shift is back on air.')
+     tuneRadio()
    }
    else if(id==='seeds'&&library.saved)library.read();
    else bar.equip(id)
@@ -1197,7 +1207,7 @@ export function* buildLiner(T,scene,camera,api){
      ...(watch.unlocked?[watch.cleared?{id:'storm',name:'Gale’s cloud',icon:'relay',model:watch.cloud,description:'A tiny storm follows you around the ship.',action:watch.worn?'Stow':'Wear',active:watch.worn}:{id:'storm',name:'Night shift',icon:'relay',description:'Gale wants a word with the band. Find the sentries in Bay 02.',action:deck?'Find the lift':'Find Bay 02'}]:[]),
      ...(won?[{id:'pin',name:'Champion’s pin',icon:'ticket',description:'A gift from the sparring twins at the cantina.',action:pinOn?'Remove':'Wear',active:pinOn}]:[]),
      {id:'view',name:'Camera',icon:'scope',description:'Switch between the follow camera and first person.',action:first?'Follow':'First person'},
-     {id:'radio',name:'Night radio',icon:'radio',description:radio?'Listen to the ship’s jazz broadcast.':'Tune the receiver on the bridge.',action:'Listen',locked:!radio},
+     {id:'radio',name:'Night radio',icon:'radio',description:radio?'Listen to the ship’s jazz broadcast.':'Tune the receiver on the bridge.',action:tune?'Switch off':'Listen',locked:!radio,active:tune},
      {id:'seeds',name:'Sunflower seeds',icon:'seeds',description:library.saved?'A packet with a handwritten note.':'Search the garden behind the postal hold.',action:'Read note',locked:!library.saved}
    ]
  }
@@ -1213,7 +1223,7 @@ export function* buildLiner(T,scene,camera,api){
    return {x,z,yaw,deck,points,hide:flotilla.active||sorter.active||watch.active}
  }
  function listener(name){
-   const source=bar.source(name)??rec.source(name)??sorter.source(name);
+   const source=bar.source(name)??rec.source(name)??sorter.source(name)??crew.source(name);
    if(!source)return {x,z,deck};
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}

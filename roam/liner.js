@@ -42,16 +42,22 @@ function horizon(T,scene,random){
       c=mix(vec3(1.,1.,.906),c,smoothstep(.014,.016,sun));
       // The bay windows face down towards the same cloud band as the shuttle.
       if(p.z<0.)c=orbitalLimb(p-vec3(0.,.346,0.),c,angle);
-      if(p.z>.8){
-        vec2 moon=(p.xy-vec2(.05,.155))/.264;
+      if(p.z>.6){
+        // Project onto a tangent plane. The limb stays circular from
+        // either end of the observation deck, even while crossing a pane.
+        vec2 moon=vec2(dot(p,vec3(.956,0.,.293)),p.y+.048)/.185;
         float radius=length(moon);
-        c+=vec3(.52,.176,.26)*exp(-radius*1.6);
+        c+=vec3(.5,.187,.06)*exp(-radius*1.6);
         if(radius<1.){
           float elev=sqrt(1.-radius*radius);
-          float shade=dot(vec3(moon,elev),normalize(vec3(-1.,.31,-.15)));
-          float ridge=.625+n(moon*.34+elev*.28)+.25*n(moon*2.);
-          c=mix(vec3(.13,.043,.12),vec3(1.,.56,.19)*(.51+ridge*.74),smoothstep(-.28,.7,shade));
-          c+=vec3(1.,.41,.17)*pow(1.-elev,3.);
+          float shade=dot(vec3(moon,elev),normalize(vec3(.82,.45,-.106)));
+          vec2 drift=moon*vec2(.52,1.84)+vec2(elev*.17,.24*moon.x);
+          float ridge=n(drift)+.41*n(drift*4.6)+.18*n(drift*14.);
+          float dust=smoothstep(.08,.38,ridge+.09*n(drift*26.));
+          vec3 sand=mix(vec3(.92,.385,.113),vec3(.98,.84,.68),dust);
+          float day=smoothstep(-.12,.5,shade);
+          c=mix(vec3(.033,.038,.072),sand*(.87+ridge*.55),day);
+          c+=mix(vec3(.11,.16,.22),vec3(1.,.51,.23),day)*pow(1.-elev,2.3);
         }
       }
       gl_FragColor=sRGBTransferEOTF(vec4(max(c+(hash(gl_FragCoord.xy)-.5)*.023,vec3(0.)),1.));
@@ -63,7 +69,7 @@ function horizon(T,scene,random){
  const stars=[];
  for(let i=0;i<11500;i++){
    const ang=random()*2*PI,v=random()*2-1,r=Math.sqrt(1-v*v),x=cos(ang)*r,z=sin(ang)*r;
-   if(z<0&&v-.057-.198*x+.284*x*x<0||z>.8&&hypot(x-.05,v-.155)<.264)continue;
+   if(z<0&&v-.057-.198*x+.284*x*x<0||z>.6&&hypot(.956*x+.293*z,v+.048)<.185)continue;
    stars.push(x*360,v*360,z*360)
  }
  const geometry=new T.BufferGeometry();
@@ -304,7 +310,7 @@ export function* buildLiner(T,scene,camera,api){
      }
    }
    for(let j=0;j<6;j++){
-     const x=s*(4.15+2.38*j);
+     const x=s*(11.91+1.49*j);
      box(x,31.1,-5.06,.2,8.67,.38,ink);
      neon(x,30.2,-5.29,.091,4.34,.053,j%2?ice:gold)
    }
@@ -677,9 +683,54 @@ export function* buildLiner(T,scene,camera,api){
  const up=26.1;
  box(0,25.95,-20,44,.3,32,ink);
  box(0,25.97,-38,5.14,.26,4,dark);
- box(0,31,-4,44,10,.5,steel);
+ // The lift faces the windows. Three depths of steel separate the
+ // pressure seal, the ribs and the service gantries outside the glass.
+ box(0,26.75,-4,44,1.31,.54,steel);
+ box(0,35,-4,44,2,.54,ink);
+ for(const s of [-1,1]){
+   box(s*16.8,30.5,-4,10.4,7.3,.5,steel);
+   for(let k=0;k<3;k++){
+     const x=s*(3.42+3.89*k);
+     box(x,30.7,-3.81,.37,7.48,.97,ink,0,0,s*.156);
+     box(x,30.7,-4.296,.196,7.48,.128,steel,0,0,s*.156);
+     box(x+.131*s,30.7,-4.311,.069,7.48,.115,dark,0,0,s*.156);
+     for(const y of [27.78,33.48]){
+       const u=x-(y-30.7)*s*.157;
+       box(u,y,-3.9,.53,.31,1.09,hull,0,0,s*.156);
+       box(u,y,-4.46,.372,.13,.072,ink);
+       neon(u,y,-4.502,.129,.058,.025,k%2?gold:ice)
+     }
+   }
+   box(s*10.86,30.6,-3.08,2.013,11.65,1.36,ink,0,0,s*.42);
+   for(let i=0;i<6;i++){
+     const x=s*(14.3-i*1.38);
+     box(x,27.39,-1.82,1.33,1.33,3.67,steel);
+     box(x,28.18,-2.4,1.095,.29,1.22,dark);
+     neon(x,28.06,-3.088,.534,.041,.051,i%3?ice:gold)
+   }
+   // A pair of illuminated docking arms clears the observation glass.
+   for(const level of [25.89,26.87])box(s*15.94,level,7.3,16.18,.205,.73,steel);
+   for(let k=0;k<13;k++){
+     const x=s*(8.34+k*1.2);
+     box(x,26.39,7.3,.146,1.47,.44,ink,0,0,k%2?.86:-.86);
+     if(k%3===0)neon(x,27.13,7.3,.161,.21,.18,orange)
+   }
+   const x=9.08*s;
+   part(cyl,x,28.43,7.3,.12,4.62,.12,steel);
+   part(cyl,x,30.89,7.3,.154,.253,.154,orange,0,0,0,true);
+   box(x,28.27,7.3,.76,1.47,.67,ink);
+   for(let k=0;k<3;k++)neon(x,28.02+.23*k,6.95,.42,.061,.073,k?ice:gold)
+ }
+ for(const y of [27.42,33.98]){
+   box(0,y,-4.21,23.1,.279,.42,ink);
+   box(0,y,-4.443,23.1,.115,.091,steel);
+   for(let j=-6;j<=6;j++){
+     box(1.727*j,y,-4.475,1.637,.135,.049,dark);
+     if(y<30)neon(1.727*j,y,-4.501,1.326,.045,.036,j%4?gold:ice)
+   }
+ }
+ spot(-6.17,26.17,-6.4,11.1,8.4,orange,.22);
  box(0,36,-20,44,.65,32,ink);
- sign('DEATH STAR',0,33.46,-4.31,14,2.2,'#fbc880',PI);
  for(let j=0;j<10;j++){
    const z=-5.66-j*3.1;
    for(let s of [-1,1]){
@@ -687,10 +738,11 @@ export function* buildLiner(T,scene,camera,api){
      neon(s*4.69,26.13,z,.084,.04,2.68,orange);
      box(s*8.91,35.41,z,17.8,.59,.41,steel);
      neon(s*5.83,35.09,z,1.94,.045,.21,white);
-     if(j===0)box(s*12.91,30.14,-4.35,9,7.91,.46,ink);
+     if(j===0)box(s*15.77,30.14,-4.35,8.25,7.91,.46,ink);
      for(let k=0;k<7;k++){
-       if(j===0)box(s*(4.74+1.72*k),29.61,-4.44,1.53,4.48,.06,steel);
-       neon(s*(4.74+1.72*k),27.43+j*.45,-4.85,1.2,.115,.12,random()<.28?0xff9a47:0x31587f)
+       if(j===0&&k>=4)box(s*(4.74+1.72*k),29.61,-4.44,1.53,4.48,.06,steel);
+       const light=random()<.28?0xff9a47:0x31587f;
+       if(k>=4)neon(s*(4.74+1.72*k),27.43+j*.45,-4.85,1.2,.115,.12,light)
      }
      for(let k=0;k<5;k++){
        const x=s*(17.4+k*.77);
@@ -731,7 +783,7 @@ export function* buildLiner(T,scene,camera,api){
    box(s*3.23,35.24,-15+c*3.23,.64,1.07,.609,ink,a);
    neon(s*3.23,34.67,-15+c*3.23,.513,.034,.283,ice,a)
  }
- for(const s of [-1,1])for(let j=0;j<5;j++){
+ for(const s of [-1,1])for(let j=2;j<5;j++){
    const x=s*(4.74+j*3.44);
    box(x,30.06,-5,.137,7.68,.52,steel);
    box(x+.12*s,30.16,-5.15,.113,6.77,.394,dark);

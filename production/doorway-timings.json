@@ -1,0 +1,321 @@
+{
+  "method": "Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from choosing the map link through 540 ms after control returns. Elapsed includes the fade.",
+  "before": {
+    "sha256": "73c6f9832e08b9f3de76879e7898905cbfb12683fc00976b154a696798dacb70",
+    "desktop": [
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 379,
+        "frames": 56,
+        "peak": 16.7,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 234,
+        "frames": 42,
+        "peak": 83.2,
+        "over34": [
+          83.2
+        ]
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 364,
+        "frames": 52,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 209,
+        "frames": 41,
+        "peak": 83.4,
+        "over34": [
+          83.4
+        ]
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 361,
+        "frames": 53,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 221,
+        "frames": 43,
+        "peak": 66.7,
+        "over34": [
+          66.7
+        ]
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 382,
+        "frames": 53,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 205,
+        "frames": 41,
+        "peak": 83.2,
+        "over34": [
+          83.2
+        ]
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 351,
+        "frames": 54,
+        "peak": 16.8,
+        "over34": []
+      }
+    ],
+    "touch": [
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 416,
+        "frames": 58,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 255,
+        "frames": 43,
+        "peak": 100,
+        "over34": [
+          100
+        ]
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 402,
+        "frames": 54,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 224,
+        "frames": 41,
+        "peak": 83.3,
+        "over34": [
+          83.3
+        ]
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 394,
+        "frames": 55,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 222,
+        "frames": 43,
+        "peak": 66.7,
+        "over34": [
+          66.7
+        ]
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 385,
+        "frames": 55,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 222,
+        "frames": 42,
+        "peak": 83.3,
+        "over34": [
+          83.3
+        ]
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 384,
+        "frames": 54,
+        "peak": 33.3,
+        "over34": []
+      }
+    ]
+  },
+  "after": {
+    "sha256": "f609832047c7ce6b46accb41b67c5507247b485cb33d79f301152d7fd25c4aa7",
+    "desktop": [
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 397,
+        "frames": 57,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 220,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 365,
+        "frames": 53,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 221,
+        "frames": 45,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 359,
+        "frames": 52,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 221,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 363,
+        "frames": 53,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 220,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 370,
+        "frames": 54,
+        "peak": 33.4,
+        "over34": []
+      }
+    ],
+    "touch": [
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 416,
+        "frames": 57,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 222,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 364,
+        "frames": 53,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 221,
+        "frames": 45,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 385,
+        "frames": 54,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 222,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 390,
+        "frames": 54,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 237,
+        "frames": 47,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 377,
+        "frames": 54,
+        "peak": 33.4,
+        "over34": []
+      }
+    ]
+  }
+}

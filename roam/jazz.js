@@ -7,7 +7,7 @@ import {doorway} from './doorway.js';
 import {decal} from './placements.js';
 import {reflection} from './reflections.js';
 import {terminal} from './computer.js';
-import {create} from '../src/jazz.js';
+import {buildLounge} from '../src/jazz.js';
 import {walking} from './walking.js';
 // A jacket tucked behind Zia's ticket. Ren has left the clean side up.
 function sleeve(T,scene){
@@ -36,7 +36,7 @@ function sleeve(T,scene){
 }
 
 export function* jazz(T,scene,camera,api){
- const room=create({THREE:T,scene,camera,externalGait:true});
+ const room=yield* buildLounge({THREE:T,scene,camera,externalGait:true});
  yield;
  const gait=walking(api.foley),set=lateSet(T,scene,api.reduced);
  reflection(T,scene,new T.PlaneGeometry(3.35,2.48),'glass').position.set(2.34,1.98,-3.405);
@@ -46,16 +46,16 @@ export function* jazz(T,scene,camera,api){
  const exit=doorway(T,scene,camera,api,true);
  room.targets.push({kind:'exit',name:'Downstairs',pos:exit.position.clone().setY(1.55)});
  if(api.has('pier')){
-   // Zia left Ren her cancelled ferry ticket.
+   // Zia left Ren her missed express ticket.
    const paper=document.createElement('canvas');paper.width=384;paper.height=174;
    const c=paper.getContext('2d');
    c.fillStyle='#ffe5aa';c.fillRect(0,0,384,174);
    c.fillStyle='#25384b';c.fillRect(0,0,384,41);c.font='bold 25px monospace';
    c.fillStyle='#fff1b2';c.fillText('PORT NAMI  /  NORTH PIER',11,29);
    c.fillStyle='#212435';c.font='bold 44px Georgia';c.fillText('One way',18,100);
-   c.font='bold 20px monospace';c.fillText('ZIA     06.00     BERTH 3',18,147);
+   c.font='bold 20px monospace';c.fillText('ZIA     06.00     EXPRESS',18,147);
    c.translate(266,101);c.rotate(-.34);c.strokeStyle=c.fillStyle='#ae3120';c.lineWidth=5;
-   c.strokeRect(-91,-29,180,49);c.font='bold 29px monospace';c.fillText('CANCELLED',-80,6);
+   c.strokeRect(-91,-29,180,49);c.font='bold 29px monospace';c.fillText('MISSED',-53,6);
    const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;
    const ticket=new T.Mesh(new T.PlaneGeometry(.293,.133),new T.MeshStandardMaterial({map}));
    ticket.rotation.set(-Math.PI/2,0,.29);ticket.position.set(-2.254,1.084,-.558);scene.add(ticket)

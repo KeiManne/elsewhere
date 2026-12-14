@@ -1,6 +1,15 @@
+import {grainPixels} from '../roam/grain.js';
 // A late set above the railway. World units are metres. The axes of the room
 // also define the recesses that supply its warm practical light and cool spill.
-export function create({THREE:T,scene,camera,externalGait=false}) {
+export function create(options){
+  // The light bake and standalone player build the whole room in one go.
+  const stage=buildLounge(options);
+  let part;
+  do{part=stage.next()}while(!part.done);
+  return part.value
+}
+
+export function* buildLounge({THREE:T,scene,camera,externalGait=false}) {
   const PI=Math.PI, tau=2*PI, V=(...a)=>new T.Vector3(...a);
   let seed=75242;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -13,12 +22,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;return tex
   };
   function grain(g,w,h,amount){
-    const pix=g.getImageData(0,0,w,h);
-    for(let j=0;j<pix.data.length;j+=4){
-      const offset=(rand()-.5)*amount;
-      for(let k=0;k<3;k++)pix.data[j+k]+=offset
-    }
-    g.putImageData(pix,0,0)
+    seed=grainPixels(g,w,h,amount,seed)
   }
   const wood=draw(1024,512,(g,w,h)=>{
     g.fillStyle='#b28760';g.fillRect(0,0,w,h);
@@ -33,6 +37,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     });
     grain(g,w,h,27)
   });
+  yield;
   const shell=draw(512,512,(g,w,h)=>{g.fillStyle='#d3bba3';g.fillRect(0,0,w,h);grain(g,w,h,55)});
   const vinyls=draw(1024,256,(g,w,h)=>{
     g.fillStyle='#1d1716';g.fillRect(0,0,w,h);
@@ -51,6 +56,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     v.addColorStop(0,'#100701dd');v.addColorStop(.3,'#260d0310');v.addColorStop(.9,'#18090310');v.addColorStop(1,'#180800a8');
     g.fillStyle=v;g.fillRect(0,0,w,h);grain(g,w,h,18)
   });
+  yield;
   const covers=['After Hours','Turn of Phrase','Daybreak','In Orbit','Twelve Thirty'].map((name,i)=>draw(512,512,(g,w,h)=>{
     const paper=['#f2e2bf','#191f29','#dbc394','#8d2115','#dacfb5'][i];
     g.fillStyle=paper;g.fillRect(0,0,w,h);
@@ -73,6 +79,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     g.font='italic 72px Georgia,serif';g.fillText(name,28,480,453);
     grain(g,w,h,32)
   }));
+  yield;
   const label=draw(256,256,(g,w,h)=>{
     g.fillStyle='#b93119';g.fillRect(0,0,w,h);g.fillStyle='#ffdfa2';g.textAlign='center';g.font='italic 36px Georgia';
     g.fillText('After Hours',128,82);g.font='bold 13px monospace';g.fillText('SIDE A      33 ⅓',128,183);
@@ -164,6 +171,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
   });
   const contactMat=material(contact,'shade');contactMat.transparent=true;contactMat.depthWrite=false;
   function shadow(x,z,w,d,y=.004){plane(x,y,z,w,d,white,contact,'shade',-PI/2)}
+  yield;
   // Timber slabs and structural mullions.
   box(-1.98,1.83,-3.46,5.44,3.66,.16,0xa78365,shell);
   box(-4.75,1.83,.22,.15,3.66,7.42,0x805d45,wood);
@@ -185,6 +193,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
   windowWall(false);windowWall(true);
   // The city is built in three layers so walking past the glass changes the view.
   scene.background=new T.Color(0x263959);
+  yield;
   const cityMaps=Array.from({length:3},(_,v)=>draw(384,768,(g,w,h)=>{
     g.fillStyle=['#1c293e','#16273a','#202a40'][v];g.fillRect(0,0,w,h);
     repeat(19,j=>repeat(8,i=>{
@@ -195,6 +204,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
       if(rand()<.45)g.fillRect(x,y,40,rand()*19)
     }));grain(g,w,h,12)
   }));
+  yield;
   repeat(22,i=>{
     const x=(i-11)*2.55,z=-22-rand()*8,h=8+rand()*10;
     box(x,-7+h/2,z,2.35,h,4,0x95acc7,pick(cityMaps),'lit')
@@ -275,6 +285,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
   scene.add(rain);
 
 
+  yield;
   // A pair of veneered, horn-loaded monitors and an amplifier with warm VU lamps.
   const trim=0xa27449;
   function speaker(x,z){
@@ -430,6 +441,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
   led(-1.819,1.276,-.551,.012,.005,.015,0xff1005,4);
   for(let i=0;i<6;i++)box(-2.588,1.091+i*.029,-.733,.764,.027,.737,pick([iron,0xc0956c,0x84461f]),null,'surface',0,.18*rand()-.09);
   plane(-2.577,1.256,-.733,.76,.738,white,covers[1],'surface',-PI/2);
+  yield;
   // Green leather along the east window, two tables for the last customers.
   box(3.576,.237,.17,.781,.46,6.72,0x352520,wood);
   box(3.86,.897,.17,.175,.957,6.72,0x19312b);
@@ -476,6 +488,7 @@ export function create({THREE:T,scene,camera,externalGait=false}) {
     glow(x+.073,2.59-drop,z+.323,1.91,0xff962f,.35)
   }
   lamp(-3.922,1.079,-.92);
+  yield;
   // Trailing leaves and their stems grow towards the street light.
   const vine=V(3.51,3.13,-3.05);
   cyl(vine.x,3.32,vine.z,.007,.48,iron);

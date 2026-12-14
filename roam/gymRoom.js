@@ -1,3 +1,4 @@
+import {grainPixels} from './grain.js';
 import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
 import floorMat from './surfaces/mat.jpg';
@@ -18,7 +19,7 @@ const fixtures=[
  [7.935,-18.921,.919,3.461],[-5.365,-21.125,3.127,3.255]
 ];
 
-export function gymRoom(T,scene,camera,api={}){
+export function* gymRoom(T,scene,camera,api={}){
  const root=new T.Group();scene.add(root);
  const members=regulars(T,root,api);
  let open=false,fallen=false,time=0;
@@ -33,18 +34,13 @@ export function gymRoom(T,scene,camera,api={}){
  let state=49076;
  const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
  function group(parent,x=0,y=0,z=0){const p=new T.Group();p.position.set(x,y,z);parent.add(p);return p}
- function map(w,h,draw){
+ function map(w,h,draw,options){
    const c=document.createElement('canvas');c.width=w;c.height=h;
-   draw(c.getContext('2d'),w,h);
+   draw(c.getContext('2d',options),w,h);
    const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;return m
  }
  function noise(c,w,h,power){
-   const im=c.getImageData(0,0,w,h),data=im.data;
-   for(let i=0;i<data.length;i+=4){
-     const q=(rand()-.5)*power;
-     data[i]+=q;data[i+1]+=q;data[i+2]+=q
-   }
-   c.putImageData(im,0,0)
+   state=grainPixels(c,w,h,power,state)
  }
  function mesh(parent,geo,m,x=0,y=0,z=0){
    const a=new T.Mesh(geo,m);a.position.set(x,y,z);parent.add(a);return a
@@ -108,6 +104,7 @@ export function gymRoom(T,scene,camera,api={}){
  function spot(x,y,z,tone,power,r){
    const l=new T.PointLight(tone,power,r);l.position.set(x,y,z);root.add(l);return l
  }
+ yield;
  const mark=map(1024,320,(c,w,h)=>{
    c.fillStyle='#fffcf6';c.fillRect(0,0,w,h);gymMark(c,115,52,794,'#144e91');
    c.font='bold 58px monospace';c.textAlign='center';c.fillStyle='#194f8f';c.fillText('SINCE 1986',512,267);
@@ -147,6 +144,7 @@ export function gymRoom(T,scene,camera,api={}){
  spot(-4.574,3.627,-6.78,0xffedd8,12.3,6.276);
  spot(2.37,2.874,-.4,0xffab72,19.28,8.84);
  spot(-3.58,3.525,-21.257,0xbfe7ff,22.175,7.344);
+ yield;
  // An overhead light bake keeps subtle shadows beneath the rails and bags.
  const mat=map(1296,1800,(c,w,h)=>{
    c.scale(72,72);c.translate(9,25);
@@ -159,12 +157,6 @@ export function gymRoom(T,scene,camera,api={}){
    }
    for(let x=-5;x<3;x++)for(let z=-17;z< -4;z+=2){
      const q=193+rand()*10;c.fillStyle='rgb('+q+','+(q-4)+','+(q-9)+')';c.fillRect(x+.003,z+.005,.992,1.992)
-   }
-   function pool(x,z,r,s,col){
-     c.save();c.translate(x,z);c.scale(r,s);
-     const grad=c.createRadialGradient(0,0,.022,0,0,1);
-     grad.addColorStop(0,col);grad.addColorStop(1,'rgba(0,0,0,0)');
-     c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore()
    }
    c.fillStyle='#277646';c.fillRect(3.72,-23,2.6,20);
    for(let j=0;j<12;j++){
@@ -183,6 +175,23 @@ export function gymRoom(T,scene,camera,api={}){
    for(let i=0;i<46200;i++){
      c.fillStyle=i%2?'#05271748':'#c1e17c3a';c.fillRect(3.72+rand()*2.6,-23+rand()*20,.012,.028+rand()*.032)
    }
+   // Worn pivot marks are concentrated at the working side of each bag.
+   c.lineCap='round';
+   for(const q of bagLine)for(let i=0;i<47;i++){
+     c.beginPath();const a=rand()*PI;
+     c.arc(q.x+.93+rand()*.57,q.z+(rand()-.5)*1.14,.054+rand()*.163,a,a+rand()*1.86);
+     c.lineWidth=.011+rand()*.027;c.strokeStyle=i%2?'#e3d9c212':'#050f281c';c.stroke()
+   }
+   // The softest edge of a pool of light spans several paint pixels.
+   // Draw light separately so the labels and scuffs still read at full resolution.
+   const sheet=document.createElement('canvas');sheet.width=w/4;sheet.height=h/4;
+   const light=sheet.getContext('2d',{willReadFrequently:true});light.scale(18,18);light.translate(9,25);
+   function pool(x,z,r,s,col){
+     light.save();light.translate(x,z);light.scale(r,s);
+     const grad=light.createRadialGradient(0,0,.022,0,0,1);
+     grad.addColorStop(0,col);grad.addColorStop(1,'rgba(0,0,0,0)');
+     light.fillStyle=grad;light.fillRect(-1,-1,2,2);light.restore()
+   }
    for(const x of [-5.744,-.65,4.772])for(let i=0;i<6;i++){
      const z=-2.047-4.071*i;
      pool(x,z,3.32,3.26,'#bfd9ff4e');
@@ -191,31 +200,26 @@ export function gymRoom(T,scene,camera,api={}){
    for(const x of [-9,9])for(const z of [-1,-6,-11,-16,-21,-25])pool(x,z,2.25,6.44,'#00071180');
    // The light from Ocean Drive breaks up at the door frames and fades
    // into the white mat. Coordinates follow the mullions at the entrance.
-   c.save();c.transform(1,0,.71,1,0,0);
-   const dusk=c.createLinearGradient(0,0,0,-7.04);
+   light.save();light.transform(1,0,.71,1,0,0);
+   const dusk=light.createLinearGradient(0,0,0,-7.04);
    dusk.addColorStop(0,'#ffb86753');dusk.addColorStop(.49,'#fca15d35');dusk.addColorStop(1,'#ffa35b00');
-   c.fillStyle=dusk;c.shadowBlur=19;c.shadowColor='#ffb469a6';
+   light.fillStyle=dusk;light.shadowBlur=4.75;light.shadowColor='#ffb469a6';
    for(const s of [-1,1])for(const x of [.03,1.48,3.01]){
-     c.fillRect(s*x,-.09,s*1.353,-6.93)
+     light.fillRect(s*x,-.09,s*1.353,-6.93)
    }
-   c.restore();
-   // Worn pivot marks are concentrated at the working side of each bag.
-   c.lineCap='round';
-   for(const q of bagLine)for(let i=0;i<47;i++){
-     c.beginPath();const a=rand()*PI;
-     c.arc(q.x+.93+rand()*.57,q.z+(rand()-.5)*1.14,.054+rand()*.163,a,a+rand()*1.86);
-     c.lineWidth=.011+rand()*.027;c.strokeStyle=i%2?'#e3d9c212':'#050f281c';c.stroke()
-   }
-   c.shadowBlur=56;c.shadowColor='#010818c9';c.shadowOffsetY=18;
-   for(const [x,z,a,b] of fixtures){c.fillStyle='#080d14';c.fillRect(x-a+.274,z-b+.274,2*a-.548,2*b-.548)}
-   c.shadowBlur=0;c.shadowOffsetY=0;
+   light.restore();
+   light.shadowBlur=14;light.shadowColor='#010818c9';light.shadowOffsetY=4.5;
+   for(const [x,z,a,b] of fixtures){light.fillStyle='#080d14';light.fillRect(x-a+.274,z-b+.274,2*a-.548,2*b-.548)}
+   light.shadowBlur=0;light.shadowOffsetY=0;
    for(const z of [-6.594,-19.24])for(const u of [-2.791,0,2.791])pool(7.542,z+u,.724,.462,'#000511d2');
    for(let i=0;i<5;i++){pool(7.421,-4.367-i*1.14,.972,2.11,'#03070f63');pool(7.421,-16.85-i*1.2,.972,2.11,'#03070f63')}
    for(let i=0;i<11;i++)pool(-3.821+i*.653,-7.94,1.149,.602,'#01091c90');
    pool(-.65,-7.687,2.166,1.335,'#020c23b8');
    for(const x of [-7.46,7.82])pool(x,-1.946,2.36,2.74,'#060a19bd');
+   c.drawImage(sheet,-9,-25,18,25);
    noise(c,w,h,21)
- });
+ },{willReadFrequently:true});
+ yield;
  const floor=mesh(root,new T.PlaneGeometry(18,25),new T.MeshStandardMaterial({map:mat,roughness:.684}),0,0,-12.5);
  floor.rotation.x=-PI/2;floor.receiveShadow=true;
  weather(floor.material,reliefMap(T,scene,floorMat),2.35,3.2,1.54);
@@ -289,6 +293,7 @@ export function gymRoom(T,scene,camera,api={}){
  const {x:rx,z:rz,y:ry,half:rh}=ring;
  box(rx,.277,rz,7.08,.55,7.08,0x10141b);
  shiny(rx,.563,rz,7.093,.131,7.093,0x161a22);
+ yield;
  const fabric=map(1024,1024,(c,w,h)=>{
    c.fillStyle='#efece4';c.fillRect(0,0,w,h);c.lineWidth=1;
    for(let i=0;i<560;i++){
@@ -558,6 +563,7 @@ export function gymRoom(T,scene,camera,api={}){
    shadow.rotation.x=-PI/2;shades.push(shadow);
    flush(pad,true);pad.rotation.y=.054*sin(j*25);shields.push(pad)
  }
+ yield;
  // Reception and equipment drop at the glazed entrance.
  box(-5.448,.48,-2.066,4.194,.964,1.051,0x39404c);
  for(let j=0;j<38;j++)box(-7.435+j*.107,.486,-2.601,.067,.936,.041,0x1c2230);

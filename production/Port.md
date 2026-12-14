@@ -31,3 +31,11 @@ The boat moves sideways off its berth before it turns. The two hulls leave separ
 I checked the [round trip](Lyrebird.mp4) and [touch controls](Lyrebird-touch.mp4) from the game camera. The first recording showed a blank corridor behind Keith as he walked out. The second shows the handrails and saloon doors all the way to the ramp. The longest [gap between frames](lyrebird-timings.json) on either recording was 16.8 ms.
 
 Run `node production/street.cjs /tmp/north-pier city` to repeat the ride, skip the return, call the ferry and change districts halfway across. The map takes you back to Ocean Drive. Your ticket stays in Inventory under Ferry. Run the same command with `landing` in place of `city` to try the walk without a ticket.
+
+## Through the doors
+
+Walking into Chiefs used to draw every record sleeve, bottle label and window in one go. The game now draws them in groups during the fade. Integr8 draws its soft pools of light separately from the fibres and distance marks on the turf. The markings keep their original resolution.
+
+I took the same map route twice per layout in both builds. The longest frame entering Chiefs fell from 83 to 17 ms on desktop and from 100 to 17 ms on the touch layout. Integr8 went from 83 to 33 ms on both. The longest frame on the way back to the street stayed around 33 ms. These figures measure pauses during the fade on one Mac. They say little about how fast a phone can draw either room.
+
+Run `node production/doors.cjs roam/index.html previous.html` to repeat the [timing check](doorway-timings.json). Run `node production/rooms.cjs /tmp/rooms` to try the bar, sparring, a second visit and the house reader.

@@ -44,7 +44,7 @@ function boxer(T,scene,phil,api){
  return {...body,pos,play,show,advance,get action(){return action}}
 }
 export function* gym(T,scene,camera,api){
- const room=gymRoom(T,scene,camera,api),{ring,gate,trouble,bags}=room;
+ const room=yield* gymRoom(T,scene,camera,api),{ring,gate,trouble,bags}=room;
  yield;
  const me=boxer(T,scene,false,api);
  yield;

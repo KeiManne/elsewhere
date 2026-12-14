@@ -17,20 +17,20 @@ const soften=x=>clamp(x)**2*(3-2*clamp(x));
 const key='km.chiefs.round';
 
 export function bartender(T,scene,camera,api,room){
- const actor=cityHero(T,api.reduced,{skin:0xce926b,hair:0x171418,style:'wave',fit:'suit',top:0x202831,trim:0x8b2730,jean:0x241e25});
+ const actor=cityHero(T,api.reduced,{local:'ren',skin:0xc48b64,hair:0x1a1415,style:'part',fit:'suit',top:0x29202b,trim:0x5e2025,jean:0x241e25});
  const {body,head,root,limbs}=actor;
  const X=-3.119,Z=-1.686,counter=1.076,bar=-1.208,edge=-.465;
  const V=(...p)=>new T.Vector3(...p);
  root.position.set(X,0,Z);root.rotation.y=PI;scene.add(root);
- const soft=new T.HemisphereLight(0xffd5ac,0xa05330,1.34);
- const paper=new T.PointLight(0xffc38a,2.76,3.47),fill=new T.PointLight(0xffb46c,.52,1.87);
+ const soft=new T.HemisphereLight(0xffdbaf,0x7b412f,1.07);
+ const paper=new T.PointLight(0xffcd9b,2.087,3.47),fill=new T.PointLight(0xffb46c,.52,1.87);
  paper.position.set(-2.67,2.327,-.78);fill.position.set(-3.509,1.502,-.924);scene.add(soft,paper,fill);
  const group=()=>{const o=new T.Group();scene.add(o);return o};
  const metal=new T.MeshPhongMaterial({color:0xc4964c,shininess:76,specular:0xffc879});
- const glass=new T.MeshPhongMaterial({color:0xf7d59c,transparent:true,opacity:.223,depthWrite:false,shininess:99,specular:0xffedce});
- const rim=new T.MeshBasicMaterial({color:0xffda92,transparent:true,opacity:.73,depthWrite:false});
- const ice=new T.MeshPhongMaterial({color:0xffe6c7,transparent:true,opacity:.67,shininess:72,specular:0xffefdb});
- const whiskey=new T.MeshPhongMaterial({color:0xb84b0e,emissive:0x5a1801,shininess:66,specular:0xffd36c});
+ const glass=new T.MeshPhongMaterial({color:0xf7d59c,transparent:true,opacity:.127,depthWrite:false,shininess:99,specular:0xffedce});
+ const rim=new T.MeshBasicMaterial({color:0xffda92,transparent:true,opacity:.46,depthWrite:false});
+ const ice=new T.MeshPhongMaterial({color:0xffe6c7,transparent:true,opacity:.473,shininess:72,specular:0xffefdb});
+ const whiskey=new T.MeshPhongMaterial({color:0x7f3007,emissive:0x2f0e00,shininess:66,specular:0xffd36c});
  function mesh(parent,shape,material,x=0,y=0,z=0){
    const o=new T.Mesh(shape,material);o.position.set(x,y,z);parent.add(o);return o
  }
@@ -49,6 +49,7 @@ export function bartender(T,scene,camera,api,room){
  const brown=new T.MeshPhongMaterial({color:0x50200e,emissive:0x180601,shininess:75,specular:0xbd7a42});
  const profile=[[.001,-.152],[.064,-.152],[.068,-.143],[.068,.016],[.062,.044],[.026,.074],[.021,.181],[.026,.19],[.026,.203],[.017,.203]];
  const bottleForm=new T.LatheGeometry(profile.map(v=>new T.Vector2(...v)),32);
+ for(const mat of [glass,ice,brown,whiskey])mat.userData.finish='glass';
  mesh(bottle,bottleForm,brown);
  const band=mesh(bottle,new T.CylinderGeometry(.0688,.0688,.127,32,1,true),new T.MeshPhongMaterial({map:skin,shininess:12}),0,-.065);
  band.rotation.y=PI;
@@ -59,7 +60,17 @@ export function bartender(T,scene,camera,api,room){
  ring(tumbler,.076,.175,.0026,rim);ring(tumbler,.072,.017,.0034,rim);
  const drink=cyl(tumbler,.070,1,0,whiskey);
  const skinTop=cyl(tumbler,.069,.002,.031,new T.MeshPhongMaterial({color:0xff962b,emissive:0x552000,shininess:87}));
- const cube=mesh(tumbler,new T.BoxGeometry(.084,.088,.084),ice);
+ const shape=new T.BoxGeometry(.084,.088,.084,6,6,6),vertices=shape.attributes.position;
+ const point=V(),centre=V();
+ for(let i=0;i<vertices.count;i++){
+   point.fromBufferAttribute(vertices,i);
+   centre.copy(point).clampScalar(-.033,.033);
+   const edge=point.sub(centre);
+   if(edge.length()>.009)edge.setLength(.009);
+   point.add(centre);vertices.setXYZ(i,point.x,point.y,point.z)
+ }
+ shape.computeVertexNormals();
+ const cube=mesh(tumbler,shape,ice);
  const shadow=new T.MeshBasicMaterial({transparent:true,color:0x180800,opacity:.58,depthWrite:false});
  const pad=mesh(tumbler,new T.CircleGeometry(.093,32),shadow,0,.001);
  pad.rotation.x=-PI/2;pad.scale.set(1.24,1,1);
@@ -95,7 +106,7 @@ export function bartender(T,scene,camera,api,room){
  const focus=V(X,1.46,-1.287),service=V(-2.816,1.551,.102),neck=V(),sourceCamera=new T.Quaternion();
  const prior=api.storage.getItem(key);
  let round=max(0,parseInt(prior,10)||0)%lines.length;
- let polish=0,age=Infinity,served=prior!=null,previous=false,steer=false;
+ let polish=0,close=0,age=Infinity,served=prior!=null,previous=false,steer=false;
  // The glass in Ren’s call is still at the bar when you come back.
  let melted=served&&api.has('ren-call')&&!api.storage.getItem('km.chiefs.refill');
  function order(){
@@ -117,11 +128,19 @@ export function bartender(T,scene,camera,api,room){
    const a=(lo,hi)=>soften((age-lo)/(hi-lo));
    const busy=age<3.43,player=room.player;
    if(input.lookX||input.lookY||input.x||input.z||age>3.72)steer=false;
-   if(steer&&!api.reduced){
-     const k=a(0,.55)*(1-a(3,3.72));
-     camera.position.lerp(service,k*.89);
-     camera.lookAt(focus);camera.quaternion.slerp(sourceCamera,1-a(0,.54))
+   close=steer&&!api.reduced?a(0,.55)*(1-a(2.89,3.72)):close*Math.exp(-dt*10);
+   if(close<.001)close=0;
+   if(close){
+     camera.position.lerp(service,close*.908);
+     if(steer){
+       focus.y=1.46-.193*a(.81,1.26)*(1-a(2.1,2.79));
+       camera.lookAt(focus);camera.quaternion.slerp(sourceCamera,1-a(0,.54))
+     }
    }
+   // Keep the glass and the neck in the same sharp plane. Focus follows
+   // Ren back to the far side of the counter while he sets the bottle down.
+   scene.userData.focusAmount=close*.811;
+   scene.userData.focusDepth=1.457+.325*a(2.044,2.675);
    if(before<1.002&&age>=1.002)api.foley('pour',.78);
    if(before<2.314&&age>=2.314)api.foley('wood',.24);
    if(before<3.13&&age>=3.13){
@@ -138,7 +157,11 @@ export function bartender(T,scene,camera,api,room){
    actor.update(dt,t,0);head.talk(api.mouth('Ren'));
    body.rotation.x-=.164*lean+.105*sin(slide*PI);
    head.rotation.x=-.026-.269*lean-.111*sin(PI*a(3.14,3.75));
-   head.rotation.y=look*.71*(1-lean)-.16*tilt;
+   head.rotation.y=look*.78*(1-lean)-.16*tilt;
+   if(!api.reduced){
+     head.rotation.x-=.091*sin(Math.PI*a(3.22,3.87));
+     head.rotation.z+=.089*tilt+.036*sin(Math.PI*a(3.49,5.77))
+   }
    const dry=!busy&&age>11&&player.distanceTo(target.pos)>2.52&&!api.reduced;
    polish+=(Number(dry)-polish)*(1-Math.exp(-dt*6.1));
    const wipe=sin(6*t)*polish;
@@ -179,6 +202,6 @@ export function bartender(T,scene,camera,api,room){
    }
  }
  return {target,order,update,get busy(){return age<3.46},get served(){return served},
-   reset(){age=Infinity;steer=false;subtitle.hidden=true},
+   reset(){age=Infinity;close=0;steer=false;subtitle.hidden=true},
    dispose(){subtitle.remove()}}
 }

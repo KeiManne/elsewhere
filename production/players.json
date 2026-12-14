@@ -206,5 +206,43 @@
       "VSCO 1 Percussion/drums/bass/bdrum2_pp_1.wav",
       "78ea19cb270fa5160512e04e04ef040b51a9194c04c4769d691dd47dd767d51e"
     ]
+  ],
+  "tenor": [
+    [
+      52,
+      "VCSL",
+      "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_E2_vl2_rr1.wav",
+      "b2eaabe51741561e10d998e55cdc202546d33f394d9a35e5ba3e5ea397b2a12e"
+    ],
+    [
+      56,
+      "VCSL",
+      "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_G#2_vl2_rr1.wav",
+      "c40b27a266b8547893834ef79f97ee05c4d78cd198d6d91b27aad7b556f68fda"
+    ],
+    [
+      60,
+      "VCSL",
+      "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_C3_vl2_rr1.wav",
+      "4afeef41e7f3a5df8c47a3f31389b5948837fe8b21c9e3e9e135829e44050677"
+    ],
+    [
+      64,
+      "VCSL",
+      "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_E3_vl2_rr1.wav",
+      "3c6553a90fe366f6668488ee228a706d765de1e309e1e8f7d2fc1fa536368745"
+    ],
+    [
+      68,
+      "VCSL",
+      "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_G#3_vl2_rr1.wav",
+      "ee93e3985c09f84e28dcababc2aadd5daba7568062aac841a9235ddbdd7f6ae7"
+    ],
+    [
+      72,
+      "VCSL",
+      "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_C4_vl2_rr1.wav",
+      "f2eebd4fc0faecae312bd886c9830b268b134842e927f5a5c79ccc2ed24ed597"
+    ]
   ]
 }

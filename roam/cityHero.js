@@ -59,7 +59,7 @@ export function figure(T,guest=null,port=false){
  const root=joint(),pelvis=joint(root),body=joint(root,0,.95),head=joint(body,0,.629,-.02);
  // The night shift, the beach crowd and the driver share a skeleton but
  // have different necklines, shoulder widths and clothing silhouettes.
- const slim=guest?.slim,suit=guest?.fit==='suit',orlov=guest?.local==='boris';
+ const slim=guest?.slim,suit=guest?.fit==='suit',orlov=guest?.local==='boris',ren=guest?.local==='ren';
  // A separate profile through the brow, cheeks, mouth and jaw catches side light.
  const shades=guest?.shades,style=guest?.style;
  head.scale.set(slim?.84:.91,.934,.95);
@@ -185,6 +185,24 @@ export function figure(T,guest=null,port=false){
      const u=j/10;
      oval(head,j%3?0x695449:ash,(.101+.007*u)*s,.116+u*.075,-.049+.016*u,.007,.021,.015+u*.035,.075*s,-.23,s*(.39-u*.24))
    }
+ }else if(ren){
+   // Combed back from a side part. The grey starts at the temples.
+   for(let j=0;j<26;j++){
+     const u=j/25,d=u<.71?1:-1;
+     oval(head,j%4===1?hilite:hair,-.098+.19*u,.206+.043*sin(u*3.11),-.046+.018*sin(u*4),.023,.024+.013*sin(u*3.14),.106,.063+d*.28,.31+.09*d*sin(u*4),.17*d-.56*(u-.55))
+   }
+   for(const s of [-1,1])for(let j=0;j<13;j++){
+     const u=j/13;
+     oval(head,j%3?0x3b3030:0x84736a,(.101+.008*u)*s,.122+.053*u,-.048+.016*u,.009,.028,.019+.011*u,.058*s,-.23,s*.38)
+   }
+   const rim=new T.TorusGeometry(.0356,.0025,6,31),wire=0x49362b;
+   for(const s of [-1,1]){
+     solid(head,rim,wire,.047*s,.117,-.139,1.069,.889,1,0,.061,-.15*s);
+     solid(head,rim,0xc7935b,.047*s,.117,-.14,1.064,.886,.51,0,.061,-.15*s);
+     box(head,wire,.098*s,.124,-.064,.005,.005,.141,0,-.055,-s*.185);
+     oval(head,0xbd965c,.084*s,.126,-.137,.006,.004,.003)
+   }
+   oval(head,wire,0,.123,-.147,.014,.003,.002)
  }else if(style==='wave'){
    for(let i=0;i<8;i++)oval(head,i%3?hair:hilite,-.033+i*.008,.245+sin(i*.43)*.013,-.089+i*.021,.111,.04,.047,.22-.034*i)
  }
@@ -205,7 +223,7 @@ export function figure(T,guest=null,port=false){
    const mouth=joint(head,0,.049,-.129);
    oval(mouth,0x36191a,0,-.003,0,.025,.012,.003);mouth.visible=false;
    head.talk=level=>{mouth.visible=level>.06;mouth.scale.y=level}
-   if(suit&&!orlov)oval(head,hair,0,.012,-.117,.035,.014,.008)
+   if(suit&&!orlov&&!ren)oval(head,hair,0,.012,-.117,.035,.014,.008)
  }else{
    // Moustache, lower lip, and the short beard along the jaw.
    oval(head,lip,0,.044,-.126,.035,.009,.005);
@@ -269,7 +287,7 @@ export function figure(T,guest=null,port=false){
      oval(eyes,0x221423,x*.941,0,-.121,.008,.0075,.006);
      oval(eyes,cream,x*.94-.002,.003,-.127,.002,.002,.002)
    }
-   if(suit){
+   if(suit&&!ren){
      for(let i=0;i<6;i++){
        const u=i/5;
        oval(head,i%3?hair:hilite,s*(.007+.036*u),.063-.01*u*u,-.128+.014*u*u,.008,.004+.003*u,.004,-s*u*.38)
@@ -501,7 +519,7 @@ export function cityHero(T,reduced,guest=null){
    const arm=joint(body,(tank?.191:.223)*s,port?.518:.533),elbow=joint(arm,0,-.297);
    if(port)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
-     const sleeve=suit?guest.top:skin;
+     const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
      if(clerk)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
      else cut(arm,sleeve,[[.053,.006,.009],[.043,.053,.057],[.016,.078,.075],[-.043,.081,.079],[-.112,.071,.072],[-.187,.069,.07],[-.231,.059,.063],[-.29,.054,.059],[-.328,.038,.034]]);
      if(clerk){
@@ -509,8 +527,11 @@ export function cityHero(T,reduced,guest=null){
      }else if(!tank&&!suit){
        cut(arm,guest.top,[[.063,.009,.008],[.041,.078,.076],[.008,.087,.088],[-.128,.086,.083],[-.151,.088,.082],[-.152,.088,.082,0,0,guest.trim],[-.173,.087,.081,0,0,guest.trim]],.012)
      }
-     cut(elbow,sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
-     if(suit)cut(elbow,cream,[[-.244,.047,.049],[-.268,.041,.046]]);
+     cut(elbow,guest.local==='ren'?skin:sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
+     if(suit&&guest.local!=='ren')cut(elbow,cream,[[-.244,.047,.049],[-.268,.041,.046]]);
+     if(guest.local==='ren'){
+       cut(elbow,cream,[[.053,.022,.034],[.012,.062,.064],[-.04,.064,.066],[-.096,.061,.063],[-.119,.064,.064],[-.137,.061,.061],[-.147,.065,.062],[-.15,.059,.061]])
+     }
      if(s===1&&guest.local===1){
        cut(elbow,0x49281c,[[-.228,.047,.048],[-.237,.047,.049],[-.263,.046,.048]]);
        oval(elbow,0xbc9963,.045,-.244,0,.008,.028,.025);

@@ -52,11 +52,12 @@ export function roomLight(T,scene,id,dusk,grain){
    if(!m||visited.has(m))return;
    const bar=m.isMeshBasicMaterial&&m.vertexColors&&['surface','polish'].includes(m.customProgramCacheKey());
    const shop=id==='mart'&&m.userData.shop;
+   const finish=id==='jazz'&&m.userData.finish;
    if(!bar&&!shop&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
    visited.add(m);
    if(bar&&grain)m.reliefMap=grain.plate;
    const shade=m.onBeforeCompile,key=m.customProgramCacheKey();
-   m.customProgramCacheKey=()=>key+'-roomLight-'+id;
+   m.customProgramCacheKey=()=>key+'-roomLight-'+id+(finish||'');
    m.onBeforeCompile=shader=>{
      shade.call(m,shader);
      Object.assign(shader.uniforms,lighting);
@@ -84,7 +85,31 @@ export function roomLight(T,scene,id,dusk,grain){
          return e*e*(1.-smoothstep(.0,.035,length(outside)))*(1.-nightfall*.94);
        }
      `+shader.fragmentShader;
-     if(shop){
+     if(finish){
+       // Only the horn, glassware and bottle use the lacquer reflection.
+       // The pan follows the listener, so the highlight travels down the bell.
+       const brass=finish==='brass';
+       shader.fragmentShader=glossGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
+         vec3 N=inverseTransformDirection(normal,viewMatrix);
+         vec3 V=normalize(cameraPosition-roomPoint);
+         vec3 R=reflect(-V,N);
+         float rim=pow(clamp(1.-dot(V,N),0.,1.),4.);
+         vec3 room=roomReflection(roomPoint,R,${brass?'.18':'.11'});
+         vec3 paper=normalize(vec3(-2.67,2.327,-.78)-roomPoint);
+         vec3 bulb=normalize(vec3(-3.91,1.46,-.92)-roomPoint);
+         float sun=smoothstep(.932,.984,dot(R,paper))+.75*smoothstep(.965,.998,dot(R,bulb));
+         vec3 shine=vec3(1.,.681,.328)*sun+room*.87;
+         ${brass?`
+           float back=dot(R,normalize(vec3(-2.12,2.133,-3.146)-roomPoint));
+           vec3 fire=vec3(1.,.356,.062)*smoothstep(.42,1.,back);
+           outgoingLight=outgoingLight*.22+(shine+fire)*vec3(1.1,.629,.26)+.094*rim;
+         `:`
+           outgoingLight=outgoingLight*.518+shine*(.43+rim)+rim*vec3(.463,.294,.131);
+           diffuseColor.a=clamp(diffuseColor.a+sun*.38+rim*.45,0.,1.);
+         `}
+         #include <opaque_fragment>
+       `);
+     }else if(shop){
        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
          float through=windowAt(roomPoint);
          outgoingLight*=mix(vec3(.47,.55,.727),vec3(1.54,1.23,.91),through);
@@ -148,6 +173,16 @@ export function roomLight(T,scene,id,dusk,grain){
        shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb=diffuseColor.rgb*lit',`
          lit=lit*.78+1.52*irradianceAt(roomPoint);
          diffuseColor.rgb=diffuseColor.rgb*lit`);
+       if(key==='polish'&&lighting.roomGloss){
+         shader.fragmentShader=glossGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
+           vec3 E=normalize(cameraPosition-roomPoint),N=normalize(wNormal);
+           float fresnel=1.-clamp(dot(E,N),0.,1.);
+           float lacquer=smoothstep(.875,.98,N.y)*step(.075,roomPoint.y);
+           vec3 refl=roomReflection(roomPoint,reflect(-E,N),.49-.18*lacquer);
+           outgoingLight+=refl*vec3(.88,.654,.447)*(.048+.18*fresnel*fresnel+.109*lacquer);
+           #include <opaque_fragment>
+         `)
+       }
      }else{
        shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
          reflectedLight.indirectDiffuse+=1.38*diffuseColor.rgb*irradianceAt(roomPoint);
@@ -156,5 +191,5 @@ export function roomLight(T,scene,id,dusk,grain){
      }
    }
  });
- return ()=>{lighting.bakedFloor.value.dispose();lighting.bounceVolume.value.dispose()}
+ return ()=>{lighting.bakedFloor.value.dispose();lighting.bounceVolume.value.dispose();lighting.roomGloss?.value.dispose()}
 }

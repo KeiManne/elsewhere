@@ -1,3 +1,4 @@
+import {trio,phrase,reply,horn,tempo as clubTempo} from './music/chiefs.js';
 import {session,reflections} from './music/session.js';
 import {revue,tempo} from './music/volga.js';
 import {score,oddNuts} from './scores.js';
@@ -5,12 +6,11 @@ import {effects} from './foley.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
 // An area owns its instruments, schedule and delay line, including pending notes.
-const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:tempo,arcade:120,jazz:72,pressing:103,lounge:61,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
+const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:tempo,arcade:120,jazz:72,pressing:103,lounge:clubTempo,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
 const chords=[
  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,52,55,60,71],
  [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
 ];
-const melody=[[57,60,64,0],[62,0,59,57],[55,0,0,0],[0,0,52,55],[57,60,65,64],[59,0,57,55],[52,55,59,0],[57,0,0,0]];
 const up=[9.4,17.7,27.7,38,Infinity],ratio=[12.8,7.36,5.12,3.94,3.03];
 const partials={
  keys:[0,1,.27,.069,.044,.016],bass:[0,1,.51,.21,.11,.06],
@@ -21,7 +21,7 @@ const partials={
 function gain(to,value){
  const g=to.context.createGain();g.gain.value=value;g.connect(to);return g
 }
-function track(place,master,noise,waves){
+function track(place,master,noise,waves,answer){
  const ctx=master.context,start=ctx.currentTime,beat=60/bpm[place],bus=gain(master,0);
  const sources=new Set(),echo=ctx.createDelay(1);
  bus.gain.setTargetAtTime(1,start,.09);
@@ -58,10 +58,12 @@ function track(place,master,noise,waves){
  // stays in the room. Use a mono centre on engines without StereoPanner.
  const stage=(place==='lounge'||place==='pressing'||place==='city'||place==='penthouse')&&ctx.createStereoPanner?.();
  if(stage)stage.connect(bus);
- const band=place==='penthouse'&&session(ctx);
- const pit=band&&gain(stage||bus,.88);
+ const club=place==='lounge'||place==='pressing'||place==='jazz';
+ const band=(club||place==='penthouse')&&session(ctx);
+ const pit=band&&gain(stage||bus,club?.74:.88);
  if(pit&&ctx.createConvolver)reflections(pit,bus);
  function tenor(key,at,len){
+   if(band.ready){band.play(pit,'tenor',key,at,len,.144,.008);return}
    const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;
    out.connect(echo);
    const reed=begin(osc(hz,'reed'),out,at,len);
@@ -154,11 +156,13 @@ function track(place,master,noise,waves){
    if(place==='dunes'){
      const k=[38,45,50,41,38,48,45,53][step%8];
      note(k,time,11,.046,'sine',2.2);note(k+12.07,time+.28,8,.012,'sine',1.6)
+   }else if(band?.ready&&(place==='lounge'||place==='jazz')){
+     trio(band,pit,step,time,beat,chords[bar],place==='jazz',answer)
    }else if(place==='lounge'){
      if(!n)note(chords[bar][0],time,3.52,.048,'bass',.19);
      if(n===2||!n)note(chords[bar][2],time+.21,2.3,.012);
-     const key=melody[bar][n];
-     if(key)tenor(key,time+(n%2?.092:.008),beat*(melody[bar][n+1]===0?1.62:.78))
+     const {key,delay,length}=phrase(step);
+     if(key)tenor(key,time+delay,beat*length)
    }else if(place==='pressing'){
      // The same sixteen bars, with a tenor playing the reeds' line down
      // an octave. Ren's trio sits behind the beat on the second chorus.
@@ -241,6 +245,7 @@ function track(place,master,noise,waves){
  }
  if(place!=='city'){schedule();timer=setInterval(schedule,125)}
  return {
+   get solo(){return horn((ctx.currentTime-start-.047)/beat,answer)},
    dune({lee,rotor:power,pan}){
      if(!wind)return;
      const now=ctx.currentTime;
@@ -312,7 +317,7 @@ function track(place,master,noise,waves){
 
 export function makeSound(){
  let ctx,output,bed,underlay,noise,channel,foley,music,timer,area='dunes',enabled=false,speed=-1;
- const waves={};
+ const waves={},keys=[];
  function init(){
    const Audio=window.AudioContext||window.webkitAudioContext;
    if(!Audio)return;
@@ -327,6 +332,8 @@ export function makeSound(){
  }
  function sync(stairs=false){
    if(!ctx)return;
+   const answer=area==='lounge'&&enabled&&!document.hidden?reply(keys,ctx.currentTime):undefined;
+   keys.length=0;
    clearTimeout(timer);music?.stop(stairs===true);music=null;
    if(channel){
      const old=channel;old.gain.setTargetAtTime(0,ctx.currentTime,.018);
@@ -338,13 +345,17 @@ export function makeSound(){
    }
    ctx.resume().catch(()=>{});output.gain.setTargetAtTime(1,ctx.currentTime,.012);
    channel=gain(output,1);foley=effects(channel,noise);
+   // The recording is also used upstairs at the Volga. Decode it once
+   // during the street approach so the first note is ready at either door.
+   if(area==='city')session(ctx);
    if(bpm[area]){
-     music=track(area,gain(bed,.56),noise,waves);music.drive(speed)
+     music=track(area,gain(bed,.56),noise,waves,answer);music.drive(speed)
    }
  }
  document.addEventListener('visibilitychange',sync);
  return {
    get output(){return output},
+   get solo(){return area==='lounge'?music?.solo:undefined},
    duck(on){if(bed)bed.gain.setTargetAtTime(on?.29:1,ctx.currentTime,on?.041:.21)},
    enable(on){
      if(enabled===on)return;
@@ -376,6 +387,11 @@ export function makeSound(){
      if(!channel||!Number.isFinite(hz))return;
      // A soft electric piano. The tine rings longer than the hammer.
      const at=ctx.currentTime;
+     if(area==='pressing'||area==='jazz'){
+       if(keys.length&&at-keys.at(-1).at>1.86)keys.length=0;
+       if(keys.length===8)keys.shift();
+       keys.push({at,key:Math.round(69+12*Math.log2(hz/440))})
+     }
      for(const [ratio,volume,life] of [[1,.094,1.42],[2.006,.033,.83],[3.014,.016,.52],[6.76,.013,.106]]){
        const o=ctx.createOscillator(),g=gain(channel,0);
        o.frequency.value=hz*ratio;o.connect(g);

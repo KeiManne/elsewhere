@@ -1,7 +1,9 @@
-# The band at Bay 02
+# The band at Bay 02 and the late set at Chiefs
 
 The band plays an original piece called *Odd Nuts*. Its melody and chord changes live in [scores.js](../scores.js). The game schedules individual notes, so the dancers can follow the same clock as the band.
 
+At Chiefs, put a record on, play a few notes and lift the needle. The saxophonist plays your last phrase back, rests to the bar line and picks up the house tune. [chiefs.js](chiefs.js) uses the same timing for the recording and the player’s movement.
+
 The instrument recordings come from Versilian Studios. Both the [VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/) and the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) are available under CC0. [The selection](../../production/players.json) lists the source path, pitch and SHA-256 of each sample.
 
-To rebuild, run `node production/players.cjs` from the project root with FFmpeg on your path. The script downloads and checks the selected samples. It trims the attacks, adjusts levels and packs the notes into one-second slots. The game includes the finished recording and plays offline.
+To rebuild, run `node production/players.cjs` from the project root with FFmpeg on your path. The script downloads and checks the selected samples. It trims the attacks, adjusts levels and packs the notes into one-second slots, with two seconds for each tenor note. The game includes the finished recording and plays offline.

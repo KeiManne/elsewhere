@@ -52,7 +52,7 @@ async function run(browser,width,height){
    test($('.renLine figcaption').textContent==='Miles Davis','first drink')
  });
  await shot('keys',()=>{
-   tap('KeyR');move('W',26,'Put a record');tap('KeyE');tick(18);
+   tap('KeyR');move('W',26,'Put a record');tap('KeyE');tick(4);test($('.pocketKeys').hidden,'wait for the needle');tick(14);
    const keys=[...document.querySelectorAll('.pocketKeys button')].map(b=>b.getBoundingClientRect());
    const stick=$('#joystick').getBoundingClientRect(),use=$('#interact').getBoundingClientRect();
    const apart=(a,b)=>a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom;

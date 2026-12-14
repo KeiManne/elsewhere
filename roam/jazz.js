@@ -69,14 +69,14 @@ export function* jazz(T,scene,camera,api){
  const previous=room.player.clone();
  let near=null,vinyl=false,audible=false,needle=0,odd=delivered&&!api.has('ren-vinyl');
  function record(side=odd){
-   vinyl=side!==odd||!vinyl;odd=side;room.setRecord(vinyl);needle=vinyl?.49:.08;
+   vinyl=side!==odd||!vinyl;odd=side;room.setRecord(vinyl);needle=vinyl?.49:.29;
    if(!vinyl)return;
    if(!api.audible)api.audio(true);
    if(odd&&!api.has('ren-vinyl')){
      api.discover('ren-vinyl','Ren found one side they hadn’t signed.');
      api.remember('record');return
    }
-   api.discover('record',touch?'Tap the keys to play along.':'Play along on keys 1 to 8.')
+   api.discover('record',touch?'Play a few notes, then lift the needle.':'Play a few notes with 1 to 8, then lift the needle.')
  }
  const keyboard=document.createElement('div');
  keyboard.className='pocketKeys';
@@ -97,7 +97,7 @@ export function* jazz(T,scene,camera,api){
  const labels=['Put a record on','Look out the window','Read the note','Use Keith’s computer','Go downstairs','Order a drink from Ren'];
  function update(dt,t,input){
    if(needle>0&&(needle-=dt)<=0){audible=vinyl;api.foley('needle')}
-   set(dt,t,audible);
+   set(dt,t,vinyl&&(audible||needle<.12),api.solo);
    if(exit.moving){exit.walk(dt);return}
    previous.copy(room.player);room.update(dt,t,input);
    if(Math.hypot(room.player.x+3.119,room.player.z+1.686)<.43){
@@ -113,7 +113,7 @@ export function* jazz(T,scene,camera,api){
    labels[0]=vinyl?'Lift the needle':odd?'Play The Odd Nuts':'Put a record on';
    labels[5]=ren.busy?'':ren.served?'Order another from Ren':'Order a drink from Ren';
    api.prompt(near===null?'':labels[near]);
-   keyboard.hidden=!vinyl||near!==0;
+   keyboard.hidden=!vinyl||!audible||near!==0;
  }
  function action(name){
    if(name.startsWith('digit')&&+name.slice(-1)<9){play(+name.slice(-1)-1);return}

@@ -2,6 +2,18 @@
 
 [Play the local build](../roam/index.html) and take the stairs off Ocean Drive. Put a record on, play along and order a drink from Ren. Read the back of the bill before you leave. Water the plant at Keith’s house and come back to the same table.
 
+## The request
+
+[Watch the walk upstairs](Chiefs.mp4) or [try the narrow view](Chiefs-touch.mp4). Listen for the musician to stop as the needle touches the record. Play 1, 3, 5, 8, 7, 5. Hold the pause after 8 a little longer. Lift the needle. The saxophonist takes your timing, leaves the rest of the bar empty and returns to the tune. Compare that pause on [desktop](Duet.mp4) and [touch](Duet-touch.mp4).
+
+The glass used to lose its edge against the wood. In clip 04, around 25 seconds in, the lamp moves across the desk as the camera turns. Watch the same effect on the varnish and the ice as Ren slides your drink over. He has eight new readings. Interrupt the pour and he saves the first quote for when you actually get your drink. When you’ve made it back from Alba, ask for a refill.
+
+One first visit took 250 ms to draw a single frame. The graphics driver was still preparing materials for the first draw. The game now draws the bar into a single pixel behind the fade and checks when the graphics card has finished. To test an uncached material, I changed the last decimal of three lighting constants between runs. The longest frame dropped from 233 ms to 33 ms in that experiment. The fade still takes longer on a first visit.
+
+[Check the recording intervals](chiefs-timings.json). Run `EW_COLD=1 node production/doors.cjs` to repeat the door test. This skips Chromium’s shader disk cache. The Mac can still reuse work from a previous visit. Choosing Chiefs on the map took 239 to 257 ms including the fade. The longest frame on those four entries was 16.8 ms. In the recording of the trip back down the stairs, I saw one 50 ms interval on the return to the street. The touch recordings use phone dimensions on the same Mac.
+
+## Earlier visit
+
 We recorded build \`c2979ab\` and compared it with \`ebc0587\`. The [desktop recording](Last-Orders.mp4) and [portrait recording](Last-Orders-touch.mp4) cut between six playtests at normal speed. Both keep the game sound and controls on screen. These local files are for checking the game before we make the launch film.
 
 ## What changed on the walk
@@ -46,7 +58,7 @@ All 55 unit tests passed. At Integr8 we hit the bags, entered the ring from both
 
 Writing uses the bundled essays when opened from disk. The other tabs can open the linked local site where it exists. A detached copy uses the bundled pages. We tested both layouts, then exported the committed game into a clean directory and built it again without the personal site. The same reading and return checks passed there. The hosted site was untouched.
 
-## Where the game still catches
+## Delays in the earlier build
 
 The [recording intervals](last-orders-timings.json) come from Chromium on the Mac. The recordings used a 1280 × 720 window and a 390 × 844 emulated touch viewport. The separate interaction checks used 1366 × 810 and 375 × 740. No physical phone was tested.
 

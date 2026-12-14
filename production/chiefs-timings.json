@@ -1,0 +1,234 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "lastcall-desk",
+      "sha256": "a7a94aeaaacc88a88325431d4069019c0f27fa1e4e30472ca5eb818f73ada649",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 18.42,
+      "intervals": 1103,
+      "captured": 1102,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.5,
+      "peakAtSeconds": 16.55,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "lastcall-touch",
+      "sha256": "a7a94aeaaacc88a88325431d4069019c0f27fa1e4e30472ca5eb818f73ada649",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 19.23,
+      "intervals": 1153,
+      "captured": 1150,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 17.45,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "latepress-desk",
+      "sha256": "a7a94aeaaacc88a88325431d4069019c0f27fa1e4e30472ca5eb818f73ada649",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 9.07,
+      "intervals": 544,
+      "captured": 546,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.72,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "latepress-touch",
+      "sha256": "a7a94aeaaacc88a88325431d4069019c0f27fa1e4e30472ca5eb818f73ada649",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 9.43,
+      "intervals": 566,
+      "captured": 568,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.02,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "lastcall-desk",
+      "sha256": "bc78af0beb4f573d3b8b3ca7f90965ba3d3e84d7440272d3b8c8856dcd2f0b6e",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 18.67,
+      "intervals": 1103,
+      "captured": 1101,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 250,
+      "peakAtSeconds": 4.17,
+      "over50": 1,
+      "run": "bar lighting"
+    },
+    {
+      "clip": "lastcall-touch",
+      "sha256": "bc78af0beb4f573d3b8b3ca7f90965ba3d3e84d7440272d3b8c8856dcd2f0b6e",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 19.33,
+      "intervals": 1159,
+      "captured": 1156,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 17.55,
+      "over50": 0,
+      "run": "bar lighting"
+    },
+    {
+      "clip": "latepress-desk",
+      "sha256": "bc78af0beb4f573d3b8b3ca7f90965ba3d3e84d7440272d3b8c8856dcd2f0b6e",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 11.97,
+      "intervals": 718,
+      "captured": 721,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.55,
+      "over50": 0,
+      "run": "bar lighting"
+    },
+    {
+      "clip": "latepress-touch",
+      "sha256": "bc78af0beb4f573d3b8b3ca7f90965ba3d3e84d7440272d3b8c8856dcd2f0b6e",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 12.48,
+      "intervals": 749,
+      "captured": 751,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.15,
+      "over50": 0,
+      "run": "bar lighting"
+    },
+    {
+      "clip": "lastcall-desk",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 18.42,
+      "intervals": 1104,
+      "captured": 1100,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 16.62,
+      "over50": 0,
+      "run": "final"
+    },
+    {
+      "clip": "lastcall-touch",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 19.35,
+      "intervals": 1158,
+      "captured": 1152,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 17.66,
+      "over50": 0,
+      "run": "final"
+    },
+    {
+      "clip": "latepress-desk",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 11.97,
+      "intervals": 718,
+      "captured": 719,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.22,
+      "over50": 0,
+      "run": "final"
+    },
+    {
+      "clip": "latepress-touch",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 12.48,
+      "intervals": 749,
+      "captured": 750,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.21,
+      "over50": 0,
+      "run": "final"
+    }
+  ]
+}

@@ -108,7 +108,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      if(touch)await hit('[aria-label="Play note '+k+'"]');else await p.keyboard.press(String(k));
      await nap(k===8?505:205)
    }
-   await nap(970);await use();await nap(1720)
+   await nap(970);await use();await nap(4620)
  }else if(zone==='bluecorner'){
    await hit('#exit');await area('city');await nap(740);
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');

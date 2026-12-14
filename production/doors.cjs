@@ -1,4 +1,5 @@
 // node production/doors.cjs [game.html] [before.html] > /tmp/doors.json
+// EW_COLD=1 skips Chromium’s shader disk cache. The host GPU driver can still cache a pipeline.
 // Map links isolate the fade and scene handoff. rooms.cjs checks activity inside.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),{createHash}=require('node:crypto');
@@ -54,8 +55,9 @@ async function visit(browser,game,touch){
  }finally{await p.close()}
 }
 (async()=>{
- const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
- const report={method:'Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from choosing the map link through 540 ms after control returns. Elapsed includes the fade.'};
+ const cold=process.env.EW_COLD==='1';
+ const browser=await chromium.launch({channel:'chromium',args:[...(cold?['--disable-gpu-shader-disk-cache']:[]),'--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
+ const report={shaderDiskCache:!cold,method:'Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from choosing the map link through 540 ms after control returns. Elapsed includes the fade.'};
  try{
    for(const [key,file] of [['before',process.argv[3]],['after',process.argv[2]||path.join(__dirname,'../roam/index.html')]]){
      if(!file)continue;

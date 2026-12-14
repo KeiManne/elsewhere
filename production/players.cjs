@@ -10,6 +10,7 @@ const rate=32000,source=require('./players.json');
 const refs={'VSCO-2-CE':'440300901dfe9275fd84e0b7763af1f8443ae62e',VCSL:'c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e'};
 fs.mkdirSync(cache,{recursive:true});
 const tracks=[],table={};
+let seconds=0;
 for(const [key,notes] of Object.entries(source)){
  table[key]=[];
  for(const [root,project,name,sha] of notes){
@@ -26,12 +27,13 @@ for(const [key,notes] of Object.entries(source)){
    const start=Math.max(0,inWave.findIndex(x=>Math.abs(x)>.042*peak)-145);
    for(let i=0;i<4800;i++)ms+=inWave[start+i]**2;
    const level=Math.min(.918/peak,.14/Math.sqrt(ms/4800));
-   const frame=new Float32Array(rate);
-   // Fixed one-second slots with 50 ms of silence between notes. That keeps
+   const duration=key==='tenor'?2:1,frame=new Float32Array(rate*duration);
+   // Leave 50 ms of silence between notes. That keeps
    // the MP3 filter delay and short room tails out of the next attack.
-   const n=Math.min(rate-1600,inWave.length-start);
+   const n=Math.min(frame.length-1600,inWave.length-start);
    for(let i=0;i<n;i++)frame[i+640]=level*inWave[i+start]*Math.min(1,i/35)*Math.min(1,(n-i)/3530);
-   table[key].push([root,tracks.length]);tracks.push(Buffer.from(frame.buffer))
+   table[key].push(duration===1?[root,seconds]:[root,seconds,duration]);
+   seconds+=duration;tracks.push(Buffer.from(frame.buffer))
  }
 }
 const music=path.join(bank,'players.mp3');

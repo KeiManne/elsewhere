@@ -187,7 +187,7 @@ const resolve=`
    // Soften distant contrast by a fraction of a pixel, not the foreground.
    float range=smoothstep(18.,85.,z);
    raw=mix(raw,textureLod(frame,uvv,1.1).rgb,.34*range);
-   #ifndef LOCAL_LIGHT
+   #if !defined(LOCAL_LIGHT) || defined(LISTENING_ROOM)
    // During a conversation, keep the eyes sharp and soften the shelves
    // and the near shoulder by their distance from the focal plane.
    if(focus.y>0.){
@@ -254,6 +254,7 @@ export function sceneLight(T,scene,reflection,area){
  const ao=pass(contact),display=pass(resolve);
  if(area==='house')ao.material.defines={INTERIOR:1};
  if(area){display.material.defines={LOCAL_LIGHT:1};display.material.toneMapped=true}
+ if(area==='jazz')display.material.defines.LISTENING_ROOM=1;
  if(!area||area==='circuit')display.material.defines.SURFACE_REFLECTION=1;
  const eyeMeter=area==='liner'?pass(meter):null;
  let history,reading,valid=false;
@@ -415,7 +416,7 @@ export function sceneLight(T,scene,reflection,area){
    yield* settle(renderer,linked,textures);
    if(!direct)yield* sendMeshes(renderer,eye,source,true)
  }
- function* prime(renderer,eye,departure){
+ function* prime(renderer,eye,departure,direct){
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
    const inFlight=departure&&!scene.userData.lowPower&&renderer.extensions.has('EXT_color_buffer_float');
    if(inFlight){
@@ -426,6 +427,8 @@ export function sceneLight(T,scene,reflection,area){
      }finally{renderer.setRenderTarget(target)}
      yield
    }
+   const room=direct&&area==='jazz'&&!scene.userData.lowPower&&renderer.extensions.has('EXT_color_buffer_float');
+   if(room)matchSamples(renderer);
    compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
    const linked=programs.slice(first);
@@ -437,10 +440,21 @@ export function sceneLight(T,scene,reflection,area){
      for(let n=0;n<6&&linked.some(p=>!p.isReady());n++)yield;
      yield* sendMeshes(renderer,eye,departure,true)
    }
-   yield* settle(renderer,linked,textures);
-   if(inFlight)yield* sendMeshes(renderer,eye,scene)
+   yield* settle(renderer,linked,textures,direct);
+   if(inFlight||room)yield* sendMeshes(renderer,eye,scene);
+   // Some drivers defer the final pipeline until a draw with the same
+   // sample count. Let that small room draw retire before lifting the fade.
+   if(room){
+     const gl=renderer.getContext(),fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+     if(!fence)return;
+     try{
+       gl.flush();
+       const limit=performance.now()+360;
+       while(performance.now()<limit&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)yield 'linking'
+     }finally{gl.deleteSync(fence)}
+   }
  }
- function* settle(renderer,linked,textures){
+ function* settle(renderer,linked,textures,direct=false){
    const pending=[];
    for(const program of linked){
      if(!program.isReady()){pending.push(program);continue}
@@ -451,7 +465,13 @@ export function sceneLight(T,scene,reflection,area){
      renderer.initTexture(tex);
      yield
    }
-   // Give slow links one more chance without ever waiting on the GPU.
+   // On a cold visit the linker can outlast the fade. Drawing too soon
+   // forces synchronous queries for every unfinished program. Give WebGL
+   // another frame to finish, with a bound for a lost or stalled context.
+   if(direct&&pending.length){
+     const limit=performance.now()+570;
+     while(performance.now()<limit&&pending.some(p=>!p.isReady()))yield 'linking'
+   }
    for(const program of pending){
      if(!program.isReady())continue;
      program.getUniforms();
@@ -502,21 +522,24 @@ export function sceneLight(T,scene,reflection,area){
    warmed=true
  }
  let samples;
+ function matchSamples(renderer){
+   if(samples===undefined){
+     const gl=renderer.getContext();
+     // Support for rendering into a float target doesn't guarantee multisampling.
+     samples=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0
+   }
+   world.samples=renderer.domElement.width<840?0:samples
+ }
  function draw(renderer,eye,border,airborne,dt=0){
    if(scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float')){
      valid=false;renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
-   else uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0);
+   if(!area||area==='jazz')uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0);
    const {width:w,height:h}=renderer.domElement;
    if(world.width!==w||world.height!==h){
      const first=samples===undefined;
-     if(first){
-       const gl=renderer.getContext();
-       // Support for rendering into a float target doesn't guarantee multisampling.
-       samples=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0
-     }
-     world.samples=w<840?0:samples;
+     matchSamples(renderer);
      world.setSize(w,h);shade.setSize(Math.ceil(w/2),Math.ceil(h/2));
      pixel.set(1/w,1/h);
      if(first&&reflection)compileScene(renderer,eye)

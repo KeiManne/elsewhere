@@ -11,8 +11,8 @@ export function session(ctx){
    get ready(){return !!buffer},
    play(bus,voice,key,at,length,volume,bend=0){
      const roots=table[voice];
-     const [root,slot]=roots.reduce((a,b)=>Math.abs(a[0]-key)<=Math.abs(b[0]-key)?a:b);
-     const rate=2**((key-root)/12),end=at+Math.min(.95/rate,length);
+     const [root,slot,span=1]=roots.reduce((a,b)=>Math.abs(a[0]-key)<=Math.abs(b[0]-key)?a:b);
+     const rate=2**((key-root)/12),end=at+Math.min((span-.05)/rate,length);
      const src=ctx.createBufferSource(),amp=ctx.createGain();
      src.buffer=buffer;
      src.playbackRate.setValueAtTime(rate*(1-bend),at);

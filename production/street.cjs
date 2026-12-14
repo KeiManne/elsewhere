@@ -30,12 +30,22 @@ async function visit(browser,phone,id){
    if(phone)await b.tap();else await b.click()
  };
  const stop=async(label,expect)=>{
-   const msg=await page.evaluate(()=>{
+   const msg=await page.evaluate(label=>{
      drawNow=true;frames60(1);drawNow=false;
      const gl=$('#world canvas').getContext('webgl2');
      test(!gl.getError()&&!gl.isContextLost(),'WebGL');
+     if((label==='clerk'||label==='counter')&&gl.getExtension('EXT_color_buffer_float')){
+       // The HDR curve leaves a little light in every shadow. A cluster of
+       // zeroes on the tiles means non-finite bounce light reached the display.
+       const w=gl.drawingBufferWidth,h=Math.floor(gl.drawingBufferHeight*.45);
+       const pixels=new Uint8Array(w*h*4);
+       gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+       let black=0;
+       for(let i=0;i<pixels.length;i+=4)if(!(pixels[i]|pixels[i+1]|pixels[i+2]))black++;
+       test(black<12,black+' dead pixels under the checkout')
+     }
      return [prompted(),$('#switch span')?.textContent].join(' / ')
-   });
+   },label);
    console.log(side,label,msg);
    if(expect)assert.ok(msg.includes(expect),expect);
    await page.screenshot({path:path.join(folder,side+'-'+label+'.jpg'),type:'jpeg',quality:91,animations:'disabled'});

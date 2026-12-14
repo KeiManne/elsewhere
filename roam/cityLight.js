@@ -89,7 +89,8 @@ const contact=`
    }
    // The fourth half-float channel holds every integer through 2047.
    // Nearest filtering lets the resolve decode RGB before the depth-aware blur.
-   vec3 code=floor(sqrt(min(indirect,vec3(1.)))*vec3(15.,15.,7.)+.5);
+   // An undershoot on any HDR channel made sqrt poison all five taps near shoes.
+   vec3 code=floor(sqrt(clamp(indirect,vec3(0.),vec3(1.)))*vec3(15.,15.,7.)+.5);
    gl_FragColor=vec4(min(.73,occ*.19),-p.z,airLight(p),dot(code,vec3(1.,16.,256.)));
  }`;
 // Read the linear image before bloom or tone mapping. The broad samples
@@ -160,7 +161,7 @@ const resolve=`
  }
  void main(){
    vec4 surface=texture2D(frame,uvv);
-   vec3 raw=surface.rgb;
+   vec3 raw=max(surface.rgb,vec3(0.));
    float z=1./mix(clipPlanes.x,clipPlanes.y,texture2D(depth,uvv).r);
    #ifdef SEA_SPRAY
      raw=harbour(raw,z,surface.a-1.);

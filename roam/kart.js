@@ -25,6 +25,14 @@ function paintShop(T,tyre){
     vec3 warm=vec3(1.,.855,.69);
     vec3 coat=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
     outgoingLight=coat*vec3(1.23,1.012,.979)+reflectedLight.directSpecular;
+    // Alternating stands and gaps in the sea wall slide around the
+    // paint as a driver leans into the corner.
+    float azimuth=atan(worldRay.x,worldRay.z);
+    float skyline=.06+.19*smoothstep(-.4,.4,sin(8.*azimuth)+.5*sin(19.*azimuth));
+    float opening=smoothstep(skyline-.054,skyline+.041,worldRay.y);
+    float lip=(1.-smoothstep(.009,.038,abs(worldRay.y-skyline)))*.17;
+    outgoingLight*=.78+.22*opening;
+    outgoingLight+=vec3(.55,.781,1.)*(.064*opening+lip);
     outgoingLight+=warm*(.162*line+.092*clouds+2.45*pow(key,98.));
     outgoingLight+=vec3(.368,.637,.98)*(.48*rim+.033*smoothstep(0.,.6,worldRay.y));
     #include <opaque_fragment>

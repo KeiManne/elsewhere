@@ -31,12 +31,21 @@ export function ferry({T,scene,road,batch,red,cream,black,brass,cylinder,V},ramp
  const ring=new T.TorusGeometry(.47,.119,6,18);
  for(const side of [-1,1]){
    for(let j=-6;j<=6;j++){
-     box(glass,side*4.82,5.15,-4+j*1.29,.087,1.55,1.11);
-     box(0x73afbf,side*4.87,5.7,-4+j*1.29,.024,.18,1.11)
+     box(j%4?glass:0x295378,side*4.82,5.15,-4+j*1.29,.087,1.55,1.11);
+     box(0x73afbf,side*4.87,5.7,-4+j*1.29,.024,.18,1.11);
+     box(navy,side*4.874,4.366,-4+j*1.29,.082,.076,1.19);
+     if(j===-4||j===3)box(amber,side*4.881,5.572,-4+j*1.29,.035,.069,.938,null,true)
    }
    for(let j=-2;j<=2;j++)box(cream,side*3.98,8.76,-6.38+j*1.68,.14,1.88,.113);
    for(let j=-3;j<=3;j++)box(cream,j,8.76,-6.4+side*4.93,.12,1.88,.1);
    for(let j=-7;j<=7;j++)box(cream,5.08*side,7.42,j*1.25-4,.075,1.24,.075);
+   // A skylight reflected high in the wheelhouse windows breaks up
+   // their silhouette when the racer is level with the top deck.
+   for(let j=-2;j<=2;j++){
+     box(0x448092,3.97*side,9.34,-6.38+j*1.68,.045,.33,1.49);
+     box(0x5e8e99,3.97*side,9.08,-6.38+j*1.68,.046,.08,1.49)
+   }
+   box(cream,5.134*side,6.31,-4,.21,.147,18.15);
    for(const y of [7.1,7.92])box(cream,5.08*side,y,-4,.09,.12,18.43);
    for(const z of [-10,-4,2]){
      part(ring,red,5.2*side,7.44,z,1,1,1,[0,PI/2,0]);

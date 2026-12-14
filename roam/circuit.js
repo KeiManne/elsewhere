@@ -1,3 +1,5 @@
+import {reliefMap,weather} from './relief.js';
+import roadPlate from './surfaces/pavement.jpg';
 import {decal} from './placements.js';
 import {separateField,railContact} from './kartContact.js';
 import {circuitLight,markerLight,brine,saltSpray} from './circuitLight.js';
@@ -194,6 +196,7 @@ export function* buildCircuit(T,scene,camera,api){
  asphalt.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const tarmac=new T.Mesh(asphalt,new T.MeshStandardMaterial({map:grain,roughness:.79,metalness:.03,bumpMap:grain,bumpScale:.007,vertexColors:true,side:T.DoubleSide}));
  const roadLight=circuitLight(T,tarmac.material,tunnelStart,tunnelEnd,length,sunlight,noise);
+ weather(tarmac.material,reliefMap(T,scene,roadPlate),5.7,.82,.29);
  tarmac.receiveShadow=true;scene.add(tarmac);
  const banner=decal(T,scene,'finish',8.76,1.12,0,0,0);
  if(banner){

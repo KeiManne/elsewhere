@@ -2,9 +2,9 @@
 
 [Follow the current route order](Route-order.md) for the cinematic pass and the Melbourne references. Keep the full checks below for each return visit.
 
-[Play the local build](../roam/index.html) · [Compare the game cameras](Journeys.html) · [Watch the two landings](Approaches.mp4)
+[Play the local build](../roam/index.html) · [Compare 41 views](Cinema.html) · [Watch 53 seconds with sound](Cinema.mp4)
 
-The short landing film runs for 26 seconds without sound. The camera gallery compares 24 scenes on desktop and in Chromium phone emulation.
+The [14 December playtest](Cinema.md) includes the full trip on desktop and emulated touch. The [earlier gallery](Journeys.html) covers the first 24 views. The [landing study](Approaches.mp4) runs for 26 seconds without sound.
 
 [See how long each destination takes to open](Arrivals.md) and replay the full trip after the loading changes.
 

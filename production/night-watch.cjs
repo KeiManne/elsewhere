@@ -274,8 +274,15 @@ async function journey(browser,touch){
    await go('liner');if(!(await has('liner-blade')))await talk();
    await walk('S',274);await stop('letter','Open the returned letter');await talk();await flags('liner-post');await press('#close');
    await walk('S',43);await stop('seal','Open the seal');await talk();await tick(72);await flags('liner-garden');
-   await walk('S',175);await stop('nursery','Check the seed library');await talk();await flags('liner-seeds');await press('#close');
+   await stop('orchard-open');await move('S',95);await stop('orchard-aisle');await walk('S',78);
+   await stop('nursery','Check the seed library');
+   await look(1122,0);await stop('library');await hot('view');await tick(104);await stop('packet');await look(395,40);await stop('crop');
+   await look(-395,-40);await talk();await flags('liner-seeds');await press('#close');await tick(28);await stop('pack');
+   await hot('view');await look(-1122,0);
    await walk('W',496);await stop('deck');
+   await begin();await go('liner');await flags('liner-seeds','liner-garden');
+   await hot('seeds');assert.match(await page.locator('#book').innerText(),/upside down/);await press('#close');
+   await look(1122);await walk('W',530);await stop('seed-return','Read the seed packet');await flags('liner-seeds');
  }
  if(!section||section==='storm'){
    await go('cantina');await walk('W',30);await walk('D',36);await walk('W',45);await stop('drummer','Ask the drummer about Gale');await talk();await reply();

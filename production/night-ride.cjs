@@ -1,10 +1,19 @@
 // The local recorder runs against a fresh profile with ordinary controls.
-module.exports=async function ride({zone,p,hit,touch,press,nap}){
+module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
  const swing=()=>touch?hit('[data-control=swing]'):p.keyboard.press('x');
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
  const label=()=>p.locator('#interact span').textContent();
  const walk=async(key,ms)=>{await press(key,ms);await nap(435)};
- if(zone==='dance'){
+ if(zone==='nursery'){
+   const turn=require('./turn.cjs')({p,c,touch,nap});
+   await use();await nap(930);await turn(1122);
+   await walk('w',5360);
+   if(!(await label()).includes('seal'))throw Error('Missed the nursery. Found '+await label());
+   await use();await nap(1090);await walk('w',3150);
+   if(!(await label()).includes('seed'))throw Error('Missed the library. Found '+await label());
+   await nap(1270);await use();await nap(1940);await hit('#close');
+   await turn(-1122);await walk('w',4170)
+ }else if(zone==='dance'){
    // One complete chorus at 141 bpm. Leave both performers in shot.
    await nap(14400);
    await swing();await nap(550);

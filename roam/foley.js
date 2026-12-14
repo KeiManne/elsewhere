@@ -318,6 +318,29 @@ export function effects(master,grain){
      }
      return
    }
+   if(kind==='seal'){
+     voice(0,.22,184,53,.104*strength);
+     voice(.032,.94,4185,461,.31*strength,.86,-.34,.052);
+     voice(.091,.96,2509,472,.243*strength,1.14,.29,.069);
+     voice(.12,.94,77,113,.048*strength,0,0,.374);
+     voice(.79,.44,117,39,.072*strength);
+     return
+   }
+   if(kind==='tray'){
+     voice(0,.38,510,1625,.131*strength,.87,sidePan,.087);
+     voice(.055,.33,179,196,.027*strength);
+     voice(.284,.185,508,101,.061*strength,1.12,sidePan);
+     voice(.29,.105,123,72,.077*strength);return
+   }
+   if(kind==='mist'){
+     voice(0,1.27,6421,2965,.133*strength,.78,sidePan,.156);
+     voice(.426,1.06,2174,527,.117*strength,.51,-sidePan,.287);
+     for(let i=0;i<6;i++){
+       const pitch=783+275*Math.sin(i*1.71);
+       voice(.61+.156*i+.07*Math.cos(i*2.24),.076,pitch,pitch*1.94,.016*strength,0,sidePan)
+     }
+     return
+   }
    if(kind==='paper'){
      voice(0,.129,770,2770,.22,.69,-.35);
      voice(.064,.152,3160,809,.157,.98,.29);

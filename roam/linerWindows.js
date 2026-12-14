@@ -5,11 +5,20 @@ import {roomMaps,glossGLSL} from './roomLight.js';
 // of running a second shadow pass for windows the player can't see.
 export function deckWindow(light){
  const lens=light.shadow.camera;
- let port=false;
- return function lookAtWindows(inside){
-   if(port===inside)return;
-   port=inside;
+ let place='hangar';
+ return function lookAtWindows(port,nursery){
+   const next=nursery?'nursery':port?'port':'hangar';
+   if(place===next)return;
+   place=next;
    light.userData.windowX=port?50.29:null;
+   if(nursery){
+     light.color.setHex(0xffe0a4);light.intensity=5.63;
+     light.target.position.set(0,8,73);
+     light.position.set(24,36,93);
+     Object.assign(lens,{left:-16,right:16,top:13,bottom:-13});
+     lens.updateProjectionMatrix();light.shadow.needsUpdate=true;
+     return
+   }
    light.color.setHex(port?0xd7edff:0xffe1bf);
    light.intensity=port?4.31:4.79;
    light.target.position.set(port?35:0,port?8:0,port?43:-6);

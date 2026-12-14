@@ -6,7 +6,7 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|opening|band|dance|ramp|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|lastcall|latepress|bluecorner|roundtrip|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|opening|band|dance|ramp|nursery|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|lastcall|latepress|bluecorner|roundtrip|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -57,11 +57,11 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await hit('#map');await hit('[data-go=house]');await nap(580);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
-   const station=['band','dance','ramp','duel','round'].includes(zone);
+   const station=['band','dance','ramp','nursery','duel','round'].includes(zone);
    const circuit=['kart','bike','finish'].includes(zone);
    const vale=['brook','grove','bell','tea'].includes(zone);
    if(station||circuit||vale){
-     await hit('#map');await hit(vale?'[data-go=valley]':circuit?'[data-go=circuit]':zone==='ramp'?'[data-go=liner]':'[data-go=cantina]');
+     await hit('#map');await hit(vale?'[data-go=valley]':circuit?'[data-go=circuit]':['ramp','nursery'].includes(zone)?'[data-go=liner]':'[data-go=cantina]');
      await nap(580);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -123,7 +123,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }else if(circuit){
      await require('./salt-ride.cjs')({zone,p,c,hit,touch,nap})
    }else if(station){
-     await require('./night-ride.cjs')({zone,p,hit,touch,press,nap})
+     await require('./night-ride.cjs')({zone,p,c,hit,touch,press,nap})
    }else if(zone==='summon'||zone==='brush'){
      await press('a',444);await nap(590);await press('w',6030);await nap(950);
      const text=await p.locator('#interact span').textContent();

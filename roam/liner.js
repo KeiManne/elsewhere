@@ -1,3 +1,4 @@
+import {nursery,seedLibrary} from './linerNursery.js';
 import {outgoing} from './linerPress.js';
 import {deckWindow} from './linerWindows.js';
 import {cargo} from './linerCargo.js';
@@ -144,7 +145,7 @@ export function* buildLiner(T,scene,camera,api){
      const paint=group===bridge?officerMetal:group===hangar||group.parent===hangar||group===scene?bayMetal:aftMetal;
      const batch=new T.InstancedMesh(geometry,i?lum:paint,arr.length);
      arr.forEach(([m,c],j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,c)});
-     batch.receiveShadow=!i;group.add(batch)
+     batch.receiveShadow=!i;batch.castShadow=!i&&group===garden;group.add(batch)
    });
    batches.clear()
  }
@@ -612,7 +613,7 @@ export function* buildLiner(T,scene,camera,api){
  const has=id=>api.has?.('liner-'+id)??false;
  const ringside=!!api.camp?.cantina;
  if(ringside)api.camp.cantina=false;
- let blade=ringside||has('blade'),equipped=blade,open=has('garden'),door=open?1:0,seedPack=has('seeds'),radio=has('radio');
+ let blade=ringside||has('blade'),equipped=blade,open=has('garden'),door=open?1:0,radio=has('radio');
  const dockX=1.93,dockZ=17.32;
  yield;
  const prismRig=prism(T,scene,camera,tex,dockX,dockZ,api);
@@ -654,98 +655,18 @@ export function* buildLiner(T,scene,camera,api){
    if(open)return;
    if(!blade&&!amber){api.note('The blue saber is on the flight deck ramp.');return}
    if(!equipped){equip(selected);return}
-   open=true;prismRig.pulse();api.beep(132,.86);
-   api.discover('liner-garden','Someone’s planted a garden back here.')
+   open=true;prismRig.pulse();api.foley('seal',.87);
+   api.discover('liner-garden','')
  };
  const iris=use(0,57.2,'Open the seal',unseal,0,4.58);
- box(0,6.22,70,23,.46,27,ink);
- // One folded leaf, also used for petals. The ridge catches the light from both
- // sides of the aisle. Author both faces so it can share the solid metal batch.
- const leaf=new T.BufferGeometry(),tip=[0,1,.15],root=[0,0,0],ridge=[0,.43,.21];
- const facets=[];
- for(const s of [-1,1]){
-   const edge=[s*.5,.45,0];
-   facets.push(...root,...edge,...ridge,...edge,...tip,...ridge,...ridge,...edge,...root,...ridge,...tip,...edge)
- }
- leaf.setAttribute('position',new T.Float32BufferAttribute(facets,3));leaf.computeVertexNormals();
- const bud=new T.IcosahedronGeometry(1,0),stem=new T.CylinderGeometry(.75,1,1,5);
- const inBloom=api.has('sunflower');
- for(const s of [-1,1]){
-   box(3*s,9.8,60.2,1.44,6.75,3.67,ink);
-   neon(2.26*s,6.58,60.2,.04,.11,4.14,ice);
-   box(7*s,9.3,62,9.6,6,.45,steel);
-   box(11.45*s,6.9,72.5,.38,.92,21.5,steel);
-   for(let j=0;j<7;j++){
-     const z=63+3.2*j;
-     box(s*10.79,10.41,z,.21,8.56,.3,ink,0,0,s*.153);
-     box(s*5.34,16.27,z,.26,10.65,.31,ink,0,0,s*1.216);
-     neon(s*10.27,13.18,z,.11,1.19,.14,gold,0,0,s*.153)
-   }
-   box(s*6.93,6.62,72.35,8.16,.5,16.51,0x39242b);
-   block(s*7.17,72.35,7.85,16.36);
-   box(s*2.82,6.7,72.35,.16,.51,16.53,copper);
-   box(s*2.82,6.98,72.35,.27,.075,16.53,hull);
-   neon(s*2.73,6.77,72.35,.06,.063,16.44,gold);
-   for(let j=0;j<9;j++){
-     const z=64.33+2*j;
-     box(s*2.73,6.69,z,.2,.46,.14,ink);
-     neon(s*2.61,6.68,z,.04,.11,.12,white)
-   }
-   for(let i=0;i<9;i++){
-     const x=s*(5.3+random()*3.86),z=64.8+i*1.84,r=1.15+random()*1.46;
-     part(oct,x,6.72+r,z,.19,2*r,.2,0x4f3027);
-     for(let l=0;l<12;l++){
-       const a=2.399*l;
-       part(bud,x+cos(a)*random()*1.36,6.54+2*r+random()*1.21,z+sin(a)*1.56,.72+random(),.95,1.2,[0x183d3a,0x396343,0x78913a,0xd59437,0xa04827,0x628640][Math.floor(6*random())],a,a)
-     }
-   }
-   for(let i=0;i<198;i++){
-     const x=s*(3.15+random()*5.1),z=64.38+random()*15.86,sc=.32+.63*random();
-     for(let j=0;j<4;j++)part(leaf,x,6.86,z,.28,sc,.92,[0x185342,0x347349,0x699743,0x939936][j],i+j*1.57,.33+j*.26);
-     if(i%3===0)part(bud,x,6.88+sc*.92,z,.09,.14,.09,i%2?0xffedba:0xe68131)
-   }
-   // The outer row opens after the flower in the house has been watered.
-   for(let i=0;i<32;i++){
-     const x=s*(3.3+(i%2)*1.14+.31*random()),z=64.61+i*.49;
-     const h=1.1+random()*.74+(i%2)*.88,y=6.86+h,face=PI+s*(.34+random()*.82);
-     part(stem,x,y-h*.5,z,.043,h,.043,0x548130);
-     for(let j=0;j<3;j++)part(leaf,x,y-h*(.67-j*.21),z,.39,.75,1.1,j===1?0x7b9c31:0x427337,face+j*2.4,1.25);
-     if(!inBloom&&i%2){part(bud,x,y,z,.174,.239,.174,0x879331);continue}
-     const size=.34+.06*sin(i*7);
-     for(let p=0;p<13;p++)part(leaf,x,y,z,.168,size+(p%2)*.065,.36,p%2?0xffc729:0xf59621,face,-.42,p*2*PI/13+i);
-     part(oct,x+.07*sin(face),y+.03,z+.07*cos(face),.165,.134,.165,0x592d19,face,1.15);
-     part(bud,x+.132*sin(face),y+.065,z+.132*cos(face),.109,.114,.047,0x381c12,face,-.42)
-   }
-   for(let i=0;i<17;i++){
-     const z=64.38+i*1.08;
-     box(1.38*s,6.45,z,2.72,.043,1.052,i%4?0x885537:0x673a29);
-     for(const a of [.21,2.42])box(s*a,6.474,z,.061,.022,.061,ink)
-   }
- }
- box(0,10.58,60.2,5.1,.19,3.8,ink);
- box(0,6.91,83,23,.92,.34,steel);neon(0,7.47,83,23,.047,.33,gold);
- box(0,18.06,72.65,.58,.36,21.27,steel);
+ const grow=nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open:api.has('sunflower')});
  lamp(0,10,73,0xffc580,28,19);
- consoleAt(0,6.48,79,gold,-1);block(0,79,1.8,.93);
- for(const s of [-1,1])box(s*1.01,7.75,79.52,.074,2.63,.085,copper);
- sign('SEED LIBRARY',0,9.01,79.47,2.51,.59,'#ffd888',PI);
- const packet=new T.Group();garden.add(packet);flush();group=packet;
- box(.48,7.94,78.87,.44,.59,.08,cream);
- box(.48,8.17,78.82,.44,.09,.02,copper);
- part(oct,.48,7.97,78.81,.13,.03,.13,0xffac18,0,PI/2);
- part(oct,.48,7.97,78.79,.064,.03,.064,0x682817,0,PI/2);
- flush();group=garden;packet.visible=!seedPack;
- function seeds(){
-   packet.visible=false;
-   if(!seedPack){seedPack=true;api.discover('liner-seeds','You took a packet of sunflower seeds. There’s a note on the back.')}
-   api.read?.({title:'Sunflowers',kicker:'Seed library  /  Sirocco',body:'“I planted the first one upside down. It found the sun anyway. There’s a spare pot at my place, behind the ridge.”',link:'letters',linkText:'Read Keith’s letters'})
- }
- use(0,79,'Check the seed library',seeds,0,4.4);
+ const library=seedLibrary({T,api,garden,box,neon,block,sign,use,saved:has('seeds')});
  const pollen=[];
- for(let i=0;i<2650;i++)pollen.push((random()-.5)*20,random()*8+6,random()*18+62);
+ for(let i=0;i<508;i++)pollen.push((random()-.5)*20,random()*8+6,random()*18+62);
  const seedsGeom=new T.BufferGeometry();
  seedsGeom.setAttribute('position',new T.Float32BufferAttribute(pollen,3));
- const motes=new T.Points(seedsGeom,new T.PointsMaterial({color:0xffde85,size:.033,opacity:.77,transparent:true,depthWrite:false,toneMapped:false}));garden.add(motes);
+ const motes=new T.Points(seedsGeom,new T.PointsMaterial({color:0xffde85,size:.021,opacity:.52,transparent:true,depthWrite:false,toneMapped:false}));garden.add(motes);
  flush();group=scene;
 
 
@@ -1008,7 +929,6 @@ export function* buildLiner(T,scene,camera,api){
  // Bay 02 stays open to the rest of the hangar until a visitor volunteers.
  // Backing up to the nursery used to trap the camera against the shutter.
  // Swing beside the courier, then follow through the opening under its lintel.
- const aftEye=new T.PerspectiveCamera();
  let beforeWatch;
  yield;
  const watch=weatherWatch(T,scene,camera,api,tex,use,(a,b)=>{
@@ -1061,6 +981,7 @@ export function* buildLiner(T,scene,camera,api){
    if(!deck&&a>20&&b>30)return rec.wall(a,b,h);
    if(deck)return abs(a)>21.2||b> -4.51;
    if(b>56.94&&b<62.42&&(abs(a)>1.99||door<.79))return true;
+   if(b>62.42&&(abs(a)>6.22||b>=82.6||Math.abs(a)<1.31&&Math.abs(b-79)<.63&&h<9.5))return true;
    if(b>30.16&&b<57.7&&abs(a)>20.34||b>23.68&&b<30.33&&abs(a)>4.07)return true;
    if(b<30&&abs(a)>24.31)return true;
    if(x> -4.5&&b>30&&b<57.68&&a< -4.25&&a> -5.28&&abs(b-45.68)>2.44)return true;
@@ -1069,7 +990,7 @@ export function* buildLiner(T,scene,camera,api){
  }
  function showRooms(){
    const onDeck=!deck&&!travel&&!flotilla.active&&!sorter.active;
-   aimDeck(onDeck&&x>12&&z>29);
+   aimDeck(onDeck&&x>12&&z>29,onDeck&&z>58.8);
    bridge.visible=!!(deck||travel||flotilla.active||z< -22);
    hangar.visible=flotilla.active||(!deck||travel||z< -30)&&z<66&&x<30;
    hold.visible=onDeck&&(z>5||cos(yaw)<0)||flotilla.active;
@@ -1197,13 +1118,6 @@ export function* buildLiner(T,scene,camera,api){
    }else{
      const ringsideView=x< -4.5&&z>35.75&&z<54.38;
      chase(dt,x,base,z,yaw+shoulder,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:hypot(vx,vz),ringsideView&&!deck&&!travel);
-     if(!deck&&z>50&&z<65&&abs(x)<4.4&&cos(yaw)>.15){
-       const u=clamp((z-50)/5,0,1)*clamp((65-z)/4,0,1)*clamp((4.4-abs(x))/2.4,0,1)*clamp((cos(yaw)-.15)/.46,0,1);
-       const k=u*u*(3-2*u),side=clamp((59-z)/3,0,1);
-       aftEye.position.set(1.33+side*2.62,9.45,z-3.98);
-       aftEye.lookAt(0,8.1,z+1.28);
-       camera.position.lerp(aftEye.position,k);camera.quaternion.slerp(aftEye.quaternion,k)
-     }
    }
    space(time,camera);
    if(open&&door<1){
@@ -1211,12 +1125,13 @@ export function* buildLiner(T,scene,camera,api){
      if(door===1)api.foley?.('metal',.92)
    }
    spill.material.opacity=.54*door;
+   if(garden.visible){grow(time,dt,z);library.update(dt,x,z)}
    motes.position.y=.31*sin(time*.65);
    bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,!input.lookX&&!input.lookY&&!recovery&&!spar.active);
    rec.update(dt,time,x,z,deck,!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery,first,alt);
    // Keep the glowing prop out of the sightline between the two dancers.
    const watching=bar.inside&&!first&&!spar.active&&!recovery&&!watch.active&&hypot(x+9.67,z-45.68)<3.4;
-   const armed=equipped&&!rec.resting&&!bar.framing&&!watching;
+   const armed=equipped&&z<59&&!rec.resting&&!bar.framing&&!watching;
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
@@ -1269,7 +1184,7 @@ export function* buildLiner(T,scene,camera,api){
      if(bar.inside){api.note('Step outside to hear the radio.');return}
      api.audio?.(true);tune=2.41;api.note('The night shift is back on air.')
    }
-   else if(id==='seeds'&&seedPack)seeds();
+   else if(id==='seeds'&&library.saved)library.read();
    else bar.equip(id)
  }
  function items(){
@@ -1283,7 +1198,7 @@ export function* buildLiner(T,scene,camera,api){
      ...(won?[{id:'pin',name:'Champion’s pin',icon:'ticket',description:'A gift from the sparring twins at the cantina.',action:pinOn?'Remove':'Wear',active:pinOn}]:[]),
      {id:'view',name:'Camera',icon:'scope',description:'Switch between the follow camera and first person.',action:first?'Follow':'First person'},
      {id:'radio',name:'Night radio',icon:'radio',description:radio?'Listen to the ship’s jazz broadcast.':'Tune the receiver on the bridge.',action:'Listen',locked:!radio},
-     {id:'seeds',name:'Sunflower seeds',icon:'seeds',description:seedPack?'A packet with a handwritten note.':'Search the garden behind the postal hold.',action:'Read note',locked:!seedPack}
+     {id:'seeds',name:'Sunflower seeds',icon:'seeds',description:library.saved?'A packet with a handwritten note.':'Search the garden behind the postal hold.',action:'Read note',locked:!library.saved}
    ]
  }
  function chart(){

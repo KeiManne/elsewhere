@@ -219,8 +219,11 @@ export function follow(T,camera,reduced){
      // before the camera crosses the doorway and after the player passes it.
      const gap=abs((z+rear)*.5-30)-abs(z-rear)*.5;
      h=min(h,9.07+max(0,gap-1.2));
-     if(rear>56.5&&rear<63)h=min(h,9.84);
-     else if(rear>=32&&rear<=56.5)h=min(h,11.49+min(1.92,max(0,abs(x+dx*reach)-5.56)*.69))
+     // The returning player can still be under the gate even once the
+     // camera is through. Limit the full segment and ease back up at both ends.
+     const seal=abs((z+rear)*.5-60.13)-abs(z-rear)*.5;
+     if(z>48)h=min(h,9.09+max(0,seal-3.91)*.49,10.32+max(0,67-z)*.31);
+     if(rear>=32&&rear<=56.5)h=min(h,11.49+min(1.92,max(0,abs(x+dx*reach)-5.56)*.69))
    }
    eye.set(x+dx*reach,h,z+dz*reach);
    const ahead=.69+.93*cruise;

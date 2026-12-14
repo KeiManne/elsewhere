@@ -396,8 +396,11 @@ export function* gym(T,scene,camera,api){
    camera.lookAt((p.x*3+q.x)/4,1.11,p.z-.4);lens(camera.aspect<.86?76:64);
    if(runTime>=2.41){api.camp.phil=true;api.exit()}
  }
+ let jaw=0,look=0,nod=0;
  function update(dt,t,input){
-   phil.head.talk(api.mouth('Phil'));
+   const speech=api.mouth('Phil');
+   jaw+=(speech-jaw)*(1-exp(-dt*(speech>jaw?38:18)));
+   phil.head.talk(jaw);
    age+=dt;flash=max(0,flash-dt*5.42);
    if(tip>0&&(tip-=dt)<=0)call.hidden=true;
    if(state==='floor')floor(dt,t,input);
@@ -407,6 +410,17 @@ export function* gym(T,scene,camera,api){
    else if(state==='down')down(dt,t);
    else troubleRun(dt,t,input);
    const inRing=state==='spar'||state==='down';
+   if(!api.reduced){
+     // Track the player crossing the turf before the shoulders catch up.
+     const listening=state==='floor'||state==='climb'||state==='coffee';
+     const delta=face(q,p)-phil.root.rotation.y;
+     const target=listening?clamp(atan2(sin(delta),cos(delta)),-.62,.62):0;
+     look+=(target-look)*(1-exp(-dt*12));
+     const pitch=listening?atan2(p.y-q.y,max(1.2,distance(p,q))):state==='down'?-.39*ease(age/.72):0;
+     nod+=(pitch-jaw*.074-nod)*(1-exp(-dt*9));
+     phil.head.rotation.y+=look;
+     phil.head.rotation.x+=nod
+   }
    room.update(dt,t,p,inRing||state==='climb'&&p.y>=ring.y&&p.z< -8.11,inRing?Math.ceil(max(0,30-round)):null)
  }
  function dispose(){freeLight();loss?.dispose();api.root.classList.remove('phil','latte');room.dispose?.()}

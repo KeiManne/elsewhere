@@ -92,6 +92,13 @@ function pierWood(T){
 }
 
 export const shopDoor={x:5.05,z:-6.45},queue={x:-17,z:-9};
+// The two loading bays leave a strip of footpath clear to the glass doors.
+// Taper the ends back towards the shopfront so a tyre can slide onto the lane.
+const loadingBays=[[-14,1],[-53,-29]];
+function kerbEdge(z){
+ for(const [a,b] of loadingBays)if(z>=a&&z<=b)return 4.16+.285*max(0,4-min(z-a,b-z));
+ return Infinity
+}
 export function promenade(T,scene,blocked,trunk){
  const {box,rod,dot,sign,finish,oval}=scenery(T,scene);
  const ink=0x271530,peach=0xff9c59,lemon=0xffdf8d,red=0xff5651,ice=0x73f4eb,brass=0x84464b;
@@ -99,7 +106,15 @@ export function promenade(T,scene,blocked,trunk){
  // The old pier now meets the seafront along a continuous timber deck.
  const north=(x,z)=>x>=-32.3&&x<=-7.6&&abs(z+59)<4.62;
  const deck=(x,z)=>x>=-32.3&&x<=-7.6&&(z>=-21&&z<23.45||north(x,z));
- function collision(x,z){
+ for(const [a,b] of loadingBays)for(let z=a;z<b;z++){
+   const first=kerbEdge(z),last=kerbEdge(z+1),x=(first+last)*.5;
+   const length=hypot(1,last-first),yaw=atan2(last-first,1);
+   box(x+.084,.041,z+.5,.175,.094,length-.012,z%3===0?0x916958:0xb89577,0,yaw);
+   box(x+.079,.087,z+.5,.156,.018,length-.006,z%5?0xdad1b5:0xdaa854,0,yaw);
+   if(z%2)box(x-.006,.057,z+.49,.015,.054,.19,0xe8ad51,0,yaw)
+ }
+ function collision(x,z,vehicle){
+   if(vehicle&&x>4.16&&x<5.62&&x>kerbEdge(z))return true;
    if(trunk?.(x,z))return true;
    if(x< -8&&((z>=24&&z<69)||(z<=-22&&z>=-54))){
      return x<waterline(z)+.76||obstacles.some(([a,b,w,d])=>abs(x-a)<w&&abs(z-b)<d)

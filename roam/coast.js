@@ -347,7 +347,8 @@ export function coast(T,scene,cutaway){
      if(x===5.09&&z>-12&&z<13||x===-6.36&&z===12)continue;
      // Keep the trunk clear of Café Leo's fire stairs and canopy.
      const at=x===5.09&&z===-50?-54.39:z;
-     const tree=[x,at+(rand()-.5)*1.3,10+rand()*6];
+     // Set the two hotel palms in the planting strip behind the walking line.
+     const tree=[x===5.09&&(z===-39||z===-28)?5.32:x,at+(rand()-.5)*1.3,10+rand()*6];
      // Shop awnings fill the South Beach pavement.
      if(x!==5.09||z<0)trees.push(tree)
    }

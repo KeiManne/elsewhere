@@ -21,12 +21,12 @@ const locals=[
 ];
 const staff={
  boris:[0xd6885d,0x4e352e,0x222132,0x252536,0xb42537,'suit','wave',1.035,1.16],
- clerk:[0xaf6241,0x281d22,0xb3262c,0x2c3541,0xffcd68,'polo','cap',.965,.99],
+ clerk:[0xa96743,0x281d22,0xa3362a,0x24202b,0xd4ab6e,'polo','cap',.965,.99],
  vendor:[0xdf9667,0x45312e,0x117477,0x552f35,0xffcc52,'polo','cap',.96,1.04]
 };
 export function human(T,id,reduced){
  const [skin,hair,top,jean,trim,fit,style,scale,width]=staff[id]||locals[id%locals.length]||locals[0];
- const actor=cityHero(T,reduced,{local:typeof id==='number'?id:null,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id==='boris'||id===3||id===8});
+ const actor=cityHero(T,reduced,{local:id,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id==='boris'||id===3||id===8});
  actor.root.scale.set(width,scale,scale);
  return {root:actor.root,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
    actor.update(dt,t,speed/scale,0,0,look,gesture,duck,fall)
@@ -116,7 +116,7 @@ function settle(n,dt,pier,clear){
  }
  return true
 }
-export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear,view=0,api){
+export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear,view=0,api,door){
  let best=3.55,near=null;
  const heading=car?.root.rotation.y||0;
  for(let i=0;i<residents.length;i++){
@@ -151,7 +151,9 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const face=atan2(a.x-p.x,a.z-p.z);
    const chat=!car&&d<3.5&&!n.fright;
    const stationary=i<2;
-   const safe=(x,z)=>!pierfront.collision(x,z)&&(!clear||clear(x,z));
+   const inDoor=(x,z)=>door&&abs(x-door.x)<1.93&&abs(z-door.z)<1.17;
+   const yielding=inDoor(a.x,a.z);
+   const safe=(x,z)=>!inDoor(x,z)&&!pierfront.collision(x,z)&&(!clear||clear(x,z));
    // Project the oncoming car along the street before choosing a side to jump to.
    const side=(a.x-p.x)*cos(heading)-(a.z-p.z)*sin(heading);
    const ahead=(p.x-a.x)*sin(heading)+(p.z-a.z)*cos(heading);
@@ -167,9 +169,12 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    if((flee||danger||blocked||(!car&&d<.78))&&(!n.pause||!safe(n.escapeX,n.escapeZ))){
      // A free path down the pavement beats crossing into traffic.
      const along=running&&a.x> -8&&abs(a.x-Math.round(a.x/30)*30)<7;
-     const yaw=danger?heading+(side>0?PI/2:-PI/2):along?(a.z>=flight.z?0:PI):
+     // Open a path on the far side of the threshold. Picking the nearest
+     // side can put a pedestrian directly in the courier's path.
+     const past=yielding&&(abs(p.z-door.z)>.72?p.z>door.z:a.z<door.z);
+     const yaw=yielding?(past?PI:0):danger?heading+(side>0?PI/2:-PI/2):along?(a.z>=flight.z?0:PI):
        running?atan2(a.x-flight.x,a.z-flight.z):face;
-     const distance=danger?max(1.28,2.34-abs(side)):running?min(3.5,max(1,flight.run*4.8)):n.fright?3.4+(i%4)*.74:1.28;
+     const distance=yielding?1.51+(a.z-door.z)*(past?1:-1):danger?max(1.28,2.34-abs(side)):running?min(3.5,max(1,flight.run*4.8)):n.fright?3.4+(i%4)*.74:1.28;
      for(const shift of [0,.64,-.64,PI,PI+.64,PI-.64,1.57,-1.57]){
        const x=a.x+sin(yaw+shift)*distance,z=a.z+cos(yaw+shift)*distance;
        // A clear landing is no help if reaching it means running through a car.
@@ -196,7 +201,7 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const waiting=reacting||chat&&(!stationary||hypot(p.x-n.x,p.z-n.z)<1.38||d<1.12);
    const course=atan2(-dx,-dz),turning=wrap(course-root.rotation.y);
    const pace=(n.hurt?.72:1.13+.12*(i%4))*min(1,dist*3.2)*max(0,cos(turning));
-   const step=n.pause?running?4.8*max(.12,cos(turning)):4.8:waiting||playing||n.wait?0:pace;
+   const step=n.pause?yielding&&!running?2.56:running?4.8*max(.12,cos(turning)):4.8:waiting||playing||n.wait?0:pace;
    const stride=dist>.012?min(1,dt*step/dist):0;
    let moved=0;
    if(stride&&(blocked||safe(a.x+dx*stride,a.z+dz*stride))){

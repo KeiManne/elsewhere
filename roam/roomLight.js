@@ -87,9 +87,26 @@ export function roomLight(T,scene,id,dusk,grain){
      if(shop){
        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
          float through=windowAt(roomPoint);
-         outgoingLight*=mix(vec3(.64,.72,.86),vec3(1.275,1.107,.91),through);
-         outgoingLight+=diffuseColor.rgb*1.55*irradianceAt(roomPoint);
+         outgoingLight*=mix(vec3(.47,.55,.727),vec3(1.54,1.23,.91),through);
+         outgoingLight+=diffuseColor.rgb*1.17*irradianceAt(roomPoint);
          #include <opaque_fragment>
+       `);
+     }else if(id==='mart'){
+       // Cool fill reaches the clerk from the drinks case. A narrow warm
+       // pool from the entrance falls on the other cheek and the brim.
+       shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
+         vec3 normalInRoom=normalize((vec4(normal,0.)*viewMatrix).xyz);
+         float nearGlass=windowAt(roomPoint);
+         float fromStreet=max(0.,dot(normalInRoom,vec3(-.842,.36,.40)));
+         float fromCooler=max(0.,dot(normalInRoom,vec3(.838,.466,.28)));
+         float overhead=max(0.,dot(normalInRoom,vec3(-.14,.8,.583)));
+         float shadow=smoothstep(.04,.79,roomPoint.y);
+         reflectedLight.directDiffuse*=.18+.47*nearGlass;
+         reflectedLight.indirectDiffuse*=vec3(.29,.32,.39);
+         reflectedLight.indirectDiffuse+=diffuseColor.rgb*(.94*irradianceAt(roomPoint)
+           +vec3(1.56,.82,.38)*fromStreet*(.69+nearGlass)
+           +vec3(.23,.47,.72)*fromCooler+vec3(.34,.31,.22)*overhead)*(.51+.49*shadow);
+         #include <aomap_fragment>
        `);
      }else if(id==='volga'){
        shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`

@@ -131,3 +131,18 @@ test('a fall respects walls and ends in the same place after the camera turns aw
    }
  }
 });
+
+test('a shopper holds the door clear from both approaches without walking into the courier',()=>{
+ const door={x:5.05,z:-6.45},pier={collision:()=>false,deck:()=>false};
+ for(const direction of [-1,1]){
+   const shopper=resident(T,new T.Scene(),4.44,door.z+.54*direction,12,false);
+   const p={x:4.54,z:0};
+   for(let i=0;i<150;i++){
+     p.z=door.z+direction*Math.max(0,4-i/15);
+     walkResidents([shopper],1/60,i/60,p,null,0,false,pier,()=>true,0,null,door);
+     const a=shopper.root.position;
+     assert.ok(Math.hypot(a.x-p.x,a.z-p.z)>.76);
+     if(i>=51)assert.ok((door.z-a.z)*direction>1.17)
+   }
+ }
+});

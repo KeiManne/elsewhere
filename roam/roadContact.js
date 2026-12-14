@@ -67,7 +67,7 @@ function sweep(road,p,car,angle,dx,dz){
  const x=p.x+dx*far,z=p.z+dz*far;
  p.x+=dx*near;p.z+=dz*near;
  const touch=road.contact(x,z,car,angle),other=touch.other;
- const [nx,nz]=other?carNormal(touch,x,z,car,angle):wallNormal(road.blocked,touch.probeX,touch.probeZ,dx,dz);
+ const [nx,nz]=other?carNormal(touch,x,z,car,angle):wallNormal(road.driving,touch.probeX,touch.probeZ,dx,dz);
  touch.nx=nx;touch.nz=nz;touch.near=near;
  return touch
 }

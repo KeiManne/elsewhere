@@ -105,12 +105,18 @@ async function extract(page,name,room){
      // The till and the ice room face along world X. Place the emitters in
      // the fixture's local space, just clear of the diffuser geometry.
      const light=(x,y,z,...rgb)=>lamps.push([...shell.localToWorld(new T.Vector3(x,y,z)).toArray(),...rgb]);
-     for(const x of [-3.38,0,3.38])for(const z of [-2.458,.01,2.435])light(x,3.27,z,.91,1.04,1.28);
-     light(0,2.63,-5.94,.51,2.51,3.39);
+     for(const x of [-3.38,0,3.38])for(const z of [-2.458,.01,2.435])light(x,3.27,z,.69,.746,.829);
+     light(0,2.63,-5.94,.47,2.64,3.81);
+     for(const side of [-1,1]){
+       light(3.13*side,2.03,-3.45,.36,1.41,2.34);
+       for(const x of [-3.21,0,3.21])light(4.95*side,2.443,x,1.19,.691,.334)
+     }
      light(0,1.92,4.38,4.66,2.08,.89);
      light(-3.12,2.68,3.122,1.75,.96,.42);
    }else if(name==='volga'){
-     shell=suite(T,scene,true).room;
+     const room=suite(T,scene,true);
+     let part;do{part=room.next()}while(!part.done);
+     shell=part.value.room;
      for(const o of shell.children)if(o.isPointLight&&o.intensity>0){
        lamps.push([...o.position.toArray(),...o.color.toArray().map(k=>k*o.intensity*.51)])
      }

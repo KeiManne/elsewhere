@@ -6,7 +6,7 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
@@ -23,7 +23,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
-   const rooms=['witness','ferry','lyrebird','lastcall','latepress','bluecorner','roundtrip','gardentag','desk'].includes(zone);
+   const rooms=['checkout','witness','ferry','lyrebird','lastcall','latepress','bluecorner','roundtrip','gardentag','desk'].includes(zone);
    const space=['mail','shelf','patrol','abort','porch'].includes(zone);
    await p.addInitScript(zone=>{
      const flags=['dunes','house','jazz'];
@@ -50,7 +50,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
    if(rooms){
-     const dest={witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',gardentag:'house',desk:'house'}[zone];
+     const dest={checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',gardentag:'house',desk:'house'}[zone];
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }

@@ -117,13 +117,14 @@ const resolve=`
  uniform vec4 pane;
  #endif
  uniform vec3 finish;
+ uniform vec2 focus;
  uniform vec2 pixel,clipPlanes;
  varying vec2 uvv;
- #ifdef SEA_SPRAY
+ #ifdef SURFACE_REFLECTION
  uniform vec2 scale;
  // Project along the reflected ray from the banking. At the screen edge
  // or an unconfirmed crossing, keep the sky highlight from the road shader.
- vec3 harbour(vec3 raw,float z,float wet){
+ vec3 reflectionAt(vec3 raw,float z,float wet){
    vec3 p=vec3((uvv-.5)*scale,-1.)*z;
    vec3 normal=cross(dFdx(p),dFdy(p));
    if(wet<.02||z>46.||dot(normal,normal)<1e-15)return raw;
@@ -163,8 +164,8 @@ const resolve=`
    vec4 surface=texture2D(frame,uvv);
    vec3 raw=max(surface.rgb,vec3(0.));
    float z=1./mix(clipPlanes.x,clipPlanes.y,texture2D(depth,uvv).r);
-   #ifdef SEA_SPRAY
-     raw=harbour(raw,z,surface.a-1.);
+   #ifdef SURFACE_REFLECTION
+     raw=reflectionAt(raw,z,surface.a-1.);
    #endif
    float norm=0.;
    vec2 occ=vec2(0.);
@@ -186,6 +187,15 @@ const resolve=`
    // Soften distant contrast by a fraction of a pixel, not the foreground.
    float range=smoothstep(18.,85.,z);
    raw=mix(raw,textureLod(frame,uvv,1.1).rgb,.34*range);
+   #ifndef LOCAL_LIGHT
+   // During a conversation, keep the eyes sharp and soften the shelves
+   // and the near shoulder by their distance from the focal plane.
+   if(focus.y>0.){
+     float coc=abs(1.-focus.x/max(.08,z));
+     float lens=smoothstep(.096,.416,coc)*focus.y;
+     raw=mix(raw,nearLight,lens*.85);glint*=1.+.18*lens;
+   }
+   #endif
    #ifdef LOCAL_LIGHT
    // Retain the source scene's white balance and ACES response. Start with
    // the bounce colour of the surface being shaded, including on the moon.
@@ -233,7 +243,7 @@ export function sceneLight(T,scene,reflection,area){
  const key=scene.children.find(x=>x.isDirectionalLight&&x.castShadow);
  const haze=area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
  const finish=new T.Vector3();
- const uniforms={finish:{value:finish},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
+ const uniforms={finish:{value:finish},focus:{value:new T.Vector2()},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
  function pass(fragmentShader){
    const m=new T.ShaderMaterial({fragmentShader,uniforms,vertexShader:`
      varying vec2 uvv;
@@ -244,7 +254,7 @@ export function sceneLight(T,scene,reflection,area){
  const ao=pass(contact),display=pass(resolve);
  if(area==='house')ao.material.defines={INTERIOR:1};
  if(area){display.material.defines={LOCAL_LIGHT:1};display.material.toneMapped=true}
- if(area==='circuit')display.material.defines.SEA_SPRAY=1;
+ if(!area||area==='circuit')display.material.defines.SURFACE_REFLECTION=1;
  const eyeMeter=area==='liner'?pass(meter):null;
  let history,reading,valid=false;
  if(eyeMeter){
@@ -381,6 +391,28 @@ export function sceneLight(T,scene,reflection,area){
      yield
    }
  }
+ // Keep the outside sun and fog out of the room's shader variants. Use
+ // the same small batches as a flight, with the room still hidden in town.
+ function* interior(renderer,eye,room,player){
+   const direct=scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float');
+   const source=new T.Scene(),textures=new Set();
+   for(const group of [room,player]){
+     group.updateWorldMatrix(true,true);
+     for(const part of group.children)part.traverseVisible(o=>{
+       if(o.material||o.isLight)source.children.push(o);
+       if(o.material?.map?.image?.width>=512)textures.add(o.material.map)
+     })
+   }
+   const target=renderer.getRenderTarget(),programs=renderer.info.programs,first=programs.length;
+   try{
+     renderer.setRenderTarget(direct?null:world);
+     flatBatch(source,()=>renderer.compile(source,eye))
+   }finally{renderer.setRenderTarget(target)}
+   const linked=programs.slice(first);
+   yield;
+   yield* settle(renderer,linked,textures);
+   if(!direct)yield* sendMeshes(renderer,eye,source,true)
+ }
  function* prime(renderer,eye,departure){
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
    const inFlight=departure&&!scene.userData.lowPower&&renderer.extensions.has('EXT_color_buffer_float');
@@ -403,6 +435,10 @@ export function sceneLight(T,scene,reflection,area){
      for(let n=0;n<6&&linked.some(p=>!p.isReady());n++)yield;
      yield* sendMeshes(renderer,eye,departure,true)
    }
+   yield* settle(renderer,linked,textures);
+   if(inFlight)yield* sendMeshes(renderer,eye,scene)
+ }
+ function* settle(renderer,linked,textures){
    const pending=[];
    for(const program of linked){
      if(!program.isReady()){pending.push(program);continue}
@@ -419,7 +455,6 @@ export function sceneLight(T,scene,reflection,area){
      program.getUniforms();
      yield
    }
-   if(inFlight)yield* sendMeshes(renderer,eye,scene)
  }
  // While the skiff is still in the pass, draw a few materials at a time
  // into the unused 1x1 colour target. Linking alone leaves uniform lookups,
@@ -470,6 +505,7 @@ export function sceneLight(T,scene,reflection,area){
      valid=false;renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
+   else uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0);
    const {width:w,height:h}=renderer.domElement;
    if(world.width!==w||world.height!==h){
      const first=samples===undefined;
@@ -518,5 +554,5 @@ export function sceneLight(T,scene,reflection,area){
    history?.dispose();reading?.dispose();eyeMeter?.material.dispose();
    reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
  }
- return {draw,dispose,approach,prime}
+ return {draw,dispose,approach,prime,interior}
 }

@@ -16,7 +16,7 @@ export const result=game=>pockets[pocket(game)]+' '+(!pocket(game)?'green':winsR
 
 // The Volga suite is built on the first lift ride. None of these props are
 // part of the harbour scene while the player is walking or driving outside.
-export function salon(T,room,reduced,shadeAt){
+export function* salon(T,room,reduced,shadeAt){
  const wood=new T.MeshStandardMaterial({roughness:.58}),light=new T.MeshBasicMaterial({toneMapped:false});
  const staticProps=scenery(T,room,wood),warm=scenery(T,room,light);
  const {box,rod,dot}=staticProps;
@@ -224,15 +224,18 @@ export function salon(T,room,reduced,shadeAt){
    guests.push({a,seated});shadeAt(x,z,1.173,.899);
    return a
  }
+ yield;
  boss(-3.445,-1.036,PI-.232,0xa25538,0x21171d,0xdfcdb3,'wave',true);
  boss(-4.776,-1.144,PI+.173,0xd99466,0x715442,0x402937,'crop',true);
  boss(-5.997,.451,-PI*.5,0x754838,0x171722,0x142537,'curl');
+ yield;
  boss(-3.739,1.532,.057,0xb86648,0x241526,0x21514f,'wave',true);
  boss(2.606,-3.255,PI*.85,0xad583d,0x191522,0x242236,'wave');
  boss(-3.046,-3.408,PI*1.18,0xd59460,0x80808a,0x332233,'crop');
  // Feathered headdresses and gold pleats are attached to the same
  // articulated skeleton as the people on the street.
  for(const s of [-1,1]){
+   yield;
    const x=sx+s*.712,z=sz+s*.298,base=PI-.472;
    const tint=s<0?0xd7254e:0x087e85;
    const a=actor(x,.366,z,base,s<0?0xd88d65:0x8c452d,s<0?0x311121:0x1b1020,tint,gold,s<0?'bun':'bob',true);
@@ -277,6 +280,7 @@ export function salon(T,room,reduced,shadeAt){
    const marks=a.feet.map(()=>shadeAt(x,z,.721,.574));
    performers.push({s,a,x,z,base,fan,marks})
  }
+ yield;
  // Pools of light and suspended dust make the coloured beams visible.
  const beamGeo=new T.CylinderGeometry(.083,1.112,4.28,24,1,true);
  const beams=[];

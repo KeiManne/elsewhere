@@ -7,6 +7,38 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='checkout'){
+   const steer=touch?await p.locator('#joystick').boundingBox():null;
+   const pedal=async()=>{
+     if(!touch)return p.keyboard.down('w');
+     const b=await p.locator('[data-control=drive]').boundingBox();
+     return c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:43}]})
+   };
+   const release=()=>touch?c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}):p.keyboard.up('w');
+   try{
+     await nap(530);if(touch)await hit('#switch');else await use();
+     await nap(2570);
+     if(touch){
+       const x=steer.x+steer.width/2,y=steer.y+steer.height/2;
+       const stick=(dx,type='touchMove')=>c.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:x+dx,y:y-32,id:43}]});
+       await stick(0,'touchStart');await nap(1010);await stick(84);await nap(201);await stick(0);
+       await nap(595);await stick(-84);await nap(334);await stick(0)
+     }else{
+       await pedal();await nap(1010);await press('d',181);await nap(597);await press('a',312)
+     }
+     await wait('Afterglow');await release();await use();
+     await wait('Hold up');await nap(687);await use();await nap(4400);
+     await press('w',1520);await wait('Daydream');await nap(440);await use();await nap(1140);
+     await wait('Leave');await use();await wait('Get back');await nap(470);
+     if(touch)await hit('#switch');else await p.keyboard.press('f');
+     await p.waitForFunction(()=>document.querySelector('#switch span').textContent==='Get out');
+     await nap(680);await pedal();await wait('Take the lift');await release();await use();
+     await nap(6390);await press('w',1460);await wait('Give Boris');await nap(320);await use();
+     await wait('Talk to Boris');await nap(4450);
+     if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('boss')))throw Error('Delivery missing')
+   }catch(e){await p.screenshot({path:process.argv[2]+'/stopped.jpg'});throw e}
+   return
+ }
  if(zone==='witness'){
    await nap(890);
    if(touch)await hit('#weapons');else await p.keyboard.press('Tab');

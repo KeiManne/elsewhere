@@ -183,3 +183,36 @@ test('the hangar prepares the distinct opaque shadows without changing the cast'
  }finally{light.dispose();stack.dispose();box.dispose();paint.dispose()}
  assert.equal(released,1)
 })
+
+for(const direct of [false,true])test('a hidden room gets its own lights and keeps the active view intact '+(direct?'without HDR':'with HDR'),()=>{
+ const stage=new T.Scene(),camera=new T.PerspectiveCamera(),room=new T.Group(),actor=new T.Group();
+ stage.add(room,actor,new T.DirectionalLight());
+ stage.fog=new T.Fog(0x888888,10,100);
+ const bulb=new T.PointLight(),shelf=new T.Mesh(),label=new T.Mesh(),sleeve=new T.Mesh();
+ room.visible=false;room.add(bulb,shelf);shelf.add(label);actor.add(sleeve);
+ const previous={},calls=[];
+ let target=previous;
+ const renderer={extensions:{has:()=>!direct},shadowMap:{autoUpdate:true},info:{programs:[]},
+   getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+   compile(batch){
+     assert.equal(target===null,direct);
+     assert.equal(batch.fog,null);assert.ok(batch.children.includes(bulb));
+     if(direct)batch.traverse(o=>{if(o.isMesh)calls.push(o)})
+   },
+   render(batch){
+     assert.equal(batch.fog,null);
+     assert.equal(renderer.shadowMap.autoUpdate,false);
+     assert.equal(target===null,direct);
+     assert.ok(batch.children.includes(bulb));
+     batch.traverse(o=>{if(o.isMesh)calls.push(o)})
+   }};
+ const light=sceneLight(T,stage);
+ try{
+   const pending=light.interior(renderer,camera,room,actor);
+   while(!pending.next().done){
+     assert.equal(room.visible,false);assert.equal(label.parent,shelf);assert.equal(shelf.children[0],label);
+     assert.equal(target,previous);assert.equal(renderer.shadowMap.autoUpdate,true)
+   }
+   assert.deepEqual(calls,[shelf,label,sleeve])
+ }finally{light.dispose()}
+});

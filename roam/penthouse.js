@@ -178,7 +178,7 @@ function runner(T,room){
  const pixels=c.getImageData(0,0,768,1120);
  for(let i=0;i<pixels.data.length;i+=4){
    const n=((Math.imul(i,2654435761)>>>27)-16)*.72;
-   for(let j=0;j<3;j++)pixels.data[i+j]+=n
+   pixels.data[i]+=n;pixels.data[i+1]+=n;pixels.data[i+2]+=n
  }
  c.putImageData(pixels,0,0);
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
@@ -186,7 +186,7 @@ function runner(T,room){
  rug.position.set(0,.024,.58);rug.rotation.x=-PI/2;room.add(rug)
 }
 
-export function suite(T,scene,reduced){
+export function* suite(T,scene,reduced){
  const room=group(T,scene);room.visible=false;
  const material=new T.MeshStandardMaterial({roughness:.68});
  weather(material,reliefMap(T,room,walnutPlate),2.57,1.25,1.04);
@@ -238,7 +238,9 @@ export function suite(T,scene,reduced){
    }
    const light=new T.PointLight(0xff913b,6.8,5);light.position.set(x,2,-3.6);room.add(light)
  }
+ yield;
  runner(T,room);
+ yield;
  for(const s of [-1,1])for(let i=-36;i<=36;i++)box(i*.074,.012,.58+s*4.13,.03,.012,.084,0xb98a65);
  // A garage invoice is tucked under the near catch on the cash case.
  const receipt=garageReceipt(T,room);
@@ -260,6 +262,7 @@ export function suite(T,scene,reduced){
  rod(-1.5,1.55,-2.624,-1.5,1.332,-2.624,.005,brass);dot(-1.5,1.332,-2.624,.019,brass);
  for(let i=-2;i<=2;i++)box(-1.174,1.217,-2.485+.048*i,.21,.003,.008,0x634033);
  finish();
+ yield;
  const boris=human(T,'boris',reduced);
  room.add(boris.root);boris.root.position.set(.18,.046,-3.64);boris.root.rotation.y=PI;
  const parcel=cooler(T,room);
@@ -275,7 +278,9 @@ export function suite(T,scene,reduced){
  }
  for(const s of [-1,1])shadeAt(s*4.11,-3.49,1.67,1.53);
  shadeAt(.2,-2.37,6.75,3.6);
- const play=salon(T,room,reduced,shadeAt);
+ yield;
+ const play=yield* salon(T,room,reduced,shadeAt);
+ yield;
  const glow=new T.PointLight(0xffb976,0,4.5);glow.position.set(4.28,2.74,.8);room.add(glow);
  const stamp=shadeAt(.85,-2.59,.83,.61);stamp.position.y=1.166;
  return {room,boris,parcel,play,glow,stamp,receipt,dispose:roomLight(T,room,'volga'),shadow:shadeAt(0,0,1.32,1.02)}
@@ -347,9 +352,24 @@ export function penthouse(T,scene,camera,api,hero,parcel){
    reading=false;place=api.has('boss')?1:0;player.set(0,.046,3.39);called=-1;applause=focus=0;angle=pan=pitch=0;step=1;returning=false;
    api.vehicle('','WASD move  ·  Drag to look  ·  E interact')
  }
+ // Build while the courier is on the street. A nearby return can reach
+ // the lift before the last step, so either path finishes the same room.
+ let build,warm;
+ function part(){
+   build??=suite(T,scene,api.reduced);
+   const step=build.next();
+   if(step.done){den=step.value;doors=lift(T,den.room);build=null}
+ }
+ function prepare(renderer,light){
+   if(den?.room.visible)return true;
+   if(!den){part();return false}
+   warm??=light.interior(renderer,camera,den.room,hero.root);
+   return warm.next().done
+ }
  function enter(){
    if(den?.room.visible)return;
-   if(!den){den=suite(T,scene,api.reduced);doors=lift(T,den.room)}
+   while(!den)part();
+   warm?.return();warm=null;
    exterior=scene.children.filter(o=>o!==hero.root&&o.visible);
    exterior.forEach(o=>o.visible=false);
    sky=scene.background;reflect=scene.onBeforeRender;fog=scene.fog;lens=camera.fov;
@@ -514,5 +534,5 @@ export function penthouse(T,scene,camera,api,hero,parcel){
      atTable()?called===-1?'Call red':'':atCash()?reading?'Fold the receipt':'Read the garage receipt':atStage()&&!applause?(api.has('boss')?seen?'Applaud again':'Applaud':'Call for an encore'):'');
    if(ready&&atLift()&&player.z>4.42&&input.z<0)return use()
  }
- return {dispose(){den?.dispose()},get inside(){return !!den?.room.visible},portal,speaker:name=>name==='Croupier'?{x:-5.997,z:.451}:den.boris.root.position,enter,leave,update,use,home}
+ return {prepare,dispose(){build?.return();warm?.return();den?.dispose()},get inside(){return !!den?.room.visible},portal,speaker:name=>name==='Croupier'?{x:-5.997,z:.451}:den.boris.root.position,enter,leave,update,use,home}
 }

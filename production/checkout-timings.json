@@ -1,0 +1,120 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "checkout-desk",
+      "sha256": "62b551d26bdbaeeab6d092ad3fdbf71bc9bd339cecf57746101bd5c2f3d78952",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.85,
+      "intervals": 2566,
+      "captured": 2570,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 100,
+      "peakAtSeconds": 32.44,
+      "over50": 1,
+      "run": "before"
+    },
+    {
+      "clip": "checkout-touch",
+      "sha256": "62b551d26bdbaeeab6d092ad3fdbf71bc9bd339cecf57746101bd5c2f3d78952",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 41.78,
+      "intervals": 2504,
+      "captured": 2508,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 66.7,
+      "peakAtSeconds": 31.01,
+      "over50": 1,
+      "run": "before"
+    },
+    {
+      "clip": "checkout-desk",
+      "sha256": "ea13826c035fa3bf5914514bdd107aaaa9022565d5fe10f2ac790885ddf3cb1a",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.9,
+      "intervals": 2574,
+      "captured": 2577,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.19,
+      "over50": 0,
+      "run": "after"
+    },
+    {
+      "clip": "checkout-touch",
+      "sha256": "ea13826c035fa3bf5914514bdd107aaaa9022565d5fe10f2ac790885ddf3cb1a",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 42,
+      "intervals": 2520,
+      "captured": 2524,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.06,
+      "over50": 0,
+      "run": "after"
+    },
+    {
+      "clip": "checkout-desk",
+      "sha256": "c349efc9235c7daaa7c202ba05878f1667b7fc39c533b346c04893aed5a6f5dc",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.9,
+      "intervals": 2574,
+      "captured": 2577,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.3,
+      "over50": 0,
+      "run": "after checking old saves"
+    },
+    {
+      "clip": "checkout-touch",
+      "sha256": "c349efc9235c7daaa7c202ba05878f1667b7fc39c533b346c04893aed5a6f5dc",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 42,
+      "intervals": 2520,
+      "captured": 2524,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.04,
+      "over50": 0,
+      "run": "after checking old saves"
+    }
+  ]
+}

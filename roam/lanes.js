@@ -19,6 +19,7 @@ export function overlap(x,z,a,w,l,b){
          abs(dx*sin(a)+dz*cos(a))<l+b.length*du+b.width*dv
 }
 export function lanes(blocked,cars=[],traffic=[]){
+  const driving=(x,z)=>blocked(x,z,true);
   function obstruction(x,z,w,l,a,vehicle){
     for(const b of cars)if(b!==vehicle&&overlap(x,z,a,w,l,b))return b;
     for(const b of traffic)if(b!==vehicle&&overlap(x,z,a,w,l,b))return b;
@@ -36,7 +37,7 @@ export function lanes(blocked,cars=[],traffic=[]){
     let count=0,px=0,pz=0,probeX=x,probeZ=z;
     for(const [u,v] of edge){
       const q=x+c*u*w+s*v*l,r=z-s*u*w+c*v*l;
-      if(!blocked(q,r))continue;
+      if(!driving(q,r))continue;
       px+=q;pz+=r;count++;probeX=q;probeZ=r
     }
     return {other:null,material:'wall',x:count?px/count:x,z:count?pz/count:z,probeX,probeZ}
@@ -49,7 +50,7 @@ export function lanes(blocked,cars=[],traffic=[]){
     }else{
       const {width:w,length:l}=vehicle,c=cos(a),s=sin(a);
       if(!staticOnly&&!clear(x,z,w,l,a,vehicle))return false;
-      for(const [u,v] of edge)if(blocked(x+c*u*w+s*v*l,z-s*u*w+c*v*l))return false
+      for(const [u,v] of edge)if(driving(x+c*u*w+s*v*l,z-s*u*w+c*v*l))return false
     }
     return true
   }
@@ -95,5 +96,5 @@ export function lanes(blocked,cars=[],traffic=[]){
     }
     return range
   }
-  return {safe,clear,move,roadside,distance,blocked,contact,door:(x,z,car)=>!blocked(x,z)&&clear(x,z,.089,0,0,car)}
+  return {safe,clear,move,roadside,distance,blocked,driving,contact,door:(x,z,car)=>!blocked(x,z)&&clear(x,z,.089,0,0,car)}
 }

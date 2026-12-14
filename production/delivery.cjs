@@ -44,10 +44,12 @@ async function trip(browser,phone){
  }
  try{
    await resume();
-   await page.evaluate(()=>{
-     // Pull north out of Lucky's, merge, ask to park at the first shop prompt.
+   await page.evaluate(wide=>{
+     // The second route turns one tick longer. Before the kerb it stranded
+     // Keith between traffic and the cashier's window when both doors jammed.
      act('E');frames60(156);test(found().includes('altima'),'car');
-     act('W',61);act('WD',11);act('W',36);act('WA',19);act('W',190,'Afterglow');
+     act('W',61);act('WD',wide?12:11);act('W',36);act('WA',19);act('W',190,'Afterglow');
+     if(wide)frames60(17);
      act('E');frames60(270);test(prompted().includes('Hold up'),'till');
      act('E');frames60(115);act('W',120,'Daydream');act('E');frames60(60);
      test(found().includes('parcel')&&prompted().includes('Leave'),'collection');
@@ -57,7 +59,7 @@ async function trip(browser,phone){
      renderHere();act('W',120,'Give Boris');act('E');frames60(110);
      test(found().includes('boss')&&prompted().includes('Talk to Boris'),'delivery');
      console.log('PASS garage, checkout, cooler, kerb, traffic, lift and handover')
-   });
+   },phone);
    await page.evaluate(()=>{
      act('A',48,'Call red');frames60(26);act('E');frames60(650);
      test(saved('napkin'),'settled spin');
@@ -80,6 +82,10 @@ async function trip(browser,phone){
      act('D',480,'Afterglow');act('E');frames60(154);
      test(prompted().includes('Talk to the clerk'),'changed return');
      act('E');frames60(10);test($('#subtitles').textContent.includes('copy'),'clerk remembers');
+   });
+   await page.waitForFunction(()=>localStorage.getItem('km.talk.Clerk.Keep the receipt')==='1',null,{polling:80,timeout:8000});
+   await page.evaluate(()=>{
+     frames60(110);act('E');frames60(5);test($('#subtitles').textContent.includes('taxes'),'repeat receipt');
      frames60(110);act('S',35,'Soda');act('E');click('.action');tick(730);
      test(!found().includes('soda')&&prompted().includes('Soda'),'clock reset');
      tap('KeyE');click('.action');tick(2);move('W',22);move('A',17);move('D',33);

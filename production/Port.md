@@ -39,3 +39,19 @@ Walking into Chiefs used to draw every record sleeve, bottle label and window in
 I took the same map route twice per layout in both builds. The longest frame entering Chiefs fell from 83 to 17 ms on desktop and from 100 to 17 ms on the touch layout. Integr8 went from 83 to 33 ms on both. The longest frame on the way back to the street stayed around 33 ms. These figures measure pauses during the fade on one Mac. They say little about how fast a phone can draw either room.
 
 Run `node production/doors.cjs roam/index.html previous.html` to repeat the [timing check](doorway-timings.json). Run `node production/rooms.cjs /tmp/rooms` to try the bar, sparring, a second visit and the house reader.
+
+## Getting through Afterglow
+
+I tried eight stops at the same shop window. I varied the wait between seeing the prompt and choosing to go in. Keith got stuck four times. With a raised kerb along the two loading bays, he reached the till eight times. A customer steps away from the entrance as he crosses the pavement. If the passenger door has no clearance, he can walk round the car from the driver's side.
+
+On the return walk from the Volga, a second test caught Keith between his own rear bumper and a palm. The two palms now grow a little closer to the building. Run `node production/delivery.cjs` to try the later stop, deliver the cooler and walk back. The checkout has a new line if you keep asking for receipts. The test waits for the clerk to finish speaking before it asks again.
+
+I used [photos of a Los Angeles shop](https://cityclerk.lacity.org/onlinedocs/2021/21-0967_misc_2_08-26-21.pdf#page=32) to judge the shelf heights, space between packets and depth of the coolers. In the first Afterlight clip at six seconds, sunlight bounces off the floor onto the wall beside the window. The new lighting calculation for Afterglow includes the window frames, shelves and the cold room. Walk back to the door to see the reflections move across the tiles.
+
+## Keeping the lift ride smooth
+
+Opening the Volga once took 100 ms on desktop. The biggest pause came when the game first drew the room. I counted 16 new graphics programs in that frame. The game now prepares the room as you leave Afterglow. It asks the graphics driver to finish those programs over several frames, then sends the furniture and people in small groups.
+
+Watch the [drive from Lucky’s to Boris](Afterglow.mp4) or the [touch recording](Afterglow-touch.mp4). The [timing file](checkout-timings.json) lists the first recordings and their repeats in that order. The longest interval fell from 100 to 16.8 ms on desktop and from 66.7 to 16.8 ms in the narrow layout. Both recordings used Chromium on the same M5 with game sound on. A physical phone still needs a run.
+
+To repeat it, build the game, then run `node production/sirocco-reel.cjs /tmp/checkout checkout-desk checkout-touch` with FFmpeg on your path. Use a fresh output folder. The route opens Lucky’s from the map and uses the controls all the way to the handover.

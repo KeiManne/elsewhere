@@ -17,12 +17,15 @@ export function fittings(T,room,api){
    shader.fragmentShader='varying vec3 surface,side;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 p=surface;
-     float window=smoothstep(-1.5,2.88,p.z-p.y*1.4);
-     // Project the west mullions onto the tiled aisle. Deep shadows cool
-     // towards the freezers while red counter light bounces off the kickboard.
-     float grille=abs(fract((p.x-.51*p.z+.34)*.415)-.5);
-     float sun=window*smoothstep(.026,.06,grille);
-     sun*=1.-.82*smoothstep(.38,.54,abs(p.x-.51*p.z+1.5))*(1.-smoothstep(1.72,1.8,abs(p.x-.51*p.z+1.5)));
+     // Project the same westward ray used by the offline light bake.
+     // Allow the soft edge to grow further inside the shop.
+     float t=4.86-p.z;
+     vec2 pane=vec2(abs(p.x-.4733*t),p.y+.3686*t);
+     float penumbra=.036+.016*max(.0,t);
+     float edge=min(abs(pane.x-1.45),abs(pane.x-3.88));
+     float sun=smoothstep(.029,.069+penumbra,edge);
+     sun*=smoothstep(.51,.61+penumbra,pane.y)*(1.-smoothstep(2.03,2.13+penumbra,pane.y));
+     sun*=(1.-smoothstep(6.24,6.36,pane.x))*smoothstep(.065,.148+penumbra,abs(pane.y-1.536));
      float light=.51+.13*side.y+.08*side.z-.079*side.x;
      float aisle=abs(abs(p.x)-1.826);
      float baseShadow=1.-smoothstep(.68,1.4,max(aisle,abs(p.z)-.94));
@@ -94,13 +97,15 @@ export function fittings(T,room,api){
  for(const s of [-1,1]){
    box(s*4.97,3.623,.45,1.22,.09,.847,slate);
    for(let i=-5;i<=5;i++)box(s*4.97,3.58,.45+i*.068,1.064,.049,.028,0xc4b9a5);
-   box(s*5.99,3.05,0,.75,.33,9.59,red);
-   box(s*5.857,2.85,0,1.075,.057,9.59,cream);
-   lit.box(s*5.467,2.79,0,.1,.104,9.58,0xffe2ad);
+   box(s*5.99,3.09,0,.75,1.27,9.59,0xd9c9a4);
+   box(s*5.857,2.68,0,1.075,.057,9.59,0x693921);
+   lit.box(s*5.467,2.629,0,.1,.047,9.58,0xffe2ad);
+   // Small cabinet signs leave the hanging checkout sign legible.
    for(let j=-1;j<=1;j++){
+     if(s<0&&j===1)continue;
      const b=2.967*j;
-     sign(s*5.595,3.057,b,2.63,.487,(s>0?['PANTRY','SWEETS','COFFEE']:['SNACKS','SODA','LOTTERY'])[j+1],'#932923','#fff6ba',-s*PI/2);
-     box(s*5.67,3.064,b,.13,.571,2.9,red)
+     sign(s*5.587,2.972,b,1.546,.266,(s>0?['PANTRY','SWEETS','COFFEE']:['SNACKS','SODA'])[j+1],'#3a2621','#ffe7b9',-s*PI/2);
+     box(s*5.67,2.977,b,.133,.34,1.62,0x6d4527)
    }
    // Rear storage light and refrigerated door rails.
    box(s*1.21,1.47,-3.78,.083,2.96,.18,slate);
@@ -126,74 +131,4 @@ export function fittings(T,room,api){
    panels.forEach((panel,i)=>panel.position.x=(i?1:-1)*(.718+1.404*ease))
  }
  return {ink,slide}
-}
-
-// Six printed wrappers share one atlas and one draw. Match each face to the
-// direction in which the shelf opens and leave the caps and cardboard exposed.
-export function labels(T,parent){
- const sheet=document.createElement('canvas');sheet.width=768;sheet.height=192;
- const ctx=sheet.getContext('2d'),p=[],uv=[],tone=[],index=[];
- const words=['PIP','Tide','Jam','SUN','No. 8','Mint'];
- const stock=['#c3282e','#00878e','#953363','#dc691a','#173d65','#39734e'];
- const text=['#ffecaf','#ffffe9','#ffcc94','#fff1d2','#cfedf5','#fff0cb'];
- for(let i=0;i<6;i++){
-   ctx.save();ctx.translate(i*128+64,94);ctx.fillStyle=stock[i];ctx.fillRect(-64,-94,128,192);
-   ctx.fillStyle=text[i];
-   ctx.beginPath();ctx.arc(0,19,44,Math.PI,Math.PI*2);ctx.fill();
-   for(let j=0;j<5;j++)ctx.fillRect(-43+j*3,22+j*5,86-j*6,3);
-   ctx.beginPath();ctx.arc(0,-1,17,0,PI*2);ctx.fillStyle=stock[i];ctx.fill();
-   ctx.font=(i%2?'italic bold ':'bold ')+'45px Georgia';ctx.textAlign='center';
-   ctx.fillStyle=text[i];ctx.fillText(words[i],0,-36,104);
-   ctx.fillRect(-51,-81,102,3);ctx.fillRect(-51,79,102,3);
-   ctx.font='bold 15px monospace';ctx.fillText(i===3?'ORANGE':'PORT NAMI',0,65);
-   ctx.restore()
- }
- // A sliver of white above the ink supplies the rim and cap reflections.
- ctx.fillStyle='white';ctx.fillRect(0,0,12,12);
- function label(i,x,y,z,w,h,a=0){
-   const r=Math.cos(a)*w*.5,d=-sin(a)*w*.5;
-   for(const [s,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
-     p.push(x+s*r,y+t*h*.5,z+s*d);
-     uv.push((i+.5+s*.455)/6,.5+t*.426);
-     const k=(.62+t*.14+s*.038)*(z<0?.86:1);
-     tone.push(k,k*.94,k*.89);index.push(p.length/3-1)
-   }
- }
- // One indexed mesh for all of the printed stock. The foil highlight bends
- // around the rolled shoulders. Only front rows need a full profile.
- const can=[[.84,0,.24],[1,.06,.9],[1,.11,.3],[1,.11],[1,.9],[1,.9,.8],[.86,.95,.39],[.91,1,1.54],[0,1,.7]];
- const bottle=[[.9,0,.14],[1,.055,.35],[1,.12,.23],[1,.12],[1,.66],[1,.66,.26],[.92,.718,.34],[.46,.846,.45],[.4,.926,.19],[.49,.93,.91],[.49,1,.75],[0,1,1]];
- function drink(i,x,y,z,a,tall){
-   const path=tall?bottle:can,r=tall?.077:.083,h=tall?.367:.297,base=p.length/3;
-   // Hide the seam at the rear.
-   for(let j=-6;j<=6;j++){
-     const b=j*PI/6,dx=sin(a+b)*r,dz=Math.cos(a+b)*r;
-     const gleam=.28+.59*max(0,Math.cos(b))+.89*Math.cos(b+.52)**30;
-     for(let k=0;k<path.length;k++){
-       const [radius,t,rim]=path[k];
-       p.push(x+dx*radius,y+t*h,z+dz*radius);
-       if(rim){
-         uv.push(.007,.976);
-         tone.push(rim*gleam*.77,rim*gleam*.854,rim*gleam)
-       }else{
-         uv.push((i+.5+max(-.47,min(.47,j*.164)))/6,k===3?.04:.957);
-         const light=gleam*(k===3?.69:1.04);
-         tone.push(light*.94,light,light*(z< -3?1.19:.94))
-       }
-       if(j<6&&k<path.length-1){
-         const v=base+(j+6)*path.length+k,next=v+path.length;
-         index.push(v,next,v+1,v+1,next,next+1)
-       }
-     }
-   }
- }
- function finish(){
-   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
-   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-   geo.setAttribute('color',new T.Float32BufferAttribute(tone,3));geo.setIndex(index);
-   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-   const stock=new T.MeshBasicMaterial({map,vertexColors:true,toneMapped:false});
-   stock.userData.shop=true;parent.add(new T.Mesh(geo,stock))
- }
- return {label,drink,finish}
 }

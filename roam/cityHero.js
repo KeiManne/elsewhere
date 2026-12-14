@@ -92,7 +92,9 @@ export function figure(T,guest=null,port=false){
      const fold=bell((x-.019-(.076-y)*.54)/.009)*bell((y-.061)/.017)*front;
      p[k+2]+=.008*eye-.006*cheek-.004*lip-.003*brow+.002*fold;
      p[k]*=1-(slim?.076:.036)*bell((y-.038)/.044);
-     const value=1-.37*eye-.38*bell(y/.018)-.13*lip-.19*temple-.09*fold+.088*brow;
+     const brim=style==='cap'?.48*front*bell((y-.165)/.049):0;
+     const beard=guest?.local==='clerk'?.26*bell((y-.014)/.027)+.16*bell((y-.058)/.019)*front:0;
+     const value=1-.37*eye-.38*bell(y/.018)-.13*lip-.19*temple-.09*fold+.088*brow-brim-beard;
      c[k]*=value+.108*cheek;c[k+1]*=value-.092*cheek;c[k+2]*=value-.047*cheek
    }
  }
@@ -117,6 +119,27 @@ export function figure(T,guest=null,port=false){
    for(let i=0;i<count;i++){
      const a=i*2.4,r=Math.sqrt((i+.35)/count),vol=.056;
      oval(head,i%4?hair:hilite,.096*r*sin(a),.268-.083*r*r,.106*r*cos(a)+.012,vol,.038,vol)
+   }
+ }else if(guest?.local==='clerk'){
+   // The short cap sits above the ears. Give the bill a dark underside,
+   // stitched edge and a seam through the six worn panels.
+   cut(head,0x6e2722,[[.286,.003,.004],[.281,.053,.064],[.263,.091,.098],[.235,.111,.121],[.181,.121,.139],[.172,.122,.14,0,0,0x471b19],[.167,.117,.131]],.008,32);
+   const arc=[];
+   for(let j=0;j<=14;j++){
+     const x=(j-7)/7;
+     arc.push([x*.113,.18-.021*x*x,-.128-.097*Math.sqrt(1-x*x)])
+   }
+   solid(head,new T.TubeGeometry(new T.CatmullRomCurve3(arc.map(p=>new T.Vector3(...p))),18,.0024,5),guest.trim,0,0,0,1,1,1);
+   oval(head,0x3c1a18,0,.171,-.137,.112,.01,.09);
+   oval(head,0x842920,0,.176,-.137,.113,.012,.091);
+   oval(head,0x61211a,0,.286,0,.015,.009,.015);
+   for(const s of [-1,1]){
+     for(let i=0;i<9;i++){
+       const n=i/8;
+       oval(head,hair,s*(.002+n*.033),.065-.006*n,-.132+n*.009,.006,.004+.002*sin(n*6),.004,-s*n*.42);
+       oval(head,hair,s*(.098+n*.012),.11+.039*n,-.034+n*.014,.013,.022,.013)
+     }
+     box(head,guest.trim,.009*s,.218,-.128,.009,.045,.007,-s*.46,-.36)
    }
  }else if(style==='cap'){
    cut(head,guest.trim,[[.291,.001,.001],[.282,.065,.073],[.25,.116,.121],[.19,.128,.141],[.178,.124,.139]]);
@@ -259,7 +282,7 @@ export function figure(T,guest=null,port=false){
 export function cityHero(T,reduced,guest=null){
  const {sin,cos,PI,max,min,hypot,atan2,acos,exp,abs}=Math,turn=2*PI;
  const clamp=n=>max(0,min(1,n));
- const port=!guest||guest.local!=null,zia=guest?.local===0;
+ const port=!guest||guest.local!=null,zia=guest?.local===0,clerk=guest?.local==='clerk';
  const {root,pelvis,body,head,eyes,skin,cheek,gold,cream,slim,suit,batches,joint,solid,box,oval,cut,finish}=figure(T,guest,port);
  if(port){
    // Keep a little air between sleeve and body when the arms hang loose.
@@ -314,7 +337,35 @@ export function cityHero(T,reduced,guest=null){
      box(pelvis,gold,0,.002,-.165,.066,.036,.01);
      for(const s of [-1,1])box(pelvis,denim,.13*s,0,-.122,.019,.062,.017,0,0,-.56*s)
    }
-   if(fit==='shirt'||suit||fit==='polo'){
+   if(clerk){
+     // The shirt collar curls under a heavy canvas apron. The cross straps
+     // meet the hem at the brass snaps rather than floating off the chest.
+     cut(body,0x521f21,[[.629,.077,.083],[.601,.102,.096],[.584,.12,.099],[.581,.098,.083]],.007,22);
+     for(const s of [-1,1]){
+       cord(body,0x472926,.017,[[.086*s,.423,-.169],[.104*s,.524,-.116],[.122*s,.579,-.062],[.133*s,.571,.052],[.113*s,.51,.102]]);
+       cord(body,0xba8163,.002,[[.087*s,.433,-.186],[.106*s,.526,-.132],[.12*s,.591,-.071]]);
+       oval(body,0xc9a661,s*.09,.398,-.169,.01,.009,.004);
+       cord(body,top,.023,[[.059*s,.602,-.088],[.08*s,.567,-.113],[.041*s,.512,-.135]]);
+       cord(body,0xdbac74,.002,[[.058*s,.615,-.108],[.077*s,.567,-.134],[.04*s,.51,-.157]])
+     }
+     const front=batches.get(body);
+     const row=[.42,.403,.373,.32,.25,.177,.095,.034,-.034,-.097,-.162];
+     for(let k=0;k<row.length;k++){
+       const a=front.p.length/3,j=row[k],r=j>.256?.121:.198;
+       for(let q=0;q<=14;q++){
+         const b=q/7-1,pleat=sin(14*b+7*j)+.51*cos(21*b-3*j);
+         front.p.push(r*b,j+.006*(b*b-1),-.183+.75*r*r*b*b*2.03+.005*pleat);
+         const dye=new T.Color(k<1?0x604e3b:0x26222a).multiplyScalar(.92+.21*pleat);
+         front.c.push(dye.r,dye.g,dye.b);
+         const n=a+q;
+         if(k&&q)front.index.push(n-16,n-15,n,n-16,n,n-1)
+       }
+     }
+     cord(body,0x92715b,.002,[[-.183,.191,-.14],[0,.193,-.188],[.183,.191,-.14]]);
+     box(body,0x4f4644,-.048,.352,-.192,.095,.036,.009,.068);
+     box(body,cream,-.048,.353,-.198,.091,.032,.004,.068);
+     for(let i=0;i<7;i++)box(body,ink,-.077+.01*i,.351,-.202,.006,i%3?.014:.008,.002)
+   }else if(fit==='shirt'||suit||fit==='polo'){
      for(const s of [-1,1]){
        box(body,suit?cream:trim,s*.056,.538,-.137,.074,.151,.018,-s*.46,.22,-s*.28);
        if(suit)box(body,0x4b3e4d,s*.093,.421,-.153,.062,.292,.018,-s*.4,0,-s*.33)
@@ -326,7 +377,7 @@ export function cityHero(T,reduced,guest=null){
      }
      for(let i=0;i<(suit?3:6);i++)oval(body,gold,0,.04+.082*i,-.149+.011*sin(i*.89),.008,.008,.005)
    }
-   if(fit==='polo'){
+   if(fit==='polo'&&!clerk){
      box(body,cream,-.111,.411,-.153,.078,.042,.008,0,0,.41);
      box(body,trim,-.111,.414,-.158,.049,.011,.006,0,0,.41)
    }
@@ -414,8 +465,11 @@ export function cityHero(T,reduced,guest=null){
    if(port)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=suit?guest.top:skin;
-     cut(arm,sleeve,[[.053,.006,.009],[.043,.053,.057],[.016,.078,.075],[-.043,.081,.079],[-.112,.071,.072],[-.187,.069,.07],[-.231,.059,.063],[-.29,.054,.059],[-.328,.038,.034]]);
-     if(!tank&&!suit){
+     if(clerk)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
+     else cut(arm,sleeve,[[.053,.006,.009],[.043,.053,.057],[.016,.078,.075],[-.043,.081,.079],[-.112,.071,.072],[-.187,.069,.07],[-.231,.059,.063],[-.29,.054,.059],[-.328,.038,.034]]);
+     if(clerk){
+       drape(arm,s,guest.top,[[.063,.02,.018,0,-.048],[.048,.073,.069,0,-.037],[.008,.098,.09,0,-.016],[-.066,.091,.097,0,0,.01],[-.105,.099,.098,0,0,-.007],[-.119,.088,.091],[-.151,.095,.096],[-.162,.099,.098,0,0,0,0x79241b],[-.17,.097,.096,0,0,0,guest.trim],[-.174,.085,.082,0,0,0,0x421a19]])
+     }else if(!tank&&!suit){
        cut(arm,guest.top,[[.063,.009,.008],[.041,.078,.076],[.008,.087,.088],[-.128,.086,.083],[-.151,.088,.082],[-.152,.088,.082,0,0,guest.trim],[-.173,.087,.081,0,0,guest.trim]],.012)
      }
      cut(elbow,sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);

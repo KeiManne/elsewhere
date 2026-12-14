@@ -284,11 +284,16 @@ export function makeTraveller(T,surfaceY=height){
      const phase=u*(n?7.13:8.83)-gust+n*1.42,k=v-.5;
      const twist=.74*sin(phase*.857+2*n)+.298*sin(phase*2.11);
      const width=(n?.079:.144)*(1-.278*u)*(.886+.114*sin(5*u));
-     const length=(n?.833:1.443)*u,angle=.277+.891*run+.142*air+drift*.572+.61*shelter;
+     const length=(n?.833:1.443)*u,angle=.277+.891*run+.142*air+drift*.572;
      const x=-.091-length*cos(angle)+u*(.092*sin(phase*.66)+wind)+u**10*(.022*sin(14*v)+k*.086);
      const y=-.017-(n?.251:.154)*u-.36*shelter*u*u+.127*sin(phase)*u+.078*u*sin(.66*gust+u*3)+cos(twist)*k*width-.016*v*air;
      const z=.114+length*sin(angle)+.091*u*cos(phase*.83)+sin(twist)*k*width+.009*sin(v*9+phase);
-     p.setXYZ(i,x,y,z)
+     // At the lee of a doorway the cloth drops over the pack. A loose
+     // end still lifts, but never stretches across the speaker's face.
+     const hang=shelter*(1-run),curve=min(1,u*4);
+     p.setXYZ(i,x+hang*(-.091-.088*u+.044*u*sin(phase)+width*k*u-x),
+       y+hang*(-.017-length*.93+.021*u*sin(phase)-y),
+       z+hang*(.114+.223*curve+.061*u+.031*u*sin(phase)+sin(twist)*k*width-z))
    })
  }
  update(0,0,0);

@@ -52,13 +52,14 @@ struct Ray{
  float span;
  const Triangle* hit=nullptr;
  Ray(V a,V b,float len=30):o(a),d(b),inv{1/(b.x+1e-16f),1/(b.y+1e-16f),1/(b.z+1e-16f)},span(len){}
- void trace(int i=0,bool any=false){
+ void trace(int i=0,bool any=false,bool floorOnly=false){
    const auto& node=tree[i];
    V a=(node.lo-o)*inv,b=(node.hi-o)*inv,l=low(a,b),h=high(a,b);
    if(max(max(l.x,l.y),max(l.z,0.f))>min(min(h.x,h.y),min(h.z,span)))return;
-   if(!node.count){trace(node.left,any);if(!any||!hit)trace(node.right,any);return;}
+   if(!node.count){trace(node.left,any,floorOnly);if(!any||!hit)trace(node.right,any,floorOnly);return;}
    for(int j=node.first;j<node.first+node.count;j++){
      const auto& tri=mesh[j];
+     if(floorOnly&&tri.colour.x>=0)continue;
      V h=cross(d,tri.v),s=o-tri.p;
      float det=dot(tri.u,h);
      if(fabsf(det)<1e-9f)continue;
@@ -81,7 +82,7 @@ struct Seeds{
 };
 struct Lamp{V p,rgb;};
 vector<Lamp> lamps;
-// 1 = south window at home, 2 = Volga skyline, 3 = the Mart shopfront.
+// 1 home, 2 Volga, 3 Afterglow, 4 the vault, 5 Red Steps, 6 Saltwell, 7 Sunport.
 int windowLight;
 V sun;
 float visibleSun(V p,int id){
@@ -112,6 +113,7 @@ V direct(V p,V n,Seeds& rng){
    if(dot(n,d)>0){
      float reach=30;
      V beam{1.72f,1.11f,.62f};
+     if(windowLight>=5)beam=V{3.94f,2.83f,1.78f};
      if(windowLight==4){
        // Match pane() in linerVault.js. Test visibility up to the reveal,
        // since the emissive window behind the plaster is a projected light.
@@ -128,7 +130,8 @@ V direct(V p,V n,Seeds& rng){
  }
  return sum;
 }
-V radiance(V source,bool floor,int samples,int id){
+V radiance(V source,bool floor,int samples,int id,float &sky){
+ int open=0;
  Seeds rng{0x13573219u+uint32_t(id)*0x9e3779b9u};
  V total{};
  for(int i=0;i<samples;i++){
@@ -137,6 +140,7 @@ V radiance(V source,bool floor,int samples,int id){
    for(int bounce=0;bounce<3;bounce++){
      Ray path(p,d);path.trace();
      if(!path.hit){
+       if(!bounce)open++;
        total=total+weight*(windowLight==1?V{.23f,.21f,.195f}:V{.036f,.083f,.162f});
        break;
      }
@@ -149,12 +153,63 @@ V radiance(V source,bool floor,int samples,int id){
      d=norm(n+rng.sphere());
    }
  }
+ sky=float(open)/samples;
  return total*(1.f/samples);
+}
+// Offline sunlight and shelter for Sirocco. The surface is the rendered
+// triangle, including the warp at the crest. Sample the sun disc and the
+// visible sky separately. Moving objects still use the local shadow map.
+int landscape(int side,int samples,V direction){
+ const int count=side*side;
+ vector<unsigned char> pixels(count*3);
+ atomic<int> task{0};
+ vector<thread> workers;
+ for(int t=0;t<6;t++)workers.emplace_back([&]{
+   for(;;){
+     int i=task++;if(i>=count)break;
+     float x=((i%side+.5f)/side-.5f)*704,z=(.5f-(i/side+.5f)/side)*704;
+     V eye{x,128,z};
+     Ray base(eye,{0,-1,0},256);
+     base.trace(0,false,true);
+     if(!base.hit){pixels[3*i]=pixels[3*i+1]=255;continue;}
+     V n=base.hit->normal;
+     if(n.y<0)n=n*-1;
+     V p=eye+base.d*base.span+n*.045f;
+     Seeds rng{0x519e3779u+i*0x73b94129u};
+     float beam=0,occlusion=0,reflected=0;
+     for(int j=0;j<samples;j++){
+       Ray r(p,norm(direction+rng.sphere()*.0092f),288);
+       r.trace(0,true);
+       beam+=r.hit?0:1;
+       Ray near(p,norm(n+rng.sphere()),32);
+       near.trace();
+       if(near.hit){
+         occlusion+=1/(1+.133f*near.span*near.span);
+         V sideNormal=near.hit->normal;
+         if(dot(sideNormal,near.d)>0)sideNormal=sideNormal*-1;
+         float cosine=dot(direction,sideNormal);
+         if(cosine>0){
+           Ray back(p+near.d*near.span+sideNormal*.043f,direction,223);
+           back.trace(0,true);
+           if(!back.hit)reflected+=cosine*(near.hit->colour.x<0?.78f:.44f);
+         }
+       }
+     }
+     pixels[i*3]=lroundf(beam*255/samples);
+     pixels[i*3+1]=lroundf(255*(1-occlusion/samples));
+     pixels[i*3+2]=lroundf(reflected*255/samples);
+   }
+ });
+ for(auto& w:workers)w.join();
+ fprintf(stderr,"%zu triangles, %d daylight texels at %d samples\n",mesh.size(),count,samples);
+ return fwrite(pixels.data(),1,pixels.size(),stdout)==pixels.size()?0:4;
 }
 int main(int argc,char** argv){
  if(argc!=3)return 1;
  windowLight=atoi(argv[1]);int rays=atoi(argv[2]);if(rays<1)return 1;
  sun=windowLight==4?norm(V{-.38f,.617f,1}):windowLight==3?V{-.879f,.324f,-.416f}:windowLight==2?V{-.267f,.258f,-.951f}:V{-.429f,.268f,-.86f};
+ if(windowLight==5||windowLight==7)sun=norm(V{-38,12,-65});
+ if(windowLight==6)sun=norm(V{38,12,65});
  V size,origin;int count;
  if(!fread(&origin,sizeof(V),1,stdin)||!fread(&size,sizeof(V),1,stdin)||!fread(&count,sizeof(int),1,stdin)||count<0||count>64)return 2;
  lamps.resize(count);
@@ -166,6 +221,7 @@ int main(int argc,char** argv){
  }
  if(mesh.empty())return 3;
  split(0,mesh.size());
+ if(windowLight==8)return landscape(clamp(int(size.x),64,4096),rays,norm(origin));
  constexpr int M=96,H=8,N=16,texels=M*M,total=texels+H*N*N;
  vector<unsigned char> pixels(total*4);
  atomic<int> task{0};vector<thread> workers;
@@ -174,11 +230,14 @@ int main(int argc,char** argv){
      int i=task++;if(i>=total)break;
      int j=i-texels;
      bool floor=j<0;
-     V uv=floor?V{(i%M+.5f)/M,.012f/size.y,(i/M+.5f)/M}:V{(j%N+.5f)/N,(j/N%H+.5f)/H,(j/N/H+.5f)/N};
-     V c=radiance(origin+size*uv,floor,floor?rays:2*rays,i);
+     V uv=floor?V{(i%M+.5f)/M,(windowLight>=5?.064f:.012f)/size.y,(i/M+.5f)/M}:V{(j%N+.5f)/N,(j/N%H+.5f)/H,(j/N/H+.5f)/N};
+     float sky=0;
+     V c=radiance(origin+size*uv,floor,floor?rays:2*rays,i,sky);
      for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
-     // Use the spare channel for the window occlusion seen from the same sample.
-     pixels[i*4+3]=(windowLight==2||windowLight==3)?lroundf(255*visibleSun(origin+size*uv,i)):255;
+     // Courtyards need the fraction of visible sky under the awning.
+     // The two shopfronts instead need a shadow mask for the window.
+     float exposure=windowLight>=5?sky:(windowLight==2||windowLight==3)?visibleSun(origin+size*uv,i):1.f;
+     pixels[i*4+3]=lroundf(255*exposure);
    }
  });
  for(auto& w:workers)w.join();

@@ -21,6 +21,15 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
    }
  }
+ if(zone==='flask'){
+   // Use the drag to aim, then follow the heading on the skiff. The saved
+   // inventory is from the Saltwell pickup. There is no position preset.
+   await turn(-194);await nap(367);await press('w',9380);
+   await hit('#switch');await nap(655);
+   try{await wait('Give Ama')}catch(e){await p.screenshot({path:process.argv[2]+'/missed.jpg'});throw e}
+   await use();await nap(6100);await hit('#reply');await nap(5170);
+   await wait('Talk to Ama');return
+ }
  if(zone==='lastcall'){
    await press('d',1600);await press('w',touch?960:700);await wait('Go upstairs');await use();await area('jazz');await nap(1920);
    if(touch)await turn(116);

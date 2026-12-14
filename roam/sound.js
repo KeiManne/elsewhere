@@ -82,7 +82,7 @@ function track(place,master,noise,waves){
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
- let motor,volume,tyres,shore,road,previous=-1;
+ let motor,volume,tyres,shore,road,wind,rotor,rotorPan,previous=-1;
  if(place==='ice'){
    const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
    pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
@@ -93,8 +93,19 @@ function track(place,master,noise,waves){
    // The fans wind down when Keith steps off. The wind remains in the scene.
    volume=gain(bus,0);motor=begin(osc(51,'bass'),volume);
    pulse(motor.frequency,2.9,.51);
+   wind=gain(bus,1);
+   // Twelve vanes pass the mast in each turn. A faint scrape from
+   // the bearing is audible from the yard, falling away on the road.
+   rotorPan=ctx.createStereoPanner?.();
+   if(rotorPan)rotorPan.connect(bus);
+   rotor=gain(rotorPan||bus,0);
+   const bearing=gain(rotor,.022),vanes=gain(rotor,.246);
+   pulse(vanes.gain,.48*12/(2*Math.PI),.217);
+   pulse(bearing.gain,.48/(2*Math.PI),.018);
+   noiseBand(vanes,891,1.84,start);
+   begin(osc(144.3,'sine'),bearing);
    for(const [hz,level,rate,depth] of [[187,.56,.104,.48],[1060,.099,.139,.72]]){
-     const air=gain(bus,level),band=noiseBand(air,hz,.65,start);
+     const air=gain(wind,level),band=noiseBand(air,hz,.65,start);
      pulse(air.gain,rate,level*depth);pulse(band.frequency,rate*.67,hz*.26)
    }
  }else if(place==='liner'){
@@ -173,9 +184,20 @@ function track(place,master,noise,waves){
      step++;next+=beat
    }
  }
- let timer,lastTraffic=-1,lastSurf=-1;
+ let timer,lastTraffic=-1,lastSurf=-1,lastLee=-1,lastRotor=-1;
  if(place!=='city'){schedule();timer=setInterval(schedule,125)}
  return {
+   dune({lee,rotor:power,pan}){
+     if(!wind)return;
+     const now=ctx.currentTime;
+     if(Math.abs(lee-lastLee)>.006){
+       wind.gain.setTargetAtTime(1-.852*lee,now,.15);lastLee=lee
+     }
+     if(Math.abs(power-lastRotor)>.006){
+       rotor.gain.setTargetAtTime(power,now,.147);lastRotor=power
+     }
+     if(rotorPan&&power>.01&&Math.abs(pan-rotorPan.pan.value)>.015)rotorPan.pan.setTargetAtTime(pan,now,.069)
+   },
    street({traffic,pan,surf}){
      if(!tyres)return;
      const now=ctx.currentTime;
@@ -258,12 +280,13 @@ export function makeSound(){
      if(on&&!ctx)init();
      enabled=on;sync()
    },
-   change(id,v=null,pan=0,street){
+   change(id,v=null,pan=0,ambience){
      speed=v==null?-1:Math.abs(v);
      if(id!==area){const stairs=id==='city'&&(area==='jazz'||area==='lounge');area=id;sync(stairs)}
      else music?.drive(speed);
      if(id==='lounge')music?.bearing(pan);
-     if(id==='city'&&street)music?.street(street)
+     if(id==='city'&&ambience)music?.street(ambience);
+     if(id==='dunes'&&ambience)music?.dune(ambience)
    },
    foley(kind,weight,pan){foley?.(kind,weight,pan)},
    collision(hit){

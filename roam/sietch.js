@@ -1,14 +1,15 @@
+import {steps,well} from './terrain.js';
+import {sandstone} from './sandstone.js';
 import {reliefMap,weather} from './relief.js';
 import bluff from './surfaces/bluff.jpg';
 import lime from './surfaces/lime.jpg';
+import steel from './surfaces/steel.jpg';
 import {villager} from './desertPeople.js';
 
 const {sin,cos,min,max,abs,hypot,atan2,PI}=Math,tau=2*PI;
-const steps={x:-98,z:-79,name:'Red Steps',icon:'house'};
-const well={x:93,z:44,name:'Saltwell',icon:'house'};
 const bottle={x:86.6,z:41.6,name:'Blue flask',icon:'stash'};
 
-export function sietches(T,scene,api,area){
+export function sietches(T,scene,api,area,camera){
  const {ground,surfaceY=ground}=area;
  let seed=3537,near=null;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -22,6 +23,8 @@ export function sietches(T,scene,api,area){
  const strata=weather(limestone.clone(),reliefMap(T,scene,bluff),6.4,2.87,2.41);
  weather(limestone,reliefMap(T,scene,lime),4.53,1.48,1.38);
  const dark=0x251a1b;
+ const copper=new T.MeshStandardMaterial({vertexColors:true,roughness:.344,metalness:.61});
+ const worn=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.658,metalness:.23,side:T.DoubleSide}),reliefMap(T,scene,steel),2.36,1.09,.83);
  function group(parent,x=0,y=0,z=0){
    const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g
  }
@@ -30,11 +33,13 @@ export function sietches(T,scene,api,area){
  function batch(parent,mat=shades){
    const pos=[],rgb=[],idx=[];
    function add(geo,tint){
-     const base=pos.length/3,p=geo.attributes.position;
+     const base=pos.length/3,p=geo.attributes.position,tone=geo.attributes.color;
      c.set(tint);
      for(let i=0;i<p.count;i++){
        v.fromBufferAttribute(p,i).applyMatrix4(d.matrix);
-       pos.push(v.x,v.y,v.z);rgb.push(c.r,c.g,c.b)
+       pos.push(v.x,v.y,v.z);
+       if(tone)rgb.push(c.r*tone.getX(i),c.g*tone.getY(i),c.b*tone.getZ(i));
+       else rgb.push(c.r,c.g,c.b)
      }
      for(const n of geo.index.array)idx.push(base+n)
    }
@@ -62,7 +67,7 @@ export function sietches(T,scene,api,area){
    }
    return {part,box,pot,orb,line,sheet,finish}
  }
- const bounds=[],people=[],turbines=[],banners=[];
+ const bounds=[],people=[],turbines=[],banners=[],canopies=[];
  // A soft contact patch follows each person's actual triangle of sand,
  // including the parts of the courtyard that never see direct sunlight.
  const shadow=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false});
@@ -75,6 +80,90 @@ export function sietches(T,scene,api,area){
    return disc
  }
  let flask,tea,stream,handle,level,fill=0,serving=0;
+ const pump=V(bottle.x,surfaceY(bottle.x,bottle.z),bottle.z);
+ // The changing water level and the valve use the same clock. The kettle
+ // stays here after the errand, including when a saved game is loaded.
+ function teaStand(parent,u,w,y){
+   const board=group(parent,u,y,w),tray=batch(board,worn);
+   tray.pot(soil,.472,-.31,.537,.382,1.958,.382);
+   for(const h of [.14,.214,.618,.67])tray.pot(bronze,.472,h,.537,.397,.026,.397);
+   tray.pot(iron,.472,.699,.537,.476,.05,.476);
+   tray.pot(0x704731,.472,.727,.537,.464,.012,.464);
+   for(let j=0;j<12;j++){
+     const r=.463-j*.013;
+     tray.part(arc,j%3?0x754630:0xb48852,.472,.735,.537,r,.046,r,0,PI/2)
+   }
+   for(const h of [.573,.62,.647,.684])tray.pot(h===.62?0xb8874b:0x513928,.472,h,.537,.405,.018,.405);
+   tray.part(arc,bronze,.472,.733,.537,.459,.183,.459,0,PI/2);
+   const returned=group(board);
+   bottleGlass(returned,.179,.74,.779,.28);
+   const amber=batch(board);
+   for(const [x,z] of [[.791,.405],[.627,.738]]){
+     tray.pot(0xd9985e,x,.79,z,.077,.114,.077);
+     tray.pot(pale,x,.846,z,.082,.013,.082);
+     tray.pot(0x422318,x,.853,z,.071,.004,.071);
+     tray.pot(0x6f3532,x,.775,z,.078,.015,.078);
+     for(let j=0;j<4;j++)tray.orb(j%2?0x728444:0x3d652d,x+.045*sin(3*j),.854+.003*j,z+.039*cos(j),.021,.007,.012,j);
+     amber.pot(0xe2a45b,x,.859,z,.069,.006,.069)
+   }
+   const surface=amber.finish();
+   const kettle=group(board,.364,.906,.405),p=batch(kettle,copper);
+   const globe=new T.SphereGeometry(1,32,18);
+   p.part(globe,0x98562f,0,0,0,.194,.164,.181);
+   globe.dispose();
+   for(let i=0;i<4;i++){
+     const r=.992-i*.001;
+     p.part(arc,i===2?0xad8657:0x4a2f24,0,.029-i*.015,0,r*.194,.05,r*.181,0,PI/2)
+   }
+   p.pot(iron,0,-.149,0,.112,.043,.107);
+   p.pot(bronze,0,.141,0,.113,.024,.112);
+   p.orb(0xe4ad67,0,.158,0,.114,.034,.11);
+   p.orb(iron,0,.196,0,.031,.034,.031);
+   p.part(arc,iron,0,.131,0,.189,.172,.197);
+   p.line(0x4f2821,-.088,.297,0,.088,.297,0,.021);
+   p.line(bronze,.126,-.017,0,.251,.063,0,.043);
+   p.line(0xd9944d,.251,.063,0,.327,.134,0,.027);
+   p.line(iron,.314,.122,0,.329,.136,0,.031);
+   p.part(arc,0xd89145,0,.059,0,.184,.08,.173,0,PI/2);
+   p.finish();tray.finish();
+   const water=batch(board,light);
+   water.pot(0xe89f42,0,-.5,0,.009,1,.009);
+   water.pot(0xffe6a2,-.005,-.5,.006,.002,1,.002);
+   const fall=water.finish(),grip=V();
+   const ramp=(x,a,b)=>{const k=min(1,max(0,(x-a)/(b-a)));return k*k*(3-2*k)};
+   function sound(kind){
+     const offset=board.getWorldPosition(grip);
+     const dx=offset.x+.791-camera.position.x,dz=offset.z+.405-camera.position.z;
+     const r=camera.matrixWorld.elements,range=max(1,hypot(dx,dz));
+     api.foley(kind,min(1,5/range),.87*(r[0]*dx+r[2]*dz)/range)
+   }
+   let last=-1;
+   function pose(elapsed,complete){
+     if(!elapsed&&last===0&&returned.visible===complete)return;
+     returned.visible=complete;
+     const lift=ramp(elapsed,.53,1.07)-ramp(elapsed,2.39,2.92);
+     const tilt=ramp(elapsed,.96,1.37)-ramp(elapsed,2.21,2.54);
+     const flow=ramp(elapsed,1.29,1.4)-ramp(elapsed,2.25,2.39);
+     const a=-tilt*.766;
+     kettle.rotation.z=a;
+     // Track the spout in the horizontal plane so the liquid lands
+     // inside the cup even as the handle tips forwards.
+     kettle.position.set(.364+lift*(.427-.327*cos(a)+.134*sin(a)),.906+.162*lift,.405);
+     fall.visible=flow>0;
+     fall.position.set(.791,kettle.position.y+.327*sin(a)+.134*cos(a),.405);
+     fall.scale.set(flow,fall.position.y-.85,flow);
+     surface.visible=complete&&(!elapsed||elapsed>1.45);
+     if(last>0&&last<1.29&&elapsed>=1.29)sound('mint');
+     if(last>0&&last<2.89&&elapsed>=2.89)sound('tea');
+     last=elapsed
+   }
+   function hand(woman){
+     const reach=ramp(serving,.15,.56)-ramp(serving,2.95,3.36);
+     if(reach)woman.hold(kettle.localToWorld(grip.set(0,.297,0)),reach)
+   }
+   pose(0,api.has('water-run'));
+   return {pose,hand,sound}
+ }
  // Rafi completes the walk while the courtyard is out of sight.
  let visiting=api.has('water-run');
  function bottleGlass(parent,x,y,z,size){
@@ -93,31 +182,20 @@ export function sietches(T,scene,api,area){
  }
  function refuge(origin,east){
    const {x,z}=origin,side=east?-1:1,base=ground(x,z);
-   const root=group(scene,x,base,z);if(east)root.rotation.y=PI;
+   const root=group(scene,x,base,z);root.name=origin.name;if(east)root.rotation.y=PI;
    const land=(u,w)=>surfaceY(x+u*side,z+w*side)-base;
    const block=(u,w,a,b)=>bounds.push([x+u*side,z+w*side,a+.23,b+.23]);
-   const face=batch(root,strata),rock=batch(root,limestone),work=batch(root),lamps=batch(root,light);
-   const {part,box,pot,orb,line,sheet}=work;
+   const face=batch(root,strata),rock=batch(root,limestone),work=batch(root,worn),lamps=batch(root,light);
+   const {part,box,pot,orb,line}=work;
    const stone=east?0x766254:0x896955,plaster=east?0xbd9571:0xad8166;
-   const cloth=east?0x266753:0xa92814,edge=east?0x94ae86:0xf6ab55;
-   // Each crag has its own tilted cap and eroded vertical seams. The
-   // sediment bands follow the same profile from the crest to the floor.
+   const cloth=east?0x485d50:0x843720,edge=east?0xb3aa82:0xc9874a;
+   // Angle the pillar faces away from the entrance, with a wider apron
+   // of slumped plates where the cap has split away.
    function crag(u,w,a,b,high){
-     const n=28,notch=Array.from({length:n},()=>.84+.24*rand()),phase=rand()*tau;
-     let previous;
-     for(const [level,size] of [[-13,1.18],[.42,1],[high*.24,.99],[high*.46,.92],[high*.49,.953],[high*.69,.866],[high*.87,.836],[high*.916,.861],[high,.689],[high+.033,.005]]){
-       const row=notch.map((width,i)=>{
-         const t=i/n*tau,r=width*size*(.932+.107*rand()-.185*(1-abs(sin(t*5+phase)))**4);
-         return [u+a*r*sin(t)+.065*level,level+min(1,size*2)*(.33*sin(t*2+phase)+.8*sin(t+phase)+rand()*.32),w+b*r*cos(t)]
-       });
-       if(previous)for(let i=0;i<n;i++){
-         const j=(i+1)%n;
-         const k=(.59+.41*min(1,level/high)+.23*rand())*(.86+notch[i]*.16);
-         const tint=c.set(stone).multiplyScalar(k).getHex();
-         face.sheet([previous[i],previous[j],row[j],row[i]],tint)
-       }
-       previous=row
-     }
+     const crag=sandstone(T,u*.89+w*1.02,a>2?38:19,a>2?8:5);
+     const length=high+6;
+     face.part(crag,stone,u,high-length*.5,w,a,length,b,0,0,.25*sin(u));
+     crag.dispose();
      // Circular footprints keep a skiff from catching on an invisible corner.
      bounds.push([x+u*side,z+w*side,a+.2,b+.2,true])
    }
@@ -130,10 +208,11 @@ export function sietches(T,scene,api,area){
    crag(1,-12.3,11.9,6.9,east?11.4:18.4);
    crag(-4,-14,7.9,5.4,east?17.8:24.4);
    // The lower buttress is cut into the rubble fan at the market door.
+   const split=sandstone(T,3.13,8,1);
    for(const s of [-1,1])for(let j=0;j<72;j++){
      const a=j*2.3989,u=s*(14.68+sin(a)*2.52+.029*j),w=cos(a)*1.68+j*.038;
      const size=(1-j/79)*(.14+.31*(.5+.5*cos(a*3)));
-     face.part(globe,j%2?stone:0x69513f,u,land(u,w)-.046,w,size*1.27,size*.64,size*.89,.24*sin(a),.41,a)
+     face.part(split,j%2?stone:0x69513f,u,land(u,w)-.046,w,size*1.27,size*1.39,size*.89,.24*sin(a),.41,a)
    }
    // A vaulted passage flanked by inhabited terraces. The first bay is
    // walkable, with an open view through to a recessed sealed door.
@@ -232,6 +311,50 @@ export function sietches(T,scene,api,area){
    }
    rock.box(stone,0,4.88,-3.32,6.44,2,5.77);
    rock.box(plaster,0,lintel*.5+2.31,-3.9,7.8,lintel-4.53,5.21);
+   // The old locks are assembled from courses of red stone. The sill
+   // continues into the recess, a few centimetres above the packed sand.
+   for(let row=0;row<8;row++){
+     const z=-.305-row*.593;
+     for(let k=0;k<5;k++){
+       const tint=[0x99583b,0x915438,0x80422b,0x91523a,0x774230][(3*row+k*7)%5];
+       const x=(k-2)*.984;
+       rock.box(tint,x,-.092,z,.968,.218,.581);
+       if(!row)box(bronze,x,.021,z+.253,.95,.006,.03)
+     }
+   }
+   for(const s of [-1,1]){
+     box(iron,s*2.13,.026,-2.42,.115,.022,4.39);
+     box(bronze,s*2.13,.041,-2.42,.03,.019,4.39);
+     for(let k=0;k<9;k++)box(iron,s*2.15,.026,-.29-.52*k,.23,.018,.143);
+     // Stagger the buttress stones and bevel the exposed corners.
+     for(let k=0;k<10;k++){
+       const y=k*.493+.148,span=.773+.127*cos(k*9.3+s);
+       const dye=k%4===0?0x815035:k%3===0?0x986140:0xaf7950;
+       rock.box(dye,s*(2.864+span*.5),y,-.093,span,.483,.526+.08*cos(k));
+       rock.box(k%3===1?stone:dye,s*(3.744+span*.5),y,-.476,span+.544,.483,.62);
+       rock.box(dye,s*(2.927+span),y,-.017,.254,.482,.346,0,0,-s*.523)
+     }
+     for(const w of [-.613,-2.094,-3.58]){
+       box(0x483322,s*2.335,2.71,w,.228,1.654,.17);
+       line(bronze,s*2.318,2.463,w,s*1.381,3.574,w,.087);
+       line(iron,s*2.388,2.151,w,s*1.152,3.637,w,.063)
+     }
+     // Salvaged pipes run around the salt basin. The brackets are seated
+     // in the pillars rather than floating off the plaster.
+     for(let k=0;k<2;k++){
+       const x=s*(4.431+.189*k),r=k?.087:.059;
+       pot(k?0x774127:0x5c5247,x,1.879,-.095,r,4.627,r);
+       for(let b=0;b<4;b++)pot(iron,x,.33+1.164*b,-.095,r+.021,.084,r+.021)
+     }
+   }
+   // Dust catches on the lee side of the terrace in broken spits.
+   for(let j=0;j<176;j++){
+     const s=j%2?1:-1,u=s*(3.13+9.71*((j*.618)%1));
+     const w=(abs(u)>4.8?-2.12:.19)+.88*(.5+.5*cos(j*121.12))**3;
+     const r=.034+.183*(.5+.5*cos(8.48*j))**3;
+     face.part(split,j%5?0x985638:0xc79365,u,land(u,w)-.01,w,r*1.412,r*1.09,r*.87,.285*cos(j),.104,j)
+   }
+   split.dispose();
    // The two towns have different skyline silhouettes and a common sun seal.
    box(dark,0,lintel-.72,-1.19,5.45,.31,.33);
    for(let i=-4;i<=4;i++)lamps.box(sun,i*.546,lintel-.72,-.982,.28,.097,.103);
@@ -246,17 +369,33 @@ export function sietches(T,scene,api,area){
        pot(trim,x,roof+.213,w,.091,.119,.091);
        line(iron,x,roof,w,x,roof+1.01,w-length,.037)
      }
+     const fabric=batch(root);
      function sail(p,q){
        return [a+p*width,roof+q-.79*p*(1-p)-.34*sin(PI*q)+.054*cos(p*PI*16),w-q*length]
      }
      for(let i=0;i<24;i++)for(let j=0;j<5;j++){
        const p=i/24,q=j/5;
-       sheet([sail(p,q),sail(p+1/24,q),sail(p+1/24,q+.2),sail(p,q+.2)],i===1||i===22?edge:cloth);
+       const dye=c.set(i===1||i===22?edge:cloth).multiplyScalar(.911+.126*sin(9*i)+.049*sin(i+5*j));
+       fabric.sheet([sail(p,q),sail(p+1/24,q),sail(p+1/24,q+.2),sail(p,q+.2)],dye);
        if(!j){
          const r=sail(p,0),s=sail(p+1/24,0);
-         sheet([r,s,[s[0],s[1]-.21,w],[r[0],r[1]-.21,w]],i%4?cloth:edge)
+         const h=.231+.047*cos(i*2);
+         const l=[r[0],r[1]-h,w-.04],k=[s[0],s[1]-h,w-.026];
+         fabric.sheet([r,s,k,l],i%6?cloth:edge);
+         fabric.line(edge,...l,...k,.009);
+         if(i%3===0){
+           fabric.line(bronze,...k,k[0],k[1]-.174,k[2],.008);
+           fabric.orb(pale,k[0],k[1]-.148,k[2],.018,.024,.018)
+         }
        }
      }
+     for(const side of [a,b]){
+       for(let j=0;j<5;j++)pot(j===3?bronze:0x825c3a,side,roof-.13-.041*j,w,.079,.046,.079);
+       const direction=side===a?1:-1;
+       line(0xb18759,side,roof-.49,w,side+direction*.47,roof-.015,w,.018)
+     }
+     const sailcloth=fabric.finish();
+     canopies.push({origin,u,w,roof,side,width,length,g:sailcloth.geometry,rest:sailcloth.geometry.attributes.position.array.slice()})
    }
    const trim=0xe6a358;
    if(!east)awning(.043,2.26,6.84,3.79,4.09);
@@ -315,7 +454,15 @@ export function sietches(T,scene,api,area){
      // The collector feeds a downpipe, tap and sight glass. The stream
      // starts at the spout and reaches the neck before the level rises.
      const sill=y+.94;
+     // A slotted drain returns spills to the cistern. Seat the flask
+     // on the inner cast ring rather than a perfectly flat black disc.
      pot(iron,u,sill-.02,w,.418,.073,.418);
+     for(const radius of [.264,.414,.623,.84])part(arc,bronze,u,sill+.009,w,radius,.142,radius,0,PI/2);
+     for(let i=0;i<38;i++){
+       const angle=i*tau/38;
+       box(i%3?0x433c38:0x716259,u+.642*sin(angle),sill-.004,w+.642*cos(angle),.057,.018,.388,0,0,angle);
+       if(i%3===0)pot(bronze,u+.898*sin(angle),sill,w+.898*cos(angle),.024,.029,.024)
+     }
      line(bronze,u-.52,sill-.16,w-.29,u-.52,hub-.53,w-.29,.067);
      line(bronze,u-.52,sill+1.83,w-.29,u,sill+1.83,w,.066);
      pot(bronze,u,sill+1.734,w,.075,.219,.075);
@@ -324,35 +471,26 @@ export function sietches(T,scene,api,area){
      const valve=batch(handle);
      valve.pot(bronze,0,.089,0,.046,.178,.046);
      valve.box(0xa52812,0,.193,0,.39,.064,.102);valve.finish();
-     flask=bottleGlass(root,u,sill,w,1);
-     const glass=batch(root,light);glass.pot(0x8ee5fc,0,.225,0,.027,.449,.021);
-     level=glass.finish();level.position.set(u,sill+.258,w+.343);
-     const pour=batch(root,light);
-     pour.pot(0x7bd2df,0,-.268,0,.038,.54,.03);
-     pour.pot(0xfff2cf,-.021,-.244,.018,.012,.488,.012);
+     flask=bottleGlass(root,u,sill+.014,w,.599);
+     const glass=batch(root,light);glass.pot(0x8ee5fc,0,.134,0,.017,.266,.013);
+     level=glass.finish();level.position.set(u,sill+.168,w+.204);
+     const waterLight=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.64,depthWrite:false});
+     const pour=batch(root,waterLight);
+     const water=new T.CylinderGeometry(.018,.007,.952,12);
+     pour.part(water,0x5898a7,0,-.476,0,1,1,1);
+     pour.part(water,0xffe5b4,-.011,-.476,.009,.47,1,.54);
+     pour.part(water,0xb0f4fd,.005,-.479,.009,.51,1,.56);
+     water.dispose();
+     for(let i=0;i<8;i++)pour.orb(i%3?0xc8fff9:0x8cd1d9,.031*sin(4*i),-.925+.017*sin(7*i),.026*cos(4*i),.006,.009,.006);
      stream=pour.finish();stream.position.set(u,sill+1.62,w)
    }else{
-     const u=2.188,w=1.84,y=land(u,w);
-     pot(soil,u,y-.264,w,.559,1.742,.559);pot(iron,u,y+.576,w,.609,.084,.609);
-     block(u,w,.608,.608);
-     orb(bronze,u,y+.821,w,.258,.223,.258);
-     pot(trim,u,y+1.027,w,.153,.04,.153);orb(iron,u,y+1.078,w,.038,.056,.038);
-     line(bronze,u-.128,y+.731,w,u-.442,y+1.031,w,.048);
-     part(arc,iron,u,y+1.039,w,.236,.293,.334);
-     const cups=batch(root);
-     for(const k of [-1,1]){
-       cups.pot(pale,u+.202*k,y+.729,w+.336,.108,.195,.108);
-       cups.pot(soil,u+.202*k,y+.822,w+.336,.096,.018,.096)
-     }
-     tea=group(root,u,y+.623,w);tea.userData.rest=tea.position.y;
-     const tray=cups.finish();tea.add(tray);tray.position.set(-u,-y-.623,-w);
-     // The returned flask sits beside the kettle and the two cups.
-     bottleGlass(tea,.332,0,-.137,.48)
+     tea=teaStand(root,-.8,.91,land(-.8,.91));block(-.328,1.447,.417,.417);
    }
    face.finish();rock.finish();work.finish();lamps.finish();
+   area.court?.light(root);
    function person(id,name,u,w,walk=0){
      const rig=villager(T,id),worldX=x+side*u,worldZ=z+side*w;
-     scene.add(rig.root);
+     scene.add(rig.root);area.court?.light(rig.root);
      people.push({...rig,name,id,side,worldX,worldZ,walk,clock:id*1.97,site:origin,shadow:footprint()})
    }
    if(east){
@@ -372,13 +510,13 @@ export function sietches(T,scene,api,area){
      const dx=abs(x-u),dz=abs(z-w);
      if(dx<a&&dz<b&&(!round||(dx/a)**2+(dz/b)**2<1))return true
    }
-   return false
+   return people.some(n=>n.started&&(n.root.position.x-x)**2+(n.root.position.z-z)**2<.17)
  }
  function update(dt,t,player,ride,carrier){
    near=null;
    const time=api.reduced?0:t,complete=api.has('water-run'),held=api.has('water-flask');
    if(complete&&hypot(player.x-steps.x,player.z-steps.z)>46&&hypot(player.x-well.x,player.z-well.z)>46)visiting=true;
-   level.visible=!held;tea.visible=complete;
+   level.visible=!held;
    flask.visible=!complete;
    if(held&&!complete&&flask.parent!==carrier){
      carrier.add(flask);flask.scale.setScalar(.37);
@@ -386,16 +524,33 @@ export function sietches(T,scene,api,area){
      else flask.position.set(.236,.823,.224);
      flask.rotation.z=-.156
    }
-   if(serving>0){serving=max(0,serving-dt*2.3);tea.position.y=tea.userData.rest+.18*serving*serving}
+   if(serving>0){serving+=dt;if(serving>3.46)serving=0}
+   tea.pose(serving,complete);
    if(fill>0&&fill<1)fill=min(1,fill+dt/1.51);
    const flow=Math.min(1,fill*9,(1-fill)*7);
    handle.rotation.y=flow*PI*.49;
    level.scale.y=max(.001,(fill-.09)/.91);
    stream.visible=flow>0&&!held;
-   if(stream.visible)stream.scale.set(.91+.13*sin(time*39),min(1,fill*13),flow);
+   if(stream.visible){
+     stream.scale.set(flow*(.89+.11*sin(time*39)),min(1,fill*13),flow);
+     stream.rotation.y=.85*sin(time*19)+.411*cos(time*37)
+   }
    let limit=ride?4.9:3.49;
    if(!held&&hypot(player.x-bottle.x,player.z-bottle.z)<limit){near=bottle;limit=0}
    for(const fan of turbines)fan.rotation.z=-.48*time;
+   if(!api.reduced)for(const {origin,u,w,roof,side,width,length,g,rest} of canopies){
+     if(hypot(player.x-origin.x,player.z-origin.z)>31)continue;
+     const pos=g.attributes.position;
+     for(let i=0,j=0;i<pos.count;i++,j+=3){
+       const x=rest[j],y=rest[j+1],z=rest[j+2];
+       const slack=max(0,1-4*((x-u)/width)**2)*(1-(w-z)/length);
+       const flap=max(0,roof-y-.17);
+       const wave=time*3.51+side*(1.42*x-3.1*z);
+       const gust=sin(wave)*.081+.039*cos(2.37*wave)+.021*cos(4*x-3*time);
+       pos.setXYZ(i,x,y+gust*slack,z+flap*slack*(.213+gust*1.16)*side)
+     }
+     pos.needsUpdate=true;g.computeVertexNormals()
+   }
    for(const {mesh,original,side,origin} of banners){
      if((api.reduced&&mesh.userData.ready)||hypot(player.x-origin.x,player.z-origin.z)>128)continue;
      mesh.userData.ready=true;
@@ -427,8 +582,9 @@ export function sietches(T,scene,api,area){
      }
      const dx=tx-player.x,dz=tz-player.z,range=hypot(dx,dz);
      const home=walk?atan2(-cos(u),-.66*cos(2*u)):id===2&&visiting?-1.85:side>0?PI:0;
-     const direction=range<6.46&&!speed?atan2(dx,dz):home;
+     const direction=!id&&serving?-2.76:range<6.46&&!speed?atan2(dx,dz):home;
      n.pose(dt,time+id,speed,direction,range<5?.67:0,api.mouth(n.name));
+     if(!id&&serving)tea.hand(n);
      if(range<limit){near=n;limit=range}
    }
    if(!near)return '';
@@ -452,7 +608,7 @@ export function sietches(T,scene,api,area){
    const say=(body,button,run)=>api.speak(name,body,button,run);
    if(!id&&held&&!done){
      say('He filled it up. I might forgive him after all. How do you take your tea?','Strong, thanks',()=>{
-       serving=api.reduced?0:1;api.foley('tea');
+       serving=api.reduced?0:.001;tea.sound('tea');
        api.discover('water-run','Ama poured you a cup of mint tea. The kettle’s always on at Red Steps.')
      })
    }else if((id===0||id===2)&&!held){
@@ -472,8 +628,11 @@ export function sietches(T,scene,api,area){
    return true
  }
  return {blocked,update,use,
+   get host(){return people[0].root.position},
+   get pouring(){return min(1,serving*3,max(0,(3.46-serving)*2))},
    speaker:name=>people.find(n=>n.name===name)?.root.position,
-   get focus(){return near===bottle?bottle:near?.root.position},
+   get filling(){return near===bottle&&fill>0&&!api.has('water-flask')},
+   get focus(){return near===bottle?pump:near?.root.position},
    get points(){
    return api.has('water-errand')&&!api.has('water-flask')?[steps,well,bottle]:[steps,well]
  }}

@@ -59,7 +59,7 @@ export function effects(master,grain){
      const cup=kind==='tea';
      voice(0,.16,272,102,.06);
      voice(.019,.41,cup?1414:880,cup?1409:687,.037,0,sidePan);
-     if(cup)voice(.146,.48,1552,1543,.032,0,.37);
+     if(cup)voice(.146,.48,1552,1543,.032*strength,0,sidePan);
      return
    }
    if(kind==='moonBoot'){
@@ -214,6 +214,18 @@ export function effects(master,grain){
    if(kind==='arrive'){
      voice(0,1.87,98,97,.051);voice(.23,1.56,147,146,.046,0,-.32);
      voice(.48,1.76,220,220,.022,0,.27);voice(.77,1.25,440,438,.008);
+     return
+   }
+   if(kind==='mint'){
+     // Water striking stoneware. The air pocket above the liquid gets
+     // shorter as it fills. Let the last two drops land separately.
+     for(let i=0;i<12;i++){
+       const at=.075*i+.017*Math.sin(3.44*i)+(i===11?.13:0),a=i===11?.5:1;
+       const f=(537+26*i)*(1+.15*Math.sin(7.85*i));
+       voice(at,.103,f,f*1.5,.128*strength*a,5.7,sidePan);
+       voice(at,.141,1835,3180,.106*strength*a,1.18,sidePan);
+       if(!(i%3))voice(at,.193,338+i*7,491+i*12,.028*strength,0,sidePan)
+     }
      return
    }
    if(kind==='pour'){

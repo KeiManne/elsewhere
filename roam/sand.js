@@ -1,5 +1,7 @@
+import {courtLighting,courtSand} from './courtyard.js';
 import {reliefMap} from './relief.js';
 import quartz from './surfaces/quartz.jpg';
+import sundial from './surfaces/sundial.png';
 import {height,crest,border} from './terrain.js';
 import {spindrift} from './spindrift.js';
 import {sandBed,displacement} from './sandBed.js';
@@ -86,8 +88,8 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     #include <shadowmap_pars_fragment>
     uniform bool receiveShadow;
     #include <shadowmask_pars_fragment>
-    uniform sampler2D map,quartz;
-    uniform float scanned;
+    uniform sampler2D map,quartz,daylight;
+    uniform float scanned,dayReady;
     uniform vec3 hero,keel,lightAxis;
     uniform float time,windTime,twilight,pass;
     uniform vec4 pulse;
@@ -95,6 +97,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     varying float cover;
     varying vec3 vPoint,vN;
     uniform vec4 soleA,soleB;
+    ${courtSand}
     float imprint(vec2 p, vec4 foot){
       vec2 d=p-foot.xy;
       vec2 q=vec2(dot(d,foot.zw),dot(d,vec2(-foot.w,foot.z)))*vec2(5.4,9.);
@@ -173,7 +176,15 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       ripple+=crust.gb*fines*.66;
       vec3 micro=normalize(N-vec3(ripple.x,0.,ripple.y));
       float irradiance=dot(N,sun);
-      float shade=getShadowMask()*(1.-smoothstep(.015,.74,cover));
+      // The moving shadow camera only covers about 60 metres. Let the
+      // long shadows survive its edge. Ignore the static surface wherever
+      // the sand is lifting and use the displaced receiver there instead.
+      vec3 day=texture2D(daylight,p/704.+.5).rgb;
+      float steady=dayReady*(1.-smoothstep(.01,.24,pressure))*(1.-smoothstep(326.,349.,max(abs(p.x),abs(p.y))));
+      float reach=smoothstep(11.,26.,distance(p,hero.xz));
+      float openSun=1.-smoothstep(.015,.74,cover);
+      float mapped=mix(openSun,day.r,steady*reach);
+      float shade=getShadowMask()*mapped;
       float direct=dot(micro,sun);
       float beam=smoothstep(-.03,.62,mix(irradiance,direct,.78))*shade;
       float bounce=smoothstep(-.76,.47,irradiance)*(.58+.42*exp(-cover*.55));
@@ -217,6 +228,11 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       vec2 pod=vec2(dot(local,keel.xy),dot(local,vec2(-keel.y,keel.x)));
       float hull=dot(pod*vec2(.77,1.04),pod*vec2(.77,1.04));
       float shadeAtFeet=mix(.45*exp(-2.6*length(local)),.52*exp(-hull),keel.z);
+      sand*=mix(1.,.56+.44*day.g,steady);
+      sand+=vec3(.34,.19,.096)*day.b*steady*(1.-beam);
+      // Sharp amber lips on a cool slip face, before aerial perspective.
+      sand*=mix(vec3(1.),vec3(.863,.765,.733),steady*(1.-mapped)*.78);
+      sand=courtyardSand(sand,vPoint,beam);
       sand*=(1.-pressure)*(1.-shadeAtFeet*exp(-max(0.,hero.y-vPoint.y)));
       sand+=vec3(.266,.227,.166)*mica*(1.-smoothstep(.46,.93,sand.g)*.74);
       // Wind wears away paired wheel ruts. The north route forks around
@@ -242,13 +258,13 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       // Deeper dust gathers below the ridgelines. Integrate a falloff in
       // height along the eye ray so near crests stay clear on the descent.
       float depthBelow=1.-smoothstep(-5.,18.,.33*cameraPosition.y+.67*vPoint.y);
-      float density=mix(.0091,.0049,smoothstep(40.,128.,hero.z));
+      float density=mix(.0087,.00393,smoothstep(40.,128.,hero.z));
       float dust=1.-exp(-max(0.,dist-6.)*density*(.76+.62*depthBelow));
       vec3 fog=mix(vec3(.819,.675,.552),vec3(1.,.803,.572),gloss);
       sand=mix(sand,fog,dust*.87);
       sand+=vec3(.039,.072,.078)*dust;
       float aerial=smoothstep(63.,132.,cameraPosition.y);
-      sand=mix(sand,vec3(.84,.61,.432),smoothstep(135.,390.,dist)*.84);
+      sand=mix(sand,vec3(.86,.681,.51),smoothstep(150.,438.,dist)*.67);
       sand=mix(sand,vec3(.989,.76,.52),aerial);
       sand+=vec3(.039,.027,.022)*gloss;
       sand*=mix(vec3(1.),vec3(.29,.35,.55),twilight);
@@ -259,10 +275,14 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     }`
  });
  const field=new T.Mesh(geom,mat);field.receiveShadow=true;scene.add(field);
+ const map=reliefMap(T,scene,sundial);
+ map.plate.wrapS=map.plate.wrapT=T.ClampToEdgeWrapping;
+ mat.uniforms.daylight={value:map.plate};mat.uniforms.dayReady=map.loaded;
  const scan=reliefMap(T,scene,quartz);
  mat.uniforms.quartz={value:scan.plate};mat.uniforms.scanned=scan.loaded;
  mat.uniforms.twilight=twilight;mat.uniforms.lightAxis=lightAxis;
- Object.assign(mat.uniforms,bed.uniforms);
+ const court=courtLighting(T);
+ Object.assign(mat.uniforms,bed.uniforms,court.floors);
  const drift=spindrift(T,scene,pos,mat.uniforms,bed);
- return {...mat.uniforms,drift,bed,surfaceY:drift.surfaceY};
+ return {...mat.uniforms,court,drift,bed,surfaceY:drift.surfaceY};
 }

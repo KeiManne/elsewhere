@@ -1,4 +1,4 @@
-import {crest} from './terrain.js';
+import {crest,shelter} from './terrain.js';
 import {displacement} from './sandBed.js';
 
 // Use the terrain's actual triangles for both skimming grains and footprints.
@@ -34,7 +34,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
  for(let i=0;i<pos.count;i++)heights[i]=pos.getY(i);
  const atlas=new T.DataTexture(heights,n,n,T.RedFormat,T.FloatType);
  atlas.needsUpdate=true;
- const uniforms={...bedforms.uniforms,lightAxis,time,hero,map,reliefMap:{value:atlas},visibility:{value:1}};
+ const uniforms={...bedforms.uniforms,keel,lightAxis,time,hero,map,reliefMap:{value:atlas},visibility:{value:1},lee:{value:0}};
  const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
    transparent:true,depthWrite:false,uniforms,vertexShader:bed+vertexShader,
    fragmentShader:'uniform float visibility;\n'+fragmentShader
@@ -175,6 +175,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      #include <colorspace_fragment>
    }`)));
  const tint=`
+   uniform float lee;
    uniform sampler2D map;
    uniform float time;
    varying vec2 flow;
@@ -186,7 +187,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      float cloud=field.x+.39*texture2D(map,flow*2.42+time*.024+field.y*.037).r;
      float smoke=smoothstep(.37,1.04,cloud)*(1.-smoothstep(.02,.94,dist))*smoothstep(-.02,.22,above);
      vec3 color=mix(vec3(.585,.337,.207),vec3(.943,.712,.453),light*.71+.31*cloud);
-     gl_FragColor=sRGBTransferEOTF(vec4(color,visibility*smoke*fade));
+     gl_FragColor=sRGBTransferEOTF(vec4(color,visibility*smoke*fade*(1.-lee*.84)));
      #include <colorspace_fragment>
    }`;
  const haze=`
@@ -231,6 +232,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      place(p,height*(v.y+.56),width*.058,s.w);
    }`,tint);
  const plumes=sheet(3,1,false,haze+`
+   uniform vec3 keel;
    void main(){
      float t=time-impact.z;
      if(t>1.34){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -242,7 +244,10 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      float size=mix(.24,.294,drive)*abs(impact.w)*(.73+seed*.46+1.94*a);
      p+=right*v.x*size+stepDir*(v.x*(seed-.5)*.62+v.y*.27);
      fade=(1.-smoothstep(.09,1.,a))*mix(.89,.34,drive)*min(1.19,.37+.35*abs(impact.w));
-     fade*=mix(1.,smoothstep(0.,.09,a),drive);
+     // The fans go silent on dismount. Keep the wake downwind, but let
+     // the suspended grains next to the boots drop out of the sightline.
+     float settle=drive*(1.-keel.z)*(1.-smoothstep(.7,4.,distance(hero.xz,p)));
+     fade*=mix(1.,smoothstep(0.,.09,a),drive)*(1.-.956*settle);
      place(p,size*(v.y+.38+.49*a),.139,seed);
    }`,tint);
  // Solve the same terrain grid as ground() for the traveller's foot rig.
@@ -282,6 +287,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    const above=p.y-surfaceY(p.x,p.z);
    windTime.value=reduced?0:t;
    if(reduced)pulse.value.w=0;
+   uniforms.lee.value=shelter(p.x,p.z);
    uniforms.visibility.value=1-T.MathUtils.smoothstep(above,2,10);
    const near=above<10;
    grains.visible=veil.visible=plumes.visible=debris.visible=near&&!reduced;

@@ -127,5 +127,5 @@ export function dialogue($,sound,storage,position,focus,found){
  answer.onclick=accept;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {speak,mouth,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get speaker(){return active?.source?active.name:null}}
+ return {speak,mouth,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get speaking(){return !!active},get speaker(){return active?.source?active.name:null}}
 }

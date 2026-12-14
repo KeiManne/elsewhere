@@ -4,6 +4,9 @@ const path=require('node:path'),os=require('node:os'),fs=require('node:fs'),{exe
 const es=require('esbuild');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const rooms={
+ steps:{origin:[-12,0,-5.6],size:[24,9,14.4]},
+ quay:{origin:[-20,0,-146],size:[40,10,46]},
+ well:{origin:[-12,0,-5.6],size:[24,9,14.4]},
  cantina:{origin:[-20.55,5.91,35.3],size:[16.16,7.65,19.4]},
  house:{origin:[-5.6,0,-4.7],size:[11.2,4.2,9.4]},
  jazz:{origin:[-4.7,0,-3.4],size:[8.7,3.66,7.2]},
@@ -12,11 +15,45 @@ const rooms={
 };
 async function extract(page,name,room){
  const raw=await page.evaluate(({name,origin,size})=>{
-   const {T,create,house,market,suite,vault,drop}=window.source;
+   const {T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport}=window.source;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
    const lamps=[];
    let shell=scene;
-   if(name==='cantina'){
+   if(name==='steps'||name==='well'){
+     const origin=name==='steps'?steps:well;
+     sietches(T,scene,{has:()=>false},{ground:height});
+     shell=scene.getObjectByName(origin.name);
+     // Work in courtyard coordinates. The second door faces the opposite
+     // way, so the native baker uses the reversed horizontal sun vector.
+     shell.position.set(0,0,0);shell.rotation.y=0;
+     const apron=new T.PlaneGeometry(56,40,56,40).rotateX(-Math.PI/2);
+     const p=apron.attributes.position,side=name==='steps'?1:-1,colour=[];
+     for(let i=0;i<p.count;i++){
+       const x=origin.x+side*p.getX(i),z=origin.z+side*p.getZ(i);
+       p.setY(i,height(x,z)-origin.y-.011);
+       colour.push(.63,.393,.194)
+     }
+     apron.setAttribute('color',new T.Float32BufferAttribute(colour,3));
+     shell.add(new T.Mesh(apron,new T.MeshStandardMaterial({vertexColors:true})));
+     for(const x of [-2.11,2.11])for(const w of [-.64,-1.82,-3.04,-4.27])lamps.push([x,2.12,w,2.44,1.13,.41]);
+     for(const z of [-.37,-1.58,-2.79])lamps.push([0,3.29,z,2.53,1.73,.74]);
+     for(const x of [-2.53,2.53])lamps.push([x,2.17,.24,2.62,1.31,.48]);
+     lamps.push([name==='steps'?7.9:-6.69,2.72,1.3,3.42,1.64,.75])
+   }else if(name==='quay'){
+     const {shuttle}=sunport(T,scene,height,{},0,-128);
+     const street=shuttle.parent;
+     shell={children:street.children.filter(m=>m.isMesh)};
+     shuttle.traverse(m=>{if(m.isMesh)shell.children.push(m)});
+     const deck=new T.PlaneGeometry(64,64).rotateX(-Math.PI/2);
+     deck.translate(0,-.014,-128);
+     deck.setAttribute('color',new T.Float32BufferAttribute(Array(4).fill([.54,.329,.165]).flat(),3));
+     shell.children.push(new T.Mesh(deck,new T.MeshStandardMaterial({vertexColors:true})));
+     for(const s of [-1,1]){
+       lamps.push([7.2*s,3.26,-132.88,1.64,4.26,5.4]);
+       for(let k=0;k<4;k++)lamps.push([s*1.22,1.8,-128-k,.85,.61,.38])
+     }
+     for(const [x,z] of [[-8.96,-121.58],[10.14,-105.93]])lamps.push([x,2.46,z,2.31,1.454,.56])
+   }else if(name==='cantina'){
      const club=new T.Group();scene.add(club);club.position.y=-drop;
      vault(T,club,new T.Texture(),()=>{});
      shell={children:[]};
@@ -97,7 +134,7 @@ async function extract(page,name,room){
    const skipLight={name:'unlit',setup(b){
      b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export function roomLight(){} export function roomMaps(){return {}}'}))
    }};
-   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';window.source={T,create,house,market,suite,vault,drop}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
+   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
    const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);
@@ -106,7 +143,7 @@ async function extract(page,name,room){
    for(const [name,room] of Object.entries(rooms)){
      if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
      const input=await extract(p,name,room);
-     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4'})[name]||'0',process.argv[2]||'192'],{input,stdio:['pipe','pipe','inherit']});
+     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7'})[name]||'0',process.argv[2]||'192'],{input,stdio:['pipe','pipe','inherit']});
      if(name==='cantina'&&process.env.EW_LIGHT_STUDY){
        // Same scene, emitters and seeds. Paint just the walking face of the slab.
        const f=new Float32Array(input.buffer,input.byteOffset,input.length/4);

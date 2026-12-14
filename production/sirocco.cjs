@@ -43,6 +43,7 @@ async function journey(browser,touch){
    await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
  };
  async function stop(label,expected){
+   assert.deepEqual(errors,[],label);
    await page.evaluate(q=>{
      drawNow=true;tick(1,1000/60);drawNow=false;
      const gl=$('#world canvas').getContext('webgl2');
@@ -88,8 +89,9 @@ async function journey(browser,touch){
  await talk();await press('#book .action');await tick(18);
  await stop('carry');await page.evaluate(()=>test(found().includes('water-flask'),'kept flask'));
  await begin();await road(-22,565);await stop('return','Give Ama her flask');
- await talk();await line('take your tea');await reply();await tick(47);
- await stop('tea','Talk to Ama');
+ await talk();await line('take your tea');await tick(48);await reply();await tick(47);
+ await stop('lift','Talk to Ama');await tick(49);
+ await stop('tea','Talk to Ama');await tick(139);await stop('rest','Talk to Ama');
  await page.evaluate(()=>test(found().includes('water-run'),'tea saved'));
  await begin();await road(-22,565);await stop('visit','Talk to Ama');
  await talk();await line('left the leaves in');

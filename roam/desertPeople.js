@@ -11,10 +11,10 @@ const colours=[
 const ink=0x1e181c,leather=0x543426,buckle=0xb18759,steel=0x807879;
 
 // The port travellers and the two cliff communities use the same gait.
-export function villager(T,id,wrapped=false){
- const [skin,hair,suit,coat,hide,scarf]=colours[id],slim=id===0||id===3;
- const style=wrapped?'bald':['bob','curl','bun','bun','wave'][id];
- const {root,body,head,eyes,cut,oval,box,joint,solid,finish,batches}=figure(T,{skin,hair,style,slim,trim:hide});
+export function villager(T,id,wrapped=false,dispatcher=false){
+ const [skin,hair,suit,coat,hide,scarf]=dispatcher?[0x944c33,0x271b1b,0x303842,0x476263,0x7a4431,0xb3632c]:colours[id],slim=id===0||id===3;
+ const style=wrapped?'bald':dispatcher?'bun':['bob','curl','bun','bun','wave'][id];
+ const {root,body,head,eyes,cut,oval,box,joint,solid,finish,batches}=figure(T,{skin,hair,style,slim,trim:hide},!wrapped);
  const fittings=joint(head);
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.309,metalness:.49});
  metal.onBeforeCompile=s=>{
@@ -142,7 +142,7 @@ export function villager(T,id,wrapped=false){
          for(let k=0;k<4;k++)oval(head,0x585454,s*(.04+.014*k),.034+.003*k,-.106+.006*k,.018,.026,.018,s*.348)
        }
      }
-     if(id===3||id===2){
+     if(id===3||id===2||dispatcher){
        for(let k=0;k<6;k++){
          const u=k/5;
          pipe(head,k%3?hair:silver,[[s*(.013+u*.074),.221-.038*u,-.101+.046*u],[s*(.041+.071*u),.266-.062*u,-.043],[s*(.037+.086*u),.268-.081*u,.064],[s*.038,.232,.154]],.011);
@@ -156,7 +156,17 @@ export function villager(T,id,wrapped=false){
      cap(fittings,steel,.024,.075,-.147,.0048,.014,0,0,1.28);
      cap(fittings,0xa69c84,.128,-.018,-.019,.007,.032,0,0,.126)
    }
-   if(id===0){
+   if(dispatcher){
+     // Radio cans and an offset copper mic identify the flight crew.
+     pipe(fittings,leather,[[-.132,.131,0],[-.128,.241,.018],[0,.294,.034],[.116,.246,.025],[.13,.146,0]],.018);
+     for(const s of [-1,1]){
+       oval(head,ink,s*.136,.112,0,.039,.071,.059);
+       oval(fittings,0xa57547,s*.151,.12,-.002,.029,.054,.049);
+       oval(fittings,steel,s*.171,.12,-.002,.014,.039,.032)
+     }
+     pipe(fittings,ink,[[.161,.103,-.01],[.146,.042,-.053],[.123,.049,-.116],[.052,.038,-.151]],.005);
+     oval(head,ink,.043,.039,-.149,.024,.011,.012)
+   }else if(id===0){
      cut(head,coat,[[.326,.01,.012,.029],[.312,.084,.094,.026],[.261,.139,.15,.024],[.209,.153,.161,.035],[.146,.157,.123,.089],[.013,.162,.118,.109],[-.104,.217,.183,.129]],.039,24);
      for(const s of [-1,1]){
        oval(head,coat,s*.144,.085,.027,.029,.183,.101,.141*s,-.131);
@@ -238,20 +248,28 @@ export function villager(T,id,wrapped=false){
  });
  tube.dispose();finish(node=>node===eyes?lens:node===fittings?metal:cloth);
  root.scale.setScalar([.975,1.085,1.02,.945,.998][id]);root.rotation.y=PI;
- let stride=0,walking=0,hello=0;
+ let stride=0,walking=0,hello=0,spoken=0;
  function pose(dt,t,pace,turn,attention,speech=0){
    const delta=turn-root.rotation.y;
-   root.rotation.y+=atan2(sin(delta),cos(delta))*(1-exp(-dt*5));
+   const aim=atan2(sin(delta),cos(delta));
+   root.rotation.y+=aim*(1-exp(-dt*4.7));
+   // Let the gaze lead the shoulders. Follow the syllable with the jaw
+   // and the longer phrase with the hands, leaving pauses between beats.
+   spoken+=(speech-spoken)*(1-exp(-dt*(speech>spoken?12:5)));
+   head.talk?.(speech);
    walking+=(min(1,pace/1.09)-walking)*(1-exp(-dt*10));
    hello+=(attention-hello)*(1-exp(-dt*4));
    stride+=dt*pace*4.21;
    body.position.y=.914+.024*walking*sin(2*stride)+.006*sin(t*2.31);
    body.rotation.set(-.052*walking,.11*walking*cos(stride),.019*sin(t*1.47));
    cape.rotation.set(-.041-.124*walking+.029*sin(t*2.13),.093*sin(t*2.06),.029*sin(t*1.37));
-   head.rotation.set(.027*sin(t*2.3)+.061*hello+.053*speech,.31*sin(t*.7)*(1-hello)-body.rotation.y,.037*sin(t*.8));
+   const listen=hello*(1-spoken),beat=sin(t*3.26+2.1*id);
+   body.rotation.y+=spoken*.12*beat;
+   head.rotation.set(.027*sin(t*2.3)+.014*listen+.075*spoken*beat,.24*sin(t*.7)*(1-hello)-body.rotation.y+min(.49,max(-.49,aim))*.8,.042*sin(t*.8)+.087*listen*cos(t*.86));
    eyes.scale.y=1-.969*max(0,min(1,(sin(t*1.83)-.992)*148));
    for(const {s,arm,leg,elbow} of limbs){
-     const wave=walking*s*cos(stride),raise=s<0?hello*(.62+.38*sin(t*1.7)):.45*speech;
+     const wave=walking*s*cos(stride),lead=s===(id%2?-1:1);
+     const raise=lead?hello*.21+spoken*(.73+.39*beat):.13*hello+.28*spoken;
      leg.rotation.x=.347*wave;
      leg.position.y=.858-.042*wave*wave+.074*max(0,-s*sin(stride))*walking;
      arm.rotation.x=-.155-.291*wave+.38*raise;
@@ -260,5 +278,23 @@ export function villager(T,id,wrapped=false){
      elbow.rotation.z=-s*(.104+.148*raise*sin(t*3.48))
    }
  }
- return {root,pose}
+ // Solve the two 31 cm segments in shoulder space. Keep the elbow
+ // outside the body as the fingers follow the arc of the kettle handle.
+ function hold(handle,weight){
+   const {arm,elbow}=limbs[0];
+   head.rotation.x-=.342*weight;
+   body.rotation.x+=.107*weight;
+   const down=new T.Vector3(0,-1,0);
+   const ray=body.worldToLocal(handle).sub(arm.position);
+   const reach=min(1,ray.length()/.62);
+   ray.normalize();
+   const pole=new T.Vector3(-.71,-1,.62);
+   pole.addScaledVector(ray,-pole.dot(ray)).normalize().multiplyScalar(Math.sqrt(1-reach*reach));
+   ray.multiplyScalar(reach);
+   const upper=new T.Quaternion().setFromUnitVectors(down,ray.clone().add(pole));
+   const lower=new T.Quaternion().setFromUnitVectors(down,ray.sub(pole));
+   arm.quaternion.slerp(upper,weight);
+   elbow.quaternion.slerp(upper.invert().multiply(lower),weight)
+ }
+ return {root,pose,hold}
 }

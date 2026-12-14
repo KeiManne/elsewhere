@@ -1,6 +1,8 @@
+import {sandstone} from './sandstone.js';
 import {reliefMap,weather} from './relief.js';
 import bluff from './surfaces/bluff.jpg';
 import shale from './surfaces/shale.jpg';
+import lime from './surfaces/lime.jpg';
 import {print} from './placements.js';
 import {firmament,surfaceSun} from './sky.js';
 import {desertFloor} from "./sand.js";
@@ -77,29 +79,10 @@ export function create(T,scene,camera){
    const top=h(x,z)+3+rand()*6;
    adobe(x,z,3.3+rand()*1.5,top,[0x99432a,0xc57b4a,0x5d3630,0xac6443][i%4],i%3?0:0xc3864e)
  }
- // Each bluff has a buried foot, a fluted face and a weathered cap.
- // Run one continuous profile from bottom to top. Interlocking the
- // buttresses hides the seams even at the bottom of the outer basin.
- function formation(seed,segments,rings){
-   const g=new T.CylinderGeometry(1,1,1,segments,rings),p=g.attributes.position;
-   for(let i=0;i<p.count;i++){
-     const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x)+seed,y=p.getY(i),k=y+.5;
-     // Tilted caprock breaks apart in vertical joints. The same joint
-     // widens toward the top, leaving a fan of scree at the buried foot.
-     const flute=abs(sin(5*a+.29*sin(3*a+y)+seed));
-     const rift=(1-flute)**3;
-     const tilt=k+.06*x+.018*sin(3*a);
-     const cap=.085*(sin(4*a)+.61*cos(7*a))+.067*sin(2*a+seed)-.192*rift;
-     const bench=.057*sin(tilt*15+seed)+.024*sin(tilt*32+a*2);
-     const taper=1.23-.36*k-.09*(1-exp(-6*k))-.124*k**10;
-     const face=1+.158*cos(4*a)+.116*sin(7*a)-.229*rift+.043*cos(13*a+y*4.1);
-     const f=taper*face+bench+.038*sin(17*a+cos(tilt*27))+.017*sin(9*a+59*y);
-     const height=y+k**2*(.66*cap+.092*x)+.025*sin(a*6+8*tilt)+.016*cos(17*a+tilt*15);
-     p.setXYZ(i,x*f+.167*y,x||z?height:y,z*f+.131*y)
-   }
-   g.computeVertexNormals();return g
- }
- const mesa=formation(.7,35,20),skyline=formation(2.41,24,12);
+ // The outer ridge shares the same beds, at lower resolution.
+ const mesa=sandstone(T,.7,38,8),skyline=sandstone(T,2.413,20,4);
+ const spire=sandstone(T,3.2,31,7,.69),fin=sandstone(T,5.12,31,6,.34);
+ const crestLine=sandstone(T,4.96,22,3,.49);
  for(let j=0;j<4;j++)for(let i=0;i<59;i++){
    const side=j%2?-1:1;
    const x=j<2?side*(rim+7):(i-29)*11.6,z=j<2?(i-29)*11.6:side*(rim+7);
@@ -108,7 +91,8 @@ export function create(T,scene,camera){
    const w=7+rand()*6,y=h(x,z)-12,angle=.27*j+.18*i;
    const relief=high*(tower*1.28+6.5*sin(i*.78)+2.7*sin(i*2.97));
    const wall=11+relief;
-   solid(skyline,x,y+wall*.5,z,w*1.43,wall,w*1.36,0x81624d,angle);
+   const ridge=cos(i*1.17+j*.94);
+   solid(ridge<-.17?crestLine:skyline,x,y+wall*.5,z,w*(1.43+ridge*.41),wall,w*1.36,0x81624d,angle);
    if(i%3)solid(skyline,x-6*side,y+wall*.27,z-5.3*side,w*.71,wall*.64,w*.59,0x87674e,2.43*angle)
  }
  // House walls. Sunport owns its own collision.
@@ -132,8 +116,14 @@ export function create(T,scene,camera){
    if((abs(x+146)<24&&abs(z-118)<24)||Math.hypot(x+98,z+79)<34||Math.hypot(x-93,z-44)<30)continue;
    const size=3+rand()*11,top=5+rand()*22,b=h(x,z)-3;
    if((z>39&&abs(x)<118)||(z>90&&i%3)||abs(x)<90&&z<0)continue;
-   solid(mesa,x,b+top*.45,z,size*.91,top*1.13,size*.88,0x835c46,theta);
-   solid(mesa,x+size*.46,b+top*.174,z+size*.22,size*.39,top*.75,size*.45,0x75513d,theta*.57);
+   const high=i%5===1||i%5===3,broken=i%3===2;
+   solid(high?spire:broken?fin:mesa,x,b+top*.45,z,size*.91,top*1.13,size*.88,high?0x694734:0x835c46,theta);
+   solid(broken?spire:fin,x+size*.46,b+top*.174,z+size*.22,size*.39,top*.75,size*.45,0x75513d,theta*.57);
+   if(high||broken){
+     const sign=cos(theta)<0?-1:1;
+     solid(fin,x-.438*size,b+top*.08,z+.216*sign*size,size*.492,top*.673,size*.53,0x755443,-.17*theta);
+     solid(spire,x-.49*size,b+top*.19,z-.48*sign*size,size*.257,top*.662,size*.293,0x795238,.41*theta)
+   }
    // Shelves fracture downhill. Keep the solid core inside the mapped
    // outcrop and scatter only boot-height fragments on the open sand.
    for(let j=0;j<21;j++){
@@ -182,14 +172,15 @@ export function create(T,scene,camera){
      }
    }
  }
- const matte=new T.MeshStandardMaterial({roughness:.91});
- const cliffs=weather(matte.clone(),reliefMap(T,scene,bluff),9.6,2.8,2.36);
- const debris=weather(matte.clone(),reliefMap(T,scene,shale),2.6,2.14,1.78);
+ const plaster=weather(new T.MeshStandardMaterial({roughness:.9}),reliefMap(T,scene,lime),5.4,1.9,1.32);
+ const cliffs=weather(new T.MeshStandardMaterial({roughness:.94,vertexColors:true}),reliefMap(T,scene,bluff),9.6,2.8,2.36);
+ const debris=weather(new T.MeshStandardMaterial({roughness:.91}),reliefMap(T,scene,shale),2.6,2.14,1.78);
  for(const [geo,arr] of batches){
-   const material=geo===skyline||geo===mesa?cliffs:geo===stone?debris:matte;
+   const distant=geo===skyline||geo===crestLine;
+   const material=distant||geo===mesa||geo===spire||geo===fin?cliffs:geo===stone?debris:plaster;
    const set=new T.InstancedMesh(geo,geo===litCube?new T.MeshBasicMaterial({toneMapped:false}):material,arr.length);
    arr.forEach(([m,c],i)=>{set.setMatrixAt(i,m);set.setColorAt(i,c)});
-   set.castShadow=geo!==skyline&&geo!==litCube;set.receiveShadow=geo!==skyline;
+   set.castShadow=!distant&&geo!==litCube;set.receiveShadow=!distant;
    scene.add(set);
  }
  const block=(x,z)=>solids.some(([u,v,a,b])=>abs(x-u)<a&&abs(z-v)<b);
@@ -214,7 +205,7 @@ export function create(T,scene,camera){
    foot.drift(dt,t,player,ride,reduced,contacts);
 
  }
- return {sky,space,sun,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
+ return {sky,space,sun,court:foot.court,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
 }
 
 // The last ray leaves a trail of wildflowers, starting at the sundial.

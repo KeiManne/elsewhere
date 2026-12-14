@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildSync} from 'esbuild';
+import * as T from 'three';
+import {shelter,height,steps,well} from './terrain.js';
+import {sandstone} from './sandstone.js';
+import {courtLighting} from './courtyard.js';
+
+test('the cliff doors have level, sheltered thresholds and the flats stay exposed',()=>{
+ for(const site of [steps,well]){
+   for(const x of [-3,0,3])for(const z of [-4,-2,0,3,4]){
+     assert.ok(Math.abs(height(site.x+x,site.z+z)-site.y)<.001);
+     assert.equal(shelter(site.x+x,site.z+z),1)
+   }
+   const samples=Array.from({length:40},(_,i)=>shelter(site.x,site.z+i*.5));
+   for(let i=1;i<samples.length;i++)assert.ok(samples[i]<=samples[i-1]&&samples[i]>samples[i-1]-.08);
+   assert.equal(samples.at(-1),0)
+ }
+ assert.equal(shelter(-81,-45),0);
+ assert.equal(shelter(0,2),0)
+});
+
+test('a broken shelf still faces the sun on top and has continuous beds around the back',()=>{
+ for(const taper of [0,.34,.69]){
+   const n=31,g=sandstone(T,3.2,n,7,taper),p=g.attributes.position,normal=g.attributes.normal;
+   assert.ok(normal.getY(p.count-1)>.91);
+   assert.ok([...normal.array].every(Number.isFinite));
+   const edges=new Map();
+   for(let i=0;i<g.index.count;i++){
+     const a=g.index.getX(i),b=g.index.getX(i%3===2?i-2:i+1);
+     assert.ok(a!==b&&a<p.count&&b<p.count);
+     const key=Math.min(a,b)*p.count+Math.max(a,b);
+     edges.set(key,(edges.get(key)||0)+(a<b?1:-1))
+   }
+   const open=[...edges].filter(([,net])=>net!==0);
+   assert.equal(open.length,n,'only the buried bottom ring is open');
+   for(const [k] of open)assert.ok(k%p.count<n);
+   g.dispose()
+ }
+});
+
+test('a second visit owns separate sun maps and does not wrap a shared material twice',()=>{
+ const first=courtLighting(T),next=courtLighting(T);
+ const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
+ first.light(mesh);
+ const before=mesh.material.onBeforeCompile;
+ first.light(mesh);
+ assert.equal(before,mesh.material.onBeforeCompile);
+ assert.notEqual(mesh.material.stepsGI,mesh.material.wellGI);
+ for(const key of ['stepsFloor','wellFloor','quayFloor']){
+   const floor=first.floors[key].value;
+   assert.notEqual(floor,next.floors[key].value);
+   assert.equal(floor.image.data.byteLength,96*96*4);
+   for(const m of [floor,next.floors[key].value])m.dispose()
+ }
+});
+
+test('a pour can be interrupted and revisited without replaying the sounds or losing the flask',async()=>{
+ const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['sietch.js'],bundle:true,write:false,format:'esm',loader:{'.jpg':'empty'}});
+ const {sietches}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+ const save=new Set(['water-errand','water-flask']),heard=[];
+ let reply;
+ const camera=new T.PerspectiveCamera();camera.position.set(-97,1.9,-75);camera.updateMatrixWorld();
+ const api={has:key=>save.has(key),discover:key=>save.add(key),foley:(id,k,p)=>heard.push({id,k,p}),mouth:()=>0,speak:(name,text,button,run)=>{reply=run}};
+ const visit=()=>sietches(T,new T.Scene(),api,{ground:height},camera);
+ const pilot=new T.Group(),pos=new T.Vector3(-99,0,-76);
+ const site=visit();
+ const tick=(i)=>site.update(1/60,i/60,pos,false,pilot);
+ assert.equal(tick(0),'Give Ama her flask');
+ assert.equal(site.blocked(site.host.x,site.host.z),true);
+ assert.ok(site.use());reply();
+ assert.ok(save.has('water-run'));
+ for(let i=1;i<116;i++)tick(i);
+ assert.ok(site.pouring>.99);
+ assert.deepEqual(heard.map(e=>e.id),['tea','mint']);
+ assert.ok(heard.every(e=>Number.isFinite(e.p)&&Math.abs(e.p)<=1));
+ const again=visit();
+ assert.equal(again.update(.01,0,pos,false,pilot),'Talk to Ama');
+ assert.equal(again.pouring,0);
+ assert.equal(heard.length,2);
+ for(let i=116;i<316;i++)tick(i);
+ assert.equal(site.pouring,0);
+ assert.deepEqual(heard.map(e=>e.id),['tea','mint','tea'])
+});

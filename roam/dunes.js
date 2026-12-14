@@ -6,7 +6,7 @@ import {interceptors} from './interceptors.js';
 import {flight} from './flight.js';
 import {sunport} from './sunport.js';
 import {transfer} from './transfer.js';
-import {border,coords,rim,turnout} from './terrain.js';
+import {border,coords,rim,turnout,shelter,well} from './terrain.js';
 import {create} from './basin.js';
 import {makeTraveller} from './rover.js';
 import {lossCard} from './knockout.js';
@@ -19,9 +19,9 @@ const clamp=(x,a,b)=>min(b,max(a,x));
 export function* buildDunes(T,scene,camera,api,saved){
  const area=create(T,scene,camera),{ground:h,surfaceY,block,blocked:outside}=area;
  yield;
- const villages=sietches(T,scene,api,area);
+ const villages=sietches(T,scene,api,area,camera);
  yield;
- const [sx,sz]=places.liner.pos,port=sunport(T,scene,h,api,sx,sz);
+ const [sx,sz]=places.liner.pos,port=sunport(T,scene,h,api,sx,sz,area.court);
  yield;
  const patrols=sunPatrol(T,scene,area.surfaceY,api,sx,sz);
  yield;
@@ -142,7 +142,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  function recover(){
     squadron?.hide();danger=0;alert.hidden=true;worm.reset();
     if(orbital.active)orbital.finish();
-    player.set(0,h(0,2),2);ride=true;zoom=false;closeUp=bankView=riseView=0;face=guard=near=crossed=null;
+    player.set(0,h(0,2),2);ride=true;zoom=false;closeUp=bankView=riseView=framing=chatPan=chatTilt=0;face=guard=near=crossed=null;
     trim=lean=heave=sink=look=heading=walkYaw=alt=v=dx=dz=pace=tilt=roll=turn=stall=watch=0;pitch=-.109;calling=false;
     hints();api.note('You’re back on the skiff.',1.7)
  }
@@ -178,6 +178,15 @@ export function* buildDunes(T,scene,camera,api,saved){
      api.camp.beacon=beacon;stake.visible=!!beacon;api.beep(445,.2)
    }
  }
+ const air={lee:0,rotor:0,pan:0};
+ function listen(){
+   const dx=well.x-6.4-player.x,dz=well.z-2.4-player.z;
+   const right=camera.matrixWorld.elements,range=hypot(dx,dz);
+   air.lee=shelter(player.x,player.z);
+   air.rotor=1-T.MathUtils.smoothstep(range,1,20);
+   air.pan=.75*(right[0]*dx+right[2]*dz)/max(1,range);
+   return air
+ }
  function listener(name){
    const source=port.speaker(name)||villages.speaker(name);
    const {x,z}=player,deck=orbital.active?'flight':transit.active?'boarding':'sand';
@@ -198,7 +207,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    api.vehicle(ride?'Dismount':'Ride skiff',ride?places.dunes.keys:'WASD walk  ·  Shift run  ·  E interact')
  }
  const shoulder=V();
- let face=null,closeUp=0,bankView=0,riseView=0;
+ let face=null,closeUp=0,bankView=0,riseView=0,framing=0,chatSide=1,chatPan=0,chatTilt=0;
  let heave=0,sink=0,roll=0,watch=0,calling=false,trim=0,lean=0,brush=0;
  let rise=0,introAngle=0,ride=true,heading=0,turn=0,look=0,pitch=-.109,walkYaw=0,pace=0,alt=0,v=0,tilt=0,dx=0,dz=0;
  function toggle(){
@@ -237,19 +246,23 @@ export function* buildDunes(T,scene,camera,api,saved){
      pace=hypot(dx,dz);
      if(pace>.1){const a=Math.atan2(-dx,-dz)-walkYaw;walkYaw+=Math.atan2(sin(a),cos(a))*follow(18)}
    }
-   if(x||z||lookX||lookY||ride)face=null;
+   if(x||z||lookX||lookY||ride||(!api.speaking&&!villages.pouring&&!villages.filling))face=null;
    // A merchant at the edge of the player's reach can be behind the
    // lens on a phone. Keep them over one shoulder, yield to the next input.
-   const conversation=face&&!zoom&&!api.reduced;
-   closeUp+=((conversation?1:0)-closeUp)*follow(6);
+   const conversation=face&&!zoom&&!api.reduced&&api.motion.amount;
+   closeUp+=((conversation?1:0)-closeUp)*follow(5);
+   const actor=conversation&&face.y!==undefined;
+   framing+=((actor?1:0)-framing)*follow(4.4);
    if(face){
      const a=Math.atan2(player.x-face.x,player.z-face.z);
      const delta=Math.atan2(sin(a-walkYaw),cos(a-walkYaw));
      walkYaw+=delta*follow(9);
      if(conversation){
        const pan=Math.atan2(sin(a-heading),cos(a-heading));
-       const margin=camera.aspect<.85?.39:.62;
-       heading+=clamp(pan-clamp(pan,-margin,margin),-.64,.64)*follow(5.2)
+       const distance=hypot(player.x-face.x,player.z-face.z);
+       const margin=(camera.aspect<.85?face.offer?.34:.195:.39)*(1+1.86/max(1.12,distance));
+       const over=pan-chatSide*min(1.05,margin);
+       heading+=clamp(Math.atan2(sin(over),cos(over)),-.76,.76)*follow(6.1)
      }
    }
    pitch=clamp(pitch-lookY*.0033,-.81,.28);
@@ -318,7 +331,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    bankView+=(pan-bankView)*follow(3.7);
    riseView+=(attention-riseView)*follow(4.1);
-   const fov=zoom?27:(camera.aspect<.87?69:58)+api.motion.speed*(abs(pace)*.35+6*breach+12*riseView);
+   const fov=zoom?27:(camera.aspect<.87?69:58)-(camera.aspect<.87?24:21)*framing+api.motion.speed*(abs(pace)*.35+6*breach+12*riseView);
    if(abs(fov-camera.fov)>.025){camera.fov+=(fov-camera.fov)*(api.motion.speed?follow(8):1);camera.updateProjectionMatrix()}
    const floorY=surfaceY(player.x,player.z);
    // A jump is ballistic in world space. Carry the launch slope into the
@@ -385,7 +398,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    const yaw=heading+look+bankView;
    const highDune=smoothRidge(pz);
-   const range=highDune*(ride?4:1.5)+(ride?8:5.45-closeUp*1.27)+(camera.aspect<.93?1.15:0)+api.motion.speed*abs(pace)*.037;
+   const range=highDune*(ride?4:1.5)+(ride?8:5.45-closeUp*1.27-1.89*framing)+(camera.aspect<.93?1.15*(1-.91*framing):0)+api.motion.speed*abs(pace)*.037;
    const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79-.24*closeUp)+highDune*.92;
    let actual=range;
    for(let i=.52;i<range;i+=.4){
@@ -393,7 +406,7 @@ export function* buildDunes(T,scene,camera,api,saved){
       if(area.block(x,z)||worm.occludes(x,targetY-sin(pitch)*i,z)){actual=max(.56,i-.34);break}
    }
    cam.x=px+sin(yaw)*actual;cam.z=pz+cos(yaw)*actual;
-   const ideal=targetY-sin(pitch)*actual;
+   const ideal=targetY-sin(pitch)*(1-.69*framing)*actual;
    // Keep the whole sightline clear while cresting a dune.
    let floor=surfaceY(cam.x,cam.z)+1.18;
    for(let i=.72;i<actual;i+=.5){
@@ -413,6 +426,22 @@ export function* buildDunes(T,scene,camera,api,saved){
    const glance=api.motion.amount*.158*breach;
    if(lookY||lookX){watch=0;pitch=min(.28,pitch+glance)}
    camera.rotation.set(pitch+up+introAngle*.15+(watch?glance:0)+riseView*.26,yaw+introAngle,api.motion.amount*lean*.032,'YXZ');
+   // The look offset eases back to the player's aim when they interrupt
+   // the line. The player can move or turn throughout the exchange.
+   let swivel=0,nod=0;
+   if(actor){
+     const pour=face===villages.host?villages.pouring:0;
+     const fill=villages.filling&&face===villages.focus;
+     const dx=face.x+.441*pour-camera.position.x,dz=face.z+.412*pour-camera.position.z;
+     const delta=Math.atan2(-dx,-dz)-camera.rotation.y;
+     swivel=Math.atan2(sin(delta),cos(delta))*min(1,(fill?.29:0)+(camera.aspect<.87?face.offer?.89:.65:.61)+.372*pour);
+     const eye=face.y+(fill?1.73:camera.aspect<.87?1.403:1.255)-pour*.272;
+     nod=Math.atan2(eye-camera.position.y,hypot(dx,dz))-camera.rotation.x
+   }
+   chatPan+=(swivel*framing-chatPan)*follow(13);
+   chatTilt+=(nod*framing-chatTilt)*follow(13);
+   camera.rotation.y+=chatPan;
+   camera.rotation.x+=chatTilt;
    if(ride&&(actual<2.15||zoom))skiff.root.visible=false;
    if(!ride&&(actual<1||zoom))pilot.root.visible=false;
 
@@ -593,7 +622,13 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(cmd==='switch'){toggle();hints()}
    if(cmd==='jump')jump();
    if(cmd==='tool')equip('glass');
-   if(cmd==='use'&&!ride)face=port.focus||villages.focus;
+   if(cmd==='use'&&!ride){
+     face=port.focus||villages.focus;
+     if(face){
+       const a=Math.atan2(player.x-face.x,player.z-face.z);
+       chatSide=sin(a-heading)>=0?1:-1
+     }
+   }
    if(cmd==='use'&&!patrols.use()&&!port.use()){
      if(near?.key==='liner')board({ride,speed:0});
      else if(near)api.cross(near.key,{ride,speed:0});
@@ -608,5 +643,5 @@ export function* buildDunes(T,scene,camera,api,saved){
    const footer=api.root.querySelector('#footer');
    footer.insertBefore(orbital.button,footer.querySelector('#switch'))
  }
- return {mount,park:orbital.park,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {mount,park:orbital.park,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

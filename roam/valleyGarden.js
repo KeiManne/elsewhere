@@ -15,17 +15,34 @@ export function garden(T,scene,api,get,liquid,camera){
    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,turn,tilt);dummy.updateMatrix();
    group.setMatrixAt(group.count,dummy.matrix);group.setColorAt(group.count++,tint.set(c))
  }
- // The far dunes continue past the last editable row. These shapes are
- // behind the hand-off plane and are clipped in the desert's preview.
- function hills(){
-   for(let x=-57;x<=57;x+=3){
-     const tall=8+floor(4*sin(x*.17)+2*cos(x*.43)+8*sin(x*.087)**2);
-     box(x,1,54,3,9,28,0xe8a55d);
-     for(let i=0;i<3;i++)box(x,tall*.5-i,66-i*6,3,max(1,tall-2*i),9,[0x965338,0xcd7945,0xed9e51][i])
-   }
- }
  function joinery(){
-   group=woods;group.count=0;hills();
+   group=woods;group.count=0;
+   // Paper lanterns mark the last open passage to the sand. Every
+   // bracket, roof batten and shade is attached to an editable block.
+   for(const s of [-1,1]){
+     const post=7*s;
+     for(let y=6;y<=10;y++){
+       if(get(post,y,30)!==(y===6?8:11))continue;
+       for(const h of [.08,.94])box(post+.5,y+h,30.5,1.08,.09,1.07,y===6?ink:timber);
+       if(y===10)box(post+.5,10.77,30.5,2.16,.22,1.42,red)
+     }
+     const x=5*s;
+     if(get(x,9,30)===6){
+       for(const y of [9.05,9.91])box(x+.5,y,30.5,1.081,.139,1.104,ink);
+       for(const k of [-.474,.474])for(const l of [-.478,.478])box(x+.5+k,9.5,30.5+l,.072,.88,.074,timber);
+       for(const y of [9.32,9.69])box(x+.5,y,30.5,1.037,.036,1.048,red);
+       box(x+.5,8.93,30.5,.183,.14,.183,brass);
+       box(x+.5,8.73,30.5,.056,.34,.064,red)
+     }
+   }
+   for(let x=-9;x<=9;x++){
+     if(get(x,11,30)!==4)continue;
+     box(x+.5,11.14,30.5,1,.103,1.1,ink);
+     box(x+.5,11.793,30.5,1,.052,1.09,brass);
+     if(get(x,12,30)!==8)continue;
+     for(const z of [29.53,31.47])box(x+.5,12.17,z,1,.22,1.17,0x343445);
+     for(let k=0;k<3;k++)box(x+.168+k*.333,12.43,30.5,.21,.5,2.43,0x46556a)
+   }
    for(const [cx,cz,l] of [[0,5,5],[-19,6,7]])for(let z=cz-l;z<=cz+l;z++){
      for(const side of [-2,2]){
        const x=cx+side;

@@ -5,6 +5,7 @@ import {creatures} from './grove.js';
 import {garden} from './valleyGarden.js';
 import {daylight} from './valleyLight.js';
 import {range} from './valleyRange.js';
+import alpine from './surfaces/alpine.webp';
 import {underBridge} from './valeWater.js';
 import {stream} from './valleyStream.js';
 // A small editable alpine garden. The same cell array drives meshing, picking and collision.
@@ -225,6 +226,22 @@ export function* buildValley(T,scene,camera,api){
    fill(cx-1,6,cz+2,3,1,1,4);set(cx+sign,6,cz+2,9);
    for(let x=2;x<9;x++)set(x*sign,5,cz,12)
  }
+ // At the south end the cedar roofs meet above the road. Do this
+ // before restoring edits so a returning builder still owns the gate.
+ for(const side of [-1,1]){
+   const x=side*7;
+   set(x,6,30,8);fill(x,7,30,1,4,1,11);
+   set(side*5,10,30,11);set(side*5,9,30,6);
+   set(side*6,10,30,4);set(side*9,13,30,8)
+ }
+ fill(-9,11,30,19,1,1,4);
+ fill(-9,12,30,19,1,1,8);
+ for(let z=24;z<40;z++)for(let x=-9;x<=9;x++){
+   const k=Math.abs(x),edge=(z-23)/15;
+   if(k<2||get(x,5,z)!==1)continue;
+   const stone=Math.abs(sin(x*12.31+z*67.7));
+   if(stone<edge*edge||k===2&&z%3!==1)set(x,5,z,stone<edge*.43?3:12)
+ }
  // Only columns connected to the original stream can flood. A cut through
  // the bank fills nearby channels. Rebuilding a dam drains the dry side.
  const sources=[],flooded=new Uint8Array(A);
@@ -252,7 +269,7 @@ export function* buildValley(T,scene,camera,api){
    for(let x=-2;x<=2;x++)if(get(x,11,-6)!==4)plaque.visible=false
  }
  beam();
- const light=daylight(T,blocks,W,H,map,flooded,waterLevel);
+ const light=daylight(T,blocks,W,H,map,flooded,waterLevel,palette);
  const {surface}=light;
  const chunks=new Map();
  // For each face, orient the two in-plane axes and bake a little contact shade at each corner.
@@ -317,18 +334,15 @@ export function* buildValley(T,scene,camera,api){
  }
  const air=new T.FogExp2(0xc9d9e9,.0144),submerged=new T.FogExp2(0x247b86,.139);
  scene.fog=air;
+ const vapour=new T.TextureLoader().load(alpine);vapour.wrapS=T.RepeatWrapping;
  const sky=new T.Mesh(new T.SphereGeometry(128,32,20),new T.ShaderMaterial({
-   side:T.BackSide,depthWrite:false,uniforms:{seconds:light.clock},vertexShader:`
+   side:T.BackSide,depthWrite:false,uniforms:{seconds:light.clock,vapour:{value:vapour}},vertexShader:`
     varying vec3 v;
     void main(){v=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}
    `,fragmentShader:`
     varying vec3 v;
     uniform float seconds;
-    float cloud(vec2 p){
-      vec2 s=sin(p*.85+.72*cos(p.yx*1.24));
-      return (s.x+s.y)*.29+.14*cos(p.x*3.2-p.y*1.84)+.097*sin(p.x*5.31+p.y*4.)+
-        .12*sin(11.8*p.x+cos(4.*p.y))*cos(7.9*p.y)+.064*sin(18.*p.y+9.*p.x);
-    }
+    uniform sampler2D vapour;
     void main(){
       vec3 d=normalize(v);
       float h=max(0.,d.y);
@@ -344,17 +358,19 @@ export function* buildValley(T,scene,camera,api){
       float plane=diff.y-.3*diff.x;
       float ring=length(vec2(diff.x,plane*5.8));
       if(d.z<0.&&(plane<0.||sphere<.1))color+=vec3(.45,.34,.19)*float(ring>.176&&ring<.233)*(.65+.35*sin(ring*500.));
-      // Wide drifts resolve to stair steps, like the outline of the mountains.
-      if(d.y>.025){
-        vec2 q=floor(d.xz/(d.y+.055)*vec2(118.,81.))/vec2(28.,17.);
-        q.x+=.039*seconds;
-        float puff=cloud(q);
-        float edge=cloud(q+.095);
-        vec3 wool=mix(vec3(.887,.83,.846),vec3(1.,.97,.86),smoothstep(.19,.53,edge));
-        color=mix(color,wool,.78*smoothstep(.17,.34,puff)*smoothstep(.025,.22,h));
-      }
+      // The bank is baked in three layers. Keep its soft, forward-lit
+      // edges, then take a wide step through its shadow at the horizon.
       float sun=length(d-normalize(vec3(-39.,38.,-28.)));
-      color+=vec3(1.,.81,.55)*(.64*exp(-5.*sun)+1.1*(1.-smoothstep(.048,.051,sun)));
+      vec2 uv=vec2(atan(d.x,d.z)*.15915494+.582+.011*sin(.034*seconds),asin(clamp(d.y,-1.,1.)));
+      vec2 dx=dFdx(uv),dy=dFdy(uv);
+      dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+      vec3 air=textureGrad(vapour,uv,dx,dy).rgb;
+      float veil=.91*smoothstep(.018,.12,h)*(1.-smoothstep(.81,.99,h));
+      vec3 wool=vec3(.517,.612,.737)*air.r+vec3(.22,.217,.225)*air.b+
+        air.g*(vec3(.509,.446,.311)+vec3(.31,.156,.07)*exp(-sun*3.7));
+      color+=veil*(wool-color*air.r);
+      float light=1.-.78*air.r*veil;
+      color+=vec3(1.,.80,.53)*light*(.65*exp(-5.*sun)+.29*exp(-16.*sun)+1.06*(1.-smoothstep(.041,.044,sun)));
       gl_FragColor=sRGBTransferEOTF(vec4(color,1.));
       #include <colorspace_fragment>
     }`
@@ -367,13 +383,19 @@ export function* buildValley(T,scene,camera,api){
  scene.add(border);
  const held=new T.Group();scene.add(held);
  const cubeGeo=new T.BoxGeometry();
+ const sleeve=[];
+ for(const light of [.63,.91,1.15,.47,.66,.87]){
+   for(let k=0;k<4;k++)sleeve.push(light,light,light*1.05)
+ }
+ cubeGeo.setAttribute('color',new T.Float32BufferAttribute(sleeve,3));
  function detail(x,y,z,a,b,c,color){
-   const mesh=new T.Mesh(cubeGeo,new T.MeshBasicMaterial({color,toneMapped:false,depthTest:false,depthWrite:false,transparent:true}));
+   const mesh=new T.Mesh(cubeGeo,new T.MeshBasicMaterial({color,vertexColors:true,toneMapped:false,depthTest:false,depthWrite:false,transparent:true}));
    mesh.position.set(x,y,z);mesh.scale.set(a,b,c);mesh.renderOrder=12;held.add(mesh);return mesh
  }
- detail(0,-.105,.088,.18,.23,.42,0x1b202a);
+ detail(0,-.105,.088,.18,.23,.42,0x333b48);
+ detail(-.078,.012,.096,.017,.013,.421,0x535d69);
  detail(0,-.064,-.09,.19,.19,.106,0x343743);
- detail(0,-.064,-.113,.192,.192,.013,0x575361);
+ detail(0,-.064,-.113,.192,.192,.013,0xba6b40);
  detail(0,-.064,-.141,.19,.191,.018,0x242632);
  detail(0,-.047,-.174,.155,.17,.077,0xbe7950);
  const block=new T.Mesh(new T.BoxGeometry(.235,.235,.235),new T.MeshBasicMaterial({map,toneMapped:false,depthTest:false,depthWrite:false,transparent:true,vertexColors:true}));
@@ -464,7 +486,8 @@ export function* buildValley(T,scene,camera,api){
  }
  const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid,canReach);
  function arrive(info){
-   p.set(clamp(info.lane??.5,-8,8),6,30.5);
+   // Leave the steering room between the two entrance lanterns clear.
+   p.set(clamp(info.lane??.5,-5.5,5.5),6,30.5);
    while(blocked(p.x,p.y,p.z))p.y++;
    third=false
  }
@@ -495,8 +518,8 @@ export function* buildValley(T,scene,camera,api){
    const bump=grounded&&!crouch&&moving>.2&&blocked(p.x+dx,p.y,p.z+dz)&&!blocked(p.x+dx,p.y+1.01,p.z+dz);
    obstacle=bump?obstacle+dt:0;
    if(obstacle>.11&&input.touch&&input.z>0)jumpBuffer=.13;
-   if(!blocked(p.x+dx,p.y,p.z,crouch)&&!edge(p.x+dx,p.z))p.x+=dx;else vx=0;
-   if(!blocked(p.x,p.y,p.z+dz,crouch)&&!edge(p.x,p.z+dz))p.z+=dz;else vz=0;
+   if(!blocked(p.x+dx,p.y,p.z,crouch)&&!edge(p.x+dx,p.z)&&!crowd.obstructs(p,dx,0))p.x+=dx;else vx=0;
+   if(!blocked(p.x,p.y,p.z+dz,crouch)&&!edge(p.x,p.z+dz)&&!crowd.obstructs(p,0,dz))p.z+=dz;else vz=0;
    if(blocked(p.x,p.y+dy,p.z,crouch)){
      if(dy< -dt*3&&!grounded){
        landing=min(1,-vy/10);if(!wet)dig.step(p,.56+landing*.33,false)
@@ -657,6 +680,7 @@ export function* buildValley(T,scene,camera,api){
    const atGate=p.z>29&&abs(p.x)<10;
    const text=details.serving?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to the dunes':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
    if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
+   if(animal&&!mining){border.visible=ghost.visible=outline.visible=false}
    held.visible=!third;
    if(third){
      camera.getWorldDirection(direction);
@@ -689,7 +713,7 @@ export function* buildValley(T,scene,camera,api){
    swipe=max(0,swipe-5*dt);
    const digging=!!mining||swingAge>0;
    pick.visible=pack.pick&&digging;
-   block.visible=!!current&&!digging&&!details.sipping;
+   block.visible=!!current&&!digging&&!details.sipping&&!crowd.petting;
    const swing=api.reduced?0:sin(PI*swipe),ratio=min(1,camera.aspect/1.24);
    const bounce=sin(bob)*.021*motion+clamp(-vy*.006,-.056,.054)*amount-landing*.047*impacts;
    held.position.set((.517-(digging?.227:.095)*swing)*ratio,-.385+(digging?.18:.084)*swing+bounce,-.52-.12*swing);
@@ -697,9 +721,10 @@ export function* buildValley(T,scene,camera,api){
    held.position.applyQuaternion(camera.quaternion).add(camera.position);
    held.quaternion.copy(camera.quaternion);held.rotateY(.27+swing*.46);held.rotateX(-.22+swing*(pick.visible?-1.25:.25));
    held.scale.setScalar(.77+.23*ratio);
+   if(!third&&crowd.petting&&!digging)crowd.petHand(camera,held);
    light.clock.value=ambient;
    scene.fog=camera.position.y<waterLevel&&liquid(camera.position.x,camera.position.z)?submerged:air;
    brook.update(dt,ambient,p,yaw)
  }
- return {get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on){crowd.preview(on);held.visible=false;border.visible=ghost.visible=outline.visible=false},recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
+ return {get gateDistance(){return 31.4-p.z},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on){crowd.preview(on);held.visible=false;border.visible=ghost.visible=outline.visible=false},recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
 }

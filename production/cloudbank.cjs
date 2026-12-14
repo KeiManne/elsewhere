@@ -77,5 +77,5 @@ async function cloudbank({seed,sun,out}){
   console.log(bytes.length,out)
  }finally{await browser.close()}
 }
-if(require.main===module)cloudbank({seed:Number(process.env.EW_SEED)||105,sun:[203,102,149],out:'seabreeze.webp'}).catch(e=>{console.error(e);process.exitCode=1});
+if(require.main===module)cloudbank(process.argv.includes('--vale')?{seed:43917,sun:[-39,38,-28],out:'alpine.webp'}:{seed:Number(process.env.EW_SEED)||105,sun:[203,102,149],out:'seabreeze.webp'}).catch(e=>{console.error(e);process.exitCode=1});
 module.exports=cloudbank;

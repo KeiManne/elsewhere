@@ -2,7 +2,7 @@
 // The mountains share one static draw. No part is underneath the player.
 export function range(T,scene){
  const {sin,cos,abs,floor,max}=Math;
- const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),2200);
+ const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),2400);
  const dummy=new T.Object3D(),tint=new T.Color();
  mesh.count=0;
  const rock=[0x374d6a,0x536278,0x425770],snow=[0xd3e4ef,0xffe7ca,0xf1edea];
@@ -30,6 +30,30 @@ export function range(T,scene){
        step(tall-cap,cap,snow[colour]);
      }
    }
+ }
+ // The path leaves the last rice terrace, crosses low sand and
+ // disappears between two ridges. Put the cliffs on the far side.
+ function outcrop(x,z,h,w,d,c){
+   dummy.position.set(x,(h-2)*.5,z);dummy.scale.set(w,h+2,d);
+   dummy.updateMatrix();mesh.setMatrixAt(mesh.count,dummy.matrix);mesh.setColorAt(mesh.count++,tint.set(c))
+ }
+ for(let row=0;row<9;row++){
+   const z=42+row*4,width=row<4?2:3;
+   for(let x=-61;x<=62;x+=width){
+     const crest=sin(x*.137-row*.46)+.61*cos(x*.224+row*.529)+.36*cos(x*.09);
+     const shoulder=Math.min(1,abs(x+4*sin(.41*row))*.086);
+     const h=5.73+Math.round((.69+shoulder)*(crest+1.54)*row*.286*2)/2;
+     outcrop(x,z,h,width,4,row<2?0xd69256:crest<0?0xc98251:0xe8a869)
+   }
+ }
+ for(let x=-80;x<=80;x+=2){
+   const v=abs(x+5),fold=2.09*sin(.41*x)+.89*sin(1.27*x);
+   const scarp=max(0,Math.min(1,(v-9+fold)*.151)),height=9.5+scarp*(9+5*sin(.19*x)+fold);
+   const line=82+4*cos(x*.115)+floor(fold);
+   outcrop(x,line,height,2,12,0xb66b42);
+   outcrop(x,line-6,6+.66*(height-7),2,6,0xd28b5b);
+   const far=12+floor(7*abs(cos(.085*x))+(sin(.17*x)>.4?13:4)+fold);
+   outcrop(x,105,far,2,17,0x965035)
  }
  mesh.receiveShadow=true;scene.add(mesh)
 }

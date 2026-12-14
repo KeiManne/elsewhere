@@ -133,7 +133,11 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }else if(space){
      await require('./flight-ride.cjs')({zone,p,c,hit,touch,press,nap})
    }else if(vale||zone==='orchard'){
-     await require('./vale-ride.cjs')({zone,p,c,hit,touch,nap,press})
+     try{await require('./vale-ride.cjs')({zone,p,c,hit,touch,nap,press})}
+     catch(e){
+       await p.screenshot({path:prefix+'-error.jpg'});
+       console.error((await p.locator('#stage').innerText()).slice(0,600),errors);throw e
+     }
    }else if(circuit||zone==='regatta'){
      await require('./salt-ride.cjs')({zone,p,c,hit,touch,nap})
    }else if(station){

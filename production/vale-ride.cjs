@@ -45,9 +45,12 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    // Ride across the actual seam. Let the establishing shot play and
    // back out onto the skiff without a shortcut or a map transition.
    const here=()=>p.locator('#stage').getAttribute('data-place');
-   await press('a',599);await nap(733);await press('w',20240);await nap(3660);
+   await press('a',599);await nap(733);await press('w',20240);
    if(await here()!=='valley')throw Error('Missed the orchard on approach');
-   await press('s',3310);await nap(1460);
+   // Touching the stick during the establishing shot hits the scenery.
+   // Wait for the controls, then back up in the same lane.
+   await p.locator('#stage[data-place=valley]:not(.cinema)').waitFor({timeout:8400});
+   await nap(650);await press('s',3310);await nap(1460);
    if(await here()!=='dunes')throw Error('Did not cross back to the dunes')
  }else if(zone==='bell'){
    await nap(570);await press('d',815);await nap(360);await press('w',3092);await nap(515);

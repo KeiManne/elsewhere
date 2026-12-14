@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {floodplain} from './valeWater.js';
 import {lightGrid} from './valleyLight.js';
+import {sunSpill} from './valeBounce.js';
 
 test('a roof cuts out daylight and a moved lamp cannot shine through a wall',()=>{
  const n=12,at=(x,y,z)=>x+n*(z+n*y),blocks=new Uint8Array(n**3);
@@ -69,4 +70,37 @@ test('the pasture checks all four hooves, water and headroom after a block edit'
  }
  assert.equal(footing(get,()=>true,1,5,1),false);
  assert.equal(stand(),true)
+});
+
+test('reflected red reaches a shaded face until the floor is covered, shaded or recoloured',()=>{
+ const w=12,index=(x,y,z)=>x+w*(z+y*w),blocks=new Uint8Array(w**3);
+ const palette=[null,{r:1,g:0,b:0},{r:0,g:1,b:0},{r:0,g:0,b:0}];
+ const tile=index(5,2,5),wall=index(5,4,5);
+ blocks[tile]=1;
+ const {field,change}=sunSpill(blocks,w,palette);
+ const put=(i,b)=>{blocks[i]=b;change(i)};
+ const red=field[wall*4];
+ assert.ok(red>0);
+ assert.equal(field[index(5,7,5)*4],0);
+ put(index(4,4,4),3);assert.equal(field[wall*4],0);
+ put(index(4,4,4),0);assert.equal(field[wall*4],red);
+ put(tile,2);assert.equal(field[wall*4],0);assert.equal(field[wall*4+1],red);
+ put(index(5,3,5),3);assert.equal(field[wall*4+1],0)
+});
+
+test('local colour updates match a fresh cast at the edges, through foliage and after demolition',()=>{
+ const w=13,n=w*w*17,blocks=new Uint8Array(n);
+ let seed=9125;
+ const pick=k=>((seed=Math.imul(seed,1664525)+1013904223>>>0)%k);
+ const palette=Array.from({length:9},()=>({r:pick(251)/250,g:pick(251)/250,b:pick(251)/250}));
+ const {field,change}=sunSpill(blocks,w,palette);
+ for(let k=0;k<920;k++){
+   const i=k<6?[0,w-1,w*w-1,n-1,n-w,n-w*w][k]:pick(n);
+   blocks[i]=pick(9);change(i);
+   if(!(k%31)||k===919){
+     const full=sunSpill(blocks,w,palette).field;
+     const bad=field.findIndex((v,j)=>v!==full[j]);
+     assert.equal(bad,-1,'Colour mismatch at '+bad+' after edit '+k)
+   }
+ }
 });

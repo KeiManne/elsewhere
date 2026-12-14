@@ -119,6 +119,48 @@ async function play(browser,touch){
  const progress=label=>console.log(mode,label);
  try{
    await arrive();
+   if(process.argv.includes('--bounce')){
+     // Build a test wall from the same save format as an ordinary player.
+     // Sunlight comes around its left edge onto the strip just in front.
+     // Only the strip changes. Keep the eye and the exposure fixed.
+     const wall=[];
+     for(const [tile,name] of [[15,'jade'],[4,'red']]){
+       await page.evaluate(tile=>{
+         const edits=[];
+         for(let x=-14;x<=5;x++)for(let z=8;z<=22;z++)for(let y=5;y<=22;y++){
+           const block=y===5?(z>=17&&z<20?tile:3):z===16&&x>=0&&y<12?3:0;
+           edits.push([x+40+(z+40)*80+y*6400,block])
+         }
+         localStorage.setItem('km.valley.v1',JSON.stringify(edits))
+       },tile);
+       await arrive();
+       await photo('floor-'+name);
+       await look(0,-183);
+       await photo('wall-'+name);
+       wall.push(await page.evaluate(()=>{
+         drawNow=true;tick(1,1000/60);drawNow=false;
+         const gl=$('#world canvas').getContext('webgl2');
+         const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+         const cols=Math.floor(w*.05),rows=Math.floor(h*.045);
+         const pixels=new Uint8Array(cols*rows*4),mean=[0,0,0];
+         gl.readPixels(Math.floor(w*.49),h-Math.floor(h*.64)-rows,cols,rows,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+         for(let i=0;i<pixels.length;i+=4)for(let j=0;j<3;j++)mean[j]+=pixels[i+j];
+         return mean.map(c=>c/(cols*rows))
+       }))
+     }
+     const delta=wall[1].map((v,i)=>v-wall[0][i]);
+     console.log(mode,'shaded wall RGB change',delta);
+     if(!process.argv.includes('--baseline'))assert(delta[0]>8&&delta[1]<-9&&delta[2]<-4,mode+' missing bounce '+delta);
+     return
+   }
+   if(process.argv.includes('--light')){
+      await photo('entry');
+      await look(0,-168);await photo('skyline');await look(0,-100);await photo('crown');
+      await look(292,-60);await photo('sun');
+      await look(384,108);await photo('bank');
+      await look(275,179);await photo('gate');
+      return
+   }
    for(const [turn,n,id,verb] of [[232,33,'sheep','Pet the sheep'],[372,50,'calf','Scratch the calf']]){
      await look(turn,9);await drive('up',n);
      await photo(id,verb);
@@ -127,6 +169,7 @@ async function play(browser,touch){
      await reset()
    }
    progress('pasture');
+   if(process.argv.includes('--pasture'))return;
    await arrive();
    assert.equal((await saved()).stock,null);
    await drive('left',38);await look(-383,-63);await photo('hare','Pet the hare');

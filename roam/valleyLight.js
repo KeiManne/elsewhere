@@ -1,3 +1,5 @@
+import {sunSpill} from './valeBounce.js';
+
 // Two channels at each cell centre. Daylight enters an open column from
 // above. Sky and lamplight can then travel round a corner, losing intensity
 // at each step. The queue also propagates darkness when a roof goes back.
@@ -56,8 +58,11 @@ export function lightGrid(blocks,width){
 
 // The surface samples the air in front of each corner. A lamp or roof can
 // therefore change a neighbouring chunk's light without remeshing it.
-export function daylight(T,blocks,width,height,map,flooded,waterLevel){
+export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
  const grid=lightGrid(blocks,width);
+ const bounce=sunSpill(blocks,width,palette);
+ const colour=new T.Data3DTexture(bounce.field,width,width,height);
+ colour.magFilter=colour.minFilter=T.LinearFilter;colour.needsUpdate=true;
  const light=new T.Data3DTexture(grid.field,width,width,height);
  light.format=T.RGFormat;light.magFilter=light.minFilter=T.LinearFilter;light.needsUpdate=true;
  const water=new T.DataTexture(flooded,width,width,T.RedFormat);
@@ -65,7 +70,7 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
  const clock={value:0};
  const surface=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.36,toneMapped:false});
  surface.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,{valeLight:{value:light},wetMap:{value:water},tide:clock,waterline:{value:waterLevel}});
+   Object.assign(s.uniforms,{valeLight:{value:light},spill:{value:colour},wetMap:{value:water},tide:clock,waterline:{value:waterLevel}});
    s.vertexShader=`
      uniform highp sampler3D valeLight;
      varying vec2 vAir;
@@ -79,6 +84,7 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
      varying vec3 vStone;
      varying vec2 vAir;
      uniform highp sampler3D valeLight;
+     uniform highp sampler3D spill;
      uniform sampler2D wetMap;
      uniform float tide,waterline;
    `+s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -106,6 +112,11 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
      vec3 bias=vec3(.5,.5,0.);
      vec2 access=texture(valeLight,(vStone+.48*N).xzy/dims+bias).rg;
      sky*=.59+.41*smoothstep(.07,.94,access.r+.81*access.g);
+     // Bleed from the neighbouring floor or wall. Keep the reflected
+     // colour off the face that sent it and under the direct light.
+     vec3 indirect=texture(spill,(vStone+.52*N).xzy/dims+bias).rgb;
+     float receiver=1.-smoothstep(.05,.69,dot(N,sun));
+     sky+=indirect*diffuseColor.rgb*vec3(.92,.78,.65)*receiver;
      // Cool skylight and warm light that has come through timber and paper.
      float glow=vAir.g*vAir.g;
      outgoingLight=direct+sky+glow*(diffuseColor.rgb+.065)*vec3(2.1,.864,.198);
@@ -167,6 +178,7 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
  };
  return {surface,clock,change(i){
    grid.change(i);light.needsUpdate=true;
+   bounce.change(i);colour.needsUpdate=true;
    if(Math.floor(i/(width*width))<=Math.floor(waterLevel))water.needsUpdate=true
- },dispose(){light.dispose();water.dispose()}}
+ },dispose(){light.dispose();water.dispose();colour.dispose()}}
 }

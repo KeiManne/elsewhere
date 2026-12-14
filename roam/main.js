@@ -295,11 +295,23 @@ function start(){
      const [x,z]=places[id].pos,ship=id==='liner';
      paths.dunes={x,z:z+(ship?5:-4),heading:ship?0:Math.PI,ride:paths.dunes?.ride??true,crossed:id}
    }
-   if(border[id]){
-     const gate=border[id],last=paths.dunes;
-     const lane=last?.crossed===id?coords(id,last.x,last.z).x:0;
-     paths.dunes={x:gate.x,z:gate.z,heading:gate.heading,ride:last?.ride??true,crossed:id,lane}
-   }
+   if(border[id])paths.dunes=gatePosition()
+ }
+ function gatePosition(){
+   const gate=border[id],last=paths.dunes;
+   const lane=last?.crossed===id?coords(id,last.x,last.z).x:0;
+   return {x:gate.x,z:gate.z,heading:gate.heading,ride:last?.ride??true,crossed:id,lane}
+ }
+ // Start on the garden path. The player can turn back or open the map
+ // before we know which lane they'll take through the arch.
+ function prepareNeighbour(){
+   try{
+     if(id==='valley'){
+       if(level.gateDistance>11){if(next||failedApproach)discardNext();return}
+       if(!next&&!failedApproach&&level.gateDistance<8)prepare('dunes',null,true,gatePosition())
+     }
+     if(next)advancePreparation()
+   }catch(error){failedPreparation(error)}
  }
  function enter(dest,restore=false){
    failedApproach=null;
@@ -382,6 +394,7 @@ function start(){
    guide.close();
    if(busy||!places[dest])return;
    if(book.open)close();cover=false;busy=true;inputs.free();
+   if(id==='valley'&&next?.dest==='dunes'&&!restore)discardNext();
    if(restore&&dest==='dunes')returnGate();
    const curtain=$('#transition');
    curtain.style.opacity='1';
@@ -394,7 +407,7 @@ function start(){
    root.inert=true;
    const fade=curtain.animate([{opacity:0},{opacity:1}],{duration:144,easing:'ease-out'});
    const finish=()=>requestAnimationFrame(run);
-   const prepared=next?.dest===dest&&dest==='city'&&!api.camp.garage&&!api.camp.beach;
+   const prepared=next?.dest===dest&&(dest==='city'&&!api.camp.garage&&!api.camp.beach||dest==='dunes'&&restore&&next.direct);
    if(orbit){release(orbit.scene,orbit.level);orbit=null}
    if(dest==='moon'||prepared&&!next.build&&!next.warming){
      fade.onfinish=finish;return
@@ -556,7 +569,7 @@ function start(){
    if(cover&&(data.x||data.z||data.lookX||data.lookY)){begin();return}
    if(film.playing){
      if(film.interrupt(data))film.stop();
-     else if(film.draw(dt,t,renderer,scene)){t+=dt;return}
+     else if(film.draw(dt,t,renderer,scene)){t+=dt;if(dt&&id==='valley')prepareNeighbour();return}
    }
    if(clock>0&&(clock-=dt)<=0)$('#toast').hidden=true;
    if(!cover)stats.tick(id,wall,data);
@@ -579,9 +592,7 @@ function start(){
    camera.updateMatrixWorld();renderLevel(dt);
    poses.restore();
    if(crossing)passage();
-   else if(dt&&next&&!busy){
-     try{advancePreparation()}catch(error){failedPreparation(error)}
-   }
+   else if(dt&&!busy)prepareNeighbour()
  }
  function frame(now){
    requestAnimationFrame(frame);

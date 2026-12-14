@@ -265,7 +265,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
  // Feet use the same edited column and flood tests as the fox and hares.
  function grazer(x,z,calf,field){
    const i=pets.length,root=joint(scene,x,6,z),head=joint(root,0,1.09,-.626);
-   const legs=[],butter=0xffdea0,red=0x9f4c2f,hoof=0x392431;
+   const eyes=joint(head,0,.043,0),legs=[],listening=[],butter=0xffdea0,red=0x9f4c2f,hoof=0x392431;
    const wool=calf?red:cream,skin=calf?0xd88858:0x74503c;
    add(root,wool,0,.799,0,.8,.65,1.19);
    add(root,calf?cream:0xe2d4bb,0,.678,.029,.743,.432,1.247);
@@ -273,16 +273,30 @@ export function creatures(T,scene,api,get,liquid,canReach){
    add(head,calf?0xf1a58d:0xb78c68,0,-.134,-.306,.466,.233,.207);
    add(head,cream,0,.22,-.184,calf?.193:.681,calf?.287:.242,.31);
    for(const s of [-1,1]){
-     add(head,ink,s*.208,.043,-.291,.071,.088,.043);
+     add(eyes,ink,s*.208,0,-.291,.079,.096,.043);
+     add(eyes,cream,s*.193,.026,-.317,.027,.027,.012);
      add(head,hoof,s*.105,-.142,-.414,.052,.048,.022);
-     add(head,skin,s*.383,.166,-.04,.22,.124,.158);
-     add(head,calf?0xfbcca7:0xf4c8ba,s*.397,.163,-.118,.137,.07,.02);
+     const ear=joint(head,s*.283,.17,-.04);
+     add(ear,skin,s*.097,0,0,.233,.124,.158);
+     add(ear,calf?0xfbcca7:0xf4c8ba,s*.11,-.008,-.081,.153,.069,.019);
+     add(ear,calf?0x95412a:0x77513c,s*.204,0,0,.04,.118,.124);
+     bind(ear);listening.push(ear);
+     add(head,calf?0xd77a52:0xa87b56,s*.249,-.058,-.284,.127,.031,.014);
      if(calf){
        add(head,butter,s*.236,.35,.039,.097,.192,.109);
        add(root,cream,s*.411,.89,.146*s,.032,.481,.519);
-       add(root,cream,s*.406,1.041,.146*s+.2,.028,.164,.47)
+       add(root,cream,s*.406,1.041,.146*s+.2,.028,.164,.47);
+       add(root,0x7f3924,s*.408,.613,.387*s,.029,.109,.149);
+       add(root,0xb16540,s*.414,.903,-s*.377,.033,.159,.225);
+       if(s>0)add(head,cream,.031,.117,-.293,.105,.188,.031)
      }else{
-       for(let k=-2;k<=2;k++)add(root,k%2?cream:0xf8eed7,s*.321,.896,.243*k,.29,.491+.09*cos(k*1.9),.245)
+       for(let k=-2;k<=2;k++){
+         const y=.896+.032*cos(k*1.9);
+         add(root,k%2?cream:0xf8eed7,s*.321,y,.243*k,.29,.491+.09*cos(k*1.9),.245);
+         add(root,k%2?0xe3d1b9:0xefdfc6,s*.363,y-.214,.243*k,.227,.25,.222);
+         add(root,k%2?0xffefce:0xf6e4c0,s*.191,y+.228,.243*k,.386,.199,.248)
+       }
+       add(head,cream,s*.252,.238,-.018,.201,.273,.478)
      }
      for(const end of [-1,1]){
        const leg=joint(root,s*.251,.513,end*.389);
@@ -298,10 +312,10 @@ export function creatures(T,scene,api,get,liquid,canReach){
      add(root,0x227877,0,1.023,-.463,.86,.188,.117);
      add(root,gold,0,.722,-.637,.19,.225,.153)
    }
-   bind(root,head,tail,...legs);
+   bind(root,head,eyes,tail,...legs);
    if(!calf)root.scale.setScalar(.84);
    root.rotation.y=PI*.69;
-   pets.push({root,head,tail,legs,x,z,i,bend:0,kind:calf?'calf':'sheep',field,stroke:0,stride:0,pace:0})
+   pets.push({root,head,eyes,tail,legs,listening,x,z,i,bend:0,kind:calf?'calf':'sheep',field,stroke:0,stride:0,pace:0})
  }
  grazer(3.79,17.31,false,'east');grazer(6.45,18.77,true,'east');
  grazer(-6.9,-8.3,true,'west');grazer(-4.79,-6.07,false,'west');
@@ -322,14 +336,27 @@ export function creatures(T,scene,api,get,liquid,canReach){
    }
  }
  let recovered=api.has('vale-bell');
+ let stroking=null;
  let offer=0,bow=0,closest=null,tame=api.has('grove-fox'),fed=api.storage.getItem('km.yui.gift')==='yes';
+ // Stop at the animal’s shoulder. Never block a jump over it, or
+ // movement away if a respawn put us inside its footprint.
+ function obstructs(p,dx,dz){
+   for(const pet of pets){
+     if(!pet.kind)continue;
+     const q=pet.root.position,x=p.x-q.x,z=p.z-q.z;
+     if(p.y>=q.y+1.3||p.y+1.51<=q.y||x*dx+z*dz>=0)continue;
+     const limit=pet.kind==='calf'?1.95:1.66;
+     if((x+dx)**2+(z+dz)**2<limit*limit)return true
+   }
+   return false
+ }
  function update(dt,t,p,yaw,pitch,bob,step,jumping,swing,third){
    shadows.count=0;
    hero.root.visible=third;
    pin.visible=api.has('valley-letter');
    if(third){
      contact(p,1.02);hero.root.position.copy(p);hero.root.rotation.y=yaw;hero.head.rotation.x=pitch;
-     hero.gait(bob,step,jumping,swing)
+     hero.gait(bob,step,jumping,stroking?sin(PI*stroking.stroke):swing)
    }
    let bed=4;while(bed>0&&!get(0,bed-1,6))bed--;
    cord.visible=get(0,5,6)===2;
@@ -360,12 +387,13 @@ export function creatures(T,scene,api,get,liquid,canReach){
    while(get(2,floorY,12))floorY++;
    keeper.root.position.y=floorY;
    contact(keeper.root.position,.92);
+   if(stroking&&(!stroking.stroke||step>.47||jumping))stroking=null;
    closest=null;let best=2.57;
    for(const pet of pets){
      const {root,head,legs,tail,ears,collar,x,z,i}=pet;
      const pos=root.position,dist=hypot(pos.x-p.x,pos.z-p.z),follow=!i&&tame;
      const grazing=pet.kind&&!api.reduced&&sin(t*(pet.kind==='calf'?.72:1.15)+i)>.12;
-     const retreat=pet.kind&&dist<1.48;
+     const retreat=pet.kind&&dist<(pet.kind==='calf'?2.12:1.85)&&!pet.stroke;
      const flee=retreat||!pet.kind&&dist<4&&step>.92&&!follow,curious=dist<2.52&&!flee;
      const orbit=pet.kind?.36:1;
      const tx=follow?p.x-1.18*cos(yaw):flee?pos.x+(pos.x-p.x)*1.63:x+orbit*1.97*cos(t*.51+i),
@@ -415,8 +443,17 @@ export function creatures(T,scene,api,get,liquid,canReach){
        pet.bend+=((eating?1:0)-pet.bend)*(1-exp(-dt*5.4));
        const bend=pet.bend,chew=.048*sin(t*7.42+i)*bend;
        head.position.set(0,1.09-.706*bend+chew+.063*lean,-.652-.163*bend);
-       head.rotation.x=-1.07*bend+chew+.24*lean;
-       head.rotation.z=-.23*lean;
+       const lift=curious||retreat?min(.29,max(-.23,(p.y+1.52-pos.y-head.position.y)*.65)):0;
+       head.rotation.x=-1.07*bend+chew+.21*lean+lift*(1-bend);
+       head.rotation.z=(pet.side||1)*lean*.215;
+       const blink=max(0,1-10*Math.abs(pet.stroke-.68),1-9*Math.abs((t+.731*i)%4.4-.28));
+       pet.eyes.scale.y=1-.82*blink*slow;
+       for(let j=0;j<2;j++){
+         const ear=pet.listening[j],side=j?1:-1;
+         const flick=slow*Math.pow(max(0,sin(2.35*t+i+.73*j)),19);
+         ear.rotation.z=side*((curious?.097:-.143)-.38*flick-.49*lean*(side===pet.side?1:.19));
+         ear.rotation.y=side*(.08+.25*flick+.13*bend)
+       }
        tail.rotation.z=sin(t*(pet.kind==='calf'?3.2:6.9)+i)*(.167+.57*lean)*slow;
        legs.forEach((o,j)=>o.rotation.x=(j===0||j===3?1:-1)*sin(pet.stride)*min(.46,speed*.68)*(moving?1:0))
      }else if(ears){
@@ -460,16 +497,45 @@ export function creatures(T,scene,api,get,liquid,canReach){
      const friend=pets[closest];
      if(friend.kind){
        const calf=friend.kind==='calf',key='km.vale.'+friend.kind+'.'+friend.field,known=api.storage.getItem(key);
-       api.note(calf?(known?'Same ear as last time.':'The calf leans in. Wrong ear. Try the other one.'):(known?'She checks your pockets again.':'She eats the corner of your map.'),2.3);
+       api.note(calf?(known?'That’s the spot.':'The calf leans in. Wrong ear. Try the other one.'):(known?'She checks your pockets again.':'She eats the corner of your map.'),2.3);
+       friend.side=known?1:-1;
        if(!known)api.storage.setItem(key,'yes');
        if(!calf)ring(0,.48);
        else low();
      }else if(!closest&&!tame){
        tame=true;api.discover('grove-fox',recovered?'The bell fits. The fox follows you.':'The little fox will follow you around the grove.')
      }else api.note(pets[closest].ears?'The hare folds one ear over your thumb.':'The fox leans into your hand.',1.7);
-     pets[closest].stroke=1;api.foley('grass',.35);
+     stroking=friend;friend.stroke=1;api.foley('grass',.35);
      if(!closest&&recovered)ring(0,.87)
    }
  }
- return {update,use,model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
+ function petHand(camera,held){
+   if(!stroking||!stroking.stroke||api.reduced)return;
+   const animal=stroking,side=animal.side||1;
+   const rub=.043*sin(animal.stroke*PI*5);
+   if(animal.kind){
+     touch.set(side*.136,.06+rub,-.108);
+     animal.listening[side===1?1:0].localToWorld(touch)
+   }else{
+     touch.set(side*.186,.16+rub,-.19);
+     animal.head.localToWorld(touch)
+   }
+   touch.sub(camera.position);
+   if(touch.dot(camera.getWorldDirection(forward))<.35)return;
+   const f=min(1,sin(PI*animal.stroke)*1.38);
+   touch.setLength(.81).add(camera.position);
+   // Reach with the nearer hand so the animal can look up at us.
+   const shoulder=animal.kind?-side:1;
+   offset.set(shoulder*max(.342,.53*min(1,camera.aspect)),-.45,-.235).applyQuaternion(camera.quaternion).add(camera.position);
+   forward.subVectors(touch,offset);
+   turn.setFromUnitVectors(axis,forward.normalize());
+   held.quaternion.slerp(turn,f);
+   const width=.526;
+   held.scale.lerp(offset.set(width,width,1.19),f);
+   offset.set(0,-.047*width,-.17*1.19).applyQuaternion(held.quaternion);
+   held.position.lerp(touch.sub(offset),f)
+ }
+ const touch=new T.Vector3(),forward=new T.Vector3(),offset=new T.Vector3();
+ const turn=new T.Quaternion(),axis=new T.Vector3(0,0,-1);
+ return {update,use,obstructs,petHand,get petting(){return !!stroking},model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
 }

@@ -1,0 +1,94 @@
+// node production/street.cjs folder [route] [--desk|--touch]
+// Replay the player controls at 60 Hz. The normal-speed recorder measures timing.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const setup=require('../roam/smoke.cjs');
+const game=pathToFileURL(path.resolve(process.env.EW_GAME||__dirname+'/../roam/index.html')).href;
+const folder=process.argv[2],route=process.argv.slice(3).find(v=>!v.startsWith('-'));
+fs.mkdirSync(folder,{recursive:true});
+async function visit(browser,phone,id){
+ const side=phone?'touch':'desktop';
+ const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
+     hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:'no-preference'});
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
+ await page.addInitScript(setup);
+ await page.addInitScript(()=>{
+   let seed=4851;
+   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz']));
+   localStorage.setItem('km.captions','on');
+   window.frames60=n=>tick(n,1000/60)
+ });
+ await page.goto(game);
+ const tick=n=>page.evaluate(n=>frames60(n),n);
+ const use=async selector=>{
+   const b=page.locator(selector);
+   if(phone)await b.tap();else await b.click()
+ };
+ const stop=async(label,expect)=>{
+   const msg=await page.evaluate(()=>{
+     drawNow=true;frames60(1);drawNow=false;
+     const gl=$('#world canvas').getContext('webgl2');
+     test(!gl.getError()&&!gl.isContextLost(),'WebGL');
+     return [prompted(),$('#switch span')?.textContent].join(' / ')
+   });
+   console.log(side,label,msg);
+   if(expect)assert.ok(msg.includes(expect),expect);
+   await page.screenshot({path:path.join(folder,side+'-'+label+'.jpg'),type:'jpeg',quality:91,animations:'disabled'});
+   assert.deepEqual(errors,[])
+ };
+ const act=(keys,n=1,until='')=>page.evaluate(([keys,n,until])=>{
+   for(const c of keys)key('Key'+c);
+   for(let i=0;i<n;i++){frames60(1);if(until&&prompted().includes(until))break}
+   for(const c of keys)key('Key'+c,false);
+   if(until)test(prompted().includes(until),'Expected '+until)
+ },[keys,n,until]);
+ const turn=require('./turn.cjs')({p:page,c:await page.context().newCDPSession(page),touch:phone,nap:()=>tick(1)});
+ try{
+   await page.evaluate(id=>{
+     frames60(2);click('#start');$('#arrival button')?.click();frames60(4);click('#map');click('[data-go='+id+']')
+   },id);
+   await page.waitForFunction(()=>{frames60(1);return at()==='city'&&!$('#stage').inert},null,{polling:30,timeout:7000});
+   await page.evaluate(()=>{frames60(3);$('#arrival button')?.click();frames60(43)});
+   if(id==='city'){
+     await stop('street','Zia');await use('#interact');await tick(41);await stop('question');await use('#reply');await tick(22);
+     await stop('ticket');await act('F');await tick(41);await stop('pickup');await tick(140);await stop('passenger');
+     await act('W',104);await stop('fare');await act('W',80);await stop('north');
+     await act('W',25,'Drop Zia');await stop('pier');
+     await use('#interact');await tick(54);await stop('drop');await tick(134);await stop('kerbside');await tick(176);await stop('return')
+   }
+   if(id==='beach'){
+     await stop('gate');
+     for(const label of ['ocean','palms','junction','lights','cars','bay','taxis','traffic']){await act('W',26);await stop(label)}
+     await act('F');await tick(194);await stop('out');await turn(-1088);await tick(50);await stop('south');
+     await turn(555);await tick(46);await stop('water')
+   }
+   if(id==='garage'){
+     await stop('lucky');await act('E');await tick(38);await stop('handle');await tick(37);await stop('closing');
+     await tick(79);await stop('garage');await act('W',61);await act('WD',11);await act('W',36);await act('WA',19);await stop('merge');
+     await act('W',190,'Afterglow');await stop('mart');await act('E');await tick(63);await stop('kerb');
+     await tick(58);await stop('foyer');await tick(45);await stop('mat');await tick(100);await stop('clerk','Hold up');
+     await act('E');await tick(58);await stop('counter');await tick(56);await act('W',120,'Daydream');await stop('cold');
+     await act('E');await tick(60);await stop('parcel','Leave');await act('E');await tick(76);await stop('reverse');
+     await tick(84);await stop('outside','Get back');await act('F');await tick(240);
+     await act('W',650,'Take the lift');await stop('tower');await act('E');await tick(104);await stop('reception');
+     await tick(81);await stop('lift');await tick(63);await stop('opening');await tick(123);await stop('salon');
+     await act('W',120,'Give Boris');await stop('desk');await act('E');await tick(110);await stop('boris','Talk to Boris');
+     await act('A',48,'Call red');await tick(26);await act('E');await tick(219);await stop('spin');await tick(430);
+     await act('S',80,'Read the');await tick(15);await act('E');await tick(25);await stop('receipt');
+     await act('W',74,'Call red');await act('D',100,'Applaud');await tick(29);await stop('stage');await act('E');await tick(120);await stop('encore');
+     await act('A',26);await act('S',120,'Take the lift down');await act('E');await tick(87);await stop('street-door');
+     await tick(126);await stop('depart','lift to Boris');await act('D',480,'Afterglow');await act('E');await tick(154);
+     await stop('changed','Talk to the clerk')
+   }
+ }finally{await page.close()}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu',process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+ try{
+   for(const touch of process.argv.includes('--desk')?[false]:process.argv.includes('--touch')?[true]:[false,true])
+    for(const id of route?[route]:['city','beach','garage'])await visit(browser,touch,id)
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

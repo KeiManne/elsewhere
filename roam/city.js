@@ -212,6 +212,14 @@ export function* buildCity(T,scene,camera,api,saved){
    lastLabel='-';boom=0;pitch=-.151;heading=yaw=exit?.yaw??0;look=alt=v=0;
    const first=exit?.x??4.65,z=exit?.z??door.z;
    // Cars stay where the driver stopped. Choose a clear spot on the pavement.
+   // At Volga, a long stop can put the rear bumper across the first
+   // choice. Walk around it before turning south, clear of the palm.
+   if(door===liftDoor)for(let i=0;i<=7;i++){
+     const exitZ=z-.32*i;
+     if(road.safe(first,exitZ)&&road.safe(first,exitZ+.19)){
+       p.set(first,0,exitZ);resetHandling();return
+     }
+   }
    for(let i=0;i<17;i++){
      const dz=Math.ceil(i/2)*(i%2?.44:-.44);
      for(const x of [first,4.19,4.98,3.54,2.7,1.65,.52,-.73,-2.14]){

@@ -1,3 +1,5 @@
+import {reliefMap} from './relief.js';
+import cedar from './surfaces/joinery.jpg';
 import {lateSet} from './lateSet.js';
 import {roomLight} from './roomLight.js';
 import {bartender} from './bartender.js';
@@ -35,7 +37,7 @@ export function* jazz(T,scene,camera,api){
  yield;
  const ren=bartender(T,scene,camera,api,room);
  room.targets.push(ren.target);
- const freeLight=roomLight(T,scene,'jazz');
+ const freeLight=roomLight(T,scene,'jazz',undefined,reliefMap(T,scene,cedar));
  const previous=room.player.clone();
  let near=null,vinyl=false,audible=false,needle=0;
  function record(){

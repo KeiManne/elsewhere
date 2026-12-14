@@ -6,7 +6,21 @@ export function figure(T,guest=null,port=false){
  const skin=guest?.skin??0xb8754c,cheek=new T.Color(skin).multiplyScalar(1.12),hair=guest?.hair??0x17111a,gold=0xffbd47;
  const cream=0xffeed2;
  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.82});
- const ball=new T.SphereGeometry(1,guest?7:11,guest?5:8),cube=new T.BoxGeometry();
+ // Wrap warm light onto the shadow side of exposed skin. Keep the
+ // highlight narrow on hair, broader on cloth and soft on the cheeks.
+ cloth.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     float flesh=smoothstep(.059,.204,vColor.r)*smoothstep(.038,.15,vColor.g-vColor.b)*smoothstep(.041,.15,vColor.r-vColor.g);
+     roughnessFactor=mix(roughnessFactor,.633,flesh);
+   `).replace('#include <opaque_fragment>',`
+     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+     outgoingLight+=pow(grazing,3.)*(vec3(.016,.022,.031)+flesh*vec3(.19,.048,.017));
+     outgoingLight+=diffuseColor.rgb*vec3(.114,.049,.032)*flesh;
+     #include <opaque_fragment>
+   `)
+ };
+ const ball=new T.SphereGeometry(1,guest?10:13,guest?7:9),cube=new T.BoxGeometry();
  const batches=new Map(),d=new T.Object3D(),v=new T.Vector3(),colour=new T.Color();
  function joint(parent,x=0,y=0,z=0){
    const g=new T.Group();g.position.set(x,y,z);parent?.add(g);

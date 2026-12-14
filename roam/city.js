@@ -214,7 +214,7 @@ export function* buildCity(T,scene,camera,api,saved){
    // Cars stay where the driver stopped. Choose a clear spot on the pavement.
    for(let i=0;i<17;i++){
      const dz=Math.ceil(i/2)*(i%2?.44:-.44);
-     for(const x of [first,4.98,4.19,3.54,2.7,1.65,.52,-.73,-2.14]){
+     for(const x of [first,4.19,4.98,3.54,2.7,1.65,.52,-.73,-2.14]){
        if(road.safe(x,z+dz)){p.set(x,0,z+dz);resetHandling();return}
      }
    }
@@ -222,7 +222,9 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  function disembark(done){
    if(done==='leave'){
-     den.leave();street(liftDoor,{x:4.636,yaw:-PI/2});
+     // Step out on the walking line. The palms at x=5.09 need room for
+     // their trunk and the player's shoulders on the way back to the shop.
+     den.leave();street(liftDoor,{x:4.19,yaw:-PI/2});
      if(!api.reduced)walkDoor(liftDoor,true)
    }
  }

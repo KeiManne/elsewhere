@@ -1,3 +1,5 @@
+import {reliefMap} from './relief.js';
+import counterPlate from './surfaces/steel.jpg';
 import {human} from './cityPeople.js';
 import {fittings,origin,labels as wrappers} from './martFront.js';
 import {scenery,shopDoor} from './boardwalk.js';
@@ -11,15 +13,21 @@ export function market(T,scene,camera,api,hero,parcel){
  const sliding=fittings(T,room,api),print=wrappers(T,room);
  // Project the fluorescent fittings onto the glazed tile from the live eye.
  // The freezer spills light through its doorway as the shutter clears.
+ const enamel=reliefMap(T,scene,counterPlate);
+ sliding.ink.reliefMap=enamel.plate;
  const shutterLight={value:0},paint=sliding.ink.onBeforeCompile;
  sliding.ink.onBeforeCompile=shader=>{
    paint(shader);
    shader.uniforms.shutterLight=shutterLight;
-   shader.fragmentShader='uniform float shutterLight;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
+   shader.uniforms.enamelPlate={value:enamel.plate};shader.uniforms.enamelReady=enamel.loaded;
+   shader.fragmentShader='uniform float shutterLight,enamelReady;uniform sampler2D enamelPlate;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
      #include <alphamap_fragment>
+     vec2 surfaceUV=abs(side.y)>.65?p.xz:(abs(side.x)>.65?p.zy:p.xy);
+     vec3 scuffed=(texture2D(enamelPlate,surfaceUV*.48).rgb-.5)*enamelReady;
      float rear=1.-smoothstep(-4.4,-1.6,p.z);
      vec3 chilled=vec3(.48,.94,1.25);
      float spill=rear*(1.-smoothstep(.7,1.54,abs(p.x)))*shutterLight;
+     diffuseColor.rgb*=clamp(1.+scuffed.r*(.84+.45*rear),.44,1.53);
      diffuseColor.rgb*=mix(vec3(.96,.92,.91),chilled,rear);
      diffuseColor.rgb+=vec3(.016,.084,.127)*spill;
      diffuseColor.rgb*=1.-.41*rear*smoothstep(-.3,.58,abs(p.x))*(1.-smoothstep(.68,1.38,abs(p.x)));
@@ -27,7 +35,7 @@ export function market(T,scene,camera,api,hero,parcel){
      if(p.y<.048 && side.y>.96){
        vec3 eye=vec3(cameraPosition.z-(${shopDoor.z}),cameraPosition.y,${origin}-cameraPosition.x);
        vec3 mirror=(p-eye)/max(.18,eye.y);
-       vec2 lightHit=p.xz+3.5*mirror.xz;
+       vec2 lightHit=p.xz+3.5*mirror.xz+scuffed.gb*.091;
        vec2 bars=abs(mod(lightHit+vec2(1.69,1.219),vec2(3.38,2.438))-vec2(1.69,1.219));
        float trace=1.-smoothstep(.01,.28,abs(bars.y-.11));
        trace*=(1.-smoothstep(.81,1.21,bars.x))*step(abs(lightHit.x),4.64)*step(abs(lightHit.y),3.03);
@@ -103,15 +111,24 @@ export function market(T,scene,camera,api,hero,parcel){
  // The shutters roll up to reveal a cold store behind the fridges.
  const frost=new T.Mesh(new T.PlaneGeometry(3.88,2.08),new T.ShaderMaterial({
    transparent:true,depthWrite:false,
-   vertexShader:`varying vec3 pane;
-    void main(){vec4 v=modelViewMatrix*vec4(position,1.);pane=v.xyz;gl_Position=projectionMatrix*v;}`,
-   fragmentShader:`varying vec3 pane;
+   vertexShader:`varying vec3 pane;varying vec2 glass;
+    void main(){glass=uv;vec4 v=modelViewMatrix*vec4(position,1.);pane=v.xyz;gl_Position=projectionMatrix*v;}`,
+   fragmentShader:`varying vec3 pane;varying vec2 glass;
     void main(){
       vec3 n=normalize(cross(dFdx(pane),dFdy(pane)));
       vec3 r=reflect(normalize(pane),n);
       float edge=1.-abs(dot(n,normalize(pane)));
       float band=1.-smoothstep(.05,.14,abs(fract(r.x*.81+r.y*.28)-.52));
-      gl_FragColor=vec4(.48,.824,.99,.033+.22*edge+.09*band);
+      // Condensation gathers along the rubber seal. The highlights move
+      // with the viewer while droplets stay on the cold side of the door.
+      vec2 frame=abs(fract(glass*vec2(2.,1.))-.5);
+      float seal=smoothstep(.34,.50,max(frame.x,frame.y));
+      vec2 film=glass*vec2(154.,74.);
+      float sampleId=fract(462.13*fract(dot(floor(film),vec2(.373,.731))));
+      vec2 q=fract(film)-.5;
+      q.y*=.65+.35*sampleId;
+      float dew=step(.733,sampleId)*(1.-smoothstep(.05,.18,length(q)));
+      gl_FragColor=vec4(.51,.814,.92,.026+.22*edge+.108*band+.193*seal+(.14+.21*seal)*dew);
       #include <colorspace_fragment>
     }`
  }));

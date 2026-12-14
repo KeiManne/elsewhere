@@ -1,3 +1,7 @@
+import {reliefMap,weather} from './relief.js';
+import steelPlate from './surfaces/steel.jpg';
+import floorMat from './surfaces/mat.jpg';
+import plaster from './surfaces/clay.jpg';
 import {regulars} from './gymRegulars.js';
 import {gymMark} from './gymMark.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -68,6 +72,8 @@ export function gymRoom(T,scene,camera,api={}){
      `)
    }
  }
+ weather(chalk,reliefMap(T,scene,plaster),3.46,1.12,.68);
+ weather(steelWork,reliefMap(T,scene,steelPlate),2.67,1.29,.93);
  const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,14),ball=new T.SphereGeometry(.5,10,7);
  const parts=new Map(),dummy=new T.Object3D(),paint=new T.Color();
  function piece(shape,m,x,y,z,w,h,d,colour,yaw=0,tilt=0,pitch=0){
@@ -212,6 +218,7 @@ export function gymRoom(T,scene,camera,api={}){
  });
  const floor=mesh(root,new T.PlaneGeometry(18,25),new T.MeshStandardMaterial({map:mat,roughness:.684}),0,0,-12.5);
  floor.rotation.x=-PI/2;floor.receiveShadow=true;
+ weather(floor.material,reliefMap(T,scene,floorMat),2.35,3.2,1.54);
  // Extend the landing past the cutaway doors for the reverse chase shot.
  for(let i=-4;i<=4;i++)box(i*1.98,-.087,1.77,1.969,.165,3.54,0x736864);
  box(0,.003,.02,9.08,.021,.129,steel);

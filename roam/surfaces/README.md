@@ -18,3 +18,5 @@ In `pavement.jpg` and `footpath.jpg`, red stores variations in brightness. Green
 ## Station and rooms
 
 The station plates use Rob Tuytel’s [Metal Plate 02](https://polyhaven.com/a/metal_plate_02). The cantina walls use Amal Kumar’s [Clay Plaster](https://polyhaven.com/a/clay_plaster). Both use the same channel layout as the stone. The cantina samples the plaster alongside its baked light.
+
+Rob Tuytel’s [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) supplies the grain for the joinery in Chiefs and Volga. Integr8 uses [Rubber Tiles](https://polyhaven.com/a/rubber_tiles) by Amal Kumar on the training floor.

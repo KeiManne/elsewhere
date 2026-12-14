@@ -243,6 +243,29 @@ const facade=`
    vec3 pane=mix(vec3(.162,.232,.285),vec3(.547,.633,.656),.55*h+.2*row+.12*west);
    pane=mix(pane,vec3(1.,.628,.332),step(.791,h)*.65);
    pane*=.66+.31*step(f.y,.76)+.06*step(.57,f.x);
+   // Real window recesses at street level. The view into a room moves
+   // behind the frame as a driver passes. Fade before blinds start to alias.
+   float detail=1.-smoothstep(28.,73.,distanceToLens);
+   if(detail>.001){
+     vec3 look=normalize(pos-cameraPosition);
+     bool side=abs(abs(west-.87)-.13)<.02;
+     float glancing=1.-abs(side?look.x:look.z);
+     vec2 inside=f+vec2(side?look.z:look.x,look.y*.62)*(.22+.28*h);
+     float opening=step(.013,inside.x)*step(inside.x,.932)*step(.084,inside.y)*step(inside.y,.885);
+     float lintel=1.-smoothstep(.71,.829,f.y);
+     float rail=smoothstep(.009,.029,abs(f.x-.483));
+     float blind=1.-smoothstep(.0,.052,inside.y-(.24+h*.88));
+     float slat=smoothstep(.1,.42,fract(inside.y*13.))*.34;
+     float neon=step(.84,h)*smoothstep(.72,.743,inside.y)*(1.-smoothstep(.778,.83,inside.y));
+     vec3 interior=pane*(.24+.52*opening)*(.77+.23*lintel);
+     interior+=vec3(1.,.618,.247)*neon*opening;
+     interior=mix(vec3(.43,.367,.301)*(.68+slat),interior,blind);
+     vec3 reflected=mix(vec3(.986,.684,.493),vec3(.314,.481,.657),smoothstep(-.02,.5,look.y));
+     float rim=smoothstep(.017,.04,min(min(f.x-.08,.866-f.x),min(f.y-.18,.827-f.y)));
+     pane=mix(pane,mix(vec3(.143,.118,.11),mix(interior,reflected,.098+.68*pow(glancing,3.)),rim*rail),detail);
+     float sill=1.-smoothstep(.004,.033,abs(f.y-.167));
+     base*=1.+detail*(.154*sill-.173*(1.-smoothstep(.0,.127,.166-f.y))*step(f.y,.156)+.082*(n(face*1.7)-.46));
+   }
    base=mix(base,pane,aperture);
    base*=.85+.134*step(f.y,.927)+.041*n(face*6.);
    vec3 haze=mix(vec3(.982,.663,.476),vec3(.708,.643,.587),smoothstep(.0,48.,pos.y));

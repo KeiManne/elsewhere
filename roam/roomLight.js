@@ -16,7 +16,7 @@ export function roomMaps(T,id,dusk={value:0}){
    bakedFloor:{value:floor},bounceVolume:{value:grid},roomOrigin:{value:origin},roomSize:{value:size},nightfall:dusk
  };
 }
-export function roomLight(T,scene,id,dusk){
+export function roomLight(T,scene,id,dusk,grain){
  const lighting=roomMaps(T,id,dusk);
  const visited=new Set();
  scene.traverse(mesh=>{
@@ -27,6 +27,7 @@ export function roomLight(T,scene,id,dusk){
    const shop=id==='mart'&&m.userData.shop;
    if(!bar&&!shop&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
    visited.add(m);
+   if(bar&&grain)m.reliefMap=grain.plate;
    const shade=m.onBeforeCompile,key=m.customProgramCacheKey();
    m.customProgramCacheKey=()=>key+'-roomLight-'+id;
    m.onBeforeCompile=shader=>{
@@ -67,12 +68,26 @@ export function roomLight(T,scene,id,dusk){
        shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
          float through=windowAt(roomPoint);
          float floorWeight=1.-smoothstep(.055,.35,roomPoint.y);
-         reflectedLight.directDiffuse*=mix(.59-.28*floorWeight,1.,through);
+         float stripe=abs(fract((roomPoint.x-.5*roomPoint.z)*.327)-.5);
+         float frame=smoothstep(.009,.043,stripe);
+         float direct=through*(.29+.71*frame);
+         reflectedLight.directDiffuse*=mix(.46-.23*floorWeight,1.,direct);
+         reflectedLight.directSpecular*=.36+.64*direct;
          reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.72*irradianceAt(roomPoint)
-           +vec3(1.14,.556,.164)*through*(.81*floorWeight+.13));
+           +vec3(1.14,.556,.164)*direct*(.81*floorWeight+.13));
          #include <aomap_fragment>
        `);
      }else if(bar){
+       if(grain){
+         shader.uniforms.joinery={value:grain.plate};shader.uniforms.joineryReady=grain.loaded;
+         shader.fragmentShader='uniform sampler2D joinery;uniform float joineryReady;\n'+shader.fragmentShader.replace('vec3 lit=',`
+           vec2 face=abs(n.y)>.68?wPos.xz:(abs(n.x)>.68?wPos.zy:wPos.xy);
+           vec3 grain=(texture2D(joinery,face*vec2(.52,1.7)).rgb-.5)*joineryReady;
+           float timber=smoothstep(.002,.075,diffuseColor.r-diffuseColor.b);
+           diffuseColor.rgb*=clamp(1.+grain.r*(.46+.93*timber),.39,1.62);
+           n=normalize(n+vec3(grain.g,0.,grain.b)*timber*.83);
+           vec3 lit=`)
+       }
        shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb=diffuseColor.rgb*lit',`
          lit=lit*.78+1.52*irradianceAt(roomPoint);
          diffuseColor.rgb=diffuseColor.rgb*lit`);

@@ -1,3 +1,5 @@
+import {reliefMap,weather} from './relief.js';
+import walnutPlate from './surfaces/joinery.jpg';
 import cityPlate from '../assets/photos/mid/p12.jpg';
 import {cooler} from './garage.js';
 import {garageReceipt} from './garageReceipt.js';
@@ -186,7 +188,8 @@ function runner(T,room){
 
 export function suite(T,scene,reduced){
  const room=group(T,scene);room.visible=false;
- const material=new T.MeshStandardMaterial({roughness:.79});
+ const material=new T.MeshStandardMaterial({roughness:.68});
+ weather(material,reliefMap(T,room,walnutPlate),2.57,1.25,1.04);
  function props(parent){
    const batch=scenery(T,parent);
    return {...batch,finish(){
@@ -226,6 +229,13 @@ export function suite(T,scene,reduced){
    box(x,.05,-3.6,.68,.1,.68,brass);rod(x,0,-3.6,x,2.43,-3.6,.069,brass);
    const shade=new T.Mesh(new T.CylinderGeometry(.33,.56,.75,12),new T.MeshBasicMaterial({color:0xffbe74,toneMapped:false}));
    shade.position.set(x,2.21,-3.6);room.add(shade);
+   // The stitching follows the taper. A dark lip keeps the glass out of
+   // the floor lamp's silhouette when the sun goes down behind the desk.
+   for(let k=0;k<28;k++){
+     const a=k*PI/14,b=(k+1)*PI/14;
+     rod(x+.56*cos(a),1.837,-3.6+.56*sin(a),x+.56*cos(b),1.837,-3.6+.56*sin(b),.021,walnut);
+     if(k%2===0)rod(x+.56*cos(a),1.837,-3.6+.56*sin(a),x+.331*cos(a),2.585,-3.6+.331*sin(a),.009,brass)
+   }
    const light=new T.PointLight(0xff913b,6.8,5);light.position.set(x,2,-3.6);room.add(light)
  }
  runner(T,room);
@@ -284,6 +294,11 @@ function lift(T,room){
    }
    for(let i=0;i<3;i++)rod(s*.094,1.65-i*.39,.079,s*1.81,2.91-i*.39,.079,.027,brass);
    for(const x of [.023,.106,1.834,1.91])box(s*x,1.6,.063,.024,9,.033,brass);
+   // Brushed bronze catches the light along the handles as the doors part.
+   for(const x of [.165,1.739]){
+     box(s*x,1.6,.109,.015,8.28,.024,0xc58d52);
+     for(let i=0;i<4;i++)box(s*x,.47+.776*i,.126,.047,.038,.027,0xe7bd8c)
+   }
    finish();return wing
  });
  const canvas=document.createElement('canvas');canvas.width=384;canvas.height=112;

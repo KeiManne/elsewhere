@@ -348,9 +348,14 @@ export function motorPool(T,scene){
    const chassis=new T.Mesh(body.geometry(),finish);root.add(chassis);chassis.add(new T.Mesh(lit.geometry(),lights));
    const lens=lights.clone();
    chassis.add(...doors,new T.Mesh(windshield.geometry(),details?.glass||panes),new T.Mesh(lamps.geometry(),lens));
-   function door(side,amount,seat){
+   function door(side,amount,seat,passenger=false){
      doors[side<0?0:1].rotation.y=side*amount*1.093;
      details?.pull(side,amount);
+     if(passenger){
+       const bearing=seat>.68?side:0;
+       if(bearing!==guest){heave+=bearing?-.15:.12;rollRate+=(bearing?-.18:.14)*side;guest=bearing}
+       return
+     }
      if(amount>0)driver=side;
      seated=seat
    }
@@ -371,7 +376,7 @@ export function motorPool(T,scene){
    const handling=coupe?{lock:.688,grip:10.8,force:15.5,brake:30}:sedan?{lock:.787,grip:13.5,force:12.2,brake:27}:{lock:.648,grip:9.7,force:10.7,brake:23};
    // Move the sprung body around the wheel axles. The collision hull and
    // tyre contact points stay fixed, even at full suspension travel.
-   let spin=0,last=0,seated,loaded=false,driver=-1,heave=0,pitchRate=0,rollRate=0;
+   let spin=0,last=0,seated,loaded=false,guest=0,driver=-1,heave=0,pitchRate=0,rollRate=0;
    function impact(side,forward,strength){
      const kick=min(1,max(0,strength));
      heave-=.65*kick;pitchRate-=1.48*kick*forward;rollRate-=1.64*kick*side
@@ -385,9 +390,9 @@ export function motorPool(T,scene){
        if(abs(pace)<.3){heave+=loaded?-.205:.16;rollRate+=(loaded?-.25:.16)*driver}
      }
      last=pace;
-     const lean=roll*(off?.079:taxi?.059:.043)-(loaded?driver*.005:0);
+     const lean=roll*(off?.079:taxi?.059:.043)-(loaded?driver*.005:0)-guest*.004;
      const pitch=occupied?weight*(off?.058:.043):0;
-     const height=loaded?-.016:0;
+     const height=(loaded?-.016:0)-(guest?.012:0);
      // The short substeps also hold for low-power devices and menu returns.
      const steps=max(1,Math.ceil(dt*120)),h=dt/steps;
      for(let k=0;k<steps;k++){

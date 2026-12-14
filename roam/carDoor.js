@@ -11,7 +11,7 @@ function point(car,x,z){
 }
 // Test the approach in world space, including the swept corners of the door.
 // A person at the bumper must walk around it before reaching for the handle.
-export function approach(road,p,car,side,exit){
+export function approach(road,p,car,side,exit,together=false){
   const end=point(car,1.56*side,.49);
   if(!road.safe(end.x,end.z))return;
   for(let i=0;i<=5;i++){
@@ -34,6 +34,9 @@ export function approach(road,p,car,side,exit){
     if(free(start,q))choices.push([start,q,end]);
     else if(free(start,r)&&free(r,q))choices.push([start,r,q,end])
   }
+  // The driver is already walking up from behind. Give a companion by
+  // the front wheel a clear line across the bonnet if it is open.
+  if(together&&choices.length>1&&distance(start,choices[0][1])<distance(start,choices[1][1]))return choices[0];
   return choices.sort((a,b)=>length(a)-length(b))[0]
 }
 function length(path){
@@ -49,14 +52,14 @@ export function seated(hero,car,turn,side=car.side,f=1,open=0){
   root.scale.setScalar(1+f*(min(1,(car.roof-.04)/1.45)-1));
   hero.seat(f,turn,open,side)
 }
-export function carDoor(road,p,car,exit,heading,hero,api,after,target){
+export function carDoor(road,p,car,exit,heading,hero,api,after,target,passenger=0){
   const a=car.root.rotation.y,center=car.root.position;
   const q=target||p,near=(q.x-center.x)*cos(a)-(q.z-center.z)*sin(a)>0?1:-1;
-  let side=exit&&!target?car.side:near;
-  let path=approach(road,p,car,side,exit);
-  if(!path){side*=-1;path=approach(road,p,car,side,exit)}
+  let side=passenger||(exit&&!target?car.side:near);
+  let path=approach(road,p,car,side,exit,passenger);
+  if(!path&&!passenger){side*=-1;path=approach(road,p,car,side,exit)}
   if(!path)return null;
-  const foot=path.at(-1),walk=length(path),duration=1.36,pace=4.3;
+  const foot=path.at(-1),walk=length(path),duration=1.36,pace=passenger?4.75:4.3;
   const start=hero.root.rotation.y;
   let age=0,phase=0,backingOut=false;
   const result={car,exit,side,foot,after,weight:exit?1:0,angle:heading,focus:{x:p.x,z:p.z},
@@ -76,12 +79,12 @@ export function carDoor(road,p,car,exit,heading,hero,api,after,target){
       const travel=min(walk,age*pace);
       let f=clamp((age-walk/pace)/duration);
       const done=backingOut?age<=atDoor:f>=1;
-      if(!phase&&f>0){phase=1;api.foley('switch')}
-      if(phase===1&&(done||f>.91)){phase=2;api.foley('metal',.61)}
+      if(!phase&&f>0){phase=1;api.foley('car-open',passenger?.64:1,side*.61)}
+      if(phase===1&&(done||f>.91)){phase=2;api.foley('car-shut',passenger?.71:1,side*.61)}
       if(exit)f=1-f;
       const open=smooth((f-.047)/.286)*smooth((.951-f)/.24);
       const seat=smooth((f-.299)/.415),blend=smooth(f);
-      car.door(side,open,seat);
+      car.door(side,open,seat,!!passenger);
       hero.root.visible=true;
       if(travel<walk){
         let d=travel;

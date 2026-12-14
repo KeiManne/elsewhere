@@ -54,10 +54,12 @@ async function visit(browser,phone,id){
    await page.evaluate(()=>{frames60(3);$('#arrival button')?.click();frames60(43)});
    if(id==='city'){
      await stop('street','Zia');await use('#interact');await tick(41);await stop('question');await use('#reply');await tick(22);
-     await stop('ticket');await act('F');await tick(41);await stop('pickup');await tick(140);await stop('passenger');
+     await stop('ticket');await act('F');await tick(41);await stop('pickup');await tick(85);await stop('passenger-door');await tick(54);await stop('passenger');
      await act('W',104);await stop('fare');await act('W',80);await stop('north');
      await act('W',25,'Drop Zia');await stop('pier');
-     await use('#interact');await tick(54);await stop('drop');await tick(134);await stop('kerbside');await tick(176);await stop('return')
+     await use('#interact');await tick(54);await stop('drop');await tick(39);await stop('alight');await tick(94);await stop('kerbside');await tick(176);await stop('return');
+     await tick(407);await stop('departed','Get out');
+     await page.evaluate(()=>test(found().includes('pier'),'ferry ticket'))
    }
    if(id==='beach'){
      await stop('gate');

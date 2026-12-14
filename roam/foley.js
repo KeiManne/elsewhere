@@ -42,14 +42,16 @@ export function effects(master,grain){
  let last=0,side=1,mint;
  function play(kind,strength=1,sidePan=0){
    const now=ctx.currentTime;
-   function voice(delay,length,start,end,volume,q,pan=0,attack=.009){
+   function voice(delay,length,start,end,volume,q,pan=0,attack=.009,hold=0){
      const at=now+delay,env=ctx.createGain(),tone=!q;
      const src=tone?ctx.createOscillator():ctx.createBufferSource();
      const filter=tone?src:ctx.createBiquadFilter();
      if(!tone){src.buffer=grain;filter.type='bandpass';filter.Q.value=q;src.connect(filter)}
      filter.frequency.setValueAtTime(start,at);filter.frequency.exponentialRampToValueAtTime(end,at+length);
      filter.connect(env);env.gain.setValueAtTime(.0001,at);
-     env.gain.exponentialRampToValueAtTime(volume,at+attack);env.gain.exponentialRampToValueAtTime(.0001,at+length);
+     env.gain.exponentialRampToValueAtTime(volume,at+attack);
+     if(hold)env.gain.exponentialRampToValueAtTime(volume*.87,at+attack+hold);
+     env.gain.exponentialRampToValueAtTime(.0001,at+length);
      if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;env.connect(p);p.connect(master)}else env.connect(master);
      if(tone)src.start(at);else src.start(at,Math.random()*.26);
      src.stop(at+length+.012)
@@ -341,12 +343,37 @@ export function effects(master,grain){
      }
      voice(0,.115,224,83,.093*strength);return
    }
+   if(kind==='car-open'){
+     // The latch releases before the rubber seal peels away.
+     voice(0,.064,2870,1592,.34*strength,1.6,sidePan,.003);
+     voice(.023,.136,1110,251,.38*strength,1.21,sidePan,.003);
+     voice(.03,.15,177,79,.078*strength,0,sidePan,.004);
+     voice(.13,.32,498,359,.079*strength,3,sidePan,.065);return
+   }
+   if(kind==='car-shut'){
+     voice(0,.174,667,87,.46*strength,.6,sidePan,.077);
+     voice(.057,.234,122,61,.23*strength,0,sidePan,.005);
+     voice(.063,.207,352,168,.77*strength,1.16,sidePan,.004);
+     voice(.077,.124,2241,692,.41*strength,.81,sidePan,.002);
+     voice(.11,.16,1402,443,.135*strength,2.83,sidePan,.003);
+     voice(.179,.24,220,84,.12*strength,1,-sidePan,.012);return
+   }
+   if(kind==='ignition'){
+     for(let i=0;i<3;i++)voice(.07*i,.125,421,207,.17*strength,1.4,.01);
+     voice(.14,.41,42,121,.125*strength,0,0,.055,.097);
+     voice(.14,.49,188,451,.225*strength,1.44,0,.045,.073);
+     voice(.327,.52,109,44,.11*strength,0,0,.034);return
+   }
    if(kind==='ferry'){
-     for(const hz of [146,185,220,294]){
-       voice(0,1.63,hz*.984,hz,.031,0,-.53);
-       voice(.32,1.73,hz,hz*.992,.009,0,.38)
+     // Air reaches the second horn a fraction late. The last call
+     // returns off the far bank, low-passed and on the other shoulder.
+     for(const [hz,dt,amp,pos] of [[117.8,0,.066,-.62],[143.3,.073,.038,-.58],[118.2,.49,.012,.57]]){
+       for(const [i,v] of [1,.75,.54,.26,.08].entries()){
+         const f=(i+1)*hz;
+         voice(dt+i*.008,1.93,f*.992,f*.982,amp*v,0,pos,.091,.74)
+       }
      }
-     voice(.19,.27,3457,889,.15,.82,.24);return
+     voice(0,1.61,640,308,.044,.78,-.62,.053,.68);return
    }
    if(kind==='needle'){
      voice(0,.049,1580,270,.12,1.18);

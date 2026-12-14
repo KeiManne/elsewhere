@@ -128,7 +128,7 @@ export function streetProps(T,scene,saved,road){
      if(!hit||impulse>hit.speed)hit={x,z,nx,nz,speed:impulse,side:flank,material:post||rigid?'metal':'plastic'}
    }
    if(car&&velocity)for(const {root} of residents){
-     if(root.visible)touch(root.position.x,root.position.z,.43)
+     if(root.visible&&!root.userData.seated)touch(root.position.x,root.position.z,.43)
    }
    for(const item of items){
      if(item.fallen){if(item.spin&&dt)fly(item,dt)}

@@ -94,10 +94,11 @@ try{
      tap('KeyR');test(prompted().includes('Ride'),'wheel recovery')
    },
    drive(){
-     mapTo('dunes');mapTo('city');tap('KeyE');test(!$('#book').open&&$('#reply span').textContent==='Give Zia a lift','in-world reply');click('#reply');tap('KeyF');tick(42);
+     mapTo('dunes');mapTo('city');tap('KeyE');test(!$('#book').open&&$('#reply span').textContent==='Give Zia a lift','in-world reply');click('#reply');tap('KeyF');tick(42);for(let i=0;i<42&&$('#switch').hidden;i++)tick();
      key('KeyW');key('KeyA');tick(1);key('KeyA',false);
      for(let i=0;i<88&&!prompted().includes('Drop');i++)tick();
      key('KeyW',false);key('Space');tick();tap('KeyE');key('Space',false);
+     for(let i=0;i<64&&!found().includes('pier');i++)tick();
      test(found().includes('pier'),'drop Zia');tap('KeyR');test(!$('#switch').hidden,'recover in car');
      // Allow for the extra step as Keith turns onto the cinema pavement.
      mapTo('dunes');mapTo('city');move('W',123);move('D',150);move('W',50,'Low Orbit');tap('KeyE');

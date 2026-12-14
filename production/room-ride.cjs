@@ -16,7 +16,18 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await use();await nap(6100);await hit('#reply');await nap(5170);
    await wait('Talk to Ama');return
  }
- if(zone==='lastcall'){
+ if(zone==='ferry'){
+   await wait('Talk to Zia');await use();await nap(5190);await hit('#reply');await nap(520);
+   if(touch)await hit('#switch');else await p.keyboard.press('f');
+   await p.waitForFunction(()=>document.querySelector('#switch span').textContent==='Get out',null,{timeout:6200});
+   const go=await p.locator('[data-control=drive]').boundingBox();
+   if(touch)await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:go.x+go.width/2,y:go.y+go.height/2,id:43}]});
+   else await p.keyboard.down('w');
+   await wait('Drop Zia');
+   if(touch)await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.keyboard.up('w');
+   await use();await nap(9240);
+   if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('pier')))throw Error('No ferry ticket')
+ }else if(zone==='lastcall'){
    await press('d',1600);await press('w',touch?960:700);await wait('Go upstairs');await use();await area('jazz');await nap(1920);
    if(touch)await turn(116);
    await press('w',1040);await press('a',2050);await wait('from Ren');await nap(290);await use();await nap(7120);

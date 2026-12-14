@@ -9,6 +9,7 @@ const chords=[
  [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
 ];
 const melody=[[57,60,64,0],[62,0,59,57],[55,0,0,0],[0,0,52,55],[57,60,65,64],[59,0,57,55],[52,55,59,0],[57,0,0,0]];
+const up=[9.4,17.7,27.7,38,Infinity],ratio=[12.8,7.36,5.12,3.94,3.03];
 const partials={
  keys:[0,1,.27,.069,.044,.016],bass:[0,1,.51,.21,.11,.06],
  reed:[0,1,.54,.38,.11,.172,.083,.048,.035,.019],
@@ -82,7 +83,7 @@ function track(place,master,noise,waves){
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
- let motor,volume,tyres,shore,road,wind,rotor,rotorPan,turbine,previous=-1;
+ let motor,volume,tyres,shore,road,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,previous=-1;
  if(place==='ice'){
    const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
    pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
@@ -125,7 +126,13 @@ function track(place,master,noise,waves){
    }
    if(place==='city'){
      // No musical loop on the streets. The sea stays on the promenade.
-     const distant=gain(bus,.157);
+     const distant=gain(bus,.106);
+     // Four cylinders, two firings per turn. Intake and note drop together
+     // when the automatic changes up. Hysteresis keeps it quiet in a queue.
+     intake=noiseBand(gain(volume,2.3),224,1.12,start);
+     const exhaust=begin(osc(19,'motor'),gain(volume,.49));
+     pulse(exhaust.frequency,3.17,.43);
+     roadPitch=exhaust.frequency;
      pulse(noiseBand(distant,162,.68,start).frequency,.077,26);
      shore=gain(bus,0);
      const tide=gain(shore,.64);
@@ -234,7 +241,7 @@ function track(place,master,noise,waves){
      if(stage&&Math.abs(pan-stage.pan.value)>.012)stage.pan.setTargetAtTime(pan,ctx.currentTime,.053)
    },
    drive(speed){
-     if(!motor||Math.abs(speed-previous)<.07)return;
+     if(!motor||Math.abs(speed-previous)<.07&&!(clutch&&ctx.currentTime>=clutch))return;
      previous=speed;
      if(place==='dunes'){
        const load=Math.min(1,Math.abs(speed)/26);
@@ -244,7 +251,22 @@ function track(place,master,noise,waves){
      }
      const idle=place==='circuit'?71:place==='orbit'?43:35,v=Math.min(42,Math.abs(speed));
      if(turbine)turbine.frequency.setTargetAtTime(175+v*16.9,ctx.currentTime,.13);
-     if(road)road.gain.setTargetAtTime(speed<0?0:.139*v/42,ctx.currentTime,.153);
+     if(road){
+       const now=ctx.currentTime;
+       if(speed<0){
+         gear=0;clutch=0;
+         volume.gain.setTargetAtTime(0,now,.048);road.gain.setTargetAtTime(0,now,.078);return
+       }
+       if(clutch<=now)clutch=0;
+       if(v>up[gear]){gear++;clutch=now+.136}
+       while(gear&&v<up[gear-1]*.71)gear--;
+       const hz=30+v*ratio[gear],load=now<clutch?.49:1;
+       motor.frequency.setTargetAtTime(hz,now,.074);
+       roadPitch.setTargetAtTime(hz*.497,now,.084);
+       intake.frequency.setTargetAtTime(hz*2.56,now,.058);
+       volume.gain.setTargetAtTime(load*(.034+hz*.00041),now,.057);
+       road.gain.setTargetAtTime(.103*v/42,now,.153);return
+     }
      motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
      volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)
    },

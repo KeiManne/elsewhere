@@ -25,7 +25,7 @@ export function human(T,id,reduced){
  const [skin,hair,top,jean,trim,fit,style,scale,width]=staff[id]||locals[id%locals.length]||locals[0];
  const actor=cityHero(T,reduced,{local:typeof id==='number'?id:null,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id==='boris'||id===3||id===8});
  actor.root.scale.set(width,scale,scale);
- return {root:actor.root,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
+ return {root:actor.root,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
    actor.update(dt,t,speed/scale,0,0,look,gesture,duck,fall)
  }}
 }
@@ -42,7 +42,7 @@ const calls={Zia:'Get down!',Ari:'Oi! Watch it!',Eli:'Hey! Look out!'};
 export function alarmStreet(residents,point,radius,api){
  let voice,closest=radius;
  for(const n of residents){
-   if(!n.root.visible||n.down)continue;
+   if(!n.root.visible||n.down||n.root.userData.seated)continue;
    const a=n.root.position,d=hypot(a.x-point.x,a.z-point.z);
    if(d>=radius)continue;
    if(!n.fright){
@@ -68,7 +68,8 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
  for(let i=0;i<residents.length;i++){
    const n=residents[i],root=n.root,a=root.position;
    const d=hypot(p.x-a.x,p.z-a.z);
-   root.visible=!(i===0&&away)&&d<51;
+   if(i===0&&away)continue;
+   root.visible=d<51;
    n.fright=max(0,(n.fright||0)-dt);
    if(n.down){
      const down=n.down;

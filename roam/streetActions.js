@@ -55,7 +55,7 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents){
        const knocked=props.knock(end.x,end.y,end.z,dir.x,dir.z,bat?.75:.24);
        if(knocked){target=knocked==='post'?'post':'plastic';break}
        for(const n of residents){
-         if(!n.root.visible||n.down?.fatal)continue;
+         if(!n.root.visible||n.root.userData.seated||n.down?.fatal)continue;
          const a=n.root.position;
          if(end.y>a.y+(n.down?.time>.3?.53:1.83*n.root.scale.y))continue;
          if((a.x-end.x)**2+(a.z-end.z)**2>.12)continue;

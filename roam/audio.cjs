@@ -35,6 +35,25 @@ function monitor(){
  const b=await chromium.launch({args:['--enable-unsafe-swiftshader']});
  try{
    const p=await b.newPage({offline:true,viewport:{width:850,height:550},reducedMotion:'reduce'});
+   // A failed normalisation can leave a perfectly decodable line too quiet
+   // to hear over the room. Check every take, including rare return lines.
+   const files=Object.entries(require('./voices/lines.json')).map(([line,id])=>
+     [line,require('node:fs').readFileSync(__dirname+'/voices/'+id+'.mp3','base64')]);
+   const quiet=await p.evaluate(async files=>{
+     const ctx=new OfflineAudioContext(1,1,24000),failures=[];
+     for(const [line,data] of files){
+       const buf=await ctx.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
+       const samples=buf.getChannelData(0);
+       let energy=0;
+       for(const x of samples)energy+=x*x;
+       const db=10*Math.log10(energy/samples.length);
+       if(!(db>=-30))failures.push([line,db.toFixed(1)])
+     }
+     return failures
+   },files);
+   assert.deepEqual(quiet,[],'Lines below -30 dB RMS: '+JSON.stringify(quiet));
+   console.log('PASS voice levels',files.length);
+   if(process.argv.includes('--voices'))return;
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(setup);await p.addInitScript(monitor);
    await p.goto(pathToFileURL(__dirname+'/index.html').href,{waitUntil:'domcontentloaded'});

@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -27,7 +27,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const errors=[];
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
-   const rooms=['volga','checkout','witness','ferry','lyrebird','lastcall','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
+   const rooms=['volga','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
    const space=['mail','shelf','patrol','abort','porch','homebound'].includes(zone);
    await p.addInitScript(zone=>{
      const flags=['dunes','house','jazz'];
@@ -36,6 +36,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
      if(zone==='lyrebird')flags.push('pier');
+     if(zone==='nightcap')localStorage.setItem('km.captions','on');
      if(zone==='mail')flags.push('coordinates');
      if(zone!=='morning'&&(zone!=='homebound'||!localStorage.getItem('km.elsewhere.v1')))localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -56,7 +57,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
    if(rooms){
-     const dest={volga:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',desk:'house'}[zone];
+     const dest={volga:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',desk:'house'}[zone];
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -103,8 +104,8 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        const row=[+(now-start).toFixed(1),v('#boundary:not([hidden])'),v('#loss:not([hidden]) strong'),v('#interact span'),v('#toast:not([hidden])'),document.querySelector('#stage').dataset.place];
        if(row[5]==='dunes'&&document.querySelector('.flight:not([hidden])'))row.push(v('.flight strong'),v('.flight small'),v('.flight output'));
        if(row[5]==='circuit')row.push(v('#racehud .effect'),v('.place'),v('.velocity span'),v('.lap b'));
-       if(['jazz','house','gym'].includes(row[5]))row.push(v('#subtitles span'),v('.renLine:not([hidden]) figcaption'),v('.round-clock:not([hidden]) b'),v('.monitor h1'));
-       if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles span'));
+       if(['jazz','house','gym'].includes(row[5]))row.push(v('#subtitles:not([hidden]) span'),v('.renLine:not([hidden]) figcaption'),v('.round-clock:not([hidden]) b'),v('.monitor h1'));
+       if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles:not([hidden]) span'));
        if(morning)row.push(v('#post span'),v('#book[open] #booktop'),v('#departures:not([hidden]) h2'));
        trace.push(row);
        if(audio.state==='recording')requestAnimationFrame(frame)
@@ -137,7 +138,8 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        console.error((await p.locator('#stage').innerText()).slice(0,900),errors);throw e
      }
    }else if(rooms||zone==='flask'){
-     await require('./room-ride.cjs')({zone,p,c,hit,touch,press,nap})
+     try{await require('./room-ride.cjs')({zone,p,c,hit,touch,press,nap})}
+     catch(e){await p.screenshot({path:prefix+'-error.jpg'});throw e}
    }else if(space){
      await require('./flight-ride.cjs')({zone,p,c,hit,touch,press,nap})
    }else if(vale||zone==='orchard'){

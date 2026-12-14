@@ -150,7 +150,12 @@ export function* jazz(T,scene,camera,api){
  }
  let riff=[];
  function clearRiff(){riff.forEach(clearTimeout);riff=[]}
- return {action,update,chart,items,equip,refresh:pc.refresh,
+ function listener(){
+   const {x,z}=room.player,m=camera.matrixWorld.elements;
+   const dx=ren.target.pos.x-camera.position.x,dz=ren.target.pos.z-camera.position.z;
+   return {x,z,outOfRange:room.player.distanceTo(ren.target.pos)>3.66,pan:.69*(dx*m[0]+dz*m[2])/Math.max(1,Math.hypot(dx,dz))}
+ }
+ return {action,update,chart,items,equip,listener,refresh:pc.refresh,
    get soundPan(){
      const x=(audible&&odd?-1.423:-1.86)-camera.position.x,z=(audible&&odd?-.76:-2.798)-camera.position.z,yaw=camera.rotation.y;
      return .74*(x*Math.cos(yaw)-z*Math.sin(yaw))/Math.max(1,Math.hypot(x,z))

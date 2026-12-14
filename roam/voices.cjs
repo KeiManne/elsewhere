@@ -1,13 +1,14 @@
-// Run after build.cjs. Pass --site to check the independently packaged audio too.
+// Run after build.cjs. Use --site [folder] after npm run web or packaging the site.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const setup=require('./smoke.cjs');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
-const local=path.resolve(__dirname,'../../../mockups');
+const siteArg=process.argv.indexOf('--site');
+const local=siteArg>0&&process.argv[siteArg+1]?path.resolve(process.argv[siteArg+1]):path.resolve(__dirname,'../dist');
 const identity=source=>JSON.parse(source.match(/id="voice-bank">([^<]+)/)[1]);
 (async()=>{
  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
  try{
-  for(const site of process.argv.includes('--site')?[false,true]:[false]){
+  for(const site of siteArg>0?[false,true]:[false]){
    const p=await browser.newPage({offline:!site,reducedMotion:'reduce',viewport:site?{width:390,height:844}:{width:994,height:700},hasTouch:site});
    const errors=[],requested=[];
    p.on('pageerror',e=>errors.push(e.message));
@@ -18,14 +19,16 @@ const identity=source=>JSON.parse(source.match(/id="voice-bank">([^<]+)/)[1]);
    for(const [text,id] of Object.entries(manifest)){
     const mp3=fs.readFileSync(__dirname+'/voices/'+id+'.mp3');
     if(site){
-     assert.equal(lines[text],'/assets/elsewhere/voices/'+id+'.mp3');
-     assert.deepEqual(fs.readFileSync(local+lines[text]),mp3)
+     const url=new URL(lines[text],'https://play.test/elsewhere');
+     const hash=require('node:crypto').createHash('sha256').update(mp3).digest('hex').slice(0,12);
+     assert.equal(url.href,'https://play.test/assets/elsewhere/voices/'+hash+'.mp3');
+     assert.deepEqual(fs.readFileSync(local+url.pathname),mp3)
     }else assert.equal(lines[text],'data:audio/mpeg;base64,'+mp3.toString('base64'))
    }
    if(site)await p.route('**/*',route=>{
     const u=new URL(route.request().url());
     if(u.origin!=='https://play.test')return route.abort();
-    if(u.pathname.endsWith('.mp3'))requested.push(u.pathname);
+    if(u.pathname.startsWith('/assets/elsewhere/voices/'))requested.push(u.pathname);
     const file=u.pathname==='/elsewhere'?local+'/elsewhere.html':local+u.pathname;
     return fs.existsSync(file)?route.fulfill({path:file}):route.abort()
    });
@@ -33,8 +36,15 @@ const identity=source=>JSON.parse(source.match(/id="voice-bank">([^<]+)/)[1]);
    await p.addInitScript(()=>{
     const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop;
     const decoded=new WeakSet(),decode=AudioContext.prototype.decodeAudioData;
+    // The bar band also starts decoded buffers when the mix changes.
+    const voices=new WeakSet(),body=Response.prototype.arrayBuffer;
+    Response.prototype.arrayBuffer=async function(){
+     const data=await body.call(this);
+     if(this.url.includes('/voices/')||this.url.startsWith('data:audio/'))voices.add(data);
+     return data
+    };
     AudioContext.prototype.decodeAudioData=async function(...args){
-     const buffer=await decode.apply(this,args);decoded.add(buffer);return buffer
+     const buffer=await decode.apply(this,args);if(voices.has(args[0]))decoded.add(buffer);return buffer
     };
     window.spoken=[];
     AudioBufferSourceNode.prototype.start=function(...args){

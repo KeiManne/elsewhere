@@ -26,7 +26,7 @@ export function tribute($,api,page,close,begin,stats){
    const list=sources.map(([,name,author,url])=>'<a href="'+url+'" target="_blank" rel="noopener"><span>'+name+'<small>'+author+'</small></span>'+api.icons.out+'</a>').join('');
    page('Elsewhere  /  Credits','<h2 id="heading">With thanks</h2><p>I love these games and these films.</p>'+
      '<div class="credits">'+list+'</div><a class="nasa" href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener">Lunar maps by NASA’s Scientific Visualization Studio '+api.icons.out+'</a>'+
-     '<footer>I made the voices of Phil and Moss with <a class="nasa" href="https://github.com/QwenLM/Qwen3-TTS" target="_blank" rel="noopener">Qwen3 VoiceDesign</a>.</footer>'+
+     '<footer>I made the voices of Phil, Ren and Moss with <a class="nasa" href="https://github.com/QwenLM/Qwen3-TTS" target="_blank" rel="noopener">Qwen3 VoiceDesign</a>.</footer>'+
      '<footer>Made by Keith Menezes as an independent tribute. None of these creators sponsored this game.</footer>'+
      (stats.enabled?'<details class="stats"><summary>Play data</summary>'+
        (stats.blocked?'<p>'+stats.blocked+' This browser won’t share play data.</p>':

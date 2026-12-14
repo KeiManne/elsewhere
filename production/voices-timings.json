@@ -1,0 +1,252 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "voices": {
+    "decoded": 194,
+    "floorDBFS": -24.8,
+    "level": "Root mean square over each recorded line at 24 kHz. The game mixes music and effects separately.",
+    "Phil": {
+      "takes": 13,
+      "minDBFS": -21.2,
+      "maxDBFS": -19.2
+    },
+    "Ren": {
+      "takes": 9,
+      "minDBFS": -20.6,
+      "maxDBFS": -20.3
+    },
+    "Moss": {
+      "takes": 5,
+      "minDBFS": -20.9,
+      "maxDBFS": -18.9
+    }
+  },
+  "results": [
+    {
+      "ride": "bluecorner-touch",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.42,
+      "intervals": 2000,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 44.5,
+      "intervals": 2665,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50.1,
+      "over50": [
+        [
+          22468.3,
+          50.1
+        ]
+      ],
+      "longFrames": 0
+    },
+    {
+      "ride": "rematch-touch",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.42,
+      "intervals": 2772,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 233.4,
+      "over50": [
+        [
+          34635.9,
+          233.4
+        ]
+      ],
+      "longFrames": 1
+    },
+    {
+      "ride": "bluecorner-desk",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.12,
+      "intervals": 1980,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "nightcap-desk",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.02,
+      "intervals": 2515,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 1
+    },
+    {
+      "ride": "rematch-desk",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 45.91,
+      "intervals": 2754,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "roundtrip-desk",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 39.19,
+      "intervals": 2351,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "roundtrip-touch",
+      "series": "baseline",
+      "sha256": "400deb1184f9876237e34f29618c061b5e9c077e6242cb1888329a4d3b111211",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 39.55,
+      "intervals": 2373,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "nightcap-desk",
+      "series": "after",
+      "sha256": "f9bab965f6b9ed38b4e9e0ae361f89dd50f419b1e6e8ebfb2c90188823e1b218",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.09,
+      "intervals": 2516,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 49.9,
+      "over50": [],
+      "longFrames": 1
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "after",
+      "sha256": "f9bab965f6b9ed38b4e9e0ae361f89dd50f419b1e6e8ebfb2c90188823e1b218",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 44.83,
+      "intervals": 2677,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 2
+    },
+    {
+      "ride": "rematch-desk",
+      "series": "after",
+      "sha256": "f9bab965f6b9ed38b4e9e0ae361f89dd50f419b1e6e8ebfb2c90188823e1b218",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 45.92,
+      "intervals": 2755,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "rematch-touch",
+      "series": "after",
+      "sha256": "f9bab965f6b9ed38b4e9e0ae361f89dd50f419b1e6e8ebfb2c90188823e1b218",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.43,
+      "intervals": 2786,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

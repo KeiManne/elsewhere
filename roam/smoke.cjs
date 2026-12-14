@@ -324,6 +324,9 @@ try{
    ren(){
      mapTo('jazz');move('W',21);move('A',41);tap('KeyE');tick(70);
      test($('.renLine figcaption').textContent==='Miles Davis','first drink');
+     tap('KeyE');tick(70);
+     test($('.renLine figcaption').textContent==='Miles Davis','a second tap cannot interrupt a spoken line');
+     tap('Escape');test(prompted()==='Order another from Ren','skip to another order');
      tap('KeyE');tick(70);test($('.renLine figcaption').textContent==='Douglas Adams','second drink')
    },
    sorting(){

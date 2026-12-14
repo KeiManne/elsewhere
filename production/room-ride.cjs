@@ -97,11 +97,22 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await wait('Skip crossing');await nap(2700);await view();await nap(3370);await use();
    await nap(3460);
    if(await p.locator('#switch').isVisible())throw Error('Ferry controls after landing')
- }else if(zone==='lastcall'){
-   await press('d',1600);await press('w',touch?960:700);await wait('Go upstairs');await use();await area('jazz');await nap(1920);
-   if(touch)await turn(116);
-   await press('w',1040);await press('a',2050);await wait('from Ren');await nap(290);await use();await nap(7120);
-   await hit('#exit');await area('city');await nap(1700)
+ }else if(zone==='lastcall'||zone==='nightcap'){
+   await press('d',1600);await press('w',touch?960:700);
+   const visit=async again=>{
+     await wait('Go upstairs');await use();await area('jazz');await nap(1920);
+     if(touch)await turn(116);
+     await press('w',1040);await press('a',2050);await wait(again?'another from Ren':'drink from Ren');
+     await nap(290);await use();
+     if(again)await p.waitForFunction(()=>document.querySelector('#subtitles span').textContent==='Welcome back. The usual?',null,{timeout:2000});
+     const author=again?'Douglas Adams':'Miles Davis';
+     await p.waitForFunction(s=>document.querySelector('.renLine:not([hidden]) figcaption')?.textContent===s,author,{timeout:5400});
+     await nap(again?4690:5910);
+     await turn(-854);await press('w',1630);
+     await wait('Go downstairs');await use();await area('city');await nap(1870)
+   };
+   await visit(false);
+   if(zone==='nightcap')await visit(true)
  }else if(zone==='latepress'){
    await nap(1730);await press('w',touch?1240:1250);await wait('Put a record');await use();await nap(1440);
    for(const k of [1,3,5,8,7,5]){

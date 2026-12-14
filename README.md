@@ -21,7 +21,7 @@ Run `npm run web` to make the page in `dist/elsewhere.html`. Serve the `dist` di
 
 The personal site adds its own links and page metadata. After packaging the site, run `node roam/web.cjs /path/to/staged/site/elsewhere.html` on the staged copy. This rewrites that page and writes its media under `assets/elsewhere` at the site root. Keep earlier media available for people who still have the previous page open. A merge to this repository leaves the public site unchanged.
 
-Run `node production/web-visit.cjs` to check the local export. See the [first visit tests](production/First-visit.md) for the hosted page.
+Run `node production/web-visit.cjs` to check the local export. Use `node roam/voices.cjs --site` to check both voice banks. See the [first visit tests](production/First-visit.md) for the hosted page.
 
 ## Check a change
 
@@ -84,6 +84,10 @@ node ../production/proofs.cjs /tmp/elsewhere
 Open the generated [camera gallery](production/Journeys.html) and press B for the earlier build, N for the current one and P to switch between desktop and phone emulation. Clicking a photo switches builds in the same framing.
 
 To include the opening, run `node intro.cjs /tmp/elsewhere/before-intro` in the earlier build’s `roam` folder. Run `node intro.cjs /tmp/elsewhere/after-intro` in the new one. Then rerun `proofs.cjs`. Additional JPEGs in `/tmp/elsewhere/extras` appear after the matched views. The gallery and review movies stay local.
+
+## Change a voice
+
+[Phil and Ren](production/Voices.md) cover first meetings and return visits. After changing a recording, run `node roam/audio.cjs --bake` to update the mouth movements for players who mute the sound. Run `npm run build` and `node roam/audio.cjs` to check the result.
 
 ## Rebuild the lighting
 

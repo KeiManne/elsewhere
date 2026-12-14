@@ -49,7 +49,13 @@ async function run(browser,width,height){
  });
  await shot('served',()=>{
    order();tap('KeyE');tick(69);
-   test($('.renLine figcaption').textContent==='Miles Davis','first drink')
+   test($('.renLine figcaption').textContent==='Miles Davis','first drink');
+   test($('#subtitles b').textContent==='Ren quoting Miles Davis','source and speaker together');
+   test(getComputedStyle($('.renLine')).display==='none','only one credit while muted')
+ });
+ await p.evaluate(()=>{
+   move('D',46);tick(12);
+   test($('#subtitles').hidden&&$('.renLine').hidden,'leaving the bar ends the line')
  });
  await shot('keys',()=>{
    tap('KeyR');move('W',26,'Put a record');tap('KeyE');tick(4);test($('.pocketKeys').hidden,'wait for the needle');tick(14);
@@ -102,7 +108,10 @@ async function run(browser,width,height){
  });
  await shot('tag',()=>{tap('KeyE');tick(3);test($('#toast').textContent.includes('Building a beautiful garden.'),'garden tag')});
  await shot('updated',()=>{
-   order();test(prompted()==='Order another from Ren','Ren remembers');tap('KeyE');tick(69);
+   localStorage.setItem('km.captions','on');
+   if($('#sound').getAttribute('aria-pressed')==='true')click('#sound');
+   order();test(prompted()==='Order another from Ren','Ren remembers');tap('KeyE');
+   test(!$('#subtitles').hidden&&$('#subtitles span').textContent==='Welcome back. The usual?','greeting on the second visit');tick(69);
    test($('.renLine figcaption').textContent==='Douglas Adams','next quote');
    tap('KeyR');move('D',12);move('W',27,'Read');tap('KeyE');
    test($('#book').textContent.includes('watering'),'changed note');click('#close')
@@ -160,8 +169,19 @@ async function run(browser,width,height){
  await shot('refill',()=>{
    order();test(prompted()==='Order another from Ren','return to the bar');
    test(!localStorage.getItem('km.chiefs.refill'),'melted ice');
-   tap('KeyE');tick(70);test(localStorage.getItem('km.chiefs.refill')==='1','fresh ice')
+   if($('#sound').getAttribute('aria-pressed')==='false')click('#sound');
+   const get=window.fetch;
+   window.fetch=async(...args)=>{
+     if(String(args[0]).startsWith('data:audio'))await new Promise(done=>setTimeout(done,480));
+     return get(...args)
+   };
+   tap('KeyE');tick(70);test(localStorage.getItem('km.chiefs.refill')==='1','fresh ice');
+   test($('#subtitles span').textContent==='Welcome back. The usual?','a late greeting finishes after the pour')
  });
+ await p.waitForFunction(()=>{
+   tick(2);
+   return $('#subtitles b').textContent==='Ren quoting Oscar Wilde'&&!$('#subtitles').hidden
+ },null,{polling:80,timeout:8300});
  await p.reload();
  await p.evaluate(()=>{
    $('#traveller').value='Other reader';click('#start');click('#stay');tick(5);tap('KeyP');

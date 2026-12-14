@@ -22,9 +22,9 @@ export function bartender(T,scene,camera,api,room){
  const X=-3.119,Z=-1.686,counter=1.076,bar=-1.208,edge=-.465;
  const V=(...p)=>new T.Vector3(...p);
  root.position.set(X,0,Z);root.rotation.y=PI;scene.add(root);
- const soft=new T.HemisphereLight(0xffdbaf,0x7b412f,1.07);
- const paper=new T.PointLight(0xffcd9b,2.087,3.47),fill=new T.PointLight(0xffb46c,.52,1.87);
- paper.position.set(-2.67,2.327,-.78);fill.position.set(-3.509,1.502,-.924);scene.add(soft,paper,fill);
+ const soft=new T.HemisphereLight(0xffebce,0x854e47,.55);
+ const paper=new T.PointLight(0xffdfb6,2.46,3.47),fill=new T.PointLight(0x98caff,1.36,2.21);
+ paper.position.set(-3.83,2.163,-.846);fill.position.set(-2.369,1.98,-2.176);scene.add(soft,paper,fill);
  const group=()=>{const o=new T.Group();scene.add(o);return o};
  const metal=new T.MeshPhongMaterial({color:0xc4964c,shininess:76,specular:0xffc879});
  const glass=new T.MeshPhongMaterial({color:0xf7d59c,transparent:true,opacity:.127,depthWrite:false,shininess:99,specular:0xffedce});
@@ -100,67 +100,93 @@ export function bartender(T,scene,camera,api,room){
  }
  const subtitle=document.createElement('figure');
  subtitle.className='renLine';subtitle.setAttribute('role','status');subtitle.hidden=true;
- subtitle.innerHTML='<style>.renLine{position:absolute;top:calc(var(--top) + 55px);left:50%;translate:-50% 0;width:max-content;max-width:min(83%,570px);margin:0;padding:11px 20px;background:#170c0ade;color:#fff1db;border-radius:3px;text-align:center}.renLine figcaption{font:400 12px/1 var(--mono);color:#f5c28b}@media(pointer:coarse),(max-width:660px){.renLine{top:calc(var(--top) + 97px);padding:9px 14px}}@container(max-height:475px){.renLine{top:calc(var(--top) + 42px);max-width:54%;padding:5px 10px}}</style><figcaption></figcaption>';
+ subtitle.innerHTML='<style>#playing:has(.renLine.pouring) #reticle,#playing:has(#subtitles:not([hidden])) .renLine{display:none}.renLine{position:absolute;top:calc(var(--top) + 55px);left:50%;translate:-50% 0;width:max-content;max-width:min(83%,570px);margin:0;padding:11px 20px;background:#170c0ade;color:#fff1db;border-radius:3px;text-align:center}.renLine figcaption{font:400 12px/1 var(--mono);color:#f5c28b}@media(pointer:coarse),(max-width:660px){.renLine{top:calc(var(--top) + 97px);padding:9px 14px}}@container(max-height:475px){.renLine{top:calc(var(--top) + 42px);max-width:54%;padding:5px 10px}}</style><figcaption></figcaption>';
  api.hud.append(subtitle);
  const target={kind:'bartender',name:'Ren from Kobe',pos:V(X,1.41,-.79)};
- const focus=V(X,1.46,-1.287),service=V(-2.816,1.551,.102),neck=V(),sourceCamera=new T.Quaternion();
+ const focus=V(X,1.46,-1.287),service=V(),neck=V(),sourceCamera=new T.Quaternion();
+ const wide=new T.Quaternion(),from=V();
  const prior=api.storage.getItem(key);
  let round=max(0,parseInt(prior,10)||0)%lines.length;
- let polish=0,close=0,age=Infinity,served=prior!=null,previous=false,steer=false;
+ let jaw=0,gaze=0,polish=0,close=0,age=Infinity,served=prior!=null,previous=false,steer=false;
  // The glass in Ren’s call is still at the bar when you come back.
+ let welcome=served,pending=false;
  let melted=served&&api.has('ren-call')&&!api.storage.getItem('km.chiefs.refill');
  function order(){
-   if(age<3.46)return;
-   sourceCamera.copy(camera.quaternion);steer=true;room.focus(focus);
+   if(age<3.46||pending||steer&&api.speaking)return;
+   sourceCamera.copy(camera.quaternion);from.copy(camera.position);
+   steer=true;focus.set(X,1.46,-1.287);room.focus(focus);
    api.note('');subtitle.hidden=true;
+   if(welcome){
+     api.speak('Ren','Welcome back. The usual?');
+     welcome=false
+   }
    polish=0;previous=served;age=0
  }
  function showLine(){
    const [,author,text]=lines[round];
-   api.speak('Ren',text);
+   api.speak('Ren',text,null,null,false,author);
    subtitle.querySelector('figcaption').textContent=author;
    subtitle.hidden=false;round=(round+1)%lines.length;api.storage.setItem(key,round);
    if(!api.reduced)subtitle.animate([{opacity:0},{opacity:1}],{duration:280})
  }
  function update(dt,t,input){
-   if(age<3.13&&room.player.distanceTo(target.pos)>3.66){steer=false;age=Infinity}
+   const gone=room.player.distanceTo(target.pos)>3.66;
+   if(gone&&(age<3.13||pending)){pending=steer=false;age=Infinity}
    const before=age;age+=dt;
    const a=(lo,hi)=>soften((age-lo)/(hi-lo));
    const busy=age<3.43,player=room.player;
-   if(input.lookX||input.lookY||input.x||input.z||age>3.72)steer=false;
-   close=steer&&!api.reduced?a(0,.55)*(1-a(2.89,3.72)):close*Math.exp(-dt*10);
+   // The pour leads into the line. Pull back when he has finished speaking.
+   // Any movement gives the player the view back immediately.
+   const moving=input.lookX||input.lookY||input.x||input.z;
+   if(moving||age>3.42&&!pending&&!api.speaking||age>17)steer=false;
+   close=steer&&!api.reduced?a(0,.64)*api.motion.amount:close*Math.exp(-dt*(moving?15:5.1));
    if(close<.001)close=0;
+   subtitle.classList.toggle('pouring',close>.01);
+   const meet=a(2.22,3.71);
    if(close){
-     camera.position.lerp(service,close*.908);
-     if(steer){
-       focus.y=1.46-.193*a(.81,1.26)*(1-a(2.1,2.79));
-       camera.lookAt(focus);camera.quaternion.slerp(sourceCamera,1-a(0,.54))
-     }
+     wide.copy(camera.quaternion);
+     service.set(-2.816+.047*meet,1.551+.062*meet,.102-.712*meet);
+     camera.position.lerp(service,close).lerp(from,1-a(0,.64));
+     focus.set(X+.038*meet,1.46+.111*meet-.193*a(.81,1.26)*(1-a(2.1,2.79)),-1.287-.157*meet);
+     camera.lookAt(focus);
+     camera.quaternion.slerp(wide,1-close).slerp(sourceCamera,1-a(0,.64))
    }
    // Keep the glass and the neck in the same sharp plane. Focus follows
    // Ren back to the far side of the counter while he sets the bottle down.
    scene.userData.focusAmount=close*.811;
-   scene.userData.focusDepth=1.457+.325*a(2.044,2.675);
+   scene.userData.focusDepth=1.391-.412*meet;
    if(before<1.002&&age>=1.002)api.foley('pour',.78);
    if(before<2.314&&age>=2.314)api.foley('wood',.24);
    if(before<3.13&&age>=3.13){
      if(melted){api.storage.setItem('km.chiefs.refill','1');melted=false}
-     served=true;showLine();api.foley('glass',.67)
+     served=pending=true;api.foley('glass',.67)
    }
-   if(age>10.7||player.distanceTo(target.pos)>3.66)subtitle.hidden=true;
+   // The glass arrives on cue even if the greeting took a moment to load.
+   if(pending&&(!api.audible||!api.speaking)){pending=false;showLine()}
+   if(!api.speaking||gone)subtitle.hidden=true;
 
    const lean=a(.091,.531)*(1-a(2.99,3.52));
    const tilt=a(.634,1.052)*(1-a(1.922,2.154));
    const lift=a(.366,.976)*(1-a(2.041,2.436));
    const slide=clamp((age-2.533)/.639),ease=1-(1-slide)**2;
-   const look=atan2(player.x-X,max(.12,player.z-Z));
-   actor.update(dt,t,0);head.talk(api.mouth('Ren'));
-   body.rotation.x-=.164*lean+.105*sin(slide*PI);
+   const look=atan2(camera.position.x-X,max(.12,camera.position.z-Z));
+   const speech=api.mouth('Ren');
+   jaw+=(speech-jaw)*(1-Math.exp(-dt*(speech>jaw?38:18)));
+   gaze+=(look-gaze)*(1-Math.exp(-dt*8));
+   actor.update(dt,t,0);head.talk(jaw);
+   const resting=meet*close;
+   const aside=resting*sin(PI*a(4.1,5.55));
+   body.rotation.x-=.164*lean+.105*sin(slide*PI)+.113*resting;
+   body.rotation.z+=.054*resting-.026*aside;
+   if(resting>.001){
+     hold(1,X-.242,counter+.072,-1.246,resting);
+     hold(-1,X+.199,counter+.073,-1.206,resting)
+   }
    head.rotation.x=-.026-.269*lean-.111*sin(PI*a(3.14,3.75));
-   head.rotation.y=look*.78*(1-lean)-.16*tilt;
+   head.rotation.y=gaze*.89*(1-lean)-.16*tilt-.143*aside;
    if(!api.reduced){
-     head.rotation.x-=.091*sin(Math.PI*a(3.22,3.87));
-     head.rotation.z+=.089*tilt+.036*sin(Math.PI*a(3.49,5.77))
+     head.rotation.x-=.091*sin(Math.PI*a(3.22,3.87))+.053*jaw;
+     head.rotation.z+=.089*tilt-.087*resting+.057*sin(Math.PI*a(3.49,5.77))
    }
    const dry=!busy&&age>11&&player.distanceTo(target.pos)>2.52&&!api.reduced;
    polish+=(Number(dry)-polish)*(1-Math.exp(-dt*6.1));
@@ -201,7 +227,7 @@ export function bartender(T,scene,camera,api,room){
      stream.position.set(neck.x,neck.y-h*.5,neck.z);stream.scale.set(flow,h,flow)
    }
  }
- return {target,order,update,get busy(){return age<3.46},get served(){return served},
-   reset(){age=Infinity;close=0;steer=false;subtitle.hidden=true},
+ return {target,order,update,get busy(){return age<3.46||pending||steer&&api.speaking},get served(){return served},
+   reset(){age=Infinity;close=0;steer=pending=false;subtitle.hidden=true;subtitle.classList.remove('pouring')},
    dispose(){subtitle.remove()}}
 }

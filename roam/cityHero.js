@@ -20,7 +20,8 @@ export function figure(T,guest=null,port=false){
      #include <opaque_fragment>
    `)
  };
- const ball=new T.SphereGeometry(1,guest?10:13,guest?7:9),cube=new T.BoxGeometry();
+ const close=guest?.local==='ren'||guest?.local==='phil';
+ const ball=new T.SphereGeometry(1,close?16:guest?10:13,close?11:guest?7:9),cube=new T.BoxGeometry();
  const batches=new Map(),d=new T.Object3D(),v=new T.Vector3(),colour=new T.Color();
  function joint(parent,x=0,y=0,z=0){
    const g=new T.Group();g.position.set(x,y,z);parent?.add(g);
@@ -98,6 +99,16 @@ export function figure(T,guest=null,port=false){
      const beard=guest?.local==='clerk'?.26*bell((y-.014)/.027)+.16*bell((y-.058)/.019)*front:0;
      const value=1-.37*eye-.38*bell(y/.018)-.13*lip-.19*temple-.09*fold+.088*brow-brim-beard;
      c[k]*=value+.108*cheek;c[k+1]*=value-.092*cheek;c[k+2]*=value-.047*cheek;
+     if(ren){
+       // Slight downturn at the temples, a crease beside the nose and
+       // soft occlusion from the glasses across the cheeks.
+       const socket=bell((x-.042)/.034)*bell((y-.103)/.021)*front;
+       const shade=.19*socket+.18*fold+.26*bell((y-.188)/.021)*front+.29*bell((y-.069)/.007)*bell(x/.018)*front;
+       const whisker=.22*bell((y-.012)/.031)*Math.min(1,front+.2)*(.82+.18*sin(k*32));
+       c[k]*=1-shade-whisker;c[k+1]*=1-shade-.8*whisker;c[k+2]*=1-shade-.47*whisker;
+       p[k]*=1-.082*bell((y-.034)/.053);
+       p[k+2]+=.004*fold-.004*front*bell(y/.017)
+     }
      if(coach){
        // Stubble follows the jaw and recedes at both temples.
        const jaw=.039+.06*Math.min(1,(x/.094)**2)+.003*sin(k*21);
@@ -199,7 +210,7 @@ export function figure(T,guest=null,port=false){
    // Combed back from a side part. The grey starts at the temples.
    for(let j=0;j<26;j++){
      const u=j/25,d=u<.71?1:-1;
-     oval(head,j%4===1?hilite:hair,-.098+.19*u,.206+.043*sin(u*3.11),-.046+.018*sin(u*4),.023,.024+.013*sin(u*3.14),.106,.063+d*.28,.31+.09*d*sin(u*4),.17*d-.56*(u-.55))
+     oval(head,j%4===1?hilite:hair,-.098+.19*u,.203+.026*sin(u*3.11),-.04+.013*sin(u*4),.023,.024+.012*sin(u*3.14),.091,.063+d*.28,.31+.09*d*sin(u*4),.17*d-.56*(u-.55))
    }
    for(const s of [-1,1])for(let j=0;j<13;j++){
      const u=j/13;
@@ -231,8 +242,14 @@ export function figure(T,guest=null,port=false){
    oval(head,lip,0,.052,-.126,.03,.004,.005);
    oval(head,lip,0,.045,-.125,.023,.005,.006);
    const mouth=joint(head,0,.049,-.129);
-   oval(mouth,0x36191a,0,-.003,0,.025,.012,.003);mouth.visible=false;
-   head.talk=level=>{mouth.visible=level>.06;mouth.scale.y=level}
+   oval(mouth,0x36191a,0,-.004,0,.024,.008,.003);
+   oval(mouth,0xd6aa8b,0,.001,-.002,.018,.0022,.002);
+   oval(mouth,lip,0,-.011,.001,.021,.0028,.003);
+   mouth.visible=false;
+   head.talk=level=>{
+     mouth.visible=level>.06;
+     mouth.scale.set(1.07-.24*level,level,1)
+   }
    if(suit&&!orlov&&!ren)oval(head,hair,0,.012,-.117,.035,.014,.008)
  }else{
    // Moustache, lower lip, and the short beard along the jaw.
@@ -274,7 +291,12 @@ export function figure(T,guest=null,port=false){
      oval(head,hair,s*.041,.015,-.106,.031,.016,.014,-s*.12,0,-s*.38);
      oval(head,hair,s*.079,.034,-.074,.017,.026,.045,.27*s,.35,-s*.681)
    }
-   if(guest&&style!=='bald')oval(head,hair,x,.149,-.115,.032,.005,.004,.123*s,0,-.41*s);
+   if(ren){
+     // A few grey hairs and a low brow behind the reading glasses.
+     oval(head,0x46302b,x,.146,-.115,.031,.004,.004,-.039*s,0,-.41*s);
+     oval(head,0x856758,x*1.44,.145,-.104,.012,.002,.003,-.21*s,0,-.63*s);
+     oval(head,0xa06348,x*1.49,.101,-.105,.011,.0015,.002,.26*s,0,-.58*s)
+   }else if(guest&&style!=='bald')oval(head,hair,x,.149,-.115,.032,.005,.004,.123*s,0,-.41*s);
    if(slim)oval(head,lip,.024*s,.053,-.124,.012,.0025,.004,.22*s);
    if(port&&!shades){
      const lid=new T.Color(skin).multiplyScalar(.71);
@@ -530,7 +552,15 @@ export function cityHero(T,reduced,guest=null){
    if(port)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
-     if(clerk)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
+     if(guest.local==='ren')drape(arm,s,sleeve,[
+       [.061,.012,.021,0,-.056],[.046,.063,.067,0,-.038,.015],
+       [.018,.085,.081,0,-.015,.014],[-.014,.091,.086,0,-.011,.007],
+       [-.077,.081,.078],[-.124,.073,.081,.004,0,-.012],
+       [-.133,.075,.078,.004,0,-.012,0xd1b18f],[-.141,.079,.086,.003,0,-.012],
+       [-.191,.071,.071,0,0,.017],[-.212,.067,.068,0,0,.019,0xd9ba97],
+       [-.22,.068,.069,0,0,.017],[-.271,.061,.067,0,0,.006],[-.328,.038,.034]
+     ]);
+     else if(clerk)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
      else cut(arm,sleeve,[[.053,.006,.009],[.043,.053,.057],[.016,.078,.075],[-.043,.081,.079],[-.112,.071,.072],[-.187,.069,.07],[-.231,.059,.063],[-.29,.054,.059],[-.328,.038,.034]]);
      if(clerk){
        drape(arm,s,guest.top,[[.063,.02,.018,0,-.048],[.048,.073,.069,0,-.037],[.008,.098,.09,0,-.016],[-.066,.091,.097,0,0,.01],[-.105,.099,.098,0,0,-.007],[-.119,.088,.091],[-.151,.095,.096],[-.162,.099,.098,0,0,0,0x79241b],[-.17,.097,.096,0,0,0,guest.trim],[-.174,.085,.082,0,0,0,0x421a19]])
@@ -540,7 +570,20 @@ export function cityHero(T,reduced,guest=null){
      cut(elbow,guest.local==='ren'?skin:sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
      if(suit&&guest.local!=='ren')cut(elbow,cream,[[-.244,.047,.049],[-.268,.041,.046]]);
      if(guest.local==='ren'){
-       cut(elbow,cream,[[.053,.022,.034],[.012,.062,.064],[-.04,.064,.066],[-.096,.061,.063],[-.119,.064,.064],[-.137,.061,.061],[-.147,.065,.062],[-.15,.059,.061]])
+       const crease=0xad8a73;
+       drape(elbow,s,cream,[
+         [.05,.022,.034],[.011,.062,.064],[-.032,.067,.067],[-.079,.066,.067,0,0,.012],
+         [-.086,.065,.068,0,0,.01,crease],[-.092,.071,.073,0,0,.01],
+         [-.133,.064,.067,0,0,-.014],[-.139,.062,.062,0,0,-.012,crease],
+         [-.146,.067,.069,0,0,-.013],[-.165,.064,.065,0,0,-.012],
+         [-.166,.042,.044,0,0,-.012,crease]
+       ],.013);
+       if(s===-1){
+         cut(elbow,0x482820,[[-.227,.044,.046],[-.231,.047,.046],[-.251,.045,.046],[-.254,.041,.042]],0,22);
+         oval(elbow,0xc7a56a,-.047,-.239,.005,.008,.024,.024);
+         oval(elbow,0x16212a,-.053,-.239,.005,.004,.021,.021);
+         box(elbow,cream,-.057,-.234,.004,.001,.016,.001,.4)
+       }
      }
      if(s===1&&guest.local===1){
        cut(elbow,0x49281c,[[-.228,.047,.048],[-.237,.047,.049],[-.263,.046,.048]]);

@@ -24,7 +24,7 @@ export function dialogue($,sound,storage,position,focus,found){
    if(!active)return;
    caption.hidden=!active.forced&&!cc()&&enabled();
    if(!caption.hidden){
-     caption.querySelector('b').textContent=active.name;
+     caption.querySelector('b').textContent=active.credit?active.name+' quoting '+active.credit:active.name;
      caption.querySelector('span').textContent=active.line
    }
  }
@@ -76,10 +76,10 @@ export function dialogue($,sound,storage,position,focus,found){
      if(!turn.request.signal.aborted){clearTimeout(turn.timer);fallback(turn)}
    }
  }
- function speak(name,text,button,run,radio=false){
+ function speak(name,text,button,run,radio=false,credit=''){
    stop();
    if(!text||document.hidden)return;
-   const turn=active={name,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(name),request:new AbortController()};
+   const turn=active={name,credit,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(name),request:new AbortController()};
    panel.hidden=false;
    answer.hidden=!turn.run;
    if(turn.run){
@@ -112,7 +112,7 @@ export function dialogue($,sound,storage,position,focus,found){
    if(!active?.origin||(check-=dt)>0)return;
    check=.14;
    const p=position(active.name),q=active.origin;
-   if(!p||p.deck!==q.deck)return stop();
+   if(!p||p.outOfRange||p.deck!==q.deck)return stop();
    const d=Math.hypot(p.x-q.x,p.z-q.z);
    if(d>4.7)return stop();
    if(active.source){

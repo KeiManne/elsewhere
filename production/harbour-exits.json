@@ -1,0 +1,511 @@
+{
+  "shaderDiskCache": false,
+  "method": "The map opens each district. The exit returns to its gate in the desert. Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from selecting a destination through 540 ms after control returns. Elapsed includes the fade.",
+  "before": {
+    "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+    "desktop": [
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 269,
+        "frames": 47,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 579,
+        "frames": 46,
+        "peak": 316.7,
+        "over34": [
+          316.7,
+          49.9
+        ],
+        "ride": "Dismount",
+        "gate": "Salt Circuit · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "valley",
+        "elapsed": 213,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "valley",
+        "to": "dunes",
+        "elapsed": 590,
+        "frames": 48,
+        "peak": 316.7,
+        "over34": [
+          316.7,
+          50
+        ],
+        "ride": "Ride skiff",
+        "gate": "Blossom Vale · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 519,
+        "frames": 58,
+        "peak": 50,
+        "over34": [
+          50
+        ]
+      },
+      {
+        "from": "city",
+        "to": "dunes",
+        "elapsed": 826,
+        "frames": 46,
+        "peak": 500,
+        "over34": [
+          500,
+          83.2
+        ],
+        "ride": "Dismount",
+        "gate": "Port Nami · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "house",
+        "elapsed": 220,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "house",
+        "to": "dunes",
+        "elapsed": 681,
+        "frames": 47,
+        "peak": 383.4,
+        "over34": [
+          383.4,
+          83.3
+        ],
+        "ride": "Ride skiff",
+        "gate": "Keith’s House · 4 m"
+      },
+      {
+        "from": "dunes",
+        "to": "liner",
+        "elapsed": 432,
+        "frames": 55,
+        "peak": 66.7,
+        "over34": [
+          66.7
+        ]
+      },
+      {
+        "from": "liner",
+        "to": "dunes",
+        "elapsed": 655,
+        "frames": 48,
+        "peak": 366.6,
+        "over34": [
+          366.6,
+          66.7
+        ],
+        "ride": "Dismount",
+        "gate": "Death Star · 5 m"
+      },
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 258,
+        "frames": 46,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 511,
+        "frames": 46,
+        "peak": 249.9,
+        "over34": [
+          249.9,
+          50
+        ],
+        "ride": "Ride skiff",
+        "gate": "Salt Circuit · 3 m"
+      }
+    ],
+    "touch": [
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 283,
+        "frames": 47,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 707,
+        "frames": 48,
+        "peak": 416.6,
+        "over34": [
+          416.6,
+          50
+        ],
+        "ride": "Dismount",
+        "gate": "Salt Circuit · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "valley",
+        "elapsed": 228,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "valley",
+        "to": "dunes",
+        "elapsed": 575,
+        "frames": 50,
+        "peak": 283.3,
+        "over34": [
+          283.3
+        ],
+        "ride": "Ride skiff",
+        "gate": "Blossom Vale · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 467,
+        "frames": 59,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "dunes",
+        "elapsed": 612,
+        "frames": 48,
+        "peak": 316.6,
+        "over34": [
+          316.6
+        ],
+        "ride": "Dismount",
+        "gate": "Port Nami · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "house",
+        "elapsed": 226,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "house",
+        "to": "dunes",
+        "elapsed": 566,
+        "frames": 50,
+        "peak": 266.7,
+        "over34": [
+          266.7,
+          50
+        ],
+        "ride": "Ride skiff",
+        "gate": "Keith’s House · 4 m"
+      },
+      {
+        "from": "dunes",
+        "to": "liner",
+        "elapsed": 421,
+        "frames": 58,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "liner",
+        "to": "dunes",
+        "elapsed": 584,
+        "frames": 49,
+        "peak": 266.7,
+        "over34": [
+          266.7,
+          66.7
+        ],
+        "ride": "Dismount",
+        "gate": "Death Star · 5 m"
+      },
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 229,
+        "frames": 45,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 570,
+        "frames": 48,
+        "peak": 266.5,
+        "over34": [
+          266.5
+        ],
+        "ride": "Ride skiff",
+        "gate": "Salt Circuit · 3 m"
+      }
+    ]
+  },
+  "after": {
+    "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+    "desktop": [
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 317,
+        "frames": 47,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 426,
+        "frames": 55,
+        "peak": 33.4,
+        "over34": [],
+        "ride": "Dismount",
+        "gate": "Salt Circuit · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "valley",
+        "elapsed": 212,
+        "frames": 45,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "valley",
+        "to": "dunes",
+        "elapsed": 441,
+        "frames": 58,
+        "peak": 33.4,
+        "over34": [],
+        "ride": "Ride skiff",
+        "gate": "Blossom Vale · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 480,
+        "frames": 57,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "dunes",
+        "elapsed": 426,
+        "frames": 53,
+        "peak": 33.4,
+        "over34": [],
+        "ride": "Dismount",
+        "gate": "Port Nami · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "house",
+        "elapsed": 216,
+        "frames": 45,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "house",
+        "to": "dunes",
+        "elapsed": 456,
+        "frames": 59,
+        "peak": 33.3,
+        "over34": [],
+        "ride": "Ride skiff",
+        "gate": "Keith’s House · 4 m"
+      },
+      {
+        "from": "dunes",
+        "to": "liner",
+        "elapsed": 398,
+        "frames": 57,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "liner",
+        "to": "dunes",
+        "elapsed": 431,
+        "frames": 56,
+        "peak": 50,
+        "over34": [
+          50
+        ],
+        "ride": "Dismount",
+        "gate": "Death Star · 5 m"
+      },
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 315,
+        "frames": 47,
+        "peak": 49.9,
+        "over34": [
+          49.9
+        ]
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 479,
+        "frames": 57,
+        "peak": 50.1,
+        "over34": [
+          50,
+          50.1
+        ],
+        "ride": "Ride skiff",
+        "gate": "Salt Circuit · 3 m"
+      }
+    ],
+    "touch": [
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 350,
+        "frames": 49,
+        "peak": 50,
+        "over34": [
+          50
+        ]
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 495,
+        "frames": 59,
+        "peak": 33.4,
+        "over34": [],
+        "ride": "Dismount",
+        "gate": "Salt Circuit · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "valley",
+        "elapsed": 228,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "valley",
+        "to": "dunes",
+        "elapsed": 509,
+        "frames": 63,
+        "peak": 50,
+        "over34": [
+          50
+        ],
+        "ride": "Ride skiff",
+        "gate": "Blossom Vale · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 680,
+        "frames": 61,
+        "peak": 66.7,
+        "over34": [
+          66.6,
+          66.7,
+          66.7,
+          49.9
+        ]
+      },
+      {
+        "from": "city",
+        "to": "dunes",
+        "elapsed": 460,
+        "frames": 56,
+        "peak": 50,
+        "over34": [
+          50
+        ],
+        "ride": "Dismount",
+        "gate": "Port Nami · 3 m"
+      },
+      {
+        "from": "dunes",
+        "to": "house",
+        "elapsed": 224,
+        "frames": 46,
+        "peak": 16.7,
+        "over34": []
+      },
+      {
+        "from": "house",
+        "to": "dunes",
+        "elapsed": 459,
+        "frames": 59,
+        "peak": 33.4,
+        "over34": [],
+        "ride": "Ride skiff",
+        "gate": "Keith’s House · 4 m"
+      },
+      {
+        "from": "dunes",
+        "to": "liner",
+        "elapsed": 524,
+        "frames": 62,
+        "peak": 49.9,
+        "over34": [
+          49.9
+        ]
+      },
+      {
+        "from": "liner",
+        "to": "dunes",
+        "elapsed": 449,
+        "frames": 58,
+        "peak": 50,
+        "over34": [
+          50
+        ],
+        "ride": "Dismount",
+        "gate": "Death Star · 5 m"
+      },
+      {
+        "from": "dunes",
+        "to": "circuit",
+        "elapsed": 280,
+        "frames": 47,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "circuit",
+        "to": "dunes",
+        "elapsed": 487,
+        "frames": 58,
+        "peak": 50,
+        "over34": [
+          50
+        ],
+        "ride": "Ride skiff",
+        "gate": "Salt Circuit · 3 m"
+      }
+    ]
+  }
+}

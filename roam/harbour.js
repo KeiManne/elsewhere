@@ -1,4 +1,6 @@
+import {gallery} from './saltGallery.js';
 import {reliefMap,weather} from './relief.js';
+import seabreeze from './surfaces/seabreeze.webp';
 import cliffFace from './surfaces/bluff.jpg';
 import renderFinish from './surfaces/clay.jpg';
 import {noiseMap} from '../src/sand.js';
@@ -15,29 +17,33 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 
  const sunlight=sun.position.clone().sub(sun.target.position).normalize();
- const uniforms={sunDirection:{value:sunlight},noise:{value:noiseMap(T,random)},time:{value:0}};
+ const clouds=new T.TextureLoader().load(seabreeze);clouds.wrapS=T.RepeatWrapping;
+ const uniforms={clouds:{value:clouds},sunDirection:{value:sunlight},noise:{value:noiseMap(T,random)},time:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(1,24,12),new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,vertexShader:`
    varying vec3 ray;
    void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.)).xyww;}`,
    fragmentShader:`
    varying vec3 ray;
-   uniform sampler2D noise;
+   uniform sampler2D clouds;
    uniform vec3 sunDirection;
    uniform float time;
-   float n(vec2 v){return texture2D(noise,v).r-.5;}
    void main(){
      vec3 d=normalize(ray);
      float a=max(.02,d.y),sun=distance(d,sunDirection);
-     vec3 c=mix(vec3(.026,.528,.817),vec3(1.,.862,.724),exp(-a*5.4));
-     vec2 uv=d.xz/a*.038+vec2(time*.0007,0.);
-     float cloud=.86*n(uv)+.41*n(uv*2.)+.23*n(uv*4.)+.12*n(uv*8.)+.042*n(uv*25.);
-     float rim=n(uv+vec2(.021,.037))-.44*cloud;
-     vec3 silver=mix(vec3(.72,.798,.876),vec3(1.,.981,.918),smoothstep(-.12,.13,cloud-rim));
-     silver+=vec3(.33,.21,.11)*smoothstep(.08,.19,rim)*exp(-1.8*sun);
-     c=mix(c,silver,smoothstep(.048,.188,cloud)*.93*smoothstep(.04,.16,a));
+     vec3 c=mix(vec3(.011,.452,.824),vec3(1.,.938,.809),exp(-a*7.55));
      float r=distance(d,normalize(vec3(.27,.29,-1.)));
-     c=mix(c,vec3(1.,.823,.664),.52*(1.-smoothstep(.117,.119,r)));
+     c=mix(c,vec3(1.,.858,.714),.51*(1.-smoothstep(.117,.119,r)));
+     // The bake contains separate optical depth, sun and skylight. Keep
+     // the seam's derivatives short as the camera looks down the straight.
+     vec2 uv=vec2(atan(d.x,d.z)*.15915494+.5+sin(time*.052)*.006,asin(clamp(d.y,-1.,1.)));
+     vec2 dx=dFdx(uv),dy=dFdy(uv);
+     dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+     vec3 air=textureGrad(clouds,uv,dx,dy).rgb;
+     float mask=smoothstep(.021,.12,d.y)*(1.-smoothstep(.77,1.,d.y))*smoothstep(.045,.255,sun);
+     vec3 cloud=vec3(.663,.773,.875)*air.r+vec3(.185,.154,.134)*air.b;
+     cloud+=air.g*(vec3(.46,.345,.19)+vec3(.19,.11,.046)*exp(-sun*1.9));
+     c+=mask*(cloud-c*air.r);
      c+=vec3(1.,.68,.41)*(.48*exp(-sun*3.7)+.37*exp(-sun*15.))+.75*(1.-smoothstep(.038,.041,sun));
      gl_FragColor=vec4(c,1.);
      gl_FragColor=sRGBTransferEOTF(gl_FragColor);
@@ -214,32 +220,35 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    `)
  };
  const bark=new T.CylinderGeometry(.146,.274,1,8);
- function palm(x,y,z,h){
+ function palm(x,y,z,h,wind=random){
    part(bark,0x8e5f43,x,y+h*.5,z,1,h,1,[0,0,.059]);
    for(let j=1;j<7;j++){
      const f=j/7;
      part(cylinder,0x70422e,x+.059*h*(.5-f),y+h*f,z,.29-.117*f,.117,.29-.117*f,[0,0,.059])
    }
    for(let j=0;j<9;j++){
-     const a=j*PI*2/9,r=1.36+random()*.56;
+     const a=j*PI*2/9,r=1.36+wind()*.56;
      part(palmLeaf,[0x237958,0x57882e,0x7c9d39][j%3],x-h*.03,y+h,z,.85,r*2.36,r*2.04,[.235*sin(4*a),a,.19*cos(2*a),'YXZ'],leaves)
    }
  }
- function villa(x,z,y,w,h,d,i,front=false){
+ function villa(x,z,y,w,h,d,i,front=false,quay=0){
    const c=colours[i%6];
    part(masonry,c,x,y+h*.5,z,w,h,d,null,lime);
    box(cream,x,y+h-.11,z,w+.6,.43,d+.56);
    box(0xa45540,x,y+h+.25,z,w+.19,.45,d+.18);
    box(0xd96e50,x,y+h+.68,z,w*.816,.48,d*.825);
    if(i%4===0)box(c,x-w*.12,y+h+1.3,z+.31,w*.55,1.4,d*.5);
-   // Stacked shuttered balconies on the two waterfront facades.
+   // Look at both approaches. West-facing shutters on the quay catch
+   // the last turn, where we see the opposite side from the starting row.
+   const side=quay||(x>60?-1:1),dir=quay||z<=0?1:-1;
    for(let j=1;j<h/3.42;j++){
-     const side=x>60?-1:1,dir=z>0?-1:1;
      const yy=y+h+1-j*3.42;
      for(let k=-1;k<=1;k++){
        const pane=[0x1b3c58,0x235069,0x21475d,0x304e5e][(k+1+i+j)%4];
        part(masonry,pane,x+side*w*.501,yy,z+k*d*.288,.12,1.97,d*.149,null,glass);
        part(masonry,pane,x+k*w*.286,yy,z+dir*d*.501,w*.151,1.97,.12,null,glass);
+       if(!quay||j%2===0)part(masonry,pane,x-side*w*.501,yy,z+k*d*.288,.12,1.97,d*.149,null,glass);
+       if(!quay)part(masonry,pane,x+k*w*.286,yy,z-dir*d*.501,w*.151,1.97,.12,null,glass);
        if(!front)continue;
        for(const axis of [0,1]){
          const width=axis?d:w,span=width*.149;
@@ -314,12 +323,52 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      part(rock,[0x215848,0x417655,0x80983c][k%3],x+cos(b)*r*.53,h+water-4.2,z+sin(b)*r*.53,1.62,2.83+sin(b),1.83)
    }
  }
+ // The arcade is cut into the sea wall. Recessed landings under the
+ // arches line up with the ladders on the wet side of the quay.
+ const crown=new T.TorusGeometry(1.91,.262,5,18,PI);
+ const plaster=[0xebb16e,0xc16641,0x75a7a3,0xefd79d];
+ function landing(x,z,angle,i){
+   const post=(c,u,y,d,w,h,l)=>box(c,x+u*cos(angle)+d*sin(angle),y,z+d*cos(angle)-u*sin(angle),w,h,l,[0,angle,0]);
+   post(0x765244,0,-6,0,6.3,10.61,.47);
+   post(0xf5cf95,0,-.51,.22,6.29,.42,.84);
+   post(0x3b2928,0,-7.75,.22,3.57,5.85,.18);
+   part(cylinder,0x3b2928,x+.217*sin(angle),-4.84,z+.217*cos(angle),1.78,.184,1.78,[PI/2,angle,0,'YXZ']);
+   part(crown,plaster[i%4],x+.41*sin(angle),-4.84,z+.41*cos(angle),1,1,1,[0,angle,0]);
+   for(const s of [-1,1]){
+     post(plaster[i%4],1.92*s,-7.81,.41,.45,6.08,.49);
+     post(0x4b3832,s*2.85,-6.26,.395,.36,11.19,.36);
+     post(0x263438,s*2.85,.189,.407,.072,1.14,.065);
+     post(cream,s*2.85,-2.03,.4,.373,.24,.4)
+   }
+   for(let n=0;n<2;n++)post(0x263438,0,.34*n+.37,.407,6.28,.07,.067);
+   for(let n=0;n<13;n++)post(0x594535,-1.52+n*.25,-7.61,.312,.227,5.29,.12);
+   if(i%3===1){
+     for(const s of [-1,1])post(steel,s*.365,-5.33,.95,.091,11.79,.105);
+     for(let k=0;k<17;k++)post(steel,0,-.81-.586*k,.95,.716,.086,.097)
+   }
+ }
+ const steel=0x856348;
  for(let j=0;j<9;j++){
    const z=15-j*15;
    box(0xbd9a7b,-37,-7,z,50,13,15.2);
-   villa(-32,z,-.5,15,14+random()*10,14,j+2,true);
-   villa(-50,z,-.5,15,20+random()*21,14,j)
+   villa(-32,z,-.5,15,14+random()*10,14,j+2,true,j===0?1:0);
+   const row=20+random()*21;
+   villa(-50,z,-.5,15,j===0?18.56:row,14,j,j<4,-1);
+   if(j<5){
+     const dye=[0xe84529,0x19796f,0xecaa34][j%3];
+     for(let k=-6;k<=6;k++){
+       const c=k%2?cream:dye;
+       box(c,-58.96,3.68,z+k*.97,3.31,.19,1.01,[0,0,.293]);
+       box(c,-60.51,2.97,z+k*.97,.16,.47,1)
+     }
+     for(const k of [-6,6])box(0x3f3c31,-60.39,1.29,z+k,.134,3.55,.142);
+     palm(-61.08,0,z+4.36,10+2.47*(j%3),()=>.54)
+   }
  }
+ palm(-40.3,0,21.6,12.2,()=>.38);
+ palm(-20.5,0,21.2,9.7,()=>.57);
+ for(let k=0;k<8;k++)landing(-58.875+6.25*k,22.6,0,k);
+ for(let k=0;k<21;k++)landing(-62,19.475-6.25*k,-PI/2,k+2);
  for(let j=0;j<14;j++){
    const p=road(62+j*13.5,-20);
    villa(p.v.x,p.v.z,-10,11,p.v.y+16+random()*13,12,j,true);
@@ -429,12 +478,21 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  scene.add(stand);
  for(let row=0;row<5;row++){
    const x=-9.3-row*1.52,y=1+row*1.19;
-   box(0x713f35,x,y-2,-8,1.64,4,61);
-   box(cream,x,y,-8,1.77,.13,61);
+   // Treads cantilever a little beyond the riser. Iron rails follow the stairs.
+   box(0x936145,x,y-.70,-8,1.57,1.31,61);
+   box(0x7a4431,x,y-.18,-8,1.77,.23,61.15);
+   box(0xf6c790,x,y,-8,1.81,.16,61.26);
+   for(const side of [-1,1]){
+     const z=-8+side*30.46;
+     box(black,x,y+.51,z,.076,1.22,.076);
+     if(row!==4)for(const h of [.56,1.11])box(h>1?cream:black,x-.76,y+h+.595,z,2,.069,.069,[0,0,-.664])
+   }
    for(let j=0;j<42;j++){
      const z=21-j*1.43+random()*.29;
      if(random()<.16)continue;
-     const shirt=[0x118ba5,red,0xf1ab26,cream,0x774686][(j+row)%5];
+     const seat=j+row*19;
+     const shirt=[0x13758b,0xd63520,0xf8a33d,cream,0x544476,0x273c58,0xe76548,0xe4cd9d][(seat*29+row)%8];
+     supporters.box(0x404552,x-.11,y+.188,z,.79,.26,.901);
      supporters.part(fan,shirt,x,y+.61,z,.428,.59,.425);
      supporters.part(fan,[0x784232,0xeaa66e,0xbe7d55,0x9c5b3b][(j+row)%4],x,y+1.26,z,.328,.348,.322);
      if(j%3){
@@ -446,7 +504,8 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      for(const side of [-1,1]){
        supporters.part(fan,black,x+.304,y+1.289,z+.112*side,.031,.048,.033);
        supporters.part(arm,shirt,x+.063,y+.844,z+side*.303,.169,.643,.16,[side*.48,0,-.21]);
-       supporters.box(0x29324a,x+.319,y+.23,z+.17*side,.442,.48,.283)
+       supporters.box(0x29324a,x+.418,y+.25,z+.17*side,.587,.42,.283);
+       supporters.part(fan,cream,x+.686,y+.142,z+.17*side,.188,.123,.137)
      }
    }
  }
@@ -470,11 +529,37 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  };
  const sleeves=standsMaterial.clone();sleeves.defines={ARM:1};sleeves.onBeforeCompile=standsMaterial.onBeforeCompile;
  for(const m of stand.children)m.material=m.geometry===arm?sleeves:standsMaterial;
- for(let j=0;j<7;j++){
-   const z=18-j*8.7;
-   box(black,-16,4,z,.22,11,.22);
-   box(j%2?red:cream,-13.1,9.6,z,10,.46,8.79,[0,0,-.18]);
-   box(red,-8.2,8.57,z,.23,.65,8.77)
+ // Pile caps, inclined girders and riveted roof brackets run through each bay.
+ const iron=0x243743,wood=0x9d6645,ochre=0xd4a679;
+ for(let j=0;j<=7;j++){
+   const z=22.45-j*8.7;
+   for(const x of [-9.71,-15.84]){
+     const crown=x<-12?3.69:-.93;
+     box(0x66504a,x,(crown-13)/2,z,.79,13+crown,.949);
+     box(ochre,x,crown,z,1.39,.48,1.32);
+     box(iron,x,water+.46,z,1.04,1.37,1.18)
+   }
+   box(iron,-12.55,1.43,z,9.81,.41,.33,[0,0,-.665]);
+   box(iron,-16.19,6.97,z,.275,7.31,.24);
+   box(iron,-13.06,9.31,z,10.83,.16,.144,[0,0,-.18]);
+   box(iron,-14.55,8.77,z,3.7,.133,.147,[0,0,.429]);
+   for(const y of [5.17,9.82,10.14])box(cream,-16.19,y,z,.308,.091,.308);
+   if(j===7)break;
+   box(iron,-8.18,8.49,z-4.35,.138,.19,8.72);
+   // A stitched fabric canopy sags as it spans the rafters.
+   for(let k=0;k<8;k++){
+     const u=(k+.5)/8,sag=.312*sin(PI*u);
+     const sail=k===0||k===7?0xb62619:k===1||k===6?0xef5039:0xfff0c4;
+     box(sail,-13.07,9.683-sag,z-u*8.7,10.18,.112,1.13,[.112*cos(PI*u),0,-.18]);
+     box(sail,-8.08,8.642-sag,z-u*8.7,.096,.41,1.121,[.112*cos(PI*u),0,0]);
+     box(cream,-8.04,8.442-sag,z-u*8.7,.112,.047,1.124,[.112*cos(PI*u),0,0])
+   }
+ }
+ box(wood,-8.53,-.829,-8,.41,.78,61.74);
+ for(let i=0;i<21;i++){
+   const z=22.44-i*3.04;
+   box(iron,-8.38,1.33,z,.091,1.65,.092);
+   box(iron,-8.38,2.11,z-1.51,.108,.096,3.08)
  }
  for(let j=0;j<7;j++)palm(10,-12,23-j*13,18+random()*6);
  // The first delivery comes from a packing bay beside the grid. Keep the
@@ -507,28 +592,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    const p=road(s-.53,0,7.426);panel.position.copy(p.v);panel.quaternion.copy(p.rot);scene.add(panel)
  }
  sign(0,'Salt Circuit',9.12);sign(length*.35,'La Marina',9.12);sign(length*cape,'Cape Alto',9.12);sign(length*.803,'Port Nami',9.12);
- // Concrete cut-and-cover tunnel with glimpses of open sea.
- const tunnelStart=length*.218,tunnelEnd=length*.302;
- for(let s=tunnelStart,i=0;s<tunnelEnd;s+=3.41,i++){
-   prop(s,0,8,19.8,1.18,4.48,0x41526a);
-   prop(s,-8.76,3.9,1.94,9.4,4.51,0x354c66);
-   prop(s,-8.02,1.94,.83,.2,4.42,0xffbb39,true);
-   prop(s,-7.95,4.63,.61,.167,4.3,0x6998ae);
-   prop(s,-7.87,5.78,.587,.085,4.3,0x256179);
-   if(i%2===0){
-     prop(s,8.57,3.75,1.37,9,.85,0x3c4c62);
-     prop(s,0,7.18,17.9,.53,.48,0x233448);
-     prop(s,-7.92,3.67,.974,7.35,.36,0x233448);
-     prop(s,-7.4,3.97,.086,3.45,.18,0x90e5ea,true);
-     prop(s,8.53,1.17,1.92,2.48,1.11,0x253240);
-     prop(s,8.18,2.47,1.29,.23,1.13,0xffb345,true)
-   }
-   if(i%3===0)for(const k of [-1,1]){
-     prop(s,4.85*k,6.86,4.71,.426,.738,0x172438);
-     prop(s,4.85*k,6.618,4.31,.128,.46,0xfff9da,true);
-     prop(s-.34,4.85*k,6.794,4.24,.103,.13,0xfff2c9,true)
-   }
- }
+ const tunnel=gallery({T,scene,road,prop,length,noise:uniforms.noise.value});
  const balloons=[],panel=new T.SphereGeometry(7.1,3,12,0,PI*.2),basket=new T.CylinderGeometry(1,.83,1,8);
  for(let i=0;i<10;i++){
    const a=i*PI*.2,r=128+random()*124,x=62+r*sin(a),z=r*cos(a);
@@ -549,5 +613,5 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    cheer.value=running&&t?1:0;
    balloons.forEach(({g,h},i)=>{g.position.y=h+Math.sin(i+t*.57)*1.62;g.rotation.y=t*.058})
  }
- return {animate,tunnelStart,tunnelEnd,sunlight,noise:uniforms.noise.value}
+ return {animate,...tunnel,sunlight,noise:uniforms.noise.value}
 }

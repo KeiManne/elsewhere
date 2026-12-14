@@ -1,7 +1,7 @@
 import {trio,phrase,reply,horn,tempo as clubTempo} from './music/chiefs.js';
 import {session,reflections} from './music/session.js';
 import {revue,tempo} from './music/volga.js';
-import {score,oddNuts} from './scores.js';
+import {score,oddNuts,regatta} from './scores.js';
 import {effects} from './foley.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
@@ -59,9 +59,9 @@ function track(place,master,noise,waves,answer){
  const stage=(place==='lounge'||place==='pressing'||place==='city'||place==='penthouse')&&ctx.createStereoPanner?.();
  if(stage)stage.connect(bus);
  const club=place==='lounge'||place==='pressing'||place==='jazz';
- const band=(club||place==='penthouse')&&session(ctx);
+ const band=(club||place==='penthouse'||place==='circuit')&&session(ctx);
  const pit=band&&gain(stage||bus,club?.74:.88);
- if(pit&&ctx.createConvolver)reflections(pit,bus);
+ if(pit&&place!=='circuit'&&ctx.createConvolver)reflections(pit,bus);
  function tenor(key,at,len){
    if(band.ready){band.play(pit,'tenor',key,at,len,.144,.008);return}
    const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;
@@ -215,7 +215,8 @@ function track(place,master,noise,waves,answer){
        note(k,time,4.86,.031,'sine',.048);note(k+12.04,time+.053,3,.008,'sine',.11);
        note(k-24,time+.57,5.25,.025,'sine',.78)
      }
-   }else score(place,step,time,beat,note,hit)
+   }else if(place==='circuit'&&band.ready)regatta(band,pit,step,time,beat);
+   else score(place,step,time,beat,note,hit)
  }
  let step=0,next=start+.047;
  function schedule(){

@@ -1,15 +1,18 @@
 // Record the ordinary local build at wall speed. Use a fresh directory.
 // FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
+// EW_TIMING=1 repeats the inputs and sound without video capture.
 // Omit the shot names for the six desktop and portrait checks.
 const path=require('node:path'),{createHash}=require('node:crypto');
 const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
+const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
-execFileSync(ff,['-version']);fs.mkdirSync(folder,{recursive:true});
+if(!timing)execFileSync(ff,['-version']);
+fs.mkdirSync(folder,{recursive:true});
 const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
 (async()=>{
  const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
@@ -72,13 +75,21 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const c=await p.context().newCDPSession(p), frames=[];
    c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:r.data})});
    const width=touch?780:1280,height=touch?1688:720;
-   await c.send('Page.startScreencast',{format:'jpeg',quality:89,maxWidth:width,maxHeight:height,everyNthFrame:1});
+   if(!timing)await c.send('Page.startScreencast',{format:'jpeg',quality:89,maxWidth:width,maxHeight:height,everyNthFrame:1});
    const at=await p.evaluate(morning=>{
      if(document.querySelector('#sound').getAttribute('aria-pressed')!=='true')throw Error('Muted');
      const chunks=[],audio=new MediaRecorder(window.tapBus.stream,{mimeType:'audio/webm;codecs=opus'}),trace=[];
      const done=new Promise(r=>audio.onstop=r);
      audio.ondataavailable=e=>chunks.push(e.data);
-     const start=performance.now();
+     const start=performance.now(),slow=[];
+     if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
+       new PerformanceObserver(list=>{
+         for(const e of list.getEntries()){
+           slow.push({at:Math.round(e.startTime-start),duration:Math.round(e.duration),
+             blocked:Math.round(e.blockingDuration),scripts:e.scripts.map(s=>[s.invoker,s.sourceFunctionName,Math.round(s.duration)])})
+         }
+       }).observe({type:'long-animation-frame'})
+     }
      function frame(now){
        const v=sel=>document.querySelector(sel)?.textContent?.trim();
        const row=[+(now-start).toFixed(1),v('#boundary:not([hidden])'),v('#loss:not([hidden]) strong'),v('#interact span'),v('#toast:not([hidden])'),document.querySelector('#stage').dataset.place];
@@ -94,7 +105,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        audio.stop();await done;
        const blob=new Blob(chunks,{type:'audio/webm'});
        const data=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
-       return {data,trace}
+       return {data,trace,slow}
      };
      audio.start();requestAnimationFrame(frame);return performance.timeOrigin+start
    },morning);
@@ -123,7 +134,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await require('./flight-ride.cjs')({zone,p,c,hit,touch,press,nap})
    }else if(vale||zone==='orchard'){
      await require('./vale-ride.cjs')({zone,p,c,hit,touch,nap,press})
-   }else if(circuit){
+   }else if(circuit||zone==='regatta'){
      await require('./salt-ride.cjs')({zone,p,c,hit,touch,nap})
    }else if(station){
      await require('./night-ride.cjs')({zone,p,c,hit,touch,press,nap})
@@ -149,12 +160,13 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }else if(zone==='opening'){
      await nap(3950);await press('w',6500);await nap(870);
    }
-   const {data,trace}=await p.evaluate(()=>finish());
+   const {data,trace,slow}=await p.evaluate(()=>finish());
    const render=await p.evaluate(()=>{const c=document.querySelector('#world canvas');return [c.width,c.height]});
    console.log('screen',mode,browser.version(),render);
-   await c.send('Page.stopScreencast');
+   if(!timing)await c.send('Page.stopScreencast');
    if(errors.length)throw Error(errors.join(', '));
-   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),render,at,trace,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),render,at,trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   if(timing){await p.close();console.log(mode,trace.length,'frames',slow.length,'slow');continue}
    fs.writeFileSync(prefix+'.webm',Buffer.from(data,'base64'));
    const dir=fs.mkdtempSync(prefix+'-frames-');
    const manifest=[];

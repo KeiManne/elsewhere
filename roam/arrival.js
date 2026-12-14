@@ -63,8 +63,14 @@ export function director(T,$,api,places,inputs){
        pose(a.x+1.14*(1-s),a.y+2.45*(1-s),a.z,origin.x,origin.y,origin.z,51)
      }
    }else if(id==='circuit'){
-     const a=start.yaw+.85*(1-s);
-     pose(start.x+Math.sin(a)*(19-7*s),player.position.y+8-6*s,start.z+Math.cos(a)*(19-7*s),start.x,player.position.y-1.1,start.z,50)
+     // Skim the rail and pick up the driver's eyes before settling at the grid.
+     const push=1-Math.pow(1-Math.min(1,u/.68),2.2),pan=smooth(u/.72);
+     const a=start.yaw+1.02-.98*pan,d=(narrow?6.64:5.47)+12.9*(1-push);
+     const frame=narrow?0:1.17*push;
+     pose(start.x+Math.sin(a)*d,start.y+1.07+5.43*(1-push),start.z+Math.cos(a)*d,
+       start.x-Math.cos(a)*frame,start.y+(narrow?1.17:1.435),start.z+Math.sin(a)*frame,47-5*pan);
+     level.salute(camera.position,smooth((u-.22)/.274)*(1-smooth((u-.645)/.28)),
+       smooth((u-.325)/.128)*(1-smooth((u-.587)/.127)),u)
    }else if(id==='liner'){
      if(start.z>32)pose(-1.85,9.5,42.5+4*s,-13,7.66,46.3,52);
      else if(level.berthing){

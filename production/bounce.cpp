@@ -82,7 +82,7 @@ struct Seeds{
 };
 struct Lamp{V p,rgb;};
 vector<Lamp> lamps;
-// 8 landscape, 9 hangar, 10 hold, 11 bridge, 12 crew quarters.
+// 8 landscape, 9 hangar, 10 hold, 11 bridge, 12 crew quarters, 13 sea road.
 // 1 home, 2 Volga, 3 Afterglow, 4 the vault, 5 Red Steps, 6 Saltwell, 7 Sunport.
 int windowLight;
 V sun;
@@ -117,6 +117,7 @@ V direct(V p,V n,Seeds& rng){
      if(windowLight>=5&&windowLight<=7)beam=V{3.94f,2.83f,1.78f};
      if(windowLight>=9){reach=112;beam=V{4.32f,4.83f,5.76f};}
      if(windowLight==12)beam=V{4.9f,5.43f,6.2f};
+     if(windowLight==13)beam=V{1.67f,1.23f,.73f};
      if(windowLight==4){
        // Match pane() in linerVault.js. Test visibility up to the reveal,
        // since the emissive window behind the plaster is a projected light.
@@ -136,7 +137,7 @@ V direct(V p,V n,Seeds& rng){
 // A reflected view keeps the first hit distance so a moving pot or a
 // bottle reflects the nearby wall from its own position.
 constexpr int panoW=128,panoH=64;
-V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false){
+V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false,V normal={0,1,0}){
  int open=0;
  Seeds rng{0x13573219u+uint32_t(id)*0x9e3779b9u};
  V total{};
@@ -146,7 +147,7 @@ V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false
      float lon=((id%panoW+rng.unit())/panoW-.5f)*6.2831853f;
      float lat=((id/panoW+rng.unit())/panoH-.5f)*3.14159265f;
      d={cosf(lon)*cosf(lat),sinf(lat),sinf(lon)*cosf(lat)};
-   }else if(floor)d=norm(d+V{0,1,0});
+   }else if(floor)d=norm(d+normal);
    for(int bounce=0;bounce<3;bounce++){
      Ray path(p,d);path.trace();
      if(panorama&&!bounce){
@@ -244,6 +245,15 @@ int main(int argc,char** argv){
  if(!fread(&origin,sizeof(V),1,stdin)||!fread(&size,sizeof(V),1,stdin)||!fread(&count,sizeof(int),1,stdin)||count<0||count>64)return 2;
  lamps.resize(count);
  if(fread(lamps.data(),sizeof(Lamp),count,stdin)!=size_t(count))return 2;
+ // The sea road bends and banks. The producer supplies the surface point
+ // and inward normal of each texel instead of an axis-aligned room box.
+ struct Sample{V p,n;};
+ vector<Sample> surface;
+ if(windowLight==13){
+   int pixels=int(size.x)*int(size.y);if(pixels<=0||pixels>1048576||panorama)return 2;
+   surface.resize(pixels);sun=norm(origin);
+   if(fread(surface.data(),sizeof(Sample),pixels,stdin)!=surface.size())return 2;
+ }
  Face f;
  while(fread(&f,sizeof(f),1,stdin)){
    V u=f.b-f.a,v=f.c-f.a;
@@ -253,12 +263,19 @@ int main(int argc,char** argv){
  split(0,mesh.size());
  if(windowLight==8)return landscape(clamp(int(size.x),64,4096),rays,norm(origin));
  constexpr int M=96,H=8,N=16,texels=M*M,baked=texels+H*N*N;
- int total=baked+(panorama?panoW*panoH:0);
+ int total=surface.empty()?baked+(panorama?panoW*panoH:0):int(surface.size());
  vector<unsigned char> pixels(total*4);
  atomic<int> task{0};vector<thread> workers;
  for(int t=0;t<6;t++)workers.emplace_back([&]{
    for(;;){
      int i=task++;if(i>=total)break;
+     if(!surface.empty()){
+       auto sample=surface[i];float sky;
+       V c=radiance(sample.p,true,rays,i,sky,false,sample.n);
+       for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
+       float sunlit=i<int(size.x*size.z)?visibleSun(sample.p,i):sky;
+       pixels[i*4+3]=lroundf(255*sunlit);continue;
+     }
      if(i>=baked){
        float span=0;
        V c=radiance(eye,false,clamp(rays/3,8,96),i-baked,span,true);
@@ -279,6 +296,7 @@ int main(int argc,char** argv){
    }
  });
  for(auto& w:workers)w.join();
- fprintf(stderr,"%zu triangles, %d floor texels, %d probes\n",mesh.size(),texels,baked-texels);
+ if(!surface.empty())fprintf(stderr,"%zu triangles, %zu curved texels\n",mesh.size(),surface.size());
+ else fprintf(stderr,"%zu triangles, %d floor texels, %d probes\n",mesh.size(),texels,baked-texels);
  return fwrite(pixels.data(),1,pixels.size(),stdout)==pixels.size()?0:4;
 }

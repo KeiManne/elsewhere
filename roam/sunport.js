@@ -1,3 +1,4 @@
+import {buildNow} from './construct.js';
 import {plateHull} from './airframe.js';
 import {reliefMap,weather} from './relief.js';
 import lime from './surfaces/lime.jpg';
@@ -10,7 +11,8 @@ const ivory=0xffefd2,chalk=0xead5b2,clay=0xbb8364,umber=0x683523,shade=0x301d21;
 const red=0xb63b1b,blue=0x206378,iron=0x443941,steel=0x8c8380,brass=0xc18752,black=0x1c1920;
 const amber=0xffb153,ice=0x8de6ef,sides=[-1,1];
 
-export function sunport(T,scene,h,api,sx,sz,court){
+export function sunport(...args){return buildNow(buildSunport(...args))}
+export function* buildSunport(T,scene,h,api,sx,sz,court){
  const ground=(x,z)=>h(x+sx,z+sz);
  const port=new T.Group();port.position.set(sx,0,sz);scene.add(port);
  const base=ground(0,0);
@@ -170,7 +172,8 @@ export function sunport(T,scene,h,api,sx,sz,court){
    house(s*25.57,14.52,0,10.968,8.13,2,s>0,s>0);
    house(s*26.554,2.202,0,7.6,7.34,1,true);
    house(s*23.659,-12.44,0,8.81,7.462,2,true);
-   house(s*9.61,-23.63,0,9.215,7.815,s<0?2:1,true)
+   house(s*9.61,-23.63,0,9.215,7.815,s<0?2:1,true);
+   yield;
  }
  // Tiered wind towers rise behind the narrow alleys.
  for(const [x,z,r,tall] of [[-16.24,12.3,1.942,10.53],[18.172,9.13,2.188,8.21],[-25.53,-19.82,2.34,13.042],[24.314,-24.817,2.979,11.63],[-5.647,-29.55,1.781,8.57],[15.586,-25.691,1.877,12.41]]){
@@ -265,6 +268,7 @@ export function sunport(T,scene,h,api,sx,sz,court){
  market(-10.64,6.37,half,red);
  market(10.14,20.56,0,blue);
  market(-25.57,14.88,0,blue);
+ yield;
  frame();
  // A strand of paper shades hung between the roofs.
  function cord(x,z,a,b,level){
@@ -363,8 +367,10 @@ export function sunport(T,scene,h,api,sx,sz,court){
  }
  block(0,-10.18,8.94,12.61);
  for(const s of sides)block(s*7.201,-9.77,4.64,9.43);
+ yield;
  wares.mount(port,linenFinish);
  stone.mount(port,plaster);metal.mount(port,weather(enamel.clone(),reliefMap(T,scene,plate),2.66,1.88,1.27));light.mount(port,lit);
+ yield;
  const {shuttle,ramp,fans}=mailShuttle(T,scene,yard);
  port.add(shuttle);shuttle.position.set(0,base,-10);
  // Visitors from the shoals. Each silhouette has its own fabric, face and gesture.
@@ -504,6 +510,7 @@ export function sunport(T,scene,h,api,sx,sz,court){
    }
    crew.push({name,text,root,pose,x,z,home:heading-PI})
  }
+ yield;
  alien(0,'Vell','The purple ones let you see tomorrow. They’re half price on Thursdays.',-7.112,6.439,half);
  alien(1,'Taro','I can sell you a map of the dunes. It’s accurate until the wind picks up.',8.869,23.31,-.517);
  alien(2,'Rook','If customs asks, that crate’s full of socks. Don’t let it hear you say that.',6.467,2.851,-.723);

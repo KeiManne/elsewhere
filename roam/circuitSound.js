@@ -37,6 +37,19 @@ export function circuitSound(api){
  function start(output){
    const ctx=output.context,bus=ctx.createGain(),now=ctx.currentTime;
    bus.gain.value=0;bus.connect(output);
+   // The two returns come from the cars and tyres themselves. The shorter
+   // route moves to the outside ear as the driver runs close to a wall.
+   const track=ctx.createGain(),returnLevel=ctx.createGain();
+   track.connect(bus);returnLevel.gain.value=0;track.connect(returnLevel);
+   const walls=[-1,1].map(side=>{
+     const tap=ctx.createDelay(.17),tone=ctx.createBiquadFilter();
+     tap.delayTime.value=16.6/343;tone.type='lowpass';tone.frequency.value=2150;
+     returnLevel.connect(tap);tap.connect(tone);
+     if(ctx.createStereoPanner){
+       const pan=ctx.createStereoPanner();pan.pan.value=.76*side;tone.connect(pan);pan.connect(bus)
+     }else tone.connect(bus);
+     return tap.delayTime
+   });
    const source=ctx.createBufferSource(),fans=ctx.createBufferSource(),applause=ctx.createGain();
    const bed=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
    const data=bed.getChannelData(0);
@@ -52,15 +65,15 @@ export function circuitSound(api){
      pitch.connect(gain);gain.gain.value=0;
      let stereo;
      if(pan!==undefined&&ctx.createStereoPanner){
-       stereo=ctx.createStereoPanner();stereo.pan.value=pan;gain.connect(stereo);stereo.connect(bus)
-     }else gain.connect(bus);
+       stereo=ctx.createStereoPanner();stereo.pan.value=pan;gain.connect(stereo);stereo.connect(track)
+     }else gain.connect(track);
      return (at,hz,level,side)=>{
        pitch.frequency.setTargetAtTime(hz,at,.055);
        gain.gain.setTargetAtTime(level,at,.043);
        if(stereo&&side!==undefined)stereo.pan.setTargetAtTime(side,at,.061)
      }
    }
-   const wind=voice(.69),tyres=voice(5.3),crowd=voice(1.5,-.61),echo=voice(0);
+   const wind=voice(.69),tyres=voice(5.3),crowd=voice(1.5,-.61);
    const spray=voice(.81),motor=voice(0),pack=voice(0,0);
    for(const n of live)n.start(now);
    let next=now;
@@ -94,7 +107,9 @@ export function circuitSound(api){
        applause.gain.setTargetAtTime(.54*stand,at,.081);
        const rpm=bike?133+5.47*v:81+2.34*v;
        motor(at,rpm+rev*72+boost*35,.008+.014*v/49+.011*rev+.007*air);
-       echo(at,rpm*2.03+rev*99,.018*tunnel+.011*rev);
+       returnLevel.gain.setTargetAtTime(.41*tunnel,at,.051);
+       walls[0].setTargetAtTime((8.3+me.x)*2/343,at,.075);
+       walls[1].setTargetAtTime((8.3-me.x)*2/343,at,.075);
        let rival=null,near=16;
        if(field)for(const r of field){
          if(r===me)continue;

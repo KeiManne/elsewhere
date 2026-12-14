@@ -2,7 +2,7 @@
 
 The [14 December build](Cinema.md) includes changes across the first five routes. The complete trip passed with a fresh save on desktop and emulated touch. Real phones still need a separate check.
 
-The [Red Steps visit](Daylight.md) now includes the ride back, the tea service and both sides of the four crossings. The [station trip](Decks.md) follows the shuttle to the crew, the band and the flight back. The [Port Nami drive](Port.md) reaches the Volga and returns to the shop. Go upstairs to [Chiefs](Last-Orders.md) for a drink and a duet. [Cross the road to Integr8](Last-Orders.md#last-round-at-integr8) and beat your personal best. The next stop is [Salt Circuit](Salt-Circuit.md). Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
+The [Red Steps visit](Daylight.md) now includes the ride back, the tea service and both sides of the four crossings. The [station trip](Decks.md) follows the shuttle to the crew, the band and the flight back. The [Port Nami drive](Port.md) reaches the Volga and returns to the shop. Go upstairs to [Chiefs](Last-Orders.md) for a drink and a duet. [Cross the road to Integr8](Last-Orders.md#last-round-at-integr8) and beat your personal best. [Salt Circuit](Harbour.md) has a new opening, track lighting and a return test. The next stop is [Blossom Vale](Blossom-Vale.md). Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
 
 ## Current order
 
@@ -13,6 +13,14 @@ The [Red Steps visit](Daylight.md) now includes the ride back, the tea service a
 5. **Flight, home and Alba.** Check the fleet from both sides, the patrol, Vesper’s weather station, a cancelled takeoff and the return through cloud. Revisit the house before and after the fourth stamp. Collect the paper on Alba and check what survives a reload.
 6. **City expansion.** Keep the pier. Walk from it into the Yarra riverfront and Melbourne CBD. Follow Little Bourke Street into Celestial Avenue. Give Times Square its own arrival and a way back. Start with real street dimensions in Blosm and Blender. Record data sources and attribution before shipping any geometry.
 7. **Release and films.** Run [the platform tests](Release.md), profile the slowest scenes and simplify the code. Record a real gameplay demo and a separate cinematic trailer from the tested build.
+
+## What still looks artificial
+
+The first three trips have working routes and comparison shots. They still need a closer look before the release tests. Start the next circuit from home after the Vale. Catch the mail flight, then travel back through the same places on foot.
+
+* On the way down, look at the repeating hull panels. Follow a crew member past the droids, across the hold and into a seat at the bar. Check where the eyes land during a reply and whether the hands touch the table.
+* Walk right up to the sandstone at Red Steps. Check the grain against the scale of a boot. Watch the shadow of a fold in Ama’s scarf move as she turns. Compare the near rock with the same outcrop from the ridge.
+* Follow a pedestrian past the glass on Ocean Drive. Watch for identical strides or two cars with the same wear. The shop needs to hold up from the pavement at walking speed. Carry these checks into the new city streets.
 
 ## What counts as a visual pass
 

@@ -1,7 +1,8 @@
 // node production/doors.cjs [game.html] [before.html] > /tmp/doors.json
 // EW_COLD=1 skips Chromium’s shader disk cache. The host GPU driver can still cache a pipeline.
 // EW_FOYER=1 repeats the gym exit and the street door in both directions.
-const foyer=process.env.EW_FOYER==='1';
+// EW_EXITS=circuit,valley opens each stop by map and uses the Desert button to return.
+const foyer=process.env.EW_FOYER==='1',exits=process.env.EW_EXITS;
 // Map links isolate the fade and scene handoff. rooms.cjs checks activity inside.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),{createHash}=require('node:crypto');
@@ -32,11 +33,12 @@ async function visit(browser,game,touch){
    await skip();
    await p.waitForTimeout(470);
    const route=[];
-   const stops=foyer?['gym','city','gym','city','gym','city','gym']:['city','jazz','city','gym','city','jazz','city','gym','city'];
+   let riding=true;
+   const stops=exits?exits.split(',').flatMap(place=>[place,'dunes']):foyer?['gym','city','gym','city','gym','city','gym']:['city','jazz','city','gym','city','jazz','city','gym','city'];
    for(const to of stops){
      const street=foyer&&route.length>0;
-     if(!street)await hit('#map');
-     const link=street?(to==='city'?'#exit':'#interact'):'[data-go='+to+']';
+     if(!street&&to!=='dunes')await hit('#map');
+     const link=to==='dunes'?'#exit':street?(to==='city'?'#exit':'#interact'):'[data-go='+to+']';
      await p.locator(link).waitFor({state:'visible'});
      await p.waitForTimeout(185);
      if(street&&to==='gym')assert.match(await p.locator(link).textContent(),/Integr8/);
@@ -54,6 +56,19 @@ async function visit(browser,game,touch){
      assert.ok(times.length>0);
      route.push({from,to,elapsed,frames:times.length,peak:Math.max(...times),over34:times.filter(t=>t>34)});
      await skip();
+     if(exits&&to==='dunes'){
+       const entry=route.at(-1),names={circuit:'Salt Circuit',valley:'Blossom Vale',city:'Port Nami',liner:'Death Star',house:'Keith’s House'};
+       entry.ride=await p.locator('#switch span').textContent();
+       assert.equal(entry.ride,riding?'Dismount':'Ride skiff','The desert keeps the last ride on exit from '+from);
+       if(names[from]){
+         await hit('#map');
+         await p.locator('#atlas button[aria-label="'+names[from]+'"]').focus();
+         entry.gate=await p.locator('.chartnote').textContent();
+         assert.match(entry.gate,/\b[0-9] m\b/,'Wrong gate on return from '+from+' '+entry.gate);
+         await hit('#close')
+       }
+       await hit('#switch');riding=!riding
+     }
      assert.deepEqual(errors,[])
    }
    return route
@@ -62,7 +77,7 @@ async function visit(browser,game,touch){
 (async()=>{
  const cold=process.env.EW_COLD==='1';
  const browser=await chromium.launch({channel:'chromium',args:[...(cold?['--disable-gpu-shader-disk-cache']:[]),'--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
- const report={shaderDiskCache:!cold,method:(foyer?'The map opens Integr8 once. Then Exit and the front door alternate. ':'')+'Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from selecting a destination through 540 ms after control returns. Elapsed includes the fade.'};
+ const report={shaderDiskCache:!cold,method:(exits?'The map opens each district. The exit returns to its gate in the desert. ':foyer?'The map opens Integr8 once. Then Exit and the front door alternate. ':'')+'Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from selecting a destination through 540 ms after control returns. Elapsed includes the fade.'};
  try{
    for(const [key,file] of [['before',process.argv[3]],['after',process.argv[2]||path.join(__dirname,'../roam/index.html')]]){
      if(!file)continue;

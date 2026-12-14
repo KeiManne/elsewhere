@@ -17,6 +17,11 @@ async function pedals(p,c,touch){
  }
 }
 module.exports=async function ride({zone,p,c,hit,touch,nap}){
+ if(zone==='regatta'){
+   await hit('#map');await hit('[data-go=circuit]');await p.waitForSelector('#arrival button');
+   await p.waitForSelector('#arrival button',{state:'hidden',timeout:7600});
+   await nap(1700);if(touch)await hit('#garage .ride button:last-child');await nap(510)
+ }
  const hold=await pedals(p,c,touch);
  const tap=async k=>{await hold(k);await nap(70);await hold(k,false)};
  if(zone==='bike'||(zone==='finish'&&touch))await hit('#garage .ride button:last-child');
@@ -56,7 +61,7 @@ module.exports=async function ride({zone,p,c,hit,touch,nap}){
    await hit('.backgrid');await nap(1650);await hit('#exit');await nap(2160)
  }else{
    await nap(3080);await hold('Space');await nap(890);await hold('Space',false);await nap(3690);await hold('w',false);
-   await nap(720)
+   await nap(720);if(zone==='regatta'){await hit('#exit');await nap(1860)}
  }
 };
 module.exports.pedals=pedals;

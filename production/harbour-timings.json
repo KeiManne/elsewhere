@@ -1,0 +1,178 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "regatta-desk",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 29.53,
+      "intervals": 1754,
+      "captured": 1657,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 283.4,
+      "peakAtSeconds": 28.15,
+      "over50": 1,
+      "run": "before"
+    },
+    {
+      "clip": "regatta-touch",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 29.72,
+      "intervals": 1766,
+      "captured": 1752,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 283.4,
+      "peakAtSeconds": 28.34,
+      "over50": 1,
+      "run": "before"
+    },
+    {
+      "clip": "finish-desk",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 78.65,
+      "intervals": 4703,
+      "captured": 4710,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 249.9,
+      "peakAtSeconds": 76.93,
+      "over50": 2,
+      "run": "before"
+    },
+    {
+      "clip": "finish-touch",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 77.78,
+      "intervals": 4649,
+      "captured": 4653,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 283.3,
+      "peakAtSeconds": 76.1,
+      "over50": 1,
+      "run": "before"
+    },
+    {
+      "clip": "regatta-desk",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 29.25,
+      "intervals": 1749,
+      "captured": 1717,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 0.55,
+      "over50": 0,
+      "run": "final"
+    },
+    {
+      "clip": "regatta-touch",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 30.08,
+      "intervals": 1796,
+      "captured": 1725,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.6,
+      "peakAtSeconds": 28.62,
+      "over50": 1,
+      "run": "final"
+    },
+    {
+      "clip": "finish-desk",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 79.13,
+      "intervals": 4719,
+      "captured": 4458,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 100,
+      "peakAtSeconds": 77.52,
+      "over50": 2,
+      "run": "final"
+    },
+    {
+      "clip": "finish-touch",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 76.71,
+      "intervals": 4592,
+      "captured": 4227,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 25.15,
+      "over50": 0,
+      "run": "final"
+    }
+  ],
+  "unrecorded": [
+    {
+      "clip": "regatta-touch",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 30.1,
+      "intervals": 1794,
+      "captured": 0,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.7,
+      "peakAtSeconds": 24.5,
+      "over50": 2
+    }
+  ]
+}

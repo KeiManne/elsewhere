@@ -7,14 +7,14 @@ export function brine(u){
  for(const [a,b] of bands)if(u>a&&u<b)return Math.min(1,(u-a)*92,(b-u)*92);
  return 0
 }
-export function circuitLight(T,material,start,end,length,sunlight,noise){
+export function circuitLight(T,material,start,end,length,sunlight,noise,volume){
  const tunnel={value:new T.Vector2(start,end)},kart={value:new T.Vector3()},power={value:new T.Vector3()};
  material.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{tunnel,kart,power,seaMist:{value:noise},sunDirection:{value:sunlight},lapLength:{value:length}});
+   Object.assign(shader.uniforms,{tunnel,kart,power,bounce:{value:volume},seaMist:{value:noise},sunDirection:{value:sunlight},lapLength:{value:length}});
    shader.fragmentShader=`
      uniform vec2 tunnel;
      uniform vec3 sunDirection;
-     uniform sampler2D seaMist;
+     uniform sampler2D seaMist,bounce;
      uniform float lapLength;
      float tide(float u,float a,float b){return clamp(92.*min(u-a,b-u),0.,1.);}
      uniform vec3 kart;
@@ -57,9 +57,15 @@ export function circuitLight(T,material,start,end,length,sunlight,noise){
        float halo=pool(vec2(.93*dx,.45*dz));
        float streak=pool(vec2(1.83*dx,.26*dz));
        float side=smoothstep(-2.,8.,road.x);
-       vec3 colour=outgoingLight*vec3(.36,.55,.77);
-       colour+=vec3(.021,.087,.116)*side;
-       colour+=vec3(1.,.78,.445)*(.17*lamps+(.32*halo+.31*streak)*grazing)*flecks;
+       vec2 cell=vec2((road.y-tunnel.x)/(tunnel.y-tunnel.x),clamp(.2+road.x*.025,.007,.393));
+       vec4 salt=texture2D(bounce,cell);
+       vec3 ground=reflectedLight.directDiffuse+reflectedLight.directSpecular;
+       vec3 colour=ground+reflectedLight.indirectDiffuse*vec3(.26,.42,.61);
+       colour+=(salt.rgb*salt.rgb)*diffuseColor.rgb*.83;
+       colour+=vec3(.017,.041,.065)*side;
+       wet=max(wet,cover*(.44+.35*salt.a)*smoothstep(.24,.85,flecks));
+       colour+=vec3(.27,.23,.16)*salt.a*grazing*flecks;
+       colour+=vec3(1.,.78,.445)*(.046*lamps+(.105*halo+.132*streak)*grazing)*flecks;
        float headlights=pool(vec2(.67*relative.x,(relative.y-5.)*.32));
        colour+=vec3(.179,.151,.083)*headlights*flecks;
        outgoingLight=mix(outgoingLight,colour,cover);

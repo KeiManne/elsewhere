@@ -1,3 +1,4 @@
+import {buildNow} from './construct.js';
 import {steps,well} from './terrain.js';
 import {sandstone} from './sandstone.js';
 import {reliefMap,weather} from './relief.js';
@@ -9,7 +10,8 @@ import {villager} from './desertPeople.js';
 const {sin,cos,min,max,abs,hypot,atan2,PI}=Math,tau=2*PI;
 const bottle={x:86.6,z:41.6,name:'Blue flask',icon:'stash'};
 
-export function sietches(T,scene,api,area,camera){
+export function sietches(...args){return buildNow(buildSietches(...args))}
+export function* buildSietches(T,scene,api,area,camera){
  const {ground,surfaceY=ground}=area;
  let seed=3537,near=null;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -233,7 +235,7 @@ export function sietches(T,scene,api,area,camera){
    blue.finish();
    return stand
  }
- function refuge(origin,east){
+ function* refuge(origin,east){
    const {x,z}=origin,side=east?-1:1,base=ground(x,z);
    const root=group(scene,x,base,z);root.name=origin.name;if(east)root.rotation.y=PI;
    const land=(u,w)=>surfaceY(x+u*side,z+w*side)-base;
@@ -269,6 +271,7 @@ export function sietches(T,scene,api,area,camera){
    }
    // A vaulted passage flanked by inhabited terraces. The first bay is
    // walkable, with an open view through to a recessed sealed door.
+   yield;
    const lintel=east?6.8:9.84;
    box(shade,0,1,-6.1,8.1,11.7,1.32);block(0,-5.65,3.9,.65);
    // The airlock is set behind the shade. Show the rollers, the track,
@@ -539,6 +542,7 @@ export function sietches(T,scene,api,area,camera){
    }else{
      tea=teaStand(root,-.8,.91,land(-.8,.91));block(-.328,1.447,.417,.417);
    }
+   yield;
    face.finish();rock.finish();work.finish();lamps.finish();
    area.court?.light(root);
    function person(id,name,u,w,walk=0){
@@ -555,7 +559,9 @@ export function sietches(T,scene,api,area,camera){
      person(3,'Tali',7.75,6.1,4.58)
    }
  }
- refuge(steps,false);refuge(well,true);
+ yield* refuge(steps,false);
+ yield;
+ yield* refuge(well,true);
  for(const g of [cube,tube,globe,arc,wire])g.dispose();
  function blocked(x,z){
    if(abs(x-steps.x)>24&&abs(x-well.x)>24)return false;

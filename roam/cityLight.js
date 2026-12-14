@@ -552,7 +552,7 @@ export function sceneLight(T,scene,reflection,area){
      renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
      const room=scene.userData.salonSun,sun=room||key;
      uniforms.sunMap.value=!airborne&&sun?.visible&&sun.castShadow&&haze?sun.shadow.map?.texture||null:null;
-     uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze):0;
+     uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze+1.48*(scene.userData.seaAir||0)):0;
      if(!area){
        const pane=uniforms.pane.value;
        if(room){

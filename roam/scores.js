@@ -41,6 +41,31 @@ const strings=[
  [40,47,59,64,67], [45,52,60,64,71], [41,48,57,60,64], [43,50,59,62,67]
 ];
 
+// A live arrangement of the starting-grid tune. The reed and the horn
+// exchange the lead every eight bars and play the last reply together.
+export function regatta(band,bus,step,at,beat){
+ const bar=(step>>2)&7,b=step&3,phrase=(step>>5)&3;
+ const [root,lo,hi,...line]=grid[bar],and=at+beat*.508;
+ const play=(voice,key,t,len,vol,bend=0)=>band.play(bus,voice,key,t,len*beat,vol,bend);
+ play('kick',59,at,.58,b%2?.074:.134);
+ if(b%2)play('snare',63,at+.009,.48,b===3?.136:.105);
+ play(b===3&&bar%2?'open':'hat',61,and,.43,.058);
+ if(phrase===3)play('ride',60,at,.77,.049);
+ const bass=[root,root+7,root+12,grid[(bar+1)&7][0]-1][b];
+ play('bass',bass,b===1?and:at,b===1?.35:.74,.327);
+ if(!b||b===2||b===3&&!(bar%2)){
+   const time=b===2||!b&&bar%2?and:at;
+   play('piano',lo,time,.59,.098);play('piano',hi,time+.007,.56,.097);
+   play('piano',root+24,time+.013,.56,.074)
+ }
+ const lead=['trumpet','reed','mute','trumpet'][phrase];
+ const pickup=b===1&&!(bar&1)||b===3&&bar%2;
+ const key=line[b];
+ play(lead,key,pickup?and:at,pickup?.39:b===0?1.24:.69,.17,b===0?.021:.004);
+ if(phrase===3&&bar%2)play('reed',key-12,pickup?and:at,.7,.111);
+ if(!b&&bar%2&&phrase%2)play('mute',line[1],and,.39,.082)
+}
+
 export function score(place,step,at,beat,note,hit){
  const bar=(step>>2)&7,b=step&3,second=!!(step&32);
  const play=(pitch,offset,length,level,voice='keys',attack=.015)=>

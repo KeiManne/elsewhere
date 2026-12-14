@@ -27,6 +27,7 @@ async function drive(browser,touch){
  const hold=await pedals(page,cd,touch),tap=async k=>{await hold(k);await hold(k,false);await tick(2)};
  const label=sel=>page.locator(sel).textContent({timeout:950});
  async function photo(id){
+   assert.deepEqual(errors,[],id+' '+errors[0]);
    await page.evaluate(()=>{
      drawNow=true;tick(1,1000/60);drawNow=false;
      const gl=$('#world canvas').getContext('webgl2');
@@ -39,11 +40,23 @@ async function drive(browser,touch){
    assert.deepEqual(errors,[],id)
  }
  const moveTo=async dest=>{
+   // Let the first real draw populate the static shadow map. The smoke
+   // clock skips draw calls and Three otherwise caches an empty texture.
+   await page.evaluate(()=>drawNow=true);
    if(dest==='dunes')await press('#exit');
    else {await press('#map');await press('[data-go='+dest+']')}
-   await page.waitForTimeout(215);await tick(5);await page.waitForTimeout(305);
-   if(await page.locator('#arrival button').isVisible())await press('#arrival button');
-   await tick(6);assert.equal(await page.evaluate(()=>at()),dest)
+   for(let i=0;i<70&&await page.evaluate(()=>at())!==dest;i++){
+     await page.waitForTimeout(39);await tick(1)
+   }
+   await page.waitForTimeout(320);
+   if(await page.locator('#arrival button').isVisible()){
+     if(dest==='circuit'&&process.argv.includes('--intro')){
+       await tick(21);await photo('intro-stands');await tick(112);await photo('intro-wave')
+     }
+     await press('#arrival button')
+   }
+   await tick(6);await page.evaluate(()=>drawNow=false);
+   assert.equal(await page.evaluate(()=>at()),dest)
  };
  async function enter(){
    if(page.url()===url)await page.reload();else await page.goto(url);
@@ -148,6 +161,28 @@ async function drive(browser,touch){
    return result
  }
  await enter();
+ if(process.argv.includes('--intro')){
+   await photo('intro-skip');assert(await page.locator('#garage').isVisible());
+   assert(!await page.locator('#arrival button').isVisible());
+   await hold('w');await tick(218);assert(await speed()>0);await photo('intro-launch');
+   await hold('w',false);await page.close();return 'intro'
+ }
+ if(process.argv.includes('--coast')){
+   await photo('lineup');
+   for(let k=0;k<7;k++){
+     await press('#garage [aria-label="Next driver"]');await tick(23);
+     if(k<6)await photo('driver-'+k)
+   }
+   if(touch)await press('#garage .ride button:last-child');
+   await hold('w');await tick(78);await tap('Space');await tick(6);await photo('starting');
+   await tick(131);await tap('e');
+   // Sample at a fixed cadence through the bend, with no item over the driver.
+   for(let n=0;n<19;n++){await tick(n?24:134);await photo('bend-'+n)}
+   // The last turn sees the back of the houses the starting grid looks at.
+   for(let n=0;n<15;n++){await tick(n?18:touch?958:1014);await photo('quay-'+n)}
+   await hold('w',false);
+   assert.deepEqual(errors,[]);await page.close();return 'coast'
+ }
  await press('#garage [aria-label="Next driver"]');await tick(4);assert.match(await label('#garage output'),/Kit/);
  await press('#garage [aria-label="Previous driver"]');await tick(4);assert.match(await label('#garage output'),/Keith/);
  const first=await race('kart');

@@ -90,7 +90,7 @@ export function* buildCircuit(T,scene,camera,api){
  const cape=.646;
  const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape,parts:kartParts(T)};
  yield;
- const {animate,tunnelStart,tunnelEnd,sunlight,noise}=harbour(setup);
+ const {animate,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise}=harbour(setup);
  yield;
  const spray=saltSpray(T,scene,sunlight);
  const ramp=length*.58,packet=ferry(setup,ramp);
@@ -195,7 +195,7 @@ export function* buildCircuit(T,scene,camera,api){
  grain.anisotropy=8;
  asphalt.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const tarmac=new T.Mesh(asphalt,new T.MeshStandardMaterial({map:grain,roughness:.79,metalness:.03,bumpMap:grain,bumpScale:.007,vertexColors:true,side:T.DoubleSide}));
- const roadLight=circuitLight(T,tarmac.material,tunnelStart,tunnelEnd,length,sunlight,noise);
+ const roadLight=circuitLight(T,tarmac.material,tunnelStart,tunnelEnd,length,sunlight,noise,volume);
  weather(tarmac.material,reliefMap(T,scene,roadPlate),5.7,.82,.29);
  tarmac.receiveShadow=true;scene.add(tarmac);
  const banner=decal(T,scene,'finish',8.76,1.12,0,0,0);
@@ -267,23 +267,49 @@ export function* buildCircuit(T,scene,camera,api){
    {name:'Saltwater taffy',icon:'stash',description:'Drop a sweet behind you. The first rival to hit it slows down.',action:'Drop taffy'}
  ];
  const lootColours=[0xffae15,0x0cdac7,0xb282fc,0xff6948,0x3aa6f6];
- const prizes=[],crate=new T.BoxGeometry(1.39,1.39,1.39);
- const edge=new T.EdgesGeometry(crate),outline=new T.LineBasicMaterial({color:cream,toneMapped:false});
+ // Face the mark along the road. The spinning case never turns it edge on.
+ const prizes=[],crate=new T.BoxGeometry(1.43,1.43,1.43,8,8,8);
+ const corner=new T.Vector3(),bevel=new T.Vector3(),xyz=crate.attributes.position;
+ for(let i=0;i<xyz.count;i++){
+   bevel.fromBufferAttribute(xyz,i);
+   corner.copy(bevel).clampScalar(-.537,.537);
+   bevel.sub(corner).setLength(.178).add(corner);xyz.setXYZ(i,bevel.x,bevel.y,bevel.z)
+ }
+ crate.computeVertexNormals();
  const glass=lootColours.map(color=>{
-   const m=new T.MeshBasicMaterial({color,transparent:true,opacity:.51,depthWrite:false,toneMapped:false});
+   const m=new T.MeshBasicMaterial({color,transparent:true,opacity:.43,depthWrite:false,toneMapped:false});
    m.onBeforeCompile=shader=>{
-     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     shader.vertexShader='varying vec3 cutFace;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       cutFace=normalMatrix*normal;
+     `);
+     shader.fragmentShader='varying vec3 cutFace;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
        vec2 edge=abs(vUv-.5);
-       float rim=smoothstep(.36,.445,max(edge.x,edge.y));
-       float stripe=1.-smoothstep(.046,.104,abs(vUv.y-vUv.x-.34));
-       outgoingLight=mix(outgoingLight,vec3(1.),.31*rim+.38*stripe);
-       diffuseColor.a+=.24*rim;
+       float facet=max(edge.x,edge.y);
+       float rim=smoothstep(.344,.438,facet);
+       float ink=smoothstep(.35,.38,facet)*(1.-smoothstep(.376,.413,facet));
+       float foil=smoothstep(.41,.45,facet);
+       vec3 n=normalize(cutFace);
+       float glint=pow(max(dot(n,vec3(.37,.44,.816)),0.),9.);
+       float band=smoothstep(.73,.96,abs(n.x));
+       outgoingLight=mix(outgoingLight*1.12,outgoingLight.yzx,.29*rim+.48*band);
+       outgoingLight*=1.-.62*ink;
+       outgoingLight+=vec3(.28,.34,.51)*rim+vec3(.61,.52,.37)*foil+glint;
+       diffuseColor.a+=.46*rim+.17*ink+.17*glint;
        #include <opaque_fragment>
      `)
    };
    m.defines={USE_UV:1};return m
  });
- const token=new T.OctahedronGeometry(.56),spark=new T.MeshBasicMaterial({color:0xfffcd9,toneMapped:false});
+ const card=document.createElement('canvas');card.width=card.height=128;
+ const sign=card.getContext('2d');sign.lineCap='round';
+ for(const [y,w,c] of [[5,34,'#2e1939'],[0,31,'#311e49'],[0,19,'#fffbee']]){
+   sign.beginPath();sign.moveTo(36,43+y);
+   sign.bezierCurveTo(36,15+y,94,11+y,94,41+y);sign.bezierCurveTo(94,61+y,64,56+y,64,74+y);
+   sign.moveTo(64,102+y);sign.lineTo(64,103+y);sign.lineWidth=w;sign.strokeStyle=c;sign.stroke()
+ }
+ const token=new T.PlaneGeometry(1.18,1.18);
+ const spark=new T.MeshBasicMaterial({map:new T.CanvasTexture(card),alphaTest:.21,toneMapped:false});
  for(const [j,row] of rows.entries()){
    const {s,split}=row;row.boxes=[];
    for(const [i,x] of [-5.2,-1.74,1.74,5.2].entries()){
@@ -291,7 +317,7 @@ export function* buildCircuit(T,scene,camera,api){
      const g=new T.Group(),p=road(s,x,1.26);
      g.position.copy(p.v);g.quaternion.copy(p.rot);scene.add(g);
      const core=new T.Mesh(token,spark),box=new T.Mesh(crate,glass[(j+i)%5]);
-     box.add(new T.LineSegments(edge,outline));box.rotation.x=.28;g.add(core,box);
+     core.rotation.z=-.136;box.rotation.x=.28;g.add(core,box);
      row.boxes.push({g,box,s,x,y:p.v.y,lap:-1,j,i})
    }
    prizes.push(...row.boxes)
@@ -317,7 +343,7 @@ export function* buildCircuit(T,scene,camera,api){
       float edge=1.-clamp(dot(n,v),0.,1.);
       float shimmer=pow(max(0.,dot(n,normalize(vec3(-.38,.67,.62)))),85.);
       vec3 film=mix(vec3(.14,.79,1.),vec3(1.,.61,.93),.5+.5*sin(10.*edge+n.y*4.));
-      gl_FragColor=vec4(film+shimmer,.043+.91*edge*edge+.52*shimmer);
+      gl_FragColor=vec4(film+shimmer,.008+.73*pow(edge,3.4)+.23*shimmer);
     }`}));
  shield.scale.set(2.1,1.78,2.27);scene.add(shield);
  const bee=new T.Group(),wings=[];scene.add(bee);
@@ -1093,14 +1119,18 @@ export function* buildCircuit(T,scene,camera,api){
        if(spin)r.body.rotation.y+=2*PI*spin/.714;
        if(stunt)r.body.rotation.y+=2*PI*(1-stunt*stunt)
      }
-     for(const {hub,r:radius} of r.axles)hub.rotation.x=-s/radius;
+     for(const {hub,r:radius,wheels} of r.axles){
+       hub.rotation.x=-s/radius;
+       for(const wheel of wheels)wheel.rotation.x=hub.rotation.x
+     }
      if(squat||launchPhase){
        const force=squat||max(0,1-clock/.33);
        r.axles[1].hub.rotation.x-=6*PI*(.54-countdown+clock)/.87;
        if(i){r.body.rotation.x+=force*(squat?-.058:r.bike?.176:.05);r.body.position.y+=force*(squat?0:r.bike?.18:.05)}
      }
      const day=clamp(max(tunnelStart-wrap(s),wrap(s)-tunnelEnd)*.23,0,1);
-     r.ground(lift,sunlight,day,braking);
+     if(!i)scene.userData.seaAir=1-day;
+     r.ground(lift,sunlight,daylightAt(wrap(s),lane),braking,wrap(s)/length,lane);
      const wet=brine(wrap(s)/length);
      if(wet&&dt&&!quiet&&!finished&&r.root.visible&&r.speed>11&&!lift&&abs(s-me.s)<52){
        spray.wake(r,p.right,wet,t)
@@ -1123,7 +1153,9 @@ export function* buildCircuit(T,scene,camera,api){
        const strength=squat?.51+.32*squat:launchPhase?!i&&launch?1.23:.88:i?.48:spin?.98:held?.81:.51;
        rubber(r,-1,strength*(1-.44*wet),p.right);rubber(r,1,strength*(1-.44*wet),p.right)
      }
-     r.axles[0].hub.rotation.y=-turn*(r.bike?.15:.16)+(i?r.carve:slide)*.32;
+     const steerAngle=!started&&!i&&!r.bike?-.217:-turn*(r.bike?.15:.237)+(i?r.carve:slide)*.49;
+     if(r.bike)r.axles[0].hub.rotation.y=steerAngle;
+     else for(const wheel of r.axles[0].wheels)wheel.rotation.y=steerAngle*(1-.13*Math.sign(wheel.position.x*steerAngle));
      if(!started&&!i){r.head.rotation.y=.39+(quiet?0:sin(t*2)*.113);r.head.rotation.z=quiet?0:sin(t*1.5)*.06}
      r.jets.forEach(({jet,z},side)=>{
        jet.visible=started&&!finished;
@@ -1238,17 +1270,17 @@ export function* buildCircuit(T,scene,camera,api){
    // needs room below the front tyres for both rows of driver controls.
    function lineup(){
      const low=camera.aspect>1.93;
-     camera.position.copy(frame.v).addScaledVector(frame.f,narrow?-7.36:low?-8.2:-7.27).addScaledVector(frame.up,2.36);
-     camera.up.set(0,1,0);camera.lookAt(frame.v.clone().addScaledVector(frame.up,low?1.029:narrow?1.06:1.22))
+     camera.position.copy(frame.v).addScaledVector(frame.f,narrow?-7.08:low?-8.2:-6.73).addScaledVector(frame.up,2.13);
+     camera.up.set(0,1,0);camera.lookAt(frame.v.clone().addScaledVector(frame.up,low?1.029:narrow?1.06:1.014))
    }
    if(!started){lineup();return}
    // Let the kart move across the frame before its chase rig catches up.
    camLane+=(me.x-camLane)*(1-exp(-dt*(held?6.6:10.6)));
    bank+=(clamp(-frame.bend*1.21-lean*.036,-.067,.067)-bank)*(1-exp(-dt*6));
    const offset=(camLane*.956-me.x)*amount;
-   const behind=road(me.s-(narrow?8.74:7.42)-fast*.59,
-     clamp(me.x+offset,-6.1,6.1),3.82-fast*.58+air*.58-impact*.18*impacts);
-   const look=road(me.s+8.6+fast*3.7,me.x*.86+lean*.74*amount,1.58+air*.61);
+   const behind=road(me.s-(narrow?(bike?7.94:8.42):6.48)-fast*.32,
+     clamp(me.x+offset,-6.1,6.1),3.42-fast*.59+air*.62-impact*.18*impacts);
+   const look=road(me.s+8.6+fast*3.7,me.x*.86+lean*.74*amount,1.25+air*.67);
    camera.position.copy(behind.v);
    camera.up.copy(frame.up).lerp(V(0,1,0),1-.46*amount).normalize();
    if(coast){
@@ -1301,7 +1333,7 @@ export function* buildCircuit(T,scene,camera,api){
    const p=road(me.s,me.x),points=[['Starting grid',0],['The tunnel',.218],['Marina jump',.58],['The hairpin',.84]].map(([name,k])=>{
      const v=road(length*k).v;return {name,x:v.x,z:v.z,icon:'race'}
    });
-   return {x:p.v.x,z:p.v.z,yaw:Math.atan2(-p.f.x,-p.f.z),speed:Math.round(speed*3.6),points,route:samples}
+   return {x:p.v.x,y:p.v.y,z:p.v.z,yaw:Math.atan2(-p.f.x,-p.f.z),speed:Math.round(speed*3.6),points,route:samples}
  }
  function items(){
    if(watching)return [{model:me.root,id:'grid',icon:'race',name:'Best lap',action:'Back to grid',description:'You’re watching '+riders[me.i].name+'’s '+(bike?'bike':'kart')+' on your fastest lap.'}];
@@ -1324,7 +1356,7 @@ export function* buildCircuit(T,scene,camera,api){
    if(id==='item'||id==='replay')action('use')
  }
  reset();
- return {update,action,chart,items,equip,recover,preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
+ return {update,action,chart,items,equip,recover,salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
 }
 
 function formatTime(ms){

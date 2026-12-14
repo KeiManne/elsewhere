@@ -1,3 +1,4 @@
+import {buildNow} from './construct.js';
 import {departures} from './departures.js';
 import {openWheel,weaponHud} from './weaponWheel.js';
 import {sceneLight} from './cityLight.js';
@@ -34,13 +35,6 @@ const builders={gym,jazz,
  dunes:buildDunes,city:buildCity,liner:buildLiner,circuit:buildCircuit,
  valley:buildValley,house:buildHouse,moon:buildMoon
 };
-// Reduced motion and immediate crossings use the very same constructors.
-function buildNow(dest,...args){
- const build=builders[dest](...args);
- let step;
- do{step=build.next()}while(!step.done);
- return step.value
-}
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const local=location.protocol==='file:'&&location.pathname.includes('/boards/play/roam/');
 function address(key){
@@ -284,7 +278,7 @@ function start(){
      before.getAnimations().forEach(a=>a.cancel());
      before.style.opacity='1'
    }
-   if(dest==='dunes')inputs.free();else inputs.unlock();
+   if(dest==='dunes'){inputs.free();returnGate()}else inputs.unlock();
    arrival=info;
    try{enter(dest,dest==='dunes')}finally{
      arrival=null;
@@ -294,20 +288,24 @@ function start(){
      }
    }
  }
+ // Resolve the arrival lane while the old district still owns its gate.
+ // A direct return can now build the desert during the fade.
+ function returnGate(){
+   if(places[id].pos&&!border[id]){
+     const [x,z]=places[id].pos,ship=id==='liner';
+     paths.dunes={x,z:z+(ship?5:-4),heading:ship?0:Math.PI,ride:paths.dunes?.ride??true,crossed:id}
+   }
+   if(border[id]){
+     const gate=border[id],last=paths.dunes;
+     const lane=last?.crossed===id?coords(id,last.x,last.z).x:0;
+     paths.dunes={x:gate.x,z:gate.z,heading:gate.heading,ride:last?.ride??true,crossed:id,lane}
+   }
+ }
  function enter(dest,restore=false){
    failedApproach=null;
    voices.stop();
    film.stop();
    if(level?.snapshot)paths[id]=level.snapshot();
-   if(dest==='dunes'&&restore&&places[id].pos&&!border[id]){
-     const [x,z]=places[id].pos,ship=id==='liner';
-     paths.dunes={x,z:z+(ship?5:-4),heading:ship?0:Math.PI,ride:paths.dunes?.ride??true,crossed:id}
-   }
-   if(dest==='dunes'&&restore&&border[id]){
-     const gate=border[id],last=paths.dunes;
-     const lane=last?.crossed===id?coords(id,last.x,last.z).x:0;
-     paths.dunes={x:gate.x,z:gate.z,heading:gate.heading,ride:last?.ride??true,crossed:id,lane}
-   }
    // Preserve the launch site, controls and warm sky for the physical
    // return flight. Shortcuts out of the basin release both scenes.
    const takeoff=orbit&&dest==='dunes'&&arrival?.ascent;
@@ -359,7 +357,7 @@ function start(){
      if(arrival)level.arrive?.(arrival);fit()
    }else{
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
-     level=buildNow(id,T,scene,camera,api,restore?paths[id]:undefined);fit()
+     level=buildNow(builders[id](T,scene,camera,api,restore?paths[id]:undefined));fit()
    }
    if(!takeoff)level.mount?.();
    lightScene(id,scene,level);
@@ -384,6 +382,7 @@ function start(){
    guide.close();
    if(busy||!places[dest])return;
    if(book.open)close();cover=false;busy=true;inputs.free();
+   if(restore&&dest==='dunes')returnGate();
    const curtain=$('#transition');
    curtain.style.opacity='1';
    const run=()=>{
@@ -397,8 +396,7 @@ function start(){
    const finish=()=>requestAnimationFrame(run);
    const prepared=next?.dest===dest&&dest==='city'&&!api.camp.garage&&!api.camp.beach;
    if(orbit){release(orbit.scene,orbit.level);orbit=null}
-   const doorway=dest==='jazz'||dest==='gym'||dest==='city'&&(id==='gym'||id==='jazz');
-   if((restore&&!doorway)||dest==='moon'||prepared&&!next.build&&!next.warming){
+   if(dest==='moon'||prepared&&!next.build&&!next.warming){
      fade.onfinish=finish;return
    }
    // Commit to one destination, then share the existing fade with its

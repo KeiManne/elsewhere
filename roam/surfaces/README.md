@@ -20,3 +20,7 @@ In `pavement.jpg` and `footpath.jpg`, red stores variations in brightness. Green
 The station plates use Rob Tuytel’s [Metal Plate 02](https://polyhaven.com/a/metal_plate_02). The cantina walls use Amal Kumar’s [Clay Plaster](https://polyhaven.com/a/clay_plaster). Both use the same channel layout as the stone. The cantina samples the plaster alongside its baked light.
 
 Rob Tuytel’s [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) supplies the grain for the joinery in Chiefs and Volga. Integr8 uses [Rubber Tiles](https://polyhaven.com/a/rubber_tiles) by Amal Kumar on the training floor.
+
+## Flight
+
+Vesper uses Rob Tuytel’s [Snow 02](https://polyhaven.com/a/snow_02) for the crust on the lake and glacier. The recorder housing and the mail fleet use Metal Plate 02. Alba uses Red Sand for the grain of its grey dust and Rock Face 03 for the broken basalt.

@@ -1,10 +1,13 @@
+import {weather,reliefMap} from './relief.js';
+import quartz from './surfaces/quartz.jpg';
+import breccia from './surfaces/shale.jpg';
 import {routes} from './post.js';
 import {tracks,landingGear} from './landing.js';
 import {makeTraveller} from './rover.js';
 import {keithHead} from './keith.js';
 import {landingFlag} from './placements.js';
 import {firmament,landingFrame} from './sky.js';
-import {noiseMap} from '../src/sand.js';
+import {noiseLayers} from '../src/sand.js';
 import {makeSkiff} from '../sun/skiff.js';
 import {glider} from './wings.js';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -44,16 +47,44 @@ function basin(random){
 }
 
 function* regolith(T,scene,ground,noise,sun){
- const cells=326,n=cells+1,g=new T.PlaneGeometry(2,2,cells,cells);g.rotateX(-PI/2);
- const p=g.attributes.position;
- const warp=v=>v*(18+243*v**6+354*v**16);
- for(let i=0;i<p.count;i++){
-   if(i%8192===0)yield;
-   const x=warp(p.getX(i)),z=warp(p.getZ(i));p.setXYZ(i,x,ground(x,z)-.00077*max(0,hypot(x,z)-130)**2,z)
+ // Build the nonuniform grid directly in the upload buffers. Reuse the
+ // same coordinates for every row and keep the original triangle diagonal.
+ const cells=326,n=cells+1,g=new T.BufferGeometry();
+ const p=new T.BufferAttribute(new Float32Array(n*n*3),3);
+ const normals=new T.BufferAttribute(new Float32Array(n*n*3),3);
+ const index=new Uint32Array(cells*cells*6);
+ const axis=Float64Array.from({length:n},(_,i)=>{
+   const v=Math.fround(2*i/cells-1);
+   return v*(18+243*v**6+354*v**16)
+ });
+ g.setAttribute('position',p);g.setAttribute('normal',normals);
+ for(let row=0;row<n;row++){
+   if(row%22===0)yield;
+   const z=axis[row];
+   for(let col=0;col<n;col++){
+     const x=axis[col],a=row*n+col;
+     p.setXYZ(a,x,ground(x,z)-.00077*max(0,hypot(x,z)-130)**2,z);
+     if(row===cells||col===cells)continue;
+     const k=(row*cells+col)*6;
+     index[k]=a;index[k+1]=a+n;index[k+2]=a+1;
+     index[k+3]=a+n;index[k+4]=a+n+1;index[k+5]=a+1
+   }
  }
- g.computeVertexNormals();
+ g.setIndex(new T.BufferAttribute(index,1));
+ for(let row=0;row<n;row++){
+   if(row%96===0)yield;
+   for(let col=0;col<n;col++){
+     const i=row*n+col,l=col?i-1:i,r=col<cells?i+1:i;
+     const a=row?i-n:i,b=row<cells?i+n:i;
+     const dx=(p.getY(l)-p.getY(r))/(p.getX(r)-p.getX(l));
+     const dz=(p.getY(a)-p.getY(b))/(p.getZ(b)-p.getZ(a));
+     const norm=1/Math.sqrt(dx*dx+1+dz*dz);
+     normals.setXYZ(i,dx*norm,norm,dz*norm)
+   }
+ }
+ const dust=reliefMap(T,scene,quartz);
  const mat=new T.ShaderMaterial({
-   lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),soil:{value:noise},sun:{value:sun}},
+   lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),soil:{value:noise},sand:{value:dust.plate},ready:dust.loaded,sun:{value:sun}},
    vertexShader:`
      #include <common>
      #include <shadowmap_pars_vertex>
@@ -71,7 +102,8 @@ function* regolith(T,scene,ground,noise,sun){
      #include <shadowmap_pars_fragment>
      uniform bool receiveShadow;
      #include <shadowmask_pars_fragment>
-     uniform sampler2D soil;
+     uniform sampler2D soil,sand;
+     uniform float ready;
      uniform vec3 sun;
      varying vec3 point,face;
      void main(){
@@ -87,13 +119,24 @@ function* regolith(T,scene,ground,noise,sun){
        // mineral underneath shows through on the steeper crater walls.
        vec3 v=normalize(cameraPosition-point);
        float grit=(fine.g-.5)+.63*(mid.g-.5);
-       float direct=dot(n,sun)+.126*grain+.137*grit;
+       vec3 fines=texture2D(sand,q*.79+mid.gb*.029).rgb-.5;
+       vec3 gravel=texture2D(sand,mat2(.31,.95,-.95,.31)*q*.147+wide.r*.16).rgb-.5;
+       float nearField=ready*(1.-smoothstep(11.,59.,r));
+       vec2 tilt=fines.gb*.69+vec2(.31*gravel.g+.95*gravel.b,.31*gravel.b-.95*gravel.g)*.42;
+       vec3 grainN=normalize(n+nearField*vec3(tilt.x,0.,tilt.y));
+       // Larger fractures remain visible beyond the footprint scale.
+       vec3 fracture=texture2D(sand,q*.038+vec2(.022,.061)*point.y+.048*wide.gr).rgb-.5;
+       float ridge=ready*smoothstep(11.,42.,r)*smoothstep(.027,.37,1.-n.y);
+       grainN=normalize(grainN+vec3(fracture.g,0.,fracture.b)*ridge*1.22);
+       float direct=dot(grainN,sun)+.109*grain+.096*grit;
        float shadow=getShadowMask();
        float light=sqrt(clamp(direct*1.35,0.,1.))*shadow;
        float veins=.685+.41*wide.r+.20*mid.r+.236*grain+.14*(fine.b-.5)+.13*(wide.g-.5);
        float shelf=smoothstep(.03,.43,1.-n.y);
        float band=sin(point.y*13.+3.*wide.r+mid.g+.34*grit);
        veins*=1.-shelf*(.136+.084*band);
+       veins*=1.+ridge*clamp(fracture.r-.081,-.52,.13);
+       veins*=1.+nearField*clamp(.48*gravel.r+.68*fines.r,-.38,.21);
        float back=pow(max(.0,dot(v,sun)),9.);
        float horizon=pow(1.-clamp(dot(n,v),0.,1.),3.);
        vec3 ink=vec3(.083,.102,.162)*(.68+.37*n.y);
@@ -129,7 +172,7 @@ function* regolith(T,scene,ground,noise,sun){
 }
 
 // Exposed stone has layers of fine, broken striations under the dust.
-function mineral(T,noise,color){
+function mineral(T,scene,noise,color){
  const material=new T.MeshStandardMaterial({color,roughness:.97});
  material.onBeforeCompile=shader=>{
    shader.uniforms.grit={value:noise};
@@ -152,12 +195,12 @@ function mineral(T,noise,color){
       diffuseColor.rgb+=vec3(.04,.047,.064)*smoothstep(.53,.84,coarse.r);
    `)
  };
- return material
+ return weather(material,reliefMap(T,scene,breccia),2.18,1.64,1.15)
 }
 
 // Basalt chips, scree and fractured blocks in a handful of instanced draws.
 function basalt(T,scene,ground,rand,solids,noise){
- const m=mineral(T,noise,0xffffff);
+ const m=mineral(T,scene,noise,0xffffff);
  const d=new T.Object3D(),c=new T.Color();
  for(let k=0;k<5;k++){
    const g=new T.IcosahedronGeometry(1,k<2?0:2),p=g.attributes.position;
@@ -185,21 +228,30 @@ function basalt(T,scene,ground,rand,solids,noise){
 
 function delivery(T,scene,ground,noise,api){
  const base=ground(paper.x,paper.z);
- const stone=mineral(T,noise,0x777579);
+ const stone=mineral(T,scene,noise,0x777579);
  function add(g,m,x,y,z){
    const o=new T.Mesh(g,m);o.position.set(x,base+y,z+paper.z);o.castShadow=o.receiveShadow=true;scene.add(o);return o
  }
- const shell=new T.IcosahedronGeometry(1,19);
+ const shell=new T.IcosahedronGeometry(1,27);
  shell.deleteAttribute('uv');shell.deleteAttribute('normal');
  const block=mergeVertices(shell),p=block.attributes.position;
  shell.dispose();
  for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-   const s=1+.069*sin(x*7.2+y*4+z*5)+.038*cos(12*y+z*7)+.021*cos(19*x+13*z);
-   const ledge=1.016+.25*z+.044*x+.042*sin(18*x+3*z)*smooth(.24,.7,abs(x));
-   p.setXYZ(i,1.22*s*x+.17*y,min(ledge,s*y*1.43+.08),.88*s*z)
+   // Split the exposed face along bedding planes, leaving a flat shelf
+   // under the note and its weight. Facets continue below the dust line.
+   const bed=y+.22*x-.12*z;
+   const seam=.074*smooth(.76,.99,cos(14*bed+.51*sin(7*x+4*z)))*smooth(.31,.63,abs(z-.39*x));
+   const shear=1.06+.054*sin(x*7.2+y*4+z*5)+.028*cos(19*x+13*z)-seam;
+   const cut=min(shear,1.01/max(.1,abs(x+.25*z)+.17*y+.07),.96/max(.1,abs(z-.36*x)+.11*y+.06));
+   const u=1.22*cut*x+.17*y,v=.88*cut*z;
+   const free=smooth(.425,.81,hypot(u,v+.26));
+   const fault=max(.0,u+.58*v-.48)*.47+max(.0,-u+.14*v-.59)*.38;
+   const ledge=1.016+.25*v+.044*u+free*(.025*sin(9*u+5*v)+.013*cos(15*bed)-.052-fault);
+   p.setXYZ(i,u,min(ledge,shear*y*1.49+.08),v)
  }
- block.computeVertexNormals();add(block,stone,0,0,0);
+ const facets=block.toNonIndexed();block.dispose();
+ facets.computeVertexNormals();add(facets,stone,0,0,0);
  // The front edge is folded up. The writing stays face-down until collection.
  const leaf=new T.PlaneGeometry(.64,.48,24,24),q=leaf.attributes.position;
  for(let i=0;i<q.count;i++){
@@ -209,6 +261,12 @@ function delivery(T,scene,ground,noise,api){
  leaf.computeVertexNormals();
  const c=document.createElement('canvas');c.width=480;c.height=400;
  const ink=c.getContext('2d');ink.fillStyle='#fff5dc';ink.fillRect(0,0,480,400);
+ // Paper fibres and the shadow on the folded corner stay on the sheet.
+ for(let i=0;i<2400;i++){
+   const u=240+239*sin(i*11.669),v=(i*41.13)%400;
+   ink.fillStyle=i%3?'#b9805017':'#fffdf6c0';
+   ink.fillRect(u,v,1+i%5,1)
+ }
  ink.fillStyle='#b63319';ink.strokeStyle='#b63319';ink.lineWidth=4;
  ink.beginPath();ink.arc(83,304,41,0,PI*2);ink.stroke();
  for(let j=0;j<4;j++){
@@ -252,7 +310,9 @@ function delivery(T,scene,ground,noise,api){
 export function* buildMoon(T,scene,camera,api){
  let seed=90726;
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- const relief=basin(rand),noise=noiseMap(T,rand);
+ const relief=basin(rand);
+ yield;
+ const noise=yield* noiseLayers(T,rand);
  const frame=landingFrame(T),dome=firmament(T,scene,noise,frame);
  dome.space.value=1;
  const sun=new T.DirectionalLight(0xfff0d8,4.1);

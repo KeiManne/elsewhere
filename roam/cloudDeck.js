@@ -2,7 +2,7 @@
 // Cloud Lab (github.com/lovisdotio/cloud-lab) for the idea of separating
 // cloud shape, fine erosion and a cache of optical depth towards the sun.
 // One tile spans 352 m. Only the two air-bearing approaches draw it.
-function field(T){
+function* field(T){
  const w=80,h=32,size=w*h*w;
  let lo=h,hi=0;
  const pixels=new Uint8Array(size*2),shape=new Float32Array(size);
@@ -10,6 +10,7 @@ function field(T){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>8)/16777216;
  // Build billows in clusters with a common condensation level and eroded tops.
  for(let i=0;i<25;i++){
+   if(i%6===1)yield;
    const a=i*2.39996,r=i===0?0:10+29*Math.sqrt(rand());
    const x=i===0?-11:r*Math.cos(a),z=i===0?-10:r*Math.sin(a);
    const span=i===0?10:4+7*rand(),top=i===0?14:4+13*rand();
@@ -31,7 +32,9 @@ function field(T){
  }
  // March towards the key once on the CPU. Both the broad shadow and its
  // silver edge then move with each billow, including on a low-power GPU.
- for(let k=0;k<w;k++)for(let v=0;v<h;v++)for(let u=0;u<w;u++){
+ for(let k=0;k<w;k++){
+  if(k%20===0)yield;
+  for(let v=0;v<h;v++)for(let u=0;u<w;u++){
    const n=(k*h+v)*w+u;
    let path=0;
    if(shape[n]>0){
@@ -42,6 +45,7 @@ function field(T){
      }
    }
    pixels[2*n]=shape[n]*255;pixels[2*n+1]=Math.round(255*Math.exp(-path*.48))
+ }
  }
  const volume=new T.Data3DTexture(pixels,w,h,w);
  volume.format=T.RGFormat;volume.minFilter=volume.magFilter=T.LinearFilter;
@@ -55,8 +59,8 @@ function field(T){
 
 export function cloudDeck(T,scene,sun){
  let veil;
- function create(){
-   const [billows,dust,band]=field(T);
+ const bank=field(T);
+ function create([billows,dust,band]){
    const mat=new T.ShaderMaterial({
      depthWrite:false,transparent:true,
      uniforms:{sun:{value:new T.Vector3()},band:{value:band},bank:{value:billows},curl:{value:dust},centre:{value:new T.Vector3()},
@@ -77,6 +81,7 @@ export function cloudDeck(T,scene,sun){
        uniform int samples;
        varying vec3 sight;
        void main(){
+         if(strength==0.)discard;
          vec3 ro=cameraPosition-centre, d=normalize(sight);
          ro.xz+=vec2(mix(1.45,-1.45,blue),-.32)*age;
          float dy=abs(d.y)<.0001?.0001:d.y;
@@ -129,8 +134,15 @@ export function cloudDeck(T,scene,sun){
  }
  return (t,origin,h,blue=0,dusk=0,mist=0,axis=sun.value)=>{
    const fade=T.MathUtils.smoothstep(h,8,33)*(1-T.MathUtils.smoothstep(h,115,175));
-   if(!fade&&!mist){if(veil)veil.visible=false;return}
-   if(!veil)create();
+   // Shape and shadow the cloud bank during the climb. The first draw
+   // links the shader at zero opacity before the camera reaches the base.
+   if(!veil){
+     if(h<=0&&!mist)return;
+     let progress=bank.next();
+     if(!progress.done&&!fade&&!mist)return;
+     while(!progress.done)progress=bank.next();
+     create(progress.value)
+   }else if(!fade&&!mist){veil.visible=false;return}
    veil.visible=true;
    const u=veil.material.uniforms;
    u.sun.value.copy(axis);u.centre.value.copy(origin);u.age.value=t;u.blue.value=blue;u.dusk.value=dusk;

@@ -60,25 +60,25 @@ export function firmament(T,scene,noise,frame){
 
  if(frame)a.value.w=0;
  const material = new T.ShaderMaterial({
-   defines:frame?{SURFACE:1}:{},
-   depthWrite:false,side:T.BackSide,uniforms:{
+   // The background replaces every pixel. Disabling blending also lets it
+   // share one linked program with the translucent layer during takeoff.
+   depthWrite:false,side:T.BackSide,blending:T.NoBlending,uniforms:{
      skyAxes:{value:frame?.axes||new T.Matrix3()},skyOrigin:{value:frame?.origin||new T.Vector3()},
      lightAxis:{value:new T.Vector3(...(frame?orbitalSun:surfaceSun)).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
-     aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,ascent:{value:0},aerial:{value:1},
+     aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,ascent:{value:0},aerial:{value:1},foreground:{value:false},
      uNoise:{value:noise},albedo:map(colour),relief:map(heights)},
    vertexShader:`
    uniform mat3 skyAxes;
    uniform vec3 skyOrigin;
+   uniform bool foreground;
    varying vec3 ray,observer;
    void main(){
      ray=skyAxes*position;observer=skyOrigin+skyAxes*cameraPosition;
-     #ifdef AERIAL
-       gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position*25.,1.);
-     #else
-       gl_Position=(projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.)).xyww;
-     #endif
+     if(foreground)gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position*25.,1.);
+     else gl_Position=(projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.)).xyww;
    }`,
    fragmentShader:`
+   uniform bool foreground;
    uniform float wind,space,shuttle,twilight,ascent,aerial;uniform sampler2D uNoise,albedo,relief;
    uniform vec4 aMoon,bMoon,home,station;
    uniform vec3 lightAxis;
@@ -140,6 +140,12 @@ export function firmament(T,scene,noise,frame){
      float r=length(offset);
      bool planet=kind>1.5&&kind<2.5;
      if(r>1.12)return c;
+     if(kind==1.){
+       // A thin, sunward band above Vesper. Alba has no atmosphere.
+       float lit=smoothstep(-.5,.46,dot(offset,lightAxis));
+       float haze=max(0.,r-1.);
+       c+=lit*(vec3(.09,.36,.64)*exp(-haze*57.)+vec3(.58,.8,1.)*exp(-haze*192.));
+     }
      if(planet){
        float lit=smoothstep(-.36,.54,dot(offset,lightAxis));
        float air=max(0.,r-1.);
@@ -150,14 +156,12 @@ export function firmament(T,scene,noise,frame){
      float z=sqrt(max(0.,1.-r*r));
      vec3 normal=normalize(offset-z*d);
      float limb=smoothstep(.998,1.002,r);
-     #ifdef SURFACE
      // Back of the distant station, roughly 30 pixels across from Alba.
      if(kind>2.5){
        float seam=smoothstep(.01,.07,abs(normal.y));
        float side=max(0.,dot(normal,lightAxis));
        return mix((vec3(.03,.05,.08)+vec3(.47,.53,.59)*side)*(.45+.55*seam),c,limb);
      }
-     #endif
      if(planet){
        vec2 p=vec2(normal.x+.334*normal.z,normal.y-.67*normal.z)*1.49;
        p+=n(p*.6)*.21;
@@ -202,6 +206,18 @@ export function firmament(T,scene,noise,frame){
      lit=lit/(1.+max(0.,max(lit.r,max(lit.g,lit.b))-.79)*.87);
      // Earthshine lifts the unlit face. The same column of dust that
      // veils the station washes out the lower limb first.
+     if(kind==1.){
+       // Wind shears the high cloud into narrow bands. Anchor them in
+       // moon coordinates so the banks stay in place during the turn.
+       vec2 flow=vec2(normal.x+.31*normal.z,normal.y-.18*normal.z)*vec2(2.3,6.7);
+       flow.x+=wind*.002;
+       flow+=.73*vec2(n(flow*.26),n(flow.yx*.38+.12));
+       float bank=n(flow)+.55*n(flow*2.74)+.23*n(flow*7.2)+.13*n(flow*22.);
+       float veil=smoothstep(-.07,.24,bank+.115*abs(normal.y));
+       float frost=smoothstep(-.29,.42,incidence);
+       lit=mix(lit,vec3(.068,.135,.255)+vec3(.93,.845,.777)*frost,.51*veil);
+       lit+=vec3(.074,.31,.48)*pow(1.-z,2.8)*(.21+.79*frost);
+     }
      float air=airColumn(d.y,twilight,space);
      float day=(1.-space)*(1.-twilight);
      vec3 reflected=stone*mix(vec3(.37,.24,.16),vec3(.15,.21,.32),kind);
@@ -217,9 +233,7 @@ export function firmament(T,scene,noise,frame){
    }
    void main(){
      vec3 d=normalize(ray);
-     #ifdef AERIAL
-       if(d.y>.08)discard;
-     #endif
+     if(foreground&&d.y>.08)discard;
      vec3 sun=lightAxis;
      float ds=distance(d,sun);
      float day=max(0.,dot(d,sun));
@@ -251,9 +265,7 @@ export function firmament(T,scene,noise,frame){
      c=mix(c,max(c,vec3(3.7,2.73,1.79)),(1.-twilight*(1.-space))*(1.-smoothstep(radius-.001,radius+.001,ds)));
      bool nearHome=distance(observer,home.xyz)<distance(observer,aMoon.xyz);
      if(!nearHome&&space>.0)c=body(c,d,home,2.);
-     #ifdef SURFACE
-     c=body(c,d,station,3.);
-     #endif
+     if(aMoon.w==0.)c=body(c,d,station,3.);
      if(distance(observer,aMoon.xyz)<distance(observer,bMoon.xyz)){
        c=body(c,d,bMoon,1.);c=body(c,d,aMoon,0.);
      }else{
@@ -308,9 +320,7 @@ export function firmament(T,scene,noise,frame){
        c=mix(c,vec3(3.1,1.91,.81),disc*light);
      }
      gl_FragColor=vec4(c+(hash(gl_FragCoord.xy)-.5)*.013,aerial);
-     #ifdef AERIAL
-       gl_FragColor.a*=1.-smoothstep(.025,.08,d.y);
-     #endif
+     if(foreground)gl_FragColor.a*=1.-smoothstep(.025,.08,d.y);
       gl_FragColor=sRGBTransferEOTF(gl_FragColor);
       #include <colorspace_fragment>
 

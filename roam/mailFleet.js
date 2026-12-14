@@ -1,3 +1,5 @@
+import {reliefMap} from './relief.js';
+import steelPlate from './surfaces/steel.jpg';
 import {bodies} from './sky.js';
 
 // The post run crosses the Alba lane once. Both the camera and the pilot can
@@ -221,8 +223,9 @@ function build(T,fleet,tenders,sun,clock){
  hull.setAttribute('color',new T.Float32BufferAttribute(colours,3));
  hull.setAttribute('light',new T.Float32BufferAttribute(lamps,1));
  hull.setIndex(indices);hull.computeVertexNormals();
+ const metal=reliefMap(T,fleet,steelPlate);
  fleet.add(new T.Mesh(hull,new T.ShaderMaterial({
-   uniforms:{planets,sun,clock},vertexColors:true,
+   uniforms:{planets,sun,clock,plate:{value:metal.plate},ready:metal.loaded},vertexColors:true,
    vertexShader:`
      uniform float clock;
      attribute float light;
@@ -239,6 +242,8 @@ function build(T,fleet,tenders,sun,clock){
      }`,
    fragmentShader:limb+`
      uniform vec3 sun;
+     uniform sampler2D plate;
+     uniform float ready;
      varying float lit;
      varying vec3 albedo,n;
      varying vec2 panel;
@@ -252,6 +257,14 @@ function build(T,fleet,tenders,sun,clock){
        clipLimb();
        vec3 v=normalize(cameraPosition-point);
        vec3 normal=normalize(n);
+       vec3 wear=texture2D(plate,panel/vec2(19.55,11.)).rgb-.5;
+       float close=ready*(1.-smoothstep(116.,389.,distance(cameraPosition,point)));
+       vec3 side=dFdx(point),up=dFdy(point);
+       vec2 du=dFdx(panel),dv=dFdy(panel);
+       vec3 tx=side*dv.y-up*du.y;
+       vec3 ty=up*du.x-side*dv.x;
+       float parity=sign(du.x*dv.y-du.y*dv.x);
+       normal=normalize(normal+close*.62*parity*(tx*wear.g+ty*wear.b)/max(.0001,length(tx)+length(ty)));
        float lambert=max(0.,dot(sun,normal));
        float gloss=pow(max(0.,dot(normal,normalize(v+sun))),52.);
        float rim=pow(1.-clamp(dot(v,normal),0.,1.),4.);
@@ -259,7 +272,7 @@ function build(T,fleet,tenders,sun,clock){
        vec3 fill=mix(vec3(.031,.049,.091),vec3(.121,.169,.28),.5+.5*normal.y);
        vec3 planet=normalize(planets[2].xyz-point);
        fill+=vec3(.185,.086,.038)*max(0.,dot(planet,normal));
-       vec3 c=albedo*paint*(fill+lambert*vec3(.96,.89,.76));
+       vec3 c=albedo*paint*(1.+1.6*close*wear.r)*(fill+lambert*vec3(.96,.89,.76));
        c+=gloss*vec3(.78,.84,.99)+rim*vec3(.04,.069,.12);
        if(lit>0.)c=albedo*lit;
        gl_FragColor=vec4(c,1.);

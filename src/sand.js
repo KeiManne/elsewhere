@@ -8,12 +8,21 @@ export function height(x,z){
   return drift+1.5*sin(.041*x+.067*z)+.45*sin(.203*x+.076*z)+.09*cos(.6*x+.24*z);
 }
 export function noiseMap(T,rand){
+  const layers=noiseLayers(T,rand);
+  let step;
+  do step=layers.next(); while(!step.done);
+  return step.value
+}
+
+// Flight can prepare the exact same field an octave at a time.
+export function* noiseLayers(T,rand){
   const n=512, data=new Uint8Array(n*n*4);
   // Every octave is periodic and every cell width is a power of two.
   // Reuse the interpolation weights across rows without consuming a
   // different sequence of random values (the next draw places scenery).
   const blend=new Float64Array(n),amplitudes=[113,63,38,21,12,6];
   for(let k=0;k<6;k++){
+    if(k)yield;
     const w=8<<k,shift=6-k,step=1<<shift,values=new Float64Array(w*w);
     for(let i=0;i<values.length;i++)values[i]=rand();
     for(let i=0;i<n;i++){

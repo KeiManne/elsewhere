@@ -6,7 +6,7 @@ export function reliefMap(T,scene,url){
  if(!library){library=new Map();libraries.set(scene,library)}
  if(library.has(url))return library.get(url);
  const loaded={value:0};
- const plate=url&&typeof document!=='undefined'?new T.TextureLoader().load(url,()=>{loaded.value=1}):new T.Texture();
+ const plate=typeof url==='string'&&url&&typeof document!=='undefined'?new T.TextureLoader().load(url,()=>{loaded.value=1}):new T.Texture();
  plate.wrapS=plate.wrapT=T.RepeatWrapping;plate.anisotropy=4;
  const data={plate,loaded};library.set(url,data);return data
 }

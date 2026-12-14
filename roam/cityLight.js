@@ -372,7 +372,14 @@ export function sceneLight(T,scene,reflection,area){
    });
    const lights=batch.children.length,queue=[...materials.values()];
    const original=renderer.getRenderTarget();
-   try{compilePasses(renderer)}finally{renderer.setRenderTarget(original)}
+   if(area==='moon'){
+     // The flight still has a few seconds to run. Queue the terrain and
+     // sky together, then let the driver link them before the upload draw.
+     const first=renderer.info.programs.length;
+     compileScene(renderer,eye);
+     const links=renderer.info.programs.slice(first);
+     for(let i=0;i<16&&links.some(program=>!program.isReady());i++)yield
+   }else try{compilePasses(renderer)}finally{renderer.setRenderTarget(original)}
    yield;
    for(let i=0;i<queue.length;i+=4){
      batch.children.length=lights;

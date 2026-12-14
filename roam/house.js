@@ -1,3 +1,7 @@
+import {reliefMap,weather} from './relief.js';
+import cedar from './surfaces/joinery.jpg';
+import clay from './surfaces/clay.jpg';
+import shale from './surfaces/shale.jpg';
 import {garden} from './sunflower.js';
 import valePrint from './valePrint.jpg';
 import {roomLight} from './roomLight.js';
@@ -36,6 +40,8 @@ export function* buildHouse(T,scene,camera,api){
    }
  });
  const base=new T.MeshStandardMaterial({roughness:.72}),timber=new T.MeshStandardMaterial({map:grain,roughness:.58});
+ weather(timber,reliefMap(T,scene,cedar),1.81,1.15,.76);
+ const plaster=weather(new T.MeshStandardMaterial({roughness:.92}),reliefMap(T,scene,clay),1.93,1.43,.83);
  const glow=new T.MeshBasicMaterial({toneMapped:false}),cube=new T.BoxGeometry(),round=new RoundedBoxGeometry(1,1,1,2,.16);
  const ball=new T.SphereGeometry(1,16,12),tube=new T.CylinderGeometry(1,1,1,20),pot=new T.CylinderGeometry(1,.73,1,18);
  const batches=new Map(),d=new T.Object3D(),colour=new T.Color();
@@ -71,11 +77,19 @@ export function* buildHouse(T,scene,camera,api){
    const x=pos.getX(i),z=pos.getZ(i)-84;
    pos.setXYZ(i,x,(height(x,z)-5.7)*.84,z)
  }
- sand.computeVertexNormals();scene.add(new T.Mesh(sand,new T.MeshStandardMaterial({color:0xea9552,flatShading:true})));
- const cliff=new T.DodecahedronGeometry(1,1);
+ sand.computeVertexNormals();scene.add(new T.Mesh(sand,new T.MeshStandardMaterial({color:0xea9552,roughness:.98})));
+ // Keep the far side of the basin visible from the desk and the sill.
+ const ridge=weather(new T.MeshStandardMaterial({roughness:.95}),reliefMap(T,scene,shale),12,1.53,1.19);
+ const cliff=new T.DodecahedronGeometry(1,3),edge=cliff.attributes.position;
+ for(let i=0;i<edge.count;i++){
+   const x=edge.getX(i),y=edge.getY(i),z=edge.getZ(i);
+   const shelf=.037*sin(22*y+2*x)+.06*cos(7*z+3*y)+.025*sin(14*x+9*z);
+   edge.setXYZ(i,x*(1+shelf),min(y*1.29,.71+.097*x+shelf),z*(1+shelf))
+ }
+ cliff.computeVertexNormals();
  for(let j=0;j<63;j++){
    const x=rng()*155-77,z=-68-rng()*47,h=6+rng()*16,r=3+rng()*8;
-   part(cliff,j%2?0x873f25:0xb85d30,x,-8,z,r*1.35,h*.59,r,.25*sin(x),rng()*3,.18*cos(z))
+   part(cliff,j%2?0x873f25:0xb85d30,x,-8,z,r*1.35,h*.59,r,.09*sin(x),rng()*3,.07*cos(z),ridge)
  }
  // Broad plank ceiling and a low sill opening onto the salt basin.
  for(let i=0;i<38;i++){
@@ -84,7 +98,7 @@ export function* buildHouse(T,scene,camera,api){
    board(i%4?wood:walnut,0,4.27,z,11.8,.14,.253)
  }
  for(let i=0;i<8;i++)board(walnut,0,4.08,4.6-i*1.3,11.7,.24,.15);
- box(0xd6ac80,-5.68,2.09,0,.19,4.3,9.7);box(0xe3c493,5.68,2.09,0,.19,4.3,9.7);
+ box(0xd6ac80,-5.68,2.09,0,.19,4.3,9.7,0,0,0,plaster);box(0xe3c493,5.68,2.09,0,.19,4.3,9.7,0,0,0,plaster);
  board(walnut,0,2.09,4.78,11.6,4.3,.16);
  for(let x of [-5.52,-3.03,2.95,5.52]){
    box(ink,x,2,-4.69,.103,4.12,.16);board(wood,x+.065,2,-4.7,.054,4.12,.14)
@@ -198,7 +212,10 @@ export function* buildHouse(T,scene,camera,api){
  yield;
  const pc=terminal(T,scene,api,4.66,.918,-2.09);
  use(4.38,-2.09,()=>'Use Keith’s computer',()=>api.browse('resume'),2.28);
- for(let k=0;k<3;k++)box(k%2?ink:green,4.76,.98+k*.103,-.115,.53,.1,.774,0,k*.08);
+ for(let k=0;k<3;k++){
+   for(const side of [-1,1])box(k%2?ink:green,4.76,.98+k*.103+.044*side,-.115,.539,.011,.774,0,k*.08);
+   box(k%2?ink:green,4.76+.258*cos(k*.08),.98+k*.103,-.115-.258*sin(k*.08),.021,.098,.774,0,k*.08)
+ }
  const page=texture(420,550,(g,w,h)=>{
    g.fillStyle='#fff2d6';g.fillRect(0,0,w,h);g.fillStyle='#b7371e';g.font='italic 63px Georgia';g.fillText('Timespan',39,98);
    g.fillStyle='#211415';g.font='19px Georgia';
@@ -207,7 +224,14 @@ export function* buildHouse(T,scene,camera,api){
  });
  for(let j=0;j<4;j++)box(0xffefd8,4.52,.94+j*.008,-1.29,.785,.008,.599,0,.12*rng());
  image(page,4.52,.972,-1.29,.59,.758,-PI/2,-PI/2);
- box(ink,4.44,.959,-.81,.48,.038,.034,0,.12);
+ // A lacquered pen and the coloured tabs of the last three drafts.
+ rod(ink,4.44,.942,-.81,.019,.48,.019,0,.12,PI/2);
+ for(const x of [4.24,4.3,4.64])rod(gold,x,.942,-.81-(x-4.44)*.12,.02,.009,.02,0,.12,PI/2);
+ box(gold,4.273,.963,-.79,.1,.005,.009,0,.12);
+ for(let i=0;i<3;i++){
+   box(0xe4cca2,4.755,.98+i*.103,-.115,.514,.076,.742,0,i*.08);
+   box([red,green,gold][i],4.444,.964+i*.103,-.266+i*.157,.129,.006,.065,0,i*.08)
+ }
  use(4.48,-1.25,()=>'Read Timespan',()=>api.browse('essay'),2.05);
  // A brass orrery hangs over the writer's desk.
  const centre=V(5.481,2.36,-.02),clockwork=new T.Group();

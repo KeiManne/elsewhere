@@ -1,3 +1,6 @@
+import {reliefMap,weather as weathered} from './relief.js';
+import snowPlate from './surfaces/ice.jpg';
+import metalPlate from './surfaces/steel.jpg';
 import {weather} from './weather.js';
 import {tracks,landingGear} from './landing.js';
 import {noiseMap} from '../src/sand.js';
@@ -83,7 +86,8 @@ function faults(T,random){
 }
 
 const air=`
- uniform sampler2D snow;
+ uniform sampler2D snow,rind;
+ uniform float snowReady;
  uniform vec3 sun;
  float n(vec2 p){return texture2D(snow,p).r-.5;}
  vec3 haze(vec3 d){
@@ -222,11 +226,20 @@ function lake(T,root,grid,uniforms){
      vec3 grit=texture2D(snow,wind*vec2(.086,.27)).rgb;
      float fleck=grit.b-.5;
      float rime=wide.r+.36*(drift.g-.5)+.25*(grit.r-.5)+.068*fleck;
-     float powder=smoothstep(.52,.66,rime+p.y*1.7);
+     // Wind scours the tops off the snow, exposing polished ice
+     // between the banks. Cracks in the lower layer slip with parallax.
+     vec3 crust=texture2D(rind,wind*vec2(.153,.32)+drift.rg*.038).rgb-.5;
+     vec3 flake=texture2D(rind,wind.yx*.83).rgb-.5;
+     float close=snowReady*(1.-smoothstep(13.,78.,length(cameraPosition-p)));
+     rime+=close*(crust.r+.4*flake.r)*.38;
+     float powder=smoothstep(.51,.641,rime+p.y*1.7);
      vec2 faultUV=q*.026+vec2(drift.r,wide.g)*.009;
      float crack=texture2D(faults,faultUV).r;
-     float deep=texture2D(faults,faultUV*1.43+.05-.003*v.xz).r;
+     vec2 lens=v.xz*(.005+.0011*smoothstep(.1,.6,v.y));
+     float deep=texture2D(faults,faultUV*1.43+.05-lens+close*crust.gb*.002).r;
      vec3 norm=normalize(face+vec3((grit.r-.5)*.059,0.,(drift.g-.5)*.14));
+     vec2 bump=close*(crust.gb+.51*flake.bg);
+     norm=normalize(norm+vec3(bump.x,0.,bump.y)*(.029+.47*powder));
      float light=getShadowMask();
      float direct=smoothstep(-.08,.53,dot(norm,sun)+.082*fleck)*light;
      vec3 reflected=reflect(-v,norm);
@@ -246,8 +259,12 @@ function lake(T,root,grid,uniforms){
        water+=(sqrt(max(ghost.rgb,vec3(0.)))*vec3(.81,.91,.98)-water*ghost.a)*shine;
      }
      water+=.037*fleck+.055*(grit.r-.5);
+     float frost=clamp(.22+.53*crack+.46*deep,0.,1.);
+     water+=close*frost*(crust.r*.53+flake.r*.21);
+     water+=vec3(.95,.71,.49)*light*pow(glint,94.)*smoothstep(.012,.12,length(bump))*.28;
      vec3 snowcap=mix(vec3(.43,.654,.852),vec3(1.,.957,.891),sqrt(direct));
      snowcap*=.95+.175*(drift.r-.5)+.092*fleck+.082*(grit.g-.5);
+     snowcap*=1.+close*clamp(.63*crust.r+.36*flake.r,-.321,.137);
      vec3 c=mix(water,snowcap,powder);
      c*=1.-.48*exp(-.59*dot(q+vec2(0.,26.),q+vec2(0.,26.)));
      vec2 sock=abs(q-craft.xz)-vec2(.684,.88);
@@ -327,17 +344,19 @@ function seracs(T,root,ground,random,uniforms){
       float grain=n(uv*.035);
       float vein=n(uv*vec2(.012,.145)+.15*grain);
       float seam=smoothstep(.87,.998,cos(uv.y*2.2+grain*4.));
+      vec3 chipped=(texture2D(rind,uv*vec2(.028,.081)+grain*.11).rgb-.5)*snowReady;
+      norm=normalize(norm+vec3(chipped.g,chipped.b,.51*chipped.g)*1.16);
       float edge=clamp(.36+dot(norm,sun)*.65,0.,1.);
       vec3 base=mix(vec3(.012,.136,.286),vec3(.281,.759,.91),lip*(.68+grain));
       vec3 c=mix(base,vec3(.92,.975,1.),max(smoothstep(.41,.95,norm.y),smoothstep(.92,1.,lip)));
-      c=mix(c*.79,vec3(1.,.843,.742),edge*edge*.79)+.22*vein+.054*seam;
+      c=mix(c*.79,vec3(1.,.843,.742),edge*edge*.79)+.22*vein+.054*seam+.36*chipped.r;
       colour(mist(c,p));
     }`
  });
  root.add(new T.Mesh(g,m))
 }
 
-function instruments(T,root){
+function instruments(T,root,metal){
  const ink=0x142039,steel=0x6585a0,pearl=0xe5edf1,red=0xf34c15;
  const parts=[],lamps=[],rotor=[];
  const up=new T.Vector3(0,1,0),V=(...a)=>new T.Vector3(...a);
@@ -362,6 +381,7 @@ function instruments(T,root){
    const g=mergeGeometries(batch),material=bright?
      new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}):
      new T.MeshStandardMaterial({vertexColors:true,roughness:.65,side:T.DoubleSide});
+   if(batch===parts)weathered(material,metal,1.45,1.16,.76);
    const m=new T.Mesh(g,material);
    m.castShadow=m.receiveShadow=!bright;
    root.add(m);return m
@@ -395,6 +415,20 @@ function instruments(T,root){
  }
  box(.338,1.045,z+.354,.175,.221,.042,pearl);
  box(.338,1.082,z+.379,.131,.036,.019,red);
+ // The leeward edge of the hood still holds a lip of snow. Below it
+ // the recorder door has a rubber seal, two hinges and a recessed latch.
+ for(const side of [-1,1]){
+   box(side*.481,1.054,z+.353,.017,.381,.017,ink);
+   box(0,1.054+side*.19,z+.353,.963,.014,.017,ink);
+   bar([-.462,1.054+side*.117-.046,z+.374],[-.462,1.054+side*.117+.046,z+.374],.017,steel);
+   box(.502,1.051+side*.12,z+.359,.057,.073,.029,steel)
+ }
+ for(let i=0;i<27;i++){
+   const x=(i-13)*.046;
+   const rim=.012+.023*(1+sin(33*x)+.4*cos(47*x))+.041*(x+.58);
+   add(new T.IcosahedronGeometry(1,1).scale(.068,.016+rim*.41,.072),x,1.965,z+.374,0xeaedff);
+   if(i%3===0)add(new T.ConeGeometry(.019,rim*1.46,7).rotateX(PI),x,1.904-rim*.49,z+.425,0xc6eaff)
+ }
  // Three stays share a swivel with the orange windsock.
  bar([0,2.96,z-.51],[1.6,2.96,z-.69],.031,steel);
  bar([.67,2.96,z-.61],[1.58,3.58,z-.69],.022,ink);
@@ -504,12 +538,13 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
  key.shadow.bias=-.00031;key.shadow.normalBias=.018;
  const skyLight=new T.HemisphereLight(0xc8e2ff,0x97bad8,1.89),equipment=new T.Group();
  root.add(key,key.target,skyLight,equipment);
- const uniforms={snow:{value:snow},sun:{value:direction},faults:{value:cracks}};
+ const crust=reliefMap(T,root,snowPlate),metal=reliefMap(T,root,metalPlate);
+ const uniforms={snow:{value:snow},sun:{value:direction},faults:{value:cracks},rind:{value:crust.plate},snowReady:crust.loaded};
  dawn(T,root,uniforms);
  const mirror=reflection(T,scene,[ship,equipment,key,skyLight]);
  lake(T,root,grid,{...uniforms,iceImage:mirror.iceImage,amount:mirror.amount,craft:{value:ship.position}});
  seracs(T,root,ground,random,uniforms);
- const recorder=instruments(T,equipment),drift=spindrift(T,root,random);
+ const recorder=instruments(T,equipment,metal),drift=spindrift(T,root,random);
  const feet=tracks(T,root,ground,random,true),gear=landingGear(T,equipment,ground,feet);
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
  return {
@@ -524,7 +559,7 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
        if(o.isInstancedMesh)o.dispose();
        o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()
      });
-     key.shadow.dispose();cracks.dispose();snow.dispose();
+     key.shadow.dispose();cracks.dispose();snow.dispose();crust.plate.dispose();metal.plate.dispose();
      scene.fog=previousFog
    }
  }

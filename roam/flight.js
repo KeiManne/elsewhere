@@ -29,7 +29,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  // while climbing through the cloud deck. The station stays above it.
  const canopy=new T.Mesh(area.sky.geometry,new T.ShaderMaterial({
    vertexShader:area.sky.material.vertexShader,fragmentShader:area.sky.material.fragmentShader,
-   uniforms:{...sky,aerial:{value:0}},defines:{AERIAL:1},side:T.BackSide,transparent:true,depthWrite:false,
+   uniforms:{...sky,aerial:{value:0},foreground:{value:true}},side:T.BackSide,transparent:true,depthWrite:false,
  }));
  canopy.frustumCulled=false;canopy.renderOrder=-90;canopy.visible=false;area.sky.add(canopy);
  const clouds=cloudDeck(T,scene,sky.lightAxis),fleet=mailFleet(T,scene,sky.lightAxis);

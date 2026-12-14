@@ -23,7 +23,20 @@ export function sietches(T,scene,api,area,camera){
  const strata=weather(limestone.clone(),reliefMap(T,scene,bluff),6.4,2.87,2.41);
  weather(limestone,reliefMap(T,scene,lime),4.53,1.48,1.38);
  const dark=0x251a1b;
- const copper=new T.MeshStandardMaterial({vertexColors:true,roughness:.344,metalness:.61});
+ const copper=new T.MeshStandardMaterial({vertexColors:true,roughness:.256,metalness:.78});
+ copper.userData.reflection='steps';
+ copper.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 brass;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbrass=position;');
+   s.fragmentShader='varying vec3 brass;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     float around=atan(brass.x,brass.z+.0001);
+     float dent=sin(brass.y*286.+.44*sin(around*26.))*cos(38.*around+brass.y*140.);
+     float lap=smoothstep(.78,1.,cos(brass.y*356.));
+     float tarnish=(.5+.5*sin(around*7.+sin(brass.z*94.)))*smoothstep(.05,.18,abs(brass.y));
+     diffuseColor.rgb*=.967+.075*dent-.063*lap-.37*tarnish;
+     roughnessFactor+=.089*dent+.052*lap+.14*tarnish;
+   `)
+ };
  const worn=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.658,metalness:.23,side:T.DoubleSide}),reliefMap(T,scene,steel),2.36,1.09,.83);
  function group(parent,x=0,y=0,z=0){
    const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g
@@ -91,29 +104,62 @@ export function sietches(T,scene,api,area,camera){
    tray.pot(0x704731,.472,.727,.537,.464,.012,.464);
    for(let j=0;j<12;j++){
      const r=.463-j*.013;
-     tray.part(arc,j%3?0x754630:0xb48852,.472,.735,.537,r,.046,r,0,PI/2)
+     tray.part(arc,j%3?0x754630:0xb48852,.472,.735,.537,r,r,.046,0,PI/2)
    }
    for(const h of [.573,.62,.647,.684])tray.pot(h===.62?0xb8874b:0x513928,.472,h,.537,.405,.018,.405);
-   tray.part(arc,bronze,.472,.733,.537,.459,.183,.459,0,PI/2);
+   tray.part(arc,bronze,.472,.733,.537,.459,.459,.183,0,PI/2);
    const returned=group(board);
    bottleGlass(returned,.179,.74,.779,.28);
+   // Ama's own cup is full when Keith arrives. Only his fills.
    const amber=batch(board);
-   for(const [x,z] of [[.791,.405],[.627,.738]]){
-     tray.pot(0xd9985e,x,.79,z,.077,.114,.077);
-     tray.pot(pale,x,.846,z,.082,.013,.082);
-     tray.pot(0x422318,x,.853,z,.071,.004,.071);
-     tray.pot(0x6f3532,x,.775,z,.078,.015,.078);
-     for(let j=0;j<4;j++)tray.orb(j%2?0x728444:0x3d652d,x+.045*sin(3*j),.854+.003*j,z+.039*cos(j),.021,.007,.012,j);
-     amber.pot(0xe2a45b,x,.859,z,.069,.006,.069)
+   const clay=new T.LatheGeometry([[.039,.003],[.046,.008],[.042,.014],[.055,.027],
+     [.068,.062],[.073,.108],[.076,.114],[.075,.118],[.07,.119],[.069,.11],
+     [.059,.055],[.041,.029],[0,.027]].map(([r,y])=>new T.Vector2(r,y)),32);
+   for(const [x,z,guest] of [[.791,.405,true],[.627,.738,false]]){
+     tray.part(clay,guest?0xdfa566:0x9b5432,x,.735,z,1,1,1);
+     tray.pot(0x37241d,x,.737,z,.058,.003,.058);
+     for(const [dy,r] of [[.113,.075],[.083,.072],[.074,.07],[.03,.058]]){
+       tray.part(arc,dy>.1?pale:0x593322,x,.735+dy,z,r,r,.036,0,PI/2)
+     }
+     const drink=guest?amber:tray;
+     drink.pot(0x733016,x,.841,z,.067,.003,.067);
+     drink.part(arc,0xd99443,x,.843,z,.064,.064,.012,0,PI/2);
+     for(let j=0;j<4;j++)drink.orb(j%2?0x87964a:0x4f682d,x+.041*sin(3*j),.842+.002*j,z+.034*cos(j),.018,.004,.011,j)
    }
+   clay.dispose();
    const surface=amber.finish();
+   const vapour=new T.Mesh(new T.PlaneGeometry(.215,.342),new T.ShaderMaterial({
+     uniforms:{age:{value:0}},transparent:true,depthWrite:false,
+     vertexShader:`
+       varying vec2 st;
+       void main(){
+         st=uv;
+         vec4 eye=modelViewMatrix*vec4(0.,0.,0.,1.);
+         eye.xy+=position.xy;
+         gl_Position=projectionMatrix*eye;
+       }`,
+     fragmentShader:`
+       varying vec2 st;
+       uniform float age;
+       void main(){
+         float y=st.y,x=st.x-.5,t=age*3.54;
+         float drift=y*(.15*sin(t-y*7.)+.094*cos(11.*y-t*1.78));
+         float a=(x-drift+.083*sin(y*8.-t))/max(.042,.14*y);
+         float b=(x-drift-.109*cos(y*9.-t*.46))/max(.052,.089*y);
+         float veil=(exp(-a*a)+.7*exp(-b*b))*(.59+.34*sin(t-12.*y));
+         float strength=smoothstep(0.,.32,age)*(1.-smoothstep(7.,16.,age));
+         gl_FragColor=vec4(.98,.909,.815,.31*veil*smoothstep(.0,.15,y)*(1.-y)*strength);
+         #include <colorspace_fragment>
+       }`
+   }));
+   vapour.position.set(.791,1.012,.405);vapour.visible=false;board.add(vapour);
    const kettle=group(board,.364,.906,.405),p=batch(kettle,copper);
    const globe=new T.SphereGeometry(1,32,18);
    p.part(globe,0x98562f,0,0,0,.194,.164,.181);
    globe.dispose();
    for(let i=0;i<4;i++){
-     const r=.992-i*.001;
-     p.part(arc,i===2?0xad8657:0x4a2f24,0,.029-i*.015,0,r*.194,.05,r*.181,0,PI/2)
+     const r=1.012-i*.001;
+     p.part(arc,i===2?0xd5a569:0x513220,0,.029-i*.015,0,r*.194,r*.181,.047,0,PI/2)
    }
    p.pot(iron,0,-.149,0,.112,.043,.107);
    p.pot(bronze,0,.141,0,.113,.024,.112);
@@ -124,7 +170,7 @@ export function sietches(T,scene,api,area,camera){
    p.line(bronze,.126,-.017,0,.251,.063,0,.043);
    p.line(0xd9944d,.251,.063,0,.327,.134,0,.027);
    p.line(iron,.314,.122,0,.329,.136,0,.031);
-   p.part(arc,0xd89145,0,.059,0,.184,.08,.173,0,PI/2);
+   p.part(arc,0xd89145,0,.059,0,.184,.173,.073,0,PI/2);
    p.finish();tray.finish();
    const water=batch(board,light);
    water.pot(0xe89f42,0,-.5,0,.009,1,.009);
@@ -137,8 +183,11 @@ export function sietches(T,scene,api,area,camera){
      const r=camera.matrixWorld.elements,range=max(1,hypot(dx,dz));
      api.foley(kind,min(1,5/range),.87*(r[0]*dx+r[2]*dz)/range)
    }
-   let last=-1;
-   function pose(elapsed,complete){
+   let last=-1,poured=-20;
+   function pose(elapsed,complete,now=0){
+     if(last>0&&last<1.45&&elapsed>=1.45)poured=now;
+     vapour.visible=now-poured<16;
+     if(vapour.visible)vapour.material.uniforms.age.value=now-poured;
      if(!elapsed&&last===0&&returned.visible===complete)return;
      returned.visible=complete;
      const lift=ramp(elapsed,.53,1.07)-ramp(elapsed,2.39,2.92);
@@ -151,8 +200,12 @@ export function sietches(T,scene,api,area,camera){
      kettle.position.set(.364+lift*(.427-.327*cos(a)+.134*sin(a)),.906+.162*lift,.405);
      fall.visible=flow>0;
      fall.position.set(.791,kettle.position.y+.327*sin(a)+.134*cos(a),.405);
-     fall.scale.set(flow,fall.position.y-.85,flow);
-     surface.visible=complete&&(!elapsed||elapsed>1.45);
+     const filled=elapsed?ramp(elapsed,1.37,2.38):1;
+     const level=.77+.071*filled;
+     fall.scale.set(flow,fall.position.y-level,flow);
+     surface.visible=complete&&filled>0;
+     surface.position.y=level-.841;
+     surface.scale.y=1+.0016*flow*sin(31*now);
      if(last>0&&last<1.29&&elapsed>=1.29)sound('mint');
      if(last>0&&last<2.89&&elapsed>=2.89)sound('tea');
      last=elapsed
@@ -525,7 +578,7 @@ export function sietches(T,scene,api,area,camera){
      flask.rotation.z=-.156
    }
    if(serving>0){serving+=dt;if(serving>3.46)serving=0}
-   tea.pose(serving,complete);
+   tea.pose(serving,complete,time);
    if(fill>0&&fill<1)fill=min(1,fill+dt/1.51);
    const flow=Math.min(1,fill*9,(1-fill)*7);
    handle.rotation.y=flow*PI*.49;

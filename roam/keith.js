@@ -66,7 +66,34 @@ export function keithHead(T){
  add(new T.TorusGeometry(.011,.0027,7,18),gold,.121,-.034,-.005,1,1,1,0,1);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(index);
  g.setAttribute('color',new T.Float32BufferAttribute(tints,3));g.computeVertexNormals();
- const model=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.63}));
+ const faceMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.64});
+ faceMaterial.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 headLocal;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nheadLocal=position;');
+   s.fragmentShader='varying vec3 headLocal;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     float knit=smoothstep(.066,.073,headLocal.y)*(1.-smoothstep(.035,.085,vColor.r));
+     float whorl=atan(headLocal.x,headLocal.z+.00001);
+     float stitch=sin(48.*whorl+sin(headLocal.y*580.)*.36);
+     float rim=clamp(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
+     float sharp=1.-smoothstep(1.4,3.9,vViewPosition.z);
+     diffuseColor.rgb+=knit*(vec3(.016,.017,.023)+sharp*vec3(.008,.009,.012)*stitch);
+     // Fade the stubble into the skin on the same surface, including the temples.
+     float fade=smoothstep(-.037,.051,headLocal.y+.09*headLocal.z);
+     float neck=smoothstep(-.008,.038,headLocal.z)*(1.-smoothstep(.107,.114,abs(headLocal.x)));
+     float stubble=smoothstep(.11,.21,vColor.r)*neck*fade;
+     vec3 cells=fract(floor(headLocal*578.)*.1017);
+     cells+=dot(cells,cells.yzx+23.91);
+     float fibre=fract((cells.x+cells.y)*cells.z);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.014,.014)*(.67+.66*fibre),stubble);
+     diffuseColor.rgb*=mix(.56,1.,smoothstep(-.099,-.021,headLocal.y));
+   `).replace('#include <opaque_fragment>',`
+     float sky=.5+.5*dot(normal,normalize(vec3(-.7,.55,-.33)));
+     outgoingLight+=vec3(.071,.079,.103)*knit*pow(rim,2.)*(.25+sky);
+     outgoingLight+=vec3(.096,.058,.039)*(1.-knit)*pow(rim,3.)*sky;
+     #include <opaque_fragment>
+   `)
+ };
+ const model=new T.Mesh(g,faceMaterial);
  model.castShadow=model.receiveShadow=true;face.add(model);
  // A transparent lens keeps his eyes visible even with the sun behind him.
  const glass=new T.MeshPhongMaterial({color:0x85cada,specular:0xffffff,shininess:89,transparent:true,opacity:.105,depthWrite:false});

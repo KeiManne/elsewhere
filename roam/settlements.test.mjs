@@ -4,6 +4,7 @@ import {buildSync} from 'esbuild';
 import * as T from 'three';
 import {shelter,height,steps,well} from './terrain.js';
 import {sandstone} from './sandstone.js';
+import {teaStream} from './foley.js';
 import {courtLighting} from './courtyard.js';
 
 test('the cliff doors have level, sheltered thresholds and the flats stay exposed',()=>{
@@ -12,6 +13,7 @@ test('the cliff doors have level, sheltered thresholds and the flats stay expose
      assert.ok(Math.abs(height(site.x+x,site.z+z)-site.y)<.001);
      assert.equal(shelter(site.x+x,site.z+z),1)
    }
+   assert.ok(shelter(site.x,site.z+5)>.96);
    const samples=Array.from({length:40},(_,i)=>shelter(site.x,site.z+i*.5));
    for(let i=1;i<samples.length;i++)assert.ok(samples[i]<=samples[i-1]&&samples[i]>samples[i-1]-.08);
    assert.equal(samples.at(-1),0)
@@ -81,4 +83,32 @@ test('a pour can be interrupted and revisited without replaying the sounds or lo
  for(let i=116;i<316;i++)tick(i);
  assert.equal(site.pouring,0);
  assert.deepEqual(heard.map(e=>e.id),['tea','mint','tea'])
+});
+
+test('the kettle has a local reflection with distance and a fresh copy on return',()=>{
+ const maps=[0,1].map(()=>{
+   const mesh=new T.Mesh(new T.SphereGeometry(),new T.MeshStandardMaterial());
+   mesh.material.userData.reflection='steps';
+   courtLighting(T).light(mesh);
+   const {glossMap}=mesh.material;
+   assert.equal(glossMap.image.data.length,128*64*4);
+   const distance=glossMap.image.data.filter((x,i)=>i%4===3);
+   assert.ok(distance.some(s=>s>235)&&distance.some(s=>s<70));
+   assert.equal(glossMap.wrapS,T.RepeatWrapping);
+   assert.ok(glossMap.generateMipmaps);
+   return glossMap
+ });
+ assert.notEqual(...maps);
+ for(const map of maps)map.dispose()
+});
+
+test('the stream ends in two drops without clipping on common audio clocks',()=>{
+ for(const rate of [32000,44100,48000,96000]){
+   const a=teaStream(rate);
+   const peak=(start,end)=>a.subarray(start*rate,end*rate).reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+   assert.ok(peak(0,1.32)<.99);
+   assert.ok(peak(.12,.75)>.1);
+   assert.ok(peak(1.08,1.14)>.02&&peak(1.21,1.26)>.02);
+   assert.ok(peak(1.3,1.32)<.001)
+ }
 });

@@ -1,0 +1,78 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "flask-desk",
+      "sha256": "7d3c59a4a37c7b4989133117d0744dd9d58e70d27ab0f59fe43c2e5c97ee3e78",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 22.55,
+      "intervals": 1351,
+      "captured": 1293,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 10.8,
+      "over50": 0
+    },
+    {
+      "clip": "flask-touch",
+      "sha256": "7d3c59a4a37c7b4989133117d0744dd9d58e70d27ab0f59fe43c2e5c97ee3e78",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 23.18,
+      "intervals": 1391,
+      "captured": 1393,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.21,
+      "over50": 0
+    },
+    {
+      "clip": "port-desk",
+      "sha256": "4a11257277f6854dcf32892535f80f0c97366615771ebf9d9fd8b6467df2f8b0",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 21.82,
+      "intervals": 1309,
+      "captured": 1311,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.21,
+      "over50": 0
+    },
+    {
+      "clip": "port-touch",
+      "sha256": "4a11257277f6854dcf32892535f80f0c97366615771ebf9d9fd8b6467df2f8b0",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.87,
+      "intervals": 1308,
+      "captured": 1312,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.7,
+      "peakAtSeconds": 12.02,
+      "over50": 1
+    }
+  ]
+}

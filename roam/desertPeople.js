@@ -13,7 +13,7 @@ const ink=0x1e181c,leather=0x543426,buckle=0xb18759,steel=0x807879;
 // The port travellers and the two cliff communities use the same gait.
 export function villager(T,id,wrapped=false,dispatcher=false){
  const [skin,hair,suit,coat,hide,scarf]=dispatcher?[0x944c33,0x271b1b,0x303842,0x476263,0x7a4431,0xb3632c]:colours[id],slim=id===0||id===3;
- const style=wrapped?'bald':dispatcher?'bun':['bob','curl','bun','bun','wave'][id];
+ const style=wrapped?'bald':dispatcher?'bun':['bald','curl','bun','bun','wave'][id];
  const {root,body,head,eyes,cut,oval,box,joint,solid,finish,batches}=figure(T,{skin,hair,style,slim,trim:hide},!wrapped);
  const fittings=joint(head);
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.309,metalness:.49});
@@ -46,7 +46,7 @@ export function villager(T,id,wrapped=false,dispatcher=false){
  const lens=new T.MeshBasicMaterial({vertexColors:true});
  const tube=new T.CylinderGeometry(1,1,1,14);
  function pipe(node,tint,points,r){
-   const g=new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),10,r,5);
+   const g=new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),max(10,points.length),r,5);
    solid(node,g,tint,0,0,0,1,1,1);g.dispose()
  }
  const cap=(node,tint,x,y,z,r,l,pitch=0,yaw=0,roll=0)=>solid(node,tube,tint,x,y,z,r,l,r,roll,pitch,yaw);
@@ -112,11 +112,13 @@ export function villager(T,id,wrapped=false,dispatcher=false){
    batches.set(eyes,{p:[],c:[],index:[]});
    for(const s of [-1,1]){
      const x=.046*s;
-     oval(eyes,ink,x,.001,-.117,.027,.011,.007,.051*s,0,-s*.39);
-     oval(eyes,0x183f82,x,-.001,-.121,.023,.008,.007,.045*s,0,-s*.39);
-     oval(eyes,0x285ea6,x,-.002,-.124,.019,.006,.007,.044*s,0,-s*.39);
-     oval(eyes,0x4077be,x,-.003,-.127,.011,.005,.006,.046*s,0,-s*.39);
-     oval(eyes,0x0d3265,x*.969,-.001,-.131,.005,.006,.003);
+     oval(eyes,ink,x,.001,-.117,.024,.009,.007,.075*s,0,-s*.39);
+     oval(eyes,0x193262,x,-.001,-.121,.021,.007,.006,.051*s,0,-s*.39);
+     oval(eyes,0x31588e,x,-.002,-.124,.017,.005,.006,.064*s,0,-s*.39);
+     oval(eyes,0x477db2,x,-.003,-.127,.009,.005,.005,.046*s,0,-s*.39);
+     oval(eyes,0x0d2447,x*.969,-.001,-.131,.005,.006,.003);
+     oval(eyes,0xc2edff,x*.969-.003,.002,-.134,.002,.0018,.001);
+     pipe(head,new T.Color(skin).multiplyScalar(.62),[[s*.019,.125,-.123],[s*.047,.13,-.115],[s*.072,.124,-.096]],.0018);
      pipe(head,hair,[[s*.018,.143,-.129],[s*.041,.153,-.119],[s*.071,.15,-.101],[s*.088,.143,-.078]],slim?.0049:.0073);
      oval(head,hide,s*.019,.079,-.139,.005,.003,.005);
      if(id===1||id===2||id===4){
@@ -167,10 +169,29 @@ export function villager(T,id,wrapped=false,dispatcher=false){
      pipe(fittings,ink,[[.161,.103,-.01],[.146,.042,-.053],[.123,.049,-.116],[.052,.038,-.151]],.005);
      oval(head,ink,.043,.039,-.149,.024,.011,.012)
    }else if(id===0){
-     cut(head,coat,[[.326,.01,.012,.029],[.312,.084,.094,.026],[.261,.139,.15,.024],[.209,.153,.161,.035],[.146,.157,.123,.089],[.013,.162,.118,.109],[-.104,.217,.183,.129]],.039,24);
-     for(const s of [-1,1]){
-       oval(head,coat,s*.144,.085,.027,.029,.183,.101,.141*s,-.131);
-       pipe(head,scarf,[[s*.052,.286,-.094],[s*.127,.216,-.081],[s*.149,.107,-.069],[s*.171,-.053,-.041]],.012)
+     // One piece of linen from the brow to the nape, with a rolled hem.
+     cut(head,hair,[[.262,.018,.031,.013],[.247,.072,.088,.019],[.208,.108,.122,.008],[.193,.114,.119,.013],[.171,.11,.105,.032]],.018,27);
+     const {p,c,index}=batches.get(head),dye=new T.Color(coat),n=44,hem=[];
+     for(let j=0;j<=27;j++){
+       const t=j/27,drop=max(0,(t-.53)/.47)**2;
+       for(let k=0;k<=n;k++){
+         const f=k/n*2-1,a=f*1.49,b=Math.abs(f),tail=b**6;
+         const fold=.005*sin(a*9-3*t)+.006*cos(15*a+t*4)+.004*sin(23*a-7*t);
+         const x=(.162+fold+.048*tail+.045*drop)*sin(a)+.012*sin(t*6)*b+.009*tail;
+         const y=.118+(.184+.025*sin(t*4.1))*cos(a)-.28*tail-.465*drop*(1-.88*tail)+fold+.016*f;
+         const z=-.154+.373*t+.062*b-.07*tail*t-.052*drop;
+         const i=p.length/3;
+         p.push(x,y,z);
+         const l=(.87+16*fold-.25*b-.21*drop)*(j===1?.62:j===2?1.14:1);
+         c.push(dye.r*l,dye.g*l,dye.b*l);
+         if(j&&k)index.push(i-n-2,i-1,i,i-n-2,i,i-n-1);
+         if(!j)hem.push([x,y,z])
+       }
+     }
+     pipe(head,scarf,hem,.006);
+     for(const s of [-1,1])for(let i=0;i<5;i++){
+       const x=.079+.006*i;
+       pipe(head,i%2?hair:0x40251e,[[s*.026,.214,-.102],[s*x,.18,-.082],[s*(x+.025),.111,-.054],[s*(x+.012),.071-i*.018,-.067-.002*i]],.005)
      }
    }
  }
@@ -211,7 +232,7 @@ export function villager(T,id,wrapped=false,dispatcher=false){
        box(body,buckle,x,y,-.221,.039,.018,.012,s*.716)
      }
    }
-   oval(body,outer,s*.264,.478,.036,.11,.093,.183,s*.11);
+   if(id||dispatcher||wrapped)oval(body,outer,s*.264,.478,.036,.11,.093,.183,s*.11);
    pipe(body,outer,[[s*.168,.522,-.107],[s*.243,.488,-.099],[s*.28,.333,-.074],[s*.299,.229,.023]],.037);
    box(body,leather,s*.154,.046,-.104,.109,.142,.115);
    box(body,buckle,s*.157,.068,-.17,.044,.022,.015)
@@ -221,8 +242,23 @@ export function villager(T,id,wrapped=false,dispatcher=false){
  box(body,steel,0,.062,-.163,.094,.066,.028);
  box(body,buckle,0,.062,-.18,.064,.036,.015);
  // Rolled scarves and two continuous seams tracing the folds over the clavicle.
- for(let i=0;i<4;i++)oval(body,i===1?hide:scarf,0,.541+i*.017,-.032,.269-.028*i,.058,.172-i*.009,(i%2?.184:-.11),.155);
- for(let j=0;j<3;j++){
+ if(!id&&!dispatcher&&!wrapped){
+   const {p,c,index}=batches.get(body),n=62,linen=new T.Color(scarf);
+   for(let i=0;i<=27;i++){
+     const t=i/27;
+     for(let j=0;j<n;j++){
+       const a=2*PI*j/n,fold=sin(t*23+1.68*sin(a*2)+.48*cos(a*3+t*3));
+       const r=.17+.08*t+.012*fold+.013*sin(3*a);
+       const y=.663-.121*t-.102*t*t*max(0,-cos(a))+.023*sin(a*2+t*4)+.007*fold;
+       const k=p.length/3,l=k+(j===n-1?1-n:1);
+       p.push(r*sin(a),y,(.14+.045*t+.017*fold)*cos(a)-.022);
+       const shade=.65+.228*fold+.121*sin(6*a+t*9);
+       c.push(linen.r*shade,linen.g*shade,linen.b*shade);
+       if(i)index.push(k-n,k,l,k-n,l,l-n)
+     }
+   }
+ }else for(let i=0;i<4;i++)oval(body,i===1?hide:scarf,0,.541+i*.017,-.032,.269-.028*i,.058,.172-i*.009,(i%2?.184:-.11),.155);
+ if(id||dispatcher||wrapped)for(let j=0;j<3;j++){
    const y=.641-j*.024;
    pipe(body,j===1?outer:scarf,[[-.225,y-.079,-.033],[-.161,y-(id===2?.161:.112),-.156],[-.018,y-(id===2?.183:.123),-.198],[.146,y-.084,-.176],[.22,y-.067,-.062]],.021-j*.002)
  }
@@ -236,7 +272,12 @@ export function villager(T,id,wrapped=false,dispatcher=false){
    if(wrapped)cut(leg,outer,[[-.049,.122,.134],[-.334,.139,.132],[-.678,.137,.133]],.046,16);
    const sleeve=wrapped?0xc4ad83:suit;
    cut(arm,sleeve,[[.053,.038,.052],[.018,.103,.114],[-.15,.086,.094],[-.266,.081,.088],[-.342,.069,.068]],.042);
-   oval(arm,wrapped?outer:hide,s*.026,-.036,.002,.107,.112,.116);
+   if(!id&&!dispatcher&&!wrapped){
+     cut(arm,outer,[[.081,.024,.036,0,-s*.067],[.068,.089,.103,0,-s*.038],[.042,.116,.131],
+       [.005,.113,.137,0,s*.011],[-.037,.122,.136,0,s*.011],[-.059,.116,.126,0,s*.008],
+       [-.081,.121,.137,0,s*.009],[-.092,.124,.136,0,s*.008,scarf],[-.102,.119,.132,0,s*.008],
+       [-.111,.113,.125,0,s*.01,hide],[-.117,.091,.094]],.042,24);
+   }else oval(arm,wrapped?outer:hide,s*.026,-.036,.002,.107,.112,.116);
    if(!wrapped)for(let k=0;k<5;k++)cap(arm,k%2?ink:hide,0,-.146-k*.024,0,.091-k*.001,.013);
    cut(elbow,sleeve,[[.039,.028,.04],[.006,.081,.079],[-.155,.074,.078],[-.251,.057,.067]],.023);
    cut(elbow,leather,[[-.115,.079,.086],[-.16,.084,.081],[-.21,.076,.067],[-.238,.062,.067]],.014);

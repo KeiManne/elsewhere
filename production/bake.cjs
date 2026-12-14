@@ -4,7 +4,7 @@ const path=require('node:path'),os=require('node:os'),fs=require('node:fs'),{exe
 const es=require('esbuild');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const rooms={
- steps:{origin:[-12,0,-5.6],size:[24,9,14.4]},
+ steps:{origin:[-12,0,-5.6],size:[24,9,14.4],eye:[-.27,1.03,1.31]},
  quay:{origin:[-20,0,-146],size:[40,10,46]},
  well:{origin:[-12,0,-5.6],size:[24,9,14.4]},
  cantina:{origin:[-20.55,5.91,35.3],size:[16.16,7.65,19.4]},
@@ -143,7 +143,7 @@ async function extract(page,name,room){
    for(const [name,room] of Object.entries(rooms)){
      if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
      const input=await extract(p,name,room);
-     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7'})[name]||'0',process.argv[2]||'192'],{input,stdio:['pipe','pipe','inherit']});
+     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7'})[name]||'0',process.argv[2]||'192',...(room.eye||[]).map(String)],{input,stdio:['pipe','pipe','inherit']});
      if(name==='cantina'&&process.env.EW_LIGHT_STUDY){
        // Same scene, emitters and seeds. Paint just the walking face of the slab.
        const f=new Float32Array(input.buffer,input.byteOffset,input.length/4);
@@ -163,9 +163,10 @@ async function extract(page,name,room){
        return
      }
      const pixels=bake();
-     if(pixels.length!==45056)throw Error('Incomplete bake in '+name);
-     room.data=pixels.toString('base64');
-     const red=pixels.filter((_,i)=>i%4===0);
+     if(pixels.length!==45056+(room.eye?128*64*4:0))throw Error('Incomplete bake in '+name);
+     room.data=pixels.subarray(0,45056).toString('base64');
+     if(room.eye)room.gloss=pixels.subarray(45056).toString('base64');
+     const red=pixels.subarray(0,45056).filter((_,i)=>i%4===0);
      console.log(name,'red range',Math.min(...red),Math.max(...red),'mean',Math.round(red.reduce((x,y)=>x+y,0)/red.length))
    }
    fs.writeFileSync(file,JSON.stringify(rooms)+'\n')

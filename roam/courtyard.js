@@ -1,4 +1,4 @@
-import {roomMaps} from './roomLight.js';
+import {roomMaps,glossGLSL} from './roomLight.js';
 import {steps,well} from './terrain.js';
 
 // The courts share a floor plan but face opposite ways. Both the receiver
@@ -83,9 +83,18 @@ export function courtLighting(T){
      }
      // As with the floor maps, the scene owns these textures on cancellation.
      m.stepsGI=volumes.stepsSky.value;m.wellGI=volumes.wellSky.value;
+     const polished=m.userData.reflection==='steps'&&red.roomGloss;
+     if(polished){
+       m.glossMap=polished.value;
+       m.customProgramCacheKey=()=>cache+'-steps-copper'
+     }
      m.onBeforeCompile=function(s,renderer){
        before.call(this,s,renderer);
        Object.assign(s.uniforms,volumes);
+       if(polished){
+         Object.assign(s.uniforms,{roomGloss:red.roomGloss,glossEye:red.glossEye});
+         s.fragmentShader='#define COURT_REFLECTION\n'+glossGLSL+s.fragmentShader
+       }
        s.fragmentShader='uniform highp sampler3D stepsSky,wellSky;\n'+court+s.fragmentShader;
        s.fragmentShader=s.fragmentShader.replace('#include <aomap_fragment>',`
          #include <aomap_fragment>
@@ -105,11 +114,18 @@ export function courtLighting(T){
            if(metalnessFactor>.07){
              vec3 ray=reflect(-normalize(vViewPosition),normal);
              vec3 r=inverseTransformDirection(ray,viewMatrix)*vec3(sign(-worldPoint.x),1.,sign(-worldPoint.x));
+             #ifdef COURT_REFLECTION
+             float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);
+             vec3 incident=roomReflection(courtyard(worldPoint),r,roughnessFactor);
+             vec3 reflectance=mix(vec3(.045),diffuseColor.rgb,metalnessFactor);
+             reflectedLight.indirectSpecular+=edge*incident*mix(reflectance,vec3(.94),rim);
+             #else
              float bright=smoothstep(.06,.29,r.z)*smoothstep(-.21,-.03,r.y)*(1.-smoothstep(.32,.67,r.y));
              float bar=pow(max(0.,dot(r,normalize(vec3(.06,.71,-.45)))),24.);
              float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
              vec3 shine=vec3(.86,.87,1.)*bright+vec3(1.,.66,.34)*(bar+.16);
              reflectedLight.indirectSpecular+=edge*metalnessFactor*shine*(diffuseColor.rgb*1.32+.143+fresnel);
+             #endif
            }
          }
        `)

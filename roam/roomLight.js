@@ -3,6 +3,25 @@
 // moving surfaces, so a hand or a glass can cross from one pool to the next.
 import maps from './roomLight.json' with {type:'json'};
 
+// The probe stores square-root radiance and distance. The first lookup
+// places a nearby wall. The second sees it from the object's position.
+export const glossGLSL=/* glsl */`
+ uniform sampler2D roomGloss;
+ uniform vec3 glossEye;
+ vec2 glossCoord(vec3 r){
+   return vec2(.5+atan(r.z,r.x+.000001)*.15915494,.5+asin(clamp(r.y,-1.,1.))*.31830989);
+ }
+ vec3 roomReflection(vec3 p,vec3 r,float rough){
+   float depth=textureLod(roomGloss,glossCoord(r),1.).a;
+   vec3 offset=p-glossEye;
+   float t=max(.085,24.*depth*depth-dot(r,offset));
+   vec3 hit=offset+r*t;
+   vec3 dir=normalize(mix(hit,r*t,smoothstep(1.,4.,length(offset)/max(t,.1))));
+   vec3 colour=textureLod(roomGloss,glossCoord(dir),clamp(rough*rough*6.+.26,.26,5.)).rgb;
+   return 6.*colour*colour;
+ }
+`;
+
 export function roomMaps(T,id,dusk={value:0}){
  const data=maps[id],bytes=Uint8Array.from(atob(data.data),ch=>ch.charCodeAt(0));
  const floor=new T.DataTexture(bytes.subarray(0,96*96*4),96,96);
@@ -12,7 +31,15 @@ export function roomMaps(T,id,dusk={value:0}){
    texture.format=T.RGBAFormat;texture.needsUpdate=true
  }
  const origin=new T.Vector3(...data.origin),size=new T.Vector3(...data.size);
+ const reflection={};
+ if(data.gloss){
+   const tex=new T.DataTexture(Uint8Array.from(atob(data.gloss),ch=>ch.charCodeAt(0)),128,64);
+   tex.wrapS=T.RepeatWrapping;tex.generateMipmaps=true;
+   tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
+   reflection.roomGloss={value:tex};reflection.glossEye={value:new T.Vector3(...data.eye)}
+ }
  return {
+   ...reflection,
    bakedFloor:{value:floor},bounceVolume:{value:grid},roomOrigin:{value:origin},roomSize:{value:size},nightfall:dusk
  };
 }

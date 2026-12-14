@@ -2,7 +2,7 @@
 
 The [14 December build](Cinema.md) includes changes across the first five routes. The complete trip passed with a fresh save on desktop and emulated touch. Real phones still need a separate check.
 
-Start the next review with the settlement at Red Steps. Look at the rock silhouette at arm’s length and how people move and speak under the awning. Then follow the numbered order. Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
+The [Red Steps visit](Daylight.md) now includes the ride back, the tea service and both sides of the four crossings. Start the next review on the shuttle. Watch the transition from the sky over Sunport to the first view of the fleet. Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
 
 ## Current order
 

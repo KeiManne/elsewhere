@@ -130,15 +130,38 @@ V direct(V p,V n,Seeds& rng){
  }
  return sum;
 }
-V radiance(V source,bool floor,int samples,int id,float &sky){
+// A reflected view keeps the first hit distance so a moving pot or a
+// bottle reflects the nearby wall from its own position.
+constexpr int panoW=128,panoH=64;
+V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false){
  int open=0;
  Seeds rng{0x13573219u+uint32_t(id)*0x9e3779b9u};
  V total{};
  for(int i=0;i<samples;i++){
    V d=rng.sphere(),p=source,weight{1,1,1};
-   if(floor)d=norm(d+V{0,1,0});
+   if(panorama){
+     float lon=((id%panoW+rng.unit())/panoW-.5f)*6.2831853f;
+     float lat=((id/panoW+rng.unit())/panoH-.5f)*3.14159265f;
+     d={cosf(lon)*cosf(lat),sinf(lat),sinf(lon)*cosf(lat)};
+   }else if(floor)d=norm(d+V{0,1,0});
    for(int bounce=0;bounce<3;bounce++){
      Ray path(p,d);path.trace();
+     if(panorama&&!bounce){
+       sky+=min(1.f,path.span/24.f);
+       for(auto& lamp:lamps){
+         V to=lamp.p-source;
+         float along=dot(to,d);
+         if(along<=0||along>=path.span)continue;
+         V offset=to-d*along;
+         float core=max(0.f,1.f-dot(offset,offset)/.034f);
+         total=total+lamp.rgb*(core*core*7.f);
+       }
+       if(!path.hit&&windowLight>=5){
+         const float horizon=powf(1.f-fabsf(d.y),5.f);
+         total=total+V{.57f,.73f,.98f}+V{1.08f,.59f,.17f}*horizon;
+         break;
+       }
+     }
      if(!path.hit){
        if(!bounce)open++;
        total=total+weight*(windowLight==1?V{.23f,.21f,.195f}:V{.036f,.083f,.162f});
@@ -153,7 +176,7 @@ V radiance(V source,bool floor,int samples,int id,float &sky){
      d=norm(n+rng.sphere());
    }
  }
- sky=float(open)/samples;
+ sky=panorama?sky/samples:float(open)/samples;
  return total*(1.f/samples);
 }
 // Offline sunlight and shelter for Sirocco. The surface is the rendered
@@ -205,7 +228,9 @@ int landscape(int side,int samples,V direction){
  return fwrite(pixels.data(),1,pixels.size(),stdout)==pixels.size()?0:4;
 }
 int main(int argc,char** argv){
- if(argc!=3)return 1;
+ if(argc!=3&&argc!=6)return 1;
+ V eye{};bool panorama=argc==6;
+ if(panorama)eye={strtof(argv[3],nullptr),strtof(argv[4],nullptr),strtof(argv[5],nullptr)};
  windowLight=atoi(argv[1]);int rays=atoi(argv[2]);if(rays<1)return 1;
  sun=windowLight==4?norm(V{-.38f,.617f,1}):windowLight==3?V{-.879f,.324f,-.416f}:windowLight==2?V{-.267f,.258f,-.951f}:V{-.429f,.268f,-.86f};
  if(windowLight==5||windowLight==7)sun=norm(V{-38,12,-65});
@@ -222,12 +247,20 @@ int main(int argc,char** argv){
  if(mesh.empty())return 3;
  split(0,mesh.size());
  if(windowLight==8)return landscape(clamp(int(size.x),64,4096),rays,norm(origin));
- constexpr int M=96,H=8,N=16,texels=M*M,total=texels+H*N*N;
+ constexpr int M=96,H=8,N=16,texels=M*M,baked=texels+H*N*N;
+ int total=baked+(panorama?panoW*panoH:0);
  vector<unsigned char> pixels(total*4);
  atomic<int> task{0};vector<thread> workers;
  for(int t=0;t<6;t++)workers.emplace_back([&]{
    for(;;){
      int i=task++;if(i>=total)break;
+     if(i>=baked){
+       float span=0;
+       V c=radiance(eye,false,clamp(rays/3,8,96),i-baked,span,true);
+       for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k)/6.f,0.f,1.f)));
+       pixels[i*4+3]=lroundf(255*sqrtf(span));
+       continue;
+     }
      int j=i-texels;
      bool floor=j<0;
      V uv=floor?V{(i%M+.5f)/M,(windowLight>=5?.064f:.012f)/size.y,(i/M+.5f)/M}:V{(j%N+.5f)/N,(j/N%H+.5f)/H,(j/N/H+.5f)/N};
@@ -241,6 +274,6 @@ int main(int argc,char** argv){
    }
  });
  for(auto& w:workers)w.join();
- fprintf(stderr,"%zu triangles, %d floor texels, %d probes\n",mesh.size(),texels,total-texels);
+ fprintf(stderr,"%zu triangles, %d floor texels, %d probes\n",mesh.size(),texels,baked-texels);
  return fwrite(pixels.data(),1,pixels.size(),stdout)==pixels.size()?0:4;
 }

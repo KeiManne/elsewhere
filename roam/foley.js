@@ -1,11 +1,45 @@
 // The short sounds share a noise recording generated once on the audio clock.
+// The splash and the hollow sound above the tea come from the same
+// stream. Use a single buffer so each little bubble needs no audio nodes.
+export function teaStream(rate){
+ const out=new Float32Array(Math.ceil(1.32*rate));
+ let seed=80933;
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ const tau=2*Math.PI;
+ for(let drop=0;drop<259;drop++){
+   const at=drop<257?(drop+rand())/249:drop===257?1.083:1.214,t=Math.min(1,at);
+   const env=drop>=257?.69:Math.min(1,t*19)*Math.min(1,(1.044-at)*16);
+   const freq=(511+387*t)*(.64+3.16*rand()**2),fall=(52+freq*.057)*(1+rand());
+   const a=(.045+.21*rand()**2)*env,offset=Math.floor(at*rate);
+   let phase=0;
+   for(let i=0,n=Math.min(out.length-offset,Math.ceil(rate*6/fall));i<n;i++){
+     const age=i/rate;
+     phase+=tau*freq*(1+age*6)/rate;
+     out[offset+i]+=a*Math.sin(phase)*Math.min(1,age*1170)*Math.exp(-age*fall)
+   }
+ }
+ let prev=0,s1=0,s2=0,spray=0;
+ const decay=Math.exp(-420/rate);
+ for(let i=0;i<out.length;i++){
+   const t=i/rate,v=out[i],rush=Math.max(0,Math.min(1,t*7,(1.076-t)*8));
+   const f=2*decay*Math.cos(tau*(681+462*t)/rate);
+   const n=rand()-.5;
+   const source=.008*v+.0013*rush*n;
+   const layer=source+f*s1-decay*decay*s2;
+   s2=s1;s1=layer;
+   spray+=(n-spray)*(1-Math.exp(-34000/rate));
+   out[i]=Math.tanh(.66*v+.42*layer+.18*rush*(spray-.48*prev));
+   prev=spray
+ }
+ return out
+}
 export function effects(master,grain){
  const ctx=master.context;
  const surfaces={
    sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
    metal:[161,2360,.08,.29],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
  };
- let last=0,side=1;
+ let last=0,side=1,mint;
  function play(kind,strength=1,sidePan=0){
    const now=ctx.currentTime;
    function voice(delay,length,start,end,volume,q,pan=0,attack=.009){
@@ -55,11 +89,21 @@ export function effects(master,grain){
      }
      voice(1.41,.17,313,126,.056);return
    }
-   if(kind==='stopper'||kind==='tea'){
-     const cup=kind==='tea';
+   if(kind==='tea'){
+     // The lid and bail trail the weight of the body on the wood.
+     voice(0,.129,193,98,.072*strength,0,sidePan,.002);
+     voice(.002,.1,820,301,.18*strength,.76,sidePan,.003);
+     for(const at of [.013,.073]){
+       const k=at<.05?1:.35;
+       voice(at,.052,4483,2217,.18*k*strength,.77,sidePan,.002);
+       voice(at,.17,2230,2193,.016*k*strength,0,sidePan,.001);
+       voice(at+.004,.126,3021,3009,.008*k*strength,0,sidePan,.001)
+     }
+     return
+   }
+   if(kind==='stopper'){
      voice(0,.16,272,102,.06);
-     voice(.019,.41,cup?1414:880,cup?1409:687,.037,0,sidePan);
-     if(cup)voice(.146,.48,1552,1543,.032*strength,0,sidePan);
+     voice(.019,.41,880,687,.037,0,sidePan);
      return
    }
    if(kind==='moonBoot'){
@@ -217,16 +261,18 @@ export function effects(master,grain){
      return
    }
    if(kind==='mint'){
-     // Water striking stoneware. The air pocket above the liquid gets
-     // shorter as it fills. Let the last two drops land separately.
-     for(let i=0;i<12;i++){
-       const at=.075*i+.017*Math.sin(3.44*i)+(i===11?.13:0),a=i===11?.5:1;
-       const f=(537+26*i)*(1+.15*Math.sin(7.85*i));
-       voice(at,.103,f,f*1.5,.128*strength*a,5.7,sidePan);
-       voice(at,.141,1835,3180,.106*strength*a,1.18,sidePan);
-       if(!(i%3))voice(at,.193,338+i*7,491+i*12,.028*strength,0,sidePan)
+     if(!mint){
+       const data=teaStream(ctx.sampleRate);
+       mint=ctx.createBuffer(1,data.length,ctx.sampleRate);
+       mint.copyToChannel(data,0)
      }
-     return
+     const stream=ctx.createBufferSource(),level=ctx.createGain();
+     stream.buffer=mint;level.gain.value=.39*strength;stream.connect(level);
+     if(ctx.createStereoPanner){
+       const pan=ctx.createStereoPanner();
+       pan.pan.value=sidePan;level.connect(pan);pan.connect(master)
+     }else level.connect(master);
+     stream.start(now);return
    }
    if(kind==='pour'){
      // The bottle gulps as air gets back in. The resonant pitch rises with the level.

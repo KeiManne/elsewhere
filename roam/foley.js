@@ -379,16 +379,26 @@ export function effects(master,grain){
      voice(.14,.49,188,451,.225*strength,1.44,0,.045,.073);
      voice(.327,.52,109,44,.11*strength,0,0,.034);return
    }
+   if(kind==='mooring'){
+     voice(0,.31,118,48,.146*strength);
+     voice(.012,.155,1654,219,.25*strength,.86,-.29);
+     voice(.07,.27,427,416,.047*strength);
+     for(const delay of [.151,.189,.241]){
+       voice(delay,.075,3618,2041,.087*strength,1.3,.46);
+       voice(delay,.24,1047,1042,.012*strength)
+     }
+     return
+   }
    if(kind==='ferry'){
      // Air reaches the second horn a fraction late. The last call
      // returns off the far bank, low-passed and on the other shoulder.
      for(const [hz,dt,amp,pos] of [[117.8,0,.066,-.62],[143.3,.073,.038,-.58],[118.2,.49,.012,.57]]){
        for(const [i,v] of [1,.75,.54,.26,.08].entries()){
          const f=(i+1)*hz;
-         voice(dt+i*.008,1.93,f*.992,f*.982,amp*v,0,pos,.091,.74)
+         voice(dt+i*.008,1.93,f*.992,f*.982,amp*v*strength,0,pos,.091,.74)
        }
      }
-     voice(0,1.61,640,308,.044,.78,-.62,.053,.68);return
+     voice(0,1.61,640,308,.044*strength,.78,-.62,.053,.68);return
    }
    if(kind==='needle'){
      voice(0,.049,1580,270,.12,1.18);

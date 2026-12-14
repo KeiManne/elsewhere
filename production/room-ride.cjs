@@ -35,6 +35,16 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    if(touch)await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.keyboard.up('w');
    await use();await nap(9240);
    if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('pier')))throw Error('No ferry ticket')
+ }else if(zone==='lyrebird'){
+   await nap(650);await hit('#bag');await hit('[data-section="4"]');await hit('.inspect .action');await nap(950);
+   await press('w',870);await wait('Ferry to Pier 8');await nap(430);await use();
+   await wait('Skip crossing');await nap(14530);
+   const view=()=>touch?hit('[data-control=view]'):p.keyboard.press('v');
+   await view();await nap(3260);await view();await nap(7210);
+   await turn(-641);await nap(650);await press('w',490);await wait('Ferry to North Pier');await use();
+   await wait('Skip crossing');await nap(2700);await view();await nap(3370);await use();
+   await nap(3460);
+   if(await p.locator('#switch').isVisible())throw Error('Ferry controls after landing')
  }else if(zone==='lastcall'){
    await press('d',1600);await press('w',touch?960:700);await wait('Go upstairs');await use();await area('jazz');await nap(1920);
    if(touch)await turn(116);

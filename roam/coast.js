@@ -70,7 +70,7 @@ const asphalt=`
    return a2/max(.001,div*div);
  }
  uniform vec2 visitor;
- uniform vec4 tail;
+ uniform vec4 tail,wake;
  uniform bool atGate;
  ${southApron}
  float stripe(float v,float w){return 1.-smoothstep(w,w+max(.008,fwidth(v)),abs(v));}
@@ -94,7 +94,8 @@ const asphalt=`
      light=mix(getShadowMask()*mix(.12,1.,bakedLight.b),baked,smoothstep(17.,24.,length(p-visitor)));
    #endif
    float roll=36.*(smoothstep(24.,35.,p.y)*(1.-smoothstep(54.,69.,p.y))+smoothstep(22.,33.,-p.y)*(1.-smoothstep(43.,54.,-p.y)));
-   float edge=p.x+8.5+roll;
+   float bay=smoothstep(2.,30.,roll)*(1.23*sin(.41*p.y)+1.52*cos(.204*p.y));
+   float edge=p.x+8.5+roll+bay+.67*(aggregate-.5);
    bool pier=(abs(p.y-19.)<5.||abs(p.y+59.)<5.)&&p.x>-33.;
    vec3 c;
    if((edge>0.||pier)&&p.x<71.&&p.y>-81.){
@@ -223,13 +224,47 @@ const asphalt=`
    }else if(p.x>=71.){
      c=mix(vec3(.262,.218,.175),vec3(.722,.568,.439),.3+.47*aggregate);
    }else{
-     vec2 swell=vec2(n(p*vec2(2.,.45)+time*.32),n(p*vec2(7.,1.9)-time*.61))-.5;
-     vec3 refl=texture2D(reflections,clamp(uv+swell*vec2(.034,.147),vec2(.005),vec2(.995))).rgb;
-     c=mix(vec3(.128,.388,.476),vec3(.4,.748,.709),smoothstep(-21.,0.,edge))* (.94+.2*aggregate);
-     c=mix(c,pow(max(vec3(.0),refl),vec3(.465)),.16+.36*pow(1.-v.y,3.));
-     c+=vec3(.998,.773,.54)*smoothstep(.45,.506,swell.y+.07*aggregate)*.88;
-     float foam=smoothstep(-2.2,.0,edge+.51*sin(time*1.25+.34*p.y)+.35*aggregate);
-     c=mix(c,vec3(1.,.969,.834),foam*(.41+.42*salt)*smoothstep(.4,2.4,roll));
+     // Two wind directions cross beneath the swell. Filter the shortest
+     // wavelengths by pixel footprint so distant highlights stay put.
+     vec2 b=mat2(.819,.573,-.573,.819)*p;
+     vec2 swell=vec2(n(b*vec2(.541,.227)+vec2(.34,.173)*time),n(b.yx*vec2(.899,.524)-time*.28))-.5;
+     vec2 chop=vec2(n(3.6*b+.37*time+2.*swell),n(2.7*p-.69*time))-.5;
+     float farWave=1.-smoothstep(.084,.71,pixel);
+     swell+=farWave*.46*chop;
+     vec2 slope=vec2(.26,.17)*swell+.075*vec2(.6*salt+dust-.8,.5-aggregate);
+     vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+     float fresnel=pow(1.-clamp(dot(v,normal),0.,1.),4.);
+     vec2 mirrorUV=clamp(uv+swell*vec2(.049,.139)*mix(.54,1.4,v.y),vec2(.005),vec2(.995));
+     vec3 reflected=pow(max(vec3(.0),texture2D(reflections,mirrorUV).rgb),vec3(.465));
+     float depth=smoothstep(-21.,1.,edge+1.86*aggregate);
+     c=mix(vec3(.083,.266,.341),vec3(.315,.658,.586),depth)*(.854+.246*aggregate+.16*swell.y);
+     c=mix(c,reflected,.204+.531*fresnel);
+     // Sun flecks have one direction, shared with the boulevard.
+     float h=clamp(dot(normal,normalize(v+normalize(vec3(-.21,.205,-1.)))),0.,1.);
+     c+=vec3(1.,.762,.439)*(2.26*pow(h,836.)+.36*pow(h,77.));
+     vec2 local=p-wake.xy;
+     if(dot(local,local)<3025.){
+       vec2 axis=vec2(sin(wake.z),cos(wake.z));
+       vec2 crossAxis=vec2(axis.y,-axis.x);
+       float aft=dot(local,axis),span=dot(local,crossAxis);
+       float hull=length(vec2(max(abs(span)-3.44,0.),max(abs(aft)-12.42,0.)));
+       c*=.55+.45*smoothstep(.12,3.36,hull);
+       float trail=-sign(wake.w)*aft;
+       float flow=abs(wake.w),aback=max(0.,trail-9.);
+       float side=abs(span+chop.x*.52+swell.x*(.64+.081*aback));
+       float crest=side-3.27-.287*max(0.,trail+14.)-.63*swell.y;
+       float pressure=sin(5.71*crest+time*2.94+4.*aggregate);
+       float breaking=exp(-.32*abs(crest))*smoothstep(-16.,-11.,trail)*(1.-smoothstep(12.,45.,trail));
+       float turbulence=n(vec2(side*2.1,trail*.748-time*2.36)+swell*1.88);
+       float plume=exp(-abs(side-3.066)/(1.265+.094*aback))*smoothstep(11.,16.,trail)*(1.-smoothstep(15.,41.,trail));
+       float wash=(.41+.55*flow)*(1.-smoothstep(.1,1.68,hull))+.51*breaking*pressure+1.27*plume;
+       float lace=smoothstep(.19,.836,turbulence+.27*chop.y+.53*(salt-.5));
+       c=mix(c,vec3(.892,.913,.886),clamp(wash*(.129+.813*lace)*(.22+.78*flow),0.,.96));
+     }
+     float dist=edge+1.96*swell.y+.64*aggregate;
+     float wave=sin(2.3*dist+time*1.62);
+     float foam=smoothstep(-2.74,.1,dist+.52*wave)*smoothstep(.3,2.5,roll);
+     c=mix(c,vec3(.939,.968,.914),foam*(.267+.37*salt+.34*smoothstep(.58,.94,wave)));
    }
    c=mix(c,vec3(.95,.718,.603),smoothstep(36.,220.,d)*.71);
    gl_FragColor=vec4(pow(max(c+.007*(hash(gl_FragCoord.xy)-.5),vec3(0.)),vec3(2.2)),1.);
@@ -320,6 +355,7 @@ export function coast(T,scene,cutaway){
  for(const z of [-42,-33,34,43,51])trees.push([z<0?-14:-22.3,z,8+rand()*5]);
  for(const side of [-1,1])for(const x of [7,12.5,18,23,36,43,49,54,66])trees.push([x,side*72.2,10+rand()*8]);
  for(const x of [-38,-30,-23,-19,-14,-7,4,16,19,26,29,42,55,60,76])trees.push([x,-112-rand()*5,8+rand()*7]);
+ const wake=new T.Vector4(-41.57,-62.5,0,0);
  const atGate={value:false},motionTime={value:0},tail=new T.Vector4(0,1,0,0);
  avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime);
  const shade=new T.CanvasTexture(canvas);shade.flipY=false;shade.anisotropy=4;
@@ -359,7 +395,7 @@ export function coast(T,scene,cutaway){
      tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
      m.uniforms[key]={value:tex}
    }
-   m.uniforms.tail={value:tail};m.uniforms.atGate=atGate;
+   m.uniforms.wake={value:wake};m.uniforms.tail={value:tail};m.uniforms.atGate=atGate;
    Object.assign(m.uniforms,T.UniformsUtils.clone(T.UniformsLib.lights));
    m.vertexShader=`
      #include <common>
@@ -373,7 +409,7 @@ export function coast(T,scene,cutaway){
      }`
  }
  const clouds=new T.TextureLoader().load(cloudPlate,decode);
- return {sky,clouds,atGate,tail,motionTime,asphalt,facade,shade,setup,track,trees}
+ return {sky,clouds,atGate,tail,wake,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 
 // Poles and sagging spans share one draw along all three avenues.

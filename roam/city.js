@@ -1,3 +1,4 @@
+import {waterBus} from './waterBus.js';
 import {ferryGuest,landing} from './ferry.js';
 import {streetActions} from './streetActions.js';
 import {slots} from './weaponWheel.js';
@@ -69,6 +70,8 @@ export function* buildCity(T,scene,camera,api,saved){
    o.material=timber;o.castShadow=o.receiveShadow=true
  });
  yield;
+ const shuttle=waterBus(T,scene,camera,api,shore,streetHero,p,saved?.berth);
+ yield;
  const road=lanes((x,z)=>pierfront.collision(x,z)||shop.blocked(x,z),pool.cars,pool.traffic);
  const props=streetProps(T,scene,saved?.props,road),motion=api.motion,view=driveView(camera,motion);
  const night=nightShift(T,scene,api.reduced);
@@ -92,21 +95,24 @@ export function* buildCity(T,scene,camera,api,saved){
  const atShop=()=>distTo(shopDoor)<(car&&working()?7:3.73),atRide=()=>distTo(queue)<3.71;
  const atLift=()=>api.has('parcel')&&distTo(liftDoor)<(car?7:3.73);
  let boom=0,tilt=0,slide=0,impact=0,gesture=null,stopping=null;
- const streetSound={pan:0,traffic:0,surf:0};
+ const streetSound={pan:0,traffic:0,surf:0,propulsion:0,ferryPan:0};
  function listen(){
    // Weight each moving car by speed and range. Rotate with the listener
    // so turning round on the same pavement also swaps the stereo image.
-   const m=camera.matrixWorld.elements;
+   const m=camera.matrixWorld.elements,ear=shuttle.active?shuttle.position:p;
    let power=0,bearing=0;
    for(const other of pool.traffic){
-     const x=other.x-p.x,z=other.z-p.z,d=x*x+z*z;
+     const x=other.x-ear.x,z=other.z-ear.z,d=x*x+z*z;
      if(d>=1024||other.pace<=0)continue;
      const tyre=(1-d/1024)*min(1,other.pace/12)/(1+d/32);
      bearing+=tyre*(x*m[0]+z*m[2])/Math.sqrt(1+d);power+=tyre
    }
    streetSound.pan=bearing/max(.04,power);
    streetSound.traffic=min(1,power);
-   streetSound.surf=min(1,max(0,(9-p.x)/32));
+   const dx=shore.wake.x-ear.x,dz=shore.wake.y-ear.z,distance=hypot(dx,dz);
+   streetSound.propulsion=abs(shore.wake.w)*max(0,1-distance/64)**2;
+   streetSound.ferryPan=(dx*m[0]+dz*m[2])/max(4,distance);
+   streetSound.surf=min(1,max(0,(9-ear.x)/32));
    return streetSound
  }
  const baseLens=()=>camera.aspect<.87?69:58;
@@ -214,6 +220,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(fare)guest.seat(car,-(car?.side||-1))
  }
  function rescue(announce=true){
+   if(shuttle.active){shuttle.command('reset');return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
    if(den.inside){den.home();return}
    if(mart.inside){mart.home();return}
@@ -292,6 +299,7 @@ export function* buildCity(T,scene,camera,api,saved){
      if(!mart.playing)items.push({id:'soda',name:'The Soda Job',icon:'wheel',description:'Grab three gold cans and reach the Pacific Wheel in 35 seconds.',action:'Play'});
      return items.concat(slip)
    }
+   if(shuttle.active)return [{id:'land',name:shuttle.destination,icon:'ticket',description:'Step off at the next stop.',action:'Skip crossing'}];
    if(ride)return [{id:'step',name:'Pacific Wheel',icon:'wheel',description:'Return to the queue at Pier 8.',action:'Step off'}];
    return [
      ...(api.has('boss')?[{id:'mini',name:'Mini cooler',model:parcel.box,icon:'stash',description:'Boris packed a smaller cooler inside the one you delivered. You get to keep this one.'}]:
@@ -307,10 +315,11 @@ export function* buildCity(T,scene,camera,api,saved){
      {id:'radio',name:'Game sound',icon:'radio',description:'Turn voices, music and sound effects on or off.',active:api.audible,action:api.audible?'Mute':'Unmute'},
      {id:'wheel',name:'Pacific pass',icon:'wheel',action:'Take a ride',locked:!api.has('soda')||!!getaway,
        description:api.has('soda')?'Use your pass to go straight to a seat on the Pacific Wheel.':'Finish The Soda Job at Afterglow Mart to get a pass for the Pacific Wheel.'},
-     {id:'ticket',name:'Ferry ticket',icon:'ticket',description:api.has('pier')?'Zia left you a ticket to the north pier.':'Give Zia a ride to the ferry to earn this ticket.',locked:!api.has('pier'),action:car?'Mark pier':'Visit pier'}
+     {id:'ticket',name:'Ferry ticket',icon:'ticket',description:api.has('pier')?'Ride the Lyrebird between North Pier and Pier 8. Your ticket covers both ways.':'Give Zia a ride to the ferry to earn this ticket.',locked:!api.has('pier'),action:car?'Mark pier':'Visit pier'}
    ]
  }
  function equip(id){
+   if(shuttle.active){if(id==='land')shuttle.command('reset');return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
    if(id==='invoice'&&api.storage.getItem('km.volga.receipt')){
      api.read({title:'Lucky’s Garage',kicker:'Port Nami  /  Job 0818',
@@ -327,7 +336,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(id==='radio'){api.audio(!api.audible);return}
    if(id==='ticket'&&api.has('pier')){
      if(car){api.route('North ferry');return}
-     p.set(-27.5,0,-59);heading=yaw=-PI/2;resetHandling();api.note('Zia’s waiting on the pier.');return
+     p.set(-27.5,0,-59);heading=yaw=PI/2;boom=look=0;pitch=-.141;resetHandling();api.note('Board at the end of the pier.');return
    }
    const index=pool.cars.findIndex((c,i)=>id==='car'+i);
    if(index>=0&&(pool.cars[index]!==altima||api.has('altima'))){park(pool.cars[index]);api.beep(220,.12);api.note(car.name+' is ready.',1.8)}
@@ -357,14 +366,15 @@ export function* buildCity(T,scene,camera,api,saved){
    if(api.has('parcel'))points.push({...liftDoor,name:'The Volga',icon:'city'});
    points.push({...gymDoor,name:'Integr8 MMA',icon:'gym'},{x:0,z:63,name:'Dunes',icon:'sun'},{...shopDoor,name:'Afterglow Mart',icon:'shop'},{...queue,name:'Pacific Wheel',icon:'wheel'});
    if(fare||api.has('pier'))points.push({x:pier.x,z:pier.z,name:'North ferry',icon:'ticket'});
+   if(api.has('pier'))points.push({x:-30,z:19,name:'Pier 8 ferry',icon:'ticket'});
    if(!fare&&!residents[0].down)points.push({x:residents[0].root.position.x,z:residents[0].root.position.z,name:'Zia',icon:'person'});
    points.push({x:5.2,z:4,name:'Sunjack',icon:'arcade'},{x:35.1,z:-31,name:'Low Orbit',icon:'arcade'});
    if(api.has('jazz'))points.push({x:jazz.x,z:jazz.z,name:'Chiefs',icon:'vinyl'});
    const indoors=mart.inside||den.inside;
-   return {x:p.x,z:p.z,yaw:heading+look,indoors,hide:indoors||!!ride,speed:car?Math.round(abs(velocity)*3.6):null,points}
+   return {x:p.x,z:p.z,yaw:heading+look,indoors,hide:indoors||!!ride||shuttle.active,speed:car?Math.round(abs(velocity)*3.6):null,points}
  }
  function freeHands(){
-   return !car&&!chase&&!getaway&&!carrying()&&!gesture&&!stopping&&!guest.busy&&!feet.fall&&!approach&&!mart.inside&&!den.inside&&!ride
+   return !shuttle.active&&!car&&!chase&&!getaway&&!carrying()&&!gesture&&!stopping&&!guest.busy&&!feet.fall&&!approach&&!mart.inside&&!den.inside&&!ride
  }
  const legend=()=>{
    const armed=kit.armed&&freeHands();
@@ -496,8 +506,14 @@ export function* buildCity(T,scene,camera,api,saved){
      }
    }
  }
+ function tickets(){
+   if(residents[0].down){api.note('The ticket office is closed. Try again next visit.',3);return}
+   if(!fare)api.route('Zia');
+   api.note(fare?'Drive Zia to North Pier to get your ticket.':'Zia has a spare ticket. Look for the yellow dot on the map.',4.4)
+ }
  function greet(){
    if(feet.fall||alt>0)return;
+   if(!car&&!getaway&&shuttle.board(tickets))return;
    if(atGym()){
      if(car)drive(()=>walkDoor(gymDoor),gymDoor);else walkDoor(gymDoor);
      return
@@ -520,7 +536,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(near&&!near.fright&&!near.down){
      const ask=near===residents[0]&&!api.has('pier')&&!fare;
      let line=near.text;
-     if(near===residents[0]&&api.has('pier'))line=api.has('jazz')?'You found Chiefs. Did Ren give you a quote instead of a receipt?':'Remember that ferry we rushed for? They cancelled it.';
+     if(near===residents[0]&&api.has('pier'))line=api.has('jazz')?'You found Chiefs. Did Ren give you a quote instead of a receipt?':'The express left early. Take the Lyrebird. Same ticket, better view.';
      if(near===residents[1]&&api.has('jazz'))line='I asked the pianist at Chiefs if he took requests. He said he’d already taken mine twice.';
      if(near===residents[3]&&api.has('coordinates'))line='If you’re off to Alba, take a pen. Keith’s always looking for one.';
      if(near===residents[7]&&api.has('soda'))line='You got a pass too? I’ve had mine seven years. They’ve never once checked the date.';
@@ -535,6 +551,7 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  pin.onclick=()=>{if(board)greet();else api.note('The stairs are behind the red doors by the orange lanterns.')};
  function action(name){
+   if(shuttle.active){shuttle.command(name);return}
    if(chase?.finishing){chase.action(name);return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
    if(den.inside){if(name==='use')disembark(den.use());return}
@@ -610,7 +627,21 @@ export function* buildCity(T,scene,camera,api,saved){
      if(event)shopping(event);
      return
    }
+   const sailing=shuttle.active;
+   const ashore=shuttle.operate(dt,t,input);
    pierfront.update(dt,api.reduced,ride);
+   if(sailing){
+     dash.suspend();arrow.hidden=pin.hidden=true;
+     town.update(dt,t,shuttle.position);
+     pool.update(dt,road,p,null,residents,null,t);
+     walkResidents(residents,dt,t,p,null,0,false,pierfront,road.clear);
+     night.update(dt,t,p,null,0,0,api.reduced,residents,hero);
+     if(ashore){
+       heading=yaw=-PI/2;boom=look=velocity=v=alt=0;pitch=-.162;
+       controls=lastLabel='-';resetHandling();legend()
+     }
+     return
+   }
    shop.update(dt,p,api.reduced,api.has('altima'));
    if(ride){
      dash.suspend();ride+=dt;arrow.hidden=pin.hidden=true;
@@ -713,7 +744,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const riding=(fare||guest.walking)&&!residents[0].down&&!chase;
    if(riding&&guest.tick(dt,t,p,car,velocity,turn,gesture)){
      fare=false;api.foley('ferry');
-     api.discover('pier','Zia’s written on the back of your ticket. “Look for the orange lanterns. Chiefs is upstairs.”')
+     api.discover('pier','Zia gave you a return ticket. Walk to the end of the pier to board the Lyrebird.')
    }
    if(gesture&&gesture.tick(dt,t)){
      finishDoor();
@@ -831,7 +862,8 @@ export function* buildCity(T,scene,camera,api,saved){
    board=!getaway&&p.distanceTo(jazz)<3.4;
    game=hypot(p.x-5.2,p.z-4)<2.87?'jack':hypot(p.x-35.1,p.z+31)<3.2?'orbit':null;
    drop=fare&&!!car&&guest.aboard===car&&p.distanceTo(pier)<4.8;
-   api.prompt(atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':atShop()&&!getaway&&!(car&&carrying())?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near?'Talk to '+near.name:'');
+   const sailingTo=!car&&!getaway&&shuttle.prompt();
+   api.prompt(sailingTo||(atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':atShop()&&!getaway&&!(car&&carrying())?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near?'Talk to '+near.name:''));
    const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&distTo(bay)<35?bay:null;
    arrow.hidden=!fare&&!getaway&&!job;arrow.style.top=getaway?'16%':'29%';
    if(!arrow.hidden){
@@ -853,5 +885,5 @@ export function* buildCity(T,scene,camera,api,saved){
    get weapons(){return freeHands()?kit:null},
    get wheel(){return chase?null:kit},
    get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get ambience(){return listen()},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get ambience(){return listen()},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

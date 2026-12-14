@@ -97,12 +97,19 @@ export function promenade(T,scene,blocked,trunk){
  const ink=0x271530,peach=0xff9c59,lemon=0xffdf8d,red=0xff5651,ice=0x73f4eb,brass=0x84464b;
  const palette=[lemon,red,ice,0xff8cc9];
  // The old pier now meets the seafront along a continuous timber deck.
- const deck=(x,z)=>x>=-32.3&&x<=-7.6&&z>=-21&&z<23.45;
+ const north=(x,z)=>x>=-32.3&&x<=-7.6&&abs(z+59)<4.62;
+ const deck=(x,z)=>x>=-32.3&&x<=-7.6&&(z>=-21&&z<23.45||north(x,z));
  function collision(x,z){
    if(trunk?.(x,z))return true;
    if(x< -8&&((z>=24&&z<69)||(z<=-22&&z>=-54))){
      return x<waterline(z)+.76||obstacles.some(([a,b,w,d])=>abs(x-a)<w&&abs(z-b)<d)
    }
+   // Gate posts, the windbreak and both rows of seats are solid.
+   if(x< -22&&x> -33)for(const centre of [-59,19]){
+     const d=abs(z-centre);
+     if(d<4.84&&(x< -31.55&&d>1.37||x> -29.04&&x< -22.75&&d>2.92&&d<4.6))return true
+   }
+   if(north(x,z))return false;
    if(!deck(x,z))return blocked(x,z);
    return (x< -24.5&&z>-2.4&&z<12.5)||(x< -20.9&&z<-12.9)
  }
@@ -112,6 +119,23 @@ export function promenade(T,scene,blocked,trunk){
    timber.box(-20.4,.003,z,24.55,.049,.416,[0xaa8170,0x9a7464,0x986f66,0x806051,0x936b5c][i%5]);
    for(let k=0;k<3;k++)box(-28+k*7+(i%3)*1.52,.031,z,.025,.007,.405,0x3a2239)
  }
+ for(let i=0;i<24;i++){
+   timber.box(-20.41,.003,-63.89+i*.425,24.92,.049,.416,[0x986e51,0xa7876d,0x986f66,0x9a7863][i%4])
+ }
+ // Paired timber piles tie the deck to the tide line. Keel rubbers
+ // sit on the outer face, below the lights and clear of the gangways.
+ for(const [a,b,n] of [[-63.99,-53.95,4],[-21.09,23.56,15]]){
+   timber.box(-32.59,-.139,(a+b)*.5,.25,.311,b-a,0x432b20);
+   for(let i=0;i<=n;i++){
+     const z=a+(b-a)*i/n;
+     if(abs(z+59)<1.52||abs(z-19)<1.52)continue;
+     const h=i%2?.51:.79;
+     timber.box(-32.813,h*.5-.25,z,.311,h+.5,.39,0x6b4c37);
+     timber.box(-32.813,h,z,.319,.066,.399,0xbbb39c);
+     box(-33.012,.127,z,.157,.78,.318,0x231d1c);
+     box(-32.86,h*.73,z,.422,.062,.454,0x493930)
+   }
+ }
  timber.finish(true);
  for(const z of [-20.86,23.44])for(let i=0;i<12;i++){
    const x=-32.31+2*i;
@@ -120,7 +144,7 @@ export function promenade(T,scene,blocked,trunk){
  }
  for(const x of [-32.16,-12.55])for(let i=0;i<6;i++){
    const z=-20.84+i*7.35;
-   if(x< -30)box(x,.44,z+3.68,.091,.75,7.4,ink);
+   if(x< -30&&i!==5)box(x,.44,z+3.68,.091,.75,7.4,ink);
    box(x,2.44,z,.137,4.86,.137,ink);dot(x,4.94,z,.14,peach);
    for(let j=0;j<10;j++){
      const a=j/10,b=(j+1)/10,h=n=>4.72-sin(n*PI)*.85;

@@ -21,3 +21,13 @@ A loud interruption can reach the next corner. People duck, turn and run at diff
 A minor fall gives the person time to get back on their feet. A fatal fall leaves the body and a bloodstain on the pavement until the player leaves the district. The next visit restores that person and any unfinished conversation can start again. The incident never awards or removes a stamp.
 
 Run `node production/street.cjs /tmp/nami-crowd witness` to see the contact, walk closer, wait for the crowd to clear, visit the house and return to Zia. The recording uses `witness-desk` and `witness-touch` in `production/sirocco-reel.cjs`. Both ten-second recordings peaked at 16.8 ms between frames in Chromium on the Mac. The second view emulates a touch screen. We have no measurement from a handset yet.
+
+## Zia’s return ticket
+
+Give Zia a lift, follow her along North Pier and walk to the gangway. Your ticket works both ways on the Lyrebird. Press V or tap View for the observation deck. You can look around from either camera. If the ferry is at the other end, call it over. Visit the pier before meeting Zia and the ticket gate will point you to her.
+
+The boat moves sideways off its berth before it turns. The two hulls leave separate wakes. The engine sound follows the boat when you call it. The metal footsteps stop at the timber deck. The [Geelong Flyer](https://incat.com.au/vessel/hull-095/) helped me judge how low the cabin should sit between the floats.
+
+I checked the [round trip](Lyrebird.mp4) and [touch controls](Lyrebird-touch.mp4) from the game camera. The first recording showed a blank corridor behind Keith as he walked out. The second shows the handrails and saloon doors all the way to the ramp. The longest [gap between frames](lyrebird-timings.json) on either recording was 16.8 ms.
+
+Run `node production/street.cjs /tmp/north-pier city` to repeat the ride, skip the return, call the ferry and change districts halfway across. The map takes you back to Ocean Drive. Your ticket stays in Inventory under Ferry. Run the same command with `landing` in place of `city` to try the walk without a ticket.

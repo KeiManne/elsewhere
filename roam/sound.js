@@ -213,6 +213,29 @@ function track(place,master,noise,waves){
    }
  }
  let timer,lastTraffic=-1,lastSurf=-1,lastLee=-1,lastRotor=-1;
+ // Both diesels and the aerated water have the same source out in the
+ // bay. They follow the ship when called from the other landing.
+ let ferry,lastWake=0;
+ function propulsion(power,pan,now){
+   if(!ferry){
+     if(power<.003)return;
+     const bearing=ctx.createStereoPanner?.();
+     if(bearing)bearing.connect(bus);
+     const hull=gain(bearing||bus,0);
+     const engines=[44,45.63].map(f=>begin(osc(f,'motor'),gain(hull,.019),now).frequency);
+     const wash=gain(hull,.069);
+     pulse(wash.gain,.711,.024);
+     noiseBand(wash,1330,.76,now);
+     noiseBand(gain(hull,.134),177,.97,now);
+     ferry={bearing,engines,level:hull.gain}
+   }
+   if(Math.abs(power-lastWake)>.006||(!power&&lastWake)){
+     ferry.level.setTargetAtTime(power,now,.183);
+     ferry.engines.forEach((engine,i)=>engine.setTargetAtTime(44+i*1.63+28*power,now,.36));
+     lastWake=power
+   }
+   if(power&&ferry.bearing&&Math.abs(pan-ferry.bearing.pan.value)>.02)ferry.bearing.pan.setTargetAtTime(pan,now,.09)
+ }
  if(place!=='city'){schedule();timer=setInterval(schedule,125)}
  return {
    dune({lee,rotor:power,pan}){
@@ -226,7 +249,7 @@ function track(place,master,noise,waves){
      }
      if(rotorPan&&power>.01&&Math.abs(pan-rotorPan.pan.value)>.015)rotorPan.pan.setTargetAtTime(pan,now,.069)
    },
-   street({traffic,pan,surf}){
+   street({traffic,pan,surf,propulsion:power=0,ferryPan=0}){
      if(!tyres)return;
      const now=ctx.currentTime;
      if(Math.abs(traffic-lastTraffic)>.006){
@@ -235,6 +258,7 @@ function track(place,master,noise,waves){
      if(Math.abs(surf-lastSurf)>.012){
        shore.gain.setTargetAtTime(.125*surf,now,.26);lastSurf=surf
      }
+     propulsion(power,ferryPan,now);
      this.bearing(pan)
    },
    bearing(pan){

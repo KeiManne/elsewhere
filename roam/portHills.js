@@ -54,11 +54,13 @@ export function headland(T,scene){
    block(x,-109.21,1.38,.89,.95,.11,concrete)
  }
  // Concrete spans and tapered piers of the coast highway.
- for(let i=-7;i<=9;i++){
+ for(let i=-23;i<=12;i++){
    const x=i*13,z=-103;
    block(x,z,4.7,13.08,5.1,.52,0x79736b);
    block(x,z,4.31,13,4.72,.42,iron);
-   block(x,z,-.2,.96,2.56,4.56,0x6a584d);
+   block(x,z,-1.2,1.32,2.79,5.56,0x6a584d);
+   block(x,z,-.41,2.51,4.01,1.02,0x443735);
+   block(x,z,.58,2.53,4.04,.139,concrete);
    block(x,z,3.72,3.01,3.67,.66,granite);
    block(x,z+2.39,5.23,13,.17,.52,concrete);
    block(x,z+2.22,5.7,.084,.1,2.67,iron);
@@ -93,7 +95,7 @@ export function headland(T,scene){
        const vec3 sun=vec3(-.21,.205,-1.);
        float rim=max(0.,dot(side,normalize(sun)));
        vec3 material=paint*(vec3(.38,.5,.7)+vec3(4.1,2.43,1.16)*rim);
-       if(height>3. && abs(side.y)<.1){
+       if(height>3. && surface.z< -110. && abs(side.y)<.1){
          vec2 grid=metres*vec2(.96,.498);
          vec2 edge=abs(fract(grid)-.5);
          vec2 aa=min(vec2(.4),fwidth(grid)*.47);
@@ -106,7 +108,7 @@ export function headland(T,scene){
          material+=vec3(2.1,1.2,.57)*pow(gleam,71.);
        }
        float range=length(cameraPosition-surface);
-       float sky=1.-exp(-range*.0066*exp(-.015*surface.y));
+       float sky=1.-exp(-range*.0049*exp(-.015*surface.y));
        float halo=exp(-length(ray-normalize(sun))*4.5);
        vec3 haze=mix(vec3(.645,.472,.382),vec3(.34,.341,.39),smoothstep(5.,70.,surface.y));
        haze+=vec3(.73,.43,.205)*halo;

@@ -408,6 +408,7 @@ export function create(T,scene,camera,{promenade=false,coast=null}={}){
         pole(x,1.106,z+side*4.91,.171,.083,amber)
       }
     }
+    if(coast)continue;
     box(-32.96,.22,z,.1,.41,10,frame);
     box(-32.36,2.78,z,1.47,.234,5,night);
     sign(-31.57,2.55,z,3.33,.82,z>0?'PIER 8':'FERRY','#0c2036','#ffbe73',PI/2);
@@ -519,12 +520,14 @@ export function create(T,scene,camera,{promenade=false,coast=null}={}){
     }
   }
   const ferry=new T.Group();
+  if(!coast){
   scene.add(ferry);
   const hullParts=[[0,0.59,0,4.28,1.18,14.63,0x22273e],[0,1.28,0,4.6,.13,14.88,neonRed],[0,1.94,0,3.42,1.19,10.61,0xffa24e],[0,2.58,0,3.88,.21,12.02,frame],[0,3.11,-2.92,2.79,.97,3.84,0x55354a],[0,3.12,-2.92,2.89,.27,3.92,ice],[0,3.41,2.99,.81,1.54,1.06,night]];
   for(let k=-4;k<=4;k++)hullParts.push([0,1.92,k*1.127,3.53,1.24,.109,frame]);
   const boat=new T.InstancedMesh(cube,surface,hullParts.length);
   hullParts.forEach(([x,y,z,w,h,d,c],i)=>{boat.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));boat.setColorAt(i,new T.Color(c))});
   ferry.add(boat);
+  }
   // Pack all permanent objects by material. One billboard batch handles optical spill.
   for(const {g,m,a} of batches.values()){
     const object=new T.InstancedMesh(g,m,a.length);
@@ -564,8 +567,8 @@ export function create(T,scene,camera,{promenade=false,coast=null}={}){
     time.value=t;
     if(player)visitor.value.set(player.x,player.z);
     architecture?.(dt,player);
-    ferry.position.set(coast?-65:-39,.087*sin(t*1.53),75-((t*3.56+43)%156));
     if(coast)return;
+    ferry.position.set(-39,.087*sin(t*1.53),75-((t*3.56+43)%156));
     trains[0].position.set(64-((t*12+92)%188),11.71,-47);
     for(let i=1;i<3;i++){
       const phase=(t*(i===1?18:13)+i*97)%218;

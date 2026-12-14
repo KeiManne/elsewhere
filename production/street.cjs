@@ -8,8 +8,8 @@ const folder=process.argv[2],route=process.argv.slice(3).find(v=>!v.startsWith('
 fs.mkdirSync(folder,{recursive:true});
 async function visit(browser,phone,id){
  const side=phone?'touch':'desktop';
- const witness=id==='witness';
- if(witness)id='city';
+ const witness=id==='witness',withoutTicket=id==='landing';
+ if(witness||withoutTicket)id='city';
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
      hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:'no-preference'});
  const errors=[];
@@ -60,6 +60,13 @@ async function visit(browser,phone,id){
      assert.equal(await page.isVisible('#weapons[data-stowed]'),stowed);
      await use('[data-weapon="'+choice+'"]');await tick(6)
    };
+   if(withoutTicket){
+     await act('S',85);await tick(23);await turn(phone?-344:-321);await tick(36);
+     await act('W',419,'Check tickets');await tick(18);await stop('closed','Check tickets');
+     await use('#interact');await tick(64);await stop('find-zia','Check tickets');
+     await page.evaluate(()=>test(!found().includes('pier')&&$('#stage').innerText.includes('spare ticket'),'guide to Zia'));
+     return
+   }
    if(witness){
      await stop('greeting','Zia');
      await armory(false,'glock');await tick(30);await turn(phone?7:32);await tick(13);
@@ -95,7 +102,41 @@ async function visit(browser,phone,id){
      await act('W',210,'Zia');await stop('platform');
      await use('#interact');await tick(66);await stop('news');
      await tick(228);await act('W',55);await stop('bow');
-     await turn(642);await tick(53);await stop('quay')
+     await turn(642);await tick(53);await stop('quay');
+     await turn(-642);await tick(55);await act('W',80,'Ferry to Pier 8');
+     await stop('landing');await use('#interact');await tick(83);await stop('ramp');
+     await act('E');await tick(118);await stop('aboard','Skip crossing');
+     await tick(340);await stop('channel');await tick(255);await stop('waterfront');
+     await tick(530);await stop('berth');await tick(159);await stop('gangway');
+     await tick(152);await stop('pier8');
+     const onFoot=async(byCar=false)=>{
+       await page.evaluate(byCar=>{
+         test($('#switch').hidden!==byCar&&!$('#weapons').hasAttribute('data-stowed'),'land controls');
+         test(found().includes('pier')&&!found().includes('altima'),'ticket is separate from stamp')
+       },byCar)
+     };
+     await onFoot();
+     const faceGate=async()=>{await turn(-641);await tick(52);await act('W',52,'Ferry to North Pier')};
+     await faceGate();await use('#interact');await tick(253);
+     if(phone)await use('[data-control=view]');else await act('V');
+     await tick(301);await stop('bridge-view','Skip crossing');
+     await use('#interact');await tick(206);await stop('north-return');await onFoot();
+     // Leave a boat at Pier 8. Use the ticket shortcut to call it back.
+     await turn(-641);await tick(52);await act('W',52,'Ferry to Pier 8');await use('#interact');
+     await tick(221);await use('#interact');await tick(226);
+     await use('#bag');await use('[data-section="4"]');await use('.inspect .action');await tick(25);
+     await act('W',71,'Call the ferry');await use('#interact');await tick(329);await stop('call','Skip wait');
+     await use('#interact');await tick(24);await stop('here','Ferry to Pier 8');
+     // A change of district halfway through must leave a usable landing.
+     await use('#interact');await tick(580);await use('#map');await use('[data-go=dunes]');
+     for(const place of ['dunes','city']){
+       await page.waitForFunction(place=>{frames60(1);return at()===place&&!$('#stage').inert},place,{polling:28,timeout:7200});
+       await page.evaluate(()=>{frames60(4);$('#arrival button')?.click();frames60(52)});
+       if(place==='dunes'){await use('#map');await use('[data-go=city]')}
+     }
+     await stop('interrupted','Drive Solstice');await onFoot(true);
+     await use('#bag');await use('[data-section="4"]');await use('.inspect .action');await tick(26);
+     await act('W',70,'Ferry to Pier 8');await stop('reboard');await onFoot()
    }
    if(id==='beach'){
      await stop('gate');

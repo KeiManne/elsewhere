@@ -186,7 +186,7 @@ V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false
 // Offline sunlight and shelter for Sirocco. The surface is the rendered
 // triangle, including the warp at the crest. Sample the sun disc and the
 // visible sky separately. Moving objects still use the local shadow map.
-int landscape(int side,int samples,V direction){
+int landscape(int side,int samples,V direction,float extent){
  const int count=side*side;
  vector<unsigned char> pixels(count*3);
  atomic<int> task{0};
@@ -194,7 +194,7 @@ int landscape(int side,int samples,V direction){
  for(int t=0;t<6;t++)workers.emplace_back([&]{
    for(;;){
      int i=task++;if(i>=count)break;
-     float x=((i%side+.5f)/side-.5f)*704,z=(.5f-(i/side+.5f)/side)*704;
+     float x=((i%side+.5f)/side-.5f)*extent,z=(.5f-(i/side+.5f)/side)*extent;
      V eye{x,128,z};
      Ray base(eye,{0,-1,0},256);
      base.trace(0,false,true);
@@ -261,7 +261,7 @@ int main(int argc,char** argv){
  }
  if(mesh.empty())return 3;
  split(0,mesh.size());
- if(windowLight==8)return landscape(clamp(int(size.x),64,4096),rays,norm(origin));
+ if(windowLight==8)return landscape(clamp(int(size.x),64,4096),rays,norm(origin),size.y>0?size.y:704.f);
  constexpr int M=96,H=8,N=16,texels=M*M,baked=texels+H*N*N;
  int total=surface.empty()?baked+(panorama?panoW*panoH:0):int(surface.size());
  vector<unsigned char> pixels(total*4);

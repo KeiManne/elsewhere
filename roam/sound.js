@@ -316,14 +316,14 @@ function track(place,master,noise,waves,answer){
      motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
      volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)
    },
-   stop(stairs){
+   stop(linger){
      clearInterval(timer);
      const now=ctx.currentTime;
-     // The door stays open while the player walks downstairs. Let the
-     // last chord ring out through it. Mute and visibility still gate output.
-     bus.gain.setTargetAtTime(0,now,stairs?.427:.043);
-     for(const node of sources)node.stop(now+(stairs?1.92:.26));
-     setTimeout(()=>{echo.disconnect();bus.disconnect()},stairs?2000:300)
+     // Let the last chord ring out on the stairs and through the skiff’s
+     // landing gear. Mute and visibility still gate the output.
+     bus.gain.setTargetAtTime(0,now,linger?.427:.043);
+     for(const node of sources)node.stop(now+(linger?1.92:.26));
+     setTimeout(()=>{echo.disconnect();bus.disconnect()},linger?2000:300)
    }
  }
 }
@@ -344,11 +344,11 @@ export function makeSound(){
      waves[key]=ctx.createPeriodicWave(new Float32Array(values.length),new Float32Array(values))
    }
  }
- function sync(stairs=false){
+ function sync(linger=false){
    if(!ctx)return;
    const answer=area==='lounge'&&enabled&&!document.hidden?reply(keys,ctx.currentTime):undefined;
    keys.length=0;
-   clearTimeout(timer);music?.stop(stairs===true);music=null;
+   clearTimeout(timer);music?.stop(linger===true);music=null;
    if(channel){
      const old=channel;old.gain.setTargetAtTime(0,ctx.currentTime,.018);
      setTimeout(()=>old.disconnect(),150);channel=foley=null
@@ -378,7 +378,11 @@ export function makeSound(){
    },
    change(id,v=null,pan=0,ambience){
      speed=v==null?-1:Math.abs(v);
-     if(id!==area){const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');area=id;sync(stairs)}
+     if(id!==area){
+       const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');
+       const flare=area==='orbit'&&id==='moon';
+       area=id;sync(stairs||flare)
+     }
      else music?.drive(speed);
      if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
      if(id==='city'&&ambience)music?.street(ambience);

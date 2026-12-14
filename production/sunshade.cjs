@@ -1,9 +1,11 @@
 // node production/sunshade.cjs [samples] [width]. No scene capture or
 // camera presets. Trace the entire fixed landscape in world coordinates.
+// Append --alba for the 384 m landing site at the postal coordinates.
 const {buildSync}=require('esbuild');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {crc32,deflateSync}=require('node:zlib');
+const alba=process.argv.includes('--alba');
 const rays=Number(process.argv[2]||32),width=Number(process.argv[3]||1280);
 if(!Number.isInteger(width)||width<64||width>4096||!Number.isInteger(rays)||rays<1)throw Error('Bad sample count or resolution');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sirocco-'));
@@ -12,6 +14,7 @@ try{
  buildSync({stdin:{contents:`
    import * as T from 'three';
    import {buildNow} from '../roam/construct.js';
+   import {lunarField} from '../roam/moon.js';
    import {buildBasin} from '../roam/basin.js';
    import {surfaceSun} from '../roam/sky.js';
    import {sietches} from '../roam/sietch.js';
@@ -19,23 +22,31 @@ try{
    import {sunport} from '../roam/sunport.js';
    import {places} from '../roam/places.js';
    T.TextureLoader.prototype.load=()=>new T.Texture();
-   const scene=new T.Scene(),area=buildNow(buildBasin(T,scene,new T.PerspectiveCamera()));
-   const objects=scene.children.filter(o=>o.isMesh&&(o.isInstancedMesh&&o.material.isMeshStandardMaterial||o.geometry.attributes.lee));
-   const api={has:()=>false};
-   sietches(T,scene,api,area);
-   const {shuttle}=sunport(T,scene,area.ground,api,...places.liner.pos);
-   for(const group of [scene.getObjectByName(steps.name),scene.getObjectByName(well.name),shuttle.parent]){
-     for(const mesh of group.children)if(mesh.isMesh&&mesh.castShadow)objects.push(mesh)
+   const scene=new T.Scene();
+   if(${alba}){
+     const {frame}=buildNow(lunarField(T,scene));
+     scene.updateMatrixWorld(true);
+     const objects=scene.children.filter(o=>o.isMesh&&o.castShadow);
+     module.exports={objects,surfaceSun:frame.sun.toArray(),T}
+   }else{
+     const area=buildNow(buildBasin(T,scene,new T.PerspectiveCamera()));
+     const objects=scene.children.filter(o=>o.isMesh&&(o.isInstancedMesh&&o.material.isMeshStandardMaterial||o.geometry.attributes.lee));
+     const api={has:()=>false};
+     sietches(T,scene,api,area);
+     const {shuttle}=sunport(T,scene,area.ground,api,...places.liner.pos);
+     for(const group of [scene.getObjectByName(steps.name),scene.getObjectByName(well.name),shuttle.parent]){
+       for(const mesh of group.children)if(mesh.isMesh&&mesh.castShadow)objects.push(mesh)
+     }
+     shuttle.traverse(m=>{if(m.isMesh&&m.castShadow)objects.push(m)});
+     scene.updateMatrixWorld(true);
+     module.exports={objects,surfaceSun,T}
    }
-   shuttle.traverse(m=>{if(m.isMesh&&m.castShadow)objects.push(m)});
-   scene.updateMatrixWorld(true);
-   module.exports={objects,surfaceSun,T}
  `,resolveDir:__dirname},platform:'node',bundle:true,loader:{'.jpg':'empty','.png':'empty','.webp':'empty'},outfile:main});
  const {objects,T,surfaceSun}=require(main);
  const calls=o=>o.isInstancedMesh?o.count:1;
  const n=objects.reduce((sum,o)=>sum+(o.geometry.index||o.geometry.attributes.position).count*calls(o),0);
  const out=new Float32Array(7+n*4);
- out.set([...surfaceSun,width,0,0,0]);
+ out.set([...surfaceSun,width,alba?384:704,0,0]);
  const v=new T.Vector3(),m=new T.Matrix4();
  let k=7;
  for(const mesh of objects){
@@ -46,7 +57,7 @@ try{
      for(let j=0;j<(tri||p).count;j++){
        v.fromBufferAttribute(p,tri?tri.getX(j):j).applyMatrix4(m);
        out[k++]=v.x;out[k++]=v.y;out[k++]=v.z;
-       if(j%3===2){out[k++]=g.attributes.lee?-1:1;k+=2}
+       if(j%3===2){out[k++]=(g.attributes.lee||alba&&mesh===objects[0])?-1:1;k+=2}
      }
    }
  }
@@ -77,7 +88,7 @@ try{
  const ihdr=Buffer.concat([word(width),word(width),Buffer.from([8,2,0,0,0])]);
  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),
    chunk('IDAT',deflateSync(image,{level:9})),chunk('IEND',Buffer.alloc(0))]);
- const file=process.env.EW_SUN_MAP||path.join(__dirname,'../roam/surfaces/sundial.png');
+ const file=process.env.EW_SUN_MAP||path.join(__dirname,alba?'../roam/surfaces/alba.png':'../roam/surfaces/sundial.png');
  fs.writeFileSync(file,png);
  console.log(file,png.length,'bytes')
 }finally{fs.rmSync(dir,{recursive:true,force:true})}

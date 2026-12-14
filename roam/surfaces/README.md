@@ -31,7 +31,9 @@ Rob Tuytel’s [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) su
 
 ## Flight
 
-Vesper uses Rob Tuytel’s [Snow 02](https://polyhaven.com/a/snow_02) for the crust on the lake and glacier. The recorder housing and the mail fleet use Metal Plate 02. Alba uses Red Sand for the grain of its grey dust and Rock Face 03 for the broken basalt.
+Vesper uses Rob Tuytel’s [Snow 02](https://polyhaven.com/a/snow_02) for the crust on the lake and glacier. The recorder housing and the mail fleet use Metal Plate 02. For Alba’s dust, `fines.jpg` combines the fine grit and crevices from Dario Barresi’s [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) in red. Green and blue hold the first two components of the OpenGL normal map. Rock Face 03 supplies the grain for the broken basalt.
+
+Build `alba.png` with `node production/sunshade.cjs 24 1280 --alba`. This traces light over the landing site using the same hills and rocks the player walks past. The map covers 384 metres. Rebuild it after changing the terrain, the seed, rock placement or the direction of the sun.
 
 ## Night mail
 

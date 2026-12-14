@@ -267,7 +267,7 @@ function start(){
    // pay for the street, its traffic, reflections or the sea.
    if(dest==='city'||id==='city'&&dest==='dunes')return travel(dest,dest==='dunes',info);
    // The two shuttle cameras cut on the same physical movement.
-   const before=!reduced.matches&&!info.berthing?$('#passage'):null;
+   const before=!reduced.matches&&!info.berthing&&!info.approach?$('#passage'):null;
    if(before){
      before.width=renderer.domElement.width;before.height=renderer.domElement.height;
      before.getContext('2d').drawImage(renderer.domElement,0,0);
@@ -583,7 +583,12 @@ function start(){
    if(cover&&(data.x||data.z||data.lookX||data.lookY)){begin();return}
    if(film.playing){
      if(film.interrupt(data))film.stop();
-     else if(film.draw(dt,t,renderer,scene)){t+=dt;if(dt&&id==='valley')prepareNeighbour();return}
+     else if(film.draw(dt,t,renderer,scene)){
+       t+=dt;
+       if(id==='moon')sound.change(level.soundArea,level.motorSpeed);
+       if(dt&&id==='valley')prepareNeighbour();
+       return
+     }
    }
    if(clock>0&&(clock-=dt)<=0)$('#toast').hidden=true;
    if(!cover)stats.tick(id,wall,data);

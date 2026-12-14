@@ -1,4 +1,5 @@
 import {surveyIce} from './blueBasin.js';
+import {lunarTurn} from './lunarTurn.js';
 import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
 import {cloudDeck} from './cloudDeck.js';
@@ -44,9 +45,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  hud.innerHTML='<div class="readings"><small></small><strong></strong><output></output></div><div class="aim"></div><button class="reverse">Look back <kbd>V</kbd></button>';
  const title=hud.querySelector('strong'),status=hud.querySelector('small'),readout=hud.querySelector('output'),aim=hud.querySelector('.aim');
  const view=hud.querySelector('.reverse');
- let rear=false,cut=false,recoil=0,inShadow=false;
+ let descent=null,pullout=0,rear=false,cut=false,recoil=0,inShadow=false;
+ const pullOffset=V(),pullView=new T.Quaternion();
+ let chaseDistance=0;
  function reverse(){
-   rear=!rear;cut=true;
+   rear=!rear;cut=true;pullout=0;
    view.firstChild.data=rear?'Look ahead ':'Look back ';
    view.setAttribute('aria-pressed',String(rear));
    api.root.querySelector('#world').focus({preventScroll:true})
@@ -156,7 +159,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function begin(yaw,index=0){
    if(mode)return;
-   area.loadLunarAtlas();
+   area.loadLunarAtlas();chaseDistance=0;pullout=0;
    cut=false;inShadow=false;lastH=flare=entryLean=0;
    api.discardNext();api.markers.hidden=true;
    origin.copy(player);origin.y=area.ground(origin.x,origin.z);
@@ -171,6 +174,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    label()
  }
  function finish(){
+   descent=null;view.hidden=false;
    leaveIce();brake=emerge=0;survey=site=null;api.discardNext();
    if(rear)reverse();
    stream.visible=false;above(false);area.station.visible=true;
@@ -197,6 +201,15 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    target(2)
  }
  function target(i){
+   if(descent){
+     descent=null;view.hidden=false;
+     pullOffset.copy(camera.position).sub(p);pullView.copy(camera.quaternion);pullout=1;
+     lift.copy(p).sub(planets[0].centre).normalize();
+     forward.set(0,0,-1).applyQuaternion(skiff.root.quaternion).projectOnPlane(lift).normalize();
+     if(forward.lengthSq()<.01)forward.crossVectors(up,lift).normalize();
+     chase.copy(skiff.root.quaternion);
+     bank=0;speed=previous=98;label()
+   }
    if(brake){emerge=max(emerge,smooth((brake-.37)/.62));brake=0;view.hidden=false;label()}
    if(ice){
      if(i===1){departFor=null;ice.returnToIce()}
@@ -222,7 +235,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      }
      return
    }
-   if(cmd==='view'&&!brake)reverse();
+   if(cmd==='view'&&!brake&&!descent)reverse();
    if(cmd==='switch')target(nextMoon());
    if(cmd==='launch'||cmd==='exit')target(2);
    if(cmd==='use'||cmd==='primary'){
@@ -233,7 +246,16 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        brake=.001;view.hidden=true;api.prompt('Pull up');api.note('');status.textContent='Descending';api.foley('cloud')
      }
      else if(selected===3)target(0);
-     else if(!selected&&mode==='orbit'&&api.has('coordinates'))api.cross('moon',{});
+     else if(!selected&&mode==='orbit'&&api.has('coordinates')){
+       if(descent){target(0);return}
+       if(api.reduced||!api.motion.amount){api.cross('moon',{});return}
+       if(rear)reverse();
+       pullout=0;
+       descent=lunarTurn(T,planets[0],skiff.root,camera,speed,forward);
+       view.hidden=true;stream.visible=false;aim.hidden=true;
+       api.prompt('Pull up');api.note('');api.foley('windup');status.textContent='Approaching';
+       readout.textContent='8°19′ S  31°12′ E'
+     }
      else target(selected)
    }
  }
@@ -337,7 +359,33 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      }
    }
  }
+ function orbitViewpoint(){
+   // The planets are painted on the sky and don't write to the depth buffer.
+   fleet.update(travel,camera,high);
+   // Hide the physical station when a body sits between it and the camera.
+   area.station.visible=true;
+   if(high){
+     look.copy(station.centre).sub(camera.position);
+     const distance=look.length();look.normalize();
+     for(const body of planets){
+       if(body===station)continue;
+       away.copy(body.centre).sub(camera.position);
+       const along=away.dot(look);
+       if(along>0&&along<distance&&away.lengthSq()-along*along<body.r*body.r){
+         area.station.visible=false;break
+       }
+     }
+   }
+ }
  function update(dt,t,input){
+   if(descent){
+     travel+=dt;
+     const arrived=descent(dt,p,api.motion.speed);
+     skiff.update(dt,t,16,0);wings(t,1,1,skiff.root.rotation.z,-.35);
+     orbitViewpoint();
+     if(arrived){descent=null;view.hidden=false;api.cross('moon',{approach:true})}
+     return
+   }
    if(brake>0&&(brake+=dt/1.62)>=1)landIce();
    if(ice){
      if(!ice.update(dt,t,input))return;
@@ -411,7 +459,8 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const lens=camera.aspect<.84?max(11.2,6.48/camera.aspect):8.35;
    const {amount,impacts,speed:stretch}=api.motion;
    recoil*=exp(-dt*9);
-   const distance=lens+(power*1.21+load*.34)*stretch-recoil*impacts*.82;
+   chaseDistance=chaseDistance?chaseDistance+(lens-chaseDistance)*approach(dt,4):lens;
+   const distance=chaseDistance+(power*1.21+load*.34)*stretch-recoil*impacts*.82;
    bearing.set(0,0,-1).applyQuaternion(chase);
    ceiling.set(0,1,0).applyQuaternion(chase);
    const climb=stage?smooth(h/38)*(1-smooth((h-105)/76)):0;
@@ -440,25 +489,15 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    eye.rotateZ(bank*.13*amount);
    if(travel<.65&&amount&&!cut)camera.quaternion.slerp(eye.quaternion,max(joined,approach(dt,9/amount)));
    else camera.quaternion.copy(eye.quaternion);
+   if(pullout>0){
+     pullout=max(0,pullout-dt/.53);
+     camera.position.lerp(look.copy(p).add(pullOffset),smooth(pullout));
+     camera.quaternion.slerp(pullView,smooth(pullout))
+   }
    cut=false;
    const fov=(camera.aspect<.84?69:58)+stretch*power*8;
    if(abs(camera.fov-fov)>.03){camera.fov+=(fov-camera.fov)*approach(dt,4);camera.updateProjectionMatrix()}
-   // The planets are painted on the sky and don't write to the depth buffer.
-   fleet.update(travel,camera,high);
-   // Hide the physical station when a body sits between it and the camera.
-   area.station.visible=true;
-   if(high){
-     look.copy(station.centre).sub(camera.position);
-     const distance=look.length();look.normalize();
-     for(const body of planets){
-       if(body===station)continue;
-       away.copy(body.centre).sub(camera.position);
-       const along=away.dot(look);
-       if(along>0&&along<distance&&away.lengthSq()-along*along<body.r*body.r){
-         area.station.visible=false;break
-       }
-     }
-   }
+   orbitViewpoint();
    const b=planets[selected];
    const range=selected===2?p.distanceTo(origin):p.distanceTo(b.centre)-b.r;
    // Orbital space is compressed. Only the local tangent frame reports

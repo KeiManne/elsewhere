@@ -32,8 +32,11 @@ try{
    if(name==='letter'||name==='stamps')await p.waitForTimeout(name==='letter'?710:410);
    await p.screenshot({path:path.join(folder,name+'.jpg'),type:'jpeg',quality:94});
  }
- await p.evaluate(()=>{click('#start');tick(270);tap('KeyM');click('[data-go=house]')});await p.waitForTimeout(650);
- await p.evaluate(()=>{tick(220);test(at()==='house','house');tap('KeyP');click('[data-job=launch]')});await p.waitForTimeout(650);
+ // Shader linking may need several real frames. Advance the simulated
+ // clock only up to scene entry so the approach starts on the same tick.
+ const entered=place=>p.waitForFunction(place=>{if(at()!==place)tick();return at()===place},place,{polling:16,timeout:6500});
+ await p.evaluate(()=>{click('#start');tick(270);tap('KeyM');click('[data-go=house]')});await entered('house');
+ await p.evaluate(()=>{tick(219);tap('KeyP');click('[data-job=launch]')});await entered('dunes');
  // Capture every other simulation frame. Encode as 30 fps for normal speed.
  if(reel){
    let n=0;
@@ -98,12 +101,18 @@ try{
    await frame('sandAgain',()=>{tap('KeyT');for(let i=0;i<2400&&$('#stage').classList.contains('airborne');i++)tick();test(!$('#stage').classList.contains('airborne'),'return from Vesper');tick(3)});
    return
  }
- await frame('launch',5);await frame('start',48);await frame('low',33);await frame('lower',12);await frame('climb',13);await frame('rise',26);await frame('orbitEdge',35);await frame('flight',170);await frame('behind',()=>tap('KeyV'));await p.evaluate(()=>tap('KeyV'));
+ await frame('launch',4);await frame('start',48);await frame('low',33);await frame('lower',12);await frame('climb',13);await frame('rise',26);await frame('orbitEdge',35);await frame('flight',170);await frame('behind',()=>tap('KeyV'));await p.evaluate(()=>tap('KeyV'));
  if(!quick) await frame('approach',450);
  await frame('orbit',()=>{for(let i=0;i<2200&&prompted()!=='Land on Alba';i++)tick();test(prompted()==='Land on Alba','orbit');tick(100)});
  if(!quick)await frame('earthrise',()=>{key('KeyW');tick(460);key('KeyW',false)});
- await p.evaluate(()=>tap('KeyE'));await p.waitForTimeout(650);
- if(!reduced){await frame('highBasin',44);await frame('shelf',76);await frame('landing',98);await frame('settle',66);await frame('touchdown',32);await frame('basin',84)}else await frame('basin',4);
+ await p.evaluate(()=>tap('KeyE'));
+ if(!reduced){
+   await frame('insertion',35);
+   await frame('arc',46);
+   await p.evaluate(()=>{for(let i=0;i<500&&at()!=='moon';i++)tick();test(at()==='moon','follow the lunar arc')})
+ }
+ await p.waitForTimeout(650);
+ if(!reduced){await frame('handoff',0);await frame('highBasin',43);await frame('shelf',76);await frame('landing',98);await frame('settle',66);await frame('touchdown',32);await frame('basin',84)}else await frame('basin',4);
  await frame('paper',()=>{move('W',280,'Pick up the paper');tick(32)});
  await frame('letter',()=>{tap('KeyE');test(found().includes('answer'),'note')});
  await frame('stamps',()=>{click('.turnNote');test(document.querySelectorAll('.routeMarks .postmark').length===4,'all stamps')});

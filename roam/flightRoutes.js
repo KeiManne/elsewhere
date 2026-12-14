@@ -2,7 +2,8 @@
 import * as T from 'three';
 import {flight} from './flight.js';
 import {height} from './terrain.js';
-import {stationSite,surfaceSun,orbitalSun} from './sky.js';
+import {entry,lens,setback} from './lunarTurn.js';
+import {bodies,landingFrame,stationSite,surfaceSun,orbitalSun} from './sky.js';
 import assert from 'node:assert/strict';
 const item={firstChild:{},setAttribute(){},classList:{add(){},remove(){}},textContent:'',style:{},dataset:{},querySelector(){return {...this}},insertBefore(){},appendChild(){},remove(){},focus(){}};
 globalThis.document={createElement:()=>({...item})};
@@ -51,12 +52,38 @@ assert.ok(spin<3,'camera swung at '+JSON.stringify(worst));
 assert.ok(jump<11,'one step travelled more than 11 metres');
 // Walkers launch from the same lunar pad, but their home positions differ.
 // Switching from the tangent plane to world space is not a simulation step.
-let launches=0;
+let launches=0,transfer=false,call='',longest=0;
+const frame=landingFrame(T),local=frame.axes.clone().transpose(),atlas=bodies[0];
+const point=new T.Vector3(entry.x,entry.y,entry.z);
+api.cross=(id,data)=>{assert.equal(id,'moon');assert(data.approach);transfer=true};
+api.prompt=text=>{call=text};
 for(const x of rows)for(const z of rows)for(const boost of [true,false]){
  player.set(x,height(x,z),z);input.boost=boost;arrived=false;
  air.begin(0);
  for(let i=0;i<2600&&!arrived;i++)tick();
  assert.ok(arrived);
+ camera.aspect=boost?390/844:16/9;
+ // Meet the landing slope from different parts of the orbit.
+ for(let i=0;i<(launches*53)%1297;i++)tick();
+ if(launches%3===0){
+   air.command('use');assert.equal(call,'Pull up');
+   const cancelAt=[4,44,124][launches/3%3];
+   for(let i=0;i<cancelAt;i++)tick();
+   air.command('view');air.command('use');assert.equal(call,'Land on Alba');
+   for(let i=0;i<45;i++)tick();
+   assert(!transfer)
+ }
+ air.command('use');assert.equal(call,'Pull up');
+ let elapsed=0;
+ while(!transfer&&elapsed++<510){
+   tick();
+   assert.ok(air.position.distanceTo(atlas)-atlas.r>80,'clipped lunar terrain')
+ }
+ assert(transfer,'the lunar approach timed out');transfer=false;
+ assert(ship.root.position.clone().sub(frame.origin).applyMatrix3(local).distanceTo(point)<.00001,'entry position');
+ const eye=camera.position.clone().sub(frame.origin).applyMatrix3(local);
+ assert.ok(eye.distanceTo(point.clone().add(new T.Vector3(0,7.8,-setback(boost))))<.00001,'arrival camera');
+ assert.equal(camera.fov,lens(boost,1));longest=Math.max(longest,elapsed);
  air.park();air.departAlba();
  air.update(1/60,t+=1/60,input);
  assert.equal(air.targetIndex,2);
@@ -66,7 +93,7 @@ for(const x of rows)for(const z of rows)for(const boost of [true,false]){
 }
 assert.equal(launches,162);
 assert.ok(gap>0&&jump<11&&spin<3,'unsafe departure '+[gap,jump,spin]);
-console.log({routes,launches,minimumClearance:gap,maxTurn:spin,maxTravel:jump});
+console.log({routes,launches,longest,minimumClearance:gap,maxTurn:spin,maxTravel:jump});
 
 // Looking through the stern camera must not move the convoy or repeat its call.
 input.boost=false;

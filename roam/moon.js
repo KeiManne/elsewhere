@@ -1,12 +1,14 @@
 import {weather,reliefMap} from './relief.js';
-import quartz from './surfaces/quartz.jpg';
+import fines from './surfaces/fines.jpg';
+import daylight from './surfaces/alba.png';
 import breccia from './surfaces/shale.jpg';
 import {routes} from './post.js';
+import {entry,lens as arrivalLens,setback} from './lunarTurn.js';
 import {tracks,landingGear} from './landing.js';
 import {makeTraveller} from './rover.js';
 import {keithHead} from './keith.js';
 import {landingFlag} from './placements.js';
-import {firmament,landingFrame} from './sky.js';
+import {bodies,firmament,landingFrame} from './sky.js';
 import {noiseLayers} from '../src/sand.js';
 import {makeSkiff} from '../sun/skiff.js';
 import {glider} from './wings.js';
@@ -17,6 +19,11 @@ const clamp=(n,a=0,b=1)=>min(b,max(a,n));
 function smooth(a,b,n){const t=clamp((n-a)/(b-a));return t*t*(3-2*t)}
 const paper={x:0,z:5.6,name:'Delivery',icon:'mail'},pad={x:3.4,z:-2.8,name:'Skiff',icon:'rocket'};
 
+// The atlas and local basin share one coordinate frame. Let the survey
+// resolve into relief during the last second on both sides of the trip.
+const resolveGround='1.-smoothstep(64.,121.,cameraPosition.y)';
+const surfaceBlend=T=>({blending:T.CustomBlending,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.ZeroFactor});
+
 // A shallow, heavily pitted landing site inside a much larger impact basin.
 // The survey, player and landing gear all use this same field.
 function basin(random){
@@ -26,7 +33,8 @@ function basin(random){
    const x0=i&255,x1=(i+1)&255,z0=(j&255)<<8,z1=((j+1)&255)<<8;
    return (field[x0+z0]*(1-a)+field[x1+z0]*a)*(1-b)+(field[x0+z1]*(1-a)+field[x1+z1]*a)*b
  }
- const craters=[[-5.7,.4,3.1],[3.1,3.6,1.83],[1.3,-3.1,.69],[-1.7,-1.4,.96],[8,15,7],[-12,12,4],[-16,-7,6.8],[6,-9,4.6],[0,41,18]];
+ const radius=bodies[0].r;
+ const craters=[[-5.7,.4,3.1],[3.1,3.6,1.83],[1.3,-3.1,.69],[-1.7,-1.4,.96],[8,15,7],[-12,12,4],[-16,-7,6.8],[6,-9,4.6],[0,41,18],[19.4,27.1,5.2],[27,-12.6,8.8],[-30.8,14,11.6],[-14,-31,13.1],[37,21,5.1],[-44,-12,6.3],[3,-26,5.3]];
  return function ground(x,z){
    const r=Math.sqrt(x*x+z*z),far=smooth(23,124,r);
    const a=noise(x*.052+2,z*.052),b=noise(x*.156,z*.156),c=noise(x*.38,z*.38);
@@ -40,7 +48,10 @@ function basin(random){
    if(r>23){
      const crag=abs(noise(x*.021+11,z*.021)-.09);
      const rim=1-smooth(164,274,r);
-     h+=far*rim*(4+33*crag+8*a+4*b+2*c)
+     const folds=abs(b+.34*c-.12);
+     h+=far*rim*(1.9+30*crag+7*a+6*folds+1.2*c);
+     // Bend the horizon away from the same tangent as the orbital camera.
+     h-=smooth(23,64,r)*r*r/(radius+Math.sqrt(max(0,radius*radius-r*r)))
    }
    return h
  }
@@ -63,7 +74,7 @@ function* regolith(T,scene,ground,noise,sun){
    const z=axis[row];
    for(let col=0;col<n;col++){
      const x=axis[col],a=row*n+col;
-     p.setXYZ(a,x,ground(x,z)-.00077*max(0,hypot(x,z)-130)**2,z);
+     p.setXYZ(a,x,ground(x,z),z);
      if(row===cells||col===cells)continue;
      const k=(row*cells+col)*6;
      index[k]=a;index[k+1]=a+n;index[k+2]=a+1;
@@ -82,9 +93,10 @@ function* regolith(T,scene,ground,noise,sun){
      normals.setXYZ(i,dx*norm,norm,dz*norm)
    }
  }
- const dust=reliefMap(T,scene,quartz);
+ const dust=reliefMap(T,scene,fines),field=reliefMap(T,scene,daylight);
+ field.plate.wrapS=field.plate.wrapT=T.ClampToEdgeWrapping;
  const mat=new T.ShaderMaterial({
-   lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),soil:{value:noise},sand:{value:dust.plate},ready:dust.loaded,sun:{value:sun}},
+   ...surfaceBlend(T),lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),soil:{value:noise},sand:{value:dust.plate},ready:dust.loaded,field:{value:field.plate},surveyed:field.loaded,sun:{value:sun}},
    vertexShader:`
      #include <common>
      #include <shadowmap_pars_vertex>
@@ -102,8 +114,8 @@ function* regolith(T,scene,ground,noise,sun){
      #include <shadowmap_pars_fragment>
      uniform bool receiveShadow;
      #include <shadowmask_pars_fragment>
-     uniform sampler2D soil,sand;
-     uniform float ready;
+     uniform sampler2D soil,sand,field;
+     uniform float ready,surveyed;
      uniform vec3 sun;
      varying vec3 point,face;
      void main(){
@@ -113,47 +125,54 @@ function* regolith(T,scene,ground,noise,sun){
        vec3 fine=texture2D(soil,q*.61).rgb;
        float grain=texture2D(soil,q*.068).b-.5;
        float r=distance(cameraPosition,point);
-       float scale=1.-smoothstep(20.,168.,r);
        vec3 n=normalize(face);
-       // Powder is brightest looking back towards the light. The broken
+       // Backscatter peaks when the sun is behind the observer. The broken
        // mineral underneath shows through on the steeper crater walls.
        vec3 v=normalize(cameraPosition-point);
        float grit=(fine.g-.5)+.63*(mid.g-.5);
-       vec3 fines=texture2D(sand,q*.79+mid.gb*.029).rgb-.5;
-       vec3 gravel=texture2D(sand,mat2(.31,.95,-.95,.31)*q*.147+wide.r*.16).rgb-.5;
+       vec3 fines=texture2D(sand,q*.61+mid.gb*.018).rgb-.5;
+       vec3 gravel=texture2D(sand,mat2(.31,.95,-.95,.31)*q*.192+wide.r*.124).rgb-.5;
        float nearField=ready*(1.-smoothstep(11.,59.,r));
-       vec2 tilt=fines.gb*.69+vec2(.31*gravel.g+.95*gravel.b,.31*gravel.b-.95*gravel.g)*.42;
+       vec2 tilt=fines.gb*.94+vec2(.31*gravel.g+.95*gravel.b,.31*gravel.b-.95*gravel.g)*.51;
        vec3 grainN=normalize(n+nearField*vec3(tilt.x,0.,tilt.y));
        // Larger fractures remain visible beyond the footprint scale.
        vec3 fracture=texture2D(sand,q*.038+vec2(.022,.061)*point.y+.048*wide.gr).rgb-.5;
        float ridge=ready*smoothstep(11.,42.,r)*smoothstep(.027,.37,1.-n.y);
        grainN=normalize(grainN+vec3(fracture.g,0.,fracture.b)*ridge*1.22);
-       float direct=dot(grainN,sun)+.109*grain+.096*grit;
-       float shadow=getShadowMask();
-       float light=sqrt(clamp(direct*1.35,0.,1.))*shadow;
-       float veins=.685+.41*wide.r+.20*mid.r+.236*grain+.14*(fine.b-.5)+.13*(wide.g-.5);
+       // The near map follows the boots and the landing gear. The bake
+       // keeps the sun behind the same ridge during the whole descent.
+       vec3 survey=texture2D(field,q/384.+.5).rgb;
+       float extent=surveyed*(1.-smoothstep(164.,191.,max(abs(q.x),abs(q.y))));
+       float ao=mix(1.,survey.g,extent);
+       float indirect=survey.b*extent;
+       float farEdge=smoothstep(7.,14.,length(q));
+       float disk=smoothstep(.12,.92,survey.r);
+       float shadow=min(getShadowMask(),mix(1.,disk,farEdge*extent));
+       float direct=max(0.,dot(grainN,sun)+.058*grain+.054*grit);
+       float facing=max(.08,dot(grainN,v));
+       float lunar=direct/(direct+facing);
+       float light=shadow*min(1.,sqrt(.79*direct+.52*lunar));
+       float veins=.81+.27*wide.r+.115*mid.r+.12*grain+.067*(fine.b-.5)+.1*(wide.g-.5);
        float shelf=smoothstep(.03,.43,1.-n.y);
-       float band=sin(point.y*13.+3.*wide.r+mid.g+.34*grit);
-       veins*=1.-shelf*(.136+.084*band);
+       veins*=1.-shelf*(.14+.16*grain);
        veins*=1.+ridge*clamp(fracture.r-.081,-.52,.13);
-       veins*=1.+nearField*clamp(.48*gravel.r+.68*fines.r,-.38,.21);
-       float back=pow(max(.0,dot(v,sun)),9.);
+       veins*=1.+nearField*clamp(.82*gravel.r+.75*fines.r,-.48,.26);
+       float back=pow(max(.0,dot(v,sun)),11.);
        float horizon=pow(1.-clamp(dot(n,v),0.,1.),3.);
-       vec3 ink=vec3(.083,.102,.162)*(.68+.37*n.y);
-       vec3 lit=mix(vec3(.79,.78,.766),vec3(.68,.626,.578),shelf);
-       vec3 stone=mix(ink,lit,light)*veins;
-       stone+=vec3(.15,.14,.122)*light*back+.046*vec3(.62,.73,1.)*horizon*(.5+light);
+       vec3 ink=vec3(.08,.084,.105)*(.52+.48*n.y)+vec3(.36,.345,.332)*sqrt(indirect);
+       vec3 lit=mix(vec3(.851,.827,.802),vec3(.698,.662,.639),shelf);
+       vec3 stone=mix(ink,lit,light)*veins*(.5+.5*ao);
+       stone+=vec3(.17,.153,.124)*light*back+.021*vec3(.73,.81,1.)*horizon*light;
        float pad=length((q-vec2(3.4,-2.8))*vec2(.76,.88));
        float seat=length((q-vec2(0.,5.6))*vec2(.86,1.13));
        stone*=1.-.52*exp(-seat*seat*1.36)-.18*exp(-pad*pad*1.21);
-       stone=mix(stone,vec3(.204,.211,.267),.37*(1.-scale));
-       gl_FragColor=vec4(stone,1.);
+       gl_FragColor=vec4(stone,${resolveGround});
       gl_FragColor=sRGBTransferEOTF(gl_FragColor);
       #include <colorspace_fragment>
 
      }`
  });
- const terrain=new T.Mesh(g,mat);
+ const terrain=new T.Mesh(g,mat);terrain.renderOrder=-2;
  terrain.castShadow=terrain.receiveShadow=true;
  scene.add(terrain);
  // Far vertices are widely spaced. Sample the rendered triangles so loose stones
@@ -173,7 +192,7 @@ function* regolith(T,scene,ground,noise,sun){
 
 // Exposed stone has layers of fine, broken striations under the dust.
 function mineral(T,scene,noise,color){
- const material=new T.MeshStandardMaterial({color,roughness:.97});
+ const material=new T.MeshStandardMaterial({...surfaceBlend(T),color,roughness:.97});
  material.onBeforeCompile=shader=>{
    shader.uniforms.grit={value:noise};
    shader.vertexShader='varying vec3 spot;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -193,7 +212,7 @@ function mineral(T,scene,noise,color){
       float crack=(1.-smoothstep(.0,.05,fissure))*(1.-smoothstep(.09,.41,fwidth(seam)));
       diffuseColor.rgb*=.38+.57*coarse.g+.39*granule.b+.68*(granule.r-.5)-.26*crack;
       diffuseColor.rgb+=vec3(.04,.047,.064)*smoothstep(.53,.84,coarse.r);
-   `)
+   `).replace('#include <opaque_fragment>',`#include <opaque_fragment>\n gl_FragColor.a=${resolveGround};`)
  };
  return weather(material,reliefMap(T,scene,breccia),2.18,1.64,1.15)
 }
@@ -207,7 +226,9 @@ function basalt(T,scene,ground,rand,solids,noise){
    for(let i=0;i<p.count;i++){
      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
      const w=1+.14*sin(x*7+z*15+6*y+k)+.074*cos(4*z-13*y);
-     p.setXYZ(i,w*x+.23*y,min(.78,w*y),w*z-.11*x)
+     const cut=min(w,.89/max(.1,abs(x-.38*z+.16*y)),.96/max(.1,abs(z+.28*x-.14*y)));
+     const top=min(.75+.18*x+.12*z,.83-.26*x+.06*z,w*y);
+     p.setXYZ(i,cut*x+.23*y,top,cut*z-.11*x)
    }
    g.computeVertexNormals();
    const rocks=new T.InstancedMesh(g,m,k<2?1510:310);
@@ -224,6 +245,34 @@ function basalt(T,scene,ground,rand,solids,noise){
    }
    rocks.count=n;scene.add(rocks)
  }
+ // A split block throws a long shadow across the far lip of the bowl.
+ // Keep the pad, the walk to the letter and the view from the rock clear.
+ const outcrops=[
+   [-8.2,10.5,2.29,2.65,1.72,.89],[-5.73,10.22,.95,1.38,.78,1.11],
+   [-7.83,8.56,1.07,.64,1.31,1.38],[-5.46,8.95,.51,.44,.65,1.08],
+   [14.2,26.2,3.24,3.54,3.12,-.6],[11,24.1,1.51,1.88,1.35,-.32],
+   [16.8,20.2,2.44,.96,1.38,.12],[18,-21,3.6,2.1,4,.7],
+   [20,-16.8,1.66,1.25,2.02,.4],[-19,-18,3.35,2.41,2.23,2.5]
+ ];
+ const block=new T.IcosahedronGeometry(1,11),p=block.attributes.position;
+ for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+   const plane=.48*x+.21*z+y;
+   const s=1.16+.049*sin(7*x-9*z+11*y)+.026*sin(31*x-9*y)*sin(17*z+21*y);
+   const cleft=.072*smooth(.79,.98,cos(9.8*plane+sin(5*x+z)*.31));
+   const cut=min(s,.96/max(.15,abs(x+.21*z-.14*y)),.88/max(.15,abs(z-.23*x+.26*y)))-cleft;
+   p.setXYZ(i,x*cut+.08*y,min(y*cut,.91-.31*x+.08*z,1.11+.47*x-.16*z),z*cut)
+ }
+ block.computeVertexNormals();
+ const faces=new T.InstancedMesh(block,m,outcrops.length);
+ faces.castShadow=faces.receiveShadow=true;
+ for(const [i,[x,z,w,h,l,theta]] of outcrops.entries()){
+   d.position.set(x,ground(x,z)-h*.17,z);d.rotation.set(.08*sin(i*3),theta,.23*cos(i));
+   d.scale.set(w,h,l);d.updateMatrix();faces.setMatrixAt(i,d.matrix);
+   faces.setColorAt(i,c.set(0xbab8b4).multiplyScalar(.6+.17*sin(theta)));
+   if(hypot(x,z)<27)solids.push([x,z,max(w,l)+.12])
+ }
+ scene.add(faces)
 }
 
 function delivery(T,scene,ground,noise,api){
@@ -307,23 +356,29 @@ function delivery(T,scene,ground,noise,api){
  }
 }
 
-export function* buildMoon(T,scene,camera,api){
+export function* lunarField(T,scene){
  let seed=90726;
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const relief=basin(rand);
  yield;
  const noise=yield* noiseLayers(T,rand);
- const frame=landingFrame(T),dome=firmament(T,scene,noise,frame);
+ const frame=landingFrame(T);
+ const ground=yield* regolith(T,scene,relief,noise,frame.sun);
+ yield;
+ const solids=[[0,paper.z,1.36],[pad.x,pad.z,1.67]];
+ basalt(T,scene,ground,rand,solids,noise);
+ return {frame,noise,ground,solids,rand}
+}
+
+export function* buildMoon(T,scene,camera,api){
+ const {frame,noise,ground,solids,rand}=yield* lunarField(T,scene);
+ const dome=firmament(T,scene,noise,frame);
  dome.space.value=1;
  const sun=new T.DirectionalLight(0xfff0d8,4.1);
  sun.castShadow=true;sun.position.copy(frame.sun).multiplyScalar(62);
  Object.assign(sun.shadow.camera,{left:-24,right:24,top:15,bottom:-15,near:12,far:106});
  sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00009;sun.shadow.normalBias=.015;
  scene.add(sun,sun.target,new T.HemisphereLight(0x899cc2,0x776156,.38));
- const ground=yield* regolith(T,scene,relief,noise,frame.sun);
- yield;
- const solids=[[0,paper.z,1.36],[pad.x,pad.z,1.67]];
- basalt(T,scene,ground,rand,solids,noise);
  yield;
  const page=delivery(T,scene,ground,noise,api),feet=tracks(T,scene,ground,rand);
  const ship=makeSkiff(T,scene,keithHead),wings=glider(T,ship),body=ship.root.children[0];
@@ -340,7 +395,7 @@ export function* buildMoon(T,scene,camera,api){
  const rider=body.children.filter(o=>o.isGroup&&o.position.y>1||o.isMesh&&o.material.roughness===.94);
  // Keep touchdown, compression and the walk on the same clock. A new
  // approach starts 3.2 seconds earlier without changing the handoff.
- const approach=api.reduced||!api.motion.amount?0:3.2;
+ const approach=api.reduced||!api.motion.amount?0:entry.seconds-1.86;
  let age=api.reduced?3:-approach,x=0,z=-6.2,y=ground(x,z),vy=0,air=false,yaw=PI,pitch=level;
  let stride=0,dip=0,compression=0;
  let vx=0,vz=0,walk=0,landed=false,looked=false,prompt='',nearPaper=false,nearPad=false,departure=0;
@@ -374,13 +429,14 @@ export function* buildMoon(T,scene,camera,api){
    const spring=contact>=0?-.113*sin(contact*19)*exp(-contact*8):0;
    const descent=approach?travel*travel:land*land;
    const arc=approach?sin(travel*PI):0;
-   const liftHeight=(approach?113:7.4)*travel*travel+travel;
+   const liftHeight=(approach?entry.y-1-padY:7.4)*travel*travel+travel;
    // Climb along local +Z towards Sirocco. The next camera takes over at
    // the same altitude and bearing in Alba's orbital frame.
    const altitude=liftHeight+118*rise*lift;
+   dome.sky.material.uniforms.aMoon.value.w=altitude>46?bodies[0].r:0;
    const yawTurn=.91*(1-smooth(.14,.67,lift));
-   ship.root.position.set(pad.x-2.44*land+arc*12+5.2*smooth(.06,.65,lift),padY+altitude+spring,pad.z-(approach?142:16)*descent+101*rise);
-   ship.root.rotation.set((approach?-.27*travel:.18*land)+.37*smooth(.1,.8,lift),PI+yawTurn-.92*land+.21*arc,.19*land-.28*arc-.14*sin(lift*PI),'YXZ');
+   ship.root.position.set(pad.x+(entry.x-pad.x)*land+arc*entry.curve+5.2*smooth(.06,.65,lift),padY+altitude+spring,pad.z-(approach?pad.z-entry.z:16)*descent+101*rise);
+   ship.root.rotation.set((approach?entry.pitch*travel:.18*land)+.37*smooth(.1,.8,lift),PI+yawTurn+(entry.yaw-PI-.91)*land+.21*arc,entry.bank*land-.28*arc-.14*sin(lift*PI),'YXZ');
    const power=max(min(1,travel*1.46),lift);
    if(age<3.6||departure){
      ship.update(dt,api.reduced?0:departure?t:min(t,1.86),power*16,0,0,spring*2);
@@ -401,7 +457,7 @@ export function* buildMoon(T,scene,camera,api){
    if(departure){
      explorer.root.visible=false;
      const blend=smooth(0,.63,departure),join=smooth(.17,.75,lift);
-     const pos=ship.root.position,dist=camera.aspect<.84?14:9.7;
+     const pos=ship.root.position,dist=setback(camera.aspect<.84);
      exitEye.set(pad.x-4.6,padY+1.87,pad.z-4.7);
      exitEye.lerp(exitView.position.set(pos.x,pos.y+3.7+rise*1.38,pos.z-dist),join);
      camera.position.lerpVectors(startEye,exitEye,blend);
@@ -456,14 +512,14 @@ export function* buildMoon(T,scene,camera,api){
    if(approach&&age<1.86){
      const weight=1-smooth(.08,1.86,age);
      const pos=ship.root.position;
-     const distance=camera.aspect<.84?14:9.7;
+     const distance=setback(camera.aspect<.84);
      exitView.position.set(pos.x-arc*3.7,pos.y+4.1+3.7*travel,pos.z-distance);
      exitView.lookAt(pos.x,pos.y+1.03,pos.z);
      exitView.rotateZ(-.078*arc);
      camera.position.lerp(exitView.position,weight);
      camera.quaternion.slerp(exitView.quaternion,weight)
    }
-   const lens=(camera.aspect<.84?71:60)+drift*5*api.motion.speed;
+   const lens=arrivalLens(camera.aspect<.84,drift*api.motion.speed);
    if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
    explorer.root.visible=follow&&age>=2.55;
    if(age>=2.55){
@@ -496,5 +552,7 @@ export function* buildMoon(T,scene,camera,api){
  }
  const exitEye=new T.Vector3(),exitView=new T.PerspectiveCamera(),startEye=new T.Vector3(),startView=new T.Quaternion();
  return {approach,portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():api.exit(),
+   get soundArea(){return age<1.34||departure>.38?'orbit':'moon'},
+   get motorSpeed(){return departure?11*smooth(.36,2.62,departure):8*(1-smooth(-2.31,1.34,age))},
    chart:()=>({x,z,yaw,hide:true,ground,points:api.has('answer')?[pad]:[paper,pad]})}
 }

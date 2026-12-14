@@ -176,7 +176,42 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      }
      #include <opaque_fragment>`)
  };
- return {surface,clock,change(i){
+ // Sample the same editable volume for moving hands, faces and wool.
+ // Read at the corners so the extra work scales with the little box rigs,
+ // not the number of pixels in a close conversation.
+ function cloth(s){
+   Object.assign(s.uniforms,{valeAir:{value:light},valeSpill:{value:colour}});
+   s.vertexShader=`
+     uniform highp sampler3D valeAir,valeSpill;
+     varying vec3 vWeave,vBounce;
+     varying vec2 vLight;
+   `+s.vertexShader.replace('#include <project_vertex>',`
+     #include <project_vertex>
+     vec3 world=cameraPosition+(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;
+     vec3 N=inverseTransformDirection(transformedNormal,viewMatrix);
+     vec3 uvw=(world+N*.15).xzy/vec3(${width}.,${width}.,${height}.)+vec3(.5,.5,0.);
+     vLight=texture(valeAir,uvw).rg;
+     vBounce=texture(valeSpill,uvw).rgb;
+     vWeave=position+.5;
+   `);
+   s.fragmentShader=`
+     varying vec2 vLight;
+     varying vec3 vWeave,vBounce;
+   `+s.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 N=inverseTransformDirection(normal,viewMatrix);
+     vec3 eye=normalize(vViewPosition);
+     float grazing=pow(1.-abs(dot(normal,eye)),3.);
+     vec3 dye=diffuseColor.rgb;
+     float grain=fract(dot(floor(vWeave*11.),vec3(.341,.271,.577)));
+     vec3 sky=reflectedLight.indirectDiffuse*mix(.51,1.38,vLight.r);
+     vec3 warm=(dye+.032)*vec3(1.44,.694,.264)*vLight.g*vLight.g;
+     vec3 ground=(.29-.16*N.y)*vLight.r*vec3(1.,.76,.58);
+     vec3 bounce=(vBounce*.84+ground)*dye*(1.-smoothstep(.09,.81,dot(N,normalize(vec3(-39.,38.,-28.)))));
+     outgoingLight=(reflectedLight.directDiffuse+sky+bounce+warm)*(.94+.12*grain);
+     outgoingLight+=grazing*vec3(.103,.077,.067)*vLight.r;
+     #include <opaque_fragment>`)
+ }
+ return {surface,clock,cloth,change(i){
    grid.change(i);light.needsUpdate=true;
    bounce.change(i);colour.needsUpdate=true;
    if(Math.floor(i/(width*width))<=Math.floor(waterLevel))water.needsUpdate=true

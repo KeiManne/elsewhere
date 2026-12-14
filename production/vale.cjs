@@ -119,6 +119,44 @@ async function play(browser,touch){
  const progress=label=>console.log(mode,label);
  try{
    await arrive();
+   if(process.argv.includes('--joiner')){
+     const approach=async()=>{await look(-48,-61);await drive('up',38)};
+     await photo('entry');
+     await approach();await photo('walk','Talk to Moss');
+     await use();await tick(150);await photo('bench');
+     assert.equal((await saved()).stock,null,'A demonstration cannot stock the hotbar');
+     await use(true);await tick(8);await photo('answer');
+     await look(0,124);await photo('target');
+     await hold('primary');await tick(44);await release();await tick(9);await photo('loose');
+     let s=await saved();
+     assert.equal(s.loose.length,1);
+     assert.match(await page.locator('.v-hint').innerText(),/pick it up/);
+     await drive('up',18);await photo('pickup');
+     s=await saved();assert.equal(s.stock.stock[11],1);assert.equal(s.loose.length,0);
+     await tap('#bag');await tick(3);await tap('[data-product="2"]');await photo('recipe');
+     await tap('.v-make');await photo('made');await tap('.v-foot button');await tick(4);
+     s=await saved();assert.equal(s.stock.stock[11],0);assert.equal(s.stock.stock[2],4);
+     await arrive();await approach();await photo('back','Talk to Moss');
+     await use();await tick(7);await photo('reply');
+     assert.match(await page.locator('#subtitles').innerText(),/puddle/);
+     const back=await saved();
+     assert.deepEqual(back.stock,s.stock);assert.deepEqual(back.edits,s.edits);
+     assert.deepEqual(back.found,s.found);
+     // An older save with the path dug up must have neither a floating
+     // stump nor a request to break something which no longer exists.
+     const cut=[[-1+40+(15+40)*80+5*6400,0]];
+     await page.evaluate(edits=>{
+       localStorage.removeItem('km.vale.planks');localStorage.removeItem('km.valley.inventory.v2');
+       localStorage.setItem('km.valley.v1',JSON.stringify(edits))
+     },cut);
+     await arrive();await approach();await photo('old-path','Talk to Moss');
+     await use();await tick(12);await photo('old-reply');
+     assert.equal(await page.locator('#reply').isVisible(),false);
+     assert.doesNotMatch(await page.locator('#subtitles').innerText(),/watch this|puddle/i);
+     assert.deepEqual((await saved()).edits,cut);
+     progress('Moss, cedar, pickup, four planks, reload, recognition and old path');
+     return
+   }
    if(process.argv.includes('--bounce')){
      // Build a test wall from the same save format as an ordinary player.
      // Sunlight comes around its left edge onto the strip just in front.

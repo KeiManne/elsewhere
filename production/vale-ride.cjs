@@ -55,6 +55,18 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await p.locator('#stage[data-place=valley]:not(.cinema)').waitFor({timeout:8400});
    await nap(650);await press('s',3310);await nap(1460);
    if(await here()!=='dunes')throw Error('Did not cross back to the dunes')
+ }else if(zone==='joiner'){
+   await nap(615);await look(-48,-61,410);await press('w',635);await nap(460);
+   const talk=async()=>{
+     if(!(await p.locator('#interact').textContent()).includes('Moss'))throw Error('Missed Moss');
+     await hit('#interact')
+   };
+   await talk();await nap(4830);await hit('#reply');await nap(1070);await look(0,124,520);
+   await nap(370);await use('primary','x',680);await nap(615);await press('w',295);await nap(2430);
+   await hit('#bag');await nap(715);await hit('[data-product="2"]');await nap(620);await hit('.v-make');await nap(787);
+   await hit('.v-foot button');await nap(533);
+   if(!await p.evaluate(()=>localStorage.getItem('km.vale.planks')))throw Error('Did not craft planks');
+   await press('s',300);await look(0,-123,610);await nap(479);await talk();await nap(6570)
  }else if(zone==='pasture'){
    await nap(450);await look(372,9,972);await press('w',927);await nap(415);
    await look(-30,0,317);

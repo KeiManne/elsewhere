@@ -2,6 +2,7 @@ import {decal} from './placements.js';
 import {workshop} from './valleyPack.js';
 import {quarry} from './valleyDig.js';
 import {creatures} from './grove.js';
+import {carpenter,bench} from './joiner.js';
 import {garden} from './valleyGarden.js';
 import {daylight} from './valleyLight.js';
 import {range} from './valleyRange.js';
@@ -135,12 +136,14 @@ export function* buildValley(T,scene,camera,api){
  function bridge(x,z,len){
    const from=z-len;
    for(let k=from;k<=z+len;k++){
-     fill(x-2,5,k,5,1,1,2);
+     const landing=x===0&&k===z+len;
+     fill(x-(landing?3:2),5,k,landing?7:5,1,1,2);
      for(const side of [-2,2]){
        const pier=(k-from)%len===0;
+       const post=x+side+(landing?Math.sign(side):0);
        set(x+side,6,k,4);
        if(pier){
-         fill(x+side,2,k,1,6,1,11);set(x+side,8,k,6);set(x+side,9,k,8)
+         fill(post,2,k,1,6,1,11);set(post,8,k,6);set(post,9,k,8)
        }
      }
    }
@@ -271,6 +274,7 @@ export function* buildValley(T,scene,camera,api){
  }catch{}
  // An older save may already have dug through the path here.
  if(!edits.has(at(0,5,15))&&!edits.has(at(0,6,15)))set(0,6,15,12);
+ if(!edits.has(at(bench.x,bench.y-1,bench.z))&&!edits.has(at(bench.x,bench.y,bench.z)))set(bench.x,bench.y,bench.z,11);
 
  yield;
  const plaque=decal(T,scene,'gate',4.9,.89,.5,11.5,-4.985);
@@ -472,7 +476,7 @@ export function* buildValley(T,scene,camera,api){
  }
  let third=false;
  function chart(){
-   return {x:p.x,z:p.z,yaw,tile,revision,points:[{x:2.78,z:12.35,name:'Yui',icon:'person'},{x:.5,z:31,name:'Desert',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
+   return {x:p.x,z:p.z,yaw,tile,revision,points:[carpenter,{x:2.78,z:12.35,name:'Yui',icon:'person'},{x:.5,z:31,name:'Desert',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
  }
  const p=new T.Vector3(),direction=new T.Vector3(),probe=new T.Vector3(),sight=new T.Vector3();
  let yaw=0,pitch=-.28,vx=0,vy=0,vz=0,grounded=false,jumpBuffer=0,coyote=0,bob=0,eye=1.62,prompt='',target=null;
@@ -502,11 +506,11 @@ export function* buildValley(T,scene,camera,api){
    }
    return true
  }
- function listener(){
-   const dx=2.78-p.x,dz=12.35-p.z;
+ function listener(name){
+   const dx=(name==='Moss'?carpenter.x:2.78)-p.x,dz=(name==='Moss'?carpenter.z:12.35)-p.z;
    return {x:p.x,z:p.z,pan:.71*(cos(yaw)*dx-sin(yaw)*dz)/max(1,hypot(dx,dz))}
  }
- const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid,canReach);
+ const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid,canReach,light.cloth);
  function arrive(info){
    // Leave the steering room between the two entrance lanterns clear.
    p.set(clamp(info.lane??.5,-5.5,5.5),6,30.5);
@@ -586,12 +590,13 @@ export function* buildValley(T,scene,camera,api){
      if(tx<=ty&&tx<=tz){x+=sx;tx+=dx}
      else if(ty<=tz){y+=sy;ty+=dy}
      else{z+=sz;tz+=dz}
+     if(crowd.occupied(x,y,z))return null;
      if(get(x,y,z))return {x,y,z,px,py,pz}
    }
    return null
  }
  function fits({px,py,pz}){
-   if(!inside(px,py,pz)||get(px,py,pz))return false;
+   if(!inside(px,py,pz)||get(px,py,pz)||crowd.occupied(px,py,pz))return false;
    return !(px+1>p.x-radius&&px<p.x+radius&&py+1>p.y&&py<p.y+1.8&&pz+1>p.z-radius&&pz<p.z+radius)
  }
  function read(){
@@ -695,9 +700,13 @@ export function* buildValley(T,scene,camera,api){
    }
    const nearMail=hypot(p.x-.5,p.y-6,p.z+11.5)<3.35&&
      (target&&get(target.x,target.y,target.z)===14||canReach(.5,7.42,-10.9));
-   const animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
+   let animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
    const ambient=api.reduced?0:t;
    details.update(dt,ambient);
+   // Aiming down at the practice stump is an edit, even if the fox is nearby.
+   const drop=dig.nearest;
+   if(target?.x===bench.x&&target.z===bench.z&&target.y===bench.y||
+      drop&&pitch<-.32&&hypot(drop.x-p.x,drop.z-p.z)<3&&animal!=='Take the bell')animal='';
    const tea=details.table(p);
    const atGate=p.z>29&&abs(p.x)<10;
    const text=details.serving?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to the dunes':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
@@ -715,16 +724,18 @@ export function* buildValley(T,scene,camera,api){
    }
    if(text!==prompt){prompt=text;api.prompt(text)}
    label.hidden=!!text||details.serving;
-   const drop=dig.nearest,touch=input.touch;
+   const touch=input.touch;
    const help=text||details.serving?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
      inWater?(touch?'Hold Crouch to dive. Jump to climb out.':'Hold C to dive. Space to climb out.'):
      obstacle>.15?(touch?'Tap Jump to climb the step.':'Press Space to jump.'):
-     p.z>22&&abs(p.x)<10&&cos(yaw)>.6&&!api.has('valley-block')?'Follow the lanterns. Yui’s by the bridge.':
+     p.z>22&&abs(p.x)<10&&cos(yaw)>.6&&!api.has('valley-block')?'Moss is on the left. Yui’s by the bridge.':
      drop&&hypot(p.x-drop.x,p.z-drop.z)<10?'Walk up to the '+name(drop.b).toLowerCase()+' to pick it up.':
      target&&get(target.x,target.y,target.z)===15?'Jump onto the springboard and keep moving forward.':
      target?.x===7&&target.y===5&&target.z===-10&&current===15?(touch?'Tap Place, then jump onto the springboard.':'Right-click, then jump onto the springboard.'):
      current===15&&p.z<0&&p.x<9?'Set the springboard on the green tile by the tea house.':
      target&&get(target.x,target.y,target.z)===14?(touch?'Tap Break to read the letter.':'Click to read the letter.'):
+     current===11&&abs(p.x-carpenter.x)<3&&abs(p.z-carpenter.z)<4?
+       (touch?'Open Inventory and choose Cedar planks.':'Press E and choose Cedar planks.'):
      !target?'Aim at a nearby block.':
      !current&&pack.empty?(touch?'Hold Break to dig ':'Hold X or the left mouse button to dig ')+name(get(target.x,target.y,target.z)).toLowerCase():
      !current?(touch?'Tap a block on the hotbar.':'Press 1 to 9 to choose a block.'):

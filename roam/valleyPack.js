@@ -186,6 +186,7 @@ export function workshop(api,atlas,name,hold){
      if(!ready(chosen))return;
      for(const [b,n] of chosen.cost)take(b,n);
      add(chosen.product,chosen.count,true);moving=-1;save();
+     if(chosen.product===2)api.storage.setItem('km.vale.planks','1');
      api.foley(chosen.product===tool||chosen.product===15?'metal':chosen.product===6?'glass':chosen.product===3?'stone':'wood',.66);
      api.beep(678,.13);
      refresh(chosen.product===tool?'Brass pick equipped.':name(chosen.product)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+(touch?'Tap Resume, then Place.':'Press E, then right-click to build.'))

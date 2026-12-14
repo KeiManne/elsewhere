@@ -52,6 +52,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #stage[data-place=circuit] #toast{top:auto;bottom:125px}
 #interact{bottom:calc(var(--low) + 61px);max-width:78%;width:max-content;font:400 20px/1.2 var(--serif);gap:12px;min-height:44px;padding:5px 16px}
 #stage[data-place=valley] #interact{bottom:136px}
+#stage[data-place=valley]:has(#interact:not([hidden])) #reticle{display:none}
 #stage.mailrun #interact{background:#101821c9;color:var(--paper);border:1px solid #d5edff52;font:14px var(--mono)}
 @media(pointer:fine) and (min-width:760px){
  #stage.mailrun #interact{left:auto;right:var(--edge,24px);bottom:calc(var(--low) + 55px);translate:none}

@@ -14,7 +14,7 @@ Keep the Death Star name, sky, bridge sign, R2-D2, C-3PO, Stormtroopers and Supe
 
 ## People to follow
 
-* Start the Vale with a builder. Let the player watch a block come apart and see what it turns into. Keep Yui’s trip to the tea house. Keith pointed to [Steve](https://www.minecraft.net/en-us/article/introducing-new-default-skins) for this role.
+* [Moss](Joiner.md) shows how to make four planks from one cedar log at the entrance to the Vale. He remembers the first set and leaves Yui’s trip to the tea house intact. Keith pointed to [Steve](https://www.minecraft.net/en-us/article/introducing-new-default-skins) for this role.
 * Bring Stilgar to the settlement. Keith’s Fremen group shot is a crop from [the second Empire cover](https://dunenewsnet.com/2020/08/empire-september-dune-cover-images/). Use the still he supplied. Let him interrupt the conversation when the ground moves. Keep the old `sand-song` save.
 * At the Volga, watch who moves first when the boss comes in. Keith suggested [CJ](https://www.grandtheftwiki.com/File%3ACarlJohnson-GTASA-artwork.jpg) for the boss and [Lucia](https://www.rockstargames.com/VI/media/screenshots) for the ferry passenger. Keep Zia’s fare and Boris’s receipt on old saves.
 

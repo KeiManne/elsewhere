@@ -1,3 +1,5 @@
+import {workClothes,joiner} from './joiner.js';
+
 // Check the whole footprint, including short steps at the water's edge.
 // Broad hooves cannot balance on the centre of one floating block.
 export function footing(get,liquid,x,y,z){
@@ -10,7 +12,7 @@ export function footing(get,liquid,x,y,z){
 const floor=Math.floor;
 
 // Small block rigs share one geometry and a palette of dyed timber and wool.
-export function creatures(T,scene,api,get,liquid,canReach){
+export function creatures(T,scene,api,get,liquid,canReach,cloth){
  const {PI,sin,cos,hypot,atan2,min,max,exp}=Math;
  const cube=new T.BoxGeometry(),paints=new Map();
  function joint(parent,x,y,z){
@@ -31,6 +33,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
  const blue=0x1b424c,ink=0x2c2022,ochre=0xcc8449,rust=0xb53119,gold=0xf2ac37,cream=0xffefd4;
  // Keep one draw per joint, including embroidery and individual whiskers.
  const material=new T.MeshLambertMaterial();
+ material.onBeforeCompile=cloth;
  function bind(...nodes){
    for(const node of nodes){
      const parts=node.children.filter(b=>b.isMesh);
@@ -42,7 +45,8 @@ export function creatures(T,scene,api,get,liquid,canReach){
      mesh.castShadow=mesh.receiveShadow=true;node.add(mesh)
    }
  }
- function person(coat,hood,keith=false){
+ function person(coat,hood,role){
+   const keith=role==='Keith',builder=role==='Moss';
    const root=joint(scene,0,0,0),head=joint(root,0,1.55,0);
    add(root,coat,0,1.004,0,.55,.68,.33);add(root,ink,0,.78,0,.59,.096,.34);
    add(root,gold,0,.78,-.181,.125,.096,.026);
@@ -83,7 +87,8 @@ export function creatures(T,scene,api,get,liquid,canReach){
      for(const y of [-.048,-.098])add(head,gold,.294,y,-.135,.068,.018,.021).rotation.y=-.60;
      for(const [x,y] of [[0,0],[0,1],[0,2],[1,1],[2,0],[2,2],[2,3],[2,4],[3,3],[4,2],[4,3],[4,4]])
        add(root,cream,(x-2)*.059,1.105-y*.059,.168,.029,.029,.013)
-   }else{
+   }else if(builder)workClothes(add,root,head);
+   else{
      add(head,hood,0,.271,.012,.548,.157,.538);
      add(head,hood,0,.046,.169,.556,.37,.229);
      add(head,hood,-.16,.152,-.244,.17,.119,.041);
@@ -119,6 +124,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
      add(head,cream,side*.104-.009,.066,-.291,.018,.019,.009);
      const arm=joint(root,.36*side,1.298,0),leg=joint(root,side*.139,.712,0);
      add(arm,coat,0,-.235,0,.188,.51,.25);
+     if(builder)add(arm,cream,0,-.362,0,.2,.14,.258);
      add(arm,skin,0,-.56,0,.19,.179,.222);
      add(arm,keith?0x323842:blue,0,-.465,0,.195,.061,.26);
      add(leg,keith?0x303c52:blue,0,-.33,0,.237,.646,.27);
@@ -133,7 +139,8 @@ export function creatures(T,scene,api,get,liquid,canReach){
    }
    return {root,head,arms,gait}
  }
- const hero=person(0x1b202a,0x17171a,true),keeper=person(0xb96831,0x512b25);
+ const hero=person(0x1b202a,0x17171a,'Keith'),keeper=person(0xb96831,0x512b25);
+ const moss=joiner(scene,api,person(0x426b58,ink,'Moss'),add,joint,bind,get,canReach);
  const pin=joint(hero.root,.201,1.165,-.177);
  add(pin,0xffa5b7,0,0,0,.086,.034,.021);
  add(pin,0xf88aa7,0,0,0,.035,.087,.022);
@@ -321,7 +328,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
  grazer(-6.9,-8.3,true,'west');grazer(-4.79,-6.07,false,'west');
  const charm=bell(pets[0].root,0,.334,-.353,.41);
  // A stepped contact patch pins each moving figure to the voxel below it.
- const shadows=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0x241522,transparent:true,opacity:.18,depthWrite:false,toneMapped:false}),(pets.length+2)*3);
+ const shadows=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0x241522,transparent:true,opacity:.18,depthWrite:false,toneMapped:false}),(pets.length+3)*3);
  shadows.frustumCulled=false;scene.add(shadows);
  const stub=new T.Object3D();stub.rotation.x=-Math.PI/2;
  function contact(pos,width){
@@ -341,6 +348,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
  // Stop at the animal’s shoulder. Never block a jump over it, or
  // movement away if a respawn put us inside its footprint.
  function obstructs(p,dx,dz,radius){
+   if(moss.obstructs(p,dx,dz,radius))return true;
    for(const pet of pets){
      if(!pet.kind)continue;
      const q=pet.root.position,x=p.x-q.x,z=p.z-q.z;
@@ -391,6 +399,7 @@ export function creatures(T,scene,api,get,liquid,canReach){
    while(get(2,floorY,12))floorY++;
    keeper.root.position.y=floorY;
    contact(keeper.root.position,.92);
+   const atBench=moss.update(dt,t,p,yaw,pitch,contact);
    if(stroking&&(!stroking.stroke||step>.47||jumping))stroking=null;
    closest=null;let best=2.57;
    for(const pet of pets){
@@ -487,11 +496,13 @@ export function creatures(T,scene,api,get,liquid,canReach){
    shadows.instanceMatrix.needsUpdate=true;
    if(reach)return 'Take the bell';
    if(near<2.65&&Math.abs(p.y-floorY)<3&&canReach(2.78,floorY+1.42,12.35))return 'Talk to Yui';
+   if(atBench)return 'Talk to Moss';
    if(pets[closest]?.kind)return pets[closest].kind==='calf'?'Scratch the calf':'Pet the sheep';
    if(closest!==null)return pets[closest].ears?'Pet the hare':!closest&&!tame?'Befriend the fox':'Pet the fox';
    return ''
  }
  function use(prompt){
+   if(prompt==='Talk to Moss')return moss.talk();
    if(prompt==='Take the bell'&&!recovered){
      recovered=true;ring(0,.87);
      api.discover('vale-bell',tame?'You found the fox’s bell. He’s got it back on his collar.':'Tiny teeth marks on the cord. The fox might want this back.')
@@ -553,5 +564,5 @@ export function creatures(T,scene,api,get,liquid,canReach){
  }
  const touch=new T.Vector3(),forward=new T.Vector3(),offset=new T.Vector3();
  const turn=new T.Quaternion(),axis=new T.Vector3(0,0,-1);
- return {update,use,obstructs,petHand,get petting(){return !!stroking},model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
+ return {update,use,obstructs,occupied:moss.occupied,petHand,get petting(){return !!stroking},model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
 }

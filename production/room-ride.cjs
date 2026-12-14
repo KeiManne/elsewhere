@@ -7,7 +7,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
- if(zone==='checkout'){
+ if(zone==='checkout'||zone==='volga'){
    const steer=touch?await p.locator('#joystick').boundingBox():null;
    const pedal=async()=>{
      if(!touch)return p.keyboard.down('w');
@@ -36,6 +36,26 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      await nap(6390);await press('w',1460);await wait('Give Boris');await nap(320);await use();
      await wait('Talk to Boris');await nap(4450);
      if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('boss')))throw Error('Delivery missing')
+     if(zone==='volga'){
+       await use();await nap(5310);
+       const call=async colour=>{
+         await wait('Call '+colour);await nap(295);await use();
+         // The prompt can still say Call on the frame of the keypress.
+         // Wait for the ball to land before walking away from the rail.
+         await p.waitForFunction(c=>localStorage.getItem('km.volga.call')===c,colour,{timeout:4500});
+         await wait('Call '+colour);await nap(2980)
+       };
+       await press('a',494);await call('red');
+       await press('s',568);await call('black');
+       await press('s',285);await wait('Read the');await use();await nap(2290);await use();
+       await press('w',699);await wait('Call red');
+       await press('d',1040);await wait('Applaud');await nap(1320);await use();
+       await wait('Applaud again');await nap(950);
+       await press('a',520);await press('s',1440);await nap(3480);
+       await wait('Take the lift');
+       const ended=await p.evaluate(()=>['napkin','receipt','encore'].every(k=>!!localStorage.getItem('km.volga.'+k)));
+       if(!ended)throw Error('The croupier, receipt or encore was lost after leaving')
+     }
    }catch(e){await p.screenshot({path:process.argv[2]+'/stopped.jpg'});throw e}
    return
  }

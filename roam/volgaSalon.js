@@ -1,3 +1,5 @@
+import {plumes,danceStep} from './revue.js';
+import {tempo} from './music/volga.js';
 import {cityHero} from './cityHero.js';
 import {scenery} from './boardwalk.js';
 
@@ -11,11 +13,67 @@ const pockets=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,
 
 export const wheelPeriod=8.2;
 const pocket=game=>(game*11+7)%pockets.length;
-export const winsRed=game=>red.has(pockets[pocket(game)]);
-export const result=game=>pockets[pocket(game)]+' '+(!pocket(game)?'green':winsRed(game)?'red':'black');
+export function spinResult(round,call,again=false){
+ const n=pockets[pocket(round)];
+ const colour=!n?'green':red.has(n)?'red':'black';
+ const won=colour===call;
+ const reply=!n?'Zero. Boris likes to come out for this one.':
+   !won?'Keep the napkin. It’s the only thing here on the house.':
+   again?'How many people are you having over?':
+   colour==='red'?'Red. One cocktail napkin for you.':'Black. One cocktail napkin for you.';
+ return {number:n,colour,won,reply}
+}
 
-// The Volga suite is built on the first lift ride. None of these props are
-// part of the harbour scene while the player is walking or driving outside.
+// Bottle shoulders follow the amber strip above each bay. A single
+// instanced draw carries all six shelves, including foil, corks and labels.
+function cellar(T,room){
+ const outline=[[0,0],[.793,.005],[.884,.009],[.994,.052],[1,.087],[1,.344],[.964,.49],[.914,.569],[.776,.624],[.482,.676],[.342,.726],[.331,.901],[.383,.914],[.382,.978],[.318,1],[0,1]];
+ const shell=new T.LatheGeometry(outline.map(([x,y])=>new T.Vector2(x,y)),14);
+ const finish=new T.ShaderMaterial({
+   vertexShader:`
+     varying vec3 tint,normalV,eye;
+     varying float level;
+     void main(){
+       vec4 v=modelViewMatrix*instanceMatrix*vec4(position,1.);
+       normalV=normalize(normalMatrix*(mat3(instanceMatrix)*vec3(normal.x,normal.y*.024,normal.z)));
+       tint=instanceColor;
+       eye=-v.xyz;level=position.y;
+       gl_Position=projectionMatrix*v;
+     }`,
+   fragmentShader:`
+     varying vec3 tint,normalV,eye;
+     varying float level;
+     void main(){
+       vec3 n=normalize(normalV),v=normalize(eye);
+       float top=smoothstep(.69,.785,level),shine=abs(dot(v,n));
+       float label=smoothstep(.135,.154,level)-smoothstep(.39,.414,level);
+       float ink=step(.51,fract(level*70.))*step(.228,level)*step(level,.315);
+       vec3 stock=mix(tint,vec3(.953,.527,.171),top*.69);
+       stock=mix(stock,vec3(.884,.621,.367)*(.73-.49*ink),label);
+       vec3 colour=stock*(.17+shine*.26+.53*max(n.y,0.));
+       float narrow=abs(reflect(-v,n).x-.226);
+       float rim=1.-smoothstep(.011,.033+min(.62,fwidth(narrow)),narrow);
+       colour+=vec3(1.51,.862,.412)*(.27*rim+.089*pow(1.-min(1.,shine),3.))*(1.-label);
+       colour+=tint*.83*pow(1.-level,6.);
+       gl_FragColor=vec4(colour,1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ });
+ const rack=new T.InstancedMesh(shell,finish,156),m=new T.Matrix4(),dye=new T.Color();
+ let n=0;
+ for(const s of [-1,1])for(let j=0;j<3;j++){
+   for(let k=0;k<26;k++){
+     if((k+7*j+9*s)%13===0)continue;
+     const z=-2.485+k*.232+.037*sin(3*k+j);
+     const h=.349+.067*cos(k*(j+.48)+4),r=.057+.014*cos(k+2.95*j);
+     m.makeScale(r,h,r).setPosition(s*(6.624+.124*sin(k*1.56+j)),1.763+.647*j,z);
+     rack.setMatrixAt(n,m);
+     rack.setColorAt(n++,dye.setHex([0x194538,0xa44c15,0x6a2524,0x86542e,0x102528][(k+2*j)%5]))
+   }
+ }
+ rack.count=n;room.add(rack)
+}
 export function* salon(T,room,reduced,shadeAt){
  const wood=new T.MeshStandardMaterial({roughness:.58}),light=new T.MeshBasicMaterial({toneMapped:false});
  const staticProps=scenery(T,room,wood),warm=scenery(T,room,light);
@@ -136,9 +194,13 @@ export function* salon(T,room,reduced,shadeAt){
    }
    round(x,y+n*.021+.007,z,.031,.007,cream)
  }
- for(let j=0;j<17;j++)chips(tx+.006+j*.085,top+.005,tz+.56+.069*sin(j*4.3),3+j%7,[scarlet,pine,0xffdc75,0x3768c1][j%4]);
+ for(let j=0;j<11;j++)chips(tx+.006+j*.085,top+.005,tz+.56+.069*sin(j*4.3),3+j%7,[scarlet,pine,0xffdc75,0x3768c1][j%4]);
  for(let j=0;j<6;j++)chips(tx+.381+j*.159,top+.01,tz-.497,6-j%4,j%2?gold:cream);
- glass(tx+1.338,1.001,tz-.475);glass(tx-.991,1.017,tz+.618);
+ for(const s of [-1,1]){
+   box(tx+1.221,top+.004,tz+s*.443,.252,.011,.248,cream,0,PI/4);
+   box(tx+1.221,top+.012,tz+s*.443,.235,.01,.231,s===1?dark:scarlet,0,PI/4)
+ }
+ glass(tx+.111,1.001,tz-.475);glass(tx-.991,1.017,tz+.618);
  round(wx,1.046,tz,.677,.137,oak);round(wx,1.119,tz,.626,.038,dark);
  hoop(wx,1.147,tz,.643,gold);hoop(wx,1.126,tz,.606,gold);
  const spin=group(room,wx,1.153,tz),wheel=scenery(T,spin,wood);
@@ -162,22 +224,18 @@ export function* salon(T,room,reduced,shadeAt){
  napkin.rotation.set(-PI*.5,0,.169);room.add(napkin);
  let written='',slide=1;
  const bets=group(room),stack=scenery(T,bets,wood);
- for(let j=0;j<4;j++)stack.box(0,.012+j*.029,0,.081,.025,.08,j%2?gold:scarlet,0,j*1.97);
+ for(let j=0;j<4;j++)stack.box(0,.012+j*.02,0,.076,.018,.076,j%2?gold:cream,0,j*1.97);
  stack.finish();shadeAt(tx,tz,4.213,3.061);
- // Side tables and a shelf of bottles in the shadows.
+ cellar(T,room);
  for(const s of [-1,1]){
    const x=s*6.743;
    for(let j=0;j<3;j++){
      const y=1.72+.647*j;
      box(x,y,.49,.89,.084,6.514,oak);
-     warm.box(x-s*.415,y-.04,.49,.056,.026,6.522,0xff9746);
-     for(let k=0;k<22;k++){
-       const z=-2.453+k*.263+.072*sin(3*k),h=.224+.087*cos(k*j+4);
-       const c=[0x154d45,0xb55122,0x612829,0x2d5956][(k+3*j)%4];
-       round(x,y+h/2+.042,z,.079,h,c);
-       round(x,y+.108+h,z,.036,.159,c);
-       box(x-s*.072,y+.016+h*.5,z,.029,.089,.097,k%4?0xe0bc71:cream)
-     }
+     warm.box(x-s*.415,y-.04,.49,.056,.026,6.522,0xffbb65);
+     box(x-s*.441,y-.005,.49,.034,.037,6.531,gold);
+     for(let k=-2;k<3;k++)rod(x-s*.314,y+.078,.49+k*1.45,x-s*.314,y+.211,.49+k*1.45,.014,gold);
+     rod(x-s*.314,y+.194,-2.72,x-s*.314,y+.194,3.68,.012,gold)
    }
  }
  // A raised stage with a ribbed, peacock-shaped shell over the dancers.
@@ -197,9 +255,11 @@ export function* salon(T,room,reduced,shadeAt){
    warm.dot(x,h+.332,z,.041,cream)
  }
  const performers=[],guests=[];
+ const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,metalness:.27,roughness:.31});
  function actor(x,y,z,yaw,skin,hair,top,trim,style,stage=false){
-   const a=cityHero(T,reduced,{skin,hair,top,jean:stage?0x311830:0x242036,trim,style,fit:stage?'tank':'suit',slim:stage,shades:!stage&&z<0});
-   a.root.scale.set(stage?.92:1.05,stage?1.018:1,1);
+   const deals=style==='bun'&&!stage;
+   const a=cityHero(T,reduced,{local:stage?'dancer':'floor',skin,hair,top,jean:stage?0x45202d:0x242036,trim,style,fit:stage?'tank':deals?'shirt':'suit',slim:stage||deals,shades:!stage&&z<0});
+   a.root.scale.set(stage||deals?.92:1.05,stage?1.018:1,1);
    a.root.rotation.y=yaw;a.root.position.set(x,y,z);room.add(a.root);
    return a
  }
@@ -227,7 +287,7 @@ export function* salon(T,room,reduced,shadeAt){
  yield;
  boss(-3.445,-1.036,PI-.232,0xa25538,0x21171d,0xdfcdb3,'wave',true);
  boss(-4.776,-1.144,PI+.173,0xd99466,0x715442,0x402937,'crop',true);
- boss(-5.997,.451,-PI*.5,0x754838,0x171722,0x142537,'curl');
+ boss(-5.997,.451,-PI*.5,0x9c6243,0x211719,0xf0d8b0,'bun');
  yield;
  boss(-3.739,1.532,.057,0xb86648,0x241526,0x21514f,'wave',true);
  boss(2.606,-3.255,PI*.85,0xad583d,0x191522,0x242236,'wave');
@@ -237,48 +297,38 @@ export function* salon(T,room,reduced,shadeAt){
  for(const s of [-1,1]){
    yield;
    const x=sx+s*.712,z=sz+s*.298,base=PI-.472;
-   const tint=s<0?0xd7254e:0x087e85;
+   const tint=s<0?0x891b36:0x075b59;
    const a=actor(x,.366,z,base,s<0?0xd88d65:0x8c452d,s<0?0x311121:0x1b1020,tint,gold,s<0?'bun':'bob',true);
    const fanSide=a.limbs.find(l=>l.s===-s);
-   const fan=group(fanSide.elbow,0,-.353,-.007),ribs=scenery(T,fan,wood);
-   for(let j=-6;j<=6;j++){
-     const q=j*.187,l=.369+.064*cos(j*.13),u=sin(q),v=-cos(q);
-     ribs.rod(0,0,0,l*u,l*v,0,.011,gold);
-     ribs.box(l*u*.62,l*v*.62,.011,.062,l*.721,.014,j%2?tint:oak,q);
-     ribs.box(l*u*.939,l*v*.939,.012,.081,.033,.018,gold,q);
-     ribs.dot(l*u,l*v,0,.022,cream)
-   }
-   ribs.finish();
-   for(const {shoe,knee} of a.limbs){
-     const boot=scenery(T,shoe,wood),trim=scenery(T,knee,wood);
-     boot.box(0,.003,-.048,.164,.129,.251,0x24122a);
-     boot.box(0,-.039,-.179,.169,.093,.129,gold);
-     boot.box(0,-.043,.083,.164,.091,.053,dark);
-     trim.box(0,-.241,0,.16,.034,.168,gold);
-     trim.box(0,-.266,0,.16,.023,.169,tint);trim.finish();boot.finish()
-   }
+   const fan=group(fanSide.elbow,0,-.364,-.027);
+   plumes(T,fan,cloth,s>0?0x25afac:0xe44153,gold,true);
+   const feathers=plumes(T,a.head,cloth,s>0?0x36bfc5:0xea5267,gold,false);
    const crest=scenery(T,a.head,wood),dress=scenery(T,a.body,wood);
    for(let j=-4;j<=4;j++){
-     const q=j*.198,l=.36+.211*cos(q*1.621);
-     const u=sin(q),v=cos(q);
-     crest.rod(.052*u,.244,.031,l*u,.239+l*v,.065,.019,gold);
-     for(let k=1;k<=7;k++){
-       const f=k/7;
-       crest.box(l*u*f,.244+l*v*f,.06,.091*sin(PI*f*.947),l*.18,.062,j%2?tint:s>0?0x19cbc5:0xfe7861,-q)
-     }
-     crest.dot(.118*u,.218+.038*v,-.129,.019,cream)
+     const q=j*.19;
+     crest.dot(.117*sin(q),.218+.038*cos(q),-.129+.055*q*q,.012,cream)
    }
    crest.finish();
    for(let i=0;i<24;i++){
      const q=i*turn/24;
-     dress.box(.166*sin(q),.088,.139*cos(q),.055,.086,.044,gold,0,q);
-     dress.box(.26*sin(q),-.123,.232*cos(q),.097,.407,.042,i%2?tint:s>0?0x255a66:0x892637,0,q,-.444);
-     dress.dot(.351*sin(q),-.303,.318*cos(q),.024,gold)
+     dress.dot(.176*sin(q),.073,.149*cos(q),.029,gold);
+     dress.dot(.34*sin(q),-.305,.313*cos(q),.013,gold)
    }
-   for(let i=-3;i<=3;i++)dress.dot(.046*i,.406+.013*i*i,-.173+.008*i*i,.021,cream);
+   const pleats=new T.LatheGeometry([[.333,-.307],[.342,-.293],[.266,-.091],[.185,.044],[.174,.067]].map(([x,y])=>new T.Vector2(x,y)),96);
+   const position=pleats.attributes.position,colors=[],silk=new T.Color(tint);
+   for(let i=0;i<position.count;i++){
+     const q=i%5,h=Math.floor(i/5)*PI*.5,f=sin(h+q*.13),scale=1+(.08-.012*q)*f;
+     position.setXYZ(i,position.getX(i)*scale,position.getY(i)+.009*f,position.getZ(i)*scale*.92);
+     const dye=q?silk:color.setHex(gold);
+     const fade=.79+.24*f;
+     colors.push(dye.r*fade,dye.g*fade,dye.b*fade)
+   }
+   pleats.computeVertexNormals();pleats.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+   const skirt=new T.Mesh(pleats,cloth);a.body.add(skirt);
+   for(let i=-3;i<=3;i++)dress.dot(.046*i,.406+.013*i*i,-.173+.008*i*i,.015,cream);
    dress.finish();
    const marks=a.feet.map(()=>shadeAt(x,z,.721,.574));
-   performers.push({s,a,x,z,base,fan,marks})
+   performers.push({s,a,x,z,fan,marks,skirt,feathers})
  }
  yield;
  // Pools of light and suspended dust make the coloured beams visible.
@@ -286,21 +336,21 @@ export function* salon(T,room,reduced,shadeAt){
  const beams=[];
  for(const s of [-1,1]){
    const mat=new T.ShaderMaterial({
-     uniforms:{hue:{value:new T.Color(s<0?0xff3864:0x49d8ff)}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+     uniforms:{hue:{value:new T.Color(s<0?0xff9f69:0xabbcff)}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
      vertexShader:'varying vec2 coords; void main(){coords=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-     fragmentShader:'varying vec2 coords;uniform vec3 hue; void main(){float h=clamp(coords.y,0.,1.);float k=.09*sqrt(h)+.16*h*h*h*h;gl_FragColor=vec4(hue,k);}'
+     fragmentShader:'varying vec2 coords;uniform vec3 hue; void main(){float h=clamp(coords.y,0.,1.);float k=.028*sqrt(h)+.079*h*h*h*h;gl_FragColor=vec4(hue,k);}'
    });
    const beam=new T.Mesh(beamGeo,mat);
    beam.position.set(sx+s*.844,2.529,sz+.139);room.add(beam);beams.push(beam);
    round(sx+s*.844,4.873,sz+.139,.21,.457,dark);
    warm.dot(sx+s*.844,4.634,sz+.139,.139,cream)
  }
- point(sx-.941,3.05,sz+.721,0xff5171,6.35,5.11);
- point(sx+.755,2.87,sz+.87,0x65c6ff,5.941,4.739);
+ point(sx-.941,3.13,sz+.81,0xffb47b,9.2,5.11);
+ point(sx+.755,3.07,sz+.87,0x91c2ff,7.15,4.739);
  point(tx,2.53,tz,0xfbb950,7.473,4.45);
  point(-1.83,1.531,-2.64,0x47ffad,1.193,1.816);
  // The brass chandelier leaves the view of Boris clear from the lift.
- for(const [x,z,y,r] of [[-4.13,.21,2.732,.949],[0,-.776,4.393,1.587]]){
+ for(const [x,z,y,r] of [[-4.537,-.184,3.418,.914],[0,-.776,4.393,1.587]]){
    for(const s of [-1,1])rod(x+s*.516,5.27,z,x+s*.516,y,z,.035,gold);
    round(x,y,z,r,.157,oak);hoop(x,y-.066,z,r,gold);
    for(let i=0;i<36;i++){
@@ -318,7 +368,7 @@ export function* salon(T,room,reduced,shadeAt){
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(c))});room.add(mesh)
  }
  staticProps.finish();warm.finish();
- return (dt,t,wheelTime,voice,encore,repeat,last)=>{
+ return (dt,t,wheelTime,voice,encore,repeat,last,call,show)=>{
    if(reduced)t=0;
    if(last&&last!==written){
      stamp.fillStyle='#ffeec4';stamp.fillRect(0,0,384,288);
@@ -344,7 +394,8 @@ export function* salon(T,room,reduced,shadeAt){
    ball.visible=phase>.039&&phase<.976;
    ball.position.set(wx+radius*sin(angle),1.214+.054*(1-fall),tz+radius*cos(angle));
    const move=smooth((phase-.133)/.159)-smooth((phase-.874)/.117);
-   bets.position.set(tx+.699+.382*move,top+.028+.074*sin(move*PI),tz+.571-.592*move);
+   bets.visible=show;
+   bets.position.set(tx+1.221,top+.023,tz+(call==='black'?.443:-.443));
    for(const [j,{a,seated}] of guests.entries()){
      const check=sin(t*1.217+1.411*j),react=sin(clamp((phase-.733)/.266)*PI);
      a.update(dt,t+j,0,0,0,.221*check);
@@ -363,31 +414,16 @@ export function* salon(T,room,reduced,shadeAt){
        if(j===2){a.head.talk(voice);a.limbs[1].arm.rotation.x=.39+.764*react;a.limbs[1].elbow.rotation.x=.768}
      }
    }
-   const beat=t*3.055;
+   const beat=max(0,t-.047)*tempo*PI/60;
    // Finish the phrase facing the audience, then return to the same count.
    const bow=smooth((encore-.12)/.28)*(1-smooth((encore-.62)/.38));
    const flourish=repeat?sin(PI*encore):0;
-   for(const {a,s,x,z,base,fan,marks} of performers){
-     const step=sin(beat+s*.132),bounce=cos(2*beat);
+   for(const {a,s,x,z,fan,marks,skirt,feathers} of performers){
      a.update(dt,t,0);
-     a.root.position.set(x+.107*step,.357+.012*bounce,z+.075*cos(beat));
-     fan.rotation.set(.132+flourish*.635,.285*cos(beat*1.5),s*(.384*sin(beat*.916)+bow*.416));
-     a.root.rotation.y=base+.37*cos(beat+s*.346)+s*turn*smooth((beat/turn%4-2.96)/.96);
-     const face=base-.45-a.root.rotation.y;
-     a.root.rotation.y+=Math.atan2(sin(face),cos(face))*bow;
-     a.body.rotation.x-=.541*bow;a.head.rotation.x+=.174*bow;
-     a.body.rotation.z=-step*.131*(1-bow);a.head.rotation.y=-.311*cos(beat)*(1-bow);
-     for(const {s:side,arm,elbow,hip,knee,shoe} of a.limbs){
-       const lift=max(0,-side*step)*(1-bow);
-       arm.rotation.z=side*(side===-s?2.103+.584*sin(beat):.742+.477*sin(beat*.5+side*s*1.781));
-       arm.rotation.z+=(side*(side===-s?1.389+flourish: .256)-arm.rotation.z)*bow;
-       arm.rotation.x=.177*step+bow*.684;elbow.rotation.x=side===-s?.33+.135*lift:1.048+.514*lift;
-       hip.rotation.x=.154+lift*.528;knee.rotation.x=-.309-.872*lift;
-       hip.rotation.z=side*(.155+.211*lift);shoe.rotation.x=.164-.192*lift;
-       const contact=marks[side===1?1:0];
-       shoe.getWorldPosition(contact.position);contact.position.y=.365;
-       contact.scale.setScalar(.95-.25*lift)
-     }
+     const {beat:count,spin}=danceStep(a,s,beat,x,z,bow,marks);
+     skirt.scale.x=1+.124*spin;skirt.rotation.y=.092*cos(count-.25)+spin*.48*s;
+     feathers.rotation.set(-.107*cos(count*2-.26),-.107*s*spin,.133*sin(count-.448));
+     fan.rotation.set(.19+flourish*.43,.39*cos(count*.5),s*(.41*sin(count*.5)+bow*.682))
    }
    dust.position.y=.162*sin(t*.633);
    for(const [j,b] of beams.entries()){

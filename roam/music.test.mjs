@@ -1,3 +1,4 @@
+import {revue,tempo} from './music/volga.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildSync} from 'esbuild';
@@ -31,5 +32,8 @@ test('every played note stays inside its recorded slot, including the harmony on
  assert.equal(band,session(ctx));
  await Promise.resolve();assert.ok(band.ready);assert.equal(decodes,1);
  for(let i=0;i<64;i++)swing(band,{},oddNuts,i,60/141*i,60/141);
- assert.ok(played>400)
+ assert.ok(played>400);
+ const before=played;
+ for(let i=0;i<64;i++)revue(band,{},i,60/tempo*i,60/tempo);
+ assert.ok(played-before>400)
 });

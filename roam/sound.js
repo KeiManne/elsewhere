@@ -1,9 +1,11 @@
+import {session,reflections} from './music/session.js';
+import {revue,tempo} from './music/volga.js';
 import {score,oddNuts} from './scores.js';
 import {effects} from './foley.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
 // An area owns its instruments, schedule and delay line, including pending notes.
-const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:76,arcade:120,jazz:72,pressing:103,lounge:61,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
+const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:tempo,arcade:120,jazz:72,pressing:103,lounge:61,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
 const chords=[
  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,52,55,60,71],
  [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
@@ -54,8 +56,11 @@ function track(place,master,noise,waves){
  }
  // The tenor is on the riser. Dry sound tracks the bell, the return
  // stays in the room. Use a mono centre on engines without StereoPanner.
- const stage=(place==='lounge'||place==='pressing'||place==='city')&&ctx.createStereoPanner?.();
+ const stage=(place==='lounge'||place==='pressing'||place==='city'||place==='penthouse')&&ctx.createStereoPanner?.();
  if(stage)stage.connect(bus);
+ const band=place==='penthouse'&&session(ctx);
+ const pit=band&&gain(stage||bus,.88);
+ if(pit&&ctx.createConvolver)reflections(pit,bus);
  function tenor(key,at,len){
    const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;
    out.connect(echo);
@@ -178,9 +183,7 @@ function track(place,master,noise,waves){
      // A small overhead speaker, with the bass rolled off.
      if(n!==3)note([64,71,76,0,69,66,62,0,59,66,71,0,62,69,66,0][step%16],time,.81,.024,'keys')
    }else if(place==='penthouse'){
-     const k=[38,38,34,33,38,41,34,37][bar];
-     if(!n){note(k,time,3.62,.052,'bass');note(k+19,time+.034,3,.02)}
-     if(n===2){hit('rim',time,.019);note(k+25,time+.12,1.56,.029,'pluck')}
+     if(band.ready)revue(band,pit,step,time,beat)
    }else if(place==='arcade'){
      if(!n)note(36+bar%4,time,.48,.029,'bass');
      note([60,67,72,76,69,72,64,62][step%8],time,.28,.017,'lead')
@@ -352,7 +355,7 @@ export function makeSound(){
      speed=v==null?-1:Math.abs(v);
      if(id!==area){const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');area=id;sync(stairs)}
      else music?.drive(speed);
-     if(id==='lounge'||id==='pressing')music?.bearing(pan);
+     if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)
    },

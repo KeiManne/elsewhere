@@ -6,7 +6,7 @@ const contact=`
  uniform mat4 eyeToSun;
  uniform vec3 toSun;
  uniform float scatter;
- #ifdef STATION
+ #ifdef GLAZING
  uniform vec4 pane;
  #endif
  // March through the same shadow map as the tyres and the paving. This
@@ -18,9 +18,9 @@ const contact=`
    float travel=min(length(p),32.);
    #endif
    vec3 ray=normalize(p);
-   #ifdef STATION
-   // Dust ends at the pane. Without this cap the orbital background
-   // behaves like another thirty metres of interior air.
+   #ifdef GLAZING
+   // End the light shaft at the glass. Otherwise a view of space or
+   // a skyline would contribute another thirty metres of dust.
    if(pane.w>=0.)travel=min(travel,pane.w/max(.0001,dot(ray,pane.xyz)));
    #endif
    float angle=dot(ray,toSun);
@@ -257,10 +257,12 @@ export function sceneLight(T,scene,reflection,area){
  if(!area||area==='circuit')display.material.defines.SURFACE_REFLECTION=1;
  const eyeMeter=area==='liner'?pass(meter):null;
  let history,reading,valid=false;
+ if(eyeMeter||!area){
+   uniforms.pane={value:new T.Vector4(0,0,0,-1)};
+   ao.material.defines.GLAZING=1
+ }
  if(eyeMeter){
    history=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
-   uniforms.pane={value:new T.Vector4(0,0,0,-1)};
-   ao.material.defines.STATION=1;
    reading=history.clone();
    uniforms.adapted={value:history.texture};uniforms.elapsed={value:0};
    display.material.defines.ADAPT=1
@@ -525,8 +527,17 @@ export function sceneLight(T,scene,reflection,area){
    const target=renderer.getRenderTarget();
    try{
      renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
-     uniforms.sunMap.value=!airborne&&key?.visible&&key.castShadow&&haze?key.shadow.map?.texture||null:null;
+     const room=scene.userData.salonSun,sun=room||key;
+     uniforms.sunMap.value=!airborne&&sun?.visible&&sun.castShadow&&haze?sun.shadow.map?.texture||null:null;
      uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze):0;
+     if(!area){
+       const pane=uniforms.pane.value;
+       if(room){
+         const m=eye.matrixWorldInverse.elements;
+         pane.set(-m[8],-m[9],-m[10],Math.max(0,eye.position.z+5.91));
+         uniforms.scatter.value*=1.83
+       }else pane.w=-1
+     }
      if(eyeMeter){
        const pane=uniforms.pane.value,x=key?.userData.windowX;
        if(x!=null){
@@ -535,8 +546,8 @@ export function sceneLight(T,scene,reflection,area){
        }else pane.w=-1
      }
      if(uniforms.scatter.value){
-       uniforms.eyeToSun.value.multiplyMatrices(key.shadow.matrix,eye.matrixWorld);
-       uniforms.toSun.value.subVectors(key.position,key.target.position).transformDirection(eye.matrixWorldInverse)
+       uniforms.eyeToSun.value.multiplyMatrices(sun.shadow.matrix,eye.matrixWorld);
+       uniforms.toSun.value.subVectors(sun.position,sun.target.position).transformDirection(eye.matrixWorldInverse)
      }
      if(eyeMeter){
        uniforms.elapsed.value=valid?dt:-dt;

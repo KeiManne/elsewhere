@@ -292,7 +292,7 @@ export function* buildCity(T,scene,camera,api,saved){
  function items(){
    const slip=api.storage.getItem('km.volga.receipt')?[{id:'invoice',name:'Garage receipt',icon:'ticket',description:'Eli’s bill for the dent in the Altima. Boris owes him $360.',action:'Read receipt'}]:[];
    const last=api.storage.getItem('km.volga.napkin');
-   if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called red.'});
+   if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called '+(api.storage.getItem('km.volga.call')==='black'?'black':'red')+'.'});
    if(den.inside)return [{id:'down',name:'The Volga',icon:'city',description:'Take the lift down to Ocean Drive.',action:'Take lift'},...slip];
    if(mart.inside){
      const items=[{id:'leave',name:'Afterglow Mart',icon:'shop',description:mart.playing?'Stop the clock and head back outside.':'Step outside onto the waterfront.',action:'Leave shop'}];
@@ -898,5 +898,5 @@ export function* buildCity(T,scene,camera,api,saved){
    get weapons(){return freeHands()?kit:null},
    get wheel(){return chase?null:kit},
    get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get ambience(){return listen()},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return mart.inside||den.inside?null:listen()},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

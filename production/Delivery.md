@@ -1,5 +1,7 @@
 # From Lucky’s Garage to the Volga and back
 
+For the latest table, stage and handover, see [Upstairs at the Volga](Port.md#upstairs-at-the-volga).
+
 Follow the pink cooler from Afterglow Mart to Boris’s desk, then go back to the shop. The clerk kept a copy of the receipt.
 
 Watch the [desktop recording](Delivery.mp4) or [narrow touch recording](Delivery-touch.mp4) with sound. These local playtest files start at the shop using a save that already has the Altima. They run at normal speed through the return to the clerk. The [earlier desktop](Delivery-before.mp4) and [earlier touch](Delivery-before-touch.mp4) recordings end outside the lift. Git ignores the videos.

@@ -59,7 +59,7 @@ export function figure(T,guest=null,port=false){
  const root=joint(),pelvis=joint(root),body=joint(root,0,.95),head=joint(body,0,.629,-.02);
  // The night shift, the beach crowd and the driver share a skeleton but
  // have different necklines, shoulder widths and clothing silhouettes.
- const slim=guest?.slim,suit=guest?.fit==='suit';
+ const slim=guest?.slim,suit=guest?.fit==='suit',orlov=guest?.local==='boris';
  // A separate profile through the brow, cheeks, mouth and jaw catches side light.
  const shades=guest?.shades,style=guest?.style;
  head.scale.set(slim?.84:.91,.934,.95);
@@ -95,7 +95,15 @@ export function figure(T,guest=null,port=false){
      const brim=style==='cap'?.48*front*bell((y-.165)/.049):0;
      const beard=guest?.local==='clerk'?.26*bell((y-.014)/.027)+.16*bell((y-.058)/.019)*front:0;
      const value=1-.37*eye-.38*bell(y/.018)-.13*lip-.19*temple-.09*fold+.088*brow-brim-beard;
-     c[k]*=value+.108*cheek;c[k+1]*=value-.092*cheek;c[k+2]*=value-.047*cheek
+     c[k]*=value+.108*cheek;c[k+1]*=value-.092*cheek;c[k+2]*=value-.047*cheek;
+     if(orlov){
+       // A cropped, greying beard follows the actual jaw. Keep the
+       // skin visible below the lip and pick up the light at the chin.
+       const edge=.019+.064*Math.min(1,(x/.108)**2)+.003*sin(k*43);
+       const fade=Math.max(0,Math.min(1,(edge-y)*91))*Math.min(1,front+.61);
+       const salt=(.79+.31*sin(x*675+y*389))*(y<.015?1.3:1);
+       for(let i=0;i<3;i++)c[k+i]+=([.075,.055,.054][i]*salt-c[k+i])*fade
+     }
    }
  }
  if(style!=='bald')cut(head,hair,[[.274,.001,.001,.018],[.263,.078,.084,.015],[.236,.104,.11,.01],[.19,.114,.127,.007],[.167,.116,.112,.029],[.129,.113,.092,.049],[.073,.099,.077,.056],[.035,.071,.042,.067],[.025,.049,.025,.064]],.012);
@@ -167,6 +175,16 @@ export function figure(T,guest=null,port=false){
      }
      for(const s of [-1,1])oval(head,hair,.103*s,.117,-.046,.011,.059,.013,-s*.085,-.25)
    }else oval(head,hair,-.039,.226,-.089,.085,.038,.042,.45)
+ }else if(orlov){
+   const ash=0x8a7c70;
+   for(let j=0;j<23;j++){
+     const u=j/22;
+     oval(head,j%5===2?hilite:hair,-.092+.183*u,.208+.033*sin(u*3.2),-.044+.034*(u-.6)**2,.032,.031+.007*u,.087,.11+u*.37,.31+.08*sin(u*4),.39-.81*u)
+   }
+   for(const s of [-1,1])for(let j=0;j<11;j++){
+     const u=j/10;
+     oval(head,j%3?0x695449:ash,(.101+.007*u)*s,.116+u*.075,-.049+.016*u,.007,.021,.015+u*.035,.075*s,-.23,s*(.39-u*.24))
+   }
  }else if(style==='wave'){
    for(let i=0;i<8;i++)oval(head,i%3?hair:hilite,-.033+i*.008,.245+sin(i*.43)*.013,-.089+i*.021,.111,.04,.047,.22-.034*i)
  }
@@ -187,7 +205,7 @@ export function figure(T,guest=null,port=false){
    const mouth=joint(head,0,.049,-.129);
    oval(mouth,0x36191a,0,-.003,0,.025,.012,.003);mouth.visible=false;
    head.talk=level=>{mouth.visible=level>.06;mouth.scale.y=level}
-   if(suit)oval(head,hair,0,.012,-.117,.035,.014,.008)
+   if(suit&&!orlov)oval(head,hair,0,.012,-.117,.035,.014,.008)
  }else{
    // Moustache, lower lip, and the short beard along the jaw.
    oval(head,lip,0,.044,-.126,.035,.009,.005);
@@ -252,8 +270,10 @@ export function figure(T,guest=null,port=false){
      oval(eyes,cream,x*.94-.002,.003,-.127,.002,.002,.002)
    }
    if(suit){
-     oval(head,hair,s*.018,.061,-.124,.026,.009,.007,-s*.24);
-     oval(head,hair,s*.068,.019,-.065,.031,.031,.054,.25*s,.16,-s*.41)
+     for(let i=0;i<6;i++){
+       const u=i/5;
+       oval(head,i%3?hair:hilite,s*(.007+.036*u),.063-.01*u*u,-.128+.014*u*u,.008,.004+.003*u,.004,-s*u*.38)
+     }
    }
  }
  function finish(materialFor){
@@ -365,17 +385,34 @@ export function cityHero(T,reduced,guest=null){
      box(body,0x4f4644,-.048,.352,-.192,.095,.036,.009,.068);
      box(body,cream,-.048,.353,-.198,.091,.032,.004,.068);
      for(let i=0;i<7;i++)box(body,ink,-.077+.01*i,.351,-.202,.006,i%3?.014:.008,.002)
-   }else if(fit==='shirt'||suit||fit==='polo'){
+   }else if(suit){
+     // Pin the two sides of each fold to the curve of the shirtfront.
+     // The tiny ridge down the centre of each strip catches the key light.
+     const {p,c,index}=batches.get(body);
+     function fold(side,dye,rows){
+       const tint=new T.Color(dye);
+       for(const [j,[y,a,b,z,roll=0]] of rows.entries())for(let i=0;i<=4;i++){
+         const n=p.length/3,u=i/4,x=side*(a+(b-a)*u),ridge=sin(u*PI);
+         p.push(x,y+roll*u,z+1.22*x*x-.004*ridge);
+         const light=.74+.27*ridge+.13*u;
+         c.push(tint.r*light,tint.g*light,tint.b*light);
+         if(i&&j)side===1?index.push(n-6,n-5,n,n-6,n,n-1):index.push(n-6,n,n-5,n-6,n-1,n)
+       }
+     }
+     cut(body,cream,[[.655,.073,.082,-.006],[.632,.087,.095],[.58,.113,.105]],.007,22);
+     fold(1,cream,[[.616,-.066,.066,-.106],[.56,-.087,.087,-.136],[.5,-.081,.081,-.16],[.412,-.052,.052,-.176],[.328,0,.005,-.164]]);
+     fold(1,trim,[[.596,-.028,.028,-.132],[.558,-.015,.015,-.149],[.55,-.019,.019,-.153],[.441,-.028,.028,-.184],[.374,-.027,.026,-.181],[.323,-.002,.002,-.174]]);
      for(const s of [-1,1]){
-       box(body,suit?cream:trim,s*.056,.538,-.137,.074,.151,.018,-s*.46,.22,-s*.28);
-       if(suit)box(body,0x4b3e4d,s*.093,.421,-.153,.062,.292,.018,-s*.4,0,-s*.33)
+       fold(s,cream,[[.638,.021,.064,-.1,-.009],[.594,.023,.092,-.136,.017],[.531,.051,.052,-.164]]);
+       fold(s,0x393442,[[.609,.078,.109,-.118,-.012],[.531,.082,.167,-.157,-.008],[.495,.069,.118,-.176,.02],[.491,.067,.152,-.18,-.026],[.419,.044,.112,-.187,-.008],[.337,.006,.07,-.176],[.219,.005,.006,-.142]]);
+       cord(body,0x544955,.0024,[[s*.123,.492,-.163],[s*.091,.405,-.175],[s*.009,.233,-.147]])
      }
-     if(suit){
-       box(body,cream,0,.463,-.165,.094,.216,.017);
-       box(body,trim,0,.476,-.177,.034,.205,.01);
-       box(body,trim,-.114,.385,-.158,.068,.028,.011,-.086,0,.53)
-     }
-     for(let i=0;i<(suit?3:6);i++)oval(body,gold,0,.04+.082*i,-.149+.011*sin(i*.89),.008,.008,.005)
+     fold(-1,trim,[[.412,.118,.143,-.176,.014],[.408,.112,.166,-.176,-.001],[.393,.111,.172,-.176,.007]]);
+     cord(body,top,.008,[[.106,.391,-.165],[.141,.398,-.154],[.177,.402,-.129]].map(([x,y,z])=>[-x,y,z]));
+     for(let i=0;i<3;i++)oval(body,0xb69b60,0,.054+.079*i,-.148,.007,.007,.004)
+   }else if(fit==='shirt'||fit==='polo'){
+     for(const s of [-1,1])box(body,trim,s*.056,.538,-.137,.074,.151,.018,-s*.46,.22,-s*.28);
+     for(let i=0;i<6;i++)oval(body,gold,0,.04+.082*i,-.149+.011*sin(i*.89),.008,.008,.005)
    }
    if(fit==='polo'&&!clerk){
      box(body,cream,-.111,.411,-.153,.078,.042,.008,0,0,.41);
@@ -592,7 +629,7 @@ export function cityHero(T,reduced,guest=null){
      drape(knee,s,edge,[[-.382,.073,.079,0,0,-.006],[-.386,.081,.085,0,0,-.006],[-.419,.08,.084,0,0,-.006],[-.424,.075,.08,0,0,-.006,indigo],[-.426,.059,.065,0,0,-.006,indigo]],.009)
    }
    if(guest){
-     cut(shoe,suit?ink:cream,[[.096,.069,.077],[.036,.079,.097],[-.004,.081,.128,-.034],[-.031,.085,.169,-.073],[-.072,.083,.167,-.073],[-.076,.083,.167,-.073,0,0x303142],[-.092,.083,.167,-.073,0,0x303142],[-.093,.001,.002,-.073,0,0x232234]],0);
+     cut(shoe,suit||guest.local==='dancer'?ink:cream,[[.096,.069,.077],[.036,.079,.097],[-.004,.081,.128,-.034],[-.031,.085,.169,-.073],[-.072,.083,.167,-.073],[-.076,.083,.167,-.073,0,0x303142],[-.092,.083,.167,-.073,0,0x303142],[-.093,.001,.002,-.073,0,0x232234]],0);
      box(shoe,guest.top??leather,s*.074,-.017,-.057,.017,.048,.138,0,-.22);
      box(shoe,guest.trim??orange,0,.005,.09,.081,.03,.015);
    }else{

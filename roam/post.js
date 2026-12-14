@@ -3,7 +3,7 @@ export const routes=[
  {id:'liner',keys:['liner-blade','liner-pin','liner-swing','liner-amber'],title:'Death Star',ink:'#194f66',art:'blade',job:'Pick up the blue saber on the ramp.',after:'Gale called off the storm.',extra:'Visit the cantina and ask about the night shift.',done:'liner-storm',destination:'cantina'},
  {id:'valley',keys:['valley-block','valley-letter'],title:'Blossom Vale',ink:'#526348',art:'blocks',job:'Break a block on the garden path.',after:'You found Keith’s letter and kept the flower.',extra:'Find the letter beneath the cherry trees.',done:'valley-letter'},
  {id:'circuit',keys:['circuit-box','podium'],title:'Salt Circuit',ink:'#a03d25',art:'race',job:'Drive through an item box on the first straight.',after:'Your time is in the record book.',extra:'Finish both laps. Sixth still counts.',done:'podium'},
- {id:'city',keys:['altima'],title:'Port Nami',ink:'#80415e',art:'key',job:'Steal the battered Altima from Lucky’s Garage.',after:'Boris has his parcel. You still have his car.',done:'boss',destination:'garage'}
+ {id:'city',keys:['altima'],title:'Port Nami',ink:'#80415e',art:'key',job:'Steal the battered Altima from Lucky’s Garage.',after:'Boris has his cooler. You still have his car.',done:'boss',destination:'garage'}
 ];
 const coords='8°19′ S &nbsp; 31°12′ E';
 // The existing profile already keeps its discoveries in insertion order.
@@ -53,7 +53,7 @@ export function post($,api,found,remember,page,go,close){
    press.onfinish=()=>seal.remove()
  }
  function city(){
-   return found.has('parcel')?'Take the lift at Volga Tower. Give Boris the parcel.':found.has('holdup')?'Collect the parcel from the back room.':'Hold up Afterglow Mart, then check the back room.'
+   return found.has('parcel')?'Take the lift at the Volga. Give Boris the pink cooler.':found.has('holdup')?'Pick up the pink cooler in the cold room.':'Hold up Afterglow Mart. Look for the cold room.'
  }
  function landing(){
    const address=found.has('coordinates');

@@ -44,7 +44,9 @@ Run `node production/doors.cjs roam/index.html previous.html` to repeat the [tim
 
 I tried eight stops at the same shop window. I varied the wait between seeing the prompt and choosing to go in. Keith got stuck four times. With a raised kerb along the two loading bays, he reached the till eight times. A customer steps away from the entrance as he crosses the pavement. If the passenger door has no clearance, he can walk round the car from the driver's side.
 
-On the return walk from the Volga, a second test caught Keith between his own rear bumper and a palm. The two palms now grow a little closer to the building. Run `node production/delivery.cjs` to try the later stop, deliver the cooler and walk back. The checkout has a new line if you keep asking for receipts. The test waits for the clerk to finish speaking before it asks again.
+On the return walk from the Volga, a second test caught Keith between his own rear bumper and a palm. The two palms now grow a little closer to the building. Both final recordings run for about 73 seconds. On the M5, the longest gap between frames was 16.8 ms on desktop and 16.8 ms with touch emulation. One earlier desktop run paused for 83.4 ms on the way back to the lift. I kept that run in the log. We still need to test on a phone.
+
+Run `node production/delivery.cjs` to try the later stop, deliver the cooler and walk back. The checkout has a new line if you keep asking for receipts. The test waits for the clerk to finish speaking before it asks again.
 
 I used [photos of a Los Angeles shop](https://cityclerk.lacity.org/onlinedocs/2021/21-0967_misc_2_08-26-21.pdf#page=32) to judge the shelf heights, space between packets and depth of the coolers. In the first Afterlight clip at six seconds, sunlight bounces off the floor onto the wall beside the window. The new lighting calculation for Afterglow includes the window frames, shelves and the cold room. Walk back to the door to see the reflections move across the tiles.
 
@@ -55,3 +57,17 @@ Opening the Volga once took 100 ms on desktop. The biggest pause came when the g
 Watch the [drive from Lucky’s to Boris](Afterglow.mp4) or the [touch recording](Afterglow-touch.mp4). The [timing file](checkout-timings.json) lists the first recordings and their repeats in that order. The longest interval fell from 100 to 16.8 ms on desktop and from 66.7 to 16.8 ms in the narrow layout. Both recordings used Chromium on the same M5 with game sound on. A physical phone still needs a run.
 
 To repeat it, build the game, then run `node production/sirocco-reel.cjs /tmp/checkout checkout-desk checkout-touch` with FFmpeg on your path. Use a fresh output folder. The route opens Lucky’s from the map and uses the controls all the way to the handover.
+
+## Upstairs at the Volga
+
+Watch the [desk, wheel and stage](Volga.mp4) or [the same visit with touch controls](Volga-touch.mp4). The walk from Lucky’s takes about 35 seconds. On the first ride up, Boris opens the cooler, reaches in and hands Keith a smaller one. The inventory message appears as Keith takes the handle. Talk to Boris again to hear what his mum thinks he does for a living. Step away from the desk while he’s talking to get the camera back.
+
+At the table, move along the padded rail to choose a colour. The end near Boris calls red. The end near the receipt calls black. The chip follows you until you call. Zero pays neither colour. You can keep the napkin even if you lose. Open Inventory after a reload to check what the croupier wrote. Older saves only allowed red and still show it.
+
+I studied how the stage lights fall on faces and how the towers change colour with distance in Rockstar’s [Vice City photographs](https://www.rockstargames.com/VI/only-in-leonida/vice-city). The view through the glass uses Keith’s own sunset photograph. I put several rows of buildings between the window and the horizon so their edges move past one another as you walk.
+
+In the second Afterlight clip, you can follow the sunlight across the floor as the camera moves from the changing room to the pool. At the Volga, the shadow map now covers the window bars, the desk and everyone in the room. It also tells the renderer where to draw light in the air. That calculation stops at the window. I baked the indirect light again after moving the chandelier out of the view of the wheel.
+
+In the first version, the dancers’ shoes sank about 8.5 cm into the stage. They now take turns leading a 16-bar number. The muted trumpet and reed parts alternate every four bars. A test checks the lowest point on both soles through 18 beats, including the turn and bow.
+
+Run `node production/delivery.cjs` to check both calls, the side job, the second visit and the saved receipt. Run `node production/sirocco-reel.cjs /tmp/volga volga-desk volga-touch` for a new [recording with frame times](volga-timings.json).

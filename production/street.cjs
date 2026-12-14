@@ -164,10 +164,11 @@ async function visit(browser,phone,id){
      await tick(84);await stop('outside','Get back');await act('F');await tick(240);
      await act('W',650,'Take the lift');await stop('tower');await act('E');await tick(104);await stop('reception');
      await tick(81);await stop('lift');await tick(63);await stop('opening');await tick(123);await stop('salon');await armory(true);
-     await act('W',120,'Give Boris');await stop('desk');await act('E');await tick(110);await stop('boris','Talk to Boris');
-     await act('A',48,'Call red');await tick(26);await act('E');await tick(219);await stop('spin');await tick(430);
+     await act('W',120,'Give Boris');await stop('desk');await act('E');await tick(39);await stop('pull');await tick(35);await stop('check');await tick(36);await stop('gift','Talk to Boris');await tick(14);await stop('offer');await tick(17);await stop('pass');await tick(69);await stop('boris','Talk to Boris');
+     await act('A',48,'Call red');await tick(26);await act('E');await tick(47);await stop('roulette');await tick(172);await stop('spin');await tick(430);
+     await act('S',56,'Call black');await act('E');await tick(58);await stop('black');await tick(490);
      await act('S',80,'Read the');await tick(15);await act('E');await tick(25);await stop('receipt');
-     await act('W',74,'Call red');await act('D',100,'Applaud');await tick(29);await stop('stage');await act('E');await tick(120);await stop('encore');
+     await act('W',74,'Call red');await act('D',100,'Applaud');await tick(29);await stop('stage');await act('E');await tick(69);await stop('bow');await tick(51);await stop('encore');
      await act('A',26);await act('S',120,'Take the lift down');await act('E');await tick(87);await stop('street-door');
      await tick(126);await stop('depart','lift to Boris');await act('D',480,'Afterglow');await act('E');await tick(154);
      await stop('changed','Talk to the clerk')

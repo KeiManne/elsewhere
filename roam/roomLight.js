@@ -112,14 +112,27 @@ export function roomLight(T,scene,id,dusk,grain){
        shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
          float through=windowAt(roomPoint);
          float floorWeight=1.-smoothstep(.055,.35,roomPoint.y);
-         float stripe=abs(fract((roomPoint.x-.5*roomPoint.z)*.327)-.5);
-         float frame=smoothstep(.009,.043,stripe);
-         float direct=through*(.29+.71*frame);
-         reflectedLight.directDiffuse*=mix(.46-.23*floorWeight,1.,direct);
-         reflectedLight.directSpecular*=.36+.64*direct;
-         reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.72*irradianceAt(roomPoint)
-           +vec3(1.14,.556,.164)*direct*(.81*floorWeight+.13));
+         float rack=smoothstep(5.7,6.44,abs(roomPoint.x))*(1.-smoothstep(3.06,3.41,abs(roomPoint.z-.49)));
+         float wash=1.-smoothstep(.04,.62,abs(fract((roomPoint.y-1.72)/.647+.5)-.48));
+         float strip=rack*wash*smoothstep(1.04,1.66,roomPoint.y)*(1.-smoothstep(3.,3.31,roomPoint.y));
+         reflectedLight.indirectDiffuse+=vec3(1.883,.579,.129)*strip*diffuseColor.rgb;
+         // Only the direct sun casts a dynamic shadow. The lamp globes and
+         // the three-bounce fill stay visible deep in the window reveals.
+         reflectedLight.indirectDiffuse*=vec3(.31,.36,.51);
+         reflectedLight.indirectDiffuse+=diffuseColor.rgb*(.98*irradianceAt(roomPoint)+.035);
+         #if NUM_DIR_LIGHT_SHADOWS == 0
+           reflectedLight.directDiffuse*=mix(.38-.17*floorWeight,1.,through);
+         #endif
          #include <aomap_fragment>
+       `).replace('#include <opaque_fragment>',`
+         #include <opaque_fragment>
+         // The varnished desk and perimeter boards reflect the suite.
+         // Leave the carpet, playing felt and clothes dry.
+         vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+         float desk=(1.-smoothstep(.014,.067,abs(roomPoint.y-1.14)))
+           *(1.-smoothstep(2.41,2.5,abs(roomPoint.x)))*(1.-smoothstep(.73,.81,abs(roomPoint.z+2.74)));
+         float floorboard=floorWeight*smoothstep(2.81,2.87,abs(roomPoint.x));
+         gl_FragColor.a=1.+(.44*desk+.273*floorboard)*smoothstep(.9,.99,worldN.y);
        `);
      }else if(bar){
        if(grain){

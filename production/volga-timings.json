@@ -1,0 +1,120 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "volga-desk",
+      "sha256": "c349efc9235c7daaa7c202ba05878f1667b7fc39c533b346c04893aed5a6f5dc",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 65.53,
+      "intervals": 3932,
+      "captured": 3936,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.57,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "volga-touch",
+      "sha256": "c349efc9235c7daaa7c202ba05878f1667b7fc39c533b346c04893aed5a6f5dc",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 65.35,
+      "intervals": 3921,
+      "captured": 3925,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.09,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "volga-desk",
+      "sha256": "c13a8a80399d5509d11a93bfd8e3f67de5f86d8e4fb6d3067cc85c6d200bbb6f",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 67.11,
+      "intervals": 4023,
+      "captured": 4026,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.4,
+      "peakAtSeconds": 63.15,
+      "over50": 1,
+      "run": "stage rehearsal"
+    },
+    {
+      "clip": "volga-touch",
+      "sha256": "c13a8a80399d5509d11a93bfd8e3f67de5f86d8e4fb6d3067cc85c6d200bbb6f",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 67.03,
+      "intervals": 4022,
+      "captured": 4026,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.14,
+      "over50": 0,
+      "run": "stage rehearsal"
+    },
+    {
+      "clip": "volga-desk",
+      "sha256": "a7a94aeaaacc88a88325431d4069019c0f27fa1e4e30472ca5eb818f73ada649",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 72.88,
+      "intervals": 4373,
+      "captured": 4374,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.44,
+      "over50": 0,
+      "run": "handover and both calls"
+    },
+    {
+      "clip": "volga-touch",
+      "sha256": "a7a94aeaaacc88a88325431d4069019c0f27fa1e4e30472ca5eb818f73ada649",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 72.66,
+      "intervals": 4360,
+      "captured": 4365,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.9,
+      "over50": 0,
+      "run": "handover and both calls"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 The [14 December build](Cinema.md) includes changes across the first five routes. The complete trip passed with a fresh save on desktop and emulated touch. Real phones still need a separate check.
 
-The [Red Steps visit](Daylight.md) now includes the ride back, the tea service and both sides of the four crossings. The [station trip](Decks.md) follows the shuttle to the crew, the band and the flight back. Start the next review on the pavement outside Lucky’s. Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
+The [Red Steps visit](Daylight.md) now includes the ride back, the tea service and both sides of the four crossings. The [station trip](Decks.md) follows the shuttle to the crew, the band and the flight back. The [Port Nami drive](Port.md) reaches the Volga and returns to the shop. Continue at Chiefs and Integr8. Keep the [outward and return checks](Elsewhere.md#routes-to-check) beside it. Each route needs evidence of the walk back, a repeat visit and an interrupted attempt.
 
 ## Current order
 

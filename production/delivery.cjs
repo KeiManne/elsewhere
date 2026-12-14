@@ -62,7 +62,9 @@ async function trip(browser,phone){
    },phone);
    await page.evaluate(()=>{
      act('A',48,'Call red');frames60(26);act('E');frames60(650);
-     test(saved('napkin'),'settled spin');
+     test(saved('napkin')&&saved('call')==='red','settled red');
+     act('S',56,'Call black');act('E');frames60(650);
+     test(saved('call')==='black'&&prompted().includes('Call black'),'settled black');
      act('S',80,'Read the');frames60(15);act('E');frames60(25);renderHere();
      test(saved('receipt')&&prompted().includes('Fold'),'read receipt');
      act('W',74,'Call red');act('D',100,'Applaud');frames60(29);act('E');frames60(155);
@@ -96,7 +98,7 @@ async function trip(browser,phone){
    await resume();
    await page.evaluate(()=>{
      test(found().filter(k=>k==='boss').length===1&&found().includes('city')&&found().includes('soda'),'old save');
-     test(saved('encore')&&saved('napkin')&&saved('receipt'),'salon keepsakes');
+     test(saved('encore')&&saved('napkin')&&saved('receipt')&&saved('call')==='black','salon keepsakes');
      tap('KeyI');test($('[data-item=napkin]')&&$('[data-item=mini]')&&!$('[data-item=parcel]'),'pack');
      click('[data-section="1"]');click('.after');
      test($('.pick h3').textContent==='Garage receipt','Job wheel selection');

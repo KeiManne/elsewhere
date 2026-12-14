@@ -472,7 +472,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    let candidate=null;
    for(const s of stops){
      const g=border[s.key];
-     if(g&&s.d<(prepared===s.key?109:91))candidate=s.key;
+     if(g?.pass&&s.d<(prepared===s.key?109:91))candidate=s.key;
      if(s.key===guard){
        if(g?coords(s.key,player.x,player.z).z>g.depth+1.5:s.d>3.4)guard=null;else continue
      }

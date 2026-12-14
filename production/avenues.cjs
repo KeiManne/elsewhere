@@ -16,7 +16,7 @@ function driver(destination){
    for(const fn of list)fn(clock)
  }
 }
-function run({approach,destination}){
+async function run({approach,destination}){
  const $=s=>document.querySelector(s),state=()=>$('#stage').dataset.place;
  const gl=$('#world canvas').getContext('webgl2'),pixel=new Uint8Array(4);
  const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
@@ -29,14 +29,20 @@ function run({approach,destination}){
    const key=(code,down)=>document.body.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{bubbles:true,code}));
    const stalls=[];
    key('KeyW',true);key('ShiftLeft',true);key('KeyD',true);
-   let arrival,peak=0;
+   let arrival,peak=0,began,approachPeak=0;
+   const pass=[];
    for(let i=0;i<1100;i++){
      if(i===6)key('KeyD',false);
+     if(began)await new Promise(resolve=>setTimeout(resolve,12));
      const start=now();tick();sync();
      const ms=round(now()-start);
+     if(!began&&$('#stage').getAttribute('aria-busy')==='true')began=start;
+     if(!began&&state()==='dunes'&&i>=750){
+       approachPeak=Math.max(approachPeak,ms);pass.push(ms)
+     }
      if(ms>50)stalls.push([i,ms]);
      peak=Math.max(ms,peak);
-     if(state()==='city'){arrival={frame:i,ms};break}
+     if(state()==='city'){arrival={frame:i,ms,transition:began?round(now()-began):ms};break}
    }
    if(!arrival)throw Error('Missed the south gate at '+state());
    key('ShiftLeft',false);
@@ -50,7 +56,8 @@ function run({approach,destination}){
    key('KeyW',false);
    const speed=Number($('#nami-dial .digits').textContent);
    if(!speed||gl.getError()||gl.isContextLost())throw Error('Lost drive or graphics on arrival');
-   return {peak,postPeak,stalls,arrival,speed}
+   pass.sort((a,b)=>a-b);
+   return {peak,approachPeak,approachP95:pass[Math.floor(pass.length*.95)],postPeak,stalls,arrival,speed}
  }
  const calls={
    program:'shaderSource compileShader linkProgram getProgramInfoLog getShaderInfoLog getProgramParameter getShaderParameter getUniformLocation getAttribLocation getActiveAttrib getActiveUniform useProgram',

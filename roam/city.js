@@ -142,7 +142,8 @@ export function* buildCity(T,scene,camera,api,saved){
  const kit=streetActions(T,scene,camera,api,streetHero,p,road,props,residents,pool.traffic);
  yield;
  const reflection=passingTraffic(T,scene,[streetHero.root,...residents.map(n=>n.root),...pool.cars.map(c=>c.root),pool.convoy,pool.beacons]);
- const light=sceneLight(T,scene,reflection),desert=southPass(T,scene);
+ const light=sceneLight(T,scene,reflection);
+ southPass(T,scene);
  for(const n of residents)n.root.traverse(m=>{if(m.isMesh)m.material.onBeforeCompile=cutaway});
  const jazz=V(4.83,0,9.19),pier=V(-3.4,0,-59);
  const pin=document.createElement('button');pin.className='pin';pin.innerHTML='<span>'+api.icons.vinyl+' Chiefs</span>';api.markers.append(pin);
@@ -154,7 +155,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(car)car.side=saved.side||car.side
  }
  function arrive(inlet){
-   // The staged scene first draws at the pier, before we know the lane.
+   // Carry the lane and forward speed across the skiff-to-car handoff.
    dash.suspend();
    p.set(max(-2.6,min(2.6,inlet.lane||0)),0,inlet.z==null?55:max(58,min(62,inlet.z)));heading=yaw=0;car=inlet.ride?pool.cars[0]:null;
    if(car){
@@ -893,7 +894,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(!upstairs&&api.has('parcel')&&(carrying()||distTo(liftDoor)<43))upstairs=den.prepare(renderer,light);
    light.draw(renderer,...args)
  }
- return {lighting:light,render,preview(active){desert.visible=!active;shore.atGate.value=active},portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,
+ return {lighting:light,render,portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,
    cancelDoor(){if(!chase){gesture?.cancel();if(gesture?.cancelled)guest.cancel()}},
    get weapons(){return freeHands()?kit:null},
    get wheel(){return chase?null:kit},

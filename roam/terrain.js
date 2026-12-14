@@ -13,21 +13,12 @@ export function shelter(x,z){
  if(x>70&&z>22)return edge((19-abs(x-well.x))/9)*edge((14-abs(z-well.z))/10);
  return .83*edge((36-abs(x))/13)*edge((37-abs(z+128))/14)
 }
+// Only the two gates with a pass number render across the sand.
 export const border={
-  city:{pass:1,x:76,z:-270,y:0,heading:0,depth:62.48,halfWidth:63},
+  city:{x:76,z:-270,y:0,heading:0,depth:62.48,halfWidth:63},
   valley:{pass:2,x:-267,z:-18,y:-6,heading:Math.PI/2,depth:31,halfWidth:40},
   circuit:{pass:3,x:270,z:0,y:-.32,heading:-Math.PI/2,depth:30,halfWidth:85}
 };
-// One boundary in street coordinates. Sand and street draw opposite sides
-// of it. The sea, including the stretch behind the camera, belongs to the
-// full city scene. The approach only sees solid pavement between the rocks.
-export const southApron=`
- bool southApron(vec2 p){
-   float edge=${border.city.depth+2.6}+.45*sin((p.x+${border.city.x}.)*1.4);
-   return p.x> -8. && p.x<69.5 && p.y> -80. && p.y<edge &&
-     abs(p.x)<7.4+62.*smoothstep(0.,27.,edge-p.y);
- }
-`;
 export function coords(key,x,z){
   const g=border[key],u=x-g.x,v=z-g.z;
   return {x:u*cos(g.heading)-v*sin(g.heading),z:g.depth+u*sin(g.heading)+v*cos(g.heading)}

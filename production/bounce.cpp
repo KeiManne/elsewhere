@@ -82,6 +82,7 @@ struct Seeds{
 };
 struct Lamp{V p,rgb;};
 vector<Lamp> lamps;
+// 8 landscape, 9 hangar, 10 hold, 11 bridge, 12 crew quarters.
 // 1 home, 2 Volga, 3 Afterglow, 4 the vault, 5 Red Steps, 6 Saltwell, 7 Sunport.
 int windowLight;
 V sun;
@@ -115,6 +116,7 @@ V direct(V p,V n,Seeds& rng){
      V beam{1.72f,1.11f,.62f};
      if(windowLight>=5&&windowLight<=7)beam=V{3.94f,2.83f,1.78f};
      if(windowLight>=9){reach=112;beam=V{4.32f,4.83f,5.76f};}
+     if(windowLight==12)beam=V{4.9f,5.43f,6.2f};
      if(windowLight==4){
        // Match pane() in linerVault.js. Test visibility up to the reveal,
        // since the emissive window behind the plaster is a projected light.
@@ -237,6 +239,7 @@ int main(int argc,char** argv){
  if(windowLight==5||windowLight==7)sun=norm(V{-38,12,-65});
  if(windowLight==6)sun=norm(V{38,12,65});
  if(windowLight>=9)sun=norm(V{-16,22,-62});
+ if(windowLight==12)sun=norm(V{57,14,16});
  V size,origin;int count;
  if(!fread(&origin,sizeof(V),1,stdin)||!fread(&size,sizeof(V),1,stdin)||!fread(&count,sizeof(int),1,stdin)||count<0||count>64)return 2;
  lamps.resize(count);
@@ -271,7 +274,7 @@ int main(int argc,char** argv){
      for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
      // Courtyards need the fraction of visible sky under the awning.
      // The two shopfronts instead need a shadow mask for the window.
-     float exposure=(windowLight==2||windowLight==3||windowLight==9||windowLight==11)?visibleSun(origin+size*uv,i):windowLight>=5?sky:1.f;
+     float exposure=(windowLight==2||windowLight==3||windowLight==9||windowLight==11||windowLight==12)?visibleSun(origin+size*uv,i):windowLight>=5?sky:1.f;
      pixels[i*4+3]=lroundf(255*exposure);
    }
  });

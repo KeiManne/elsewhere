@@ -1,3 +1,4 @@
+import {cabinPaint,lookout,bracing} from './linerWindows.js';
 import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
 import {droidKit} from './linerDroids.js';
@@ -142,10 +143,14 @@ function players(T,room){
      const elbow=joint(chest,arm,s*.296,.45),hand=joint(elbow,fore,0,-.298);
      return {elbow,hand,s}
    });
-   return (t,move,dismay,look)=>{
+   return (t,move,dismay,look,landing)=>{
      const sigh=sin(t*1.77+i*4);
      chest.rotation.x=.132+.025*sigh+.24*move-.23*dismay;
      helmet.rotation.set(.23-.56*dismay+.05*sigh,.15*sin(t*1.52)+look,.071*cos(t*1.11)+.136*dismay);
+     if(landing){
+       helmet.updateWorldMatrix(true,false);
+       landing.set(0,.421,-.022).applyMatrix4(helmet.matrixWorld);landing.y-=floorY
+     }
      for(const {elbow,hand,s} of arms){
        const reach=s===1?move:0;
        elbow.rotation.set(-.213-reach*1.13-dismay*1.2,-s*(.198+.26*dismay),s*(.176+.57*dismay));
@@ -168,7 +173,7 @@ function saucers(T,room,camera,api,use,kit){
  }
  const game=mount(room,34,0,43);game.scale.y=.825;
  pool(game,6,5,.039);
- pool(game,3.95,3.95,1.275,ice);
+ const glowRing=pool(game,3.95,3.95,1.275,ice);
  const pieces=new T.InstancedMesh(new T.SphereGeometry(1,16,8),new T.MeshBasicMaterial({transparent:true,opacity:.84,depthWrite:false,toneMapped:false}),24);
  pieces.material.onBeforeCompile=shader=>{
    shader.vertexShader='varying vec3 discNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndiscNormal=normal;');
@@ -184,6 +189,9 @@ function saucers(T,room,camera,api,use,kit){
  pieces.frustumCulled=false;
  for(let j=0;j<8;j++)for(let i=0;i<3;i++)pieces.setColorAt(j*3+i,hue.set([0x0cd1fc,0xfffbdd,0x3283d7][i]));
  game.add(pieces);
+ round(steel,1.55,1.217,.293,.456,.159,.852);
+ round(ink,1.543,1.305,.293,.405,.065,.696);
+ for(let n=0;n<5;n++)strip(n?ice:amber,1.532,1.34,.046+n*.118,.211,.022,.046);
  const padLights=sides.map(s=>{
    round(ink,-1.51,1.213,s*.749,.51,.181,.65);
    round(s<0?blue:rust,-1.51,1.309,s*.749,.47,.051,.606);
@@ -198,7 +206,8 @@ function saucers(T,room,camera,api,use,kit){
  part(cap,silk,0,.074,0,.436,.267,.436,0,0,0,true);
  for(let i=0;i<10;i++)strip(ice,.368*cos(i*turn/10),.044,.368*sin(i*turn/10),.067,.048,.066);
  const hat=mount(room);hat.visible=false;
- const [pax,bram]=players(T,room);
+ const [pax,bram]=players(T,room),landing=new T.Vector3();
+ const pickups=[];
  const tableView=new T.PerspectiveCamera(),centre=new T.Vector3(34,floorY+1.22,43);
  let focus=0,playing=false,left=8,wait=0,dealt=0,over=0,playerWon=false,idle=0;
  // Save only the start of a human turn. If the player leaves during a
@@ -217,9 +226,10 @@ function saucers(T,room,camera,api,use,kit){
  }
  labels();
  function start(){
+   pickups.length=0;
    playing=true;left=saved||8;wait=over=0;dealt=saved===3?2:saved?1:0;labels();
-   if(saved){api.note('You left '+left+' saucers on the table. Leave Pax the last one.',3.2);return}
-   api.note('Stand by the blue pad to take one saucer or the orange pad to take two. Leave Pax the last one.',5.7)
+   if(saved){api.note(left+' left. Make Pax take the last one.',3.2);return}
+   api.note('Blue takes one. Orange takes two. Leave the last one for Pax.',4.9)
  }
  function finishRound(win){
    saved=0;api.storage.setItem(key,0);
@@ -227,13 +237,19 @@ function saucers(T,room,camera,api,use,kit){
    if(win&&!api.has('liner-dishes'))api.discover('liner-dishes','You beat Pax at Last Saucer.');
    api.speak('Pax',win?'You win. I’ll get the gloves.':'You’re on dishes. The pans have been soaking since Tuesday.','Play again',start)
  }
+ // Each saucer flies to the pad that collected it. Pax uses the handle
+ // directly in front of his right hand. Keep the turn clock independent.
+ function collect(n,opponent){
+   if(!api.reduced)for(let i=0;i<n;i++)pickups.push({angle:(left-i-1)*turn/8,x:opponent?1.477:-1.52,z:opponent?.338:n===1?-.75:.75,t:-.063*i});
+   left-=n
+ }
  function take(n){
    if(wait||!playing)return;
-   left-=n;dealt++;api.foley('glass',.25);api.beep(n===1?473:593,.082);
+   collect(n,false);dealt++;api.foley('glass',.25);api.beep(n===1?473:593,.082);
    if(left<=0){finishRound(false);return}
    wait=.87;labels()
  }
- return function(dt,t,x,z){
+ return function(dt,t,x,z,alt,first){
    if(playing&&hypot(x-34,z-43)>7){playing=false;wait=0;labels()}
    const reach=wait?sin(PI*wait/.87):0;
    if(wait&&(wait=max(0,wait-dt))===0){
@@ -242,7 +258,7 @@ function saucers(T,room,camera,api,use,kit){
        // Leave 1 (mod 3) when possible. The losing position still offers
        // two legal replies, so a rematch isn't the same rehearsed sequence.
        const n=(left-1)%3||1+dealt%2;
-       left-=n;api.beep(265,.103);
+       collect(n,true);api.beep(265,.103);
        if(left===1)finishRound(false);
        else{saved=left;api.storage.setItem(key,left);labels();api.note('Pax took '+n+'. Your turn.',1.26)}
      }
@@ -250,28 +266,38 @@ function saucers(T,room,camera,api,use,kit){
    over=max(0,over-dt);idle=api.reduced?0:t%7.8;
    const visible=playing?left:over?0:saved||8-floor(idle/.95)%8;
    const raised=api.reduced?0:over?sin(over*PI/2.87):0;
-   hat.visible=!api.reduced&&(over>0||!playing&&!saved&&idle>6.51);
-   if(hat.visible){
-     const onPax=over&&playerWon,age=over?2.87-over:idle-6.51,k=ease(age/.423);
-     hat.position.set(34+(onPax?2.61*k:0),1.39+.78*k+1.274*sin(k*PI),43+(onPax?0:3.207*k));
-     hat.rotation.set(.087*sin(t*6.9),t*4,.126*cos(t*7.8))
-   }
+   const onPax=over>0&&playerWon,onKeith=over>0&&!playerWon;
+   hat.visible=!api.reduced&&((over>0&&!(first&&onKeith))||!playing&&!saved&&idle>6.51);
    const shove=api.reduced?0:playing?reach:over||saved?0:sin((idle%.95)/.95*PI);
-   pax(t,playing||floor(idle/.95)%2?shove:0,playerWon?raised:0,over||playing?.105:-.24);
-   bram(t,playing||floor(idle/.95)%2?0:shove,playerWon?0:raised,playing?.312:-.148);
-   pieces.count=visible*3;
-   for(let i=0;i<visible;i++){
-     const a=i*turn/8+(playing?0:t*.187),v=1.588+.097*sin(t*2.61+i*.83);
+   pax(t,playing||floor(idle/.95)%2?shove:0,onPax?raised:0,over||playing?.105:-.24,onPax&&landing);
+   bram(t,playing||floor(idle/.95)%2?0:shove,onKeith?raised:0,playing?.312:-.148,hat.visible&&!over&&landing);
+   if(hat.visible){
+     const age=over?2.87-over:idle-6.51,k=ease(age/.593);
+     if(onKeith)landing.set(x,2.169+alt,z);
+     const bounce=Math.max(0,age-.593);
+     hat.position.set(34+(landing.x-34)*k,1.39+(landing.y-1.39)*k+1.274*sin(k*PI)+.081*abs(sin(bounce*19))*exp(-bounce*7),43+(landing.z-43)*k);
+     hat.rotation.set(.087*sin(t*6.9),t*4,.109*cos(t*7.8));
+     if(over&&age>=.593&&age-dt<.593)api.foley(onPax?'metal':'paper',.29)
+   }
+   for(let i=pickups.length-1;i>=0;i--)if((pickups[i].t+=dt)>.38||!playing&&!over)pickups.splice(i,1);
+   glowRing.material.opacity=.245+.057*sin(t*1.87)+.094*pickups.length;
+   const count=Math.min(8,visible+pickups.length);
+   pieces.count=count*3;
+   for(let i=0;i<count;i++){
+     const pickup=i>=visible?pickups[i-visible]:null,p=pickup?ease(pickup.t/.38):0;
+     const a=pickup?pickup.angle:i*turn/8+(playing?0:t*.187),v=1.588+.097*sin(t*2.61+i*.83)+.734*sin(PI*p)-.239*p;
+     let u=1.096*cos(a),w=1.096*sin(a);
+     if(pickup){u+=(pickup.x-u)*p;w+=(pickup.z-w)*p}
      disc.rotation.set(.076*sin(t*1.7+i),a,.103*cos(t*2+i));
      for(let j=0;j<3;j++){
        const r=j===0?.322:j===1?.169:.213;
-       disc.position.set(1.096*cos(a),v+(j===0?0:j===1?.051:-.056),1.096*sin(a));
-       disc.scale.set(r,j===1?.137:.053,r);disc.updateMatrix();pieces.setMatrixAt(i*3+j,disc.matrix)
+       disc.position.set(u,v+(j===0?0:j===1?.051:-.056),w);
+       disc.scale.set(r,j===1?.137:.053,r).multiplyScalar(1-ease((p-.71)/.29));disc.updateMatrix();pieces.setMatrixAt(i*3+j,disc.matrix)
      }
    }
    pieces.instanceMatrix.needsUpdate=true;
    // Once the player accepts, frame both pads even on a narrow phone.
-   const seated=(playing||over)&&x<33.1&&x>29.6&&abs(z-43)<2.56;
+   const seated=!first&&(playing||over)&&x<33.1&&x>29.6&&abs(z-43)<2.56;
    for(let i=0;i<2;i++){
      const lit=padLights[i],selected=playing&&!wait&&i===Number(z>43);
      lit.visible=playing;
@@ -281,7 +307,13 @@ function saucers(T,room,camera,api,use,kit){
    if(focus){
      const back=max(4.39,2.49/(camera.aspect*Math.tan(camera.fov*PI/360)));
      tableView.position.set(34-back,floorY+4.59,42.86);
-     tableView.lookAt(centre);
+     if(over&&!api.reduced){
+       const age=2.87-over,k=ease(age/.481)*ease(over/.375);
+       const portrait=camera.aspect<.87;
+       tableView.position.lerp(centre.set(34+(playerWon?-.65:.48),floorY+2.53,43-(portrait?3.73:2.684)),k);
+       centre.set(34+((playerWon?36.5:x)-34)*k,floorY+1.22+.315*k,43+(playerWon?0:z-43)*k)
+     }
+     tableView.lookAt(centre);centre.set(34,floorY+1.22,43);
      camera.position.lerp(tableView.position,ease(focus));
      camera.quaternion.slerp(tableView.quaternion,ease(focus));
      return true
@@ -324,14 +356,18 @@ function stowaways(T,room,api,use,paint,camera){
    }
    oval(chin,s*.22,.042,.312,.54,.498,.396);
    oval(umber,s*.216,.101,.436,.321,.316,.169);
-   oval(coal,s*.216,.099,.488,.241,.245,.128);
-   oval(ivory,s*.216-.036,.132,.551,.07,.083,.031);
+
    oval(chin,s*.108,-.116,.449,.308,.217,.18);
    for(let i=0;i<3;i++)part(tube,chin,s*.399,-.087+i*.047,.471,.012,.532,.012,0,0,s*(1.39+i*.11))
  }
  oval(ink,0,-.036,.54,.151,.104,.095);
  part(tube,blue,0,-.357,.01,.897,.146,.809);
  const poetHead=mount(poet,0,1.615,0);
+ for(const s of sides){
+   oval(coal,s*.216,0,0,.241,.245,.128);
+   oval(ivory,s*.216-.036,.033,.063,.07,.083,.031)
+ }
+ const poetEyes=mount(poetHead,0,.099,.488);
  oval(umber,0,0,.004,.199,.086,.084);
  const muzzle=mount(poetHead,0,-.179,.471);
  let verse=0,nerves=0;
@@ -342,11 +378,12 @@ function stowaways(T,room,api,use,paint,camera){
    // can be standing between the lens and the subject in the free camera.
    talkTime=duration;
    angle=o.rotation.y;
-   const pos=o.position,r=camera.aspect<.85?3.85:3.081;
-   const a=angle+(sin(angle)>.28?-.93:.93);
+   const pos=o.position,portrait=camera.aspect<.85;
+   const r=portrait?3.74:2.84;
+   const a=angle+(sin(angle)>.28?-1:1)*(o===poet?.772:.641);
    eye.position.set(min(49.56,max(38.35,pos.x+sin(a)*r)),floorY+2.177,
      min(55.93,max(31.81,pos.z+cos(a)*r)));
-   eye.lookAt(pos.x,floorY+1.262,pos.z)
+   eye.lookAt(pos.x,floorY+1.333,pos.z)
  }
  use(44,35.1,'Talk to Tove',()=>{
    verse=5;speakTo(poet,verse);api.foley('paper',.31);api.speak('Tove','I wrote a poem on the way here. Home is a light in a window. I left mine on.')
@@ -382,15 +419,20 @@ function stowaways(T,room,api,use,paint,camera){
  for(const s of sides){
    oval(skin,s*.225,.039,-.014,.053,.113,.077);
    side(ink,s*.236,.053,-.038,.163,.066);side(brass,s*.27,.053,-.038,.109,.026);
-   oval(coal,s*.089,.067,.209,.039,.069,.035);
-   oval(ivory,s*.088,.075,.224,.013,.016,.013);
-   box(hair,s*.085,.124,.206,.079,.017,.021,0,0,-s*.23)
+   oval(0x995735,s*.102,.071,.188,.117,.088,.049)
  }
  oval(0xd68151,0,.013,.222,.062,.077,.061);
  box(hair,0,-.045,.198,.077,.013,.011);
  box(ink,.263,.031,.096,.018,.021,.297,.244);
  oval(ink,.237,-.017,.24,.068,.044,.041);
  const pilotHead=mount(pilot,0,1.652,0);
+ for(const s of sides){
+   oval(coal,s*.089,0,0,.052,.074,.034);
+   oval(ivory,s*.088,.009,.016,.014,.016,.013)
+ }
+ const pilotEyes=mount(pilotHead,0,.067,.209);
+ for(const s of sides)box(hair,s*.085,0,0,.079,.017,.021,0,0,-s*.216);
+ const brows=mount(pilotHead,0,.124,.206);
  oval(0x532820,0,0,0,.087,.019,.011);
  const mouth=mount(pilotHead,0,-.047,.207);
  oval(ivory,0,0,.387,.537,.54,.511);
@@ -417,7 +459,15 @@ function stowaways(T,room,api,use,paint,camera){
    face(poet,-.919,6);face(pilot,-1.938,5);
    const read=ease(verse*2.5);
    poetHead.rotation.set(.263-.33*read+.041*sin(t*2.42),.087*cos(t),.04*sin(t*1.72));
-   pilotHead.rotation.set(.113-.198*ease(nerves),.23*sin(t*2.4)+.151*cos(t*3.19),.048*cos(t));
+   // His eyes go to the approaching moon before his chin follows it.
+   const turn=ease((3.67-nerves)*2.4)*ease((nerves-.49)*3.12);
+   const glance=ease((3.87-nerves)*4.1)*ease((nerves-.61)*5.8);
+   const blink=beat=>1-.937*ease(1-abs(beat)/.093);
+   pilotEyes.scale.y=blink((t+.88)%3.613-.69);
+   poetEyes.scale.y=blink(t%4.577-2.34);
+   pilotEyes.position.x=-.019*glance;
+   brows.position.y=.124+.023*glance+.006*api.mouth('Milo');
+   pilotHead.rotation.set(.113-.143*ease(nerves)-.22*turn,.137*sin(t*2.4)-.439*turn,.048*cos(t));
    muzzle.position.y=-.179-.054*api.mouth('Tove');
    mouth.scale.y=1+2.87*api.mouth('Milo');
    helmet.rotation.x=.026+.067*sin(t*3.3);helmet.rotation.z=.067*cos(t*3.78)+.117*ease(nerves);
@@ -428,35 +478,6 @@ function stowaways(T,room,api,use,paint,camera){
    camera.position.lerp(eye.position,ease(focus));camera.quaternion.slerp(eye.quaternion,ease(focus));
    return angle
  };
-}
-
-// The view is through the actual row of windows, so the moon shifts behind
-// the mullions and disappears when a player walks around the bulkhead.
-function moon(T,room){
- const material=new T.ShaderMaterial({
-   vertexShader:`varying vec3 n;
-   void main(){n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying vec3 n;
-   float grain(vec2 p){
-      vec2 f=fract(p);f=f*f*(3.-2.*f);
-      vec2 q=floor(p);float a=dot(q,vec2(1.,157.));
-      vec4 v=fract(sin(a+vec4(0.,1.,157.,158.))*197.374);
-      return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
-   }
-   void main(){
-     vec3 v=normalize(n);vec2 q=v.zy+v.x*.4;
-     float h=1.-abs(v.x),day=smoothstep(-.06,.32,dot(v,normalize(vec3(.04,.41,-.79))));
-     float cloud=grain(q*5.)+.59*grain(q*15.)+.26*grain(q*37.)+.18*grain(q*98.);
-     float ice=smoothstep(1.13,1.39,cloud);
-     vec3 c=mix(vec3(.049,.23,.61),vec3(.18,.59,.83),cloud*.6);
-     c=mix(c,vec3(.82,.919,.98),ice)*(.07+.91*day);
-     c+=vec3(.26,.52,.69)*pow(h,2.2)+vec3(.53,.65,.91)*pow(h,8.);
-     gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
-     #include <colorspace_fragment>
-   }`
- });
- const sphere=new T.Mesh(new T.SphereGeometry(12.8,52,34),material);
- sphere.position.set(94,-1.97,42.67);room.add(sphere)
 }
 
 // The night crew sleep opposite the screen. A concertina curtain covers a
@@ -508,7 +529,7 @@ function bunks(T,room,camera,api,use,block,kit){
  round(ivory,24.55,1.422,34.03,.058,.697,.883,-.169);
  for(let i=0;i<6;i++)box(ink,24.586,1.595-i*.068,34+.011*i,.016,.025,i===5?.25:.521,-.169);
  part(cap,rust,24.58,1.701,33.731,.054,.152,.15);
- mount(room);
+ const frame=mount(room);frame.name='bunk';frame.children[0].castShadow=true;
  for(let i=0;i<21;i++){
    const z=i*.232;
    round(i%2?0x674039:0x8a5244,0,.016*sin(i*.77),z,.189,1.91+.061*cos(i*.57),.289,0,i%2?.36:-.36);
@@ -546,7 +567,7 @@ function bunks(T,room,camera,api,use,block,kit){
  }
 }
 
-export function recreation(T,scene,camera,api,tex,use){
+export function recreation(T,scene,camera,api,tex,use,plane,fleck){
  const room=new T.Group();scene.add(room);room.position.y=floorY;
  const point={x:23.6,z:42,name:'Crew quarters',icon:'robot'};
  const kit=droidKit(T,tex),{box,round,peg,part,cap,disc,pool,strip,mount}=kit;
@@ -681,49 +702,16 @@ export function recreation(T,scene,camera,api,tex,use){
    peg(ink,25.22,5.787,z,.051,2.59);peg(rust,25.22,4.642,z,.824,.396);
    part(cap,silk,25.22,4.451,z,.628,.18,.628,0,0,0,true)
  }
- // Shared trim. The pools of colour are baked into the room material
- // instead of adding lights that would affect every shader on the ship.
+ bracing(T,kit);
  const shell=mount(room);
+ shell.name='quarters';
+ shell.children[0].castShadow=true;
  // Pax clears the piles after losing a round. The stamp remembers his shift.
  for(let i=0;i<5;i++){
    for(let j=1;j<2+(i*3)%7;j++)peg(j%2?ivory:steel,25.42,1.285+j*.071,48.665+1.12*i,.696,.082)
  }
  const dishes=mount(room);
- shell.children[0].material.onBeforeCompile=s=>{
-   s.vertexShader='varying vec3 cabin;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n cabin=position;');
-   s.fragmentShader='varying vec3 cabin;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-     vec3 d=cabin-vec3(34.,1.43,43.);
-     vec2 screen=cabin.xz-vec2(32.,30.7);
-     float key=.33+.19*smoothstep(.28,1.9,cabin.y);
-     outgoingLight*=key;
-     outgoingLight+=vec3(.026,.291,.4)*exp(-.133*dot(d,d));
-     outgoingLight+=vec3(.146,.085,.24)*exp(-.06*dot(screen,screen));
-     outgoingLight+=vec3(.018,.091,.166)*exp(-abs(cabin.x-50.)*.29);
-     outgoingLight+=vec3(.167,.048,.011)*exp(-length(cabin-vec3(24.51,2.16,33.14))*.742);
-     outgoingLight+=vec3(.269,.096,.034)*exp(-abs(cabin.z-56.83)*.62);
-     outgoingLight+=vec3(.318,.117,.047)*exp(-distance(cabin.xz,vec2(25.3,51.74))*.421);
-     if(cabin.x<25.8&&cabin.z<39.){
-       float level=mod(cabin.y-.72,2.34);
-       vec3 bedside=vec3(cabin.x-23.81,(level-1.8)*.76,cabin.z-32.58);
-       float cone=exp(-dot(bedside,bedside)*.83);
-       outgoingLight+=vec3(.82,.421,.147)*cone*(.17+diffuseColor.rgb);
-       outgoingLight*=.61+.39*smoothstep(.01,.36,level);
-     }
-     if(cabin.y<.07){
-       float mullion=abs(fract((cabin.z+.34*(50.-cabin.x)-33.1)/5.296)-.5);
-       float moonlight=(1.-smoothstep(.31,.49,mullion))*smoothstep(34.,50.,cabin.x);
-       outgoingLight+=vec3(.025,.11,.169)*moonlight;
-       float spill=exp(-abs(cabin.x-32.)*.32-abs(cabin.z-32.)*.55);
-       outgoingLight+=vec3(.079,.019,.14)*spill;
-       vec2 feet=abs(cabin.xz-vec2(43.1,38.5))-vec2(2.78,.75);
-       float seats=length(max(feet,vec2(0.)));
-       seats=min(seats,length(max(abs(cabin.xz-vec2(44.,54.267))-vec2(2.8,.75),vec2(0.))));
-       seats=min(seats,length(max(abs(cabin.xz-vec2(30.14,54.267))-vec2(3.79,.75),vec2(0.))));
-       outgoingLight*=1.-.85*exp(-seats*2.3);
-     }
-     #include <opaque_fragment>
-   `)
- };
+ cabinPaint(T,shell.children[0].material);
  weather(shell.children[0].material,reliefMap(T,scene,steelPlate),3.04,1.06,.81);
  function plaque(text,x,y,z,w,angle,colour){
    const image=document.createElement('canvas');image.width=768;image.height=108;
@@ -740,8 +728,8 @@ export function recreation(T,scene,camera,api,tex,use){
  const board=saucers(T,room,camera,api,use,kit);
  const curtains=bunks(T,room,camera,api,use,block,kit);
  const visit=stowaways(T,room,api,use,droidKit(T,tex,postalEnamel(T)),camera);
- block(44,35.1,1.21,1.29);block(44.8,50.8,.797,.997);
- moon(T,room);
+ block(44,35.1,2.16,2.16);block(44.8,50.8,1.49,1.491);
+ const windowView=lookout(T,room,camera,api,use,plane,fleck,tex);
  const inside=(x,z)=>x>21.44&&x<50.41&&z>30.26&&z<56.93;
  function wall(x,z,y){
    return x>49.96||z<30.471||z>56.712||x<21.87&&(abs(z-42)>2.13||y>11.33)||x>26.77&&x<37.23&&z<31.31
@@ -751,17 +739,18 @@ export function recreation(T,scene,camera,api,tex,use){
      obstacles.some(([a,b,w,d])=>abs(x-a)<w&&abs(z-b)<d)
  }
  let resting=false,screen=false,look=null;
- function update(dt,t,x,z,deck,free){
+ function update(dt,t,x,z,deck,free,first,alt){
    resting=screen=false;look=null;
    room.visible=!deck&&z>20&&z<64&&x>-6;
    if(!room.visible)return;
    dishes.visible=!api.has('liner-dishes');
    const time=api.reduced?0:t;
    screen=view(dt,x,z,x>23&&z<40.71&&abs(x-32)<11.1);
-   const seated=board(dt,time,x,z);
-   look=visit(dt,time,x,z,free);
-   const reading=curtains(dt,free);
+   const seated=board(dt,time,x,z,alt,first);
+   look=seated?atan2(x-34,z-43):visit(dt,time,x,z,free&&!first);
+   const reading=curtains(dt,free&&!first);
    if(reading)look=PI/2;
+   screen=windowView(dt,time,x,z,free)||screen;
    resting=screen||seated||look!==null
  }
  const speakers={Tove:[44,35.1],Milo:[44.8,50.8],Pax:[36.55,43],Bram:[34,46.1]};

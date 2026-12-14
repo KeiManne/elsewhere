@@ -1,3 +1,4 @@
+import nightMail from './surfaces/night-mail.webp';
 import {reliefMap,weather} from './relief.js';
 import cedar from './surfaces/joinery.jpg';
 import clay from './surfaces/clay.jpg';
@@ -297,6 +298,18 @@ export function* buildHouse(T,scene,camera,api){
  for(let i=0;i<3;i++)box(walnut,-3.923,1.483-.019*i,4.161,.124,.006,.011,0,0,.095);
  use(-3.85,3.95,()=>'Check the bookshelf',()=>api.read({title:'A letter tucked inside a book',body:'The envelope is open. There’s a little red stamp in the corner.',link:'letters',linkText:'Read Keith’s letters'}),1.95);
  const bookshelf=objects.at(-1);
+ let express=null;
+ if(api.has('liner-sent')){
+   const print=loader.load(nightMail);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
+   box(paper,-3.219,1.524,4.126,.564,.359,.019,0,0,-.067);
+   const card=image(print,-3.219,1.536,4.114,.519,.292,PI);card.rotation.z=.067;
+   box(red,-3.19,1.696,4.096,.041,.047,.023);
+   use(-2.997,3.921,()=>'Turn over the postcard',()=>{
+     api.foley('paper',.57);
+     api.read({title:'It beat you home',image:nightMail,kicker:'Vesper  /  Night mail',body:'“Bet I get home before this does.”'})
+   },1.85);
+   express=objects.at(-1)
+ }
  // A print from the actual walk across the brook, waiting to go up.
  if(api.has('valley-block')||api.has('valley-letter')){
    const print=loader.load(valePrint);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
@@ -407,6 +420,7 @@ export function* buildHouse(T,scene,camera,api){
  function chart(){return {x:position.x,z:position.z,yaw,walls,points:objects.map(o=>({x:o.x,z:o.z,name:o.label(),icon:o===stand?'mail':undefined}))}}
  function items(){
    return [
+     ...express?[{id:'press',name:'Night mail',icon:'mail',action:'Turn it over',description:'The postcard you sent from the sorting room.'}]:[],
      {id:'letter',name:'Letter',icon:'ticket',action:'Read',description:'You found this one inside a book. It’s got a red stamp.'},
      {id:'clock',name:'Brass key',icon:'key',action:orbitSpeed===1?'Wind':'Slow',description:'Wind the little planets on Keith’s wall.'},
      {id:'computer',name:'Keith’s computer',icon:'computer',description:'It’s on the desk next to Timespan.',action:'Browse the site'},
@@ -414,7 +428,7 @@ export function* buildHouse(T,scene,camera,api){
    ]
  }
  let print=0;
- function equip(id){if(id==='computer'){api.browse('resume');return}(id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
+ function equip(id){if(id==='computer'){api.browse('resume');return}(id==='press'&&express?express:id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
  yield;
  const freeLight=roomLight(T,scene,'house',dusk);
  return {dispose:freeLight,refresh:pc.refresh,get entering(){return door.moving},update,action,chart,items,equip}

@@ -1,3 +1,5 @@
+import {outgoing} from './linerPress.js';
+import {deckWindow} from './linerWindows.js';
 import {cargo} from './linerCargo.js';
 import {roomMaps} from './roomLight.js';
 import {reliefMap,weather} from './relief.js';
@@ -43,7 +45,12 @@ function horizon(T,scene,random){
       c+=vec3(1.,.68,.41)*(.019/(sun+.009))*smoothstep(.82,1.,dot(L,p));
       c=mix(vec3(1.,1.,.906),c,smoothstep(.014,.016,sun));
       // The bay windows face down towards the same cloud band as the shuttle.
-      if(p.z<0.)c=orbitalLimb(p-vec3(0.,.346,0.),c,angle);
+      if(p.z<.21){
+        // Curve the limb below the side windows. A clipped tangent
+        // plane here used to end in a vertical line through the glass.
+        float dip=1.32*pow(max(0.,1.+p.z),3.);
+        c=orbitalLimb(p+vec3(0.,dip-.346,0.),c,angle);
+      }
       if(p.z>.6){
         // Project onto a tangent plane. The limb stays circular from
         // either end of the observation deck, even while crossing a pane.
@@ -71,7 +78,7 @@ function horizon(T,scene,random){
  const stars=[];
  for(let i=0;i<11500;i++){
    const ang=random()*2*PI,v=random()*2-1,r=Math.sqrt(1-v*v),x=cos(ang)*r,z=sin(ang)*r;
-   if(z<0&&v-.057-.198*x+.284*x*x<0||z>.6&&hypot(.956*x+.293*z,v+.048)<.185)continue;
+   if(z<.21&&v-.057-.198*x+.284*x*x+1.32*(z+1)**3<0||z>.6&&hypot(.956*x+.293*z,v+.048)<.185)continue;
    stars.push(x*360,v*360,z*360)
  }
  const geometry=new T.BufferGeometry();
@@ -95,6 +102,7 @@ export function* buildLiner(T,scene,camera,api){
  light.castShadow=true;light.shadow.mapSize.set(1536,1536);
  Object.assign(light.shadow.camera,{left:-43,right:43,top:41,bottom:-41,near:1,far:138});
  light.shadow.normalBias=.032;light.shadow.bias=-.00029;
+ const aimDeck=deckWindow(light);
  const sheen=reflection(T,scene,new T.PlaneGeometry(51.94,71.94),'deck');
  sheen.position.set(0,.004,-6);
  const rim=new T.DirectionalLight(0x78b8ff,.94);rim.position.set(14,18,23);
@@ -116,7 +124,7 @@ export function* buildLiner(T,scene,camera,api){
  const dummy=new T.Object3D(),col=new T.Color(),batches=new Map();
  const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,16),lens=new T.SphereGeometry(1,16,9),oct=new T.CylinderGeometry(.8,1,1,8),ring=new T.TorusGeometry(1,.029,6,48);
  const solids=[],actions=[];
- const block=(x,z,w,d,deck=0)=>solids.push([x,z,w*.5+.29,d*.5+.29,deck]);
+ const block=(x,z,w,d,deck=0,top=12.42)=>solids.push([x,z,w*.5+.29,d*.5+.29,deck,top]);
  function use(x,z,label,run,deck=0,r=3.2){const a={x,z,label,run,deck,r};actions.push(a);return a}
  // Keep batches local to a deck. One station-wide instance cloud defeats frustum culling.
  function section(){const g=new T.Group();scene.add(g);return g}
@@ -555,6 +563,7 @@ export function* buildLiner(T,scene,camera,api){
        const x=s*(6.2+k*3.87);
        if(j===2||j===4&&k<3||s===-1&&j>0)continue;
        const n=1+Math.floor(random()*3);
+       if(s>0&&j===3){for(let i=0;i<n;i++)random();continue} // same seed on both sides of the mail press
        for(let i=0;i<n;i++){
          const y=7.34+1.85*i;
          box(x,y,z,3.58,1.79,2.75,random()<.57?copper:steel);
@@ -584,6 +593,7 @@ export function* buildLiner(T,scene,camera,api){
      }
    }
  }
+ const press=outgoing(T,hold,camera,api,tex,block,use);
  consoleAt(3.25,6.45,51.75,gold,-1);block(3.25,51.75,1.82,.74);
  // A returned envelope sits in the slot until the courier reads it.
  const letter=new T.Group();hold.add(letter);flush();group=letter;
@@ -750,7 +760,7 @@ export function* buildLiner(T,scene,camera,api){
    }
  });
  yield;
- const rec=recreation(T,scene,camera,api,tex,use,block);
+ const rec=recreation(T,scene,camera,api,tex,use,flotilla.model,fleck);
  yield;
  const sorter=postal(T,scene,camera,api,tex,use,block,actor,!ringside&&!has('cantina')?dockZ:null);
  const controls=document.createElement('style');
@@ -1054,11 +1064,12 @@ export function* buildLiner(T,scene,camera,api){
    if(b>30.16&&b<57.7&&abs(a)>20.34||b>23.68&&b<30.33&&abs(a)>4.07)return true;
    if(b<30&&abs(a)>24.31)return true;
    if(x> -4.5&&b>30&&b<57.68&&a< -4.25&&a> -5.28&&abs(b-45.68)>2.44)return true;
-   if(b>30&&b<57.68&&h<12.42)return solids.some(([x,z,w,d,k])=>!k&&z>31&&z<57&&a<x+w&&a>x-w&&abs(b-z)<d&&(w>1.71||d>2.3));
+   if(b>30&&b<57.68&&h<12.42)return solids.some(([x,z,w,d,k,top])=>!k&&h<top&&z>31&&z<57&&a<x+w&&a>x-w&&abs(b-z)<d&&(w>1.71||d>2.3||z===47.74));
    return false
  }
  function showRooms(){
    const onDeck=!deck&&!travel&&!flotilla.active&&!sorter.active;
+   aimDeck(onDeck&&x>12&&z>29);
    bridge.visible=!!(deck||travel||flotilla.active||z< -22);
    hangar.visible=flotilla.active||(!deck||travel||z< -30)&&z<66&&x<30;
    hold.visible=onDeck&&(z>5||cos(yaw)<0)||flotilla.active;
@@ -1159,6 +1170,8 @@ export function* buildLiner(T,scene,camera,api){
      let near=null,dist=Infinity;
      if(!watch.active)for(const a of actions){
        if(a.deck!==deck||a===blades&&blade||a===iris&&open||bar.hidden(a,amber))continue;
+       // You pass the outgoing tray twice, often walking backwards.
+       if(a===press.post&&(x-a.x)*sin(yaw)+(z-47.74)*cos(yaw)<.48)continue;
        const r=hypot(x-a.x,z-a.z);
        if(r<a.r&&r<dist){near=a;dist=r}
      }
@@ -1200,7 +1213,7 @@ export function* buildLiner(T,scene,camera,api){
    spill.material.opacity=.54*door;
    motes.position.y=.31*sin(time*.65);
    bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,!input.lookX&&!input.lookY&&!recovery&&!spar.active);
-   rec.update(dt,time,x,z,deck,!first&&!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery);
+   rec.update(dt,time,x,z,deck,!input.lookX&&!input.lookY&&hypot(vx,vz)<.2&&!recovery,first,alt);
    // Keep the glowing prop out of the sightline between the two dancers.
    const watching=bar.inside&&!first&&!spar.active&&!recovery&&!watch.active&&hypot(x+9.67,z-45.68)<3.4;
    const armed=equipped&&!rec.resting&&!bar.framing&&!watching;
@@ -1208,7 +1221,9 @@ export function* buildLiner(T,scene,camera,api){
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
    actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
-   const looking=freight.frame(dt,deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active);
+   const moving=deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active;
+   const printing=press.step(dt,!moving&&current===press.post);
+   const looking=freight.frame(dt,moving)||printing;
    if(rec.screen||looking){actor.hide();bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);

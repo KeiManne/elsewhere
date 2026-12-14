@@ -6,6 +6,9 @@ const contact=`
  uniform mat4 eyeToSun;
  uniform vec3 toSun;
  uniform float scatter;
+ #ifdef STATION
+ uniform vec4 pane;
+ #endif
  // March through the same shadow map as the tyres and the paving. This
  // keeps the sun shafts attached to the windows when the camera pans.
  float airLight(vec3 p){
@@ -15,6 +18,11 @@ const contact=`
    float travel=min(length(p),32.);
    #endif
    vec3 ray=normalize(p);
+   #ifdef STATION
+   // Dust ends at the pane. Without this cap the orbital background
+   // behaves like another thirty metres of interior air.
+   if(pane.w>=0.)travel=min(travel,pane.w/max(.0001,dot(ray,pane.xyz)));
+   #endif
    float angle=dot(ray,toSun);
    if(scatter<=0.||angle<.28||travel<.3)return 0.;
    vec3 offset=(eyeToSun*vec4(ray*travel/12.,0.)).xyz;
@@ -105,6 +113,7 @@ const resolve=`
  uniform sampler2D frame,contact,depth;
  #ifdef ADAPT
  uniform sampler2D adapted;
+ uniform vec4 pane;
  #endif
  uniform vec3 finish;
  uniform vec2 pixel,clipPlanes;
@@ -181,7 +190,11 @@ const resolve=`
    // the bounce colour of the surface being shaded, including on the moon.
    vec3 ambient=min(air,max(raw,.002))*vec3(.057,.061,.075);
    vec3 lit=raw*(1.-occ.x*finish.x)+ambient;
-   lit+=finish.y*min(glint,vec3(.62))+vec3(1.,.549,.236)*occ.y;
+   vec3 airTint=vec3(1.,.549,.236);
+   #ifdef ADAPT
+   if(pane.w>=0.)airTint=vec3(.463,.718,1.);
+   #endif
+   lit+=finish.y*min(glint,vec3(.62))+airTint*occ.y;
    #ifdef ADAPT
    lit*=exp2(texture2D(adapted,vec2(.5)).r);
    #endif
@@ -235,6 +248,8 @@ export function sceneLight(T,scene,reflection,area){
  let history,reading,valid=false;
  if(eyeMeter){
    history=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
+   uniforms.pane={value:new T.Vector4(0,0,0,-1)};
+   ao.material.defines.STATION=1;
    reading=history.clone();
    uniforms.adapted={value:history.texture};uniforms.elapsed={value:0};
    display.material.defines.ADAPT=1
@@ -475,6 +490,13 @@ export function sceneLight(T,scene,reflection,area){
      renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
      uniforms.sunMap.value=!airborne&&key?.visible&&key.castShadow&&haze?key.shadow.map?.texture||null:null;
      uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze):0;
+     if(eyeMeter){
+       const pane=uniforms.pane.value,x=key?.userData.windowX;
+       if(x!=null){
+         const v=eye.matrixWorldInverse.elements;
+         pane.set(v[0],v[1],v[2],Math.max(0,x-eye.position.x))
+       }else pane.w=-1
+     }
      if(uniforms.scatter.value){
        uniforms.eyeToSun.value.multiplyMatrices(key.shadow.matrix,eye.matrixWorld);
        uniforms.toSun.value.subVectors(key.position,key.target.position).transformDirection(eye.matrixWorldInverse)

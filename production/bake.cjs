@@ -5,6 +5,7 @@ const es=require('esbuild');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const rooms={
  hangar:{origin:[-26,0,-42],size:[52,25,72]},
+ quarters:{origin:[21.4,6.45,30.1],size:[29.5,7.61,27.4],eye:[37.55,8.57,42.83]},
  hold:{origin:[-21.5,6.45,29],size:[43,7.5,30]},
  bridge:{origin:[-22,26.1,-40],size:[44,9.6,36]},
  steps:{origin:[-12,0,-5.6],size:[24,9,14.4],eye:[-.27,1.03,1.31]},
@@ -22,7 +23,7 @@ async function extract(page,name,room){
    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
    const lamps=[];
    let shell=scene;
-   if(name==='hangar'||name==='hold'||name==='bridge'){
+   if(name==='hangar'||name==='hold'||name==='quarters'||name==='bridge'){
      const root=document.createElement('div'),hud=root.appendChild(document.createElement('div'));
      Array.from(buildLiner(T,scene,camera,{root,hud,camp:{},has:()=>false,mobile:()=>false,storage:{getItem:()=>null},motion:{amount:0},reduced:true}));
      shell={children:[]};
@@ -41,6 +42,14 @@ async function extract(page,name,room){
        for(const z of [32.8,38.4,49.6,55.2])for(const s of [-1,1])lamps.push([s*3.1,12.71,z,13.45,6.71,2.36]);
        lamps.push([-11.4,10.1,44.53,8.2,3.1,1.27],[0,9.3,56.6,4.23,11.58,16.4],
          [10,10,33.89,6.35,3.6,2.2],[14.4,10.23,42.8,3.6,9.5,11.7],[18,9.2,52.76,8.6,4.41,1.96])
+     }
+     if(name==='quarters'){
+       scene.getObjectByName('bunk').traverse(include);
+       lamps.push([32,9.86,31.39,10.5,6.29,21.3],[34,7.89,43,1.55,8.54,11.5],
+         [24.54,8.7,32.76,3.74,1.26,.4],[25.58,8.41,38.91,3.47,1.89,.7],
+         [43,9.34,31.73,7.9,3.7,1.3]);
+       for(const z of [48.67,50.9,53.14])lamps.push([25.22,10.77,z,7.63,3.28,.92]);
+       for(const z of [36.42,44.1,52.13])lamps.push([39,12.95,z,4.72,6.8,10.29],[28,12.95,z,6.24,3.48,1.61])
      }
      if(name==='bridge'){
        lamps.push([0,29.05,-15,6.1,22.8,33.65],[0,28.1,-31,4.5,5.6,8.97],[-2.17,28.62,-26,8.56,3.55,1.29]);
@@ -170,7 +179,7 @@ async function extract(page,name,room){
    for(const [name,room] of Object.entries(rooms)){
      if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
      const input=await extract(p,name,room);
-     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7',hangar:'9',hold:'10',bridge:'11'})[name]||'0',process.argv[2]||'192',...(room.eye||[]).map(String)],{input,stdio:['pipe','pipe','inherit']});
+     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7',hangar:'9',hold:'10',bridge:'11',quarters:'12'})[name]||'0',process.argv[2]||'192',...(room.eye||[]).map(String)],{input,stdio:['pipe','pipe','inherit']});
      if(name==='cantina'&&process.env.EW_LIGHT_STUDY){
        // Same scene, emitters and seeds. Paint just the walking face of the slab.
        const f=new Float32Array(input.buffer,input.byteOffset,input.length/4);

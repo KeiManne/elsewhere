@@ -28,3 +28,7 @@ Rob Tuytel’s [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) su
 ## Flight
 
 Vesper uses Rob Tuytel’s [Snow 02](https://polyhaven.com/a/snow_02) for the crust on the lake and glacier. The recorder housing and the mail fleet use Metal Plate 02. Alba uses Red Sand for the grain of its grey dust and Rock Face 03 for the broken basalt.
+
+## Night mail
+
+The postcard shows the courier passing Vesper from the crew window. After building the game, run `node production/night-watch.cjs /tmp/elsewhere-print --section=scope --desk --print`. Check the frame at the window before replacing `roam/surfaces/night-mail.webp` with the print in that folder.

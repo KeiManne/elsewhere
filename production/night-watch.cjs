@@ -42,6 +42,22 @@ async function journey(browser,touch){
    await play(null);
    await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
  };
+ async function look(dx,dy=0){
+   const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/(touch?321:680));
+   for(let i=0;i<n;i++){
+     if(touch){
+       const x=199-dx/(3.5*n),y=389-dy/(3.5*n);
+       await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+       await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx/(1.75*n),y:y+dy/(1.75*n)}]});
+       await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+     }else{
+       await page.mouse.move(640-dx/(2*n),367-dy/(2*n));await page.mouse.down();
+       await page.mouse.move(640+dx/(2*n),367+dy/(2*n),{steps:3});await page.mouse.up()
+     }
+     await tick(6)
+   }
+   await tick(18)
+ }
  async function stop(label,expected){
    console.log(touch?'touch':'desk',label,await page.evaluate(()=>[at(),prompted()].join(' ')));
    await page.evaluate(()=>{
@@ -49,6 +65,17 @@ async function journey(browser,touch){
      const gl=$('#world canvas').getContext('webgl2');
      test(!gl.getError()&&!gl.isContextLost(),'WebGL context')
    });
+   // Take the postcard off the actual colour buffer, before the HUD.
+   if(label==='postage'&&!touch&&process.argv.includes('--print')){
+     const image=await page.evaluate(()=>{
+       drawNow=true;tick(1,1000/60);drawNow=false;
+       const print=document.createElement('canvas');print.width=864;print.height=486;
+       const ctx=print.getContext('2d');ctx.imageSmoothingQuality='high';
+       ctx.drawImage($('#world canvas'),0,0,864,486);
+       return print.toDataURL('image/webp',.91).split(',')[1]
+     });
+     fs.writeFileSync(path.join(folder,'night-mail.webp'),Buffer.from(image,'base64'))
+   }
    if(folder){
      await page.waitForTimeout(100);
      await page.screenshot({path:path.join(folder,(touch?'touch-':'desktop-')+label+'.jpg'),quality:95})
@@ -171,22 +198,56 @@ async function journey(browser,touch){
  await walk('D',34);await walk('S',81);await stop('follow');await walk('D',174);await stop('ramp');
  }
  const has=k=>page.evaluate(k=>found().includes(k),k);
+ if(!section||section==='press'){
+   await go('liner');await walk('S',192);await walk('D',107);
+   await stop('return-aisle');await walk('S',22);await stop('belt');
+   assert.notEqual(await prompt(),'Send a postcard home');
+   await look(-1122);await stop('mailroom','Send a postcard home');
+   await talk();await tick(43);await stop('card','Step back');
+   await tick(45);await stop('strike');await flags('liner-sent');
+   await tick(56);await stop('slide');await tick(32);await stop('postbox');
+   await tick(76);await stop('posted','Check the mail press');
+   await talk();await flags('liner-sent');
+   await begin();await go('house');await flags('liner-sent');
+   await look(59.57);await walk('A',138);await walk('W',9);await look(-626,4);await stop('bookshelf','Turn over the postcard');
+   await talk();assert.match(await page.locator('#book').innerText(),/Bet I get home/);
+   await press('#close');await tick(4);await hot('press');assert.match(await page.locator('#book').innerText(),/It beat you home/);
+   await stop('from-orbit');await press('#close');
+   if(!(await page.evaluate(()=>found().includes('valley-block'))))assert.equal(await page.evaluate(()=>found().includes('coordinates')),false)
+ }
+ if(!section||section==='scope'){
+   await go('liner');
+   await walk('S',192);await walk('D',237);await stop('quarters');
+   await walk('S',61);await walk('D',171);await walk('W',46);await walk('D',10);
+   await stop('lens','Watch the mail run');await talk();await tick(64);
+   await stop('blue-hour','Step back');await talk();await tick(40);
+   assert.equal(await prompt(),'Watch the mail run');
+   await talk();await tick(143);await stop('run-in','Step back');
+   await tick(35);await stop('postage','Step back');await flags('liner-lookout');
+   await tick(36);await stop('run-out','Step back');await tick(253);
+   await stop('behind','Watch the mail run');await talk();await tick(47);
+   await walk('A',42);assert.notEqual(await prompt(),'Step back');
+   await walk('S',60);await walk('A',120);await stop('evening');
+   await walk('A',153);await walk('W',60);await walk('A',126);await stop('turnback');
+ }
  if(!section||section==='staff'){
    await go('liner');
    if(!(await has('liner-blade')))await talk();
    await walk('S',192);await stop('postal');await walk('D',294);await stop('pax','Play Last Saucer');await talk();await reply();
-   await talk();await tick(65);await stop('turn');
+   await talk();await tick(8);await stop('catch');await tick(56);await stop('turn');
    await walk('A',69);await walk('D',69);await stop('paused','Resume Last Saucer');
    await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers saved'));
    await begin();await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers restored'));await go('liner');await walk('S',192);await walk('D',294);await stop('saved','Resume Last Saucer');
    await talk();await line('seat');await reply();assert.match(await prompt(),/5 left/);
    await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(62);
-   await stop('dishes');await flags('liner-dishes');await page.keyboard.press('Escape');
-   await walk('W',77);await walk('A',55);await stop('berths','Pull the bunk curtain');await talk();await tick(89);await stop('bunk','Read Gale’s request');await talk();await flags('liner-request');await press('#close');await tick(12);
+   await stop('dishes');await flags('liner-dishes');await tick(42);await line('gloves');await stop('pax-hat');await reply();
+   await talk();await tick(66);await walk('W',18);await talk();await tick(106);
+   await line('pans');await stop('my-hat');await flags('liner-dishes');await page.keyboard.press('Escape');
+   await walk('W',59);await walk('A',55);await stop('berths','Pull the bunk curtain');await talk();await tick(89);await stop('bunk','Read Gale’s request');await talk();await flags('liner-request');await press('#close');await tick(12);
    await walk('D',55);await walk('W',10);await stop('tv');assert.match(await prompt(),/Watch/);await talk();await tick(153);
    await stop('film','Leave the TV');await talk();await tick(55);
    await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);await stop('verse');
-   await walk('A',51);await walk('S',132);await walk('D',47);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(66);await stop('pilot');
+   await walk('A',39);await walk('S',132);await walk('D',40);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(66);await stop('pilot');
    await walk('W',81);await walk('A',139);await walk('S',19);await walk('A',246);await stop('homeward');
  }
  if(!section||section==='mail'){

@@ -13,16 +13,26 @@ async function trip(browser,frames,shortcut,touch){
  await page.addInitScript(setup);
  await page.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz'])));
  await page.goto(game);
- await page.evaluate(n=>{
+ await page.evaluate(async ({n,shortcut})=>{
    const step=1000/60;
    tick(2,step);click('#start');tick(1,step);
    key('KeyW');key('ShiftLeft');key('KeyD');tick(6,step);key('KeyD',false);
-   tick(n-6,step);
+   if(shortcut)tick(n-6,step);
+   else{
+     for(let i=6;i<1080&&!$('#stage').hasAttribute('aria-busy');i++)tick(1,step);
+     test($('#stage').getAttribute('aria-busy')==='true','reached the pass')
+   }
    key('ShiftLeft',false);key('KeyW',false);
-   test(at()===(n<971?'dunes':'city'),'approach')
- },frames);
+   window.crossGate=async()=>{
+     for(let i=0;i<190&&$('#stage').getAttribute('aria-busy')==='true';i++){
+       await new Promise(r=>setTimeout(r,10));tick(1,step)
+     }
+   };
+   await crossGate();
+   test(at()===(shortcut?'dunes':'city'),'approach')
+ },{n:frames,shortcut});
  if(touch)await page.setViewportSize({width:390,height:844});
- const outcome=await page.evaluate(dest=>{
+ const outcome=await page.evaluate(async dest=>{
    const step=1000/60;
    function check(){
      drawNow=true;tick(2,step);drawNow=false;
@@ -41,7 +51,7 @@ async function trip(browser,frames,shortcut,touch){
      test($('#toast').textContent.includes('Beach sign'),'driving directions');
      key('KeyS');
      for(let i=0;i<450&&at()==='city';i++)tick(1,step);
-     key('KeyS',false);test(at()==='dunes','reverse out');
+     key('KeyS',false);await crossGate();test(at()==='dunes','reverse out');
      test(!$('#nami-hud'),'old HUD cleared');
      // Return by map as soon as the skiff is back in the pass.
      tick(3,step);mapTo('city');check()
@@ -55,7 +65,7 @@ async function trip(browser,frames,shortcut,touch){
 (async()=>{
  const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
  try{
-   for(const [n,dest,touch] of [[754,'garage',false],[758,'beach',true],[760,'city',false],[774,'garage',true],[781,'city',true],[972,null,false]]){
+   for(const [n,dest,touch] of [[754,'garage',false],[758,'beach',true],[760,'city',false],[774,'garage',true],[781,'city',true],['gate',null,false],['gate',null,true]]){
      await trip(b,n,dest,touch)
    }
  }finally{await b.close()}

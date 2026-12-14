@@ -1,0 +1,254 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "south-desk",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 27.17,
+      "intervals": 1622,
+      "captured": 1625,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 15.18,
+      "over50": 0,
+      "run": "Before"
+    },
+    {
+      "clip": "south-touch",
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 27.8,
+      "intervals": 1653,
+      "captured": 1645,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.7,
+      "peakAtSeconds": 16.03,
+      "over50": 3,
+      "run": "Before"
+    },
+    {
+      "clip": "south-desk",
+      "sha256": "c5458f9ca027738cd6915d9552cf1d7cace45fa13d9308739a34e5d16416d9c9",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 27.17,
+      "intervals": 1627,
+      "captured": 1624,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 23.17,
+      "over50": 0,
+      "run": "After"
+    },
+    {
+      "clip": "south-touch",
+      "sha256": "c5458f9ca027738cd6915d9552cf1d7cace45fa13d9308739a34e5d16416d9c9",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 27.88,
+      "intervals": 1670,
+      "captured": 1666,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 23.99,
+      "over50": 0,
+      "run": "After"
+    }
+  ],
+  "costMethod": "In a separate offline run the simulation moves forward by 1/60 second per step. From step 750 to the gate, time each step through a one-pixel GPU readback. The two runs in each mode include the turn into the rocks on the new route. Transition time runs from commitment through the first street frame, including the 12 ms waits between test ticks during the fade. It is separate from frame intervals during play.",
+  "approach": [
+    {
+      "sha256": "0b2e31edd7823dc24b423227750436328deccacf6c9eb578070be5e14a85392b",
+      "runs": [
+        {
+          "motion": {
+            "peak": 176.5,
+            "approachPeak": 65.8,
+            "approachP95": 16.8,
+            "postPeak": 10,
+            "stalls": [
+              [
+                127,
+                176.5
+              ],
+              [
+                761,
+                65.8
+              ]
+            ],
+            "arrival": {
+              "frame": 971,
+              "ms": 44.2,
+              "transition": 44.2
+            },
+            "speed": 76
+          },
+          "reduced": {
+            "peak": 49.9,
+            "approachPeak": 49.2,
+            "approachP95": 16.1,
+            "postPeak": 11.8,
+            "stalls": [],
+            "arrival": {
+              "frame": 971,
+              "ms": 48.1,
+              "transition": 48.1
+            },
+            "speed": 89
+          }
+        },
+        {
+          "motion": {
+            "peak": 50.2,
+            "approachPeak": 46,
+            "approachP95": 14.3,
+            "postPeak": 11.2,
+            "stalls": [
+              [
+                127,
+                50.2
+              ]
+            ],
+            "arrival": {
+              "frame": 971,
+              "ms": 43.9,
+              "transition": 43.9
+            },
+            "speed": 76
+          },
+          "reduced": {
+            "peak": 56.6,
+            "approachPeak": 45.8,
+            "approachP95": 15.2,
+            "postPeak": 11.7,
+            "stalls": [
+              [
+                127,
+                56.6
+              ]
+            ],
+            "arrival": {
+              "frame": 971,
+              "ms": 45.3,
+              "transition": 45.3
+            },
+            "speed": 89
+          }
+        }
+      ]
+    },
+    {
+      "sha256": "c5458f9ca027738cd6915d9552cf1d7cace45fa13d9308739a34e5d16416d9c9",
+      "runs": [
+        {
+          "motion": {
+            "peak": 54,
+            "approachPeak": 4.9,
+            "approachP95": 4,
+            "postPeak": 10.2,
+            "stalls": [
+              [
+                1030,
+                54
+              ]
+            ],
+            "arrival": {
+              "frame": 1034,
+              "ms": 41.9,
+              "transition": 420.1
+            },
+            "speed": 76
+          },
+          "reduced": {
+            "peak": 54.1,
+            "approachPeak": 4,
+            "approachP95": 3.8,
+            "postPeak": 12.3,
+            "stalls": [
+              [
+                1030,
+                54.1
+              ],
+              [
+                1034,
+                50.6
+              ]
+            ],
+            "arrival": {
+              "frame": 1034,
+              "ms": 50.6,
+              "transition": 431
+            },
+            "speed": 89
+          }
+        },
+        {
+          "motion": {
+            "peak": 53.4,
+            "approachPeak": 4.1,
+            "approachP95": 3.9,
+            "postPeak": 9.9,
+            "stalls": [
+              [
+                127,
+                53.4
+              ]
+            ],
+            "arrival": {
+              "frame": 1034,
+              "ms": 45.9,
+              "transition": 425.7
+            },
+            "speed": 76
+          },
+          "reduced": {
+            "peak": 56.7,
+            "approachPeak": 3.9,
+            "approachP95": 3.7,
+            "postPeak": 11.7,
+            "stalls": [
+              [
+                127,
+                55.8
+              ],
+              [
+                1030,
+                56.7
+              ]
+            ],
+            "arrival": {
+              "frame": 1034,
+              "ms": 49.6,
+              "transition": 427.5
+            },
+            "speed": 89
+          }
+        }
+      ]
+    }
+  ]
+}

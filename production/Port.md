@@ -4,9 +4,13 @@ The player can now hold Tab on the street, during the step into a car and in the
 
 ## Approaching from Sirocco
 
-Run `node production/south-cut.cjs /tmp/south-cut` after `npm run build`. This records the ordinary skiff view at the entrance and in the hollow to its west. On the previous build the sea covered 52.888% of the sampled frame at the crest. The same colour check measured 0.001% after the fix. It checks for blue water in three views where there should only be sand. It also records the frame inside the city so a missing road is easy to spot.
+The drive through Sirocco now ends at two stone signal posts. The game starts building Port Nami when the player crosses the boundary. The last frame on the sand fades to black. The first frame on the other side puts a driver in a car and keeps a walker on foot. The rocks around the palms can stop a skiff.
 
-The pavement and sand shaders now share the same outline at South Gate. Water stays in the full street scene. The test covers 1280 by 720 and an emulated touch screen at 390 by 844. The phone test runs in desktop Chromium.
+Watch [the crossing](South-Gate.mp4) or [the same drive with touch controls](South-Gate-touch.mp4). The [comparison](South-Gate.html) follows both sides of the gate and looks west across the hollow. The narrow view is Chromium emulation on the same Mac.
+
+The [timings](south-gate-timings.json) separate the approach from the cut. With normal motion and a GPU readback, 95% of the approach steps took at most 4.0 ms in both new runs. The old runs came in at 14.3 and 16.8 ms. The tradeoff is a longer cut. Starting the city after crossing took about 0.42 seconds in this test, up from 0.044 seconds. The new skiff also brushes the rocks, so it takes a slightly different line. In the normal-speed replay, the longest interval between browser frames fell from 50 to 33.3 ms on desktop and from 66.7 to 33.4 ms on emulated touch. The browser kept calling the game during the fade.
+
+After `npm run build`, run `node production/south-cut.cjs /tmp/south-cut`. The test catches both the waterfront shader and the city dashboard on the old approach, even when the player turns away. Both must first appear after the crossing. Use `node production/avenue-return.cjs` for the reverse trip and shortcuts. Use `node production/avenues.cjs roam/index.html 2` for the separate timing check.
 
 ## Two passengers and a lift
 

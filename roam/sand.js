@@ -2,7 +2,7 @@ import {courtLighting,courtSand} from './courtyard.js';
 import {reliefMap} from './relief.js';
 import quartz from './surfaces/quartz.jpg';
 import sundial from './surfaces/sundial.png';
-import {height,crest,border,southApron} from './terrain.js';
+import {height,crest,border} from './terrain.js';
 import {spindrift} from './spindrift.js';
 import {sandBed,displacement} from './sandBed.js';
 import {surfaceSun} from './sky.js';
@@ -98,7 +98,6 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     varying vec3 vPoint,vN;
     uniform vec4 soleA,soleB;
     ${courtSand}
-    ${southApron}
     float imprint(vec2 p, vec4 foot){
       vec2 d=p-foot.xy;
       vec2 q=vec2(dot(d,foot.zw),dot(d,vec2(-foot.w,foot.z)))*vec2(5.4,9.);
@@ -107,7 +106,6 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
     void main(){
       vec3 toPoint=vPoint-cameraPosition;
-      if(pass==${border.city.pass}. && southApron(vPoint.xz-vec2(${border.city.x}.,${border.city.z-border.city.depth})))discard;
       // Let meadow tiles break the edge of the sand in whole blocks.
       if(pass==${border.valley.pass}. && abs(vPoint.z+${-border.valley.z}.)<39.9 && vPoint.x>${border.valley.x-70}. &&
          vPoint.x<${border.valley.x+2}.+floor(2.*hash(vec2(floor(vPoint.z),1.))))discard;

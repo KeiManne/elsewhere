@@ -147,9 +147,8 @@ export function headland(T,scene){
  scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 }
 
-// Through South Gate the actual road crosses onto the desert height field.
-// Reuse that field for the view back out from town. The dunes scene already
-// owns this terrain when it draws the town from the other side of the pass.
+// Looking south from the city, follow the same ridgeline as the desert.
+// The two scenes never need to render together.
 export function southPass(T,scene){
  const g=new T.PlaneGeometry(1,1,114,106);
  const vertices=g.attributes.position,pigment=[],gate=border.city;

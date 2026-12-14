@@ -166,7 +166,7 @@ function start(){
      camp:{get:()=>slot.active?api.camp:camp},storage:{value:storage},
      hud:{get:()=>slot.active?api.hud:slot.hud},
      markers:{get:()=>slot.active?api.markers:slot.markers},
-     arrival:{value:dest==='city'?null:info},
+     arrival:{value:info},
      audible:{get:()=>slot.active&&audible}
    });
    for(const method of ['prompt','vehicle','note','beep','foley','speak','buttons'])isolated[method]=(...args)=>{
@@ -219,29 +219,12 @@ function start(){
    if(dest==='moon'&&!scene.userData.lowPower)lightScene(dest,other,level);
    slot.level.update(0,0,{x:0,z:0,lookX:0,lookY:0,boost:false,jump:false,crouch:false});
    slot.sky=other.children.filter(o=>o.material?.isShaderMaterial&&o.geometry?.type==='SphereGeometry');
-   const cap={city:69,valley:40,circuit:16.8}[dest];
-   slot.edge=cap==null||dest==='city'?[]:[new T.Plane(new T.Vector3(0,0,-1),cap)];
-   if(dest==='city'){
-     // The far skyline is an illusion inside the city. A building just south
-     // of the road would otherwise be suspended above the incoming pass.
-     other.traverse(o=>{
-       if(!o.isInstancedMesh)return;
-       const m=new T.Matrix4();
-       for(let i=0;i<o.count;i++){
-         o.getMatrixAt(i,m);
-         if(m.elements[14]>76){
-           m.elements[14]=-m.elements[14];
-           o.setMatrixAt(i,m)
-         }
-       }
-       o.instanceMatrix.needsUpdate=true
-     })
-   }
+   const cap={valley:40,circuit:16.8}[dest];
+   slot.edge=cap==null?[]:[new T.Plane(new T.Vector3(0,0,-1),cap)]
  }
- // Only cut the sand away when the other side is ready to draw from this
- // exact camera. In particular, reversing during city warmup must show ground.
+ // Keep the sand intact until a neighbouring landscape can fill the gap.
  function renderLevel(dt=0){
-   const visible=level.pass&&!level.airborne&&next?.level&&!next.direct&&!next.warming&&border[next.dest]&&faceGate(next.dest);
+   const visible=level.pass&&!level.airborne&&next?.level&&!next.direct&&!next.warming&&border[next.dest]?.pass&&faceGate(next.dest);
    if(level.pass)level.pass.value=visible?border[next.dest].pass:0;
    level.render(renderer,camera,visible?horizon:null,level.airborne,api.reduced?0:dt)
  }
@@ -270,6 +253,9 @@ function start(){
  }
  function passage(){
    const {dest,info}=crossing;crossing=null;
+   // Port Nami starts here. A skiff circling outside the pass should never
+   // pay for the street, its traffic, reflections or the sea.
+   if(dest==='city'||id==='city'&&dest==='dunes')return travel(dest,dest==='dunes',info);
    // The two shuttle cameras cut on the same physical movement.
    const before=!reduced.matches&&!info.berthing?$('#passage'):null;
    if(before){
@@ -328,7 +314,7 @@ function start(){
    api.hud.replaceChildren();api.markers.replaceChildren();note('');prompt('');vehicle('');inputs.buttons(id);
    renderer.shadowMap.enabled=id!=='jazz';renderer.toneMappingExposure=1;
    if(!next?.direct&&(garage||beach||cantina||api.camp.jazzReturn||api.camp.gymReturn))discardNext();
-   if(next?.dest===id&&(next.direct||arrival||id==='city'&&!restore)){
+   if(next?.dest===id&&(next.direct||arrival)){
      try{while(next.build)buildStep(false)}catch(error){failedPreparation(error)}
    }else discardNext();
    if(takeoff){
@@ -378,32 +364,39 @@ function start(){
    sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.ambience);
    draw(0)
  }
- function travel(dest,restore=false){
+ function travel(dest,restore=false,inlet=null){
    guide.close();
    if(busy||!places[dest])return;
-   if(book.open)close();cover=false;busy=true;inputs.free();
+   if(book.open)close();cover=false;busy=true;
+   const driving=inlet&&dest==='city';
+   if(driving)inputs.unlock();else inputs.free();
    if(restore&&dest==='dunes')returnGate();
    const curtain=$('#transition');
-   curtain.style.opacity='1';
+   if(inlet)root.setAttribute('aria-busy','true');
+   if(!reduced.matches)curtain.style.opacity='1';
    const run=()=>{
-     root.inert=false;inputs.free();
+     root.inert=false;if(!driving)inputs.free();
+     arrival=inlet;
      try{enter(dest,restore)}
-     finally{busy=false;curtain.style.opacity='0';if(!reduced.matches)curtain.animate([{opacity:1},{opacity:0}],{duration:285,easing:'ease-out'})}
+     finally{
+       arrival=null;busy=false;root.removeAttribute('aria-busy');curtain.style.opacity='0';
+       if(!reduced.matches)curtain.animate([{opacity:1},{opacity:0}],{duration:285,easing:'ease-out'})
+     }
    };
-   if(reduced.matches){run();return}
-   root.inert=true;
-   const fade=curtain.animate([{opacity:0},{opacity:1}],{duration:144,easing:'ease-out'});
+   if(reduced.matches&&!inlet){run();return}
+   // Preserve the live joystick and key-up events while crossing.
+   if(!driving)root.inert=true;
+   const fade=reduced.matches?null:curtain.animate([{opacity:0},{opacity:1}],{duration:144,easing:'ease-out'});
    const finish=()=>requestAnimationFrame(run);
-   const prepared=next?.dest===dest&&dest==='city'&&!api.camp.garage&&!api.camp.beach;
    if(orbit){release(orbit.scene,orbit.level);orbit=null}
-   if(dest==='moon'||prepared&&!next.build&&!next.warming){
+   if(dest==='moon'){
      fade.onfinish=finish;return
    }
    // Commit to one destination, then share the existing fade with its
    // builder. Each slice ends between complete groups of objects.
    function chunk(first){
      try{
-       if(first&&!prepared)prepare(dest,null,true,restore?paths[dest]:undefined);
+       if(first)prepare(dest,null,true,restore?paths[dest]:undefined);
        const end=performance.now()+8;
        do{
          // The last rendered frame stays under the fade. Free its GPU
@@ -418,7 +411,7 @@ function start(){
        }while((next.build||next.warming)&&performance.now()<end);
        if(next.build||next.warming){setTimeout(chunk,0);return}
      }catch(error){failedPreparation(error)}
-     if(fade.playState==='finished')finish();else fade.onfinish=finish
+     if(!fade||fade.playState==='finished')finish();else fade.onfinish=finish
    }
    setTimeout(chunk,0,true)
  }

@@ -11,7 +11,21 @@ async function trip(browser,touch){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(/Shader Error|GL_INVALID|VALIDATE_STATUS|Context Lost/i.test(e.text()))errors.push(e.text().slice(0,120))});
  await page.addInitScript(setup);
- await page.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz'])));
+ await page.addInitScript(()=>{
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz']));
+   // Detached city HUD, textures or shaders count even with no sea pixels.
+   window.cityWork=[];
+   const proto=WebGL2RenderingContext.prototype,compile=proto.shaderSource;
+   proto.shaderSource=function(shader,source){
+     if(source.includes('uniform vec4 tail,wake'))cityWork.push('waterfront shader');
+     return compile.call(this,shader,source)
+   };
+   const id=Object.getOwnPropertyDescriptor(Element.prototype,'id');
+   Object.defineProperty(Element.prototype,'id',{...id,set(value){
+     if(value==='nami-hud')cityWork.push(value);
+     return id.set.call(this,value)
+   }})
+ });
  const step=n=>page.evaluate(n=>tick(n,1000/60),n);
  const turn=require('./turn.cjs')({p:page,c:await page.context().newCDPSession(page),touch,nap:()=>step(1)});
  async function snap(label,expected='dunes'){
@@ -33,6 +47,11 @@ async function trip(browser,touch){
    },water);
    console.log(side,label,state,water?wet.toFixed(5):'');
    assert.equal(state,expected);
+   const work=await page.evaluate(()=>[...new Set(cityWork)]);
+   if(!process.argv.includes('--baseline')){
+     if(expected==='dunes')assert.deepEqual(work,[],label+' built the city on approach');
+     else assert(work.includes('waterfront shader')&&work.includes('nami-hud'),label+' never built city')
+   }
    await page.screenshot({path:path.join(folder,side+'-'+label+'.jpg'),type:'jpeg',quality:93,animations:'disabled'});
    assert.ok(wet<.008,'water over sand in '+label);
    assert.deepEqual(errors,[])
@@ -48,7 +67,11 @@ async function trip(browser,touch){
  await step(735);await snap('rise');
  await step(91);await snap('gate');
  await step(125);await snap('road');
- await step(22);await snap('port','city');
+ await step(22);
+ await page.evaluate(async()=>{
+   for(let i=0;i<180&&at()!=='city';i++){await new Promise(r=>setTimeout(r,12));tick(1,1000/60)}
+ });
+ await snap('port','city');
  // At rest in the hollow, the old 580 m water plane cut across the skiff.
  await start(6);await step(814);
  await page.evaluate(()=>{key('KeyW',false);key('ShiftLeft',false)});
@@ -60,6 +83,9 @@ async function trip(browser,touch){
  await step(20);await snap('ridge');
  await turn(-165);await step(13);await snap('skyline');
  await turn(-137);await step(17);await snap('west');
+ // Stay on the desert side. Look back at the gate as the towers recede.
+ await page.evaluate(()=>key('KeyS'));await step(235);
+ await page.evaluate(()=>key('KeyS',false));await step(25);await snap('away');
  await page.close()
 }
 (async()=>{

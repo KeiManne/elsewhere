@@ -79,6 +79,30 @@ export function create(T,scene,camera){
    const top=h(x,z)+3+rand()*6;
    adobe(x,z,3.3+rand()*1.5,top,[0x99432a,0xc57b4a,0x5d3630,0xac6443][i%4],i%3?0:0xc3864e)
  }
+ // The trail ends at two signal posts cut into the wind towers' stone.
+ // Use the existing desert batches, even for the strips of evening light.
+ for(const side of [-1,1]){
+   const x=border.city.x+side*7.83,z=border.city.z;
+   const sand=0xb67042,shade=0x673a2d,patina=0x43514b;
+   solids.push([x,z,2.08,2.43]);
+   box(x,.46,z,3.32,1.38,3.9,shade);
+   box(x,1.16,z,3.14,.23,3.8,sand);
+   box(x,3.49,z,2.66,4.52,3.49,sand);
+   box(x,6.29,z,2.65,1.33,3.34,shade);
+   box(x,6.99,z,2.93,.23,3.67,patina);
+   for(const s of [-1,1]){
+     const front=z+1.74*s;
+     box(x,3.63,front,.68,4.24,.04,shade);
+     box(x,4.14,front+.05*s,.46,3.11,.08,patina);
+     glint(x,4.36,front+.094*s,.1,2.48,.037,0xffc368);
+     for(let k=0;k<3;k++)box(x,1.81+k*.24,front+.056*s,.47,.1,.085,patina);
+     for(let k=0;k<5;k++)glint(x+(k-2)*.49,6.28,z+1.69*s,.13,.51,.04,0xffca77)
+   }
+   box(x-side*.76,7.36,z,3.58,.57,2.86,sand);
+   box(x-side*1.23,7.84,z,3.69,.45,2.66,sand);
+   box(x-side*1.64,8.17,z,4.27,.33,2.69,patina);
+   glint(x-side*3.63,8.17,z,.13,.17,2.73,0xffc071)
+ }
  // The outer ridge shares the same beds, at lower resolution.
  const mesa=sandstone(T,.7,38,8),skyline=sandstone(T,2.413,20,4);
  const spire=sandstone(T,3.2,31,7,.69),fin=sandstone(T,5.12,31,6,.34);
@@ -158,7 +182,14 @@ export function create(T,scene,camera){
    for(let j=0;j<14;j++){
      const x=border.city.x+side*(9.7+rand()*1.7),z=border.city.z+42-j*2.61,y=h(x,z);
      const scale=1.58+rand()*2.4;
-     rock(x,y+.12,z,scale*1.4,scale,scale,0x865137,rand(),.06);
+     const a=rand(),rise=1.1+.17*cos(j*3.1);
+     solid(j%3?fin:spire,x,y+scale*.19,z,scale*1.15,scale*rise,scale*.95,
+       j%2?0x935236:0x895138,a-.46,.084*cos(j*4));
+     solids.push([x,z,scale*1.13+.31,scale*.91+.31]);
+     for(let k=0;k<6;k++){
+       const chip=(.06+.135*(.5+.5*sin(4.2*k+j))) *scale;
+       rock(x-side*scale*(1+.16*cos(j+k)),y+chip*.24,z+1.52*sin(k*2.71+j),chip,chip*.74,chip*1.14,0x825035,k*1.7)
+     }
      if(j%3===0){
        const top=y+7.7+rand()*4;
        box(x,.5*(y+top),z,.44,top-y+.21,.52,0x42272a,.2,side*.032);

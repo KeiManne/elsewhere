@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|orchard|mail|shelf|patrol|abort|porch|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -50,7 +50,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await hit('#sound');
      await p.fill('#traveller','Gus');
    }else{await hit('#start');await hit('#arrival button')}
-   if(zone==='flask'||zone==='summon'||zone==='brush'||zone==='port'||zone==='orchard'){
+   if(zone==='flask'||zone==='summon'||zone==='brush'||zone==='port'||zone==='south'||zone==='orchard'){
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
@@ -155,6 +155,13 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await press('w',touch?13240:7510);
      if(!touch)await p.keyboard.up('Shift');
      await nap(10100);
+   }else if(zone==='south'){
+     // A measured pan keeps the line through the two signal posts
+     // independent of how many frames a key press spans.
+     await require('./turn.cjs')({p,c,touch,nap})(60);
+     await nap(360);await press('w',24300);
+     await p.locator('#stage[data-place="city"]').waitFor({timeout:3800});
+     await nap(1700)
    }else if(zone==='port'){
      await press('w',9650);await nap(11760)
    }else if(zone==='opening'){

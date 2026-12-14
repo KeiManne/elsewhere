@@ -58,18 +58,6 @@ export function score(place,step,at,beat,note,hit){
    if(b===1&&!(bar&1))play(line[1],.5,.42,.03,'lead',.009);
    else if(b!==3||!(bar&1))play(line[b],0,b===0?1.29:.75,.035,'lead',.009);
    if(bar%2&&b===3)play(second?line[1]:line[3],.5,.38,.029,'pluck')
- }else if(place==='gym'){
-   // Two pad combinations, then a lighter bar for the bell and footwork.
-   const root=[38,38,36,36,34,34,36,33][bar];
-   if(!b||b===2&&bar!==7){
-     drum('kick',0,.064);
-     play(root,0,b?.45:.85,.044,'bass',.012)
-   }
-   if(bar===7&&b>0)return;
-   drum('rope',.5,b%2?.022:.029);
-   if(b===1||b===3)drum('pad',.023,b===1?.045:.051);
-   if(bar%2&&b===2)drum('pad',.735,.032);
-   if(!(bar&1)&&b===3)play(root+7,.51,.34,.028,'bass',.009)
  }else if(place==='valley'){
    const [low,fifth,third,top]=meadow[bar];
    if(!b){

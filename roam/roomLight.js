@@ -53,11 +53,12 @@ export function roomLight(T,scene,id,dusk,grain){
    const bar=m.isMeshBasicMaterial&&m.vertexColors&&['surface','polish'].includes(m.customProgramCacheKey());
    const shop=id==='mart'&&m.userData.shop;
    const finish=id==='jazz'&&m.userData.finish;
+   const leather=id==='gym'&&m.userData.leather;
    if(!bar&&!shop&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
    visited.add(m);
    if(bar&&grain)m.reliefMap=grain.plate;
    const shade=m.onBeforeCompile,key=m.customProgramCacheKey();
-   m.customProgramCacheKey=()=>key+'-roomLight-'+id+(finish||'');
+   m.customProgramCacheKey=()=>key+'-roomLight-'+id+(finish||'')+(leather?'-leather':'');
    m.onBeforeCompile=shader=>{
      shade.call(m,shader);
      Object.assign(shader.uniforms,lighting);
@@ -116,6 +117,42 @@ export function roomLight(T,scene,id,dusk,grain){
          outgoingLight+=diffuseColor.rgb*1.17*irradianceAt(roomPoint);
          #include <opaque_fragment>
        `);
+     }else if(id==='gym'){
+       shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
+         // Beyond the warm ring, the bags and lower walls pick up cool
+         // bounce from the mat and the roof lights.
+         vec2 toRing=roomPoint.xz-vec2(-.65,-11.4);
+         float ropeLine=1.-smoothstep(2.6,4.7,max(abs(toRing.x),abs(toRing.y)));
+         float canvas=ropeLine*(1.-smoothstep(.04,.39,abs(roomPoint.y-.64)));
+         vec3 bounce=irradianceAt(roomPoint+inverseTransformDirection(normal,viewMatrix)*.107);
+         reflectedLight.directDiffuse*=mix(vec3(.367,.416,.496),vec3(.824,.844,.89),ropeLine);
+         reflectedLight.indirectDiffuse*=.57;
+         reflectedLight.indirectDiffuse+=diffuseColor.rgb*(bounce*.93+vec3(.036,.014,.01)*canvas);
+         #include <aomap_fragment>
+       `);
+       if(leather){
+         shader.vertexShader='varying vec3 hidePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+           #include <begin_vertex>
+           hidePoint=position;
+         `);
+         shader.fragmentShader='varying vec3 hidePoint;\n'+glossGLSL+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+           #include <roughnessmap_fragment>
+           // Cut the grain out below a pixel. The wrist seam stays visible.
+           vec3 stamp=hidePoint*937.;
+           float relief=sin(stamp.x+1.81*sin(stamp.y))*sin(stamp.y+stamp.z);
+           float fine=1.-smoothstep(.82,3.,length(fwidth(stamp)));
+           roughnessFactor+=fine*.113*relief;
+         `).replace('#include <opaque_fragment>',`
+         vec3 surfaceNormal=inverseTransformDirection(normal,viewMatrix);
+         vec3 eyeDirection=normalize(cameraPosition-roomPoint);
+         vec3 reflected=reflect(-eyeDirection,surfaceNormal);
+         float edge=pow(1.-clamp(dot(eyeDirection,surfaceNormal),0.,1.),3.);
+         float leather=1.-smoothstep(.061,.22,vColor.r-vColor.g)*smoothstep(.007,.057,vColor.g-vColor.b);
+         outgoingLight+=roomReflection(roomPoint,reflected,.39)*(.053+.29*edge)*leather;
+         outgoingLight*=1.+.109*fine*relief;
+         #include <opaque_fragment>
+       `)
+       }
      }else if(id==='mart'){
        // Cool fill reaches the clerk from the drinks case. A narrow warm
        // pool from the entrance falls on the other cheek and the brim.

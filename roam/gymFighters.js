@@ -26,29 +26,46 @@ function printing(T,body,phil){
 // Both outfits use the same face rig as the street. The coach is an original
 // character with a shaved head, heavy brow and a wider silhouette.
 export function fighter(T,phil=false,reduced=false){
- const guest=phil?{skin:0xc48762,hair:0x281f20,style:'bald'}:null;
- const {root,pelvis,body,head,eyes,skin,cut,oval,box,joint,finish}=figure(T,guest);
+ const guest=phil?{skin:0xb77b5b,hair:0x281f20,style:'bald',local:'phil'}:null;
+ const {root,pelvis,body,head,eyes,skin,batches,cut,oval,box,joint,finish}=figure(T,guest,true);
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
  const navy=0x0f3f70,blue=0x175899,black=0x11151c,white=0xeeeeed;
  const top=phil?black:white,trim=phil?blue:navy,pad=phil?0x1664bc:0xe0362e,edge=phil?0x0b3269:0x992223;
  const chest=phil?.259:.226,depth=phil?.177:.152,shoulder=phil?.244:.212,waist=phil?.207:.183;
  if(phil){
-   head.scale.set(1.035,1.026,1.03);
-   cut(head,skin,[[.267,.001,.001,.011],[.264,.042,.046,.011],[.25,.073,.086,.009],[.226,.098,.112,.006],[.19,.111,.128,.004],[.15,.112,.128,.001],[.114,.109,.124,.006],[.086,.102,.116,.012],[.047,.086,.098,.01],[.012,.064,.064,.006],[-.007,.05,.044,.003]],0,32);
-   cut(head,0x724841,[[.061,.088,.054,-.058],[.043,.094,.062,-.064],[.006,.084,.066,-.062],[-.011,.064,.063,-.059],[-.014,.046,.057,-.053],[-.015,.001,.001]],.007);
-   oval(head,0x9c6146,0,.026,-.112,.047,.025,.016);
-   const mouth=joint(head,0,.047,-.129);
-   oval(mouth,0x472a25,0,0,0,.031,.0035,.005);
-   head.talk=level=>{mouth.scale.y=1+2.9*level;mouth.position.y=.047-.009*level}
+   head.scale.set(.994,.955,.958);
    for(const s of [-1,1]){
-     oval(head,0x9d5e45,s*.046,.145,-.108,.048,.014,.013,s*.17,0,-.442*s);
-     oval(head,guest.hair,s*.046,.145,-.119,.036,.007,.005,s*.237,0,-.44*s);
-     oval(head,0x55372d,.021*s,.064,-.123,.022,.005,.006,-s*.134);
-     oval(head,skin,s*.014,.087,-.129,.013,.01,.011)
+     oval(head,0x804836,s*.046,.143,-.109,.044,.008,.008,s*.09,0,-.442*s);
+     oval(head,guest.hair,s*.046,.142,-.119,.034,.004,.004,s*.143,0,-.44*s);
+     oval(head,0x633c2b,.018*s,.063,-.125,.017,.0036,.003,-s*.091);
+     oval(head,0x814741,s*.056,.111,-.106,.018,.003,.004,-s*.091,0,-.49*s);
+   }
+ }
+ // Wrinkles pull diagonally towards the seams. Work in each joint's
+ // own coordinates so the tension in the jersey follows the torso.
+ function jersey(node,dye,rows,fold,n=32){
+   const {p,c}=batches.get(node),base=p.length;
+   const rings=[rows[0]];
+   for(let i=1;i<rows.length;i++){
+     const a=rows[i-1],b=rows[i],count=Math.ceil((a[0]-b[0])/.012);
+     for(let k=1;k<count;k++)rings.push([0,1,2,3].map(j=>mix(a[j]||0,b[j]||0,k/count)));
+     rings.push(b)
+   }
+   cut(node,dye,rings,0,n);
+   for(let i=base;i<p.length;i+=3){
+     const y=p[i+1],a=turn*((i-base)/3%n)/n;
+     const along=sin(a*4.1+11*y)+.61*sin(a*9-5*y);
+     const pull=sin(81*y+2.67*sin(3*a-3*y)+.63*along);
+     const crease=sin(166*y-4*sin(2*a+1.34*y));
+     const loose=node!==body?.81:ease(.074,.163,y)*(1-.73*ease(.22,.39,y));
+     const wr=(.53*along+pull+.45*crease)*loose;
+     p[i]*=1+fold*wr;p[i+2]*=1+fold*wr;
+     const shade=1-.18*loose+.114*wr;
+     for(let j=0;j<3;j++)c[i+j]*=shade
    }
  }
  cut(body,skin,[[.715,.077,.077],[.659,.076,.075],[.604,.089,.087],[.537,.168,.118]]);
- cut(body,top,[[.62,.084,.09],[.59,shoulder*.765,.114],[.54,shoulder*1.09,depth*.87],[.471,chest,depth,-.009],[.385,chest,depth,-.009],[.309,chest*.948,depth*.9],[.184,waist,.137],[.117,waist*1.02,.139],[.079,waist*.99,.129],[.046,waist*.886,.108],[.026,waist*.807,.105],[.024,.001,.001]],.009,32);
+ jersey(body,top,[[.62,.084,.09],[.59,shoulder*.765,.114],[.54,shoulder*1.09,depth*.87],[.471,chest,depth,-.009],[.385,chest,depth,-.009],[.309,chest*.948,depth*.9],[.243,waist*1.018,.15],[.195,waist,.14],[.166,waist*1.01,.148],[.159,waist*.997,.14],[.136,waist,.14],[.116,waist*1.031,.144],[.106,waist*.97,.135],[.094,waist,.137],[.079,waist*.99,.129],[.046,waist*.886,.108],[.026,waist*.807,.105],[.024,.001,.001 ]],.026,56);
  cut(body,trim,[[.625,.082,.091],[.618,.103,.097],[.613,.114,.1]],.004);
  cut(pelvis,black,[[.088,waist*.795,.119],[.078,waist*1.116,.164],[.042,waist*1.105,.165],[-.057,waist*1.115,.15],[-.113,waist,.132],[-.154,.156,.084],[-.159,.002,.001]],.012);
  cut(pelvis,0x303845,[[.038,waist*1.12,.168],[.022,waist*1.12,.168],[.015,waist*1.12,.168,0,0,white],[.008,waist*1.12,.168,0,0,white],[.003,waist*1.12,.168],[-.021,waist*1.126,.167]]);
@@ -59,19 +76,34 @@ export function fighter(T,phil=false,reduced=false){
    const arm=joint(root),fore=joint(root),hip=joint(root),leg=joint(root),foot=joint(root);
    const girth=phil?1.16:1;
    cut(arm,skin,[[.022,.056,.056],[-.079,.084*girth,.081*girth],[-.16,.076*girth,.084*girth],[-.206,.078*girth,.079*girth],[-.272,.059,.065],[-.326,.059,.062],[-.35,.025,.031]],.004,18);
-   cut(arm,top,[[.065,.006,.004],[.055,.055*girth,.052*girth],[.018,.086*girth,.081*girth],[-.034,.091*girth,.098*girth],[-.132,.086*girth,.094*girth],[-.166,.091*girth,.092*girth]],.013);
+   jersey(arm,top,[[.065,.006,.004],[.055,.055*girth,.052*girth],[.018,.086*girth,.081*girth],[-.034,.091*girth,.098*girth],[-.132,.086*girth,.094*girth],[-.166,.091*girth,.092*girth]],.013);
    cut(arm,trim,[[-.134,.092*girth,.099*girth],[-.142,.093*girth,.098*girth],[-.146,.093*girth,.098*girth,0,0,blue],[-.166,.093*girth,.096*girth,0,0,blue],[-.168,.079*girth,.085*girth]]);
+   oval(arm,skin,0,-.306,.006,.068,.073,.067);
+   oval(fore,skin,0,.002,.002,.066,.066,.064);
    cut(fore,skin,[[.044,.035,.041],[.01,.063,.059],[-.054,.067*girth,.069*girth],[-.102,.069,.066],[-.171,.057,.054],[-.253,.047,.046]]);
    // Rolled cuffs, contrasting tape and a rounded thumb on the gloves.
    cut(fore,white,[[-.151,.063,.061],[-.205,.061,.059]]);
    cut(fore,edge,[[-.174,.063,.063],[-.18,.084,.082],[-.192,.086,.083],[-.197,.086,.083,0,0,white],[-.203,.086,.083,0,0,white],[-.21,.086,.083],[-.255,.085,.081],[-.261,.078,.076]]);
-   oval(fore,pad,0,-.331,0,.109,.137,.109);
+   // The glove has a wide padded back and a thinner stitched palm.
+   cut(fore,pad,[[-.238,.059,.062],[-.27,.089,.085],[-.309,.103,.097],
+     [-.367,.108,.104,-.006],[-.411,.101,.087,-.01],[-.447,.079,.061,-.013],
+     [-.462,.044,.03,-.014],[-.465,.001,.001,-.014]],.008,26);
+   for(const y of [-.186,-.246])cut(fore,edge,[[y,.087,.085],[y-.004,.088,.085],[y-.007,.087,.085,0,0,pad]],0,26);
+   // Piping and little puckers where the thumb is bound to the mitt.
+   cut(fore,edge,[[-.363,.108,.104,-.006],[-.366,.111,.107,-.006],[-.369,.109,.105,-.006]],0,42);
+   cut(fore,edge,[[-.27,.089,.085],[-.277,.096,.09],[-.282,.096,.09]]);
+   for(let k=0;k<36;k++){
+     const a=k*turn/36;
+     box(fore,phil?0x80addd:0xf08a79,.109*sin(a),-.36,.105*cos(a)-.006,.011,.002,.0026,0,0,a)
+   }
    oval(fore,pad,-s*.075,-.311,-.033,.057,.086,.063,.27*s);
+   for(let i=-1;i<=1;i++)oval(fore,edge,-s*.119,-.311+.012*i,-.033,.018,.0028,.028,.222*s);
    oval(fore,edge,0,-.29,.081,.082,.067,.032);
    box(fore,white,s*.085,-.223,0,.005,.026,.058);
    cut(hip,skin,[[.038,.071,.067],[-.124,.11,.115],[-.232,.108,.112],[-.315,.091*girth,.091*girth],[-.412,.068,.076],[-.473,.06,.061],[-.487,.023,.021]],.008,18);
-   cut(hip,black,[[.018,.085,.098],[-.062,.122,.139],[-.16,.127,.137],[-.247,.129,.132],[-.258,.126,.132,0,0,trim],[-.271,.126,.133,0,0,trim],[-.272,.122,.13]],.013);
+   jersey(hip,black,[[.018,.085,.098],[-.062,.122,.139],[-.16,.127,.137],[-.247,.129,.132],[-.258,.126,.132,0,0,trim],[-.271,.126,.133,0,0,trim],[-.272,.122,.13]],.013);
    for(const z of [-.021,.013])box(hip,white,s*.124,-.161,z,.012,.193,.011);
+   oval(leg,skin,0,0,-.014,.071,.073,.069);
    cut(leg,skin,[[.059,.023,.033],[.011,.068,.072],[-.055,.064,.069],[-.141,.077,.081,.018],[-.211,.066,.071,.016],[-.352,.041,.045],[-.432,.039,.042]]);
    cut(leg,black,[[-.047,.075,.081],[-.098,.08,.09],[-.145,.084,.092,.012],[-.207,.081,.081,.009],[-.33,.058,.062],[-.383,.054,.057]]);
    cut(leg,phil?navy:white,[[-.043,.022,.031,-.066],[-.063,.067,.049,-.062],[-.168,.074,.047,-.058],[-.282,.052,.04,-.056],[-.393,.045,.037,-.051],[-.414,.013,.027,-.042]]);
@@ -82,7 +114,8 @@ export function fighter(T,phil=false,reduced=false){
    for(let j=0;j<5;j++)oval(foot,skin,(j-2)*s*.026,-.056,-.206+j*.005,.016,.023,.034-j*.002);
    return {s,arm,fore,hip,leg,foot}
  });
- const gloss=new T.MeshStandardMaterial({vertexColors:true,roughness:.4});
+ const gloss=new T.MeshStandardMaterial({vertexColors:true,roughness:.46});
+ gloss.userData.leather=true;
  finish(node=>limbs.some(l=>l.fore===node||l.leg===node)&&gloss);
  // The street has its own shadows. On the mat, one draw covers the stance,
  // the two soles and the shoulders as the character reaches the canvas.
@@ -91,7 +124,7 @@ export function fighter(T,phil=false,reduced=false){
  fade.addColorStop(0,'#fff');fade.addColorStop(.4,'#ffffff8c');fade.addColorStop(1,'#ffffff00');
  ink.fillStyle=fade;ink.fillRect(0,0,64,64);
  const shade=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
-   map:new T.CanvasTexture(stamp),transparent:true,depthWrite:false,opacity:.46,color:0x040917
+   map:new T.CanvasTexture(stamp),transparent:true,depthWrite:false,opacity:.69,color:0x030511
  }),4);
  root.add(shade);shade.frustumCulled=false;
  const mark=new T.Object3D();mark.rotation.set(-PI/2,0,0,'YXZ');
@@ -176,10 +209,10 @@ export function fighter(T,phil=false,reduced=false){
      if(!fall&&!high)y=min(y,dy+sqrt(max(.25,radius*radius-(dx-x-s*.104)**2-(dz-z)**2)))
    }
    shade.visible=true;shade.count=0;
-   shadow(x,z,1.238,.978+.42*fall);
+   shadow(x,z,1.465,1.323+.42*fall);
    for(const {foot} of limbs){
      const point=foot.position,contact=clamp(1.28-point.y*3.5);
-     if(contact>0)shadow(point.x,point.z-.076*contact,.36*contact,.581*contact,foot.rotation.y)
+     if(contact>0)shadow(point.x,point.z-.076*contact,.40*contact,.618*contact,foot.rotation.y)
    }
    if(flat)shadow(x,z+.526,1.008*flat,1.345*flat);
    shade.instanceMatrix.needsUpdate=true;

@@ -1,4 +1,4 @@
-# A late set at Chiefs
+# A late set at Chiefs and a rematch at Integr8
 
 [Play the local build](../roam/index.html) and take the stairs off Ocean Drive. Put a record on, play along and order a drink from Ren. Read the back of the bill before you leave. Water the plant at Keith’s house and come back to the same table.
 
@@ -11,6 +11,26 @@ The glass used to lose its edge against the wood. In clip 04, around 25 seconds 
 One first visit took 250 ms to draw a single frame. The graphics driver was still preparing materials for the first draw. The game now draws the bar into a single pixel behind the fade and checks when the graphics card has finished. To test an uncached material, I changed the last decimal of three lighting constants between runs. The longest frame dropped from 233 ms to 33 ms in that experiment. The fade still takes longer on a first visit.
 
 [Check the recording intervals](chiefs-timings.json). Run `EW_COLD=1 node production/doors.cjs` to repeat the door test. This skips Chromium’s shader disk cache. The Mac can still reuse work from a previous visit. Choosing Chiefs on the map took 239 to 257 ms including the fade. The longest frame on those four entries was 16.8 ms. In the recording of the trip back down the stairs, I saw one 50 ms interval on the return to the street. The touch recordings use phone dimensions on the same Mac.
+
+## Last round at Integr8
+
+On Ocean Drive, walk through the glass doors. The right edge of the turf takes you past the timekeeper to Phil’s ring. Watch the two regulars at the ropes follow you across the canvas. Phil calls ten seconds. After the bell he asks whether you’ve warmed up yet.
+
+Try [one round](Integr8.mp4) or [the same round on touch](Integr8-touch.mp4). If you beat your best on a [return visit](Rematch.mp4), Phil buys you a latte. Look for your name on the cup at reception. You can leave and come back for it on the same save. Pick it up with the gloves on.
+
+You can also [knock over the pads](Coach.mp4). Run for the door before Phil gets to the steps. When you’re back on the pavement, go inside again. Your score stays on the card at the ring steps.
+
+[Compare the room views](Last-Orders.html) from the stairs at Chiefs to the steps at Integr8. The [door test](integr8-doors.json) ran twice on desktop and twice at phone width. Choosing Integr8 on the map took 237 to 245 ms including the fade. The earlier build took 207 to 237 ms. The longest frame on entry stayed at 33.4 ms or less.
+
+In the [match recordings](integr8-timings.json), the longest interval between frames was 16.8 ms for both rounds, including the rematch on touch. I saw one 83.4 ms pause just after stepping onto Ocean Drive on the way to the pads. In [six more exits](integr8-foyer.json), the longest interval was 33.4 ms. Run `EW_FOYER=1 EW_COLD=1 node production/doors.cjs` to try the door three times each way on desktop and emulated touch.
+
+### What to look and listen for
+
+I used the Bentleigh photos to place spectators behind the ropes and to see how a worn shirt creases under the ceiling lights. I checked the glove stitching and shadows against the municipal pool study. I baked three bounces of light in the empty gym. The fighters pick up this light as they move. Turn back at reception to see the view of Ocean Drive through the front windows.
+
+The old soundtrack played pad hits over an empty room. Listen for the skipping rope at the back, the chain after you first hit the bag and the different sounds on a block and a clean hit. Watch the feet settle as both fighters take the weight of a strike.
+
+I made Phil’s 13 lines with [Kyutai Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). I used the British Stuart Bell preset from [Voice Zero](https://huggingface.co/kyutai/tts-voices#voice-zero), chose the takes by ear and adjusted the pitch, timing and room sound. The recording uses a fictional voice. On my first replay, Phil cut himself off halfway through a line as he ran across the gym. He now finishes it on the way to the door.
 
 ## Earlier visit
 
@@ -48,7 +68,7 @@ node roam/audio.cjs
 node production/rooms.cjs /tmp/rooms
 cp roam/index.html /tmp/rooms-offline.html
 node production/rooms.cjs /tmp/portable /tmp/rooms-offline.html
-node production/sirocco-reel.cjs /tmp/takes lastcall-desk lastcall-touch latepress-desk latepress-touch bluecorner-desk bluecorner-touch roundtrip-desk roundtrip-touch gardentag-desk gardentag-touch desk-desk desk-touch
+node production/sirocco-reel.cjs /tmp/takes lastcall-desk lastcall-touch latepress-desk latepress-touch bluecorner-desk bluecorner-touch roundtrip-desk roundtrip-touch rematch-desk rematch-touch latte-desk latte-touch gardentag-desk gardentag-touch desk-desk desk-touch
 node production/room-edit.cjs /tmp/takes
 ```
 

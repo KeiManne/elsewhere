@@ -1,0 +1,196 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "bluecorner-desk",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.18,
+      "intervals": 1990,
+      "captured": 1982,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 11.7,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "bluecorner-touch",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.52,
+      "intervals": 2006,
+      "captured": 1998,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 0.64,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "roundtrip-desk",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 39.18,
+      "intervals": 2351,
+      "captured": 2355,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.15,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "roundtrip-touch",
+      "sha256": "a1907e462ed25266d9c342441aaaed15766b620fe52a74ee7e0847d0eba403d1",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 39.6,
+      "intervals": 2376,
+      "captured": 2380,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.02,
+      "over50": 0,
+      "run": "before"
+    },
+    {
+      "clip": "bluecorner-desk",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.17,
+      "intervals": 1989,
+      "captured": 1978,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 11.7,
+      "over50": 0,
+      "run": "final"
+    },
+    {
+      "clip": "bluecorner-touch",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.55,
+      "intervals": 2004,
+      "captured": 1995,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.4,
+      "peakAtSeconds": 1.2,
+      "over50": 1,
+      "run": "final"
+    },
+    {
+      "clip": "roundtrip-desk",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 39.18,
+      "intervals": 2351,
+      "captured": 2355,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.6,
+      "over50": 0,
+      "run": "final"
+    },
+    {
+      "clip": "roundtrip-touch",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 39.58,
+      "intervals": 2375,
+      "captured": 2379,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.19,
+      "over50": 0,
+      "run": "final"
+    },
+    {
+      "clip": "rematch-desk",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 45.91,
+      "intervals": 2755,
+      "captured": 2758,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.04,
+      "over50": 0,
+      "run": "return"
+    },
+    {
+      "clip": "rematch-touch",
+      "sha256": "b5aa48811dc52c2ea3d40e506748d8cc3513ac7fa235156aca653d07b8a112ae",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.48,
+      "intervals": 2789,
+      "captured": 2792,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 1.09,
+      "over50": 0,
+      "run": "return"
+    }
+  ]
+}

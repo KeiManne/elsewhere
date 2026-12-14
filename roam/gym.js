@@ -1,3 +1,5 @@
+import {gymCoffee} from './gymCoffee.js';
+import {roomLight} from './roomLight.js';
 import {gymRoom} from './gymRoom.js';
 import {fighter} from './gymFighters.js';
 import {knockout} from './knockout.js';
@@ -14,7 +16,10 @@ function boxer(T,scene,phil,api){
  scene.add(body.root);
  const gait={cycle:0,forward:1,side:0,rate:1.54};
  let action='',age=0,duration=1,last=0;
- function play(kind,seconds){action=kind;age=0;duration=seconds||1}
+ function play(kind,seconds){
+   action=kind;age=0;duration=seconds||1;
+   if(kind==='punch'||kind==='kick')api.foley('sleeve',kind==='kick'?1.17:.82,phil?.32:-.26)
+ }
  function advance(dt,contact){
    if(!action)return;
    const mark=duration*.45;
@@ -49,6 +54,8 @@ export function* gym(T,scene,camera,api){
  const me=boxer(T,scene,false,api);
  yield;
  const phil=boxer(T,scene,true,api),p=me.pos,q=phil.pos;
+ const coffee=gymCoffee(T,scene,api);
+ const freeLight=roomLight(T,scene,'gym');
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
  const hud=document.createElement('div'),call=document.createElement('div');
  hud.className='round-clock';hud.hidden=true;
@@ -59,6 +66,8 @@ export function* gym(T,scene,camera,api){
  let breakaway=false,runTime=0,bagFocus=0;
  let best=Number(api.storage.getItem('integr8.hits')||0);
  let state,age,heading,pitch,target,bag,tip,side,round,loss,score,tally,guard,next,combo,flash=0;
+ let bet=false,won=false;
+ let carry=0,back=0,rock=0,bump=0;
  const origin=V(),start=V(),aim=V(),oldCamera=V(),oldView=new T.Quaternion();
  function say(text,seconds){
    if(text.startsWith('“')){api.speak('Phil',text);text=''}
@@ -66,26 +75,34 @@ export function* gym(T,scene,camera,api){
  }
  function phase(name){
    state=name;age=0;target='';api.prompt('');api.note('');say('',0);
-   api.root.classList.toggle('phil',name!=='floor');
+   api.root.classList.toggle('phil',name!=='floor');api.root.classList.toggle('latte',name==='coffee');
    hud.hidden=name!=='spar';api.clear()
  }
  function reset(rematch=false){
-   phase('floor');room.reset();api.vehicle('','WASD move  ·  E use  ·  X punch  ·  G kick  ·  Space guard');
+   phase('floor');room.reset();coffee.reset();bet=won=false;api.vehicle('','WASD move  ·  E use  ·  X punch  ·  G kick  ·  Space guard');
    p.set(rematch?gate.x:0,0,rematch?-6.13:-1.53);q.set(ring.x,ring.y,ring.z-.47);
    phil.root.rotation.y=PI;me.root.rotation.y=heading=0;pitch=.09;
    me.play('',0);phil.play('',0);bag=null;flash=bagFocus=0;loss=null;
-   score=tally=combo=0;guard=false;next=1.2;side=0;round=0;
+   score=tally=combo=carry=back=rock=bump=0;guard=false;next=1.2;side=0;round=0;
    hud.classList.remove('late');clock.textContent='0:30';mine.textContent=his.textContent='0'
  }
  reset();
+ function listener(){
+   const m=camera.matrixWorld.elements,dx=q.x-camera.position.x,dz=q.z-camera.position.z;
+   // Leash optional conversations to the listener. During the run to
+   // the door the pair move together. Only their stereo position changes.
+   const listener=state==='trouble'?trouble:p;
+   return {x:listener.x,z:listener.z,deck:'gym',pan:.71*(dx*m[0]+dz*m[2])/max(1,hypot(dx,dz))}
+ }
  function chart(){
    return {x:p.x,z:p.z,yaw:heading,hide:state!=='floor',points:[
      {...gate,name:'Spar with Phil',icon:'gym'},{...trouble,name:'Phil’s kick shields',icon:'gym'},
-     {...bags[2],name:'Heavy bags',icon:'gym'},{x:0,z:0,name:'Ocean Drive',icon:'city'}]}
+     {...bags[2],name:'Heavy bags',icon:'gym'},{x:0,z:0,name:'Ocean Drive',icon:'city'},
+     ...(coffee.pending()?[{x:coffee.spot.x,z:coffee.spot.z,name:'Your coffee',icon:'gym'}]:[])]}
  }
  function items(){
    return [{id:'round',name:'Spar with Phil',icon:'gym',description:'One round. Thirty seconds. See how many clean hits you can land.'+(api.has('phil-spar')?' Your best so far is '+best+'.':''),action:'Show ring'},
-    {id:'pads',name:'Phil’s kick shields',icon:'gym',description:'“Mate. I just stacked those.”',action:'Show shields'},
+    {id:'pads',name:'Phil’s kick shields',icon:'gym',description:'“Oh, mate, I just stacked those!”',action:'Show shields'},
     {id:'heavy',name:'Heavy bags',icon:'gym',description:'Walk up to a bag and try a punch or a kick.',action:'Show bags'}]
  }
  function equip(id){api.route(chart().points[{round:0,pads:1,heavy:2}[id]].name)}
@@ -98,9 +115,14 @@ export function* gym(T,scene,camera,api){
    const use=key==='use'||key==='primary';
    if(state==='floor'&&use&&target){
      if(target==='exit'){api.exit();return}
+     if(target==='coffee'){
+       phase('coffee');start.copy(p);me.play('',0);
+       oldCamera.copy(camera.position);oldView.copy(camera.quaternion);return
+     }
      if(target==='ring'){
+       bet=api.has('phil-spar')&&!api.has('phil-coffee');
        phase('climb');room.setOpen();start.copy(p);oldCamera.copy(camera.position);oldView.copy(camera.quaternion);
-       me.play('',0);api.foley('wood');api.speak('Phil','Easy round, yeah?');return
+       me.play('',0);api.foley('wood');api.speak('Phil',bet?'Beat your best and I’ll buy you a coffee.':'Easy round, yeah?');return
      }
    }
    const kind=key==='tool'||key==='secondary'?'kick':key==='swing'||key==='primary'||key==='use'&&target==='bag'?'punch':'';
@@ -162,30 +184,57 @@ export function* gym(T,scene,camera,api){
      depth=distance(p,centre)-.225
    }
    const onSide=p.x>3.12&&p.x<6.32&&abs(p.z-ring.z)<3.08;
-   target=distance(p,trouble)<2.12?'pads':distance(p,gate)<2.05||onSide?'ring':bag?'bag':abs(p.x)<1.47&&p.z> -1.06?'exit':'';
-   api.prompt(({pads:'Knock over Phil’s kick shields',ring:api.has('phil-spar')?'Spar again · Your best is '+best:'Spar with Phil · 30 sec',exit:'Back to Ocean Drive',bag:'Hit the bag'})[target]||'');
+   target=coffee.pending()&&p.x> -3.11&&distance(p,coffee.spot)<1.61?'coffee':distance(p,trouble)<2.12?'pads':distance(p,gate)<2.05||onSide?'ring':bag?'bag':abs(p.x)<1.47&&p.z> -1.06?'exit':'';
+   api.prompt(({coffee:'Pick up your coffee',pads:'Knock over Phil’s kick shields',ring:api.has('phil-spar')?'Spar again · Your best is '+best:'Spar with Phil · 30 sec',exit:'Back to Ocean Drive',bag:'Hit the bag'})[target]||'');
    me.advance(dt,kind=>{
      if(!bag)return;
      const force=kind==='kick'?1:.69;
      if(room.hitBag(p.x,p.z,force)){
-       api.foley('glove',force);api.foley('tumble',force*.42)
+       api.foley('bagThud',force,-.14)
      }
    });
    me.show(t,input.jump?'block':pace>4.31?'run':pace>.17?'walk':'idle',pace,depth);
    phil.root.rotation.y=turn(phil.root.rotation.y,face(q,p),1-exp(-dt*3));phil.show(t);
    walkView()
  }
+ function pickup(dt,t){
+   const {spot}=coffee,gather=ease(age/.62);
+   p.lerpVectors(start,origin.set(spot.x+.55,0,spot.z),gather);
+   me.root.rotation.y=turn(me.root.rotation.y,PI/2,ease(age/.46));
+   me.show(t,gather<1?'walk':'idle',gather<1?1.83:0);phil.show(t);
+   const weight=coffee.place(age);
+   if(weight>0){me.hold(coffee.grips,weight,.13*weight,.065*weight);me.head.rotation.x-=weight*.42}
+   if(age>=1.48&&age-dt<1.48){
+     api.remember('phil-lid');room.scorecard(best);
+     api.foley('lid')
+   }
+   if(age>=2.06&&age-dt<2.06)api.speak('Phil','Take the gloves off first, mate.');
+   const narrow=camera.aspect<.85;
+   const blend=api.reduced?1:ease(age/.77);
+   camera.position.set(spot.x-(narrow?.771:.579),1.459,spot.z-(narrow?.052:.056));
+   camera.lookAt(spot.x+.084,1.257,spot.z);
+   if(age<.77){
+     camera.position.lerp(oldCamera,1-blend);camera.position.y+=.42*sin(blend*PI);camera.quaternion.slerp(oldView,1-blend)
+   }
+   if(age>=2.97){
+     oldCamera.copy(camera.position);oldView.copy(camera.quaternion);walkView();
+     const leave=api.reduced?1:ease((age-2.97)/.74);
+     camera.position.lerp(oldCamera,1-leave);camera.quaternion.slerp(oldView,1-leave);
+     if(leave>=1)phase('floor')
+   }
+ }
  function ringView(dt){
    const narrow=camera.aspect<.85;
    side=turn(side,face(p,q),api.reduced?1:1-exp(-dt*10));
-   const a=side+(narrow?.58:1.06),d=distance(p,q);
-   const r=(narrow?3.32:2.71)+max(0,d-1.3)*(narrow?.81:.46);
+   const a=side+(narrow?.63:1.13),d=distance(p,q);
+   const r=(narrow?3.22:2.95)+max(0,d-1.3)*(narrow?.81:.46);
    const x=(p.x+q.x)*.5,z=(p.z+q.z)*.5;
-   const recoil=api.motion.impacts*.053*flash;
+   rock+=(flash-rock)*(1-exp(-dt*26));
+   const recoil=api.motion.impacts*.081*rock;
    const floor=ring.y;
-   camera.position.set(x+sin(a)*(r+recoil),floor+1.59+.21*d+recoil,z+cos(a)*(r+recoil));
-   camera.lookAt(x,floor+.99,z);
-   lens(narrow?62:49)
+   camera.position.set(x+sin(a)*(r+recoil),floor+1.169+.142*d+recoil,z+cos(a)*(r+recoil));
+   camera.lookAt(x,floor+.876,z);
+   lens(narrow?62:44)
  }
  const pivot=V(3.53,0,-6.05);
  function climb(dt,t){
@@ -209,7 +258,8 @@ export function* gym(T,scene,camera,api){
    if(age<lead){heading=turn(heading,me.root.rotation.y,1-exp(-dt*5));walkView();oldCamera.copy(camera.position);oldView.copy(camera.quaternion)}
    else{camera.position.lerp(oldCamera,1-blend);camera.quaternion.slerp(oldView,1-blend)}
    if(u>=1){
-     phase('spar');api.vehicle('','W S move  ·  A D circle  ·  X punch  ·  G kick  ·  Space guard');room.ringBell();say(api.has('phil-spar')?'Beat your best of '+best+'.':'Land as many clean hits as you can.',1.65);
+     phase('spar');api.vehicle('','W S move  ·  A D circle  ·  X punch  ·  G kick  ·  Space guard');room.ringBell();
+     say(api.has('phil-spar')?'Beat your best of '+best+'.':'Land as many clean hits as you can.',1.65);
      mine.textContent=his.textContent='0'
    }
  }
@@ -222,9 +272,15 @@ export function* gym(T,scene,camera,api){
  }
  function spar(dt,t,input){
    round+=dt;clock.textContent='0:'+String(max(0,Math.ceil(30-round))).padStart(2,'0');
+   if(round>=20&&round-dt<20)api.speak('Phil','Ten seconds!');
    if(round>25)hud.classList.add('late');
    const final=round>=29.06;
    const facing=face(p,q);
+   // Follow through over several steps. The feet slide a little before
+   // taking the weight back, even when both fighters reach the ropes.
+   const fraction=1-exp(-dt*12);
+   if(back>.0001){move(p,facing,-back*fraction,0);back*=1-fraction}
+   if(carry>.0001){move(q,facing+PI,-carry*fraction,0);carry*=1-fraction}
    guard=input.jump&&!me.action&&!final;
    const step=(!final?dt:0)*(guard?1.36:me.action?.97:input.boost?3.17:2.53)/max(1,hypot(input.x,input.z));
    move(p,facing,step*input.z,step*input.x);
@@ -245,37 +301,45 @@ export function* gym(T,scene,camera,api){
    me.advance(dt,kind=>{
      if(final||distance(p,q)>reach(kind))return;
      const parry=phil.action==='block'||!phil.action&&(score+combo)%4===3;
-     api.foley('glove',parry?.43:.89);flash=parry?.34:.64;
+     api.foley('leather',parry?.43:.89,.18);flash=parry?.34:.64;
      if(parry){phil.play('block',.31);say('Phil blocked it.',.48);return}
      mine.textContent=String(++score);
+     if(score===1&&round<17)api.speak('Phil',api.has('phil-spar')?'There you go. You got me.':'Ah! Nice one!');
      if(!phil.action||kind==='kick'&&combo%2===0)phil.play('hit',.271);
-     move(q,a,kind==='kick'?-.32:-.14,0)
+     carry=kind==='kick'?.32:.14
    });
    phil.advance(dt,kind=>{
      if(final||distance(p,q)>reach(kind))return;
-     api.foley('glove',guard?.37:1);flash=guard?.23:1;
+     api.foley('leather',guard?.37:1,-.18);flash=guard?.23:1;
      if(guard){say('Blocked',.38);return}
      his.textContent=String(++tally);me.play('hit',.286);
-     move(p,facing,kind==='kick'?-.35:-.12,0)
+     back=kind==='kick'?.35:.12
    });
    const speed=step*hypot(input.x,input.z)/max(dt,.001);
-   me.show(t,guard?'block':speed>.1?'walk':'idle',speed);
+   const range=distance(p,q);
+   me.show(t,guard?'block':speed>.1?'walk':'idle',speed,range-(phil.action==='block'?.485:.153));
    const shuffle=hypot(advance,final?0:sin(round*2.42)*.71);
-   phil.show(t,shuffle>.26?'walk':'idle',shuffle);
+   phil.show(t,shuffle>.26?'walk':'idle',shuffle,range-(guard?.485:.153));
    ringView(dt);
    if(round>=30){
-     phase('down');api.foley('glove',1.55);
+     phase('down');api.foley('leather',1.37,-.12);
+     won=bet&&score>best;
+     if(won)api.remember('phil-coffee');
      best=max(best,score);api.storage.setItem('integr8.hits',String(best));room.scorecard(best);
-     api.speak('Phil','You warmed up yet?');loss=knockout(api,'“You warmed up yet?”')
+     const line=api.has('phil-spar')?'I reckon you had me that time.':'You warmed up yet?';
+     api.speak('Phil',line);loss=knockout(api,'“'+line+'”')
    }
  }
  function down(dt,t){
+   if(!bump&&age>.655){bump=1;api.foley('canvas',2.1,-.26)}
    me.pose('down',clamp(age/.87),t);phil.pose('win',clamp((age-.44)/.75),t);
    ringView(dt);
    if(api.motion.amount){const b=api.motion.amount*ease(age/2.8);camera.translateY(b*1.16);camera.rotateX(-b*.22)}
    if(loss.update(dt)){
      const result=!score?'Phil hasn’t broken a sweat.':score===1?'You landed one clean hit.':('You landed '+score+' clean hits.');
-     reset(true);walkView();api.discover('phil-spar',result)
+     if(won)api.speak('Phil','Latte’s on the counter.');
+     reset(true);walkView();
+     api.discover('phil-spar',result+(coffee.pending()?' Your coffee’s at reception.':''))
    }
  }
  function troubleRun(dt,t,input){
@@ -283,7 +347,7 @@ export function* gym(T,scene,camera,api){
      const d=distance(start,trouble);
      p.lerpVectors(start,aim.set(trouble.x,0,trouble.z),max(0,1-1.33/d)*ease(age/.267))
    }
-   me.advance(dt,()=>{room.knock();api.foley(api.reduced?'pads':'glove');say(api.has('phil-chase')?'“Go on. Outside.”':'“Mate. I just stacked those.”',1.86);room.setOpen()});
+   me.advance(dt,()=>{room.knock();api.foley(api.reduced?'pads':'leather');say(api.has('phil-chase')?'“Go on, outside!”':'“Oh, mate, I just stacked those!”',1.86);room.setOpen()});
    const u=clamp((age-.48)/1.39);
    q.set(ring.x,ring.y*(1-ease((u-.69)/.27)),ring.z-.47+5.99*u);
    // Let Phil get out of the ring even if the player hesitates.
@@ -296,7 +360,7 @@ export function* gym(T,scene,camera,api){
    }
    if(input.z||input.boost||age>5.85)breakaway=true;
    if(!breakaway){
-     if(!api.has('phil-chase')&&age>=3.1&&age-dt<3.1)say('“Go on. Outside.”',2.6);
+     if(!api.has('phil-chase')&&age>=3.1&&age-dt<3.1)say('“Go on, outside!”',2.6);
      me.root.rotation.y=turn(me.root.rotation.y,PI,dt*6);me.show(t);
      phil.root.rotation.y=u<1?PI:face(q,p);phil.show(t,age<3.1?'run':'idle',4.7);
      // Orbit the stack once it has come down. A straight line between
@@ -337,6 +401,7 @@ export function* gym(T,scene,camera,api){
    age+=dt;flash=max(0,flash-dt*5.42);
    if(tip>0&&(tip-=dt)<=0)call.hidden=true;
    if(state==='floor')floor(dt,t,input);
+   else if(state==='coffee')pickup(dt,t);
    else if(state==='climb')climb(dt,t);
    else if(state==='spar')spar(dt,t,input);
    else if(state==='down')down(dt,t);
@@ -344,6 +409,6 @@ export function* gym(T,scene,camera,api){
    const inRing=state==='spar'||state==='down';
    room.update(dt,t,p,inRing||state==='climb'&&p.y>=ring.y&&p.z< -8.11,inRing?Math.ceil(max(0,30-round)):null)
  }
- function dispose(){loss?.dispose();api.root.classList.remove('phil');room.dispose?.()}
- return {portrait:me.root,update,items,equip,action,chart,dispose,recover:()=>reset(),get locked(){return state!=='floor'},get caught(){return !!loss}}
+ function dispose(){freeLight();loss?.dispose();api.root.classList.remove('phil','latte');room.dispose?.()}
+ return {portrait:me.root,update,listener,items,equip,action,chart,dispose,recover:()=>reset(),get locked(){return state!=='floor'},get caught(){return !!loss}}
 }

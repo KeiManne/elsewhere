@@ -13,13 +13,14 @@ const rooms={
  well:{origin:[-12,0,-5.6],size:[24,9,14.4]},
  cantina:{origin:[-20.55,5.91,35.3],size:[16.16,7.65,19.4],eye:[-10.884,8.413,39.197]},
  house:{origin:[-5.6,0,-4.7],size:[11.2,4.2,9.4]},
+ gym:{origin:[-9,0,-25],size:[18,4.8,25],eye:[-.65,2.12,-11.4]},
  jazz:{origin:[-4.7,0,-3.4],size:[8.7,3.66,7.2],eye:[-2.624,1.636,-1.177]},
  mart:{origin:[5.4,.019,-12.91],size:[12.2,3.75,12.92]},
  volga:{origin:[-7.2,.019,-5.9],size:[14.4,5.35,11.8]}
 };
 async function extract(page,name,room){
  const raw=await page.evaluate(({name,origin,size})=>{
-   const {T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner}=window.source;
+   const {T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner,gymRoom}=window.source;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
    const lamps=[];
    let shell=scene;
@@ -97,6 +98,17 @@ async function extract(page,name,room){
      for(const z of [41.5,45.59,49.68])lamps.push([-17.395,z===45.59?11.13:10.096,z,5.11,2.99,1.42]);
      for(const x of [-14.353,-6.737])lamps.push([x,8.781,38.28,1.14,1.23,1.16]);
      lamps.push([-10.08,9.68,38.307,1.63,2.28,3.1],[-8.22,8,50.9,1.45,.67,.24],[-13,8,51.25,1.23,.58,.21])
+   }else if(name==='gym'){
+     Array.from(gymRoom(T,scene,camera,{reduced:true,storage:{getItem:()=>null}}));
+     // Fixed ring, mats and trusses. Keep both fighters, the swinging
+     // bags and the loose shields out of the static bounce field.
+     shell=scene.children[0];
+     for(const x of [-5.744,-.65,4.772])for(let i=0;i<6;i++){
+       const z=-2.047-4.071*i;
+       if(x>0&&(i+1)%3===0)lamps.push([x,4.16,z,3.1,5.2,8.8]);
+       else lamps.push([x,3.61,z,...(x===-.65&&i===2?[11.4,9.67,7.97]:[2.44,2.69,3.07])])
+     }
+     lamps.push([.92,1.7,-.27,5.3,2.37,1.17])
    }else if(name==='house'){
      Array.from(house(T,scene,camera,{has:()=>false,post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})}))
    }else if(name==='mart'){
@@ -132,7 +144,8 @@ async function extract(page,name,room){
    const m=new T.Matrix4(),albedo=new T.Color();
    for(const mesh of shell.children){
      const mat=mesh.material;
-     if(!mesh.isMesh||mat.transparent||mat.isShaderMaterial&&name!=='cantina'||!mat.vertexColors&&!mesh.isInstancedMesh)continue;
+     const surface=name==='gym'&&mesh.isMesh&&mat.isMeshStandardMaterial&&mesh.geometry.type==='PlaneGeometry';
+     if(!mesh.isMesh||mat.transparent||mat.isShaderMaterial&&name!=='cantina'||!mat.vertexColors&&!mesh.isInstancedMesh&&!surface)continue;
      if(mat.isMeshBasicMaterial&&!mat.vertexColors&&!(name==='mart'&&mesh.isInstancedMesh&&mat.userData.shop))continue;
      const {index,attributes:{position,color}}=mesh.geometry;
      const vertices=index?index.count:position.count;
@@ -140,7 +153,10 @@ async function extract(page,name,room){
        if(mesh.isInstancedMesh){
          mesh.getMatrixAt(instance,m);m.premultiply(mesh.matrixWorld);
          if(mesh.instanceColor)mesh.getColorAt(instance,albedo);else albedo.copy(mat.color)
-       }else m.copy(mesh.matrixWorld);
+       }else{
+         m.copy(mesh.matrixWorld);
+         if(surface)albedo.setHex(mesh.position.y>.4?0xeeeae4:0x747883)
+       }
        for(let i=0;i<vertices;i+=3){
          const k=index?index.getX(i):i;
          a.fromBufferAttribute(position,k).applyMatrix4(m);
@@ -177,7 +193,7 @@ async function extract(page,name,room){
    const skipLight={name:'unlit',setup(b){
      b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export const glossGLSL="";export function roomLight(){} export function roomMaps(){return {bakedFloor:{},bounceVolume:{}}}'}))
    }};
-   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';import {buildLiner} from '../roam/liner.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner}",resolveDir:__dirname},bundle:true,loader:{'.mp3':'dataurl','.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
+   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {gymRoom} from '../roam/gymRoom.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';import {buildLiner} from '../roam/liner.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner,gymRoom}",resolveDir:__dirname},bundle:true,loader:{'.mp3':'dataurl','.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
    const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);

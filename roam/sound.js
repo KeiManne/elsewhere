@@ -26,7 +26,7 @@ function track(place,master,noise,waves,answer){
  const sources=new Set(),echo=ctx.createDelay(1);
  bus.gain.setTargetAtTime(1,start,.09);
  echo.delayTime.value=({dunes:.48,jazz:.156,pressing:.124,orbit:.54,moon:.65,valley:.36})[place]||.183;
- echo.connect(gain(bus,place==='gym'?.026:.13));
+ echo.connect(gain(bus,.13));
  echo.connect(gain(echo,.24));
  function begin(src,to,at=start,duration){
    src.connect(to);sources.add(src);src.onended=()=>sources.delete(src);
@@ -77,15 +77,14 @@ function track(place,master,noise,waves,answer){
    noiseBand(gain(out,.23),1850,.64,at,len)
  }
  function hit(kind,at,level){
-   if(kind==='kick'||kind==='rim'||kind==='pad'||kind==='snare'){
-     const [hi,lo,len]=({kick:[151,44,.29],rim:[830,523,.083],pad:[202,76,.167],snare:[226,151,.144]})[kind];
+   if(kind==='kick'||kind==='rim'||kind==='snare'){
+     const [hi,lo,len]=({kick:[151,44,.29],rim:[830,523,.083],snare:[226,151,.144]})[kind];
      const src=begin(osc(hi),envelope(at,len,level*1.45,.003),at,len);
      src.frequency.exponentialRampToValueAtTime(lo,at+len*.41);
      if(kind==='kick'||kind==='rim')return
    }
-   const [hz,duration,q]=({hat:[7260,.078,1.15],snare:[2150,.195,.88],pad:[880,.134,.65],rope:[1440,.15,1.14]})[kind];
-   const band=noiseBand(envelope(at,duration,level*3,kind==='rope'?.051:.004),hz,q,at,duration);
-   if(kind==='rope')band.frequency.exponentialRampToValueAtTime(4690,at+.114)
+   const [hz,duration,q]=({hat:[7260,.078,1.15],snare:[2150,.195,.88]})[kind];
+   noiseBand(envelope(at,duration,level*3,.004),hz,q,at,duration)
  }
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
@@ -119,6 +118,14 @@ function track(place,master,noise,waves,answer){
  }else if(place==='liner'){
    // The ship's two generators beat slightly out of phase.
    for(const hz of [54.9,55.23,110.4])begin(osc(hz,'bass'),gain(bus,.013))
+ }else if(place==='gym'){
+   // Let the skipping rope and the actual hits set the rhythm.
+   const fan=gain(bus,.076);
+   pulse(fan.gain,.208,.02);
+   const vent=noiseBand(fan,214,1.56,start);
+   pulse(vent.frequency,1.267,46);
+   begin(osc(99.6),gain(fan,.075));
+   noiseBand(gain(bus,.012),1130,.96,start)
  }else if(place==='city'||place==='circuit'||place==='orbit'){
    volume=gain(bus,0);motor=begin(osc(36,place==='orbit'?'keys':'motor'),volume);
    pulse(motor.frequency,place==='circuit'?11:5.7,place==='orbit'?.16:.71);
@@ -243,7 +250,7 @@ function track(place,master,noise,waves,answer){
    }
    if(power&&ferry.bearing&&Math.abs(pan-ferry.bearing.pan.value)>.02)ferry.bearing.pan.setTargetAtTime(pan,now,.09)
  }
- if(place!=='city'){schedule();timer=setInterval(schedule,125)}
+ if(place!=='city'&&place!=='gym'){schedule();timer=setInterval(schedule,125)}
  return {
    get solo(){return horn((ctx.currentTime-start-.047)/beat,answer)},
    dune({lee,rotor:power,pan}){

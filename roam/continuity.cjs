@@ -15,6 +15,8 @@ async function run(b,touch){
    }
    window.pier=()=>{
      click('#start');tick(6);mapTo('city');tap('KeyI');click('[data-section="4"]');click('.inspect .action');tick(8);
+     // The ticket faces the boat. Turn back towards Zia on the landing.
+     test(!prompted().includes('Zia'),'Zia is behind you');move('L',20);
      test(prompted()==='Talk to Zia','Zia at the ferry');tap('KeyE');
      test($('#reply').hidden,'no second ferry quest');
      return $('#subtitles span').textContent
@@ -27,7 +29,7 @@ async function run(b,touch){
  }
  await p.goto(url);
  const hello=await p.evaluate(()=>pier());
- assert.match(hello,/cancelled/);
+ assert.match(hello,/Take the Lyrebird/);
  await snap('pier');
  await p.evaluate(()=>mapTo('dunes'));
  await p.reload();

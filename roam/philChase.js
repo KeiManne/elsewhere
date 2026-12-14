@@ -118,7 +118,7 @@ export function philChase(T,scene,camera,api,road,p,trees){
      action=wind[1];const length=action==='kick'?.782:.527;
      progress=(u-wind[0])/length;
      if(progress>=.45&&progress-dt/length<.45){
-       api.foley('glove',guarding?.32:1);
+       api.foley('leather',guarding?.32:1,-.18);
        if(!guarding){stun=.221;swing=''}
      }
      if(progress>=1)blow++

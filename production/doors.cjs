@@ -1,5 +1,7 @@
 // node production/doors.cjs [game.html] [before.html] > /tmp/doors.json
 // EW_COLD=1 skips Chromium’s shader disk cache. The host GPU driver can still cache a pipeline.
+// EW_FOYER=1 repeats the gym exit and the street door in both directions.
+const foyer=process.env.EW_FOYER==='1';
 // Map links isolate the fade and scene handoff. rooms.cjs checks activity inside.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),{createHash}=require('node:crypto');
@@ -30,11 +32,14 @@ async function visit(browser,game,touch){
    await skip();
    await p.waitForTimeout(470);
    const route=[];
-   for(const to of ['city','jazz','city','gym','city','jazz','city','gym','city']){
-     await hit('#map');
-     const link='[data-go='+to+']';
+   const stops=foyer?['gym','city','gym','city','gym','city','gym']:['city','jazz','city','gym','city','jazz','city','gym','city'];
+   for(const to of stops){
+     const street=foyer&&route.length>0;
+     if(!street)await hit('#map');
+     const link=street?(to==='city'?'#exit':'#interact'):'[data-go='+to+']';
      await p.locator(link).waitFor({state:'visible'});
      await p.waitForTimeout(185);
+     if(street&&to==='gym')assert.match(await p.locator(link).textContent(),/Integr8/);
      const from=await p.evaluate(()=>{
        window.pivot=performance.now();intervals.length=0;return document.querySelector('#stage').dataset.place
      });
@@ -57,7 +62,7 @@ async function visit(browser,game,touch){
 (async()=>{
  const cold=process.env.EW_COLD==='1';
  const browser=await chromium.launch({channel:'chromium',args:[...(cold?['--disable-gpu-shader-disk-cache']:[]),'--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
- const report={shaderDiskCache:!cold,method:'Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from choosing the map link through 540 ms after control returns. Elapsed includes the fade.'};
+ const report={shaderDiskCache:!cold,method:(foyer?'The map opens Integr8 once. Then Exit and the front door alternate. ':'')+'Chromium offline with Metal. The touch layout emulates a 390 by 844 screen on the same Mac. Peak is the longest animation frame interval in milliseconds from selecting a destination through 540 ms after control returns. Elapsed includes the fade.'};
  try{
    for(const [key,file] of [['before',process.argv[3]],['after',process.argv[2]||path.join(__dirname,'../roam/index.html')]]){
      if(!file)continue;

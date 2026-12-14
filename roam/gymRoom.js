@@ -1,3 +1,4 @@
+import streets from './portGlass.webp';
 import {grainPixels} from './grain.js';
 import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
@@ -25,6 +26,7 @@ export function* gymRoom(T,scene,camera,api={}){
  let open=false,fallen=false,time=0;
  function blocked(x,z){
    if(abs(x)>8.433||z< -24.451||z>(abs(x)<1.14?.18:-.549))return true;
+   if(members.blocked(x,z))return true;
    if(!fallen&&hypot(x-trouble.x,z-trouble.z)<.73)return true;
    if(bagLine.some(b=>hypot(x-b.x,z-b.z)<.611))return true;
    return fixtures.some(([a,b,w,d])=>abs(x-a)<w&&abs(z-b)<d)
@@ -130,16 +132,16 @@ export function* gymRoom(T,scene,camera,api={}){
  const brand=0x1959bc;
  scene.background=new T.Color(0x23324b);
  scene.fog=new T.FogExp2(0x344462,.015);
- const fill=new T.HemisphereLight(0xa8c6fe,0x938988,.76);root.add(fill);
+ const fill=new T.HemisphereLight(0xbacffa,0xc6a48c,.412);root.add(fill);
  // The ceiling and lighting truss stay out of the shadow map. A single
  // raking key picks up both fighters, the hanging bags and the loose pads.
- const key=new T.DirectionalLight(0xffeed9,1.77);
- key.position.set(7.8,17,-1.4);key.target.position.set(0,0,-12.5);root.add(key,key.target);
+ const key=new T.DirectionalLight(0xffefe2,2.25);
+ key.position.set(-9.66,15.36,-4.38);key.target.position.set(0,0,-12.5);root.add(key,key.target);
  key.castShadow=true;key.shadow.mapSize.set(1536,1536);
  Object.assign(key.shadow.camera,{left:-15,right:15,top:14,bottom:-14,near:1,far:41});
  key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00024;key.shadow.normalBias=.017;
- const rim=new T.DirectionalLight(0x8abaff,1.38);rim.position.set(-3.56,2.11,-8);root.add(rim);
- spot(-.65,3.712,-10.189,0xfff5e4,21.26,6.25);
+ const rim=new T.DirectionalLight(0xa4c4ff,1.04);rim.position.set(-3.56,3.02,-8);root.add(rim);
+ spot(-.56,3.712,-11.927,0xfff3e1,21.9,6.56);
  spot(5.97,3.818,-12.53,0xc2eaff,14.2,6.92);
  spot(-4.574,3.627,-6.78,0xffedd8,12.3,6.276);
  spot(2.37,2.874,-.4,0xffab72,19.28,8.84);
@@ -571,7 +573,7 @@ export function* gymRoom(T,scene,camera,api={}){
  panel(root,-5.45,.563,-2.637,2.118,.419,whiteMark,PI);
  box(-6.442,1.404,-2.071,.769,.461,.067,black);
  box(-6.441,1.179,-2.079,.084,.23,.11,steel);
- bottle(-4.061,1.083,-2.128,red);
+ bottle(-4.095,1.083,-1.71,red);
  for(let i=0;i<3;i++)box(-4.588,1.094+i*.015,-2.177,.37,.015,.495,ivory,.168*i);
  // Quote panel above the bags and a framed collection in the lobby.
  const plaque=map(512,280,(c,w,h)=>{
@@ -592,31 +594,29 @@ export function* gymRoom(T,scene,camera,api={}){
  }
  flush();
  const entrance=group(root);
- const dusk=map(512,512,(c,w,h)=>{
-   const g=c.createLinearGradient(0,0,0,h);
-   g.addColorStop(0,'#6487ac');g.addColorStop(.424,'#f9b37d');g.addColorStop(.71,'#ffdf9b');g.addColorStop(.72,'#526273');g.addColorStop(1,'#445b73');
-   c.fillStyle=g;c.fillRect(0,0,w,h);
-   c.fillStyle='#4c5264';for(let i=0;i<19;i++){const y=231+rand()*56;c.fillRect(i*28,y,27,368-y)}
-   c.fillStyle='#ffdaa3';for(let j=0;j<328;j++)c.fillRect(rand()*511,313+rand()*43,2,3);
-   for(let j=0;j<4;j++){
-     const x=46+j*133,y=179+rand()*58;
-     c.fillStyle='#263349';c.fillRect(x-1,y,3,371-y);
-     for(let a=0;a<18;a++){
-       const k=PI*a/9,l=23+12*rand();
-       c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+l*.6*cos(k),y-61+29*sin(k),x+l*cos(k),y+36*sin(k));
-       c.quadraticCurveTo(x+l*.67*cos(k),y-84+34*sin(k),x,y);c.fill()
-     }
-   }
-   c.fillStyle='#203043';c.fillRect(0,368,512,8);c.fillStyle='#a3b1bc';c.fillRect(0,393,512,2);c.fillRect(0,447,512,2);
-   for(let j=0;j<3;j++){
-     const x=15+173*j;
-     c.fillStyle=j===1?'#933625':'#253952';c.fillRect(x,355,72,28);c.fillRect(x+16,339,41,19);
-     c.fillStyle='#0b1423';for(const s of [12,58]){c.beginPath();c.ellipse(x+s,382,6,10,0,0,2*PI);c.fill()}
-   }
-   c.fillStyle='#f9efe8aa';for(let j=0;j<5;j++)c.fillRect(0,277+6*j,512,2);
-   const reflection=c.createLinearGradient(0,0,388,321);reflection.addColorStop(0,'#a8bed547');reflection.addColorStop(.3,'#dedbee25');reflection.addColorStop(.576,'#c4edff4a');reflection.addColorStop(.578,'#dbe6ff0d');reflection.addColorStop(1,'#dad4e93d');
-   c.fillStyle=reflection;c.fillRect(0,0,w,h);noise(c,w,h,13)
- });
+ // Follow the same kerb as the window outside. The photographer stood
+ // at (3.74, 2.36, 35) on Ocean Drive, 2.8 metres beyond the doorway.
+ const pane=new T.TextureLoader().load(streets);pane.colorSpace=T.SRGBColorSpace;
+ const view=panel(entrance,0,1.659,.196,9.176,3.381,pane,PI,true);
+ view.material.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 panePoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     panePoint=(modelMatrix*vec4(position,1.)).xyz;
+   `);
+   s.fragmentShader='varying vec3 panePoint;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+     vec3 ray=normalize(panePoint-cameraPosition);
+     float reach=22.8/max(.04,ray.z);
+     if(ray.y<-.001)reach=min(reach,max(3.47/ray.z,panePoint.y/-ray.y));
+     vec3 hit=panePoint+ray*reach-vec3(-.45,2.36,2.8);
+     vec2 frame=vec2(.5-atan(hit.x,max(.05,hit.z))/PI,.5-atan(hit.y,length(hit.xz))*2./PI);
+     vec2 pickup=clamp(frame,.017,.983);
+     vec3 coast=texture2D(map,vec2(.5*pickup.x,.75-.25*pickup.y)).rgb;
+     coast=mix(coast,vec3(.53,.71,.93),1.-smoothstep(-.06,.06,frame.y));
+     float glare=pow(clamp(1.-ray.z,0.,1.),3.);
+     vec3 sky=coast*vec3(1.12,1.02,.97)+vec3(.029,.042,.058);
+     diffuseColor.rgb*=mix(sky,vec3(.159,.203,.239),.06+.59*glare);
+   `)
+ };
  for(const s of [-1,1]){
    box(s*6.817,2.4,.105,4.39,4.878,.212,0xe6e4df);
    box(s*4.511,1.681,-.073,.218,3.363,.252,navy);
@@ -624,7 +624,6 @@ export function* gymRoom(T,scene,camera,api={}){
  }
  box(0,4.044,.113,9.223,1.666,.229,0xe6e6e3);
  box(0,3.179,-.051,9.177,.111,.193,black);
- panel(entrance,0,1.659,.196,9.176,3.381,dusk,PI,true);
  panel(entrance,0,3.937,-.015,3.781,1.118,mark,PI);
  const way=map(384,149,(c,w,h)=>{
    c.fillStyle='#10864d';c.fillRect(0,0,w,h);c.fillStyle='#f7fff6';c.font='bold 104px sans-serif';c.fillText('EXIT',71,113)
@@ -676,7 +675,7 @@ export function* gymRoom(T,scene,camera,api={}){
    c.fillStyle='#292c32';c.font='italic bold 63px Georgia';
    c.fillText(best===null?'First round':'Your best',28,149);
    c.fillStyle='#2b4787';c.fillText(best===null?'?':String(best),488,149);
-   c.fillStyle='#ad3024';c.font='italic 48px Georgia';c.fillText('No shoes. Ta, Phil.',32,239);
+   c.fillStyle='#ad3024';c.font='italic 48px Georgia';c.fillText(api.has?.('phil-coffee')&&!api.has?.('phil-lid')?'Coffee at reception':'No shoes. Ta, Phil.',32,239);
    card.needsUpdate=true
  }
  scorecard(api.storage.getItem('integr8.hits'));
@@ -692,7 +691,7 @@ export function* gymRoom(T,scene,camera,api={}){
    bell=.42;
    const x=rx+rh-camera.position.x,z=rz+rh-camera.position.z;
    const right=camera.matrixWorld.elements;
-   api.foley('bell',1,.72*(x*right[0]+z*right[2])/max(1,hypot(x,z)))
+   api.foley('bell',1.34,.72*(x*right[0]+z*right[2])/max(1,hypot(x,z)))
  }
  function knock(){if(!fallen){fallen=true;time=0}}
  function reset(){
@@ -729,7 +728,7 @@ export function* gymRoom(T,scene,camera,api={}){
    for(const {s,leaf} of leaves)leaf.position.x=s*slide*1.402;
    for(const [i,o] of fans.entries())o.rotation.x=still?0:t*(6.787+i*.531);
    tick(t,remaining);
-   members(dt,t,player,remaining,fallen);
+   members.update(dt,t,player,remaining,fallen,camera);
    entrance.visible=cam.z<-.042;
    // A ringside camera can cross two ropes at once near a corner. The
    // walk-in gap is independent, so it can close again during the bout.

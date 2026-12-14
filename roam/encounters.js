@@ -15,7 +15,6 @@ export const replies=[
  ["Zia","The express left","The next one’s at six. I’ve stopped asking which day."],
  ["Zia","You found Chiefs","I gave Ren my ferry ticket. He put it up behind the bar."],
  ["Phil","Easy round, yeah?","Go easy on me this time.","phil-spar"],
- ["Phil","You warmed up yet?","I reckon you had me that time.","phil-spar"],
  ["Ama","There’s mint tea","Strong, wasn’t it? I left the leaves in.","water-run"],
  ["Rafi","She made","I’ve got my own flask now. She tied it to my belt."],
  ["Tali","I carry","You took that flask back? That was half my post.","water-run"],

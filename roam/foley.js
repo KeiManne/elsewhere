@@ -39,7 +39,7 @@ export function effects(master,grain){
    sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
    metal:[161,2360,.08,.29],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
  };
- let last=0,crowd=0,side=1,mint;
+ let last=0,crowd=0,side=1,mint,take=0;
  function play(kind,strength=1,sidePan=0){
    const now=ctx.currentTime;
    function voice(delay,length,start,end,volume,q,pan=0,attack=.009,hold=0){
@@ -304,6 +304,24 @@ export function effects(master,grain){
      }
      return
    }
+   if(kind==='leather'||kind==='bagThud'){
+     const sack=kind==='bagThud',pitch=[1.1,.973,1.025,.945,1.046][++take%5];
+     // The wrist strap snaps before the soft body of the pad compresses.
+     voice(0,.079,4621*pitch,1340,.305*strength,.44,sidePan,.0013);
+     voice(.003,.127,1310*pitch,492,.57*strength,.612,sidePan,.002,.004);
+     voice(.004,sack?.314:.211,(sack?130:186)*pitch,64,.177*strength,0,sidePan,.005);
+     voice(.036,.284,866,330,.178*strength,.537,-sidePan*.73,.015);
+     voice(.077,.47,626,271,.097*strength,.7,sidePan*.33,.026);
+     if(sack){
+       voice(.051,.49,273,69,.103*strength,.86,sidePan,.021);
+       for(const offset of [.12,.155,.306])voice(offset,.16,4806*pitch,2121,.098*strength,4,sidePan,.003)
+     }
+     return
+   }
+   if(kind==='sleeve'){
+     voice(0,.181,782,2842,.091*strength,.71,sidePan,.061);
+     voice(.012,.183,1775,1107,.087*strength,1.4,sidePan,.053);return
+   }
    if(kind==='glove'){
      voice(0,.164,164,53,.15*strength);
      voice(.006,.14,996,123,.39*strength,.66);
@@ -434,6 +452,12 @@ export function effects(master,grain){
        voice(.61+.156*i+.07*Math.cos(i*2.24),.076,pitch,pitch*1.94,.016*strength,0,sidePan)
      }
      return
+   }
+   if(kind==='lid'){
+     voice(0,.119,1662,532,.326,.63,-.09);
+     voice(.012,.071,743,245,.131,0,-.09);
+     voice(.467,.073,2860,1040,.432,1.45,.3);
+     voice(.627,.06,3170,1610,.126,1.61,.39);return
    }
    if(kind==='paper'){
      voice(0,.129,770,2770,.22,.69,-.35);

@@ -59,7 +59,7 @@ export function figure(T,guest=null,port=false){
  const root=joint(),pelvis=joint(root),body=joint(root,0,.95),head=joint(body,0,.629,-.02);
  // The night shift, the beach crowd and the driver share a skeleton but
  // have different necklines, shoulder widths and clothing silhouettes.
- const slim=guest?.slim,suit=guest?.fit==='suit',orlov=guest?.local==='boris',ren=guest?.local==='ren';
+ const slim=guest?.slim,suit=guest?.fit==='suit',orlov=guest?.local==='boris',ren=guest?.local==='ren',coach=guest?.local==='phil';
  // A separate profile through the brow, cheeks, mouth and jaw catches side light.
  const shades=guest?.shades,style=guest?.style;
  head.scale.set(slim?.84:.91,.934,.95);
@@ -68,7 +68,9 @@ export function figure(T,guest=null,port=false){
    head.position.set(0,.656,-.035)
  }
  if(port)cut(head,skin,[
-   [.247,.027,.036,.012],[.234,.079,.085,.01],[.199,.103,.114,.004],[.17,.109,.122],
+   ...(coach?[[.266,.001,.001,.016],[.263,.035,.043,.016],[.253,.066,.077,.013],
+     [.237,.086,.098,.01],[.217,.1,.115,.008],[.186,.109,.126,.006],[.167,.11,.128,.002]]:
+     [[.247,.027,.036,.012],[.234,.079,.085,.01],[.199,.103,.114,.004],[.17,.109,.122]]),
    [.151,.11,.126,-.003],[.138,.11,.127,-.004],[.128,.109,.123,-.004],
    [.117,.108,.119,-.005],[.106,.109,.119,-.005],[.092,.11,.122,-.005],
    [.078,.108,.119,-.009],[.068,.102,.115,-.011],[.057,.098,.111,-.013],
@@ -96,6 +98,14 @@ export function figure(T,guest=null,port=false){
      const beard=guest?.local==='clerk'?.26*bell((y-.014)/.027)+.16*bell((y-.058)/.019)*front:0;
      const value=1-.37*eye-.38*bell(y/.018)-.13*lip-.19*temple-.09*fold+.088*brow-brim-beard;
      c[k]*=value+.108*cheek;c[k+1]*=value-.092*cheek;c[k+2]*=value-.047*cheek;
+     if(coach){
+       // Stubble follows the jaw and recedes at both temples.
+       const jaw=.039+.06*Math.min(1,(x/.094)**2)+.003*sin(k*21);
+       const stubble=Math.max(0,Math.min(1,(jaw-y)*73))*.81;
+       const scalp=Math.max(0,Math.min(1,(y-.108-.099*front)*16))*.207;
+       const fleck=(stubble+scalp)*(.77+.19*sin(k*23));
+       c[k]*=1-fleck;c[k+1]*=1-.87*fleck;c[k+2]*=1-.68*fleck
+     }
      if(orlov){
        // A cropped, greying beard follows the actual jaw. Keep the
        // skin visible below the lip and pick up the light at the chin.

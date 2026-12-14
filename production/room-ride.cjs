@@ -118,13 +118,19 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await p.locator('.pursuit').waitFor({state:'attached'});
    await p.locator('.pursuit').waitFor({state:'detached',timeout:27200});
    await wait('Enter Integr8');await nap(750);await use();await area('gym');await nap(1430)
- }else if(zone==='roundtrip'){
+ }else if(zone==='latte'){
+   await nap(620);await press('a',705);await wait('Pick up your coffee');await nap(500);await use();await nap(4480);
+   if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('phil-lid')))throw Error('No coffee on this save')
+ }else if(zone==='roundtrip'||zone==='rematch'){
    await nap(940);await press('w',1100);await wait('Spar');await use();await nap(2600);
    for(let i=0;i<7;i++){
      if(touch)await hit('[data-control='+(i%3?'swing':'tool')+']');else await p.keyboard.press(i%3?'x':'g');
      await nap(745)
    }
-   await nap(27600);await wait('Spar');await nap(1300)
+   await nap(27600);await wait('Spar');await nap(1300);
+   if(zone==='rematch'){
+     await press('s',1020);await press('a',558);await wait('Pick up your coffee');await nap(360);await use();await nap(4780)
+   }
  }else if(zone==='gardentag'){
    await nap(1030);await press('w',2250);await wait('Water the plant');await use();await nap(2480);
    await turn(58,117);await nap(510);await use();await nap(2200);

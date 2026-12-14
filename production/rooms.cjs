@@ -74,6 +74,28 @@ async function run(browser,width,height){
    tick(651);test(!$('#loss')&&prompted().includes('Spar again'),'second round');
    test(Number(localStorage.getItem('integr8.hits'))>0,'best score')
  });
+ await shot('personal-best',()=>{
+   const best=Number(localStorage.getItem('integr8.hits'));
+   tap('KeyE');tick(649);
+   test($('#loss span')?.textContent.includes('had me that time'),'rematch caption matches Phil');
+   tick(61);
+   test(!found().includes('phil-coffee')&&Number(localStorage.getItem('integr8.hits'))===best,'rematch alone does not win coffee');
+   tap('KeyE');tick(44);
+   for(let j=0;j<28;j++){tap('KeyG');tick(19)}
+   tick(150);
+   test(found().includes('phil-coffee')&&Number(localStorage.getItem('integr8.hits'))>best,'beat personal best');
+   move('S',20);move('A',12,'coffee');test(prompted().includes('coffee'),'cup on reception')
+ });
+ await shot('latte',()=>{
+   mapTo('house');mapTo('gym');move('A',14,'coffee');test(prompted().includes('coffee'),'prize kept across visits');
+   tap('KeyE');tick(26)
+ });
+ await shot('lid',()=>{
+   tick(14);test(found().includes('phil-lid'),'lid popped')
+ });
+ await p.evaluate(()=>{
+   tick(44);move('D',5);move('A',5);test(!prompted().includes('coffee'),'one coffee per save')
+ });
  await shot('garden',()=>{
    mapTo('house');move('W',52,'Water');tap('KeyE');tick(40);
    test(prompted().includes('sunflower')&&found().includes('sunflower'),'water the plant')

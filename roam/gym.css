@@ -1,5 +1,5 @@
 /* The fight clock and the result live with the 3D scene. */
-#stage.phil #inspired,#stage.phil #exit,#stage.phil #radar,#stage.phil nav>:not(#sound),#stage.phil .km,#stage.phil #where,#stage.phil #nami-place{display:none}
+#stage.latte #keys,#stage.latte #thumbs,#stage.latte #joystick,#stage.phil #inspired,#stage.phil #exit,#stage.phil #radar,#stage.phil nav>:not(#sound),#stage.phil .km,#stage.phil #where,#stage.phil #nami-place{display:none}
 #stage.phil #ui>header{left:auto}
 #stage.phil #keys{margin:auto}
 .round-clock,.pursuit{position:absolute;top:calc(var(--top) + 4px);left:50%;translate:-50%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 5px #04102070);color:#fff;font:700 15px/1 Arial,sans-serif}

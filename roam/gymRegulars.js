@@ -10,8 +10,18 @@ export function regulars(T,root,api){
  const cord=new T.CatmullRomCurve3([[-.393,.037],[-.51,-.343],[-.334,-.932],[0,-1.013],[.334,-.932],[.51,-.343],[.393,.037]].map(([x,y])=>new T.Vector3(x,y,0)));
  const rope=new T.Mesh(new T.TubeGeometry(cord,24,.008,5,false),new T.MeshLambertMaterial({color:0xf7d75a}));
  runner.root.add(rope);rope.position.set(0,.964,-.158);
+ // The two waiting for the next round stand clear of the bag arc.
+ const rail=[
+   {z:-10.274,skin:0x80452f,hair:0x15151a,style:'curl',top:0xeff1f5,trim:0x36579b},
+   {z:-13.464,skin:0xe19c77,hair:0x422521,style:'wave',top:0x133551,trim:0x96cde3}
+ ].map(person=>{
+   const member=cityHero(T,api.reduced,{...person,fit:'tee',shorts:true,jean:0x14141f});
+   member.root.position.set(-4.341,0,person.z);root.add(member.root);
+   return member
+ });
+ function blocked(x,z){return Math.abs(x+4.341)<.57&&rail.some(m=>Math.abs(z-m.root.position.z)<.52)}
  let watch=0,turns=0;
- return (dt,t,player,remaining,fallen)=>{
+ function update(dt,t,player,remaining,fallen,camera){
    const still=api.reduced;
    watch+=(Number(fallen)-watch)*(still?1:1-Math.exp(-dt*5));
    coach.update(dt,t,0);coach.seat(1);
@@ -23,6 +33,22 @@ export function regulars(T,root,api){
      hip.rotation.x=1.49;knee.rotation.x=-1.944;shoe.rotation.x=.45;
      arm.rotation.x=.511+(s===1?.175*beat+.67*watch:0);
      arm.rotation.z=s*.128;elbow.rotation.x=.69+.286*lean+.461*watch
+   }
+   for(const [i,m] of rail.entries()){
+     const l=m.root.position,interest=remaining!==null;
+     m.root.visible=Math.hypot(camera.position.x-l.x,camera.position.z-l.z)>.65||camera.position.y>2.1;
+     if(!m.root.visible)continue;
+     const focus=Math.atan2(l.x-(interest?player.x:-.65),l.z-(interest?player.z:-11.4));
+     m.root.rotation.y=-Math.PI/2+.43*(focus+Math.PI/2);
+     m.update(dt,t+i*.51,0);
+     const bounce=still?0:Math.sin(6*t+i),bell=remaining!==null&&remaining<3;
+     m.head.rotation.y=focus-m.root.rotation.y;
+     m.head.rotation.x=.059+lean*.032*bounce;
+     m.body.rotation.x=-.044-.086*lean;
+     for(const {arm,elbow,s} of m.limbs){
+       arm.rotation.set(bell?.95+.165*bounce:i?.4:.285,-.257*s,s*.215);
+       elbow.rotation.x=bell?1.69:i&&s===1?2.31:1.27
+     }
    }
    // One whistle of the cord per revolution, at the bottom of its arc.
    const last=Math.floor(turns);
@@ -38,4 +64,5 @@ export function regulars(T,root,api){
      elbow.rotation.x=1.147+.147*Math.sin(phase)
    }
  }
+ return {blocked,update}
 }

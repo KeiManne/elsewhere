@@ -1,0 +1,488 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "port-desk",
+      "sha256": "b68a17efeb32668081637057a2de6cf2605c857d37a96563e18a882aaf798901",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 21.83,
+      "intervals": 1301,
+      "captured": 1277,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 9.84,
+      "over50": 0
+    },
+    {
+      "clip": "port-touch",
+      "sha256": "b68a17efeb32668081637057a2de6cf2605c857d37a96563e18a882aaf798901",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.87,
+      "intervals": 1306,
+      "captured": 1297,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "peakAtSeconds": 10.19,
+      "over50": 0
+    },
+    {
+      "clip": "dance-desk",
+      "sha256": "a12b0522c5ac461346eaedd2d0d6d1ba53c589b90105decc4ea10cd99e7701ff",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 15.38,
+      "intervals": 923,
+      "captured": 925,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.53,
+      "over50": 0
+    },
+    {
+      "clip": "dance-touch",
+      "sha256": "a12b0522c5ac461346eaedd2d0d6d1ba53c589b90105decc4ea10cd99e7701ff",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 15.43,
+      "intervals": 926,
+      "captured": 929,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.07,
+      "over50": 0
+    },
+    {
+      "clip": "bridge-desk",
+      "sha256": "bd4ac41432b9a9f01aed5d46671187b1961321db481bf16db46fac0e1cbfb995",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 46.2,
+      "intervals": 2772,
+      "captured": 2770,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.5,
+      "over50": 0
+    },
+    {
+      "clip": "bridge-touch",
+      "sha256": "bd4ac41432b9a9f01aed5d46671187b1961321db481bf16db46fac0e1cbfb995",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 47.25,
+      "intervals": 2831,
+      "captured": 2835,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.3,
+      "peakAtSeconds": 15.61,
+      "over50": 1
+    },
+    {
+      "clip": "flyby-desk",
+      "sha256": "bd4ac41432b9a9f01aed5d46671187b1961321db481bf16db46fac0e1cbfb995",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 23.6,
+      "intervals": 1416,
+      "captured": 1419,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.29,
+      "over50": 0
+    },
+    {
+      "clip": "flyby-touch",
+      "sha256": "bd4ac41432b9a9f01aed5d46671187b1961321db481bf16db46fac0e1cbfb995",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 24.1,
+      "intervals": 1446,
+      "captured": 1448,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.11,
+      "over50": 0
+    },
+    {
+      "clip": "postcard-desk",
+      "sha256": "bd4ac41432b9a9f01aed5d46671187b1961321db481bf16db46fac0e1cbfb995",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 12.27,
+      "intervals": 736,
+      "captured": 738,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.04,
+      "over50": 0
+    },
+    {
+      "clip": "postcard-touch",
+      "sha256": "bd4ac41432b9a9f01aed5d46671187b1961321db481bf16db46fac0e1cbfb995",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 14.67,
+      "intervals": 880,
+      "captured": 883,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.26,
+      "over50": 0
+    },
+    {
+      "clip": "nursery-desk",
+      "sha256": "c70b0cbc7b3d29db41753f841dd34f4e1d489ea8e32075033fedb64663821bb7",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 20.47,
+      "intervals": 1227,
+      "captured": 1112,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 6.52,
+      "over50": 0
+    },
+    {
+      "clip": "nursery-touch",
+      "sha256": "c70b0cbc7b3d29db41753f841dd34f4e1d489ea8e32075033fedb64663821bb7",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 23.9,
+      "intervals": 1434,
+      "captured": 1318,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.07,
+      "over50": 0
+    },
+    {
+      "clip": "duel-desk",
+      "sha256": "f8a84a557186558773c0fc74e290df8a54d3b3344947f900e960506d80b3146c",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 25.57,
+      "intervals": 1534,
+      "captured": 1537,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.1,
+      "over50": 0
+    },
+    {
+      "clip": "duel-touch",
+      "sha256": "f8a84a557186558773c0fc74e290df8a54d3b3344947f900e960506d80b3146c",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 27.13,
+      "intervals": 1628,
+      "captured": 1631,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.54,
+      "over50": 0
+    },
+    {
+      "clip": "aster-desk",
+      "sha256": "1605a5a03cadeaeda3e71e39f60279000a6481d8abb760c8e242c6a0f2c6854e",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 20.63,
+      "intervals": 1238,
+      "captured": 1233,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.37,
+      "over50": 0
+    },
+    {
+      "clip": "aster-touch",
+      "sha256": "1605a5a03cadeaeda3e71e39f60279000a6481d8abb760c8e242c6a0f2c6854e",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 20.8,
+      "intervals": 1248,
+      "captured": 1240,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.77,
+      "over50": 0
+    },
+    {
+      "clip": "bridge-touch",
+      "sha256": "1605a5a03cadeaeda3e71e39f60279000a6481d8abb760c8e242c6a0f2c6854e",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 47.3,
+      "intervals": 2838,
+      "captured": 2841,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.19,
+      "over50": 0
+    }
+  ],
+  "departure": {
+    "method": "Another run with a fixed seed and WebGL instrumentation. Peak CPU time inside animation callbacks includes API waits and the recorder instrumentation. It excludes asynchronous GPU execution. Buffer sizes round each bufferData write to the nearest KiB. Times start when the Skip button appears. Windows show the midpoint and radius in milliseconds.",
+    "slots": [
+      [
+        "preparation",
+        128,
+        155
+      ],
+      [
+        "fleet",
+        1333,
+        60
+      ],
+      [
+        "escort",
+        2150,
+        60
+      ],
+      [
+        "landing",
+        6899,
+        68
+      ]
+    ],
+    "captures": {
+      "before-desk": {
+        "preparation": {
+          "maxCallbackMs": 28.8,
+          "maxIntervalMs": 33.4,
+          "linkedPrograms": 44,
+          "bufferWritesKiB": 0
+        },
+        "fleet": {
+          "maxCallbackMs": 54.5,
+          "maxIntervalMs": 16.8,
+          "linkedPrograms": 5,
+          "bufferWritesKiB": 2836
+        },
+        "escort": {
+          "maxCallbackMs": 43.3,
+          "maxIntervalMs": 33.3,
+          "linkedPrograms": 6,
+          "bufferWritesKiB": 1217
+        },
+        "landing": {
+          "maxCallbackMs": 40.1,
+          "maxIntervalMs": 33.3,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 8189
+        }
+      },
+      "before-touch": {
+        "preparation": {
+          "maxCallbackMs": 29.4,
+          "maxIntervalMs": 16.8,
+          "linkedPrograms": 44,
+          "bufferWritesKiB": 0
+        },
+        "fleet": {
+          "maxCallbackMs": 29.2,
+          "maxIntervalMs": 16.7,
+          "linkedPrograms": 5,
+          "bufferWritesKiB": 2836
+        },
+        "escort": {
+          "maxCallbackMs": 27,
+          "maxIntervalMs": 16.7,
+          "linkedPrograms": 6,
+          "bufferWritesKiB": 1217
+        },
+        "landing": {
+          "maxCallbackMs": 44,
+          "maxIntervalMs": 33.4,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 7486
+        }
+      },
+      "after-desk": {
+        "preparation": {
+          "maxCallbackMs": 31.9,
+          "maxIntervalMs": 33.4,
+          "linkedPrograms": 61,
+          "bufferWritesKiB": 0
+        },
+        "fleet": {
+          "maxCallbackMs": 2,
+          "maxIntervalMs": 16.7,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 0
+        },
+        "escort": {
+          "maxCallbackMs": 2.6,
+          "maxIntervalMs": 16.7,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 13610
+        },
+        "landing": {
+          "maxCallbackMs": 20.1,
+          "maxIntervalMs": 16.8,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 0
+        }
+      },
+      "after-touch": {
+        "preparation": {
+          "maxCallbackMs": 31.2,
+          "maxIntervalMs": 33.3,
+          "linkedPrograms": 61,
+          "bufferWritesKiB": 0
+        },
+        "fleet": {
+          "maxCallbackMs": 2.5,
+          "maxIntervalMs": 16.7,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 0
+        },
+        "escort": {
+          "maxCallbackMs": 3,
+          "maxIntervalMs": 16.7,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 12491
+        },
+        "landing": {
+          "maxCallbackMs": 22.3,
+          "maxIntervalMs": 16.8,
+          "linkedPrograms": 0,
+          "bufferWritesKiB": 0
+        }
+      }
+    }
+  },
+  "cantina": {
+    "measure": {
+      "blue": [
+        106.25,
+        74.75,
+        50.16
+      ],
+      "control": [
+        106.25,
+        74.75,
+        50.16
+      ],
+      "red": [
+        109.84,
+        74.87,
+        49.78
+      ],
+      "blue-floor": [
+        43.32,
+        44.43,
+        134.05
+      ],
+      "red-floor": [
+        186.88,
+        100.07,
+        73.39
+      ]
+    },
+    "identical": true,
+    "exposure": {
+      "30": [
+        136,
+        126,
+        109,
+        142
+      ],
+      "60": [
+        136,
+        126,
+        108,
+        142
+      ]
+    },
+    "method": "Fixed exposure and camera. Blue floor, change the floor to red while keeping the earlier bake, then recalculate the indirect light. Mean sRGB values in the shaded part of the wall. The second test records exposure when turning from bright to dark and back at two simulated rates."
+  }
+}

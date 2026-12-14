@@ -77,7 +77,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await wait('Talk to Ama');return
  }
  if(zone==='ferry'){
-   await wait('Talk to Zia');await use();await nap(5190);await hit('#reply');await nap(520);
+   await wait('Talk to Zia');await use();await nap(6420);await hit('#reply');await nap(520);
    if(touch)await hit('#switch');else await p.keyboard.press('f');
    await p.waitForFunction(()=>document.querySelector('#switch span').textContent==='Get out',null,{timeout:6200});
    const go=await p.locator('[data-control=drive]').boundingBox();

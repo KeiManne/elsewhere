@@ -374,6 +374,11 @@ export function motorPool(T,scene){
    const chassis=new T.Mesh(repeat?lacquer(shape.body,paint):shape.body,finish);root.add(chassis);chassis.add(new T.Mesh(shape.trim,lights));
    const lens=lights.clone();
    chassis.add(...doors,new T.Mesh(shape.glass,details?.glass||panes),new T.Mesh(shape.lamps,lens));
+   function lowerGlass(side,amount){
+     const pane=doors[side<0?0:1].children.find(o=>o.material===(details?.glass||panes));
+     pane.position.y=amount*belt;
+     pane.scale.y=1-amount;pane.visible=amount<.995
+   }
    function door(side,amount,seat,passenger=false){
      doors[side<0?0:1].rotation.y=side*amount*1.093;
      details?.pull(side,amount);
@@ -445,7 +450,7 @@ export function motorPool(T,scene){
      wheels.instanceMatrix.needsUpdate=true
    }
    update(0,0,0,0,false);
-   return {root,chassis,name,speed,update,handling,door,impact,width:1.04,length:off?2.18:2.145,seatHeight,roof,side:-1}
+   return {root,chassis,name,speed,update,handling,door,lowerGlass,impact,width:1.04,length:off?2.18:2.145,seatHeight,roof,side:-1}
  }
  const cars=[car(0,'Solstice',-1.68,10,29,0xf33719),car(1,'Night Cab',9.5,-22,23,0xf9b329,PI/2),car(2,'Rambler',30,-10,19,0x388987),
    car(2,'Surf wagon',-19.5,39.42,20,0x286980,-PI/2),

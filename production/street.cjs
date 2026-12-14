@@ -8,21 +8,22 @@ const folder=process.argv[2],route=process.argv.slice(3).find(v=>!v.startsWith('
 fs.mkdirSync(folder,{recursive:true});
 async function visit(browser,phone,id){
  const side=phone?'touch':'desktop';
- const witness=id==='witness',withoutTicket=id==='landing';
- if(witness||withoutTicket)id='city';
+ const avenue=id==='avenue',locals=id==='locals'||avenue,witness=id==='witness',withoutTicket=id==='landing';
+ if(locals||witness||withoutTicket)id='city';
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
      hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:'no-preference'});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
- await page.addInitScript(witness=>{
+ await page.addInitScript(({witness,locals})=>{
+   if(locals)localStorage.setItem('km.mute','yes');
    let seed=4851;
    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(witness?['dunes','house','jazz']:['dunes','jazz']));
    localStorage.setItem('km.captions','on');
    window.frames60=n=>tick(n,1000/60)
- },witness);
+ },{witness,locals});
  await page.goto(game);
  const tick=n=>page.evaluate(n=>frames60(n),n);
  const use=async selector=>{
@@ -70,6 +71,41 @@ async function visit(browser,phone,id){
      assert.equal(await page.isVisible('#weapons[data-stowed]'),stowed);
      await use('[data-weapon="'+choice+'"]');await tick(6)
    };
+   if(avenue){
+     if(phone)await turn(-23);
+     await act('W',470,'Idris');await use('#interact');await tick(54);await stop('basketball');
+     await act('W',530,'Mira');await tick(16);await stop('directions');
+     await use('#interact');await tick(60);await stop('dunes');
+     return
+   }
+   if(locals){
+     await stop('approach','Zia');await use('#interact');await tick(58);await stop('eyes');
+     await tick(66);await stop('glance');await tick(157);await stop('stubs');
+     await tick(117);await stop('hold');
+     if(phone){
+       for(const [width,height,label] of [[320,568,'short'],[844,390,'landscape'],[390,844,'upright']]){
+         await page.setViewportSize({width,height});
+         // ResizeObserver changes the drawing buffer on a real browser
+         // frame. Wait for that before advancing our controlled clock.
+         await page.waitForFunction(()=>{
+           const box=$('#world'),screen=box.querySelector('canvas');
+           return screen.width&&Math.abs(screen.width/screen.height-box.clientWidth/box.clientHeight)<.004
+         },null,{polling:16,timeout:1400});
+         await tick(9);await stop(label);
+         const b=await page.locator('#conversation').boundingBox();
+         assert.ok(b.x>=0&&b.x+b.width<=width+.5&&b.y>=0&&b.y+b.height<=height+.5,'Offscreen replies at '+label);
+         assert.ok(width>height?b.y>=.54*height:b.y+b.height<.41*height,'Replies cover Zia at '+label)
+       }
+     }
+     await use('#later');await tick(24);
+     await stop('declined','Zia');await use('#interact');await tick(79);
+     await act('S',84);await tick(25);await stop('released');
+     await page.evaluate(()=>test($('#conversation').hidden&&!found().includes('pier'),'decline or leave ends invitation'));
+     await turn(642);await tick(24);await stop('dent');
+     if(!await page.evaluate(()=>prompted().includes('Eli')))await act('W',164,'Eli');
+     await use('#interact');await tick(85);await stop('lucky-eli');
+     return
+   }
    if(withoutTicket){
      await act('S',85);await tick(23);await turn(phone?-344:-321);await tick(36);
      await act('W',419,'Check tickets');await tick(18);await stop('closed','Check tickets');
@@ -104,7 +140,7 @@ async function visit(browser,phone,id){
      await stop('ticket');await act('F');await tick(41);await stop('pickup');await tick(85);await stop('passenger-door');await tick(54);await stop('passenger');
      await act('W',104);await stop('fare');await act('W',80);await stop('north');
      await act('W',25,'Drop Zia');await stop('pier');
-     await use('#interact');await tick(54);await stop('drop');await tick(39);await stop('alight');await tick(94);await stop('kerbside');await tick(176);await stop('return');
+     await use('#interact');await tick(54);await stop('drop');await tick(39);await stop('alight');await tick(45);await stop('hand');await tick(49);await stop('kerbside');await tick(176);await stop('return');
      await tick(407);await stop('departed','Get out');
      await page.evaluate(()=>test(found().includes('pier'),'ferry ticket'));
      await act('F');await tick(103);await turn(-321);await tick(25);await stop('boardwalk');

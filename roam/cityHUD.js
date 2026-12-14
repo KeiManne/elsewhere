@@ -28,12 +28,26 @@ const css=`
 #nami-dial[data-mode=brake] .state{fill:#ff8064}
 #nami-dial[data-mode=brake] .track,#nami-dial[data-mode=brake] .rim{stroke:#ff6656}
 #nami-dial[data-mode=reverse] .track{stroke:#85f0ed}
+#stage[data-place=city] #playing:has(#conversation:not([hidden])) #nami-place{display:none}
+@media(max-width:750px),(pointer:coarse){
+ #stage[data-place=city] #playing.choosing #radar{visibility:hidden}
+}
+@container (max-width:750px) and (min-height:501px) and (max-height:690px){
+ #stage[data-place=city] #playing.choosing #footer{visibility:hidden}
+ #stage[data-place=city] #playing.choosing #conversation{top:calc(var(--top) + 51px);gap:4px}
+ #stage[data-place=city] #playing.choosing #subtitles{padding:3px 8px;font-size:16px}
+}
+@container(max-height:500px){
+ #stage[data-place=city] #playing #conversation{top:auto;bottom:max(9px,env(safe-area-inset-bottom))!important;gap:4px}
+ #stage[data-place=city] #playing #subtitles{padding:3px 6px}
+}
 #nami-place{position:absolute;bottom:calc(var(--low) + 79px + var(--diameter));left:var(--pad);width:max-content;max-width:37cqw;filter:drop-shadow(1px 2px 4px #120818cf);text-shadow:1px 1px 0 #180e1e,0 0 9px #1e0c14}
 #nami-place em{display:block;transform:rotate(-3deg) skewX(-9deg);transform-origin:0 100%;font:italic 400 clamp(33px,3.8cqw,58px)/.98 var(--italic);letter-spacing:-.04em;text-shadow:1.5px 1.5px #c5543d,2px 3px #271325,0 0 10px #120814}
 #nami-place span{display:flex;align-items:center;gap:8px;letter-spacing:.6px;line-height:1.2;font-size:clamp(12px,1.1cqw,15px);margin-top:.3em}
 #nami-place span:before{content:'';width:22px;height:2px;box-shadow:0 1px 1px #140919;background:#ff9461}
 @media(max-width:660px),(pointer:coarse){
  #nami-hud{--diameter:clamp(88px,24vw,106px)}
+ #stage[data-place=city] #playing:has(#conversation:not([hidden]) #subtitles:not([hidden])) #nami-dial{visibility:hidden}
  #nami-dial{top:calc(var(--top) + 94px);right:calc(var(--pad) - 3px);bottom:auto}
  #nami-dial .digits{font-size:52px}
  #nami-dial .measure{font-size:14px;letter-spacing:.35px}

@@ -1,0 +1,175 @@
+import fit from './namiHeads.json' with {type:'json'};
+const {abs,min,max,exp}=Math;
+const raw=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+const triangles=new Uint16Array(raw(fit.triangles).buffer);
+
+// A single texture belongs to the city. Each vertex has a lower resolution
+// colour too, so the actor stays visible on a slow or failed fetch.
+export function castMap(T,sheet){
+ const ready={value:0};
+ const map=new T.TextureLoader().load(sheet,()=>{ready.value=1});
+ map.colorSpace=T.SRGBColorSpace;
+ return {map,ready}
+}
+
+// Sweep locks back from the forehead and temples. The undercut turns
+// into the skull so the hairline stays closed when seen in profile.
+export function hairline(T,{p,c,index},hair,style){
+ const {sin,cos,pow}=Math;
+ const n=style==='bun'?112:64,colour=new T.Color(hair);
+ const highlight=new T.Color(0xbd8757),shade=new T.Color();
+ for(const [row,[f,r,w,light]] of [
+   [0,.86,-.002,.32],[.016,1,.001,.58],[.06,1.038,.006,.77],
+   [.23,1.077,.011,1],[.44,1.04,.016,.94],[.62,.916,.023,1],
+   [.79,.697,.033,.94],[.91,.47,.042,.74],[1,.003,.055,.41]
+ ].entries()){
+   const first=p.length/3;
+   for(let i=0;i<n;i++){
+     const a=i*2*Math.PI/n,front=cos(a),tuft=sin(a*7+.7)*.33+cos(a*13)*.21+sin(1.44*i)*.09;
+     const arch=.119+.061*front+.014*cos(a*2-.3)+.005*cos(4*a-.1)-.012*pow(max(0,front),20);
+     const low=arch+.005*tuft-.018*pow(max(0,-cos(2*a)),3);
+     const sweep=a+.062*sin(a)*f+.02*tuft*f;
+     const k=r*(1+.006*tuft+(i%2?.003:0));
+     const height=style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
+     p.push(.112*sin(sweep)*k,height-(height-low)*(1-f)**1.39,w-(front>0?.122:.132)*cos(sweep)*k);
+     shade.copy(colour).lerp(highlight,.016+.041*(1+sin(i*3.79))*(.86+tuft)).multiplyScalar(light);
+     c.push(shade.r,shade.g,shade.b);
+     const j=first+i,next=first+(i+1)%n;
+     if(row)index.push(j-n,j,next,j-n,next,next-n)
+   }
+ }
+ // Behind the ears, the hair falls in overlapping, tapered sections.
+ if(style==='bob'){
+   const count=58;
+   for(const [row,[width,y,back]] of [[.088,.226,.093],[.117,.174,.132],[.135,.068,.147],[.149,-.014,.149],[.145,-.058,.139],[.103,-.034,.095]].entries()){
+     for(let j=0;j<=count;j++){
+       const a=1.086+(Math.PI-1.086)*2*j/count+.046*sin(j*.37+row*.7);
+       const k=p.length/3,h=sin(j*2.1),r=1+.026*h+.012*sin(j+row);
+       p.push(width*r*sin(a),y+.006*h+row*.004*sin(.57*j),.017-back*r*cos(a));
+       shade.copy(colour).multiplyScalar(.92+.14*h+.057*sin(.52*j+row));
+       c.push(shade.r,shade.g,shade.b);
+       const u=k-count-1;
+       if(j&&row)index.push(u-1,k,k-1,u-1,u,k,u-1,k-1,k,u-1,k,u)
+     }
+   }
+ }
+}
+
+function skin(T,cast,action){
+ const material=new T.MeshStandardMaterial({map:cast.map,vertexColors:true,roughness:.72});
+ material.onBeforeCompile=s=>{
+   s.uniforms.pose=action;s.uniforms.ready=cast.ready;
+   s.vertexShader='uniform vec4 pose;attribute vec4 muscle;attribute vec3 surface;varying vec3 layer;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     layer=surface;
+     // The jaw opens on a hinge. The lower teeth move with it.
+     transformed.y+=dot(muscle.xyz,pose.xyz);
+     transformed.z-=muscle.x*pose.x*.28;
+     transformed.x+=muscle.w*pose.x;
+   `);
+   s.fragmentShader='varying vec3 layer;uniform float ready;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
+     .replace('#include <color_fragment>',`
+       vec2 uv=vMapUv;
+       if(layer.z>0.)uv.x+=pose.w*layer.z*.00172;
+       vec3 tint=texture2D(map,uv).rgb;
+       diffuseColor.rgb=mix(vColor.rgb,tint,layer.x*ready);
+       if(layer.y>0.){
+         float teeth=smoothstep(.1,.21,layer.y)*(1.-smoothstep(.325,.38,layer.y));
+         diffuseColor.rgb=mix(vec3(.021,.004,.003),vec3(.68,.53,.42),teeth*smoothstep(.31,.76,pose.x));
+       }
+     `).replace('#include <roughnessmap_fragment>',`
+       #include <roughnessmap_fragment>
+       roughnessFactor=mix(.63,.29,layer.z);
+     `).replace('#include <opaque_fragment>',`
+       // Broad, warm bounce from the pavement and cool light from the sky.
+       vec3 n=inverseTransformDirection(normal,viewMatrix);
+       float side=max(0.,dot(n,vec3(.76,.24,.6)));
+       float rim=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+       outgoingLight+=diffuseColor.rgb*(vec3(.19,.147,.108)*side+vec3(.06,.08,.124)*max(n.y,0.));
+       outgoingLight+=vec3(.147,.056,.031)*pow(rim,3.)*layer.x;
+       #include <opaque_fragment>
+     `)
+ };
+ return material
+}
+
+// Keep the front mesh, sockets and back of the skull in one draw. The
+// shared triangles are fitted offline. Each actor has independent anatomy.
+export function streetFace(T,guest,head,eyes){
+ const id=guest.local==='boris'?13:guest.local==='clerk'?14:guest.local;
+ const bytes=raw(fit.heads[id]),points=new DataView(bytes.buffer);
+ const u=k=>(points.getUint16(k*4,true)&4095)/4095;
+ const v=k=>(points.getUint16(k*4+1,true)>>4)/4095;
+ const width=.206/(u(454)-u(234)),mid=(u(454)+u(234))*.5;
+ const height=.211/(v(152)-v(10)),base=v(152);
+ const p=[],c=[],uv=[],muscles=[],surface=[],index=Array.from(triangles);
+ const col=new T.Color(),dye=new T.Color(guest.skin);
+ const at=(x,y,z,tint,i,jaw=0,blink=0,brow=0,purse=0,map=1,mouth=0,eye=0)=>{
+   p.push(x,y,z);c.push(tint.r,tint.g,tint.b);
+   uv.push(((id%4)+u(i))*.25,1-((id>>2)+v(i))*.25);
+   muscles.push(jaw,blink,brow,purse);surface.push(map,mouth,eye);
+   return p.length/3-1
+ };
+ const cut=(n,a,b)=>min(1,max(0,(n-a)/(b-a)));
+ const mouth=(base-v(13))*height-.012;
+ for(let i=0;i<468;i++){
+   const x=(mid-u(i))*width,y=(base-v(i))*height-.012,z=(bytes[i*4+3]-87)*width/460-.096;
+   const pixel=points.getUint16(468*4+i*2,true);
+   col.setRGB((pixel>>11)/31,((pixel>>5)&63)/63,(pixel&31)/31,T.SRGBColorSpace);
+   const jaw=cut(y,mouth+.003,mouth-.009)*cut(abs(x),.083,.019);
+   const brow=exp(-(((y-.148)/.017)**2+((abs(x)-.048)/.038)**2));
+   const purse=-x*.093*cut(abs(x),.066,.029)*cut(abs(y-mouth),.028,0);
+   at(x,y,z,col,i,-.015*jaw,0,brow*.0048,purse)
+ }
+
+ let ring=fit.edges;
+ for(const [scale,h,z,mix] of [[1.058,1.085,.009,.41],[.998,1.108,.057,0],[.8,.96,.103,0],[.49,.613,.13,0],[.013,.018,.14,0]]){
+   const next=fit.edges.map(i=>{
+     const x=p[3*i],y=p[3*i+1],front=p[3*i+2],low=cut(y,.09,.015);
+     const lift=max(0,y-.117)*(1-scale*.51)*.168;
+     const depth=z+front*(mix?.76:.24)-low*.04;
+     return at(x*scale,.119+(y-.119)*h+lift+low*(.012+.03*(1-scale)),depth,dye,i,muscles[4*i]*scale,0,0,0,mix)
+   });
+   for(let j=0;j<ring.length;j++){
+     const k=(j+1)%ring.length;
+     index.push(ring[j],ring[k],next[j],ring[k],next[k],next[j])
+   }
+   ring=next
+ }
+ for(let i=1;i<ring.length-1;i++)index.push(ring[0],ring[i],ring[i+1]);
+
+ for(const [which,[upper,lower]] of fit.openings.entries()){
+   const lip=which===2;
+   let last;
+   for(let i=0;i<upper.length;i++){
+     const a=upper[i],b=lower[i],gap=p[3*a+1]-p[3*b+1];
+     const centre=Math.sin(Math.PI*i/(upper.length-1));
+     if(lip){muscles[4*a]=.001*centre;muscles[4*b]=-.015*centre}
+     else{muscles[4*a+1]=-gap*.79;muscles[4*b+1]=gap*.21}
+     const k=p.length/3;
+     for(let h=0;h<=4;h++){
+       const w=h/4;
+       const interp=(arr,stride,n)=>arr[stride*a+n]*(1-w)+arr[stride*b+n]*w;
+       col.setRGB(interp(c,3,0),interp(c,3,1),interp(c,3,2));
+       at(interp(p,3,0),interp(p,3,1),interp(p,3,2)+(lip?.0003:-.002*centre*Math.sin(w*Math.PI)),
+         col,a,interp(muscles,4,0),interp(muscles,4,1),interp(muscles,4,2),interp(muscles,4,3),1,lip?.01+w:0,lip?0:centre);
+       uv[uv.length-2]=interp(uv,2,0);uv[uv.length-1]=interp(uv,2,1);
+       if(i&&h){
+         const r=k+h,l=last+h;
+         if(which===1)index.push(l-1,r-1,r,l-1,r,l);
+         else index.push(l-1,r,r-1,l-1,l,r)
+       }
+     }
+     last=k
+   }
+ }
+ const geo=new T.BufferGeometry();
+ for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3]])
+   geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
+ geo.setIndex(index);geo.computeVertexNormals();
+ const action={value:new T.Vector4(0,0,0,0)};
+ const face=new T.Mesh(geo,skin(T,guest.cast,action));
+ face.castShadow=face.receiveShadow=true;
+ head.add(face);
+ head.talk=(level,lift=0,look=0)=>action.value.set(level,eyes?1-eyes.scale.y:0,lift,max(-1,min(1,look)))
+}

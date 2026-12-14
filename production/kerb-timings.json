@@ -1,0 +1,74 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "runs": [
+    {
+      "ride": "ferry-desk",
+      "series": "baseline",
+      "sha256": "8b5500c2168afef003d760a106d94e574c5f1ff3854646f724b13dc08c0090a1",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 21.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "ferry-touch",
+      "series": "baseline",
+      "sha256": "8b5500c2168afef003d760a106d94e574c5f1ff3854646f724b13dc08c0090a1",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.9,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "ferry-desk",
+      "series": "candidate",
+      "sha256": "dfc4cb01771821ce48f3cc140830532bee3a2811c607b4ccd8f5ca13b9a9fbce",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 23,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "ferry-touch",
+      "series": "candidate",
+      "sha256": "dfc4cb01771821ce48f3cc140830532bee3a2811c607b4ccd8f5ca13b9a9fbce",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 23.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

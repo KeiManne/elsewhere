@@ -238,3 +238,19 @@ test('the palm hitbox follows the visible root in both directions, with room bes
    }
  }
 });
+
+test('the passenger window rolls back up in each model without changing the opposite door',()=>{
+ for(const car of cars().cars){
+   const doors=car.chassis.children.filter(o=>o.isGroup);
+   assert.equal(doors.length,2);
+   for(const s of [-1,1]){
+     const pane=doors[s<0?0:1].children[1],other=doors[s<0?1:0].children[1];
+     car.lowerGlass(s,.6);
+     assert.equal(pane.scale.y,.4);
+     assert.equal(other.scale.y,1);
+     car.lowerGlass(s,1);assert.ok(!pane.visible);
+     car.lowerGlass(s,0);assert.ok(pane.visible);
+     assert.equal(pane.scale.y,1);assert.equal(pane.position.y,0)
+   }
+ }
+})

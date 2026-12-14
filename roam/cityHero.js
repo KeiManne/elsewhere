@@ -1,3 +1,4 @@
+import {streetFace,hairline} from './portFaces.js';
 import {print} from './placements.js';
 // The port's night driver faces -Z. Each joint owns one vertex-coloured
 // mesh so the shoe panels, embroidery and hair move without extra draws.
@@ -20,6 +21,7 @@ export function figure(T,guest=null,port=false){
      #include <opaque_fragment>
    `)
  };
+ const neighbour=!!guest?.cast;
  const close=guest?.local==='ren'||guest?.local==='phil'||guest?.local==='milo';
  const ball=new T.SphereGeometry(1,close?16:guest?10:13,close?11:guest?7:9),cube=new T.BoxGeometry();
  const batches=new Map(),d=new T.Object3D(),v=new T.Vector3(),colour=new T.Color();
@@ -68,7 +70,7 @@ export function figure(T,guest=null,port=false){
    head.scale.set(slim?.869:.93,.91,.89);
    head.position.set(0,.656,-.035)
  }
- if(port)cut(head,skin,[
+ if(port&&!neighbour)cut(head,skin,[
    ...(coach?[[.266,.001,.001,.016],[.263,.035,.043,.016],[.253,.066,.077,.013],
      [.237,.086,.098,.01],[.217,.1,.115,.008],[.186,.109,.126,.006],[.167,.11,.128,.002]]:
      [[.247,.027,.036,.012],[.234,.079,.085,.01],[.199,.103,.114,.004],[.17,.109,.122]]),
@@ -79,10 +81,10 @@ export function figure(T,guest=null,port=false){
    [.017,slim?.076:.084,.086,-.039],[.006,slim?.057:.072,.078,-.043],
    [-.006,.048,.063,-.057],[-.011,.032,.047,-.066],[-.013,.002,.003,-.071]
  ],0,36);
- else cut(head,skin,[[.241,.028,.031],[.218,.093,.103],[.18,.107,.119],[.142,.11,.124,-.004],[.117,.108,.117,-.004],[.093,.11,.122,-.005],[.071,.102,.115,-.011],[.047,.095,.108,-.018],[.027,.09,.09,-.032],[.006,slim?.057:.072,.078,-.041],[-.009,.042,.059,-.06],[-.011,.001,.001,-.06]]);
+ else if(!neighbour)cut(head,skin,[[.241,.028,.031],[.218,.093,.103],[.18,.107,.119],[.142,.11,.124,-.004],[.117,.108,.117,-.004],[.093,.11,.122,-.005],[.071,.102,.115,-.011],[.047,.095,.108,-.018],[.027,.09,.09,-.032],[.006,slim?.057:.072,.078,-.041],[-.009,.042,.059,-.06],[-.011,.001,.001,-.06]]);
  // Sculpt the eye sockets and cheekbones into the face. Dye the plane
  // under the chin more darkly, where the neck gets very little sky.
- if(port){
+ if(port&&!neighbour){
    const {p,c}=batches.get(head);
    const bell=x=>Math.exp(-x*x);
    for(let k=0;k<p.length;k+=3){
@@ -127,7 +129,8 @@ export function figure(T,guest=null,port=false){
      }
    }
  }
- if(style!=='bald')cut(head,hair,[[.274,.001,.001,.018],[.263,.078,.084,.015],[.236,.104,.11,.01],[.19,.114,.127,.007],[.167,.116,.112,.029],[.129,.113,.092,.049],[.073,.099,.077,.056],[.035,.071,.042,.067],[.025,.049,.025,.064]],.012);
+ if(neighbour)hairline(T,batches.get(head),hair,style);
+ else if(style!=='bald')cut(head,hair,[[.274,.001,.001,.018],[.263,.078,.084,.015],[.236,.104,.11,.01],[.19,.114,.127,.007],[.167,.116,.112,.029],[.129,.113,.092,.049],[.073,.099,.077,.056],[.035,.071,.042,.067],[.025,.049,.025,.064]],.012);
  const hilite=new T.Color(hair).lerp(new T.Color(0x966754),.058);
  if(!guest){
    // A ribbed, double-folded black beanie, pulled lower at the nape.
@@ -186,16 +189,16 @@ export function figure(T,guest=null,port=false){
      oval(head,hair,0,.293,.09,.085,.075,.088);
      oval(head,guest.trim,0,.259,.078,.076,.017,.084)
    }
-   for(const s of [-1,1])for(let i=0;i<6;i++){
+   if(!neighbour)for(const s of [-1,1])for(let i=0;i<6;i++){
      const u=i/5,a=u*2;
      oval(head,i%3?hair:hilite,s*.105*cos(a),.14+.041*u,.007+.096*sin(a),.027,.09+(style==='bob'?.128:0),.041,s*.17,.13)
    }
-   if(port){
+   if(port&&!neighbour){
      for(const s of [-1,1])for(let i=0;i<5;i++){
        oval(head,i%2?hair:hilite,s*(.056+.008*i),.218-.009*i,-.081+.013*i,.067,.027,.037,-s*(.49+i*.07),-.37)
      }
      for(const s of [-1,1])oval(head,hair,.103*s,.117,-.046,.011,.059,.013,-s*.085,-.25)
-   }else oval(head,hair,-.039,.226,-.089,.085,.038,.042,.45)
+   }else if(!neighbour)oval(head,hair,-.039,.226,-.089,.085,.038,.042,.45)
  }else if(orlov){
    const ash=0x8a7c70;
    for(let j=0;j<23;j++){
@@ -224,21 +227,27 @@ export function figure(T,guest=null,port=false){
      oval(head,0xbd965c,.084*s,.126,-.137,.006,.004,.003)
    }
    oval(head,wire,0,.123,-.147,.014,.003,.002)
+ }else if(neighbour&&style==='wave'){
+   const grey=guest.local===9?0x89796a:hair;
+   for(const s of [-1,1])for(let i=0;i<10;i++){
+     const t=i/9;
+     oval(head,i%3?hair:grey,s*(.108-.009*t),.127+.061*t,-.013-.047*t,.005,.023,.007,s*.18,-.51)
+   }
  }else if(style==='wave'){
    for(let i=0;i<8;i++)oval(head,i%3?hair:hilite,-.033+i*.008,.245+sin(i*.43)*.013,-.089+i*.021,.111,.04,.047,.22-.034*i)
  }
  const lip=slim?0x963932:0x71342f;
- if(port){
+ if(port&&!neighbour){
    cut(head,skin,[[.147,.008,.009,-.111],[.119,.009,.012,-.121],[.093,.011,.012,-.133],[.084,.016,.016,-.138],[.079,.016,.012,-.136],[.074,.009,.007,-.127,0,new T.Color(skin).multiplyScalar(.59)]],0,12);
    for(const s of [-1,1]){
      oval(head,skin,s*.012,.082,-.132,.009,.007,.011);
      oval(head,0x44211c,s*.011,.078,-.14,.004,.002,.003)
    }
- }else{
+ }else if(!neighbour){
    oval(head,cheek,0,.087,-.134,.018,.015,.017);
    oval(head,skin,0,.112,-.126,.012,.034,.014,0,-.31)
  }
- if(guest){
+ if(guest&&!neighbour){
    oval(head,lip,0,.052,-.126,.03,.004,.005);
    oval(head,lip,0,.045,-.125,.023,.005,.006);
    const mouth=joint(head,0,.049,-.129);
@@ -251,7 +260,7 @@ export function figure(T,guest=null,port=false){
      mouth.scale.set(1.07-.24*level,level,1)
    }
    if(suit&&!orlov&&!ren)oval(head,hair,0,.012,-.117,.035,.014,.008)
- }else{
+ }else if(!guest){
    // Moustache, lower lip, and the short beard along the jaw.
    oval(head,lip,0,.044,-.126,.035,.009,.005);
    oval(head,0x471e19,0,.048,-.128,.035,.008,.005);
@@ -283,13 +292,28 @@ export function figure(T,guest=null,port=false){
    const x=s*.047;
    oval(head,skin,s*.109,.098,.002,.019,.036,.026);
    oval(head,cheek,s*.121,.1,-.008,.009,.022,.013);
+   if(neighbour){
+     oval(head,new T.Color(skin).multiplyScalar(.34),s*.119,.095,-.017,.006,.012,.009);
+     oval(head,skin,s*.113,.081,-.023,.006,.015,.006,-s*.22)
+   }
    if(slim&&port){
      solid(head,new T.TorusGeometry(.022,.0025,4,14),0xdbab64,.119*s,.044,-.011,1,1,1,0,0,s*.93)
    }else if(slim)oval(head,gold,s*.119,.062,-.01,.009,.013,.01);
-   if(guest?.local===1||guest?.local===6){
+   if(!neighbour&&(guest?.local===1||guest?.local===6)){
      oval(head,hair,s*.017,.062,-.126,.022,.005,.008,-s*.145);
      oval(head,hair,s*.041,.015,-.106,.031,.016,.014,-s*.12,0,-s*.38);
      oval(head,hair,s*.079,.034,-.074,.017,.026,.045,.27*s,.35,-s*.681)
+   }
+   if(neighbour){
+     if(shades){
+       const frame=0x48312b;
+       oval(head,frame,x,.123,-.135,.048,.029,.008,.12*s,0,-.27*s);
+       oval(head,0x171725,x,.122,-.138,.045,.027,.008,.12*s,0,-.27*s);
+       oval(head,0x574d58,x,.134,-.145,.03,.003,.001,.03*s,0,-.27*s);
+       box(head,gold,s*.099,.132,-.114,.011,.008,.012);
+       box(head,frame,s*.109,.13,-.057,.006,.01,.123,0,0,s*.14)
+     }
+     continue
    }
    if(ren){
      // A few grey hairs and a low brow behind the reading glasses.
@@ -326,6 +350,7 @@ export function figure(T,guest=null,port=false){
      }
    }
  }
+ if(neighbour)streetFace(T,guest,head,eyes);
  function finish(materialFor){
    for(const [parent,{p,c,index}] of batches){
      if(!p.length)continue;
@@ -407,6 +432,19 @@ export function cityHero(T,reduced,guest=null){
      box(pelvis,gold,0,.002,-.165,.066,.036,.01);
      for(const s of [-1,1])box(pelvis,denim,.13*s,0,-.122,.019,.062,.017,0,0,-.56*s)
    }
+   // Pin the two sides of each fold to the curve of the shirtfront.
+   // The tiny ridge down the centre of each strip catches the key light.
+   function fold(side,dye,rows){
+     const {p,c,index}=batches.get(body);
+     const tint=new T.Color(dye);
+     for(const [j,[y,a,b,z,roll=0]] of rows.entries())for(let i=0;i<=4;i++){
+       const n=p.length/3,u=i/4,x=side*(a+(b-a)*u),ridge=sin(u*PI);
+       p.push(x,y+roll*u,z+1.22*x*x-.004*ridge);
+       const light=.74+.27*ridge+.13*u;
+       c.push(tint.r*light,tint.g*light,tint.b*light);
+       if(i&&j)side===1?index.push(n-6,n-5,n,n-6,n,n-1):index.push(n-6,n,n-5,n-6,n-1,n)
+     }
+   }
    if(clerk){
      // The shirt collar curls under a heavy canvas apron. The cross straps
      // meet the hem at the brass snaps rather than floating off the chest.
@@ -436,19 +474,6 @@ export function cityHero(T,reduced,guest=null){
      box(body,cream,-.048,.353,-.198,.091,.032,.004,.068);
      for(let i=0;i<7;i++)box(body,ink,-.077+.01*i,.351,-.202,.006,i%3?.014:.008,.002)
    }else if(suit){
-     // Pin the two sides of each fold to the curve of the shirtfront.
-     // The tiny ridge down the centre of each strip catches the key light.
-     const {p,c,index}=batches.get(body);
-     function fold(side,dye,rows){
-       const tint=new T.Color(dye);
-       for(const [j,[y,a,b,z,roll=0]] of rows.entries())for(let i=0;i<=4;i++){
-         const n=p.length/3,u=i/4,x=side*(a+(b-a)*u),ridge=sin(u*PI);
-         p.push(x,y+roll*u,z+1.22*x*x-.004*ridge);
-         const light=.74+.27*ridge+.13*u;
-         c.push(tint.r*light,tint.g*light,tint.b*light);
-         if(i&&j)side===1?index.push(n-6,n-5,n,n-6,n,n-1):index.push(n-6,n,n-5,n-6,n-1,n)
-       }
-     }
      cut(body,cream,[[.655,.073,.082,-.006],[.632,.087,.095],[.58,.113,.105]],.007,22);
      fold(1,cream,[[.616,-.066,.066,-.106],[.56,-.087,.087,-.136],[.5,-.081,.081,-.16],[.412,-.052,.052,-.176],[.328,0,.005,-.164]]);
      fold(1,trim,[[.596,-.028,.028,-.132],[.558,-.015,.015,-.149],[.55,-.019,.019,-.153],[.441,-.028,.028,-.184],[.374,-.027,.026,-.181],[.323,-.002,.002,-.174]]);
@@ -460,6 +485,28 @@ export function cityHero(T,reduced,guest=null){
      fold(-1,trim,[[.412,.118,.143,-.176,.014],[.408,.112,.166,-.176,-.001],[.393,.111,.172,-.176,.007]]);
      cord(body,top,.008,[[.106,.391,-.165],[.141,.398,-.154],[.177,.402,-.129]].map(([x,y,z])=>[-x,y,z]));
      for(let i=0;i<3;i++)oval(body,0xb69b60,0,.054+.079*i,-.148,.007,.007,.004)
+   }else if(guest.cast&&(fit==='shirt'||fit==='polo')){
+     // Turned collar with a darker facing. The seams follow the chest.
+     const under=new T.Color(top).multiplyScalar(.49);
+     const collar=new T.Color(top).lerp(new T.Color(trim),.136);
+     const thread=new T.Color(collar).multiplyScalar(1.56);
+     cut(body,collar,[[.632,.074,.085],[.609,.094,.096],[.592,.118,.093]],.006,20);
+     for(const s of [-1,1]){
+       fold(s,under,[[.618,0,.058,-.092],[.564,0,.071,-.12],[.51,0,.039,-.143],[.452,0,.002,-.168]]);
+       fold(s,collar,[[.627,.027,.068,-.091,.009],[.605,.03,.085,-.113,-.006],[.577,.035,.111,-.128,-.021],[.528,.05,.096,-.149,.006],[.488,.076,.079,-.166,.001]]);
+       cord(body,thread,.0013,[[.054*s,.623,-.095],[.086*s,.593,-.105],[.108*s,.557,-.115],[.092*s,.527,-.139],[.077*s,.495,-.16]])
+     }
+     const seam=[[.474,-.164],[.417,-.177],[.345,-.16],[.286,-.135],[.206,-.133],[.152,-.136],[.109,-.144],[.071,-.15]];
+     for(const s of [-1,1])fold(s,s>0?under:collar,seam.map(([y,z])=>[y,.001,s>0?.008:.012,z]));
+     for(const i of [0,2,4,6]){
+       const [y,z]=seam[i];oval(body,0xdfcdb4,-.001,y,z-.005,.006,.006,.003);oval(body,under,-.001,y,z-.008,.002,.002,.002)
+     }
+     fold(-1,collar,[[.431,.051,.141,-.18],[.418,.051,.141,-.178],[.35,.052,.138,-.164],[.318,.097,.098,-.147]]);
+     fold(-1,under,[[.423,.049,.146,-.181],[.42,.05,.145,-.181]]);
+     if(guest.local===9){
+       oval(body,0x1b2934,-.081,.444,-.173,.006,.029,.005,.035,.23);
+       oval(body,0xbaa477,-.083,.425,-.178,.002,.019,.002,.035,.18)
+     }
    }else if(fit==='shirt'||fit==='polo'){
      for(const s of [-1,1])box(body,trim,s*.056,.538,-.137,.074,.151,.018,-s*.46,.22,-s*.28);
      for(let i=0;i<6;i++)oval(body,gold,0,.04+.082*i,-.149+.011*sin(i*.89),.008,.008,.005)
@@ -547,6 +594,7 @@ export function cityHero(T,reduced,guest=null){
      for(const y of [.175,.19])cord(body,0x4e4336,.0015,[[side*.141,y,-.123],[side*.162,y+.018,-.098],[side*.174,y+.03,-.072]])
    }
  }
+ let ticket;
  const limbs=[-1,1].map(s=>{
    const arm=joint(body,(tank?.191:.223)*s,port?.518:.533),elbow=joint(arm,0,-.297);
    if(port)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
@@ -560,10 +608,19 @@ export function cityHero(T,reduced,guest=null){
        [-.191,.071,.071,0,0,.017],[-.212,.067,.068,0,0,.019,0xd9ba97],
        [-.22,.068,.069,0,0,.017],[-.271,.061,.067,0,0,.006],[-.328,.038,.034]
      ]);
-     else if(clerk)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
+     else if(clerk||guest.cast&&!tank&&!suit)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
      else cut(arm,sleeve,[[.053,.006,.009],[.043,.053,.057],[.016,.078,.075],[-.043,.081,.079],[-.112,.071,.072],[-.187,.069,.07],[-.231,.059,.063],[-.29,.054,.059],[-.328,.038,.034]]);
      if(clerk){
        drape(arm,s,guest.top,[[.063,.02,.018,0,-.048],[.048,.073,.069,0,-.037],[.008,.098,.09,0,-.016],[-.066,.091,.097,0,0,.01],[-.105,.099,.098,0,0,-.007],[-.119,.088,.091],[-.151,.095,.096],[-.162,.099,.098,0,0,0,0x79241b],[-.17,.097,.096,0,0,0,guest.trim],[-.174,.085,.082,0,0,0,0x421a19]])
+     }else if(guest.cast&&!tank&&!suit){
+       const dark=new T.Color(guest.top).multiplyScalar(.61);
+       drape(arm,s,guest.top,[
+         [.052,.031,.038,0,-.055],[.047,.059,.06,0,-.047,.002],[.022,.085,.088,0,-.018,-.012],
+         [-.018,.093,.095,0,-.013,-.005],[-.061,.09,.093,0,0,.006],
+         [-.109,.085,.088,0,0,-.012],[-.13,.087,.091,0,0,.01],[-.143,.082,.084,0,0,.006,dark],
+         [-.147,.089,.091,0,0,.005],[-.158,.089,.09,0,0,.005],[-.161,.085,.09,0,0,.005,dark],
+         [-.163,.073,.074,0,0,.005,dark]
+       ],.021)
      }else if(!tank&&!suit){
        cut(arm,guest.top,[[.063,.009,.008],[.041,.078,.076],[.008,.087,.088],[-.128,.086,.083],[-.151,.088,.082],[-.152,.088,.082,0,0,guest.trim],[-.173,.087,.081,0,0,guest.trim]],.012)
      }
@@ -633,10 +690,21 @@ export function cityHero(T,reduced,guest=null){
      oval(elbow,skin,-s*.022,-.322,-.042,.02,.04,.022,-s*.51,.42);
      oval(elbow,skin,-s*.038,-.347,-.058,.014,.029,.014,-s*.156,-.23);
      if(zia&&s===1){
-       // Two ferry stubs clipped together, held between finger and thumb.
-       box(elbow,cream,-.024,-.393,-.073,.005,.158,.074,.033,-.22,.71);
-       box(elbow,0x26505c,-.022,-.455,-.061,.006,.025,.075,.033,-.22,.71);
-       for(let i=0;i<4;i++)box(elbow,0x806d53,-.024,-.407+i*.008,-.069-.002*i,.007,.002,.053,.033,-.22,.71)
+       // The second stub changes hands in front of the car window.
+       for(let i=0;i<2;i++){
+         const stub=joint(elbow,-.025+i*.004,-.348,-.059-i*.004);
+         stub.rotation.set(.086,-.4,-.16+i*.43);
+         box(stub,cream,0,-.061,0,.073,.135,.0025);
+         for(const side of [-1,1]){
+           const face=(tone,x,y,w,h)=>box(stub,tone,x,y,.0017*side,w,h,.00065);
+           face(0x163e52,0,-.114,.073,.025);
+           face(0xc75832,-.032,-.044,.006,.104);
+           for(let k=0;k<4;k++)face(k?0x74655c:0x173a47,0,-.086+k*.009,k===2?.034:.051,k?.003:.007);
+           for(let k=0;k<9;k++)face(0x47392a,-.032+k*.008,-.096,.004,.0015);
+           for(let k=0;k<8;k++)face(0x574232,.013-k*.004,-.029,k%3?.001:.0025,.02)
+         }
+         if(i)ticket=stub
+       }
      }
    }else{
      oval(elbow,skin,0,-.327,-.006,.039,.074,.051);
@@ -1034,5 +1102,5 @@ export function cityHero(T,reduced,guest=null){
    }
  }
  update(0,0,0);
- return {root,head,body,limbs,update,seat,feet:limbs.map(l=>l.shoe)}
+ return {root,head,body,limbs,update,seat,ticket,feet:limbs.map(l=>l.shoe)}
 }

@@ -1,3 +1,5 @@
+import {castMap} from './portFaces.js';
+import faces from './surfaces/nami.webp';
 import {waterBus} from './waterBus.js';
 import {ferryGuest,landing} from './ferry.js';
 import {streetActions} from './streetActions.js';
@@ -16,7 +18,7 @@ import {promenade,shopDoor,queue} from './boardwalk.js';
 import {market} from './mart.js';
 import {lanes} from './lanes.js';
 import {carDoor,seated,approach as pathToCar} from './carDoor.js';
-import {resident,walkResidents,alarmStreet,witnessLine} from './cityPeople.js';
+import {resident,walkResidents,alarmStreet,witnessLine,kerbTalk} from './cityPeople.js';
 import {nightShift} from './night.js';
 import {create} from '../sun/port.js';
 import {coast} from './coast.js';
@@ -127,7 +129,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const baseLens=()=>camera.aspect<.87?69:58;
  yield {dispose(){mart?.dispose();town.dispose?.()}};
  const locals=[
-   [-4.06,9.77,'Zia','Can you give me a lift to the north pier? My ferry leaves in five minutes. I’ve got a spare ticket.'],
+   [-4.06,9.77,'Zia','Hey, are you going to North Pier? My ferry’s in five minutes. Give me a lift and the spare ticket’s yours.'],
    [3.7,1.4,'Ari','See the orange lanterns up the road? Take the red doors and go upstairs to Chiefs. I’m keeping a seat for you.'],
    [-4,-12,'Idris','I’m practising for the harbour league. They’ve asked me to practise further from the harbour.'],
    [-4,-36,'Mira','Keith lives in the southwest corner of the desert. Go past the high dunes and you’ll see his house.'],
@@ -141,11 +143,22 @@ export function* buildCity(T,scene,camera,api,saved){
    [-10.49,5.84,'Vic','There she goes. Give her a wave.'],
    [4.44,-8.55,'Mae','The woman at the counter knows my order. I wish she’d forget it.']
  ];
- const residents=[];
+ const residents=[],cast=castMap(T,faces);
  function addLocal(i){
-   const [x,z,name,text]=locals[i],person=resident(T,scene,x,z,i,api.reduced);
+   const [x,z,name,text]=locals[i],person=resident(T,scene,x,z,i,api.reduced,cast);
+   const surfaces=new Set();
    person.root.traverse(m=>{
-     if(m.isMesh){m.material.onBeforeCompile=cutaway;m.layers.enable(2)}
+     if(!m.isMesh)return;
+     m.layers.enable(2);
+     const material=m.material;
+     if(surfaces.has(material))return;
+     surfaces.add(material);
+     // Keep the face's grazing light when the shoulder mask is enabled.
+     const light=material.onBeforeCompile,key=material.customProgramCacheKey()+'-walker';
+     material.customProgramCacheKey=()=>key;
+     material.onBeforeCompile=function(shader,renderer){
+       light.call(this,shader,renderer);cutaway(shader)
+     }
    });
    residents.push(Object.assign(person,{name,text}))
  }
@@ -230,6 +243,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
  }
  const guest=ferryGuest(residents[0],road,api);
+ if(api.has('pier'))residents[0].ticket.visible=false;
  if(fare&&car)guest.seat(car,-car.side);
  else if(fare&&saved.guest&&road.safe(...saved.guest)){
    const [x,z]=saved.guest;residents[0].root.position.set(x,0,z)
@@ -548,6 +562,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(!fare)api.route('Zia');
    api.note(fare?'Drive Zia to North Pier to get your ticket.':'Zia has a spare ticket. Look for the yellow dot on the map.',4.4)
  }
+ const talk=kerbTalk(T,camera,p,road,api);
  function greet(){
    if(feet.fall||alt>0)return;
    if(!car&&!getaway&&shuttle.board(tickets))return;
@@ -570,8 +585,9 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(board){if(car)stopAt(jazz);else walkDoor(jazz);return}
    if(game){api.play(game);return}
-   if(near&&!near.fright&&!near.down){
+   if(near&&!near.fright&&!near.down&&!api.speaking){
      const ask=near===residents[0]&&!api.has('pier')&&!fare;
+     talk.start(near,ask);
      let line=near.text;
      if(near===residents[0]&&api.has('pier'))line=api.has('jazz')?'You found Chiefs. Did Ren give you a quote instead of a receipt?':'The express left early. Take the Lyrebird. Same ticket, better view.';
      if(near===residents[1]&&api.has('jazz'))line='I asked the pianist at Chiefs if he took requests. He said he’d already taken mine twice.';
@@ -611,6 +627,7 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  const ray=V(),dest=V(4.91,4.07,jazz.z);
  function update(dt,t,input){
+   scene.userData.focusAmount=0;
    advance(dt,t,input);
    if(!mart?.inside){
      parcel.box.visible=hero===streetHero&&carrying()&&!car&&(!gesture||gesture.walking);
@@ -782,7 +799,8 @@ export function* buildCity(T,scene,camera,api,saved){
    const riding=(fare||guest.walking)&&!residents[0].down&&!chase;
    if(riding&&guest.tick(dt,t,p,car,velocity,turn,gesture)){
      fare=false;api.foley('ferry');
-     api.discover('pier','Zia gave you a return ticket. Walk to the end of the pier to board the Lyrebird.')
+     api.discover('pier','Walk to the end of the pier to board the Lyrebird.');
+     api.speak('Zia','This one’s yours. Hang on to it. It’ll get you back, too.')
    }
    if(gesture&&gesture.tick(dt,t)){
      finishDoor();
@@ -871,13 +889,20 @@ export function* buildCity(T,scene,camera,api,saved){
    if(!car&&!gesture&&!chase)sight.set(p.x,1.04+alt,p.z);
    if(car&&!gesture&&!chase?.finishing)view.apply(angle,max(0,clearance-boom));
    if(riding)guest.follow(camera,dt,p,car,input);
-   const fov=baseLens()+runCam*3.25*motion.speed+(car?moving*7:0);
-   if(abs(fov-camera.fov)>.03){camera.fov=fov;camera.updateProjectionMatrix()}
-   town.update(dt,t,p);camera.updateMatrixWorld();
    near=walkResidents(residents,dt,t,p,car,velocity,riding,pierfront,road.clear,angle,api);
    if(getaway||alt>.06||chase||gesture||stopping||guest.busy||feet.fall)near=null;
+   const closeUp=talk.frame(dt,input,!car&&!chase&&!gesture&&!stopping&&!feet.fall&&!alt);
+   if(closeUp){
+     sight.y=0;hero.root.visible=false;
+     const a=talk.speaker.root.position;
+     scene.userData.focusDepth=hypot(camera.position.x-a.x,camera.position.z-a.z)-.116;
+     scene.userData.focusAmount=1.04
+   }
+   const fov=closeUp||baseLens()+runCam*3.25*motion.speed+(car?moving*7:0);
+   if(abs(fov-camera.fov)>.03){camera.fov=fov;camera.updateProjectionMatrix()}
+   town.update(dt,t,p);camera.updateMatrixWorld();
    for(const n of residents){
-     n.head.talk(n.down?0:api.mouth(n.name));
+     if(n!==talk.speaker)n.head.talk(n.down?0:api.mouth(n.name));
      const thud=n.down&&n.down.time>=.409&&n.down.time-dt<.409;
      if(!n.root.visible||!thud&&!(n.fright&&n.root.userData.footfall))continue;
      const a=n.root.position,dx=a.x-p.x,dz=a.z-p.z,r=hypot(dx,dz);
@@ -901,7 +926,8 @@ export function* buildCity(T,scene,camera,api,saved){
    game=hypot(p.x-5.2,p.z-4)<2.87?'jack':hypot(p.x-35.1,p.z+31)<3.2?'orbit':null;
    drop=fare&&!!car&&guest.aboard===car&&p.distanceTo(pier)<4.8;
    const sailingTo=!car&&!getaway&&shuttle.prompt();
-   api.prompt(sailingTo||(atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':atShop()&&!getaway&&!(car&&carrying())?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near?'Talk to '+near.name:''));
+   if(closeUp){pin.hidden=arrow.hidden=true;api.prompt('');return}
+   api.prompt(sailingTo||(atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':atShop()&&!getaway&&!(car&&carrying())?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:''));
    const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&distTo(bay)<35?bay:null;
    arrow.hidden=!fare&&!getaway&&!job;arrow.style.top=getaway?'16%':'29%';
    if(!arrow.hidden){

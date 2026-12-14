@@ -24,16 +24,16 @@ const staff={
  clerk:[0xa96743,0x281d22,0xa3362a,0x24202b,0xd4ab6e,'polo','cap',.965,.99],
  vendor:[0xdf9667,0x45312e,0x117477,0x552f35,0xffcc52,'polo','cap',.96,1.04]
 };
-export function human(T,id,reduced){
+export function human(T,id,reduced,cast){
  const [skin,hair,top,jean,trim,fit,style,scale,width]=staff[id]||locals[id%locals.length]||locals[0];
- const actor=cityHero(T,reduced,{local:id,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id===3||id===8});
+ const actor=cityHero(T,reduced,{local:id,cast,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id===3||id===8});
  actor.root.scale.set(width,scale,scale);
- return {root:actor.root,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
+ return {root:actor.root,ticket:actor.ticket,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
    actor.update(dt,t,speed/scale,0,0,look,gesture,duck,fall)
  }}
 }
-export function resident(T,scene,x,z,i,reduced){
- const actor=human(T,i,reduced),{root}=actor;
+export function resident(T,scene,x,z,i,reduced,cast){
+ const actor=human(T,i,reduced,cast),{root}=actor;
  root.position.set(x,0,z);root.rotation.y=x<0?-PI*.5:PI*.5;
  scene.add(root);
  const act=reduced?null:streetAct(T,i,actor);
@@ -223,7 +223,7 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    n.attention+=(gaze-n.attention)*(1-exp(-dt*9));
    if(d>6)n.hello=0;
    if(chat)n.hello+=dt;
-   const wave=!n.reduced&&!n.hurt&&i===0&&chat&&n.hello<1.48?1:0;
+   const wave=!n.reduced&&!n.hurt&&i===0&&chat&&!api?.speaking&&n.hello<1.48?1:0;
    n.wave+=((n.pause?-.43:wave)-n.wave)*(1-exp(-dt*8));
    n.update(dt,t+i*.88,moved,n.attention,duck?-.77*duck:n.wave,duck);
    if(n.fright&&n.limbs){
@@ -257,4 +257,79 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    }
  }
  return near
+}
+
+// A short reverse angle from Keith's side of the pavement. Walk or look
+// to release the shot. The normal walking camera stays on its own heading.
+export function kerbTalk(T,camera,p,road,api){
+ const eye=new T.Vector3(),target=new T.Vector3();
+ let actor,age=0,offer,elapsed=0;
+ const smooth=x=>{x=min(1,max(0,x));return x*x*(3-2*x)};
+ function start(person,tickets){
+   actor=person;age=elapsed=0;offer=tickets;person.hello=1.5;person.wave=0;api.note('')
+ }
+ function frame(dt,input,free){
+   if(!actor)return 0;
+   const {x,z,lookX,lookY,jump}=input;
+   if(!free||!api.speaking||api.speaker&&api.speaker!==actor.name||actor.down||actor.fright||x||z||lookX||lookY||jump){
+     actor=null;return 0
+   }
+   age+=dt;
+   const a=actor.root.position,narrow=camera.aspect<.86;
+   const side=a.x>0?-1:1,from=atan2(p.x-a.x,p.z-a.z)+side*.31;
+   const range=(narrow?1.38:1.12)+.09*api.motion.amount*exp(-age*1.37);
+   if(road.distance(a,from,range)<range-.03){actor=null;return 0}
+   const spoken=api.spokenTime(actor.name),voice=api.mouth(actor.name);
+   elapsed=spoken<0?elapsed+dt:spoken;
+   const t=elapsed,signal=(start,end)=>smooth((t-start)*3.4)*smooth((end-t)*3.1);
+   // Let the eyes lead each turn. Her question, glance down the street
+   // and offer follow the recording even when the first samples arrive late.
+   const glance=offer?signal(1.42,2.76):0;
+   let turn=.64*glance,nod=0;
+   const {index,family}=actor;
+   if(index===1&&!api.has('jazz'))turn=-.56*signal(.22,1.99);
+   if(index===2)nod=.085*signal(.08,1.43);
+   if(index===9)turn=.43*signal(.58,2.4);
+   if(family&&!family.down){
+     const b=family.root.position;
+     turn=max(-.84,min(.84,wrap(atan2(a.x-b.x,a.z-b.z)-from-PI)))*signal(index===10?1.4:.02,3.48);
+     nod=-.08*signal(2.16,3.75)
+   }
+   const show=offer?smooth((t-3.48)*1.49):0;
+   const pitch=show*smooth((4.85-t)*2.74);
+   const eyebrows=offer?smooth((1.6-t)*3)+.8*smooth((t-4.18)*3)*smooth((5.8-t)*3):.47*voice;
+   const look=actor.reduced?0:.105*sin(t*4.3)-1.26*turn+.5*pitch;
+   actor.head.talk(voice,eyebrows,look);
+   if(!actor.reduced){
+     const h=actor.head.rotation;
+     const toward=wrap(from+PI-actor.root.rotation.y-actor.body.rotation.y);
+     h.y=max(-1.04,min(1.04,toward-side*.105+turn-.17*pitch+.02*sin(t*2.8)));
+     h.x=.028-.03*voice-.133*pitch+.022*sin(t*3.42)-nod;
+     h.z=h.z*.25+.061*eyebrows-.037*show;
+     actor.body.rotation.y+=.12*turn;
+     if(index===11&&family&&!family.down){
+       const w=signal(.24,2.94),{arm,elbow}=actor.limbs[0];
+       arm.rotation.x+=(.69-arm.rotation.x)*w;
+       arm.rotation.z+=(-.97-arm.rotation.z)*w;
+       elbow.rotation.x+=(2.32-elbow.rotation.x)*w;
+       elbow.rotation.z+=(-.52*sin(8*t)-elbow.rotation.z)*w;
+       actor.body.rotation.z+=.083*sin(16*t)*signal(2.7,3.45)
+     }
+     if(show){
+       const {arm,elbow}=actor.limbs[1];
+       arm.rotation.x+=(.67+.055*sin(t*3.8)-arm.rotation.x)*show;
+       arm.rotation.z+=(.27-arm.rotation.z)*show;
+       arm.rotation.y+=(-.087-arm.rotation.y)*show;
+       elbow.rotation.x+=(2.27+.108*sin(t*3.91)-elbow.rotation.x)*show;
+       elbow.rotation.z+=(-.19-elbow.rotation.z)*show
+     }
+   }
+   const height=a.y+actor.root.scale.y*1.72;
+   eye.set(a.x+sin(from)*range,height+.015,a.z+cos(from)*range);
+   const edge=side*(narrow?.032:.097);
+   target.set(a.x-cos(from)*edge,height-(narrow?-.036:.127),a.z+sin(from)*edge);
+   camera.position.copy(eye);camera.lookAt(target);
+   return narrow?51:41
+ }
+ return {start,frame,get speaker(){return actor}}
 }

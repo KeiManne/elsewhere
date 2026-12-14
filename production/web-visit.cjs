@@ -2,6 +2,8 @@
 // the document, count media in full and refuse requests outside the fixture.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
+const faces=require('node:crypto').createHash('sha256')
+ .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/nami.webp'))).digest('hex').slice(0,16)+'.webp';
 const faults=process.argv.includes('--faults');
 const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
 async function run(browser,touch){
@@ -12,7 +14,7 @@ async function run(browser,touch){
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
- await page.addInitScript(()=>{
+ await page.addInitScript(faces=>{
    const lines=new WeakSet(),spoken=new WeakSet();
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
    Response.prototype.arrayBuffer=async function(){
@@ -28,6 +30,7 @@ async function run(browser,touch){
    const tex=WebGL2RenderingContext.prototype.texSubImage2D;
    WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
      const source=args.at(-1);
+     if(source?.src?.endsWith(faces)&&source.naturalWidth)window.castReady=true;
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
      return tex.apply(this,args)
    };
@@ -38,7 +41,7 @@ async function run(browser,touch){
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- });
+ },faces);
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/WebGL:|Shader Error|GL_INVALID|INVALID_OPERATION|Context Lost/.test(m.text()))errors.push(m.text().slice(0,130))});
  await page.route('**/*',async r=>{
@@ -54,7 +57,7 @@ async function run(browser,touch){
    seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
    sent+=seen.get(name);
    if(faults&&name.startsWith('assets/elsewhere/')){
-     if(name.includes('/voices/')){
+     if(name.includes('/voices/')||name.endsWith(faces)){
        attempts.push(name);
        return r.fulfill({status:503,body:''})
      }
@@ -86,11 +89,15 @@ async function run(browser,touch){
    assert(wire.dunes<5_000_000,'First visit exceeded 5 MB');
    assert(![...seen.keys()].some(k=>k.includes('/music/')));
    assert(![...seen.keys()].some(k=>k.includes('/voices/')));
+   assert(![...seen.keys()].some(k=>k.endsWith(faces)),'Port cast requested in the dunes');
    await hit('#map');await hit('[data-go=garage]');
    await page.locator('#stage[data-place=city]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
    await page.locator('#switch span',{hasText:'Steal Altima'}).waitFor();
-   await page.waitForFunction(failed=>failed?window.bandFailed:window.bandReady,faults);await count('city');await hit('#switch');
+   await page.waitForFunction(failed=>failed?window.bandFailed:window.bandReady,faults);await count('city');
+   assert([...seen.keys()].some(k=>k.endsWith(faces)),'Missing Port cast');
+   assert.equal(await page.evaluate(()=>!!window.castReady),!faults,'Port faces uploaded');
+   await hit('#switch');
    await page.locator('#post[aria-label*="1 of 4"]').waitFor();
    await hit('#map');await hit('[data-go=dunes]');
    await page.locator('#stage[data-place=dunes]').waitFor();
@@ -117,7 +124,7 @@ async function run(browser,touch){
    await count('phil');
    assert([...seen.keys()].some(k=>k.includes('/voices/')));
    assert.deepEqual(errors,[]);
-   if(faults)assert.equal(attempts.length,3);
+   if(faults)assert.equal(attempts.length,4);
    return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
  }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{await page.close()}
 }

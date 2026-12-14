@@ -64,6 +64,11 @@ function skin(T,{space,twilight,lightAxis},lock,surface){
       vec2 bay=vec2(uv.x*14.,uv.y*2.47+.139);
       vec2 dx=gradX*vec2(14.,2.47),dy=gradY*vec2(14.,2.47);
       float level=clamp(log2(1024.*max(length(dx),length(dy))+.0001),0.,9.);
+      // The courses meet on expansion joints. Offset their district
+      // maps so repeated gantries never line up in vertical stripes.
+      vec2 sectorId=floor(bay*vec2(1.,4.));
+      bay+=vec2(hash(vec2(sectorId.y,7.)),floor(hash(sectorId)*8.)*.125);
+      vec2 light=vec2(dot(key,east),dot(key,north));
       vec3 slab=textureGrad(district,bay,dx,dy).rgb;
       slab=mix(vec3(.5,.4,0.),slab,surfaceReady);
       float size=exp2(level)/1024.;
@@ -74,18 +79,38 @@ function skin(T,{space,twilight,lightAxis},lock,surface){
         slope.x=textureLod(district,bay-offset,level).g-textureLod(district,bay+offset,level).g;
         slope.y=textureLod(district,bay-offset.yx,level).g-textureLod(district,bay+offset.yx,level).g;
       }
-      vec2 light=vec2(dot(key,east),dot(key,north));
       float inSun=smoothstep(-.045,.062,face);
       float day=max(0.,face+dot(slope,light)*reveal*.87)*inSun;
       float height=textureLod(district,bay+size*2.36*light,level).g;
-      float relief=1.-reveal*.77*smoothstep(.032,.38,height-slab.g-.12*day);
-      float density=.977+.26*(deck-.5)+.947*(slab.r-.5);
+      float ridge=height-slab.g-.12*day;
+      // Trace towards the key, up and over the nearby service ducts.
+      // At orbital distance one filtered sample is enough.
+      if(level<2.65 && face>0.){
+        for(int j=1;j<=6;j++){
+          float off=float(j)*(1.+.4*float(j));
+          float top=textureLod(district,bay+light*off/1024.,level).g;
+          ridge=max(ridge,top-slab.g-.105*off*face);
+        }
+      }
+      float relief=1.-reveal*.88*smoothstep(.021,.227,ridge);
+      float density=.91+.37*(deck-.5)+1.24*(slab.r-.5);
       density*=.91+.22*smoothstep(.096,.45,slab.g);
       float lintel=1.-smoothstep(.004,.02+aa*7.,abs(fract(lanes.y)-.5));
       float seam=1.-smoothstep(.01,.041+footprint.x*24.,abs(fract(lanes.x)-.5));
       density*=1.-.148*max(lintel,seam)*(1.-smoothstep(.001,.012,aa));
       float yard=step(4.5,layer),shade=step(5.5,layer);
       float excavated=mix(1.,.076+.53*shade,yard);
+      // Project the shoulders of the docking arm along the sun across
+      // the hull. The antennae and towers share their coordinate system
+      // with the physical aperture, including on the side seen from dock.
+      if(p.z>.89&&face>.04){
+        vec2 uvPort=vec2(p.x,p.y+${-bayOrigin.y})*${(stationRadius/100).toFixed(1)};
+        vec2 projected=uvPort+key.xy*clamp((.039+(1.-p.z)*5.)/face,.0,.29);
+        float hard=max(abs(projected.x)-.207,abs(projected.y)-.083);
+        float steel=max(abs(uvPort.x)-.226,abs(uvPort.y)-.099);
+        relief*=.19+.81*smoothstep(-.011,.014,hard);
+        relief*=.43+.57*smoothstep(.0,.039,steel);
+      }
       vec3 sunlit=vec3(.274,.313,.375)*day;
       vec3 bounce=vec3(.017,.031,.074)*pow(max(0.,-p.y),1.22);
       vec3 base=(sunlit*relief+bounce+vec3(.0028,.0047,.009))*density*excavated;
@@ -108,7 +133,7 @@ function skin(T,{space,twilight,lightAxis},lock,surface){
       float windows=smoothstep(.054,.46,slab.b)*(.17+.83*reveal);
       float inhabited=(.16+.84*step(.73,deck))*(1.-.73*day);
       vec3 lamp=mix(vec3(.491,.81,1.),vec3(1.,.636,.28),step(.894,deck));
-      base+=lamp*windows*inhabited*1.01*(1.-belt);
+      base+=lamp*windows*inhabited*1.63*(1.-belt);
       base+=vec3(.8,.886,.956)*marker*smoothstep(.42,.95,lit)*(.93+.47*day)*(1.-smoothstep(.002,.019,aa));
       base+=vec3(.079,.124,.234)*pow(1.-view,5.)*(.147+day)*excavated;
       return base;
@@ -214,7 +239,7 @@ function skin(T,{space,twilight,lightAxis},lock,surface){
  })
 }
 
-export function deathStar(T,sky){
+export function deathStar(T,sky,liveBay=false){
  const root=new T.Group();root.name='Death Star';
  let seed=41607;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -314,65 +339,68 @@ export function deathStar(T,sky){
  arch(.193,.089,1.039,.163,.066,1.043,[steel,ivory,copper,silver,steel,silver,copper,ivory]);
  arch(.163,.066,1.043,.16,.063,1.044,ice,3.62);
  arch(.16,.063,1.044,.155,.059,1.032,black);
- arch(.155,.059,1.032,.137,.052,.579,navy);
- arch(.137,.052,.579,0,0,.579,slate);
- // The abbreviated apron is in the same draw as the sphere. Two amber
- // bars and a blue one identify the incoming mail lane on both decks.
- box(0,-.181,.801,.241,.006,.434,steel);
- box(0,-.118,.591,.237,.078,.022,navy);
- box(0,-.119,.604,.242,.011,.009,copper);
- for(let i=-10;i<=10;i++){
-   const x=i*.011;
-   box(x,-.104,.604,.009,.012,.004,i%4?ivory:gold,i%5?2.29:1);
-   box(x,-.102,.607,.001,.016,.002,black)
- }
- for(const s of [-1,1]){
-   // Stacked mail bins, crane rail, ribs and the landing lights.
-   for(let i=0;i<5;i++){
-     const x=s*(.053+.0146*i),h=.016+.009*(i%3);
-     box(x,-.178+h*.5,.624,.014,h,.023,i%2?copper:slate);
-     box(x,-.175+h*.5,.636,.009,.002,.001,ivory);
-     box(x,-.177+h,.636,.012,.0015,.001,black)
+ if(liveBay)arch(.155,.059,1.032,.151,.059,.964,navy);
+ else{
+   arch(.155,.059,1.032,.137,.052,.579,navy);
+   arch(.137,.052,.579,0,0,.579,slate);
+   // The abbreviated apron is in the same draw as the sphere. Two amber
+   // bars and a blue one identify the incoming mail lane on both decks.
+   box(0,-.181,.801,.241,.006,.434,steel);
+   box(0,-.118,.591,.237,.078,.022,navy);
+   box(0,-.119,.604,.242,.011,.009,copper);
+   for(let i=-10;i<=10;i++){
+     const x=i*.011;
+     box(x,-.104,.604,.009,.012,.004,i%4?ivory:gold,i%5?2.29:1);
+     box(x,-.102,.607,.001,.016,.002,black)
    }
-   for(let j=0;j<8;j++){
-     const z=.636+j*.045;
-     // Service ladders, compression rings and recessed floor rails.
-     box(s*.108,-.158,z,.008,.04,.018,navy);
-     box(s*.091,-.172,z,.032,.011,.019,slate);
-     for(let k=0;k<5;k++)box(s*.101,-.151+k*.005,z,.004,.0012,.011,steel);
-     for(const x of [.049,.068]){
-       box(s*x,-.17771,z,.0023,.00083,.044,black);
-       box(s*(x+.0005),-.17734,z,.00054,.00041,.043,steel)
+   for(const s of [-1,1]){
+     // Stacked mail bins, crane rail, ribs and the landing lights.
+     for(let i=0;i<5;i++){
+       const x=s*(.053+.0146*i),h=.016+.009*(i%3);
+       box(x,-.178+h*.5,.624,.014,h,.023,i%2?copper:slate);
+       box(x,-.175+h*.5,.636,.009,.002,.001,ivory);
+       box(x,-.177+h,.636,.012,.0015,.001,black)
      }
-     box(s*.099,-.107,z,.027,.003,.014,slate);
-     box(s*.086,-.101,z,.003,.015,.01,steel);
-     box(s*.084,-.104,z,.001,.003,.008,j%3?amber:ivory,2.6)
+     for(let j=0;j<8;j++){
+       const z=.636+j*.045;
+       // Service ladders, compression rings and recessed floor rails.
+       box(s*.108,-.158,z,.008,.04,.018,navy);
+       box(s*.091,-.172,z,.032,.011,.019,slate);
+       for(let k=0;k<5;k++)box(s*.101,-.151+k*.005,z,.004,.0012,.011,steel);
+       for(const x of [.049,.068]){
+         box(s*x,-.17771,z,.0023,.00083,.044,black);
+         box(s*(x+.0005),-.17734,z,.00054,.00041,.043,steel)
+       }
+       box(s*.099,-.107,z,.027,.003,.014,slate);
+       box(s*.086,-.101,z,.003,.015,.01,steel);
+       box(s*.084,-.104,z,.001,.003,.008,j%3?amber:ivory,2.6)
+     }
+     box(s*.092,-.094,.782,.005,.008,.35,copper);
+     box(s*.092,-.099,.782,.002,.004,.35,black);
+     box(s*.126,-.133,.807,.006,.005,.422,steel);
+     for(let j=0;j<9;j++){
+       const z=.627+.045*j;
+       box(s*.115,-.133,z,.013,.087,.007,slate);
+       box(s*.109,-.132,z,.004,.052,.012,navy);
+       box(s*.106,-.125,z,.002,.031,.0016,ivory,2.69);
+       box(s*.074,-.1774,z,.016,.001,.0014,amber,2.62);
+       for(let n=0;n<3;n++)box(s*.064,-.1775,z+.006+n*.006,.0019,.0016,.003,n===2?ice:amber,2.9)
+     }
+     for(let j=0;j<3;j++){
+       const x=s*(.031+.009*j);
+       box(x,-.134,.606,.006,.017,.002,j===2?ice:amber,3.26)
+     }
    }
-   box(s*.092,-.094,.782,.005,.008,.35,copper);
-   box(s*.092,-.099,.782,.002,.004,.35,black);
-   box(s*.126,-.133,.807,.006,.005,.422,steel);
-   for(let j=0;j<9;j++){
-     const z=.627+.045*j;
-     box(s*.115,-.133,z,.013,.087,.007,slate);
-     box(s*.109,-.132,z,.004,.052,.012,navy);
-     box(s*.106,-.125,z,.002,.031,.0016,ivory,2.69);
-     box(s*.074,-.1774,z,.016,.001,.0014,amber,2.62);
-     for(let n=0;n<3;n++)box(s*.064,-.1775,z+.006+n*.006,.0019,.0016,.003,n===2?ice:amber,2.9)
+   for(let n=-4;n<=4;n++){
+     box(n*.0068,-.148,.603,.0062,.057,.002,steel);
+     box(n*.0068,-.163,.6045,.0042,.002,.001,amber,2.1)
    }
-   for(let j=0;j<3;j++){
-     const x=s*(.031+.009*j);
-     box(x,-.134,.606,.006,.017,.002,j===2?ice:amber,3.26)
+   for(let i=0;i<9;i++){
+     const z=1.015-.05*i,r=.153-.002*i,h=.057-.0008*i;
+     arch(r,h,z,r-.004,h-.003,z,slate);
+     arch(r-.004,h-.003,z,r-.006,h-.005,z-.002,i%3===0?copper:steel);
+     arch(r-.006,h-.005,z-.002,r-.006,h-.005,z-.007,black)
    }
- }
- for(let n=-4;n<=4;n++){
-   box(n*.0068,-.148,.603,.0062,.057,.002,steel);
-   box(n*.0068,-.163,.6045,.0042,.002,.001,amber,2.1)
- }
- for(let i=0;i<9;i++){
-   const z=1.015-.05*i,r=.153-.002*i,h=.057-.0008*i;
-   arch(r,h,z,r-.004,h-.003,z,slate);
-   arch(r-.004,h-.003,z,r-.006,h-.005,z-.002,i%3===0?copper:steel);
-   arch(r-.006,h-.005,z-.002,r-.006,h-.005,z-.007,black)
  }
  for(const s of [-1,1]){
    // Recess the approach beacons in the two service towers. Outboard

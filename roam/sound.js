@@ -82,7 +82,7 @@ function track(place,master,noise,waves){
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
- let motor,volume,tyres,shore,road,wind,rotor,rotorPan,previous=-1;
+ let motor,volume,tyres,shore,road,wind,rotor,rotorPan,turbine,previous=-1;
  if(place==='ice'){
    const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
    pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
@@ -114,6 +114,15 @@ function track(place,master,noise,waves){
  }else if(place==='city'||place==='circuit'||place==='orbit'){
    volume=gain(bus,0);motor=begin(osc(36,place==='orbit'?'keys':'motor'),volume);
    pulse(motor.frequency,place==='circuit'?11:5.7,place==='orbit'?.16:.71);
+   if(place==='orbit'){
+     // Inside the cabin the engine load reaches the listener through
+     // the hull. The pair of intake fans beat just out of phase.
+     const cabin=gain(volume,3.6);
+     turbine=noiseBand(cabin,415,.74,start);
+     noiseBand(gain(cabin,2.73),109,.53,start);
+     const pair=begin(osc(165,'bass'),gain(volume,.163));
+     pulse(pair.frequency,2.25,.84)
+   }
    if(place==='city'){
      // No musical loop on the streets. The sea stays on the promenade.
      const distant=gain(bus,.157);
@@ -234,6 +243,7 @@ function track(place,master,noise,waves){
        return
      }
      const idle=place==='circuit'?71:place==='orbit'?43:35,v=Math.min(42,Math.abs(speed));
+     if(turbine)turbine.frequency.setTargetAtTime(175+v*16.9,ctx.currentTime,.13);
      if(road)road.gain.setTargetAtTime(speed<0?0:.139*v/42,ctx.currentTime,.153);
      motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
      volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)

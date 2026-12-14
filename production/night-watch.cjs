@@ -279,7 +279,13 @@ async function journey(browser,touch){
    await talk();await flags('liner-sky');await tick(49);await stop('sketch','Step back');
    await officer('D','A','Emil','wave at eight','window-seat');
    await walk('S',172);await stop('leaving','Ride down to the hangar');await talk();await tick(173);
-   await walk('W',505);await stop('hangar');await hot('shuttle');await tick(210);await stop('04');await move('A',61);await tick(179);await stop('rings');await tick(477);await stop('landing');
+   await walk('W',505);await stop('hangar');
+   const before=await prompt();assert.equal(await has('liner-flight'),false);
+   await hot('shuttle');await tick(354);await stop('aster-in-flight','End flight');
+   await talk();await tick(29);await stop('early-return');
+   assert.equal(await has('liner-flight'),false);assert.equal(await prompt(),before);
+   await hot('shuttle');await tick(210);await stop('04');await move('A',61);await tick(179);await stop('rings');
+   await tick(252);await stop('exterior','End flight');await tick(224);await stop('landing');
    await tick(267);await stop('parked');await flags('liner-flight');
  }
  if(!section||section==='post'){

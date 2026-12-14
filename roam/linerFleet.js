@@ -1,3 +1,4 @@
+import {bayOrigin,deathStar} from './deathStar.js';
 import {plateHull} from './airframe.js';
 import {berth} from './berth.js';
 import {mailShuttle} from './sunport.js';
@@ -5,6 +6,9 @@ import {decal} from './placements.js';
 // Aster mail planes. Sections are cut in the local XY plane and lofted down the keel.
 // The outer skin, machinery and luminous trim each share a draw across the whole craft.
 const {PI,sin,cos,min,max}=Math,turn=PI*2;
+// The transport faces into the bay. The local frame looks the other
+// way, so transform its sun through 180 degrees about the vertical.
+export const dockSun=[-89,48,-17];
 function tooling(T,scene,fleck){
  const cube=new T.BoxGeometry().toNonIndexed(),tube=new T.CylinderGeometry(1,1,1,12).toNonIndexed();
  const part=new T.Object3D(),v=new T.Vector3(),tint=new T.Color();
@@ -201,7 +205,7 @@ function courier(die,paint,heavy=false){
 
 // Counter-rotating freight wheels. The centre is left clear for short-range couriers.
 function relay(die,x,y,z,r){
- const {block,finish}=die();
+ const {block,finish}=die(true);
  for(let i=0;i<96;i++){
    const a=turn*i/96,U=cos(a),V=sin(a);
    block(U*r,V*r,0,2.64,r*.068,i%3===0?6.4:4.24,i%6===0?copper:i%2?iron:beige,0,0,a);
@@ -216,7 +220,7 @@ function relay(die,x,y,z,r){
 }
 
 function longboat(die){
- const {block,section,cylinder,finish}=die();
+ const {block,section,cylinder,finish}=die(true);
  section([[0,0,-47,1.9,1.64],[0,1,-39,5,4],[0,0,-27,6,4],[0,0,-11,7,6],[0,0,21,9,7],[0,0,31,12,7],[0,0,39,7,4]],(i,j)=>j>=5?black:i===3?copper:j===4?iron:ceramic);
  for(const s of [-1,1]){
    block(s*11,0,5,7,3,64,black);
@@ -238,7 +242,7 @@ function longboat(die){
  return finish()
 }
 
-export function fleet(T,scene,camera,api,fleck,tex,reduced,screen){
+export function fleet(T,scene,camera,api,fleck,tex,reduced,screen,key){
  const die=tooling(T,scene,fleck),red=courier(die,0xbb3421),cream=courier(die,0xc08133,true);
  const V=(...xyz)=>new T.Vector3(...xyz);
  const arrival=mailShuttle(T,scene);
@@ -253,7 +257,7 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced,screen){
    plane.rotation.y=i===4?.12:i===3?-.76:i===5?.49:i===1?.045:.08;
    plane.traverse(o=>{if(o.isMesh&&o.material.isMeshPhongMaterial)o.castShadow=o.receiveShadow=true});
    if(i===4)decal(T,plane,"shuttle",1.11,.45,0,2.34,4.411);
-   if(i!==4&&i!==2)plane.name='parked-'+i;
+   plane.name=i===4?'Aster 04':i===2?'Airmail':'parked-'+i;
    scene.add(plane);
    const gear=plane.getObjectByName('feet'),jets=[];
    if(i!==1)for(const s of [-1,1]){
@@ -263,61 +267,82 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced,screen){
    entries.push({plane,gear,jets})
  }
  const wheel=relay(die,8,10,-109,23),gate=relay(die,8,10,-196,26),barge=longboat(die);
- const tanker=barge.clone();tanker.position.set(-107,8,-214);tanker.rotation.set(.24,2.31,.28);
- barge.position.set(94,26,-170);barge.rotation.set(-.23,1.01,-.17);
- const exterior=carrier(die);exterior.visible=false;scene.add(wheel,gate,barge,tanker,exterior);
+ wheel.name='First ring';gate.name='Second ring';
+ const tanker=barge.clone();barge.name='Freighter';tanker.name='Tanker';tanker.position.set(-107,8,-214);tanker.rotation.set(.24,2.31,.28);
+ barge.position.set(96,-10,-183);barge.rotation.set(-.047,1.01,-.072);
+ const exterior=dockShell(T);exterior.visible=false;scene.add(wheel,gate,barge,tanker,exterior);
  const ship=entries[3],airmail=entries[1],atRest=ship.plane.position.clone();
- const pts=[[13.6,0,14],[13,8,11],[10,8,-13],[8,8,-43],[8,8,-109],[8,8,-196],[6,8,-265],[57,17,-309],[121,27,-246],[99,9,-114],[30,11,-79],[7,8,-51],[8,8,-16],[11,8,8],[13.6,0,14]];
+ const pts=[[13.6,0,14],[13,7.4,11],[12.7,8,-13],[12.32,8,-61],[8,8,-109],[8,8,-196],[11,8,-287],[93,41,-354],[178,63,-256],[132,37,-162],[58,17,-101],[13.4,8,-81],[12.76,7,-36],[12.64,6.42,4],[13.6,0,14]];
  const course=new T.CatmullRomCurve3(pts.map(p=>V(...p)));
  const eye=V(),forward=V(),look=V(),axis=V(0,1,0),normal=V(),m=new T.Matrix4(),q=new T.Quaternion(),back=V(),point=V(),face=V();
  const cameraEye=new T.PerspectiveCamera(),fog=scene.fog.density;
- let flying=false,clock=0,bend=0,thrust=0,passed=0;
+ const windowLight=key.position.clone(),solar=V(...dockSun).normalize().multiplyScalar(67).add(key.target.position);
+ const passes=[[4*19/14,-.71],[5*19/14,.67],[11.54,-.42]];
+ let flying=false,clock=0,bend=0,thrust=0,far=660,speed=0;
+ function feet(fold){
+   const gear=ship.gear;
+   gear.visible=fold<1;gear.position.y=fold*1.48;
+   gear.scale.y=1-.76*fold
+ }
  const smooth=n=>{n=max(0,min(n,1));return n*n*(3-2*n)};
  function stop(done=false){
    if(!flying)return;
-   ship.plane.position.copy(atRest);ship.plane.rotation.set(0,.12,0);ship.gear.visible=true;
-   scene.fog.density=fog;exterior.visible=false;
+   ship.plane.position.copy(atRest);ship.plane.rotation.set(0,.12,0);feet(0);key.position.copy(windowLight);
+   scene.fog.density=fog;exterior.visible=false;camera.far=far;camera.updateProjectionMatrix();
    api.root.classList.remove('mailrun');flying=false;const boost=api.root.querySelector('#thumbs [data-control=boost]');if(boost)boost.textContent='Run';api.prompt('');
    api.vehicle('','WASD move  ·  E use  ·  G saber  ·  Shift run');
    if(done)api.discover('liner-flight','You made the mail run. One postcard for the far side of the moon.')
  }
  function toggle(){
    if(flying){stop();return}
-   flying=true;clock=thrust=bend=passed=0;
+   flying=true;clock=thrust=bend=speed=0;far=camera.far;camera.far=1750;
    api.root.classList.add('mailrun');
    const boost=api.root.querySelector('#thumbs [data-control=boost]');if(boost)boost.textContent='Boost';
    api.vehicle('','W accelerate  ·  A D bank');
    api.note(api.mobile()?'Bank with the stick. Push up to boost.':'A and D bank through the rings. Hold W for more speed.',3);
-   api.prompt('End flight');api.beep(103,.38)
+   api.prompt('End flight')
  }
  function steer(dt,input){
    const boost=input.boost||input.z>0;
    thrust+=((boost?1.65:input.z<0?.63:1)-thrust)*(1-Math.exp(-dt*3.6));
+   const was=clock;
    clock+=dt*(clock<1.15||clock>16?1:thrust);
    if(clock>=19){stop(true);return}
    // Pilot input banks in the clear. The landing crew takes over inside the bay.
-   const s=clock/19,k=14*s;exterior.visible=k>3.4&&k<11.52;
-   const free=smooth((k-3)/.83)*(1-smooth((k-9.75)/.86));
+   const s=clock/19,k=14*s;exterior.visible=k>4.9&&k<13.46;
+   const free=smooth((k-3.1)/.83)*(1-smooth((k-9.16)/.92));
    const lift=smooth(k/.92)*(1-smooth((k-13)/.98));
+   // Let the engine wind down before the landing struts start to load.
+   speed=4+lift*(13+free*13)*thrust;
+   key.position.copy(windowLight).lerp(solar,free);
    bend+=(input.x*free-bend)*(1-Math.exp(-dt*4.4));
    course.getPoint(s,point);course.getTangent(s,forward);
    if(k<1.74)forward.lerp(normal.set(-.05,0,-1),1-smooth((k-.9)/.84));
    // Slide backwards into the landing berth in the last two seconds.
-   if(k>11.55){
-     // Turn with a flat yaw arc, so the dorsal side never flips through the camera.
-     const theta=PI-(PI-.12)*smooth((k-11.55)/1.41);
-     forward.set(-sin(theta),0,-cos(theta))
+   if(k>10.94){
+     // Swing the view through the open aisle on the port side. The
+     // original starboard turn put the eye beyond the walls of Bay 04.
+     const theta=-PI+(PI+.12)*smooth((k-12.23)/1.38);
+     forward.lerp(face.set(-sin(theta),0,-cos(theta)),smooth((k-10.94)/.56))
    }
    forward.normalize();normal.crossVectors(forward,axis).normalize();
-   point.addScaledVector(normal,10.1*bend*free);ship.plane.position.copy(point);
+   point.addScaledVector(normal,8.87*bend*free);ship.plane.position.copy(point);
    m.lookAt(back.set(0,0,0),forward,axis);q.setFromRotationMatrix(m);
    if(!reduced){
      course.getTangent(min(1,s+.012),face);
      const roll=free*max(-.86,min(.86,normal.dot(face)*-1.55-.49*bend));
      q.multiply(cameraEye.quaternion.setFromAxisAngle(back.set(0,0,1),roll))
    }
-   ship.plane.quaternion.slerp(q,1-Math.exp(-dt*9.8));ship.gear.visible=lift<.84;
-   if((k>4&&passed===0)||(k>5&&passed===1)){passed++;api.beep(270+passed*91,.22)}
+   ship.plane.quaternion.slerp(q,1-Math.exp(-dt*9.8));
+   feet(smooth((k-.48)/.69)*(1-smooth((k-12.58)/.73)));
+   if(was<.12&&clock>=.12)api.foley('pressure',.97);
+   if(was<.74&&clock>=.74)api.foley('gear',.57);
+   for(const [second,pan] of passes){
+     if(was<second&&clock>=second)api.foley('flyby',.79,pan)
+   }
+   if(was<17.26&&clock>=17.26)api.foley('gear',.81);
+   if(was<18.58&&clock>=18.58)api.foley('pressure',1);
+   if(was<18.73&&clock>=18.73)api.foley('gear',1.12);
    scene.fog.density=fog*(1-.924*lift);
    const portrait=camera.aspect<.86;
    const range=(portrait?23.7:15)+1.45*free;
@@ -326,21 +351,27 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced,screen){
    eye.copy(point).addScaledVector(forward,-range);
    eye.y+=6.21+1.21*free;
    if(k<3.3||k>11.22){
-     eye.z=min(eye.z,23.36);eye.x=min(21.96,eye.x);
-     if(eye.z>20&&portrait)eye.y+=max(0,range-eye.distanceTo(point))*.78
+     eye.z=min(eye.z,22.48);eye.x=min(21.71,eye.x);
+     if(eye.z>20&&portrait)eye.y+=max(0,range-eye.distanceTo(point))*.49;
+     eye.y=min(17.86,eye.y)
    }
    look.copy(point).addScaledVector(forward,1.53+free*3.17);look.y+=3.15;
    cameraEye.position.copy(eye);cameraEye.lookAt(look);
    if(!reduced)cameraEye.rotateZ(-bend*.115);
    camera.position.copy(eye);
    if(clock<.13)camera.quaternion.copy(cameraEye.quaternion);
-   else camera.quaternion.slerp(cameraEye.quaternion,1-Math.exp(-dt*9));
+   else{
+     // The portrait lens has half the horizontal room through the
+     // hairpin. Catch the turn in proportion to the closing speed.
+     const rate=portrait?19*max(1,thrust):9;
+     camera.quaternion.slerp(cameraEye.quaternion,1-Math.exp(-dt*rate))
+   }
    camera.fov=lens;camera.updateProjectionMatrix()
  }
  function update(dt,t,input,clearBay,hangarVisible){
    lock.update(t);
    wheel.rotation.z=t*.081;gate.rotation.z=-t*.105;
-   barge.position.x=93+sin(t*.11)*19;barge.position.y=22+cos(t*.17)*11;
+   barge.position.x=96+sin(t*.11)*6;barge.position.y=-13+cos(t*.17)*3;
    const pilot=airmail.plane;
    // The cargo flight holds clear of the crew while Bay 02 is in use.
    pilot.position.set(-12.73+1.24*sin(t*.32),6.48+.62*sin(t*.42),-(clearBay?32:4)-48*(1-cos(t*.179)));
@@ -356,61 +387,17 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced,screen){
    }
    return flying
  }
- return {model:red,lock,toggle,stop,update,get active(){return flying}}
+ return {model:red,lock,toggle,stop,update,get speed(){return flying?speed:null},get active(){return flying}}
 }
 
-// The exterior needs a real shell on the return leg. Sloping shoulders brace the
-// hangar door and carry the outboard shipyards beyond the bounds of the rooms.
-function carrier(die){
- const {block,section,finish,vane,cylinder}=die();
- for(const s of [-1,1]){
-   section([[s*25,12,-53,2.2,3],[s*29,12,-43,6.41,12],[s*35,10,-19,10.5,18],[s*38,11,22,12.3,17],[s*31,10,66,7.5,11],[s*27,10,93,3.1,7]],
-     (i,j)=>j===6?black:(i===1||i===4)&&j!==2?iron:j===2?beige:0x786f68);
-   section([[s*38,9,-36,1.4,2.5],[s*52,9,4,4.5,7],[s*57,9,69,6,9],[s*53,10,81,3,6]],(i,j)=>j===2?ceramic:i===2?beige:iron);
-   vane([[s*31,12,-13],[s*74,12,23],[s*68,12,65],[s*32,12,82]],5,ceramic,iron);
-   vane([[s*42,12.1,-2],[s*75,12.1,24],[s*72,12.1,34],[s*44,12.1,14]],1.1,copper,black);
-   for(let i=0;i<36;i++){
-     const z=-29+i*2.54;
-     const x=s*(44+min(6,i*.51)-max(0,i-19)*.54);
-     block(x,11,z,4.8,4,2.59,iron);
-     block(x+2.4*s,10,z,.56,.36,1.37,hot,0,0,0,true);
-     block(x+2.4*s,11.6,z,.56,.39,1.89,i%3?amber:aqua,0,0,0,true);
-     if(i%3===0)block(x,11,z,6.5,7.5,.5,beige)
-   }
-   for(let i=0;i<19;i++){
-     const z=i*5.1-21;
-     const x=s*(36+min(15,i*2)-max(0,i-9)*1.51);
-     block(x,10,z,8,5,4.82,i%3?black:iron);
-     block(x+4.1*s,11,z,.2,.48,3.87,i%3?hot:aqua,0,0,0,true);
-     block(x+4.1*s,9,z,.2,.62,1.96,i%2?amber:hot,0,0,0,true);
-     block(x,14,z,4,3,1.05,i%3?iron:beige);
-   }
-   for(let i=0;i<9;i++){
-     block(s*(29.1+1.54*i),14,-42+i*1.41,1.57,6.4,3.17,i%3?iron:beige);
-     block(s*(29.1+1.54*i),13,-43.7+i*1.41,.87,1,.37,i%3?hot:aqua,0,0,0,true);
-     block(s*(24.9+.44*i),12,-44+i*1.03,1.34,15+i*.59,1.43,i%3?iron:ceramic);
-     block(s*(29.1+1.54*i),14,-42+i*1.41,1.57,6.4,3.17,i%3?iron:beige);
-     block(s*(29.1+1.54*i),13,-43.7+i*1.41,.87,1,.37,i%3?hot:aqua,0,0,0,true);
-     block(s*(24.9+.44*i),13,-44.76+i*1.03,.38,7,.16,amber,0,0,0,true);
-     block(s*(31+i*2.15),28-i*1.43,-14+i*4,2,3.56,14,i%3?iron:beige)
-   }
-   for(let i=0;i<6;i++){
-     const y=22+i*2.32,z=-39+i*3.1;
-     block(s*(22-i*.85),y,z,6,3.1,18,iron,0,0,s*.33);
-     block(s*(22-i*.85),y,z-9.2,4.33,.42,.4,i%3?hot:aqua,0,0,0,true)
-   }
-   for(const x of [40,56]){
-     cylinder(s*x,10,76,8.71,27,black);cylinder(s*x,10,90,8.82,2,iron);
-     cylinder(s*x,10,91.17,6.22,1.73,aqua,true);cylinder(s*x,10,92.02,4.04,1.1,hot,true)
-   }
- }
- section([[0,-2,-46,19,2],[0,-5,-29,36,6],[0,-7,0,39,10],[0,-6,56,29,12],[0,-4,83,23,7]],(i,j)=>j===6?black:i%2?iron:beige);
- section([[0,36,-38,14,1],[0,38,-23,24,2.55],[0,36,4,23,4],[0,32,21,22,6],[0,28,72,12,9]],(i,j)=>i%2?beige:iron);
- block(0,20,34,45,11,5,black);
- for(let i=0;i<7;i++){
-   block(0,35+i*1.85,-6+i*3,31-i*3.8,4.5,23,iron);
-   block(0,36+i*1.85,-17.6+i*3,24-i*3.3,.27,.3,i%2?aqua:amber,0,0,0,true);
-   block(6-i*2,49,14+i*2,.48,9+i*2,.47,ceramic)
- }
- return finish()
+// During the return leg the player sees the full-size hangar through
+// the same eight-sided aperture used by the incoming transport. The
+// thickness of the equatorial lip is 0.2% of the radius in both views.
+export function dockShell(T){
+ const sky={space:{value:1},twilight:{value:0},lightAxis:{value:new T.Vector3(...dockSun).normalize()}};
+ const shell=deathStar(T,sky,true);
+ const radius=820;
+ shell.scale.setScalar(radius);shell.rotation.y=Math.PI;
+ shell.position.set(0,10-radius*bayOrigin.y,radius*bayOrigin.z-48);
+ return shell
 }

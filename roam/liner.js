@@ -9,7 +9,7 @@ import steelPlate from './surfaces/steel.jpg';
 import {orbitalLimb} from './sky.js';
 import {floorAtBar} from './linerVault.js';
 import {reflection} from './reflections.js';
-import {fleet} from './linerFleet.js';
+import {fleet,dockSun} from './linerFleet.js';
 import {knockout} from './knockout.js';
 import {sparring} from './linerSpar.js';
 // Death Star. The cargo hold is aft of the ramp. Both decks share a glass lift.
@@ -41,7 +41,7 @@ function horizon(T,scene,random){
     float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
     void main(){
       vec3 p=normalize(ray);
-      vec3 L=normalize(vec3(-.55,.37,-1.));
+      vec3 L=normalize(vec3(${dockSun.map(n=>n+'.').join(',')}));
       float sun=distance(p,L);
       vec3 c=vec3(.013,.018,.033);
       c+=vec3(1.,.68,.41)*(.019/(sun+.009))*smoothstep(.82,1.,dot(L,p));
@@ -86,7 +86,7 @@ function horizon(T,scene,random){
  const geometry=new T.BufferGeometry();
  geometry.setAttribute('position',new T.Float32BufferAttribute(stars,3));
  const field=new T.Points(geometry,new T.PointsMaterial({size:1.34,color:0xfff2db,opacity:.65,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false,toneMapped:false}));scene.add(field);
- return (t,camera)=>{sky.material.uniforms.angle.value=t*.0008;field.position.copy(camera.position)}
+ return (t,camera)=>{sky.material.uniforms.angle.value=t*.0008;field.position.copy(camera.position);field.scale.setScalar(camera.far>660?camera.far/405:1)}
 }
 
 export function* buildLiner(T,scene,camera,api){
@@ -453,7 +453,7 @@ export function* buildLiner(T,scene,camera,api){
  box(-13.6,.31,23.55,13.89,.48,.42,ink);
  for(let j=-14;j<15;j++)box(-13.6+j*.45,.31,23.329,.219,.39,.066,0xc57628,0,0,-.47);
  flush();group=hangar;
- const flotilla=fleet(T,scene,camera,api,fleck,tex,reduced,screen);
+ const flotilla=fleet(T,scene,camera,api,fleck,tex,reduced,screen,light);
  flotilla.lock.enter(api.arrival);
  yield;
  const freight=cargo(T,hangar,api,camera,tex);
@@ -1228,5 +1228,5 @@ export function* buildLiner(T,scene,camera,api){
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,arrive:flotilla.lock.enter,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,arrive:flotilla.lock.enter,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

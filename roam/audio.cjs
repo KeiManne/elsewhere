@@ -39,20 +39,34 @@ function monitor(){
    // to hear over the room. Check every take, including rare return lines.
    const files=Object.entries(require('./voices/lines.json')).map(([line,id])=>
      [line,require('node:fs').readFileSync(__dirname+'/voices/'+id+'.mp3','base64')]);
-   const quiet=await p.evaluate(async files=>{
-     const ctx=new OfflineAudioContext(1,1,24000),failures=[];
+   const {quiet,cues}=await p.evaluate(async files=>{
+     const ctx=new OfflineAudioContext(1,1,24000),quiet=[],cues={};
      for(const [line,data] of files){
        const buf=await ctx.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
        const samples=buf.getChannelData(0);
        let energy=0;
        for(const x of samples)energy+=x*x;
        const db=10*Math.log10(energy/samples.length);
-       if(!(db>=-30))failures.push([line,db.toFixed(1)])
+       if(!(db>=-30))quiet.push([line,db.toFixed(1)]);
+       // One quantised mouth opening per 50 ms, usable without fetching audio.
+       let track='';
+       for(let i=0;i<samples.length;i+=1200){
+         let sum=0;
+         for(let k=i;k<Math.min(i+1200,samples.length);k+=8)sum+=Math.abs(samples[k]);
+         track+=Math.min(15,Math.round(sum)).toString(16)
+       }
+       cues[line]=track
      }
-     return failures
+     return {quiet,cues}
    },files);
    assert.deepEqual(quiet,[],'Lines below -30 dB RMS: '+JSON.stringify(quiet));
    console.log('PASS voice levels',files.length);
+   const path=__dirname+'/voices/mouth.json';
+   if(process.argv.includes('--bake')){
+     require('node:fs').writeFileSync(path,JSON.stringify(cues,null,1)+'\n');
+     return
+   }
+   assert.deepEqual(cues,require(path),'Update the silent performances with node roam/audio.cjs --bake');
    if(process.argv.includes('--voices'))return;
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(setup);await p.addInitScript(monitor);

@@ -1,3 +1,4 @@
+import cues from './voices/mouth.json' with {type:'json'};
 import {recall} from './encounters.js';
 
 // Only the current actor has the floor. The web build fetches one short line
@@ -37,12 +38,16 @@ export function dialogue($,sound,storage,position,focus,found){
  function fallback(turn){
    if(active!==turn)return;
    clearTimeout(turn.timer);turn.forced=true;show();
-   turn.timer=setTimeout(finish,Math.max(2900,turn.line.length*61))
+   turn.track=cues[turn.line];
+   turn.epoch=performance.now()-(turn.elapsed||0);
+   const end=turn.track?turn.track.length*50:0;
+   turn.timer=setTimeout(finish,Math.max(900,Math.max(2900,turn.line.length*61,end)-(turn.elapsed||0)))
  }
  function mute(){
-   if(!active)return;
+   if(!active||active.epoch!=null)return;
    active.request.abort();
    if(active.source){
+     active.elapsed=Math.max(0,(active.source.context.currentTime-active.start)*1000);
      active.source.onended=null;active.source.stop();active.source.disconnect();active.gain.disconnect();active.pan?.disconnect();active.source=null
    }
    sound.duck(false);clearTimeout(active.timer);fallback(active)
@@ -119,7 +124,15 @@ export function dialogue($,sound,storage,position,focus,found){
  // Read a short window from the line already playing. This keeps a pause
  // in the speech silent on the character's face, even at a low frame rate.
  function mouth(name){
-   if(!active?.source||name!==active.name)return 0;
+   if(!active||name!==active.name)return 0;
+   if(!active.source){
+     const track=active.track;
+     if(!track)return 0;
+     const f=(performance.now()-active.epoch)/50,i=Math.floor(f);
+     if(i<0||i>=track.length)return 0;
+     const a=parseInt(track[i],16),b=parseInt(track[i+1]||'0',16);
+     return (a+(b-a)*(f-i))/15
+   }
    const {source,start}=active,buf=source.buffer;
    const offset=Math.max(0,Math.floor((source.context.currentTime-start)*buf.sampleRate));
    const pcm=buf.getChannelData(0),end=Math.min(offset+900,pcm.length);

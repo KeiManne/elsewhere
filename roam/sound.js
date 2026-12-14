@@ -380,7 +380,7 @@ export function makeSound(){
      speed=v==null?-1:Math.abs(v);
      if(id!==area){
        const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');
-       const flare=area==='orbit'&&id==='moon';
+       const flare=area==='orbit'&&id==='moon'&&v!=null;
        area=id;sync(stairs||flare)
      }
      else music?.drive(speed);

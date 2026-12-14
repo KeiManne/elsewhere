@@ -395,7 +395,8 @@ export function* buildMoon(T,scene,camera,api){
  const rider=body.children.filter(o=>o.isGroup&&o.position.y>1||o.isMesh&&o.material.roughness===.94);
  // Keep touchdown, compression and the walk on the same clock. A new
  // approach starts 3.2 seconds earlier without changing the handoff.
- const approach=api.reduced||!api.motion.amount?0:entry.seconds-1.86;
+ const runIn=info=>api.reduced||!(info?.from==='dunes'?info.approach:api.motion.amount)?0:entry.seconds-1.86;
+ let approach=runIn(api.arrival);
  let age=api.reduced?3:-approach,x=0,z=-6.2,y=ground(x,z),vy=0,air=false,yaw=PI,pitch=level;
  let stride=0,dip=0,compression=0;
  let vx=0,vz=0,walk=0,landed=false,looked=false,prompt='',nearPaper=false,nearPad=false,departure=0;
@@ -551,8 +552,13 @@ export function* buildMoon(T,scene,camera,api){
    return list
  }
  const exitEye=new T.Vector3(),exitView=new T.PerspectiveCamera(),startEye=new T.Vector3(),startView=new T.Quaternion();
- return {approach,portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():api.exit(),
+ // A pilot can change motion settings while the landing site is prepared.
+ function arrive(info){
+   approach=runIn(info);age=api.reduced?3:-approach;
+   landed=api.reduced
+ }
+ return {get approach(){return approach},arrive,portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():api.exit(),
    get soundArea(){return age<1.34||departure>.38?'orbit':'moon'},
-   get motorSpeed(){return departure?11*smooth(.36,2.62,departure):8*(1-smooth(-2.31,1.34,age))},
+   get motorSpeed(){return departure?11*smooth(.36,2.62,departure):age<1.86?8*(1-smooth(-2.31,1.34,age)):null},
    chart:()=>({x,z,yaw,hide:true,ground,points:api.has('answer')?[pad]:[paper,pad]})}
 }

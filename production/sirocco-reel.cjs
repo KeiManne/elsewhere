@@ -15,7 +15,8 @@ if(!timing)execFileSync(ff,['-version']);
 fs.mkdirSync(folder,{recursive:true});
 const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
 (async()=>{
- const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
+ const scale=modes.every(m=>m.endsWith('-touch'))?2:1;
+ const browser=await chromium.launch({channel:'chromium',args:['--force-device-scale-factor='+scale,'--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
  try{
  for(const mode of modes){
    const [zone,device]=mode.split('-'),touch=device==='touch';
@@ -74,8 +75,15 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    await nap(650);
    const c=await p.context().newCDPSession(p), frames=[];
    c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:r.data})});
-   const width=touch?780:1280,height=touch?1688:720;
-   if(!timing)await c.send('Page.startScreencast',{format:'jpeg',quality:89,maxWidth:width,maxHeight:height,everyNthFrame:1});
+   const width=viewport.width*scale,height=viewport.height*scale;
+   if(touch&&!timing){
+     // CDP captures the outer browser surface. Size it for the whole
+     // phone including the controls below Chromium's default 757px cut.
+     const {windowId}=await c.send('Browser.getWindowForTarget');
+     await c.send('Browser.setWindowBounds',{windowId,bounds:{width:500,height:viewport.height+144}});
+     await p.waitForTimeout(100)
+   }
+   if(!timing)await c.send('Page.startScreencast',{format:'jpeg',quality:89,maxWidth:touch?600*scale:width,maxHeight:touch?height+144*scale:height,everyNthFrame:1});
    const at=await p.evaluate(morning=>{
      if(document.querySelector('#sound').getAttribute('aria-pressed')!=='true')throw Error('Muted');
      const chunks=[],audio=new MediaRecorder(window.tapBus.stream,{mimeType:'audio/webm;codecs=opus'}),trace=[];
@@ -204,7 +212,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    await p.close();
    console.log(mode,clip.length,trace.length,JSON.stringify([...new Set(trace.flatMap(a=>a.slice(1,space?8:undefined)).filter(Boolean))]).slice(0,500));
    execFileSync(ff,['-loglevel','error','-f','concat','-safe','0','-i',dir+'/frames.txt','-i',prefix+'.webm',
-     '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-r','30','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
+     '-vf','crop='+width+':'+height+':0:0','-r','30','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
      '-c:a','aac','-b:a','160k','-movflags','+faststart',prefix+'.mp4']);
    if(!fs.statSync(prefix+'.mp4').size)throw Error('Empty recording at '+prefix);
    fs.rmSync(dir,{recursive:true})

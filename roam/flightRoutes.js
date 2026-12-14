@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {flight} from './flight.js';
 import {height} from './terrain.js';
-import {entry,lens,setback} from './lunarTurn.js';
+import {entry,lens,setback,lunarTurn} from './lunarTurn.js';
 import {bodies,landingFrame,stationSite,surfaceSun,orbitalSun} from './sky.js';
 import assert from 'node:assert/strict';
 const item={firstChild:{},setAttribute(){},classList:{add(){},remove(){}},textContent:'',style:{},dataset:{},querySelector(){return {...this}},insertBefore(){},appendChild(){},remove(){},focus(){}};
@@ -73,17 +73,26 @@ for(const x of rows)for(const z of rows)for(const boost of [true,false]){
    for(let i=0;i<45;i++)tick();
    assert(!transfer)
  }
- air.command('use');assert.equal(call,'Pull up');
+ api.motion.amount=launches%4===1?.4:1;
+ if(launches%7===5){
+   air.command('view');air.update(1/60,t+=1/60,input);
+   const stern=camera.quaternion.clone();
+   air.command('use');
+   assert.ok(stern.angleTo(camera.quaternion)>3.13,'stay forward through the approach')
+ }else air.command('use');
+ assert.equal(call,'Pull up');
  let elapsed=0;
  while(!transfer&&elapsed++<510){
    tick();
+   assert.ok(area.sun.target.position.distanceTo(air.position)<.0001,'light must follow the skiff');
    assert.ok(air.position.distanceTo(atlas)-atlas.r>80,'clipped lunar terrain')
  }
  assert(transfer,'the lunar approach timed out');transfer=false;
  assert(ship.root.position.clone().sub(frame.origin).applyMatrix3(local).distanceTo(point)<.00001,'entry position');
  const eye=camera.position.clone().sub(frame.origin).applyMatrix3(local);
  assert.ok(eye.distanceTo(point.clone().add(new T.Vector3(0,7.8,-setback(boost))))<.00001,'arrival camera');
- assert.equal(camera.fov,lens(boost,1));longest=Math.max(longest,elapsed);
+ assert.ok(area.sun.intensity>4,'still in shadow at the pad');
+ assert.equal(camera.fov,lens(boost,api.motion.amount));api.motion.amount=1;longest=Math.max(longest,elapsed);
  air.park();air.departAlba();
  air.update(1/60,t+=1/60,input);
  assert.equal(air.targetIndex,2);
@@ -94,6 +103,44 @@ for(const x of rows)for(const z of rows)for(const boost of [true,false]){
 assert.equal(launches,162);
 assert.ok(gap>0&&jump<11&&spin<3,'unsafe departure '+[gap,jump,spin]);
 console.log({routes,launches,longest,minimumClearance:gap,maxTurn:spin,maxTravel:jump});
+
+// The automatic route from Sirocco enters on the bright side. Set up a
+// manual approach behind the moon to exercise the full eclipse.
+air.begin(0);arrived=false;
+for(let i=0;i<2600&&!arrived;i++)tick();
+air.position.copy(atlas).addScaledVector(spaceLight,-atlas.r*1.17);
+tick();assert.ok(area.sun.intensity<.2);
+air.command('use');
+for(let i=0;i<510&&!transfer;i++)tick();
+assert.ok(transfer&&area.sun.intensity>4,'shadow across lunar approach');
+transfer=false;air.finish();
+
+for(const cmd of ['switch','launch']){
+ player.set(0,height(0,0),0);arrived=false;
+ air.begin(0);
+ for(let i=0;i<2600&&!arrived;i++)tick();
+ air.command('use');assert.equal(call,'Pull up');
+ for(let i=0;i<89;i++)tick();
+ air.command(cmd);assert.equal(air.targetIndex,cmd==='switch'?1:2);
+ for(let i=0;i<165;i++)tick();
+ assert(!transfer&&call!=='Pull up','aborted landing');
+ air.finish()
+}
+
+// Sample the incoming tangent just before the simulation changes frames.
+{
+ const root=new T.Group(),camera=new T.PerspectiveCamera();
+ root.position.set(0,123,-127).applyMatrix3(frame.axes).add(frame.origin);
+ camera.position.copy(root.position);
+ const body={centre:new T.Vector3().copy(atlas)};
+ const follow=lunarTurn(T,body,root,camera,99,new T.Vector3(1,0,0).applyMatrix3(frame.axes));
+ const p=new T.Vector3(),dt=.0001;
+ follow(2.15-dt,p,1);
+ const before=p.clone();
+ assert.equal(follow(dt,p,1),1);
+ const tangent=p.sub(before).applyMatrix3(local).divideScalar(dt);
+ assert.ok(tangent.distanceTo(new T.Vector3(7.45,-44.86,56.13))<.12,'incoming velocity '+tangent.toArray())
+}
 
 // Looking through the stern camera must not move the convoy or repeat its call.
 input.boost=false;

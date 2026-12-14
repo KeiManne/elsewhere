@@ -1,4 +1,4 @@
-// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet] [--turns]
+// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet] [--turns] [--retune]
 // Fixed 60 Hz reference cameras, using the real controls with a seeded save.
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
@@ -68,6 +68,28 @@ try{
    await frame('convoy',84);
    await frame('course',()=>{tap('KeyV');tick(10)});
    return
+ }
+ if(process.argv.includes('--retune')){
+   await p.evaluate(touch=>{
+     const set=value=>{
+       tap('KeyM');
+       const option=$('#camera-settings select');
+       option.value=String(value);option.dispatchEvent(new Event('change',{bubbles:true}));
+       tap('KeyM');tick(2)
+     };
+     set(touch?0:1);
+     for(let i=0;i<2400&&prompted()!=='Land on Alba';i++)tick();
+     test(prompted()==='Land on Alba','orbit before changing motion');tick(120);
+     set(touch?.4:0);tap('KeyV');tick(4);tap('KeyE');
+     test(touch?prompted()==='Pull up':at()==='moon','use current camera setting');
+     for(let i=0;i<515&&at()!=='moon';i++)tick();
+     test(at()==='moon','arrival after changing motion');
+     tick(210);
+     test($('#arrival').hidden!==touch,'landing length after changing motion');
+     tick(225);move('W',280,'Pick up the paper');test(prompted()==='Pick up the paper','walking after landing')
+   },touch);
+   if(errors.length)throw Error(errors.join('\\n'));
+   console.log('PASS landing after changing motion in orbit');return
  }
  if(process.argv.includes('--turns')){
    await p.evaluate(()=>{

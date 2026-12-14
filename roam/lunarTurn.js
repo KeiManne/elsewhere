@@ -44,6 +44,6 @@ export function lunarTurn(T,moon,ship,camera,speed,velocity){
    camera.quaternion.slerpQuaternions(view,final.quaternion.premultiply(level),s).premultiply(spin);
    camera.position.lerpVectors(offset,final.position,s).applyQuaternion(camera.quaternion).add(p);
    camera.fov=fov+(lens(narrow,stretch)-fov)*s;camera.updateProjectionMatrix();
-   return u===1
+   return s
  }
 }

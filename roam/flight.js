@@ -1,5 +1,5 @@
 import {surveyIce} from './blueBasin.js';
-import {lunarTurn} from './lunarTurn.js';
+import {lunarTurn,entry as lunarEntry} from './lunarTurn.js';
 import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
 import {cloudDeck} from './cloudDeck.js';
@@ -45,7 +45,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  hud.innerHTML='<div class="readings"><small></small><strong></strong><output></output></div><div class="aim"></div><button class="reverse">Look back <kbd>V</kbd></button>';
  const title=hud.querySelector('strong'),status=hud.querySelector('small'),readout=hud.querySelector('output'),aim=hud.querySelector('.aim');
  const view=hud.querySelector('.reverse');
- let descent=null,pullout=0,rear=false,cut=false,recoil=0,inShadow=false;
+ let descent=null,pullout=0,rear=false,stern=false,cut=false,recoil=0,inShadow=false;
  const pullOffset=V(),pullView=new T.Quaternion();
  let chaseDistance=0;
  function reverse(){
@@ -159,7 +159,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function begin(yaw,index=0){
    if(mode)return;
-   area.loadLunarAtlas();chaseDistance=0;pullout=0;
+   area.loadLunarAtlas();chaseDistance=0;pullout=0;stern=false;
    cut=false;inShadow=false;lastH=flare=entryLean=0;
    api.discardNext();api.markers.hidden=true;
    origin.copy(player);origin.y=area.ground(origin.x,origin.z);
@@ -205,8 +205,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      descent=null;view.hidden=false;
      pullOffset.copy(camera.position).sub(p);pullView.copy(camera.quaternion);pullout=1;
      lift.copy(p).sub(planets[0].centre).normalize();
-     forward.set(0,0,-1).applyQuaternion(skiff.root.quaternion).projectOnPlane(lift).normalize();
-     if(forward.lengthSq()<.01)forward.crossVectors(up,lift).normalize();
+     forward.set(0,0,-1).applyQuaternion(skiff.root.quaternion).projectOnPlane(lift);
+     if(forward.lengthSq()<.01)forward.crossVectors(abs(lift.y)>.99?right.set(1,0,0):up,lift);
+     forward.normalize();
      chase.copy(skiff.root.quaternion);
      bank=0;speed=previous=98;label()
    }
@@ -250,6 +251,13 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        if(descent){target(0);return}
        if(api.reduced||!api.motion.amount){api.cross('moon',{});return}
        if(rear)reverse();
+       // Reverse changes the control immediately. The last rendered eye
+       // can still be over the nose when the pilot asks to land.
+       if(stern){
+         q.setFromAxisAngle(ceiling,Math.PI);
+         camera.position.sub(p).applyQuaternion(q).add(p);
+         camera.quaternion.premultiply(q);stern=false
+       }
        pullout=0;
        descent=lunarTurn(T,planets[0],skiff.root,camera,speed,forward);
        view.hidden=true;stream.visible=false;aim.hidden=true;
@@ -380,10 +388,12 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  function update(dt,t,input){
    if(descent){
      travel+=dt;
-     const arrived=descent(dt,p,api.motion.speed);
-     skiff.update(dt,t,16,0);wings(t,1,1,skiff.root.rotation.z,-.35);
+     const progress=descent(dt,p,api.motion.speed*api.motion.amount);
+     light(1,0);
+     const roll=bank+(lunarEntry.bank-bank)*progress;
+     skiff.update(dt,t,16,0);wings(t,1,1,roll,-.35);
      orbitViewpoint();
-     if(arrived){descent=null;view.hidden=false;api.cross('moon',{approach:true})}
+     if(progress===1){descent=null;view.hidden=false;api.cross('moon',{approach:true})}
      return
    }
    if(brake>0&&(brake+=dt/1.62)>=1)landIce();
@@ -494,7 +504,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      camera.position.lerp(look.copy(p).add(pullOffset),smooth(pullout));
      camera.quaternion.slerp(pullView,smooth(pullout))
    }
-   cut=false;
+   stern=rear;cut=false;
    const fov=(camera.aspect<.84?69:58)+stretch*power*8;
    if(abs(camera.fov-fov)>.03){camera.fov+=(fov-camera.fov)*approach(dt,4);camera.updateProjectionMatrix()}
    orbitViewpoint();

@@ -1,3 +1,5 @@
+import {reliefMap,weather} from './relief.js';
+import steelPlate from './surfaces/steel.jpg';
 import {droidKit} from './linerDroids.js';
 import {postalEnamel} from './linerPatina.js';
 import {armour,finish} from './linerWatch.js';
@@ -474,6 +476,13 @@ function bunks(T,room,camera,api,use,block,kit){
    strip(amber,x+1.45,y-.005,32.17,.017,.068,.552)
  }
  for(let i=0;i<2;i++){
+   // A recessed reading light over the pillow, with a narrow shelf and
+   // a stack of variations on the same battered passenger timetable.
+   const top=2.586+2.34*i;
+   box(ink,x+.574,top,32.58,1.37,.16,.42);
+   strip(silk,x+.574,top-.087,32.58,1.16,.041,.235);
+   box(navy,x+.334,top-.655,31.846,1.46,.094,.43);
+   for(let j=0;j<4;j++)box(j===3?rust:ivory,x+.4,top-.586+j*.039,31.876,.664,.037,.31,0,(j-1.75)*.067);
    const y=.835+2.34*i,sheet=i?0x8aa4b2:0xd5b795;
    round(coal,x-.427,y+.937,35,.16,1.89,6.69);
    round(sheet,x+.46,y,35,1.738,.361,6.57);
@@ -685,7 +694,7 @@ export function recreation(T,scene,camera,api,tex,use){
    s.fragmentShader='varying vec3 cabin;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 d=cabin-vec3(34.,1.43,43.);
      vec2 screen=cabin.xz-vec2(32.,30.7);
-     float key=.51+.273*smoothstep(.28,1.9,cabin.y);
+     float key=.33+.19*smoothstep(.28,1.9,cabin.y);
      outgoingLight*=key;
      outgoingLight+=vec3(.026,.291,.4)*exp(-.133*dot(d,d));
      outgoingLight+=vec3(.146,.085,.24)*exp(-.06*dot(screen,screen));
@@ -693,6 +702,13 @@ export function recreation(T,scene,camera,api,tex,use){
      outgoingLight+=vec3(.167,.048,.011)*exp(-length(cabin-vec3(24.51,2.16,33.14))*.742);
      outgoingLight+=vec3(.269,.096,.034)*exp(-abs(cabin.z-56.83)*.62);
      outgoingLight+=vec3(.318,.117,.047)*exp(-distance(cabin.xz,vec2(25.3,51.74))*.421);
+     if(cabin.x<25.8&&cabin.z<39.){
+       float level=mod(cabin.y-.72,2.34);
+       vec3 bedside=vec3(cabin.x-23.81,(level-1.8)*.76,cabin.z-32.58);
+       float cone=exp(-dot(bedside,bedside)*.83);
+       outgoingLight+=vec3(.82,.421,.147)*cone*(.17+diffuseColor.rgb);
+       outgoingLight*=.61+.39*smoothstep(.01,.36,level);
+     }
      if(cabin.y<.07){
        float mullion=abs(fract((cabin.z+.34*(50.-cabin.x)-33.1)/5.296)-.5);
        float moonlight=(1.-smoothstep(.31,.49,mullion))*smoothstep(34.,50.,cabin.x);
@@ -708,6 +724,7 @@ export function recreation(T,scene,camera,api,tex,use){
      #include <opaque_fragment>
    `)
  };
+ weather(shell.children[0].material,reliefMap(T,scene,steelPlate),3.04,1.06,.81);
  function plaque(text,x,y,z,w,angle,colour){
    const image=document.createElement('canvas');image.width=768;image.height=108;
    const g=image.getContext('2d');g.fillStyle='#171929';g.fillRect(0,0,768,108);

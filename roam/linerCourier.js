@@ -212,7 +212,7 @@ export function follow(T,camera,reduced){
      // Clear the lintel for the entire sightline, including the frames
      // before the camera crosses the doorway and after the player passes it.
      const gap=abs((z+rear)*.5-30)-abs(z-rear)*.5;
-     h=min(h,9.84+max(0,gap-1.2));
+     h=min(h,9.07+max(0,gap-1.2));
      if(rear>56.5&&rear<63)h=min(h,9.84);
      else if(rear>=32&&rear<=56.5)h=min(h,13.41)
    }

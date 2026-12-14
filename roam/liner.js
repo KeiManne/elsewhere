@@ -1,3 +1,5 @@
+import {reliefMap,weather} from './relief.js';
+import steelPlate from './surfaces/steel.jpg';
 import {orbitalLimb} from './sky.js';
 import {floorAtBar} from './linerVault.js';
 import {reflection} from './reflections.js';
@@ -97,6 +99,7 @@ export function* buildLiner(T,scene,camera,api){
  lamp(0,30,-18,0xff8e35,40,18);
  const metal=new T.MeshPhongMaterial({shininess:24,specular:0x313241});
  const fleck=noiseMap(T,random);deckPaint(metal,fleck);
+ weather(metal,reliefMap(T,scene,steelPlate),3.8,1.59,1.16);
  const lum=new T.MeshBasicMaterial({toneMapped:false});
  const dummy=new T.Object3D(),col=new T.Color(),batches=new Map();
  const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,16),lens=new T.SphereGeometry(1,16,9),oct=new T.CylinderGeometry(.8,1,1,8),ring=new T.TorusGeometry(1,.029,6,48);
@@ -314,6 +317,17 @@ export function* buildLiner(T,scene,camera,api){
    }
  }
  flush();group=hangar;
+ // A recessed exhaust trunk behind each stair stringer. Opening the upper
+ // shadow line keeps the flight deck visible from the bottom of the ramp.
+ for(const s of [-1,1]){
+   for(let i=0;i<4;i++){
+     const z=12.8+i*3.08,h=(z-7)*.38;
+     box(s*4.53,h*.45,z,.056,h*.83,2.98,dark);
+     for(let j=0;j<4;j++)box(s*4.578,h*(.14+j*.163),z,.066,.106,2.73,steel,0,0,-s*.53);
+     box(s*4.582,h*.44,z+1.45,.115,h*.843,.103,ink);
+     neon(s*4.61,.25,z-1.21,.03,.137,.39,gold)
+   }
+ }
  // Ramp to the postal hold and upper landing.
  for(let j=0;j<34;j++){
    const y=(j+1)*.19,z=7+j*.5;
@@ -350,7 +364,7 @@ export function* buildLiner(T,scene,camera,api){
    box(0,6.46,24.6+j*1.44,8.34,.028,1.399,steel);
    for(const s of [-1,1])neon(s*3.84,6.49,24.6+j*1.44,.094,.027,1.19,gold)
  }
- sign('POSTAL HOLD',0,11.26,29.71,5.97,1.17,'#ffb476',PI);
+ sign('POSTAL HOLD',0,12.66,29.71,5.97,1.17,'#ffb476',PI);
  yield;
  const flotilla=fleet(T,scene,camera,api,fleck,tex,reduced);
  yield;
@@ -393,8 +407,29 @@ export function* buildLiner(T,scene,camera,api){
      box(x,y,57.12,.79,.15,.095,ink);neon(x+.6,y,57.12,.079,.067,.09,i%3?gold:ice)
    }
  }
- sign('FLIGHT DECK',0,12.14,30.28,10,2);
- box(0,12.37,30,43,4.03,.38,ink);
+ sign('FLIGHT DECK',0,12.81,30.28,10,2);
+ box(0,13.05,30,43,2.67,.38,ink);
+ // Three deep pressure frames shelter the sorting aisle. They run over
+ // the freight stacks, leaving both the player and the chase camera room.
+ for(const z of [32.8,38.4,49.6,55.2]){
+   box(0,13.59,z,8.42,.87,.86,dark);
+   box(0,13.106,z,8.22,.135,.81,steel);
+   for(const s of [-1,1]){
+     box(s*3.71,12.57,z,.513,1.31,.89,ink,0,0,s*.785);
+     box(s*3.55,12.5,z,.092,1.32,.935,steel,0,0,s*.785);
+     box(s*3.1,12.96,z,1.95,.266,.56,dark);
+     neon(s*3.1,12.812,z,1.72,.041,.24,gold);
+     box(s*1.3,13.026,z,1.46,.157,.87,copper);
+     for(let i=0;i<3;i++)box(s*(1+i*.36),13.54,z,.13,.58,.929,steel);
+   }
+ }
+ for(const s of [-1,1]){
+   for(const x of [2.44,2.68,3.05])part(cyl,s*x,13.61,43.83,.082,28,.082,x<3?steel:copper,0,PI/2);
+   for(const z of [31.17,36.88,53.88]){
+     box(s*3.87,6.559,z,.157,.17,2.88,dark);
+     for(let j=0;j<6;j++)box(s*3.85,6.65,z-1.12+j*.428,.19,.031,.19,hull,s*.32)
+   }
+ }
  // The blue branch off the brass runner goes through the gaps in the freight.
  for(const side of [-1,1]){
    const x=1.83*side;
@@ -436,6 +471,18 @@ export function* buildLiner(T,scene,camera,api){
        for(let i=0;i<n;i++){
          const y=7.34+1.85*i;
          box(x,y,z,3.58,1.79,2.75,random()<.57?copper:steel);
+         // Rolled corners, tie-downs and a paper docket on the aisle face.
+         if(k===0){
+           for(const edge of [-1,1]){
+             box(x-1.804*s,y,z+edge*1.28,.098,1.755,.116,ink);
+             box(x-1.803*s,y+.707*edge,z,.085,.074,2.64,steel);
+             box(x-1.86*s,y+.42*edge,z-.84,.021,.136,.132,dark)
+           }
+           box(x-1.806*s,y+.184,z+.243,.045,.561,.781,cream);
+           for(let t=0;t<6;t++)box(x-1.837*s,y+.16,z+.014+t*.058,.021,.282,t%2?.046:.019,dark);
+           box(x-1.829*s,y+.384,z+.231,.016,.043,.639,copper);
+           neon(x-1.839*s,y+.15,z+1.026,.024,.072,.126,ice)
+         }
          for(const v of [-1,1]){
            box(x+v*1.29,y,z,.16,1.86,2.86,ink);
            box(x,y+.77*v,z,3.63,.092,2.81,ink);
@@ -673,6 +720,22 @@ export function* buildLiner(T,scene,camera,api){
      box(s*11,27.65,z+1.76,1.22,1.41,.38,copper);block(s*11,z+1.55,1.2,.86,1)
    }
    box(s*5.7,30.87,-35.57,.35,10,.4,hull,0,0,s*.23)
+ }
+ // Recess the bridge clockwork inside a split ring. The open centre
+ // keeps the projection legible from the lift.
+ for(let i=0;i<32;i++){
+   const a=i*PI/16,s=sin(a),c=cos(a);
+   box(s*3.148,26.69,-15+c*3.148,.544,.935,.309,i%4?ink:steel,a);
+   box(s*3.24,26.99,-15+c*3.24,.43,.21,.276,dark,a);
+   if(i%4)neon(s*3.38,26.99,-15+c*3.38,.326,.067,.018,i%3?ice:gold,a);
+   box(s*3.23,35.24,-15+c*3.23,.64,1.07,.609,ink,a);
+   neon(s*3.23,34.67,-15+c*3.23,.513,.034,.283,ice,a)
+ }
+ for(const s of [-1,1])for(let j=0;j<5;j++){
+   const x=s*(4.74+j*3.44);
+   box(x,30.06,-5,.137,7.68,.52,steel);
+   box(x+.12*s,30.16,-5.15,.113,6.77,.394,dark);
+   for(const y of [27.11,30.6,32.5])box(x, y,-5.2,.348,.129,.304,hull)
  }
  part(oct,0,26.7,-15,3.3,1.2,3.3,steel);
  part(cyl,0,27.31,-15,2.58,.09,2.58,ink);

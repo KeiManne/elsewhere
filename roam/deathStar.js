@@ -147,6 +147,14 @@ function skin(T,{space,twilight,lightAxis},lock){
         vec3 lamp=vec3(.066,.21,.36)*top+vec3(.844,.36,.087)*window;
         float metal=hash(floor(p.xz*vec2(21.,58.)));
         base=paint*(interior+vec3(.045,.058,.11))*(.81+.4*metal)+.019*lamp;
+        vec2 plate=abs(N.y)>.6?p.xz:(abs(N.x)>.6?p.zy:p.xy);
+        vec2 seams=plate*vec2(83.,49.);
+        float alloy=course(seams,fwidth(seams),.043)*course(seams*2.9,fwidth(seams*2.9),.085);
+        // Low light cuts across the tops of the mail containers from the
+        // windows under the crane rail. The landing slots stay in shadow.
+        float sunlit=1.-smoothstep(.118,.178,abs(fract(19.*(p.z+.42*p.x+.32*p.y))-.5));
+        base*=alloy*(.43+.55*spill+.26*window);
+        base+=vec3(.32,.195,.086)*paint*sunlit*smoothstep(.046,.124,gate.x);
         if(p.y<-.173){
           float lane=1.-smoothstep(.001,.0016,abs(gate.x-.057));
           float dist=length((p.xz-lock.xz)*vec2(16.,21.));
@@ -156,6 +164,9 @@ function skin(T,{space,twilight,lightAxis},lock){
           float castOff=smoothstep(-.177,-.134,lock.y);
           base+=vec3(.93,.28,.026)*(.63*lane+.22*pair*(.35+spill));
           base+=vec3(.035,.103,.181)*pow(spill,2.)+.006;
+          vec3 reflected=reflect(-V,N);
+          float gloss=pow(max(0.,-reflected.z),13.);
+          base+=gloss*(.16+.33*alloy)*vec3(.082,.154,.247);
           base*=mix(.15+.85*under,1.,castOff);
           base+=vec3(.095,.38,.69)*wheel*castOff;
           base*=1.-.78*wheel*(1.-castOff);
@@ -298,6 +309,20 @@ export function deathStar(T,sky){
      box(x,-.178+h*.5,.624,.014,h,.023,i%2?copper:slate);
      box(x,-.175+h*.5,.636,.009,.002,.001,ivory);
      box(x,-.177+h,.636,.012,.0015,.001,black)
+   }
+   for(let j=0;j<8;j++){
+     const z=.636+j*.045;
+     // Service ladders, compression rings and recessed floor rails.
+     box(s*.108,-.158,z,.008,.04,.018,navy);
+     box(s*.091,-.172,z,.032,.011,.019,slate);
+     for(let k=0;k<5;k++)box(s*.101,-.151+k*.005,z,.004,.0012,.011,steel);
+     for(const x of [.049,.068]){
+       box(s*x,-.17771,z,.0023,.00083,.044,black);
+       box(s*(x+.0005),-.17734,z,.00054,.00041,.043,steel)
+     }
+     box(s*.099,-.107,z,.027,.003,.014,slate);
+     box(s*.086,-.101,z,.003,.015,.01,steel);
+     box(s*.084,-.104,z,.001,.003,.008,j%3?amber:ivory,2.6)
    }
    box(s*.092,-.094,.782,.005,.008,.35,copper);
    box(s*.092,-.099,.782,.002,.004,.35,black);

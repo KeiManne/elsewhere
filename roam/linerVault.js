@@ -1,3 +1,4 @@
+import {reliefMap} from './relief.js';
 // The postal deck meets the lower cantina on a short stone ramp.
 export const drop=.54;
 export function floorAtBar(x,z){
@@ -21,9 +22,9 @@ export const louvre=`
        return frame*rib*smoothstep(.011,.095,abs(uv.y-11.72));
      }
 `;
-function limestone(T,noise){
+function limestone(T,noise,surface){
  return new T.ShaderMaterial({
-   vertexColors:true,uniforms:{...roomMaps(T,'cantina'),grain:{value:noise},courier:{value:new T.Vector3()},red:{value:new T.Vector3()},blue:{value:new T.Vector3()}},
+   vertexColors:true,uniforms:{...roomMaps(T,'cantina'),renderMap:{value:surface.plate},plasterReady:surface.loaded,grain:{value:noise},courier:{value:new T.Vector3()},red:{value:new T.Vector3()},blue:{value:new T.Vector3()}},
    vertexShader:`
      varying vec3 wall,tint,normalW;
      void main(){
@@ -33,7 +34,8 @@ function limestone(T,noise){
      }`,
    fragmentShader:`
      varying vec3 wall,tint,normalW;
-     uniform sampler2D grain,bakedFloor;
+     uniform sampler2D grain,bakedFloor,renderMap;
+     uniform float plasterReady;
      uniform highp sampler3D bounceVolume;
      uniform vec3 roomOrigin,roomSize;
      uniform vec3 courier,red,blue;
@@ -58,10 +60,14 @@ function limestone(T,noise){
        vec2 uv=p.xz+vec2(.41*p.y,-p.y*.92);
        vec3 scratch=texture2D(grain,uv*.433).rgb;
        vec3 mottled=texture2D(grain,uv*.079).rgb;
+       vec2 plasterUV=abs(N.y)>.68?p.xz:(abs(N.x)>.68?p.zy:p.xy);
+       vec3 pores=(texture2D(renderMap,plasterUV*.456).rgb-.5)*plasterReady;
+       vec3 fleck=abs(N.y)>.68?vec3(pores.g,0.,pores.b):(abs(N.x)>.68?vec3(0.,pores.b,pores.g):vec3(pores.gb,0.));
+       N=normalize(N+fleck*.74);
        float pits=smoothstep(.69,.87,scratch.g*.72+scratch.b*.28);
        float edge=pow(1.-max(0.,dot(eye,N)),3.);
        float polish=step(.056,tint.r)*step(tint.g,tint.r*.62);
-       vec3 paint=tint*(.48+.81*mottled.r+.26*scratch.r+.23*scratch.b-.4*pits);
+       vec3 paint=tint*clamp(1.+1.62*pores.r,.41,1.56)*(.48+.81*mottled.r+.26*scratch.r+.23*scratch.b-.4*pits);
        // A sample just inside the room keeps a wall from picking up the
        // colour behind it. Resolve fine occlusion on the sunken floor.
        vec3 probe=(p+N*.44-roomOrigin)/roomSize;
@@ -139,9 +145,9 @@ function limestone(T,noise){
 }
 
 // Work in metres above the old deck. The whole room sits one step below it.
-export function vault(T,club,noise,block){
+export function vault(T,club,noise,block,clayPlate){
  const d=droidKit(T),{box,round,strip,peg,cap,tube,part}=d;
- const clayFinish=limestone(T,noise);
+ const clayFinish=limestone(T,noise,reliefMap(T,club,clayPlate));
  const brassHoop=new T.TorusGeometry(1,.036,6,44);
  function batch(){
    const g=d.mount(club,0,6.45,0);

@@ -14,3 +14,7 @@ In `pavement.jpg` and `footpath.jpg`, red stores variations in brightness. Green
 * Dario Barresi and Rico Cilliers made [Rock Face 03](https://polyhaven.com/a/rock_face_03), used for the broken stone in `shale.jpg`.
 * Rob Tuytel made [Sandstone Cracks](https://polyhaven.com/a/sandstone_cracks), used for the buildings in `lime.jpg`.
 * Rohit Seervi made [Red Sand](https://polyhaven.com/a/red_sand), used for the fine grains in `quartz.jpg`.
+
+## Station and rooms
+
+The station plates use Rob Tuytel’s [Metal Plate 02](https://polyhaven.com/a/metal_plate_02). The cantina walls use Amal Kumar’s [Clay Plaster](https://polyhaven.com/a/clay_plaster). Both use the same channel layout as the stone. The cantina samples the plaster alongside its baked light.

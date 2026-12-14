@@ -66,6 +66,38 @@ export function deckPaint(material,texture){
          outgoingLight*=.62+.56*fibre+.15*sin(126.*p.z+fibre*6.);
        }
      }
+     // Wide cutouts in the hangar throw cold light across the access
+     // lanes. In the sorting aisle it falls off below the work lamps.
+     vec3 worldFace=inverseTransformDirection(normal,viewMatrix);
+     vec3 rayDir=reflect(normalize(p-cameraPosition),worldFace);
+     if(p.y<25.&&p.z<30.){
+       float port=abs(fract((p.z+.29*p.x-.61*p.y+1.)*.1)-.5);
+       float window=1.-smoothstep(.119,.185,port);
+       float louvre=1.-smoothstep(.012,.035,abs(port-.069));
+       float cut=window*(1.-.76*louvre);
+       float daylight=smoothstep(-18.,16.,-p.z)*(.13+.87*cut);
+       float edge=1.-smoothstep(.03,1.42,p.y);
+       float cone=exp(-abs(abs(p.x)-20.)*.72-abs(p.y-3.)*.63);
+       outgoingLight*=vec3(.39,.46,.53)+daylight*vec3(.47,.72,.91);
+       outgoingLight+=(.31+.69*max(0.,dot(worldFace,normalize(vec3(.5,1.,-.6)))))*daylight*vec3(.047,.08,.108);
+       outgoingLight+=cone*vec3(.175,.061,.018);
+       outgoingLight+=vec3(.071,.139,.246)*edge*pow(max(0.,-rayDir.z),16.)*(.54+smear.b);
+       float stringer=abs(abs(p.x)-4.5);
+       outgoingLight*=1.-.64*exp(-stringer*3.1)*smoothstep(6.,10.,p.z)*edge;
+     }else if(p.y>=26.&&p.z<0.){
+       float centre=length(p.xz-vec2(0.,-15.));
+       vec3 heater=vec3(.034,.229,.405)*exp(-abs(centre-3.19)*.87-abs(p.y-27.1)*.39)*(.13+.87*abs(worldFace.y));
+       vec2 chair=vec2(abs(p.x)-11.,(fract((p.z+6.57)/5.8+.5)-.5)*5.8);
+       float foot=exp(-dot(chair,chair)*.62)*(1.-smoothstep(26.11,26.4,p.y));
+       float slice=1.-smoothstep(.44,1.,abs(p.x+.54*p.z+5.1));
+       outgoingLight=outgoingLight*vec3(.32,.4,.52)*(1.-.88*foot)+heater;
+       outgoingLight+=vec3(.076,.126,.202)*slice*smoothstep(9.,28.,-p.z);
+     }else if(p.z>30.&&p.z<58.&&abs(p.x)<5.7){
+       float zLamp=min(abs(p.z-32.8),min(abs(p.z-38.4),min(abs(p.z-49.6),abs(p.z-55.2))));
+       float lamp=exp(-.26*zLamp*zLamp-.62*abs(abs(p.x)-3.1));
+       outgoingLight*=.52;
+       outgoingLight+=vec3(.38,.157,.041)*lamp*(.42+.58*grain.x);
+     }
      outgoingLight+=aft*vec3(.064,.013,.001)*exp(-abs(abs(p.x)-4.1)*3.);
      #include <opaque_fragment>`)
  }

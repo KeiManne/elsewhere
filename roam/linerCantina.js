@@ -1,3 +1,4 @@
+import clayPlate from './surfaces/clay.jpg';
 import {regulars} from './linerRegulars.js';
 import {vault,drop,floorAtBar} from './linerVault.js';
 import {droidKit} from './linerDroids.js';
@@ -470,7 +471,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    flush();const g=new T.Group();club.add(g);group(g);return g
  }
  club.position.y=-drop;
- const room=vault(T,club,fleck,block),{doorway,walls}=room;
+ const room=vault(T,club,fleck,block,clayPlate),{doorway,walls}=room;
  // Frame the person across the table, or the object being handled. The
  // chase camera keeps tracking underneath this shot. A look or step ends it.
  const eye=new T.PerspectiveCamera();

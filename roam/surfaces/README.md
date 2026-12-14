@@ -39,10 +39,12 @@ Build `alba.png` with `node production/sunshade.cjs 24 1280 --alba`. This traces
 
 The postcard shows the courier passing Vesper from the crew window. After building the game, run `node production/night-watch.cjs /tmp/elsewhere-print --section=scope --desk --print`. Check the frame at the window before replacing `roam/surfaces/night-mail.webp` with the print in that folder.
 
-## Port Nami
+## People in Port Nami
 
 The sixteen adults in `nami.webp` are original characters. I generated a single sheet of neutral head studies with OpenAI’s image tool and packed it as WebP. Each row has four faces. Keep their order when changing a costume or matching a voice.
 
 Run `python3 production/nami-faces.py /path/to/face_landmarker.task` from the repository root to rebuild `roam/namiHeads.json`. Use the [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/python) and its [task file](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task). The script fits 468 points per head and keeps a sample of the skin colour at each point. The game uses those colours if the sheet fails to arrive. The model runs only when rebuilding the heads.
 
 The eyes and mouth have separate surfaces so the actors can look at a passenger, blink and speak. `portFaces.js` builds the mesh for each person. `cityPeople.js` times the gestures against the recording.
+
+I used the same process for the second sheet, `volga.webp`. Pass `volga` after the task file to rebuild `roam/volgaHeads.json`. Both casts use the same triangle indices. The Volga sheet starts with the guests and the two performers. Boris and the Afterglow clerk use the street sheet. The web build can show both men without downloading the salon guests.

@@ -1,0 +1,74 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "runs": [
+    {
+      "ride": "volga-desk",
+      "series": "baseline",
+      "sha256": "dfc4cb01771821ce48f3cc140830532bee3a2811c607b4ccd8f5ca13b9a9fbce",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 72.9,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "volga-touch",
+      "series": "baseline",
+      "sha256": "dfc4cb01771821ce48f3cc140830532bee3a2811c607b4ccd8f5ca13b9a9fbce",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 72.1,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "volga-desk",
+      "series": "candidate",
+      "sha256": "7a70ecea27cc538c0be6d04e10d6e611068c701fa7beaa3350f57d9d621c01b4",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 79.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "volga-touch",
+      "series": "candidate",
+      "sha256": "7a70ecea27cc538c0be6d04e10d6e611068c701fa7beaa3350f57d9d621c01b4",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 78.4,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

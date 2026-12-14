@@ -1,7 +1,7 @@
 """Fit the game's head rigs to a 4 by 4 atlas of original studio references.
 
 Run from the repository root with Python 3, mediapipe 1.4.0, scipy, pillow and numpy.
-Pass the Face Landmarker task file as argv[1]. No photos, inference library
+Pass the Face Landmarker task file followed by nami or volga. No photos, inference library
 or model are needed at run time, only the atlas and the compact vertex data.
 """
 import base64
@@ -98,9 +98,14 @@ def pack(image, samples):
 
 if __name__ == '__main__':
     from PIL import Image as Decoder
-    pixels = np.asarray(Decoder.open('roam/surfaces/nami.webp'))
+    sheet = sys.argv[2] if len(sys.argv)>2 else 'nami'
+    assert sheet in ('nami','volga')
+    pixels = np.asarray(Decoder.open(f'roam/surfaces/{sheet}.webp'))
     points = measure(pixels,sys.argv[1])
-    mesh = topology(points)
-    data = dict(edges=rim, openings=openings, triangles=base64.b64encode(mesh.tobytes()).decode(),
-                heads=pack(pixels,points))
-    Path('roam/namiHeads.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
+    # Both casts use the same face topology and openings.
+    data = {}
+    if sheet == 'nami':
+        mesh = topology(points)
+        data.update(edges=rim, openings=openings, triangles=base64.b64encode(mesh.tobytes()).decode())
+    data['heads'] = pack(pixels,points)
+    Path(f'roam/{sheet}Heads.json').write_text(json.dumps(data,separators=(',',':'))+'\n')

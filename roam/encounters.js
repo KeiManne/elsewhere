@@ -10,7 +10,7 @@ export const replies=[
  ["Ari","I asked the pianist","He knows the first four bars of my song. I know the last four. We’re getting there."],
  ["Luka","Please tell me","I watched it back. The seagull’s in focus. I’m not."],
  ["Eli","Boris gave","You know what he paid me to fix that dent? A little pink cooler."],
- ["Clerk","Keep the receipt","That’s your third receipt. You doing your taxes?"],
+ ["Clerk","Keep the receipt","Oh, come on. That’s your third receipt. You doing your taxes?"],
  ["Boris Orlov","Do me a favour","Mum came by. I did six trips up and down in that lift."],
  ["Zia","The express left","The next one’s at six. I’ve stopped asking which day."],
  ["Zia","You found Chiefs","I gave Ren my ferry ticket. He put it up behind the bar."],

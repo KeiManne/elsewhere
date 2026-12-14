@@ -87,14 +87,15 @@ export function* buildCity(T,scene,camera,api,saved){
  let shoulderStep=0,heelStep=0,lastPass=-1;
  yield;
  const parcel=carryCooler(T,hero);
- const groceries=market(T,scene,camera,api,hero,parcel);
+ const cast=castMap(T,faces);
+ const groceries=market(T,scene,camera,api,hero,parcel,cast);
  let mart;
  function stockShop(){
    const step=groceries.next();
    if(step.done)mart=step.value
  }
  if(!south)while(!mart)stockShop();
- const den=penthouse(T,scene,camera,api,hero,parcel);
+ const den=penthouse(T,scene,camera,api,hero,parcel,cast);
  const carrying=()=>api.has('parcel')&&!api.has('boss');
  const working=()=>api.has('altima')&&!api.has('parcel');
  const ready=()=>!api.has('altima')&&close===altima&&!car;
@@ -143,7 +144,7 @@ export function* buildCity(T,scene,camera,api,saved){
    [-10.49,5.84,'Vic','There she goes. Give her a wave.'],
    [4.44,-8.55,'Mae','The woman at the counter knows my order. I wish she’d forget it.']
  ];
- const residents=[],cast=castMap(T,faces);
+ const residents=[];
  function addLocal(i){
    const [x,z,name,text]=locals[i],person=resident(T,scene,x,z,i,api.reduced,cast);
    const surfaces=new Set();

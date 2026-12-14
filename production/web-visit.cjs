@@ -2,8 +2,9 @@
 // the document, count media in full and refuse requests outside the fixture.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
-const faces=require('node:crypto').createHash('sha256')
- .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/nami.webp'))).digest('hex').slice(0,16)+'.webp';
+const texture=name=>require('node:crypto').createHash('sha256')
+ .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
+const faces=texture('nami'),salon=texture('volga');
 const faults=process.argv.includes('--faults');
 const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
 async function run(browser,touch){
@@ -96,6 +97,7 @@ async function run(browser,touch){
    await page.locator('#switch span',{hasText:'Steal Altima'}).waitFor();
    await page.waitForFunction(failed=>failed?window.bandFailed:window.bandReady,faults);await count('city');
    assert([...seen.keys()].some(k=>k.endsWith(faces)),'Missing Port cast');
+   assert(![...seen.keys()].some(k=>k.endsWith(salon)),'Volga guests requested before the delivery');
    assert.equal(await page.evaluate(()=>!!window.castReady),!faults,'Port faces uploaded');
    await hit('#switch');
    await page.locator('#post[aria-label*="1 of 4"]').waitFor();

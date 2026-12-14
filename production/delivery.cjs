@@ -1,13 +1,14 @@
 // Run node production/delivery.cjs after npm run build. Exercise the shipped
 // file through player inputs. Only skip raster work between checkpoints.
+// Pass --reduce to repeat with the operating system's reduced motion setting.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const setup=require('../roam/smoke.cjs');
-const game=pathToFileURL(__dirname+'/../roam/index.html').href;
+const game=pathToFileURL(process.env.EW_GAME||__dirname+'/../roam/index.html').href;
 
 async function trip(browser,phone){
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
-   hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:'no-preference'});
+   hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{
@@ -51,13 +52,19 @@ async function trip(browser,phone){
      act('W',61);act('WD',wide?12:11);act('W',36);act('WA',19);act('W',190,'Afterglow');
      if(wide)frames60(17);
      act('E');frames60(270);test(prompted().includes('Hold up'),'till');
-     act('E');frames60(115);act('W',120,'Daydream');act('E');frames60(60);
+     act('E');frames60(115);
+     test(found().includes('holdup')&&$('#toast').hidden,'clerk gets to finish the line');
+     act('W',120,'Daydream');
+     test($('#toast').textContent.includes('pink cooler'),'walking away reveals directions');act('E');frames60(60);
      test(found().includes('parcel')&&prompted().includes('Leave'),'collection');
      renderHere();act('E');frames60(161);
      test(prompted().includes('Get back'),'car reachable from shop');
      act('F');frames60(240);act('W',650,'Take the lift');act('E');frames60(375);
      renderHere();act('W',120,'Give Boris');act('E');frames60(110);
-     test(found().includes('boss')&&prompted().includes('Talk to Boris'),'delivery');
+     test(found().includes('boss')&&$('#interact').hidden,'delivery');
+     act('E');frames60(54);
+     test($('#subtitles').textContent.includes('another six'),'early key preserves delivery line');
+     frames60(203);test(prompted().includes('Talk to Boris'),'Boris is ready');
      console.log('PASS garage, checkout, cooler, kerb, traffic, lift and handover')
    },phone);
    await page.evaluate(()=>{
@@ -72,7 +79,13 @@ async function trip(browser,phone){
      act('A',26);act('S',120,'Take the lift down');act('E');frames60(175);
      test(prompted().includes('lift to Boris'),'back outside');
      act('E');frames60(230);act('W',120,'Talk to Boris');act('E');frames60(8);
-     test($('#subtitles').textContent.includes('through the ranks'),'first conversation');
+     test($('#subtitles').textContent.includes('through the ranks')&&$('#interact').hidden,'first conversation');
+     frames60(45);tap('Escape');frames60(38);
+     test(!localStorage.getItem('km.talk.Boris Orlov.Do me a favour')&&prompted().includes('Talk to Boris'),'interruption preserves first visit');
+     act('E');frames60(120);test($('#subtitles').textContent.includes('through the ranks'),'first line retries');
+     act('E');frames60(96);
+     test($('#interact').hidden&&!$('#subtitles').hidden,'hold the line');
+     frames60(300);
      console.log('PASS spin, receipt, encore, lift down and second visit')
    });
    await page.waitForFunction(()=>localStorage.getItem('km.talk.Boris Orlov.Do me a favour')==='1',null,{polling:80,timeout:8000});
@@ -83,7 +96,8 @@ async function trip(browser,phone){
      // A sideways step off the lift must not send us upstairs again.
      act('D',480,'Afterglow');act('E');frames60(154);
      test(prompted().includes('Talk to the clerk'),'changed return');
-     act('E');frames60(10);test($('#subtitles').textContent.includes('copy'),'clerk remembers');
+     act('E');frames60(10);test($('#subtitles').textContent.includes('copy')&&$('#interact').hidden,'clerk remembers');
+     frames60(105);act('E');frames60(108);test(prompted().includes('Talk to the clerk'),'repeat tap did not restart clerk');
    });
    await page.waitForFunction(()=>localStorage.getItem('km.talk.Clerk.Keep the receipt')==='1',null,{polling:80,timeout:8000});
    await page.evaluate(()=>{

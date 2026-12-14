@@ -8,7 +8,7 @@ Give her a lift. Park where she has room to open the door. Wait for her to lean 
 
 The thirteen people on this walk have 52 new recordings. I made the voices locally with Qwen3 TTS VoiceDesign. Each character’s lines shared one recording session. Listen for Vic calling across the water, then go to the garage and ask Eli about the dent. Let each of them finish. Try walking away halfway through.
 
-The [new faces](../roam/surfaces/README.md#port-nami) follow the recording, including the pauses. The muted performance uses the same timings. While Zia waits for an answer, turn a phone sideways. Both replies should still fit without covering her eyes.
+The [new faces](../roam/surfaces/README.md#people-in-port-nami) follow the recording, including the pauses. The muted performance uses the same timings. While Zia waits for an answer, turn a phone sideways. Both replies should still fit without covering her eyes.
 
 ## Repeat the trip
 

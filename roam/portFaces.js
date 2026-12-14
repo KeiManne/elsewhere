@@ -3,13 +3,13 @@ const {abs,min,max,exp}=Math;
 const raw=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0));
 const triangles=new Uint16Array(raw(fit.triangles).buffer);
 
-// A single texture belongs to the city. Each vertex has a lower resolution
+// One texture per cast. Each vertex has a lower resolution
 // colour too, so the actor stays visible on a slow or failed fetch.
-export function castMap(T,sheet){
+export function castMap(T,sheet,heads=fit.heads){
  const ready={value:0};
  const map=new T.TextureLoader().load(sheet,()=>{ready.value=1});
  map.colorSpace=T.SRGBColorSpace;
- return {map,ready}
+ return {map,ready,heads}
 }
 
 // Sweep locks back from the forehead and temples. The undercut turns
@@ -96,8 +96,8 @@ function skin(T,cast,action){
 // Keep the front mesh, sockets and back of the skull in one draw. The
 // shared triangles are fitted offline. Each actor has independent anatomy.
 export function streetFace(T,guest,head,eyes){
- const id=guest.local==='boris'?13:guest.local==='clerk'?14:guest.local;
- const bytes=raw(fit.heads[id]),points=new DataView(bytes.buffer);
+ const id=guest.face??guest.local;
+ const bytes=raw(guest.cast.heads[id]),points=new DataView(bytes.buffer);
  const u=k=>(points.getUint16(k*4,true)&4095)/4095;
  const v=k=>(points.getUint16(k*4+1,true)>>4)/4095;
  const width=.206/(u(454)-u(234)),mid=(u(454)+u(234))*.5;

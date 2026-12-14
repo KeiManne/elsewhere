@@ -12,6 +12,7 @@ const red=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const pockets=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
 
 export const wheelPeriod=8.2;
+export const croupier={x:-6.083,z:.451};
 const pocket=game=>(game*11+7)%pockets.length;
 export function spinResult(round,call,again=false){
  const n=pockets[pocket(round)];
@@ -74,7 +75,7 @@ function cellar(T,room){
  }
  rack.count=n;room.add(rack)
 }
-export function* salon(T,room,reduced,shadeAt){
+export function* salon(T,room,reduced,shadeAt,cast){
  const wood=new T.MeshStandardMaterial({roughness:.58}),light=new T.MeshBasicMaterial({toneMapped:false});
  const staticProps=scenery(T,room,wood),warm=scenery(T,room,light);
  const {box,rod,dot}=staticProps;
@@ -258,7 +259,8 @@ export function* salon(T,room,reduced,shadeAt){
  const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,metalness:.27,roughness:.31});
  function actor(x,y,z,yaw,skin,hair,top,trim,style,stage=false){
    const deals=style==='bun'&&!stage;
-   const a=cityHero(T,reduced,{local:stage?'dancer':'floor',skin,hair,top,jean:stage?0x45202d:0x242036,trim,style,fit:stage?'tank':deals?'shirt':'suit',slim:stage||deals,shades:!stage&&z<0});
+   const face=guests.length+performers.length;
+   const a=cityHero(T,reduced,{cast,face,local:stage?'dancer':'floor',skin,hair,top,jean:stage?0x45202d:0x242036,trim,style,fit:stage?'tank':deals?'shirt':'suit',slim:stage||deals,shades:!stage&&z<0});
    a.root.scale.set(stage||deals?.92:1.05,stage?1.018:1,1);
    a.root.rotation.y=yaw;a.root.position.set(x,y,z);room.add(a.root);
    return a
@@ -287,7 +289,7 @@ export function* salon(T,room,reduced,shadeAt){
  yield;
  boss(-3.445,-1.036,PI-.232,0xa25538,0x21171d,0xdfcdb3,'wave',true);
  boss(-4.776,-1.144,PI+.173,0xd99466,0x715442,0x402937,'crop',true);
- boss(-5.997,.451,-PI*.5,0x9c6243,0x211719,0xf0d8b0,'bun');
+ boss(croupier.x,croupier.z,-PI*.5,0x9c6243,0x211719,0xf0d8b0,'bun');
  yield;
  boss(-3.739,1.532,.057,0xb86648,0x241526,0x21514f,'wave',true);
  boss(2.606,-3.255,PI*.85,0xad583d,0x191522,0x242236,'wave');
@@ -368,7 +370,7 @@ export function* salon(T,room,reduced,shadeAt){
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(c))});room.add(mesh)
  }
  staticProps.finish();warm.finish();
- return (dt,t,wheelTime,voice,encore,repeat,last,call,show)=>{
+ return (dt,t,wheelTime,voice,spoken,encore,repeat,last,call,show)=>{
    if(reduced)t=0;
    if(last&&last!==written){
      stamp.fillStyle='#ffeec4';stamp.fillRect(0,0,384,288);
@@ -398,7 +400,8 @@ export function* salon(T,room,reduced,shadeAt){
    bets.position.set(tx+1.221,top+.023,tz+(call==='black'?.443:-.443));
    for(const [j,{a,seated}] of guests.entries()){
      const check=sin(t*1.217+1.411*j),react=sin(clamp((phase-.733)/.266)*PI);
-     a.update(dt,t+j,0,0,0,.221*check);
+     a.update(dt,t+j,0,0,0,j===2?-.081:.221*check);
+     if(j!==2)a.head.talk(0);
      if(seated){
        a.seat(1,.257*check);
        for(const {s,arm,hip,knee,shoe,elbow} of a.limbs){
@@ -411,7 +414,20 @@ export function* salon(T,room,reduced,shadeAt){
      }else{
        a.limbs[0].arm.rotation.z=-.231;
        a.limbs[1].elbow.rotation.x=.547+.142*check;
-       if(j===2){a.head.talk(voice);a.limbs[1].arm.rotation.x=.39+.764*react;a.limbs[1].elbow.rotation.x=.768}
+       if(j===2){
+         const greet=reduced?0:smooth((spoken-.17)/.58);
+         const nod=greet*(1-smooth((spoken-1.05)/.41));
+         const aside=greet*smooth((spoken-1.15)/.36)*(1-smooth((spoken-1.91)/.39));
+         a.head.talk(voice,nod,.54*nod-.76*aside);
+         a.head.rotation.y+=.21*greet-.314*aside;
+         a.body.rotation.y+=.071*greet;
+         a.head.rotation.x-=.204*(1-greet)+.052*nod+.038*voice;
+         a.head.rotation.z+=.071*nod;
+         a.limbs[0].arm.rotation.x=.48;
+         a.limbs[0].elbow.rotation.x=1.19;
+         a.limbs[1].arm.rotation.x=.51+.622*react+.136*nod;
+         a.limbs[1].elbow.rotation.x=.928-.646*react+.32*nod
+       }
      }
    }
    const beat=max(0,t-.047)*tempo*PI/60;
@@ -419,7 +435,7 @@ export function* salon(T,room,reduced,shadeAt){
    const bow=smooth((encore-.12)/.28)*(1-smooth((encore-.62)/.38));
    const flourish=repeat?sin(PI*encore):0;
    for(const {a,s,x,z,fan,marks,skirt,feathers} of performers){
-     a.update(dt,t,0);
+     a.update(dt,t+s*.397,0);a.head.talk(0);
      const {beat:count,spin}=danceStep(a,s,beat,x,z,bow,marks);
      skirt.scale.x=1+.124*spin;skirt.rotation.y=.092*cos(count-.25)+spin*.48*s;
      feathers.rotation.set(-.107*cos(count*2-.26),-.107*s*spin,.133*sin(count-.448));

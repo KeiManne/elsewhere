@@ -1,8 +1,8 @@
 // Real-time inputs on the standalone game. No camera or timing hooks.
 module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
- const wait=async text=>{
-   try{await p.waitForFunction(text=>document.querySelector('#interact span').textContent.includes(text),text,{timeout:4200})}
+ const wait=async(text,timeout=4200)=>{
+   try{await p.waitForFunction(text=>document.querySelector('#interact span').textContent.includes(text),text,{timeout})}
    catch(e){throw Error('Expected '+text+' at '+await p.locator('#stage').innerText(),{cause:e})}
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
@@ -27,23 +27,23 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
        await pedal();await nap(1010);await press('d',181);await nap(597);await press('a',312)
      }
      await wait('Afterglow');await release();await use();
-     await wait('Hold up');await nap(687);await use();await nap(4400);
+     await wait('Hold up');await nap(687);await use();await nap(6700);
      await press('w',1520);await wait('Daydream');await nap(440);await use();await nap(1140);
      await wait('Leave');await use();await wait('Get back');await nap(470);
      if(touch)await hit('#switch');else await p.keyboard.press('f');
      await p.waitForFunction(()=>document.querySelector('#switch span').textContent==='Get out');
      await nap(680);await pedal();await wait('Take the lift');await release();await use();
      await nap(6390);await press('w',1460);await wait('Give Boris');await nap(320);await use();
-     await wait('Talk to Boris');await nap(4450);
+     await wait('Talk to Boris',8000);await nap(420);
      if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('boss')))throw Error('Delivery missing')
      if(zone==='volga'){
-       await use();await nap(5310);
+       await use();await nap(700);await wait('Talk to Boris',9900);await nap(440);
        const call=async colour=>{
          await wait('Call '+colour);await nap(295);await use();
          // The prompt can still say Call on the frame of the keypress.
          // Wait for the ball to land before walking away from the rail.
          await p.waitForFunction(c=>localStorage.getItem('km.volga.call')===c,colour,{timeout:4500});
-         await wait('Call '+colour);await nap(2980)
+         await wait('Call '+colour,6400);await nap(596)
        };
        await press('a',494);await call('red');
        await press('s',568);await call('black');

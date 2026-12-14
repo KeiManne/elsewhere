@@ -9,7 +9,7 @@ import {roomLight} from './roomLight.js';
 const {PI,atan2,exp,abs,hypot,min,max,sin,cos}=Math;
 
 // Afterglow Mart shares the street scene and uses the same walking controls.
-export function* market(T,scene,camera,api,hero,parcel){
+export function* market(T,scene,camera,api,hero,parcel,faces){
  const room=new T.Group();scene.add(room);room.position.set(origin,0,shopDoor.z);room.rotation.y=-PI/2;
  room.visible=false;
  const sliding=fittings(T,room,api);
@@ -289,7 +289,7 @@ export function* market(T,scene,camera,api,hero,parcel){
  box(-4.532,1.531,2.824,.162,.031,.162,cream);
  box(-4.532,1.564,2.824,.114,.031,.114,blue);
  yield;
- const clerk=human(T,'clerk',api.reduced),guest=human(T,4,api.reduced);
+ const clerk=human(T,'clerk',api.reduced,faces),guest=human(T,4,api.reduced,faces);
  room.add(clerk.root,guest.root);
  clerk.root.position.set(-3.637,.028,2.111);clerk.root.rotation.y=-1.87;
  guest.root.position.set(4.72,.028,4.035);guest.root.rotation.y=-PI*.54;
@@ -367,7 +367,7 @@ export function* market(T,scene,camera,api,hero,parcel){
  const lens=new T.PerspectiveCamera(),entryPos=new T.Vector3(),entryQ=new T.Quaternion();
  const turn=(from,to,k)=>from+atan2(sin(to-from),cos(to-from))*k;
  const smooth=x=>(x=max(0,min(1,x)),x*x*(3-2*x));
- let holdDoor=false,chat=0,lift=0,polisherTime=0;
+ let holdDoor=false,chat=false,clue=false,shot=0,lean=0,lead=0,lift=0,polisherTime=0;
  const pickup=.53,exchange=1.85;
  let inside=false,active=false,elapsed=0,stun=0,beat=0,angle=0,heading=0,pitch=-.124,boom=0;
  let guided=[],exiting=false,entry=0,entryFov=58;
@@ -380,7 +380,7 @@ export function* market(T,scene,camera,api,hero,parcel){
  const open=()=>!active&&api.has('holdup');
  function home(){
    player.set(0,0,2.49);heading=angle=0;pitch=-.124;
-   stun=.55;lift=chat=beat=boom=entry=0;guided=[];exiting=false
+   stun=.55;lift=shot=lean=lead=beat=boom=entry=0;chat=clue=false;guided=[];exiting=false
  }
  function enter(pose){
    active=false;inside=true;holdDoor=false;home();
@@ -399,7 +399,7 @@ export function* market(T,scene,camera,api,hero,parcel){
      }
    }
  }
- function leave(){scene.userData.focusAmount=0;holdDoor=true;active=inside=exiting=false;chat=lift=0;guided=[];api.prompt('')}
+ function leave(){scene.userData.focusAmount=0;holdDoor=true;active=inside=exiting=chat=false;shot=lift=0;guided=[];api.prompt('')}
  function exit(){
    if(exiting||guided.length||beat)return;
    const {x,z}=player;
@@ -419,8 +419,9 @@ export function* market(T,scene,camera,api,hero,parcel){
    if(atExit())return exit();
    if(robbery()){
      if(!api.has('holdup')&&nearTill()){
-       beat=exchange;
-       api.discover('holdup','Take the pink cooler from the cold room.');api.speak('Clerk','Eight bucks. That’s all I’ve got. Oh, you’re with Boris? Pink cooler, out back.');
+       beat=exchange;chat=clue=true;
+       api.discover('holdup','');
+       api.speak('Clerk','Eight bucks. That’s all I’ve got. Oh, you’re with Boris? Pink cooler, out back.');
        api.foley('switch')
      }else if(api.has('holdup')&&nearBox()){
        lift=api.reduced?0:pickup;
@@ -431,8 +432,8 @@ export function* market(T,scene,camera,api,hero,parcel){
    }
    if(!active&&api.has('parcel')&&!api.has('boss'))return exit();
    if(returning()){
-     if(chat)return;
-     chat=1.82;api.foley('receipt');
+     if(api.speaker==='Clerk')return;
+     chat=true;api.foley('receipt');
      api.speak('Clerk','Keep the receipt. I’ve got a copy.');return
    }
    if(!active)start();
@@ -455,7 +456,10 @@ export function* market(T,scene,camera,api,hero,parcel){
  // fridge, underside of the canopy or checkout. Back up slowly after a turn.
  function follow(dt){
    const mobile=camera.aspect<.9;
-   const close=api.reduced||api.motion?.amount===0?0:max(smooth(min((exchange-beat)*2.06,(beat-.11)*1.59)),smooth(min((1.82-chat)*3.7,chat*2)));
+   const close=smooth(shot);
+   // Keep the counter in frame for the receipt, then move past the
+   // customer's shoulder for the clerk's change of heart.
+   const listen=close*lean;
    const a=heading;
    const inspect=open()?smooth((-player.z-2.24)/1.83):0;
    const range=(mobile?3.53:3.08)+.81*smooth((player.z-3.64)/1.94)-.48*inspect;
@@ -482,9 +486,12 @@ export function* market(T,scene,camera,api,hero,parcel){
    // and the edge of the register. Follow the clerk all the way to the till.
    scene.userData.focusAmount=close;
    if(close){
-     const side=max(2.09,min(3.376,player.z-(mobile?.63:.52)));
-     lens.position.set(origin-side,1.64,shopDoor.z+player.x+(mobile?1.33:1.026));
-     lens.lookAt(origin-(mobile?2.276:2.364),1.403,shopDoor.z-3.665);
+     const side=max(1.98,min(2.54,player.z-(mobile?.72:.69)));
+     const offset=mobile?1.33:1.026;
+     // Leave space on the right for his hand to lead us to the cold room.
+     const turn=mobile?lead:0;
+     lens.position.set(origin-side,1.64,shopDoor.z-1.79+offset-(offset+(mobile?.75:.85))*listen+.967*turn);
+     lens.lookAt(origin-(mobile?2.132-.284*turn:2.332),1.413+.182*listen-.069*turn,shopDoor.z-3.665);
      scene.userData.focusDepth=hypot(lens.position.z-shopDoor.z-clerk.root.position.x,side-clerk.root.position.z);
      camPos.lerp(lens.position,close);camRot.slerp(lens.quaternion,close)
    }
@@ -499,11 +506,15 @@ export function* market(T,scene,camera,api,hero,parcel){
    const {x,z}=clerk.root.position;
    const aim=atan2(x-player.x,z-player.z)-clerk.root.rotation.y;
    const watch=inside?max(-.86,min(.86,turn(0,aim,1))):.43;
-   const age=beat?exchange-beat:chat?1.82-chat:0;
-   const press=api.reduced?0:smooth(min(age*4,(.89-age)*3.5));
-   const point=api.reduced?0:smooth(min((age-.59)*3.08,(1.55-age)*2.91));
+   const age=api.spokenTime('Clerk');
+   const word=(start,end)=>api.reduced?0:smooth(min((age-start)*3.6,(end-age)*3.3));
+   const press=api.reduced?0:beat?smooth(min((exchange-beat)*4,(beat-.88)*3.5)):returning()?word(.18,1.028):0;
+   const knows=!api.has('boss')?word(2.1,4.13):word(.86,2.2);
+   const point=!api.has('boss')?word(4.24,6.18):0;
    clerk.update(dt,t,0,watch*(1-press)-.54*press+.48*point,0);
-   clerk.head.talk(api.mouth?.('Clerk')||0);
+   clerk.head.talk(api.mouth('Clerk'),knows,.43*press-.84*point);
+   clerk.head.rotation.z+=knows*.093;
+   clerk.head.rotation.y+=knows*.074-watch*lean*.59;
    clerk.head.rotation.x+=.05-.49*press-.083*point;
    clerk.body.rotation.y+=.33*point-.42*press;
    clerk.body.rotation.x-=.167*press+.05*point;
@@ -520,7 +531,7 @@ export function* market(T,scene,camera,api,hero,parcel){
      }
    }
    // A customer at the coffee shelf turns to see who opened the till.
-   guest.update(dt,t,0,.32*sin(t*.64)-1.124*point,0,.19*press);
+   guest.update(dt,t+1.45,0,.32*sin(t*.64)-1.124*point,0,.19*press);guest.head.talk(0);
    guest.body.rotation.y-=point*.48;
    for(let i=0;i<4;i++){
      const target=feet[i],actor=i<2?hero:clerk;
@@ -549,7 +560,21 @@ export function* market(T,scene,camera,api,hero,parcel){
  function update(dt,t,input){
    room.visible=true;
    const prior=beat,lastLift=lift;
-   beat=max(0,beat-dt);chat=max(0,chat-dt);lift=max(0,lift-dt);
+   beat=max(0,beat-dt);lift=max(0,lift-dt);
+   if(api.speaker!=='Clerk'||exiting||input.x||input.z||input.lookX||input.lookY)chat=false;
+   // The drawer opens on contact. Let the clerk explain the delivery
+   // before showing the hint, unless the customer has already moved on.
+   if(clue&&!chat){
+     clue=false;
+     if(!exiting&&robbery()&&!nearBox())api.note('Take the pink cooler from the cold room.',4)
+   }
+   const stay=chat&&!api.reduced&&api.motion?.amount!==0;
+   shot=stay?min(1,shot+dt*2.24):max(0,shot-dt*3.18);
+   if(stay){
+     const time=api.spokenTime('Clerk');
+     lean=smooth((time-.83)/.91);
+     lead=api.has('boss')?0:smooth((time-3.56)/1.08)
+   }else if(!shot)lean=lead=0;
    const job=robbery(),age=exchange-beat;
    if(beat&&prior>exchange-.25&&age>=.25)api.foley?.('stamp');
    if(beat&&prior>exchange-.48&&age>=.48)api.foley('receipt');
@@ -639,7 +664,7 @@ export function* market(T,scene,camera,api,hero,parcel){
    if(active&&elapsed>=35)return 'retry';
    if(exiting&&!guided.length)return active&&count()===3?'escape':'leave';
    const action=job?open()?(nearBox()?'Take Daydream':''):(nearTill()?'Hold up the shop':''):active?'':api.has('parcel')&&!api.has('boss')?'Leave with the cooler':returning()?'Talk to the clerk':'Play The Soda Job';
-   api.prompt(beat||guided.length?'':atExit()?active&&count()===3?'Run to the wheel':'Leave shop':action);
+   api.prompt(beat||guided.length||returning()&&api.speaker==='Clerk'?'':atExit()?active&&count()===3?'Run to the wheel':'Leave shop':action);
  }
  room.visible=true;
  return {room,dispose:roomLight(T,room,'mart'),get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},

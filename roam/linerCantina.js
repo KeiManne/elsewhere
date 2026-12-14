@@ -27,7 +27,7 @@ function workshop(T){
 
 // The passenger has a white service barrel, a blue segmented dome, two
 // independently sprung outriggers and a tool that unfolds on waking.
-function companion(T,scene,d){
+export function companion(T,scene,d=workshop(T)){
  const {part,cap,round,box,peg,side,strip,mount,drum,bezel,ring,wire}=d;
  const pip=mount(scene),body=mount(pip);body.rotation.y=PI/2;pip.name='Pip';
  drum(snow,0,.279,0,1.064,1.126);

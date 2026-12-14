@@ -1,37 +1,7 @@
-// Render a pair of portraits once from the actual articulated figures, with a separate studio light.
-let portraits;
-function photograph(T,renderer,knight,pip){
- const size=288,studio=new T.Scene(),buffer=new T.WebGLRenderTarget(size,size);
- buffer.texture.colorSpace=T.SRGBColorSpace;
- const before=renderer.getRenderTarget(),background=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
- const paint=new T.MeshPhongMaterial({shininess:48,specular:0x565965});
- const key=new T.DirectionalLight(0xffdfc2,2.21),rim=new T.DirectionalLight(0x7feeff,3.16);
- key.position.set(-4,7,4);rim.position.set(3,2,-3);
- studio.add(key,rim,new T.HemisphereLight(0xffefff,0xd07a9c,1.31));
- const image=(model,angle,y,r)=>{
-   const subject=model.clone();subject.visible=true;subject.position.set(0,0,0);
-   subject.scale.setScalar(1);subject.rotation.set(0,angle,0);
-   subject.traverse(m=>{if(m.isMesh&&m.material.isMeshPhongMaterial&&m.isInstancedMesh)m.material=paint});
-   studio.add(subject);
-   const lens=new T.OrthographicCamera(-r,r,r,-r,.01,18);
-   lens.position.set(0,y+.75,5);lens.lookAt(0,y,0);
-   renderer.setRenderTarget(buffer);renderer.clear();renderer.render(studio,lens);
-   const pixels=new Uint8Array(size*size*4);
-   renderer.readRenderTargetPixels(buffer,0,0,size,size,pixels);
-   const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
-   const ctx=canvas.getContext('2d'),data=ctx.createImageData(size,size);
-   data.data.set(pixels);ctx.putImageData(data,0,0);
-   studio.remove(subject);
-   subject.traverse(m=>{if(m.isInstancedMesh)m.dispose()});
-   return canvas
- };
- try{
-   renderer.setClearColor(0,0);
-   return [image(knight,Math.PI-.29,1.704,.649),image(pip,-Math.PI/2-.47,.566,1.123)]
- }finally{
-   renderer.setRenderTarget(before);renderer.setClearColor(background,alpha);paint.dispose();buffer.dispose()
- }
-}
+// Generated from the crew meshes by production/crew-portraits.cjs.
+import knight from './surfaces/knight.webp';
+import pip from './surfaces/pip.webp';
+const portraits=[knight,pip];
 const style=`
 #stage[data-place=liner]:has(.linerCrew:not(.visor)) #reticle{display:none}
 .linerCrew{--edge:#1c1120;--hot:#ffda8a;--beam:#6cf2ff;position:absolute;right:var(--pad);bottom:calc(var(--low) + 65px);display:flex;align-items:center;gap:0;font:600 clamp(13px,1.16cqw,17px)/1 'Courier New',monospace;filter:drop-shadow(0 .2em .19em #10071385);isolation:isolate}
@@ -50,14 +20,14 @@ const style=`
 .linerCrew .crewSwitch{position:relative;display:block;width:6.12em;height:6.12em;border-radius:50%;isolation:isolate;min-height:0}
 .linerCrew .medal{position:absolute;inset:0;display:block;border-radius:50%;background:conic-gradient(from 30deg,#f89a2d,#fff4c2 11%,#cd6327 24%,#f6b057 37%,#773518 50%,#e38a24 62%,#fff4b9 83%,#f89a2d);box-shadow:inset 0 0 0 .09em #fff7c990,0 0 0 .18em #1a101d,0 .14em 0 .15em #1a101d;transition:scale .16s ease-out}
 .linerCrew .medal>span{display:block;position:absolute;inset:6%;border-radius:100%;background:radial-gradient(circle at 36% 75%,#70dff0,#21578b 58%,#181937 92%);overflow:hidden;box-shadow:0 0 0 .107em #271421,inset .14em .24em .31em #0d122288}
-.linerCrew .medal canvas{width:100%;height:100%;display:block;transform:scaleY(-1);filter:drop-shadow(.043em -.137em .037em #0a081971)}
+.linerCrew .medal img{width:100%;height:100%;display:block;filter:drop-shadow(.043em .137em .037em #0a081971)}
 .linerCrew .standby{inset:auto -.17em -.23em auto;width:2.65em;height:2.65em;z-index:1;box-shadow:0 0 0 .125em #1c1120,0 .12em 0 .1em #1c1120}
 .linerCrew .standby>span{background:radial-gradient(#f9b352,#a63e1d)}
-.linerCrew .standby>span canvas{transform:scale(-1,-1)}
+.linerCrew .standby>span img{transform:scaleX(-1)}
 .linerCrew .crewSwitch:after{content:'F';font-size:.74em;position:absolute;right:-.26em;bottom:-.57em;background:#191320;border:1px solid #ffeac0;border-radius:.27em;color:#ffeac0;min-width:1.35em;line-height:1.2;z-index:2}
 .linerCrew .seeking .standby{background:#e0c391}
 .linerCrew .seeking .standby>span{background:#393042}
-.linerCrew .seeking .standby canvas{opacity:.43;filter:grayscale(1)}
+.linerCrew .seeking .standby img{opacity:.43;filter:grayscale(1)}
 .linerCrew .seeking:after{content:'?';font-size:1.21em;right:.37em;bottom:.36em;color:#ffebbd;border:0;background:transparent;text-shadow:0 .09em 0 #201219}
 @media(hover:hover) and (pointer:fine){.linerCrew .crewSwitch:hover .standby{scale:1.12}}
 @media(prefers-reduced-motion:reduce){.linerCrew .meter b,.linerCrew .medal{transition:none}}
@@ -82,7 +52,7 @@ const style=`
 }
 @media(max-height:490px) and (pointer:fine) and (min-width:661px){.linerCrew{font-size:11px;bottom:calc(var(--low) + 44px)}}
 `;
-export function shipHUD(T,scene,api,actor,bar,nuts,toggle){
+export function shipHUD(api,bar,nuts,toggle){
  if(!api.hud)return;
  const hud=document.createElement('div');
  hud.className='linerCrew';
@@ -91,28 +61,13 @@ export function shipHUD(T,scene,api,actor,bar,nuts,toggle){
  const find=s=>hud.querySelector(s),count=find('strong'),meter=find('.meter b'),saber=find('.saber'),label=find('.saber span'),button=find('button');
  const slots=[...hud.querySelectorAll('.medal>span')];
  button.onclick=()=>{toggle();api.root?.querySelector('#world')?.focus({preventScroll:true})};
- function fill(){
-   slots.forEach((el,i)=>{
-     const im=portraits[bar.playing?1-i:i],canvas=document.createElement('canvas');
-     canvas.width=im.width;canvas.height=im.height;
-     canvas.getContext('2d').drawImage(im,0,0);el.replaceChildren(canvas)
-   })
- }
- // A short approach can skip part of the warm-up. Keep a one-shot fallback.
- const prev=scene.onBeforeRender;
- function prepare(renderer){
-   if(scene.onBeforeRender===onDeck)scene.onBeforeRender=prev;
-   portraits??=photograph(T,renderer,actor.model,bar.model);
-   fill()
- }
- function onDeck(renderer,...args){
-   scene.onBeforeRender=prev;prev.call(scene,renderer,...args);
-   prepare(renderer)
- }
- if(!portraits)scene.onBeforeRender=onDeck;
+ const faces=slots.map(slot=>{
+   const image=document.createElement('img');
+   image.alt='';image.draggable=false;slot.append(image);
+   return image
+ });
  let old=-1,known,playing,last;
  return {
-   prepare:portraits?null:prepare,
    update(first,on,amber,owned){
      hud.classList.toggle('visor',first);
      if(nuts.count!==old){
@@ -122,7 +77,7 @@ export function shipHUD(T,scene,api,actor,bar,nuts,toggle){
        old=nuts.count
      }
      if(known!==bar.met||playing!==bar.playing){
-       if(portraits)fill();
+       faces.forEach((image,i)=>image.src=portraits[bar.playing?1-i:i]);
        button.classList.toggle('seeking',!bar.met);
        button.title=!bar.met?'Find Pip':bar.playing?'Play as the knight':'Play as Pip';
        button.setAttribute('aria-label',button.title);

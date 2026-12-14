@@ -328,14 +328,65 @@ export function sceneLight(T,scene,reflection,area){
      renderer.compile(batch,eye)
    }finally{renderer.setRenderTarget(target);renderer.shadowMap.enabled=enabled}
  }
- function* prime(renderer,eye,prepareHUD){
+ // Queue the destination's buffers over the length of the flight. Batch
+ // by vertex count as well as draw count, since one hull can be 2 MB.
+ function* sendMeshes(renderer,eye,source,all=false){
+   const batch=new T.Scene(),queue=[];
+   batch.matrixWorldAutoUpdate=false;batch.fog=source.fog;
+   function enqueue(o){
+     if(o.isLight)batch.children.push(o);
+     if(o.material&&!o.isReflector&&o.visible)queue.push(o)
+   }
+   // Departure is already a flat list. A walk through it would count
+   // the shuttle's children twice, and include its hidden landing gear.
+   if(all)source.children.forEach(enqueue);
+   else{source.updateMatrixWorld(true);source.traverseVisible(enqueue)}
+   const lights=batch.children.length;
+   for(let i=0;i<queue.length;){
+     const changed=[];
+     let vertices=0;
+     batch.children.length=lights;
+     while(i<queue.length&&vertices<32000&&batch.children.length-lights<22){
+       const o=queue[i++];
+       vertices+=o.geometry?.attributes.position?.count||0;
+       batch.children.push(o);
+       if(o.frustumCulled)changed.push(o)
+     }
+     const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
+     try{
+       for(const o of changed)o.frustumCulled=false;
+       renderer.shadowMap.autoUpdate=false;
+       renderer.setRenderTarget(world);
+       flatBatch(batch,()=>renderer.render(batch,eye))
+     }finally{
+       renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows;
+       for(const o of changed)o.frustumCulled=true
+     }
+     yield
+   }
+ }
+ function* prime(renderer,eye,departure){
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
+   const inFlight=departure&&!scene.userData.lowPower&&renderer.extensions.has('EXT_color_buffer_float');
+   if(inFlight){
+     const target=renderer.getRenderTarget();
+     try{
+       renderer.setRenderTarget(world);
+       flatBatch(departure,()=>renderer.compile(departure,eye))
+     }finally{renderer.setRenderTarget(target)}
+     yield
+   }
    compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
    const linked=programs.slice(first);
    yield;
    // Three defers shader checks and uniform discovery until first use.
    // Spread those driver calls across the fade as each new link completes.
+   if(inFlight){
+     // Space appears after 2.15 s, well before the deck.
+     for(let n=0;n<6&&linked.some(p=>!p.isReady());n++)yield;
+     yield* sendMeshes(renderer,eye,departure,true)
+   }
    const pending=[];
    for(const program of linked){
      if(!program.isReady()){pending.push(program);continue}
@@ -346,13 +397,13 @@ export function sceneLight(T,scene,reflection,area){
      renderer.initTexture(tex);
      yield
    }
-   if(prepareHUD){prepareHUD(renderer);yield}
    // Give slow links one more chance without ever waiting on the GPU.
    for(const program of pending){
      if(!program.isReady())continue;
      program.getUniforms();
      yield
    }
+   if(inFlight)yield* sendMeshes(renderer,eye,scene)
  }
  // While the skiff is still in the pass, draw a few materials at a time
  // into the unused 1x1 colour target. Linking alone leaves uniform lookups,

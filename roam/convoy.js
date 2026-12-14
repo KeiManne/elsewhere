@@ -179,5 +179,6 @@ export function convoy(T,scene){
    }
  };
  update.fighter=fighter;
+ update.fleet=fleet;
  return update
 }

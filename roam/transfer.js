@@ -79,5 +79,15 @@ export function transfer(T,scene,camera,api,port,area,sx,sz){
    shuttle.scale.setScalar(.605);
    area.sun.target.position.copy(shuttle.position);area.sun.position.copy(shuttle.position).addScaledVector(sky.lightAxis.value,48)
  }
- return {skip,board,update,dock,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();if(go)api.root.classList.remove('taking-off')}}
+ // While the ramp lifts, link the exact fog-free flight variants.
+ // These are references only. The shuttle remains in the market scene.
+ function departure(){
+   const sky=new T.Scene();
+   sky.add(new T.DirectionalLight(),new T.HemisphereLight());
+   for(const group of [shuttle,station,area.sky,...traffic.fleet.children]){
+     group.traverseVisible(o=>{if(o.material)sky.children.push(o)})
+   }
+   return sky
+ }
+ return {skip,board,update,dock,departure,orbit:traffic.orbit,fighter:traffic.fighter,get active(){return go},dispose(){skip.remove();if(go)api.root.classList.remove('taking-off')}}
 }

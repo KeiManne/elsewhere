@@ -677,7 +677,7 @@ export function* buildLiner(T,scene,camera,api){
  controls.textContent+='.parcels .linerCrew,.parcels #radar,.parcels #reticle,.parcels #touch,.parcels #markers{display:none!important}.parcels.catching #interact{background:#65ffcd;color:#0a241f}.parcels #interact{bottom:calc(var(--low) + 52px)}';
  api.hud.append(controls);
  yield;
- const crewHUD=shipHUD(T,scene,api,actor,bar,nuts,()=>action('switch'));
+ const crewHUD=shipHUD(api,bar,nuts,()=>action('switch'));
  // Upper observation deck with accessible radio, orrery and navigation table.
  flush();group=bridge;
  const up=26.1;
@@ -1206,5 +1206,5 @@ export function* buildLiner(T,scene,camera,api){
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,prepareHUD:crewHUD?.prepare,update,action,chart,listener,items,equip,get caught(){return !!loss},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,update,action,chart,listener,items,equip,get caught(){return !!loss},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

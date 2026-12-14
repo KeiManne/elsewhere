@@ -191,7 +191,9 @@ function start(){
    const light=next.level.lighting;
    if(!warm||!light||scene.userData.lowPower&&!next.direct)return;
    next.scene.userData.lowPower=scene.userData.lowPower;
-   next.warming=next.direct||next.dest==='liner'?light.prime(renderer,next.camera,next.level.prepareHUD):light.approach(renderer)
+   const arrivalFlight=!next.direct&&next.dest==='liner';
+   const departure=arrivalFlight?level.departure?.():null;
+   next.warming=next.direct||arrivalFlight?light.prime(renderer,next.camera,departure):light.approach(renderer)
  }
  function advancePreparation(){
    if(next.build)buildStep();

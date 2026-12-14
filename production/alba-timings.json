@@ -1,0 +1,42 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "homebound-desk",
+      "sha256": "c1ffd12d2b0510f229978d5baa9f8985840b82888ad0628bc348663810df5a9c",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 66.28,
+      "intervals": 3976,
+      "captured": 3766,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 17.34,
+      "over50": 0
+    },
+    {
+      "clip": "homebound-touch",
+      "sha256": "c1ffd12d2b0510f229978d5baa9f8985840b82888ad0628bc348663810df5a9c",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 66.61,
+      "intervals": 3997,
+      "captured": 3777,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "peakAtSeconds": 0.07,
+      "over50": 0
+    }
+  ]
+}

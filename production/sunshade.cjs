@@ -11,14 +11,15 @@ try{
  const main=path.join(dir,'export.cjs'),exe=path.join(dir,'bounce');
  buildSync({stdin:{contents:`
    import * as T from 'three';
-   import {create} from '../roam/basin.js';
+   import {buildNow} from '../roam/construct.js';
+   import {buildBasin} from '../roam/basin.js';
    import {surfaceSun} from '../roam/sky.js';
    import {sietches} from '../roam/sietch.js';
    import {steps,well} from '../roam/terrain.js';
    import {sunport} from '../roam/sunport.js';
    import {places} from '../roam/places.js';
    T.TextureLoader.prototype.load=()=>new T.Texture();
-   const scene=new T.Scene(),area=create(T,scene,new T.PerspectiveCamera());
+   const scene=new T.Scene(),area=buildNow(buildBasin(T,scene,new T.PerspectiveCamera()));
    const objects=scene.children.filter(o=>o.isMesh&&(o.isInstancedMesh&&o.material.isMeshStandardMaterial||o.geometry.attributes.lee));
    const api={has:()=>false};
    sietches(T,scene,api,area);

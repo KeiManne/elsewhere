@@ -148,8 +148,17 @@ function start(){
    try{
      old.build?.return();old.warming?.return()
    }finally{
-     // Undefined would select the active level in release().
-     release(old.scene,old.level??old.partial??null)
+     // ANGLE can still be linking a program when a player closes the
+     // letter. Let the driver finish before Three deletes the GL handle.
+     const linked=old.warming?renderer.info.programs.filter(p=>!p.isReady()):[];
+     function retire(){
+       if(linked.some(p=>p.program&&!p.isReady())&&!renderer.getContext().isContextLost()){
+         requestAnimationFrame(retire);return
+       }
+       // Undefined would select the active level in release().
+       release(old.scene,old.level??old.partial??null)
+     }
+     retire()
    }
  }
  function prepare(dest,info,direct=false,saved){
@@ -194,6 +203,7 @@ function start(){
    else if(next.warming){
      const step=next.warming.next();
      if(step.done)next.warming=null;
+     if(next.porch&&step.value==='upload')next.waiting=true;
      return step.value
    }
  }
@@ -276,11 +286,12 @@ function start(){
  }
  // Resolve the arrival lane while the old district still owns its gate.
  // A direct return can now build the desert during the fade.
+ function doorstep(){
+   const [x,z]=places[id].pos,ship=id==='liner';
+   return {x,z:z+(ship?5:-4),heading:ship?0:Math.PI,ride:paths.dunes?.ride??true,crossed:id}
+ }
  function returnGate(){
-   if(places[id].pos&&!border[id]){
-     const [x,z]=places[id].pos,ship=id==='liner';
-     paths.dunes={x,z:z+(ship?5:-4),heading:ship?0:Math.PI,ride:paths.dunes?.ride??true,crossed:id}
-   }
+   if(places[id].pos&&!border[id])paths.dunes=doorstep();
    if(border[id])paths.dunes=gatePosition()
  }
  function gatePosition(){
@@ -296,7 +307,7 @@ function start(){
        if(level.gateDistance>11){if(next||failedApproach)discardNext();return}
        if(!next&&!failedApproach&&level.gateDistance<8)prepare('dunes',null,true,gatePosition())
      }
-     if(next)advancePreparation()
+     if(next&&!next.waiting)advancePreparation()
    }catch(error){failedPreparation(error)}
  }
  function enter(dest,restore=false){
@@ -397,12 +408,14 @@ function start(){
        if(!reduced.matches)curtain.animate([{opacity:1},{opacity:0}],{duration:285,easing:'ease-out'})
      }
    };
+   const prepared=dest==='dunes'&&next?.dest===dest&&next.direct&&(restore||api.camp.launch&&next.porch);
+   if(next?.porch&&!prepared)discardNext();
    if(reduced.matches&&!inlet){run();return}
    // Preserve the live joystick and key-up events while crossing.
    if(!driving)root.inert=true;
    const fade=reduced.matches?null:curtain.animate([{opacity:0},{opacity:1}],{duration:144,easing:'ease-out'});
    const finish=()=>requestAnimationFrame(run);
-   const prepared=dest==='dunes'&&restore&&next?.dest===dest&&next.direct;
+
    if(orbit){release(orbit.scene,orbit.level);orbit=null}
    if(dest==='moon'){
      fade.onfinish=finish;return
@@ -595,9 +608,23 @@ function start(){
    if(crossing)passage();
    else if(dt&&!busy)prepareNeighbour()
  }
+ // Reading the letter gives us time to build the same desert for a walk
+ // out the front door or a flight. Leave the controls and textures at home
+ // until the player actually goes outside.
+ function readySkiff(){
+   if(failedApproach==='dunes')return;
+   try{
+     if(!next){prepare('dunes',null,true,doorstep());next.porch=true}
+     const end=performance.now()+5;
+     while(next?.porch&&!next.waiting&&(next.build||next.warming)&&performance.now()<end){
+       if(advancePreparation()==='linking')break
+     }
+   }catch(error){failedPreparation(error)}
+ }
  function frame(now){
    requestAnimationFrame(frame);
    if(arcade&&visible&&!document.hidden){stats.tick('arcade',then?(now-then)*.001:0,{});then=now;return}
+   if(book.open&&book.className==='notice'&&id==='house'&&visible&&!document.hidden&&!busy)readySkiff();
    if(!visible||document.hidden||book.open||busy||guide.active()){then=0;ticks.reset();return}
    const dt=then?Math.max(0,(now-then)*.001):0;
    then=now;

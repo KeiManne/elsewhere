@@ -6,18 +6,20 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    catch(e){throw Error('Expected '+text+' on '+await p.locator('#stage').innerText(),{cause:e})}
  };
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
- if(zone==='porch'){
+ if(zone==='porch'||zone==='homebound'){
    await wait('Read the forwarding notice');
    await nap(820);await use();await nap(1640);await hit('.notice .action');
    await p.waitForFunction(()=>document.querySelector('#stage').classList.contains('airborne'));
-   await nap(10350);await hit('.reverse');await nap(2140);await hit('.reverse');await nap(1060);return
+   if(zone==='porch'){
+     await nap(10350);await hit('.reverse');await nap(2140);await hit('.reverse');await nap(1060);return
+   }
  }
  if(zone==='patrol'){
    await hit('#bag');await hit('[data-item=station]');await hit('.inspect .action');
    await p.locator('#boundary').waitFor({state:'visible',timeout:22000});
    await nap(2350);await use();await nap(4500);return
  }
- await hit('#launch');
+ if(zone!=='homebound')await hit('#launch');
  if(zone==='abort'){
    await nap(2260);await hit('#launch');await nap(560);await hit('#switch');await nap(450);await hit('#switch');
    await wait('Land on Vesper',41000);await use();await nap(3560);

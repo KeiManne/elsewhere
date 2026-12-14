@@ -141,11 +141,20 @@ async function extract(page,name,room){
    }
    scene.updateMatrixWorld(true);
    const faces=[],a=new T.Vector3(),b=a.clone(),c=b.clone(),u=a.clone(),v=b.clone();
-   const m=new T.Matrix4(),albedo=new T.Color();
+   const m=new T.Matrix4(),albedo=new T.Color(),tint=new T.Color();
    for(const mesh of shell.children){
      const mat=mesh.material;
      const surface=name==='gym'&&mesh.isMesh&&mat.isMeshStandardMaterial&&mesh.geometry.type==='PlaneGeometry';
-     if(!mesh.isMesh||mat.transparent||mat.isShaderMaterial&&name!=='cantina'||!mat.vertexColors&&!mesh.isInstancedMesh&&!surface)continue;
+     // Include the woven rug's mean reflectance. The shader multiplies
+     // fabric vertex colours by the tint of each cushion and leaf.
+     const rug=name==='house'&&mesh.name==='Kilim';
+     if(!mesh.isMesh||mat.transparent||mat.isShaderMaterial&&name!=='cantina'||!mat.vertexColors&&!mesh.isInstancedMesh&&!surface&&!rug)continue;
+     if(rug){
+       const g=document.createElement('canvas').getContext('2d');
+       g.drawImage(mat.map.image,0,0,1,1);
+       const [red,green,blue]=g.getImageData(0,0,1,1).data;
+       albedo.setRGB(red/255,green/255,blue/255,T.SRGBColorSpace)
+     }
      if(mat.isMeshBasicMaterial&&!mat.vertexColors&&!(name==='mart'&&mesh.isInstancedMesh&&mat.userData.shop))continue;
      const {index,attributes:{position,color}}=mesh.geometry;
      const vertices=index?index.count:position.count;
@@ -157,6 +166,7 @@ async function extract(page,name,room){
          m.copy(mesh.matrixWorld);
          if(surface)albedo.setHex(mesh.position.y>.4?0xeeeae4:0x747883)
        }
+       tint.copy(albedo);
        for(let i=0;i<vertices;i+=3){
          const k=index?index.getX(i):i;
          a.fromBufferAttribute(position,k).applyMatrix4(m);
@@ -168,7 +178,10 @@ async function extract(page,name,room){
          // Filaments, bottle labels and foliage smaller than a few cm have
          // negligible diffuse influence at the sample spacing used here.
          if(u.subVectors(b,a).cross(v.subVectors(c,a)).lengthSq()<1e-5)continue;
-         if(color)albedo.fromBufferAttribute(color,k);
+         if(color){
+           albedo.fromBufferAttribute(color,k);
+           if(mesh.instanceColor)albedo.multiply(tint)
+         }
          const kMap=mat.map?.isCanvasTexture?.69:.88;
          faces.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,...albedo.toArray().map(k=>Math.min(.79,k*kMap)))
        }

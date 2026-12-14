@@ -14,7 +14,7 @@ import {reflection} from './reflections.js';
 import {firmament} from './sky.js';
 import {places as map} from './places.js';
 import {noiseMap,height} from '../src/sand.js';
-import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {readingSeat,kilim,lantern,drapes,houseplant} from './upholstery.js';
 
 export function* buildHouse(T,scene,camera,api){
  const {PI,sin,cos,min,max,hypot,abs,exp}=Math,V=(...a)=>new T.Vector3(...a);
@@ -43,7 +43,7 @@ export function* buildHouse(T,scene,camera,api){
  const base=new T.MeshStandardMaterial({roughness:.72}),timber=new T.MeshStandardMaterial({map:grain,roughness:.58});
  weather(timber,reliefMap(T,scene,cedar),1.81,1.15,.76);
  const plaster=weather(new T.MeshStandardMaterial({roughness:.92}),reliefMap(T,scene,clay),1.93,1.43,.83);
- const glow=new T.MeshBasicMaterial({toneMapped:false}),cube=new T.BoxGeometry(),round=new RoundedBoxGeometry(1,1,1,2,.16);
+ const glow=new T.MeshBasicMaterial({toneMapped:false}),cube=new T.BoxGeometry();
  const ball=new T.SphereGeometry(1,16,12),tube=new T.CylinderGeometry(1,1,1,20),pot=new T.CylinderGeometry(1,.73,1,18);
  const batches=new Map(),d=new T.Object3D(),colour=new T.Color();
  function part(geo,c,x,y,z,w,h,l,a=0,b=0,r=0,mat=base){
@@ -71,7 +71,8 @@ export function* buildHouse(T,scene,camera,api){
  sun.position.set(-8,5,-16);sky.material.uniforms.lightAxis.value.copy(sun.position).normalize();sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
  Object.assign(sun.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:.3,far:34});
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;
- scene.add(sun,sun.target,new T.HemisphereLight(0xffe2c3,0xed9961,.68));
+ const fill=new T.HemisphereLight(0xbcdaf8,0xffb179,.82);
+ scene.add(sun,sun.target,fill);
  const sand=new T.PlaneGeometry(230,160,163,106);sand.rotateX(-PI/2);
  const pos=sand.attributes.position;
  for(let i=0;i<pos.count;i++){
@@ -111,7 +112,14 @@ export function* buildHouse(T,scene,camera,api){
  for(const x of [-4.94,-1.91,1.91,4.94])rod(ink,x,3.86,-4.93,.006,.7,.006);
  board(walnut,0,.11,-4.68,11.55,.22,.23);
  for(let j=0;j<5;j++)board(wood,0,.02,-4.92-j*.34,11.56,.095,.33);
- for(const x of [-5.38,5.38])for(let j=0;j<9;j++)rod(j%2?0xddad75:0xcb956b,x-j*Math.sign(x)*.103,2.02,-4.39+.069*sin(j*3),.083,4.07,.089);
+ rod(gold,0,4.079,-4.346,.023,11.09,.023,0,0,PI/2);
+ drapes(T,part,texture);
+ // A small blind on each side window puts its shadow across the floor.
+ for(const side of [-1,1]){
+   const x=4.245*side;
+   for(let j=0;j<19;j++)board(j%4===1?wood:walnut,x,3.445-j*.117,-4.8,2.398,.031,.146);
+   for(const d of [-.969,.969])rod(gold,x+d,2.46,-4.88,.005,2.264,.005)
+ }
  reflection(T,scene,new T.PlaneGeometry(11,3.9),'glass').position.set(0,2.18,-4.68);
  // Prints hang at eye level above a run of low cabinets.
  const places=['Nagano','Melbourne','Mazatlán','Tokyo','Mexico City'],countries=['Japan','Australia','Mexico','Japan','Mexico'];
@@ -123,6 +131,8 @@ export function* buildHouse(T,scene,camera,api){
    const tex=loader.load(api.photos[i]);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
    image(tex,-5.457,2.06,z,1.45*ratio,1.45,PI/2);
    box(gold,-5.41,3.11,z,.36,.036,.073);
+   box(walnut,-5.573,3.11,z,.056,.137,.18);
+   box(gold,-5.505,3.11,z,.131,.069,.076);
    box(gold,-5.24,3.1,z,.063,.055,.72);
    box(0xffd998,-5.24,3.063,z,.063,.028,.66,0,0,0,glow);
    use(-5.25,z,()=>'See '+places[i],()=>api.read({title:places[i],body:countries[i],image:i,link:'gallery',linkText:'Open gallery'}),2.18)
@@ -135,46 +145,54 @@ export function* buildHouse(T,scene,camera,api){
  }
  for(let z of [-2.26,.65,2.77])for(let k=0;k<4;k++)box([ink,0xffe2bb,red,green][k],-5.2,.853+k*.05,z,.34,.05,.56,0,rng()*.24);
  light(-4.1,2.6,-1.78,6);light(-4.06,2.48,1.91,6);
+ const shade=lantern(T,part,texture);
  function lamp(x,z,start,h,size){
    rod(ink,x,start+.03,z,.18*size,.06,.18*size);
    rod(gold,x,start+h*.5,z,.023*size,h,.023*size);
-   orb(0xffdda1,x,start+h,z,.404*size,.374*size,.404*size,0,0,0,glow);
-   for(let j=-6;j<=6;j++){
-     const rad=.408*size*cos(j*.197);rod(0xefbc7b,x,start+h+sin(j*.197)*.375*size,z,rad,.006*size,rad,0,0,0,glow)
-   }
+   shade(x,start+h,z,size);
+   for(const side of [-1,1])rod(ink,x,start+h+.313*size*side,z,.102*size,.024*size,.102*size);
+   rod(gold,x,start+h+.348*size,z,.041*size,.048*size,.041*size);
    light(x,start+h,z,5*size)
  }
  lamp(-3.5,-2.55,0,1.8,1.25);solid(-3.5,-2.55,.42,.42);
  yield;
- const rug=texture(512,512,(g,w,h)=>{
-   g.fillStyle='#b33f29';g.fillRect(0,0,w,h);
-   g.strokeStyle='#efbc89';
-   for(let i of [7,11,36,44])g.strokeRect(i,i,w-2*i,h-2*i);
-   for(let i=0;i<7;i++)for(let j=0;j<7;j++){
-     const x=i*59+79,y=j*59+79;g.save();g.translate(x,y);g.rotate(PI/4);
-     g.fillStyle=(i+j)%2?'#6e271e':'#d7804d';g.fillRect(-18,-18,36,36);
-     g.fillStyle=(i+j)%2?'#dda475':'#502632';g.fillRect(-8,-8,16,16);g.restore()
-   }
-   for(let i=0;i<18000;i++){g.fillStyle=rng()>.5?'#f3d0b61f':'#250c1d2e';g.fillRect(rng()*w,rng()*h,2,1)}
- });
- const carpet=new T.Mesh(new T.PlaneGeometry(4.74,3.62),new T.MeshStandardMaterial({map:rug}));
+ const rug=texture(1024,768,kilim);
+ for(let i=0;i<105;i++)for(const sign of [-1,1]){
+   const x=-.64+sign*2.403,z=-1.96+i*.034;
+   box(i%3?0xf3d098:0xdfb476,x,.009,z,.092+sin(i)*.021,.013,.017,0,.143*sin(i*.79))
+ }
+ const carpet=new T.Mesh(new T.PlaneGeometry(4.74,3.62),new T.MeshStandardMaterial({map:rug,roughness:.99}));
+ carpet.name='Kilim';
  carpet.position.set(-.64,.012,-.18);carpet.rotation.x=-PI/2;carpet.receiveShadow=true;scene.add(carpet);
  // Walnut daybed and a coffee table with a badly neglected cup.
  solid(-2.63,.09,1.23,3.54);board(walnut,-2.63,.22,.09,1.23,.13,3.54);
  for(const z of [-1.46,1.6]){
    for(let x of [-3.11,-2.18])rod(ink,x,.098,z,.055,.18,.055);
-   part(round,0xae4623,-2.63,.61,z,1.31,.66,.22)
  }
- for(let j=0;j<3;j++){
-   const z=-.87+j*.95;
-   part(round,0xd97640,-2.55,.451,z,1.05,.36,.937);
-   part(round,0xa94225,-3.036,.86,z,.305,.85,.94,0,0,.163)
- }
- for(let z of [-1.09,1.12])part(round,z>0?0x4a6f58:0xe4b956,-2.7,.869,z,.36,.655,.64,z*.14,0,.28);
+ readingSeat(T,part,texture);
  solid(-.63,-.03,1.38,1.59);
- rod(walnut,-.63,.438,-.03,.687,.087,.829);rod(ink,-.63,.219,-.03,.39,.43,.46);
- board(ink,-.79,.534,-.16,.53,.094,.41,-.27);box(paper,-.79,.594,-.16,.47,.029,.37,0,-.27);
- rod(0xfde9bc,-.374,.576,.213,.096,.18,.096);rod(0x3c1813,-.374,.666,.213,.083,.005,.083);
+ const top=new T.LatheGeometry([[0,-.05],[.942,-.049],[.986,-.034],[1,.007],[.998,.025],[.979,.044],[0,.044]].map(a=>new T.Vector2(...a)),70);
+ part(top,walnut,-.63,.438,-.03,.687,1,.829,0,0,0,timber);
+ rod(ink,-.63,.219,-.03,.39,.43,.46);
+ rod(0x855033,-.63,.051,-.03,.405,.029,.483);
+ board(0x162a33,-.79,.491,-.16,.53,.017,.41,-.27);
+ box(0xf3dca3,-.796,.533,-.16,.486,.067,.383,0,-.27);
+ board(0x21413f,-.79,.575,-.16,.53,.017,.41,-.27);
+ box(0x132e32,-1.032,.531,-.227,.036,.089,.41,0,-.27);
+ box(red,-.735,.532,.045,.033,.003,.132,0,-.27);
+ const album=texture(512,384,(g,w,h)=>{
+   g.fillStyle='#193032';g.fillRect(0,0,w,h);g.strokeStyle='#d6ab66';g.lineWidth=3;
+   g.strokeRect(8,8,w-16,h-16);g.strokeRect(16,16,w-32,h-32);
+   g.fillStyle='#ffd690';g.textAlign='center';g.font='italic 73px Georgia';g.fillText('Elsewhere',256,193);
+   g.font='19px monospace';g.fillText('K E I T H   M E N E Z E S',256,249);
+   for(let i=0;i<8;i++){g.beginPath();g.arc(256,109,4+i*3,.18*PI,.82*PI);g.stroke()}
+ });
+ image(album,-.79,.5845,-.16,.465,.342,-.27,-PI/2);
+ const porcelain=new T.MeshStandardMaterial({roughness:.23});
+ const vessel=new T.LatheGeometry([[0,0],[.061,0],[.076,.015],[.087,.042],[.094,.151],[.092,.168],[.089,.17],[.083,.167],[.081,.137],[.068,.029],[0,.024]].map(p=>new T.Vector2(...p)),36);
+ part(vessel,0xffedd4,-.374,.499,.213,1,1,1,0,0,0,porcelain);
+ rod(0x6c3119,-.374,.631,.213,.082,.009,.082,0,0,0,porcelain);
+ rod(0x39150a,-.374,.636,.213,.077,.003,.077,0,0,0,porcelain);
  rod(0xf4c48e,-.374,.49,.213,.144,.017,.144);
  const handle=new T.Mesh(new T.TorusGeometry(.052,.013,8,20),base.clone());
  handle.material.color.set(0xfde9bc);handle.position.set(-.281,.586,.213);scene.add(handle);
@@ -205,7 +223,7 @@ export function* buildHouse(T,scene,camera,api){
  }
  use(-.52,.26,()=>'Check the coffee',()=>{api.foley('glass',.43);api.discover('coffee',warm?'Still warm. He can’t have gone far.':'Stone cold. How long were we up there?')},1.54);
 
- decal(T,scene,'book',.45,.35,-.79,.61,-.16,-.27,-PI/2);
+ decal(T,scene,'book',.45,.35,-.79,.585,-.16,-.27,-PI/2);
  // An open manuscript beside the reading light.
  board(wood,4.66,.854,-1.25,1.37,.127,3.48);solid(4.66,-1.25,1.37,3.48);
  for(let x of [4.13,5.2])for(let z of [-2.86,.32])rod(ink,x,.42,z,.049,.85,.049);
@@ -276,14 +294,17 @@ export function* buildHouse(T,scene,camera,api){
  }
 
  light(1,2.5,2.71,6);solid(0,4.46,11.4,.56);
+ const leaf=houseplant(T,part);
  function foliage(x,z,scale,prune=false){
    part(pot,0xb75532,x,.31*scale,z,.348*scale,.62*scale,.348*scale);
    rod(0x301d17,x,.61*scale,z,.32*scale,.04,.32*scale);
+   rod(0xce653a,x,.55*scale,z,.361*scale,.082*scale,.361*scale);
+   rod(0x8f4229,x,.038*scale,z,.292*scale,.056*scale,.292*scale);
    for(let j=0;j<21;j++){
-     const a=j*2.4,p=.33+(j%5)*.26,h=.46+rng()*.46;
+     const a=j*2.4,p=.05+(j%5)*.225,h=.86+rng()*.64-p*.65;
      // Leave the pour and the paper label clear of the near leaves.
      const size=prune?(cos(a)>0?.49:.79):1;
-     orb(j%2?0x486038:0x688144,x+.383*size*scale*sin(a)*sin(p),(.617+size*(.099+.331*cos(p)))*scale,z+.383*scale*size*cos(a)*sin(p),.12*scale,h*scale*size,.057*scale,p,a)
+     leaf(j%2?0x476042:0x799343,x+.066*scale*sin(a),.607*scale,z+.066*scale*cos(a),h*scale*size,p,a)
    }
    solid(x,z,.7*scale,.7*scale)
  }
@@ -367,7 +388,7 @@ export function* buildHouse(T,scene,camera,api){
  for(const {geo,mat,parts} of batches.values()){
    const mesh=new T.InstancedMesh(geo,mat,parts.length);
    parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
-   mesh.castShadow=mat!==glow;mesh.receiveShadow=true;scene.add(mesh)
+   mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true;scene.add(mesh)
  }
  const door=doorway(T,scene,camera,api,false);
  use(door.position.x,door.position.z,()=>'Step outside',door.leave,1.67);
@@ -383,7 +404,9 @@ export function* buildHouse(T,scene,camera,api){
    if(api.has('coordinates')){
      dusk.value=api.reduced?1:min(1,dusk.value+dt*.28);
      sun.intensity=5.4-4.47*dusk.value;
+     fill.intensity=.82-.51*dusk.value;
      sun.position.y=5-dusk.value*4.6;
+     sky.material.uniforms.lightAxis.value.copy(sun.position).normalize();
      scene.fog.color.set(0xe8aa79).lerp(night,dusk.value)
    }
    if(door.moving){door.walk(dt);return}

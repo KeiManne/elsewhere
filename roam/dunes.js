@@ -7,7 +7,7 @@ import {flight} from './flight.js';
 import {buildSunport} from './sunport.js';
 import {transfer} from './transfer.js';
 import {border,coords,rim,turnout,shelter,well,slideOrchard} from './terrain.js';
-import {create} from './basin.js';
+import {buildBasin} from './basin.js';
 import {makeTraveller} from './rover.js';
 import {lossCard} from './knockout.js';
 import {wildlife} from './worm.js';
@@ -17,7 +17,7 @@ import {places,main} from './places.js';
 const {sin,cos,min,max,PI,exp,abs,hypot}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
 export function* buildDunes(T,scene,camera,api,saved){
- const area=create(T,scene,camera),{ground:h,surfaceY,block,blocked:outside}=area;
+ const area=yield* buildBasin(T,scene,camera),{ground:h,surfaceY,block,blocked:outside}=area;
  yield;
  const villages=yield* buildSietches(T,scene,api,area,camera);
  yield;
@@ -454,13 +454,6 @@ export function* buildDunes(T,scene,camera,api,saved){
  if(saved){
    player.set(saved.x,h(saved.x,saved.z),saved.z);heading=walkYaw=saved.heading+PI;ride=saved.ride;hints();
  }
- // Park beside the east wall, facing Alba, for both the walk out and the
- // mail shortcut. Set the lens here before the flight camera takes over.
- if(api.camp.launch||saved?.crossed==='house'&&ride){
-   const x=hx+7.5,z=hz-2.6;
-   player.set(x,h(x,z),z);heading=walkYaw=.19;
-   rideCamera(0,0,{x:0,z:0,lookX:0,lookY:0})
- }
  if(beacon){stake.visible=true;stake.position.set(beacon.x,h(beacon.x,beacon.z),beacon.z)}
  const ndc=V();
  let crossed,guard=saved?api.arrival?.from||saved.crossed||stops.find(s=>hypot(s.x-player.x,s.z-player.z)<6.5)?.key:null;
@@ -643,6 +636,13 @@ export function* buildDunes(T,scene,camera,api,saved){
  // The previous area owns the controls until the fade ends. A parked
  // flight keeps these same elements across the walk on Alba.
  function mount(){
+   // The letter can be closed or accepted after the desert has been
+   // built. Choose a seat only once the player commits to the flight.
+   if(api.camp.launch||saved?.crossed==='house'&&ride){
+     const x=hx+7.5,z=hz-2.6;
+     player.set(x,h(x,z),z);heading=walkYaw=.19;
+     ride=true;hints();rideCamera(0,0,{x:0,z:0,lookX:0,lookY:0})
+   }
    delete api.camp.ridge;
    api.root.append(transit.skip,alert,film);
    const footer=api.root.querySelector('#footer');

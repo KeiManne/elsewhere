@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|volga|checkout|witness|ferry|lyrebird|lastcall|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -27,16 +27,16 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
    const rooms=['volga','checkout','witness','ferry','lyrebird','lastcall','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
-   const space=['mail','shelf','patrol','abort','porch'].includes(zone);
+   const space=['mail','shelf','patrol','abort','porch','homebound'].includes(zone);
    await p.addInitScript(zone=>{
      const flags=['dunes','house','jazz'];
-     if(['mail','porch','gardentag'].includes(zone))flags.push('altima','liner-blade','valley-block','circuit-box');
+     if(['mail','porch','homebound','gardentag'].includes(zone))flags.push('altima','liner-blade','valley-block','circuit-box');
      if(zone==='flask')flags.push('water-errand','water-flask');
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
      if(zone==='lyrebird')flags.push('pier');
      if(zone==='mail')flags.push('coordinates');
-     if(zone!=='morning')localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
+     if(zone!=='morning'&&(zone!=='homebound'||!localStorage.getItem('km.elsewhere.v1')))localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
      const link=AudioNode.prototype.connect;
      AudioNode.prototype.connect=function(dest,...other){
@@ -59,7 +59,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
-   if(zone==='porch'){
+   if(zone==='porch'||zone==='homebound'){
      await hit('#map');await hit('[data-go=house]');await nap(580);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -177,6 +177,15 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    if(!timing)await c.send('Page.stopScreencast');
    if(errors.length)throw Error(errors.join(', '));
    fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),render,at,trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   if(zone==='homebound'){
+     await p.reload();
+     await p.waitForFunction(()=>document.querySelector('#saved').textContent.includes('You found the answer on Alba.'));
+     await hit('#start');await nap(320);
+     if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
+     await hit('#post');await p.locator('[data-job=answer]').waitFor();
+     if(errors.length)throw Error(errors.join(', '));
+     console.log(mode,'Alba and the paper survived a reload')
+   }
    if(timing){await p.close();console.log(mode,trace.length,'frames',slow.length,'slow');continue}
    fs.writeFileSync(prefix+'.webm',Buffer.from(data,'base64'));
    const dir=fs.mkdtempSync(prefix+'-frames-');

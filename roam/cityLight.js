@@ -470,8 +470,12 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
  }
  function* settle(renderer,linked,textures,direct=false){
-   const pending=[];
-   for(const program of linked){
+   // A fresh desert shader can block the first status query. Let the
+   // linker run during texture uploads, after the house has been released.
+   const desert=direct&&area==='dunes';
+   if(desert)yield 'upload';
+   const pending=desert?linked:[];
+   if(!desert)for(const program of linked){
      if(!program.isReady()){pending.push(program);continue}
      program.getUniforms();
      yield

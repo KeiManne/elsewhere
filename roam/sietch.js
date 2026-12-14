@@ -545,6 +545,7 @@ export function* buildSietches(T,scene,api,area,camera){
    yield;
    face.finish();rock.finish();work.finish();lamps.finish();
    area.court?.light(root);
+   yield;
    function person(id,name,u,w,walk=0){
      const rig=villager(T,id),worldX=x+side*u,worldZ=z+side*w;
      scene.add(rig.root);area.court?.light(rig.root);
@@ -555,6 +556,7 @@ export function* buildSietches(T,scene,api,area,camera){
      person(4,'Nim',-7.12,6.63,4.46)
    }else{
      person(0,'Ama',-.8,.91);
+     yield;
      person(1,'Solan',-3.99,1.231);
      person(3,'Tali',7.75,6.1,4.58)
    }

@@ -518,6 +518,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
    const rig=villager(T,id,id===4,id===0);port.add(rig.root);rig.root.position.set(x,ground(x,z),z);
    crew.push({...rig,name,text,x,z})
  }
+ yield;
  resident(0,'Nila','The ramp’s open. If they ask, you’re delivering ice.',-4.03,2.445);
  resident(4,'Oren','I bought a window seat. They gave me a window.',5.477,9.753);
  // A small stowaway rocks the top crate whenever visitors approach Rook.
@@ -536,6 +537,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
  }
  light.mount(hatch,lit);
  let curious=0;
+ yield;
  const walkers=[villager(T,3,true),villager(T,2,true)];
  walkers[0].route='Saltwell';walkers[1].route='Red Steps';
  for(const walker of walkers)port.add(walker.root);

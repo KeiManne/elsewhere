@@ -7,16 +7,19 @@ import {print} from './placements.js';
 import {firmament,surfaceSun} from './sky.js';
 import {desertFloor} from "./sand.js";
 import {height as h,rim,border,orchardWidth,orchardBank} from './terrain.js';
-import {noiseMap} from '../src/sand.js';
+import {noiseLayers} from '../src/sand.js';
 
-export function create(T,scene,camera){
+export function* buildBasin(T,scene,camera){
  const {sin,cos,PI,abs,max,min,exp}=Math;
  let seed=19314;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const V=(x,y,z)=>new T.Vector3(x,y,z);
- const noise=noiseMap(T,rand);
+ const noise=yield* noiseLayers(T,rand);
+ yield;
  const {wind,sky,space}=firmament(T,scene,noise);
+ yield;
  const foot=desertFloor(T,scene,noise,sky.material.uniforms);
+ yield;
  const sun=new T.DirectionalLight(0xffdeb2,4.04);
  sun.castShadow=true;
  Object.assign(sun.shadow.camera,{left:-33,right:33,top:27,bottom:-27,near:1,far:165});
@@ -104,6 +107,7 @@ export function create(T,scene,camera){
    glint(x-side*3.63,8.17,z,.13,.17,2.73,0xffc071)
  }
  // The outer ridge shares the same beds, at lower resolution.
+ yield;
  const mesa=sandstone(T,.7,38,8),skyline=sandstone(T,2.413,20,4);
  const spire=sandstone(T,3.2,31,7,.69),fin=sandstone(T,5.12,31,6,.34);
  const crestLine=sandstone(T,4.96,22,3,.49);
@@ -246,6 +250,7 @@ export function create(T,scene,camera){
      }
    }
  }
+ yield;
  const plaster=weather(new T.MeshStandardMaterial({roughness:.9}),reliefMap(T,scene,lime),5.4,1.9,1.32);
  const cliffs=weather(new T.MeshStandardMaterial({roughness:.94,vertexColors:true}),reliefMap(T,scene,bluff),9.6,2.8,2.36);
  const debris=weather(new T.MeshStandardMaterial({roughness:.91}),reliefMap(T,scene,shale),2.6,2.14,1.78);

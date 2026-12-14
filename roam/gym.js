@@ -43,9 +43,12 @@ function boxer(T,scene,phil,api){
  }
  return {...body,pos,play,show,advance,get action(){return action}}
 }
-export function gym(T,scene,camera,api){
+export function* gym(T,scene,camera,api){
  const room=gymRoom(T,scene,camera,api),{ring,gate,trouble,bags}=room;
- const me=boxer(T,scene,false,api),phil=boxer(T,scene,true,api),p=me.pos,q=phil.pos;
+ yield;
+ const me=boxer(T,scene,false,api);
+ yield;
+ const phil=boxer(T,scene,true,api),p=me.pos,q=phil.pos;
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
  const hud=document.createElement('div'),call=document.createElement('div');
  hud.className='round-clock';hud.hidden=true;

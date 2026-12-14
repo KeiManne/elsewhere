@@ -30,13 +30,12 @@ import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
 const $=s=>document.querySelector(s),root=$('#stage'),world=$('#world'),book=$('#book'),inside=$('#inside');
 const icons=ICONS,photos=PHOTOS;
-const areas={gym,jazz},builders={
+const builders={gym,jazz,
  dunes:buildDunes,city:buildCity,liner:buildLiner,circuit:buildCircuit,
  valley:buildValley,house:buildHouse,moon:buildMoon
 };
 // Reduced motion and immediate crossings use the very same constructors.
 function buildNow(dest,...args){
- if(!builders[dest])return areas[dest](...args);
  const build=builders[dest](...args);
  let step;
  do{step=build.next()}while(!step.done);
@@ -159,7 +158,7 @@ function start(){
      release(old.scene,old.level??old.partial??null)
    }
  }
- function prepare(dest,info,direct=false){
+ function prepare(dest,info,direct=false,saved){
    if(!direct&&(next?.dest===dest||failedApproach===dest))return;
    discardNext();
    const other=new T.Scene(),eye=new T.PerspectiveCamera(direct?64:61,camera.aspect,.046,1000);
@@ -181,7 +180,7 @@ function start(){
       else slot[method]=args
    };
    next=slot;
-   slot.build=builders[dest](T,other,eye,isolated)
+   slot.build=builders[dest](T,other,eye,isolated,saved)
  }
  function buildStep(warm=true){
    const step=next.build.next();
@@ -337,6 +336,11 @@ function start(){
      camera=pending.camera;scene=pending.scene;level=pending.level;pending.active=true;
      api.hud.append(...pending.hud.childNodes);api.markers.append(...pending.markers.childNodes);
      if(pending.direct){
+       // Only commit the return after the staged street has taken ownership.
+       if(id==='city'){
+         if(api.camp.gymReturn)delete api.camp.phil;
+         delete api.camp.gymReturn;delete api.camp.jazzReturn
+       }
        if(garage)delete api.camp.garage;
        if(beach)delete api.camp.beach;
        if(cantina)delete api.camp.cantina;
@@ -386,14 +390,15 @@ function start(){
    const finish=()=>requestAnimationFrame(run);
    const prepared=next?.dest===dest&&dest==='city'&&!api.camp.garage&&!api.camp.beach;
    if(orbit){release(orbit.scene,orbit.level);orbit=null}
-   if(restore||!builders[dest]||dest==='moon'||prepared&&!next.build&&!next.warming){
+   const doorway=dest==='jazz'||dest==='gym'||dest==='city'&&(id==='gym'||id==='jazz');
+   if((restore&&!doorway)||dest==='moon'||prepared&&!next.build&&!next.warming){
      fade.onfinish=finish;return
    }
    // Commit to one destination, then share the existing fade with its
    // builder. Each slice ends between complete groups of objects.
    function chunk(first){
      try{
-       if(first&&!prepared)prepare(dest,null,true);
+       if(first&&!prepared)prepare(dest,null,true,restore?paths[dest]:undefined);
        const end=performance.now()+8;
        do{
          // The last rendered frame stays under the fade. Free its GPU

@@ -7,8 +7,9 @@ import {reflection} from './reflections.js';
 import {terminal} from './computer.js';
 import {create} from '../src/jazz.js';
 import {walking} from './walking.js';
-export function jazz(T,scene,camera,api){
+export function* jazz(T,scene,camera,api){
  const room=create({THREE:T,scene,camera,externalGait:true});
+ yield;
  const gait=walking(api.foley),set=lateSet(T,scene,api.reduced);
  reflection(T,scene,new T.PlaneGeometry(3.35,2.48),'glass').position.set(2.34,1.98,-3.405);
  decal(T,scene,'sleeve',.928,.928,-.43,2.085,3.699,Math.PI);
@@ -31,6 +32,7 @@ export function jazz(T,scene,camera,api){
    const ticket=new T.Mesh(new T.PlaneGeometry(.293,.133),new T.MeshStandardMaterial({map}));
    ticket.rotation.set(-Math.PI/2,0,.29);ticket.position.set(-2.254,1.084,-.558);scene.add(ticket)
  }
+ yield;
  const ren=bartender(T,scene,camera,api,room);
  room.targets.push(ren.target);
  const freeLight=roomLight(T,scene,'jazz');

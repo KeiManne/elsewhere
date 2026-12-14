@@ -119,10 +119,19 @@ async function journey(browser,touch){
  await begin();
  const section=process.argv.find(v=>v.startsWith('--section='))?.slice(10);
  if(!section||section==='shift'){
+   const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
+   if(audible)await press('#sound');
    await go('liner');await walk('W',73);await walk('D',16);
-   await stop('ramp-moss','Talk to Moss');await talk();await line('yesterday');await tick(33);await stop('moss-reply');
+   await stop('ramp-moss','Talk to Moss');await talk();await line('yesterday');await tick(33);await stop('moss-reply','');
+   await walk('S',54);assert(await page.locator('#subtitles').isHidden(),'Moss lets you walk away');
+   await go('liner');await walk('W',73);await walk('D',16);await talk();await line('yesterday');
+   await tick(268);await stop('moss-finished','Talk to Moss');
+   await talk();await line('telescope');await tick(45);await stop('telescope','');
    await go('liner');await walk('W',66);await walk('A',16);
-   await stop('ramp-clove','Talk to Clove');await talk();await line('cloud duty');await tick(33);await stop('clove-reply');
+   await stop('ramp-clove','Talk to Clove');await talk();await line('cloud duty');await tick(33);await stop('clove-reply','');
+   await tick(35);await stop('one-cloud','');await tick(165);await stop('clove-idle','Talk to Clove');
+   await talk();await line('asked for help');await look(120);await tick(23);await stop('clove-away','');
+   if(audible)await press('#sound');
    await press('#exit');await wait('dunes')
  }
  if(!section||section==='arrival'){
@@ -219,7 +228,7 @@ async function journey(browser,touch){
  if(!section||section==='scope'){
    await go('liner');
    await walk('S',192);await walk('D',237);await stop('quarters');
-   await walk('S',61);await walk('D',171);await walk('W',46);await walk('D',10);
+   await walk('S',61);await walk('D',171);await walk('W',46);await move('D',10);
    await stop('lens','Watch the mail run');await talk();await tick(64);
    await stop('blue-hour','Step back');await talk();await tick(40);
    assert.equal(await prompt(),'Watch the mail run');
@@ -234,16 +243,27 @@ async function journey(browser,touch){
  if(!section||section==='staff'){
    await go('liner');
    if(!(await has('liner-blade')))await talk();
-   await walk('S',192);await stop('postal');await walk('D',294);await stop('pax','Play Last Saucer');await talk();await tick(49);await stop('pax-greeting');await reply();
+   const tapAway=async expected=>{
+     if(touch)await page.touchscreen.tap(199,384);
+     else{
+       await page.mouse.click(622,377);await tick(1);await page.mouse.click(622,377);
+       await page.evaluate(()=>document.exitPointerLock?.())
+     }
+     await tick(5);assert.equal(await page.locator('#reply span').textContent(),expected);
+     assert(await page.locator('#reply').isVisible(),'kept the reply')
+   };
+   await walk('S',192);await stop('postal');await move('D',294);await stop('pax','Play Last Saucer');await talk();await tick(49);await stop('pax-greeting');await tapAway('Play');await reply();
    await talk();await tick(8);await stop('catch');await tick(56);await stop('turn');
    await walk('A',69);await walk('D',69);await stop('paused','Resume Last Saucer');
    await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers saved'));
    await begin();await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers restored'));await go('liner');await walk('S',192);await walk('D',294);await stop('saved','Resume Last Saucer');
    await talk();await line('seat');await tick(51);await stop('pax-resume');await reply();assert.match(await prompt(),/5 left/);
    await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(62);
-   await stop('dishes');await flags('liner-dishes');await tick(42);await line('gloves');await stop('pax-hat');await reply();
+   await stop('dishes');await flags('liner-dishes');await tick(42);await line('gloves');await stop('pax-hat');await tapAway('Play again');await line('gloves');await reply();
    await talk();await tick(66);await walk('W',18);await talk();await tick(106);
-   await line('pans');await stop('my-hat');await flags('liner-dishes');await page.keyboard.press('Escape');
+   await line('pans');await stop('my-hat');await flags('liner-dishes');await tapAway('Play again');await line('pans');
+   if(touch)await press('#later');else await page.keyboard.press('Escape');
+   await tick(29);assert(await page.locator('#conversation').isHidden(),'leave the table');
    const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
    if(audible)await press('#sound');
    await walk('S',44);await walk('D',26);await stop('scorekeeper','Talk to Bram');await talk();await line('keeping score');await tick(63);await stop('plates','');await tick(255);await talk();await line('counting in plates');await tick(52);await stop('score-back','');
@@ -251,27 +271,29 @@ async function journey(browser,touch){
    await walk('D',55);await walk('W',10);await stop('tv');assert.match(await prompt(),/Watch/);await talk();await tick(153);
    await stop('film','Leave the TV');await talk();await tick(55);
    await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);await stop('verse','');await tick(368);await talk();await line('see my window');await tick(94);await stop('greeting-back','');
-   await walk('A',39);await walk('S',132);await walk('D',40);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(44);await stop('pilot','');await tick(85);await stop('moon-glance','');await tick(193);await talk();await line('Second landing');await tick(51);await stop('pilot-back','');
+   await walk('A',39);await walk('S',132);await move('D',40);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(44);await stop('pilot','');await tick(85);await stop('moon-glance','');await tick(193);await talk();await line('Second landing');await tick(51);await stop('pilot-back','');
    await walk('W',81);await page.evaluate(()=>test($('#conversation').hidden,'walked away from Milo'));await walk('A',139);await walk('S',19);await walk('A',246);await stop('homeward');if(audible)await press('#sound');
  }
  if(!section||section==='mail'){
    await go('liner');if(!(await has('liner-blade')))await talk();
+   const soundOn=await page.locator('#sound').getAttribute('aria-pressed')==='true';
+   if(soundOn)await press('#sound');
    await walk('W',138);await stop('sorting','Play parcel toss with Latch');await talk();await tick(25);
-   await talk();await tick(62);await stop('miss');assert.match(await prompt(),/0.3/);
+   await talk();await tick(62);await stop('miss');assert.match(await prompt(),/0.3/);await line('turn green');
    for(let i=0;i<3;i++){
      await page.evaluate(()=>{for(let i=0;i<460&&!prompted().includes('now');i++)tick(1,1000/60);test(prompted().includes('now'),'catch')});
      await talk();await tick(35);if(!i)await stop('throw')
    }
    await tick(129);await flags('liner-magnet');await stop('won');
    await walk('W',37);await stop('small','Rebuild the mail plane');await talk();await tick(107);await stop('built');await flags('liner-rebuilt');
-   await talk();await tick(83);await stop('wings');await walk('W',54);await walk('A',10);await stop('zip','Talk to Zip');await talk();await line('lunch');
+   await talk();await tick(83);await stop('wings');await walk('W',54);await walk('A',10);await stop('zip','Talk to Zip');await tick(289);await stop('zip-waits','Talk to Zip');
+   await talk();await line('lunch');await tick(53);await stop('zip-speaks','');
+   await tick(186);await stop('zip-again','Talk to Zip');await talk();await line('soup');await tick(65);await stop('zip-soup','');
    await walk('D',10);await walk('W',277);await stop('lift-base','Ride up to the bridge');await talk();await tick(77);await stop('lift-half');
    await tick(94);await stop('above','Ride down to the hangar');
    await walk('W',100);await stop('radio','Tune the radio');
    // With the sound off, the dialogue and simulation share a clock.
    // The live bridge reel checks the same beats against the MP3s.
-   const soundOn=await page.locator('#sound').getAttribute('aria-pressed')==='true';
-   if(soundOn)await press('#sound');
    const officer=async(code,back,name,lineText,label)=>{
      await walk(code,76);if(name==='Emil')await walk('W',47);
      await stop(label+'-desk','Talk to '+name);await talk();await line(lineText);await tick(43);await stop(label,'');

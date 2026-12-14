@@ -81,11 +81,11 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    path()
  }
  use(home,start,'Play parcel toss with Latch',begin,0,3.74);
- let nod=0;
+ let nod=0,attention=0,berth=0,side=1;
  const chat=use(home,end,'Talk to Zip',()=>{
    nod=.76;api.beep(628,.15);
    api.speak('Zip',gifted?'“If you see a box marked fragile, it’s my lunch.”':'“Latch does the throwing. I get the complaints.”')
- },0,2.91);
+ },0,2.91,'Zip');
  function leave(){
    if(!active)return;
    active=false;guide.visible=false;returnTime=won&&!reduced?4.1:0;
@@ -128,7 +128,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
        phase+=dt*speed;offset=2.98*sin(phase);
        if(prev<.68&&launch>=.68){
          api.beep(118,.175);api.foley('metal',.72);
-         api.speak('Zip',attempts%2?'“That one was marked fragile.”':'“It’s fine. It was already in pieces.”')
+         if(!api.speaking)api.speak('Zip',attempts%2?'“That one was marked fragile.”':'“It’s fine. It was already in pieces.”')
        }
        if(launch>=1.063)launch=0
      }
@@ -162,7 +162,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    escort=.001;steer=true;api.route('Cantina');
    api.speak('Dot','Follow me. If anyone asks, I’m delivering the bill.',null,null,true);
    api.beep(740,.113)
- },0,range);
+ },0,range,'Dot');
  function direct(dt,x,z){
    if(escort){
      escort+=dt;
@@ -193,8 +193,18 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    const flash=active&&launch?sin(PI*clamp(launch/.34)):0;
    const celebrate=active&&burst?sin(burst*PI/.64):0;
    const depart=active?smooth((won-.51)/1.59):0;
-   const lateral=active?offset:2.94*sin(t*.67);
-   zip.position.set(home+lateral,.899+(active?0:1.84+.18*sin(t*2.1))+depart*5+.193*celebrate,end-depart*30);
+   // Leave the rail to meet the courier. Keep the rotors above head
+   // height when they walk under the basket or jump up to it.
+   const meet=!active&&!returnTime&&!deck&&abs(x-home)<4.83&&abs(z-end)<4.62;
+   const servo=reduced?1:1-Math.exp(-dt*6.2);
+   if(attention<.01)side=z<end?-1:1;
+   attention+=((meet?1:0)-attention)*servo;
+   berth+=(max(-2.81,min(2.81,x-home))*.86-berth)*servo;
+   const lateral=active?offset:2.94*sin(t*.67)*(1-attention)+attention*berth;
+   // Back away a little so the face clears the lip of the basket.
+   const rail=end-side*attention*1.54;
+   const dip=attention*smooth((abs(z-rail)-1.31)/1.03);
+   zip.position.set(home+lateral,.899+(active?0:1.84+.18*sin(t*2.1)*(1-.81*attention)-.93*dip)+depart*5+.193*celebrate,rail-depart*30);
    if(active&&!reduced)zip.position.lerp(approach,1-smooth(clock/.54));
    // After a dispatch, return along the ceiling rail before descending.
    returnTime=max(0,returnTime-dt);
@@ -205,8 +215,10 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    }
    chat.x=zip.position.x;chat.r=active||returnTime?0:2.91;
    nod=max(0,nod-dt);
-   zip.rotation.set(-.21*depart+(reduced?0:.237*sin(nod*8.26)),-.09*lateral,reduced?0:active?-.058*cos(phase):.067*cos(t*.67));
-   animate(t,x,z,active,flash,celebrate,dt,reduced,!reduced&&escort?sin(PI*clamp(escort/2.36)):0);
+   const facing=(side<0?PI:0)+side*atan2(x-zip.position.x,max(.8,side*(z-rail)));
+   const turn=active?-.09*lateral:attention*facing-.09*lateral*(1-attention);
+   zip.rotation.set(-.21*depart+(reduced?0:.144*sin(nod*8.26)),turn,reduced?0:active?-.058*cos(phase):.067*cos(t*.67)*(1-.79*attention));
+   animate(t,x,z,active,flash,celebrate,dt,reduced,!reduced&&escort?sin(PI*clamp(escort/2.36)):0,api);
    for(let j=0;j<boxes.length;j++){
      const parcel=boxes[j];
      parcel.visible=active?j<=caught:j===0&&station.visible;
@@ -244,7 +256,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
      if(name==='Latch')return [home,start];
      if(name==='Zip')return [zip.position.x,zip.position.z]
    },
-   point,guidePoint,action,update,leave,dispose:leave,get active(){return active},get magnetic(){return enabled},
+   pilot:zip,point,guidePoint,action,update,leave,dispose:leave,get active(){return active},get magnetic(){return enabled},
    item:()=>gifted?
      {id:'magnet',name:'Latch’s magnet',icon:'robot',model:magnet,description:'Pull in loose nuts from across the aisle.',action:enabled?'Stow':'Equip',active:enabled}:
      {id:'sorter',name,icon:'robot',model:portrait,description:'Help Latch load three parcels at the foot of the ramp. He’ll give you a magnet.',action:'Find Latch'},

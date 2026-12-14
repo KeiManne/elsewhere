@@ -94,7 +94,7 @@ export function flightCadet(T,parent,cloth){
  const down=new T.Vector3(0,-1,0),grip=new T.Vector3();
  let jaw=0,turn=0;
  return (dt,t,time,voice,moon,reduced)=>{
-   const glance=ramp((time-.915)*2.78)*ramp((3.397-time)*3.4);
+   const glance=ramp((time-1.547)*2.56)*ramp((4.179-time)*3.6);
    turn+=(glance-turn)*(1-exp(-dt*6.7));
    jaw+=(voice-jaw)*(1-exp(-dt*(voice>jaw?39:15)));
    const breath=sin(t*2.85);

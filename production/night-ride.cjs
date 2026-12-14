@@ -14,6 +14,27 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await walk('w',1433);await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4290);
    await walk('s',780);await walk('a',1267);await expect('chart');await use();await nap(2760);
    await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4410)
+ }else if(zone==='sorting'){
+   const throwBox=async()=>{
+     await p.waitForFunction(()=>document.querySelector('#interact span').textContent.includes('Throw now'),null,{timeout:5800});
+     await use();await nap(1220)
+   };
+   await use();await nap(525);await walk('w',2300);
+   await expect('parcel toss');await use();await nap(4640);
+   // Deliberately miss a throw before going for three deliveries.
+   await p.waitForFunction(()=>document.querySelector('#interact span').textContent.includes('Throw parcel'),null,{timeout:5900});
+   await use();await nap(3100);
+   for(let i=0;i<3;i++)await throwBox();
+   await nap(1890);await walk('w',617);await expect('Rebuild');await use();await nap(2150);
+   await expect('Launch');await use();await nap(1530);await walk('w',900);await walk('a',166);
+   for(let i=0;i<2;i++){
+     await p.waitForFunction(()=>document.querySelector('#interact span').textContent.includes('Talk to Zip'),null,{timeout:8000});
+     await use();await nap(4570)
+   }
+ }else if(zone==='sentries'){
+   await walk('w',1215);await walk('d',267);await expect('Moss');await use();await nap(4875);
+   await walk('a',535);await expect('Clove');await use();await nap(3940);
+   await expect('Clove');await use();await nap(3700)
  }else if(zone==='saucers'){
    const reply=async()=>{await hit('#reply');await nap(371)};
    await walk('s',3200);await walk('d',4900);await expect('Last Saucer');
@@ -24,7 +45,7 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await use();await nap(1380);await walk('s',303);await expect('Take 2');
    await use();await nap(4170);await reply();await use();await nap(1270);
    await walk('w',300);await use();await nap(4930);
-   await p.keyboard.press('Escape')
+   if(touch)await hit('#later');else await p.keyboard.press('Escape')
  }else if(zone==='berths'){
    await walk('s',3200);await walk('d',4900);await walk('w',1150);
    await walk('d',1800);await expect('Tove');await use();await nap(7570);

@@ -11,8 +11,8 @@ const point=(x,z)=>({x:X+x,z:Z+z});
 
 // The empty berth is also the weather crew's training floor. Amber circles
 // call the next discharge. The violet wave sweeps out across the whole pad.
-export function weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLight,growLight){
- const {root,suits}=watchModels(T,scene,tex);
+export function weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLight,growLight,apronLight){
+ const {root,suits}=watchModels(T,scene,tex,apronLight);
  // Moss and Clove meet new arrivals. After the cantina visit they
  // rejoin the night shift in Bay 02, out of sight of the band.
  root.visible=false;
@@ -28,7 +28,7 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLig
  const quips=['“I do the forecast. I’ve got an excellent view of yesterday.”','“I’m on cloud duty. It’s one cloud.”','“He only wanted the band to turn it down.”','“I asked for a transfer. They moved me two metres left.”','“I had a lovely time. I’m going back to bed.”'];
  const bots=suits.map((rig,i)=>{
    const pos=idle[i];
-   const chat=use(pos.x,pos.z,'Talk to '+names[i],()=>api.speak(names[i],i===4&&!won?'“I’ve been trying to get some sleep since Thursday.”':quips[i]),0,0);
+   const chat=use(pos.x,pos.z,'Talk to '+names[i],()=>api.speak(names[i],i===4&&!won?'“I’ve been trying to get some sleep since Thursday.”':quips[i]),0,0,names[i]);
    return {rig,i,...pos,hp:0,chat,wind:0,impact:0,hit:0,delay:0}
  });
  const chief=bots[4];
@@ -276,7 +276,11 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLig
        const pos=post||idle[b.i];
        b.x=b.chat.x=pos.x;b.z=b.chat.z=pos.z;
        if(post)b.rig.greet(b.x,b.z,x,z,t,dt,reduced);
-       else b.rig.pose(b.x,b.z,atan2(x-b.x,z-b.z),t,0,0,0,0,0,1)
+       else b.rig.pose(b.x,b.z,atan2(x-b.x,z-b.z),t,0,0,0,0,0,1);
+       if(b!==chief){
+         const partner=post&&names[1-b.i]===api.speaker;
+         b.rig.voice(dt,api.spokenTime(names[b.i]),api.mouth(names[b.i]),partner,reduced)
+       }
      }
      return
    }
@@ -327,12 +331,14 @@ export function weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLig
    return bots.some(b=>b.rig.full.visible&&hypot(x-b.x,z-b.z)<(b===chief?1.1:.83))
  }
  return {bearing,point:desk,blocked,get lock(){return lock},align,pushBack,get active(){return active},get hurt(){return hurt},update,frame,attack,finish,
+   source(name){
+     const b=bots[names.indexOf(name)];
+     if(root.visible&&b?.rig.full.visible)return [b.x,b.z]
+   },
    get greeting(){
-     if(root.visible&&!active&&!visits()){
-       if(api.speaker===names[0])return bots[0];
-       if(api.speaker===names[1])return bots[1]
-     }
-     return null
+     if(!root.visible||active)return null;
+     const b=bots[names.indexOf(api.speaker)];
+     return b!==chief&&b?.rig.full.visible?b:null
    },
    get unlocked(){return visits()},get cleared(){return won},get worn(){return worn},cloud:rain.cloud,
    toggle(){worn=!worn},

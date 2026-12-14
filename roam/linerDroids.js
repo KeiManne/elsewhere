@@ -226,7 +226,8 @@ export function droids(T,scene,tex){
  part(cap,brass,0,.16,-.056,.729,.847,.968);
  round(cream,0,.202,-.034,.653,.521,1.201,-.179);
  round(ash,0,.121,.354,.656,.301,.455);
- round(cream,0,.298,.224,.679,.224,.822,.057);
+ round(cream,0,.312,.204,.679,.159,.822,.057);
+ round(glass,0,.109,.538,.623,.144,.117);
  part(cowl,cream,0,-.131,.518,.406,.686,.468,-.311);
  part(collar,copper,0,-.43,.61,.339,.086,.382,-.311);
  for(let j=0;j<4;j++)box(ink,0,.026-j*.089,.757+.009*j,.146,.039,.038,-.14);
@@ -238,8 +239,11 @@ export function droids(T,scene,tex){
    peg(nickel,s*.137,.743,-.466,.021,.266)
  }
  const visor=mount(zip,0,1.978,-.506);
- for(const s of sides)lamp(amber,s*.239,.124,0,.104,.048);
- const scan=mount(visor,0,0,.586);
+ for(const s of sides){
+   lamp(amber,s*.204,.109,0,.093,.058);
+   lamp(white,s*.204,.112,.022,.042,.028)
+ }
+ const scan=mount(visor,0,0,.617);
  const jets=[],fans=[];
  for(const s of sides){
    part(cowl,ash,0,-.064,0,.949,.694,.949);
@@ -319,26 +323,30 @@ export function droids(T,scene,tex){
  }
  const dome=mount(dot,0,.523,0),dotShade=pool(scene,1.72,1.54,6.53);
  const spin=new T.Quaternion(),delta=new T.Quaternion(),axis=new T.Vector3(),last=new T.Vector3();
- let rolling=false;
- function animate(t,x,z,working,kick,celebrate,dt,reduced,escort){
+ let rolling=false,speech=0,pilot=0,guide=0;
+ function animate(t,x,z,working,kick,celebrate,dt,reduced,escort,api){
    // Frame-rate independent servos. Coarse head movement trails the eye by
    // a fraction of a second. A quicker nod confirms each successful catch.
    if(reduced){t=0;kick=celebrate=0}
    const follow=reduced?1:1-Math.exp(-dt*8.9),fast=reduced?1:1-Math.exp(-dt*17.4);
    const limit=(n,range)=>max(-range,min(n,range));
    const blink=(t,phase)=>reduced?1:max(.13,min(1,Math.abs(sin(t+phase))*22));
+   speech+=(api.mouth('Latch')-speech)*fast;
+   pilot+=(api.mouth('Zip')-pilot)*fast;
+   guide+=(api.mouth('Dot')-guide)*fast;
    const engaged=hypot(x-station.position.x,z-station.position.z)<6.7;
    const yaw=engaged?atan2(x-station.position.x,z-station.position.z):.31+.212*sin(t*.79);
    const turn=working?1.736+.091*sin(t*2.19):limit(yaw,1.368);
    head.rotation.y+=(turn-head.rotation.y)*follow;
    head.rotation.x=working?.045+.146*kick:.049+.044*sin(t*1.581);
    head.rotation.z=.031*sin(t*2.672)+.182*celebrate;
+   if(!reduced)head.rotation.x+=.057*speech;
    head.position.y=1.875+.032*sin(t*1.86)+.096*celebrate;
    finder.rotation.x=.219*kick+.061*sin(t*2.6);
    finder.rotation.y+=(limit(turn-head.rotation.y,.271)-finder.rotation.y)*fast;
    pupil.position.x=-.173+finder.rotation.y*.118;
    pupil.position.y=.003+.011*sin(t*1.78);
-   pupil.scale.y=blink(t*1.014,1.12);
+   pupil.scale.set(1+.19*speech,blink(t*1.014,1.12)*(1+.26*speech),1);
    for(let i=0;i<2;i++){
      arms[i].rotation.x=.619*kick+.111*celebrate+(working?0:.045*sin(t*2.41+i));
      jets[i].rotation.z=-zip.rotation.z*.77;
@@ -350,10 +358,13 @@ export function droids(T,scene,tex){
    visor.rotation.z=.034*sin(t*2.1)+.207*celebrate;
    visor.position.y=1.973+.052*cos(t*2.92)+.115*celebrate;
    const toward=working?atan2(station.position.x-zip.position.x,station.position.z-zip.position.z):atan2(x-zip.position.x,z-zip.position.z);
-   visor.rotation.y+=(limit(toward-zip.rotation.y,.637)-visor.rotation.y)*follow;
+   const angle=toward-zip.rotation.y,target=atan2(sin(angle),cos(angle));
+   visor.rotation.y+=(limit(target,.637)-visor.rotation.y)*follow;
    visor.rotation.x=working?.064+.188*celebrate:.175+.055*sin(t*1.36);
-   scan.scale.y=blink(t*1.17,.697);
-   scan.position.x=.023*sin(t*2.4)+.056*limit(toward-visor.rotation.y,.55);
+   if(!reduced)visor.rotation.x+=.095*pilot;
+   scan.scale.set(1+.17*pilot,blink(t*1.17,.697)*(1+.81*pilot),1);
+   scan.position.y=.109*(1-scan.scale.y);
+   scan.position.x=.009*sin(t*2.4)+.062*limit(target-visor.rotation.y,.55);
    if(rolling&&!reduced){
      axis.set(dot.position.z-last.z,0,last.x-dot.position.x);
      const step=axis.length();
@@ -361,7 +372,7 @@ export function droids(T,scene,tex){
    }
    last.copy(dot.position);rolling=true;
    ball.quaternion.copy(dot.quaternion).invert().multiply(spin);
-   dome.rotation.set(.031*sin(t*2.53)-.113*escort,.093*sin(t*1.27),.051*sin(t*2.21));
+   dome.rotation.set(.031*sin(t*2.53)-.113*escort+(reduced?0:.091*guide),.093*sin(t*1.27),.051*sin(t*2.21));
    shadow.position.set(zip.position.x,.065,zip.position.z);wash.position.copy(shadow.position);
    wash.position.y+=.012;wash.material.opacity=min(.45,.41/zip.position.y);
    const floor=min(6.45,(dot.position.z-6.55)*.38);

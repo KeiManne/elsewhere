@@ -4,14 +4,16 @@ const stripe=0xffffff,glass=0x071224,signal=0x94f7ff;
 
 // Weathered pearl ceramic, elastic seals, and the hangar lights in the smoked glass.
 // One material for each crew member, with their own colour and charge indicator.
-export function finish(T,colour){
+export function finish(T,colour,apron){
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.43,metalness:.09});
  const charge={value:0};
+ material.customProgramCacheKey=()=>apron?'watch-apron':'watch-seated';
  material.onBeforeCompile=shader=>{
+   if(apron)Object.assign(shader.uniforms,apron);
    Object.assign(shader.uniforms,{unitColour:{value:new T.Color(colour)},charge});
    const attrs='varying vec3 localP; varying float surface;';
    shader.vertexShader=attrs+'attribute float finish;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalP=position;surface=finish;');
-   shader.fragmentShader=attrs+`
+   shader.fragmentShader=attrs+(apron?'uniform highp sampler3D bounceVolume;uniform vec3 roomOrigin,roomSize;':'')+`
    uniform vec3 unitColour;
    uniform float charge;
    float grain(vec3 p) {
@@ -35,14 +37,33 @@ export function finish(T,colour){
      }
    }
    `).replace('#include <opaque_fragment>',`
-   outgoingLight+=diffuseColor.rgb*.24;
+   vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   float rim=pow(1.-min(1.,abs(dot(normal,normalize(vViewPosition)))),3.);
+   ${apron?`
+   // The blue ramp, amber work bays and dark overhead trusses are in
+   // world space. A gaze across the deck changes the visor reflection.
+   vec3 p=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+   vec3 face=inverseTransformDirection(normal,viewMatrix);
+   vec4 lightField=texture(bounceVolume,(p+.48*face-roomOrigin)/roomSize);
+   vec3 bounce=lightField.rgb*lightField.rgb;
+   outgoingLight*=mix(vec3(.34,.39,.46),vec3(.95,.92,.89),lightField.a);
+   outgoingLight+=diffuseColor.rgb*bounce*(1.48+face.y*.54);
+   vec3 aperture=p+r*(p.z+42.)/max(.1,-r.z);
+   float bow=1.-smoothstep(.89,1.06,max(abs(aperture.x/22.),abs((aperture.y-12.)/12.)));
+   vec3 wall=p+r*(22.-sign(r.x)*p.x)/max(abs(r.x),.1);
+   float aisle=(1.-smoothstep(.14,.97,abs(wall.y-9.45)*.28))*(1.-smoothstep(.04,.16,abs(fract((wall.z+36.)*.1+.5)-.5)));
+   vec3 gloss=vec3(.36,.69,1.63)*bow+vec3(1.55,.72,.26)*aisle;
+   outgoingLight+=gloss*(.16+.44*rim)+vec3(.042,.092,.171)*rim;
+   `:'outgoingLight+=diffuseColor.rgb*.24;'}
+
    if(surface>2.5&&surface<3.5) {
-     vec3 r=reflect(-normalize(vViewPosition),normal);
+     float line=smoothstep(.935,.994,cos(24.*r.x+1.73*r.z));
      float light=smoothstep(-.43,.49,r.y);
      outgoingLight=vec3(.003,.006,.014)+light*vec3(.032,.066,.114);
-     outgoingLight+=smoothstep(.94,.98,cos(8.*r.x))*light*vec3(.1,.13,.16);
+     outgoingLight+=line*light*vec3(.07,.11,.19);
      outgoingLight+=smoothstep(.96,.98,cos(15.*r.y))*light*vec3(.13,.15,.18);
-     outgoingLight+=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.)*vec3(.28,.2,.13);
+     outgoingLight+=rim*vec3(.29,.23,.19);
+     ${apron?'outgoingLight+=gloss*(.22+.4*rim);':''}
    }
    if(surface>3.5)outgoingLight=mix(vec3(.25,1.3,1.8),vec3(3.,.4,.04),charge);
    #include <opaque_fragment>
@@ -322,11 +343,11 @@ export function seatedCrew(T,room,stations,hands=false){
  })
 }
 
-export function watchModels(T,scene,tex){
+export function watchModels(T,scene,tex,apron){
  const root=new T.Group(),kit=armour(T);
  scene.add(root);
  function suit(i){
-   const {material,charge:lamp}=finish(T,[0x296a62,0xb64822,0x326091,0xc88728][i]);
+   const {material,charge:lamp}=finish(T,[0x296a62,0xb64822,0x326091,0xc88728][i],apron);
    function joint(parent,geometry,x=0,y=0,z=0){
      const node=geometry?new T.Mesh(geometry,material):new T.Group();
      node.castShadow=node.receiveShadow=!!geometry;
@@ -385,7 +406,28 @@ export function watchModels(T,scene,tex){
      glance+=(max(-1.1,min(1.1,watch))-glance)*(reduced?1:1-Math.exp(-dt*6.8));
      helmet.rotation.y+=glance;helmet.rotation.x+=incline*.74
    }
-   return {full,pose,greet}
+   // The radio light follows speech, including the gaps between words.
+   // Clove counts the clouds. Moss checks the sky before answering.
+   let signal=0,gesture=0,listen=0;
+   function voice(dt,seconds,volume,partner,reduced){
+     const ease=1-Math.exp(-dt*9.6);
+     signal+=(volume-signal)*ease;
+     lamp.value=min(1,signal*1.42);
+     if(reduced)return;
+     const aside=seconds>.38&&seconds<(i===1?1.65:1.27);
+     gesture+=((aside?1:0)-gesture)*ease;
+     listen+=((partner?1:0)-listen)*ease;
+     helmet.rotation.y+=(i?1:-1)*(.74*listen+.21*gesture);
+     helmet.rotation.x+=.062*signal-.236*gesture;
+     helmet.rotation.z+=.075*listen-.083*gesture;
+     if(i===1||i===2){
+       const {arm,fore}=limbs[i===1?1:0];
+       arm.rotation.x-=gesture*1.23;
+       arm.rotation.z+=(i===1?.37:-.36)*gesture;
+       fore.rotation.x-=gesture*1.348
+     }
+   }
+   return {full,pose,greet,voice}
  }
  return {root,suits:Array.from({length:4},(_,i)=>suit(i))}
 }

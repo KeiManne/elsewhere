@@ -1,0 +1,278 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "runs": [
+    {
+      "ride": "sentries-desk",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 12.6,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "sentries-touch",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 12.7,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "sorting-desk",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 35.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "sorting-touch",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 35.6,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "berths-desk",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "berths-touch",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "saucers-desk",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 39,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "saucers-touch",
+      "series": "baseline",
+      "sha256": "9d2a0213be2234026d4068d61c5b1f29738c2bb5c859354e58173443124780e6",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 39.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "sentries-desk",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 16.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "sentries-touch",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 16.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "sorting-desk",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 34.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "sorting-touch",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 34.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "berths-desk",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.9,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "berths-touch",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "saucers-desk",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 39,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "saucers-touch",
+      "series": "candidate",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 39.6,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

@@ -35,6 +35,10 @@ export const replies=[
  ["Pax","You win.","You win again. Can we at least let the pans soak?"],
  ["Pax","You’re on dishes","You missed a bit. Same pan as last time."],
  ["Drummer","Gale’s finally","Another encore? All right. This time I’ll use brushes."],
+ ["Moss","I do the forecast","I saw you leave. You’re taller through the telescope."],
+ ["Clove","I’m on cloud","It’s split in two. I’ve asked for help."],
+ ["Rupert","I asked for a transfer","I can see the kettle from here."],
+ ["Beacon","He only wanted","I gave him my earplugs. Now I can hear the band."],
  ["Zip","If you see","I brought soup today. I don’t know why I did that."],
  ["Race control","Final lap","Last lap. Bring it home.","podium"]
 ];

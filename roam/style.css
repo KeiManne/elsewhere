@@ -425,10 +425,13 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #conversation{position:absolute;bottom:calc(var(--low) + 62px);left:50%;translate:-50% 0;display:grid;justify-items:center;gap:12px;z-index:5;width:min(93%,650px);text-align:center}
 #subtitles{font:500 clamp(18px,2.1vw,24px)/1.15 var(--serif);color:#fff8eb;text-shadow:0 1px 4px #000,0 2px 11px #000;padding:4px 18px 8px;background:radial-gradient(ellipse at center,#000b,transparent 75%)}
 #subtitles b{font:14px var(--mono);display:block;color:#ffe2a2;margin-bottom:5px}
+.answers{display:flex;align-items:center;gap:8px}
+.answers:has(#reply[hidden]){display:none}
+#later{pointer-events:auto;min-height:44px;padding:5px 13px;font:400 18px/1.2 var(--serif);color:#fff7e9;background:#1c1721dc;border:1px solid #fff5df7a;border-radius:4px}
 #reply{pointer-events:auto;min-height:44px;padding:5px 16px;font:400 20px/1.2 var(--serif);gap:12px}
 #playing.choosing #interact{display:none}
 #playing:has(#interact:not([hidden])):not(.choosing) #conversation{bottom:calc(var(--low) + 120px)}
-#stage[data-place=dunes] #conversation:not([hidden])~#toast{visibility:hidden}
+#stage:is([data-place=dunes],[data-place=liner]) #conversation:not([hidden])~#toast{visibility:hidden}
 #cc{white-space:nowrap}
 @media (max-width:750px),(pointer:coarse){#playing:has(#conversation:not([hidden]) #subtitles:not([hidden])) #radar{visibility:hidden}#playing #conversation{top:calc(var(--top) + 109px);bottom:auto!important}#reply kbd{display:none}#conversation:not([hidden])~#toast{visibility:hidden}#subtitles{font-size:17px}#book .mapfoot{flex-wrap:wrap}}
 @container(max-height:500px){#playing #conversation{top:calc(var(--top) + 58px);bottom:auto;width:min(62%,580px)}#subtitles{font-size:15px}}

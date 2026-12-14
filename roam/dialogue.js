@@ -107,6 +107,9 @@ export function dialogue($,sound,storage,position,focus,found){
  function control(cmd){
    if(!active)return false;
    if(cmd==='escape'){stop();return true}
+   // A stray tap on the scene must not start a new conversation over
+   // a pending choice. Only the reply button and Use can accept it.
+   if(cmd==='primary'&&active.run)return true
    return cmd==='use'&&accept()
  }
  function tick(dt){
@@ -160,6 +163,7 @@ export function dialogue($,sound,storage,position,focus,found){
    button.onclick=()=>{storage.setItem('km.captions',cc()?'off':'on');label()};label()
  }
  answer.onclick=accept;
+ $('#later').onclick=()=>{stop();focus()};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
  return {speak,mouth,spokenTime,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get speaking(){return !!active},get speaker(){return active&&!active.done?active.name:null}}

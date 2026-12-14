@@ -233,7 +233,10 @@ function saucers(T,room,camera,api,use,kit){
        else{saved=left;api.storage.setItem(key,left);labels();api.note('Pax took '+n+'. Your turn.',1.26)}
      }
    }
-   over=max(0,over-dt);idle=api.reduced?0:t%7.8;
+   // Hold the hat through the punchline, including a late web take.
+   // The reply can start a rematch or release the camera at any time.
+   if(over)over=api.speaker==='Pax'?max(.43,over-dt):max(0,min(.43,over)-dt);
+   idle=api.reduced?0:t%7.8;
    const visible=playing?left:over?0:saved||(speaker?8:8-floor(idle/.95)%8);
    const raised=api.reduced?0:over?sin(over*PI/2.87):0;
    const onPax=over>0&&playerWon,onKeith=over>0&&!playerWon;
@@ -313,7 +316,7 @@ function saucers(T,room,camera,api,use,kit){
      camera.position.lerp(face.position,ease(close));
      camera.quaternion.slerp(face.quaternion,ease(close))
    }
-   return !!(focus||close)
+   return close?'close':focus?'table':''
  }
 }
 
@@ -434,7 +437,7 @@ function stowaways(T,room,api,use,tex,camera){
    }
    eye.position.set(min(49.56,max(38.35,pos.x+sin(a)*r)),floorY+(o===poet?1.841:1.753),
      min(55.93,max(31.81,pos.z+cos(a)*r)));
-   eye.lookAt(pos.x,floorY+(o===poet?1.45:1.568),pos.z)
+   eye.lookAt(pos.x,floorY+(o===poet?1.45:1.568),pos.z+(portrait&&o===pilot?-.208:0))
  }
  use(44,35.1,'Talk to Tove',()=>{
    speakTo(poet,'Tove');api.foley('paper',.31);api.speak('Tove','I wrote a poem on the way here. Home is a light in a window. I left mine on.')
@@ -618,11 +621,13 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
      box([brass,blue,leather][j],50.19,1.548+j*.102,z-.916,.509,.096,.75,0,.1*sin(i+j));
      box(ivory,49.93,1.548+j*.102,z-.916,.026,.061,.62)
    }
-   peg(orange,50.14,1.76,z+.98,.565,.544);
-   peg(rust,50.14,2.016,z+.98,.64,.105);
+   // Leave a clear view of the moon over Milo's shoulder.
+   const pot=z+(i===3?-.019:.98);
+   peg(orange,50.14,1.76,pot,.565,.544);
+   peg(rust,50.14,2.016,pot,.64,.105);
    for(let j=0;j<8;j++){
      const a=j*2.4,h=.29+.14*sin(j*2.5+i*4);
-     part(cap,j%3?0x589146:0x80b564,50.14+.164*sin(a),2.09+h*.45,z+.98+.164*cos(a),.241,h*1.96,.131,.54,a)
+     part(cap,j%3?0x589146:0x80b564,50.14+.164*sin(a),2.09+h*.45,pot+.164*cos(a),.241,h*1.96,.131,.54,a)
    }
  }
  for(let j=0;j<12;j++)box(ink,22.62+j*2.423,.003,43.75,.021,.009,26.82);
@@ -758,12 +763,13 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
    const time=api.reduced?0:t;
    screen=view(dt,x,z,x>23&&z<40.71&&abs(x-32)<11.1);
    const seated=board(dt,time,x,z,alt,first,free);
-   look=seated?atan2(x-34,z-43):visit(dt,time,x,z,free&&!first);
-   if(!seated&&look!==null)screen=true;
+   const bunk=visit(dt,time,x,z,free&&!first&&!seated);
+   look=seated?atan2(x-34,z-43):bunk;
+   if(seated==='close'||bunk!==null)screen=true;
    const reading=curtains(dt,free&&!first);
    if(reading)look=PI/2;
    screen=windowView(dt,time,x,z,free)||screen;
-   resting=screen||seated||look!==null
+   resting=screen||look!==null
  }
  const speakers={Tove:[44,35.1],Milo:[44.8,50.8],Pax:[36.55,43],Bram:[34,46.1]};
  return {inside,blocked,wall,point,update,get screen(){return screen},get resting(){return resting},get look(){return look},source:name=>speakers[name],dispose(){room.visible=false}}

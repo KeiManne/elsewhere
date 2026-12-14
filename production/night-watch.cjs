@@ -181,21 +181,29 @@ async function journey(browser,touch){
    assert.notEqual(await prompt(),'Close the case')
  }
  if(!section||section==='band'){
+ const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
+ if(audible)await press('#sound');
  await go('cantina');await tick(206);await stop('band');
- await walk('D',13);await walk('W',14);await stop('red','Talk to the red twin');await talk();await line('swings');await tick(22);await stop('red-close');
- await walk('A',31);await walk('W',11);await stop('blue','Talk to the blue twin');await talk();await line('mould');await tick(22);await stop('blue-close');
+ await walk('D',13);await move('W',14);await stop('red','Talk to the red twin');await talk();await line('swings');await tick(22);await stop('red-close','');
+ await walk('A',31);await walk('W',11);await stop('blue','Talk to the blue twin');await talk();await line('mould');await tick(22);await stop('blue-close','');
  await walk('W',9);await walk('A',16);await stop('pip','Wake the little droid');await talk();await flags('liner-pip');await tick(63);await stop('companion');
- await walk('W',32);await stop('kit','Talk to Kit');await talk();await line('engines');await tick(39);await stop('delayed');
- await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(49);await flags('liner-tab');await stop('paid','Read the receipt');
- await walk('S',14);await stop('ollo','Talk to Ollo');await talk();await line('score');await tick(42);await stop('critic');
+ await move('W',32);await stop('kit','Talk to Kit');await talk();await line('engines');await tick(39);await stop('delayed','');
+ await tick(252);await stop('kit-finished','Talk to Kit');await talk();await line('bus');
+ await look(133);await tick(24);await stop('kit-away','');await look(-133);
+ await walk('S',55);await stop('tab','Settle Pip’s bill');await talk();await tick(49);await flags('liner-tab');await stop('paid','');await line('washer');
+ if(touch)await page.touchscreen.tap(165,343);else await page.keyboard.press('e');
+ await tick(62);await line('washer');await stop('washer-reply','');
+ assert.equal(await page.locator('#book').isVisible(),false,'Let Roz finish before reading the receipt');
+ await tick(177);await stop('settled','Read the receipt');
+ await walk('S',14);await stop('ollo','Talk to Ollo');await talk();await line('score');await tick(42);await stop('critic','');
  await walk('W',29);await walk('D',98);await stop('tap','Fill a glass');await talk();await tick(26);await stop('pour');
  await tick(48);await stop('water','Refill your glass');
- await walk('W',21);await stop('roz','Talk to Roz');await talk();await line('square');await tick(43);await stop('barmaid');
+ await walk('W',21);await stop('roz','Talk to Roz');await talk();await line('square');await tick(43);await stop('barmaid','');
  await walk('A',55);await stop('amber','Take the amber saber');await talk();await flags('liner-amber');
- await walk('S',16);await walk('A',39);await walk('W',56);await stop('horn','Talk to the horn player');await talk();await line('Tuesday');await tick(30);await stop('valves');
+ await walk('S',16);await walk('A',39);await walk('W',56);await stop('horn','Talk to the horn player');await talk();await line('Tuesday');await tick(54);await stop('valves','');
  await walk('D',37);await stop('keys','Talk to the pianist');await talk();await line('storm');await tick(32);await stop('chord');
  await walk('D',37);await stop('drums','Ask the drummer about Gale');await talk();await line('sentries');await tick(32);await stop('solo');
- await page.keyboard.press('Escape');await tick(5);
+ await press('#later');await tick(5);
  await go('cantina');await tick(48);await stop('return');await swing();await swing();await swing();await tick(30);
  await stop('score');await lineOfScore();await flags('liner-pin');await tick(256);await stop('reform');
  await swing();await tick(875);await stop('timeout');await tick(262);await walk('W',28);
@@ -206,6 +214,7 @@ async function journey(browser,touch){
  await talk();assert.match(await page.locator('#book').innerText(),/Paid in full/);await page.keyboard.press('Escape');
  await hot('pip');await stop('drive');await hot('pip');
  await walk('D',34);await walk('S',81);await stop('follow');await walk('D',174);await stop('ramp');
+ if(audible)await press('#sound');
  }
  const has=k=>page.evaluate(k=>found().includes(k),k);
  if(!section||section==='press'){

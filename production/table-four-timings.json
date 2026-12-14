@@ -1,0 +1,142 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "runs": [
+    {
+      "ride": "washer-desk",
+      "series": "baseline",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 44.7,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "washer-touch",
+      "series": "baseline",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 45.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "solos-desk",
+      "series": "baseline",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 24.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "solos-touch",
+      "series": "baseline",
+      "sha256": "50e7bfce3816c6debbef87daa6b990387b382d70c8705c199143fde1e147f8ef",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 24.6,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "washer-desk",
+      "series": "candidate",
+      "sha256": "2f5964d54e74974a03f0e67d61421995da769f9a3baff7ef7a845832cfaf26b5",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 44.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "washer-touch",
+      "series": "candidate",
+      "sha256": "2f5964d54e74974a03f0e67d61421995da769f9a3baff7ef7a845832cfaf26b5",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 45.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "solos-desk",
+      "series": "candidate",
+      "sha256": "2f5964d54e74974a03f0e67d61421995da769f9a3baff7ef7a845832cfaf26b5",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 24.4,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "solos-touch",
+      "series": "candidate",
+      "sha256": "2f5964d54e74974a03f0e67d61421995da769f9a3baff7ef7a845832cfaf26b5",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 24.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

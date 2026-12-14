@@ -93,6 +93,27 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    }
    await nap(1420);
    if(!(await label()).includes('Replay'))throw Error('The night shift won, retry the route.')
+ }else if(zone==='washer'){
+   const at=async(key,ms,role,hold)=>{
+     await walk(key,ms);
+     if(!role)return;
+     await expect(role);await use();await nap(hold)
+   };
+   await nap(1730);
+   await at('d',216);await at('w',232,'red twin',2960);
+   await at('a',515);await at('w',181,'blue twin',4620);
+   await at('w',316);await at('a',182,'Wake',3070);
+   await at('w',366,'Kit',5270);
+   await at('s',962,'Settle',4270);
+   await at('s',187,'Ollo',3850);
+   await at('w',485);await at('d',1561,'glass',2240);
+   await at('w',350,'Roz',3340);
+   await at('a',910,'amber',800)
+ }else if(zone==='solos'){
+   await walk('w',500);await walk('d',600);await walk('w',888);
+   await expect('drummer');await use();await nap(7950);await hit('#later');await nap(810);
+   await walk('a',617);await expect('pianist');await use();await nap(4170);
+   await walk('a',617);await expect('horn');await use();await nap(5650)
  }else if(zone==='round'){
    const find=async(key,text,ms)=>{
      await walk(key,ms);

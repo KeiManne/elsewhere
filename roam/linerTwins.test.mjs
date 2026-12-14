@@ -14,7 +14,7 @@ test('the partners trade the lead and the second one misses the cue by half a be
 });
 
 test('one foot stays planted through the dance, then both settle for a challenge',()=>{
- const scene=new T.Scene(),rig=twinRig(T,scene,{reduced:false,foley(){}},null);
+ const scene=new T.Scene(),rig=twinRig(T,scene,{reduced:false,foley(){},spokenTime:()=>-1},null);
  const b={x:0,z:0,floor:5.91,side:-1,hp:3,blink:0,pieces:[]};
  let high=0;
  for(let i=0;i<940;i++){

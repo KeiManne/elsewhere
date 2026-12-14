@@ -955,11 +955,11 @@ export function* buildLiner(T,scene,camera,api){
  },defeated,chartLight,growLight,apronLight);
  // Give the shader warm-up the same crew and lights as the opening shot.
  watch.update(0,0,x,z,0,deck,0);
- use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83);
- use(-16.41,45.62,'Talk to the pianist',()=>{bar.focus('Pianist');api.speak('Pianist',watch.cleared?'“We’re doing requests again. Quietly.”':'“Ask the drummer at the end of the stage about the storm.”')},0,2.68);
- use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86);
- use(-9.09,43.72,'Talk to the red twin',()=>{bar.focus('Red twin');api.speak('Red twin','Three swings in a row gets the crowd going.')},0,1.97);
- use(-10.25,47.62,'Talk to the blue twin',()=>{bar.focus('Blue twin');api.speak('Blue twin','My brother reckons he’s the pretty one. We came out of the same mould.')},0,1.97);
+ use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83,'Drummer');
+ use(-16.41,45.62,'Talk to the pianist',()=>{bar.focus('Pianist');api.speak('Pianist',watch.cleared?'“We’re doing requests again. Quietly.”':'“Ask the drummer at the end of the stage about the storm.”')},0,2.68,'Pianist');
+ use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86,'Horn player');
+ use(-9.09,43.72,'Talk to the red twin',()=>{bar.focus('Red twin');api.speak('Red twin','Three swings in a row gets the crowd going.')},0,1.97,'Red twin');
+ use(-10.25,47.62,'Talk to the blue twin',()=>{bar.focus('Blue twin');api.speak('Blue twin','My brother reckons he’s the pretty one. We came out of the same mould.')},0,1.97,'Blue twin');
  let look=null,subject=null,focusAmount=0;
  const portraitEye=new T.PerspectiveCamera();
  // Frame an answer from the foot of the ramp or across the sorting
@@ -1133,7 +1133,7 @@ export function* buildLiner(T,scene,camera,api){
        if(r<a.r&&r<dist){near=a;dist=r}
      }
      current=near;
-     const text=talking(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
+     const text=bar.reply||talking(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
    spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck,tune));
@@ -1158,8 +1158,9 @@ export function* buildLiner(T,scene,camera,api){
    spill.material.opacity=.54*door;
    if(garden.visible){grow(time,dt,z);library.update(dt,x,z)}
    motes.position.y=.31*sin(time*.65);
-   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,!input.lookX&&!input.lookY&&!recovery&&!spar.active);
-   rec.update(dt,time,x,z,deck,!input.lookX&&!input.lookY&&!input.x&&!input.z&&!input.jump&&!recovery,first,alt);
+   const still=!input.lookX&&!input.lookY&&!input.x&&!input.z&&!input.jump&&!recovery;
+   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,still&&!spar.active);
+   rec.update(dt,time,x,z,deck,still,first,alt);
    // Keep the glowing prop out of the sightline between the two dancers.
    const watching=bar.inside&&!first&&!spar.active&&!recovery&&!watch.active&&hypot(x+9.67,z-45.68)<3.4;
    const armed=equipped&&!deck&&z<59&&!rec.resting&&!bar.framing&&!watching;
@@ -1172,7 +1173,7 @@ export function* buildLiner(T,scene,camera,api){
    const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first,tune?bar:null);
    sorter.update(dt,time,x,z,deck);
    const looking=atDesk||freight.frame(dt,moving)||printing||exchange(dt,moving);
-   if(rec.screen||looking||bar.close){actor.hide();bar.model.visible=false}
+   if(rec.screen||looking||bar.close){actor.hide();if(!bar.waking)bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic);
    crewHUD?.update(first,equipped,selected==='amber',blade||amber)
@@ -1190,6 +1191,7 @@ export function* buildLiner(T,scene,camera,api){
    if(name==='tool'){equip(selected);return}
    if(name==='switch'){equip('pip');return}
    if(name==='view'){equip('view');return}
+   if(bar.reply&&(name==='primary'||name==='use'))return;
    if(name==='swing'||name==='primary'&&(!current||spar.active)){strike();return}
    if(name==='jump'&&jumps<2&&!drop){
      actor.spring(jumps===1);vy=jumps?8.5:9.4;alt=max(.001,alt);jumps++;
@@ -1197,7 +1199,8 @@ export function* buildLiner(T,scene,camera,api){
    }
    if((name==='use'||name==='primary')&&current){
      if(talking(current))return;
-     api.beep(415,.1);current.run();
+     if(!bar.inside)api.beep(415,.1);
+     current.run();
      if(sorter.active){vx=vz=0;subject=null;focusAmount=0}
      else if(talking(current)&&(watch.greeting||current.speaker==='Zip'))subject=current
    }

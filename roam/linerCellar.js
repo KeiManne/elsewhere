@@ -81,9 +81,11 @@ export function cellar(T,club,uniforms){
    }
    for(const dir of [-1,1]){
      const dx=x+dir*.942;
-     pipe(copper,dx,4.62,z,.047,4.917);
-     for(let j=0;j<4;j++)pipe(nickel,dx,3.22+.842*j,z,.074,.152);
-     pipe(iron,dx-dir*.468,2.24,z,.044,.958,0,PI/2);
+     // The outer feed clears Roz's head before it joins the condenser.
+     const low=s===-1&&dir===-1?3.39:2.24;
+     pipe(copper,dx,(7.08+low)/2,z,.047,7.08-low+.08);
+     for(let j=0;j<4;j++)if(3.22+.842*j>low)pipe(nickel,dx,3.22+.842*j,z,.074,.152);
+     pipe(iron,dx-dir*.468,low,z,.044,.958,0,PI/2);
      pipe(iron,dx-dir*.132,5.626,z,.038,.344,0,PI/2)
    }
    pipe(nickel,x,(y+2.215)*.5,z,.101,y-2.125);

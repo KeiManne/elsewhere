@@ -99,12 +99,16 @@ export function twinRig(T,scene,api,tex){
      // Airborne joints are integrated by the same solver as the crates.
      piece.slot=mesh.count++;if(piece.air<0)mesh.setMatrixAt(piece.slot,frame)
    }
+   const name=side<0?'Red twin':'Blue twin',spoken=api.spokenTime(name);
+   const talk=spoken>=0&&!api.reduced;
+   const voice=talk?api.mouth(name):0;
+   const gesture=talk?ease(spoken*3)*ease((2.1-spoken)*2):0;
    const twist=side*(.26*load-.48*jab)+.28*turn(yaw,aim)+.37*sway+.34*point*leadArm;
-   joint(chest,hips,0,0,0,.121+.23*load+.166*jab-.64*lean,twist,side*(.039*breathe+.172*lean)+.189*sway+.161*point*side,.82);body.copy(frame);
-   joint(head,body,0,.652,.036,-.08+.062*breathe+.12*load,turn(yaw,aim)*.43-twist*.61+side*peek*amount,-.17*sway,.37);
+   joint(chest,hips,0,0,0,.121+.23*load+.166*jab-.64*lean+.08*gesture,twist+side*.1*gesture,side*(.039*breathe+.172*lean)+.189*sway+.161*point*side,.82);body.copy(frame);
+   joint(head,body,0,.652,.036,-.08+.062*breathe+.12*load+.16*voice,turn(yaw,aim)*.43-twist*.61+side*peek*amount,-.17*sway-side*.21*gesture,.37);
    for(let i=0;i<2;i++){
      const dir=i?1:-1,f=feet[i],strike=dir===side?jab:0;
-     const raised=.5+side*dir*.13-.16*load+strike*1.04;
+     const raised=.5+side*dir*.13-.16*load+strike*1.04+(dir===side?.42*gesture:0);
      const high=dir===leadArm?point:0;
      const sweep=(.42+.39*dir*weight)*amount;
      const reach=.196+.19*load+sweep*(1-point)+high*2.09;

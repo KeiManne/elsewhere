@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -36,7 +36,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
      if(zone==='lyrebird')flags.push('pier');
-     if(['nightcap','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
+     if(['nightcap','washer','solos','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
      if(zone==='mail')flags.push('coordinates');
      if(zone!=='morning'&&(zone!=='homebound'||!localStorage.getItem('km.elsewhere.v1')))localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -65,7 +65,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await hit('#map');await hit('[data-go=house]');await nap(580);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
-   const station=['band','dance','ramp','nursery','bridge','sorting','sentries','saucers','berths','postcard','flyby','aster','duel','round'].includes(zone);
+   const station=['band','washer','solos','dance','ramp','nursery','bridge','sorting','sentries','saucers','berths','postcard','flyby','aster','duel','round'].includes(zone);
    const circuit=['kart','bike','finish'].includes(zone);
    const vale=['brook','grove','bell','tea','pasture','joiner'].includes(zone);
    if(station||circuit||vale){
@@ -152,7 +152,8 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }else if(circuit||zone==='regatta'){
      await require('./salt-ride.cjs')({zone,p,c,hit,touch,nap})
    }else if(station){
-     await require('./night-ride.cjs')({zone,p,c,hit,touch,press,nap})
+     try{await require('./night-ride.cjs')({zone,p,c,hit,touch,press,nap})}
+     catch(e){await p.screenshot({path:prefix+'-error.jpg'});throw e}
    }else if(zone==='summon'||zone==='brush'){
      await press('a',444);await nap(590);await press('w',6030);await nap(950);
      const text=await p.locator('#interact span').textContent();

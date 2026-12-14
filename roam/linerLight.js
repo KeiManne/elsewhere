@@ -1,106 +1,86 @@
-// The deck's worn paint has a cold skylight above it and warm reflected light near the rails.
-export function deckPaint(material,texture){
+// The floor texture and the volume above it are traced from the same
+// fixtures and moving-light direction as the playable deck. Use the
+// visibility channel for the bow windows, never for the interior lamps.
+export function deckPaint(material,texture,room){
+ material.bakedFloor=room.bakedFloor.value;
+ material.bounceVolume=room.bounceVolume.value;
  material.onBeforeCompile=shader=>{
-   shader.uniforms.fleck={value:texture};
+   Object.assign(shader.uniforms,room,{fleck:{value:texture}});
    shader.vertexShader='varying vec3 positionOnDeck;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      positionOnDeck=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
      #include <project_vertex>`);
-   shader.fragmentShader='varying vec3 positionOnDeck; uniform sampler2D fleck;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=`
+     varying vec3 positionOnDeck;
+     uniform sampler2D fleck,bakedFloor;
+     uniform highp sampler3D bounceVolume;
+     uniform vec3 roomOrigin,roomSize;
+   `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
      vec3 p=positionOnDeck;
      vec2 uv=p.xz+vec2(p.y,-p.y*.63);
      vec3 grain=texture2D(fleck,uv*.088).rgb;
      vec3 smear=texture2D(fleck,uv*vec2(.034,1.19)).rgb;
-     float wear=.61+.32*grain.r+.22*smear.g+.17*smear.b;
-     float aft=smoothstep(29.,32.,p.z)*(1.-smoothstep(57.,61.,p.z));
-     float uplight=smoothstep(18.,26.,p.y);
-     float line=abs(abs(p.x)-5.98);
-     float runway=1.-smoothstep(0.,.28,abs(p.y));
-     vec3 reflected=vec3(1.,.238,.044)*.16*exp(-line*1.62);
-     reflected+=vec3(.024,.095,.20)*exp(-abs(abs(p.x)-20.)*.5);
-     reflected+=vec3(.19,.077,.021)*smoothstep(25.,40.,-p.z)*exp(-abs(p.x-1.)*.18);
-     float angle=p.x*.65+p.z*.35;
-     float shade=.73+.27*smoothstep(.11,.91,.5+.5*sin(angle*1.38));
-     outgoingLight*=wear*mix(vec3(.82,.95,1.25)*shade,vec3(.91,.89,.89),uplight);
-     outgoingLight+=reflected*runway*(.82+grain.x*.39);
-     outgoingLight+=vec3(.022,.08,.136)*exp(-abs(p.y-7.89)*1.51)*smoothstep(17.,23.,abs(p.x));
-     outgoingLight+=vec3(.10,.038,.011)*exp(-abs(abs(p.x)-4.6)*2.6)*smoothstep(6.,8.,p.z);
-     float bar=smoothstep(3.5,7.,-p.x)*smoothstep(35.,38.,p.z)*(1.-smoothstep(53.,56.,p.z));
-     outgoingLight*=mix(vec3(1.),mix(vec3(.24,.26,.33),vec3(.89,.58,.46),bar),aft);
-     outgoingLight+=bar*vec3(.29,.062,.011)*exp(-abs(p.z-46.)*.63)*smoothstep(12.,19.,-p.x);
-     // Cool strips alternate with warm spill from the bay doors. Anchor each
-     // light to its fixture, so the reflection stays put as the camera turns.
-     if(p.y<6.6&&p.z<29.){
+     float film=clamp(.59+.95*(grain.x-.5)+.44*(smear.g-.5),.18,.92);
+     roughnessFactor=mix(.74,.27,film);
+     diffuseColor.rgb*=.54+.41*grain.r+.2*smear.g+.2*smear.b;
+   `).replace('#include <opaque_fragment>',`
+     vec3 face=inverseTransformDirection(normal,viewMatrix);
+     vec3 rayDir=reflect(normalize(p-cameraPosition),face);
+     vec3 uvw=(p-roomOrigin)/roomSize;
+     float apron=(1.-smoothstep(.061,.29,abs(p.y-roomOrigin.y)))*smoothstep(.5,.99,face.y);
+     vec4 nearWall=texture(bounceVolume,uvw+.24*face/roomSize);
+     vec4 lightField=mix(nearWall,texture2D(bakedFloor,uvw.xz),apron);
+     vec3 bounce=lightField.rgb*lightField.rgb;
+     float incoming=lightField.a;
+     float eye=pow(1.-min(1.,abs(dot(normalize(vViewPosition),normal))),3.);
+     vec3 paint=diffuseColor.rgb;
+     if(p.y<25.9&&p.z<29.8){
+       // No unshadowed ceiling fill. Steel reflects the blue horizon at
+       // grazing angles and the work lamps alongside the docking circles.
+       outgoingLight*=mix(vec3(.203,.266,.34),vec3(1.18,1.06,.98),incoming);
+       outgoingLight+=paint*bounce*3.26;
+       float pool=exp(-abs(abs(p.x)-19.9)*.49-abs(p.y-4.1)*.57);
+       float strobe=exp(-abs(fract((p.z-14.)/17.+.5)-.5)*8.);
+       outgoingLight+=vec3(.61,.183,.048)*pool*strobe*(.25+paint);
+       float approach=exp(-abs(abs(p.x)-6.21)*1.66);
+       outgoingLight+=apron*vec3(.09,.032,.007)*approach*(.76+grain.r);
+       float horizon=pow(max(0.,-rayDir.z),14.);
+       outgoingLight+=apron*vec3(.091,.156,.257)*horizon*(.29+film)*(.27+.73*incoming);
+       outgoingLight+=vec3(.036,.09,.193)*exp(-abs(p.y-7.89)*1.51)*smoothstep(17.,23.,abs(p.x));
        float tread=smoothstep(6.5,7.2,p.z)*(1.-smoothstep(23.6,24.5,p.z))*(1.-smoothstep(4.3,4.6,abs(p.x)));
-       float edges=abs(abs(p.x)-4.24);
-       float bulbs=exp(-2.8*abs(fract((p.z-7.)/1.5+.5)-.5));
-       outgoingLight+=tread*bulbs*vec3(.043,.19,.36)*exp(-edges*1.41);
-       outgoingLight*=1.-tread*.18*smoothstep(.05,.39,abs(fract((p.z-7.)*2.+.5)-.5));
-       float stripe=abs(fract((p.z+p.x*.44)*.1+.12)-.5);
-       float beam=(1.-smoothstep(.024,.22,stripe))*(1.-smoothstep(8.,26.,p.z));
-       outgoingLight+=vec3(.037,.055,.083)*beam*runway*(.35+grain.r);
-     }else if(p.y>26.&&p.z<0.){
-       float deck=1.-smoothstep(26.1,27.,p.y);
-       float curve=length(p.xz-vec2(0.,-15.));
-       float slot=abs(fract((p.z+8.)/5.8+.5)-.5);
-       float key=exp(-abs(abs(p.x)-11.)*.51-slot*4.);
-       outgoingLight+=deck*(vec3(.017,.18,.3)*exp(-abs(curve-3.)*.47)+vec3(.11,.082,.043)*key);
-       outgoingLight+=vec3(.014,.064,.104)*exp(-abs(abs(p.x)-18.)*.66);
-     }
-     if(aft>.001&&p.y<11.){
-       float lamps=abs(fract((p.z-33.)/4.5+.5)-.5);
-       float lampside=exp(-abs(abs(p.x)-3.8)*.69-lamps*3.6);
-       outgoingLight+=vec3(.061,.143,.19)*lampside*(1.-bar);
-       outgoingLight+=vec3(.093,.046,.016)*exp(-abs(p.z-45.68)*.63-abs(p.x+5.)*.56);
-       outgoingLight+=vec3(.016,.119,.196)*exp(-abs(p.z-42.)*.74)*smoothstep(1.,8.,p.x);
+       float bulbs=exp(-4.1*abs(fract((p.z-7.)/1.5+.5)-.5));
+       outgoingLight+=tread*bulbs*vec3(.089,.35,.69)*exp(-abs(abs(p.x)-4.24)*1.8);
+       outgoingLight+=vec3(.186,.113,.068)*incoming*max(0.,dot(face,normalize(vec3(-16.,22.,-62.))))*(.13+film);
+     }else if(p.y>25.9&&p.z<0.){
+       float radius=length(p.xz-vec2(0.,-15.));
+       float charts=exp(-abs(radius-3.)*.51);
+       outgoingLight*=mix(vec3(.19,.29,.41),vec3(1.,.91,.84),incoming);
+       outgoingLight+=paint*bounce*3.13;
+       outgoingLight+=apron*vec3(.022,.205,.345)*charts;
+       outgoingLight+=vec3(.029,.13,.193)*exp(-abs(abs(p.x)-18.)*.66);
+     }else if(p.z<62.){
+       // The lamp at each brace runs along the cargo aisle. It doesn't
+       // follow the viewer up the steps into the band room.
+       float lampZ=min(abs(p.z-32.8),min(abs(p.z-38.4),min(abs(p.z-49.6),abs(p.z-55.2))));
+       float lamp=exp(-.26*lampZ*lampZ-.62*abs(abs(p.x)-3.1));
+       outgoingLight*=vec3(.28,.32,.41);
+       outgoingLight+=paint*bounce*3.73;
+       outgoingLight+=vec3(.58,.249,.083)*lamp*(.43+paint);
+       outgoingLight+=vec3(.016,.149,.22)*exp(-abs(p.z-42.)*.74)*smoothstep(1.,8.,p.x);
        outgoingLight+=vec3(.015,.132,.21)*exp(-abs(p.z-56.96)*.91-abs(p.x)*.39);
-       float down=abs(fract((p.x+5.8)/3.26+.5)-.5);
-       outgoingLight+=bar*vec3(.162,.064,.008)*exp(-abs(abs(p.z-45.66)-4.67)*.81-down*3.);
-     }
-     if(p.z>62.){
-       float shade=.45+.55*smoothstep(.29,.64,grain.r+.08*sin(p.z*2.21));
-       float edge=abs(abs(p.x)-2.72);
-       outgoingLight*=shade;
-       outgoingLight+=vec3(.09,.041,.009)*exp(-edge*1.9);
+       outgoingLight+=vec3(.182,.067,.012)*exp(-abs(abs(p.z-45.66)-4.67)*.79-abs(p.x+11.)*.47);
+     }else{
+       outgoingLight*=.45+.55*smoothstep(.29,.64,grain.r+.08*sin(p.z*2.21));
+       outgoingLight+=vec3(.09,.041,.009)*exp(-abs(abs(p.x)-2.72)*1.9);
        if(p.y<6.5&&abs(p.x)<2.76){
          float fibre=texture2D(fleck,vec2(p.x*.036,p.z*.527)).r;
          outgoingLight*=.62+.56*fibre+.15*sin(126.*p.z+fibre*6.);
        }
      }
-     // Wide cutouts in the hangar throw cold light across the access
-     // lanes. In the sorting aisle it falls off below the work lamps.
-     vec3 worldFace=inverseTransformDirection(normal,viewMatrix);
-     vec3 rayDir=reflect(normalize(p-cameraPosition),worldFace);
-     if(p.y<25.&&p.z<30.){
-       float port=abs(fract((p.z+.29*p.x-.61*p.y+1.)*.1)-.5);
-       float window=1.-smoothstep(.119,.185,port);
-       float louvre=1.-smoothstep(.012,.035,abs(port-.069));
-       float cut=window*(1.-.76*louvre);
-       float daylight=smoothstep(-18.,16.,-p.z)*(.13+.87*cut);
-       float edge=1.-smoothstep(.03,1.42,p.y);
-       float cone=exp(-abs(abs(p.x)-20.)*.72-abs(p.y-3.)*.63);
-       outgoingLight*=vec3(.39,.46,.53)+daylight*vec3(.47,.72,.91);
-       outgoingLight+=(.31+.69*max(0.,dot(worldFace,normalize(vec3(.5,1.,-.6)))))*daylight*vec3(.047,.08,.108);
-       outgoingLight+=cone*vec3(.175,.061,.018);
-       outgoingLight+=vec3(.071,.139,.246)*edge*pow(max(0.,-rayDir.z),16.)*(.54+smear.b);
-       float stringer=abs(abs(p.x)-4.5);
-       outgoingLight*=1.-.64*exp(-stringer*3.1)*smoothstep(6.,10.,p.z)*edge;
-     }else if(p.y>=26.&&p.z<0.){
-       float centre=length(p.xz-vec2(0.,-15.));
-       vec3 heater=vec3(.034,.229,.405)*exp(-abs(centre-3.19)*.87-abs(p.y-27.1)*.39)*(.13+.87*abs(worldFace.y));
-       vec2 chair=vec2(abs(p.x)-11.,(fract((p.z+6.57)/5.8+.5)-.5)*5.8);
-       float foot=exp(-dot(chair,chair)*.62)*(1.-smoothstep(26.11,26.4,p.y));
-       float slice=1.-smoothstep(.44,1.,abs(p.x+.54*p.z+5.1));
-       outgoingLight=outgoingLight*vec3(.32,.4,.52)*(1.-.88*foot)+heater;
-       outgoingLight+=vec3(.076,.126,.202)*slice*smoothstep(9.,28.,-p.z);
-     }else if(p.z>30.&&p.z<58.&&abs(p.x)<5.7){
-       float zLamp=min(abs(p.z-32.8),min(abs(p.z-38.4),min(abs(p.z-49.6),abs(p.z-55.2))));
-       float lamp=exp(-.26*zLamp*zLamp-.62*abs(abs(p.x)-3.1));
-       outgoingLight*=.52;
-       outgoingLight+=vec3(.38,.157,.041)*lamp*(.42+.58*grain.x);
-     }
-     outgoingLight+=aft*vec3(.064,.013,.001)*exp(-abs(abs(p.x)-4.1)*3.);
+     outgoingLight+=vec3(.037,.061,.095)*eye*film;
      #include <opaque_fragment>`)
  }
+
 }
 
 // The two colours have different, synthetic timbres. Keep the hum alive only while frames run.

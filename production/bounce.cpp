@@ -108,12 +108,13 @@ V direct(V p,V n,Seeds& rng){
    Ray shadow(p,d,sqrtf(d2)-.024f);shadow.trace(0,true);
    if(!shadow.hit)sum=sum+light.rgb*(nd/(.16f+d2));
  }
- if(windowLight){
+ if(windowLight&&windowLight!=10){
    V d=norm(sun+rng.sphere()*.014f);
    if(dot(n,d)>0){
      float reach=30;
      V beam{1.72f,1.11f,.62f};
-     if(windowLight>=5)beam=V{3.94f,2.83f,1.78f};
+     if(windowLight>=5&&windowLight<=7)beam=V{3.94f,2.83f,1.78f};
+     if(windowLight>=9){reach=112;beam=V{4.32f,4.83f,5.76f};}
      if(windowLight==4){
        // Match pane() in linerVault.js. Test visibility up to the reveal,
        // since the emissive window behind the plaster is a projected light.
@@ -156,7 +157,7 @@ V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false
          float core=max(0.f,1.f-dot(offset,offset)/.034f);
          total=total+lamp.rgb*(core*core*7.f);
        }
-       if(!path.hit&&windowLight>=5){
+       if(!path.hit&&windowLight>=5&&windowLight<=7){
          const float horizon=powf(1.f-fabsf(d.y),5.f);
          total=total+V{.57f,.73f,.98f}+V{1.08f,.59f,.17f}*horizon;
          break;
@@ -235,6 +236,7 @@ int main(int argc,char** argv){
  sun=windowLight==4?norm(V{-.38f,.617f,1}):windowLight==3?V{-.879f,.324f,-.416f}:windowLight==2?V{-.267f,.258f,-.951f}:V{-.429f,.268f,-.86f};
  if(windowLight==5||windowLight==7)sun=norm(V{-38,12,-65});
  if(windowLight==6)sun=norm(V{38,12,65});
+ if(windowLight>=9)sun=norm(V{-16,22,-62});
  V size,origin;int count;
  if(!fread(&origin,sizeof(V),1,stdin)||!fread(&size,sizeof(V),1,stdin)||!fread(&count,sizeof(int),1,stdin)||count<0||count>64)return 2;
  lamps.resize(count);
@@ -269,7 +271,7 @@ int main(int argc,char** argv){
      for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
      // Courtyards need the fraction of visible sky under the awning.
      // The two shopfronts instead need a shadow mask for the window.
-     float exposure=windowLight>=5?sky:(windowLight==2||windowLight==3)?visibleSun(origin+size*uv,i):1.f;
+     float exposure=(windowLight==2||windowLight==3||windowLight==9||windowLight==11)?visibleSun(origin+size*uv,i):windowLight>=5?sky:1.f;
      pixels[i*4+3]=lroundf(255*exposure);
    }
  });

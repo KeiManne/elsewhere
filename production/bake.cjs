@@ -4,6 +4,9 @@ const path=require('node:path'),os=require('node:os'),fs=require('node:fs'),{exe
 const es=require('esbuild');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const rooms={
+ hangar:{origin:[-26,0,-42],size:[52,25,72]},
+ hold:{origin:[-21.5,6.45,29],size:[43,7.5,30]},
+ bridge:{origin:[-22,26.1,-40],size:[44,9.6,36]},
  steps:{origin:[-12,0,-5.6],size:[24,9,14.4],eye:[-.27,1.03,1.31]},
  quay:{origin:[-20,0,-146],size:[40,10,46]},
  well:{origin:[-12,0,-5.6],size:[24,9,14.4]},
@@ -15,11 +18,35 @@ const rooms={
 };
 async function extract(page,name,room){
  const raw=await page.evaluate(({name,origin,size})=>{
-   const {T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport}=window.source;
+   const {T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner}=window.source;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
    const lamps=[];
    let shell=scene;
-   if(name==='steps'||name==='well'){
+   if(name==='hangar'||name==='hold'||name==='bridge'){
+     const root=document.createElement('div'),hud=root.appendChild(document.createElement('div'));
+     Array.from(buildLiner(T,scene,camera,{root,hud,camp:{},has:()=>false,mobile:()=>false,storage:{getItem:()=>null},motion:{amount:0},reduced:true}));
+     shell={children:[]};
+     const include=o=>{if(o.isMesh)shell.children.push(o)};
+     scene.getObjectByName(name).traverse(include);
+     if(name==='hangar'){
+       for(const o of scene.children)if(o.name.startsWith('parked-'))o.traverse(include);
+       for(const s of [-1,1]){
+         for(const z of [-20,-3,14])lamps.push([s*19.7,6.55,z,26,10.9,3.6]);
+         for(const z of [-29,-9,11])lamps.push([s*9.3,22.8,z,17.2,35,56]);
+         for(const z of [10,16,22])lamps.push([s*4.01,(z-6.6)*.38+.44,z,.92,2.7,4.35])
+       }
+       lamps.push([-13.6,7.88,22.96,12.3,5.31,1.31],[0,2,-32,5.1,13.3,18.9])
+     }
+     if(name==='hold'){
+       for(const z of [32.8,38.4,49.6,55.2])for(const s of [-1,1])lamps.push([s*3.1,12.71,z,13.45,6.71,2.36]);
+       lamps.push([-11.4,10.1,44.53,8.2,3.1,1.27],[0,9.3,56.6,4.23,11.58,16.4],
+         [10,10,33.89,6.35,3.6,2.2],[14.4,10.23,42.8,3.6,9.5,11.7],[18,9.2,52.76,8.6,4.41,1.96])
+     }
+     if(name==='bridge'){
+       lamps.push([0,29.05,-15,6.1,22.8,33.65],[0,28.1,-31,4.5,5.6,8.97],[-2.17,28.62,-26,8.56,3.55,1.29]);
+       for(const s of [-1,1])for(const z of [-9,-22,-31])lamps.push([s*13,33.55,z,7.32,11.4,17.2])
+     }
+   }else if(name==='steps'||name==='well'){
      const origin=name==='steps'?steps:well;
      sietches(T,scene,{has:()=>false},{ground:height});
      shell=scene.getObjectByName(origin.name);
@@ -132,9 +159,9 @@ async function extract(page,name,room){
    const p=await browser.newPage({offline:true});
    // A clean checkout can bake without the previous probe data.
    const skipLight={name:'unlit',setup(b){
-     b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export function roomLight(){} export function roomMaps(){return {}}'}))
+     b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export const glossGLSL="";export function roomLight(){} export function roomMaps(){return {bakedFloor:{},bounceVolume:{}}}'}))
    }};
-   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
+   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';import {buildLiner} from '../roam/liner.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner}",resolveDir:__dirname},bundle:true,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
    const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);
@@ -143,7 +170,7 @@ async function extract(page,name,room){
    for(const [name,room] of Object.entries(rooms)){
      if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
      const input=await extract(p,name,room);
-     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7'})[name]||'0',process.argv[2]||'192',...(room.eye||[]).map(String)],{input,stdio:['pipe','pipe','inherit']});
+     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7',hangar:'9',hold:'10',bridge:'11'})[name]||'0',process.argv[2]||'192',...(room.eye||[]).map(String)],{input,stdio:['pipe','pipe','inherit']});
      if(name==='cantina'&&process.env.EW_LIGHT_STUDY){
        // Same scene, emitters and seeds. Paint just the walking face of the slab.
        const f=new Float32Array(input.buffer,input.byteOffset,input.length/4);

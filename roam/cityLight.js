@@ -281,7 +281,7 @@ export function sceneLight(T,scene,reflection,area){
        if(variants&flag)return;
        seen.set(o.material,variants|flag);batch.children.push(o);
        if(textures){
-         keep(o.material.map);
+         keep(o.material.map);keep(o.material.reliefMap);
          for(const u of Object.values(o.material.uniforms||{}))keep(u.value)
        }
      });

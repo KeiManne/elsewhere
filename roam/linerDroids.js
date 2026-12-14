@@ -365,9 +365,13 @@ export function droids(T,scene,tex){
    shadow.position.set(zip.position.x,.065,zip.position.z);wash.position.copy(shadow.position);
    wash.position.y+=.012;wash.material.opacity=min(.45,.41/zip.position.y);
    const floor=min(6.45,(dot.position.z-6.55)*.38);
+   // Keep the circular patch under the shell on individual steps.
+   // The ramp rises by 19 cm every 50 cm. Its last tread is flush.
+   const stepIndex=Math.floor((dot.position.z-6.745)*2);
+   const tread=min(6.45,(stepIndex+1)*.19);
    dotShade.visible=dot.visible;
-   dotShade.rotation.x=-PI/2-(floor<6.45?Math.atan(.38):0);
-   dotShade.position.set(dot.position.x,floor+(floor<6.45?.13:.074),dot.position.z);
+   dotShade.rotation.x=-PI/2;
+   dotShade.position.set(dot.position.x,tread+(floor<6.45?.028:.045),dot.position.z);
    shadow.visible=wash.visible=zip.visible&&zip.position.y<4
  }
  return {station,zip,dot,magnet,boxes,animate}

@@ -1,9 +1,9 @@
-import {score} from './scores.js';
+import {score,oddNuts} from './scores.js';
 import {effects} from './foley.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
 // An area owns its instruments, schedule and delay line, including pending notes.
-const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:76,arcade:120,jazz:72,lounge:61,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
+const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:76,arcade:120,jazz:72,pressing:103,lounge:61,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
 const chords=[
  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,52,55,60,71],
  [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
@@ -22,7 +22,7 @@ function track(place,master,noise,waves){
  const ctx=master.context,start=ctx.currentTime,beat=60/bpm[place],bus=gain(master,0);
  const sources=new Set(),echo=ctx.createDelay(1);
  bus.gain.setTargetAtTime(1,start,.09);
- echo.delayTime.value=({dunes:.48,jazz:.156,orbit:.54,moon:.65,valley:.36})[place]||.183;
+ echo.delayTime.value=({dunes:.48,jazz:.156,pressing:.124,orbit:.54,moon:.65,valley:.36})[place]||.183;
  echo.connect(gain(bus,place==='gym'?.026:.13));
  echo.connect(gain(echo,.24));
  function begin(src,to,at=start,duration){
@@ -53,7 +53,7 @@ function track(place,master,noise,waves){
  }
  // The tenor is on the riser. Dry sound tracks the bell, the return
  // stays in the room. Use a mono centre on engines without StereoPanner.
- const stage=(place==='lounge'||place==='city')&&ctx.createStereoPanner?.();
+ const stage=(place==='lounge'||place==='pressing'||place==='city')&&ctx.createStereoPanner?.();
  if(stage)stage.connect(bus);
  function tenor(key,at,len){
    const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;
@@ -138,6 +138,18 @@ function track(place,master,noise,waves){
      if(n===2||!n)note(chords[bar][2],time+.21,2.3,.012);
      const key=melody[bar][n];
      if(key)tenor(key,time+(n%2?.092:.008),beat*(melody[bar][n+1]===0?1.62:.78))
+   }else if(place==='pressing'){
+     // The same sixteen bars, with a tenor playing the reeds' line down
+     // an octave. Ren's trio sits behind the beat on the second chorus.
+     const [bass,chord,lead]=oddNuts[(step>>2)%oddNuts.length];
+     const layback=(step&64)?.045:.019;
+     if(!(n%2))note(bass+(n?7:0),time,beat*1.62,.084,'bass',.042);
+     if(n%2)for(let i=0;i<3;i++)note(chord[i],time+.01*i+layback,beat*.73,.026);
+     const a=lead[n*2],b=lead[n*2+1];
+     if(a)tenor(a-12,time+layback,beat*(b?.613:.91));
+     if(b)tenor(b-12,time+beat*.643+layback,.34*beat);
+     noiseBand(envelope(time,.34,n%2?.039:.017,.014),5300,1.24,time,.34);
+     if(n===3)hit('rim',time+.64*beat,.015)
    }else if(place==='jazz'){
      const chord=chords[bar];
      if(!n||n===2&&!(bar%2))note(chord[0]+(n?7:0),time,2.1,.082,'bass',.03);
@@ -282,9 +294,9 @@ export function makeSound(){
    },
    change(id,v=null,pan=0,ambience){
      speed=v==null?-1:Math.abs(v);
-     if(id!==area){const stairs=id==='city'&&(area==='jazz'||area==='lounge');area=id;sync(stairs)}
+     if(id!==area){const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');area=id;sync(stairs)}
      else music?.drive(speed);
-     if(id==='lounge')music?.bearing(pan);
+     if(id==='lounge'||id==='pressing')music?.bearing(pan);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)
    },

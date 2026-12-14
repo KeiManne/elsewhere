@@ -174,8 +174,11 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    guidePoint.z+=max(-dt*13,min(dt*13,goal-guidePoint.z));
    const bend=smooth((guidePoint.z-44.78)/2.85);
    guidePoint.x=-2.41-1.03*bend;
-   const floor=min(6.45,(guidePoint.z-6.55)*.38);
-   dot.position.set(guidePoint.x,floor+(floor<6.45?.653:.591),guidePoint.z);
+   // Dot rolls onto the next corner before her centre clears it.
+   // Each of the two candidate treads may be supporting the ball.
+   const z0=guidePoint.z-6.745,tread=Math.floor(z0*2),run=.5*(tread+1)-z0;
+   const floor=Math.min(6.45,(tread+1)*.19),next=Math.min(6.45,(tread+2)*.19);
+   dot.position.set(guidePoint.x,Math.max(floor+.579,next+Math.sqrt(.579**2-run*run)),guidePoint.z);
    const facing=atan2(x-dot.position.x,z-dot.position.z)-dot.rotation.y;
    dot.rotation.y+=atan2(sin(facing),cos(facing))*(reduced?1:1-Math.exp(-dt*13));
    directions.x=dot.position.x;directions.z=dot.position.z;

@@ -1,3 +1,4 @@
+import {plateHull} from './airframe.js';
 import {reliefMap,weather} from './relief.js';
 import lime from './surfaces/lime.jpg';
 import plate from './surfaces/steel.jpg';
@@ -364,7 +365,7 @@ export function sunport(T,scene,h,api,sx,sz,court){
  for(const s of sides)block(s*7.201,-9.77,4.64,9.43);
  wares.mount(port,linenFinish);
  stone.mount(port,plaster);metal.mount(port,weather(enamel.clone(),reliefMap(T,scene,plate),2.66,1.88,1.27));light.mount(port,lit);
- const {shuttle,ramp}=mailShuttle(T,yard);
+ const {shuttle,ramp,fans}=mailShuttle(T,scene,yard);
  port.add(shuttle);shuttle.position.set(0,base,-10);
  // Visitors from the shoals. Each silhouette has its own fabric, face and gesture.
  function alien(id,name,text,x,z,heading){
@@ -605,7 +606,7 @@ export function sunport(T,scene,h,api,sx,sz,court){
  }
  court?.light(port,true);
  const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,offer:p.name==='Vell'&&sample.visible};
- return {shuttle,ramp,update,blocked,use,
+ return {shuttle,ramp,fans,update,blocked,use,
    speaker:name=>world(crew.find(p=>p.name===name)),
    get focus(){return world(near)},
    get prompt(){return !near?'':near.route?'Ask for directions':'Talk to '+near.name}
@@ -662,11 +663,11 @@ function shipyard(T){
  return {batch,v,d,drum,local,lit,enamel}
 }
 
-export function mailShuttle(T,yard=shipyard(T)){
+export function mailShuttle(T,scene,yard=shipyard(T)){
  const {batch,lit,enamel}=yard;
  const metal=batch(),light=batch();
  const {box,pad,pot,line,sheet}=metal;
- const shuttle=new T.Group(),ramp=new T.Group();
+ const shuttle=new T.Group(),ramp=new T.Group(),fans=[];
  shuttle.add(ramp);
  ramp.position.set(0,1.406,6.1);ramp.rotation.x=.34;
  // Transport. Sections from nose to tail create a folded belly and a broad cargo hold.
@@ -744,19 +745,22 @@ export function mailShuttle(T,yard=shipyard(T)){
    pad(red,s*5.264,4.656,-.145,.39,.159,5.348,0,0,s*.19);
    hull(x,4.258,iron,[[-5.492,.013,.013],[-5.472,1.17,1.193],[-3.659,1.7,1.7],[3.92,1.691,1.691],[4.219,1.43,1.43],[4.233,.001,.001]],1,28);
    for(const [z,l,tint,r] of [[-4.27,.773,steel,1.415],[-3.37,.647,red,1.673],[-2.068,1.871,chalk,1.749],[.741,3.406,ivory,1.802],[2.851,.626,red,1.784],[3.265,.163,ivory,1.758]]){
-     pot(tint,x,4.258,z,r,l,r,half)
+     const collar=new T.CylinderGeometry(r,r,l,48);
+     metal.part(collar,tint,x,4.258,z,1,1,1,half)
    }
    // Rolled intake lips surround recessed, swept fan blades. Preserve the
-   // clearance above the apron and keep all the blades in the airframe batch.
-   hull(x,4.258,steel,[[-4.61,1.401,1.401],[-5.376,1.36,1.36],[-5.78,1.249,1.249],[-5.818,1.066,1.066]],1,24);
-   hull(x,4.258,iron,[[-5.812,1.068,1.068],[-5.495,.959,.959]],1,24);
+   // clearance above the apron. The fans coast for a moment after landing.
+   hull(x,4.258,steel,[[-4.61,1.401,1.401],[-5.376,1.36,1.36],[-5.78,1.249,1.249],[-5.818,1.066,1.066]],1,48);
+   hull(x,4.258,iron,[[-5.812,1.068,1.068],[-5.495,.959,.959]],1,48);
    pot(black,x,4.258,-5.498,1.031,.028,1.031,half);
    pot(black,x,4.258,-5.577,.346,.211,.346,half);
    pot(brass,x,4.258,-5.684,.237,.039,.237,half);
+   const fan=batch(),hub=new T.Group();
+   const point=(a,r,z)=>[r*sin(a),r*cos(a),z];
    const polar=(a,r,z)=>[x+r*sin(a),4.258+r*cos(a),z];
    for(let j=0;j<24;j++){
      const a=j*PI/12;
-     sheet(j%3?steel:iron,polar(a,.31,-5.593),polar(a+.153,.31,-5.617),polar(a+.54,.977,-5.539),polar(a+.412,.977,-5.561));
+     fan.sheet(j%3?steel:iron,point(a,.31,-.113),point(a+.153,.31,-.137),point(a+.54,.977,-.059),point(a+.412,.977,-.081));
      const run=j%2?4.622:4.703;
      sheet(j%3?iron:steel,polar(a,1.532,3.85),polar(a+.241,1.532,3.85),polar(a+.232,1.43,run),polar(a+.017,1.43,run));
      sheet(black,polar(a+.017,1.43,run),polar(a+.232,1.43,run),polar(a+.226,1.301,run),polar(a+.023,1.301,run));
@@ -765,6 +769,24 @@ export function mailShuttle(T,yard=shipyard(T)){
      box(steel,x+1.64*sin(a),4.258+1.64*cos(a),3.711,.235,.139,.692,0,0,-a);
      box(black,x+1.44*sin(a),4.258+1.44*cos(a),4.036,.11,.233,.433,0,0,-a);
      box(steel,x+.948*sin(a),4.258+.948*cos(a),4.396,.122,.34,.147,0,0,-a+.312)
+   }
+   fan.mount(hub,enamel);hub.position.set(x,4.258,-5.48);
+   fans.push(hub);shuttle.add(hub);
+   // Exposed service trunks on the outboard half of each nacelle.
+   for(const side of [-1,1]){
+     const rail=x+s*1.695;
+     box(iron,rail,4.258+side*.32,.527,.263,.195,4.641,0,0,-s*side*.18);
+     for(const k of [-1,1])line(k===1?brass:steel,rail+s*.14,4.258+side*.32+.052*k,-1.84,rail+s*.14,4.258+side*.32+.052*k,2.75,.043);
+     for(let j=0;j<7;j++)box(steel,rail+s*.146,4.258+side*.32,-1.67+j*.703,.09,.293,.066,0,0,-s*side*.18);
+   }
+   pad(chalk,x+s*1.789,4.258,1.54,.209,.577,1.636);
+   box(black,x+s*1.906,4.258,1.748,.037,.329,.951);
+   for(let j=0;j<9;j++)box(steel,x+s*1.939,4.243,1.351+j*.097,.053,.296,.042,0,.364*s);
+   box(red,x+s*1.905,4.258,1.035,.023,.324,.255);
+   for(let k=0;k<4;k++){
+     const a=s*(1.01+.362*k),r=1.4;
+     box(iron,x+r*sin(a),4.258+r*cos(a),-5.19,.221,.046,.633,0,0,-a);
+     box(steel,x+(r+.029)*sin(a),4.258+(r+.029)*cos(a),-5.09,.134,.044,.334,0,0,-a)
    }
    pot(steel,x,4.258,4.239,1.374,.17,1.374,half);
    light.pot(ice,x,4.258,4.331,1.236,.028,1.236,half);
@@ -835,6 +857,7 @@ export function mailShuttle(T,yard=shipyard(T)){
      }else outgoingLight+=diffuseColor.rgb*vec3(.077,.093,.117)*smoothstep(.16,3.7,shell.y);
      #include <opaque_fragment>`)
  };
+ plateHull(T,scene,finish,true);
  metal.mount(shuttle,finish);light.mount(shuttle,lit);
  box(iron,0,-.091,2.067,3.62,.18,4.132);
  // The underside becomes the pressure hatch when the boarding ramp rotates shut.
@@ -858,5 +881,5 @@ export function mailShuttle(T,yard=shipyard(T)){
    for(let j=0;j<6;j++)light.box(amber,s*1.727,.148,.271+j*.698,.103,.017,.333)
  }
  metal.mount(ramp,finish);light.mount(ramp,lit);
- return {shuttle,ramp}
+ return {shuttle,ramp,fans}
 }

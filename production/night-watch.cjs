@@ -101,8 +101,8 @@ async function journey(browser,touch){
  if(!section||section==='arrival'){
    await reset();await move('W',800,'liner');
    if(await page.locator('#skip-trip').isVisible()){
-     for(const [shot,n] of [['lift',83],['escort',112],['approach',85],['lock',68],['dock',44],['berth',10],['unload',37]]){await tick(n);await stop(shot)}
-     await tick(42)
+     for(const [shot,n] of [['lift',83],['escort',112],['approach',85],['lock',68],['dock',44],['berth',10],['final',16],['unload',20],['vent',39],['latch',56]]){await tick(n);await stop(shot)}
+     await tick(7)
    }
    await wait('liner');await stop('arrival','Take the blue saber');
    await talk();await flags('liner-blade');
@@ -120,7 +120,29 @@ async function journey(browser,touch){
    await walk('A',34);assert.notEqual(await prompt(),'Talk to Clove');
    await go('liner');
    await walk('W',126);await walk('A',56);await walk('S',73);await stop('freight','Inspect shuttle 01');await talk();
-   await walk('S',61);await walk('A',60);await stop('return-pad','Ride back to Sunport');await talk();await wait('dunes');await stop('delivered');await flags('liner-blade')
+   await tick(58);await stop('vinyl','Close the case');await flags('liner-vinyl');
+   await talk();assert.equal(await prompt(),'Inspect shuttle 01');
+   await talk();await tick(64);await stop('again','Close the case');await flags('liner-vinyl');
+   await walk('S',61);await walk('A',60);await stop('return-pad','Ride back to Sunport');await talk();await wait('dunes');await stop('delivered');await flags('liner-blade');
+   await go('jazz');await walk('W',46);await stop('single','Play The Odd Nuts');
+   await talk();await tick(43);await stop('record','Lift the needle');await flags('record','ren-vinyl');
+   await talk();await tick(12);assert.equal(await prompt(),'Play The Odd Nuts');
+   await hot('vinyl');await tick(40);await flags('ren-vinyl');await hot('pressing');await tick(42);
+   await begin();await go('jazz');await flags('liner-vinyl','ren-vinyl');
+   await walk('W',46);await stop('sleeve','Put a record on')
+ }
+ if(!section||section==='cargo'){
+   await go('liner');
+   await walk('W',319);
+   for(const [n,side,steps,shot] of [[3,'A',49,'fruit'],[6,'D',98,'reels'],[5,'S',148,'coffee']]){
+     await walk(side,steps);await stop(shot+'-bay','Inspect shuttle 0'+n);
+     await talk();await tick(69);await stop(shot,'Close the case');
+     if(n===6)await tick(182);
+     else await talk();
+     assert.equal(await prompt(),'Inspect shuttle 0'+n)
+   }
+   await talk();await tick(42);await walk('A',35);
+   assert.notEqual(await prompt(),'Close the case')
  }
  if(!section||section==='band'){
  await go('cantina');await tick(206);await stop('band');

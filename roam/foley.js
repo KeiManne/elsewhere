@@ -188,6 +188,14 @@ export function effects(master,grain){
      voice(0,.98,290,83,.31*strength,.69,-.29);voice(.13,1.26,2020,280,.16*strength,.52,.4);
      return
    }
+   if(kind==='pressure'){
+     for(const side of [-1,1]){
+       const d=side>0?.13:0;
+       voice(d,.91,3570,831,.094*strength,1.25,.47*side,.062);
+       voice(d+.026,.42,635,167,.12*strength,1.76,.38*side)
+     }
+     voice(.32,.86,121,83,.036*strength);return
+   }
    if(kind==='gear'){
      // Stagger the four struts, then let the suspension ring through the seat.
      for(const [i,pan] of [-.45,.45,-.31,.31].entries()){

@@ -97,7 +97,7 @@ function start(){
    get cover(){return cover},get audible(){return audible},get output(){return sound.output},get reduced(){return reduced.matches},
    audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='jazz'||id==='gym'?'city':'dunes',true)},go:dest=>travel(dest,true),
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
-   has:key=>found.has(key),mobile};
+   has:key=>found.has(key),remember,mobile};
  const mail=api.post=post($,api,found,remember,page,go,close);
  const stats=sessions($,profiles,()=>({stamps:mail.stamps,coordinates:found.has('coordinates'),answer:found.has('answer')}));
  const credits=tribute($,api,page,close,begin,stats);api.credits=credits.show;
@@ -272,8 +272,9 @@ function start(){
  }
  function passage(){
    const {dest,info}=crossing;crossing=null;
-   const before=$('#passage');
-   if(!reduced.matches){
+   // The two shuttle cameras cut on the same physical movement.
+   const before=!reduced.matches&&!info.berthing?$('#passage'):null;
+   if(before){
      before.width=renderer.domElement.width;before.height=renderer.domElement.height;
      before.getContext('2d').drawImage(renderer.domElement,0,0);
      before.getAnimations().forEach(a=>a.cancel());
@@ -283,7 +284,7 @@ function start(){
    arrival=info;
    try{enter(dest,dest==='dunes')}finally{
      arrival=null;
-     if(!reduced.matches){
+     if(before){
        before.style.opacity='';
        before.animate([{opacity:1},{opacity:0}],{duration:dest==='dunes'?230:390,easing:'ease-in-out'})
      }

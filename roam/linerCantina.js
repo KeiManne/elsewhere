@@ -1,3 +1,4 @@
+import {oddNuts as score} from './scores.js';
 import clayPlate from './surfaces/clay.jpg';
 import {regulars} from './linerRegulars.js';
 import {vault,drop,floorAtBar} from './linerVault.js';
@@ -381,25 +382,6 @@ function musicians(T,scene,d){
  return [player(0),player(1),player(2)]
 }
 
-// An original rag in swung eighths. Each bar is a bass note, a chord and a melody.
-const score=[
- [38,[54,57,59],[74,78,81,0,83,81,78,74]],
- [35,[51,57,62],[75,78,83,0,0,81,78,75]],
- [40,[55,59,62],[76,0,79,83,86,83,81,79]],
- [33,[55,61,64],[78,0,76,73,69,0,73,76]],
- [38,[54,57,59],[74,78,81,0,86,85,83,81]],
- [42,[52,58,61],[82,0,78,76,73,78,0,82]],
- [35,[50,54,57],[83,81,78,74,71,0,74,78]],
- [33,[55,61,64],[81,0,79,76,73,0,0,73]],
- [31,[55,59,64],[74,79,83,86,88,86,83,79]],
- [36,[52,58,62],[82,0,79,76,74,0,70,72]],
- [38,[54,57,59],[74,0,78,81,83,0,86,83]],
- [35,[51,57,63],[87,0,83,81,78,0,75,71]],
- [40,[55,59,62],[76,79,83,0,86,0,83,79]],
- [33,[55,61,64],[81,79,76,73,69,0,73,76]],
- [38,[54,57,59],[74,0,69,74,78,0,81,78]],
- [33,[55,61,64],[76,0,73,76,69,0,0,73]]
-];
 const beat=60/141;
 function jumpTune(api){
  let ctx,bus,pan,filter,reed,piano,step=0,next=0,active=false,last=0;

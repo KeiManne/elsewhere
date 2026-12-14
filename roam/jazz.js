@@ -9,6 +9,32 @@ import {reflection} from './reflections.js';
 import {terminal} from './computer.js';
 import {create} from '../src/jazz.js';
 import {walking} from './walking.js';
+// A jacket tucked behind Zia's ticket. Ren has left the clean side up.
+function sleeve(T,scene){
+ const paper=document.createElement('canvas');paper.width=512;paper.height=512;
+ const c=paper.getContext('2d');
+ c.fillStyle='#e9d9ad';c.fillRect(0,0,512,512);
+ c.fillStyle='#222425';c.font='bold 34px Georgia';c.fillText('THE',27,48);
+ c.font='bold 85px Georgia';c.fillText('ODD NUTS',21,116,468);
+ c.font='bold 18px monospace';c.fillText('CHIEFS   /   VOL. 02',244,44);
+ c.save();c.beginPath();c.rect(26,132,460,327);c.clip();
+ c.fillStyle='#b7351d';c.fillRect(0,132,512,340);
+ for(let i=0;i<3;i++){
+   c.save();c.translate(92+i*159,275+42*Math.cos(i*2.4));c.rotate((i-1)*.19);
+   c.fillStyle='#181f27';c.fillRect(-69,3,139,269);c.beginPath();c.arc(0,4,70,0,Math.PI*2);c.fill();
+   c.fillStyle='#deb960';c.fillRect(-69,20,138,8);
+   for(const x of [-24,23]){
+     c.fillStyle='#f5e5ba';c.beginPath();c.arc(x,-8,21,0,Math.PI*2);c.fill();
+     c.fillStyle='#12161d';c.beginPath();c.arc(x+7,-8,13,0,Math.PI*2);c.fill()
+   }
+   c.restore()
+ }
+ c.restore();c.fillStyle='#222425';c.font='bold 21px monospace';c.fillText('LIVE IN PORT NAMI      SIDE B   33 ⅓',27,492,455);
+ const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const cover=new T.Mesh(new T.BoxGeometry(.517,.517,.019),new T.MeshStandardMaterial({map,roughness:.73}));
+ cover.rotation.set(-.19,-.07,0);cover.position.set(-2.19,1.336,-1.05);scene.add(cover)
+}
+
 export function* jazz(T,scene,camera,api){
  const room=create({THREE:T,scene,camera,externalGait:true});
  yield;
@@ -35,15 +61,21 @@ export function* jazz(T,scene,camera,api){
    ticket.rotation.set(-Math.PI/2,0,.29);ticket.position.set(-2.254,1.084,-.558);scene.add(ticket)
  }
  yield;
+ const delivered=api.has('liner-vinyl');
+ if(delivered)sleeve(T,scene);
  const ren=bartender(T,scene,camera,api,room);
  room.targets.push(ren.target);
  const freeLight=roomLight(T,scene,'jazz',undefined,reliefMap(T,scene,cedar));
  const previous=room.player.clone();
- let near=null,vinyl=false,audible=false,needle=0;
- function record(){
-   vinyl=!vinyl;room.setRecord(vinyl);needle=vinyl?.49:.08;
+ let near=null,vinyl=false,audible=false,needle=0,odd=delivered&&!api.has('ren-vinyl');
+ function record(side=odd){
+   vinyl=side!==odd||!vinyl;odd=side;room.setRecord(vinyl);needle=vinyl?.49:.08;
    if(!vinyl)return;
    if(!api.audible)api.audio(true);
+   if(odd&&!api.has('ren-vinyl')){
+     api.discover('ren-vinyl','Ren found one side they hadn’t signed.');
+     api.remember('record');return
+   }
    api.discover('record',touch?'Tap the keys to play along.':'Play along on keys 1 to 8.')
  }
  const keyboard=document.createElement('div');
@@ -78,7 +110,7 @@ export function* jazz(T,scene,camera,api){
      const d=room.player.distanceTo(s.pos);
      if(d<best&&d<[2.85,2.53,2.44,2.08,1.41,2.66][i]){best=d;near=i}
    });
-   labels[0]=vinyl?'Lift the needle':'Put a record on';
+   labels[0]=vinyl?'Lift the needle':odd?'Play The Odd Nuts':'Put a record on';
    labels[5]=ren.busy?'':ren.served?'Order another from Ren':'Order a drink from Ren';
    api.prompt(near===null?'':labels[near]);
    keyboard.hidden=!vinyl||near!==0;
@@ -102,13 +134,14 @@ export function* jazz(T,scene,camera,api){
  }
  function chart(){return {x:room.player.x,z:room.player.z,yaw:camera.rotation.y,points:room.targets.map(o=>({x:o.pos.x,z:o.pos.z,name:o.name}))}}
  function items(){return [
-   {id:'vinyl',name:'Late set',icon:'vinyl',active:vinyl,action:vinyl?'Lift needle':'Play record',description:'A seven-inch pressing from the shelf behind the bar.'},
+   {id:'vinyl',name:'Late set',icon:'vinyl',active:vinyl&&!odd,action:vinyl&&!odd?'Lift needle':'Play record',description:'A seven-inch pressing from the shelf behind the bar.'},
+   ...delivered?[{id:'pressing',name:'The Odd Nuts',icon:'vinyl',active:vinyl&&odd,action:vinyl&&odd?'Lift needle':'Play side B',description:'From Bay 01. A slower take on the tune from the cantina.'}]:[],
    {id:'computer',name:'Keith’s computer',icon:'computer',action:'Browse',description:'Open Keith’s site without leaving the bar.'},
    {id:'keys',name:'Pocket piano',icon:'radio',action:'Play riff',description:touch?'Tap to hear the opening notes.':'Play along with the number keys, 1 to 8.'}
  ]}
  function equip(id){
    if(id==='computer')api.browse('resume');
-   else if(id==='vinyl')record();
+   else if(id==='vinyl'||id==='pressing')record(id==='pressing');
    else {
      if(!api.audible)api.audio(true);
      clearRiff();
@@ -119,9 +152,9 @@ export function* jazz(T,scene,camera,api){
  function clearRiff(){riff.forEach(clearTimeout);riff=[]}
  return {action,update,chart,items,equip,refresh:pc.refresh,
    get soundPan(){
-     const x=-1.86-camera.position.x,z=-2.798-camera.position.z,yaw=camera.rotation.y;
+     const x=(audible&&odd?-1.423:-1.86)-camera.position.x,z=(audible&&odd?-.76:-2.798)-camera.position.z,yaw=camera.rotation.y;
      return .74*(x*Math.cos(yaw)-z*Math.sin(yaw))/Math.max(1,Math.hypot(x,z))
    },
-   get soundArea(){return audible?'jazz':'lounge'},
+   get soundArea(){return audible?odd?'pressing':'jazz':'lounge'},
    dispose(){clearRiff();ren.dispose();freeLight()},recover(){room.reset();gait.reset();ren.reset()},get entering(){return exit.moving}}
 }

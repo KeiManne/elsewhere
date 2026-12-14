@@ -1,9 +1,11 @@
+import {plateHull} from './airframe.js';
+import {berth} from './berth.js';
 import {mailShuttle} from './sunport.js';
 import {decal} from './placements.js';
 // Aster mail planes. Sections are cut in the local XY plane and lofted down the keel.
 // The outer skin, machinery and luminous trim each share a draw across the whole craft.
 const {PI,sin,cos,min,max}=Math,turn=PI*2;
-function tooling(T,fleck){
+function tooling(T,scene,fleck){
  const cube=new T.BoxGeometry().toNonIndexed(),tube=new T.CylinderGeometry(1,1,1,12).toNonIndexed();
  const part=new T.Object3D(),v=new T.Vector3(),tint=new T.Color();
  const alloys=new T.MeshPhongMaterial({vertexColors:true,shininess:39,specular:0x505563,side:T.DoubleSide});
@@ -44,6 +46,7 @@ function tooling(T,fleck){
     }
     #include <opaque_fragment>`)
  };
+ plateHull(T,scene,lacquer);
  return function die(airframe=false){
    const skin={p:[],c:[]},lit={p:[],c:[]};
    function triangle(a,b,c,paint,on=false){
@@ -235,12 +238,12 @@ function longboat(die){
  return finish()
 }
 
-export function fleet(T,scene,camera,api,fleck,tex,reduced){
- const die=tooling(T,fleck),red=courier(die,0xbb3421),cream=courier(die,0xc08133,true);
+export function fleet(T,scene,camera,api,fleck,tex,reduced,screen){
+ const die=tooling(T,scene,fleck),red=courier(die,0xbb3421),cream=courier(die,0xc08133,true);
  const V=(...xyz)=>new T.Vector3(...xyz);
- const arrival=mailShuttle(T);
+ const arrival=mailShuttle(T,scene);
  arrival.shuttle.scale.setScalar(.605);
- arrival.ramp.rotation.x=-1.55;
+ const lock=berth(T,api,arrival,screen,tex,reduced);
 
  const entries=[],glow=new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,color:0x249fff,opacity:.67});
  for(let i=1;i<=6;i++){
@@ -250,6 +253,7 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced){
    plane.rotation.y=i===4?.12:i===3?-.76:i===5?.49:i===1?.045:.08;
    plane.traverse(o=>{if(o.isMesh&&o.material.isMeshPhongMaterial)o.castShadow=o.receiveShadow=true});
    if(i===4)decal(T,plane,"shuttle",1.11,.45,0,2.34,4.411);
+   if(i!==4&&i!==2)plane.name='parked-'+i;
    scene.add(plane);
    const gear=plane.getObjectByName('feet'),jets=[];
    if(i!==1)for(const s of [-1,1]){
@@ -334,7 +338,7 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced){
    camera.fov=lens;camera.updateProjectionMatrix()
  }
  function update(dt,t,input,clearBay,hangarVisible){
-   arrival.ramp.rotation.x=reduced?.34:-1.55+1.89*smooth((t-.16)/1.16);
+   lock.update(t);
    wheel.rotation.z=t*.081;gate.rotation.z=-t*.105;
    barge.position.x=93+sin(t*.11)*19;barge.position.y=22+cos(t*.17)*11;
    const pilot=airmail.plane;
@@ -352,7 +356,7 @@ export function fleet(T,scene,camera,api,fleck,tex,reduced){
    }
    return flying
  }
- return {model:red,toggle,stop,update,get active(){return flying}}
+ return {model:red,lock,toggle,stop,update,get active(){return flying}}
 }
 
 // The exterior needs a real shell on the return leg. Sloping shoulders brace the

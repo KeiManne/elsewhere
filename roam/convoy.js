@@ -1,3 +1,4 @@
+import {plateHull} from './airframe.js';
 // Escort formation and destroyer, in the same space as the shuttle and bay.
 // The carrier uses one baked mesh. The escorts share their geometry and paint.
 export function convoy(T,scene){
@@ -138,6 +139,7 @@ export function convoy(T,scene){
      if(vColor.r>.62)outgoingLight+=vec3(.27,.4,.52);
      #include <opaque_fragment>`)
  };
+ plateHull(T,scene,ship.material);
  const glow=new T.MeshBasicMaterial({color:0xf3f8ff,toneMapped:false,fog:false});
  const edge=new T.SpriteMaterial({color:0x91baff,opacity:.54,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;

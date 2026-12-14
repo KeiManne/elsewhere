@@ -17,6 +17,10 @@ In `pavement.jpg` and `footpath.jpg`, red stores variations in brightness. Green
 
 ## Station and rooms
 
+Run `node production/plating.cjs` to rebuild the two hull textures. In `alloy.webp`, red holds the paint wear. Green and blue describe the slope across the seams. In `orbital.webp`, the three channels carry paint, panel height and window lights.
+
+Run `node production/crew-portraits.cjs` after changing the knight or Pip. It renders their portraits from the game models so the player’s browser can skip that work on the way up.
+
 The station plates use Rob Tuytel’s [Metal Plate 02](https://polyhaven.com/a/metal_plate_02). The cantina walls use Amal Kumar’s [Clay Plaster](https://polyhaven.com/a/clay_plaster). Both use the same channel layout as the stone. The cantina samples the plaster alongside its baked light.
 
 Rob Tuytel’s [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) supplies the grain for the joinery in Chiefs and Volga. Integr8 uses [Rubber Tiles](https://polyhaven.com/a/rubber_tiles) by Amal Kumar on the training floor.

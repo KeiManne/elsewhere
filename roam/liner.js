@@ -1,3 +1,5 @@
+import {cargo} from './linerCargo.js';
+import {roomMaps} from './roomLight.js';
 import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
 import {orbitalLimb} from './sky.js';
@@ -87,8 +89,8 @@ export function* buildLiner(T,scene,camera,api){
  scene.fog=new T.FogExp2(0x536479,.0076);
  camera.near=.05;camera.far=660;
  const copper=0xa54725,orange=0xee6729,steel=0x556478,hull=0xa8a4a0,ink=0x1d2636,dark=0x0e1523,cream=0xf4e2be,red=0xc3361f,gold=0xffbc67,ice=0x8edfff,white=0xfff4dc;
- const ambient=new T.HemisphereLight(0xb8d7ff,0xe19475,1.06);
- const light=new T.DirectionalLight(0xffddae,4.65);light.position.set(-39,42,-51);
+ const ambient=new T.HemisphereLight(0xb2d9ff,0xe19475,.86);
+ const light=new T.DirectionalLight(0xffe1bf,4.79);light.position.set(-16,22,-68);
  light.target.position.set(0,0,-6);scene.add(light.target);
  light.castShadow=true;light.shadow.mapSize.set(1536,1536);
  Object.assign(light.shadow.camera,{left:-43,right:43,top:41,bottom:-41,near:1,far:138});
@@ -103,9 +105,13 @@ export function* buildLiner(T,scene,camera,api){
  const consoleLamp=lamp(0,2,-32,0x69d9ff,28,11);
  lamp(-12.7,10.8,46.6,0xffbd78,43,13);
  lamp(0,30,-18,0xff8e35,40,18);
- const metal=new T.MeshPhongMaterial({shininess:24,specular:0x313241});
- const fleck=noiseMap(T,random);deckPaint(metal,fleck);
- weather(metal,reliefMap(T,scene,steelPlate),3.8,1.59,1.16);
+ const fleck=noiseMap(T,random);
+ function metal(id){
+   const mat=new T.MeshStandardMaterial({metalness:.31,roughness:.56});
+   deckPaint(mat,fleck,roomMaps(T,id));
+   return weather(mat,reliefMap(T,scene,steelPlate),3.8,1.67,1.16)
+ }
+ const bayMetal=metal('hangar'),aftMetal=metal('hold'),officerMetal=metal('bridge');
  const lum=new T.MeshBasicMaterial({toneMapped:false});
  const dummy=new T.Object3D(),col=new T.Color(),batches=new Map();
  const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,16),lens=new T.SphereGeometry(1,16,9),oct=new T.CylinderGeometry(.8,1,1,8),ring=new T.TorusGeometry(1,.029,6,48);
@@ -115,6 +121,7 @@ export function* buildLiner(T,scene,camera,api){
  // Keep batches local to a deck. One station-wide instance cloud defeats frustum culling.
  function section(){const g=new T.Group();scene.add(g);return g}
  const hangar=section(),hold=section(),garden=section(),bridge=section();
+ hangar.name='hangar';hold.name='hold';bridge.name='bridge';garden.name='nursery';
  let group=hangar;
  function part(geometry,x,y,z,w,h,d,colour,ry=0,rx=0,rz=0,lit=false){
    dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix();
@@ -126,7 +133,8 @@ export function* buildLiner(T,scene,camera,api){
  function flush(){
    for(const [geometry,lists] of batches)lists.forEach((arr,i)=>{
      if(!arr.length)return;
-     const batch=new T.InstancedMesh(geometry,i?lum:metal,arr.length);
+     const paint=group===bridge?officerMetal:group===hangar||group.parent===hangar||group===scene?bayMetal:aftMetal;
+     const batch=new T.InstancedMesh(geometry,i?lum:paint,arr.length);
      arr.forEach(([m,c],j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,c)});
      batch.receiveShadow=!i;group.add(batch)
    });
@@ -136,11 +144,13 @@ export function* buildLiner(T,scene,camera,api){
  function sign(text,x,y,z,w,h,colour='#ffe5b1',ry=0){
    const board=document.createElement('canvas');board.width=1024;board.height=256;
    const c=board.getContext('2d');
-   c.fillStyle='#0b121e';c.fillRect(0,0,1024,256);
+   if(!/^0[1-6]$|^NIGHT SHIFT$|^ASTER 04$/.test(text)){
+     c.fillStyle='#0b121e';c.fillRect(0,0,1024,256)
+   }
    c.fillStyle=colour;c.textAlign='center';c.textBaseline='middle';
    c.font='bold 163px monospace';c.fillText(text,512,136,943);
    const tex=new T.CanvasTexture(board);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false,alphaTest:.37}));
    mesh.position.set(x,y,z);mesh.rotation.y=ry;group.add(mesh);
    if(text==='NIGHT SHIFT'||text==='02')baySigns.push(mesh);
    return mesh
@@ -263,10 +273,10 @@ export function* buildLiner(T,scene,camera,api){
      }
      for(let j=0;j<19;j++)box(side*6.71,.026,z-5.4+j*.59,.52,.026,.22,j%2?dark:hull,.75);
      for(let j=0;j<8;j++)box(x-2.94+j*.83,.025,z+7.11,.63,.029,.12,j%2?orange:steel);
-     // Rack-mounted umbilicals collapse to the sill.
+     // Park the folded umbilical beside the jamb, clear of the number.
      for(let j=0;j<7;j++){
        const a=j/6;
-       part(cyl,side*(23.8-2*a),4.25-a*3.74,z+1.27,.124,.81,.124,i%2?copper:steel,0,0,-side*.49)
+       part(cyl,side*(22.24-1.12*a),4.25-a*3.74,15.15-i*20,.124,.81,.124,i%2?copper:steel,0,0,-side*.49)
      }
    }
  }
@@ -356,9 +366,37 @@ export function* buildLiner(T,scene,camera,api){
    box(s*4.5,4.09,15.2,.095,.1,18.52,hull,0,-Math.atan(.38));
    neon(s*4.43,4.47,15.2,.033,.039,18.52,gold,0,-Math.atan(.38));
    block(s*4.52,15.2,.19,17.15);
-   box(s*14.92,4,26.92,20.95,8,6.5,steel);block(s*14.92,27,20.95,6.46);
+   block(s*14.92,27,20.95,6.46);
+   if(s<0){
+     // Bay 01's approach tunnel continues through the wall. Nothing
+     // behind the interlock is walkable, even while the leaf is moving.
+     box(-22.96,4.09,26.91,4.19,8.18,6.54,steel);
+     box(-5.42,4.09,26.91,2.09,8.18,6.54,steel);
+     box(-13.6,8.97,26.91,16.03,2.75,6.6,ink);
+     box(-13.6,3.84,30.12,14.87,7.83,.38,0x070d19);
+     for(let j=0;j<3;j++){
+       const z=24.41+j*2.24;
+       for(const side of [-1,1]){
+         const x=-13.6+7*side;
+         box(x,3.92,z,.44,7.96,.46,dark);
+         neon(x-side*.23,3.11,z-.12,.08,4.09,.16,ice);
+         box(x-side*.74,6.69,z,.54,2.67,.54,steel,0,0,side*.69);
+         neon(x-side*.88,6.53,z-.27,.067,1.87,.048,white,0,0,side*.69);
+         for(let k=0;k<3;k++)neon(x-side*(1.94+.5*k),.053,z,.17,.051,.62,k===2?ice:orange)
+       }
+       box(-13.6,7.58,z,12.48,.36,.45,steel);
+       neon(-13.6,7.37,z,6.71,.07,.24,white)
+     }
+     for(let j=0;j<5;j++){
+       const x=-13.6+(j-2)*2.57;
+       box(x,8.82,23.67,2.42,2.25,.7,steel);
+       for(let k=0;k<7;k++)box(x,8.58+.12*k,23.27,2.07,.066,.12,dark);
+       neon(x,8.07,23.27,1.84,.133,.12,j%2?orange:gold)
+     }
+   }else box(s*14.92,4,26.92,20.95,8,6.5,steel);
    for(let i=0;i<6;i++){
      const x=s*(5.99+i*3.36);
+     if(s<0&&i<5)continue;
      box(x,4.14,23.61,3.04,6.99,.19,ink);
      box(x,4.14,23.48,2.82,6.65,.08,steel);
      for(let n=0;n<6;n++)box(x,6.56-n*.24,23.41,2.16,.105,.09,dark);
@@ -372,13 +410,54 @@ export function* buildLiner(T,scene,camera,api){
  }
  sign('POSTAL HOLD',0,12.66,29.71,5.97,1.17,'#ffb476',PI);
  yield;
- const flotilla=fleet(T,scene,camera,api,fleck,tex,reduced);
+ flush();
+ // Sunlight through the comb above the aperture falls across the ramp.
+ // Only these ribs need to project the moving volumetric shadow.
+ const brow=new T.Group();hangar.add(brow);group=brow;
+ for(const s of [-1,1]){
+   for(let j=0;j<5;j++){
+     const x=s*(4.93+3.67*j),y=14.15+1.14*sin(j*7)+j*.47;
+     box(x,(25.14+y)*.5,-41,.46,25.14-y,1.45,0x2d3947);
+     box(x,(25.14+y)*.5,-40.21,.19,25-y,.23,0x75818a);
+     box(x,y,-41,.56,.82,1.67,0x171e27);
+     neon(x,y-.44,-40.29,.27,.094,.31,j%2?gold:ice)
+   }
+   for(const y of [17.8,20.04,21.17]){
+     box(s*11.16,y,-41,17.3,.31,1.15,0x242b3a);
+     box(s*11.16,y+.18,-40.3,17.3,.09,.15,steel)
+   }
+ }
+ flush();for(const m of brow.children)m.castShadow=m.material===bayMetal;
+ const screen=new T.Group();hangar.add(screen);group=screen;
+ box(-13.6,3.84,24.02,14.77,7.67,.4,0x19212e);
+ for(let j=0;j<6;j++){
+   const y=.69+j*1.24;
+   box(-13.6,y,23.79,13.97,1.093,.15,j%2?0x373e49:0x2e3541);
+   for(const side of [-1,1]){
+     box(-13.6+4.25*side,y,23.69,4.21,.86,.106,0x182333);
+     for(let k=0;k<4;k++)box(-13.6+4.25*side,y+.139*(k-1.5),23.62,3.38,.086,.09,0x394051);
+     box(-13.6+1.27*side,y,23.59,.82,1.12,.314,0x586270);
+     neon(-13.6+6.75*side,y,23.63,.117,.71,.089,j%3?gold:orange)
+   }
+ }
+ box(-13.6,.31,23.55,13.89,.48,.42,ink);
+ for(let j=-14;j<15;j++)box(-13.6+j*.45,.31,23.329,.219,.39,.066,0xc57628,0,0,-.47);
+ flush();group=hangar;
+ const flotilla=fleet(T,scene,camera,api,fleck,tex,reduced,screen);
+ flotilla.lock.enter(api.arrival);
+ yield;
+ const freight=cargo(T,hangar,api,camera,tex);
  yield;
  for(let s of [-1,1])for(let j=0;j<3;j++){
    const x=13.6*s,z=14-17*j,i=(s<0?1:4)+j;
-   sign('0'+i,s*22.94,5.2,z,5.8,3.8,'#fbb766',-s*PI/2);
-   if(i===2)sign('NIGHT SHIFT',s*22.94,2.1,z,6.08,1.38,'#d2afff',-s*PI/2);
-   if(i===4)sign('ASTER 04',s*22.94,2.1,z,5.8,1.61,'#a3f8ff',-s*PI/2);
+   const panelZ=19-20*j;
+   box(s*22.92,3.98,panelZ,.25,6.57,6.59,0x1c232d);
+   for(let k=0;k<6;k++)box(s*22.75,.92+k*1.04,panelZ,.112,1,6.46,0x282e36);
+   for(const a of [-1,1])box(s*22.63,3.94,panelZ+a*3.11,.287,6.61,.091,0x667080);
+   neon(s*22.64,7.17,panelZ,.12,.091,4.81,i===2?0xa787ca:0xffcf99);
+   sign('0'+i,s*22.67,5.2,panelZ,4.89,3.03,'#fbb766',-s*PI/2);
+   if(i===2)sign('NIGHT SHIFT',s*22.67,2.25,panelZ,4.81,1.38,'#d2afff',-s*PI/2);
+   if(i===4)sign('ASTER 04',s*22.67,2.25,panelZ,4.81,1.61,'#a3f8ff',-s*PI/2);
    spot(x,.065,z,17,16,0,.94);
    if(i===1){
      // Keep the centre aisle clear. Follow the nacelles, then the narrower
@@ -388,10 +467,12 @@ export function* buildLiner(T,scene,camera,api){
    }else if(i!==2){
      block(x,z+1.7,9.7,4.9);block(x,z-2.2,3.8,5.7)
    }
-   use(i===1?x+6.31:x,i===1?z:clamp(z+6,-36,21),i===2?'Read the flight log':i===4?'Fly Aster 04':'Inspect shuttle 0'+i,()=>{
+   const caseAt=freight.at(i);
+   if(caseAt)block(caseAt.x,caseAt.z,1.09,1.53);
+   use(caseAt?.x??x,caseAt?.z??clamp(z+6,-36,21),i===2?'Read the flight log':i===4?'Fly Aster 04':'Inspect shuttle 0'+i,()=>{
      if(i===4){flotilla.toggle();return}
      if(i===2)api.discover('liner-log','Shuttle 02 is overdue. Its last transmission was a request for a table at Chiefs.');
-     else api.note('Shuttle 0'+i+' delivers '+['','vinyl records','','fresh fruit','letters from home','coffee beans','film canisters'][i]+'.',3)
+     else freight.inspect(i)
    },0,4.1)
  }
  flush();group=hold;
@@ -536,7 +617,7 @@ export function* buildLiner(T,scene,camera,api){
  block(dockX,dockZ,.66,.56);
  const take=()=>{
    if(blade)return;
-   blade=equipped=true;selected='blade';api.discover('liner-blade','Head up the ramp. Use your saber on the blue seal at the back.');
+   blade=equipped=true;selected='blade';api.discover('liner-blade','Turn around and head up the ramp to the cantina.');
    api.beep(760,.24)
  };
  const blades=use(dockX,dockZ,'Take the blue saber',take,0,3.95);
@@ -1082,7 +1163,7 @@ export function* buildLiner(T,scene,camera,api){
        if(r<a.r&&r<dist){near=a;dist=r}
      }
      current=near;
-     const text=near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
+     const text=freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
    spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck));
@@ -1127,8 +1208,9 @@ export function* buildLiner(T,scene,camera,api){
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
    actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
-   if(rec.screen){actor.hide();bar.model.visible=false}
-   prismRig.update(dt,time,blade,armed,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
+   const looking=freight.frame(dt,deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active);
+   if(rec.screen||looking){actor.hide();bar.model.visible=false}
+   prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    sorter.update(dt,time,x,z,deck);
    nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic);
    crewHUD?.update(first,equipped,selected==='amber',blade||amber)
@@ -1206,5 +1288,5 @@ export function* buildLiner(T,scene,camera,api){
    const dx=source[0]-x,dz=source[1]-z;
    return {x,z,deck,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,update,action,chart,listener,items,equip,get caught(){return !!loss},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,arrive:flotilla.lock.enter,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

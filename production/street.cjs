@@ -8,19 +8,21 @@ const folder=process.argv[2],route=process.argv.slice(3).find(v=>!v.startsWith('
 fs.mkdirSync(folder,{recursive:true});
 async function visit(browser,phone,id){
  const side=phone?'touch':'desktop';
+ const witness=id==='witness';
+ if(witness)id='city';
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
      hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:'no-preference'});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
- await page.addInitScript(()=>{
+ await page.addInitScript(witness=>{
    let seed=4851;
    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-   localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz']));
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(witness?['dunes','house','jazz']:['dunes','jazz']));
    localStorage.setItem('km.captions','on');
    window.frames60=n=>tick(n,1000/60)
- });
+ },witness);
  await page.goto(game);
  const tick=n=>page.evaluate(n=>frames60(n),n);
  const use=async selector=>{
@@ -52,6 +54,34 @@ async function visit(browser,phone,id){
    },id);
    await page.waitForFunction(()=>{frames60(1);return at()==='city'&&!$('#stage').inert},null,{polling:30,timeout:7000});
    await page.evaluate(()=>{frames60(3);$('#arrival button')?.click();frames60(43)});
+   const armory=async(stowed,choice='none')=>{
+     if(phone)await use('#weapons');else await page.keyboard.press('Tab');
+     assert.equal(await page.locator('dialog[open] [data-weapon]').count(),5);
+     assert.equal(await page.isVisible('#weapons[data-stowed]'),stowed);
+     await use('[data-weapon="'+choice+'"]');await tick(6)
+   };
+   if(witness){
+     await stop('greeting','Zia');
+     await armory(false,'glock');await tick(30);await turn(phone?7:32);await tick(13);
+     await stop('crossing');
+     if(phone)await use('#thumbs [data-control=swing]');else await page.keyboard.press('x');
+     await tick(15);await stop('block');await tick(19);await stop('drop');
+     await tick(66);await stop('evacuation');await tick(180);await stop('after');
+     await act('W',32);await tick(5);await turn(0,166);await tick(22);await stop('below');
+     await tick(905);await stop('quiet');
+     await page.evaluate(()=>{
+       test(!prompted().includes('Zia')&&!found().includes('pier'),'visit stayed interrupted');
+       click('#map');click('[data-go=house]')
+     });
+     const enter=async id=>{
+       await page.waitForFunction(id=>{frames60(1);return at()===id&&!$('#stage').inert},id,{polling:30,timeout:7600});
+       await page.evaluate(()=>{frames60(3);$('#arrival button')?.click();frames60(43)})
+     };
+     await enter('house');
+     await page.evaluate(()=>{click('#map');click('[data-go=city]')});
+     await enter('city');await stop('restart','Zia');
+     return
+   }
    if(id==='city'){
      await stop('street','Zia');await use('#interact');await tick(41);await stop('question');await use('#reply');await tick(22);
      await stop('ticket');await act('F');await tick(41);await stop('pickup');await tick(85);await stop('passenger-door');await tick(54);await stop('passenger');
@@ -77,12 +107,12 @@ async function visit(browser,phone,id){
      await stop('lucky');await act('E');await tick(38);await stop('handle');await tick(37);await stop('closing');
      await tick(79);await stop('garage');await act('W',61);await act('WD',11);await act('W',36);await act('WA',19);await stop('merge');
      await act('W',190,'Afterglow');await stop('mart');await act('E');await tick(63);await stop('kerb');
-     await tick(58);await stop('foyer');await tick(45);await stop('mat');await tick(100);await stop('clerk','Hold up');
+     await tick(58);await stop('foyer');await tick(45);await stop('mat');await tick(100);await stop('clerk','Hold up');await armory(true);
      await act('E');await tick(58);await stop('counter');await tick(56);await act('W',120,'Daydream');await stop('cold');
      await act('E');await tick(60);await stop('parcel','Leave');await act('E');await tick(76);await stop('reverse');
      await tick(84);await stop('outside','Get back');await act('F');await tick(240);
      await act('W',650,'Take the lift');await stop('tower');await act('E');await tick(104);await stop('reception');
-     await tick(81);await stop('lift');await tick(63);await stop('opening');await tick(123);await stop('salon');
+     await tick(81);await stop('lift');await tick(63);await stop('opening');await tick(123);await stop('salon');await armory(true);
      await act('W',120,'Give Boris');await stop('desk');await act('E');await tick(110);await stop('boris','Talk to Boris');
      await act('A',48,'Call red');await tick(26);await act('E');await tick(219);await stop('spin');await tick(430);
      await act('S',80,'Read the');await tick(15);await act('E');await tick(25);await stop('receipt');

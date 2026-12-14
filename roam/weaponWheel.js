@@ -31,7 +31,7 @@ export function openWheel(kit,page,inside,close,api,held,stowed=false){
  page('Port Nami','<h2 id="heading">Weapons</h2><div class="dial">'+slots.map((id,i)=>
    '<button data-weapon="'+id+'" aria-pressed="'+(i===current)+'" aria-label="'+names[i]+'" style="--turn:'+((i-1)*90)+'deg">'+
    '<span>'+icon(i)+'<b>'+names[i]+'</b><kbd>'+i+'</kbd></span></button>'
- ).join('')+'</div><p>'+(stowed?'Choose what to carry on foot.':'Pick one or press a number. Esc to cancel.')+'</p>','armory');
+ ).join('')+'</div><p>'+(stowed?'Your choice is ready on the street.':'Pick one or press a number. Esc to cancel.')+'</p>','armory');
  const book=inside.closest('dialog'),buttons=[...inside.querySelectorAll('[data-weapon]')];
  let selected=current,moved=false;
  function highlight(i){

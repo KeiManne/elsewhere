@@ -61,8 +61,26 @@ export function nightShift(T,scene,reduced){
  fade.addColorStop(0,'#fff');fade.addColorStop(.48,'#ffffff88');fade.addColorStop(1,'#ffffff00');
  ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
  const foot=new T.Vector3();
- const shadow=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),color:0x150e23,depthWrite:false,transparent:true,opacity:.64}),33);
+ const shadow=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),color:0x150e23,depthWrite:false,transparent:true,opacity:.64}),48);
  shadow.frustumCulled=false;scene.add(shadow);
+ // Pigment follows the grain of the wet road. Pool only after a fall has
+ // settled, with the same depth and reflections as the contact shadows.
+ const cloth=document.createElement('canvas');cloth.width=cloth.height=128;
+ const ink=cloth.getContext('2d');
+ ink.fillStyle='#741020';ink.beginPath();
+ for(let j=0;j<=96;j++){
+   const a=j*PI/48,r=44+3*sin(3*a)+3*cos(7*a)+4*sin(5*a)+rand()*3;
+   ink.lineTo(64+cos(a)*r,64+sin(a)*r)
+ }
+ ink.fill();
+ for(let j=0;j<45;j++){
+   const a=j*2.4,r=39+rand()*19;
+   ink.beginPath();ink.arc(64+cos(a)*r,64+sin(a)*r,.8+rand()**2*4,0,2*PI);ink.fill()
+ }
+ const stainMap=new T.CanvasTexture(cloth);stainMap.colorSpace=T.SRGBColorSpace;
+ const stains=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:stainMap,
+   depthWrite:false,transparent:true,opacity:.84}),16);
+ stains.frustumCulled=false;stains.visible=false;scene.add(stains);
  function update(dt,t,p,car,velocity,turn,reduced,residents,hero){
    const clock=Math.floor(t*.66);
    if(clock!==phase){
@@ -73,15 +91,23 @@ export function nightShift(T,scene,reduced){
      }
      bulbs.instanceColor.needsUpdate=true
    }
-   let k=0;
+   let k=0,marks=0;
    function shade(a,w,h,angle=0){
      d.rotation.set(-PI/2,angle,0,'YXZ');
      d.position.set(a.x,.041,a.z);d.scale.set(w,h,1);d.updateMatrix();shadow.setMatrixAt(k++,d.matrix)
    }
-   function person({root,feet}){
+   function person({root,feet,down}){
      if(!root.visible||root.userData.seated)return;
      const a=root.position;
-     shade(a,1.32,.86);
+     const flat=down&&down.fall>.3&&down.fall<.82;
+     const yaw=root.rotation.y;
+     if(flat)shade(a,.94,2.4,yaw);else shade(a,1.32,.86);
+     if(down?.fatal&&down.time>.56){
+       const u=1-Math.exp(-.8*(down.time-.56)),s=down.side*.157,z=down.toward*.32;
+       d.position.set(a.x+cos(yaw)*s+sin(yaw)*z,.037,a.z-sin(yaw)*s+cos(yaw)*z);
+       d.rotation.set(-PI/2,yaw+down.spread,0,'YXZ');d.scale.set(1.016*u,(.74+down.spread*.24)*u,1);
+       d.updateMatrix();stains.setMatrixAt(marks++,d.matrix)
+     }
      if(!feet||a.distanceToSquared(p)>256)return;
      for(const shoe of feet){
        shoe.localToWorld(foot.set(0,-.07,-.064));
@@ -92,6 +118,8 @@ export function nightShift(T,scene,reduced){
    for(const npc of residents)person(npc);
    if(hero)person(hero);else if(!car)shade(p,1.32,.86);
    shadow.count=k;shadow.instanceMatrix.needsUpdate=true;
+   stains.visible=!!marks;stains.count=marks;
+   if(marks)stains.instanceMatrix.needsUpdate=true;
    if(reduced){spray.visible=false;return}
    const speed=abs(velocity);
    spray.visible=!!car&&speed>5&&p.x< -8.5&&Math.abs(p.z)>24;

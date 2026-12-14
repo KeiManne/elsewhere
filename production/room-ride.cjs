@@ -7,7 +7,15 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
- if(zone==='flask'){
+ if(zone==='witness'){
+   await nap(890);
+   if(touch)await hit('#weapons');else await p.keyboard.press('Tab');
+   await nap(550);await hit('[data-weapon=glock]');await nap(710);
+   await turn(touch?7:32);await nap(430);
+   if(touch)await hit('#thumbs [data-control=swing]');else await p.keyboard.press('x');
+   await nap(2500);await press('w',535);await turn(0,156);await nap(1450);
+   await turn(0,-156);await nap(1700);return
+ }else if(zone==='flask'){
    // Use the drag to aim, then follow the heading on the skiff. The saved
    // inventory is from the Saltwell pickup. There is no position preset.
    await turn(-194);await nap(367);await press('w',9380);

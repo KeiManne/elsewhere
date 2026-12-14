@@ -1,15 +1,15 @@
 import {alarmStreet,knockDown} from './cityPeople.js';
 import {heldProps} from './streetPropsHeld.js';
 
-// Short, repeatable arcade actions. The playable targets are the same kerb
-// props the cars can send tumbling. People react and clear the pavement.
+// Props and people share the same street. A single arcade action can
+// touch a resident only once, even if several contact samples overlap.
 const moves={
  glock:{beat:.29,sound:'pop'},
  ak:{beat:.112,sound:'rattle'},
  shotgun:{beat:.68,sound:'boom'},
  bat:{beat:.52,sound:'swing'}
 };
-export function streetActions(T,scene,camera,api,hero,p,road,props,residents){
+export function streetActions(T,scene,camera,api,hero,p,road,props,residents,traffic=[]){
  const carry=heldProps(T,hero);
  let id='none',uses=0,beat=0,age=1,queued=false,windup=false,face=0;
  const v=()=>new T.Vector3(),origin=v(),dir=v(),end=v(),tip=v(),forward=v();
@@ -59,7 +59,8 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents){
          const a=n.root.position;
          if(end.y>a.y+(n.down?.time>.3?.53:1.83*n.root.scale.y))continue;
          if((a.x-end.x)**2+(a.z-end.z)**2>.12)continue;
-         knockDown(n,dir.x*Math.cos(n.root.rotation.y)-dir.z*Math.sin(n.root.rotation.y)<0?-1:1);
+         knockDown(n,dir.x*Math.cos(n.root.rotation.y)-dir.z*Math.sin(n.root.rotation.y)<0?-1:1,
+           {x:dir.x,z:dir.z,damage:bat?.55:1});
          fallen=n;target='person';break
        }
        if(target)break
@@ -76,11 +77,21 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents){
      }
    }
    if(noise)api.foley(noise,.76);
-   if(fallen){
-     api.foley('tumble',.78);
-     alarmStreet(residents,fallen.root.position,11,api)
+   alarmStreet(residents,p,bat?6:34,api,!bat);
+   if(fallen)alarmStreet(residents,fallen.root.position,12,api);
+   if(!bat){
+     let nearest=17,pan=0;
+     for(const b of traffic){
+       const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz);
+       if(d>24||b.pace<1.4||b.alarm>0)continue;
+       b.alarm=4.8+Math.abs(dx)*.026;
+       if(d<nearest){
+         nearest=d;
+         const m=camera.matrixWorld.elements;pan=(m[0]*dx+m[2]*dz)/Math.max(1,d)
+       }
+     }
+     if(nearest<17)api.foley('horn',.74-nearest*.033,pan)
    }
-   alarmStreet(residents,p,bat?3.6:13,api)
  }
  function draw(dt){
    let n=0;

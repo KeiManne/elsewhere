@@ -758,9 +758,47 @@ export function cityHero(T,reduced,guest=null){
        }
      }
    }
-   if(street?.fall)recover(street.fall,street.side)
+   if(street?.fatal)collapse(street);
+   else if(street?.fall)recover(street.fall,street.side)
  }
 
+ // The hips drop first, then shoulders, wrists and heels settle separately.
+ // Hold the final articulated pose even after the street moves out of view.
+ function collapse({time,side,toward=1,spread=.5}){
+   root.userData.footfall=false;
+   const ease=(a,b)=>{const x=clamp((time-a)/(b-a));return x*x*(3-2*x)};
+   const t=ease(0,.185),land=ease(.07,.408),flat=ease(.17,.55);
+   const rebound=sin(PI*clamp((time-.409)/.153));
+   const rest=ease(.47,.93),w=side*(.18+.13*spread);
+   const y=.964-.793*land+.036*rebound+(toward<0?.025:0)*flat;
+   for(const node of [pelvis,body]){
+     const top=node===body;
+     node.position.set(blend(node.position.x,.033*side*flat,t),blend(node.position.y,y,t),0);
+     node.rotation.set(blend(node.rotation.x,toward*(top?.28+1.317*flat-.074*rebound:.41*land),t),
+       blend(node.rotation.y,w*(1-.94*flat),t),blend(node.rotation.z,-w*(top?.95:.37)*land,t))
+   }
+   head.rotation.set(toward*(-.33*land+.398*ease(.34,.65)),toward<0?side*(1.38*ease(.26,.52)+.13*rest):w*(.34+1.7*rest),-w*.52*land);
+   for(const {s,hip,knee,shoe,arm,elbow} of limbs){
+     const first=s===side;
+     const swing=ease(first?.07:.16,first?.43:.53),loose=ease(first?.36:.45,first?.81:.93);
+     // Solve each link to ground height. Turn the toe out when face down.
+     const toe=toward<0;
+     const heel=.113+(toe?.286:.162)*(swing-loose)+(toe?.006:-.011)*loose;
+     const flex=(first?.163+.12*spread:.04)*(toe?0:1);
+     const joint=.11+(y-.169)*.504+flex*swing;
+     const thigh=toward*acos(max(-1,min(1,(y-joint)/.457)));
+     const calf=toward*acos(max(-1,min(1,(joint-heel)/.457)));
+     hip.position.y=pelvis.position.y;hip.position.x=s*.102+pelvis.position.x;
+     hip.rotation.set(blend(hip.rotation.x,thigh,t),-s*toward*(first?.38:.15)*swing,0,'YXZ');
+     knee.rotation.set(blend(knee.rotation.x,calf-thigh,t),0,0);
+     shoe.rotation.set(blend(shoe.rotation.x,(toe?-1.65:1.51)*swing-calf,t),
+       -s*(toe?1.29:.34)*swing,0);
+     const bend=(first?.36:.16)+.61*spread;
+     arm.rotation.set(blend(arm.rotation.x,toward*((toward<0?1.13:.74)*(1-loose)-(first?.2+.14*spread:.192)*loose),t),0,
+       s*(.32+(.42+bend)*flat-.32*loose));
+     elbow.rotation.set(blend(elbow.rotation.x,1.01*(1-loose)-.064*toward*loose,t),0,s*(.22-(first?.96:.45)*loose))
+   }
+ }
  // Hands come up, hips hit, one leg overruns the other. The return starts
  // on one elbow, then shifts the weight over the planted foot.
  function recover(time,side){

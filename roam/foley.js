@@ -39,7 +39,7 @@ export function effects(master,grain){
    sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
    metal:[161,2360,.08,.29],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
  };
- let last=0,side=1,mint;
+ let last=0,crowd=0,side=1,mint;
  function play(kind,strength=1,sidePan=0){
    const now=ctx.currentTime;
    function voice(delay,length,start,end,volume,q,pan=0,attack=.009,hold=0){
@@ -241,10 +241,25 @@ export function effects(master,grain){
      }
      voice(0,.087,4200,960,.18*strength,1,sidePan);return
    }
+   if(kind==='running'||kind==='boards'){
+     // Crowd footsteps have their own limit. They cannot swallow the
+     // player's next heel strike or alternate between the player's feet.
+     if(now-crowd<.052)return;
+     crowd=now;
+     const f=kind==='boards'?164:136;
+     voice(0,.114,f,49,.11*strength,0,sidePan,.003);
+     voice(.006,.14,2371,593,.36*strength,.83,sidePan,.003);
+     voice(.043,.088,830,524,.22*strength,.71,sidePan);
+     return
+   }
+   if(kind==='horn'){
+     for(const hz of [391,493,782,1173])voice(0,.37,hz,hz*.988,(hz<700?.052:.021)*strength,0,sidePan,.024);
+     voice(.073,.51,652,498,.12*strength,1.4,sidePan,.085);return
+   }
    if(kind==='tumble'){
-     voice(0,.22,126,44,.125*strength);
-     voice(.014,.19,1060,260,.45*strength,.63);
-     voice(.082,.28,3700,820,.13*strength,.78);
+     voice(0,.22,126,44,.125*strength,0,sidePan);
+     voice(.014,.19,1060,260,.45*strength,.63,sidePan);
+     voice(.082,.28,3700,820,.13*strength,.78,sidePan);
      return
    }
    // Bay 02. The rising corona is a timing cue. Match its length to

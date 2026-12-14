@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {resident,walkResidents,alarmStreet,knockDown} from './cityPeople.js';
+import {resident,walkResidents,alarmStreet,knockDown,witnessLine} from './cityPeople.js';
 
 function street(reduced=false,blocked=false){
  const scene=new T.Scene(),people=[0,1,2,3].map(i=>resident(T,scene,2*i,-2,i,reduced));
@@ -80,5 +80,54 @@ test('one contact interrupts the local, a second can end their visit, and a fres
    const next=street(reduced);
    assert.ok(next.tick(4)===next.people[0]);
    assert.equal(next.people[0].hurt,false)
+ }
+});
+
+test('a loud interruption gets the block moving, then one witness remembers it',()=>{
+ for(const reduced of [false,true]){
+   const {people,tick}=street(reduced);
+   const [zia,ari]=people,calls=[];
+   zia.name='Zia';ari.name='Ari';
+   const origin={x:0,z:0},api={speak:name=>calls.push(name)};
+   alarmStreet(people,origin,34,api,true);
+   origin.z=-6;tick(6);
+   for(let i=0;i<10;i++){alarmStreet(people,origin,34,api,true);tick(6)}
+   assert.deepEqual(calls,['Zia']);
+   tick(149);
+   assert.ok(zia.root.position.z< -10&&ari.root.position.z< -10);
+   assert.ok(Math.abs(zia.root.position.z-ari.root.position.z)>.35);
+   assert.equal(tick(1530),zia);
+   assert.match(witnessLine(ari),/sister/);
+   assert.equal(witnessLine(ari),undefined)
+ }
+});
+
+test('a fall respects walls and ends in the same place after the camera turns away',()=>{
+ for(const z of [1,-1]){
+   let rest;
+   for(const hz of [30,60,120]){
+     const {people}=street(),actor=people[0],{root}=actor;
+     root.rotation.y=0;
+     knockDown(actor,1,{damage:1,x:.45,z});
+     const pier={deck:()=>false,collision:x=>x>.084};
+     const go=(n,p)=>{for(let i=0;i<n;i++)
+       walkResidents(people,1/hz,i/hz,{x:0,z:p},null,0,false,pier,()=>true)
+     };
+     go(hz,72);go(2*hz,0);
+     assert.ok(actor.down.fatal&&actor.down.resting);
+     assert.ok(root.position.x<.085);
+     assert.ok((root.position.z+2)*z>.5);
+     if(rest)assert.ok(root.position.distanceTo(rest)<.021);
+     rest=root.position.clone();
+     root.updateMatrixWorld();
+     for(const part of [actor.head,...actor.feet]){
+       const y=new T.Box3().setFromObject(part,true).min.y;
+       assert.ok(y>-.045&&y<.085,'ground clearance '+y)
+     }
+     const head=actor.head.matrixWorld.clone();
+     go(10*hz,0);root.updateMatrixWorld();
+     assert.ok(actor.head.matrixWorld.equals(head));
+     assert.ok(!root.userData.footfall)
+   }
  }
 });

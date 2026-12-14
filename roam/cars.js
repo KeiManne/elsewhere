@@ -573,6 +573,12 @@ export function motorPool(T,scene){
      // Local distance, rather than elapsed world time, drives each vehicle.
      // Look ahead to brake for traffic and check the next pose before committing.
      let target=min(signalLimit(b,t),b.pass?7.2:b.cruise);
+     // Drivers nearest a commotion brake once. Keep the separation and
+     // signal checks active when they pull away again.
+     if(b.alarm>0){
+       b.alarm=max(0,b.alarm-dt);
+       if(b.alarm>4.16)target=0
+     }
      // Leave space for the runner outside the mart. Let cars already on
      // the crossing clear it, otherwise both the driver and runner wait.
      if(crossing&&abs(b.x)<4.6&&cos(b.yaw)>.93){

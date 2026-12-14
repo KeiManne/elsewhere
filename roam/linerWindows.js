@@ -175,6 +175,7 @@ export function bracing(T,{box,round,part,peg,side,strip}){
 
 // From the bunks this is a blue sliver. Close to the glass the weather
 // bands are wide enough to follow. Keep the geometry outside the flight path.
+export const quarterMoon=[202,-6.41,38.7];
 function planet(T,room,field){
  const clock={value:0};
  const ice=new T.ShaderMaterial({
@@ -217,7 +218,7 @@ function planet(T,room,field){
      }`
  });
  const moon=new T.Mesh(new T.SphereGeometry(41.7,92,52),ice);
- moon.position.set(202,-6.41,38.7);
+ moon.position.set(...quarterMoon);
  moon.renderOrder=7;room.add(moon);
  const halo=new T.Mesh(moon.geometry,new T.ShaderMaterial({
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.BackSide,

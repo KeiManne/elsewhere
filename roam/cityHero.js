@@ -20,7 +20,7 @@ export function figure(T,guest=null,port=false){
      #include <opaque_fragment>
    `)
  };
- const close=guest?.local==='ren'||guest?.local==='phil';
+ const close=guest?.local==='ren'||guest?.local==='phil'||guest?.local==='milo';
  const ball=new T.SphereGeometry(1,close?16:guest?10:13,close?11:guest?7:9),cube=new T.BoxGeometry();
  const batches=new Map(),d=new T.Object3D(),v=new T.Vector3(),colour=new T.Color();
  function joint(parent,x=0,y=0,z=0){

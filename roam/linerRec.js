@@ -1,8 +1,8 @@
-import {cabinPaint,lookout,bracing} from './linerWindows.js';
+import {flightCadet} from './linerPilot.js';
+import {cabinPaint,lookout,bracing,quarterMoon} from './linerWindows.js';
 import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
 import {droidKit} from './linerDroids.js';
-import {postalEnamel} from './linerPatina.js';
 import {seatedCrew} from './linerWatch.js';
 
 const {PI,sin,cos,abs,min,max,hypot,atan2,exp,floor}=Math,turn=2*PI;
@@ -172,16 +172,22 @@ function saucers(T,room,camera,api,use,kit){
  const [pax,bram]=seatedCrew(T,room,[[36.55,0,43,-PI/2,0xb64424],[34,0,46.1,PI,0x267887]]),landing=new T.Vector3();
  const pickups=[];
  const tableView=new T.PerspectiveCamera(),centre=new T.Vector3(34,floorY+1.22,43);
+ const face=new T.PerspectiveCamera();
+ let speaker='',close=0,paxLook=-.24,bramLook=-.148;
+ function invite(name,line,button){
+   speaker=name;
+   api.speak(name,line,button,button&&start)
+ }
  let focus=0,playing=false,left=8,wait=0,dealt=0,over=0,playerWon=false,idle=0;
  // Save only the start of a human turn. If the player leaves during a
  // throw, replay that turn instead of letting Pax take two turns in a row.
  const key='km.liner.saucers.v1';
  let saved=Number(api.storage.getItem(key));
  if(![3,4,5].includes(saved))saved=0;
- const ask=()=>saved?api.speak('Pax','I saved your seat. Still your turn.','Resume',start):api.speak('Pax','Care for a game of Last Saucer? Take one or two. Whoever takes the last one does the dishes.','Play',start);
+ const ask=()=>saved?invite('Pax','I saved your seat. Still your turn.','Resume'):invite('Pax','Care for a game of Last Saucer? Take one or two. Whoever takes the last one does the dishes.','Play');
  const pads=sides.map((s,i)=>use(32.21,43+s*.868,'Play Last Saucer',()=>playing?take(i+1):ask(),0,2.527));
  const captain=use(36.56,43,'Play Last Saucer with Pax',ask,0,2.46);
- use(34,46.1,'Talk to Bram',()=>api.speak('Bram','I’ve been keeping score. We’ve run out of numbers.'),0,2.46);
+ use(34,46.1,'Talk to Bram',()=>invite('Bram','I’ve been keeping score. We’ve run out of numbers.'),0,2.46,'Bram');
  function labels(){
    captain.label=playing?'Use the two lit pads':saved?'Resume Last Saucer with Pax':'Play Last Saucer with Pax';
    captain.r=playing?0:2.46;
@@ -189,7 +195,7 @@ function saucers(T,room,camera,api,use,kit){
  }
  labels();
  function start(){
-   pickups.length=0;
+   speaker='';pickups.length=0;
    playing=true;left=saved||8;wait=over=0;dealt=saved===3?2:saved?1:0;labels();
    if(saved){api.note(left+' left. Make Pax take the last one.',3.2);return}
    api.note('Blue takes one. Orange takes two. Leave the last one for Pax.',4.9)
@@ -212,7 +218,8 @@ function saucers(T,room,camera,api,use,kit){
    if(left<=0){finishRound(false);return}
    wait=.87;labels()
  }
- return function(dt,t,x,z,alt,first){
+ return function(dt,t,x,z,alt,first,free){
+   if(!free||first||!api.speaking||api.speaker&&api.speaker!==speaker)speaker='';
    if(playing&&hypot(x-34,z-43)>7){playing=false;wait=0;labels()}
    const reach=wait?sin(PI*wait/.87):0;
    if(wait&&(wait=max(0,wait-dt))===0){
@@ -227,13 +234,22 @@ function saucers(T,room,camera,api,use,kit){
      }
    }
    over=max(0,over-dt);idle=api.reduced?0:t%7.8;
-   const visible=playing?left:over?0:saved||8-floor(idle/.95)%8;
+   const visible=playing?left:over?0:saved||(speaker?8:8-floor(idle/.95)%8);
    const raised=api.reduced?0:over?sin(over*PI/2.87):0;
    const onPax=over>0&&playerWon,onKeith=over>0&&!playerWon;
-   hat.visible=!api.reduced&&((over>0&&!(first&&onKeith))||!playing&&!saved&&idle>6.51);
+   hat.visible=!api.reduced&&((over>0&&!(first&&onKeith))||!playing&&!saved&&!speaker&&idle>6.51);
    const shove=api.reduced?0:playing?reach:over||saved?0:sin((idle%.95)/.95*PI);
-   pax(t,playing||floor(idle/.95)%2?shove:0,onPax?raised:0,over||playing?.105:-.24,onPax&&landing);
-   bram(t,playing||floor(idle/.95)%2?0:shove,onKeith?raised:0,playing?.312:-.148,hat.visible&&!over&&landing);
+   const explaining=api.spokenTime('Pax');
+   const show=speaker==='Pax'&&!saved?ease((explaining-1.35)*3)*ease((3.58-explaining)*3):0;
+   const play=playing||floor(idle/.95)%2;
+   const countTime=api.spokenTime('Bram');
+   const glance=ease((countTime-1.1)*3.1)*ease((3.3-countTime)*2.45);
+   const red=speaker==='Bram'?.954:speaker==='Pax'?-.395+.46*show:over||playing?.105:-.24;
+   const blue=speaker==='Pax'?-.64:speaker==='Bram'?.536-.959*glance:playing?.312:-.148;
+   const mix=api.reduced?1:1-exp(-8*dt);
+   paxLook+=mix*(red-paxLook);bramLook+=mix*(blue-bramLook);
+   pax(t,speaker?show*.63:play?shove:0,onPax?raised:0,paxLook,onPax&&landing,api.mouth('Pax'));
+   bram(t,play||speaker?0:shove,onKeith?raised:0,bramLook,hat.visible&&!over&&landing,api.mouth('Bram'));
    if(hat.visible){
      const age=over?2.87-over:idle-6.51,k=ease(age/.593);
      if(onKeith)landing.set(x,2.169+alt,z);
@@ -279,17 +295,58 @@ function saucers(T,room,camera,api,use,kit){
      tableView.lookAt(centre);centre.set(34,floorY+1.22,43);
      camera.position.lerp(tableView.position,ease(focus));
      camera.quaternion.slerp(tableView.quaternion,ease(focus));
-     return true
    }
+   // At the west pad the free camera faces the television. Keep the
+   // greeting beside the table and give movement priority over the shot.
+   if(speaker){
+     const narrow=camera.aspect<.87;
+     if(speaker==='Pax'){
+       face.position.set(narrow?33.19:34.19,floorY+1.96,41.494);
+       face.lookAt(36.25,floorY+(narrow?1.89:1.568),43)
+     }else{
+       face.position.set(32.928,floorY+1.94,narrow?43.164:44.249);
+       face.lookAt(33.796,floorY+(narrow?1.82:1.611),46.03)
+     }
+   }
+   close=api.reduced?Number(!!speaker):speaker?min(1,close+dt/.41):max(0,close-dt/.2);
+   if(close){
+     camera.position.lerp(face.position,ease(close));
+     camera.quaternion.slerp(face.quaternion,ease(close))
+   }
+   return !!(focus||close)
  }
 }
 
-function stowaways(T,room,api,use,paint,camera){
- const {part,box,round,disc,peg,side,strip,cap,tube,mount,pool}=paint;
- const oval=(...args)=>part(cap,...args);
+// A warm reading lamp in each bay and the cool light from the big window.
+// Evaluate these on the crew here, without two more lights on every deck.
+function berthLight(T){
+ const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.81});
+ cloth.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 berth;\n'+s.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\nberth=(modelMatrix*vec4(position,1.)).xyz;');
+   s.fragmentShader='varying vec3 berth;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 n=inverseTransformDirection(normal,viewMatrix);
+     vec3 toLamp=normalize((berth.z<43.?vec3(42.3,9.88,36.02):vec3(42.7,9.8,49.1))-berth);
+     vec3 toGlass=normalize(vec3(.82,.26,.54));
+     float wrap=max(0.,.31+.69*dot(n,toLamp));
+     float fill=max(0.,dot(n,toGlass));
+     float edge=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),3.);
+     outgoingLight+=diffuseColor.rgb*(vec3(1.014,.769,.602)*wrap*wrap+vec3(.31,.62,1.07)*fill);
+     outgoingLight+=edge*(vec3(.106,.212,.316)*fill+vec3(.086,.051,.023)*wrap);
+     #include <opaque_fragment>
+   `)
+ };
+ return cloth
+}
+
+function stowaways(T,room,api,use,tex,camera){
+ const light=berthLight(T);
+ const {part,box,peg,cap,tube,mount,pool}=droidKit(T,tex,light);
+ const sphere=new T.SphereGeometry(.5,22,14);
+ const oval=(...args)=>part(sphere,...args);
  const fur=0xc17b48,chin=0xf5d99a,umber=0x683b31;
  // Tove, a little six-eared poet reading a dog-eared collection of verse.
- const tufts=new T.ConeGeometry(.5,1,6),poet=mount(room,44,0,35.1);
+ const tufts=new T.ConeGeometry(.5,1,7),poet=mount(room,44,0,35.1);
  pool(poet,3.33,2.34,.042);
  oval(umber,0,.682,-.021,1.23,1.28,.88);
  oval(fur,0,.721,.117,1.12,1.184,.883);
@@ -298,25 +355,36 @@ function stowaways(T,room,api,use,paint,camera){
    oval(umber,s*.31,.143,.127,.507,.269,.746);
    for(let i=0;i<3;i++)oval(chin,s*.31+(i-1)*.124,.106,.455,.094,.073,.168);
    oval(fur,s*.538,.823,.282,.325,.65,.462,-.62,0,s*.22);
-   // The book is open towards Tove, with the spine facing the reader.
-   box(rust,.253*s,.86,.71,.531,.475,.067,-.38,.405*s);
-   box(ivory,.245*s,.883,.657,.5,.452,.049,-.38,.405*s);
-   box(brass,.245*s,.876,.749,.377,.023,.014,-.38,.405*s);
-   oval(umber,s*.497,.772,.641,.224,.185,.209)
  }
- peg(umber,0,.862,.843,.056,.501);
  mount(poet);
+ // The copper foil on the cover is a lit window. The bookmark trails
+ // outside the bottom edge. Paws, leaves and binding move as one.
+ for(const s of sides){
+   const a=.39*s;
+   box(0x6d271e,.247*s,0,-.101,.542,.51,.036,0,a);
+   box(0xf1deb0,.244*s,.001,-.139,.485,.455,.049,0,a);
+   for(const y of [-.208,.208])box(brass,.247*s,y,-.079,.45,.009,.006,0,a);
+   for(const d of [.048,.451])box(brass,d*s,0,.02-d*.411,.007,.418,.011,0,a);
+   oval(umber,s*.49,-.086,-.205,.206,.184,.207);
+   for(let j=0;j<3;j++)oval(0x915536,s*(.461+.012*cos(j*2)),.014-.069*j,-.137,.129,.061,.098,0,a,.14*s)
+ }
+ peg(0x542221,0,0,0,.069,.526);
+ for(const y of [-.183,-.157,.156,.183])peg(brass,0,y,0,.072,.012);
+ box(blue,-.125,-.234,-.109,.046,.207,.013,.067,-.39,.079);
+ const book=mount(poet,0,.914,.863);
+ for(const x of [.221,.283])for(const y of [-.059,.024])box(0xffcb6e,x,y,.026-x*.411,.047,.063,.009,0,.39,0,true);
+ box(brass,.252,-.106,-.067,.184,.011,.009,0,.39);
+ for(let j=0;j<9;j++)oval(brass,.084+.043*j,.115+.046*sin(11*j),-.003-j*.0176,.013,.014,.014);
+ mount(book);
+ box(0xffe8be,.231,0,0,.462,.438,.008);
+ for(let j=0;j<9;j++)box(0xb5a180,.224,.16-.034*j,.006,.341-.061*(j%3),.006,.006);
+ const leaf=mount(book,0,.001,-.066);
  oval(fur,0,.036,0,1.257,.928,.937);
  for(let i=0;i<43;i++){
    const a=i*turn/43,s=sin(a),c=cos(a);
    part(tufts,i%4===0?chin:i%3?fur:umber,s*.559,.066+c*.417,-.039,.197,.311+.088*sin(i*7.07),.217,-.291,0,-a)
  }
  for(const s of sides){
-   for(let n=0;n<3;n++){
-     const a=s*(.99-.146*n);
-     oval(umber,s*(.614-.117*n),.25+n*.133,-.163,.241,.654-n*.039,.181,-.385,0,-a);
-     oval(0xfa9965,s*(.645-.119*n),.266+n*.141,-.088,.131,.437,.113,-.385,0,-a)
-   }
    oval(chin,s*.22,.042,.312,.54,.498,.396);
    oval(umber,s*.216,.101,.436,.321,.316,.169);
 
@@ -326,93 +394,62 @@ function stowaways(T,room,api,use,paint,camera){
  oval(ink,0,-.036,.54,.151,.104,.095);
  part(tube,blue,0,-.357,.01,.897,.146,.809);
  const poetHead=mount(poet,0,1.615,0);
+ const ears=sides.map(s=>{
+   for(let n=0;n<3;n++){
+     const a=s*(.99-.146*n);
+     oval(umber,s*(.299-.117*n),.14+n*.133,-.073,.241,.654-n*.039,.181,-.385,0,-a);
+     oval(0xec885a,s*(.33-.119*n),.156+n*.141,.002,.131,.437,.113,-.385,0,-a)
+   }
+   return mount(poetHead,s*.315,.11,-.09)
+ });
  for(const s of sides){
-   oval(coal,s*.216,0,0,.241,.245,.128);
-   oval(ivory,s*.216-.036,.033,.063,.07,.083,.031)
+   oval(0x39202a,s*.216,0,0,.244,.251,.128);
+   oval(coal,s*.217,-.002,.014,.208,.213,.117);
+   oval(ivory,s*.216-.036,.033,.063,.053,.063,.029);
+   oval(ice,s*.216+.052,-.016,.068,.019,.019,.016)
  }
  const poetEyes=mount(poetHead,0,.099,.488);
  oval(umber,0,0,.004,.199,.086,.084);
  const muzzle=mount(poetHead,0,-.179,.471);
- let verse=0,nerves=0;
+ let speaker='';
  const eye=new T.PerspectiveCamera();
- let talkTime=0,angle=0,focus=0;
- function speakTo(o,duration){
+ let angle=0,focus=0,turnLimit=1.69;
+ function speakTo(o,name){
    // Keep the window and the shelf behind the speaker. Either participant
    // can be standing between the lens and the subject in the free camera.
-   talkTime=duration;
+   speaker=name;
    angle=o.rotation.y;
    const pos=o.position,portrait=camera.aspect<.85;
-   const r=portrait?3.74:2.84;
-   const a=angle+(sin(angle)>.28?-1:1)*(o===poet?.772:.641);
-   eye.position.set(min(49.56,max(38.35,pos.x+sin(a)*r)),floorY+2.177,
+   const r=o===poet?(portrait?3.28:2.49):(portrait?1.66:1.158);
+   // A visitor coming from the bunks sees the moon over Milo's
+   // shoulder. Keep it in a portrait lens when he looks back at it.
+   let a=angle+(sin(angle)>.28?-1:1)*.41;
+   if(o===pilot){
+     // Keep the camera on the side of his turn, so he shows a profile.
+     const away=atan2(sin(angle-bearing+PI),cos(angle-bearing+PI));
+     const side=away<0?-1:1;
+     const offset=max(-.631,min(.417,(portrait?.286:.483)-abs(away)));
+     a=angle+side*offset;
+     turnLimit=min(1.75,(1.433+offset)/.848)
+   }
+   eye.position.set(min(49.56,max(38.35,pos.x+sin(a)*r)),floorY+(o===poet?1.841:1.753),
      min(55.93,max(31.81,pos.z+cos(a)*r)));
-   eye.lookAt(pos.x,floorY+1.333,pos.z)
+   eye.lookAt(pos.x,floorY+(o===poet?1.45:1.568),pos.z)
  }
  use(44,35.1,'Talk to Tove',()=>{
-   verse=5;speakTo(poet,verse);api.foley('paper',.31);api.speak('Tove','I wrote a poem on the way here. Home is a light in a window. I left mine on.')
- },0,3.43);
+   speakTo(poet,'Tove');api.foley('paper',.31);api.speak('Tove','I wrote a poem on the way here. Home is a light in a window. I left mine on.')
+ },0,3.43,'Tove');
 
- // Milo is still wearing his flight harness. He checks the window and
- // turns the spare helmet nervously between his hands.
- const pilot=mount(room,44.8,0,50.8),skin=0xb96740,hair=0x241b23;
+ const pilot=mount(room,44.8,0,50.8);
  pool(pilot,2.29,1.64,.041);
- for(const s of sides){
-   const x=s*.154;
-   round(ink,x,.122,.048,.224,.222,.419);
-   round(rust,x,.46,0,.245,.681,.26);
-   round(orange,x,.657,.039,.241,.475,.278);
-   round(steel,x,.466,.142,.195,.193,.048);
-   box(ivory,x,.328,.012,.248,.046,.279)
- }
- round(orange,0,1.113,0,.571,.665,.396);
- round(navy,0,1.143,-.136,.622,.432,.476);
- round(ink,0,.871,0,.596,.131,.417);
- round(steel,0,.881,.224,.119,.094,.038);
- for(const s of sides){
-   box(ink,s*.171,1.225,.193,.065,.441,.051,0,0,-s*.116);
-   box(brass,s*.173,1.273,.226,.083,.097,.024);
-   round(orange,s*.343,1.182,0,.169,.399,.229,0,0,s*.126);
-   round(ivory,s*.337,1.203,.009,.183,.073,.222)
- }
- peg(0x333d49,0,1.448,0,.448,.118);
- mount(pilot);
- oval(skin,0,.073,.005,.46,.529,.448);
- oval(hair,0,.202,-.034,.49,.385,.489);
- for(let n=0;n<8;n++)oval(hair,.165*cos(n*.788),.286+.047*sin(n*3.14),.167*sin(n*.788),.213,.219,.208);
- for(const s of sides){
-   oval(skin,s*.225,.039,-.014,.053,.113,.077);
-   side(ink,s*.236,.053,-.038,.163,.066);side(brass,s*.27,.053,-.038,.109,.026);
-   oval(0x995735,s*.102,.071,.188,.117,.088,.049)
- }
- oval(0xd68151,0,.013,.222,.062,.077,.061);
- box(hair,0,-.045,.198,.077,.013,.011);
- box(ink,.263,.031,.096,.018,.021,.297,.244);
- oval(ink,.237,-.017,.24,.068,.044,.041);
- const pilotHead=mount(pilot,0,1.652,0);
- for(const s of sides){
-   oval(coal,s*.089,0,0,.052,.074,.034);
-   oval(ivory,s*.088,.009,.016,.014,.016,.013)
- }
- const pilotEyes=mount(pilotHead,0,.067,.209);
- for(const s of sides)box(hair,s*.085,0,0,.079,.017,.021,0,0,-s*.216);
- const brows=mount(pilotHead,0,.124,.206);
- oval(0x532820,0,0,0,.087,.019,.011);
- const mouth=mount(pilotHead,0,-.047,.207);
- oval(ivory,0,0,.387,.537,.54,.511);
- oval(ink,0,.027,.421,.529,.356,.538);
- oval(0x124263,0,.031,.451,.484,.276,.523);
- oval(ice,-.072,.078,.698,.136,.024,.018);
- for(const s of sides){
-   round(rust,s*.314,.078,.142,.185,.183,.423,.375,-s*.114);
-   round(ink,s*.253,.016,.316,.15,.173,.183);
-   side(brass,s*.248,.011,.426,.174,.067)
- }
- const helmet=mount(pilot,0,.927,0);
+ const perform=flightCadet(T,pilot,light);
+ const bearing=atan2(quarterMoon[0]-pilot.position.x,quarterMoon[2]-pilot.position.z);
+ let jaw=0;
  use(44.8,50.8,'Talk to Milo',()=>{
-   nerves=4.5;speakTo(pilot,nerves);api.speak('Milo','It’s my first landing. Does that moon look bigger to you?')
- },0,3.4);
+   speakTo(pilot,'Milo');api.speak('Milo','It’s my first landing. Does that moon look bigger to you?')
+ },0,3.4,'Milo');
  return (dt,t,x,z,free)=>{
-   verse=max(0,verse-dt);nerves=max(0,nerves-dt);
+   const verse=api.spokenTime('Tove'),nerves=api.spokenTime('Milo');
    const face=(o,yaw,weight)=>{
      const error=atan2(x-o.position.x,z-o.position.z)-o.rotation.y;
      const angle=atan2(sin(error),cos(error));
@@ -420,24 +457,25 @@ function stowaways(T,room,api,use,paint,camera){
      o.rotation.y+=target*(api.reduced?1:1-exp(-weight*dt))
    };
    face(poet,-.919,6);face(pilot,-1.938,5);
-   const read=ease(verse*2.5);
-   poetHead.rotation.set(.263-.33*read+.041*sin(t*2.42),.087*cos(t),.04*sin(t*1.72));
-   // His eyes go to the approaching moon before his chin follows it.
-   const turn=ease((3.67-nerves)*2.4)*ease((nerves-.49)*3.12);
-   const glance=ease((3.87-nerves)*4.1)*ease((nerves-.61)*5.8);
-   const blink=beat=>1-.937*ease(1-abs(beat)/.093);
-   pilotEyes.scale.y=blink((t+.88)%3.613-.69);
-   poetEyes.scale.y=blink(t%4.577-2.34);
-   pilotEyes.position.x=-.019*glance;
-   brows.position.y=.124+.023*glance+.006*api.mouth('Milo');
-   pilotHead.rotation.set(.113-.143*ease(nerves)-.22*turn,.137*sin(t*2.4)-.439*turn,.048*cos(t));
-   muzzle.position.y=-.179-.054*api.mouth('Tove');
-   mouth.scale.y=1+2.87*api.mouth('Milo');
-   helmet.rotation.x=.026+.067*sin(t*3.3);helmet.rotation.z=.067*cos(t*3.78)+.117*ease(nerves);
-   if(!free)talkTime=0;
-   talkTime=max(0,talkTime-dt);
-   if(!talkTime&&!focus)return null;
-   focus=api.reduced?Number(!!talkTime):talkTime?min(1,focus+dt/.42):max(0,focus-dt/.22);
+   const read=ease(verse*2.5)*(1-ease((verse-1.41)*2.42)*ease((4.3-verse)*3));
+   const page=ease((verse-1.28)*1.33);
+   const flick=api.reduced?0:sin(PI*page);
+   if(verse>=1.28&&verse-dt<1.28)api.foley('paper',.22);
+   leaf.rotation.y=.421+(PI-.842)*(api.reduced?0:page);
+   leaf.position.y=flick*.039;
+   book.rotation.set(-.327-.15*read+.044*sin(t*2.42),.076*flick,.026*sin(t*1.6)-.096*flick);
+   book.position.y=.929+.018*sin(t*2.42)-.058*read;
+   const twitch=ease(1-abs(t%4.577-2.34)/.19);
+   for(let i=0;i<2;i++)ears[i].rotation.z=sides[i]*(.142*read+.044*sin(t*3+i)-.238*twitch);
+   poetHead.rotation.set(.263-.33*read+.041*sin(t*2.42),.087*cos(t)-.079*flick,.04*sin(t*1.72)-.081*read);
+   poetEyes.scale.y=1-.937*ease(1-abs(t%4.577-2.34)/.093);
+   jaw+=(api.mouth('Tove')-jaw)*(1-exp(-dt*24));
+   muzzle.position.y=-.179-.054*jaw;
+   const moon=bearing-pilot.rotation.y;
+   perform(dt,t,nerves,api.mouth('Milo'),max(-turnLimit,min(turnLimit,atan2(sin(moon),cos(moon)))),api.reduced);
+   if(!free||speaker!==api.speaker)speaker='';
+   if(!speaker&&!focus)return null;
+   focus=api.reduced?Number(!!speaker):speaker?min(1,focus+dt/.42):max(0,focus-dt/.22);
    camera.position.lerp(eye.position,ease(focus));camera.quaternion.slerp(eye.quaternion,ease(focus));
    return angle
  };
@@ -593,6 +631,16 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
    box(steel,36.55,.012,z,27,.027,.407);
    for(let j=0;j<38;j++)box(ink,23.672+j*.684,.032,z,.487,.031,.187)
  }
+ // The two hooded reading lamps match the warm pools on the crew.
+ for(const [x,y,z] of [[42.3,3.43,36.02],[42.7,3.35,49.1]]){
+   peg(ink,x,(7.59+y)*.5,z,.046,7.59-y);
+   peg(brass,x,y+.211,z,.137,.241);
+   peg(ink,x,y+.107,z,.517,.194);
+   peg(rust,x,y+.04,z,.53,.021);
+   part(cap,silk,x,y+.022,z,.473,.11,.473,0,0,0,true);
+   const lamp=pool(room,3.33,3.33,.032,amber);
+   lamp.material.opacity=.144;lamp.position.set(x,.032,z)
+ }
  // A CRT, ribbed cabinet and rows of short magnetic cartridges.
  round(steel,32,3.557,30.588,9.852,5.604,.418);
  round(ink,32,3.58,30.819,8.61,4.943,.403);
@@ -690,7 +738,7 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
  const view=cartoon(T,room,camera,api,use);
  const board=saucers(T,room,camera,api,use,kit);
  const curtains=bunks(T,room,camera,api,use,block,kit);
- const visit=stowaways(T,room,api,use,droidKit(T,tex,postalEnamel(T)),camera);
+ const visit=stowaways(T,room,api,use,tex,camera);
  block(44,35.1,2.16,2.16);block(44.8,50.8,1.49,1.491);
  const windowView=lookout(T,room,camera,api,use,plane,fleck,tex);
  const inside=(x,z)=>x>21.44&&x<50.41&&z>30.26&&z<56.93;
@@ -709,8 +757,9 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
    dishes.visible=!api.has('liner-dishes');
    const time=api.reduced?0:t;
    screen=view(dt,x,z,x>23&&z<40.71&&abs(x-32)<11.1);
-   const seated=board(dt,time,x,z,alt,first);
+   const seated=board(dt,time,x,z,alt,first,free);
    look=seated?atan2(x-34,z-43):visit(dt,time,x,z,free&&!first);
+   if(!seated&&look!==null)screen=true;
    const reading=curtains(dt,free&&!first);
    if(reading)look=PI/2;
    screen=windowView(dt,time,x,z,free)||screen;

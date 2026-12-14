@@ -80,7 +80,7 @@ async function journey(browser,touch){
      await page.waitForTimeout(100);
      await page.screenshot({path:path.join(folder,(touch?'touch-':'desktop-')+label+'.jpg'),quality:95})
    }
-   assert.deepEqual(errors,[],label);if(expected)assert.equal(await prompt(),expected,label)
+   assert.deepEqual(errors,[],label);if(expected!==undefined)assert.equal(await prompt(),expected,label)
  }
  async function begin(){
    if(page.url()===url)await page.reload();else await page.goto(url);
@@ -234,22 +234,25 @@ async function journey(browser,touch){
  if(!section||section==='staff'){
    await go('liner');
    if(!(await has('liner-blade')))await talk();
-   await walk('S',192);await stop('postal');await walk('D',294);await stop('pax','Play Last Saucer');await talk();await reply();
+   await walk('S',192);await stop('postal');await walk('D',294);await stop('pax','Play Last Saucer');await talk();await tick(49);await stop('pax-greeting');await reply();
    await talk();await tick(8);await stop('catch');await tick(56);await stop('turn');
    await walk('A',69);await walk('D',69);await stop('paused','Resume Last Saucer');
    await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers saved'));
    await begin();await page.evaluate(()=>test(localStorage.getItem('km.liner.saucers.v1')==='5','saucers restored'));await go('liner');await walk('S',192);await walk('D',294);await stop('saved','Resume Last Saucer');
-   await talk();await line('seat');await reply();assert.match(await prompt(),/5 left/);
+   await talk();await line('seat');await tick(51);await stop('pax-resume');await reply();assert.match(await prompt(),/5 left/);
    await talk();await tick(65);await walk('S',18);await stop('two');assert.match(await prompt(),/^Take 2/);await talk();await tick(62);
    await stop('dishes');await flags('liner-dishes');await tick(42);await line('gloves');await stop('pax-hat');await reply();
    await talk();await tick(66);await walk('W',18);await talk();await tick(106);
    await line('pans');await stop('my-hat');await flags('liner-dishes');await page.keyboard.press('Escape');
-   await walk('W',59);await walk('A',55);await stop('berths','Pull the bunk curtain');await talk();await tick(89);await stop('bunk','Read Gale’s request');await talk();await flags('liner-request');await press('#close');await tick(12);
+   const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
+   if(audible)await press('#sound');
+   await walk('S',44);await walk('D',26);await stop('scorekeeper','Talk to Bram');await talk();await line('keeping score');await tick(63);await stop('plates','');await tick(255);await talk();await line('counting in plates');await tick(52);await stop('score-back','');
+   await walk('A',26);await walk('W',103);await walk('A',55);await stop('berths','Pull the bunk curtain');await talk();await tick(89);await stop('bunk','Read Gale’s request');await talk();await flags('liner-request');await press('#close');await tick(12);
    await walk('D',55);await walk('W',10);await stop('tv');assert.match(await prompt(),/Watch/);await talk();await tick(153);
    await stop('film','Leave the TV');await talk();await tick(55);
-   await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);await stop('verse');
-   await walk('A',39);await walk('S',132);await walk('D',40);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(66);await stop('pilot');
-   await walk('W',81);await walk('A',139);await walk('S',19);await walk('A',246);await stop('homeward');
+   await walk('D',111);await stop('poet','Talk to Tove');await talk();await line('poem');await tick(70);await stop('verse','');await tick(368);await talk();await line('see my window');await tick(94);await stop('greeting-back','');
+   await walk('A',39);await walk('S',132);await walk('D',40);await stop('window','Talk to Milo');await talk();await line('first landing');await tick(44);await stop('pilot','');await tick(85);await stop('moon-glance','');await tick(193);await talk();await line('Second landing');await tick(51);await stop('pilot-back','');
+   await walk('W',81);await page.evaluate(()=>test($('#conversation').hidden,'walked away from Milo'));await walk('A',139);await walk('S',19);await walk('A',246);await stop('homeward');if(audible)await press('#sound');
  }
  if(!section||section==='mail'){
    await go('liner');if(!(await has('liner-blade')))await talk();

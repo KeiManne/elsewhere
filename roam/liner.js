@@ -127,7 +127,8 @@ export function* buildLiner(T,scene,camera,api){
  const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,16),lens=new T.SphereGeometry(1,16,9),oct=new T.CylinderGeometry(.8,1,1,8),ring=new T.TorusGeometry(1,.029,6,48);
  const solids=[],actions=[];
  const block=(x,z,w,d,deck=0,top=12.42)=>solids.push([x,z,w*.5+.29,d*.5+.29,deck,top]);
- function use(x,z,label,run,deck=0,r=3.2){const a={x,z,label,run,deck,r};actions.push(a);return a}
+ function use(x,z,label,run,deck=0,r=3.2,speaker){const a={x,z,label,run,deck,r,speaker};actions.push(a);return a}
+ const talking=a=>a?.speaker&&a.speaker===api.speaker;
  // Keep batches local to a deck. One station-wide instance cloud defeats frustum culling.
  function section(){const g=new T.Group();scene.add(g);return g}
  const hangar=section(),hold=section(),garden=section(),bridge=section();
@@ -1106,7 +1107,7 @@ export function* buildLiner(T,scene,camera,api){
        if(r<a.r&&r<dist){near=a;dist=r}
      }
      current=near;
-     const text=deck&&crew.talkingTo(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
+     const text=talking(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
    spar.update(dt,time,x,z,alt,base,bar.rhythm(time,x,z,yaw,deck,tune));
@@ -1174,7 +1175,7 @@ export function* buildLiner(T,scene,camera,api){
      api.beep(jumps===1?269:442,.12)
    }
    if((name==='use'||name==='primary')&&current){
-     if(deck&&crew.talkingTo(current))return;
+     if(talking(current))return;
      api.beep(415,.1);current.run();if(sorter.active)vx=vz=0
    }
  }

@@ -14,6 +14,22 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await walk('w',1433);await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4290);
    await walk('s',780);await walk('a',1267);await expect('chart');await use();await nap(2760);
    await walk('d',1267);await walk('w',780);await expect('Emil');await use();await nap(4410)
+ }else if(zone==='saucers'){
+   const reply=async()=>{await hit('#reply');await nap(371)};
+   await walk('s',3200);await walk('d',4900);await expect('Last Saucer');
+   await use();await nap(6850);await reply();
+   await expect('Take 1');await use();await nap(1460);
+   await walk('a',1195);await walk('d',1195);await expect('Resume');
+   await use();await nap(3600);await reply();await expect('5 left');
+   await use();await nap(1380);await walk('s',303);await expect('Take 2');
+   await use();await nap(4170);await reply();await use();await nap(1270);
+   await walk('w',300);await use();await nap(4930);
+   await p.keyboard.press('Escape')
+ }else if(zone==='berths'){
+   await walk('s',3200);await walk('d',4900);await walk('w',1150);
+   await walk('d',1800);await expect('Tove');await use();await nap(7570);
+   await walk('a',650);await walk('s',2200);await walk('d',654);
+   await expect('Milo');await use();await nap(5310)
  }else if(zone==='postcard'){
    const turn=require('./turn.cjs')({p,c,touch,nap});
    await walk('s',3200);await walk('d',1783);await walk('s',365);await turn(-1122);await nap(410);

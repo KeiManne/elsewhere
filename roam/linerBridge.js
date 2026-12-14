@@ -90,11 +90,10 @@ export function officers(T,bridge,api,use,camera,{box,neon,part,cyl}){
  for(const job of jobs){
    const {x,z,name}=job;
    job.seat=z+1.02;job.look=job.attention=job.voice=job.ear=job.wave=job.tap=job.time=0;
-   job.key=use(x,job.seat,'Talk to '+name,()=>{
-     if(api.spokenTime(name)>=0)return;
+   use(x,job.seat,'Talk to '+name,()=>{
      api.note('');close=job;age=0;job.followup=api.has(job.flag);
      api.speak(name,job.followup?job.next:job.first)
-   },1,3.68);
+   },1,3.68,name);
    // A pitched shell, individually stitched pads and the exposed pivots.
    const hide=0x54342d,dark=0x241f21,steel=0x465159;
    part(cyl,x,26.26,z+1.17,.34,.18,.34,dark);
@@ -128,7 +127,6 @@ export function officers(T,bridge,api,use,camera,{box,neon,part,cyl}){
  return {
    inspect,get chart(){return card},
    source(name){const j=jobs.find(j=>j.name===name);return j?[j.x,j.seat]:null},
-   talkingTo(key){return jobs.some(j=>key===j.key&&api.spokenTime(j.name)>=0)},
    frame(dt,t,x,z,busy,first,radio){
      age+=dt;
      if(busy||close&&api.spokenTime(close.name)<0){close=null;card=false}
@@ -156,7 +154,7 @@ export function officers(T,bridge,api,use,camera,{box,neon,part,cyl}){
        // Nessa taps the snare backbeat while she's tuned in.
        j.tap=i||!radio||api.reduced?0:Math.pow(max(0,-cos(PI*radio.songBeat)),6);
        const tapping=clamp(2.42*sin(t*2.877+i*8.1)-.94);
-       actors[i](t,tapping*(.58-j.attention*.555),j.attention*.24,j.look,null,j)
+       actors[i](t,tapping*(.58-j.attention*.555),j.attention*.24,j.look,null,j.voice,j)
      }
      const viewing=card||!!close&&!first;
      if(!viewing&&!blend)return false;

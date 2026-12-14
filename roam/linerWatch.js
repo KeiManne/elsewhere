@@ -284,18 +284,19 @@ export function seatedCrew(T,room,stations,hands=false){
      const wrist=hands&&joint(hand,palm,0,-.276),tips=hands&&joint(wrist,fingers,0,-.082);
      return {elbow,hand,s,wrist,tips}
    });
-   return (t,move,dismay,look,landing,act)=>{
+   return (t,move,dismay,look,landing,voice,act)=>{
      const sigh=sin(t*1.77+i*4);
      chest.rotation.x=.132+.025*sigh+.24*move-.23*dismay;
      helmet.rotation.set(.23-.56*dismay+.05*sigh,.15*sin(t*1.52)+look,.071*cos(t*1.11)+.136*dismay);
+     charge.value=voice*.88;
      if(act){
-       charge.value=act.voice*.88;
        chest.rotation.y=look*.33;
        chest.rotation.z=act.ear*.091-act.wave*.074;
        helmet.rotation.y=look*.67+.046*sin(t*1.53);
-       helmet.rotation.x+=.096*act.voice-.133*act.wave+.089*act.tap;
+       helmet.rotation.x-=.133*act.wave-.089*act.tap;
        helmet.rotation.z+=.086*act.ear
      }
+     helmet.rotation.x+=.096*voice;
      if(landing){
        helmet.updateWorldMatrix(true,false);
        landing.set(0,.421,-.022).applyMatrix4(helmet.matrixWorld);landing.y-=room.position.y

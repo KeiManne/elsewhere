@@ -4,13 +4,23 @@ Start with the first open route below. Keep the [outward and return checks](Else
 
 ## Current order
 
-1. **Station and cantina.** The shuttle, postal crew and dancing twins are live. The light test passed on `f1028f7`. Keep the ramp, crew errands, companion, band, sparring, duel, return and stamp in the replay. Check the hull from inside the cockpit and outside on the next flight.
-2. **Port Nami and Integr8.** Finish the street pass first. Use the Grand Theft Auto VI street studies for scale, traffic, light and the way people move. Watch a driver brush a tree, park and walk to the pier. Follow Zia, the shop, the lift, the handoff, Chiefs and the gym. Listen to Phil on the first round, on the return and outside. Try a save from before the pier prizes were removed.
-3. **Sirocco.** Drive into the moving worm from both sides, pass under the arch and try a boundary crossing. Watch the trough, skiff, tracks and wind from ground level. Repeat the errands at the settlements and turn back through each gate. Compare daylight and dusk with the two Dune films.
+1. **Sirocco.** Drive into the moving worm from both sides, pass under the arch and try a boundary crossing. Watch the trough, skiff, tracks and wind from ground level. Repeat the errands at the settlements and turn back through each gate. Compare daylight and dusk with the two Dune films.
+2. **Station and cantina.** The shuttle, postal crew and dancing twins are live. The light test passed on `f1028f7`. Keep the ramp, crew errands, companion, band, sparring, duel, return and stamp in the replay. Check the hull from inside the cockpit and outside on the next flight.
+3. **Port Nami and Integr8.** Finish the street pass first. Use the Grand Theft Auto VI street studies for scale, traffic, light and the way people move. Watch a driver brush a tree, park and walk to the pier. Follow Zia, the shop, the lift, the handoff, Chiefs and the gym. Listen to Phil on the first round, on the return and outside. Try a save from before the pier prizes were removed.
 4. **Salt Circuit, then Blossom Vale.** Check both vehicles from selection through contact, recovery and the finish. Let a new racer read each item from the moving camera. Use Mario Kart Wii and Mario Kart World for the racing studies. In the Vale, give the sheep and cattle distinct routines, listen through a quiet stretch and test the river after editing the bank. Repeat crafting and building on touch. Keep the roster, artwork, items and score original. Keep the game and creator credits visible.
 5. **Flight, home and Alba.** Check the fleet from both sides, the patrol, Vesper’s weather station, a cancelled takeoff and the return through cloud. Revisit the house before and after the fourth stamp. Collect the paper on Alba and check what survives a reload.
 6. **City expansion.** Keep the pier. Walk from it into the Yarra riverfront and Melbourne CBD. Follow Little Bourke Street into Celestial Avenue. Give Times Square its own arrival and a way back. Start with real street dimensions in Blosm and Blender. Record data sources and attribution before shipping any geometry.
 7. **Release and films.** Run [the platform tests](Release.md), profile the slowest scenes and simplify the code. Record a real gameplay demo and a separate cinematic trailer from the tested build.
+
+## What counts as a visual pass
+
+Keep the gameplay result separate from the art review. A working shortcut tells us nothing about the walk back. Take the same shot from the player camera before and after each change. Look towards the light, turn away and walk up to the nearest object. Check where it meets the floor. Repeat at phone width with the controls visible. Watch the approaches at normal speed with sound.
+
+1. At Sirocco, follow the sand over a crest. Look back towards the cliffs from Sunport. Inspect the scale at the fruit stall and the doorway at Red Steps. Pass the worm at speed, then stop and look back.
+2. On the station, follow the shuttle into the hangar. Walk up the stairs to the postal hold and read a parcel. Follow the crew to their bunks. Watch the band and the twins in the cantina. Test the bridge, the duel bay and the view on departure.
+3. In Port Nami, inspect the garage in the shade, the street in low sun and the pier against the water. Walk through Afterglow to the back room. Take the lift up to Volga. Revisit the bar, ring and street after dark.
+4. At Salt Circuit, watch the tyres in a turn and follow a rival through spray. In Blossom Vale, edit a bank in shade and look back across the water from the roof.
+5. At home, read the letter and use the computer. Follow the fleet towards Vesper, check the ice from the weather station and walk across Alba to the last delivery.
 
 ## Taqueria Sin Nombre
 

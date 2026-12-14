@@ -1,5 +1,16 @@
-# Port Nami street textures
+# Surface sources
+
+## Port Nami
 
 The road uses Rob Tuytel’s [Asphalt 02](https://polyhaven.com/a/asphalt_02). The pavement uses [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) by Dimitrios Savva and Dario Barresi. Poly Haven publishes both scans under [CC0](https://polyhaven.com/license).
 
 In `pavement.jpg` and `footpath.jpg`, red stores variations in brightness. Green and blue store the horizontal and vertical components of the OpenGL normal map. The smaller files ending in `R.jpg` control how sharply each surface reflects light. The road paint, seams, tyre wear and drain covers come from [coast.js](../coast.js).
+
+## Sirocco
+
+[Poly Haven](https://polyhaven.com/license) releases the four scans below under CC0. Each image stores brightness and cavity shade in red and the OpenGL normal in green and blue. The rock and plaster use [world space projection](../relief.js) so the pattern continues across adjoining pieces. The sand uses its own projection alongside the wind ripples and tracks.
+
+* James Ray Cock, Jenelle van Heerden and Dario Barresi made [Cliff Side](https://polyhaven.com/a/cliff_side), used for the cliff faces in `bluff.jpg`.
+* Dario Barresi and Rico Cilliers made [Rock Face 03](https://polyhaven.com/a/rock_face_03), used for the broken stone in `shale.jpg`.
+* Rob Tuytel made [Sandstone Cracks](https://polyhaven.com/a/sandstone_cracks), used for the buildings in `lime.jpg`.
+* Rohit Seervi made [Red Sand](https://polyhaven.com/a/red_sand), used for the fine grains in `quartz.jpg`.

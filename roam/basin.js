@@ -1,3 +1,6 @@
+import {reliefMap,weather} from './relief.js';
+import bluff from './surfaces/bluff.jpg';
+import shale from './surfaces/shale.jpg';
 import {print} from './placements.js';
 import {firmament,surfaceSun} from './sky.js';
 import {desertFloor} from "./sand.js";
@@ -12,13 +15,13 @@ export function create(T,scene,camera){
  const noise=noiseMap(T,rand);
  const {wind,sky,space}=firmament(T,scene,noise);
  const foot=desertFloor(T,scene,noise,sky.material.uniforms);
- const sun=new T.DirectionalLight(0xffd392,3.85);
+ const sun=new T.DirectionalLight(0xffdeb2,4.04);
  sun.castShadow=true;
  Object.assign(sun.shadow.camera,{left:-33,right:33,top:27,bottom:-27,near:1,far:165});
  sun.shadow.mapSize.set(2048,2048);
  sun.shadow.bias=-.00024;sun.shadow.normalBias=.026;
- scene.add(sun,sun.target,new T.HemisphereLight(0xffe1d4,0xe58874,1.58));
- scene.fog=new T.FogExp2(0xc18e68,.0063);
+ scene.add(sun,sun.target,new T.HemisphereLight(0xdbdef0,0xd39871,1.28));
+ scene.fog=new T.FogExp2(0xb99575,.00546);
  const solids=[],batches=new Map(),cube=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0);
  const dummy=new T.Object3D(),col=new T.Color();
  const ochre=0x77391e, black=0x20191b;
@@ -77,23 +80,26 @@ export function create(T,scene,camera){
  // Each bluff has a buried foot, a fluted face and a weathered cap.
  // Run one continuous profile from bottom to top. Interlocking the
  // buttresses hides the seams even at the bottom of the outer basin.
- function formation(seed){
-   const widths=[.64,.656,.737,.704,.77,.741,.792,.82,.78,.884,.936,1.06,1.24];
-   const levels=[.5,.481,.434,.399,.369,.334,.276,.13,.08,-.08,-.17,-.31,-.5];
-   const g=new T.CylinderGeometry(1,1,1,19,widths.length-1);
-   const p=g.attributes.position;
+ function formation(seed,segments,rings){
+   const g=new T.CylinderGeometry(1,1,1,segments,rings),p=g.attributes.position;
    for(let i=0;i<p.count;i++){
-     const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x)+seed;
-     const j=Math.round((.5-p.getY(i))*(widths.length-1));
-     const cut=.13*cos(4*a)+.081*sin(7*a)+.054*cos(9*a);
-     const y=levels[j],ledge=.026*sin(2*a+seed)+.021*cos(a*5+y*3);
-     const f=widths[j]*(1+cut+.038*sin(11*a+5*y));
-     p.setXYZ(i,x*f+.11*y,y+ledge+.059*x,z*f+.068*y)
+     const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x)+seed,y=p.getY(i),k=y+.5;
+     // Tilted caprock breaks apart in vertical joints. The same joint
+     // widens toward the top, leaving a fan of scree at the buried foot.
+     const flute=abs(sin(5*a+.29*sin(3*a+y)+seed));
+     const rift=(1-flute)**3;
+     const tilt=k+.06*x+.018*sin(3*a);
+     const cap=.085*(sin(4*a)+.61*cos(7*a))+.067*sin(2*a+seed)-.192*rift;
+     const bench=.057*sin(tilt*15+seed)+.024*sin(tilt*32+a*2);
+     const taper=1.23-.36*k-.09*(1-exp(-6*k))-.124*k**10;
+     const face=1+.158*cos(4*a)+.116*sin(7*a)-.229*rift+.043*cos(13*a+y*4.1);
+     const f=taper*face+bench+.038*sin(17*a+cos(tilt*27))+.017*sin(9*a+59*y);
+     const height=y+k**2*(.66*cap+.092*x)+.025*sin(a*6+8*tilt)+.016*cos(17*a+tilt*15);
+     p.setXYZ(i,x*f+.167*y,x||z?height:y,z*f+.131*y)
    }
-   g.computeVertexNormals();
-   return g
+   g.computeVertexNormals();return g
  }
- const mesa=formation(.7),skyline=formation(2.41);
+ const mesa=formation(.7,35,20),skyline=formation(2.41,24,12);
  for(let j=0;j<4;j++)for(let i=0;i<59;i++){
    const side=j%2?-1:1;
    const x=j<2?side*(rim+7):(i-29)*11.6,z=j<2?(i-29)*11.6:side*(rim+7);
@@ -102,8 +108,8 @@ export function create(T,scene,camera){
    const w=7+rand()*6,y=h(x,z)-12,angle=.27*j+.18*i;
    const relief=high*(tower*1.28+6.5*sin(i*.78)+2.7*sin(i*2.97));
    const wall=11+relief;
-   solid(skyline,x,y+wall*.5,z,w*1.43,wall,w*1.36,0x865038,angle);
-   if(i%3)solid(skyline,x-6*side,y+wall*.27,z-5.3*side,w*.71,wall*.64,w*.59,0x916444,2.43*angle)
+   solid(skyline,x,y+wall*.5,z,w*1.43,wall,w*1.36,0x81624d,angle);
+   if(i%3)solid(skyline,x-6*side,y+wall*.27,z-5.3*side,w*.71,wall*.64,w*.59,0x87674e,2.43*angle)
  }
  // House walls. Sunport owns its own collision.
  solids.push([-146,123,5.09,2.95]);
@@ -126,8 +132,16 @@ export function create(T,scene,camera){
    if((abs(x+146)<24&&abs(z-118)<24)||Math.hypot(x+98,z+79)<34||Math.hypot(x-93,z-44)<30)continue;
    const size=3+rand()*11,top=5+rand()*22,b=h(x,z)-3;
    if((z>39&&abs(x)<118)||(z>90&&i%3)||abs(x)<90&&z<0)continue;
-   solid(mesa,x,b+top*.45,z,size*.91,top*1.13,size*.88,0x925337,theta);
+   solid(mesa,x,b+top*.45,z,size*.91,top*1.13,size*.88,0x835c46,theta);
    solid(mesa,x+size*.46,b+top*.174,z+size*.22,size*.39,top*.75,size*.45,0x75513d,theta*.57);
+   // Shelves fracture downhill. Keep the solid core inside the mapped
+   // outcrop and scatter only boot-height fragments on the open sand.
+   for(let j=0;j<21;j++){
+     const a=theta+j*2.41,r=size*(.66+.021*j);
+     const u=x+cos(a)*r,w=z+sin(a)*r;
+     const s=.06+.23*(.5+.5*sin(29*a))**3;
+     rock(u,h(u,w)-s*.21,w,s*1.84,s,s*1.16,j%2?0x765642:0x594136,a,.19*cos(a))
+   }
    solids.push([x,z,size*.87,size*.9])
  }
  // Blend the tree line and kerbs out onto the sand before entering each neighbourhood.
@@ -169,25 +183,11 @@ export function create(T,scene,camera){
    }
  }
  const matte=new T.MeshStandardMaterial({roughness:.91});
- // Veins and wind erosion are cut in world space, so courses line up across stones.
- matte.onBeforeCompile=shader=>{
-   shader.uniforms.mineral={value:noise};
-   shader.vertexShader='varying vec3 wall;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwall=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;');
-   shader.fragmentShader='uniform sampler2D mineral;varying vec3 wall;\n'+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-     vec2 q=vec2(wall.x*.79+wall.z,wall.y);
-     float streaks=texture2D(mineral,q*vec2(.69,.013)).r;
-     float seams=texture2D(mineral,q*vec2(.014,.52)).r;
-     float fine=texture2D(mineral,q*.32).b;
-     float strata=wall.y+.44*sin(.17*q.x)+.136*sin(.61*q.x)+.31*streaks;
-     float seam=pow(max(0.,cos(strata*3.7)),9.)*(1.-smoothstep(.09,.69,fwidth(strata)));
-     diffuseColor.rgb*=clamp(streaks*.93+seams*.67+.39*fine,.2,1.53);
-     if(abs(wall.x)>292.||abs(wall.z)>292.){
-       diffuseColor.rgb*=.78+.28*seams-.32*seam+.098*sin(strata*1.42);
-     }
-   `);
- };
+ const cliffs=weather(matte.clone(),reliefMap(T,scene,bluff),9.6,2.8,2.36);
+ const debris=weather(matte.clone(),reliefMap(T,scene,shale),2.6,2.14,1.78);
  for(const [geo,arr] of batches){
-   const set=new T.InstancedMesh(geo,geo===litCube?new T.MeshBasicMaterial({toneMapped:false}):matte,arr.length);
+   const material=geo===skyline||geo===mesa?cliffs:geo===stone?debris:matte;
+   const set=new T.InstancedMesh(geo,geo===litCube?new T.MeshBasicMaterial({toneMapped:false}):material,arr.length);
    arr.forEach(([m,c],i)=>{set.setMatrixAt(i,m);set.setColorAt(i,c)});
    set.castShadow=geo!==skyline&&geo!==litCube;set.receiveShadow=geo!==skyline;
    scene.add(set);

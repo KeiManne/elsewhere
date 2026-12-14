@@ -1,3 +1,5 @@
+import {reliefMap,weather} from './relief.js';
+import lime from './surfaces/lime.jpg';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {villager} from './desertPeople.js';
 
@@ -35,6 +37,7 @@ export function sunport(T,scene,h,api,sx,sz){
      diffuseColor.rgb*=(.907+.155*sand+.044*textureMark-.119*step(.976,sand))*mix(vec3(1.),vec3(.6,.43,.29),dust);
    `)
  };
+ weather(plaster,reliefMap(T,scene,lime),4.18,1.37,1.66);
  function frame(x=0,y=0,z=0,turn=0){
    local.position.set(x,y,z);local.rotation.y=turn;local.updateMatrix()
  }
@@ -198,6 +201,27 @@ export function sunport(T,scene,h,api,sx,sz){
    }
    box(umber,0,.413,1.312,3.64,1.109,1.149);block(0,1.312,3.64,1.149);
    for(let i=-3;i<4;i++)box(i%2?clay:brass,0,.965,1.312+i*.176,3.82,.148,.167);
+   // Braced planks, counter lip, iron straps and the hanging scale.
+   for(let k=0;k<15;k++){
+     const a=(k-7)*.237;
+     box(k%4===0?0x76523b:k%3?0x543e32:0x48342c,a,.436,1.906,.223,1.048,.059)
+   }
+   for(const y of [.19,.816])box(brass,0,y,1.956,3.7,.064,.078);
+   for(const a of [-1.77,-.59,.59,1.77]){
+     box(iron,a,.5,1.986,.061,.967,.075);
+     for(const y of [.19,.816])part(ball,brass,a,y,2.032,.025,.025,.013)
+   }
+   for(let i=-1;i<=1;i++){
+     const a=i*1.203;
+     box(iron,a,1.078,1.879,.426,.182,.059);
+     box(chalk,a,1.078,1.914,.374,.129,.023);
+     for(let k=0;k<4;k++)box(umber,a-.113+k*.053,1.078,1.932,.021,k===1?.092:.05,.016)
+   }
+   const panX=1.644;
+   line(iron,panX,3.23,2.39,panX,2.353,2.39,.014);
+   for(const i of [-1,1])line(brass,panX,2.353,2.39,panX+i*.271,1.806,2.39,.01);
+   pot(brass,panX,1.792,2.39,.303,.054,.303);
+   pot(iron,panX,1.758,2.39,.247,.033,.247);
    for(let j=-1;j<2;j++){
      const a=1.192*j;
      if(x>0){

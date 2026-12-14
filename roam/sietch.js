@@ -1,3 +1,6 @@
+import {reliefMap,weather} from './relief.js';
+import bluff from './surfaces/bluff.jpg';
+import lime from './surfaces/lime.jpg';
 import {villager} from './desertPeople.js';
 
 const {sin,cos,min,max,abs,hypot,atan2,PI}=Math,tau=2*PI;
@@ -16,17 +19,8 @@ export function sietches(T,scene,api,area){
  const light=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
  const soil=0x753b27,iron=0x282026,bronze=0x9c5931,sun=0xffc364,pale=0xf3c891,shade=0x241317;
  const limestone=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
- // Layer lines turn the corners of the buttresses without UV seams.
- limestone.onBeforeCompile=s=>{
-   s.vertexShader='varying vec3 strata;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstrata=position;');
-   s.fragmentShader='varying vec3 strata;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-     float x=strata.x+strata.z*.71;
-     float y=strata.y+.099*sin(.7*x)+.036*cos(x*1.83)+.26*sin(.4*x);
-     float layer=smoothstep(.83,.94,cos(y*5.3+.61*sin(y*3.7)));
-     float grain=fract(sin(dot(floor(strata*35.),vec3(35.13,9.71,4.21)))*16612.3);
-     diffuseColor.rgb*=.93+.08*sin(y*2.5)+.046*sin(y*14.)-.15*layer+.12*grain;
-   `)
- };
+ const strata=weather(limestone.clone(),reliefMap(T,scene,bluff),6.4,2.87,2.41);
+ weather(limestone,reliefMap(T,scene,lime),4.53,1.48,1.38);
  const dark=0x251a1b;
  function group(parent,x=0,y=0,z=0){
    const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g
@@ -102,25 +96,25 @@ export function sietches(T,scene,api,area){
    const root=group(scene,x,base,z);if(east)root.rotation.y=PI;
    const land=(u,w)=>surfaceY(x+u*side,z+w*side)-base;
    const block=(u,w,a,b)=>bounds.push([x+u*side,z+w*side,a+.23,b+.23]);
-   const rock=batch(root,limestone),work=batch(root),lamps=batch(root,light);
+   const face=batch(root,strata),rock=batch(root,limestone),work=batch(root),lamps=batch(root,light);
    const {part,box,pot,orb,line,sheet}=work;
-   const stone=east?0x72534a:0x8c6354,plaster=east?0xb77951:0xb68468;
+   const stone=east?0x766254:0x896955,plaster=east?0xbd9571:0xad8166;
    const cloth=east?0x266753:0xa92814,edge=east?0x94ae86:0xf6ab55;
    // Each crag has its own tilted cap and eroded vertical seams. The
    // sediment bands follow the same profile from the crest to the floor.
    function crag(u,w,a,b,high){
-     const n=18,notch=Array.from({length:n},()=>.84+.24*rand()),phase=rand()*tau;
+     const n=28,notch=Array.from({length:n},()=>.84+.24*rand()),phase=rand()*tau;
      let previous;
      for(const [level,size] of [[-13,1.18],[.42,1],[high*.24,.99],[high*.46,.92],[high*.49,.953],[high*.69,.866],[high*.87,.836],[high*.916,.861],[high,.689],[high+.033,.005]]){
        const row=notch.map((width,i)=>{
-         const t=i/n*tau,r=width*size*(.93+.095*rand());
+         const t=i/n*tau,r=width*size*(.932+.107*rand()-.185*(1-abs(sin(t*5+phase)))**4);
          return [u+a*r*sin(t)+.065*level,level+min(1,size*2)*(.33*sin(t*2+phase)+.8*sin(t+phase)+rand()*.32),w+b*r*cos(t)]
        });
        if(previous)for(let i=0;i<n;i++){
          const j=(i+1)%n;
          const k=(.59+.41*min(1,level/high)+.23*rand())*(.86+notch[i]*.16);
          const tint=c.set(stone).multiplyScalar(k).getHex();
-         rock.sheet([previous[i],previous[j],row[j],row[i]],tint)
+         face.sheet([previous[i],previous[j],row[j],row[i]],tint)
        }
        previous=row
      }
@@ -135,15 +129,39 @@ export function sietches(T,scene,api,area){
    }
    crag(1,-12.3,11.9,6.9,east?11.4:18.4);
    crag(-4,-14,7.9,5.4,east?17.8:24.4);
+   // The lower buttress is cut into the rubble fan at the market door.
+   for(const s of [-1,1])for(let j=0;j<72;j++){
+     const a=j*2.3989,u=s*(14.68+sin(a)*2.52+.029*j),w=cos(a)*1.68+j*.038;
+     const size=(1-j/79)*(.14+.31*(.5+.5*cos(a*3)));
+     face.part(globe,j%2?stone:0x69513f,u,land(u,w)-.046,w,size*1.27,size*.64,size*.89,.24*sin(a),.41,a)
+   }
    // A vaulted passage flanked by inhabited terraces. The first bay is
    // walkable, with an open view through to a recessed sealed door.
    const lintel=east?6.8:9.84;
    box(shade,0,1,-6.1,8.1,11.7,1.32);block(0,-5.65,3.9,.65);
+   // The airlock is set behind the shade. Show the rollers, the track,
+   // and the lamplight slipping through the last few millimetres.
+   const gateFloor=land(0,-4.72);
    for(let i=-1;i<2;i++){
      box(i?iron:bronze,i*1.286,1.03,-5.36,1.269,5.8,.16);
      for(let j=0;j<4;j++)box(dark,i*1.286,2.19-j*.58,-5.239,1.12,.096,.1)
    }
    for(const s of [-1,1]){
+     const x=.84*s;
+     box(iron,x,1.06,-5.12,1.639,5.58,.21);
+     box(0x584331,x,1.06,-4.988,1.43,5.56,.066);
+     for(let k=0;k<8;k++){
+       const y=gateFloor+.31+k*.441;
+       box(k%3?0x473933:0x514136,x,y,-4.945,1.306,.402,.05);
+       box(iron,x,y+.167,-4.89,1.41,.028,.083);
+       for(const j of [-1,1])pot(bronze,x+j*.563,y,-4.88,.034,.061,.034,0,PI/2)
+     }
+     for(const j of [1.751,2.085,2.351]){
+       pot(j===2.085?bronze:iron,j*s,1.355,-5.014,.122,5.72,.122);
+       for(let n=0;n<5;n++)pot(0x6b5240,j*s,n*.793,-5.014,.156,.092,.156)
+     }
+     box(0x704d37,1.74*s,1.8,-4.718,.519,.803,.342);
+     for(let n=0;n<4;n++)lamps.box(n===2?0xffd697:0xaf592d,s*1.74,2.01-.109*n,-4.537,.234,.029,.021);
      const u=s*7.92;
      const roof=east?(s<0?6.8:9.97):(s<0?10.91:7.045);
      rock.box(plaster,u,(roof-8)*.5,-5.95,10.14,8+roof,6.11);
@@ -194,6 +212,23 @@ export function sietches(T,scene,api,area){
      box(iron,0,y,w,5.88,.31,.26);
      for(const side of [-1,1])box(iron,side*2.66,y*.5-1.75,w,.264,y+3.5,.26);
      lamps.box(sun,0,y-.164,w,3.48,.041,.19)
+   }
+   lamps.box(0xffc077,0,1.076,-4.975,.022,5.29,.025);
+   for(let i=0;i<9;i++){
+     const x=(i-4)*.529;
+     box(i%3?0x69503a:0x795c43,x,3.76,-2.596,.494,.09,4.214);
+     for(const w of [-.76,-2.3,-3.86])pot(bronze,x,3.69,w,.047,.077,.047)
+   }
+   for(const s of [-1,1]){
+     for(let k=0;k<14;k++){
+       const y=.48+.242*k;
+       box(k%3?0x614535:0x503d34,s*2.522,y,-2.79,.081,.211,4.545)
+     }
+     for(const w of [-.64,-1.82,-3.04,-4.27]){
+       pot(iron,s*2.45,1.25,w,.072,5.08,.072);
+       box(bronze,s*2.432,2.12,w,.227,.454,.266);
+       lamps.box(sun,s*2.311,2.12,w,.031,.289,.158)
+     }
    }
    rock.box(stone,0,4.88,-3.32,6.44,2,5.77);
    rock.box(plaster,0,lintel*.5+2.31,-3.9,7.8,lintel-4.53,5.21);
@@ -314,7 +349,7 @@ export function sietches(T,scene,api,area){
      // The returned flask sits beside the kettle and the two cups.
      bottleGlass(tea,.332,0,-.137,.48)
    }
-   rock.finish();work.finish();lamps.finish();
+   face.finish();rock.finish();work.finish();lamps.finish();
    function person(id,name,u,w,walk=0){
      const rig=villager(T,id),worldX=x+side*u,worldZ=z+side*w;
      scene.add(rig.root);

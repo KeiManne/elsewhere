@@ -1,3 +1,5 @@
+import {reliefMap} from './relief.js';
+import quartz from './surfaces/quartz.jpg';
 import {height,crest,border} from './terrain.js';
 import {spindrift} from './spindrift.js';
 import {sandBed,displacement} from './sandBed.js';
@@ -84,7 +86,8 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     #include <shadowmap_pars_fragment>
     uniform bool receiveShadow;
     #include <shadowmask_pars_fragment>
-    uniform sampler2D map;
+    uniform sampler2D map,quartz;
+    uniform float scanned;
     uniform vec3 hero,keel,lightAxis;
     uniform float time,windTime,twilight,pass;
     uniform vec4 pulse;
@@ -162,22 +165,29 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
         front=(first+echo)*energy;
         ripple-=delta/max(r,.04)*(.55*energy*(u*first+(u+2.9)*echo));
       }
+      // The wind combs open faces. On the lee side packed sand interrupts the ridges.
+      vec3 crust=texture2D(quartz,p*.324+drift.gb*.087).rgb-.5;
+      float fines=scanned*(1.-smoothstep(3.,27.,dist));
+      float combed=smoothstep(.27,.72,drift.g*.62+stria.g*.38);
+      ripple*=.22+.57*combed;
+      ripple+=crust.gb*fines*.66;
       vec3 micro=normalize(N-vec3(ripple.x,0.,ripple.y));
       float irradiance=dot(N,sun);
       float shade=getShadowMask()*(1.-smoothstep(.015,.74,cover));
       float direct=dot(micro,sun);
       float beam=smoothstep(-.03,.62,mix(irradiance,direct,.78))*shade;
       float bounce=smoothstep(-.76,.47,irradiance)*(.58+.42*exp(-cover*.55));
-      vec3 umber=mix(vec3(.193,.153,.185),vec3(.627,.407,.279),bounce);
+      vec3 umber=mix(vec3(.166,.149,.161),vec3(.505,.367,.28),bounce);
       // Reflected sky cools the slip face. Near a sharp lip, fine sand
       // blowing into shadow still catches the last sliver of direct sun.
       float lee=smoothstep(.09,.52,-irradiance);
       umber+=lee*vec3(.019,.051,.086);
       float lip=exp(-abs(flank)*1.32)*ridge;
-      vec3 gold=mix(vec3(.893,.542,.267),vec3(.988,.801,.556),sqrt(beam));
+      vec3 gold=mix(vec3(.815,.594,.375),vec3(1.,.838,.626),sqrt(beam));
       vec3 sand=mix(umber,gold,pow(beam,.57));
       sand+=vec3(.032,.066,.093)*gloss*beam;
-      sand+=vec3(.042,.037,.029)*relief*(.64+.42*beam);
+      sand+=vec3(.032,.027,.021)*relief*(.18+.82*combed)*(.64+.42*beam);
+      sand*=1.+crust.r*fines*(.207+.18*(1.-combed));
       sand+=vec3(.21,.146,.073)*front;
       // Coarse iron-rich layers gather in the hollows. Fine quartz
       // catches on the upper edge of each band of compacted grains.
@@ -234,7 +244,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       float depthBelow=1.-smoothstep(-5.,18.,.33*cameraPosition.y+.67*vPoint.y);
       float density=mix(.0091,.0049,smoothstep(40.,128.,hero.z));
       float dust=1.-exp(-max(0.,dist-6.)*density*(.76+.62*depthBelow));
-      vec3 fog=mix(vec3(.832,.567,.399),vec3(1.,.713,.449),gloss);
+      vec3 fog=mix(vec3(.819,.675,.552),vec3(1.,.803,.572),gloss);
       sand=mix(sand,fog,dust*.87);
       sand+=vec3(.039,.072,.078)*dust;
       float aerial=smoothstep(63.,132.,cameraPosition.y);
@@ -249,6 +259,8 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     }`
  });
  const field=new T.Mesh(geom,mat);field.receiveShadow=true;scene.add(field);
+ const scan=reliefMap(T,scene,quartz);
+ mat.uniforms.quartz={value:scan.plate};mat.uniforms.scanned=scan.loaded;
  mat.uniforms.twilight=twilight;mat.uniforms.lightAxis=lightAxis;
  Object.assign(mat.uniforms,bed.uniforms);
  const drift=spindrift(T,scene,pos,mat.uniforms,bed);

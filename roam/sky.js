@@ -224,10 +224,10 @@ export function firmament(T,scene,noise,frame){
      float ds=distance(d,sun);
      float day=max(0.,dot(d,sun));
      float a=max(.0,d.y);
-     vec3 high=vec3(.044,.183,.247), glow=vec3(1.,.66,.345);
-     vec3 dusk=mix(vec3(.59,.513,.454),vec3(.98,.74,.494),.24+day*.72);
+     vec3 high=vec3(.149,.21,.249), glow=vec3(1.,.736,.412);
+     vec3 dusk=mix(vec3(.59,.513,.454),vec3(.965,.796,.61),.24+day*.72);
      vec3 c=mix(high,dusk,exp(-a*5.65));
-     c+=vec3(.095,.10,.135)*exp(-pow(abs(a-.30)*4.,2.));
+     c+=vec3(.117,.109,.106)*exp(-pow(abs(a-.30)*4.,2.));
      float warmth=exp(-ds*2.7);
      c+=vec3(.235,.136,.05)*warmth;
      vec2 nn=d.xz/max(.035,a);
@@ -279,13 +279,13 @@ export function firmament(T,scene,noise,frame){
        float k=float(j);
        vec2 f=vec2(ang*.43,.2+k*.173);
        float ridge=n(f)*.095+n(f*2.1)*.045+n(f*7.56)*.026+n(f*21.6)*.011;
-       float h=(.039-.015*k)+ridge*(1.18-.14*k)+.029*step(.18,n(f*1.3));
-       vec3 cliff=mix(vec3(.771,.505,.364),vec3(.386,.237,.197),k*.256)+vec3(.38,.26,.18)*exp(-ds*3.3);
+       float h=(.031-.023*k)+ridge*(.96-.096*k)+.017*smoothstep(.14,.183,n(f*1.3));
+       vec3 cliff=mix(vec3(.841,.717,.593),vec3(.509,.372,.315),k*.241)+vec3(.208,.148,.091)*exp(-ds*3.3);
        cliff*=mix(vec3(1.),vec3(.3,.31,.58),twilight);
-       c=mix(c,cliff,(1.-smoothstep(h-.0007,h+.0008,d.y))*(.45+k*.13));
+       c=mix(c,cliff,(1.-smoothstep(h-.0036,h+.0039,d.y))*(.29+k*.079));
      }
-     c+=vec3(.14,.08,.037)*exp(-abs(d.y)*16.);
-     c=mix(c,mix(vec3(.92,.661,.47),vec3(.16,.12,.19),twilight),.77*(1.-smoothstep(-.1,.028,d.y)));
+     c+=vec3(.087,.065,.043)*exp(-abs(d.y)*16.);
+     c=mix(c,mix(vec3(.79,.646,.493),vec3(.16,.12,.19),twilight),.77*(1.-smoothstep(-.1,.028,d.y)));
      c=mix(c,sunlit,space);
      if(ascent>0.){
        // The local tangent at the launch pad gradually gives way to the

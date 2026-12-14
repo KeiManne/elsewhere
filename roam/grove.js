@@ -1,6 +1,17 @@
+// Check the whole footprint, including short steps at the water's edge.
+// Broad hooves cannot balance on the centre of one floating block.
+export function footing(get,liquid,x,y,z){
+ const u=floor(x-.446),v=floor(z-.446),endX=floor(x+.446),endZ=floor(z+.446);
+ for(let i=u;i<=endX;i++)for(let k=v;k<=endZ;k++){
+   if(!get(i,y-1,k)||get(i,y,k)||get(i,y+1,k)||y<6&&liquid(i+.5,k+.5))return false
+ }
+ return true
+}
+const floor=Math.floor;
+
 // Small block rigs share one geometry and a palette of dyed timber and wool.
 export function creatures(T,scene,api,get,liquid,canReach){
- const {PI,sin,cos,hypot,floor,atan2,min,max,exp}=Math;
+ const {PI,sin,cos,hypot,atan2,min,max,exp}=Math;
  const cube=new T.BoxGeometry(),paints=new Map();
  function joint(parent,x,y,z){
    const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o
@@ -172,6 +183,23 @@ export function creatures(T,scene,api,get,liquid,canReach){
      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();if(delay)ear?.disconnect()}
    }
  }
+ // A short call, with a low fundamental and a nasal harmonic that
+ // falls away as the mouth closes. The game bus handles mute and fades.
+ function low(){
+   if(!api.audible||!api.output)return;
+   const ctx=api.output.context,t=ctx.currentTime;
+   const voice=ctx.createOscillator(),mouth=ctx.createBiquadFilter(),env=ctx.createGain();
+   voice.type='triangle';mouth.type='lowpass';mouth.Q.value=3.7;
+   voice.frequency.setValueAtTime(157,t);
+   voice.frequency.linearRampToValueAtTime(201,t+.16);
+   voice.frequency.exponentialRampToValueAtTime(122,t+.74);
+   mouth.frequency.setValueAtTime(578,t);mouth.frequency.linearRampToValueAtTime(271,t+.68);
+   env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(.069,t+.13);
+   env.gain.linearRampToValueAtTime(.053,t+.48);env.gain.exponentialRampToValueAtTime(.0001,t+.79);
+   voice.connect(mouth);mouth.connect(env);env.connect(api.output);
+   voice.onended=()=>{voice.disconnect();mouth.disconnect();env.disconnect()};
+   voice.start(t);voice.stop(t+.8)
+ }
  // Long hind feet, folding ears and a short white tail distinguish the
  // hares on the two banks even when they're still.
  function hare(root,head,coat){
@@ -233,9 +261,53 @@ export function creatures(T,scene,api,get,liquid,canReach){
    const collar=!i&&add(root,rust,0,.413,-.251,.471,.072,.251);
    pets.push({root,head,legs,tail,collar,x,z,i,stroke:0,stride:0,pace:0})
  }
+ // Two neighbours on the east pasture and a second pair beyond the water.
+ // Feet use the same edited column and flood tests as the fox and hares.
+ function grazer(x,z,calf,field){
+   const i=pets.length,root=joint(scene,x,6,z),head=joint(root,0,1.09,-.626);
+   const legs=[],butter=0xffdea0,red=0x9f4c2f,hoof=0x392431;
+   const wool=calf?red:cream,skin=calf?0xd88858:0x74503c;
+   add(root,wool,0,.799,0,.8,.65,1.19);
+   add(root,calf?cream:0xe2d4bb,0,.678,.029,.743,.432,1.247);
+   add(head,skin,0,0,0,.646,.589,.56);
+   add(head,calf?0xf1a58d:0xb78c68,0,-.134,-.306,.466,.233,.207);
+   add(head,cream,0,.22,-.184,calf?.193:.681,calf?.287:.242,.31);
+   for(const s of [-1,1]){
+     add(head,ink,s*.208,.043,-.291,.071,.088,.043);
+     add(head,hoof,s*.105,-.142,-.414,.052,.048,.022);
+     add(head,skin,s*.383,.166,-.04,.22,.124,.158);
+     add(head,calf?0xfbcca7:0xf4c8ba,s*.397,.163,-.118,.137,.07,.02);
+     if(calf){
+       add(head,butter,s*.236,.35,.039,.097,.192,.109);
+       add(root,cream,s*.411,.89,.146*s,.032,.481,.519);
+       add(root,cream,s*.406,1.041,.146*s+.2,.028,.164,.47)
+     }else{
+       for(let k=-2;k<=2;k++)add(root,k%2?cream:0xf8eed7,s*.321,.896,.243*k,.29,.491+.09*cos(k*1.9),.245)
+     }
+     for(const end of [-1,1]){
+       const leg=joint(root,s*.251,.513,end*.389);
+       add(leg,skin,0,-.172,0,.187,.46,.214);
+       add(leg,hoof,0,-.449,-.027,.202,.128,.239);
+       legs.push(leg)
+     }
+   }
+   const tail=joint(root,0,.999,.651);
+   add(tail,wool,0,calf?-.186:0,0,.118,calf?.429:.222,.139);
+   if(calf)add(tail,ink,0,-.429,0,.172,.161,.156);
+   else{
+     add(root,0x227877,0,1.023,-.463,.86,.188,.117);
+     add(root,gold,0,.722,-.637,.19,.225,.153)
+   }
+   bind(root,head,tail,...legs);
+   if(!calf)root.scale.setScalar(.84);
+   root.rotation.y=PI*.69;
+   pets.push({root,head,tail,legs,x,z,i,bend:0,kind:calf?'calf':'sheep',field,stroke:0,stride:0,pace:0})
+ }
+ grazer(3.79,17.31,false,'east');grazer(6.45,18.77,true,'east');
+ grazer(-6.9,-8.3,true,'west');grazer(-4.79,-6.07,false,'west');
  const charm=bell(pets[0].root,0,.334,-.353,.41);
  // A stepped contact patch pins each moving figure to the voxel below it.
- const shadows=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0x241522,transparent:true,opacity:.18,depthWrite:false,toneMapped:false}),24);
+ const shadows=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0x241522,transparent:true,opacity:.18,depthWrite:false,toneMapped:false}),(pets.length+2)*3);
  shadows.frustumCulled=false;scene.add(shadows);
  const stub=new T.Object3D();stub.rotation.x=-Math.PI/2;
  function contact(pos,width){
@@ -292,13 +364,16 @@ export function creatures(T,scene,api,get,liquid,canReach){
    for(const pet of pets){
      const {root,head,legs,tail,ears,collar,x,z,i}=pet;
      const pos=root.position,dist=hypot(pos.x-p.x,pos.z-p.z),follow=!i&&tame;
-     const flee=dist<4&&step>.92&&!follow,curious=dist<2.52&&!flee;
-     const tx=follow?p.x-1.18*cos(yaw):flee?pos.x+(pos.x-p.x)*1.63:x+1.97*cos(t*.51+i),
-       tz=follow?p.z+1.18*sin(yaw):flee?pos.z+(pos.z-p.z)*1.63:z+1.25*sin(t*.79+i);
+     const grazing=pet.kind&&!api.reduced&&sin(t*(pet.kind==='calf'?.72:1.15)+i)>.12;
+     const retreat=pet.kind&&dist<1.48;
+     const flee=retreat||!pet.kind&&dist<4&&step>.92&&!follow,curious=dist<2.52&&!flee;
+     const orbit=pet.kind?.36:1;
+     const tx=follow?p.x-1.18*cos(yaw):flee?pos.x+(pos.x-p.x)*1.63:x+orbit*1.97*cos(t*.51+i),
+       tz=follow?p.z+1.18*sin(yaw):flee?pos.z+(pos.z-p.z)*1.63:z+orbit*1.25*sin(t*.79+i);
      const a=atan2(pos.x-tx,pos.z-tz),dr=hypot(pos.x-tx,pos.z-tz);
      pet.stroke=max(0,pet.stroke-dt);
-     const pause=pet.stroke>0||curious&&!follow;
-     const goal=pause?0:min(dr*2.3,follow?6.4:flee?4.3:1.54);
+     const pause=(pet.stroke>0||curious&&!follow||grazing)&&!retreat;
+     const goal=pause?0:min(dr*2.3,follow?6.4:pet.kind?(retreat?1.84:.64):flee?4.3:1.54);
      pet.pace+=(goal-pet.pace)*(1-exp(-dt*11));
      // Store the hop phase independently of the ground sample so the
      // animal can't climb a two-block wall at the top of its stride.
@@ -310,22 +385,41 @@ export function creatures(T,scene,api,get,liquid,canReach){
      while(ground>0&&!get(floor(u),ground-1,floor(v)))ground--;
      while(get(floor(u),ground,floor(v)))ground++;
      const water=liquid(u,v)&&ground<6;
-     const moving=!water&&ground>=1&&ground<=pos.y+1.1&&max(Math.abs(u),Math.abs(v))<39;
+     // A wide body needs two blocks of headroom. Refuse the step before
+     // a shoulder reaches a new wall or the nose drops over a wet bank.
+     const clear=!pet.kind||footing(get,liquid,u,ground,v);
+     const moving=clear&&!water&&ground>=1&&ground<=pos.y+1.1&&max(Math.abs(u),Math.abs(v))<39;
      if(moving){
        pos.x=u;pos.z=v;pos.y+=(ground-pos.y)*(1-exp(-dt*18));
        if(!ears)pet.stride+=speed*dt*7
+     }else if(pet.kind&&!footing(get,liquid,pos.x,Math.round(pos.y),pos.z)){
+       // Only search when a player has actually dug under this animal.
+       // Find a dry neighbouring square without stepping through a wall.
+       for(const [dx,dz] of [[0,1],[-1,0],[0,-1],[1,0]]){
+         const a=floor(pos.x)+dx+.5,b=floor(pos.z)+dz+.5,h=Math.round(pos.y);
+         if(footing(get,liquid,a,h,b)){pos.set(a,h,b);break}
+       }
      }else if(follow&&dist>8&&!jumping&&!liquid(p.x,p.z)){
        // Catch up on solid ground behind the player when a channel cuts the route.
        const bx=p.x+1.8*sin(yaw),bz=p.z+1.8*cos(yaw),ix=floor(bx),iz=floor(bz),iy=floor(p.y);
        if(get(ix,iy-1,iz)&&!get(ix,iy,iz))pos.set(bx,iy,bz)
      }
-     contact(pos,ears?.703:.91);
-     const desired=curious||pet.stroke?atan2(pos.x-p.x,pos.z-p.z):a,d=desired-root.rotation.y;
+     contact(pos,pet.kind?1.523:ears?.703:.91);
+     const desired=curious||pet.stroke||retreat?atan2(pos.x-p.x,pos.z-p.z):a,d=desired-root.rotation.y;
      root.rotation.y+=atan2(sin(d),cos(d))*(1-exp(-dt*8));
      const lean=sin(PI*pet.stroke),slow=api.reduced?.21:1;
      head.rotation.x+=((curious?.29:.067*sin(t*2.8+i))-.12*lean-head.rotation.x)*(1-exp(-dt*8));
      head.rotation.z=lean*.35*slow;
-     if(ears){
+     if(pet.kind){
+       const eating=grazing&&!curious&&!pet.stroke&&!flee;
+       pet.bend+=((eating?1:0)-pet.bend)*(1-exp(-dt*5.4));
+       const bend=pet.bend,chew=.048*sin(t*7.42+i)*bend;
+       head.position.set(0,1.09-.706*bend+chew+.063*lean,-.652-.163*bend);
+       head.rotation.x=-1.07*bend+chew+.24*lean;
+       head.rotation.z=-.23*lean;
+       tail.rotation.z=sin(t*(pet.kind==='calf'?3.2:6.9)+i)*(.167+.57*lean)*slow;
+       legs.forEach((o,j)=>o.rotation.x=(j===0||j===3?1:-1)*sin(pet.stride)*min(.46,speed*.68)*(moving?1:0))
+     }else if(ears){
        const hop=moving?.269*spring*min(1,pet.pace*.78):0;
        // Keep the root on the ground. All the visible pieces rise together.
        for(const node of root.children){
@@ -345,13 +439,14 @@ export function creatures(T,scene,api,get,liquid,canReach){
        if(collar)collar.visible=tame;
        legs.forEach((o,j)=>o.rotation.x=(j===0||j===3?1:-1)*sin(pet.stride)*min(.58,speed*.47)*(moving?1:0));
      }
-     if(dist<best&&Math.abs(p.y-pos.y)<2.35&&canReach(pos.x,pos.y+.52,pos.z)){
+     if(dist<best&&Math.abs(p.y-pos.y)<2.35&&canReach(pos.x,pos.y+(pet.kind?.97:.52),pos.z)){
        best=dist;closest=i
      }
    }
    shadows.instanceMatrix.needsUpdate=true;
    if(reach)return 'Take the bell';
    if(near<2.65&&Math.abs(p.y-floorY)<3&&canReach(2.78,floorY+1.42,12.35))return 'Talk to Yui';
+   if(pets[closest]?.kind)return pets[closest].kind==='calf'?'Scratch the calf':'Pet the sheep';
    if(closest!==null)return pets[closest].ears?'Pet the hare':!closest&&!tame?'Befriend the fox':'Pet the fox';
    return ''
  }
@@ -362,7 +457,14 @@ export function creatures(T,scene,api,get,liquid,canReach){
    }else if(prompt==='Talk to Yui'){
      api.speak('Yui',fed?'“That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.”':'“Tea is at the little house on the other side of the river. Take a springboard. I usually go in through the roof.”',fed?null:'Take the springboard',()=>{fed=true;bow=1;api.gift();api.storage.setItem('km.yui.gift','yes')});
    }else if(closest!==null){
-     if(!closest&&!tame){
+     const friend=pets[closest];
+     if(friend.kind){
+       const calf=friend.kind==='calf',key='km.vale.'+friend.kind+'.'+friend.field,known=api.storage.getItem(key);
+       api.note(calf?(known?'Same ear as last time.':'The calf leans in. Wrong ear. Try the other one.'):(known?'She checks your pockets again.':'She eats the corner of your map.'),2.3);
+       if(!known)api.storage.setItem(key,'yes');
+       if(!calf)ring(0,.48);
+       else low();
+     }else if(!closest&&!tame){
        tame=true;api.discover('grove-fox',recovered?'The bell fits. The fox follows you.':'The little fox will follow you around the grove.')
      }else api.note(pets[closest].ears?'The hare folds one ear over your thumb.':'The fox leans into your hand.',1.7);
      pets[closest].stroke=1;api.foley('grass',.35);

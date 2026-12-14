@@ -58,8 +58,13 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
      vec3 colour=mix(vec3(.024,.296,.283),vec3(.009,.115,.158),depth);
      colour=mix(colour,vec3(.17,.53,.368),.44*shallow);
      colour*=vec3(.41,.58,.69)+light*vec3(.67,.52,.47);
-     colour+=vec3(.025,.059,.061)*wave;
+     colour+=vec3(.017,.042,.048)*wave;
+     colour+=vec3(.052,.118,.089)*(1.-depth)*light*(.58+.42*sin(a*4.21-b*3.9));
      vec3 n=normalize(vec3(.078*a,1.,.13*b+.055*wave));
+     // Reflected pinpricks stretch along the current and split round a
+     // moving foot. Keep the calmer, deep centre of the stream legible.
+     float comb=sin(uv.x*24.+wave*3.2+uv.y*5.-clock*1.82);
+     n=normalize(n+vec3(.022*comb,0.,-.061*comb)*(.53+shallow+ripples));
      float shine=pow(max(0.,dot(reflect(-eye,n),normalize(vec3(-39.,38.,-28.)))),76.);
      float glitter=smoothstep(2.03,2.37,wave);
      vec3 foam=vec3(.5,.77,.77)*(.39+.66*light);

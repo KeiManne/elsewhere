@@ -55,3 +55,18 @@ test('a restored dam drains only the cut channel and keeps the stacked deck dry'
  assert.equal(wet[at(1,0,6)],1);
  assert.equal(wet[at(6,0,6)],1)
 });
+
+import {footing} from './grove.js';
+test('the pasture checks all four hooves, water and headroom after a block edit',()=>{
+ const holes=new Set(),bricks=new Set();
+ const get=(x,y,z)=>y===4?!holes.has(x+','+z):bricks.has(x+','+y+','+z);
+ const dry=()=>false,stand=()=>footing(get,dry,1,5,1);
+ assert.equal(stand(),true);
+ for(const key of ['0,0','0,1','1,0','1,1']){
+   holes.add(key);assert.equal(stand(),false);holes.clear();
+   const [x,z]=key.split(',');
+   bricks.add(x+',6,'+z);assert.equal(stand(),false);bricks.clear()
+ }
+ assert.equal(footing(get,()=>true,1,5,1),false);
+ assert.equal(stand(),true)
+});

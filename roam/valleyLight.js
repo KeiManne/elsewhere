@@ -78,6 +78,7 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
    s.fragmentShader=`
      varying vec3 vStone;
      varying vec2 vAir;
+     uniform highp sampler3D valeLight;
      uniform sampler2D wetMap;
      uniform float tide,waterline;
    `+s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -99,6 +100,12 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
        sky*=1.+bevel*(.38*lit-.31);
      }
      vec3 direct=reflectedLight.directDiffuse;
+     // Sample the air just outside each block. Occlusion updates with
+     // the flood fill, so new roofs and removed walls affect the same frame.
+     vec3 dims=vec3(${width}.,${width}.,${height}.);
+     vec3 bias=vec3(.5,.5,0.);
+     vec2 access=texture(valeLight,(vStone+.48*N).xzy/dims+bias).rg;
+     sky*=.59+.41*smoothstep(.07,.94,access.r+.81*access.g);
      // Cool skylight and warm light that has come through timber and paper.
      float glow=vAir.g*vAir.g;
      outgoingLight=direct+sky+glow*(diffuseColor.rgb+.065)*vec3(2.1,.864,.198);
@@ -138,6 +145,23 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel){
          outgoingLight=mix(vec3(.014,.13,.151),outgoingLight+direct*lace*.89,clear);
          outgoingLight*=vec3(.58,1.02,1.07);
        }
+     }
+     // Integrate the skylight between the eye and a shaded grove. Stop
+     // at the visible face, including a block that was just placed.
+     float span=min(23.,distance(cameraPosition,vStone));
+     if(span>2.&&vStone.y<17.){
+       vec3 uv=(cameraPosition-.069*span*eye).xzy/dims+bias;
+       vec3 stepUV=eye.xzy*span/(7.*dims);
+       vec2 fog=vec2(0.);
+       for(int i=0;i<7;i++){
+         vec2 air=texture(valeLight,uv).rg;
+         fog+=air*air*air;
+         uv-=stepUV;
+       }
+       float beam=pow(max(0.,-dot(eye,sun)),5.);
+       vec3 scattering=vec3(1.,.742,.557)*(.00128+.0049*beam)*fog.r+vec3(1.,.352,.092)*.0042*fog.g;
+       float density=span*smoothstep(2.,6.,span)/7.;
+       outgoingLight=outgoingLight*exp(-.021*density)+density*scattering;
      }
      #include <opaque_fragment>`)
  };

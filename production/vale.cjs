@@ -119,6 +119,15 @@ async function play(browser,touch){
  const progress=label=>console.log(mode,label);
  try{
    await arrive();
+   for(const [turn,n,id,verb] of [[232,33,'sheep','Pet the sheep'],[372,50,'calf','Scratch the calf']]){
+     await look(turn,9);await drive('up',n);
+     await photo(id,verb);
+     await use();await tick(28);await photo(id+'-hello');
+     assert.equal(await page.evaluate(key=>localStorage.getItem('km.vale.'+key+'.east'),id),'yes');
+     await reset()
+   }
+   progress('pasture');
+   await arrive();
    assert.equal((await saved()).stock,null);
    await drive('left',38);await look(-383,-63);await photo('hare','Pet the hare');
    await use();await tick(28);await photo('ears');

@@ -506,7 +506,10 @@ function start(){
  function send(cmd){
    if(busy||crossing||level?.caught)return;
    if(guide.active())return;
-   if(level?.entering){if(cmd==='switch'||cmd==='escape')level.cancelDoor?.();return}
+   if(level?.entering&&!(level.wheel&&(cmd==='wheel'||cmd==='wheelTap'))){
+     if(cmd==='switch'||cmd==='escape')level.cancelDoor?.();
+     return
+   }
    if(level?.locked&&['map','exit','post','bag','wheel','wheelTap','reset','escape'].includes(cmd))return;
    if(film.playing){
      film.stop();
@@ -520,14 +523,14 @@ function start(){
    if(cmd==='map'||cmd==='escape'){atlas();return}
    if(cmd==='exit'&&!level.airborne){if(id!=='dunes')api.exit();else atlas();return}
    if(cmd==='wheel'||cmd==='wheelTap'){
-     if(level.weapons){openWheel(level.weapons,page,inside,close,api,cmd==='wheel');return}
+     if(level.wheel){openWheel(level.wheel,page,inside,close,api,cmd==='wheel',!level.weapons);return}
      cmd='bag'
    }
    if(cmd==='bag'){
      gear.pack(id,level,page,inside,close);
-     if(level.weapons){
+     if(level.wheel){
        const quick=document.createElement('button');quick.className='weapon-link';
-       quick.textContent='Weapons';quick.onclick=()=>openWheel(level.weapons,page,inside,close,api,false);
+       quick.textContent='Weapons';quick.onclick=()=>openWheel(level.wheel,page,inside,close,api,false,!level.weapons);
        $('#booktop').append(quick)
      }
      return
@@ -565,7 +568,7 @@ function start(){
      ticks.reset();poses.capture(null,{});current.update(0,t,data)
    }
    if(level!==current)return;
-   if(id==='city')weaponHud(weaponButton,current.weapons);
+   if(id==='city')weaponHud(weaponButton,current.wheel,!current.weapons);
    voices.tick(dt);gear.tick(level,t,cover);
    sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.ambience);
    poses.draw(camera,current,mix);

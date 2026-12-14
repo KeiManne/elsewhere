@@ -1,3 +1,4 @@
+import {southApron} from './terrain.js';
 import {avenuePalms} from './portPalms.js';
 import cloudPlate from '../assets/photos/mid/p10.jpg';
 import {headland} from './portHills.js';
@@ -70,9 +71,12 @@ const asphalt=`
  }
  uniform vec2 visitor;
  uniform vec4 tail;
+ uniform bool atGate;
+ ${southApron}
  float stripe(float v,float w){return 1.-smoothstep(w,w+max(.008,fwidth(v)),abs(v));}
  void main(){
    vec2 p=wp.xz,uv=clip.xy/clip.w*.5+.5;
+   if(atGate&&!southApron(p))discard;
    if(p.y>69.4&&p.x> -8.5)discard;
    uv.x=1.-uv.x;
    vec3 v=normalize(cameraPosition-wp);
@@ -316,7 +320,7 @@ export function coast(T,scene,cutaway){
  for(const z of [-42,-33,34,43,51])trees.push([z<0?-14:-22.3,z,8+rand()*5]);
  for(const side of [-1,1])for(const x of [7,12.5,18,23,36,43,49,54,66])trees.push([x,side*72.2,10+rand()*8]);
  for(const x of [-38,-30,-23,-19,-14,-7,4,16,19,26,29,42,55,60,76])trees.push([x,-112-rand()*5,8+rand()*7]);
- const motionTime={value:0},tail=new T.Vector4(0,1,0,0);
+ const atGate={value:false},motionTime={value:0},tail=new T.Vector4(0,1,0,0);
  avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime);
  const shade=new T.CanvasTexture(canvas);shade.flipY=false;shade.anisotropy=4;
  // Both the sea reflection and the main view share one shadow pass. The
@@ -355,7 +359,7 @@ export function coast(T,scene,cutaway){
      tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
      m.uniforms[key]={value:tex}
    }
-   m.uniforms.tail={value:tail};
+   m.uniforms.tail={value:tail};m.uniforms.atGate=atGate;
    Object.assign(m.uniforms,T.UniformsUtils.clone(T.UniformsLib.lights));
    m.vertexShader=`
      #include <common>
@@ -369,7 +373,7 @@ export function coast(T,scene,cutaway){
      }`
  }
  const clouds=new T.TextureLoader().load(cloudPlate,decode);
- return {sky,clouds,tail,motionTime,asphalt,facade,shade,setup,track,trees}
+ return {sky,clouds,atGate,tail,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 
 // Poles and sagging spans share one draw along all three avenues.

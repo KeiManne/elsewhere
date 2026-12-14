@@ -15,14 +15,14 @@ export function controls($,send,status){
   addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='KeyW')sprint=false});
   addEventListener('keydown',e=>{
     if(!guide.hidden||e.target?.matches?.('input,textarea,select'))return;
-    const k=e.code;
+    const k=e.code||e.key;
     if(status().id==='valley'&&k.startsWith('Control')){held.add(k);return}
     if(e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||e.repeat&&k!=='Space'&&!k.startsWith('Arrow'))return;
     if(status().modal){
       if(k==='KeyP'||k==='KeyM'||k==='KeyI'||k==='KeyB'||k==='KeyE'&&status().id==='valley'||k==='Escape'&&status().arcade)send('close');
       return
     }
-    if(k==='Tab'&&!status().cover&&!e.shiftKey&&(e.target===view||e.target===document.body)){
+    if(k==='Tab'&&!status().cover&&!e.shiftKey&&(e.target===view||e.target===document.body||status().id==='city'&&e.target.closest?.('#ui'))){
       e.preventDefault();send('wheel');return
     }
     if((k==='Space'||k==='Enter')&&e.target.closest?.('button,a'))return;

@@ -59,7 +59,13 @@ async function visit(browser,phone,id){
      await act('W',25,'Drop Zia');await stop('pier');
      await use('#interact');await tick(54);await stop('drop');await tick(39);await stop('alight');await tick(94);await stop('kerbside');await tick(176);await stop('return');
      await tick(407);await stop('departed','Get out');
-     await page.evaluate(()=>test(found().includes('pier'),'ferry ticket'))
+     await page.evaluate(()=>test(found().includes('pier'),'ferry ticket'));
+     await act('F');await tick(103);await turn(-321);await tick(25);await stop('boardwalk');
+     await act('W',65);await stop('planks');
+     await act('W',210,'Zia');await stop('platform');
+     await use('#interact');await tick(66);await stop('news');
+     await tick(228);await act('W',55);await stop('bow');
+     await turn(642);await tick(53);await stop('quay')
    }
    if(id==='beach'){
      await stop('gate');

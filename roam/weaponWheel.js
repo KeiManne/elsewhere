@@ -11,9 +11,10 @@ const art=[
  '<g transform="rotate(-18 60 30)"><path d="M6 29H12V31L43 30Q61 29 78 25L107 23Q115 23 115 31Q115 39 107 39L79 37Q54 34 42 34L12 35V37H6Z"/><path fill="var(--wood)" d="M48 32L83 26L108 25Q113 25 113 31L84 33Z"/><path fill="var(--trim)" d="M30 29H35V36H30ZM82 25H86V37H82Z"/></g>'
 ];
 const icon=i=>'<svg viewBox="0 0 120 60" fill="currentColor" aria-hidden="true">'+art[i]+'</svg>';
-export function weaponHud(button,kit){
+export function weaponHud(button,kit,stowed=false){
  button.hidden=!kit;
  if(!kit)return;
+ if(button.hasAttribute('data-stowed')!==stowed)button.toggleAttribute('data-stowed',stowed);
  const i=slots.indexOf(kit.id);
  if(button.dataset.equipped!==kit.id){
    button.dataset.equipped=kit.id;
@@ -25,12 +26,12 @@ export function weaponHud(button,kit){
  }
 }
 
-export function openWheel(kit,page,inside,close,api,held){
+export function openWheel(kit,page,inside,close,api,held,stowed=false){
  const current=slots.indexOf(kit.id);
  page('Port Nami','<h2 id="heading">Weapons</h2><div class="dial">'+slots.map((id,i)=>
    '<button data-weapon="'+id+'" aria-pressed="'+(i===current)+'" aria-label="'+names[i]+'" style="--turn:'+((i-1)*90)+'deg">'+
    '<span>'+icon(i)+'<b>'+names[i]+'</b><kbd>'+i+'</kbd></span></button>'
- ).join('')+'</div><p>Pick one or press a number. Esc to cancel.</p>','armory');
+ ).join('')+'</div><p>'+(stowed?'Choose what to carry on foot.':'Pick one or press a number. Esc to cancel.')+'</p>','armory');
  const book=inside.closest('dialog'),buttons=[...inside.querySelectorAll('[data-weapon]')];
  let selected=current,moved=false;
  function highlight(i){
@@ -49,8 +50,10 @@ export function openWheel(kit,page,inside,close,api,held){
    b.onclick=()=>commit(i)
  });
  book.onkeydown=e=>{
-   const k=e.code,arrow=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(k);
+   const k=e.code||e.key,arrow=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(k);
    if(e.ctrlKey||e.metaKey||e.altKey)return;
+   // A held key repeats on the newly focused button before keyup.
+   if(k==='Tab'&&e.repeat){e.preventDefault();e.stopPropagation();return}
    if(arrow>=0){moved=true;highlight(arrow+1)}
    else if(/^Digit[0-4]$/.test(k))commit(Number(k.at(-1)));
    else if(k==='Enter'||k==='Space')commit(selected);
@@ -62,7 +65,7 @@ export function openWheel(kit,page,inside,close,api,held){
  if(held){
    const start=performance.now();
    book.onkeyup=e=>{
-     if(e.code!=='Tab')return;
+     if((e.code||e.key)!=='Tab')return;
      book.onkeyup=null;
      if(moved&&performance.now()-start>155)commit(selected)
    }

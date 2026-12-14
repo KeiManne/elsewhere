@@ -10,7 +10,7 @@
 #weapons i:after{content:'';position:absolute;inset:26%;background:#142738;border:1px solid var(--ice);border-radius:50%}
 #weapons kbd{color:var(--ice)}
 #weapons:active{background:#2b4c62}
-#weapons:not([hidden],[data-equipped=none],[data-equipped=bat])~#reticle{
+#weapons:not([hidden],[data-stowed],[data-equipped=none],[data-equipped=bat])~#reticle{
  display:block;border:1px solid #242431c9;box-shadow:0 0 0 4px #0004,0 0 0 5px #fffa;width:6px;height:6px
 }
 #book.armory{

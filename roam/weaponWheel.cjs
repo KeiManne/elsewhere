@@ -51,7 +51,11 @@ async function run(browser,phone){
    assert.equal(await page.isVisible('#book'),false);
    assert.equal(await equipped(),'bat');
    await page.keyboard.press('Digit0');await tick();assert.equal(await equipped(),'none');
-   await page.keyboard.down('Tab');await page.keyboard.press('ArrowRight');
+   // Repeat is delivered to the newly focused radial slot on desktop.
+   await page.locator('#post').focus();
+   await page.keyboard.down('Tab');await page.keyboard.down('Tab');
+   assert.equal(await page.locator('#book[open] [data-weapon]').count(),5,'HUD focus and key repeat');
+   await page.keyboard.press('ArrowRight');
    await page.waitForTimeout(180);await page.keyboard.up('Tab');
    assert.equal(await page.isVisible('#book'),false,'hold and release selects');
    await tick();assert.equal(await equipped(),'ak');
@@ -66,8 +70,19 @@ async function run(browser,phone){
  assert.equal(await page.locator('#book[open] [data-section]').count(),6,'Inventory still opens Quick select');
  await press('.weapon-link');await press('[data-weapon=bat]');assert.equal(await equipped(),'bat');
  await page.evaluate(()=>{tap('KeyF');tick(42);test($('#switch span').textContent==='Get out','in the car')});
- assert.equal(await page.isVisible('#weapons'),false);
- await page.evaluate(()=>{tap('KeyF');tick(42)});
+ assert.equal(await page.isVisible('#weapons[data-stowed]'),true);
+ if(phone)await press('#weapons');else await page.keyboard.press('Tab');
+ assert.equal(await page.locator('#book[open] [data-weapon]').count(),5,'quick select in car');
+ await press('[data-weapon="glock"]');
+ assert.equal(await equipped(),'glock');
+ assert.equal(await page.isVisible('#reticle'),false);
+ await page.evaluate(()=>tap('KeyF'));
+ if(!phone){
+   await page.keyboard.press('Tab');assert.equal(await page.locator('#book[open] [data-weapon]').count(),5,'Tab on the first step out');
+   await page.keyboard.press('Escape')
+ }
+ await tick(42);
+ assert.equal(await page.isVisible('#reticle'),true);
  assert.equal(await page.isVisible('#weapons'),true);
  if(!phone){
    await page.evaluate(()=>{

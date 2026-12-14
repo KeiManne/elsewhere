@@ -6,7 +6,7 @@ import {interceptors} from './interceptors.js';
 import {flight} from './flight.js';
 import {buildSunport} from './sunport.js';
 import {transfer} from './transfer.js';
-import {border,coords,rim,turnout,shelter,well} from './terrain.js';
+import {border,coords,rim,turnout,shelter,well,slideOrchard} from './terrain.js';
 import {create} from './basin.js';
 import {makeTraveller} from './rover.js';
 import {lossCard} from './knockout.js';
@@ -274,7 +274,11 @@ export function* buildDunes(T,scene,camera,api,saved){
    const ox=player.x,oz=player.z;
    for(let n=0;n<sub;n++){
      const nx=player.x+dx*dt/sub,nz=player.z+dz*dt/sub;
-     if(!blocked(nx,player.z))player.x=nx;
+     const side=slideOrchard(player.x,player.z,nx);
+     if(!blocked(nx,side)){
+       player.x=nx;
+       player.z=side
+     }
      if(!blocked(player.x,nz))player.z=nz;
    }
    // A glancing strike slides. A dead-on one steers toward the closest clear exit.

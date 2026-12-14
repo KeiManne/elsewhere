@@ -16,7 +16,7 @@ export function shelter(x,z){
 // Only the two gates with a pass number render across the sand.
 export const border={
   city:{x:76,z:-270,y:0,heading:0,depth:62.48,halfWidth:63},
-  valley:{pass:2,x:-267,z:-18,y:-6,heading:Math.PI/2,depth:31,halfWidth:40},
+  valley:{pass:2,x:-267,z:-18,y:-6,heading:Math.PI/2,depth:31,halfWidth:5.5},
   circuit:{pass:3,x:270,z:0,y:-.32,heading:-Math.PI/2,depth:30,halfWidth:85}
 };
 export function coords(key,x,z){
@@ -26,9 +26,31 @@ export function coords(key,x,z){
 // The lane is measured across the local road. Leave three metres of sand
 // on the far side of the line so reverse gear works immediately on return.
 export function turnout(key,lane){
-  const g=border[key],width=key==='city'?2.6:key==='valley'?7:4.4;
+  const g=border[key],width=key==='city'?2.6:key==='valley'?border.valley.halfWidth-.2:4.4;
   const across=max(-width,min(width,lane??0));
   return {x:g.x+cos(g.heading)*across+3*sin(g.heading),z:g.z-sin(g.heading)*across+3*cos(g.heading)}
+}
+// Clear width for the skiff's centre between the two terraced verges.
+// The last few metres run straight between the lantern posts on either side.
+export function orchardWidth(distance){
+  const u=max(0,min(1,(distance-4)/27));
+  return border.valley.halfWidth-.2+8.1*u*u
+}
+export function orchardBank(x,z){
+  const gate=border.valley,d=x-gate.x,side=abs(z-gate.z);
+  if(d>32.5||d< -80||side>40)return false;
+  const line=orchardWidth(d);
+  return side>line+1e-6&&(d<1.5||side<line+5.84)
+}
+// Slide along the bank only on contact, leaving both open sand and a
+// deliberate turn away from the gate entirely under the player's control.
+export function slideOrchard(x,z,nx){
+  const gate=border.valley,d=x-gate.x;
+  if(nx>=x||d<0||d>32.5)return z;
+  const side=z-gate.z;
+  if(abs(side)>orchardWidth(d)+1e-6)return z;
+  const room=orchardWidth(nx-gate.x);
+  return gate.z+max(-room,min(room,side))
 }
 export function crest(z){
   const v=z-133;

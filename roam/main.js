@@ -156,7 +156,7 @@ function start(){
    if(!direct&&(next?.dest===dest||failedApproach===dest))return;
    discardNext();
    const other=new T.Scene(),eye=new T.PerspectiveCamera(direct?64:61,camera.aspect,.046,1000);
-   const slot={dest,scene:other,camera:eye,direct,active:false,hud:document.createElement('div'),markers:document.createElement('div')};
+   const slot={dest,info,scene:other,camera:eye,direct,active:false,hud:document.createElement('div'),markers:document.createElement('div')};
    const isolated=Object.create(api);
    const camp=direct?{...api.camp}:{};
    // A preview can read the driver's choices and loose blocks, but a
@@ -177,7 +177,7 @@ function start(){
    slot.build=builders[dest](T,other,eye,isolated,saved)
  }
  function buildStep(warm=true){
-   const step=next.build.next();
+   const step=next.build.next(renderer);
    if(!step.done){if(step.value)next.partial=step.value;return}
    next.build=null;
    ready(next,step.value);
@@ -352,7 +352,7 @@ function start(){
      if(pending.buttons)inputs.buttons(...pending.buttons);
      if(pending.vehicle)vehicle(...pending.vehicle);
      if(pending.prompt)prompt(...pending.prompt);
-     if(arrival)level.arrive?.(arrival);fit()
+     if(arrival&&arrival!==pending.info)level.arrive?.(arrival);fit()
    }else{
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
      level=buildNow(builders[id](T,scene,camera,api,restore?paths[id]:undefined));fit()
@@ -411,7 +411,7 @@ function start(){
    // builder. Each slice ends between complete groups of objects.
    function chunk(first){
      try{
-       if(first&&!prepared)prepare(dest,null,true,restore?paths[dest]:undefined);
+       if(first&&!prepared)prepare(dest,driving?inlet:null,true,restore?paths[dest]:undefined);
        const end=performance.now()+8;
        do{
          // The last rendered frame stays under the fade. Free its GPU

@@ -112,7 +112,7 @@ async function extract(page,name,room){
    }else if(name==='house'){
      Array.from(house(T,scene,camera,{has:()=>false,post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})}))
    }else if(name==='mart'){
-     market(T,scene,camera,{reduced:true});
+     const shop=market(T,scene,camera,{reduced:true});while(!shop.next().done){}
      shell=scene.children[0];shell.updateMatrixWorld(true);
      // The till and the ice room face along world X. Place the emitters in
      // the fixture's local space, just clear of the diffuser geometry.

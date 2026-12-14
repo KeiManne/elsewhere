@@ -119,8 +119,8 @@ function settle(n,dt,pier,clear){
 export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear,view=0,api,door){
  let best=3.55,near=null;
  const heading=car?.root.rotation.y||0;
- for(let i=0;i<residents.length;i++){
-   const n=residents[i],root=n.root,a=root.position;
+ for(const n of residents){
+   const i=n.index,root=n.root,a=root.position;
    const d=hypot(p.x-a.x,p.z-a.z);
    if(i===0&&away)continue;
    root.visible=d<51;

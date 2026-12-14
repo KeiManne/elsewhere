@@ -6,7 +6,7 @@ import lime from './surfaces/lime.jpg';
 import {print} from './placements.js';
 import {firmament,surfaceSun} from './sky.js';
 import {desertFloor} from "./sand.js";
-import {height as h,rim,border} from './terrain.js';
+import {height as h,rim,border,orchardWidth,orchardBank} from './terrain.js';
 import {noiseMap} from '../src/sand.js';
 
 export function create(T,scene,camera){
@@ -114,8 +114,8 @@ export function create(T,scene,camera){
    for(let i=0;i<4;i++){
      const x=gate.x+s*(13.9+i*8.9),z=gate.z-7.8-i*2.83;
      const top=14.1+4.3*sin(i*3.63+s)+i*2.86;
-     solid(i%2?mesa:spire,x,top*.34,z,8.88+i,top,10+i*2.31,i%2?0x995b3a:0x9e6041,.5*s+i*.22);
-     solid(fin,x-s*1.6,top*.11,z+6.35,6.12,top*.62,4.32,0x8a5035,-.9*s);
+     solid(i%2?mesa:spire,x+(i===0?s*2.67:0),top*.34,z,8.88+i,top,10+i*2.31,i%2?0x995b3a:0x9e6041,.5*s+i*.22);
+     solid(fin,x-s*.8,top*.11,z+6.35,6.12,top*.62,4.32,0x8a5035,-.9*s);
    }
    for(let i=1;i<=3;i++){
      const z=gate.z-3.03*i;
@@ -188,10 +188,11 @@ export function create(T,scene,camera){
  // Blend the tree line and kerbs out onto the sand before entering each neighbourhood.
  for(const side of [-1,1]){
    for(let j=0;j<13;j++){
-     const x=border.valley.x+31-j*2.24,z=-18+side*(8+rand()*4),y=h(x,z);
+     const distance=31-j*2.38,x=border.valley.x+distance;
+     const z=border.valley.z+side*(orchardWidth(distance)+1.89+.32*rand()),y=h(x,z);
      for(let u=0;u<3;u++){
-       box(x,y-.26+u*.56,z+side*u*1.49,2.3,1.01,1.95,0x935330);
-       box(x,y+.24+u*.56,z+side*u*1.49,2.31,.26,1.95,0x6e8b35)
+       box(x,y-.26+u*.56,z+side*u*1.49,2.47,1.01,1.95,0x935330);
+       box(x,y+.24+u*.56,z+side*u*1.49,2.48,.26,1.95,0x6e8b35)
      }
      if(j%3===0){
        // Short branches face into the opening. Use the same random stream
@@ -256,7 +257,7 @@ export function create(T,scene,camera){
    set.castShadow=!distant&&geo!==litCube;set.receiveShadow=!distant;
    scene.add(set);
  }
- const block=(x,z)=>solids.some(([u,v,a,b])=>abs(x-u)<a&&abs(z-v)<b);
+ const block=(x,z)=>orchardBank(x,z)||solids.some(([u,v,a,b])=>abs(x-u)<a&&abs(z-v)<b);
  function blocked(x,z){return abs(x)>rim||abs(z)>rim||block(x,z)}
  let meadow;
  function bloom(instant){

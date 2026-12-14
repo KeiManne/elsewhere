@@ -4,7 +4,7 @@ import {streetActions} from './streetActions.js';
 import {slots} from './weaponWheel.js';
 import {southPass} from './portHills.js';
 import {passingTraffic} from './portGlazing.js';
-import {sceneLight} from './cityLight.js';
+import {sceneLight,linkStreet} from './cityLight.js';
 import {cityFoot} from './cityFoot.js';
 import {driveContact,resetContact} from './roadContact.js';
 import {driveView} from './driveView.js';
@@ -52,7 +52,11 @@ export function* buildCity(T,scene,camera,api,saved){
  // Hand off resources that aren't reachable by traversing a half-built scene.
  yield {dispose(){shore.shade.dispose();shore.clouds.dispose()}};
  const town=create(T,scene,camera,{promenade:true,coast:shore});
- yield town;
+ const renderer=yield town;
+ const south=api.arrival?.from==='dunes';
+ const night=nightShift(T,scene,api.reduced);
+ const early=south&&renderer?linkStreet(T,renderer,scene,camera):[];
+ if(south)yield;
  const pool=motorPool(T,scene);
  yield;
  const streetHero=cityHero(T,api.reduced);
@@ -74,7 +78,6 @@ export function* buildCity(T,scene,camera,api,saved){
  yield;
  const road=lanes((x,z,vehicle)=>pierfront.collision(x,z,vehicle)||shop.blocked(x,z),pool.cars,pool.traffic);
  const props=streetProps(T,scene,saved?.props,road),motion=api.motion,view=driveView(camera,motion);
- const night=nightShift(T,scene,api.reduced);
  const motor=gearbox(),dash=cityHUD(api);
  let follow=0,cameraSpeed=0,braking=false,bodyRoll=0,crossing=false,wheel=0;
  const feet=cityFoot();
@@ -82,7 +85,13 @@ export function* buildCity(T,scene,camera,api,saved){
  let shoulderStep=0,heelStep=0,lastPass=-1;
  yield;
  const parcel=carryCooler(T,hero);
- const mart=market(T,scene,camera,api,hero,parcel);
+ const groceries=market(T,scene,camera,api,hero,parcel);
+ let mart;
+ function stockShop(){
+   const step=groceries.next();
+   if(step.done)mart=step.value
+ }
+ if(!south)while(!mart)stockShop();
  const den=penthouse(T,scene,camera,api,hero,parcel);
  const carrying=()=>api.has('parcel')&&!api.has('boss');
  const working=()=>api.has('altima')&&!api.has('parcel');
@@ -116,8 +125,8 @@ export function* buildCity(T,scene,camera,api,saved){
    return streetSound
  }
  const baseLens=()=>camera.aspect<.87?69:58;
- yield {dispose(){mart.dispose();town.dispose?.()}};
- const residents=[
+ yield {dispose(){mart?.dispose();town.dispose?.()}};
+ const locals=[
    [-4.06,9.77,'Zia','Can you give me a lift to the north pier? My ferry leaves in five minutes. I’ve got a spare ticket.'],
    [3.7,1.4,'Ari','See the orange lanterns up the road? Take the red doors and go upstairs to Chiefs. I’m keeping a seat for you.'],
    [-4,-12,'Idris','I’m practising for the harbour league. They’ve asked me to practise further from the harbour.'],
@@ -131,8 +140,26 @@ export function* buildCity(T,scene,camera,api,saved){
    [-9.53,5.84,'Nell','We missed the ferry. My dad still wants to wave.'],
    [-10.49,5.84,'Vic','There she goes. Give her a wave.'],
    [4.44,-8.55,'Mae','The woman at the counter knows my order. I wish she’d forget it.']
- ].map(([x,z,name,text],i)=>({...resident(T,scene,x,z,i,api.reduced),name,text}));
- residents[10].family=residents[11];residents[11].family=residents[10];
+ ];
+ const residents=[];
+ function addLocal(i){
+   const [x,z,name,text]=locals[i],person=resident(T,scene,x,z,i,api.reduced);
+   person.root.traverse(m=>{
+     if(m.isMesh){m.material.onBeforeCompile=cutaway;m.layers.enable(2)}
+   });
+   residents.push(Object.assign(person,{name,text}))
+ }
+ // Only the first two stops and Eli have a sightline to South Gate.
+ // Keep their places and Zia's seat intact on the very first street frame.
+ const later=[];
+ for(let i=0;i<locals.length;i++){
+   if(!south||i<2||i===9)addLocal(i);else later.push(i)
+ }
+ function family(){
+   residents.sort((a,b)=>a.index-b.index);
+   residents[10].family=residents[11];residents[11].family=residents[10]
+ }
+ if(!south)family();
  yield;
  function meetAtPier(){
    const zia=residents[0];
@@ -141,10 +168,9 @@ export function* buildCity(T,scene,camera,api,saved){
  if(api.has('pier'))meetAtPier();
  const kit=streetActions(T,scene,camera,api,streetHero,p,road,props,residents,pool.traffic);
  yield;
- const reflection=passingTraffic(T,scene,[streetHero.root,...residents.map(n=>n.root),...pool.cars.map(c=>c.root),pool.convoy,pool.beacons]);
- const light=sceneLight(T,scene,reflection);
+ const reflection=passingTraffic(T,scene,[streetHero.root,...pool.cars.map(c=>c.root),pool.convoy,pool.beacons]);
+ const light=sceneLight(T,scene,reflection,null,early);
  southPass(T,scene);
- for(const n of residents)n.root.traverse(m=>{if(m.isMesh)m.material.onBeforeCompile=cutaway});
  const jazz=V(4.83,0,9.19),pier=V(-3.4,0,-59);
  const pin=document.createElement('button');pin.className='pin';pin.innerHTML='<span>'+api.icons.vinyl+' Chiefs</span>';api.markers.append(pin);
  let car=null,close=null,near=null,heading=saved?.yaw??(camera.aspect<.73?-.112:0),look=0,pitch=-.078,yaw=heading,v=0,velocity=0,alt=0,turn=0;
@@ -158,7 +184,9 @@ export function* buildCity(T,scene,camera,api,saved){
    // Carry the lane and forward speed across the skiff-to-car handoff.
    dash.suspend();
    // Leave the full chase boom on the road side of the arch in portrait.
-   p.set(max(-2.6,min(2.6,inlet.lane||0)),0,inlet.z==null?55:53.2);heading=yaw=0;car=inlet.ride?pool.cars[0]:null;
+   // Clear the garage pier on the left and Midnight on the right.
+   const lane=inlet.lane||0,strip=inlet.ride?max(-1.02,min(1.25,lane)):max(-1.2,min(2.6,lane));
+   p.set(strip,0,inlet.z==null?55:53.2);heading=yaw=0;car=inlet.ride?pool.cars[0]:null;
    if(car){
      car.root.position.copy(p);car.root.rotation.y=0;
      velocity=min(21,max(0,Number(inlet.speed)||0))
@@ -225,7 +253,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(shuttle.active){shuttle.command('reset');return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
    if(den.inside){den.home();return}
-   if(mart.inside){mart.home();return}
+   if(mart?.inside){mart.home();return}
    if(ride){endRide();return}
    park(car);if(announce)api.note(car?'You’re back on the road.':'You’re back on the pavement.',2)
  }
@@ -296,7 +324,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const last=api.storage.getItem('km.volga.napkin');
    if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called '+(api.storage.getItem('km.volga.call')==='black'?'black':'red')+'.'});
    if(den.inside)return [{id:'down',name:'The Volga',icon:'city',description:'Take the lift down to Ocean Drive.',action:'Take lift'},...slip];
-   if(mart.inside){
+   if(mart?.inside){
      const items=[{id:'leave',name:'Afterglow Mart',icon:'shop',description:mart.playing?'Stop the clock and head back outside.':'Step outside onto the waterfront.',action:'Leave shop'}];
      if(!mart.playing)items.push({id:'soda',name:'The Soda Job',icon:'wheel',description:'Grab three gold cans and reach the Pacific Wheel in 35 seconds.',action:'Play'});
      return items.concat(slip)
@@ -329,7 +357,7 @@ export function* buildCity(T,scene,camera,api,saved){
      return
    }
    if(den.inside){if(id==='down')disembark('leave');return}
-   if(mart.inside){if(id==='leave')mart.exit();if(id==='soda')mart.start();return}
+   if(mart?.inside){if(id==='leave')mart.exit();if(id==='soda')mart.start();return}
    if(id==='arcade'||id==='orbit'||id==='job'){api.route({arcade:'Sunjack',orbit:'Low Orbit',job:'Afterglow Mart'}[id]);return}
    if(id==='garage'){api.route('Lucky’s Garage');return}
    if(id==='parcel'){api.route('The Volga');return}
@@ -347,7 +375,7 @@ export function* buildCity(T,scene,camera,api,saved){
  // stays on Ocean Drive so the next visit resumes at the parked car.
  function listener(name){
    const {x,z}=hero.root.position;
-   if(!mart.inside&&!den.inside){
+   if(!mart?.inside&&!den.inside){
      const n=residents.find(person=>person.name===name);
      if(n?.down)return null;
      let pan=0;
@@ -357,7 +385,7 @@ export function* buildCity(T,scene,camera,api,saved){
      }
      return {x:p.x,z:p.z,deck:'street',pan}
    }
-   const clerk=mart.inside,source=clerk?mart.clerk:den.speaker(name);
+   const clerk=mart?.inside,source=clerk?mart.clerk:den.speaker(name);
    const right=camera.matrixWorld.elements,dx=source.x-x,dz=source.z-z;
    const pan=.72*(right[0]*dx+right[2]*dz)/max(1,hypot(dx,dz));
    return {x,z,deck:clerk?'mart':'volga',pan}
@@ -372,11 +400,11 @@ export function* buildCity(T,scene,camera,api,saved){
    if(!fare&&!residents[0].down)points.push({x:residents[0].root.position.x,z:residents[0].root.position.z,name:'Zia',icon:'person'});
    points.push({x:5.2,z:4,name:'Sunjack',icon:'arcade'},{x:35.1,z:-31,name:'Low Orbit',icon:'arcade'});
    if(api.has('jazz'))points.push({x:jazz.x,z:jazz.z,name:'Chiefs',icon:'vinyl'});
-   const indoors=mart.inside||den.inside;
+   const indoors=mart?.inside||den.inside;
    return {x:p.x,z:p.z,yaw:heading+look,indoors,hide:indoors||!!ride||shuttle.active,speed:car?Math.round(abs(velocity)*3.6):null,points}
  }
  function freeHands(){
-   return !shuttle.active&&!car&&!chase&&!getaway&&!carrying()&&!gesture&&!stopping&&!guest.busy&&!feet.fall&&!approach&&!mart.inside&&!den.inside&&!ride
+   return !shuttle.active&&!car&&!chase&&!getaway&&!carrying()&&!gesture&&!stopping&&!guest.busy&&!feet.fall&&!approach&&!mart?.inside&&!den.inside&&!ride
  }
  const legend=()=>{
    const armed=kit.armed&&freeHands();
@@ -424,7 +452,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    resetHandling();legend();after?.(chosen,side)
  }
- function enterShop(kind='use'){mart.enter({p,yaw,heading,kind})}
+ function enterShop(kind='use'){while(!mart)stockShop();mart.enter({p,yaw,heading,kind})}
  // Keep p on the last safe stretch of pavement for a return from upstairs.
  // The actor walks through the real doorway and rises with each tread.
  function stopAt(door){drive((parked,side)=>walkDoor(door,false,parked,side),door)}
@@ -469,7 +497,7 @@ export function* buildCity(T,scene,camera,api,saved){
        den.portal(opening)
      }
      walkResidents(residents,dt,t,pos,null,0,fare||guest.walking,pierfront,road.clear,0,null,door);
-     if(martDoor)mart.street(dt,t,pos);
+     if(martDoor)mart?.street(dt,t,pos);
      let stride=dt*pace;
      if(lift&&!out&&opening<.83&&path.length===1)stride=0;
      while(path.length){
@@ -564,7 +592,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(chase?.finishing){chase.action(name);return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
    if(den.inside){if(name==='use')disembark(den.use());return}
-   if(mart.inside){if(name==='use')shopping(mart.use());return}
+   if(mart?.inside){if(name==='use')shopping(mart.use());return}
    if(ride){if(name==='use')endRide();return}
    if(name==='switch')drive();
    if(name==='jump'&&!car)feet.jump(chase);
@@ -584,7 +612,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const ray=V(),dest=V(4.91,4.07,jazz.z);
  function update(dt,t,input){
    advance(dt,t,input);
-   if(!mart.inside){
+   if(!mart?.inside){
      parcel.box.visible=hero===streetHero&&carrying()&&!car&&(!gesture||gesture.walking);
      if(parcel.box.visible)parcel.hold()
    }
@@ -593,7 +621,7 @@ export function* buildCity(T,scene,camera,api,saved){
    sight.y=0;
    const {x,z,boost,lookX,lookY}=input;
    shore.motionTime.value=api.reduced?0:t;
-   shore.track(mart.inside?mart.position:p);
+   shore.track(mart?.inside?mart.position:p);
    if(!freeHands()&&kit.armed)kit.suspend()
    if(chase?.finishing){
      dash.suspend();
@@ -626,7 +654,7 @@ export function* buildCity(T,scene,camera,api,saved){
      dash.suspend();pin.hidden=arrow.hidden=true;
      disembark(den.update(dt,t,input));return
    }
-   if(mart.inside){
+   if(mart?.inside){
      dash.suspend();pin.hidden=true;
      pierfront.update(dt,api.reduced,0);town.update(dt,t,mart.position);
      pool.update(dt,road,p,null,residents,null,t,mart.playing&&mart.count()===3?shopDoor:null);
@@ -758,9 +786,9 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(gesture&&gesture.tick(dt,t)){
      finishDoor();
-     if(mart.inside||den.inside||ride||approach)return
+     if(mart?.inside||den.inside||ride||approach)return
    }
-   mart.street(dt,t,p);
+   mart?.street(dt,t,p);
    close=null;let nearest=4.6;
    for(const a of pool.cars){
      const dist=a.root.position.distanceTo(p);
@@ -890,8 +918,24 @@ export function* buildCity(T,scene,camera,api,saved){
    pin.hidden=board||!arrow.hidden||!api.has('jazz')||ray.z>=1||abs(ray.x)>.81||abs(ray.y)>.69;
    pin.style.left='clamp(85px,'+(1+ray.x)*50+'%,calc(100% - 85px))';pin.style.top=(1-ray.y)*50+'%'
  }
- let upstairs=false;
+ let upstairs=false,firstStreet=true,stocking;
  function render(renderer,...args){
+   if(south&&!firstStreet){
+     if(later.length){
+       addLocal(later.shift());
+       if(!later.length)family()
+     }else if(!mart){
+       stockShop();
+       if(mart)stocking=linkStreet(T,renderer,scene,camera,mart.room)
+     }
+     // Shelves and tile use the shop's own light volume. Let the driver
+     // finish linking those materials before exposing the room at a distance.
+     if(stocking){
+       if(!mart.inside&&distTo(shopDoor)>32&&stocking.some(program=>!program.isReady()))mart.room.visible=false;
+       else{mart.room.visible=true;stocking=null}
+     }
+   }
+   firstStreet=false;
    if(!upstairs&&api.has('parcel')&&(carrying()||distTo(liftDoor)<43))upstairs=den.prepare(renderer,light);
    light.draw(renderer,...args)
  }
@@ -900,5 +944,5 @@ export function* buildCity(T,scene,camera,api,saved){
    get weapons(){return freeHands()?kit:null},
    get wheel(){return chase?null:kit},
    get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return mart.inside||den.inside?null:listen()},get soundArea(){return mart.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){mart.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return mart?.inside||den.inside?null:listen()},get soundArea(){return mart?.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart?.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){groceries.return();mart?.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

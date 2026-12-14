@@ -230,8 +230,10 @@ export function motorPool(T,scene){
  for(const side of [-1,1])for(const end of [-1,1])shade.fillRect(59+38*side,119+57*end,10,18);
  const shadow=new T.MeshBasicMaterial({map:new T.CanvasTexture(padCanvas),color:0x0c0714,transparent:true,opacity:.89,depthWrite:false,toneMapped:false});
  const roadLight=new T.MeshBasicMaterial({map:lightPool,color:0xffc47a,transparent:true,opacity:.38,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
- function car(kind,name,x,z,speed,paint,yaw=0){
-   const root=new T.Group();root.position.set(x,0,z);root.rotation.y=yaw;scene.add(root);
+ // Cut each body shape once. Doors and brake lights still move separately.
+ // A white vertex is bare paintwork, the same convention as street traffic.
+ const forms=[];
+ function coachwork(kind,paint){
    const coupe=kind===0,taxi=kind===1,off=kind===2,altima=kind===3,sedan=taxi||altima;
    const finishPaint=coupe?enamel:shell;
    const body=batch(),lit=batch(),lamps=batch(),{box,loft,disc}=body;
@@ -344,10 +346,34 @@ export function motorPool(T,scene){
        disc(black,0,1.136,2.152,.09,.044,true)
      }
    }
-   const finish=details?.finish||finishPaint;
-   const chassis=new T.Mesh(body.geometry(),finish);root.add(chassis);chassis.add(new T.Mesh(lit.geometry(),lights));
+   return {details,doors,body:body.geometry(),trim:lit.geometry(),glass:windshield.geometry(),lamps:lamps.geometry(),
+     roof,belt,radius,seatHeight,finish:details?.finish||finishPaint}
+ }
+ function lacquer(form,paint){
+   const g=new T.BufferGeometry(),color=form.attributes.color.clone();
+   g.index=form.index;
+   Object.assign(g.attributes,form.attributes,{color});
+   c.set(paint);
+   for(let i=0;i<color.count;i++){
+     if(color.getX(i)===1&&color.getY(i)===1&&color.getZ(i)===1)color.setXYZ(i,c.r,c.g,c.b)
+   }
+   return g
+ }
+ function car(kind,name,x,z,speed,paint,yaw=0){
+   const root=new T.Group();root.position.set(x,0,z);root.rotation.y=yaw;scene.add(root);
+   const coupe=kind===0,taxi=kind===1,off=kind===2,altima=kind===3,sedan=taxi||altima;
+   const repeat=coupe||off;
+   const shape=forms[kind]??=coachwork(kind,repeat?0xffffff:paint);
+   const {details,roof,belt,radius,seatHeight}=shape;
+   const finish=shape.finish;
+   const doors=repeat?shape.doors.map(frame=>{
+     const copy=frame.clone();
+     for(const m of copy.children)if(m.material===finish)m.geometry=lacquer(m.geometry,paint);
+     return copy
+   }):shape.doors;
+   const chassis=new T.Mesh(repeat?lacquer(shape.body,paint):shape.body,finish);root.add(chassis);chassis.add(new T.Mesh(shape.trim,lights));
    const lens=lights.clone();
-   chassis.add(...doors,new T.Mesh(windshield.geometry(),details?.glass||panes),new T.Mesh(lamps.geometry(),lens));
+   chassis.add(...doors,new T.Mesh(shape.glass,details?.glass||panes),new T.Mesh(shape.lamps,lens));
    function door(side,amount,seat,passenger=false){
      doors[side<0?0:1].rotation.y=side*amount*1.093;
      details?.pull(side,amount);

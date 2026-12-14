@@ -1,0 +1,117 @@
+{
+ "destination": "city",
+ "sha256": "3f8c1f797b0117cb2422c9ae840ceacf6f1020ba08477172aeb9346edfa448ba",
+ "version": "158.0.8127.18",
+ "runs": [
+  {
+   "map": {
+    "first": {
+     "total": 307.2,
+     "untilFirstResource": 145.1,
+     "links": 53,
+     "program": 106.6,
+     "textures": 15.9,
+     "buffers": 1.6,
+     "other": 33.8,
+     "readback": 4.2
+    },
+    "back": {
+     "total": 230.1,
+     "untilFirstResource": 96.5,
+     "links": 48,
+     "program": 87.4,
+     "textures": 10.7,
+     "buffers": 2.3,
+     "other": 22.3,
+     "readback": 10.9
+    }
+   },
+   "gate": {
+    "peak": 49.4,
+    "approachPeak": 4.9,
+    "approachP95": 4.4,
+    "postPeak": 23.6,
+    "stalls": [],
+    "arrival": {
+     "frame": 977,
+     "ms": 44.7,
+     "transition": 248.1
+    },
+    "speed": 89
+   },
+   "motion": {
+    "peak": 51.6,
+    "approachPeak": 5.2,
+    "approachP95": 4.5,
+    "postPeak": 19.9,
+    "stalls": [
+     [
+      127,
+      51.6
+     ]
+    ],
+    "arrival": {
+     "frame": 977,
+     "ms": 41,
+     "transition": 242.7
+    },
+    "speed": 76
+   }
+  },
+  {
+   "map": {
+    "first": {
+     "total": 279.3,
+     "untilFirstResource": 143.2,
+     "links": 53,
+     "program": 84.5,
+     "textures": 14.8,
+     "buffers": 2.4,
+     "other": 30.8,
+     "readback": 3.6
+    },
+    "back": {
+     "total": 212.9,
+     "untilFirstResource": 92.6,
+     "links": 48,
+     "program": 80.4,
+     "textures": 10.9,
+     "buffers": 1.7,
+     "other": 22.2,
+     "readback": 5.1
+    }
+   },
+   "gate": {
+    "peak": 49.5,
+    "approachPeak": 4.8,
+    "approachP95": 4.4,
+    "postPeak": 25.3,
+    "stalls": [],
+    "arrival": {
+     "frame": 977,
+     "ms": 44.1,
+     "transition": 245.5
+    },
+    "speed": 89
+   },
+   "motion": {
+    "peak": 51.1,
+    "approachPeak": 4.7,
+    "approachP95": 4.2,
+    "postPeak": 19.5,
+    "stalls": [
+     [
+      127,
+      51.1
+     ]
+    ],
+    "arrival": {
+     "frame": 977,
+     "ms": 43.2,
+     "transition": 279.8
+    },
+    "speed": 76
+   }
+  }
+ ]
+}

@@ -1,3 +1,4 @@
+import {streetPlate} from './streetPlate.js';
 import {avenuePalms} from './portPalms.js';
 import cloudPlate from '../assets/photos/mid/p10.jpg';
 import {headland} from './portHills.js';
@@ -386,9 +387,8 @@ export function coast(T,scene,cutaway){
    shadow.camera.updateProjectionMatrix();shadow.bias=-.000134;shadow.normalBias=.022;
    track({x:0,z:12});
    ground.receiveShadow=true;const m=ground.material;m.lights=true;
-   const loader=new T.TextureLoader();
    for(const [key,src] of Object.entries({pavement:asphaltMap,pavementR:asphaltFinish,concrete:concreteMap,concreteR:concreteFinish})){
-     const tex=loader.load(src,decode);
+     const tex=streetPlate(T,src);
      tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
      m.uniforms[key]={value:tex}
    }

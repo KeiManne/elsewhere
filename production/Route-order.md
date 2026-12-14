@@ -10,12 +10,12 @@ Neon reviews the plan and the evidence at each checkpoint. Astra changes the gam
 
 Keep the Death Star name, sky, bridge sign, R2-D2, C-3PO, Stormtroopers and Super Battle Droids. Keith wants more encounters using the references he supplied. Give the cantina droids a routine the player can join and let the crew recognise the player on the walk back to the hangar. Check the timing against the live music, then walk back through the room after the duel.
 
-The first review found two problems on the road to Port Nami. A rock pushed the skiff into the wrong lane and the arrival camera caught the back of a pillar. Keep the city unloaded until the skiff passes the arch. Measure from that point to the first controllable street frame. Show the pause in the recording.
+[The second drive](Clearance.md) caught a scrape that the first view missed. Hold the throttle past Lucky’s, stop at the shop and walk to the counter. Take the right shoulder into the Vale, then reverse out. Keep the city unloaded until the skiff passes the arch. Measure from that point to the first controllable street frame. Show the pause in the recording.
 
 ## People to follow
 
 * Start the Vale with a builder. Let the player watch a block come apart and see what it turns into. Keep Yui’s trip to the tea house. Keith pointed to [Steve](https://www.minecraft.net/en-us/article/introducing-new-default-skins) for this role.
-* Give the settlement leader something to do when the sand moves. Watch how [Stilgar sizes up a stranger](https://dunenewsnet.com/2024/06/discovering-the-fremen-fighters-of-dune/) before he speaks.
+* Bring Stilgar to the settlement. Keith’s Fremen group shot is a crop from [the second Empire cover](https://dunenewsnet.com/2020/08/empire-september-dune-cover-images/). Use the still he supplied. Let him interrupt the conversation when the ground moves. Keep the old `sand-song` save.
 * At the Volga, watch who moves first when the boss comes in. Keith suggested [CJ](https://www.grandtheftwiki.com/File%3ACarlJohnson-GTASA-artwork.jpg) for the boss and [Lucia](https://www.rockstargames.com/VI/media/screenshots) for the ferry passenger. Keep Zia’s fare and Boris’s receipt on old saves.
 
 Use the links to study the performances. Use the game’s own cast or character material Keith supplies for the models.

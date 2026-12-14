@@ -24,7 +24,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const viewport=touch?{width:390,height:844}:{width:1280,height:720};
    const p=await browser.newPage({offline:true,viewport,deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
    const errors=[];
-   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
+   p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
    const rooms=['volga','checkout','witness','ferry','lyrebird','lastcall','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
    const space=['mail','shelf','patrol','abort','porch'].includes(zone);

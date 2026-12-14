@@ -1,0 +1,253 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Time between animation callbacks in milliseconds during ordinary play with sound and screen recording. Render gives the drawing buffer dimensions. These numbers include the recorder and do not measure input lag.",
+  "results": [
+    {
+      "clip": "south-desk",
+      "sha256": "3f8c1f797b0117cb2422c9ae840ceacf6f1020ba08477172aeb9346edfa448ba",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 27.17,
+      "intervals": 1629,
+      "captured": 1628,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.2,
+      "peakAtSeconds": 21.71,
+      "over50": 0
+    },
+    {
+      "clip": "south-touch",
+      "sha256": "3f8c1f797b0117cb2422c9ae840ceacf6f1020ba08477172aeb9346edfa448ba",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 27.8,
+      "intervals": 1665,
+      "captured": 1667,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 22.3,
+      "over50": 0
+    },
+    {
+      "clip": "orchard-touch",
+      "sha256": "263b8ec2dd9db8552c378f0a133de2a4c2951726fd54e1ef7fcce810921a1e66",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.92,
+      "intervals": 1913,
+      "captured": 1917,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "peakAtSeconds": 15.27,
+      "over50": 0
+    },
+    {
+      "clip": "orchard-desk",
+      "sha256": "263b8ec2dd9db8552c378f0a133de2a4c2951726fd54e1ef7fcce810921a1e66",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.88,
+      "intervals": 1852,
+      "captured": 1855,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.3,
+      "peakAtSeconds": 21.5,
+      "over50": 0
+    }
+  ],
+  "previousTrials": [
+    {
+      "sha256": "bb8b0cf9deaeae6600b20f83b8a5ad2c61c433d582b90d60835dfba73b3b702e",
+      "afterArrivalOver50": [
+        150,
+        200
+      ],
+      "slow": [
+        {
+          "at": 22254,
+          "duration": 167,
+          "blocked": 105,
+          "scripts": []
+        },
+        {
+          "at": 22484,
+          "duration": 186,
+          "blocked": 0,
+          "scripts": []
+        }
+      ]
+    },
+    {
+      "sha256": "5fda342a3aafee9c12946a133d89235fc934bb92fe157c09008983f20a1ee5e9",
+      "afterArrivalOver50": [
+        100.1
+      ],
+      "slow": [
+        {
+          "at": 21635,
+          "duration": 60,
+          "blocked": 0,
+          "scripts": []
+        },
+        {
+          "at": 22173,
+          "duration": 102,
+          "blocked": 0,
+          "scripts": []
+        }
+      ]
+    }
+  ],
+  "instrumentation": "Chromium on the same Mac. One marker at each phase of the city build. Phase times include time yielded to the browser. Read back one pixel at the end of each frame. The last run used double CPU slowdown. These runs are separate from the films.",
+  "profile": [
+    {
+      "cpuSlowdown": 1,
+      "arrival": {
+        "frame": 979,
+        "ms": 33.6,
+        "transition": 282
+      },
+      "postPeak": 12.8,
+      "elapsed": [
+        [
+          "cross",
+          0
+        ],
+        [
+          "coast",
+          16.9
+        ],
+        [
+          "built",
+          157.2
+        ],
+        [
+          "compiling",
+          159.6
+        ],
+        [
+          "submitted",
+          174.3
+        ],
+        [
+          "settled",
+          234.5
+        ],
+        [
+          "run",
+          248
+        ],
+        [
+          "play",
+          265.2
+        ]
+      ]
+    },
+    {
+      "cpuSlowdown": 1,
+      "arrival": {
+        "frame": 977,
+        "ms": 41.3,
+        "transition": 277.8
+      },
+      "postPeak": 19.1,
+      "elapsed": [
+        [
+          "cross",
+          0
+        ],
+        [
+          "coast",
+          17.1
+        ],
+        [
+          "built",
+          171.7
+        ],
+        [
+          "compiling",
+          174.2
+        ],
+        [
+          "submitted",
+          187.5
+        ],
+        [
+          "settled",
+          235.7
+        ],
+        [
+          "run",
+          235.7
+        ],
+        [
+          "play",
+          263
+        ]
+      ]
+    },
+    {
+      "cpuSlowdown": 2,
+      "arrival": {
+        "frame": 979,
+        "ms": 57,
+        "transition": 445.4
+      },
+      "postPeak": 21.6,
+      "elapsed": [
+        [
+          "cross",
+          0
+        ],
+        [
+          "coast",
+          31.1
+        ],
+        [
+          "built",
+          296.7
+        ],
+        [
+          "compiling",
+          301.4
+        ],
+        [
+          "submitted",
+          330.5
+        ],
+        [
+          "settled",
+          381.9
+        ],
+        [
+          "run",
+          386.9
+        ],
+        [
+          "play",
+          424.1
+        ]
+      ]
+    }
+  ]
+}

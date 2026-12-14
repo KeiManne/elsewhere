@@ -11,7 +11,7 @@ async function trip(browser,frames,shortcut,touch){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text())});
  await page.addInitScript(setup);
- await page.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz'])));
+ await page.addInitScript(mart=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(mart?['dunes','jazz','altima']:['dunes','jazz'])),frames==='mart');
  await page.goto(game);
  await page.evaluate(async ({n,shortcut})=>{
    const step=1000/60;
@@ -32,7 +32,7 @@ async function trip(browser,frames,shortcut,touch){
    test(at()===(shortcut?'dunes':'city'),'approach')
  },{n:frames,shortcut});
  if(touch)await page.setViewportSize({width:390,height:844});
- const outcome=await page.evaluate(async dest=>{
+ const outcome=await page.evaluate(async ({dest,mart})=>{
    const step=1000/60;
    function check(){
      drawNow=true;tick(2,step);drawNow=false;
@@ -45,6 +45,19 @@ async function trip(browser,frames,shortcut,touch){
      if(dest==='garage')test($('#switch span').textContent==='Steal Altima','garage');
      if(dest==='beach')test(!$('#nami-dial').hasAttribute('hidden')&&+$('#nami-dial .digits').textContent>0,'beach car');
      if(dest==='city')test(prompted().includes('Zia'),'on foot')
+   }else if(mart){
+     check();
+     key('KeyW');
+     for(let i=0;i<160&&!prompted().includes('Afterglow');i++){
+       tick(1,step);
+       test(+$('#nami-dial .digits').textContent>=72,'clear Lucky’s corner without a collision')
+     }
+     key('KeyW',false);test(prompted().includes('Afterglow'),'reach the shop from the pass');
+     tap('KeyE');
+     for(let i=0;i<500&&!prompted().includes('Hold up');i++)tick(1,step);
+     check();
+     test(prompted().includes('Hold up'),'meet the clerk on a resumed job');
+     test(!found().includes('holdup'),'no free progress')
    }else{
      check();
      test($('#nami-place em').textContent==='South Gate','gate district');
@@ -58,14 +71,14 @@ async function trip(browser,frames,shortcut,touch){
    }
    test(found().includes('jazz'),'kept save');
    return [at(),$('#switch span').textContent,prompted()]
- },shortcut);
+ },{dest:shortcut,mart:frames==='mart'});
  assert.deepEqual(errors,[]);
- await page.close();console.log('PASS',frames,shortcut||'reverse and return',touch?'rotate to touch':'desktop',outcome.join(' '))
+ await page.close();console.log('PASS',frames,shortcut||(frames==='mart'?'street to counter':'reverse and return'),touch?'rotate to touch':'desktop',outcome.join(' '))
 }
 (async()=>{
  const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
  try{
-   for(const [n,dest,touch] of [[754,'garage',false],[758,'beach',true],[760,'city',false],[774,'garage',true],[781,'city',true],['gate',null,false],['gate',null,true]]){
+   for(const [n,dest,touch] of [[754,'garage',false],[758,'beach',true],[760,'city',false],[774,'garage',true],[781,'city',true],['gate',null,false],['gate',null,true],['mart',null,false],['mart',null,true]]){
      await trip(b,n,dest,touch)
    }
  }finally{await b.close()}

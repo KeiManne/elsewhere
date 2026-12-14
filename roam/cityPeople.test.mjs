@@ -146,3 +146,13 @@ test('a shopper holds the door clear from both approaches without walking into t
    }
  }
 });
+
+test('Eli keeps his walking route even when the rest of the street is still loading',()=>{
+ const pier={collision:()=>false,deck:()=>false},scene=new T.Scene();
+ const alone=resident(T,scene,2,0,9,true),all=Array.from({length:10},(_,i)=>resident(T,scene,2,0,i,true));
+ for(let i=0;i<300;i++){
+   for(const list of [[alone],all])walkResidents(list,1/60,i/60,{x:0,z:18},null,0,false,pier,()=>true)
+ }
+ assert.ok(Math.abs(alone.root.position.z)>1);
+ assert.equal(alone.root.position.z,all[9].root.position.z)
+});

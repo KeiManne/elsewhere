@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {sandBed} from './sandBed.js';
 import {wildlife} from './worm.js';
-import {border,coords,turnout} from './terrain.js';
+import {border,coords,turnout,orchardBank,orchardWidth,slideOrchard} from './terrain.js';
 
 test('a district exit keeps its lane on both rotated roads and at the city',()=>{
  for(const [name,gate] of Object.entries(border)){
@@ -167,4 +167,22 @@ test('the raised arch has clearance, the falling tail pushes a walker and reset 
  worm.reset();
  assert.equal(worm.occludes(-81,1.7,-72),false);
  assert.equal(worm.separate(p.set(-81,0,-72),0,0,false,free),false)
+});
+test('the Vale shoulders slide into clear lanes and keep the ridge solid in both directions',()=>{
+ const g=border.valley;
+ for(const sign of [-1,1]){
+   let x=g.x+31,z=g.z+sign*13;
+   for(let step=0;step<125;step++){
+     const next=x-.25;
+     z=slideOrchard(x,z,next);x=next;
+     assert.equal(orchardBank(x,z),false);
+     assert.ok(orchardBank(x,g.z+sign*(orchardWidth(x-g.x)+1)));
+   }
+   assert.ok(Math.abs(coords('valley',x,z).x)<g.halfWidth);
+   assert.ok(orchardBank(g.x,g.z+sign*12));
+   const out=turnout('valley',35*sign);
+   for(let d=0;d<32;d+=.25)assert.equal(orchardBank(out.x+d,out.z),false);
+   const outside=g.z+sign*18;
+   assert.equal(slideOrchard(g.x+8,outside,g.x+7.6),outside);
+ }
 });

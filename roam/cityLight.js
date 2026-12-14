@@ -233,7 +233,21 @@ const grades={
  valley:[.91,.24,1.06],circuit:[.87,.52,1.04],liner:[.79,.42,1.05],
  jazz:[.72,.5,1.08],house:[.85,.38,1.02],gym:[.82,.34,1.02]
 };
-export function sceneLight(T,scene,reflection,area){
+// Once through South Gate the buildings and all five lights are ready.
+// Queue their real offscreen variants while the CPU constructs the vehicles.
+// Nothing is drawn. Switching targets here also works with a low-power screen.
+export function linkStreet(T,renderer,scene,eye,subject=scene){
+ const target=renderer.getRenderTarget(),slot=new T.WebGLRenderTarget(1,1);
+ const programs=renderer.info.programs,first=programs.length;
+ try{
+   renderer.setRenderTarget(slot);
+   renderer.compile(subject,eye,scene);
+   renderer.getContext().flush();
+   return programs.slice(first)
+ }finally{renderer.setRenderTarget(target);slot.dispose()}
+}
+
+export function sceneLight(T,scene,reflection,area,early=[]){
  const pixel=new T.Vector2(),scale=new T.Vector2(),clips=new T.Vector2();
  const screen=new T.BufferGeometry(),camera=new T.Camera();
  screen.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
@@ -431,7 +445,8 @@ export function sceneLight(T,scene,reflection,area){
    if(room)matchSamples(renderer);
    compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
-   const linked=programs.slice(first);
+   const linked=early.concat(programs.slice(first));
+   early=[];
    yield;
    // Three defers shader checks and uniform discovery until first use.
    // Spread those driver calls across the fade as each new link completes.

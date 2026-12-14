@@ -9,9 +9,10 @@ import {roomLight} from './roomLight.js';
 const {PI,atan2,exp,abs,hypot,min,max,sin,cos}=Math;
 
 // Afterglow Mart shares the street scene and uses the same walking controls.
-export function market(T,scene,camera,api,hero,parcel){
+export function* market(T,scene,camera,api,hero,parcel){
  const room=new T.Group();scene.add(room);room.position.set(origin,0,shopDoor.z);room.rotation.y=-PI/2;
- const sliding=fittings(T,room,api),print=stock(T,room);
+ room.visible=false;
+ const sliding=fittings(T,room,api);
  // Project the fluorescent fittings onto the glazed tile from the live eye.
  // The freezer spills light through its doorway as the shutter clears.
  const enamel=reliefMap(T,scene,counterPlate);
@@ -91,6 +92,9 @@ export function market(T,scene,camera,api,hero,parcel){
      gl_FragColor.a=1.+ware;
    `)
  };
+ // Keep the room hidden until the final pass has bound the baked lighting.
+ yield;
+ const print=stock(T,room);
  const {box,rod,sign,finish}=scenery(T,room,sliding.ink);
  const plum=0x351b36,blue=0x3a4b60,gold=0xffdb8c,cream=0xffefbf,red=0xdb5137,green=0x4ab6ad;
  const labels=[0xe65546,0x40bbbb,0x8e4574,0xff9d40,0x2b5177,0x87b66f];
@@ -184,6 +188,7 @@ export function market(T,scene,camera,api,hero,parcel){
  }));
  // Split the glass to leave the cold room open.
  frost.position.set(3.19,1.24,-3.744);const other=frost.clone();other.position.x=-3.19;room.add(frost,other);
+ yield;
  const shutters=new T.Group();room.add(shutters);
  const gate=scenery(T,shutters);
  for(let j=0;j<16;j++){
@@ -283,6 +288,7 @@ export function market(T,scene,camera,api,hero,parcel){
  box(-4.532,1.394,2.824,.151,.244,.151,green);
  box(-4.532,1.531,2.824,.162,.031,.162,cream);
  box(-4.532,1.564,2.824,.114,.031,.114,blue);
+ yield;
  const clerk=human(T,'clerk',api.reduced),guest=human(T,4,api.reduced);
  room.add(clerk.root,guest.root);
  clerk.root.position.set(-3.637,.028,2.111);clerk.root.rotation.y=-1.87;
@@ -292,6 +298,7 @@ export function market(T,scene,camera,api,hero,parcel){
  rod(0,.085,4.58,0,.085,3.63,.094,gold);
  finish();
  print.finish();
+ yield;
  const pointer=new T.ConeGeometry(.16,.25,5);
  pointer.rotateX(PI);const beacon=new T.MeshBasicMaterial({color:0xffde61,toneMapped:false});
  // One spun aluminium profile shared by the three prize cans.
@@ -634,6 +641,7 @@ export function market(T,scene,camera,api,hero,parcel){
    const action=job?open()?(nearBox()?'Take Daydream':''):(nearTill()?'Hold up the shop':''):active?'':api.has('parcel')&&!api.has('boss')?'Leave with the cooler':returning()?'Talk to the clerk':'Play The Soda Job';
    api.prompt(beat||guided.length?'':atExit()?active&&count()===3?'Run to the wheel':'Leave shop':action);
  }
- return {dispose:roomLight(T,room,'mart'),get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},
+ room.visible=true;
+ return {room,dispose:roomLight(T,room,'mart'),get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},
    get exitPoint(){return {x:4.67,z:shopDoor.z,yaw:PI/2}},position,clerk:clerk.root.getWorldPosition(new T.Vector3()),street,exit,enter,leave,update,home,start,use,count}
 }

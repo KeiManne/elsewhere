@@ -45,7 +45,10 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    // Ride across the actual seam. Let the establishing shot play and
    // back out onto the skiff without a shortcut or a map transition.
    const here=()=>p.locator('#stage').getAttribute('data-place');
-   await press('a',599);await nap(733);await press('w',20240);
+   // Turn by a measured drag. A one-frame difference on the stick is
+   // over ten metres of lateral drift at this distance.
+   await require('./turn.cjs')({p,c,touch,nap})(touch?-319:-325);
+   await nap(620);await press('w',20240);
    if(await here()!=='valley')throw Error('Missed the orchard on approach');
    // Touching the stick during the establishing shot hits the scenery.
    // Wait for the controls, then back up in the same lane.

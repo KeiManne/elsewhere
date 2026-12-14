@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {sceneLight} from './cityLight.js';
+import {sceneLight,linkStreet} from './cityLight.js';
 
 for(const mode of ['low power','no float targets']){
  test('Port Nami draws one main view and the crossing in '+mode+' mode',()=>{
@@ -215,4 +215,25 @@ for(const direct of [false,true])test('a hidden room gets its own lights and kee
    }
    assert.deepEqual(calls,[shelf,label,sleeve])
  }finally{light.dispose()}
+});
+
+test('South Gate starts only the new street programs and releases the scratch target, even on failure',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera(),prior={},street={};
+ for(const fail of [false,true]){
+   let target=prior,freed=0,submitted=0;
+   const renderer={
+     info:{programs:[{}]},
+     getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+     getContext:()=>({flush(){submitted++}}),
+     compile(s,c){
+       assert.equal(s,scene);assert.equal(c,eye);assert.notEqual(target,prior);
+       target.addEventListener('dispose',()=>freed++);
+       if(fail)throw Error('interrupted');
+       this.info.programs.push(street)
+     }
+   };
+   if(fail)assert.throws(()=>linkStreet(T,renderer,scene,eye),/interrupted/);
+   else assert.deepEqual(linkStreet(T,renderer,scene,eye),[street]);
+   assert.equal(target,prior);assert.equal(freed,1);assert.equal(submitted,fail?0:1)
+ }
 });

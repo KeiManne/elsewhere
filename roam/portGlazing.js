@@ -1,3 +1,4 @@
+import {streetPlate} from './streetPlate.js';
 import streets from './portGlass.webp';
 
 // Eight half panoramas from Ocean Drive, the canal and their cross streets.
@@ -5,7 +6,7 @@ import streets from './portGlass.webp';
 // Sample the plate in the direction of the reflection, with a depth correction
 // for the opposite kerb. The wheel needs more distance than the shop opposite.
 export function glazing(T){
- const plate=new T.TextureLoader().load(streets,t=>t.image.decode?.().catch(()=>{}));
+ const plate=streetPlate(T,streets);
  plate.colorSpace=T.SRGBColorSpace;
  function sheet(rooms){
    return new T.ShaderMaterial({

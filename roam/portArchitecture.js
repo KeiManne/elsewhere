@@ -1,3 +1,4 @@
+import {palmsFront} from './palmsFront.js';
 import {clubDoor,pivot,swing} from './clubDoor.js';
 // Ocean Drive. Each of the four corners of a city block has its own address.
 // Local u runs along the shopfront, +v is out towards the pavement.
@@ -75,19 +76,33 @@ function plaster(T,masonry,wear){
  return mat
 }
 
-// A single sheet for the lettering keeps the hand-painted signs in one draw.
+// Store only the ink coverage for each design. Colours travel with the
+// shopfront's four corners, so a new paint colour reuses the same letters.
 function lettering(T,scene){
- const sheet=document.createElement('canvas');sheet.width=2048;sheet.height=2048;
- const pen=sheet.getContext('2d'),uv=[],point=[],styles=new Map(),corner=new T.Vector3();
+ const uv=[],point=[],paper=[],ink=[],styles=new Map(),corner=new T.Vector3();
  function write(matrix,x,y,z,width,height,words,background,color,yaw=0,face='normal'){
-   const key=[words,background,color,face].join('/');
+   const key=[words,face].join('/');
    if(!styles.has(key)){
-     const i=styles.size,u=(i%4)*512,v=Math.floor(i/4)*128;
-     styles.set(key,[u,v]);
-     pen.save();pen.translate(u,v);pen.fillStyle=background;pen.fillRect(0,0,512,128);
-     pen.fillStyle=color;pen.strokeStyle=color;pen.textAlign='center';pen.textBaseline='middle';
+     const i=styles.size;
+     styles.set(key,{words,face,u:(i%4)*512,v:Math.floor(i/4)*128})
+   }
+   const {u,v}=styles.get(key);
+   const a=new T.Color(background).convertLinearToSRGB(),b=new T.Color(color).convertLinearToSRGB();
+   for(const [r,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
+     corner.set(x+r*.5*width*cos(yaw),y+t*.5*height,z-r*.5*width*sin(yaw)).applyMatrix4(matrix);
+     point.push(corner.x,corner.y,corner.z);paper.push(a.r,a.g,a.b);ink.push(b.r,b.g,b.b);
+     uv.push((u+256+(face==='blade'?-t:r)*254)/2048,v+64-(face==='blade'?r:t)*62)
+   }
+ }
+ function finish(){
+   const sheet=document.createElement('canvas');sheet.width=2048;sheet.height=128*Math.ceil(styles.size/4);
+   const pen=sheet.getContext('2d');
+   pen.fillStyle='#000';pen.fillRect(0,0,sheet.width,sheet.height);
+   pen.fillStyle=pen.strokeStyle='#fff';pen.textAlign='center';pen.textBaseline='middle';
+   for(const {u,v,face,words} of styles.values()){
+     pen.save();pen.translate(u,v);
      if(face==='gym'){
-       pen.scale(1,1.29);gymMark(pen,19,20,362,color);
+       pen.scale(1,1.29);gymMark(pen,19,20,362,'#fff');
        pen.font='900 42px Arial';pen.fillText('MMA',452,50,97)
      }else if(face==='blade'){
        pen.translate(256,64);pen.rotate(-PI/2);const h=470/words.length;
@@ -100,17 +115,21 @@ function lettering(T,scene){
      }
      pen.restore()
    }
-   const [u,v]=styles.get(key);
-   for(const [r,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
-     corner.set(x+r*.5*width*cos(yaw),y+t*.5*height,z-r*.5*width*sin(yaw)).applyMatrix4(matrix);
-     point.push(corner.x,corner.y,corner.z);uv.push((u+256+(face==='blade'?-t:r)*254)/2048,1-(v+64-(face==='blade'?r:t)*62)/2048)
-   }
- }
- function finish(){
-   const tex=new T.CanvasTexture(sheet);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+   for(let i=1;i<uv.length;i+=2)uv[i]=1-uv[i]/sheet.height;
+   const tex=new T.CanvasTexture(sheet);tex.format=T.RedFormat;tex.anisotropy=4;
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(point,3));
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-   scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,toneMapped:false})))
+   geo.setAttribute('paper',new T.Float32BufferAttribute(paper,3));
+   geo.setAttribute('ink',new T.Float32BufferAttribute(ink,3));
+   const paint=new T.MeshBasicMaterial({map:tex,toneMapped:false});
+   paint.onBeforeCompile=s=>{
+     const vary='varying vec3 vPaper, vInk;\n';
+     s.vertexShader=vary+'attribute vec3 paper, ink;\n'+s.vertexShader.replace('#include <uv_vertex>',
+       '#include <uv_vertex>\n vPaper=paper;vInk=ink;');
+     s.fragmentShader=vary+s.fragmentShader.replace('#include <map_fragment>',
+       'diffuseColor=sRGBTransferEOTF(vec4(mix(vPaper,vInk,texture2D(map,vMapUv).r),1.));')
+   };
+   scene.add(new T.Mesh(geo,paint))
  }
  return {write,finish}
 }
@@ -515,13 +534,15 @@ export function waterfront(T,scene,foley){
    const brickwork=style==='loft',c=brickwork?0x9e644a:style==='mission'?cream:style==='motel'?mint:0xe4ae76;
    // Daybreak shares a wall with the walk-in cooler at Afterglow Mart.
    const depth=seed===6?4.34:7.48;
-   add(brickwork?'brick':'wall',0,1.972,-1.95-depth/2,12.92,3.951,depth,c);
+   if(seed!==9)add(brickwork?'brick':'wall',0,1.972,-1.95-depth/2,12.92,3.951,depth,c);
    for(const x of [-6.231,-3.678,-.948,.948,3.678,6.231]){
      add(brickwork?'brick':'wall',x,1.816,-.91,.399,3.672,2.202,c);
      box(x,.23,-.01,.467,.488,.554,ink)
    }
-   box(0,1.507,-1.116,2.128,3.048,.42,shadeWood);
-   door(0,-.796,style==='mission'?teal:wine);
+   if(seed!==9){
+     box(0,1.507,-1.116,2.128,3.048,.42,shadeWood);
+     door(0,-.796,style==='mission'?teal:wine)
+   }
    for(const s of [-1,1]){
      display(s*2.309,-.036,2.423,type,seed+1);
      display(s*4.966,-.036,2.285,type,seed);
@@ -664,7 +685,7 @@ export function waterfront(T,scene,foley){
    ['records','loft',3,'TAPE CLUB'], ['cafe','mission',1,'La Isla'], ['surf','ocean',3,'WAVES'], ['cafe','motel',2,'Sunny Side'],
    ['surf','mission',1,'Laguna'], ['cafe','loft',2,'Bellini'], ['cafe','motel',2,'Grove'], ['records','ocean',3,'STEREO']
  ];
- let id=0;
+ let id=0,office;
  for(const middle of [15,45])for(const row of [-40,0,40]){
    for(const direction of [-1,1])for(const end of [-1,1]){
      const [use,style,levels,name]=plans[id];
@@ -678,7 +699,10 @@ export function waterfront(T,scene,foley){
      else if(style==='orbit')h=cinema();
      else{
        if(id===8)gymFront();else if(!store)gallery(use,style,id,name);
-       h=flats(style,levels,id)
+       if(id===9){
+         office=palmsFront(T,scene,{aim,flush,box,light,arch,label,pane,post});
+         h=9.24
+       }else h=flats(style,levels,id)
      }
      if(style!=='jazz'){
        side(middle+4.7*direction,row+end*13.013,end<0?PI:0,h,style==='mission'?cream:style==='motel'?mint:0xdda97f,style)
@@ -716,5 +740,5 @@ export function waterfront(T,scene,foley){
    // A passer-by can brush the front without opening a leaf into a shoulder.
    for(const {hinge,s} of hinges)hinge.rotation.y=-PI/2+s*swing*chiefs
  }
- return {update,windows}
+ return {update,windows,office}
 }

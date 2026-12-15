@@ -22,7 +22,7 @@ Use the links to study the performances. Use the game’s own cast or character 
 
 ## Current order
 
-We’re on step 8. The [graphics experiment](Afterlight.md#first-experiment-after-red-steps), the second walk and the [Afterglow basement](Basement.md) have playable builds. Next, find the door to Fastlane under the awnings on South Beach.
+We’re on step 8. You can go down to [the basement at Afterglow](Basement.md) and upstairs to [Fastlane](Fastlane-office.md). Next, walk inland from South Beach to the Yarra and the Melbourne skyline.
 
 1. **Sirocco.** Drive into the moving worm from both sides, pass under the arch and try a boundary crossing. Watch the trough, skiff, tracks and wind from ground level. Repeat the errands at the settlements and turn back through each gate. Compare daylight and dusk with the two Dune films.
 2. **Station and cantina.** See the [station replay](Decks.md) and the [cantina light test](decks-timings.json). Keep the ramp, crew errands, companion, band, sparring, duel, return and stamp in the replay. Check the hull from inside the cockpit and outside on the next flight.
@@ -36,7 +36,7 @@ We’re on step 8. The [graphics experiment](Afterlight.md#first-experiment-afte
 
 ## What still looks artificial
 
-The Palms still ends at the shopfront. From the pavement, look for the office on the upper floor. From upstairs, check that you can see the same coastline and the traffic you just walked past.
+At Fastlane the ten faces are approximations. Compare them to named shots of the team in daylight. On a phone, watch the projector on the tenth visit and check the walk back past the gym.
 
 * On the way down, look at the repeating hull panels. Follow a crew member past the droids, across the hold and into a seat at the bar. Check where the eyes land during a reply and whether the hands touch the table.
 * Walk right up to the sandstone at Red Steps. Check the grain against the scale of a boot. Watch the shadow of a fold in Ama’s scarf move as she turns. Compare the near rock with the same outcrop from the ridge.

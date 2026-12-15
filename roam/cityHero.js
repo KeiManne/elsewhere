@@ -681,7 +681,7 @@ export function cityHero(T,reduced,guest=null){
      }
    }
    let wrist,fingers;
-   if(guest?.local==='ren'||guest?.local===12){
+   if(guest?.local==='ren'||guest?.local===12||guest?.hands){
      // The heel of the palm can lie on the counter while the forearm
      // slopes up to the elbow. Fold the fingers around the glass.
      wrist=joint(elbow,0,-.27);fingers=joint(wrist,0,-.092);
@@ -1121,5 +1121,5 @@ export function cityHero(T,reduced,guest=null){
    }
  }
  update(0,0,0);
- return {root,head,body,limbs,update,seat,ticket,feet:limbs.map(l=>l.shoe)}
+ return {root,head,body,pelvis,limbs,update,seat,ticket,feet:limbs.map(l=>l.shoe)}
 }

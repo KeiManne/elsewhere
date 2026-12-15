@@ -13,10 +13,11 @@ export function scenery(T,root,finishMaterial){
    pieces.get(kind).push([d.matrix.clone(),c])
  }
  const box=(...a)=>add('block',...a),dot=(x,y,z,r,c)=>add('ball',x,y,z,r,r,r,c);
- function rod(x,y,z,u,v,w,r,c){
+ function shaft(kind,x,y,z,u,v,w,r,c){
    const a=u-x,b=v-y,e=w-z;
-   add('block',x+a/2,y+b/2,z+e/2,r,r,hypot(a,b,e),c,0,atan2(a,e),-atan2(b,hypot(a,e)))
+   add(kind,x+a/2,y+b/2,z+e/2,r,r,hypot(a,b,e),c,0,atan2(a,e),-atan2(b,hypot(a,e)))
  }
+ const rod=(...a)=>shaft('block',...a),tube=(...a)=>shaft('tube',...a);
  function sign(x,y,z,w,h,label,bg,fg,yaw=0,script=false){
    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
    const ctx=canvas.getContext('2d');
@@ -48,13 +49,13 @@ export function scenery(T,root,finishMaterial){
  function finish(receive=false){
    const material=finishMaterial||new T.MeshBasicMaterial({toneMapped:false});
    for(const [kind,list] of pieces){
-     const geo=kind==='ball'?new T.SphereGeometry(1,7,5):new T.BoxGeometry();
+     const geo=kind==='ball'?new T.SphereGeometry(1,7,5):kind==='tube'?new T.CylinderGeometry(.5,.5,1,24).rotateX(PI/2):new T.BoxGeometry();
      const mesh=new T.InstancedMesh(geo,material,list.length);
      list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.set(c))});
      mesh.receiveShadow=receive;root.add(mesh)
    }
  }
- return {box,rod,dot,sign,finish,oval:(...a)=>add('ball',...a)}
+ return {box,rod,tube,dot,sign,finish,oval:(...a)=>add('ball',...a)}
 }
 // Six weathered boards share a repeatable grain. Different tint and phase
 // per plank keep the knots from lining up across the pier.

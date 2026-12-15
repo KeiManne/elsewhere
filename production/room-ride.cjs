@@ -7,6 +7,20 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='studio'){
+   await turn(304,-47);await nap(1360);await press('w',1760);await nap(410);
+   await wait('Go upstairs to Fastlane');await use();await wait('Go downstairs',9600);
+   await nap(1030);await turn(-123);await press('w',1460);await nap(305);
+   await turn(327);await nap(480);await press('w',2095);await nap(260);
+   await turn(327,-35);await wait('Talk to Kev');await nap(630);await use();
+   await nap(4710);await hit('#reply');await wait('Start the fan');
+   await nap(touch?976:1920);await use();await nap(8210);
+   const take=await p.evaluate(()=>localStorage.getItem('km.fastlane.take'));
+   if(!take)throw Error('Missing take');
+   console.log('ferry',take);
+   await hit('#exit');await wait('Go upstairs to Fastlane',8500);await nap(1100);
+   return
+ }
  if(zone==='stepsout'||zone==='afterpost'||zone==='homestead'){
    await nap(1390);await turn(323);await nap(240);
    await press('w',833);await wait('Step outside');await nap(367);await use();

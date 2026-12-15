@@ -604,6 +604,32 @@ export function effects(master,grain){
      return
    }
    if(kind==='stamp'){voice(0,.095,185,58,.12);voice(.019,.16,1512,274,.21,.84);return}
+   if(kind==='keys'){
+     const base=1+Math.random()*.21;
+     for(const delay of [0,.073,.138,.296]){
+       voice(delay,.034,2240*base,1020,.105*strength,1.43,sidePan,.002);
+       voice(delay+.003,.069,delay>.29?313:506,247,.033*strength,0,sidePan,.003)
+     }
+     return
+   }
+   if(kind==='fan'){
+     voice(0,.048,2371,544,.143,1.37,0,.003);
+     voice(.037,3.2,116,181,.044*strength,0,0,.34,1.821);
+     voice(.103,3.04,437,884,.117*strength,1.046,-.11,.52,1.853);
+     for(let j=0;j<5;j++)voice(.34+j*.428,.18,4460,1387,.035*strength,1.21,.14*Math.sin(j),.016);
+     return
+   }
+   if(kind==='cup'){
+     voice(0,.052,2366,821,.098,1.18,sidePan,.002);
+     voice(0,.42,942,930,.073*strength,0,sidePan,.003);
+     voice(.014,.19,2106,2109,.038*strength,0,sidePan,.002);
+     return
+   }
+   if(kind==='edit'){
+     voice(0,.272,665,663,.047*strength,0,sidePan);
+     voice(.124,.531,997,991,.053*strength,0,sidePan);
+     return
+   }
    if(kind==='switch'){voice(0,.053,1090,570,.025);voice(.006,.054,2160,1130,.03,1);return}
    if(!surfaces[kind]||now-last<.102||strength<.03)return;
    last=now;side*=-1;

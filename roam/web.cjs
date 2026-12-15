@@ -34,7 +34,7 @@ const html=src.replace(speech,(_,tag,current)=>{
    bank[line]=store('voices/'+digest(bytes).slice(0,12)+'.mp3',bytes)
  }
  return tag+JSON.stringify(bank).replaceAll('<','\\u003c')
-}).replace(/data:(?:image|audio)\/(webp|jpeg|png|mpeg);base64,([A-Za-z0-9+/=]{2048,})/g,(url,type,encoded)=>{
+}).replace(/data:(?:image|audio|video)\/(webp|jpeg|png|mpeg|mp4);base64,([A-Za-z0-9+/=]{2048,})/g,(url,type,encoded)=>{
  if(first.has(encoded))return url;
  const bytes=Buffer.from(encoded,'base64');
  const id=digest(bytes).slice(0,16);

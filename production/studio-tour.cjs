@@ -1,0 +1,118 @@
+// Called by street.cjs after entering Lucky's Garage through the normal map.
+const assert=require('node:assert/strict');
+module.exports=async({page,phone,tick,act,turn,use,stop})=>{
+ const reduced=process.argv.includes('--reduce');
+ const flag=()=>page.evaluate(()=>localStorage.getItem('km.fastlane.take'));
+ const prompt=async expected=>assert.ok((await page.evaluate(()=>prompted())).includes(expected),'Expected '+expected);
+ const interact=async()=>{await use('#interact');await tick(2)};
+ const bag=async id=>{await use('#bag');await use('[data-item='+id+']');await use('.inspect .action');await tick(8)};
+ const caption=async text=>assert.ok((await page.locator('#conversation').innerText()).includes(text),'Expected '+text);
+ async function meter(label){
+   if(!process.argv.includes('--memory'))return;
+   const {live,peak,unknown,texture,buffer,renderbuffer,largest}=await page.evaluate(()=>window.allocation());
+   assert.deepEqual(unknown,[]);
+   const mib=x=>+(x/1048576).toFixed(2);
+   console.log(phone?'touch':'desktop',label,JSON.stringify({live:mib(live),peak:mib(peak),texture:mib(texture),buffer:mib(buffer),target:mib(renderbuffer)}));
+   if(phone&&peak>160*1048576){console.log('largest',JSON.stringify(largest));assert.fail('Office exceeded 160 MiB')}
+   return live
+ }
+ const before=await page.evaluate(()=>localStorage.getItem('km.elsewhere.v1'));
+ async function cross(){
+   await turn(304,-47);await tick(85);await act('W',106);await tick(20);
+   await prompt('Go upstairs to Fastlane')
+ }
+ async function enter(){
+   await interact();await tick(390);await prompt('Go downstairs');
+   assert.equal(await page.locator('#exit span').textContent(),'Street')
+ }
+ async function leave(){
+   await use('#exit');await tick(336);await prompt('Go upstairs to Fastlane');
+   assert.equal(await page.locator('#exit span').textContent(),'Desert')
+ }
+ async function windows(){
+   await turn(-123);await tick(2);await act('W',82);
+   await turn(327);await tick(2)
+ }
+ async function office(){
+   await windows();
+   await act('W',180);await turn(327,44);await tick(3)
+ }
+ await cross();await stop('awning');await meter('road');
+ // Turn back partway up the first flight. Repeat in both directions.
+ await interact();await tick(reduced?100:147);await stop('turn','Back to the street');
+ await interact();await tick(23);await stop('reverse','Go back up');
+ await interact();await tick(282);await stop('lounge','Go downstairs');
+ await meter('first');await leave();await enter();
+ const second=await meter('second');
+ if(process.argv.includes('--cycles')){
+   for(let n=0;n<8;n++){await leave();await enter()}
+   await stop('tenth','Go downstairs');
+   const tenth=await meter('tenth');
+   if(second)assert.ok(tenth<=second+1048576,'Repeated visits added more than 1 MiB');
+   await leave();await act('D',223);await tick(51);await stop('block');
+   const block=await meter('away');
+   if(block)assert.ok(block<tenth-20*1048576,'Loft remained in memory down the street');
+   await act('A',223);await tick(49);await stop('return','Go upstairs to Fastlane');
+   await enter();await meter('rebuilt')
+ }
+ if(process.argv.includes('--team')){
+   await windows();
+   const chat=async name=>{
+     await prompt('Talk to '+name);await interact();await tick(62);
+     await caption(name);await stop(name);
+     if(name==='Kev')await use('#later');
+     await tick(296)
+   };
+   await act('W',51);await turn(327,7);await act('W',11);await tick(4);await chat('Jock');
+   await act('S',11);await act('A',26);await tick(5);await chat('Gaurav');await act('A',41);await tick(4);await chat('Kev');
+   await act('A',16);await act('W',39);await turn(-327,52);await tick(4);await chat('Anish');
+   await act('D',36);await chat('Jackson');await act('D',36);await chat('Hindie');
+   await act('D',46);await act('W',26);await tick(4);await chat('Bahar');
+   await act('W',64);await turn(654,0);await tick(4);await act('D',46);await chat('Anakin');
+   await act('D',36);await chat('Ryan');await act('D',36);await chat('Grace');
+   await leave();return
+ }
+ await office();await stop('bench','Film the paper ferry');await meter('bench');
+ async function setup(retry){
+   await interact();
+   if(!reduced){
+     await tick(43);await caption('Kev');
+     await stop(retry?'retake':'invitation');
+     assert.ok((await page.locator('#reply').innerText()).includes(retry?'Film another take':'Set up the fan'));
+     await use('#reply')
+   }
+ }
+ await setup(false);await tick(28);
+ await act('D',3);await tick(3);await prompt('Film the paper ferry');
+ assert.equal(await flag(),null);
+ async function film(spin,abort=false){
+   await tick(spin?59:119);await stop(spin?'broadside':'square',reduced?'Film it straight':'Start the fan');
+   if(reduced&&spin){
+     if(phone)await use('[data-control=view]');else await act('V')
+   }else await interact();
+   if(abort){
+     await tick(reduced?7:106);await act('A',3);await tick(20);
+     await prompt('Film another take');return
+   }
+   if(!reduced){await tick(81);await stop(spin?'drift':'course');await tick(87);await stop(spin?'spin':'straight');await tick(42)}
+   else await tick(49);
+   assert.equal(await flag(),spin?'spin':'straight');
+   await caption(spin?'it spun':'the shot');
+   await stop(spin?'loose':'dock');await tick(380);await prompt('Film another take')
+ }
+ await setup(false);await film(false);
+ await setup(true);await film(true,true);assert.equal(await flag(),'straight');
+ await setup(true);await film(true);await bag('showreel');
+ await stop('wall','Back to the room');await meter('projection');await interact();
+ await bag('landing');await prompt('Go downstairs');
+ await leave();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('km.elsewhere.v1')),before);
+ await page.reload();
+ await page.evaluate(()=>{frames60(2);click('#start');$('#arrival button')?.click();frames60(4);click('#map');click('[data-go=garage]')});
+ await page.waitForFunction(()=>{frames60(1);return at()==='city'&&!$('#stage').inert},null,{polling:30,timeout:7000});
+ await page.evaluate(()=>{frames60(3);$('#arrival button')?.click();frames60(43)});
+ await cross();await enter();await office();
+ await stop('saved','Film another take');assert.equal(await flag(),'spin');
+ await bag('showreel');await tick(130);await stop('lyrebird');
+ await leave()
+};

@@ -267,6 +267,8 @@ Give Keith a readable face, a jacket that catches the wind, gloves that stay on 
 
 ### Flight and Alba
 
+[Help Kev film the paper ferry](Fastlane-office.md). Leave Lucky’s on foot, cross to The Palms and head upstairs. Shoot a take, watch it from the sofa and come back for a second cut.
+
 [Go downstairs at Afterglow](Basement.md). Try turning back on the stairs, then try the room again after a loss. Take the cooler back through the shop to the car and deliver it to Boris.
 
 [Fly to Vesper and back through the cloud](Cloudwalk.md). Check the shadow across the wings and listen for the change from engine noise to wind at touchdown.
@@ -416,7 +418,7 @@ The last column gives a reason to keep working on a place even after the main ob
 | Sirocco | Walk the crest, take the skiff, leave a beacon and follow it home. Visit Red Steps, Saltwell, Singing Flats and Sunport. Turn back at each crossing. | Feet leave prints. The skiff displaces sand. The wind gives way to the next place. Try the worm, then check the bag after recovery. |
 | Port Nami | Meet Zia, collect the Altima, block one door, scrape a wall, brake at the crossing and park at the pier. | Check both doors, steering, suspension, pedestrians, traffic queues and the second conversation with Zia. |
 | Afterglow and Volga | Visit the till on foot. In the [Melbourne pass](Route-order.md#daydream-below-afterglow), follow the stairs behind the shutter. Check the basement fight and retry before collecting the cooler. Take the lift, finish the handoff and go back downstairs. | Watch the door clear the player. Check the receipt, roulette table and stage. Listen to the cashier on the way back. |
-| [Fastlane at South Beach](Fastlane-office.md) | Walk up from The Palms. Find all ten teammates and follow Kev through a take. Come back after the next ad. | Watch where people look when the camera turns. Check the projector light, listen for the surf on the stairs and see who remembers the last take. |
+| [Fastlane at South Beach](Fastlane-office.md) | Walk up from The Palms. Find all ten teammates. Film a straight crossing and a spin. Reload and check which version plays. | Watch where people look when the camera turns. Check the projector light, listen for the surf on the stairs and see who remembers the last take. |
 | The waterfront | Take a fare, miss the Soda Job deadline, retry it and go back for the ferry. Visit the wheel, parade and arcade cabinets. | A retry has to clear old prompts and timers. A passenger who has left the car should be somewhere you can find them. |
 | Integr8 | Follow the turf to the ring. Try both entrances, the pads, a round and an escape on foot or by car. | The bag yields on contact. The bell rings once. The chase camera clears the door. Recovery keeps your stamps. |
 | Chiefs | Order a drink, interrupt the pour and come back. Play the record, sit at the keys, check the bill and open an article. | The needle and audio stop together. Ren should remember the order on reload. Listen for him again on Alba. |

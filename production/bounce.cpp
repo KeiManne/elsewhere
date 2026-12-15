@@ -82,7 +82,7 @@ struct Seeds{
 };
 struct Lamp{V p,rgb;};
 vector<Lamp> lamps;
-// 8 landscape, 9 hangar, 10 hold, 11 bridge, 12 crew quarters, 13 sea road.
+// 8 landscape, 9 hangar, 10 hold, 11 bridge, 12 crew quarters, 13 sea road, 14 studio.
 // 1 home, 2 Volga, 3 Afterglow, 4 the vault, 5 Red Steps, 6 Saltwell, 7 Sunport.
 int windowLight;
 V sun;
@@ -108,6 +108,16 @@ V direct(V p,V n,Seeds& rng){
    float d2=dot(delta,delta);
    Ray shadow(p,d,sqrtf(d2)-.024f);shadow.trace(0,true);
    if(!shadow.hit)sum=sum+light.rgb*(nd/(.16f+d2));
+ }
+ if(windowLight==14){
+   // Low sun through the high windows, softer light from the ocean.
+   for(auto l:{Lamp{sun,{2.43f,1.47f,.82f}},Lamp{norm({-.392f,.635f,1}),{4.1f,2.76f,1.64f}}}){
+     V d=norm(l.p+rng.sphere()*(l.p.y<.3f?.014f:.043f));
+     if(dot(n,d)<=0)continue;
+     Ray beam(p,d);beam.trace(0,true);
+     if(!beam.hit)sum=sum+l.rgb*dot(n,d);
+   }
+   return sum;
  }
  if(windowLight&&windowLight!=10){
    V d=norm(sun+rng.sphere()*.014f);
@@ -168,7 +178,8 @@ V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false
      }
      if(!path.hit){
        if(!bounce)open++;
-       total=total+weight*(windowLight==1?V{.23f,.21f,.195f}:V{.036f,.083f,.162f});
+       if(windowLight==14)total=total+weight*V{.44f,.529f,.699f};
+       else total=total+weight*(windowLight==1?V{.23f,.21f,.195f}:V{.036f,.083f,.162f});
        break;
      }
      const auto& hit=*path.hit;
@@ -249,7 +260,7 @@ int main(int argc,char** argv){
  // and inward normal of each texel instead of an axis-aligned room box.
  struct Sample{V p,n;};
  vector<Sample> surface;
- if(windowLight==13){
+ if(windowLight==13||windowLight==14){
    int pixels=int(size.x)*int(size.y);if(pixels<=0||pixels>1048576||panorama)return 2;
    surface.resize(pixels);sun=norm(origin);
    if(fread(surface.data(),sizeof(Sample),pixels,stdin)!=surface.size())return 2;
@@ -265,13 +276,22 @@ int main(int argc,char** argv){
  constexpr int M=96,H=8,N=16,texels=M*M,baked=texels+H*N*N;
  int total=surface.empty()?baked+(panorama?panoW*panoH:0):int(surface.size());
  vector<unsigned char> pixels(total*4);
+ vector<V> diffuse(windowLight==14?total:0),beam(diffuse.size());
  atomic<int> task{0};vector<thread> workers;
  for(int t=0;t<6;t++)workers.emplace_back([&]{
    for(;;){
      int i=task++;if(i>=total)break;
      if(!surface.empty()){
        auto sample=surface[i];float sky;
+       if(windowLight==14&&dot(sample.n,sample.n)<.5f)continue;
        V c=radiance(sample.p,true,rays,i,sky,false,sample.n);
+       if(windowLight==14){
+         Seeds rng{uint32_t(i)*0x9e3779b9u+0x4321feda};
+         V local{};
+         int taps=clamp(rays/3,8,64);
+         for(int j=0;j<taps;j++)local=local+direct(sample.p,sample.n,rng);
+         diffuse[i]=c;beam[i]=local*(1.f/taps);continue;
+       }
        for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
        float sunlit=i<int(size.x*size.z)?visibleSun(sample.p,i):sky;
        pixels[i*4+3]=lroundf(255*sunlit);continue;
@@ -296,6 +316,26 @@ int main(int argc,char** argv){
    }
  });
  for(auto& w:workers)w.join();
+ // Smooth only indirect irradiance inside a patch. Preserve the slats
+ // of direct light on the table and contact shadows at the wall.
+ if(windowLight==14){
+   int width=int(size.x);
+   for(int i=0;i<total;i++){
+     auto sample=surface[i];if(dot(sample.n,sample.n)<.5f)continue;
+     V indirect{};float mass=0;
+     for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){
+       int j=i+y*width+x;
+       if(j<0||j>=total||dot(sample.n,surface[j].n)<.99f)continue;
+       auto d=sample.p-surface[j].p;
+       if(dot(d,d)>.034f||fabsf(dot(d,sample.n))>.003f)continue;
+       float w=expf(-.22f*(x*x+y*y))/(1.f+6.f*fabsf(diffuse[j].y-diffuse[i].y));
+       indirect=indirect+diffuse[j]*w;mass+=w;
+     }
+     auto tint=beam[i]+indirect*(1.f/mass);
+     for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(tint.axis(k)*.2f,0.f,1.f)));
+     pixels[i*4+3]=255;
+   }
+ }
  if(!surface.empty())fprintf(stderr,"%zu triangles, %zu curved texels\n",mesh.size(),surface.size());
  else fprintf(stderr,"%zu triangles, %d floor texels, %d probes\n",mesh.size(),texels,baked-texels);
  return fwrite(pixels.data(),1,pixels.size(),stdout)==pixels.size()?0:4;

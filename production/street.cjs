@@ -8,6 +8,8 @@ const folder=process.argv[2],route=process.argv.slice(3).find(v=>!v.startsWith('
 fs.mkdirSync(folder,{recursive:true});
 async function visit(browser,phone,id){
  const side=phone?'touch':'desktop';
+ const studio=id==='studio';
+ if(studio)id='garage';
  const lift=id==='lift';
  if(lift)id='garage';
  const coffee=id==='takeaway',avenue=id==='avenue',locals=id==='locals'||avenue||coffee,witness=id==='witness',withoutTicket=id==='landing';
@@ -18,6 +20,7 @@ async function visit(browser,phone,id){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
+ if(studio&&process.argv.includes('--memory'))await page.addInitScript(require('./allocations.cjs'));
  await page.addInitScript(({witness,locals,steady,lift})=>{
    if(steady)localStorage.setItem('km.camera.v1','{"amount":0}');
    if(locals)localStorage.setItem('km.mute','yes');
@@ -74,6 +77,7 @@ async function visit(browser,phone,id){
      assert.equal(await page.isVisible('#weapons[data-stowed]'),stowed);
      await use('[data-weapon="'+choice+'"]');await tick(6)
    };
+   if(studio)return await require('./studio-tour.cjs')({page,phone,tick,act,turn,use,stop});
    if(avenue){
      if(phone)await turn(-23);
      await act('W',470,'Idris');await use('#interact');await tick(54);await stop('basketball');

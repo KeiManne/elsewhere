@@ -1,0 +1,199 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "studio-desk",
+      "series": "baseline",
+      "sha256": "9056e050dcc31bf1249a7a01f03da27494c6cae53899435767eeacb3dbcf3d93",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 38.4,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 83.4,
+      "over50": [
+        83.4
+      ],
+      "longFrames": 1,
+      "gameFrames": 2299,
+      "capturedFrames": 2302,
+      "maxCaptureGap": 83.3,
+      "captureGapsOver35": 1
+    },
+    {
+      "ride": "studio-touch",
+      "series": "baseline",
+      "sha256": "9056e050dcc31bf1249a7a01f03da27494c6cae53899435767eeacb3dbcf3d93",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 39.6,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 83.4,
+      "over50": [
+        83.4
+      ],
+      "longFrames": 1,
+      "gameFrames": 2374,
+      "capturedFrames": 2374,
+      "maxCaptureGap": 100,
+      "captureGapsOver35": 1
+    },
+    {
+      "ride": "studio-desk",
+      "series": "candidate",
+      "sha256": "543ce6500a8dc133eceb51a954cfb8ca4ef57b04d786266dabf63a1edb1ec001",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 38.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2302,
+      "capturedFrames": 2304,
+      "maxCaptureGap": 33.3,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "studio-touch",
+      "series": "candidate",
+      "sha256": "543ce6500a8dc133eceb51a954cfb8ca4ef57b04d786266dabf63a1edb1ec001",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 39.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2371,
+      "capturedFrames": 2372,
+      "maxCaptureGap": 33.3,
+      "captureGapsOver35": 0
+    }
+  ],
+  "allocation": {
+    "method": "Emulated touch using Chromium. Estimated live WebGL allocations in MiB, excluding browser video decode and the swapchain. Peak since the last measurement reset.",
+    "beforeSignChange": {
+      "road": {
+        "live": 145.28,
+        "peak": 145.28,
+        "texture": 122.4,
+        "buffer": 12.58,
+        "target": 10.3
+      },
+      "first": {
+        "live": 175.88,
+        "peak": 175.88,
+        "texture": 145.75,
+        "buffer": 19.83,
+        "target": 10.3
+      },
+      "second": {
+        "live": 176.67,
+        "peak": 176.67,
+        "texture": 146.5,
+        "buffer": 19.87,
+        "target": 10.3
+      },
+      "tenth": {
+        "live": 176.67,
+        "peak": 176.67,
+        "texture": 146.5,
+        "buffer": 19.87,
+        "target": 10.3
+      },
+      "bench": {
+        "live": 176.67,
+        "peak": 176.67,
+        "texture": 146.5,
+        "buffer": 19.87,
+        "target": 10.3
+      },
+      "projection": {
+        "live": 176.67,
+        "peak": 176.67,
+        "texture": 146.5,
+        "buffer": 19.87,
+        "target": 10.3
+      }
+    },
+    "final": {
+      "road": {
+        "live": 126.28,
+        "peak": 126.28,
+        "texture": 103.4,
+        "buffer": 12.59,
+        "target": 10.3
+      },
+      "first": {
+        "live": 156.99,
+        "peak": 156.99,
+        "texture": 126.86,
+        "buffer": 19.83,
+        "target": 10.3
+      },
+      "second": {
+        "live": 157.78,
+        "peak": 157.78,
+        "texture": 127.61,
+        "buffer": 19.88,
+        "target": 10.3
+      },
+      "tenth": {
+        "live": 157.78,
+        "peak": 157.78,
+        "texture": 127.61,
+        "buffer": 19.88,
+        "target": 10.3
+      },
+      "away": {
+        "live": 127.88,
+        "peak": 158.98,
+        "texture": 103.4,
+        "buffer": 14.18,
+        "target": 10.3
+      },
+      "rebuilt": {
+        "live": 138.42,
+        "peak": 138.42,
+        "texture": 107.11,
+        "buffer": 21.02,
+        "target": 10.3
+      },
+      "bench": {
+        "live": 158.98,
+        "peak": 158.98,
+        "texture": 127.61,
+        "buffer": 21.07,
+        "target": 10.3
+      },
+      "projection": {
+        "live": 158.98,
+        "peak": 158.98,
+        "texture": 127.61,
+        "buffer": 21.07,
+        "target": 10.3
+      }
+    }
+  }
+}

@@ -577,6 +577,6 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
     }
   }
   update(0,0);
-  return {home,focus,ground:()=>0,blocked,sites,route,update,dispose,windows:architecture?.windows}
+  return {home,focus,ground:()=>0,blocked,sites,route,update,dispose,windows:architecture?.windows,office:architecture?.office}
 }
 

@@ -4,6 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
 const texture=name=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
+const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
 const denyFetch=process.argv.includes('--deny-fetch');
@@ -25,7 +26,7 @@ async function run(browser,touch){
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
- await page.addInitScript(([faces,salon])=>{
+ await page.addInitScript(([faces,salon,team])=>{
    const lines=new WeakSet(),spoken=new WeakSet();
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
    Response.prototype.arrayBuffer=async function(){
@@ -45,6 +46,7 @@ async function run(browser,touch){
    Response.prototype.blob=async function(){
      const data=await readBlob.call(this);
      if(this.url.endsWith(faces))pictures.set(data,faces);
+     if(this.url.endsWith(team))pictures.set(data,team);
      if(this.url.endsWith(salon))pictures.set(data,salon);
      return data
    };
@@ -58,6 +60,8 @@ async function run(browser,touch){
      const source=args.at(-1),result=tex.apply(this,args);
      const reached=sheet=>source?.src?.endsWith(sheet)&&source.naturalWidth||bitmaps.get(source)===sheet&&source.width;
      if(reached(faces))window.castReady=true;
+     if(reached(team))window.officeFaces=true;
+     if(source?.width===448&&source?.height===756)window.officeStills=true;
      if(reached(salon))window.coachReady=true;
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
      return result
@@ -69,7 +73,11 @@ async function run(browser,touch){
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },[visitSteps?village:faces,salon]);
+ },[visitSteps?village:faces,salon,team]);
+ if(studio)await page.addInitScript(()=>{
+   const play=HTMLVideoElement.prototype.play;
+   HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
+ });
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/WebGL:|Shader Error|GL_INVALID|INVALID_OPERATION|Context Lost/.test(m.text()))errors.push(m.text().slice(0,130))});
  await page.route('**/*',async r=>{
@@ -91,7 +99,7 @@ async function run(browser,touch){
    }
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
-     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(salon)){
+     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(team)||name.endsWith('.mp4')||name.endsWith(salon)){
        attempts.push(name);
        return r.fulfill({status:503,body:''})
      }
@@ -189,6 +197,33 @@ async function run(browser,touch){
    assert([...seen.keys()].some(k=>k.endsWith(faces)),'Missing Port cast');
    assert(![...seen.keys()].some(k=>k.endsWith(salon)),'Volga guests requested before the delivery');
    assert.equal(await page.evaluate(()=>!!window.castReady),!faults,'Port faces uploaded');
+   const asked=suffix=>[...seen.keys()].some(k=>k.endsWith(suffix));
+   assert(!asked('.mp4')&&!asked(team)&&!asked(loft),'Fastlane loaded out on the street');
+   if(studio){
+     const nap=t=>page.waitForTimeout(t);
+     const turn=require('./turn.cjs')({p:page,c:await page.context().newCDPSession(page),touch,nap});
+     await turn(304,-47);await nap(1300);
+     await page.keyboard.down('w');await nap(1750);await page.keyboard.up('w');
+     const door=page.locator('#interact',{hasText:'Go upstairs to Fastlane'});
+     await door.waitFor();await nap(380);await hit('#interact');
+     await page.locator('#interact',{hasText:'Go downstairs'}).waitFor();
+     await count('upstairs');
+     assert(asked('.mp4')&&asked(team)&&asked(loft),'Office did not load');
+     const display=await page.evaluate(()=>({
+       playing:window.projector?.currentTime>0,failed:!!window.projector?.error,
+       team:!!window.officeFaces,stills:!!window.officeStills
+     }));
+     assert.deepEqual(display,{playing:!faults,failed:faults,team:!faults,stills:true});
+     await turn(-123);await nap(80);await page.keyboard.down('w');await nap(1470);await page.keyboard.up('w');
+     await turn(327);await nap(400);await page.keyboard.down('w');await nap(2040);await page.keyboard.up('w');
+     await turn(327,-32);await page.locator('#interact',{hasText:'Talk to Kev'}).waitFor();
+     await hit('#interact');await nap(790);await count('kev');
+     assert.equal(await page.evaluate(()=>!!window.talking),!faults,'Voice fallback');
+     await hit('#later');await hit('#exit');await door.waitFor();
+     assert(await page.evaluate(()=>window.projector.paused&&!window.projector.hasAttribute('src')),'Projector still running');
+     assert.deepEqual(errors,[]);
+     return {mode,sizes,wire,attempts,display,files:Object.fromEntries(seen)}
+   }
    await hit('#switch');
    await page.locator('#post[aria-label*="1 of 4"]').waitFor();
    await hit('#map');await hit('[data-go=dunes]');

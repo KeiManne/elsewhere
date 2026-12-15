@@ -89,3 +89,31 @@ test('muting a finished line keeps the reply without replaying the face',async t
  assert.equal(voices.speaking,false);
  assert.equal(replies,1)
 });
+
+test('an audible short race call stays readable through the salute and clears on reset',async t=>{
+ const noop=()=>{};
+ globalThis.window=new EventTarget();globalThis.document=new EventTarget();
+ t.after(()=>{delete globalThis.window;delete globalThis.document});
+ const nodes={},line='First place!';
+ const get=key=>nodes[key]??={getAttribute:()=> 'true',remove:noop,querySelector:get,classList:{add:noop,remove:noop}};
+ get('#voice-bank').textContent=JSON.stringify({[line]:'/test.mp3'});
+ t.mock.method(globalThis,'fetch',async()=>({ok:true,arrayBuffer:noop}));
+ const context={currentTime:0,state:'running',decodeAudioData:async()=>({duration:1.03}),
+   createBufferSource:()=>source={context,connect:noop,start:noop,disconnect:noop,stop:noop},createGain:()=>({connect:noop,disconnect:noop})};
+ let source,ducked;
+ const voices=dialogue(get,{duck:v=>ducked=v,output:{context}},{getItem:()=> 'on'},()=>null,noop,new Set());
+ t.after(voices.stop);
+ for(let i=0;i<2;i++){
+   voices.speak('Race control',line,null,null,true);
+   await new Promise(setImmediate);context.currentTime+=1.03;source.onended();
+   assert.equal(ducked,false);
+   assert.equal(voices.speaker,null);
+   voices.tick(.36);
+   assert.equal(get('#subtitles').hidden,false);
+   assert.equal(voices.line,line);
+   if(i)voices.stop();
+   else voices.tick(.71);
+   assert.equal(voices.speaking,false);
+   assert.equal(get('#subtitles').hidden,true)
+ }
+});

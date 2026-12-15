@@ -32,3 +32,9 @@ The best race came in at 57.43 seconds on keyboard and emulated touch. The route
 In [the recordings](photo-finish-timings.json), 95% of the intervals between frames were at most 16.7 ms on the M5. One desktop interval reached 66.7 ms during the paused replay. Chromium also flagged a long frame on the way out on touch. I recorded the whole trip again using the same build. Neither pause repeated. The longest interval was 33.4 ms on both runs. Keep the replay pause in the physical phone test.
 
 The local film `Salt-Circuit.mp4` cuts 34 seconds from the desktop run at playing speed. It follows the start, the second lap, the harbour crossing and the flag. The eight calls use a voice generated locally with Qwen3 VoiceDesign.
+
+## Try a rematch
+
+After your first race, turn on Pro rivals and rotate to landscape. At 844 × 390, the game used to clip the first letter and the tick. The test now measures the text inside each button and checks a tap near all four corners. The rematch choices also sit clear of the joystick in portrait.
+
+“First place!” disappeared after 1.03 seconds in both earlier recordings. With sound and subtitles on, it now stays for 1.87 seconds on desktop and 1.85 seconds in portrait. You can read it through the salute. The engine and crowd come back up as the voice stops. Start another race, choose a replay or recover and the old caption should clear at once.

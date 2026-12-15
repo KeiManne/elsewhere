@@ -618,7 +618,7 @@ function start(){
      }
    }
    // Compact layouts use the same space for subtitles and rewards.
-   const covered=voices.speaking&&(id==='dunes'||captionsOnTop.matches);
+   const covered=voices.speaking&&(id==='dunes'||id==='valley'||captionsOnTop.matches);
    if(clock>0&&!covered&&(clock-=dt)<=0)$('#toast').hidden=true;
    if(!cover)stats.tick(id,wall,data);
    const current=level;

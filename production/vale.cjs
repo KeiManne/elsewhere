@@ -204,6 +204,8 @@ async function play(browser,touch){
      await use(true);await tick(8);await photo('answer');
      await look(0,124);await photo('target');
      await hold('primary');await tick(44);await release();await tick(9);await photo('loose');
+     const covered=await page.evaluate(()=>['#toast','#subtitles'].every(s=>document.querySelector(s).checkVisibility({visibilityProperty:true})));
+     assert(!covered,'the stamp waits for Moss to finish speaking');
      let s=await saved();
      assert.equal(s.loose.length,1);
      assert.match(await page.locator('.v-hint').innerText(),/pick it up/);

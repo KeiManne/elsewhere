@@ -756,7 +756,10 @@ export function* buildValley(T,scene,camera,api){
      ghost.material.opacity=.29*(1-walking);
      outline.material.opacity=.92-.84*walking
    }
-   if((animal||watching||walking===1)&&!mining)border.visible=ghost.visible=outline.visible=false;
+   // A choice blocks editing. Moss's next line invites the player
+   // to break a log and should leave the pickup hint visible.
+   const talking=details.serving||watching||api.speaking&&!!belt.closest('.choosing');
+   if((animal||talking||walking===1)&&!mining)border.visible=ghost.visible=outline.visible=false;
    held.visible=!third;
    if(third){
      camera.getWorldDirection(direction);
@@ -768,9 +771,6 @@ export function* buildValley(T,scene,camera,api){
      camera.lookAt(p.x+direction.x*5,p.y+1.46+direction.y*5,p.z+direction.z*5)
    }
    if(text!==prompt){prompt=text;api.prompt(text)}
-   // A choice blocks editing. Moss's next line invites the player
-   // to break a log and should leave the pickup hint visible.
-   const talking=details.serving||watching||api.speaking&&!!belt.closest('.choosing');
    label.hidden=!!text||talking||walking>.15;
    const touch=input.touch;
    const help=text||talking?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':

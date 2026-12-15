@@ -250,6 +250,7 @@ const style=`
 .v-hint:empty{display:none}
 #stage[data-place=valley] #bag span{display:inline}
 #stage[data-place=valley] #bag{gap:6px}
+#stage[data-place=valley] #playing:has(#conversation:not([hidden])) #toast{visibility:hidden}
 #stage[data-place=valley] #playing #conversation{
  top:calc(var(--top) + 54px);bottom:calc(var(--low) + 100px)!important;
  align-content:start;pointer-events:none
@@ -294,8 +295,7 @@ const style=`
  #stage[data-place=valley] #playing #conversation{top:calc(var(--top) + 80px);bottom:calc(var(--low) + 116px)!important}
  #stage[data-place=valley] #playing.choosing .valley-belt{visibility:hidden}
  #stage[data-place=valley] #conversation button{padding-inline:10px;font-size:17px}
- #stage[data-place=valley] #playing.choosing #radar,
- #stage[data-place=valley] #playing:has(#conversation:not([hidden])) #toast{visibility:hidden}
+ #stage[data-place=valley] #playing.choosing #radar{visibility:hidden}
  #stage[data-place=valley] #bag:after,#stage[data-place=valley] #where,.valley-belt button:before,#book.valleyPack [data-slot]:before{display:none}
 }
 @container(max-width:530px){

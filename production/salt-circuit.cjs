@@ -108,6 +108,14 @@ async function drive(browser,touch){
      const hidden=await page.evaluate(()=>[...document.querySelectorAll('#exit,#map,#garage button,.summary button,.backgrid,#interact,[data-control=drive]')].filter(button=>{
        const b=button.getBoundingClientRect();
        if(!b.width||!b.height||!button.checkVisibility())return false;
+       if(button.closest('.rematch')){
+         const text=document.createRange();text.selectNodeContents(button);
+         const r=text.getBoundingClientRect();
+         if(r.left<b.left||r.right>b.right)return true;
+         for(const x of [b.left+5,b.right-5])for(const y of [b.top+5,b.bottom-5]){
+           if(!button.contains(document.elementFromPoint(x,y)))return true
+         }
+       }
        return !button.contains(document.elementFromPoint(b.x+b.width*.5,b.y+b.height*.5))
      }).map(v=>v.textContent));
      assert.deepEqual(hidden,[],id+' '+width);

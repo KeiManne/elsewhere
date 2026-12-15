@@ -48,3 +48,7 @@ node production/web-visit.cjs dist /tmp/tea/missing --keeper --faults
 The first wider landing put a block in the way when diving for the bell. The bridge now ends at its old edge. The lamps sit down by the water. Swim underneath from the landing and climb out at the other end. Then edit the bank and check the diverted stream.
 
 [The timing log](tea-timings.json) covers six recordings of the tea trip, the fox and Moss on the same build. On an Apple M5 the longest interval between animation callbacks was 16.8 ms. The first visit now includes the walk back across the bridge, so the recording runs about 17 seconds longer than the earlier one. The narrow view used touch emulation on the Mac. We still need a phone run.
+
+## Watch for the stamp
+
+While Moss is still talking, break the cedar beside him. On desktop the first stamp used to cover his line. It now waits for him to finish. Look down and the pickup hint still tells you where to find the log. Switching views during a reply also clears the block outline until you can edit again. The desktop lesson test caught the overlap on the previous build and passed on the return run.

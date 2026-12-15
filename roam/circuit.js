@@ -521,14 +521,15 @@ export function* buildCircuit(T,scene,camera,api){
    #stage[data-place=circuit] #interact{bottom:calc(var(--low) + 64px)}
  }
  @container(max-width:640px){
-   #garage:has(.rematch:not([hidden])){bottom:calc(var(--low) + 143px)}
+   #garage:has(.rematch:not([hidden])){bottom:calc(var(--low) + 157px)}
    #garage .rematch button{font-size:11px;padding:0 3px;min-width:max-content;min-height:44px}
  }
  @container(max-width:640px) and (min-height:600px){
    #stage[data-place=circuit]:has(#garage:not([hidden])) #toast{top:calc(var(--top) + 49px);left:auto;right:var(--pad);translate:none;max-width:58%;font-size:13px}
  }
  @container(min-width:720px) and (max-height:480px){
-   #garage .rematch{position:static;width:273px;padding-left:6px;border-left:1px solid #f5efdc55}
+   #garage .rematch{position:static;width:max-content;padding-left:6px;border-left:1px solid #f5efdc55}
+   #garage .rematch button{min-width:max-content;padding-inline:5px;font-size:11px;min-height:44px}
  }
  @container(max-width:719px) and (max-height:470px){
    #garage:has(.rematch:not([hidden])){bottom:var(--low)}
@@ -629,7 +630,7 @@ export function* buildCircuit(T,scene,camera,api){
    api.root.querySelector('#world').focus({preventScroll:true})
  });
  function reset(){
-   if(api.speaker==='Race control')api.stopVoice();
+   if(api.speaking)api.stopVoice();
    releaseToStart=(finished||!!watching)&&throttling;
    if(watching){
      driver=watching.driver;bike=watching.bike;watching=null;
@@ -679,7 +680,7 @@ export function* buildCircuit(T,scene,camera,api){
  function recover(){
    if(finished||watching){reset();return}
    if(!started)return;
-   if(api.speaker==='Race control')api.stopVoice();
+   if(api.speaking)api.stopVoice();
    startSignal=false;
    me.x=course.line(me.s);steer=horizontal=penalty=drift=spin=pursuit=0;held=false;
    camLane=me.x;lean=sliding=me.air=me.lift=me.vy=me.spring=me.springV=trick=hop=airTap=0;

@@ -30,8 +30,13 @@ export function dialogue($,sound,storage,position,focus,found){
  }
  function finish(){
    if(!active||active.done)return;
+   // Short recorded calls end before the driver's salute. Hold only the
+   // caption on the game clock. Release the audio mix with the last sample.
+   if(active.name==='Race control'&&active.source&&!caption.hidden)
+     active.linger=1.85-spokenTime(active.name);
    active.done=true;
    active.gain?.disconnect();active.pan?.disconnect();active.heard?.();active.heard=null;active.source=null;sound.duck(false);
+   if(active.linger>0)return;
    if((active.name==='Pip'||active.name==='Oren')&&!active.run){active.timer=setTimeout(stop,1300);return}
    if(!active.run)return stop();
    active.timer=setTimeout(stop,12000)
@@ -116,6 +121,7 @@ export function dialogue($,sound,storage,position,focus,found){
    return cmd==='use'&&accept()
  }
  function tick(dt){
+   if(active?.linger>0&&(active.linger-=dt)<=0)return stop();
    if(active?.delay>0&&(active.delay-=dt)<=0)answer.disabled=false;
    // Silent lines use the game clock. They pause with the scene and keep
    // their place if the player muted halfway through a recording.

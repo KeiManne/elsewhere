@@ -29,7 +29,21 @@ test('changing the state of the world can change a line without replaying it fir
    if(!flag)continue;
    const line=Object.keys(bank).find(x=>x.startsWith(cue));
    assert.equal(recall(memory(),new Set(),name,line).line,line);
-   assert.equal(recall(memory(),new Set([flag]),name,line).line,reply)
+   const saved=memory();
+   if(flag.startsWith('km.'))saved.setItem(flag,'1');
+   assert.equal(recall(saved,new Set([flag]),name,line).line,reply)
+ }
+});
+test('a market pitch is remembered only if the player took the offer',()=>{
+ for(const [name,cue,reply,flag] of replies.filter(r=>['Rook','Vell','Taro'].includes(r[0]))){
+   const line=Object.keys(bank).find(x=>x.startsWith(cue)),local=memory();
+   local.setItem('km.talk.'+name+'.'+cue,'1'); // An earlier release counted hearing the pitch.
+   const talk=()=>recall(local,new Set(),name,line);
+   talk().heard?.();
+   assert.equal(talk().line,line);
+   local.setItem(flag,'1');
+   assert.equal(talk().line,reply);
+   assert.equal(recall(memory(),new Set(),name,line).line,line)
  }
 });
 test('mail keeps the first stamp from each world, in order, even for an old save',()=>{

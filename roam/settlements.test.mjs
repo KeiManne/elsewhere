@@ -57,9 +57,44 @@ test('a second visit owns separate sun maps and does not wrap a shared material 
  }
 });
 
-test('a pour can be interrupted and revisited without replaying the sounds or losing the flask',async()=>{
  const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['sietch.js'],bundle:true,write:false,format:'esm',loader:{'.jpg':'empty'}});
  const {sietches}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+test('both couriers stop for a rider at the outer edge of talking distance',()=>{
+ for(const [name,origin,direction]of [['Tali',steps,1],['Nim',well,-1]]){
+   const api={has:()=>false,mouth:()=>0,speak:n=>api.speaker=n};
+   const site=sietches(T,new T.Scene(),api,{ground:height},new T.PerspectiveCamera());
+   const pilot=new T.Group(),player=new T.Vector3(origin.x,origin.y,origin.z);
+   const tick=i=>site.update(1/60,i/60,player,true,pilot);
+   tick(0);const start=site.speaker(name).clone();
+   player.copy(start);player.z+=4.73*direction;
+   assert.equal(tick(1),'Talk to '+name);
+   assert.ok(site.use());assert.equal(api.speaker,name);
+   for(let i=2;i<=150;i++)tick(i);
+   assert.equal(site.speaker(name).distanceTo(start),0);
+   player.z+=3*direction;api.speaker=null;tick(151);
+   assert.ok(site.speaker(name).distanceTo(start)>.001)
+ }
+});
+
+test('quiet camera mode keeps the sound of pouring and rescue releases the cup',()=>{
+ for(const abort of [true,false]){
+   const save=new Set(['water-errand','water-flask']),heard=[];
+   const api={reduced:true,has:key=>save.has(key),discover:key=>save.add(key),foley:id=>heard.push(id),mouth:()=>0,speak:(name,text,button,run)=>run()};
+   const site=sietches(T,new T.Scene(),api,{ground:height},new T.PerspectiveCamera());
+   const pilot=new T.Group(),pos=new T.Vector3(-99,0,-76);
+   const tick=i=>site.update(1/60,i/60,pos,false,pilot);
+   assert.equal(tick(0),'Give Ama her flask');site.use();
+   for(let i=1;i<=240;i++){
+     if(i===21&&abort)site.leave();
+     const prompt=tick(i);
+     if(i===21&&abort)assert.equal(prompt,'Talk to Ama')
+   }
+   assert.ok(save.has('water-run'));
+   assert.deepEqual(heard,abort?['tea']:['tea','mint','tea'])
+ }
+});
+
+test('a pour can be interrupted and revisited without replaying the sounds or losing the flask',()=>{
  const save=new Set(['water-errand','water-flask']),heard=[];
  let reply;
  const camera=new T.PerspectiveCamera();camera.position.set(-97,1.9,-75);camera.updateMatrixWorld();

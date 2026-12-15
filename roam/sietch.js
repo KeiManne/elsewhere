@@ -596,7 +596,8 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      flask.rotation.z=-.156
    }
    if(serving>0){serving+=dt;if(serving>3.46)serving=0}
-   tea.pose(api.reduced?0:serving,complete,time);
+   // The pour and its sound are the payoff even with camera motion off.
+   tea.pose(serving,complete,t);
    if(fill>0&&fill<1)fill=min(1,fill+dt/1.51);
    const flow=Math.min(1,fill*9,(1-fill)*7);
    handle.rotation.y=flow*PI*.49;
@@ -606,7 +607,8 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      stream.scale.set(flow*(.89+.11*sin(time*39)),min(1,fill*13),flow);
      stream.rotation.y=.85*sin(time*19)+.411*cos(time*37)
    }
-   let limit=ride?4.9:3.49;
+   const reach=ride?4.9:3.49;
+   let limit=reach;
    if(!held&&hypot(player.x-bottle.x,player.z-bottle.z)<limit){near=bottle;limit=0}
    for(const fan of turbines)fan.rotation.z=-.48*time;
    if(!api.reduced)for(const {origin,u,w,roof,side,width,length,g,rest} of canopies){
@@ -641,7 +643,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      root.visible=n.shadow.visible=hypot(player.x-worldX,player.z-worldZ)<45;
      if(!root.visible)continue;
      const old=n.clock;
-     if(!api.reduced&&walk&&(!n.started||hypot(player.x-p.x,player.z-p.z)>4.41))n.clock+=dt*.26;
+     if(!api.reduced&&walk&&api.speaker!==n.name&&(!n.started||hypot(player.x-p.x,player.z-p.z)>max(4.41,reach)))n.clock+=dt*.26;
      const u=n.clock,tx=worldX+walk*sin(u),tz=worldZ+walk*.33*sin(u*2);
      const speed=n.started&&dt&&old!==u?hypot(tx-p.x,tz-p.z)/dt:0;
      if(!n.started||speed){
@@ -653,14 +655,14 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      }
      const dx=tx-player.x,dz=tz-player.z,range=hypot(dx,dz);
      const home=walk?atan2(-cos(u),-.66*cos(2*u)):id===2&&visiting?-1.85:side>0?PI:0;
-     const direction=!id&&serving&&!api.reduced?-2.76:range<6.46&&!speed?atan2(dx,dz):home;
+     const direction=!id&&serving?-2.76:range<6.46&&!speed?atan2(dx,dz):home;
      const voice=api.mouth(n.name);
      n.pose(dt,time+id,speed,direction,range<5?.67:0,voice);
      if(range<13){
        const quake=tremor?max(0,1-hypot(tx-tremor.x,tz-tremor.z)/89)*tremor.power:0;
        n.perform(dt,api.spokenTime?.(n.name)??-1,api.spokenLine,voice,quake,api.reduced)
      }
-     if(!id&&serving&&!api.reduced)tea.hand(n);
+     if(!id&&serving)tea.hand(n);
      if(n.strap)n.strap.rotation.z=.07*sin(time*1.84)+.062*n.root.rotation.z;
      if(range<limit){near=n;limit=range}
    }
@@ -706,6 +708,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    return true
  }
  return {blocked,update,use,
+   leave(){serving=0;near=null;if(fill<1)fill=0},
    get host(){return people[0].root.position},
    get pouring(){return min(1,serving*1.86)},
    speaker:name=>people.find(n=>n.name===name)?.root.position,

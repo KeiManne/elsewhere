@@ -31,7 +31,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  yield;
  const transit=transfer(T,scene,camera,api,port,area,sx,sz);
  function board(info){
-   transit.board(info);
+   leaveMarket();transit.board(info);
    if(transit.active)skiff.root.visible=pilot.root.visible=false
  }
  area.block=(x,z)=>block(x,z)||villages.blocked(x,z)||port.blocked(x,z)||patrols.blocked(x,z);
@@ -124,9 +124,13 @@ export function* buildDunes(T,scene,camera,api,saved){
  box(0,.93,0,.074,2.28,.076,ink);light(0,2.1,0,.29,.39,.29,0x82ffcc);
  batch(parts,stake);batch(lit,stake);stake.visible=false;scene.add(stake);
  yield;
+ let arrivedBySkiff=true;
  const orbital=flight(T,scene,camera,api,area,skiff,player,()=>{
     transit.orbit(0,stationSite,false);
-    trim=lean=heave=sink=pace=alt=rise=v=turn=dx=dz=look=tilt=roll=watch=0;heading=0;pitch=-.109;player.y=h(player.x,player.z);
+    // A shuttle queue or a pump can be too narrow to park in. Step
+    // back out where we boarded, facing the same way as at takeoff.
+    ride=arrivedBySkiff;
+    trim=lean=heave=sink=pace=alt=rise=v=turn=dx=dz=look=tilt=roll=watch=bankView=riseView=0;pitch=-.109;player.y=h(player.x,player.z);
     hints();api.note('Back on the sand.',1.65)
  });
  const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x332b44);
@@ -136,17 +140,22 @@ export function* buildDunes(T,scene,camera,api,saved){
     area.sun.intensity=3.85-3.08*dusk;
     scene.fog.color.copy(dayFog).lerp(nightFog,dusk)
  }
+ function leaveMarket(){
+    api.stopVoice();villages.leave();port.leave();
+    restoreWalk();portrait=null
+ }
  function launch(i){
     if(orbital.active){orbital.target(i);return}
-    calling=false;
+    leaveMarket();calling=false;arrivedBySkiff=ride;
+    heading+=look;look=0;
     ride=true;pilot.root.visible=false;zoom=false;
-    houseLight();orbital.begin(heading+look,i)
+    houseLight();orbital.begin(heading,i)
  }
  orbital.button.onclick=()=>{api.root.querySelector('#world').focus({preventScroll:true});action('launch')};
  function recover(){
-    squadron?.hide();danger=0;alert.hidden=true;worm.reset();
+    leaveMarket();squadron?.hide();danger=0;alert.hidden=true;worm.reset();
     if(orbital.active)orbital.finish();
-    player.set(0,h(0,2),2);ride=true;zoom=false;bankView=riseView=0;portrait=guard=near=crossed=null;
+    player.set(0,h(0,2),2);ride=true;zoom=false;bankView=riseView=0;guard=near=crossed=null;
     trim=lean=heave=sink=look=heading=walkYaw=alt=v=dx=dz=pace=tilt=roll=turn=stall=watch=0;pitch=-.109;calling=false;
     hints();api.note('You’re back on the skiff.',1.7)
  }
@@ -229,6 +238,12 @@ export function* buildDunes(T,scene,camera,api,saved){
  // Keep the usual view underneath it so a step, drag or jump gives the
  // original heading and lens back, even after talking from a skiff.
  let portrait=null;
+ const walkEye=V(),walkFacing=new T.Quaternion();
+ function restoreWalk(){
+   if(portrait?.walkFov==null)return;
+   camera.position.copy(walkEye);camera.quaternion.copy(walkFacing);
+   camera.fov=portrait.walkFov;camera.updateProjectionMatrix()
+ }
  function framePerson(actor){
    if(!actor||!actor.name||zoom)return;
    const from=Math.atan2(player.x-actor.x,player.z-actor.z);
@@ -250,7 +265,7 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(clear(a,range)){angle=a;break}
    }
    if(angle==null)return;
-   portrait={...actor,angle,side,age:0};
+   restoreWalk();portrait={...actor,angle,side,age:0};
    pace=dx=dz=0
  }
  function portraitView(dt){
@@ -268,7 +283,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    const X=a.x+across*look,Z=a.z-offset*look;
    const y=eye+(alien?.045:.025),Y=eye-(chart?.537:narrow?alien?.045:.01:alien?.14:.079);
    let fov=(chart?61:narrow?alien?61:52:alien?47:37)+(narrow?13:12)*tea;
-   a.walkY=camera.position.y;a.walkFov=camera.fov;
+   walkEye.copy(camera.position);walkFacing.copy(camera.quaternion);a.walkFov=camera.fov;
    if(a.name==='Rook'&&port.knocking){
      const p=port.crate;
      camera.position.set(sx+p.x+.48,p.y+.79,sz+p.z+1.53);
@@ -317,7 +332,7 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(pace>.1){const a=Math.atan2(-dx,-dz)-walkYaw;walkYaw+=Math.atan2(sin(a),cos(a))*follow(18)}
    }
    if(portrait){
-     if(portrait.walkY!=null){camera.position.y=portrait.walkY;camera.fov=portrait.walkFov;camera.updateProjectionMatrix()}
+     restoreWalk();
      if(x||z||lookX||lookY||input.jump||portrait.cancel||zoom||(!api.speaking&&!villages.pouring&&!villages.filling&&!port.knocking))portrait=null;
      else{
        const yaw=Math.atan2(player.x-portrait.x,player.z-portrait.z);

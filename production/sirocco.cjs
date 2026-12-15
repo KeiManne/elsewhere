@@ -92,7 +92,7 @@ async function journey(browser,touch){
  const talk=async()=>{await press('#interact');await tick(3)};
  const reply=async()=>{await press('#reply');await tick(3)};
  const line=text=>page.evaluate(text=>test($('#subtitles span').textContent.includes(text),text+' / '+$('#subtitles').textContent),text);
- if(process.argv.includes('--people')||process.argv.includes('--market')){
+ if(process.argv.includes('--people')||process.argv.includes('--market')||process.argv.includes('--interrupt')){
    // Take each route from the ridge. The two walkers stop at different
    // points on their rounds as the player approaches.
    const approach=async(turn,n,...moves)=>{
@@ -104,12 +104,64 @@ async function journey(browser,touch){
      await talk();await line(words);await tick(frame);await stop(tag,'')
    };
    const finish=async()=>{await tick(550);await page.evaluate(()=>test($('#conversation').hidden,'line ended'))};
+   if(process.argv.includes('--interrupt')){
+     const roundTrip=async label=>{
+       await press('#launch');await tick(23);
+       await page.evaluate(()=>test($('#stage').classList.contains('airborne')&&$('#conversation').hidden,'free flight camera'));
+       await press('#launch');await tick(39);
+       await page.evaluate(()=>test(!$('#stage').classList.contains('airborne')&&!$('#radar').hidden&&$('#switch span').textContent==='Ride skiff','back on foot'));
+       await stop('return-'+label)
+     };
+     await approach(0,533,['D',29],['W',83],['D',35]);
+     await page.evaluate(()=>{
+       const start=AudioBufferSourceNode.prototype.start;
+       AudioBufferSourceNode.prototype.start=function(...args){
+         if(this.buffer?.duration>3&&$('#subtitles b').textContent==='Rook'){
+           const began=this.context.currentTime;
+           window.untilEnd=()=>this.buffer.duration-(this.context.currentTime-began)
+         }
+         return start.apply(this,args)
+       }
+     });
+     await speak('Rook','customs',16,'ask');
+     await page.waitForFunction(()=>window.untilEnd?.()<1,null,{polling:20,timeout:7600});
+     await reply();await tick(9);
+     await page.evaluate(()=>{
+       test(untilEnd()>0,'clicked before the end of the take');
+       test($('#conversation').hidden,'no subtitle during the answer');
+       test(localStorage.getItem('km.rook.crate')==='1','accepted offer')
+     });
+     await roundTrip('knock');
+     await stop('rook-landed','Talk to Rook');
+     await talk();await line('eaten');await press('#later');
+     await approach(49,421);
+     await talk();await tick(13);await roundTrip('flask');
+     await stop('pump-landed','Fill the blue flask');
+     // Keep the same save through the pickup and the interrupted return.
+     await talk();await tick(110);await talk();await press('#book .action');await tick(15);
+     for(const cut of ['flight','rescue']){
+       if(cut==='rescue')await page.evaluate(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(found().filter(k=>k!=='water-run'))));
+       await approach(-22,565);await stop('cup-'+cut,'Give Ama her flask');
+       await talk();await tick(26);await reply();await tick(39);
+       if(cut==='flight')await roundTrip('cup');
+       else{await reset();await tick(12);await stop('reset')}
+       await page.evaluate(()=>test(found().includes('water-run')&&!$('#radar').hidden,'delivery and control survived'));
+       if(cut==='flight')await stop('cup-landed','Talk to Ama')
+     }
+     await page.close();console.log('PASS',touch?'touch':'desktop','late spoken reply, aborted flights and rescue');return
+   }
    if(process.argv.includes('--market')){
-     await approach(-1,545);await speak('Vell','half price',111,'fruit');await reply();
-     await approach(0,480,['D',94]);await speak('Taro','a map',88,'chart');
+     // Let each muted line end before declining. Only taking the offer
+     // should affect the next conversation.
+     const decline=async words=>{
+       await talk();await line(words);await tick(400);
+       await press('#later');await tick(12)
+     };
+     await approach(-1,545);await decline('half price');await speak('Vell','half price',111,'fruit');await reply();
+     await approach(0,480,['D',94]);await decline('a map');await speak('Taro','a map',88,'chart');
      await tick(63);await stop('blink','');await tick(16);await stop('after','');
      await approach(0,533,['D',29],['W',83],['D',35]);
-     await speak('Rook','customs',58,'cap');await tick(56);await stop('listening','');await reply();
+     await decline('customs');await speak('Rook','customs',58,'cap');await tick(56);await stop('listening','');await reply();
      await tick(49);await stop('knock','');
      await page.evaluate(()=>test($('#toast').hidden&&$('#radar').hidden,'clear view of the answer from the crate'));
      await tick(150);await speak('Rook','eaten',68,'hungry');
@@ -279,6 +331,8 @@ async function journey(browser,touch){
  }
  for(const [dest,turn,n] of [['valley',-36,1162],['circuit',38,1162],['liner',0,551],['city',5,1690]]){
    await begin();
+   const prior=await page.evaluate(()=>found());
+   assert.ok(prior.includes('water-run')&&prior.includes('jazz'),dest+' reload '+JSON.stringify(prior));
    if(dest!=='city')await reset();
    if(turn)await move(turn<0?'A':'D',Math.abs(turn));
    await tick(44);await move('W',n);
@@ -295,7 +349,8 @@ async function journey(browser,touch){
    await move('S',240,dest);
    if(dest==='liner'&&await page.locator('#skip-trip').isVisible()){await press('#skip-trip');await tick(4)}
    await settle(dest,dest+'-again');
-   await page.evaluate(()=>test(found().includes('water-run')&&found().includes('jazz'),'old and new saves'));
+   const saved=await page.evaluate(()=>found());
+   assert.deepEqual(prior.filter(key=>!saved.includes(key)),[],dest+' lost a discovery '+JSON.stringify(saved));
    console.log('PASS',mode,dest,'approach, exit and immediate return')
  }
  assert.deepEqual(errors,[]);

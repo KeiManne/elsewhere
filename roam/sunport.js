@@ -737,8 +737,14 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    const {name,text,route}=near;
    if(route){api.route(route);api.foley('stamp');return true}
    const offer=(button,run)=>api.speak(name,text,button,run,false,'',.19);
-   if(name==='Taro')offer('Mark the flats',()=>api.route('The Singing Flats'));
-   else if(name==='Rook')offer('Knock twice',()=>{api.note('');curious=3.1;api.foley('knock')});
+   if(name==='Taro')offer('Mark the flats',()=>{
+     api.storage.setItem('km.taro.map','1');
+     api.route('The Singing Flats')
+   });
+   else if(name==='Rook')offer('Knock twice',()=>{
+     api.storage.setItem('km.rook.crate','1');
+     api.stopVoice();api.note('');curious=3.1;api.foley('knock')
+   });
    else if(name==='Vell'&&!api.storage.getItem('km.vell.fruit')){
      offer('Try a purple one',()=>{
        api.storage.setItem('km.vell.fruit','1');sample.visible=false;api.foley('fruit');
@@ -750,6 +756,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  court?.light(port,true);
  const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,name:p.name,height:1.68*p.root.scale.y,alien:p.alien};
  return {shuttle,ramp,fans,update,blocked,use,
+   leave(){curious=0;near=null},
    speaker:name=>world(crew.find(p=>p.name===name)),
    get focus(){return world(near)},
    get knocking(){return curious>0&&near?.name==='Rook'},

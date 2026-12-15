@@ -20,9 +20,9 @@ export const replies=[
  ["Nim","One turn","I’ve been waiting for a breeze since breakfast. These are my last clean socks."],
  ["Stilgar","Stand here","You heard it too. Everyone at Saltwell thinks I’m humming.","sand-song"],
  ["Yui","That fox","He sleeps at the foot of my bed now. I get the other end.","grove-fox"],
- ["Taro","I can sell","I redrew your map this morning. There goes the wind."],
- ["Vell","The purple","You were here tomorrow. You asked for a refund."],
- ["Rook","If customs","The socks have eaten through the crate."],
+ ["Taro","I can sell","I redrew your map this morning. There goes the wind.","km.taro.map"],
+ ["Vell","The purple","You were here tomorrow. You asked for a refund.","km.vell.fruit"],
+ ["Rook","If customs","The socks have eaten through the crate.","km.rook.crate"],
  ["Nila","The ramp’s open","They signed for the ice. Funny, they’ve put it down as water.","liner-blade"],
  ["Lookout","You didn’t","Good news. They moved the gate."],
  ["Pianist","We’re doing","He asked for a lullaby. We’re on the ninth verse."],
@@ -48,7 +48,10 @@ export function recall(storage,found,name,line){
  const row=replies.find(([actor,cue])=>name===actor&&line.startsWith(cue));
  if(!row)return {line};
  const [,cue,after,event]=row;
- if(event)return {line:found.has(event)?after:line};
+ if(event){
+   const done=event.startsWith('km.')?storage.getItem(event)==='1':found.has(event);
+   return {line:done?after:line}
+ }
  const key='km.talk.'+name+'.'+cue;
  if(storage.getItem(key)==='1')return {line:after};
  return {line,heard:()=>storage.setItem(key,'1')}

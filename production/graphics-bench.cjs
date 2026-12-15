@@ -105,7 +105,8 @@ async function counter(browser,mode){
      const changed=result[i-1].width!==row.width;
      assert.equal(row.msaa.some(a=>a[0]>0),multisampled&&changed)
    }
-   // Cross the 840 px multisample threshold in both directions.
+   // Try the old 840 px threshold, then rotate in both directions.
+   // Measure a draw through pixel readback after each resize.
    if(mode==='touch'){
      const sizes=await page.evaluate(()=>{
        const canvas=$('#world canvas'),gl=canvas.getContext('webgl2');
@@ -114,13 +115,14 @@ async function counter(browser,mode){
      await page.selectOption('#graphics','high');
      await page.evaluate(()=>{click('#close');paint(3)});
      const passes=[];
-     for(const width of [479,480,479,480,479,480,390]){
+     for(const width of [479,480,479,480,479,480,390,844,390,844,390]){
+       const height=width===844?390:844;
        await page.evaluate(()=>{
          window.measure={n:samples.length};
          const world=$('#world');
          const onChange=()=>{
            const canvas=$('#world canvas');
-           if(canvas.width!==Math.floor(world.clientWidth*1.75))return;
+           if(canvas.width!==Math.floor(world.clientWidth*1.75)||canvas.height!==Math.floor(world.clientHeight*1.75))return;
            const gl=canvas.getContext('webgl2');
            const began=performance.now();
            paint();
@@ -128,16 +130,17 @@ async function counter(browser,mode){
            gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
            const wait=performance.now()-began;
            test(!gl.getError(),'resize');
-           measure.result={width:canvas.width,submitted:+submitted.toFixed(1),wait:+wait.toFixed(1),msaa:samples.slice(measure.n)};
+           measure.result={width:canvas.width,height:canvas.height,submitted:+submitted.toFixed(1),wait:+wait.toFixed(1),msaa:samples.slice(measure.n)};
            observer.disconnect()
          };
          const observer=new ResizeObserver(()=>{if(window.innerWidth!==window.previousWidth)onChange()});
          window.previousWidth=innerWidth;observer.observe(world)
        });
-       await page.setViewportSize({width,height:844});
+       await page.setViewportSize({width,height});
        await page.waitForFunction(()=>measure.result,null,{timeout:2800,polling:16});
        const pass=await page.evaluate(()=>measure.result);
        assert.equal(pass.width,Math.floor(width*1.75));
+       assert.equal(pass.height,Math.floor(height*1.75));
        assert.deepEqual(pass.msaa,[]);
        passes.push(pass)
      }

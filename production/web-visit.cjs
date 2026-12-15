@@ -4,6 +4,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
 const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/'+type+'/'+name+'.'+ext))).digest('hex').slice(0,16)+'.'+ext;
+// --link shares one simulated 20 Mbit/s downlink across the files.
+// Add 60 ms latency per request, allowing concurrent requests to overlap.
+const link=process.argv.includes('--link');
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
 const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
@@ -18,7 +21,7 @@ async function run(browser,touch){
  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:720},
    deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
  const seen=new Map(),errors=[],sizes={},attempts=[],wire={};
- let sent=0,release;
+ let sent=0,release,available=0;
  const loading=new Promise(done=>release=done),faceRequests=[];
  if(supper)await page.addInitScript(()=>{
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','melbourne','taqueria-supper']));
@@ -83,7 +86,7 @@ async function run(browser,touch){
    WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
      const source=args.at(-1),result=tex.apply(this,args);
      const reached=sheet=>source?.src?.endsWith(sheet)&&source.naturalWidth||bitmaps.get(source)===sheet&&source.width;
-     if(reached(faces))window.castReady=true;
+     if(reached(faces)&&!window.castReady)window.castReady=performance.now();
      if(reached(team))window.officeFaces=true;
      if(reached(banks))window.roofs=true;
      if(reached(shops))window.merchants=true;
@@ -126,6 +129,10 @@ async function run(browser,touch){
    const bytes=fs.statSync(file).size;
    seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
    sent+=seen.get(name);
+   if(link){
+     available=Math.max(available,performance.now()+60)+seen.get(name)/2500;
+     await new Promise(done=>setTimeout(done,Math.max(0,available-performance.now())))
+   }
    if(visitSteps&&name.endsWith(village)){
      const via=r.request().resourceType();
      faceRequests.push(via);
@@ -230,10 +237,29 @@ async function run(browser,touch){
      assert.deepEqual(errors,[]);
      return {mode,sizes,wire,attempts,faceRequests,files:Object.fromEntries(seen)}
    }
-   await hit('#map');await hit('[data-go=garage]');
+   await hit('#map');
+   if(link)await page.locator('[data-go=garage]').evaluate(el=>el.addEventListener('click',()=>window.depart=performance.now(),{once:true}));
+   await hit('[data-go=garage]');
    await page.locator('#stage[data-place=city]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
    await page.locator('#switch span',{hasText:'Steal Altima'}).waitFor();
+   if(link){
+     // The vehicle control disappears as Keith reaches for the
+     // handle. The stamp only arrives after he has shut the door.
+     await hit('#switch');
+     await page.waitForFunction(()=>document.querySelector('#switch').hidden);
+     const responseMs=await page.evaluate(()=>Math.round(performance.now()-window.depart));
+     await page.locator('#post[aria-label*="1 of 4"]').waitFor();
+     const stampMs=await page.evaluate(()=>Math.round(performance.now()-window.depart));
+     await page.waitForFunction(()=>window.castReady);
+     const facesMs=await page.evaluate(()=>Math.round(window.castReady-window.depart));
+     await count('drive');
+     console.error(mode,'door',responseMs,'ms, portraits',facesMs,'ms, first stamp',stampMs,'ms');
+     assert(responseMs>0&&responseMs<2000,'Garage did not respond within two seconds');
+     assert(stampMs>responseMs&&facesMs>0);
+     assert.deepEqual(errors,[]);
+     return {mode,sizes,wire,responseMs,stampMs,facesMs,files:Object.fromEntries(seen)}
+   }
    if(!faults)await page.waitForFunction(()=>window.castReady);
    await count('city');
    assert(![...seen.keys()].some(k=>k.includes('/music/')),'Band requested at Lucky’s Garage');
@@ -253,6 +279,7 @@ async function run(browser,touch){
      if(!faults)await page.waitForFunction(()=>window.covers&&window.playbill&&window.broadwayVoices===2);
      await count('broadway');
      assert(asked(square),'Missing voices above the subway');
+     if(!faults)assert.equal(wire.broadway,sizes.broadway,'Second request for a shared street image');
      assert.equal(await page.evaluate(()=>window.broadwayVoices),faults?0:2);
      if(faults)assert.equal(attempts.filter(k=>k.endsWith(square)).length,1);
      assert(asked(covers)&&asked(playbill),'Both Times Square photo sheets are needed');
@@ -274,6 +301,7 @@ async function run(browser,touch){
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
      if(!faults)await page.waitForFunction(()=>window.roofs&&window.cloudPlate&&window.merchants&&window.lane);
      await count('southbank');
+     if(!faults)assert(wire.southbank-wire.city<1500000,'The first Melbourne walk reached 1.5 MB');
      assert(asked(banks)&&asked(sky)&&asked(shops)&&asked(lane),'Missing the sky, roofs or shops');
      assert.equal(await page.evaluate(()=>!!window.roofs&&!!window.cloudPlate&&!!window.merchants&&!!window.lane),!faults,'Missing Melbourne uploads');
      assert(!asked(host)&&!asked(kitchen)&&!asked(hum),'Kitchen requested on the river');

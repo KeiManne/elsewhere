@@ -83,3 +83,29 @@ test('a rejected sheet keeps the vertex colours and a late decode cannot revive 
    assert.equal(cast.ready.value,0);assert.equal(cast.map.image,null)
  }finally{if(previous!==undefined)globalThis.createImageBitmap=previous}
 });
+
+test('reuse only the compressed file on the next street and evict older files above 3 MiB',async t=>{
+ const previous=globalThis.createImageBitmap;
+ t.after(()=>{if(previous)globalThis.createImageBitmap=previous;else delete globalThis.createImageBitmap});
+ const files=t.mock.method(globalThis,'fetch',async()=>new Response(new Uint8Array(1100000)));
+ let closed=0;
+ globalThis.createImageBitmap=async()=>({close(){closed++}});
+ const see=async id=>{
+   const texture=streetPlate({Texture},'/assets/elsewhere/surfaces/'+id+'.webp');
+   await new Promise(setImmediate);
+   assert(texture.image);
+   const image=texture.image;
+   texture.dispose();
+   return image
+ };
+ const first=await see('a');
+ await see('b');
+ assert.notEqual(await see('a'),first);
+ assert.equal(files.mock.callCount(),2);
+ await see('c');
+ await see('a');
+ assert.equal(files.mock.callCount(),3);
+ await see('b');
+ assert.equal(files.mock.callCount(),4);
+ assert.equal(closed,6)
+});

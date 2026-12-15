@@ -1,3 +1,19 @@
+// Keep the shared faces and paving through a return from Melbourne.
+// Keep only compressed bytes. Each district closes its own bitmap.
+// The portable edition already holds every file.
+const recent=new Map();
+function remember(url,blob){
+ const limit=3*1024*1024;
+ if(blob.size>limit)return;
+ recent.delete(url);recent.set(url,blob);
+ let bytes=0;
+ for(const file of recent.values())bytes+=file.size;
+ for(const [key,file] of recent){
+   if(bytes<=limit)break;
+   bytes-=file.size;recent.delete(key)
+ }
+}
+
 // JPEG decoding can stall the first WebGL upload even after image.onload.
 // Flip on the decode thread because WebGL ignores UNPACK_FLIP_Y for bitmaps.
 export function streetPlate(T,url,tex=new T.Texture(),onReady){
@@ -17,13 +33,14 @@ export function streetPlate(T,url,tex=new T.Texture(),onReady){
    },undefined,release)
  }
  async function decode(){
-   let blob;
-   if(url.startsWith('data:')&&Uint8Array.fromBase64){
+   const inline=url.startsWith('data:');
+   let blob=inline?null:recent.get(url);
+   if(inline&&Uint8Array.fromBase64){
      try{
        const bytes=Uint8Array.fromBase64(url.slice(url.indexOf(',')+1));
        blob=new Blob([bytes],{type:url.slice(5,url.indexOf(';'))})
      }catch{return}
-   }else{
+   }else if(!blob){
      // An image may be allowed when fetch is blocked. An HTTP error, on
      // the other hand, should leave the underlying material alone.
      request=new AbortController();
@@ -38,6 +55,7 @@ export function streetPlate(T,url,tex=new T.Texture(),onReady){
    let image;
    try{image=await createImageBitmap(blob,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})}
    catch{return fallback(blob)}
+   if(!inline&&!disposed)remember(url,blob);
    ready(image)
  }
  tex.addEventListener('dispose',()=>{

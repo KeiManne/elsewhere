@@ -148,6 +148,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const press=async(code,time,until)=>{
      const held=async()=>{
        if(!until)return nap(time);
+       if(typeof until==='function')return until();
        await p.waitForFunction(text=>document.querySelector('#interact:not([hidden]) span')?.textContent.includes(text),until,{timeout:time});
      };
      if(touch){

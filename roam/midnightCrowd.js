@@ -1,3 +1,4 @@
+import {makeRoom} from './sidestep.js';
 import {joints,pedestrian} from './commuters.js';
 import {masonry} from './civic.js';
 import {neon} from './timesLight.js';
@@ -100,7 +101,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      scale:new T.Vector3(width,height,height),pack:key%6?0:0x695542,
      guest:true,phone:key%7===4,cup:!open&&key%9===0,
      canopy:open?gear.canopy:null,umbrella:colourways[floor(random(id+213)*colourways.length)],
-     coat:key%4,jacket:null,phase:random(id+6)*tau,look:0,pace:0,speed:0,avoid:0};
+     coat:key%4,jacket:null,phase:random(id+6)*tau,look:0,pace:0,speed:0,spaceX:0,spaceZ:0};
    crowd.push(n);return n
  }
  // Leave two ways up through the groups on the glass treads. Feet rest on
@@ -194,7 +195,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        const n=person(a<0?x1:x0,z+offset,a*PI*-.5,index===0);
        n.cross=b;n.side=a;n.from=x0-random(index*3.94+i)*.637;
        n.to=x1+random(i*.582+index*5.42)*.819;
-       n.x=a>0?n.from:n.to;n.start=index*.379;
+       n.lane=a>0?n.from:n.to;n.x=n.lane;n.start=index*.379;
        n.speed=0;n.wait=0;n.await=true;n.homeZ=n.z;n.cruise=1.494+random(index+i)*.374;
        n.y=street.ground(n.x,n.z)
      }
@@ -202,10 +203,11 @@ export function* midnightCrowd(T,scene,light,street,traffic){
  }
  const figures=yield* joints(T,scene,ink,crowd.length*3);
  const close=[];
- function update(dt,time,p){
+ function update(dt,time,p,feet){
    gear.begin();figures.begin();crossers.length=0;close.length=0;
    for(const n of crowd){
      if(n.cross){
+       n.x=n.lane;n.z=n.homeZ;
        const b=n.cross;
        if(!b.walk)n.wait=0;
        else n.wait+=dt;
@@ -218,6 +220,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
            n.x=n.side>0?n.to:n.from;n.side*=-1;n.await=true;n.speed=0
          }else crossers.push(n)
        }
+       n.lane=n.x;
        const facing=-n.side*PI*.5;
        n.yaw+=(facing-n.yaw)*(1-exp(-4.7*dt));
        n.y=street.ground(n.x,n.z)
@@ -235,8 +238,13 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      const x=n.x-p.x,z=n.z-p.z,r=x*x+z*z;
      if(r>206*206)continue;
      const k=time*.788+n.key*43.7;
-     n.phase=(n.phase+dt*tau*n.speed/(1.307*n.scale.y))%tau;
-     n.pace=min(1,n.speed*.811);
+     let pace=n.speed;
+     if(!n.step&&(r<96||n.spaceX||n.spaceZ)){
+       pace=makeRoom(n,p,feet,dt,street);
+       n.y=street.ground(n.x,n.z)
+     }
+     n.phase=(n.phase+dt*tau*pace/(1.307*n.scale.y))%tau;
+     n.pace=min(1,pace*.811);
      n.look=.286*sin(k);
      // A few people notice the picture before the rest. On the steps
      // their feet stay planted while eyes and shoulders follow the light.
@@ -256,15 +264,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        n.picture=.58+.412*sin(k*.68);n.gaze=.287-.467*(1-n.picture)
      }
      if(n.peer)n.talking=max(0,sin(time*1.438+(n.key<n.peer.key?0:PI)+min(n.key,n.peer.key)));
-     if(!n.step&&!n.cross&&(r<6.81||n.avoid)){
-       const across=x*cos(n.yaw)-z*sin(n.yaw);
-       const side=n.avoid===0?(across<0?-1:1):Math.sign(n.avoid);
-       const avoid=side*max(0,.958-abs(across))*max(0,1-r/6.81);
-       n.avoid+=(avoid-n.avoid)*(1-exp(-9*dt));
-       if(abs(n.avoid)<.001)n.avoid=0;
-       n.x+=cos(n.yaw)*n.avoid;n.z-=sin(n.yaw)*n.avoid;
-       n.look+=.412*max(0,1-r*.21)*across
-     }
+     if(!n.step&&r<4.762)n.look+=.412*(1-r*.21)*(x*cos(n.yaw)-z*sin(n.yaw));
      if(r<3.72*3.72)close.push(n);
      n.jacket=n.coat&&r<32*32?gear.jacket:null;
      figures.add(n,time,r<21*21)

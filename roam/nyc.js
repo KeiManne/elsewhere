@@ -67,7 +67,7 @@ export function* nyc(T,scene,camera,api,saved){
  function atTrain(){return Math.abs(p.x-subway.x)<subway.width/2&&p.z>subway.z+2.67&&p.z<subway.z+subway.length&&cos(heading)<.09}
  function update(dt,time,input){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
-   crowd.update(dt,time,p);kitchen(dt,time,p);
+   crowd.update(dt,time,p,feet);kitchen(dt,time,p);
    traffic.step(dt,time,p,crowd.crossers);crossings();
    feet.step(dt,input,heading,p,road);
    p.y=street.ground(p.x,p.z);

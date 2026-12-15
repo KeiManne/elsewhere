@@ -19,17 +19,30 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await turn(0,-68);await nap(1858);await use();await area('melbourne');await nap(2156);return
  }
  if(zone==='lights'){
+   // A taxi can delay either crossing. Follow progress on the visible
+   // radar instead of assuming a fixed time between streets. Its chart
+   // covers 473 m centred 37 m south of the junction (field.js).
+   await p.evaluate(()=>{
+     const dial=document.querySelector('#radar canvas').getContext('2d');
+     const draw=dial.drawImage;
+     dial.drawImage=function(sheet,u,v,w,h){
+       const mid=this.canvas.width/2;
+       window.block=[(mid-u-w/2)*473/w,37+(mid-v-h/2)*473/h];
+       return draw.call(this,sheet,u,v,w,h)
+     }
+   });
+   const walk=(z,seconds,axis=1)=>press('w',seconds*1000,()=>p.waitForFunction(([axis,z])=>window.block?.[axis]<=z,[axis,z],{timeout:seconds*1000}));
    await nap(1204);await turn(-50,12);await press('w',7282);await nap(576);
-   await turn(88,-10);await press('w',touch?12557:13440);await nap(453);
+   await turn(88,-10);await walk(111.14,23);await nap(453);
    await turn(-81);await press('w',3350);await nap(367);
-   await turn(81);await press('w',touch?15106:15186);await nap(501);
-   await turn(-321,-9);await press('w',touch?5957:5982);await nap(656);
-   await turn(321);await press('w',13497);await nap(340);
+   await turn(81);await walk(15.64,24);await nap(501);
+   await turn(-321,-9);await walk(-18.63,16,0);await nap(656);
+   await turn(321);await walk(-55.24,23);await nap(340);
    await press('a',248);await nap(340);
-   await press('w',3486);await nap(576);await press('d',900);await nap(322);
-   await press('w',9570);await nap(351);
+   await walk(-73.64,8);await nap(576);await press('d',900);await nap(322);
+   await walk(-123.71,17);await nap(351);
    await press('a',1052);await nap(319);
-   await press('w',3620);await nap(501);await turn(-623,58);
+   await walk(-142.22,9);await nap(501);await turn(-623,58);
    await wait('Photograph Seventh Avenue');await nap(1380);
    await use();await wait('Take photo');await nap(1320);await use();
    await wait('Show your photo');await nap(1180);await use();

@@ -212,14 +212,19 @@ export function* joints(T,scene,ink,count){
      const travel=((phase/PI+(s>0?1:0))%2);
      const raised=travel>1?sin((travel-1)*PI):0;
      const dy=height-.086-.123*raised*pace;
-     const dz=n.seat?-.513+.05*s:n.car?-.453:.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace+idle*s*.116*sin(n.key*.738);
+     const stride=.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace;
+     const dx=-stride*(n.sideStep||0);
+     const dz=n.seat?-.513+.05*s:n.car?-.453:stride*(n.stride??1)+idle*s*.116*sin(n.key*.738);
      const width=s*(.096+idle*.027);
-     const angle=atan2(-dz,dy),k=Math.acos(min(1,hypot(dy,dz)/.95));
-     upper.makeRotationX(angle+k).setPosition(width,height,0).premultiply(trunk);
+     const length=dx?hypot(dy,dx):dy;
+     const angle=atan2(-dz,length),k=Math.acos(min(1,hypot(length,dz)/.95));
+     upper.makeRotationX(angle+k);
+     if(dx)upper.premultiply(bendArm.makeRotationZ(atan2(dx,dy)));
+     upper.setPosition(width,height,0).premultiply(trunk);
      leg(upper,pants,0,-.474,0);
      lower.makeRotationX(-2*k).setPosition(0,-.475,0).premultiply(upper);
      leg(lower,pants,0,-.474,0,.837,1,.849);
-     toe.makeRotationY(-idle*s*.174).multiply(bendArm.makeRotationX(-.321*raised*pace)).setPosition(width,height-dy,dz).premultiply(trunk);
+     toe.makeRotationY(-idle*s*.174).multiply(bendArm.makeRotationX(-.321*raised*pace)).setPosition(width+dx,height-dy,dz).premultiply(trunk);
      shoe(toe,n.shoes)
    }
  }

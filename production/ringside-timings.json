@@ -1,0 +1,379 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "runs": [
+    {
+      "ride": "nightcap-desk",
+      "series": "baseline",
+      "sha256": "81bf064dc6c978548769b546c806b891d6bddad8c099e5be197464a03e6315ea",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.1,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "over50": [],
+      "longFrames": 2
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "baseline",
+      "sha256": "81bf064dc6c978548769b546c806b891d6bddad8c099e5be197464a03e6315ea",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 44.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.3,
+      "over50": [
+        83.3
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "rematch-desk",
+      "series": "baseline",
+      "sha256": "81bf064dc6c978548769b546c806b891d6bddad8c099e5be197464a03e6315ea",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 45.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "rematch-touch",
+      "series": "baseline",
+      "sha256": "81bf064dc6c978548769b546c806b891d6bddad8c099e5be197464a03e6315ea",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.4,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "nightcap-desk",
+      "series": "first capture",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 43.1,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.3,
+      "over50": [
+        66.8,
+        83.3
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "first capture",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.3,
+      "over50": [
+        83.2,
+        83.3
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "rematch-desk",
+      "series": "first capture",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 46.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 700,
+      "over50": [
+        700
+      ],
+      "longFrames": 1
+    },
+    {
+      "ride": "rematch-touch",
+      "series": "first capture",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 116.6,
+      "over50": [
+        116.6
+      ],
+      "longFrames": 1
+    },
+    {
+      "ride": "bluecorner-desk",
+      "series": "first capture",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 83.4,
+      "over50": [
+        66.7,
+        83.4
+      ],
+      "longFrames": 5
+    },
+    {
+      "ride": "bluecorner-touch",
+      "series": "first capture",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.7,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 100,
+      "over50": [
+        66.7,
+        83.3,
+        100
+      ],
+      "longFrames": 4
+    },
+    {
+      "ride": "nightcap-desk",
+      "series": "audio only",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 43.2,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.6,
+      "over50": [
+        66.6
+      ],
+      "longFrames": 3
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "audio only",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.7,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.7,
+      "over50": [
+        66.7
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "rematch-desk",
+      "series": "audio only",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 45.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "rematch-touch",
+      "series": "audio only",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "bluecorner-desk",
+      "series": "audio only",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.4,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50.1,
+      "over50": [
+        50.1
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "bluecorner-touch",
+      "series": "audio only",
+      "sha256": "46cf70b5127f2a585a8d8d71d9885a70537802cf72ccaa61f7622a7d2d55f9bd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.6,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 66.7,
+      "over50": [
+        66.7
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "nightcap-desk",
+      "series": "candidate",
+      "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 43.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 166.6,
+      "over50": [
+        66.6,
+        166.6
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "candidate",
+      "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 45.6,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 66.8,
+      "over50": [
+        66.7,
+        66.8
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "rematch-desk",
+      "series": "candidate",
+      "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 46,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "rematch-touch",
+      "series": "candidate",
+      "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.4,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

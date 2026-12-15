@@ -403,11 +403,11 @@ export function* buildLounge({THREE:T,scene,camera,externalGait=false}) {
   });
   const smallGlass=(x,z)=>{
     shadow(x,z,.28,.22,1.077);
-    cyl(x,1.09,z,.096,.026,0xa99a6c);
-    cyl(x,1.165,z,.075,.133,0x753416,null,'polish');
-    cyl(x,1.165,z,.076,.032,0xb27632,null,'polish');
-    cyl(x,1.238,z,.076,.009,0xc38c40,null,'polish');
-    cyl(x,1.245,z,.067,.007,0x341812,null,'polish')
+    cyl(x,1.082,z,.071,.012,0x926b41);
+    cyl(x,1.131,z,.047,.091,0x182421,null,'polish');
+    cyl(x,1.169,z,.0479,.004,0xc39254,null,'polish');
+    cyl(x,1.177,z,.048,.003,0xe5d5a3);
+    cyl(x,1.179,z,.044,.003,0x35150b,null,'polish')
   }
   smallGlass(-3.51,-.561);smallGlass(-.585,-.506);
   // The arm clears the grooves before swinging over the rest.
@@ -439,8 +439,9 @@ export function* buildLounge({THREE:T,scene,camera,externalGait=false}) {
   cyl(-.855,1.247,-.544,.042,.05,iron);
   cyl(-1.791,1.249,-.473,.05,.043,silver,null,'polish');
   led(-1.819,1.276,-.551,.012,.005,.015,0xff1005,4);
-  for(let i=0;i<6;i++)box(-2.588,1.091+i*.029,-.733,.764,.027,.737,pick([iron,0xc0956c,0x84461f]),null,'surface',0,.18*rand()-.09);
-  plane(-2.577,1.256,-.733,.76,.738,white,covers[1],'surface',-PI/2);
+  // Six sleeved LPs beside the turntable, clear of Ren’s serving hand.
+  for(let i=0;i<6;i++)box(-2.367,1.081+i*.012,-.733,.329,.011,.329,pick([iron,0xc0956c,0x84461f]),null,'surface',0,.18*rand()-.09);
+  plane(-2.367,1.148,-.733,.325,.325,white,covers[1],'surface',-PI/2);
   yield;
   // Green leather along the east window, two tables for the last customers.
   box(3.576,.237,.17,.781,.46,6.72,0x352520,wood);

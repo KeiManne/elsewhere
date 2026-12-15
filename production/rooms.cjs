@@ -4,13 +4,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {pathToFileURL}=require('node:url');
 const setup=require('../roam/smoke.cjs');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
-const [dir,game]=process.argv.slice(2);
+const [dir,game]=process.argv.slice(2).filter(a=>!a.startsWith('--'));
+const portraits=process.argv.includes('--portraits');
 if(!dir)throw Error('Supply an output folder');
 const url=pathToFileURL(path.resolve(game||__dirname+'/../roam/index.html')).href;
 fs.mkdirSync(dir,{recursive:true});
 async function run(browser,width,height){
- const touch=width<800,suffix=touch?'-touch':'';
- const p=await browser.newPage({offline:true,viewport:{width,height},reducedMotion:'reduce',hasTouch:touch,isMobile:touch});
+ const touch=width<800||height<460,suffix=height<460?'-landscape':touch?'-touch':'';
+ const p=await browser.newPage({offline:true,viewport:{width,height},reducedMotion:portraits?'no-preference':'reduce',hasTouch:touch,isMobile:touch});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/shader error|gl_invalid|framebuffer is incomplete|context lost/i.test(m.text()))errors.push(m.text().slice(0,200))});
  await p.addInitScript(setup);
@@ -24,8 +25,8 @@ async function run(browser,width,height){
    window.start=()=>{click('#start');tick(26)};
    window.pc=()=>{tap('KeyI');click('[data-item=computer]');click('.inspect .action');tick(6)};
    window.order=()=>{
-     mapTo('jazz');
-     if(innerWidth<800)move('L',5);
+     if(at()!=='jazz')mapTo('jazz');
+     if(innerWidth<innerHeight)move('L',5);
      move('W',21);move('A',41);tick(3);
      test(prompted().includes('from Ren'),'reach Ren')
    };
@@ -37,7 +38,60 @@ async function run(browser,width,height){
    await p.screenshot({path:path.join(dir,name+suffix+'.jpg'),type:'jpeg',quality:93});
    console.log(width,name,await p.evaluate(()=>at()+' '+prompted()))
  }
+ if(process.argv.includes('--fixed'))await p.addInitScript(()=>localStorage.setItem('km.camera.v1','{"amount":0}'));
  await p.goto(url);
+ if(portraits){
+   // The map transition runs on the browser clock. Skip the arrival
+   // once the destination has actually taken control.
+   const travel=async name=>{
+     await p.evaluate(id=>{click('#map');click('[data-go="'+id+'"]')},name);
+     await p.waitForFunction(id=>{tick(1,1000/60);return at()===id&&!$('#stage').inert},name,{polling:35,timeout:6000});
+     await p.evaluate(async()=>{
+       $('#arrival button')?.click();tick(15);
+       await Promise.allSettled($('#stage').getAnimations({subtree:true}).filter(a=>a.effect.getComputedTiming().endTime<850).map(a=>a.finished))
+     });
+   };
+   await p.evaluate(()=>{start();$('#arrival button')?.click();tick(5)});
+   await travel('jazz');
+   await shot('first',()=>{order();tap('KeyE');tick(12)});
+   await shot('measure',()=>tick(15));
+   await shot('slide',()=>tick(28));
+   await shot('glass',()=>tick(5));
+   await shot('up',()=>tick(7));
+   await shot('miles',()=>{tick(14);test($('#subtitles b').textContent==='Ren quoting Miles Davis','first line')});
+   await shot('listen',()=>tick(29));
+   await shot('free',()=>{move('L',2);tick(8);test(!prompted().includes('from Ren'),'no double order')});
+   await travel('house');await travel('jazz');
+   await shot('return',()=>{
+     order();tap('KeyE');tick(17);
+     test($('#subtitles span').textContent.includes('usual'),'second pour')
+   });
+   await shot('adams',()=>{tick(69);test($('#subtitles b').textContent==='Ren quoting Douglas Adams','next quote')});
+   await travel('gym');
+   await shot('steps',()=>{move('W',30,'Spar');test(prompted().includes('Spar'),'reach steps')});
+   await shot('ropes',()=>{tap('KeyE');tick(1)});
+   await shot('offer',()=>{tick(4);test($('#subtitles span').textContent.includes('Easy'),'invitation')});
+   await shot('hands',()=>tick(4));
+   await shot('tap',()=>tick(5));
+   await shot('pullback',()=>tick(5));
+   await shot('ring',()=>{tick(11);test(!$('.round-clock').hidden,'bell on time')});
+   await p.evaluate(()=>{
+     const boxes=['.round-clock','.round-call','#subtitles'].map(s=>$(s).getBoundingClientRect());
+     for(let i=1;i<boxes.length;i++)for(const r of boxes.slice(0,i)){
+       const q=boxes[i];
+       test(!r.height||!q.height||q.top>=r.bottom||r.top>=q.bottom,'separate the call from the clock and the invitation')
+     }
+   });
+   await shot('second',()=>{
+     tick(670);test(prompted().includes('Spar again'),'ready for a second round');
+     tap('KeyE');tick(8);test($('#subtitles span').textContent.includes('coffee'),'new offer')
+   });
+   await shot('ready',()=>{
+     tap('KeyR');tick(22);test(!$('.round-clock').hidden,'reset cannot strand Phil in his introduction')
+   });
+   assert.deepEqual(errors,[]);await p.close();console.log('PASS',width,height,'bar and ring');return
+ }
+
  await shot('three',()=>{start();mapTo('house');test(prompted()==='Check your stamps','three stamps')});
  await p.evaluate(()=>{
    tap('KeyE');test($('#book').open&&!found().includes('coordinates'),'fourth stamp still needed');test(!$('.parcel'),'no early delivery');click('#close')
@@ -207,5 +261,5 @@ async function run(browser,width,height){
 }
 (async()=>{
  const b=await chromium.launch({channel:'chromium',args:['--enable-gpu',process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader']});
- try{await run(b,1366,810);await run(b,375,740)}finally{await b.close()}
+ try{await run(b,1366,810);await run(b,375,740);if(portraits)await run(b,568,320)}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -20,9 +20,9 @@ const fixtures=[
  [7.935,-18.921,.919,3.461],[-5.365,-21.125,3.127,3.255]
 ];
 
-export function* gymRoom(T,scene,camera,api={}){
+export function* gymRoom(T,scene,camera,api={},cast){
  const root=new T.Group();scene.add(root);
- const members=regulars(T,root,api);
+ const members=regulars(T,root,api,cast);
  let open=false,fallen=false,time=0;
  function blocked(x,z){
    if(abs(x)>8.433||z< -24.451||z>(abs(x)<1.14?.18:-.549))return true;
@@ -135,12 +135,12 @@ export function* gymRoom(T,scene,camera,api={}){
  const fill=new T.HemisphereLight(0xbacffa,0xc6a48c,.412);root.add(fill);
  // The ceiling and lighting truss stay out of the shadow map. A single
  // raking key picks up both fighters, the hanging bags and the loose pads.
- const key=new T.DirectionalLight(0xffefe2,2.25);
- key.position.set(-9.66,15.36,-4.38);key.target.position.set(0,0,-12.5);root.add(key,key.target);
+ const key=new T.DirectionalLight(0xffefe2,1.94);
+ key.position.set(-11.39,14.81,-8.26);key.target.position.set(0,0,-12.5);root.add(key,key.target);
  key.castShadow=true;key.shadow.mapSize.set(1536,1536);
  Object.assign(key.shadow.camera,{left:-15,right:15,top:14,bottom:-14,near:1,far:41});
  key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00024;key.shadow.normalBias=.017;
- const rim=new T.DirectionalLight(0xa4c4ff,1.04);rim.position.set(-3.56,3.02,-8);root.add(rim);
+ const rim=new T.DirectionalLight(0xb3d2ff,1.47);rim.position.set(3.56,2.67,-8);root.add(rim);
  spot(-.56,3.712,-11.927,0xfff3e1,21.9,6.56);
  spot(5.97,3.818,-12.53,0xc2eaff,14.2,6.92);
  spot(-4.574,3.627,-6.78,0xffedd8,12.3,6.276);
@@ -372,11 +372,11 @@ export function* gymRoom(T,scene,camera,api={}){
  const spans=new T.InstancedMesh(new T.CylinderGeometry(.028,.028,1,12),vinyl,12);
  spans.position.z=rh;spans.frustumCulled=false;
  for(let i=0;i<12;i++)spans.setColorAt(i,paint.setHex(brand));
- function span(i,x,y,u,v){
+ function span(i,x,y,u,v,mesh=spans){
    dummy.position.set((x+u)/2,(y+v)/2,0);
    dummy.rotation.set(0,0,-atan2(u-x,v-y));
    dummy.scale.set(1,hypot(u-x,v-y)+.013,1);dummy.updateMatrix();
-   spans.setMatrixAt(i,dummy.matrix)
+   mesh.setMatrixAt(i,dummy.matrix)
  }
  function flex(gap){
    const shifts=[-.238,-.488,1.024,.806];
@@ -387,19 +387,33 @@ export function* gymRoom(T,scene,camera,api={}){
    spans.instanceMatrix.needsUpdate=true
  }
  flex(0);
+ // Each glove carries a little weight on the top rope. Keep the
+ // corners tied and let the free span rebound when Phil steps out.
+ const back=new T.InstancedMesh(spans.geometry,vinyl,3);
+ back.frustumCulled=false;back.position.z=rh;
+ for(let i=0;i<3;i++)back.setColorAt(i,paint.setHex(0xe2e0d6));
+ let load=.03,velocity=0;
+ function sag(){
+   const edge=.931+3*.309-.043*sin(PI*.25),y=.931+3*.309-.04-load;
+   span(0,-rh/2,edge,-.8,y,back);span(1,-.8,y,.8,y,back);span(2,.8,y,rh/2,edge,back);
+   back.instanceMatrix.needsUpdate=true
+ }
+ sag();
  for(let face=0;face<4;face++){
    const side=group(root,rx,0,rz);side.rotation.y=face*PI/2;walls.push(side);
    if(!face)side.add(spans);
+   if(face===2)side.add(back);
    for(const sign of [-1,1]){
      const post=group(side,sign*rh,0,rh);
      const end=face?0:anchor;
      for(let j=0;j<4;j++){
        const y=.931+j*.309,arm=face?rh:rh-end;
        const edge=-sign*arm;
-       for(let k=0;k<4;k++){
+       const count=face===2&&j===3?2:4;
+       for(let k=0;k<count;k++){
          const a=k/4,b=(k+1)/4;
          const h=f=>y-.043*sin(f*arm*PI/(rh*2));
-         pipe(edge*a,h(a),0,edge*b,h(b),0,.056,brand,vinyl)
+         pipe(edge*a,h(a),0,edge*b,h(b),0,.056,face===2?0xe2e0d6:brand,vinyl)
        }
        pipe(-sign*.076,y,0,-sign*.425,y-.006,0,.078,black,vinyl);
        for(let q=0;q<4;q++)pipe(-sign*(.452+q*.043),y-.009,0,-sign*(.481+q*.043),y-.01,0,.062,0xe9e7df);
@@ -719,7 +733,7 @@ export function* gymRoom(T,scene,camera,api={}){
    q.vx/=limit;q.vz/=limit;q.impact=force;
    return true
  }
- function update(dt,t,player,active=false,remaining=null){
+ function update(dt,t,player,active=false,remaining=null,rest=0){
    const cam=camera.position,still=api.reduced;
    bell=max(0,bell-dt);striker.rotation.z=still?0:-.36*(bell/.42)**2*cos(32*(.42-bell));
    const walkIn=player&&player.z> -2.146&&abs(player.x)<1.713;
@@ -739,6 +753,14 @@ export function* gymRoom(T,scene,camera,api={}){
      walls[i].visible=!cut||towards<limit
    }
    for(const {s,q,part} of corners)part.visible=!cut||u*s<rh-.76||v*q<rh-.76;
+   const weight=rest*.03;
+   if(load!==weight||velocity){
+     const h=min(dt,.04);
+     velocity+=(485*(weight-load)-14.8*velocity)*h;
+     load+=h*velocity;
+     if(still||!dt||abs(load-weight)+abs(velocity)<.0001){load=weight;velocity=0}
+     sag()
+   }
    const target=open?1:0;
    if(target!==opening){
      opening=still||abs(target-opening)<.001?target:opening+(target-opening)*(1-exp(-dt*9.26));

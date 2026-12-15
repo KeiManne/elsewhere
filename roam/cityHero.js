@@ -62,19 +62,17 @@ export function figure(T,guest=null,port=false){
  const root=joint(),pelvis=joint(root),body=joint(root,0,.95),head=joint(body,0,.629,-.02);
  // The night shift, the beach crowd and the driver share a skeleton but
  // have different necklines, shoulder widths and clothing silhouettes.
- const slim=guest?.slim,suit=guest?.fit==='suit',orlov=guest?.local==='boris',ren=guest?.local==='ren',coach=guest?.local==='phil';
+ const slim=guest?.slim,suit=guest?.fit==='suit',orlov=guest?.local==='boris',ren=guest?.local==='ren';
  // A separate profile through the brow, cheeks, mouth and jaw catches side light.
  const shades=guest?.shades,style=guest?.style;
  head.scale.set(slim?.84:.91,.934,.95);
  if(port){
    head.scale.set(slim?.869:.93,.91,.89);
-   head.position.set(0,.656,-.035)
+   head.position.set(0,ren?.677:.656,-.035)
    if(orlov&&guest.cast){head.scale.multiplyScalar(.969);head.position.y=.674}
  }
  if(port&&!neighbour)cut(head,skin,[
-   ...(coach?[[.266,.001,.001,.016],[.263,.035,.043,.016],[.253,.066,.077,.013],
-     [.237,.086,.098,.01],[.217,.1,.115,.008],[.186,.109,.126,.006],[.167,.11,.128,.002]]:
-     [[.247,.027,.036,.012],[.234,.079,.085,.01],[.199,.103,.114,.004],[.17,.109,.122]]),
+   [.247,.027,.036,.012],[.234,.079,.085,.01],[.199,.103,.114,.004],[.17,.109,.122],
    [.151,.11,.126,-.003],[.138,.11,.127,-.004],[.128,.109,.123,-.004],
    [.117,.108,.119,-.005],[.106,.109,.119,-.005],[.092,.11,.122,-.005],
    [.078,.108,.119,-.009],[.068,.102,.115,-.011],[.057,.098,.111,-.013],
@@ -102,24 +100,6 @@ export function figure(T,guest=null,port=false){
      const beard=guest?.local==='clerk'?.26*bell((y-.014)/.027)+.16*bell((y-.058)/.019)*front:0;
      const value=1-.37*eye-.38*bell(y/.018)-.13*lip-.19*temple-.09*fold+.088*brow-brim-beard;
      c[k]*=value+.108*cheek;c[k+1]*=value-.092*cheek;c[k+2]*=value-.047*cheek;
-     if(ren){
-       // Slight downturn at the temples, a crease beside the nose and
-       // soft occlusion from the glasses across the cheeks.
-       const socket=bell((x-.042)/.034)*bell((y-.103)/.021)*front;
-       const shade=.19*socket+.18*fold+.26*bell((y-.188)/.021)*front+.29*bell((y-.069)/.007)*bell(x/.018)*front;
-       const whisker=.22*bell((y-.012)/.031)*Math.min(1,front+.2)*(.82+.18*sin(k*32));
-       c[k]*=1-shade-whisker;c[k+1]*=1-shade-.8*whisker;c[k+2]*=1-shade-.47*whisker;
-       p[k]*=1-.082*bell((y-.034)/.053);
-       p[k+2]+=.004*fold-.004*front*bell(y/.017)
-     }
-     if(coach){
-       // Stubble follows the jaw and recedes at both temples.
-       const jaw=.039+.06*Math.min(1,(x/.094)**2)+.003*sin(k*21);
-       const stubble=Math.max(0,Math.min(1,(jaw-y)*73))*.81;
-       const scalp=Math.max(0,Math.min(1,(y-.108-.099*front)*16))*.207;
-       const fleck=(stubble+scalp)*(.77+.19*sin(k*23));
-       c[k]*=1-fleck;c[k+1]*=1-.87*fleck;c[k+2]*=1-.68*fleck
-     }
      if(orlov){
        // A cropped, greying beard follows the actual jaw. Keep the
        // skin visible below the lip and pick up the light at the chin.
@@ -130,7 +110,7 @@ export function figure(T,guest=null,port=false){
      }
    }
  }
- if(neighbour)hairline(T,batches.get(head),hair,orlov?'brushed':style);
+ if(neighbour&&style!=='bald')hairline(T,batches.get(head),hair,ren?'parted':orlov?'brushed':style);
  else if(style!=='bald')cut(head,hair,[[.274,.001,.001,.018],[.263,.078,.084,.015],[.236,.104,.11,.01],[.19,.114,.127,.007],[.167,.116,.112,.029],[.129,.113,.092,.049],[.073,.099,.077,.056],[.035,.071,.042,.067],[.025,.049,.025,.064]],.012);
  const hilite=new T.Color(hair).lerp(new T.Color(0x966754),.058);
  if(!guest){
@@ -212,23 +192,14 @@ export function figure(T,guest=null,port=false){
      oval(head,j%3?0x695449:ash,(.101+.007*u)*s,.116+u*.075,-.049+.016*u,.007,.021,.015+u*.035,.075*s,-.23,s*(.39-u*.24))
    }
  }else if(ren){
-   // Combed back from a side part. The grey starts at the temples.
-   for(let j=0;j<26;j++){
-     const u=j/25,d=u<.71?1:-1;
-     oval(head,j%4===1?hilite:hair,-.098+.19*u,.203+.026*sin(u*3.11),-.04+.013*sin(u*4),.023,.024+.012*sin(u*3.14),.091,.063+d*.28,.31+.09*d*sin(u*4),.17*d-.56*(u-.55))
-   }
-   for(const s of [-1,1])for(let j=0;j<13;j++){
-     const u=j/13;
-     oval(head,j%3?0x3b3030:0x84736a,(.101+.008*u)*s,.122+.053*u,-.048+.016*u,.009,.028,.019+.011*u,.058*s,-.23,s*.38)
-   }
    const rim=new T.TorusGeometry(.0356,.0025,6,31),wire=0x49362b;
    for(const s of [-1,1]){
-     solid(head,rim,wire,.047*s,.117,-.139,1.069,.889,1,0,.061,-.15*s);
-     solid(head,rim,0xc7935b,.047*s,.117,-.14,1.064,.886,.51,0,.061,-.15*s);
-     box(head,wire,.098*s,.124,-.064,.005,.005,.141,0,-.055,-s*.185);
-     oval(head,0xbd965c,.084*s,.126,-.137,.006,.004,.003)
+     solid(head,rim,wire,.046*s,.133,-.132,1.069,.889,1,0,.061,-.15*s);
+     solid(head,rim,0xc7935b,.046*s,.133,-.134,1.064,.886,.51,0,.061,-.15*s);
+     box(head,wire,.098*s,.136,-.061,.005,.005,.141,0,-.055,-s*.185);
+     oval(head,0xbd965c,.084*s,.137,-.13,.006,.004,.003)
    }
-   oval(head,wire,0,.123,-.147,.014,.003,.002)
+   oval(head,wire,0,.137,-.141,.014,.003,.002)
  }else if(neighbour&&!orlov&&style==='wave'){
    const grey=guest.local===9?0x89796a:hair;
    for(const s of [-1,1])for(let i=0;i<10;i++){
@@ -317,12 +288,7 @@ export function figure(T,guest=null,port=false){
      }
      continue
    }
-   if(ren){
-     // A few grey hairs and a low brow behind the reading glasses.
-     oval(head,0x46302b,x,.146,-.115,.031,.004,.004,-.039*s,0,-.41*s);
-     oval(head,0x856758,x*1.44,.145,-.104,.012,.002,.003,-.21*s,0,-.63*s);
-     oval(head,0xa06348,x*1.49,.101,-.105,.011,.0015,.002,.26*s,0,-.58*s)
-   }else if(guest&&style!=='bald')oval(head,hair,x,.149,-.115,.032,.005,.004,.123*s,0,-.41*s);
+   if(guest&&style!=='bald')oval(head,hair,x,.149,-.115,.032,.005,.004,.123*s,0,-.41*s);
    if(slim)oval(head,lip,.024*s,.053,-.124,.012,.0025,.004,.22*s);
    if(port&&!shades){
      const lid=new T.Color(skin).multiplyScalar(.71);
@@ -404,6 +370,27 @@ export function cityHero(T,reduced,guest=null){
        const fade=.98+.081*wrinkle+.028*cos(13*a+y*37);
        for(let q=k;q<k+3;q++)c[q]*=fade
      }
+   }
+ }
+ // The weave follows the arm. Cloth pulls along the shoulder and
+ // bunches diagonally where the sleeve meets the rolled cuff.
+ function linen(node,s,rows){
+   const {p,c}=batches.get(node),start=p.length,n=32,sections=[rows[0]];
+   for(let j=1;j<rows.length;j++){
+     const a=rows[j-1],b=rows[j],count=Math.ceil((a[0]-b[0])/.009);
+     for(let k=1;k<count;k++)sections.push(a.map((v,i)=>v+(b[i]-v)*k/count));
+     sections.push(b)
+   }
+   cut(node,0xe7d5b5,sections,0,n);
+   for(let j=start;j<p.length;j+=3){
+     const y=p[j+1],a=turn*((j-start)/3%n)/n;
+     const tucked=clamp(.52-2*y),pull=sin(3*a+1.87*s-4.6*y);
+     const crease=sin(91*y+6*pull+s*1.8)+.55*sin(173*y-3*sin(2*a+7*y));
+     const fold=.57*sin(7*a+6*y+s)+.35*sin(4*a+37*y)+tucked*crease;
+     const radius=.0027*fold*clamp((.06-y)*20);
+     p[j]+=sin(a)*radius;p[j+2]+=cos(a)*radius;
+     const tone=.894+.074*fold-.14*max(0,-s*sin(a));
+     for(let k=j;k<j+3;k++)c[k]*=tone
    }
  }
  function cord(parent,tint,r,points){
@@ -612,16 +599,14 @@ export function cityHero(T,reduced,guest=null){
  let ticket;
  const limbs=[-1,1].map(s=>{
    const arm=joint(body,(tank?.191:suit&&guest.cast?.207:.223)*s,port?.518:.533),elbow=joint(arm,0,-.297);
-   if(port)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
+   if(port&&guest?.local!=='ren')arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
-     if(guest.local==='ren')drape(arm,s,sleeve,[
-       [.061,.012,.021,0,-.056],[.046,.063,.067,0,-.038,.015],
-       [.018,.085,.081,0,-.015,.014],[-.014,.091,.086,0,-.011,.007],
-       [-.077,.081,.078],[-.124,.073,.081,.004,0,-.012],
-       [-.133,.075,.078,.004,0,-.012,0xd1b18f],[-.141,.079,.086,.003,0,-.012],
-       [-.191,.071,.071,0,0,.017],[-.212,.067,.068,0,0,.019,0xd9ba97],
-       [-.22,.068,.069,0,0,.017],[-.271,.061,.067,0,0,.006],[-.328,.038,.034]
+     if(guest.local==='ren')linen(arm,s,[
+       [.062,.015,.022,0,-.052*s],[.051,.056,.059,0,-.033*s],
+       [.02,.08,.08,0,-.016*s],[-.024,.085,.084,0,-.009*s],
+       [-.098,.079,.078,.002,0],[-.172,.075,.079,.004,0],
+       [-.239,.069,.07,.005,0],[-.291,.064,.063,.003,0],[-.337,.029,.037,0,0]
      ]);
      else if(guest.cast&&suit)drape(arm,s,sleeve,[
        [.069,.021,.026,0,-.048,.002],[.063,.052,.067,0,-.038,-.004],[.049,.078,.087,0,-.028,-.008],[.019,.099,.109,0,-.02,-.009],
@@ -647,14 +632,12 @@ export function cityHero(T,reduced,guest=null){
      cut(elbow,guest.local==='ren'?skin:sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
      if(suit&&guest.local!=='ren')cut(elbow,cream,[[-.244,.047,.049],[-.268,.041,.046]]);
      if(guest.local==='ren'){
-       const crease=0xad8a73;
-       drape(elbow,s,cream,[
-         [.05,.022,.034],[.011,.062,.064],[-.032,.067,.067],[-.079,.066,.067,0,0,.012],
-         [-.086,.065,.068,0,0,.01,crease],[-.092,.071,.073,0,0,.01],
-         [-.133,.064,.067,0,0,-.014],[-.139,.062,.062,0,0,-.012,crease],
-         [-.146,.067,.069,0,0,-.013],[-.165,.064,.065,0,0,-.012],
-         [-.166,.042,.044,0,0,-.012,crease]
-       ],.013);
+       linen(elbow,s,[[.05,.022,.033],[.008,.066,.069],[-.035,.072,.071],[-.08,.065,.067]]);
+       drape(elbow,s,0xe3cfae,[
+         [-.04,.058,.068,0,0,.009,0x957459],[-.051,.073,.076,0,0,.009],
+         [-.054,.073,.076,0,0,.009],[-.091,.07,.072,0,0,-.007],
+         [-.096,.069,.071,0,0,-.007,0xbaa787],[-.097,.055,.056,0,0,-.006,0x8c674b]
+       ],.02);
        if(s===-1){
          cut(elbow,0x482820,[[-.227,.044,.046],[-.231,.047,.046],[-.251,.045,.046],[-.254,.041,.042]],0,22);
          oval(elbow,0xc7a56a,-.047,-.239,.005,.008,.024,.024);
@@ -697,7 +680,23 @@ export function cityHero(T,reduced,guest=null){
        oval(elbow,ink,-.051,-.288,0,.01,.021,.022)
      }
    }
-   if(port){
+   let wrist,fingers;
+   if(guest?.local==='ren'){
+     // The heel of the palm can lie on the counter while the forearm
+     // slopes up to the elbow. Fold the fingers around the glass.
+     wrist=joint(elbow,0,-.27);fingers=joint(wrist,0,-.092);
+     const shade=new T.Color(skin).multiplyScalar(.78);
+     cut(wrist,skin,[[.016,.029,.034],[-.008,.024,.037],[-.044,.026,.047],[-.079,.021,.043],[-.093,.018,.042],[-.102,.004,.018]],0,16);
+     oval(wrist,skin,-s*.017,-.045,-.036,.018,.038,.021,-s*.44,.63);
+     oval(wrist,skin,-s*.039,-.063,-.057,.014,.031,.013,-s*.82,-.2);
+     for(let i=0;i<4;i++){
+       const z=.03-i*.021,h=[.052,.068,.077,.069][i];
+       oval(wrist,skin,s*.004,-.09,z,.014,.017,.012);
+       oval(fingers,skin,0,-.26*h,z,.011,.36*h,.011,-s*.07);
+       oval(fingers,shade,-s*.006,-.732*h,z,.01,.32*h,.01,-s*.241);
+       oval(fingers,cheek,s*.003,-.917*h,z,.002,.009,.006,-s*.241)
+     }
+   }else if(port){
      // Each finger has a different reach. The thumb lies opposite the palm.
      const shadow=new T.Color(skin).multiplyScalar(.77);
      cut(elbow,skin,[[-.259,.027,.038],[-.282,.031,.039],[-.321,.031,.052,-.002],[-.36,.023,.05,-.003],[-.37,.018,.043],[-.378,.002,.003]],0,11);
@@ -813,7 +812,7 @@ export function cityHero(T,reduced,guest=null){
      }
      for(let i=0;i<8;i++)box(shoe,i===2?0x783b29:0x3b3433,0,-.092,.046-i*.034,i===0||i===7?.073:.114,.005,.017)
    }
-   return {s,arm,elbow,hip,knee,shoe}
+   return {s,arm,elbow,hip,knee,shoe,wrist,fingers}
  });
  if(zia){
    // Worn leather shoulder bag. The strap follows the front of the shirt.

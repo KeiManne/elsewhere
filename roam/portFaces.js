@@ -29,7 +29,7 @@ export function castMap(T,sheet,heads=fit.heads){
 // into the skull so the hairline stays closed when seen in profile.
 export function hairline(T,{p,c,index},hair,style){
  const {sin,cos,pow}=Math;
- const ridge=style==='ridge',field=style==='field'||ridge,brushed=style==='brushed',n=brushed?232:field||style==='bun'?112:64,colour=new T.Color(hair);
+ const ridge=style==='ridge',field=style==='field'||ridge,parted=style==='parted',brushed=style==='brushed'||parted,n=brushed?232:field||style==='bun'?112:64,colour=new T.Color(hair);
  const highlight=new T.Color(brushed?0xc5beb7:0xbd8757),shade=new T.Color();
  for(const [row,[f,r,w,light]] of [
    [0,.86,-.002,.32],[.016,1,.001,.58],[.06,1.038,.006,.77],
@@ -45,10 +45,11 @@ export function hairline(T,{p,c,index},hair,style){
      const grain=brushed?sin(i*2.818+.42*sin(13*a+f))+.5*cos(i*.83):0;
      const temple=brushed?pow(Math.abs(sin(a)),4):0;
      const hairline=brushed?.004+.024*pow(max(0,sin(a*2.16)**2*front),1.32)+.002*grain:0;
-     const low=arch+hairline+.005*tuft+(field?.018+.006*sin(i):0)+(ridge?.009*front-.012*(1-front**2):0)-.018*pow(max(0,-cos(2*a)),3);
+     const part=parted?pow(max(0,front),3)*(.014+.013*cos(a*2-.43)-.013*sin(4*a+.42)):0;
+     const low=arch+part+hairline+.005*tuft+(field?.018+.006*sin(i):0)+(ridge?.009*front-.012*(1-front**2):0)-.018*pow(max(0,-cos(2*a)),3);
      const sweep=a+.062*sin(a)*f+.02*tuft*f+(brushed?-.71*f*max(0,front):0);
      const k=r*(1+.006*tuft+(i%2?.003:0)+.009*grain);
-     const height=brushed?.251+r*(.011*sin(a+.64)+.002*grain):style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
+     const height=brushed?(parted?.262:.251)+r*(.011*sin(a+.64)+.002*grain):style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
      p.push(.112*sin(sweep)*k,height-(height-low)*(1-f)**1.39,w-(front>0?.122:.132)*cos(sweep)*k);
      const salt=field?.009:brushed?(1+.56*grain)*(.055+.277*temple*(1-f))+(i%7===0?.112:0):.016+.041*(1+sin(i*3.79))*(.86+tuft);
      shade.copy(colour).lerp(highlight,salt).multiplyScalar(light);
@@ -105,12 +106,14 @@ function skin(T,cast,action,spice){
        #include <roughnessmap_fragment>
        roughnessFactor=mix(.63,.29,layer.z);
      `).replace('#include <opaque_fragment>',`
+       #ifndef INTERIOR_PORTRAIT
        // Broad, warm bounce from the pavement and cool light from the sky.
        vec3 n=inverseTransformDirection(normal,viewMatrix);
        float side=max(0.,dot(n,vec3(.76,.24,.6)));
        float rim=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
        outgoingLight+=diffuseColor.rgb*(vec3(.19,.147,.108)*side+vec3(.06,.08,.124)*max(n.y,0.));
        outgoingLight+=vec3(.147,.056,.031)*pow(rim,3.)*layer.x;
+       #endif
        #include <opaque_fragment>
      `)
  };
@@ -150,12 +153,28 @@ export function streetFace(T,guest,head,eyes){
  }
 
  let ring=fit.edges;
- for(const [scale,h,z,mix] of [[1.058,1.085,.009,.41],[.998,1.108,.057,0],[.8,.96,.103,0],[.49,.613,.13,0],[.013,.018,.14,0]]){
+ const bare=guest.local==='phil';
+ const shape=bare?[[1.019,1.027,.005,.64],[1.035,1.071,.023,.26],[1.018,1.084,.026,0],
+   [.992,1.087,.057,0],[.914,1.036,.086,0],[.794,.964,.106,0],[.621,.772,.128,0],
+   [.399,.548,.137,0],[.199,.295,.143,0],[.013,.018,.145,0]]:
+   [[1.058,1.085,.009,.41],[.998,1.108,.057,0],[.8,.96,.103,0],[.49,.613,.13,0],[.013,.018,.14,0]];
+ for(const [scale,h,z,mix] of shape){
    const next=fit.edges.map(i=>{
      const x=p[3*i],y=p[3*i+1],front=p[3*i+2],low=cut(y,.09,.015);
-     const lift=max(0,y-.117)*(1-scale*.51)*.168;
+     // The top forehead landmarks stop at the hairline. On a shaved
+     // head carry the crown up smoothly to the back of the skull.
+     const crown=guest.style==='bald'?Math.sin((z+.032)*18)*.041:0;
+     const lift=max(0,y-.117)*(1-scale*.51)*.168+crown*cut(y,.117,.197);
      const depth=z+front*(mix?.76:.24)-low*.04;
-     return at(x*scale,.119+(y-.119)*h+lift+low*(.012+.03*(1-scale)),depth,dye,i,muscles[4*i]*scale,0,0,0,mix)
+     let top=.119+(y-.119)*h+lift+low*(.012+.03*(1-scale));
+     col.copy(dye);
+     if(bare){
+       const dome=.128+.133*Math.sqrt(max(.02,1-(x*scale/.116)**2-((depth-.007)/.15)**2));
+       top+=(dome-top)*cut(y,.128,.191);
+       const chin=low*cut(.079-depth,0,.069);
+       col.multiplyScalar(1-.74*chin-.104*cut(y,.16,.21));
+     }
+     return at(x*scale,top,depth,col,i,muscles[4*i]*scale,0,0,0,mix)
    });
    for(let j=0;j<ring.length;j++){
      const k=(j+1)%ring.length;

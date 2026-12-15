@@ -23,7 +23,7 @@ async function run(browser,touch){
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
- await page.addInitScript(faces=>{
+ await page.addInitScript(([faces,salon])=>{
    const lines=new WeakSet(),spoken=new WeakSet();
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
    Response.prototype.arrayBuffer=async function(){
@@ -40,6 +40,7 @@ async function run(browser,touch){
    WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
      const source=args.at(-1);
      if(source?.src?.endsWith(faces)&&source.naturalWidth)window.castReady=true;
+     if(source?.src?.endsWith(salon)&&source.naturalWidth)window.coachReady=true;
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
      return tex.apply(this,args)
    };
@@ -50,7 +51,7 @@ async function run(browser,touch){
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },visitSteps?village:faces);
+ },[visitSteps?village:faces,salon]);
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/WebGL:|Shader Error|GL_INVALID|INVALID_OPERATION|Context Lost/.test(m.text()))errors.push(m.text().slice(0,130))});
  await page.route('**/*',async r=>{
@@ -67,7 +68,7 @@ async function run(browser,touch){
    sent+=seen.get(name);
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
-     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)){
+     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(salon)){
        attempts.push(name);
        return r.fulfill({status:503,body:''})
      }
@@ -189,9 +190,12 @@ async function run(browser,touch){
    if(faults)await page.locator('#subtitles b',{hasText:'Phil'}).waitFor();
    else await page.waitForFunction(()=>window.talking>0);
    await count('phil');
+   assert([...seen.keys()].some(k=>k.endsWith(salon)),'Missing Integr8 portrait');
+   if(!faults)await page.waitForFunction(()=>window.coachReady);
+   assert.equal(await page.evaluate(()=>!!window.coachReady),!faults,'Phil portrait uploaded');
    assert([...seen.keys()].some(k=>k.includes('/voices/')));
    assert.deepEqual(errors,[]);
-   if(faults)assert.equal(attempts.length,4);
+   if(faults)assert.equal(attempts.length,5);
    return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
  }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{release();await page.close()}
 }

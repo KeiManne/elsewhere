@@ -9,6 +9,10 @@
 .round-clock em{font-size:13px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.92}
 .round-clock b{font:900 25px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.045em;background:#f8f5ed;color:#0e1521;transform:skew(-8deg);padding:12px;min-width:88px;text-align:center}
 .round-clock.late b{color:#b00c28}
+@media (min-width:751px) and (pointer:fine){
+ #stage[data-place=gym] #playing:has(.round-clock:not([hidden])) .round-call{bottom:calc(var(--low) + 40px)}
+ #stage[data-place=gym] #playing:has(.round-call:not([hidden])) #conversation{bottom:calc(var(--low) + 89px)}
+}
 .round-call{position:absolute;left:50%;translate:-50%;bottom:calc(var(--low) + 72px);text-align:center;background:#08111fde;padding:8px 14px;font:italic 19px/1.2 var(--italic);border-radius:3px;max-width:90%;width:max-content}
 .pursuit{padding:10px 14px;background:#111724e8;gap:16px;border-bottom:3px solid #f75844;font-style:italic;width:max-content;max-width:74%;line-height:1.1}
 .pursuit b{font:700 14px/1 var(--mono);color:#ffc3a1;white-space:nowrap}
@@ -27,6 +31,14 @@
  .round-clock b{font-size:19px;min-width:59px;padding:11px 4px}
  .pursuit{font-size:14px;left:var(--pad);translate:0;gap:10px;padding:10px}
  #stage[data-place=gym] #interact{font-size:16px;max-width:94%;padding:6px 12px}
+}
+@container(max-height:500px){
+ #stage[data-place=gym] #playing:has(.round-clock[hidden]) #conversation,
+ #stage[data-place=jazz] #playing:has(.renLine) #conversation{
+    top:auto;bottom:calc(var(--low) + 12px)!important;
+    width:clamp(204px,100% - 308px,530px)
+ }
+ #stage[data-place=jazz] #playing:has(.renLine) #subtitles{padding:4px 0}
 }
 @container(max-height:460px){
  .round-call{bottom:50px;max-width:42%;font-size:15px}

@@ -1,3 +1,4 @@
+import {entrance} from './airlock.js';
 import {crest,shelter} from './terrain.js';
 import {displacement} from './sandBed.js';
 
@@ -298,7 +299,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    soleA.value.x=soleB.value.x=1000;
    if(contacts&&!ride){
      for(const c of contacts){
-       if(c.impact)mark(c.x,c.z,c.side*c.weight,c.ux,c.uz,t);
+       if(c.impact&&!entrance(c.x,c.z))mark(c.x,c.z,c.side*c.weight,c.ux,c.uz,t);
        const foot=c.side>0?soleA:soleB;
        if(c.plant)foot.value.set(c.x,c.z,c.ux,c.uz)
      }

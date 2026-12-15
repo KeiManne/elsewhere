@@ -756,6 +756,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  court?.light(port,true);
  const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,name:p.name,height:1.68*p.root.scale.y,alien:p.alien};
  return {shuttle,ramp,fans,update,blocked,use,
+   figure:crew.find(p=>!p.alien).root,
    leave(){curious=0;near=null},
    speaker:name=>world(crew.find(p=>p.name===name)),
    get focus(){return world(near)},

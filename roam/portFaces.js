@@ -1,3 +1,4 @@
+import {streetPlate} from './streetPlate.js';
 import fit from './namiHeads.json' with {type:'json'};
 const {abs,min,max,exp}=Math;
 const raw=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0));
@@ -13,6 +14,9 @@ export function castMap(T,sheet,heads=fit.heads){
  function load(url){
    if(requested)return;
    requested=true;
+   // The desert constructs its meshes before the rider has picked a route.
+   // Decode and flip the shared sheet off the render thread on approach.
+   if(!sheet)return streetPlate(T,url,map,()=>{ready.value=1});
    new T.ImageLoader().load(url,image=>{
      // onload can precede the first full decode, which would otherwise
      // block the frame that brings the cast into view.
@@ -29,7 +33,7 @@ export function castMap(T,sheet,heads=fit.heads){
 // into the skull so the hairline stays closed when seen in profile.
 export function hairline(T,{p,c,index},hair,style){
  const {sin,cos,pow}=Math;
- const ridge=style==='ridge',field=style==='field'||ridge,parted=style==='parted',brushed=style==='brushed'||parted,n=brushed?232:field||style==='bun'?112:64,colour=new T.Color(hair);
+ const tucked=style==='tucked',ridge=style==='ridge',field=style==='field'||ridge||tucked,parted=style==='parted',brushed=style==='brushed'||parted,n=brushed?232:field||style==='bun'?112:64,colour=new T.Color(hair);
  const highlight=new T.Color(brushed?0xc5beb7:0xbd8757),shade=new T.Color();
  for(const [row,[f,r,w,light]] of [
    [0,.86,-.002,.32],[.016,1,.001,.58],[.06,1.038,.006,.77],
@@ -46,12 +50,12 @@ export function hairline(T,{p,c,index},hair,style){
      const temple=brushed?pow(Math.abs(sin(a)),4):0;
      const hairline=brushed?.004+.024*pow(max(0,sin(a*2.16)**2*front),1.32)+.002*grain:0;
      const part=parted?pow(max(0,front),3)*(.014+.013*cos(a*2-.43)-.013*sin(4*a+.42)):0;
-     const low=arch+part+hairline+.005*tuft+(field?.018+.006*sin(i):0)+(ridge?.009*front-.012*(1-front**2):0)-.018*pow(max(0,-cos(2*a)),3);
+     const low=arch+part+hairline+.005*tuft+(tucked?.017+.002*sin(i)-.006*sin(3*a):field?.018+.006*sin(i):0)+(ridge?.009*front-.012*(1-front**2):0)-.018*pow(max(0,-cos(2*a)),3);
      const sweep=a+.062*sin(a)*f+.02*tuft*f+(brushed?-.71*f*max(0,front):0);
-     const k=r*(1+.006*tuft+(i%2?.003:0)+.009*grain);
-     const height=brushed?(parted?.262:.251)+r*(.011*sin(a+.64)+.002*grain):style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
+     const k=r*(tucked?.973:1)*(1+.006*tuft+(i%2?.003:0)+.009*grain);
+     const height=tucked?.254:brushed?(parted?.262:.251)+r*(.011*sin(a+.64)+.002*grain):style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
      p.push(.112*sin(sweep)*k,height-(height-low)*(1-f)**1.39,w-(front>0?.122:.132)*cos(sweep)*k);
-     const salt=field?.009:brushed?(1+.56*grain)*(.055+.277*temple*(1-f))+(i%7===0?.112:0):.016+.041*(1+sin(i*3.79))*(.86+tuft);
+     const salt=tucked?.019+.022*sin(i*2.1)+.012*cos(a*5):field?.009:brushed?(1+.56*grain)*(.055+.277*temple*(1-f))+(i%7===0?.112:0):.016+.041*(1+sin(i*3.79))*(.86+tuft);
      shade.copy(colour).lerp(highlight,salt).multiplyScalar(light);
      c.push(shade.r,shade.g,shade.b);
      const j=first+i,next=first+(i+1)%n;
@@ -79,15 +83,24 @@ function skin(T,cast,action,spice){
  const material=new T.MeshStandardMaterial({map:cast.map,vertexColors:true,roughness:.72});
  material.onBeforeCompile=s=>{
    s.uniforms.spice={value:spice?1:0};s.uniforms.pose=action;s.uniforms.ready=cast.ready;
-   s.vertexShader='uniform vec4 pose;attribute vec4 muscle;attribute vec3 surface;varying vec3 layer;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   s.vertexShader='uniform vec4 pose;uniform float spice;attribute vec4 muscle;attribute vec2 lid;attribute vec3 surface;varying vec3 layer;varying vec2 glint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      layer=surface;
+     glint=vec2(1.);
+     if(spice>.5&&layer.z>0.){
+       // Approximate the bright courtyard opening reflected by the cornea.
+       // Work in the plane of the eye so a turn carries the glint over the iris.
+       vec3 view=normalize(-(modelViewMatrix*vec4(position,1.)).xyz);
+       vec3 halfRay=normalize(view+mat3(viewMatrix)*normalize(vec3(-.67,.69,.42)));
+       vec2 offset=vec2(dot(halfRay,normalize(modelViewMatrix[0].xyz)),dot(halfRay,normalize(modelViewMatrix[1].xyz)));
+       glint=lid-.43*offset-vec2(.124*pose.w,0.);
+     }
      // The jaw opens on a hinge. The lower teeth move with it.
      transformed.y+=dot(muscle.xyz,pose.xyz);
      transformed.z-=muscle.x*pose.x*.28;
      transformed.x+=muscle.w*pose.x;
    `);
-   s.fragmentShader='varying vec3 layer;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
+   s.fragmentShader='varying vec3 layer;varying vec2 glint;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
      .replace('#include <color_fragment>',`
        vec2 uv=vMapUv;
        if(layer.z>0.)uv.x+=pose.w*layer.z*.00172;
@@ -106,6 +119,10 @@ function skin(T,cast,action,spice){
        #include <roughnessmap_fragment>
        roughnessFactor=mix(.63,.29,layer.z);
      `).replace('#include <opaque_fragment>',`
+       if(spice>.5&&layer.z>0.){
+         float spark=exp(-224.*dot(glint,glint));
+         outgoingLight+=vec3(.94,1.02,1.09)*spark*(1.-pose.y)*smoothstep(.52,.83,layer.z);
+       }
        #ifndef INTERIOR_PORTRAIT
        // Broad, warm bounce from the pavement and cool light from the sky.
        vec3 n=inverseTransformDirection(normal,viewMatrix);
@@ -129,12 +146,12 @@ export function streetFace(T,guest,head,eyes){
  const v=k=>(points.getUint16(k*4+1,true)>>4)/4095;
  const width=.206/(u(454)-u(234)),mid=(u(454)+u(234))*.5;
  const height=.211/(v(152)-v(10)),base=v(152);
- const p=[],c=[],uv=[],muscles=[],surface=[],index=Array.from(triangles);
+ const p=[],c=[],uv=[],muscles=[],surface=[],lids=[],index=Array.from(triangles);
  const col=new T.Color(),dye=new T.Color(guest.skin);
- const at=(x,y,z,tint,i,jaw=0,blink=0,brow=0,purse=0,map=1,mouth=0,eye=0)=>{
+ const at=(x,y,z,tint,i,jaw=0,blink=0,brow=0,purse=0,map=1,mouth=0,eye=0,lx=0,ly=0)=>{
    p.push(x,y,z);c.push(tint.r,tint.g,tint.b);
    uv.push(((id%4)+u(i))*.25,1-((id>>2)+v(i))*4/guest.cast.heads.length);
-   muscles.push(jaw,blink,brow,purse);surface.push(map,mouth,eye);
+   muscles.push(jaw,blink,brow,purse);surface.push(map,mouth,eye);lids.push(lx,ly);
    return p.length/3-1
  };
  const cut=(n,a,b)=>min(1,max(0,(n-a)/(b-a)));
@@ -208,7 +225,8 @@ export function streetFace(T,guest,head,eyes){
          if(h===1)col.multiplyScalar(.48)
        }
        at(interp(p,3,0),interp(p,3,1),interp(p,3,2)+(lip?.0003:-.002*centre*Math.sin(w*Math.PI)),
-         col,a,interp(muscles,4,0),interp(muscles,4,1),interp(muscles,4,2),interp(muscles,4,3),1,lip?.01+w:0,lip?0:centre);
+         col,a,interp(muscles,4,0),interp(muscles,4,1),interp(muscles,4,2),interp(muscles,4,3),1,lip?.01+w:0,lip?0:centre,
+         (which===1?-1:1)*(1-2*i/(upper.length-1)),(.5-w)*.74);
        uv[uv.length-2]=interp(uv,2,0);uv[uv.length-1]=interp(uv,2,1);
        if(i&&h){
          const r=k+h,l=last+h;
@@ -220,7 +238,7 @@ export function streetFace(T,guest,head,eyes){
    }
  }
  const geo=new T.BufferGeometry();
- for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3]])
+ for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3],['lid',lids,2]])
    geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
  geo.setIndex(index);geo.computeVertexNormals();
  const action={value:new T.Vector4(0,0,0,0)};

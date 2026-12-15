@@ -313,3 +313,35 @@ test('South Gate starts only the new street programs and releases the scratch ta
    assert.equal(target,prior);assert.equal(freed,1);assert.equal(submitted,fail?0:1)
  }
 });
+
+test('a distant figure stays hidden while the driver links the real desert lights',()=>{
+ const scene=new T.Scene(),actor=new T.Group(),eye=new T.PerspectiveCamera(),prior={},fence={};
+ actor.visible=false;scene.add(actor);
+ for(const hdr of [false,true]){
+   const light=sceneLight(T,scene,null,'dunes');
+   const calls=[];
+   let target=prior;
+   const gl={fenceSync:()=>fence,flush(){},clientWaitSync:()=>0,TIMEOUT_EXPIRED:1,
+     deleteSync:f=>{assert.equal(f,fence);calls.push('freed')}};
+   const renderer={
+     info:{programs:[]},extensions:{has:()=>hdr},getContext:()=>gl,
+     getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+     compile(root,camera,world){
+       assert.equal(root,actor);assert.equal(camera,eye);assert.equal(world,scene);
+       assert.equal(!!target,hdr);assert.notEqual(target,prior);
+       this.info.programs.push({isReady:()=>true,getUniforms:()=>calls.push('linked')})
+     }
+   };
+   const work=light.firstFigure(renderer,eye,actor);
+   assert.equal(work.next().done,false);assert.equal(target,prior);
+   if(hdr)Array.from(work);
+   else{
+     gl.clientWaitSync=()=>gl.TIMEOUT_EXPIRED;
+     assert.equal(work.next().value,'linking');
+     work.return()
+   }
+   assert.deepEqual(calls,hdr?['freed','linked']:['freed']);
+   assert.equal(actor.visible,false);assert.equal(actor.parent,scene);
+   light.dispose()
+ }
+});

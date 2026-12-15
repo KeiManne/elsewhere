@@ -153,7 +153,10 @@ function start(){
         for(const x of Object.values(m.uniforms||{}))if(x?.value?.isTexture)all.add(x.value)
       }
    });
-   for(const r of all)r.dispose?.()
+   const dispose=()=>{for(const r of all)r.dispose?.()};
+   // A map jump can retire the desert between the first portrait link
+   // and its fence. Stop its update now, retire the GL objects when ready.
+   if(instance?.preparePeople)afterLink(dispose);else dispose()
  }
  // The neighbouring district is drawn from the explorer's camera before the
  // controls change. Its geometry and resources stay live across the boundary.
@@ -640,6 +643,7 @@ function start(){
    camera.updateMatrixWorld();renderLevel(dt);
    poses.restore();
    if(dt&&level.airborne)level.prepareIce?.(renderer,level.lighting);
+   else if(dt&&!busy)level.preparePeople?.(renderer,level.lighting);
    if(crossing)passage();
    else if(dt&&!busy)prepareNeighbour()
  }

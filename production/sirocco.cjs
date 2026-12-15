@@ -288,6 +288,22 @@ async function journey(browser,touch){
    await talk();await line('lecture');await tick(60);await stop('rafi','');
    await page.close();console.log('PASS',touch?'touch':'desktop','mounted delivery, walk away and return without reload');return
  }
+ const turnAtDoor=require('./turn.cjs')({p:page,c:cd,touch,nap:async()=>{}});
+ const step=async(code,frames)=>{await move(code,frames);await tick(29)};
+ const enterBed=async()=>{
+   await turnAtDoor(180);await step('D',35);await step('W',112)
+ };
+ if(process.argv.includes('--mint')){
+   const watered=()=>page.evaluate(()=>found().includes('mint-watered'));
+   await begin();await road(-22,565);await enterBed();await stop('dry','Check the mint');
+   await talk();await tick(53);await stop('before-water','');
+   assert.ok(!await watered());
+   // The other lock has the same space under the lintel and faces south.
+   await road(49,421);await turnAtDoor(227);await step('S',39);await step('A',113);
+   await step('W',129);await stop('cistern');
+   await turnAtDoor(-314,134);await tick(21);await stop('gauge');
+   await turnAtDoor(-314,-46);await tick(21);await stop('leaving-saltwell')
+ }
  await begin();
  await stop('ridge');
  if(touch)await page.evaluate(()=>{
@@ -308,6 +324,26 @@ async function journey(browser,touch){
  await stop('lift','');await page.keyboard.press('e');await tick(49);
  await stop('tea','');await tick(139);await stop('rest','Talk to Ama');
  await page.evaluate(()=>test(found().includes('water-run'),'tea saved'));
+ if(process.argv.includes('--mint')){
+   const saved=()=>page.evaluate(()=>found().filter(id=>id==='mint-watered').length);
+   await enterBed();await stop('irrigate','Water the mint');
+   if(!process.argv.includes('--reduce')){
+     await talk();await tick(16);await reset();await tick(17);
+     assert.equal(await saved(),0);
+     await road(-22,565);await enterBed();await stop('still-dry','Water the mint')
+   }
+   await talk();await tick(17);await stop('open-tap','');
+   await tick(60);await stop('drops','');assert.equal(await saved(),1);
+   await tick(155);await stop('watered','Check the mint');
+   await turnAtDoor(-314,159);await tick(25);await stop('tracks');
+   await turnAtDoor(-314,-103);await tick(25);await stop('back-to-tea');
+   await move('W',60);await tick(25);await stop('out','Talk to Ama');
+   await begin();await road(-22,565);await enterBed();
+   await stop('kept','Check the mint');await talk();await tick(70);await stop('new-growth','');
+   assert.equal(await saved(),1);assert.deepEqual(errors,[]);
+   await page.close();
+   console.log('PASS',touch?'touch':'desktop','Saltwell, flask, tea, mint, both turns, return after reload');return
+ }
  await talk();await line('Pull up a seat');
  await begin();await road(-22,565);await stop('visit','Talk to Ama');
  await talk();await line('left the leaves in');

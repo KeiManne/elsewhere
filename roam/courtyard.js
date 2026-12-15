@@ -107,6 +107,14 @@ export function courtLighting(T){
            vec3 uvw=vec3(floorUV.x,site.y/9.,floorUV.y);
            vec4 field=worldPoint.x<0.?texture(stepsSky,uvw):texture(wellSky,uvw);
            vec3 lamp=lanterns(site,eyeNormal*vec3(sign(-worldPoint.x),1.,sign(-worldPoint.x)));
+           // The cool white tube is recessed behind the brass header.
+           // Use the closest point of the tube and let the sill cut it off.
+           if(site.z< -3.45&&abs(site.x)<2.36&&site.y<2.35){
+             vec3 delta=vec3(clamp(site.x,-1.21,1.21),2.204,-4.941)-site;
+             float facing=dot(normalize(delta),eyeNormal*vec3(sign(-worldPoint.x),1.,sign(-worldPoint.x)));
+             float spill=smoothstep(.72,1.16,site.y)*smoothstep(3.45,4.8,-site.z);
+             lamp+=vec3(.61,.89,.85)*(max(.04,facing)*spill)/(.22+dot(delta,delta));
+           }
            reflectedLight.indirectDiffuse*=mix(1.,.24+.74*smoothstep(.014,.48,field.a),edge);
            reflectedLight.indirectDiffuse+=edge*diffuseColor.rgb*(field.rgb*field.rgb*1.43+lamp);
            // The sky is a narrow slot beyond the canopy. Model the opening

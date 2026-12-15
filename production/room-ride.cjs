@@ -104,14 +104,27 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    if(!await p.locator('#conversation').isHidden())throw Error('The conversation did not finish');
    await wait('Talk to Stilgar');
    return
- }else if(zone==='flask'){
+ }else if(['flask','shutter','mint'].includes(zone)){
    // Use the drag to aim, then follow the heading on the skiff. The saved
    // inventory is from the Saltwell pickup. There is no position preset.
    await turn(-194);await nap(367);await press('w',9380);
    await hit('#switch');await nap(655);
-   try{await wait('Give Ama')}catch(e){await p.screenshot({path:process.argv[2]+'/missed.jpg'});throw e}
-   await use();await nap(6100);await hit('#reply');await nap(5170);
-   await wait('Talk to Ama');return
+   if(zone!=='shutter'){
+     try{await wait('Give Ama')}catch(e){await p.screenshot({path:process.argv[2]+'/missed.jpg'});throw e}
+     await use();await nap(6100);await hit('#reply');await nap(5170);
+     await wait('Talk to Ama');
+     if(zone==='flask')return
+   }
+   // The longer sidestep reaches the jamb. The shorter one passes
+   // between Ama and the stonework, all the way to the growing bed.
+   await turn(179);await nap(338);await press('d',zone==='shutter'?447:158);await nap(359);
+   await press('w',1892);await nap(620);
+   if(zone==='mint'){
+     await wait('Water the mint',700);
+     await use();await nap(4070);await wait('Check the mint',600)
+   }
+   await turn(313,109);await nap(456);await turn(315,-87);await nap(703);
+   await press('w',1730);await nap(802);return
  }
  if(zone==='ferry'){
    await wait('Talk to Zia');await use();await nap(6420);await hit('#reply');await nap(520);

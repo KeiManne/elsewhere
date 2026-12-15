@@ -75,6 +75,8 @@ async function extract(page,name,room){
      for(const x of [-2.11,2.11])for(const w of [-.64,-1.82,-3.04,-4.27])lamps.push([x,2.12,w,2.44,1.13,.41]);
      for(const z of [-.37,-1.58,-2.79])lamps.push([0,3.29,z,2.53,1.73,.74]);
      for(const x of [-2.53,2.53])lamps.push([x,2.17,.24,2.62,1.31,.48]);
+     // The recessed growing light spills onto the wet ledge and flagstones.
+     for(const x of [-.87,0,.87])lamps.push([x,2.17,-4.932,.46,1.12,1.04]);
      lamps.push([name==='steps'?7.9:-6.69,2.72,1.3,3.42,1.64,.75])
    }else if(name==='quay'){
      const {shuttle}=sunport(T,scene,height,{},0,-128);

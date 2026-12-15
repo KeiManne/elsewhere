@@ -44,15 +44,83 @@ function windblown(T,{p,c,index},id){
  }
 }
 
+// The crown turns with the skull. The shoulder seam stays in the coat's
+// frame. Blend between those two patterns along the bias of the cloth.
+function headscarf(T,cloth,head,body,hood,wrap){
+ const shape=(parent,range,key)=>{
+   const mesh=parent.children.find(o=>o.material===cloth);
+   const attr=mesh.geometry.attributes[key],start=range[0];
+   const rest=attr.array.slice(start,range[1]);
+   attr.setUsage(T.DynamicDrawUsage);
+   return {rest,update(put){
+     put(attr.array,start,rest);
+     attr.clearUpdateRanges();attr.addUpdateRange(start,rest.length);attr.needsUpdate=true
+   }}
+ };
+ const linen=shape(head,hood,'position'),normal=shape(head,hood,'normal');
+ const dye=shape(body,wrap,'color'),neck=shape(body,wrap,'position');
+ const v=new T.Vector3(),q=new T.Quaternion(),weight=new Float32Array(linen.rest.length/3);
+ for(let i=0;i<weight.length;i++)weight[i]=T.MathUtils.smoothstep(.128-linen.rest[3*i+1],0,.27);
+ let trail=0;
+ return (dt,t)=>{
+   q.copy(head.quaternion).invert();
+   const turn=head.rotation.y;
+   trail+=(turn-trail)*(1-exp(-dt*8));
+   const breeze=.006*sin(t*2.36)+.004*sin(t*3.72+.74);
+   linen.update((p,at,base)=>{
+     for(let i=0;i<base.length;i+=3){
+       const w=weight[i/3];
+       if(!w)continue;
+       v.fromArray(base,i).multiply(head.scale).applyQuaternion(q).divide(head.scale);
+       const tug=4*w*(1-w);
+       p[at+i]=base[i]+w*(v.x-base[i])+tug*(breeze+.024*(turn-trail));
+       p[at+i+1]=base[i+1]+w*(v.y-base[i+1]);
+       p[at+i+2]=base[i+2]+w*(v.z-base[i+2])-.008*tug*turn
+     }
+   });
+   normal.update((p,at,base)=>{
+     for(let i=0;i<base.length;i+=3){
+       const w=weight[i/3];
+       if(!w)continue;
+       v.fromArray(base,i).applyQuaternion(q);
+       p[at+i]=base[i]+w*(v.x-base[i]);
+       p[at+i+1]=base[i+1]+w*(v.y-base[i+1]);
+       p[at+i+2]=base[i+2]+w*(v.z-base[i+2])
+     }
+   });
+   // A soft chin shadow crosses the upper folds as she turns. The
+   // wound linen gathers on the side she turns towards.
+   const lean=sin(trail),chin=-.126*sin(turn),height=.595-.137*head.rotation.x;
+   const front=neck.rest;
+   dye.update((p,at,base)=>{
+     for(let i=0;i<base.length;i+=3){
+       const d=(front[i]-chin)*6.23;
+       const level=T.MathUtils.smoothstep(front[i+1],height-.13,height+.02);
+       const shade=1-level*(.28+.47*max(0,1-d*d));
+       p[at+i]=base[i]*shade;p[at+i+1]=base[i+1]*shade;p[at+i+2]=base[i+2]*shade
+     }
+   });
+   neck.update((p,at,base)=>{
+     for(let i=0;i<base.length;i+=3){
+       const w=T.MathUtils.smoothstep(base[i+1],.46,.64);
+       p[at+i]=base[i]+lean*base[i+2]*.14*w;
+       p[at+i+1]=base[i+1]+lean*base[i]*.107*w;
+       p[at+i+2]=base[i+2]-lean*base[i]*.14*w
+     }
+   })
+ }
+}
+
 // The port travellers and the two cliff communities use the same gait.
 export function villager(T,id,wrapped=false,dispatcher=false,cast){
  const [skin,hair,suit,coat,hide,scarf]=dispatcher?[0x944c33,0x271b1b,0x303842,0x476263,0x7a4431,0xb3632c]:colours[id],slim=id===0||id===3;
- const style=wrapped?'bald':dispatcher?'bun':cast?['field','ridge','field','bun','crop'][id]:['bald','curl','bun','bun','wave'][id];
+ const style=wrapped?'bald':dispatcher?'bun':cast?['tucked','ridge','field','bun','crop'][id]:['bald','curl','bun','bun','wave'][id];
  const {root,body,head,eyes,cut,oval,box,joint,solid,finish,batches}=figure(T,{
    skin,hair:cast&&id===4?0x645b52:hair,style,slim,trim:hide,
    cast:wrapped?null:cast,face:dispatcher?5:id,spice:!dispatcher,beard:id===1
  },!wrapped);
  const fittings=joint(head);
+ let hood,collar;
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.309,metalness:.49});
  metal.onBeforeCompile=s=>{
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -77,10 +145,11 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
      float threads=1.-smoothstep(.001,.003,max(length(dFdx(fibre)),length(dFdy(fibre))));
      diffuseColor.rgb*=1.+(.31*(yarn-.5)+.062*weave+.117*weft*threads+.045*(folds-.53))*distanceFade;
    `).replace('#include <opaque_fragment>',`
-     float bounce=max(0.,dot(normal,normalize(vec3(-.68,.48,.59))));
+     vec3 facing=inverseTransformDirection(normal,viewMatrix);
+     float bounce=max(0.,dot(facing,normalize(vec3(-.68,.48,.59))));
      float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-     outgoingLight+=diffuseColor.rgb*(vec3(.102,.153,.22)+vec3(.697,.614,.511)*bounce);
-     outgoingLight+=vec3(.095,.052,.029)*rim*(.42+.58*bounce);
+     outgoingLight+=diffuseColor.rgb*(vec3(.041,.052,.063)+vec3(.289,.223,.154)*bounce);
+     outgoingLight+=vec3(.058,.037,.023)*rim*(.42+.58*bounce);
      #include <opaque_fragment>
    `)
  };
@@ -217,27 +286,53 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
    }else if(id===0){
      // One piece of linen from the brow to the nape, with a rolled hem.
      if(!cast)cut(head,hair,[[.262,.018,.031,.013],[.247,.072,.088,.019],[.208,.108,.122,.008],[.193,.114,.119,.013],[.171,.11,.105,.032]],.018,27);
-     const {p,c,index}=batches.get(head),dye=new T.Color(coat),n=44,hem=[];
+     const {p,c,index}=batches.get(head),dye=new T.Color(0xd8a56d),n=80,hem=[];
+     hood=[p.length];
      for(let j=0;j<=27;j++){
        const t=j/27,drop=max(0,(t-.53)/.47)**2;
        for(let k=0;k<=n;k++){
          const f=k/n*2-1,a=f*1.49,b=Math.abs(f),tail=b**6;
-         const fold=.005*sin(a*9-3*t)+.006*cos(15*a+t*4)+.004*sin(23*a-7*t);
-         const x=(.162+fold+.048*tail+.045*drop)*sin(a)+.012*sin(t*6)*b+.009*tail;
-         const y=.118+(.184+.025*sin(t*4.1))*cos(a)-.28*tail-.465*drop*(1-.88*tail)+fold+.016*f;
-         const z=-.154+.373*t+.062*b-.07*tail*t-.052*drop;
+         const ridge=.004*sin(8*a-3*t)+.008*cos(13*a+t*4)+.004*sin(23*a-7*t);
+         const fold=(.28+.72*b)*ridge+.0025*cos(a*4.5-t)+.0018*cos(t*26-5*a);
+         const x=(.162+fold+.042*tail+.038*drop)*sin(a)+.014*sin(t*6+.7)*b+.017*tail;
+         const y=.119+(.171+.025*sin(t*4.1))*cos(a)-.311*tail-.428*drop*(1-.88*tail)+fold+.019*f;
+         const z=-.174+.393*t+.065*b-.073*tail*t-.052*drop+.013*sin(3*a+2*t);
          const i=p.length/3;
          p.push(x,y,z);
-         const l=(.87+16*fold-.25*b-.21*drop)*(j===1?.62:j===2?1.14:1);
+         const l=(.81+15*ridge-.29*b-.21*drop)*(j===1?.38:j===2?1.09:j===3?.63:1);
          c.push(dye.r*l,dye.g*l,dye.b*l);
          if(j&&k)index.push(i-n-2,i-1,i,i-n-2,i,i-n-1);
          if(!j)hem.push([x,y,z])
        }
      }
-     pipe(head,scarf,hem,.006);
-     for(const s of [-1,1])for(let i=0;i<8;i++){
-       const x=.079+.003*i;
-       pipe(head,i%2?hair:0x40251e,[[s*.026,.214,-.102],[s*x,.18,-.082],[s*(x+.025),.111,-.054],[s*(x+.002+.011*cos(i)),.101-i*.013,-.059-.003*i]],.0028)
+     pipe(head,0xa66b41,hem,.0043);
+     // Bias binding and alternating tacks, stitched into the folded edge.
+     for(let i=1;i<n;i+=2){
+       const [x,y,z]=hem[i],next=hem[i+1];
+       const stitch=p.length/3;
+       for(const j of [0,.83]){
+         const a=x+j*(next[0]-x),b=y+j*(next[1]-y),d=z+j*(next[2]-z)-.0046;
+         p.push(a-.0021*a/.15,b-.002,d,a+.0021*a/.15,b+.002,d);
+         c.push(.78,.44,.21,.78,.44,.21)
+       }
+       index.push(stitch,stitch+1,stitch+3,stitch,stitch+3,stitch+2)
+     }
+     hood.push(p.length);
+     // Fine loose hairs, tapered at the ends and swept behind the ear.
+     for(const s of [-1,1])for(let i=0;i<31;i++){
+       const a=i*4.78+s,u=cos(i*2.38),h=.117+.061*sin(a)+.015*u;
+       for(let k=0;k<=10;k++){
+         const v=.1*k,bend=sin(v*PI);
+         const x=s*(.071+.044*sin(v*2.04)+.007*u+.004*sin(a+v*6));
+         const z=-.083+.041*v+.015*u+.008*cos(v*8+a);
+         const y=.204-h*v;
+         const w=(.002+.0016*sin(a))*(1-v*v);
+         const j=p.length/3;
+         p.push(x-w,y,z-.44*w,x+w,y,z+.44*w);
+         const value=(.024+.011*u+.017*bend)*(1+.41*sin(a+v*7));
+         c.push(value,value*.65,value*.49,value*.38,value*.24,value*.2);
+         if(k)index.push(j-2,j-1,j,j,j-1,j+1)
+       }
      }
    }
  }
@@ -261,11 +356,11 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
  }
  for(const s of [-1,1]){
    if(!wrapped){
-     pipe(body,leather,[[s*.152,.52,-.145],[s*.21,.401,-.093],[s*.197,.292,-.078],[s*.175,.178,-.036]],.015);
+     pipe(body,leather,[[s*.152,.52,hood?-.044:-.145],[s*.21,.401,hood?-.061:-.093],[s*.197,.292,-.078],[s*.175,.178,-.036]],.015);
      oval(body,suit,s*.086,.427,-.115,.122,.096,.055,s*.172);
      for(let i=0;i<5;i++){
        const y=.468-i*.029;
-       pipe(body,i%2?0x403332:hide,[[s*.031,y-.042,-.17],[s*.057,y,-.18],[s*.113,y+.018,-.172],[s*.177,y+.019,-.132]],.008);
+       pipe(body,i%2?0x403332:hide,[[s*.031,y-.042,-.17],[s*.057,y,-.18],[s*.113,y+.018,-.172],[s*.177,y+.019,hood?-.098:-.132]],.008);
      }
      pipe(body,ink,[[s*.198,.507,-.062],[s*.139,.296,-.114],[s*.059,.219,-.137],[s*.064,.104,-.142]],.012);
      for(let j=0;j<4;j++)box(body,suit,s*.069,.28-.048*j,-.134,.121,.043,.043,.179*s);
@@ -280,7 +375,7 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
      }
    }
    if(wrapped)oval(body,outer,s*.264,.478,.036,.11,.093,.183,s*.11);
-   pipe(body,outer,[[s*.168,.522,-.107],[s*.243,.488,-.099],[s*.28,.333,-.074],[s*.299,.229,.023]],.037);
+   pipe(body,outer,[[s*.168,.522,hood?-.041:-.107],[s*.243,.488,-.099],[s*.28,.333,-.074],[s*.299,.229,.023]],.037);
    box(body,leather,s*.154,.046,-.104,.109,.142,.115);
    box(body,buckle,s*.157,.068,-.17,.044,.022,.015)
  }
@@ -292,7 +387,8 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
  // The outer corner drops to the clasp on the left shoulder.
  if(!wrapped){
    const {p,c,index}=batches.get(body),n=68,linen=new T.Color(scarf);
-   const hooded=!id&&!dispatcher;
+   const hooded=!!hood;
+   if(hooded)collar=[p.length];
    const hem=[];
    for(let i=0;i<=38;i++){
      const t=i/38;
@@ -302,9 +398,9 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
        const fold=sin(wave)+.24*cos(wave*2+.87)+.17*sin(9*a+6*t+wave*.32)+.074*cos(17*a+t*11);
        const radius=.109+.119*t+.023*sin(PI*t)+.011*fold+.006*sin(3*a);
        const drape=t*(.119+.077*front+.046*sin(a+.28)+.016*sin(a*3+t*2));
-       const y=.646+(hooded?.01:0)-.031*front-drape+.009*fold+.014*sin(a*2+t*4);
+       const y=.646+(hooded?.01+.02*front*(1-t):0)-.031*front-drape+.009*fold+.014*sin(a*2+t*4);
        const k=p.length/3,l=k+(j===n-1?1-n:1);
-       const x=radius*sin(a),z=(.091+.104*t+.013*fold)*cos(a)-.014-.018*front;
+       const x=radius*sin(a),z=(.091+.104*t+.013*fold)*cos(a)-.014-(hooded?.033:.018)*front;
        p.push(x,y,z);
        if(i===38)hem.push([x,y,z]);
        const shade=(.61+.205*fold+.071*sin(a*6+t*9))*(.58+.42*min(1,t*5))*(i===36?.68:1);
@@ -313,9 +409,10 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
      }
    }
    hem.push(hem[0]);pipe(body,new T.Color(scarf).multiplyScalar(.48),hem,.0036);
+   if(hooded)collar.push(p.length);
    for(const s of [-1,1]){
-     pipe(body,hide,[[s*.147,.542,-.129],[s*.187,.412,-.126],[s*.18,.291,-.129],[s*.154,.12,-.114]],.021);
-     pipe(body,0x201816,[[s*.16,.535,-.132],[s*.198,.411,-.127],[s*.194,.287,-.13],[s*.164,.132,-.124]],.005);
+     pipe(body,hide,[[s*.147,.542,hooded?-.074:-.129],[s*.187,.412,hooded?-.102:-.126],[s*.18,.291,-.129],[s*.154,.12,-.114]],.021);
+     pipe(body,0x201816,[[s*.16,.535,hooded?-.067:-.132],[s*.198,.411,-.127],[s*.194,.287,-.13],[s*.164,.132,-.124]],.005);
      box(body,ink,s*.184,.364,-.128,.067,.088,.047,-s*.079);
      box(body,steel,s*.184,.365,-.153,.057,.068,.01,-s*.079);
      box(body,hide,s*.184,.364,-.16,.038,.042,.01,-s*.079);
@@ -467,5 +564,6 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
    arm.quaternion.slerp(upper,weight);
    elbow.quaternion.slerp(upper.invert().multiply(lower),weight)
  }
- return {root,body,pose,hold,perform}
+ const drape=hood?headscarf(T,cloth,head,body,hood,collar):null;
+ return {root,body,pose,hold,perform,drape}
 }

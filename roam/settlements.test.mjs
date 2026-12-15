@@ -59,6 +59,37 @@ test('a second visit owns separate sun maps and does not wrap a shared material 
 
  const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['sietch.js'],bundle:true,write:false,format:'esm',loader:{'.jpg':'empty'}});
  const {sietches}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+test('Ama can look both ways without pulling the linen off her shoulders',()=>{
+ const api={has:()=>false,mouth:()=>0};
+ const site=sietches(T,new T.Scene(),api,{ground:height},new T.PerspectiveCamera());
+ const traveller=new T.Group(),p=new T.Vector3(steps.x,steps.y,steps.z);
+ const tick=t=>site.update(1/60,t,p,false,traveller);
+ tick(0);p.copy(site.host);p.x+=2.1;tick(.01);
+ let hood,collar;
+ site.figure.traverse(o=>{
+   const a=o.geometry?.attributes;
+   if(a?.normal.usage===T.DynamicDrawUsage)hood=o;
+   if(a?.color.usage===T.DynamicDrawUsage)collar=o
+ });
+ const {position}=hood.geometry.attributes,head=hood.parent;
+ const {start,count}=position.updateRanges[0];
+ const vertex=i=>new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(head.matrix);
+ head.updateMatrix();
+ let toe=start/3,top=toe;
+ for(let i=toe;i<(start+count)/3;i++){
+   if(vertex(i).y<vertex(toe).y)toe=i;
+   if(position.getY(i)>.193&&position.getZ(i)<position.getZ(top))top=i
+ }
+ const seam=vertex(toe),crown=vertex(top);
+ const previous=collar.geometry.attributes.color.array.slice();
+ p.copy(site.host);p.x-=2.1;
+ for(let i=1;i<=5;i++)tick(i/60);
+ head.updateMatrix();
+ assert.ok(seam.distanceTo(vertex(toe))<.00001);
+ assert.ok(crown.distanceTo(vertex(top))>.009);
+ assert.ok(collar.geometry.attributes.color.array.some((c,i)=>Math.abs(c-previous[i])>.003))
+});
+
 test('both couriers stop for a rider at the outer edge of talking distance',()=>{
  for(const [name,origin,direction]of [['Tali',steps,1],['Nim',well,-1]]){
    const api={has:()=>false,mouth:()=>0,speak:n=>api.speaker=n};
@@ -145,5 +176,41 @@ test('the stream ends in two drops without clipping on common audio clocks',()=>
    assert.ok(peak(.12,.75)>.1);
    assert.ok(peak(1.08,1.14)>.02&&peak(1.21,1.26)>.02);
    assert.ok(peak(1.3,1.32)<.001)
+ }
+});
+
+test('only water that reaches the mint leaves a mark on a return trip',()=>{
+ for(const reduced of [false,true]){
+   const save=new Set(['dunes','water-flask']),heard=[];
+   const api={has:k=>save.has(k),remember:k=>save.add(k),mouth:()=>0,foley:key=>heard.push(key),note(){},reduced};
+   const pilot=new T.Group(),position=new T.Vector3(steps.x,steps.y,steps.z-4);
+   const build=()=>sietches(T,new T.Scene(),api,{ground:height},new T.PerspectiveCamera());
+   let site=build();
+   const tick=(dt=1/60,ride=false)=>site.update(dt,dt,position,ride,pilot);
+   assert.equal(tick(),'Check the mint');
+   assert.ok(site.use());assert.equal(site.focus.bed,true);
+   tick(4);assert.deepEqual(heard,[]);
+   save.add('water-run');
+   assert.equal(tick(.1,true),'');
+   assert.equal(tick(),'Water the mint');
+   assert.ok(site.use());
+   if(!reduced){
+     tick(.33);position.z+=1.9;tick(.51);
+     assert.equal(site.checking,false);position.z-=1.9;
+     assert.ok(!save.has('mint-watered'));
+     assert.equal(tick(),'Water the mint');site.use();
+     tick(.33);site.leave();
+     assert.ok(!save.has('mint-watered'));
+     assert.equal(tick(),'Water the mint');site.use();
+     tick(.33);assert.equal(tick(.33),'');
+     assert.ok(!save.has('mint-watered'));
+     tick(.02)
+   }
+   assert.ok(save.has('mint-watered'));
+   tick(.15);assert.equal(heard.filter(k=>k==='drip').length,1);
+   site.leave();site=build();
+   assert.equal(tick(),'Check the mint');site.use();tick(4);
+   assert.equal(heard.filter(k=>k==='drip').length,1);
+   assert.equal(save.size,4)
  }
 });

@@ -87,6 +87,19 @@ export function effects(master,grain){
      for(let i=0;i<8;i++)voice(.022*i,.07,3620-i*193,962,.109,.83,.04);
      voice(.157,.184,374,116,.039);return
    }
+   if(kind==='spigot'){
+     voice(0,.19,340,145,.078);
+     voice(.025,.46,634,215,.093,1.25,sidePan,.12);
+     voice(.397,.086,1260,746,.062);return
+   }
+   if(kind==='drip'){
+     voice(0,1.71,2260,986,.036,1.35,sidePan,.19,.66);
+     for(let i=0;i<18;i++){
+       const f=630+290*Math.sin(i*3.72);
+       voice(i*.102+.018*Math.sin(1.76*i),.078,f,f*1.67,.017,0,.244*Math.sin(i*1.35),.003)
+     }
+     return
+   }
    if(kind==='fillFlask'){
      voice(0,.16,376,144,.078);
      voice(.04,1.43,2740,986,.113,.65,sidePan,.26);

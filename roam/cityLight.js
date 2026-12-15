@@ -444,6 +444,21 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    try{yield* sendMeshes(renderer,eye,source,true,scratch)}
    finally{scratch.dispose()}
  }
+ // The first figure in each settlement has the same face, fabric and
+ // visor programs as the others. Link them before the crowd comes into view.
+ function* firstFigure(renderer,eye,root){
+   const target=renderer.getRenderTarget(),programs=renderer.info.programs,first=programs.length;
+   try{
+     renderer.setRenderTarget(renderer.extensions.has('EXT_color_buffer_float')?world:null);
+     renderer.compile(root,eye,scene)
+   }finally{renderer.setRenderTarget(target)}
+   const links=programs.slice(first);
+   yield;
+   if(links.length){
+     yield* waitForGPU(renderer);
+     yield* settle(renderer,links,[])
+   }
+ }
  function* prime(renderer,eye,departure,direct){
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
    const inFlight=departure&&renderer.extensions.has('EXT_color_buffer_float');
@@ -632,5 +647,5 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // No frame from orbit is sampled on the surface. Three recreates
  // these targets on the next draw when the player lifts off.
  function park(){world.setSize(1,1);shade.setSize(1,1);valid=false}
- return {draw,dispose,approach,prime,interior,park}
+ return {draw,dispose,approach,prime,interior,firstFigure,park}
 }

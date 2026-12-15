@@ -1,3 +1,5 @@
+import {waterWindow} from './waterWindow.js';
+import {lockWall,laySill} from './airlock.js';
 import {buildNow} from './construct.js';
 import {steps,well} from './terrain.js';
 import {sandstone} from './sandstone.js';
@@ -94,6 +96,8 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    const disc=new T.Mesh(geometry,shadow);scene.add(disc);
    return disc
  }
+ const mint={name:'Mint',bed:true,x:steps.x,y:steps.y,z:steps.z-4.916,height:1.531};
+ let garden,cistern,watch=0,watering=false,bloom=api.has('mint-watered');
  let flask,tea,stream,handle,level,fill=0,serving=0;
  const pump=V(bottle.x,surfaceY(bottle.x,bottle.z),bottle.z);
  // The changing water level and the valve use the same clock. The kettle
@@ -274,22 +278,19 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    yield;
    const lintel=east?6.8:9.84;
    box(shade,0,1,-6.1,8.1,11.7,1.32);block(0,-5.65,3.9,.65);
-   // The airlock is set behind the shade. Show the rollers, the track,
-   // and the lamplight slipping through the last few millimetres.
-   const gateFloor=land(0,-4.72);
-   for(let i=-1;i<2;i++){
-     box(i?iron:bronze,i*1.286,1.03,-5.36,1.269,5.8,.16);
-     for(let j=0;j<4;j++)box(dark,i*1.286,2.19-j*.58,-5.239,1.12,.096,.1)
-   }
+   // Two shutter tracks leave a common opening above the sill.
    for(const s of [-1,1]){
      const x=.84*s;
-     box(iron,x,1.06,-5.12,1.639,5.58,.21);
-     box(0x584331,x,1.06,-4.988,1.43,5.56,.066);
-     for(let k=0;k<8;k++){
-       const y=gateFloor+.31+k*.441;
-       box(k%3?0x473933:0x514136,x,y,-4.945,1.306,.402,.05);
-       box(iron,x,y+.167,-4.89,1.41,.028,.083);
-       for(const j of [-1,1])pot(bronze,x+j*.563,y,-4.88,.034,.061,.034,0,PI/2)
+     for(const [lo,hi] of [[-1.68,.875],[2.303,3.846]]){
+       const centre=(lo+hi)/2;
+       box(iron,x,centre,-5.12,1.662,hi-lo,.21);
+       box(0x584331,x,centre,-4.988,1.542,hi-lo,.066);
+       for(let k=0;k<(lo<0?2:3);k++){
+         const y=lo<0?.2+k*.438:lo+.26+k*.439;
+         box(k%3?0x473933:0x514136,x,y,-4.945,1.424,.399,.05);
+         box(iron,x,y+.167,-4.89,1.466,.028,.083);
+         for(const j of [-1,1])pot(bronze,x+j*.563,y,-4.88,.034,.061,.034,0,PI/2)
+       }
      }
      for(const j of [1.751,2.085,2.351]){
        pot(j===2.085?bronze:iron,j*s,1.355,-5.014,.122,5.72,.122);
@@ -348,7 +349,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      for(const side of [-1,1])box(iron,side*2.66,y*.5-1.75,w,.264,y+3.5,.26);
      lamps.box(sun,0,y-.164,w,3.48,.041,.19)
    }
-   lamps.box(0xffc077,0,1.076,-4.975,.022,5.29,.025);
+   for(const h of [.389,3.076])lamps.box(0xaf6932,0,h,-4.975,.016,h<1?.863:1.378,.025);
    for(let i=0;i<9;i++){
      const x=(i-4)*.529;
      box(i%3?0x69503a:0x795c43,x,3.76,-2.596,.494,.09,4.214);
@@ -367,21 +368,8 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    }
    rock.box(stone,0,4.88,-3.32,6.44,2,5.77);
    rock.box(plaster,0,lintel*.5+2.31,-3.9,7.8,lintel-4.53,5.21);
-   // The old locks are assembled from courses of red stone. The sill
-   // continues into the recess, a few centimetres above the packed sand.
-   for(let row=0;row<8;row++){
-     const z=-.305-row*.593;
-     for(let k=0;k<5;k++){
-       const tint=[0x99583b,0x915438,0x80422b,0x91523a,0x774230][(3*row+k*7)%5];
-       const x=(k-2)*.984;
-       rock.box(tint,x,-.092,z,.968,.218,.581);
-       if(!row)box(bronze,x,.021,z+.253,.95,.006,.03)
-     }
-   }
+   laySill(T,rock,work,iron,bronze,east);
    for(const s of [-1,1]){
-     box(iron,s*2.13,.026,-2.42,.115,.022,4.39);
-     box(bronze,s*2.13,.041,-2.42,.03,.019,4.39);
-     for(let k=0;k<9;k++)box(iron,s*2.15,.026,-.29-.52*k,.23,.018,.143);
      // Stagger the buttress stones and bevel the exposed corners.
      for(let k=0;k<10;k++){
        const y=k*.493+.148,span=.773+.127*cos(k*9.3+s);
@@ -544,6 +532,8 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      tea=teaStand(root,-.8,.91,land(-.8,.91));block(-.328,1.447,.417,.417);
    }
    yield;
+   const display=waterWindow({T,root,east,batch,group,work,rock,lamps,worn,light,arc});
+   if(east)cistern=display;else garden=display;
    face.finish();rock.finish();work.finish();lamps.finish();
    area.court?.light(root);
    yield;
@@ -577,6 +567,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
  for(const g of [cube,tube,globe,arc,wire])g.dispose();
  function blocked(x,z){
    if(abs(x-steps.x)>24&&abs(x-well.x)>24)return false;
+   if(lockWall(x,z))return true;
    for(const [u,w,a,b,round] of bounds){
      const dx=abs(x-u),dz=abs(z-w);
      if(dx<a&&dz<b&&(!round||(dx/a)**2+(dz/b)**2<1))return true
@@ -607,6 +598,20 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      stream.scale.set(flow*(.89+.11*sin(time*39)),min(1,fill*13),flow);
      stream.rotation.y=.85*sin(time*19)+.411*cos(time*37)
    }
+   if(watch&&(ride||abs(player.x-steps.x)>2.06||player.z>steps.z-2.83))watch=0;
+   if(watch){
+     const before=watch;
+     watch+=dt;
+     if(watering&&before<.67&&watch>=.67){
+       api.remember('mint-watered');
+       api.foley('drip')
+     }
+     if(watch>3.48)watch=0
+   }
+   const wet=api.has('mint-watered');
+   if(wet&&hypot(player.x-steps.x,player.z-steps.z)>46)bloom=true;
+   garden(time,watering?watch:0,wet,api.reduced,bloom);
+   cistern(time,held?1:fill);
    const reach=ride?4.9:3.49;
    let limit=reach;
    if(!held&&hypot(player.x-bottle.x,player.z-bottle.z)<limit){near=bottle;limit=0}
@@ -663,17 +668,29 @@ export function* buildSietches(T,scene,api,area,camera,cast){
        n.perform(dt,api.spokenTime?.(n.name)??-1,api.spokenLine,voice,quake,api.reduced)
      }
      if(!id&&serving)tea.hand(n);
+     if(n.drape&&range<13)n.drape(dt,time);
      if(n.strap)n.strap.rotation.z=.07*sin(time*1.84)+.062*n.root.rotation.z;
      if(range<limit){near=n;limit=range}
    }
-   if(!near||serving||api.speaking)return '';
+   if(!ride&&abs(player.x-steps.x)<2.06&&player.z<steps.z-2.83&&player.z>steps.z-4.38)near=mint;
+   if(!near||serving||api.speaking||watch)return '';
+   if(near===mint)return complete&&!wet?'Water the mint':'Check the mint';
    if(near===bottle)return !fill?'Fill the blue flask':fill<1?'':'Take the blue flask';
    if(near.id===0&&held&&!complete)return 'Give Ama her flask';
    return 'Talk to '+near.name
  }
  function use(){
    if(!near)return false;
-   if(serving||api.speaking)return true;
+   if(serving||api.speaking||watch)return true;
+   if(near===mint){
+     watering=api.has('water-run')&&!api.has('mint-watered');
+     watch=.001;
+     if(watering){
+       api.foley('spigot');
+       if(api.reduced){api.remember('mint-watered');api.foley('drip');watch=.67}
+     }else if(!api.has('water-run'))api.note('The leaves are dry. Ama needs her flask.',2.98);
+     return true
+   }
    if(near===bottle){
      if(fill<1){
        if(!fill){fill=.001;api.foley('fillFlask')}
@@ -708,12 +725,15 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    return true
  }
  return {blocked,update,use,
-   leave(){serving=0;near=null;if(fill<1)fill=0},
+   get checking(){return watch>0},
+   leave(){watch=0;serving=0;near=null;if(fill<1)fill=0},
+   figure:people[0].root,
    get host(){return people[0].root.position},
    get pouring(){return min(1,serving*1.86)},
    speaker:name=>people.find(n=>n.name===name)?.root.position,
    get filling(){return near===bottle&&fill>0&&!api.has('water-flask')},
    get focus(){
+     if(near===mint)return mint;
      if(!near||near===bottle)return this.filling?{name:bottle.name,pump:true,x:pump.x,y:pump.y,z:pump.z}:null;
      const {name,root}=near;
      return {name,x:root.position.x,y:root.position.y,z:root.position.z,height:1.677*root.scale.y}

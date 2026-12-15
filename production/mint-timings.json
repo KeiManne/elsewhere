@@ -1,0 +1,246 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks on the offline build. Same inputs, sound on. The together series first links the faces on arrival. The approach series prepares them 92 metres out. Only runs named film include recording. A long animation frame measures browser work, which can start before the callback.",
+  "runs": [
+    {
+      "ride": "redsteps-desk",
+      "series": "together",
+      "sha256": "516ee1431d86541fdb9f484d3a05db3e3fa1834652e57e81898ef569facefd27",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 20.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "over50": [],
+      "longFrames": 1
+    },
+    {
+      "ride": "redsteps-touch",
+      "series": "together",
+      "sha256": "516ee1431d86541fdb9f484d3a05db3e3fa1834652e57e81898ef569facefd27",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 19.6,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 1
+    },
+    {
+      "ride": "shutter-desk",
+      "series": "together",
+      "sha256": "516ee1431d86541fdb9f484d3a05db3e3fa1834652e57e81898ef569facefd27",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 19.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "over50": [],
+      "longFrames": 1
+    },
+    {
+      "ride": "shutter-touch",
+      "series": "together",
+      "sha256": "516ee1431d86541fdb9f484d3a05db3e3fa1834652e57e81898ef569facefd27",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 1
+    },
+    {
+      "ride": "redsteps-desk",
+      "series": "approach",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 20.2,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "redsteps-touch",
+      "series": "approach",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 19.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "shutter-desk",
+      "series": "approach",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 19.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "shutter-touch",
+      "series": "approach",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 22.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "redsteps-desk",
+      "series": "approach repeat",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 20.2,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "redsteps-touch",
+      "series": "approach repeat",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 19.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "shutter-desk",
+      "series": "approach repeat",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 19.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "shutter-touch",
+      "series": "approach repeat",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 22.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "mint-desk",
+      "series": "film",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 35.2,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "capturedFrames": 2081
+    },
+    {
+      "ride": "mint-touch",
+      "series": "film",
+      "sha256": "143bea51a0ade1fd96a8d305856d2286a3f5e1d38afe1af88968b49c2c0f653d",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 36.4,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "capturedFrames": 2188
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import {bootHeight,headroom,lockCamera,underfoot} from './airlock.js';
 import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
 import portraits from './surfaces/sirocco.webp';
@@ -31,6 +32,33 @@ export function* buildDunes(T,scene,camera,api,saved){
  const patrols=sunPatrol(T,scene,area.surfaceY,api,sx,sz);
  yield;
  const transit=transfer(T,scene,camera,api,port,area,sx,sz);
+ let uploading=true,linking;
+ function preparePeople(renderer,light){
+   // The portraits are shared, but Sunport and the villages have distinct
+   // lighting shaders. Only prepare a district once we are on its approach.
+   if(orbital.active||transit.active||api.cover)return;
+   try{
+     if(linking){
+       if(linking.next().done)linking=null;
+       return
+     }
+     const place=port.figure&&hypot(player.x-sx,player.z-sz)<92?port:
+       villages.figure&&min(hypot(player.x-steps.x,player.z-steps.z),hypot(player.x-well.x,player.z-well.z))<92?villages:null;
+     if(place){
+       const root=place.figure;
+       place.figure=null;
+       cast.load(portraits);
+       linking=light.firstFigure(renderer,camera,root)
+     }else if(uploading&&cast.ready.value){
+       uploading=false;renderer.initTexture(cast.map)
+     }
+   }catch(error){
+     linking=null;console.warn('Preparing the desert cast failed',error)
+   }
+ }
+ function stopLinking(){
+   linking?.return();linking=null
+ }
  function board(info){
    leaveMarket();transit.board(info);
    if(transit.active)skiff.root.visible=pilot.root.visible=false
@@ -40,13 +68,14 @@ export function* buildDunes(T,scene,camera,api,saved){
  if(api.has('sunflower'))area.bloom(api.cover||api.reduced);
  const V=(...a)=>new T.Vector3(...a);
  yield;
- const skiff=makeSkiff(T,scene,keithHead),pilot=makeTraveller(T,area.surfaceY);
+ const skiff=makeSkiff(T,scene,keithHead),pilot=makeTraveller(T,(x,z)=>bootHeight(x,z,area.surfaceY(x,z)));
  function sing(){
    api.audio(true);api.beep(55,1.84);api.beep(109.4,2.24);api.beep(166,.91)
  }
  yield;
  const worm=wildlife(T,scene,api,h,area.block,area.bed);
  const start=api.cover||api.camp.ridge?133:2;
+ const lockReach=lockCamera();
  const cam=V(),player=V(0,h(0,start),start);
  scene.add(pilot.root);
  const cube=new T.BoxGeometry(),parts=[],lit=[],d=new T.Object3D(),color=new T.Color();
@@ -142,7 +171,7 @@ export function* buildDunes(T,scene,camera,api,saved){
     scene.fog.color.copy(dayFog).lerp(nightFog,dusk)
  }
  function leaveMarket(){
-    api.stopVoice();villages.leave();port.leave();
+    stopLinking();api.stopVoice();villages.leave();port.leave();
     restoreWalk();portrait=null
  }
  function launch(i){
@@ -260,7 +289,8 @@ export function* buildDunes(T,scene,camera,api,saved){
    // Try each side of a post before tightening the shot. The wheel
    // at Saltwell always shows its tap through the open side of the frame.
    let angle;
-   if(actor.pump)angle=PI+.19;
+   if(actor.bed)angle=0;
+   else if(actor.pump)angle=PI+.19;
    else for(const turn of [-.24,.24,-.53,.53,-.84,.84,0,-1.14,1.14]){
      const a=from+turn*side;
      if(clear(a,range)){angle=a;break}
@@ -289,6 +319,10 @@ export function* buildDunes(T,scene,camera,api,saved){
      const p=port.crate;
      camera.position.set(sx+p.x+.48,p.y+.79,sz+p.z+1.53);
      camera.lookAt(sx+p.x,p.y+.58,sz+p.z+.49);fov=narrow?57:42
+   }else if(a.bed){
+     const age=motion*T.MathUtils.smoothstep(a.age,.49,1.6);
+     camera.position.set(a.x+(narrow?.062:.355)-.13*age,a.y+1.86-.024*age,a.z+(narrow?1.677:1.78));
+     camera.lookAt(a.x-.08*age,a.y+(narrow?1.65-.12*age:1.598-.162*age),a.z);fov=narrow?53:42
    }else if(a.pump){
      camera.position.set(a.x-.47,a.y+1.91,a.z-2.44);
      camera.lookAt(a.x,a.y+1.83,a.z);fov=narrow?58:52
@@ -334,7 +368,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    if(portrait){
      restoreWalk();
-     if(x||z||lookX||lookY||input.jump||portrait.cancel||zoom||(!api.speaking&&!villages.pouring&&!villages.filling&&!port.knocking))portrait=null;
+     if(x||z||lookX||lookY||input.jump||portrait.cancel||zoom||(!api.speaking&&!villages.pouring&&!villages.filling&&!villages.checking&&!port.knocking))portrait=null;
      else{
        const yaw=Math.atan2(player.x-portrait.x,player.z-portrait.z);
        walkYaw+=Math.atan2(sin(yaw-walkYaw),cos(yaw-walkYaw))*follow(11)
@@ -447,6 +481,8 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(alt>0||v>0){
        const gravity=ride?24:18;
        alt=player.y+(v-.5*gravity*dt)*dt-floorY;v-=gravity*dt;
+       const ceiling=max(.04,headroom(player.x,player.z)-floorY-(ride?2.29:1.81));
+       if(alt>ceiling){alt=ceiling;v=min(0,v)}
        if(alt<=0){
          const hit=clamp((climb-v-2.7)/9,0,1);
          if(ride){
@@ -498,8 +534,9 @@ export function* buildDunes(T,scene,camera,api,saved){
    const highDune=smoothRidge(pz);
    const range=highDune*(ride?4:1.5)+(ride?8:5.45)+(camera.aspect<.93?1.15:0)+api.motion.speed*abs(pace)*.037;
    const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79)+highDune*.92;
-   let actual=range;
-   for(let i=.52;i<range;i+=.4){
+   const arm=lockReach(px,pz,targetY,pitch,yaw,range,area.block,dt);
+   let actual=arm??range;
+   if(arm==null)for(let i=.52;i<range;i+=.4){
       const x=px+sin(yaw)*i,z=pz+cos(yaw)*i;
       if(area.block(x,z)||worm.occludes(x,targetY-sin(pitch)*i,z)){actual=max(.56,i-.34);break}
    }
@@ -515,6 +552,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(dt===0||still)camera.position.y=cam.y;
    camera.position.x=cam.x;camera.position.z=cam.z;
    camera.position.y=max(floor,camera.position.y+(cam.y-camera.position.y)*follow(15));
+   if(arm!=null)camera.position.y=min(camera.position.y,headroom(cam.x,cam.z));
    if(still&&!api.reduced)camera.position.y+=.03*sin(t*.7);
    const up=clamp(Math.atan2(ideal-camera.position.y,max(actual,1.25)),-.88,.32);
    const offset=still?(camera.aspect>1.05?(api.root.clientHeight<470?.45:.178):.105):0;
@@ -664,10 +702,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    rideCamera(dt,t,input);
    if(!api.cover){edge(dt,false);if(caught)return}
    houseLight();area.update(dt,t,player,ride,api.reduced,ride?null:pilot.contacts);
-   if(!ride&&dt>0)for(const step of pilot.contacts||[])if(step.impact)api.foley?.('sand',step.weight);
-   // All faces share one sheet. Request it en route, leaving at least
-   // 40 metres of travel before the first actors come into view.
-   if(!api.cover&&min(hypot(player.x-steps.x,player.z-steps.z),hypot(player.x-well.x,player.z-well.z),hypot(player.x-sx,player.z-sz))<92)cast.load(portraits);
+   if(!ride&&dt>0)for(const step of pilot.contacts||[])if(step.impact)api.foley?.(underfoot(step.x,step.z),step.weight);
    port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor);
    const sec=api.reduced?0:t;
    ship.scale.setScalar(.46);ship.position.set(sx-21+3.2*sin(sec*.14),18+.56*sin(sec*.48),sz-15+2.3*cos(sec*.14));
@@ -726,5 +761,5 @@ export function* buildDunes(T,scene,camera,api,saved){
    const footer=api.root.querySelector('#footer');
    footer.insertBefore(orbital.button,footer.querySelector('#switch'))
  }
- return {mount,arrive,departure:transit.departure,park:orbital.park,prepareIce:orbital.prepareIce,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {mount,arrive,preparePeople,departure:transit.departure,park:orbital.park,prepareIce:orbital.prepareIce,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){stopLinking();transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

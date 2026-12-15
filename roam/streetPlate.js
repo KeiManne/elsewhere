@@ -1,16 +1,15 @@
 // JPEG decoding can stall the first WebGL upload even after image.onload.
 // Flip on the decode thread because WebGL ignores UNPACK_FLIP_Y for bitmaps.
-export function streetPlate(T,url){
- const tex=new T.Texture();
+export function streetPlate(T,url,tex=new T.Texture(),onReady){
  let disposed=false;
  function ready(image){
    if(disposed){image.close?.();return}
-   tex.image=image;tex.needsUpdate=true
+   tex.image=image;tex.needsUpdate=true;onReady?.()
  }
  function fallback(){
    if(!disposed)new T.ImageLoader().load(url,image=>{
-     image.decode?.().catch(()=>{});
-     ready(image)
+     if(image.decode)image.decode().then(()=>ready(image),()=>ready(image));
+     else ready(image)
    })
  }
  tex.addEventListener('dispose',()=>{

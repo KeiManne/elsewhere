@@ -12,10 +12,6 @@ const rain=neon+`
  uniform vec4 opening;
  varying vec3 p,N;
  varying vec4 code;
- float noise(vec2 p){
-   vec2 a=floor(p),uv=fract(p);uv=uv*uv*(3.-2.*uv);
-   return mix(mix(grain(a),grain(a+vec2(1.,0.)),uv.x),mix(grain(a+vec2(0.,1.)),grain(a+1.),uv.x),uv.y);
- }
  float line(float v,float r,float aa){
    return 1.-smoothstep(r-aa,r+aa,abs(v));
  }

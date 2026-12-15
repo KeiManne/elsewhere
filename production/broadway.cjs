@@ -9,8 +9,6 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
      if(unknown.length)throw Error('Unknown format '+unknown);
      console.log(label,'MiB',[live,peak,texture,buffer,renderbuffer].map(x=>+(x/1048576).toFixed(2)))
    }
-   const sample=await page.evaluate(()=>window.read?.());
-   if(sample)console.log(label,sample)
  };
  const useIt=async()=>{await use('#interact');await tick(6)};
  const shoot=async()=>{
@@ -32,14 +30,6 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
    }
  };
  await tick(15);
- if(process.env.EW_STUDY){
-   for(const [label,...pose] of JSON.parse(process.env.EW_STUDY)){
-     await page.evaluate(pose=>window.placeView(...pose),pose);
-     await tick(7);await view(label)
-   }
-   if(process.env.EW_SHOW)await shoot();
-   return
- }
  if(process.argv.includes('--train')){
    await view('train','Night train to Times Square');
    await use('#interact');await arrive('nyc');await tick(33);await view('subway');
@@ -68,4 +58,28 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
  await move('W',218);await view('stairs');
  await move('A',63);await move('W',214);await turn(-623,58);await tick(20);
  await shoot();
+ const ref=await page.evaluate(()=>{
+   test(found().includes('broadway-print'),'Show started');
+   test($('#post').textContent.includes('0/4'),'A photograph cannot award a stamp');
+   const k=localStorage.getItem('km.print.duffy');
+   test(k&&k===localStorage.getItem('km.print.last'),'Seventh Avenue is the latest print');
+   return k
+ });
+ if(!process.argv.includes('--slow-print')){
+   await page.reload();
+   await page.evaluate(key=>{
+     test(localStorage.getItem('km.print.duffy')===key,'Saved reference after reload');
+     frames60(2);click('#start');$('#arrival button')?.click();frames60(4);
+     click('#map');click('[data-go=nyc]')
+   },ref);
+   await arrive('nyc');await tick(44)
+ }
+ await use('#bag');await use('[data-item=duffy]');await use('#book .inspect .action');
+ await page.waitForFunction(()=>$('#book .print')?.naturalWidth>0,null,{timeout:4100,polling:37});
+ await view('print');
+ const event=page.waitForEvent('download',{timeout:4100});
+ await use('#book .action');
+ const image=await event;
+ if(image.suggestedFilename()!=='Elsewhere-duffy.jpg'||require('node:fs').statSync(await image.path()).size<15000)throw Error('Incomplete print');
+ await tick(8);await page.evaluate(()=>test(!$('#stage').inert,'Return to the street after download'))
 }

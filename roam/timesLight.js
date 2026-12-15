@@ -10,6 +10,10 @@ export const neon=`
    vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
    q+=dot(q,q.yzx+31.32);return fract((q.x+q.y)*q.z);
  }
+ float noise(vec2 p){
+   vec2 a=floor(p),uv=fract(p);uv=uv*uv*(3.-2.*uv);
+   return mix(mix(grain(a),grain(a+vec2(1.,0.)),uv.x),mix(grain(a+vec2(0.,1.)),grain(a+1.),uv.x),uv.y);
+ }
  vec3 volume(vec2 uv,vec2 t,float face){
    vec2 q=uv+vec2(t.x*.25,face*.2);
    return mix(texture2D(radiance,q).rgb,texture2D(radiance,q+vec2(.25,0.)).rgb,t.y)*2.;

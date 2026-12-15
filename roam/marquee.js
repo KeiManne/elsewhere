@@ -21,13 +21,48 @@ export function fixtures(T,scene,light){
        vec3 v=normalize(cameraPosition-p),N=normalize(n);
        float f=1.-abs(dot(v,N));
        vec3 c=coat.rgb*(splash(p,N)+.031)+(.026+.125*f*f)*splash(p,reflect(-v,N));
-       if(coat.w>.5)c=coat.rgb*3.47;
+       if(coat.w>1.5){
+         vec3 r=reflect(-v,N);
+         float brush=grain(vec2(floor(p.y*876.),floor((p.x+p.z)*9.)));
+         float strip=.16+.79*pow(abs(cos(3.12*r.y+2.04)),14.);
+         c=mix(c,c*(.58+.42*brush)*.72+strip*splash(p,r)*.86,.89);
+       }else if(coat.w>.5)c=coat.rgb*3.47;
        gl_FragColor=vec4(mist(p,c),1.);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
  });
- return masonry(T,scene,mat)
+ const rig=masonry(T,scene,mat);
+ const pads=panels(T);
+ rig.pad=(x,z,w,d,a=0,strength=.692)=>{
+   const u=sin(a),v=cos(a);
+   function corner(s,t){
+     const dx=s*(w/2+.473),dz=t*(d/2+.473);
+     return [x+dx*v+dz*u,.009,z+dz*v-dx*u]
+   }
+   pads.quad([corner(-1,1),corner(1,1),corner(1,-1),corner(-1,-1)],[0,1,0],[w,d,strength,0])
+ };
+ const finish=rig.finish;
+ rig.finish=()=>{
+   pads.draw(scene,new T.ShaderMaterial({
+     transparent:true,depthWrite:false,
+     vertexShader:`
+       attribute vec4 tag;
+       varying vec2 edge,halfSize;varying float amount;
+       void main(){
+         edge=(uv-.5)*(tag.xy+.946);amount=tag.z;halfSize=.5*tag.xy;
+         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+       }`,
+     fragmentShader:`
+       varying vec2 edge,halfSize;varying float amount;
+       void main(){
+         float d=length(max(vec2(0.),abs(edge)-halfSize));
+         gl_FragColor=vec4(.009,.007,.011,amount*exp(-d*11.2));
+       }`
+   }));
+   return finish(false)
+ };
+ return rig
 }
 
 // Shop canopies, wayfinding and fascia lettering share an atlas. Each

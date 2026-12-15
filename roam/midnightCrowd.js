@@ -112,9 +112,9 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      if(x>stair.right-.816||abs(x+21.1)<1.488||abs(x+16.87)<.86||random(612*i+j)<.32)continue;
      const n=person(x,z,PI+.891*(random(46*i+j)-.5));
      n.seat=n.key%3?.327:0;
-     n.y=rise*(i-(n.seat?1:0));n.step=true;
+     n.y=rise*(i-(n.seat?1:0));n.step=true;n.facing=n.yaw;
      if(n.seat){n.phone=n.key%3===1;n.gaze=n.phone?0:.069+.13*random(n.key);n.cup=n.key%4===2&&!n.phone}
-     else{n.homeZ-=.291;n.picture=true;n.phone=false;n.cup=false;n.gaze=.204}
+     else{n.homeZ-=.291;n.picture=1;n.phone=false;n.cup=false;n.gaze=.204}
      street.post(x,z+(n.seat?.243:0),.211)
    }
  }
@@ -137,7 +137,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        m.peer=n;n.peer=m;posts.push(m);done++;
        m.phone=n.phone=false
      }else{
-       n.picture=n.key%3===1;n.gaze=n.picture?.258:.147;
+       n.picture=Number(n.key%3===1);n.gaze=n.picture?.258:.147;
        if(n.picture)n.phone=n.cup=false
      }
    }
@@ -190,9 +190,11 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        const a=index%2?1:-1;
        const x0=-(i===0&&side<0||i===2&&side<0?12.21:i<2?7.33:9.56);
        const x1=i===0||i===1?10.63:9.65;
-       const offset=(index-2)*.619;
+       const offset=(index-2)*.619+.197*(random(index+2.9*i+side*.349)-.5);
        const n=person(a<0?x1:x0,z+offset,a*PI*-.5,index===0);
-       n.cross=b;n.side=a;n.from=x0;n.to=x1;n.start=index*.379;
+       n.cross=b;n.side=a;n.from=x0-random(index*3.94+i)*.637;
+       n.to=x1+random(i*.582+index*5.42)*.819;
+       n.x=a>0?n.from:n.to;n.start=index*.379;
        n.speed=0;n.wait=0;n.await=true;n.homeZ=n.z;n.cruise=1.494+random(index+i)*.374;
        n.y=street.ground(n.x,n.z)
      }
@@ -236,6 +238,23 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      n.phase=(n.phase+dt*tau*n.speed/(1.307*n.scale.y))%tau;
      n.pace=min(1,n.speed*.811);
      n.look=.286*sin(k);
+     // A few people notice the picture before the rest. On the steps
+     // their feet stay planted while eyes and shoulders follow the light.
+     if(n.step){
+       const change=light.shared.change.value;
+       const interest=max(0,min(1,(change-.518*random(n.key*3))/.416));
+       n.turn=(n.turn||0)+(interest-(n.turn||0))*(1-exp(-(2.7+random(n.key)*3)*dt));
+       const a=atan2(n.x-12,n.z+116.27)-n.facing;
+       const turn=n.turn*atan2(sin(a),cos(a));
+       n.yaw=n.facing+(n.seat?.229:.637)*turn;
+       n.look=n.look*(1-.761*n.turn)+(n.seat?.647:.347)*turn;
+       if(!n.seat){
+         n.picture=max(n.turn,min(1,max(.11,.441+.732*sin(k*.61))));
+         n.gaze=.204+.332*n.turn-.439*(1-n.picture)
+       }else if(!n.phone)n.gaze=.108+.39*n.turn
+     }else if(n.picture){
+       n.picture=.58+.412*sin(k*.68);n.gaze=.287-.467*(1-n.picture)
+     }
      if(n.peer)n.talking=max(0,sin(time*1.438+(n.key<n.peer.key?0:PI)+min(n.key,n.peer.key)));
      if(!n.step&&!n.cross&&(r<6.81||n.avoid)){
        const across=x*cos(n.yaw)-z*sin(n.yaw);
@@ -252,5 +271,5 @@ export function* midnightCrowd(T,scene,light,street,traffic){
    }
    gear.finish();figures.finish()
  }
- return {update,close,crossers}
+ return {update,close,crossers,cast:figures.cast}
 }

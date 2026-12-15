@@ -7,10 +7,35 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='local'){
+   await nap(1287);await turn(38,36);await press('d',354);await nap(509);
+   await turn(-641,103);await nap(1125);
+   await press('w',4506,'Return to Flinders Street');await press('w',824);
+   await turn(0,-73);await nap(6097);
+   await turn(637,-155);await nap(853);
+   await press('w',3290);await turn(-114,-24);await nap(1089);await turn(116,23);
+   await turn(-643,183);await nap(632);
+   await press('w',5385,'Return to Flinders Street');await press('w',702);
+   await turn(0,-68);await nap(1858);await use();await area('melbourne');await nap(2156);return
+ }
  if(zone==='lights'){
-   await nap(792);await press('w',3331);
-   await turn(-180,-24);await nap(1602);await turn(164,39);await press('w',4114);
-   await nap(1964);return
+   await nap(1204);await turn(-50,12);await press('w',7282);await nap(576);
+   await turn(88,-10);await press('w',touch?12557:13440);await nap(453);
+   await turn(-81);await press('w',3350);await nap(367);
+   await turn(81);await press('w',touch?15106:15186);await nap(501);
+   await turn(-321,-9);await press('w',touch?5957:5982);await nap(656);
+   await turn(321);await press('w',13497);await nap(340);
+   await press('a',248);await nap(340);
+   await press('w',3486);await nap(576);await press('d',900);await nap(322);
+   await press('w',9570);await nap(351);
+   await press('a',1052);await nap(319);
+   await press('w',3620);await nap(501);await turn(-623,58);
+   await wait('Photograph Seventh Avenue');await nap(1380);
+   await use();await wait('Take photo');await nap(1320);await use();
+   await wait('Show your photo');await nap(1180);await use();
+   await wait('End the show');await nap(4817);await use();await nap(890);
+   await turn(206,136);await nap(987);await press('w',5071);
+   await nap(1048);return
  }
  if(zone==='supper'){
    const order=async n=>touch?hit('.supper button:nth-child('+n+')'):p.keyboard.press(String(n));

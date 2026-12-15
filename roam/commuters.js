@@ -166,6 +166,7 @@ export function* joints(T,scene,ink,count){
    const swing=cos(phase)*pace;
    const idle=n.guest?1-pace:0;
    const busy=idle&&n.phone,idlePhase=time*.736+n.key*2.176;
+   const picture=n.picture||0;
    const scroll=busy?(.785+.17*sin(1.432*idlePhase)):0;
    const wait=idle*(sin(idlePhase)*.033+.025*cos(n.key*2.351));
    const chat=n.talking||0;
@@ -189,17 +190,17 @@ export function* joints(T,scene,ink,count){
      const usePhone=(busy||n.picture)&&s<0,shade=n.canopy&&s>0;
      const speak=chat*(s<0?.183:.36+.195*sin(time*3.376+n.key));
      const fold=idle*(.329+.274*sin(n.key*6.564+idlePhase*.457));
-     const t=shade?.287:n.picture&&usePhone?1.088:sipping?.131+.59*sip:usePhone?.482:n.car?.343:.367*s*swing;
+     const t=shade?.287:picture&&usePhone?.482+.606*picture:sipping?.131+.59*sip:usePhone?.482:n.car?.343:.367*s*swing;
      const bend=.129+pace*.404*max(0,-s*cos(phase));
      upper.makeRotationX(-.113+t+.35*bend+speak).multiply(bendArm.makeRotationZ(idle*s*(.103+.023*sin(idlePhase))));
      upper.setPosition(s*.221,.483-.012*idle,0).premultiply(pivot);
      arm(upper,body,0,-.309,0);
-     const elbow=shade?1.248:n.picture&&usePhone?1.084:sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
+     const elbow=shade?1.248:picture&&usePhone?1.633-.549*picture:sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
      lower.makeRotationY(s*(usePhone?.665:sipping?.411:shade?.38:.42*idle)).multiply(bendArm.makeRotationX(elbow));
      lower.setPosition(0,-.31,0).premultiply(upper);
      arm(lower,body,0,-.31,0,.809,.947,.883);arm(lower,skin,0,-.406,0,.703,.345,.716);
      if(usePhone){
-       toe.makeRotationX((n.picture?-2.18:-2.72)+.028*sin(time*4.63)).setPosition(0,-.394,-.062).premultiply(lower);
+       toe.makeRotationX((-2.72+.54*picture)+.028*sin(time*4.63)).setPosition(0,-.394,-.062).premultiply(lower);
        phone(toe,0xffffff)
      }
      if(shade)n.canopy(n,lower);
@@ -231,7 +232,7 @@ export function* joints(T,scene,ink,count){
      m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true
    }
  }
- return {add,begin,finish}
+ return {add,begin,finish,cast}
 }
 
 export function* commuters(T,scene,shared,trams,guests){

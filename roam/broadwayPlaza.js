@@ -10,7 +10,7 @@ function monuments(rig,street,signs,light){
  // memorial sits against a stone cross between the plaza and the steps.
  for(const [x,z,north] of [[-19.69,-114.27,true],[-19.49,-86.841,false]]){
    const plinth=north?1.734:1.42;
-   street.box(x,z,2.84,2.39);
+   street.box(x,z,2.84,2.39);rig.pad(x,z,2.814,2.389);
    at(x,0,z);
    box(0,.114,0,2.834,.229,2.381,stone);
    box(0,.394,0,2.358,.351,1.943,0x61605c);
@@ -56,7 +56,7 @@ function monuments(rig,street,signs,light){
 
 function bench(rig,street,x,z,l,a,ink=0x625f5a){
  const {at,box}=rig;
- at(x,0,z,a);
+ at(x,0,z,a);rig.pad(x,z,1.017,l-.264,a);
  for(let i=.431;i<l;i+=.624)street.post(x+sin(a)*(i-l*.5),z+cos(a)*(i-l*.5),.584);
  const num=Math.ceil(l/2.24),span=l/num;
  box(0,.219,0,.958,.438,l-.23,0x242323);
@@ -82,7 +82,7 @@ function furniture(rig,street,signs){
  for(const [x,z] of [[-7.18,-100],[-9.13,-131],[-9.66,-48.76],[-14.098,-8.794],[9.878,21.8],
    [8.43,69.51],[10.048,99.52],[10.445,138.614],[13.21,179.452],[32.36,208.29],[48.44,197.277]]){
    const a=x>0?PI/2:-PI/2;
-   at(x,0,z,a);street.box(x,z,.912,1.68);
+   at(x,0,z,a);street.box(x,z,.912,1.68);rig.pad(x,z,1.466,.597,a);
    for(const s of [-1,1]){
      const u=s*.372;
      box(u,.524,0,.704,1.036,.62,0x343639);
@@ -100,11 +100,11 @@ function furniture(rig,street,signs){
    [-21.985,-45.33],[15.765,59.81],[16.107,62.37],[23.912,107.87],[25.63,111.06],[24.07,113.62],
    [41.484,182.08],[42.702,185.77],[44.261,189.607],[48.313,207.966],[46.713,210.284]]){
    const ink=x<0?red:x>28?ochre:0x4c8061;
-   at(x,0,z);street.post(x,z,.464);
+   at(x,0,z);street.post(x,z,.464);rig.pad(x,z,.49,.49,0,.466);
    turn(0,0,0,[[0,.217],[.035,.222],[.081,.048],[.681,.039],[.71,.301],[.742,.319],[.747,.0]],ink,12);
    for(const a of [.19+z,2.49+z,4.447+z]){
      const X=x+.827*sin(a),Z=z+.827*cos(a);
-     at(X,0,Z,a);street.post(X,Z,.293);
+     at(X,0,Z,a);street.post(X,Z,.293);rig.pad(X,Z,.358,.351,a,.387);
      for(const s of [-1,1]){
        bar(.185*s,.011,-.212,.185*s,.47,.227,.021,ink,5);
        bar(.184*s,.013,.212,.184*s,.47,-.209,.021,ink,5);
@@ -141,9 +141,13 @@ function safety(rig,street,light){
    const n=Math.round((v-z)/1.84);
    for(let j=0;j<=n;j++)if(j%9!==4&&j%9!==5)pin(x+(u-x)*j/n,z+(v-z)*j/n)
  }
- for(const [z,l,r] of [[-147.63,-49,-28.9],[-82.73,-36,-22],[-65.28,-31,-13],[-3.69,-22,-12],
-   [13.617,9,18],[77.16,14,26],[92.816,15,30],[157.603,14,39],[172.26,12,49.6],[239.78,32,54]])
-   for(let u=l;u<r;u+=1.938)if(u-l<3.7||u-l>7.11)pin(u,z);
+ // Line up the gaps with the plaza footpaths on each block. The path
+ // through the chairs on the west side is well east of the kerb's end.
+ for(const [z,l,r,gap] of [[-147.63,-49,-28.9,-44],[-82.73,-36,-22,-31],
+   [-65.28,-31,-13,-20.5],[-3.69,-22,-12,-19.4],[13.617,9,18,12],
+   [77.16,14,26,19],[92.816,15,30,20],[157.603,14,39,18.6],[172.26,12,49.6,18.6],[239.78,32,54,37]]){
+   for(let u=l;u<r;u+=1.938)if(Math.abs(u-gap)>1.93)pin(u,z)
+ }
  for(const [x,z] of [[-8.3,-108.178],[-11.986,-28.452],[-10.84,52.64],[8.757,41.032],[9.145,121.44],
    [8.94,191.03],[9.335,222.997],[-8.722,201.11],[-8.692,141.237],[-9.621,115.214],[10.713,-104.52]]){
    at(x,0,z);street.post(x,z,.17);

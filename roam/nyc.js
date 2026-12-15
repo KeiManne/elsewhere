@@ -1,3 +1,5 @@
+import {broadwaySteam} from './broadwaySteam.js';
+import {pushcarts,keepers} from './pushcart.js';
 import {seventhSound} from './seventhSound.js';
 import {train} from './express.js';
 import {yourLights} from './yourLights.js';
@@ -36,9 +38,12 @@ export function* nyc(T,scene,camera,api,saved){
  const traffic=yellowCabs(T,scene,light);yield;
  const crossings=walkSignals(T,scene,street,light,rig,signs,traffic.lights);
  fortySecond(street,light,rig,signs);
+ pushcarts(street,rig,signs,light);
+ broadwaySteam(T,scene,rig,street,light);
  yield* broadwayPlaza(rig,street,light,signs);yield;
  rig.finish(false);signs.finish();yield;
  const crowd=yield* midnightCrowd(T,scene,light,street,traffic);
+ const kitchen=yield* keepers(T,scene,crowd.cast,api.reduced);
  const carriage=train(T,scene),sounds=seventhSound(api);
  const floor=granite(T,scene,street,light);
  const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(street.blocked,[],traffic.fleet);
@@ -62,7 +67,7 @@ export function* nyc(T,scene,camera,api,saved){
  function atTrain(){return Math.abs(p.x-subway.x)<subway.width/2&&p.z>subway.z+2.67&&p.z<subway.z+subway.length&&cos(heading)<.09}
  function update(dt,time,input){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
-   crowd.update(dt,time,p);
+   crowd.update(dt,time,p);kitchen(dt,time,p);
    traffic.step(dt,time,p,crowd.crossers);crossings();
    feet.step(dt,input,heading,p,road);
    p.y=street.ground(p.x,p.z);

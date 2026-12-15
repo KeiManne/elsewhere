@@ -64,8 +64,29 @@ export function fortySecond(street,light,rig,signs){
  }
  // The opening looks through to the train. Carry the tunnel past the
  // carriage and recess the lit platform edge on this side of the track.
- box(0,-1.415,length+8.487,width+15,2.462,.18,0x1a2023);
+ box(0,-1.627,length+8.487,24,3.297,.249,0x1a2023);
+ box(0,-depth-.341,length+6.257,24,.386,4.477,0x121212);
+ // The far side stays visible through the carriage. Ribbed iron and
+ // glazed mosaic sit at different depths behind the rails.
+ for(let j=-19;j<=19;j++){
+   box(j*.467,-1.585,length+8.342,.46,2.712,.062,j%6?0x998e71:0x706456)
+ }
+ for(const [y,h,c] of [[-.491,.146,green],[-.596,.04,0xa6804e],[-1.973,.234,green],[-2.42,.597,0x242930]]){
+   box(0,y,length+8.297,18.472,h,.07,c)
+ }
+ for(let j=-4;j<=4;j++){
+   box(j*3.706+1.853,-1.462,length+7.996,.161,2.993,.247,black);
+   box(j*3.706+1.853,-1.466,length+7.862,.299,2.916,.065,0x325543);
+   box(j*3.706,-.404,length+8.057,2.918,.074,.231,lamp+0xffefce)
+ }
+ for(const v of [5.163,6.641])box(0,-depth-.064,length+v,26,.155,.113,steel);
+ for(let j=-1;j<=1;j++)signs.word('42 ST',x+j*3.706,-1.189,z+length+8.266,Math.PI,2.291,.787,
+   {bg:'#123835',color:'#f6eedb',weight:700,font:'Georgia',glow:0,track:3,scale:.68});
+ light.source(x,-.55,z+length+7.712,4.019,.741,[0,0,0],null,[5.07,4.71,3.82]);
  box(0,-.136,length+6.617,width+9,.12,4.38,0x111416);
+ for(let j=0;j<8;j++){
+   for(let k=-2;k<=2;k++)box(k*.858,-depth+.003,length+j*.543,.85,.013,.537,(j+k)%3?0x635854:0x726766)
+ }
  box(0,-depth-.013,length+4.125,width,.072,.256,0xc9971d);
  box(0,-depth+.024,length+3.862,width,.021,.13,0xe8e3da);
  for(const s of [-1,1]){
@@ -74,15 +95,26 @@ export function fortySecond(street,light,rig,signs){
  }
  for(const i of [-1.5,-.5,.5,1.5]){
    const u=1.071*i;
-   box(u,-depth+.499,length+.078,.314,.997,1.189,steel);
-   box(u,-depth+.996,length+.078,.335,.103,1.24,black);
-   box(u,-depth+.851,length-.53,.209,.113,.024,lamp+0x2be7a5);
-   if(i> -1)for(let j=0;j<3;j++){
+   box(u,-depth+.086,length+.078,.312,.172,1.184,0x303031);
+   box(u,-depth+.512,length+.078,.314,.839,1.189,steel);
+   box(u,-depth+.983,length+.078,.335,.13,1.212,black);
+   for(const s of [-1,1]){
+     box(u+.149*s,-depth+.646,length+.076,.036,.738,1.129,0xb7b9b0);
+     box(u,-depth+.519,length+.078+.596*s,.267,.747,.014,0x646b6b)
+   }
+   box(u,-depth+.684,length-.531,.238,.344,.023,black);
+   box(u,-depth+.764,length-.545,.171,.088,.014,lamp+0x27bc8d);
+   turn(u,-depth+1.046,length-.391,[[0,.112],[.012,.112],[.012,.084],[.017,.083,lamp+0x237584],[.017,0,0x23303a]],steel,12);
+   if(i< -1)continue;
+   bar(u,-depth+.695,length-.043,u-.211,-depth+.695,length-.043,.126,0x3c4444,12);
+   for(let j=0;j<3;j++){
      const a=2*Math.PI*j/3;
      bar(u,-depth+.695,length-.043,u-.761,-depth+.695+.314*Math.cos(a),length-.043+.336*Math.sin(a),.034,steel,7)
    }
  }
  box(0,.58,length+.019,width+.491,1.575,.16,green);
+ for(let i=-14;i<=14;i++)box(i*.156,.668,length-.086,.019,1.272,.071,0x204137);
+ box(0,1.375,length+.019,width+.654,.103,.203,0x273732);
  box(0,-.437,length-.059,width+.073,.462,.171,black);
  signs.word('Flinders Street   •   Melbourne',x,-.435,z+length-.152,Math.PI,4.12,.398,line);
  box(0,3.327,0,width+.433,.879,.164,green);

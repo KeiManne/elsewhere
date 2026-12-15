@@ -41,6 +41,12 @@ Build `alba.webp` with `node production/sunshade.cjs 24 1280 --alba`. This trace
 
 The postcard shows the courier passing Vesper from the crew window. After building the game, run `node production/night-watch.cjs /tmp/elsewhere-print --section=scope --desk --print`. Check the frame at the window before replacing `roam/surfaces/night-mail.webp` with the print in that folder.
 
+## Clouds over Port Nami
+
+`breakwater.jpg` keeps the top 500 rows of Keith’s 800 × 1000 photograph in `assets/photos/mid/p10.jpg`. The sky never reaches the islands. The extra rows below the clouds give the texture filter room at the horizon.
+
+To rebuild, run `jpegtran -copy all -optimize -progressive -crop 800x500+0+0 assets/photos/mid/p10.jpg > roam/surfaces/breakwater.jpg` from the game folder. This retains the Display P3 profile and the original JPEG coefficients. I used the same lossless transform in libjpeg-turbo through Python’s turbojpeg 0.0.2.
+
 ## People in Port Nami
 
 The sixteen adults in `nami.webp` are original characters. I generated a single sheet of neutral head studies with OpenAI’s image tool and packed it as WebP. Each row has four faces. Keep their order when changing a costume or matching a voice.

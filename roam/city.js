@@ -143,6 +143,7 @@ export function* buildCity(T,scene,camera,api,saved){
    streetSound.propulsion=abs(shore.wake.w)*max(0,1-distance/64)**2;
    streetSound.ferryPan=(dx*m[0]+dz*m[2])/max(4,distance);
    streetSound.surf=studio.active?.08:min(1,max(0,(9-ear.x)/32));
+   streetSound.nearBand=distTo(jazz)<8||api.has('parcel')&&distTo(liftDoor)<12;
    return streetSound
  }
  const baseLens=()=>lens(camera.aspect);

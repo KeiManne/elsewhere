@@ -289,8 +289,10 @@ function track(place,master,noise,waves,answer){
      }
      if(rotorPan&&power>.01&&Math.abs(pan-rotorPan.pan.value)>.015)rotorPan.pan.setTargetAtTime(pan,now,.069)
    },
-   street({traffic,pan,surf,propulsion:power=0,ferryPan=0}){
+   street({traffic,pan,surf,propulsion:power=0,ferryPan=0,nearBand}){
      if(!tyres)return;
+     // Both venues share one recording. Start decoding on approach.
+     if(nearBand)session(ctx);
      const now=ctx.currentTime;
      if(Math.abs(traffic-lastTraffic)>.006){
        tyres.gain.setTargetAtTime(.18*traffic,now,.079);lastTraffic=traffic
@@ -385,9 +387,6 @@ export function makeSound(){
    }
    ctx.resume().catch(()=>{});output.gain.setTargetAtTime(1,ctx.currentTime,.012);
    channel=gain(output,1);foley=effects(channel,noise);
-   // The recording is also used upstairs at the Volga. Decode it once
-   // during the street approach so the first note is ready at either door.
-   if(area==='city')session(ctx);
    if(bpm[area]){
      music=track(area,gain(bed,.56),noise,waves,answer);music.drive(speed)
    }

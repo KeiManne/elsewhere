@@ -1,7 +1,7 @@
 import {pave} from './footpath.js';
 import {streetPlate} from './streetPlate.js';
 import {avenuePalms} from './portPalms.js';
-import cloudPlate from '../assets/photos/mid/p10.jpg';
+import cloudPlate from './surfaces/breakwater.jpg';
 import {headland} from './portHills.js';
 import asphaltMap from './surfaces/pavement.jpg';
 import asphaltFinish from './surfaces/pavementR.jpg';
@@ -16,9 +16,10 @@ const sky=`
    float h=max(0.,d.y),r=length(d-sun);
    vec2 bearing=normalize(d.xz+vec2(.000001));
    float warm=exp(-r*2.47);
-   // Sample only the cloud deck above the islands in Keith's photograph.
+   // The plate is the top half of Keith's photograph. Remap the original
+   // sky row (.596) and its vertical pitch into the cropped texture.
    // Two continuous horizontal projections keep the seam out of the sky.
-   vec2 uv=vec2(.5+.47*bearing.x,.596+.57*h);
+   vec2 uv=vec2(.5+.47*bearing.x,.192+1.14*h);
    vec3 cloud=texture2D(clouds,uv).rgb;
    vec3 reverse=texture2D(clouds,vec2(.5+.46*bearing.y,uv.y+.027)).rgb;
    cloud=mix(cloud,reverse,.45*smoothstep(.45,.95,abs(bearing.x)));

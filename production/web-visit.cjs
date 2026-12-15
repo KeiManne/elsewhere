@@ -226,7 +226,11 @@ async function run(browser,touch){
    await page.locator('#stage[data-place=city]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
    await page.locator('#switch span',{hasText:'Steal Altima'}).waitFor();
-   await page.waitForFunction(failed=>failed?window.bandFailed:window.bandReady,faults);await count('city');
+   if(!faults)await page.waitForFunction(()=>window.castReady);
+   await count('city');
+   assert(![...seen.keys()].some(k=>k.includes('/music/')),'Band requested at Lucky’s Garage');
+   if(faults)assert.equal(attempts.filter(k=>k.endsWith(faces)).length,1);
+   assert(sizes.city-sizes.dunes<1500000,'First street transfer reached 1.5 MB');
    assert([...seen.keys()].some(k=>k.endsWith(faces)),'Missing Port cast');
    assert(![...seen.keys()].some(k=>k.endsWith(salon)),'Volga guests requested before the delivery');
    assert.equal(await page.evaluate(()=>!!window.castReady),!faults,'Port faces uploaded');
@@ -315,6 +319,18 @@ async function run(browser,touch){
      await count('orbit')
    }
    assert.equal(await page.evaluate(()=>!!window.atlas),!faults,'Orbital map texture upload');
+   // Walk across Ocean Drive, so the trio has time to tune up before
+   // the player takes the stairs. Failed audio should never block a map.
+   await hit('#map');await hit('[data-go=city]');
+   await page.locator('#stage[data-place=city]').waitFor();
+   if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
+   await page.keyboard.down('d');
+   try{await page.waitForFunction(failed=>failed?window.bandFailed:window.bandReady,faults,{timeout:4800})}
+   finally{await page.keyboard.up('d')}
+   await count('club');
+   const band=texture('players','mp3','music');
+   assert(asked(band));
+   if(faults)assert.equal(attempts.filter(k=>k.endsWith(band)).length,1);
    await hit('#map');await hit('[data-go=gym]');
    await page.locator('#stage[data-place=gym]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
@@ -331,8 +347,12 @@ async function run(browser,touch){
    assert([...seen.keys()].some(k=>k.includes('/voices/')));
    assert.deepEqual(errors,[]);
    if(faults){
-     assert.equal(attempts.length,5);
-     for(const sheet of [faces,salon])assert.equal(attempts.filter(file=>file.endsWith(sheet)).length,1)
+     // One failed portrait per visit to Port Nami. Re-entering after
+     // the flight should retry it once. No other resource should loop.
+     assert.equal(attempts.filter(k=>k.endsWith(faces)).length,2);
+     assert.equal(attempts.filter(k=>k.endsWith(salon)).length,1);
+     assert.equal(new Set(attempts).size,5,attempts.join('\n'));
+     assert.equal(attempts.length,6,attempts.join('\n'))
    }
    return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
  }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{release();await page.close()}

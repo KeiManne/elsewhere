@@ -10,7 +10,7 @@ const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.
 const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
 if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unknown graphics setting');
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|southbank|citytram|studio|takeaway|sunjack|volga|lobby|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -29,7 +29,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const errors=[];
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
-   const rooms=['southbank','citytram','studio','takeaway','sunjack','volga','lobby','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','foyer','bluecorner','roundtrip','latte','rematch','gardentag','stepsout','afterpost','homestead','desk'].includes(zone);
+   const rooms=['southbank','citytram','supper','studio','takeaway','sunjack','volga','lobby','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','foyer','bluecorner','roundtrip','latte','rematch','gardentag','stepsout','afterpost','homestead','desk'].includes(zone);
    const space=['mail','crosswind','shelf','patrol','abort','porch','homebound'].includes(zone);
    await p.addInitScript(({zone,graphics})=>{
      if(graphics!=='auto')localStorage.setItem('km.graphics.v1',graphics);
@@ -45,7 +45,10 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        localStorage.setItem('km.yui.gift','yes');localStorage.setItem('km.valley.tea','full')
      }
      if(zone==='lyrebird')flags.push('pier');
-     if(['citytram','finish','tea','joiner','keeper','redsteps','passenger','mint','studio','takeaway','nightcap','washer','solos','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
+     if(zone==='supper'){
+       flags.push('taqueria-supper','melbourne');localStorage.setItem('km.sin-nombre.order','pork')
+     }
+     if(['supper','citytram','finish','tea','joiner','keeper','redsteps','passenger','mint','studio','takeaway','nightcap','washer','solos','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
      if(zone==='mail')flags.push('coordinates');
      if(zone!=='morning'&&(zone!=='homebound'||!localStorage.getItem('km.elsewhere.v1')))localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -67,7 +70,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
    if(zone==='homestead'){await nap(390);if(touch)await hit('#switch');else await p.keyboard.press('f');await nap(490)}
    if(rooms){
-     const dest={southbank:'melbourne',citytram:'melbourne',studio:'garage',takeaway:'city',sunjack:'city',volga:'garage',lobby:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',foyer:'gym',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',stepsout:'house',afterpost:'house',homestead:'house',desk:'house'}[zone];
+     const dest={southbank:'melbourne',citytram:'melbourne',supper:'taqueria',studio:'garage',takeaway:'city',sunjack:'city',volga:'garage',lobby:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',foyer:'gym',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',stepsout:'house',afterpost:'house',homestead:'house',desk:'house'}[zone];
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -91,7 +94,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    await nap(650);
    const c=await p.context().newCDPSession(p), frames=[];
-   c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:r.data})});
+   c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:Buffer.from(r.data,'base64')})});
    const width=viewport.width*scale,height=viewport.height*scale;
    if(touch&&!timing){
      // CDP captures the outer browser surface. Size it for the whole
@@ -120,6 +123,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        const row=[+(now-start).toFixed(1),v('#boundary:not([hidden])'),v('#loss:not([hidden]) strong'),v('#interact span'),v('#toast:not([hidden])'),document.querySelector('#stage').dataset.place];
        if(row[5]==='dunes'&&document.querySelector('.flight:not([hidden])'))row.push(v('.flight strong'),v('.flight small'),v('.flight output'));
        if(row[5]==='circuit')row.push(v('#racehud .effect'),v('.place'),v('.velocity span'),v('.lap b'),v('#subtitles:not([hidden]) span'));
+       if(row[5]==='taqueria')row.push(v('#subtitles:not([hidden]) span'),v('#interact:not([hidden]) span'),v('.supper:not([hidden])'));
        if(row[5]==='melbourne')row.push(v('#subtitles:not([hidden]) span'),v('#interact:not([hidden]) span'),v('.express:not([hidden])'));
        if(row[5]==='liner')row.push(v('#subtitles:not([hidden]) b'),v('#subtitles:not([hidden]) span'));
        if(['jazz','house','gym'].includes(row[5]))row.push(v('#subtitles:not([hidden]) span'),v('.renLine:not([hidden]) figcaption'),v('.round-clock:not([hidden]) b'),v('.monitor h1'));
@@ -140,15 +144,19 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      audio.start();requestAnimationFrame(frame);return performance.timeOrigin+start
    },morning);
    // Inject the same inputs that drive the unmodified page. No clock override.
-   const press=async(code,time)=>{
+   const press=async(code,time,until)=>{
+     const held=async()=>{
+       if(!until)return nap(time);
+       await p.waitForFunction(text=>document.querySelector('#interact:not([hidden]) span')?.textContent.includes(text),until,{timeout:time});
+     };
      if(touch){
        const stick=await p.locator('#joystick').boundingBox();
        const x=code==='a'?-33:code==='d'?33:0,y=code==='w'?-33:code==='s'?33:0;
        await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:stick.x+stick.width/2+x,y:stick.y+stick.height/2+y,id:43}]});
-       await nap(time);
+       await held();
        await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
      }else{
-       await p.keyboard.down(code);await nap(time);await p.keyboard.up(code)
+       await p.keyboard.down(code);await held();await p.keyboard.up(code)
      }
    };
    await nap(410);
@@ -224,7 +232,8 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const manifest=[];
    const clip=frames.filter(r=>r.time>=at);
    for(const [f,r] of clip.entries()){
-     fs.writeFileSync(dir+'/'+f+'.jpg',Buffer.from(r.data,'base64'));
+     fs.writeFileSync(dir+'/'+f+'.jpg',r.data);
+     r.data=null;
      manifest.push("file '"+f+".jpg'","duration "+(Math.max(1,(clip[f+1]?.time||r.time+16)-r.time)/1000).toFixed(4));
    }
    if(!clip.length)throw Error('Missing frames');

@@ -7,6 +7,18 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='supper'){
+   const order=async n=>touch?hit('.supper button:nth-child('+n+')'):p.keyboard.press(String(n));
+   await nap(1154);await turn(273,24);await nap(1320);await turn(-205,-24);
+   await press('a',883);await nap(556);await press('w',1501);await wait('Sit at the counter');
+   await nap(624);await use();await p.locator('.supper').waitFor();await nap(4118);
+   await order(2);await p.locator('.supper').waitFor({state:'hidden'});
+   await p.locator('.supper').waitFor();await nap(1156);await order(1);
+   await wait('Eat the taco');await nap(716);await use();await nap(2117);
+   await hit('#switch');await nap(1931);await press('s',1493);await turn(639,-8);
+   await press('a',1828,'Step outside');await nap(487);await use();await area('melbourne');
+   await nap(1036);await press('w',5194);await nap(889);return
+ }
  if(zone==='southbank'||zone==='citytram'){
    await nap(710);await turn(-295,-41);await nap(1455);await turn(295,41);
    await press('w',21590);await nap(420);await turn(-363,-19);await nap(845);
@@ -15,8 +27,8 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await wait('Photograph the Yarra');await use();await wait('Take photo');await nap(1670);await use();
    await nap(910);await turn(376,16);
    if(zone==='citytram'){
-     await press('w',28645);await nap(313);
-     await press('d',1710);await nap(391);await press('s',5750);await nap(326);
+     await press('w',28100);await nap(313);
+     await press('d',1710);await nap(391);await press('s',7900,'Ride to Chinatown');await press('s',1981);await nap(326);
      await wait('Ride to Chinatown');
      await turn(392,-9);await nap(721);await use();
      await wait('Pull cord for Town Hall',16000);
@@ -25,9 +37,9 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      await nap(5820);await turn(-51,-49);await nap(3733);await turn(51,49);
      await nap(4400);await turn(-472,11);await nap(1930);await turn(472,-11);
      await p.locator('.express').waitFor({state:'hidden',timeout:52000});
-     await nap(3061);await press('w',6503);await nap(403);
+     await nap(3061);await press('w',6810);await nap(403);
      await turn(318,-54);await nap(2640);await wait('Photograph Chinatown');await use();await wait('Take photo');await nap(1440);await use();await nap(1359);
-     await turn(2,39);await press('w',23335);await nap(514);
+     await turn(0,39);await press('w',26200,'Photograph Celestial Avenue');await press('w',394);await nap(514);
      await wait('Photograph Celestial Avenue');await use();await wait('Take photo');await nap(1418);await use();
      await nap(1189);await turn(0,18);await press('w',5283);await nap(558);await turn(287,34);await nap(3189);
      await turn(-287,-34);await press('w',936);await nap(339);await turn(301,37);await nap(4483);return

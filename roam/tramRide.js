@@ -79,14 +79,13 @@ export function tramRide(api,service,p){
    }
  }
  function update(dt,time,input){
-   if(!car)return;
    if(!cut.hidden){
      clock+=dt;
      cut.style.opacity=min(1,min(clock,.496-clock)/.184);
      if(clock>=.213&&request){const fn=request;request=null;fn()}
      if(clock>=.496)cut.hidden=true
    }
-   if(phase==='wait')return;
+   if(!car||phase==='wait')return;
    age+=dt;
    const dir=car.s;
    if(phase==='platform'&&car.open>.902){
@@ -141,6 +140,6 @@ export function tramRide(api,service,p){
    const stop=alongLine(p);
    return stop?'Ride to '+(stop.s<0?'Chinatown':'Flinders Street'):''
  }
- return {express:skip.onclick,use(){if(car)next();else ride()},prompt,clear,update,get car(){return car},
+ return {flash,express:skip.onclick,use(){if(car)next();else ride()},prompt,clear,update,get car(){return car},
    dispose(){clear();skip.remove();cut.remove()}}
 }

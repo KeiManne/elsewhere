@@ -15,6 +15,7 @@ import {controls} from './input.js';
 import {places,firstPerson} from './places.js';
 import {buildDunes} from './dunes.js';
 import {gym} from './gym.js';
+import {taqueria} from './taqueria.js';
 import {melbourne} from './melbourne.js';
 import {buildCity} from './city.js';
 import {buildMoon} from './moon.js';
@@ -33,7 +34,7 @@ import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
 const $=s=>document.querySelector(s),root=$('#stage'),world=$('#world'),book=$('#book'),inside=$('#inside');
 const icons=ICONS,photos=PHOTOS;
-const builders={gym,jazz,
+const builders={gym,jazz,taqueria,
  dunes:buildDunes,city:buildCity,melbourne,liner:buildLiner,circuit:buildCircuit,
  valley:buildValley,house:buildHouse,moon:buildMoon
 };
@@ -93,7 +94,7 @@ function start(){
  }
  const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,retire(root){root.removeFromParent();afterLink(()=>release(root,null))},get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
    get cover(){return cover},get audible(){return audible},get output(){return sound.output},get reduced(){return reduced.matches},
-   get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='jazz'||id==='gym'||id==='melbourne'?'city':'dunes',true)},go:dest=>travel(dest,true),
+   get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='taqueria'?'melbourne':id==='jazz'||id==='gym'||id==='melbourne'?'city':'dunes',true)},go:dest=>travel(dest,true),
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
    has:key=>found.has(key),remember,mobile};
  const mail=api.post=post($,api,found,remember,page,go,close);
@@ -360,7 +361,7 @@ function start(){
    weaponButton.hidden=true;
    bag.title=inVale?'Inventory and crafting (E or I)':'Inventory (I)';
    bag.setAttribute('aria-label',bag.title);$('#interact kbd').textContent=inVale?'F':'E';
-   $('#exit').hidden=id==='dunes';$('#exit span').textContent=id==='melbourne'?'South Beach':id==='jazz'||id==='gym'?'City':'Desert';
+   $('#exit').hidden=id==='dunes';$('#exit span').textContent=id==='taqueria'?'Celestial Avenue':id==='melbourne'?'South Beach':id==='jazz'||id==='gym'?'City':'Desert';
    api.hud.replaceChildren();api.markers.replaceChildren();note('');prompt('');vehicle('');inputs.buttons(id);
    renderer.shadowMap.enabled=id!=='jazz';renderer.toneMappingExposure=1;
    if(!next?.direct&&(garage||beach||cantina||api.camp.jazzReturn||api.camp.gymReturn))discardNext();
@@ -412,13 +413,14 @@ function start(){
    }
    focus();
    if(id==='dunes'&&api.camp.launch){delete api.camp.launch;level.action('launch')}
-   else if(!cover&&!takeoff&&id!=='melbourne')film.begin(id,camera,level,arrival?.from==='dunes');
+   else if(!cover&&!takeoff&&id!=='melbourne'&&id!=='taqueria')film.begin(id,camera,level,arrival?.from==='dunes');
    sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.ambience);
    draw(0)
  }
  function travel(dest,restore=false,inlet=null){
    guide.close();
    if(busy||!places[dest])return;
+   if(dest==='melbourne')paths.melbourne=restore&&id==='taqueria'?{supper:true}:null;
    if(book.open)close();cover=false;busy=true;
    const driving=inlet&&dest==='city';
    if(driving)inputs.unlock();else inputs.free();

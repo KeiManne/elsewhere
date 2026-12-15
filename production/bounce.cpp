@@ -109,6 +109,7 @@ V direct(V p,V n,Seeds& rng){
    Ray shadow(p,d,sqrtf(d2)-.024f);shadow.trace(0,true);
    if(!shadow.hit)sum=sum+light.rgb*(nd/(.16f+d2));
  }
+ if(windowLight==15)return sum;
  if(windowLight==14){
    // Low sun through the high windows, softer light from the ocean.
    for(auto l:{Lamp{sun,{2.43f,1.47f,.82f}},Lamp{norm({-.392f,.635f,1}),{4.1f,2.76f,1.64f}}}){
@@ -260,7 +261,8 @@ int main(int argc,char** argv){
  // and inward normal of each texel instead of an axis-aligned room box.
  struct Sample{V p,n;};
  vector<Sample> surface;
- if(windowLight==13||windowLight==14){
+ const bool mapped=windowLight==14||windowLight==15;
+ if(windowLight==13||mapped){
    int pixels=int(size.x)*int(size.y);if(pixels<=0||pixels>1048576||panorama)return 2;
    surface.resize(pixels);sun=norm(origin);
    if(fread(surface.data(),sizeof(Sample),pixels,stdin)!=surface.size())return 2;
@@ -276,16 +278,16 @@ int main(int argc,char** argv){
  constexpr int M=96,H=8,N=16,texels=M*M,baked=texels+H*N*N;
  int total=surface.empty()?baked+(panorama?panoW*panoH:0):int(surface.size());
  vector<unsigned char> pixels(total*4);
- vector<V> diffuse(windowLight==14?total:0),beam(diffuse.size());
+ vector<V> diffuse(mapped?total:0),beam(diffuse.size());
  atomic<int> task{0};vector<thread> workers;
  for(int t=0;t<6;t++)workers.emplace_back([&]{
    for(;;){
      int i=task++;if(i>=total)break;
      if(!surface.empty()){
        auto sample=surface[i];float sky;
-       if(windowLight==14&&dot(sample.n,sample.n)<.5f)continue;
+       if(mapped&&dot(sample.n,sample.n)<.5f)continue;
        V c=radiance(sample.p,true,rays,i,sky,false,sample.n);
-       if(windowLight==14){
+       if(mapped){
          Seeds rng{uint32_t(i)*0x9e3779b9u+0x4321feda};
          V local{};
          int taps=clamp(rays/3,8,64);
@@ -318,7 +320,7 @@ int main(int argc,char** argv){
  for(auto& w:workers)w.join();
  // Smooth only indirect irradiance inside a patch. Preserve the slats
  // of direct light on the table and contact shadows at the wall.
- if(windowLight==14){
+ if(mapped){
    int width=int(size.x);
    for(int i=0;i<total;i++){
      auto sample=surface[i];if(dot(sample.n,sample.n)<.5f)continue;

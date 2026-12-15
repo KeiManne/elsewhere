@@ -54,3 +54,62 @@ export function studioChart(T,root,visit){
  if(pixel>volumeStart*extent)throw Error('Too many studio samples');
  return Math.ceil(pixel/extent)
 }
+
+export const wallVertex=(orientation='n')=>`
+ attribute vec2 patchPoint;
+ varying vec3 cushion;
+ uniform sampler2D atlas;
+ uniform float ready;
+ attribute vec4 chart0,chart1,chart2;
+ varying vec2 patchUV;
+ varying vec3 point,wall,albedo;
+ void main(){
+   vec4 q=vec4(position,1.);
+   vec3 n=normal;
+   albedo=vec3(1.);patchUV=vec2(0.);cushion=vec3(-1.);
+   if(patchPoint.x>0.&&ready>.5)cushion=texture2D(atlas,patchPoint).rgb;
+   #ifdef USE_INSTANCING
+     vec4 tile=abs(n.x)>.5?chart0:abs(n.y)>.5?chart1:chart2;
+     if(tile.z>.5){
+       vec2 face=abs(n.x)>.5?position.zy:abs(n.y)>.5?position.xz:position.xy;
+       patchUV=tile.xy+tile.zw*(face+.5);
+       if(n.x+n.y+n.z>0.)patchUV.x+=tile.z+2.;
+       patchUV/=${extent}.;
+       patchUV.y=1.-patchUV.y;
+     }
+     mat3 transform=mat3(instanceMatrix);
+     n=transform*(n/vec3(dot(transform[0],transform[0]),dot(transform[1],transform[1]),dot(transform[2],transform[2])));
+     q=instanceMatrix*q;
+   #endif
+   #ifdef USE_INSTANCING_COLOR
+     albedo=instanceColor;
+   #endif
+   #ifdef USE_COLOR
+     albedo*=color.rgb;
+   #endif
+   q=modelMatrix*q;
+   point=q.xyz;
+   n=normalize(mat3(modelMatrix)*n);
+   wall=${orientation};
+   gl_Position=projectionMatrix*viewMatrix*q;
+ }`;
+
+// Each probe stores six hemispheres. Interpolate in X and height with
+// the texture filter, then in depth between adjacent strips.
+export const volume=`
+ uniform sampler2D studioVolume;
+ uniform float studioReady;
+ varying vec3 roomIrradiance;
+ vec3 receive(vec3 at,float face){
+   vec2 v=vec2(.5+at.x+floor(at.z)*${across}.,${volumeStart}.5+face*${levels}.+at.y);
+   v=vec2(v.x,${extent}.-v.y)/${extent}.;
+   vec3 a=texture2D(studioVolume,v).rgb,b=texture2D(studioVolume,v+vec2(${across}./${extent}.,0.)).rgb;
+   return mix(a*a,b*b,fract(at.z))*5.;
+ }
+ vec3 sampleLoft(vec3 p,vec3 n){
+   vec3 q=clamp((p-vec3(-5.75,.21,-8.75))*2.,vec3(0.),vec3(${across-1}.,${levels-1}.,${depth-1}.-.00001));
+   vec3 sun=step(vec3(0.),n)+vec3(0.,2.,4.);
+   vec3 w=n*n;
+   return w.x*receive(q,sun.x)+w.y*receive(q,sun.y)+w.z*receive(q,sun.z);
+ }
+`;

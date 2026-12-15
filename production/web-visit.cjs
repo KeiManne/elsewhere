@@ -2,10 +2,11 @@
 // the document, count media in full and refuse requests outside the fixture.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
-const texture=name=>require('node:crypto').createHash('sha256')
- .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
+const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHash('sha256')
+ .update(fs.readFileSync(path.join(__dirname,'../roam/'+type+'/'+name+'.'+ext))).digest('hex').slice(0,16)+'.'+ext;
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
+const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
 const denyFetch=process.argv.includes('--deny-fetch');
@@ -17,6 +18,10 @@ async function run(browser,touch){
  const seen=new Map(),errors=[],sizes={},attempts=[],wire={};
  let sent=0,release;
  const loading=new Promise(done=>release=done),faceRequests=[];
+ if(supper)await page.addInitScript(()=>{
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','melbourne','taqueria-supper']));
+   localStorage.setItem('km.sin-nombre.order','pork');localStorage.setItem('km.captions','on')
+ });
  if(noBitmap)await page.addInitScript(()=>{delete window.createImageBitmap});
  if(visitSteps&&faults)await page.addInitScript(()=>{
    const proto=WebGL2RenderingContext.prototype,get=proto.getExtension;
@@ -27,16 +32,18 @@ async function run(browser,touch){
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
- await page.addInitScript(([faces,salon,team,banks,sky,shops,lane])=>{
-   const lines=new WeakSet(),spoken=new WeakSet();
+ await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum])=>{
+   const lines=new WeakSet(),spoken=new WeakSet(),restaurant=new WeakSet();
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
    Response.prototype.arrayBuffer=async function(){
      const data=await body.call(this);
+     if(this.url.endsWith(hum))restaurant.add(data);
      if(this.url.includes('/voices/'))lines.add(data);
      return data
    };
    AudioBufferSourceNode.prototype.start=function(...args){
      const result=play.apply(this,args);
+     if(this.loop&&restaurant.has(this.buffer))window.heardSupper=true;
      if(spoken.has(this.buffer))window.talking=this.buffer.duration;
      return result
    };
@@ -50,6 +57,8 @@ async function run(browser,touch){
      if(this.url.endsWith(team))pictures.set(data,team);
      if(this.url.endsWith(banks))pictures.set(data,banks);
      if(this.url.endsWith(shops))pictures.set(data,shops);
+     if(this.url.endsWith(host))pictures.set(data,host);
+     if(this.url.endsWith(kitchen))pictures.set(data,kitchen);
      if(this.url.endsWith(lane))pictures.set(data,lane);
      if(this.url.endsWith(sky))pictures.set(data,sky);
      if(this.url.endsWith(salon))pictures.set(data,salon);
@@ -68,6 +77,8 @@ async function run(browser,touch){
      if(reached(team))window.officeFaces=true;
      if(reached(banks))window.roofs=true;
      if(reached(shops))window.merchants=true;
+     if(reached(host))window.cooks=true;
+     if(reached(kitchen))window.roomReady=true;
      if(reached(lane))window.lane=true;
      if(reached(sky))window.cloudPlate=true;
      if(source?.width===448&&source?.height===756)window.officeStills=true;
@@ -78,11 +89,12 @@ async function run(browser,touch){
    const decode=AudioContext.prototype.decodeAudioData;
    AudioContext.prototype.decodeAudioData=function(data,...args){
      const size=data.byteLength,sound=decode.call(this,data,...args);
+     if(restaurant.has(data))sound.then(b=>restaurant.add(b),()=>{});
      if(lines.has(data))sound.then(b=>spoken.add(b),()=>{});
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },[visitSteps?village:faces,salon,team,banks,sky,shops,lane]);
+ },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum]);
  if(studio)await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
    HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
@@ -108,7 +120,7 @@ async function run(browser,touch){
    }
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
-     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(team)||name.endsWith('.mp4')||name.endsWith(salon)||name.endsWith(banks)||name.endsWith(sky)||name.endsWith(shops)||name.endsWith(lane)){
+     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(team)||name.endsWith('.mp4')||name.endsWith(salon)||name.endsWith(banks)||name.endsWith(sky)||name.endsWith(shops)||name.endsWith(lane)||name.endsWith(kitchen)||name.endsWith(host)){
        attempts.push(name);
        return r.fulfill({status:503,body:''})
      }
@@ -130,10 +142,13 @@ async function run(browser,touch){
  try{
    await page.goto(origin+'/elsewhere');await page.locator('#world canvas').waitFor();
    await count('title');
-   await hit('#start');await page.locator('[data-depart]').first().waitFor();
-   await page.waitForFunction(()=>[...document.querySelectorAll('[data-depart] img')].filter(i=>i.naturalWidth>0).length===4);
-   await page.waitForTimeout(780);await count('choice');
-   await hit('#stay');
+   await hit('#start');
+   if(!supper){
+     await page.locator('[data-depart]').first().waitFor();
+     await page.waitForFunction(()=>[...document.querySelectorAll('[data-depart] img')].filter(i=>i.naturalWidth>0).length===4);
+     await page.waitForTimeout(780);await count('choice');
+     await hit('#stay')
+   }
    await page.locator('#stage:not(.cover)[data-place=dunes]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
    await page.waitForTimeout(650);await count('dunes');
@@ -209,7 +224,7 @@ async function run(browser,touch){
    const asked=suffix=>[...seen.keys()].some(k=>k.endsWith(suffix));
    assert(!asked('.mp4')&&!asked(team)&&!asked(loft),'Fastlane loaded out on the street');
    assert(!asked(banks)&&!asked(sky)&&!asked(shops)&&!asked(lane),'Downloaded the Melbourne skyline in Port Nami');
-   if(melbourne){
+   if(melbourne||supper){
      await hit('#map');await hit('[data-go=melbourne]');
      await page.locator('#stage[data-place=melbourne]').waitFor();
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
@@ -217,6 +232,18 @@ async function run(browser,touch){
      await count('southbank');
      assert(asked(banks)&&asked(sky)&&asked(shops)&&asked(lane),'Missing the sky, roofs or shops');
      assert.equal(await page.evaluate(()=>!!window.roofs&&!!window.cloudPlate&&!!window.merchants&&!!window.lane),!faults,'Missing Melbourne uploads');
+     assert(!asked(host)&&!asked(kitchen)&&!asked(hum),'Kitchen requested on the river');
+     if(supper){
+       await hit('#map');await hit('[data-go=taqueria]');
+       await page.locator('#stage[data-place=taqueria]').waitFor();
+       if(!faults)await page.waitForFunction(()=>window.cooks&&window.roomReady&&window.heardSupper);
+       await page.locator('#subtitles b',{hasText:'Marisol'}).waitFor();
+       assert(asked(host)&&asked(kitchen)&&asked(hum),'Missing restaurant');
+       assert.equal(await page.evaluate(()=>!!(window.cooks&&window.roomReady&&window.heardSupper)),!faults);
+       await count('supper');
+       await hit('#exit');await page.locator('#stage[data-place=melbourne]').waitFor();
+       await page.locator('#interact',{hasText:'Join the queue'}).waitFor()
+     }
      await hit('#exit');await page.locator('#stage[data-place=city]').waitFor();
      await count('return');
      assert.deepEqual(errors,[]);

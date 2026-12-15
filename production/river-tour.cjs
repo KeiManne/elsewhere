@@ -41,6 +41,78 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
    });
    await use('#close');await tick(3)
  }
+ async function dinner(){
+   const arrive=place=>page.waitForFunction(k=>{frames60(1);return at()===k&&!$('#stage').inert},place,{polling:21,timeout:12000});
+   const remembered=()=>page.evaluate(()=>localStorage.getItem('km.sin-nombre.order'));
+   const choose=async n=>{
+     if(phone)await use('.supper button:nth-child('+n+')');
+     else await page.keyboard.press(String(n))
+   };
+   const tray=async(label,text)=>{
+     await view(label);
+     await page.evaluate(text=>{
+       const buttons=[...document.querySelectorAll('.supper button')];
+       test(buttons.length===2&&buttons[0].innerText.includes(text),'choices '+text);
+       for(const button of buttons){
+         const b=button.getBoundingClientRect();
+         test(b.top>0&&b.left>=0&&b.bottom<=innerHeight&&b.right<=innerWidth,'choice outside screen');
+         for(const x of [b.x+7,b.right-7]){
+           test(document.elementFromPoint(x,b.bottom-8)?.closest('button')===button,'obscured choice')
+         }
+       }
+     },text)
+   };
+   const until=async sel=>page.evaluate(sel=>{
+     for(let i=0;i<540;i++){
+       if($(sel)&&$(sel).getBoundingClientRect().width)return;
+       frames60(1)
+     }
+     throw Error('Waiting for '+sel+' in '+at())
+   },sel);
+   if(await page.getAttribute('#sound','aria-pressed')==='true')await use('#sound');
+   await view('queue','Join the queue');await use('#interact');
+   if(!process.argv.includes('--reduce')&&!process.argv.includes('--steady')){
+     await tick(55);await view('open');await tick(40);await view('follow');await tick(34);await view('threshold')
+   }
+   await arrive('taqueria');await tick(95);await view('entrance');
+   await turn(68);await act('A',54);await view('stools');
+   await turn(-227,19);await tick(13);await view('left');await turn(227,-19);
+   await turn(251,26);await tick(21);await view('right');await turn(-251,-26);
+   await act('W',55);await tick(31);await view('bar','Sit at the counter');
+   await use('#interact');await tick(94);await tray('choice','Al pastor');
+   if(phone){
+     await resize(568,320);await tray('choice-wide','Al pastor');await resize(390,844)
+   }
+   await tick(132);await view('seated');
+   await choose(2);await tick(68);await use('#switch');await tick(54);
+   if(await remembered())throw Error('Cancelled meal saved');
+   await view('declined','Sit at the counter');
+   await use('#interact');await tick(213);await choose(1);await tick(117);await view('prep');
+   await tick(92);await view('serve');await tick(63);await view('served');
+   await until('.supper button');await tray('salsa','Squeeze lime');
+   await choose(2);await tick(43);await view('hot');await until('#interact:not([hidden])');
+   await view('taco','Eat the taco');await use('#interact');
+   await tick(22);await view('fold');await tick(19);await view('bite');await tick(79);await view('thanks');
+   if(await remembered()!=='pork')throw Error('Pork not recorded');
+   await use('#switch');await tick(118);await view('up','Sit at the counter');
+   await act('S',55);await act('D',81);await tick(8);await turn(642);await tick(11);
+   await view('going','Step outside');await use('#interact');await arrive('melbourne');
+   await tick(53);await view('lane-after','Join the queue');
+   await use('#interact');await arrive('taqueria');await tick(75);await view('same');
+   await turn(68);await act('A',54);await act('W',55);await tick(8);
+   await use('#interact');await tick(98);await tray('again-order','Al pastor');
+   await page.evaluate(()=>test($('#subtitles').textContent.includes('Pork again'),'Remember previous meal'));
+   await choose(2);await until('.supper button');await tray('mushroom','Squeeze lime');
+   await choose(1);await tick(39);await view('lime');await until('#interact:not([hidden])');
+   await use('#interact');await tick(91);
+   if(await remembered()!=='mushroom')throw Error('Second order');
+   await use('#bag');await use('[data-item=bill]');await view('order-slip');await use('#close');
+   await use('#exit');await arrive('melbourne');await tick(17);
+   await use('#map');await view('saved-seat');await use('[data-go=taqueria]');await arrive('taqueria');await tick(26);
+   await use('#exit');await arrive('melbourne');await tick(17);
+   await view('out','Join the queue');
+   await act('W',311);await tick(12);await view('after-supper')
+ }
  await view('water');
  await turn(-283,-41);await tick(5);await view('river');
  await turn(283,41);await tick(5);
@@ -107,6 +179,7 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
      });
      await use('#close');
      for(let shot=0;shot<14;shot++){await tick(64);await view('waiting'+shot)}
+     if(process.argv.includes('--supper'))return dinner();
      await turn(-320,-44);await act('W',73);await tick(15);await turn(-320,-86);await tick(8);await view('supper');
      await turn(-320,86);await act('W',84);await tick(14);await view('around');
      await act('W',360);await tick(13);await view('again');

@@ -434,10 +434,10 @@ export function cityHero(T,reduced,guest=null){
        if(i&&j)side===1?index.push(n-6,n-5,n,n-6,n,n-1):index.push(n-6,n,n-5,n-6,n-1,n)
      }
    }
-   if(clerk){
+   if(clerk||fit==='apron'){
      // The shirt collar curls under a heavy canvas apron. The cross straps
      // meet the hem at the brass snaps rather than floating off the chest.
-     cut(body,0x521f21,[[.629,.077,.083],[.601,.102,.096],[.584,.12,.099],[.581,.098,.083]],.007,22);
+     cut(body,clerk?0x521f21:top,[[.629,.077,.083],[.601,.102,.096],[.584,.12,.099],[.581,.098,.083]],.007,22);
      for(const s of [-1,1]){
        cord(body,0x472926,.017,[[.086*s,.423,-.169],[.104*s,.524,-.116],[.122*s,.579,-.062],[.133*s,.571,.052],[.113*s,.51,.102]]);
        cord(body,0xba8163,.002,[[.087*s,.433,-.186],[.106*s,.526,-.132],[.12*s,.591,-.071]]);
@@ -452,16 +452,30 @@ export function cityHero(T,reduced,guest=null){
        for(let q=0;q<=14;q++){
          const b=q/7-1,pleat=sin(14*b+7*j)+.51*cos(21*b-3*j);
          front.p.push(r*b,j+.006*(b*b-1),-.183+.75*r*r*b*b*2.03+.005*pleat);
-         const dye=new T.Color(k<1?0x604e3b:0x26222a).multiplyScalar(.92+.21*pleat);
+         const dye=new T.Color(k<1?0x604e3b:clerk?0x26222a:trim).multiplyScalar(.92+.21*pleat);
          front.c.push(dye.r,dye.g,dye.b);
          const n=a+q;
          if(k&&q)front.index.push(n-16,n-15,n,n-16,n,n-1)
        }
      }
      cord(body,0x92715b,.002,[[-.183,.191,-.14],[0,.193,-.188],[.183,.191,-.14]]);
-     box(body,0x4f4644,-.048,.352,-.192,.095,.036,.009,.068);
-     box(body,cream,-.048,.353,-.198,.091,.032,.004,.068);
-     for(let i=0;i<7;i++)box(body,ink,-.077+.01*i,.351,-.202,.006,i%3?.014:.008,.002)
+     if(clerk){
+       box(body,0x4f4644,-.048,.352,-.192,.095,.036,.009,.068);
+       box(body,cream,-.048,.353,-.198,.091,.032,.004,.068);
+       for(let i=0;i<7;i++)box(body,ink,-.077+.01*i,.351,-.202,.006,i%3?.014:.008,.002)
+     }else{
+       // A folded herringbone tea towel hangs over the waistband.
+       const edge=new T.Color(trim).multiplyScalar(.444);
+       for(const s of [-1,1]){
+         cord(body,edge,.014,[[s*.106,.191,-.17],[s*.172,.173,-.099],[s*.199,.173,.011],[s*.126,.186,.118],[0,.178,.145]]);
+         cord(body,0x94775b,.0013,[[s*.111,.39,-.174],[s*.112,.339,-.171],[s*.113,.247,-.171]]);
+         cord(body,0x5a3c2a,.0127,[[s*.133,.571,.052],[s*.116,.455,.143],[s*.049,.318,.148],[-s*.096,.176,.121]])
+       }
+       for(let k=0;k<9;k++){
+         const x=.033+.013*k,z=-.204+1.421*x*x;
+         cord(body,k===6||k===7?0x864335:0xd5c9b8,.009,[[x,.168,z+.03],[x,.189,z],[x+.011,.106,z-.007*sin(k*2)],[x+.004,.012,z-.021],[x-.004,.008*k-.098,z-.017]])
+       }
+     }
    }else if(suit){
      cut(body,cream,guest.cast?[[.633,.069,.078,-.004,0,0x93765c],[.619,.085,.096,-.005],[.59,.105,.111],[.58,.121,.112]]:[[.655,.073,.082,-.006],[.632,.087,.095],[.58,.113,.105]],.007,22);
      fold(1,cream,[[.616,-.066,.066,-.107],[.56,-.087,.087,-.136],[.5,-.081,.081,-.16],[.412,-.052,.052,-.176],[.328,0,.005,-.164]]);

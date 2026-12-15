@@ -1,18 +1,19 @@
-// EW_RAYS=128 node production/office-light.cjs
+// EW_RAYS=128 node production/office-light.cjs [--taqueria]
 // Use the furnished room itself, before the crew and the projected film.
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');
 const path=require('node:path'),os=require('node:os'),fs=require('node:fs');
 const es=require('esbuild');
+const kitchen=process.argv.includes('--taqueria');
 const source=path.join(__dirname,'../roam');
 async function capture(page){
  const js=await es.build({stdin:{contents:`
    import * as T from 'three';
-   import {furnish} from './officeRoom.js';
+   import {furnish} from './${kitchen?'taqueriaRoom':'officeRoom'}.js';
    import {studioChart,extent,volumeStart,levels,depth,across} from './officeChart.js';
    window.studio={T,furnish,studioChart,extent,volumeStart,levels,depth,across}
  `,resolveDir:source},bundle:true,plugins:[{name:'skip-result',setup(build){
-   build.onResolve({filter:/loft\.webp$/},args=>({path:args.path,namespace:'bake'}));
+   build.onResolve({filter:/(loft|comal)\.webp$/},args=>({path:args.path,namespace:'bake'}));
    build.onLoad({filter:/.*/,namespace:'bake'},()=>({contents:'export default ""'}))
  }}],format:'iife',loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.mp4':'dataurl'},write:false});
  await page.addScriptTag({content:js.outputFiles[0].text});
@@ -20,13 +21,16 @@ async function capture(page){
    const {T,furnish,studioChart,extent,volumeStart,levels,depth,across}=window.studio;
    const build=furnish(T);
    let state;do{state=build.next()}while(!state.done);
-   const {root}=state.value;
+   const {root,sources,occluders}=state.value;
    root.rotation.set(0,0,0);root.position.set(0,0,0);
    const lights=[],faces=[];
-   for(const z of [-4.18,-8.39]){
-     for(const x of [-2.01,-3.44,-4.91])lights.push(x,2.397,z,.732,.53,.346)
+   if(sources)lights.push(...sources);
+   else{
+     for(const z of [-4.18,-8.39]){
+       for(const x of [-2.01,-3.44,-4.91])lights.push(x,2.397,z,.732,.53,.346)
+     }
+     lights.push(2.136,1.691,-3.232,1.19,.74,.363)
    }
-   lights.push(2.136,1.691,-3.232,1.19,.74,.363);
    const v=new T.Vector3(),n=new T.Vector3(),m=new T.Matrix4(),c=new T.Color();
    const data=new Float32Array(6*extent*extent);
    studioChart(T,root,({o,i,j,u,v:axis,w,h,position,normal,pixel},left,top)=>{
@@ -61,19 +65,22 @@ async function capture(page){
        data[offset+3+(face>>1)]=face%2?1:-1
      }
    }
-   // The street owns the window frames and the tiled roof. Include them
-   // in the shadow test even though we bake without the rest of the city.
-   const wall=(x,y,z,w,h,d)=>{
-     const b=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:0xd1b694}));
-     b.position.set(x,y,z);root.add(b)
-   };
-   for(let i=-2;i<=2;i++){
-     const x=2.58*i;
-     for(const j of [-1.098,0,1.098])wall(x+j,2.29,-1.05,.049,4.512,.073);
-     for(const y of [.236,1.678,3.386,4.384])wall(x,y,-1.05,2.58,.045,.067);
+   occluders?.(T,root);
+   if(!sources){
+     // The street owns the window frames and the tiled roof. Include them
+     // in the shadow test even though we bake without the rest of the city.
+     const wall=(x,y,z,w,h,d)=>{
+       const b=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:0xd1b694}));
+       b.position.set(x,y,z);root.add(b)
+     };
+     for(let i=-2;i<=2;i++){
+       const x=2.58*i;
+       for(const j of [-1.098,0,1.098])wall(x+j,2.29,-1.05,.049,4.512,.073);
+       for(const y of [.236,1.678,3.386,4.384])wall(x,y,-1.05,2.58,.045,.067);
+     }
+     wall(0,4.93,-4.8,13.1,.163,10.61);
+     wall(0,.236,-.236,12.97,.471,.378);
    }
-   wall(0,4.93,-4.8,13.1,.163,10.61);
-   wall(0,.236,-.236,12.97,.471,.378);
    root.updateMatrixWorld(true);
    root.traverse(o=>{
      if(!o.isMesh||o.material.transparent||o.material.map||o.userData.loose)return;
@@ -112,7 +119,7 @@ async function go(){
    console.log('Studio lightmap',extent,'x',rows);
    execFileSync(process.env.CXX||'c++',['-O3','-std=c++17',path.join(__dirname,'bounce.cpp'),'-o',file]);
    const input=Buffer.concat(blocks.map(s=>Buffer.from(s,'base64')));
-   const map=execFileSync(file,['14',process.env.EW_RAYS||'128'],{input,maxBuffer:extent*extent*5,stdio:['pipe','pipe','inherit']});
+   const map=execFileSync(file,[kitchen?'15':'14',process.env.EW_RAYS||'128'],{input,maxBuffer:extent*extent*5,stdio:['pipe','pipe','inherit']});
    if(map.length!==4*extent*rows)throw Error('Incomplete studio lightmap');
    const webp=await page.evaluate(({rows,extent,source})=>{
      const canvas=document.createElement('canvas');canvas.width=canvas.height=extent;
@@ -135,7 +142,7 @@ async function go(){
      ctx.putImageData(img,0,0);
      return canvas.toDataURL('image/webp',.961).split(',')[1]
    },{rows,extent,source:map.toString('base64')});
-   fs.writeFileSync(process.env.EW_BAKE||path.join(source,'surfaces/loft.webp'),Buffer.from(webp,'base64'))
+   fs.writeFileSync(process.env.EW_BAKE||path.join(source,kitchen?'surfaces/comal.webp':'surfaces/loft.webp'),Buffer.from(webp,'base64'))
  }finally{
    await browser.close();
    fs.rmSync(folder,{force:true,recursive:true})

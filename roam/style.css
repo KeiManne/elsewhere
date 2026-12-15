@@ -493,3 +493,25 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
  .express::before{display:none}
  #playing:has(#special.riding) #interact{font-size:17px}
 }
+
+/* Keep the two choices below the pass while Marisol speaks. */
+.supper{display:flex;align-items:stretch;gap:8px;position:absolute;bottom:calc(var(--low) + 60px);left:50%;transform:translateX(-50%);width:max-content;max-width:97%}
+#special .supper button{display:flex;align-items:center;justify-content:center;gap:9px;background:var(--paper);color:var(--ink);font:21px/1.12 var(--serif);min-height:47px;padding:7px 18px;border-radius:4px;box-shadow:0 2px 13px #18080040;white-space:nowrap}
+#special .supper kbd{font:14px var(--mono);border:1px solid #41271a5e;border-radius:3px;padding:1px 5px;color:#553a28}
+#special .supper button:is(:focus-visible,:active){background:#f5c48d}
+@media(hover:hover){#special .supper button:hover{background:#f5c48d}}
+#stage[data-place=taqueria] #reticle{display:none}
+#stage[data-place=taqueria] #playing:has(.supper:not([hidden])) #conversation{bottom:calc(var(--low) + 124px)}
+#stage[data-place=taqueria] #playing:has(#switch:not([hidden])) #keys{display:none}
+@media (pointer:coarse),(max-width:750px){
+ #special .supper kbd{display:none}
+ #special .supper button{font-size:18px;padding-inline:13px}
+ .supper{bottom:calc(var(--low) + 117px)}
+ #stage[data-place=taqueria] #playing #conversation{top:calc(var(--top) + 99px);bottom:auto}
+}
+@container(max-height:500px){
+ #stage[data-place=taqueria] #playing #conversation{width:min(54%,440px);top:calc(var(--top) + 43px)}
+ #stage[data-place=taqueria] #footer button{font-size:11px}
+ #stage[data-place=taqueria] #exit span{max-width:85px}
+ .supper{bottom:var(--low)}
+}

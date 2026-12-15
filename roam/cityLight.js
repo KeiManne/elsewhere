@@ -241,7 +241,7 @@ const resolve=`
 const grades={
  dunes:[.72,.37,.99],flight:[.56,.18,1],moon:[.62,.17,1],
  valley:[.91,.24,1.06],circuit:[.87,.52,1.04],liner:[.79,.42,1.05],
- melbourne:[.87,.26,1.06],jazz:[.72,.5,1.08],house:[.85,.38,1.02],gym:[.82,.34,1.02]
+ taqueria:[.828,.41,1.07],melbourne:[.87,.26,1.06],jazz:[.72,.5,1.08],house:[.85,.38,1.02],gym:[.82,.34,1.02]
 };
 // Once through South Gate the buildings and all five lights are ready.
 // Queue their real offscreen variants while the CPU constructs the vehicles.

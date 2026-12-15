@@ -41,7 +41,7 @@ const prints=[
    near:p=>{const [u,v]=here(p.x,p.z);return Math.abs(u)<6.4&&v>.6&&v<7.6;},
    caption:'Across the tracks from the station steps.'},
  {id:'avenue',name:'Celestial Avenue',label:'Celestial Avenue',yaw:0,pitch:.083,
-   near:p=>p.x>115.14&&p.x<120.15&&Math.abs(p.z-littleBourke)<3.971,
+   near:p=>p.x>115.14&&p.x<120.15&&Math.abs(p.z-littleBourke)<5.32,
    caption:'The queue winds down the little side lane opposite Supper Inn.'},
  {id:'gate',name:'Chinatown',label:'Chinatown',target:{x:gate,z:littleBourke},pitch:.195,
    near:p=>p.x> -7.09&&p.x< -.44&&Math.abs(p.z-littleBourke)<4.623,
@@ -63,7 +63,7 @@ const knots=[
  {x:117.3,z:-799.29,name:'Celestial Avenue',icon:'city'},
  {...entrance,name:'Taqueria Sin Nombre',icon:'shop'}
 ];
-export function* melbourne(T,scene,camera,api){
+export function* melbourne(T,scene,camera,api,saved){
  camera.far=2900;camera.near=.063;camera.updateProjectionMatrix();
  const dusk=evening(T,scene),mat=stone(T,dusk.shared);
  const water=river(T,scene,dusk.shared);
@@ -98,17 +98,49 @@ export function* melbourne(T,scene,camera,api){
  const landscape=riverSound(api),album=printCamera(api,prints);
  const p=new T.Vector3();
  const journey=tramRide(api,service,p);
- let fp=true,heading=0,pitch=0,boom=0,last='';
+ let fp=true,heading=0,pitch=0,boom=0,last='',queue=null;
  function recover(){
    p.set(-123.5,0,south(-123.5)+14.13);
    p.y=elevation(p.x,p.z);
    heading=-PI/2-.205;pitch=.012;boom=0;
-   feet.reset(heading);journey.clear();album.cancel();api.clear()
+   queue=null;feet.reset(heading);journey.clear();album.cancel();api.clear()
  }
  recover();
+ if(saved?.supper){
+   heading=PI;pitch=-.054;
+   p.set(116.922,elevation(116.922,entrance.z),entrance.z);
+   feet.reset(heading)
+ }
+ function inLine(){
+   return p.x>114.88&&p.x<120.42&&p.z< -820.98&&p.z>entrance.z-2.76||
+     p.x>=120.42&&p.x<129.09&&p.z< -821.77&&p.z> -825.05
+ }
+ function join(){
+   api.clear();album.cancel();api.note('');feet.reset(heading);
+   if(api.reduced||!api.motion.amount){api.go('taqueria');return}
+   // Cut the wait, then follow the diner in front through the door.
+   // Keep the kitchen unallocated until the cut on the other side.
+   queue=-1;
+   journey.flash(()=>{
+     queue=0;line.admit();api.foley('latch',.617,.127);
+     heading=-PI*.5;pitch=-.048;boom=0;feet.reset(heading)
+   })
+ }
+ function enter(dt){
+   const age=queue;
+   queue+=dt;
+   const step=max(0,min(1,(queue-.609)/1.782)),u=step*step*(3-2*step);
+   const lift=max(0,min(1,(u-.782)/.16));
+   pitch=-.048+.077*sin(PI*u)*api.motion.amount;
+   p.x=entrance.x-2.529+2.823*u;
+   p.z=entrance.z-.123-.067*sin(PI*u);
+   p.y=elevation(116.922,entrance.z)+.178*lift+.023*sin(PI*7*step)*api.motion.amount;
+   for(const beat of [1.122,1.454,1.823,2.149])if(age<beat&&queue>=beat)api.foley(beat>2?'wood':'bluestone',.48);
+   if(age<2.275&&queue>=2.275)api.go('taqueria')
+ }
  function atPort(){return hypot(p.x-port.x,p.z-port.z)<2.75}
  function update(dt,time,input){
-   if(!journey.car){
+   if(!journey.car&&queue===null){
      heading-=input.lookX*.0049;
      pitch=max(-1.134,min(1.15,pitch-input.lookY*.0036))
    }
@@ -120,10 +152,11 @@ export function* melbourne(T,scene,camera,api){
      heading=ride.yaw;pitch=ride.pitch;
      if(ride.done)feet.reset(heading)
    }
-   if(!journey.car)feet.step(dt,input,heading,p,road);
+   if(queue!==null){if(queue>=0)enter(dt)}
+   else if(!journey.car)feet.step(dt,input,heading,p,road);
    const high=elevation(p.x,p.z),motion=api.reduced?0:api.motion.amount;
-   if(!journey.car)p.y=high;
-   entranceDoor(line.update(dt));
+   if(!journey.car&&queue===null)p.y=high;
+   entranceDoor(line.update(dt,queue!==null&&queue>=0));
    walk(dt,time,p);
    const framing=album.update(dt,p,input);
    if(framing)[heading,pitch]=framing;
@@ -133,7 +166,7 @@ export function* melbourne(T,scene,camera,api){
    if(hero.root.userData.footfall)api.foley('bluestone',feet.land?.99:.34+feet.speed*.043);
    let reach=0;
    const sx=sin(heading)*cos(pitch),sz=cos(heading)*cos(pitch);
-   if(!fp&&!album.active&&!journey.car)for(let k=.33;k<4.38;k+=.18){
+   if(!fp&&!album.active&&!journey.car&&queue===null)for(let k=.33;k<4.38;k+=.18){
      if(occupied(p.x+k*sx,p.z+k*sz)||high+1.35-sin(pitch)*k<elevation(p.x+k*sx,p.z+k*sz)+.27)break;
      reach=k
    }
@@ -147,10 +180,11 @@ export function* melbourne(T,scene,camera,api){
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
-   const prompt=journey.car?journey.prompt():atPort()?'Walk to South Beach':journey.prompt()||album.prompt;
+   const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':journey.prompt()||album.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
+   if(queue!==null)return;
    if(journey.car){
      if(name==='use')journey.use();
      if(name==='jump')journey.express();
@@ -159,7 +193,8 @@ export function* melbourne(T,scene,camera,api){
    if(name==='use'&&journey.prompt()){feet.reset(heading);album.cancel();journey.use();return}
    if(name==='view'){album.cancel();fp=!fp}
    if(name==='jump')feet.jump();
-   if(name==='use'&&atPort())api.exit();
+   if(name==='use'&&inLine())join();
+   else if(name==='use'&&atPort())api.exit();
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
  function chart(){return {x:p.x,z:p.z,yaw:heading,hide:!!journey.car,points:knots}}

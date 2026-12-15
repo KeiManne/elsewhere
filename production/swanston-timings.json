@@ -1,0 +1,171 @@
+{
+  "note": "Intervals in milliseconds on an M5 in Chromium with sound. Touch uses a 390 × 844 browser viewport at 2×. The tram recording precedes the restaurant interior. Supper starts when the player returns after having al pastor.",
+  "citytram-desk": {
+    "sha256": "b6900784b4171bbba459f95030c04e2597250f848d42c52ebc8bab2dede20907",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      1280,
+      720
+    ],
+    "display": [
+      [
+        0,
+        1280,
+        720
+      ]
+    ],
+    "game": {
+      "count": 14163,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "over34": []
+    },
+    "recording": {
+      "count": 14165,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 66.66,
+      "over50": 1,
+      "over34": [
+        [
+          114853.79,
+          66.66
+        ],
+        [
+          236058.63,
+          50
+        ]
+      ]
+    },
+    "slow": 0
+  },
+  "citytram-touch": {
+    "sha256": "b6900784b4171bbba459f95030c04e2597250f848d42c52ebc8bab2dede20907",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      682,
+      1477
+    ],
+    "display": [
+      [
+        0,
+        682,
+        1477
+      ]
+    ],
+    "game": {
+      "count": 14360,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "over34": []
+    },
+    "recording": {
+      "count": 14357,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 83.33,
+      "over50": 1,
+      "over34": [
+        [
+          223511.91,
+          50
+        ],
+        [
+          239327.99,
+          83.33
+        ]
+      ]
+    },
+    "slow": 0
+  },
+  "supper-desk": {
+    "sha256": "1cb3692527f63e0163b90550f87ec997260973086931b81da058eba082fab379",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      1280,
+      720
+    ],
+    "display": [
+      [
+        0,
+        1280,
+        720
+      ]
+    ],
+    "game": {
+      "count": 2186,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "peak": 33.4,
+      "over50": 0,
+      "over34": []
+    },
+    "recording": {
+      "count": 2183,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 133.33,
+      "over50": 1,
+      "over34": [
+        [
+          29207.39,
+          133.33
+        ]
+      ]
+    },
+    "slow": 0
+  },
+  "supper-touch": {
+    "sha256": "1cb3692527f63e0163b90550f87ec997260973086931b81da058eba082fab379",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      682,
+      1477
+    ],
+    "display": [
+      [
+        0,
+        682,
+        1477
+      ]
+    ],
+    "game": {
+      "count": 2265,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "peak": 33.4,
+      "over50": 0,
+      "over34": []
+    },
+    "recording": {
+      "count": 2261,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 133.32,
+      "over50": 1,
+      "over34": [
+        [
+          30454.37,
+          133.32
+        ]
+      ]
+    },
+    "slow": 1
+  }
+}

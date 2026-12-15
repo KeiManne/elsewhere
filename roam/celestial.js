@@ -15,14 +15,14 @@ export const entrance={x:119.97,z:-827.35};
 export function tableLine(){
  const guests=Array.from({length:12},(_,i)=>({place:i,x:0,z:0}));
  let elapsed=0;
- function update(dt){
-   elapsed+=dt;
+ function update(dt,admitting=false){
+   elapsed=admitting?Math.min(14.107,elapsed+dt):elapsed+dt;
    if(elapsed>=14.82){
      elapsed-=14.82;
      for(const n of guests)n.place=n.place===0?guests.length-1:n.place-1
    }
    for(const n of guests){
-     const wait=n.place===0?12.54:12.63+.11*n.place;
+     const wait=n.place===0?12.54:admitting?15:12.63+.11*n.place;
      const t=Math.min(1,Math.max(0,(elapsed-wait)/(n.place?.765:1.379)));
      const q=n.place-t*t*(3-2*t)*(n.place?1:2.659);
      n.speed=6*t*(1-t);
@@ -37,7 +37,7 @@ export function tableLine(){
    return a*a*(3-2*a)
  }
  update(0);
- return {guests,update}
+ return {guests,update,admit(){elapsed=12.157}}
 }
 
 function pipe(m,x,height,y=0,ink=tin,d=.116){
@@ -241,14 +241,29 @@ function kitchenDoor(T,parent,mat){
  box(1.564,.088,-1.019,4.214,.192,2.621,0x49332c);
  box(1.564,2.391,-.981,3.841,.125,2.597,top);
  for(const x of [.338,2.79])box(x,1.213,-1.044,.15,2.334,2.418,0x512c1d);
+ // Behind the entrance, a collection of stoneware and open bottles.
+ // Offset the labels and shelf lips so they read at arm's length.
+ for(const x of [.479,1.458,2.632])box(x,1.337,-2.146,.047,2.076,.194,wood);
  for(let j=0;j<4;j++){
-   box(1.562,1.534,-2.146,.034,2.174,.069,wood);
-   box(1.562,.343+.579*j,-2.058,2.664,.066,.207,wood);
-   box(1.562,.288+.579*j,-2.077,2.503,.031,.039,warm);
-   if(j>0)for(let i=0;i<8;i++){
-     const x=.677+i*.241;
-     box(x,.498+.579*j,-1.991,.101,.31,.104,i%2?glass+0x2a2420:glass+0xc38b4a);
-     box(x,.531+.579*j,-1.931,.086,.102,.026,paint)
+   const y=.343+.579*j;
+   box(1.562,y,-2.022,2.664,.045,.282,wood);
+   box(1.562,y+.014,-1.878,2.657,.015,.012,0x896147);
+   box(1.562,y-.035,-2.077,2.103,.016,.042,warm);
+   if(j===3)continue;
+   for(let i=0;i<11;i++){
+     const k=i+11*j,x=.627+i*.184+.042*sin(k*31.61),z=-2.024+.025*sin(i*23.81);
+     if(x>1.347&&x<1.547)continue;
+     const c=[0x55270e,0x69442a,0x1e281a,0x83441b,0x37251a,0xb16f29][(i*11+j*5)%6];
+     const w=.044+.01*cos(k*2.114),h=.327+.058*cos(k*1.39);
+     const foil=[0xdbc099,0x9b3322,0x723816,0xbd883c,0xb29b64][k%5];
+     if(i===0||j===2&&i>=9){
+       const a=i===0?.076:.069;
+       for(let q=0;q<=k%3;q++)m.turn(x,y+.026+.067*q,z,[[0,a*.613],[.014,a*.784],[.071,a],[.076,a,k%3?0xcfa76e:paint],[.077,a*.93],[.039,a*.559],[.03,0]],i===0?0x6e3b28:0x98714b,13);
+       continue
+     }
+     m.turn(x,y+.023,z,[[0,.039],[.015,w],[h*.119,w],[h*.454,w,foil],[h*.538,w],[h*.642,w*.49],[h*.672,w*.411],[h*.922,w*.416],[h*.925,w*.501],[h,w*.49,foil],[h,0]],c,10);
+     box(x,y+h*.326,z+w,.056,.012,.013,k%2?0x312119:0xffdeb2);
+     box(x-.017,y+h*.62,z+w*.336,.005,.071,.009,0xd39774)
    }
  }
  const hinge=new T.Group();
@@ -258,7 +273,12 @@ function kitchenDoor(T,parent,mat){
  const leaf=masonry(T,hinge,mat);
  leaf.box(-.695,1.087,0,1.39,2.199,.057,0x2d302c);
  for(let j=0;j<9;j++)leaf.box(-.695,.21+.219*j,.032,1.354,.01,.023,0x1f2221);
- leaf.bar(-1.223,.802,.065,-1.223,1.298,.065,.027,steel);
+ leaf.bar(-1.223,.802,.106,-1.223,1.298,.106,.021,steel,12);
+ for(const y of [.82,1.28]){
+   leaf.bar(-1.223,y,.028,-1.223,y,.106,.017,steel);
+   leaf.bar(-1.223,y,.028,-1.223,y,.052,.036,black)
+ }
+ leaf.box(-.69,.087,.034,1.349,.15,.012,0x5c4833);
  leaf.finish();
  box(1.563,.094,.372,1.497,.17,.438,0x634e3c);
  box(1.563,.196,.204,1.361,.041,.053,warm);

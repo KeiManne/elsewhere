@@ -60,3 +60,7 @@ The desert cast uses `sirocco.webp`, a sheet of eight portraits in two rows. I g
 `shopfronts.webp` packs twelve original interiors into three columns and four rows. I generated the rooms with OpenAI ImageGen. Each shop on Swanston Street and Little Bourke Street projects one of them onto the five surfaces behind the glass.
 
 `celestial.webp` holds the roller shutter and a torn fish market poster on Celestial Avenue. I generated both designs with OpenAI ImageGen. They share a single texture.
+
+In Taqueria Sin Nombre, `supper.webp` holds eight original portraits I generated with OpenAI ImageGen. The face meshes in `supperHeads.json` use landmarks from those portraits. The staff and diners are fictional.
+
+`comal.webp` stores the light that bounces off the kitchen, the counter and the dining room. Rebuild it with `EW_RAYS=96 node production/office-light.cjs --taqueria` from the project root.

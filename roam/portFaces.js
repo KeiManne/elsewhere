@@ -66,7 +66,9 @@ export function hairline(T,{p,c,index},hair,style){
        shade.copy(colour).multiplyScalar(.92+.14*h+.057*sin(.52*j+row));
        c.push(shade.r,shade.g,shade.b);
        const u=k-count-1;
-       if(j&&row)index.push(u-1,k,k-1,u-1,u,k,u-1,k-1,k,u-1,k,u)
+       // A second winding on the same vertices cancels the computed
+       // normals, leaving white streaks on the back of the hair.
+       if(j&&row)index.push(u-1,k,k-1,u-1,u,k)
      }
    }
  }

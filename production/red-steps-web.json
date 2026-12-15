@@ -1,0 +1,159 @@
+{
+  "method": "Fresh Chromium window on Apple M5 with local request routing. HTML uses the gzip size. Each media file counts at its original size. Wire counts repeat requests too. External files and analytics excluded.",
+  "sha256": "1356c646e45eb1440d8b99b26b0c89fa4acc73c6451540df801bcce3bb968a69",
+  "offline": "7b41791bf7f444e01f91988c7beb217b34f91aba5842e4483cb65a3434641f8a",
+  "browser": "158.0.8127.18",
+  "normal": [
+    {
+      "mode": "desk",
+      "sizes": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "city": 6587723,
+        "back": 6587723,
+        "ascent": 7045665,
+        "orbit": 7045665,
+        "phil": 7123536
+      },
+      "wire": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "city": 6587723,
+        "back": 6788761,
+        "ascent": 7246703,
+        "orbit": 7246703,
+        "phil": 7540860
+      },
+      "attempts": []
+    },
+    {
+      "mode": "touch",
+      "sizes": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "city": 6587723,
+        "back": 6587723,
+        "ascent": 7045665,
+        "orbit": 7045665,
+        "phil": 7123536
+      },
+      "wire": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "city": 6587723,
+        "back": 6587723,
+        "ascent": 7045665,
+        "orbit": 7045665,
+        "phil": 7339822
+      },
+      "attempts": []
+    }
+  ],
+  "village": [
+    {
+      "mode": "desk",
+      "sizes": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 4983950
+      },
+      "wire": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 4983950
+      },
+      "attempts": []
+    },
+    {
+      "mode": "touch",
+      "sizes": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 5006328
+      },
+      "wire": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 5006328
+      },
+      "attempts": []
+    }
+  ],
+  "late": [
+    {
+      "mode": "desk",
+      "sizes": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "city": 6587723,
+        "back": 6587723,
+        "ascent": 7045665,
+        "phil": 7123536
+      },
+      "wire": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "city": 6587723,
+        "back": 6587723,
+        "ascent": 7045665,
+        "phil": 7317444
+      },
+      "attempts": [
+        "assets/elsewhere/surfaces/41705131ce5e69a2.webp",
+        "assets/elsewhere/music/82465229b331e28d.mp3",
+        "assets/elsewhere/surfaces/f7130a1822681fa7.jpg",
+        "assets/elsewhere/voices/6dab4194227d.mp3"
+      ]
+    }
+  ],
+  "unavailable": [
+    {
+      "mode": "desk",
+      "sizes": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 4983950
+      },
+      "wire": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 4983950
+      },
+      "attempts": [
+        "assets/elsewhere/voices/660fa88408a7.mp3",
+        "assets/elsewhere/surfaces/bdeb9394e1d6f47d.webp"
+      ]
+    },
+    {
+      "mode": "touch",
+      "sizes": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 5006328
+      },
+      "wire": {
+        "title": 4728023,
+        "choice": 4728023,
+        "dunes": 4728023,
+        "ama": 5006328
+      },
+      "attempts": [
+        "assets/elsewhere/voices/660fa88408a7.mp3",
+        "assets/elsewhere/surfaces/bdeb9394e1d6f47d.webp"
+      ]
+    }
+  ]
+}

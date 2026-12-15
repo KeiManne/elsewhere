@@ -86,7 +86,8 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await press('w',8883);await hit('#switch');await nap(480);
    await press('d',484);await nap(266);await press('w',1380);await nap(266);
    await press('d',583);await nap(365);
-   await wait('Talk to Rook');await use();await nap(5870);
+   // Hear the whole warning. The interrupt test deliberately talks over the last word.
+   await wait('Talk to Rook');await use();await nap(7270);
    await hit('#reply');await nap(3470);await wait('Talk to Rook');await use();
    await nap(5480);await hit('#later');await nap(730);
    return

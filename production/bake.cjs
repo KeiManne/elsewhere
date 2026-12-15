@@ -203,6 +203,8 @@ async function extract(page,name,room){
  return Buffer.from(raw,'base64')
 }
 (async()=>{
+ const {packLight}=await import('../roam/lightBytes.js');
+ const encode=data=>Buffer.from(packLight(data)).toString('base64');
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'elsewhere-light-')),exe=path.join(tmp,'light');
  const browser=await chromium.launch();
  try{
@@ -242,8 +244,8 @@ async function extract(page,name,room){
      }
      const pixels=bake();
      if(pixels.length!==45056+(room.eye?128*64*4:0))throw Error('Incomplete bake in '+name);
-     room.data=pixels.subarray(0,45056).toString('base64');
-     if(room.eye)room.gloss=pixels.subarray(45056).toString('base64');
+     room.data=encode(pixels.subarray(0,45056));
+     if(room.eye)room.gloss=encode(pixels.subarray(45056));
      const red=pixels.subarray(0,45056).filter((_,i)=>i%4===0);
      console.log(name,'red range',Math.min(...red),Math.max(...red),'mean',Math.round(red.reduce((x,y)=>x+y,0)/red.length))
    }

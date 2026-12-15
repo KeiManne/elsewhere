@@ -1,6 +1,7 @@
 // Three-bounce indirect light from the authored room meshes. The floor map
 // resolves the line of a cupboard or a low coffee table. The volume follows
 // moving surfaces, so a hand or a glass can cross from one pool to the next.
+import {unpackLight} from './lightBytes.js';
 import maps from './roomLight.json' with {type:'json'};
 
 // The probe stores square-root radiance and distance. The first lookup
@@ -23,7 +24,7 @@ export const glossGLSL=/* glsl */`
 `;
 
 export function roomMaps(T,id,dusk={value:0}){
- const data=maps[id],bytes=Uint8Array.from(atob(data.data),ch=>ch.charCodeAt(0));
+ const data=maps[id],bytes=unpackLight(data.data);
  const floor=new T.DataTexture(bytes.subarray(0,96*96*4),96,96);
  const grid=new T.Data3DTexture(bytes.subarray(96*96*4),16,8,16);
  for(const texture of [floor,grid]){
@@ -33,7 +34,7 @@ export function roomMaps(T,id,dusk={value:0}){
  const origin=new T.Vector3(...data.origin),size=new T.Vector3(...data.size);
  const reflection={};
  if(data.gloss){
-   const tex=new T.DataTexture(Uint8Array.from(atob(data.gloss),ch=>ch.charCodeAt(0)),128,64);
+   const tex=new T.DataTexture(unpackLight(data.gloss),128,64);
    tex.wrapS=T.RepeatWrapping;tex.generateMipmaps=true;
    tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
    reflection.roomGloss={value:tex};reflection.glossEye={value:new T.Vector3(...data.eye)}

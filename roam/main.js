@@ -469,9 +469,10 @@ function start(){
  }
  function play(which){
    voices.stop();inputs.free();sound.change('arcade');$('#arcade').hidden=false;$('#ui').hidden=true;
-   arcade=openArcade(which,$('#arcade'),{onExit:stopArcade,beep,speak:voices.speak,onWin:score=>{
+   arcade=openArcade(which,$('#arcade'),{onExit:stopArcade,beep,foley,returning:found.has('port-jack'),speak:voices.speak,onWin:score=>{
+     const first=!found.has('port-'+which);
      remember('port-'+which);
-     $('#arcade .sa-rule').textContent=which==='orbit'?'You scored '+score+'.':'You beat Mox. He wants a rematch.'
+     $('#arcade .sa-rule').textContent=which==='orbit'?'You scored '+score+'.':first?'You beat Mox. His token is in your inventory.':'You beat Mox again.'
    }})
  }
  let saveReading;
@@ -631,7 +632,11 @@ function start(){
  }
  function frame(now){
    requestAnimationFrame(frame);
-   if(arcade&&visible&&!document.hidden){stats.tick('arcade',then?(now-then)*.001:0,{});then=now;return}
+   if(arcade&&visible&&!document.hidden){
+     const dt=then?Math.max(0,(now-then)*.001):0;
+     voices.tick(dt);arcade.mouth?.(voices.mouth('Mox'));
+     stats.tick('arcade',dt,{});then=now;return
+   }
    if(book.open&&book.className==='notice'&&id==='house'&&visible&&!document.hidden&&!busy)readySkiff();
    if(!visible||document.hidden||book.open||busy||guide.active()){then=0;ticks.reset();return}
    const dt=then?Math.max(0,(now-then)*.001):0;

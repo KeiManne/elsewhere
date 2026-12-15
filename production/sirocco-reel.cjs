@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -27,7 +27,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const errors=[];
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
-   const rooms=['volga','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
+   const rooms=['sunjack','volga','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
    const space=['mail','shelf','patrol','abort','porch','homebound'].includes(zone);
    await p.addInitScript(zone=>{
      const flags=['dunes','house','jazz'];
@@ -57,7 +57,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
    if(rooms){
-     const dest={volga:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',desk:'house'}[zone];
+     const dest={sunjack:'city',volga:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',desk:'house'}[zone];
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -107,6 +107,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        if(row[5]==='liner')row.push(v('#subtitles:not([hidden]) b'),v('#subtitles:not([hidden]) span'));
        if(['jazz','house','gym'].includes(row[5]))row.push(v('#subtitles:not([hidden]) span'),v('.renLine:not([hidden]) figcaption'),v('.round-clock:not([hidden]) b'),v('.monitor h1'));
        if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles:not([hidden]) span'));
+       if(!document.querySelector('#arcade').hidden)row.push(v('.sa-dealer p'),v('.sa-rule'));
        if(morning)row.push(v('#post span'),v('#book[open] #booktop'),v('#departures:not([hidden]) h2'));
        trace.push(row);
        if(audio.state==='recording')requestAnimationFrame(frame)

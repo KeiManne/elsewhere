@@ -475,6 +475,16 @@ export function effects(master,grain){
      voice(.467,.073,2860,1040,.432,1.45,.3);
      voice(.627,.06,3170,1610,.126,1.61,.39);return
    }
+   if(kind==='card'||kind==='deal'){
+     // One dry brush across the felt, then the edge hits the table.
+     for(let i=0;i<(kind==='deal'?4:1);i++){
+       const pan=kind==='deal'?-.23+.46*(i%2):sidePan,t=i*.067;
+       voice(t,.093,1420+172*i,4850,.142,.76,pan,.017);
+       voice(t+.062,.074,278,84,.096,0,pan,.002);
+       voice(t+.061,.046,3390,718,.091,1.2,pan,.002)
+     }
+     return
+   }
    if(kind==='paper'){
      voice(0,.129,770,2770,.22,.69,-.35);
      voice(.064,.152,3160,809,.157,.98,.29);

@@ -2,15 +2,58 @@
 const arrow = '<svg viewBox="0 0 26 20" width="24" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11 2l-8 8 8 8M3 10h22"/></svg>';
 const sunburst = Array.from({length:24},(_,i)=>'<path transform="rotate('+i*15+')" d="M0 12L1.2 10 0 '+(i%2?21:29)+' -1.2 10Z"/>').join('');
 const seal = '<svg viewBox="-33 -33 66 66" fill="currentColor" aria-hidden="true">'+sunburst+'<circle r="8"/></svg>';
-const bot = `<svg class="sa-bot" viewBox="0 0 64 58" fill="none" stroke="#271e22" stroke-width="2.2" aria-hidden="true">
- <path d="M12 53q2-9 20-9t20 9M32 19V5"/><circle cx="32" cy="5" r="3" fill="#ef673b" />
- <rect x="4" y="23" width="56" height="16" rx="3" fill="#925e45"/>
- <rect x="9" y="14" width="46" height="34" rx="10" fill="#e2ac75"/><path stroke="#faebba" d="M13 22q1-5 9-5h18"/>
- <rect x="14" y="22" width="36" height="17" rx="6" fill="#1b2223"/>
- <g class="sa-lids" stroke="#ffcb70" stroke-width="3.5"><path d="M24 27v7M40 27v7"/></g>
- <path d="M27 43h10"/></svg>`;
+// The five plates are printed in two inks. Their silhouettes have to read
+// even when only the upper corner of a card is showing on a phone.
+const plates=[
+  '<path d="M14 48q12-17 25-18 9 7 22 14l22-3-21 14-23-20-7 17-18-1zM9 59q27-12 47 0l34-12-22 18-35-3-9 5z"/><circle cx="61" cy="25" r="10"/><path d="M24 72q16-11 45-3l-15 8-19 1z"/>',
+  '<path d="M46 14h8v6h-8zM30 26l20-12 21 12zM35 28h30v14H35zm5 3v8h5v-8zm15 0v8h5v-8zM31 44h38v4H31zm7 6h24l6 24H32zm11 4-2 7h6l-2-7zM18 74h64l-10 5H28z" fill-rule="evenodd"/><path d="M6 28l22 7-22 4zm88 0-22 7 22 4z"/>',
+  '<circle cx="50" cy="45" r="22"/><path d="M12 67Q2 52 87 24" fill="none" stroke-width="8" stroke="var(--stock)"/><path d="M25 44q-23 21 10 11t49-26q3-5-10-3 25-6 15 6-13 16-58 29-37 8-6-17zM24 16l2 6 6 2-6 2-2 6-2-6-6-2 6-2zm51 44 3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
+  '<path d="M31 13l5 2-16 63h-5zM37 17c20-7 26 11 48 4l-9 36c-23 8-28-10-48-4z" />'+
+    '<path fill="var(--stock)" d="M39 19l10 1-3 10-10-2zm19 5 11 3-3 9-10-3zm-12 6 10 3-2 10-11-3zm21 6 12-2-2 10-12 2zM34 38l9 2-3 10-9-1zm20 5 11 3-3 9-11-3z"/>',
+  Array.from({length:5},(_,i)=>'<path d="M50 46C18 29 34 7 45 13L50 19 55 13C66 7 82 29 50 46" transform="rotate('+i*72+' 50 47) scale(.9) translate(5.6 5.2)"/>').join('')+
+    '<circle cx="50" cy="47" r="11" fill="var(--stock)"/><circle cx="50" cy="47" r="7"/>'
+].map(art=>'<svg viewBox="0 0 100 90" fill="currentColor">'+art+'</svg>');
 
-export function openArcade(type,host,{onWin,onExit,speak,beep=()=>{}}){
+// The lamps below his eyes are wired to the level of the recording.
+const bot=`<svg class="sa-bot" viewBox="0 0 76 72" aria-hidden="true" stroke-width="1.2">
+  <defs>
+    <linearGradient id="sa-brass" x2=".18" y2="1"><stop stop-color="#fff0b4"/><stop offset=".36" stop-color="#ab6d35"/><stop offset=".72" stop-color="#f8ca77"/><stop offset="1" stop-color="#78381c"/></linearGradient>
+    <radialGradient id="sa-glass" cx=".29" cy=".16" r=".8"><stop stop-color="#456156"/><stop offset=".45" stop-color="#15271f"/><stop offset="1" stop-color="#0b1815"/></radialGradient>
+  </defs>
+  <g fill="url(#sa-brass)" stroke="#351e12">
+    <circle cx="38" cy="36" r="35"/><circle cx="38" cy="36" r="31" fill="#251e19"/>
+    <circle cx="38" cy="36" r="29" fill="#862e20" stroke="#eac483"/>
+    <path d="M15 55q6-5 23-5t23 5q-22 22-46 0zM12 27h52v18H12z"/>
+    <rect x="16" y="17" width="44" height="38" rx="11"/><rect x="19" y="24" width="38" height="21" rx="8" fill="url(#sa-glass)"/>
+    <path d="M20 23 26 12h24l6 11zM18 24h40v2H18z"/><circle cx="38" cy="18" r="3" fill="#ad3824"/>
+    <path d="m29 60 1-6 8 3 8-3 1 6-9-2z" fill="#661d16"/>
+  </g>
+  <path fill="none" stroke="#fff4ce" d="M5 34Q12 -3 51 5M22 34q1-7 11-6" opacity=".6"/>
+  <g class="sa-lids" fill="#ffda83"><ellipse cx="30" cy="34" rx="2.6" ry="5"/><ellipse cx="46" cy="34" rx="2.6" ry="5"/></g>
+  <rect x="27" y="46" width="22" height="6" rx="3" fill="#251e19"/>
+  <path class="sa-mouth" d="M30 48h2v2h-2zm4-1h2v4h-2zm4 0h2v4h-2zm4 0h2v4h-2zm4 1h1v2h-1z" fill="#ffd378"/>
+</svg>`;
+
+const openers=[
+  "Good evening. I’ll swap my first card for your last. Just once.",
+  "Same deal. My first card for your last.",
+  "You can have one swap. I’ve already lost the fridge."
+];
+const trades=[
+  "You took the one?",
+  "Ah, I needed that two.",
+  "I was keeping that three.",
+  "Careful. That four sticks.",
+  "My five. Of course."
+];
+const over=[
+  "Twelve. One too many.",
+  "Thirteen. Unlucky.",
+  "Fourteen? We’re playing to eleven.",
+  "Fifteen. Fancy a game of darts?"
+];
+
+export function openArcade(type,host,{onWin,onExit,speak,foley,returning=false,beep=()=>{}}){
   const orbit=type==='orbit';
   const root=document.createElement('section');
   const title=orbit?'Low Orbit':'Sunjack';
@@ -35,20 +78,31 @@ export function openArcade(type,host,{onWin,onExit,speak,beep=()=>{}}){
     bar.firstChild.focus({preventScroll:true})
   };
   $('.sa-leave').onclick=()=>onExit();
-  const cleanup=(orbit?lowOrbit:sunjack)({$,root,button,done,delay,reduced,signal,onWin,beep,speak});
-  return ()=>{
+  const cleanup=(orbit?lowOrbit:sunjack)({$,root,button,done,delay,reduced,signal,onWin,beep,speak,returning,foley});
+  const leave=()=>{
     abort.abort();timed.forEach(clearTimeout);cleanup?.();root.remove()
+  };
+  if(!orbit&&!reduced){
+    const lamps=$('.sa-mouth');
+    let last=-1;
+    leave.mouth=amount=>{
+      const level=Math.round(amount*5);
+      if(level===last)return;
+      lamps.style.transform='scaleY('+(.19+level*.17)+')';
+      last=level
+    }
   }
+  return leave
 }
 
-function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak}){
+function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak,returning,foley}){
   $('.sa-meter').textContent='Target 11';
   root.insertAdjacentHTML('beforeend',`
     <div class="sa-dealer">${bot}<p aria-live="polite"></p></div>
     <div class="sa-table">
-      <div class="sa-row"><div class="sa-who">Mox <b></b></div><div class="sa-hand"></div></div>
+      <div class="sa-row"><div class="sa-who">Mox <b></b></div><div class="sa-hand" role="group"></div></div>
       <div class="sa-line">${seal}</div>
-      <div class="sa-row"><div class="sa-who">You <b></b></div><div class="sa-hand"></div></div>
+      <div class="sa-row"><div class="sa-who">You <b></b></div><div class="sa-hand" role="group"></div></div>
     </div>
     <footer class="sa-foot"><p class="sa-rule" aria-live="polite"></p><div class="sa-keys"></div></footer>`);
   const say=text=>{$('.sa-dealer p').textContent='“'+text+'”';speak?.('Mox',text)};
@@ -62,8 +116,10 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak}){
     row.style.setProperty('--count',length);
     const concealed=!n&&stage==='play';
     const tally=concealed?dealer[0]:sum(cards);
-    scores[n].textContent=tally+(concealed?' + ?':'');
+    scores[n].textContent=tally;
+    scores[n].classList.toggle('sa-hidden',concealed);
     row.setAttribute('aria-label',(n?'Your cards are ':'Mox has ')+(concealed?dealer[0]+' and a hidden card':cards.join(', ')));
+    row.classList.toggle('sa-long',length>5);
     for(let i=0;i<length;i++){
       const rank=concealed&&i===1?0:cards[i];
       let face=row.children[i];
@@ -72,10 +128,14 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak}){
         el.className='sa-card '+(rank?'sa-suit'+rank%2:'sa-obverse');
         el.setAttribute('aria-hidden','true');
         el.dataset.rank=rank;
-        el.innerHTML=rank?'<b>'+rank+'</b>'+seal+'<b>'+rank+'</b>':seal;
+        el.innerHTML=rank?'<b>'+rank+'</b>'+plates[rank-1]+'<b>'+rank+'</b>':seal;
         if(face)face.replaceWith(el);else row.appendChild(el);
-        face=el;
-        if(!reduced)face.animate([{transform:'translate(15px,-22px) rotate(6deg)',opacity:.2},{transform:'none',opacity:1}],{duration:215,easing:'cubic-bezier(.2,1,.3,1)'})
+        if(!reduced){
+          const reveal=face?.dataset.rank==='0';
+          const from=reveal?'perspective(350px) rotateY(85deg)':'translate(22%,-27%) rotate(8deg)';
+          el.animate([{transform:from,opacity:reveal?1:.2},{transform:'none',opacity:1}],{duration:224,easing:'cubic-bezier(.2,1,.3,1)'})
+        }
+        face=el
       }
       const offset=i-(length-1)/2;
       face.style.rotate=(offset*Math.min(7,25/length))+'deg';
@@ -88,7 +148,9 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak}){
     stage='play';swapped=false;
     you=[deal(),deal()];dealer=[deal(),deal()];
     hands.forEach(el=>el.replaceChildren());
-    say(['I’ll trade my first card for your last. Once.','My offer stands. My first card for your last.','One swap. I’ve already lost the fridge.'][game++%3]);
+    say(game===0&&returning?'You’re back? I see you kept my token.':openers[game%openers.length]);
+    game++;
+    foley?.('deal',1);
     rule(hint);paint();
     bar.innerHTML=button('Draw','D','sa-strong')+button('Swap','S','sa-swap')+button('Hold','H','sa-stay');
     bar.firstChild.onclick=draw;$('.sa-swap').onclick=swap;$('.sa-stay').onclick=hold;
@@ -97,25 +159,31 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak}){
   function finish(){
     stage='done';
     const a=sum(you),b=sum(dealer),won=a<=11&&(a>=b||b>11);
-    say(a>11?'That’s a very impressive '+a+'. Wrong game.':b>11?'I knew I should’ve stayed in accounting.':a===b?'Ties go to you. I’ll be speaking to management.':won?'Take it. Tell them I put up a fight.':'I’ve played this hand for 400 years.');
+    say(a>11?over[a-12]:b>11?'Too many. Saw that coming.':a===b?'Ties go to you. Who wrote that rule?':
+      won?'Go on, take it. Tell them I put up a fight.':'That’s my tea break paid for.');
     rule(won?'You won. Mirror key earned.':a>11?'You went over 11. Mox wins.':'Mox wins with '+b+' to your '+a+'.');
     done(bar,reset);
     beep(won?660:155,.14);
     if(won)onWin(a)
   }
+  function slide(pan){
+    if(foley)foley('card',1,pan);
+    else beep(260,.06)
+  }
   function house(){
     if(sum(dealer)>=9||sum(you)>11){finish();return}
-    dealer.push(deal());hand(0,dealer);beep(260,.06);delay(house,reduced?65:450)
+    dealer.push(deal());hand(0,dealer);slide(-.26);delay(house,reduced?65:450)
   }
   function hold(){
     if(stage!=='play')return;
     stage='house';bar.querySelectorAll('button').forEach(b=>b.disabled=true);
-    paint();rule('Mox draws until he has at least 9.');beep(225,.07);
+    paint();slide(-.23);rule('Mox draws until he has at least 9.');
     delay(house,reduced?60:375)
   }
   function check(){
-    paint();beep(350,.07);
-    if(sum(you)>=11)hold()
+    paint();
+    if(sum(you)>=11)hold();
+    else slide(.22)
   }
   function draw(){if(stage!=='play')return;you.push(deal());check()}
   function swap(){
@@ -123,8 +191,24 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak}){
     const i=you.length-1;
     [dealer[0],you[i]]=[you[i],dealer[0]];
     swapped=true;$('.sa-swap').disabled=true;
-    say('I was emotionally attached to that '+you[i]+'.');
-    check()
+    // If the trade ends the hand, leave the next line for the result.
+    if(sum(you)<11)say(trades[you[i]-1]);
+    check();
+    if(reduced)return;
+    // Carry the two cards past one another, even if they have the same value.
+    const pair=[hands[0].firstElementChild,hands[1].lastElementChild];
+    for(const card of pair)for(const anim of card.getAnimations())anim.cancel();
+    const [from,to]=pair.map(el=>el.getBoundingClientRect());
+    for(const [j,card] of pair.entries()){
+      const side=j?-1:1,x=(to.x-from.x)*side,y=(to.y-from.y)*side;
+      const anim=card.animate([
+        {translate:x+'px '+y+'px'},
+        {translate:(x*.48+side*from.width*.6)+'px '+y*.46+'px',scale:1.1},
+        {translate:'0 0'}
+      ],{duration:355,easing:'cubic-bezier(.32,0,.18,1)'});
+      card.style.zIndex=2;
+      anim.onfinish=anim.oncancel=()=>{card.style.zIndex=''}
+    }
   }
   window.addEventListener('keydown',e=>{
     if(e.repeat||e.altKey||e.metaKey||e.ctrlKey)return;

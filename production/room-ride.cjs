@@ -7,6 +7,21 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='sunjack'){
+   await press('w',1580);
+   await press('d',1830);await wait('Play Sunjack');await nap(345);await use();
+   const play=async(selector,key)=>touch?hit(selector):p.keyboard.press(key);
+   await nap(4930);
+   await play('.sa-swap','s');await nap(2630);
+   if(await p.locator('.sa-stay:enabled').count())await play('.sa-stay','h');
+   await p.locator('.sa-back').waitFor({timeout:5400});
+   await nap(3720);
+   await play('.sa-strong','r');await nap(3500);
+   await play('.sa-leave','Escape');await nap(570);
+   await use();await nap(4870);await hit('.sa-leave');await nap(790);
+   if(!await p.locator('#arcade').isHidden())throw Error('Arcade still open');
+   return
+ }
  if(zone==='checkout'||zone==='volga'){
    const steer=touch?await p.locator('#joystick').boundingBox():null;
    const pedal=async()=>{

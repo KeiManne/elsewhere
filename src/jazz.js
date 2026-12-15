@@ -175,7 +175,13 @@ export function* buildLounge({THREE:T,scene,camera,externalGait=false}) {
   // Timber slabs and structural mullions.
   box(-1.98,1.83,-3.46,5.44,3.66,.16,0xa78365,shell);
   box(-4.75,1.83,.22,.15,3.66,7.42,0x805d45,wood);
-  box(0,1.83,3.86,9.5,3.66,.14,0xbb8765,shell);
+  if(externalGait){
+    // The lounge in Elsewhere opens onto the landing. The standalone
+    // listening room still has a full wall here.
+    box(-4.679,1.83,3.86,.142,3.66,.14,0xbb8765,shell);
+    box(-4.014,3.04,3.86,1.188,1.24,.14,0xbb8765,shell);
+    box(.665,1.83,3.86,8.17,3.66,.14,0xbb8765,shell)
+  }else box(0,1.83,3.86,9.5,3.66,.14,0xbb8765,shell);
   box(4.09,1.83,2.24,.18,3.66,3.2,0x9f614e,wood);
   box(0,-.077,.17,9.6,.1,7.3,iron);
   repeat(42,i=>box(-.35,-.051,-3.35+i*.174,8.78,.1,.17,pick([0x936542,0xa57855,0xbe8a59,0x83634c]),wood,'polish'));
@@ -542,7 +548,8 @@ export function* buildLounge({THREE:T,scene,camera,externalGait=false}) {
   function reset(){player.copy(home);yaw=bearing;pitch=-.07;cycle=pace=0}
   function move(dx,dz){
     const x=player.x+dx,z=player.z+dz;
-    if(x< -3.825||x>2.965||z< -2.975||z>3.46)return;
+    const aisle=externalGait&&x< -3.67;
+    if(x<(aisle&&z>.71?-4.045:-3.825)||x>2.965||z< -2.975||z>(aisle?2.733:3.46))return;
     if(colliders.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d))return;
     if(circles.some(([a,b,r])=>(a-x)**2+(b-z)**2<=r*r))return;
     player.set(x,home.y,z)

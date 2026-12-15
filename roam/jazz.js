@@ -43,7 +43,7 @@ export function* jazz(T,scene,camera,api){
  decal(T,scene,'sleeve',.928,.928,-.43,2.085,3.699,Math.PI);
  const pc=terminal(T,scene,api);
  room.targets.push({kind:'computer',name:'Keith’s computer',pos:pc.position});
- const exit=doorway(T,scene,camera,api,true);
+ const grain=reliefMap(T,scene,cedar),exit=doorway(T,scene,camera,api,grain);
  room.targets.push({kind:'exit',name:'Downstairs',pos:exit.position.clone().setY(1.55)});
  if(api.has('pier')){
    // Zia left Ren her missed express ticket.
@@ -65,7 +65,7 @@ export function* jazz(T,scene,camera,api){
  if(delivered)sleeve(T,scene);
  const ren=bartender(T,scene,camera,api,room);
  room.targets.push(ren.target);
- const freeLight=roomLight(T,scene,'jazz',undefined,reliefMap(T,scene,cedar));
+ const freeLight=roomLight(T,scene,'jazz',undefined,grain);
  const previous=room.player.clone();
  let near=null,vinyl=false,audible=false,needle=0,odd=delivered&&!api.has('ren-vinyl');
  function record(side=odd){
@@ -156,6 +156,7 @@ export function* jazz(T,scene,camera,api){
    return {x,z,outOfRange:room.player.distanceTo(ren.target.pos)>3.66,pan:.69*(dx*m[0]+dz*m[2])/Math.max(1,Math.hypot(dx,dz))}
  }
  return {action,update,chart,items,equip,listener,refresh:pc.refresh,
+   get ambience(){return exit.open},
    get soundPan(){
      const x=(audible&&odd?-1.423:-1.86)-camera.position.x,z=(audible&&odd?-.76:-2.798)-camera.position.z,yaw=camera.rotation.y;
      return .74*(x*Math.cos(yaw)-z*Math.sin(yaw))/Math.max(1,Math.hypot(x,z))

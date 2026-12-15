@@ -137,6 +137,10 @@ async function extract(page,name,room){
      lamps.push([0,4.11,-.77,2.69,1.62,.61],[-4.1,2.52,.21,.96,.63,.25]);
    }else{
      create({THREE:T,scene,camera,externalGait:true});
+     // Bake the usual closed door. The moving leaf is built separately in the game.
+     const door=new T.InstancedMesh(new T.BoxGeometry(1.15,2.406,.057),new T.MeshStandardMaterial({color:0x733c29}),1);
+     door.position.set(-4.014,1.203,3.74);
+     shell.add(door);
      lamps.push([-1.82,2.47,-.67,2.65,1.44,.54],[-2.163,2.091,-3.084,3.7,1.31,.203],[-3.88,1.47,-.82,.83,.43,.17],
        [2.54,1.16,-.82,.85,.43,.13],[-3.41,2.35,1.48,1.8,.68,.22],
        [2.05,2.28,-3,.39,.93,1.66],[.38,2.63,3.32,1.15,.68,.27])

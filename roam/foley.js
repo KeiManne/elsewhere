@@ -159,6 +159,12 @@ export function effects(master,grain){
      voice(.113,1.24,1420,213,.189*strength,.68,sidePan,.28);
      voice(.39,.89,2810,833,.075*strength,.75,sidePan*.53,.13);return
    }
+   if(kind==='latch'){
+     voice(0,.059,3660,1780,.205*strength,2.4,sidePan,.005);
+     voice(.046,.111,1130,319,.22*strength,1.58,sidePan,.003);
+     voice(.051,.142,187,76,.048*strength,0,sidePan,.006);
+     voice(.106,.348,691,309,.048*strength,3,-.38,.088);return
+   }
    if(kind==='passing'){
      // The tyre wash arrives before the exhaust note drops behind you.
      voice(0,.66,2640,490,.137*strength,.64,sidePan,.129);

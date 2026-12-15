@@ -5,7 +5,8 @@ const {pathToFileURL}=require('node:url');
 const setup=require('../roam/smoke.cjs');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const [dir,game]=process.argv.slice(2).filter(a=>!a.startsWith('--'));
-const portraits=process.argv.includes('--portraits');
+const stairs=process.argv.includes('--stairs');
+const portraits=stairs||process.argv.includes('--portraits');
 if(!dir)throw Error('Supply an output folder');
 const url=pathToFileURL(path.resolve(game||__dirname+'/../roam/index.html')).href;
 fs.mkdirSync(dir,{recursive:true});
@@ -52,7 +53,37 @@ async function run(browser,width,height){
      });
    };
    await p.evaluate(()=>{start();$('#arrival button')?.click();tick(5)});
-   await travel('jazz');
+   if(stairs&&process.argv.includes('--street')){
+     await travel('city');
+     await p.evaluate(()=>{
+       move('D',32);move('W',innerWidth<innerHeight?19:14);
+       test(prompted()==='Go upstairs','reach red doors');tap('KeyE');tick(36);
+       window.drawNow=true // let WebGL draw the view from the pavement during travel
+     });
+     await p.waitForFunction(()=>{tick(1,1000/60);return at()==='jazz'&&!$('#stage').inert},null,{polling:30,timeout:7000});
+     await p.evaluate(()=>{window.drawNow=false;$('#arrival button')?.click();tick(15)})
+   }else await travel('jazz');
+   if(stairs){
+     await shot('return',()=>{order();move('L',38);move('W',17);move('D',23);tick(3)});
+     await shot('threshold',()=>{move('W',21);test(prompted()==='Go downstairs','reach landing')});
+     await shot('latch',()=>{
+       if(navigator.maxTouchPoints)click('#interact');else tap('KeyE');
+       tick(navigator.maxTouchPoints?10:4,1000/60)
+     });
+     for(const [label,n] of [['swing',12],['rail',14],['open',12],['step',10],['street',11],['curtain',15],['arch',13],['pier',13]]){
+       if(await p.evaluate(()=>at()!=='jazz'||$('#stage').inert))break;
+       await p.evaluate(n=>tick(n,1000/60),n);await shot(label,()=>{})
+     }
+     await p.waitForFunction(()=>{tick(1,1000/60);return at()==='city'&&!$('#stage').inert},null,{polling:20,timeout:6500});
+     await shot('homeward',()=>{$('#arrival button')?.click();tick(39)});
+     assert.equal(await p.evaluate(()=>prompted()),'Go upstairs');
+     await p.evaluate(()=>key('KeyD'));
+     for(const i of [1,2,3,4,5,6,7])await shot('walk'+i,()=>tick(1,1000/60));
+     await shot('across',()=>{move('D',26);test(prompted()!=='Go upstairs','clear the north leaf')});
+     await shot('back',()=>{move('A',31);test(prompted()==='Go upstairs','walk back to Chiefs')});
+     await shot('south',()=>{move('A',31);test(prompted()!=='Go upstairs','clear the south leaf')});
+     assert.deepEqual(errors,[]);await p.close();return
+   }
    await shot('first',()=>{order();tap('KeyE');tick(12)});
    await shot('measure',()=>tick(15));
    await shot('slide',()=>tick(28));

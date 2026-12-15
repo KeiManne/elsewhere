@@ -3,31 +3,48 @@ import assert from 'node:assert/strict';
 import {Texture} from 'three';
 import {streetPlate} from './streetPlate.js';
 
-test('a decoded shop window belongs only to the street that requested it',()=>{
- const previous=globalThis.createImageBitmap;
+test('a decoded shop window belongs only to the street that requested it',async t=>{
  const queue=[];
- class ImageBitmapLoader{
-   setOptions(options){assert.equal(options.imageOrientation,'flipY');return this}
-   load(url,ready){queue.push(ready)}
- }
- const T={Texture,ImageBitmapLoader};
- try{
-   globalThis.createImageBitmap=()=>{};
-   let calls=0;
-   const ready=()=>calls++;
-   const stale=streetPlate(T,'shops.webp',new Texture(),ready);
-   stale.dispose();
-   const live=streetPlate(T,'shops.webp',new Texture(),ready);
-   let closed=0;
-   const picture=()=>({width:512,close(){closed++}});
-   queue[0](picture());assert.equal(closed,1);assert.equal(stale.image,null);assert.equal(calls,0);
-   const current=picture();queue[1](current);
-   assert.equal(live.image,current);assert.equal(live.version,1);assert.equal(calls,1);
-   live.dispose();assert.equal(closed,2)
- }finally{
-   if(previous===undefined)delete globalThis.createImageBitmap;
-   else globalThis.createImageBitmap=previous
- }
+ t.mock.method(globalThis,'fetch',async()=>new Response('plate'));
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap');
+ t.after(()=>{if(previous)Object.defineProperty(globalThis,'createImageBitmap',previous);else delete globalThis.createImageBitmap});
+ globalThis.createImageBitmap=(bytes,options)=>{
+   assert.equal(options.imageOrientation,'flipY');
+   return new Promise(done=>queue.push(done))
+ };
+ let calls=0,closed=0;
+ const plate=()=>streetPlate({Texture},'shops.webp',new Texture(),()=>calls++);
+ const stale=plate(),live=plate();
+ await new Promise(setImmediate);
+ stale.dispose();
+ const picture=()=>({width:512,close(){closed++}});
+ queue[0](picture());
+ await Promise.resolve();
+ assert.equal(closed,1);assert.equal(stale.image,null);assert.equal(calls,0);
+ const current=picture();queue[1](current);
+ await Promise.resolve();
+ assert.equal(live.image,current);assert.equal(live.version,1);assert.equal(calls,1);
+ live.dispose();assert.equal(closed,2)
+});
+
+test('an unavailable plate is not fetched again and an unused request stops on disposal',async t=>{
+ const previous=globalThis.createImageBitmap;
+ t.after(()=>{if(previous)globalThis.createImageBitmap=previous;else delete globalThis.createImageBitmap});
+ globalThis.createImageBitmap=async()=>assert.fail('a failed request must not reach the decoder');
+ let pending;
+ const load=t.mock.method(globalThis,'fetch',async(url,{signal})=>{
+   if(url==='missing')return new Response(null,{status:503});
+   pending=signal;
+   return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))
+ });
+ const T={Texture,ImageLoader:class{load(){assert.fail('unexpected second request')}}};
+ const stale=streetPlate(T,'leaving');
+ stale.dispose();
+ assert.ok(pending.aborted);
+ const absent=streetPlate(T,'missing');
+ await new Promise(setImmediate);
+ assert.equal(load.mock.callCount(),2);assert.equal(absent.image,null);
+ absent.dispose()
 });
 
 test('the fallback loads and decodes the original image when bitmaps are unavailable',async()=>{

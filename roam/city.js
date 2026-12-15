@@ -1,3 +1,4 @@
+import {setback} from './clubDoor.js';
 import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
 import faces from './surfaces/nami.webp';
@@ -192,7 +193,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const jazz=V(4.83,0,9.19),pier=V(-3.4,0,-59);
  const pin=document.createElement('button');pin.className='pin';pin.innerHTML='<span>'+api.icons.vinyl+' Chiefs</span>';api.markers.append(pin);
  let car=null,close=null,near=null,heading=saved?.yaw??(camera.aspect<.73?-.112:0),look=0,pitch=-.078,yaw=heading,v=0,velocity=0,alt=0,turn=0;
- let fare=!!saved?.fare&&!api.has('pier'),drop=false,board=false,approach=null,lastLabel='-',game=null;
+ let fare=!!saved?.fare&&!api.has('pier'),drop=false,board=false,approach=null,chiefs=0,lastLabel='-',game=null;
  if(saved?.cars){
    pool.cars.forEach(({root},i)=>{const [x,z,a]=saved.cars[i];root.position.set(x,0,z);root.rotation.y=a});
    car=pool.cars[saved.seat]||null;
@@ -235,7 +236,7 @@ export function* buildCity(T,scene,camera,api,saved){
  if(!road.safe(p.x,p.z,car,heading))rescue(false);
  if(api.camp.jazzReturn){
    delete api.camp.jazzReturn;
-   car=null;street(jazz,{x:4.04,yaw:PI/2});walkDoor(jazz,true)
+   car=null;street(jazz,{x:setback,yaw:PI/2});walkDoor(jazz,true)
  }
  if(api.camp.gymReturn){
    delete api.camp.gymReturn;
@@ -478,7 +479,9 @@ export function* buildCity(T,scene,camera,api,saved){
  function walkDoor(door,out=false,parked,side){
    const gym=door===gymDoor,lift=door===liftDoor,martDoor=door===shopDoor;
    const z=door.z,pace=lift||martDoor?3.96:3.38;
-   const start=V(lift?6.688:6.77,0,z),kerb=V(4.986,0,z);
+   const club=door===jazz;
+   // Align in front of the swept arc before opening the double doors.
+   const start=V(lift?6.688:6.77,0,z),kerb=V(club?setback:4.986,0,z);
    const clear=(a,b)=>{
      const n=Math.ceil(a.distanceTo(b)*6);
      for(let i=1;i<=n;i++)if(!road.safe(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
@@ -489,7 +492,7 @@ export function* buildCity(T,scene,camera,api,saved){
      // Reverse the same clear route used to reach this door handle.
      // The driver may have stepped out on the traffic side of a skewed car.
      const detour=parked&&pathToCar(road,kerb,parked,side,false);
-     const via=detour||[p.z,z-3.23,z+3.23].map(y=>V(4.986,0,y)).find(q=>clear(p,q)&&clear(q,kerb));
+     const via=detour||[p.z,z-3.23,z+3.23].map(y=>V(kerb.x,0,y)).find(q=>clear(p,q)&&clear(q,kerb));
      if(detour)path.splice(1,0,...detour.slice(1,-1).reverse().map(q=>V(q.x,0,q.z)));
      else if(via)path.splice(1,0,via);
      else if(!out){api.note('The entrance is blocked. Try the other side of the car.',2.6);return}
@@ -505,6 +508,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(out)body.rotation.y=PI/2;
    let elapsed=0,opening=out?1:0,closing=false;
    if(lift)den.portal(opening);
+   if(club)chiefs=opening;
    approach=(dt,t)=>{
      elapsed+=dt;
      if(lift){
@@ -518,6 +522,11 @@ export function* buildCity(T,scene,camera,api,saved){
      walkResidents(residents,dt,t,pos,null,0,fare||guest.walking,pierfront,road.clear,0,null,door);
      if(martDoor)mart?.street(dt,t,pos);
      let stride=dt*pace;
+     if(club&&!out&&path.length===1){
+       opening=api.reduced?1:min(1,opening+dt*2.86);
+       chiefs=opening*opening*(3-2*opening);
+       if(opening<.23)stride=0
+     }
      if(lift&&!out&&opening<.83&&path.length===1)stride=0;
      while(path.length){
        const q=path[0],d=hypot(pos.x-q.x,pos.z-q.z);
@@ -539,6 +548,18 @@ export function* buildCity(T,scene,camera,api,saved){
        camera.position.set(min(2.91,pos.x-3.52),2.095,pos.z+offset);
        camera.lookAt(pos.x+.39,1.26,pos.z+(z-pos.z)*.204);
        camera.position.lerp(cameraStart,1-a);camera.quaternion.slerp(rotation,1-a)
+     }else if(out&&club){
+       // Stay between the leaves. Walk the lens through the opening before
+       // they shut so the first sidestep on the street never crosses a wall.
+       const u=min(1,(6.77-pos.x)/2.52),k=u*u*(3-2*u);
+       camera.position.set(pos.x+1.19-.21*k,1.716+pos.y*.66+.376*k,pos.z-.411*(1-k));
+       camera.rotation.set(-.151-.143*k,PI/2,0,'YXZ');
+       if(!path.length){
+         opening=api.reduced?0:max(0,opening-dt*3.35);
+         chiefs=opening*opening*(3-2*opening);
+         camera.position.z-=min(.34,.55*camera.aspect)*max(0,1-3*chiefs);
+         if(chiefs>0)return
+       }
      }else if(out){
        const range=min(3.89,7.987-pos.x);
        camera.position.set(pos.x+range,1.716+pos.y*.66,pos.z-.411);
@@ -555,7 +576,7 @@ export function* buildCity(T,scene,camera,api,saved){
          if(!closing)api.foley('liftSlide',.6);
          closing=true;return
        }
-       if(out){approach=null;boom=3.89;api.clear()}
+       if(out){approach=null;boom=club?.98:3.89;api.clear()}
        else if(lift){approach=null;den.enter()}
        else if(martDoor){approach=null;p.copy(kerb);yaw=heading=-PI/2;enterShop()}
        else api.go(gym?'gym':'jazz')
@@ -668,7 +689,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(approach){
      dash.suspend();pin.hidden=arrow.hidden=true;
-     pierfront.update(dt,api.reduced,0);town.update(dt,t,hero.root.position);
+     pierfront.update(dt,api.reduced,0);town.update(dt,t,hero.root.position,chiefs);
      pool.update(dt,road,p,null,residents,null,t);
      approach(dt,t);return
    }
@@ -855,28 +876,29 @@ export function* buildCity(T,scene,camera,api,saved){
    shoulderStep+=((feet.sway||0)*step-shoulderStep)*(1-exp(-dt*16));
    heelStep+=((feet.dip||0)*step-heelStep)*(1-exp(-dt*18));
    const range=4.66-1.26*shoulderView+runCam*.35+weight*(1.85+moving*1.28+reverseCam*.93-2.11*tightBay)+(camera.aspect<.86?.26+weight*(.74-tightBay):0);
-   const foyer=!car&&!gesture&&focus.x>0&&sin(angle)>.94&&abs(focus.z-jazz.z)<.72&&abs(focus.z-jazz.z+cos(angle)*range-.411)<.91;
    const doorway=!car&&!gesture&&focus.x>0&&abs(focus.z-shopDoor.z)<.76&&sin(angle)>.94;
-   let offset=(1-weight)*min(foyer?.411:doorway?.48:.66+shoulderStep*motion.amount,camera.aspect*.57+.38*shoulderView);
-   let clearance=foyer?min(range,7.987-focus.x):doorway?range:road.distance(focus,angle+atan2(offset,range),hypot(range,offset))*range/hypot(range,offset);
+   let offset=(1-weight)*min(doorway?.48:.66+shoulderStep*motion.amount,camera.aspect*.57+.38*shoulderView);
+   let clearance=doorway?range:road.distance(focus,angle+atan2(offset,range),hypot(range,offset))*range/hypot(range,offset);
    // If only the shoulder clips a shopfront, slide towards the centre
    // before lifting the camera over the player.
-   if(!car&&!gesture&&!foyer&&!doorway&&clearance<range-.31){
+   if(!car&&!gesture&&!doorway&&clearance<range-.31){
      const central=road.distance(focus,angle,range);
      if(central>clearance+.38){offset=0;clearance=central}
    }
    // Shorten immediately on approach. Ease back out after clearing a corner.
    boom=!boom||clearance<boom?clearance:boom+(clearance-boom)*(1-exp(-dt*8));
    const tight=max(0,1-boom/(3.25+2.55*weight));
-   const rise=(2.1+2.5*weight)*tight;
+   const threshold=!car&&!gesture&&focus.x>0
+     ?max(0,min(1,2-abs(focus.z-jazz.z)*.5,3*(sin(angle)-.66))):0;
+   const rise=(2.1+2.5*weight-.99*threshold)*tight;
    const base=1.18+motion.amount*heelStep+.16*shoulderView+weight*(.32+moving*.43+reverseCam*.66)+alt*.38+runCam*.065-motion.amount*feet.drop;
    const groundY=max(.48,base-sin(pitch)*boom);
-   const natural=pitch-weight*reverseCam*.103-atan2(rise,max(.8,boom))*.8;
+   const natural=pitch-weight*reverseCam*.103-atan2(rise,max(.8,boom))*(.8-.57*threshold);
    const newPitch=natural+weight*(-atan2(groundY+rise-.53,boom)-natural)*min(1,tight*4);
    tilt+=(bodyRoll*.028-tilt)*(1-exp(-dt*9));
    // Tuck the player to the left of the vanishing point and make room
    // for the action prompt. Re-centre when a wall shortens the boom.
-   const shoulder=offset*boom/range;
+   const shoulder=offset*boom/range+min(.293,camera.aspect*.46)*tight*threshold;
    camera.position.set(focus.x+sin(angle)*boom+cos(angle)*shoulder,groundY+rise,focus.z+cos(angle)*boom-sin(angle)*shoulder);
    camera.rotation.set(max(-1.48,newPitch),angle,motion.amount*tilt,'YXZ');
    if(gesture?.kerb){
@@ -934,7 +956,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(closeUp){pin.hidden=arrow.hidden=true;api.prompt('');return}
    api.prompt(sailingTo||(atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':atShop()&&!getaway&&!(car&&carrying())?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:''));
    const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&distTo(bay)<35?bay:null;
-   arrow.hidden=!fare&&!getaway&&!job;arrow.style.top=getaway?'16%':'29%';
+   arrow.hidden=!fare&&!getaway&&!job;arrow.style.top=getaway||threshold>.45?'16%':'29%';
    if(!arrow.hidden){
      const missing=fare&&car&&guest.aboard!==car;
      const goal=getaway?queue:missing?residents[0].root.position:fare?pier:job;

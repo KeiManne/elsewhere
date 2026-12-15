@@ -1,0 +1,94 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "nightcap-desk",
+      "series": "baseline",
+      "sha256": "6c44f919def95559ec31e3157634e25556e46d487da959706495608cd24c4a61",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 43,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50.1,
+      "over50": [
+        50.1
+      ],
+      "longFrames": 2,
+      "gameFrames": 2574,
+      "capturedFrames": 2558,
+      "maxCaptureGap": 266.7,
+      "captureGapsOver35": 4
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "baseline",
+      "sha256": "6c44f919def95559ec31e3157634e25556e46d487da959706495608cd24c4a61",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 45.1,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 49.9,
+      "over50": [],
+      "longFrames": 2,
+      "gameFrames": 2705,
+      "capturedFrames": 2701,
+      "maxCaptureGap": 133.3,
+      "captureGapsOver35": 2
+    },
+    {
+      "ride": "nightcap-desk",
+      "series": "candidate",
+      "sha256": "005639cf41c877c30e01c6f2402a52475abe8e10cac2e41830f276267952279d",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 45.6,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50.1,
+      "over50": [
+        50.1
+      ],
+      "longFrames": 1,
+      "gameFrames": 2734,
+      "capturedFrames": 2732,
+      "maxCaptureGap": 116.7,
+      "captureGapsOver35": 2
+    },
+    {
+      "ride": "nightcap-touch",
+      "series": "candidate",
+      "sha256": "005639cf41c877c30e01c6f2402a52475abe8e10cac2e41830f276267952279d",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 48.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 1,
+      "gameFrames": 2888,
+      "capturedFrames": 2879,
+      "maxCaptureGap": 133.3,
+      "captureGapsOver35": 4
+    }
+  ]
+}

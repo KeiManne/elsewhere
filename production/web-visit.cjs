@@ -6,6 +6,7 @@ const texture=name=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
+const denyFetch=process.argv.includes('--deny-fetch');
 const faults=process.argv.includes('--faults'),noBitmap=process.argv.includes('--no-bitmap');
 const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
 async function run(browser,touch){
@@ -39,23 +40,25 @@ async function run(browser,touch){
    };
    // Keep the URL identity through the off-thread decode. Only count the
    // exact cast sheet once it reaches WebGL, even if other bitmaps arrive.
-   const pictures=new WeakSet(),bitmaps=new WeakSet();
+   const pictures=new WeakMap(),bitmaps=new WeakMap();
    const readBlob=Response.prototype.blob,bitmap=window.createImageBitmap;
    Response.prototype.blob=async function(){
      const data=await readBlob.call(this);
-     if(this.url.endsWith(faces))pictures.add(data);
+     if(this.url.endsWith(faces))pictures.set(data,faces);
+     if(this.url.endsWith(salon))pictures.set(data,salon);
      return data
    };
    if(bitmap)window.createImageBitmap=async function(src,...args){
      const image=await bitmap.call(this,src,...args);
-     if(pictures.has(src))bitmaps.add(image);
+     if(pictures.has(src))bitmaps.set(image,pictures.get(src));
      return image
    };
    const tex=WebGL2RenderingContext.prototype.texSubImage2D;
    WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
      const source=args.at(-1),result=tex.apply(this,args);
-     if(source?.src?.endsWith(faces)&&source.naturalWidth||bitmaps.has(source)&&source.width)window.castReady=true;
-     if(source?.src?.endsWith(salon)&&source.naturalWidth)window.coachReady=true;
+     const reached=sheet=>source?.src?.endsWith(sheet)&&source.naturalWidth||bitmaps.get(source)===sheet&&source.width;
+     if(reached(faces))window.castReady=true;
+     if(reached(salon))window.coachReady=true;
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
      return result
    };
@@ -81,7 +84,11 @@ async function run(browser,touch){
    const bytes=fs.statSync(file).size;
    seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
    sent+=seen.get(name);
-   if(visitSteps&&name.endsWith(village))faceRequests.push(r.request().resourceType());
+   if(visitSteps&&name.endsWith(village)){
+     const via=r.request().resourceType();
+     faceRequests.push(via);
+     if(denyFetch&&via==='fetch')return r.abort('blockedbyclient')
+   }
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
      if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(salon)){
@@ -169,8 +176,8 @@ async function run(browser,touch){
      assert.equal(!!await page.evaluate(()=>window.castReady),!faults,'Village texture upload');
      await hit('#reply');
      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('water-errand'));
-     // A failed bitmap fetch should fall back to exactly one HTML image.
-     assert.deepEqual(faceRequests,noBitmap?['image']:faults?['fetch','image']:['fetch']);
+     // Retry via Image only when the browser blocks fetch, never on a 503.
+     assert.deepEqual(faceRequests,noBitmap?['image']:denyFetch?['fetch','image']:['fetch']);
      assert.deepEqual(errors,[]);
      return {mode,sizes,wire,attempts,faceRequests,files:Object.fromEntries(seen)}
    }
@@ -212,7 +219,10 @@ async function run(browser,touch){
    assert.equal(await page.evaluate(()=>!!window.coachReady),!faults,'Phil portrait uploaded');
    assert([...seen.keys()].some(k=>k.includes('/voices/')));
    assert.deepEqual(errors,[]);
-   if(faults)assert.equal(attempts.length,5);
+   if(faults){
+     assert.equal(attempts.length,5);
+     for(const sheet of [faces,salon])assert.equal(attempts.filter(file=>file.endsWith(sheet)).length,1)
+   }
    return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
  }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{release();await page.close()}
 }

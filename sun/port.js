@@ -563,10 +563,10 @@ export function create(T,scene,camera,{promenade=false,coast=null}={}){
     if(!coast&&abs(z+47)<.97&&[-8,23,58].some(a=>abs(x-a)<1.05))return true;
     return boundaries.some(([a,b,w,h])=>abs(x-a)<w&&abs(z-b)<h)
   }
-  function update(dt,t,player){
+  function update(dt,t,player,chiefs){
     time.value=t;
     if(player)visitor.value.set(player.x,player.z);
-    architecture?.(dt,player);
+    architecture?.(dt,player,chiefs);
     if(coast)return;
     ferry.position.set(-39,.087*sin(t*1.53),75-((t*3.56+43)%156));
     trains[0].position.set(64-((t*12+92)%188),11.71,-47);

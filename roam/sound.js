@@ -63,10 +63,14 @@ function track(place,master,noise,waves,answer){
  // The tenor is on the riser. Dry sound tracks the bell, the return
  // stays in the room. Use a mono centre on engines without StereoPanner.
  const stage=(place==='lounge'||place==='pressing'||place==='city'||place==='penthouse')&&ctx.createStereoPanner?.();
- if(stage)stage.connect(bus);
  const club=place==='lounge'||place==='pressing'||place==='jazz';
+ const doorway=club&&ctx.createBiquadFilter();
+ if(doorway){
+   doorway.type='lowpass';doorway.frequency.value=20000;doorway.Q.value=.13;doorway.connect(bus)
+ }
+ if(stage)stage.connect(doorway||bus);
  const band=(club||place==='penthouse'||place==='circuit'||place==='valley')&&session(ctx);
- const pit=band&&gain(stage||bus,club?.74:.88);
+ const pit=band&&gain(stage||doorway||bus,club?.74:.88);
  if(pit&&place!=='circuit'&&place!=='valley'&&ctx.createConvolver)reflections(pit,bus);
  function tenor(key,at,len){
    if(band.ready){band.play(pit,'tenor',key,at,len,.144,.008);return}
@@ -283,6 +287,11 @@ function track(place,master,noise,waves,answer){
      propulsion(power,ferryPan,now);
      this.bearing(pan)
    },
+   stairs(amount){
+     const k=Math.min(1,amount*1.28);
+     doorway.frequency.setTargetAtTime(20000*Math.pow(.069,k),ctx.currentTime,.067);
+     pit.gain.setTargetAtTime(.74-.49*k,ctx.currentTime,.089)
+   },
    bearing(pan){
      if(stage&&Math.abs(pan-stage.pan.value)>.012)stage.pan.setTargetAtTime(pan,ctx.currentTime,.053)
    },
@@ -385,6 +394,7 @@ export function makeSound(){
      }
      else music?.drive(speed);
      if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
+     if((id==='jazz'||id==='lounge'||id==='pressing')&&ambience)music?.stairs(ambience);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)
    },

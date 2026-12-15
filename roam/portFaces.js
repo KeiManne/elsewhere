@@ -10,21 +10,13 @@ export function castMap(T,sheet,heads=fit.heads){
  const ready={value:0};
  const map=new T.Texture();
  map.colorSpace=T.SRGBColorSpace;
- let requested=false,disposed=false;
- map.addEventListener('dispose',()=>{disposed=true});
+ let requested=false;
  function load(url){
    if(requested)return;
    requested=true;
-   // The desert constructs its meshes before the rider has picked a route.
-   // Decode and flip the shared sheet off the render thread on approach.
-   if(!sheet)return streetPlate(T,url,map,()=>{ready.value=1});
-   new T.ImageLoader().load(url,image=>{
-     // onload can precede the first full decode, which would otherwise
-     // block the frame that brings the cast into view.
-     const apply=()=>{if(!disposed){map.image=image;map.needsUpdate=true;ready.value=1}};
-     if(image.decode)image.decode().then(apply,()=>{});
-     else apply()
-   },undefined,()=>{ready.value=0})
+   // The same sheet follows the player from Ocean Drive to Ren's bar.
+   // Avoid blocking either doorway on a synchronous flip during upload.
+   return streetPlate(T,url,map,()=>{ready.value=1})
  }
  if(sheet)load(sheet);
  return {map,ready,heads,load}

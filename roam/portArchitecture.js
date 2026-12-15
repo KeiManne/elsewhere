@@ -1,3 +1,4 @@
+import {clubDoor,pivot,swing} from './clubDoor.js';
 // Ocean Drive. Each of the four corners of a city block has its own address.
 // Local u runs along the shopfront, +v is out towards the pavement.
 import {glazing} from './portGlazing.js';
@@ -406,30 +407,14 @@ export function waterfront(T,scene){
      post(x,.204,.141,.274,.336,shadeWood);
      post(x,.94,.14,.172,.088,bronze)
    }
-   // The two doors pivot through the recess, away from the pavement.
+   // Only open on the centred approach, leaving the pavement clear for passers-by.
    flush();
    for(const s of [-1,1]){
      const hinge=new T.Group();
-     hinge.position.set(x+.132,0,z+2.74+s*1.237);scene.add(hinge);hinges.push({hinge,s});
+     hinge.position.set(x+.132,0,z+2.74+s*pivot);scene.add(hinge);hinges.push({hinge,s});
      aim(0,0,0);
-     // Hollow stile-and-rail doors. The staircase stays visible as both
-     // leaves turn. The brass lining and edge seal travel with the timber.
-     const centre=-s*.614;
-     for(const offset of [-1,1]){
-       box(centre+.548*offset,1.384,0,.13,2.733,.124,0x602029);
-       box(centre+.481*offset,1.659,.061,.042,1.752,.052,bronze);
-       box(centre+.59*offset,1.376,.078,.02,2.68,.027,0x9b5a3c);
-     }
-     for(const [y,h,edge] of [[.418,.799,.807],[2.637,.229,2.522]]){
-       box(centre,y,0,1.018,h,.12,wine);
-       box(centre,edge,.069,.987,.056,.052,bronze)
-     }
-     box(centre,.141,.075,1.15,.188,.044,bronze);
-     for(const y of [.918,1.51])box(-s*.951,y,.124,.057,.055,.144,bronze);
-     box(-s*.614,1.982,.139,.951,.051,.042,bronze);
-     box(-s*.951,1.216,.15,.057,.74,.064,bronze);
+     const centre=clubDoor(s,box,bronze,wine);
      pane(centre,1.666,.038,.96,1.718);
-     for(const y of [.197,.593])box(-s*.614,y,.077,.932,.061,.048,bronze);
      hinge.rotation.y=-PI/2;flush(hinge)
    }
    aim(x,z,-PI/2)
@@ -727,15 +712,13 @@ export function waterfront(T,scene){
  }
  signs.finish();
  // The lobby stair lights remain visible through the door as the leaves open.
- let amount=0,slide=0;
- return (dt,visitor)=>{
+ let slide=0;
+ return (dt,visitor,chiefs=0)=>{
    const opening=visitor&&hypot(visitor.x-5.58,visitor.z-gymDoor.z)<3.41;
    slide+=((opening?1:0)-slide)*(1-exp(-dt*10));
    if(opening&&visitor.x>5.3)slide=1;
    for(const {leaf,s} of sliders)leaf.position.set(5.729,0,gymDoor.z+s*(.581+slide*1.135));
-   const near=visitor&&hypot(visitor.x-5.54,visitor.z-9.19)<3.94;
-   if(near&&visitor.x>5.38)amount=1;
-   amount+=((near?1:0)-amount)*(1-exp(-dt*7.56));
-   for(const {hinge,s} of hinges)hinge.rotation.y=-PI/2-s*1.41*amount
+   // A passer-by can brush the front without opening a leaf into a shoulder.
+   for(const {hinge,s} of hinges)hinge.rotation.y=-PI/2+s*swing*chiefs
  }
 }

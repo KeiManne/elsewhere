@@ -411,6 +411,14 @@ export function sunPatrol(T,scene,h,api,sx,sz){
      if(m.visible){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true}
    }
  }
+ function shoulder(x,z){
+   let level=-Infinity;
+   if(root.visible)for(const {units} of crews)for(const r of units){
+     const d=(x-sx-r.x)**2+(z-sz-r.z)**2;
+     if(d<5)level=max(level,ground(r.x,r.z)+(r.heavy?2.54:2.23)-.31*d)
+   }
+   return level
+ }
  function blocked(x,z){
    if(!root.visible||abs(x-sx)<3.5)return false;
    for(const {units} of crews)for(const r of units){
@@ -424,5 +432,5 @@ export function sunPatrol(T,scene,h,api,sx,sz){
    api.speak('Lookout','You didn’t see us. We’re supposed to be guarding the other gate.');
    return true
  }
- return {update,blocked,use,get prompt(){return near?'Talk to the lookout':''}}
+ return {update,blocked,shoulder,use,get prompt(){return near?'Talk to the lookout':''}}
 }

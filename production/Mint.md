@@ -16,7 +16,7 @@ Stopping after a short walk used to register a new footfall every frame as the s
 
 At 6.67 seconds on the desktop drive, the first faces cost 38.2 ms of work in one frame. The game had waited until the villagers came into view to upload their portraits and link three shaders. Now it starts the two main shaders at 92 metres and uploads the decoded sheet separately. The first frame with the villagers visible still links one shader. That frame took 8.1 ms on desktop and 8.3 ms on the touch run towards the shutter. The [frame intervals](mint-timings.json) measure the whole ride.
 
-On build `143bea51a0ad` the longest interval between game frames was 16.8 ms on each of eight repeat drives. In the four initial runs the longest intervals ranged from 33.3 to 50 ms. The desktop and portrait films also peaked at 16.8 ms. I discarded one portrait take because the Mac slept for 53 seconds during the walk. The game ran for 35.2 seconds in the clean desktop take and 36.4 in portrait.
+On build `143bea51a0ad` the longest interval between game frames was 16.8 ms on each of eight repeat drives. In the four initial runs the longest intervals ranged from 33.3 to 50 ms. The game also peaked at 16.8 ms while recording. The desktop recorder saved 2,081 images during 2,113 game frames, with a 200 ms gap in the film. The portrait recorder kept up throughout the 36.4 second walk. I discarded an earlier portrait take because the Mac slept for 53 seconds.
 
 The timing runs used the offline file in Chromium on a Mac with an M5. Portrait runs emulated touch at 390 by 844. We still need physical phones. Start these runs separately so recording one trip doesn’t slow down another.
 

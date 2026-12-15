@@ -64,11 +64,13 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(transit.active)skiff.root.visible=pilot.root.visible=false
  }
  area.block=(x,z)=>block(x,z)||villages.blocked(x,z)||port.blocked(x,z)||patrols.blocked(x,z);
+ const cameraWall=(x,z)=>block(x,z)||villages.blocked(x,z,false)||port.blocked(x,z,false);
  const blocked=area.blocked=(x,z)=>outside(x,z)||villages.blocked(x,z)||port.blocked(x,z)||patrols.blocked(x,z);
  if(api.has('sunflower'))area.bloom(api.cover||api.reduced);
  const V=(...a)=>new T.Vector3(...a);
  yield;
- const skiff=makeSkiff(T,scene,keithHead),pilot=makeTraveller(T,(x,z)=>bootHeight(x,z,area.surfaceY(x,z)));
+ const skiff=makeSkiff(T,scene,keithHead);
+ const pilot=makeTraveller(T,(x,z)=>max(villages.rockTop(x,z),bootHeight(x,z,surfaceY(x,z))));
  function sing(){
    api.audio(true);api.beep(55,1.84);api.beep(109.4,2.24);api.beep(166,.91)
  }
@@ -534,16 +536,17 @@ export function* buildDunes(T,scene,camera,api,saved){
    const highDune=smoothRidge(pz);
    const range=highDune*(ride?4:1.5)+(ride?8:5.45)+(camera.aspect<.93?1.15:0)+api.motion.speed*abs(pace)*.037;
    const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79)+highDune*.92;
-   const arm=lockReach(px,pz,targetY,pitch,yaw,range,area.block,dt);
+   const arm=lockReach(px,pz,targetY,pitch,yaw,range,cameraWall,dt);
    let actual=arm??range;
    if(arm==null)for(let i=.52;i<range;i+=.4){
       const x=px+sin(yaw)*i,z=pz+cos(yaw)*i;
-      if(area.block(x,z)||worm.occludes(x,targetY-sin(pitch)*i,z)){actual=max(.56,i-.34);break}
+      if(cameraWall(x,z)||worm.occludes(x,targetY-sin(pitch)*i,z)){actual=max(.56,i-.34);break}
    }
    cam.x=px+sin(yaw)*actual;cam.z=pz+cos(yaw)*actual;
    const ideal=targetY-sin(pitch)*actual;
    // Keep the whole sightline clear while cresting a dune.
-   let floor=surfaceY(cam.x,cam.z)+1.18;
+   let floor=max(surfaceY(cam.x,cam.z)+1.18,villages.shoulder(cam.x,cam.z),
+     port.shoulder(cam.x,cam.z),patrols.shoulder(cam.x,cam.z));
    for(let i=.72;i<actual;i+=.5){
      const floorAtPoint=surfaceY(px+sin(yaw)*i,pz+cos(yaw)*i)+.36;
      floor=max(floor,py+.68+(floorAtPoint-py-.68)*actual/i)
@@ -701,8 +704,13 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    rideCamera(dt,t,input);
    if(!api.cover){edge(dt,false);if(caught)return}
-   houseLight();area.update(dt,t,player,ride,api.reduced,ride?null:pilot.contacts);
-   if(!ride&&dt>0)for(const step of pilot.contacts||[])if(step.impact)api.foley?.(underfoot(step.x,step.z),step.weight);
+   houseLight();
+   if(!ride)for(const step of pilot.contacts){
+     const level=villages.rockTop(step.x,step.z);
+     step.rock=level>-Infinity&&level>surfaceY(step.x,step.z)+.018;
+     if(dt>0&&step.impact)api.foley?.(step.rock?'stone':underfoot(step.x,step.z),step.weight)
+   }
+   area.update(dt,t,player,ride,api.reduced,ride?null:pilot.contacts);
    port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor);
    const sec=api.reduced?0:t;
    ship.scale.setScalar(.46);ship.position.set(sx-21+3.2*sin(sec*.14),18+.56*sin(sec*.48),sz-15+2.3*cos(sec*.14));

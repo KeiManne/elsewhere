@@ -197,6 +197,12 @@ async function journey(browser,touch,section){
        const finger={x:b.x+b.width/2+(right?34:-34),y:b.y+b.height/2,id:21};
        const tap={x:button.x+button.width/2,y:button.y+button.height/2,id:25};
        const send=(type,...touchPoints)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints});
+       const stickFirst=process.argv.includes('--stick-first');
+       await page.evaluate(()=>{
+         addEventListener('touchend',e=>{
+           window.firstLift=[!!e.changedTouches[0].target.closest('#interact'),e.touches.length]
+         },{once:true,capture:true})
+       });
        if(process.argv.includes('--tap-first')){
          await send('touchStart',tap);
          await send('touchStart',tap,finger);await tick(2);
@@ -210,8 +216,9 @@ async function journey(browser,touch,section){
          await send('touchMove',{...pan,x:268});await tick(2)
        }else{
          await send('touchStart',finger);await tick(3);
-         await send('touchStart',finger,tap);await send('touchEnd',process.argv.includes('--stick-first')?finger:tap)
+         await send('touchStart',finger,tap);await send('touchEnd',stickFirst?finger:tap)
        }
+       assert.deepEqual(await page.evaluate(()=>window.firstLift),[!stickFirst,1]);
        await tick(12);await send('touchEnd')
      }else{
        const key=right?'d':'a';

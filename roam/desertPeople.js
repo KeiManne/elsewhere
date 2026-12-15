@@ -294,9 +294,12 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
          const f=k/n*2-1,a=f*1.49,b=Math.abs(f),tail=b**6;
          const ridge=.004*sin(8*a-3*t)+.008*cos(13*a+t*4)+.004*sin(23*a-7*t);
          const fold=(.28+.72*b)*ridge+.0025*cos(a*4.5-t)+.0018*cos(t*26-5*a);
-         const x=(.162+fold+.042*tail+.038*drop)*sin(a)+.014*sin(t*6+.7)*b+.017*tail;
+         // Gather the two free ends under the scarf, far enough back
+         // that a turn of the head doesn't lift the binding off the neck.
+         const tuck=T.MathUtils.smoothstep(b,.823,.985)*(1-t)**3;
+         const x=(.162+fold+.042*tail+.038*drop-(.059+.014*f)*tuck)*sin(a)+.014*sin(t*6+.7)*b+.017*tail;
          const y=.119+(.171+.025*sin(t*4.1))*cos(a)-.311*tail-.428*drop*(1-.88*tail)+fold+.019*f;
-         const z=-.174+.393*t+.065*b-.073*tail*t-.052*drop+.013*sin(3*a+2*t);
+         const z=-.174+.393*t+.065*b-.073*tail*t-.052*drop+.013*sin(3*a+2*t)+.068*tuck;
          const i=p.length/3;
          p.push(x,y,z);
          const l=(.81+15*ridge-.29*b-.21*drop)*(j===1?.38:j===2?1.09:j===3?.63:1);
@@ -306,14 +309,16 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
        }
      }
      pipe(head,0xa66b41,hem,.0043);
-     // Bias binding and alternating tacks, stitched into the folded edge.
-     for(let i=1;i<n;i+=2){
-       const [x,y,z]=hem[i],next=hem[i+1];
+     // Space the stitches by length along the binding, including the folds.
+     const seam=new T.CatmullRomCurve3(hem.map(v=>new T.Vector3(...v)));
+     const count=Math.ceil(seam.getLength()/.012);
+     for(let i=1;i<count;i++){
        const stitch=p.length/3;
-       for(const j of [0,.83]){
-         const a=x+j*(next[0]-x),b=y+j*(next[1]-y),d=z+j*(next[2]-z)-.0046;
-         p.push(a-.0021*a/.15,b-.002,d,a+.0021*a/.15,b+.002,d);
-         c.push(.78,.44,.21,.78,.44,.21)
+       for(const j of [0,.54]){
+         const u=(i+j)/count,v=seam.getPointAt(u),d=seam.getTangentAt(u);
+         const x=.00138*d.y,y=.00138*d.x;
+         p.push(v.x-x,v.y+y,v.z-.0045,v.x+x,v.y-y,v.z-.0045);
+         c.push(.56,.29,.142,.56,.29,.142)
        }
        index.push(stitch,stitch+1,stitch+3,stitch,stitch+3,stitch+2)
      }

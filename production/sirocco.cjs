@@ -14,7 +14,7 @@ async function journey(browser,touch){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,400))});
  await page.addInitScript(setup);
- if(process.argv.includes('--flats'))await page.addInitScript(()=>{
+ if(['--flats','--quarry','--shoulder'].some(flag=>process.argv.includes(flag)))await page.addInitScript(()=>{
    // Observe the matrix given to the actual world shaders. The resolve
    // pass has an orthographic camera at the origin.
    const gl=WebGL2RenderingContext.prototype,view=new WeakSet();
@@ -25,7 +25,10 @@ async function journey(browser,touch){
      return key
    };
    gl.uniformMatrix4fv=function(key,transpose,m,...rest){
-     if(view.has(key)&&Math.hypot(m[12],m[13],m[14])>30)window.eye=[Math.atan2(m[2],m[10]),Math.asin(-m[6])];
+     if(view.has(key)&&Math.hypot(m[12],m[13],m[14])>30){
+       window.eye=[Math.atan2(m[2],m[10]),Math.asin(-m[6])];
+       if(window.track)window.lens=[0,1,2].map(i=>-m[i*4]*m[12]-m[i*4+1]*m[13]-m[i*4+2]*m[14])
+     }
      return write.call(this,key,transpose,m,...rest)
    }
  });
@@ -48,7 +51,8 @@ async function journey(browser,touch){
      if(k)key(k);
      for(let i=0;i<n;i++){
        if(until&&(at()===until||$('#skip-trip')?.hidden===false))break;
-       tick(1,1000/60)
+       tick(1,1000/60);
+       if(window.track)track.push(lens)
      }
      if(k)key(k,false)
    },[k,n,until]);
@@ -293,6 +297,42 @@ async function journey(browser,touch){
  const enterBed=async()=>{
    await turnAtDoor(180);await step('D',35);await step('W',112)
  };
+ async function panPast(name,frames){
+   await page.evaluate(()=>{drawNow=true;window.track=[]});
+   await move('D',frames);
+   const jump=await page.evaluate(()=>{
+     drawNow=false;
+     const points=track;window.track=null;
+     test(points.length>60&&points[0]?.length===3,'read the camera matrix during the whole walk');
+     return Math.max(...points.slice(1).map((v,i)=>Math.hypot(...v.map((x,j)=>x-points[i][j]))))
+   });
+   console.log('Passing '+name+', largest camera step',jump.toFixed(3),'m');
+   assert.ok(jump<.24,'A passer-by should not pull the camera to the player')
+ }
+ if(process.argv.includes('--shoulder')){
+   await begin();await road(0,533);
+   await step('W',touch?9:24);await turnAtDoor(-628);await tick(32);await stop('back-to-ramp');
+   await panPast('Nila',71);await tick(28);
+   if(touch)await step('S',15);
+   await turnAtDoor(363);await tick(28);await stop('fruit-stall','Talk to Vell');
+   await page.close();console.log('PASS',touch?'touch':'desktop','across the apron');return
+ }
+ if(process.argv.includes('--quarry')){
+   await begin();await reset();await turnAtDoor(-194);await tick(22);
+   await stop('ridge');await move('W',388);await stop('buttress');
+   await move('W',174);await press('#switch');await tick(39);await stop('tea');
+   await turnAtDoor(179);await tick(14);await move('S',54);
+   await panPast('Tali',219);
+   await tick(20);await stop('fan');
+   await step('W',67);await stop('heel');
+   await step('W',56);await stop('crag');
+   await turnAtDoor(0,226);await tick(24);await stop('boots');
+   await turnAtDoor(-327,-245);await tick(25);await stop('village');
+   await turnAtDoor(-279,21);await tick(26);await stop('outlook');
+   await turnAtDoor(-563);await tick(29);await stop('strata');
+   await step('S',73);await stop('path');
+   await page.close();console.log('PASS',touch?'touch':'desktop','ridge, boots, both ways round the east buttress');return
+ }
  if(process.argv.includes('--mint')){
    const watered=()=>page.evaluate(()=>found().includes('mint-watered'));
    await begin();await road(-22,565);await enterBed();await stop('dry','Check the mint');
@@ -332,7 +372,20 @@ async function journey(browser,touch){
      assert.equal(await saved(),0);
      await road(-22,565);await enterBed();await stop('still-dry','Water the mint')
    }
-   await talk();await tick(17);await stop('open-tap','');
+   if(touch&&!process.argv.includes('--reduce')){
+     const box=await page.locator('#interact').boundingBox();
+     const tap={x:box.x+box.width/2,y:box.y+box.height/2,id:25},pan={x:290,y:391,id:14};
+     const send=(type,...touchPoints)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints});
+     await send('touchStart',pan);
+     await send('touchMove',{...pan,x:284});await tick(2);
+     await send('touchStart',{...pan,x:284},tap);
+     await send('touchEnd',tap);await tick(2);
+     await send('touchMove',{...pan,x:264});await tick(1);
+     await send('touchEnd');
+     // Radar visibility is refreshed every 92 ms.
+     await tick(7);await page.evaluate(()=>test($('#radar').hidden,'the old pan cancelled the watering shot'))
+   }else await talk();
+   await tick(17);await stop('open-tap','');
    await tick(60);await stop('drops','');assert.equal(await saved(),1);
    await tick(155);await stop('watered','Check the mint');
    await turnAtDoor(-314,159);await tick(25);await stop('tracks');

@@ -103,8 +103,10 @@ export function controls($,send,status){
     if(e.cancelable)e.preventDefault();
     for(const tip of e.changedTouches){
       if(!button.contains(document.elementFromPoint(tip.clientX,tip.clientY)))continue;
-      // Finish the old pan before opening a case. A new drag still exits.
-      if(status().id==='liner'){drag=null;dx=dy=0}
+      // An existing drag shouldn't cancel the shot opened with the
+      // other thumb. A fresh drag still hands the camera back.
+      const place=status().id;
+      if(place==='liner'||place==='dunes'){drag=null;dx=dy=0}
       button.click();
       break
     }

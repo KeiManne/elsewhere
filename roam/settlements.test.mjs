@@ -23,8 +23,8 @@ test('the cliff doors have level, sheltered thresholds and the flats stay expose
 });
 
 test('a broken shelf still faces the sun on top and has continuous beds around the back',()=>{
- for(const taper of [0,.34,.69]){
-   const n=31,g=sandstone(T,3.2,n,7,taper),p=g.attributes.position,normal=g.attributes.normal;
+ for(const [beds,taper,round] of [[7,0],[7,.34],[7,.69],[8,.31,true],[0,0]]){
+   const n=31,g=sandstone(T,3.2,n,beds,taper,round),p=g.attributes.position,normal=g.attributes.normal;
    assert.ok(normal.getY(p.count-1)>.91);
    assert.ok([...normal.array].every(Number.isFinite));
    const edges=new Map();
@@ -59,6 +59,43 @@ test('a second visit owns separate sun maps and does not wrap a shared material 
 
  const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['sietch.js'],bundle:true,write:false,format:'esm',loader:{'.jpg':'empty'}});
  const {sietches}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+test('the exposed cliff stops a traveller and walkable flakes support a boot at both villages',()=>{
+ const scene=new T.Scene();
+ const site=sietches(T,scene,{has:()=>false},{ground:height});
+ scene.updateMatrixWorld(true);
+ const v=new T.Vector3();
+ for(const origin of [steps,well]){
+   const rock=scene.getObjectByName(origin.name).getObjectByName('Outcrop');
+   const vertices=rock.geometry.attributes.position;
+   let walls=0,stones=0;
+   for(let i=0;i<vertices.count;i++){
+     v.fromBufferAttribute(vertices,i).applyMatrix4(rock.matrixWorld);
+     const {x,y,z}=v;
+     if(Math.abs(x-origin.x)<11.79)continue;
+     const sand=height(x,z),rise=y-sand;
+     if(rise>.34&&rise<2.47){
+       assert.ok(site.blocked(x,z),origin.name+' cliff '+x+','+z);
+       walls++
+     }else if(rise>.017&&rise<=.34&&!site.blocked(x,z)){
+       assert.ok(y-Math.max(sand,site.rockTop(x,z))<.075,origin.name+' loose stone '+x+','+z);
+       stones++
+     }
+   }
+   assert.ok(walls>1200&&stones>1800);
+   const counter=origin===steps?7.986:6.69;
+   const x=origin.x+counter,z=origin.z+(origin===steps?1.02:-1.02);
+   assert.ok(site.blocked(x,z));
+   assert.equal(site.blocked(x,z,false),false,'the camera can see over the jars');
+   assert.ok(site.shoulder(x,z)>height(x,z)+1.85);
+   for(let i=-4;i<12;i+=.25){
+     // Pass on the right of Ama’s kettle, which occupies the centre.
+     const side=origin===steps?1:-1,x=origin.x+.92*side,z=origin.z+i*side;
+     assert.equal(site.blocked(x,z),false,'keep the shutter approach clear');
+     assert.equal(site.rockTop(x,z),-Infinity)
+   }
+ }
+});
+
 test('Ama can look both ways without pulling the linen off her shoulders',()=>{
  const api={has:()=>false,mouth:()=>0};
  const site=sietches(T,new T.Scene(),api,{ground:height},new T.PerspectiveCamera());

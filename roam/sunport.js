@@ -683,11 +683,21 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    }
    feet.count=count;feet.instanceMatrix.needsUpdate=true
  }
- function blocked(x,z){
+ function blocked(x,z,physical=true){
    const u=x-sx,w=z-sz;
    if(abs(u)>34||abs(w)>34)return false;
    for(const [a,b,r,t] of walls)if(abs(u-a)<r&&abs(w-b)<t)return true;
-   return crew.some(person=>(person.x-u)**2+(person.z-w)**2<.223)
+   return physical&&crew.some(person=>(person.x-u)**2+(person.z-w)**2<.223)
+ }
+ function shoulder(x,z){
+   let level=-Infinity;
+   const u=x-sx,w=z-sz;
+   if(abs(u)>34||abs(w)>34)return level;
+   for(const {root} of crew){
+     const p=root.position,d=(u-p.x)**2+(w-p.z)**2;
+     if(d<4)level=max(level,p.y+2.06-.31*d)
+   }
+   return level
  }
  function update(dt,t,player,ride){
    const x=player.x-sx,z=player.z-sz,distance=hypot(x,z);
@@ -755,7 +765,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  }
  court?.light(port,true);
  const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,name:p.name,height:1.68*p.root.scale.y,alien:p.alien};
- return {shuttle,ramp,fans,update,blocked,use,
+ return {shuttle,ramp,fans,update,blocked,shoulder,use,
    figure:crew.find(p=>!p.alien).root,
    leave(){curious=0;near=null},
    speaker:name=>world(crew.find(p=>p.name===name)),

@@ -104,11 +104,28 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    if(!await p.locator('#conversation').isHidden())throw Error('The conversation did not finish');
    await wait('Talk to Stilgar');
    return
- }else if(['flask','shutter','mint'].includes(zone)){
+ }else if(['flask','shutter','quarry','mint'].includes(zone)){
    // Use the drag to aim, then follow the heading on the skiff. The saved
    // inventory is from the Saltwell pickup. There is no position preset.
    await turn(-194);await nap(367);await press('w',9380);
    await hit('#switch');await nap(655);
+   if(zone==='quarry'){
+     await wait('Talk to Ama',1000);
+     await turn(179);await nap(230);
+     // Sidestep the tea kettle before backing out onto the lane.
+     await press('d',230);await nap(125);await press('s',902);await press('d',3420);await nap(320);
+     await press('w',1920);await nap(530);await turn(0,191);await nap(830);
+     await turn(-291,-216);await nap(720);await turn(-284,63);await nap(1110);
+     await turn(-329,-38);await turn(-350,0);await nap(390);
+     // Back down into the light and along the wall to the market.
+     await press('s',1500);await nap(165);
+     // Tali patrols the front of the shop. Check the prompt while crossing
+     // her path, as she may be behind us by the end of the walk.
+     await Promise.all([wait('Talk to Tali',5920),(async()=>{
+       await press('a',3530);await nap(320);await press('w',1230);await nap(740)
+     })()]);
+     return
+   }
    if(zone!=='shutter'){
      try{await wait('Give Ama')}catch(e){await p.screenshot({path:process.argv[2]+'/missed.jpg'});throw e}
      await use();await nap(6100);await hit('#reply');await nap(5170);

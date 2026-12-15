@@ -115,9 +115,9 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      float lip=1.-smoothstep(0.,.24,abs(trailWidth-.63));
      float lit=smoothstep(-.23,.31,cut*lightDir.x);
      // A compressed channel with a ragged sunward lip, scoured by wind.
-     vec3 bank=mix(vec3(.25,.123,.072),vec3(1.,.815,.56),lit);
+     vec3 bank=mix(vec3(.53,.45,.4),vec3(1.48,1.51,1.56),lit);
      float crest=.171*lip*max(0.,1.-dot(v,v));
-     vec4 trail=vec4(mix(vec3(.253,.137,.082),bank,lip),(.162*drag+crest)*(.91+grain.y*.53));
+     vec4 trail=vec4(mix(vec3(.52,.45,.41),bank,lip),(.25*drag+crest)*(.91+grain.y*.53));
      vec2 q=v*vec2(1.57,1.39);
      q.x*=1.08+.28*exp(-32.*pow(abs(q.y+.22),2.))-.17*smoothstep(.19,.48,q.y);
      q.x+=.09*side*q.y;
@@ -127,14 +127,20 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      float ridge=dot(q,lightDir)*.66+grain.x*.32;
      float chevron=sin(q.y*27.+abs(q.x)*3.9);
      float tread=smoothstep(.15,.84,chevron)*(1.-smoothstep(.2,.98,fwidth(q.y)*8.));
-     vec3 dark=vec3(.218,.088,.047);
-     vec3 depression=dark+(.48+.28*tread-ridge*.58)*vec3(.32,.23,.19);
-     vec3 rim=mix(vec3(.32,.13,.05),vec3(1.,.827,.543),clamp(.81+ridge,0.,1.));
-     vec4 printColor=vec4(mix(depression,rim,edge),.62*groove+.41*edge);
-     gl_FragColor=sRGBTransferEOTF(mix(printColor,trail,skid));
-     gl_FragColor.a*=visibility*fade;
+     vec3 depression=vec3(.417,.386,.365)+.22*tread-.24*ridge+.122*grain.x;
+     vec3 rim=mix(vec3(.666,.59,.5),vec3(1.56,1.62,1.67),clamp(.52+ridge,0.,1.));
+     vec4 printColor=vec4(mix(depression,rim,edge),.69*groove+.52*edge);
+     vec4 impression=mix(printColor,trail,skid);
+     gl_FragColor=vec4(mix(vec3(1.),impression.rgb,impression.a*visibility*fade),1.);
      #include <colorspace_fragment>
    }`);
+ // The exposed lip scatters a little more of the light already reaching
+ // the ground. Under a rock it should stay in the shadow with the boot.
+ marks.material.blending=T.CustomBlending;
+ marks.material.blendSrc=T.DstColorFactor;
+ marks.material.blendDst=T.ZeroFactor;
+ marks.material.blendSrcAlpha=T.ZeroFactor;
+ marks.material.blendDstAlpha=T.OneFactor;
  // A toe scuffs a tight fan of grains. Hot exhaust drives a broader, faster
  // plume. Gravity and a lossy rebound bring both back onto the local slope.
  const grit=new T.InstancedBufferGeometry();
@@ -299,6 +305,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    soleA.value.x=soleB.value.x=1000;
    if(contacts&&!ride){
      for(const c of contacts){
+       if(c.rock)continue;
        if(c.impact&&!entrance(c.x,c.z))mark(c.x,c.z,c.side*c.weight,c.ux,c.uz,t);
        const foot=c.side>0?soleA:soleB;
        if(c.plant)foot.value.set(c.x,c.z,c.ux,c.uz)

@@ -24,7 +24,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
  const light=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
  const soil=0x753b27,iron=0x282026,bronze=0x9c5931,sun=0xffc364,pale=0xf3c891,shade=0x241317;
  const limestone=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
- const strata=weather(limestone.clone(),reliefMap(T,scene,bluff),6.4,2.87,2.41);
+ const strata=weather(limestone.clone(),reliefMap(T,scene,bluff),6.4,2.26,2.18,true);
  weather(limestone,reliefMap(T,scene,lime),4.53,1.48,1.38);
  const dark=0x251a1b;
  const copper=new T.MeshStandardMaterial({vertexColors:true,roughness:.256,metalness:.78});
@@ -82,7 +82,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      const mesh=new T.Mesh(g,mat);mesh.castShadow=mesh.receiveShadow=mat!==light;
      parent.add(mesh);return mesh
    }
-   return {part,box,pot,orb,line,sheet,finish}
+   return {part,add,box,pot,orb,line,sheet,finish}
  }
  const bounds=[],people=[],turbines=[],banners=[],canopies=[];
  // A soft contact patch follows each person's actual triangle of sand,
@@ -239,39 +239,116 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    blue.finish();
    return stand
  }
+ // Walk on the same split plates we put in the rubble fan. Round the
+ // outer lip over the width of a sole so a single pebble cannot snap a
+ // knee sideways. The skiff still rides the moving sand beneath it.
+ const plates=[],counters=[];
+ const planes=Array.from({length:12},(_,i)=>({x:cos(i*PI/6),z:sin(i*PI/6)}));
+ function rockTop(x,z){
+   const site=x<0?steps:well;
+   if(abs(z-site.z)>10||abs(x-site.x)>34||abs(x-site.x)<2.8)return -Infinity;
+   let top=-Infinity;
+   for(const chip of plates){
+     const dx=x-chip.x,dz=z-chip.z;
+     if(abs(dx)>chip.r||abs(dz)>chip.r)continue;
+     const u=dx*chip.c-dz*chip.s,w=dx*chip.s+dz*chip.c;
+     const lip=(u*chip.a)**2+(w*chip.b)**2;
+     if(lip<1)top=max(top,chip.y+chip.roll*u-chip.pitch*w-chip.h*lip*lip)
+   }
+   return top
+ }
  function* refuge(origin,east){
    const {x,z}=origin,side=east?-1:1,base=ground(x,z);
    const root=group(scene,x,base,z);root.name=origin.name;if(east)root.rotation.y=PI;
    const land=(u,w)=>surfaceY(x+u*side,z+w*side)-base;
    const block=(u,w,a,b)=>bounds.push([x+u*side,z+w*side,a+.23,b+.23]);
+   const counter=(u,w,a,b,h)=>counters.push([x+u*side,z+w*side,a+.23,b+.23,base+h]);
    const face=batch(root,strata),rock=batch(root,limestone),work=batch(root,worn),lamps=batch(root,light);
    const {part,box,pot,orb,line}=work;
-   const stone=east?0x766254:0x896955,plaster=east?0xbd9571:0xad8166;
+   const stone=east?0x886f5f:0x9f7f66,plaster=east?0xbd9571:0xad8166;
    const cloth=east?0x485d50:0x843720,edge=east?0xb3aa82:0xc9874a;
-   // Angle the pillar faces away from the entrance, with a wider apron
-   // of slumped plates where the cap has split away.
-   function crag(u,w,a,b,high){
-     const crag=sandstone(T,u*.89+w*1.02,a>2?38:19,a>2?8:5);
-     const length=high+6;
-     face.part(crag,stone,u,high-length*.5,w,a,length,b,0,0,.25*sin(u));
+   // The skyline breaks into spurs on the way down to the dune. Use
+   // metres for the vertical profile so the buried edge can follow the
+   // actual sand even on the steep, downhill side of Red Steps.
+   function crag(u,w,a,b,high,cut=0,tilt=0){
+     const n=a>3?38:a>1.6?22:15;
+     const crag=sandstone(T,u*.89+w*1.02,n,a>3?8:a>1.6?5:3,cut,true);
+     const p=crag.attributes.position,angle=.25*sin(u),cs=cos(angle),sn=sin(angle);
+     const length=high+6,tone=crag.attributes.color,foot=[];
+     // Take the outline from the exposed ledges themselves. Each of the
+     // twelve planes is tangent to the rock, plus space for a shoulder.
+     const hull=planes.map(()=>-Infinity);
+     for(let i=0;i<p.count;i++){
+       const X=p.getX(i)*a,Z=p.getZ(i)*b;
+       const dx=cs*X+sn*Z,dz=cs*Z-sn*X;
+       if(i<n)foot.push(land(u+dx,w+dz));
+       const ground=foot[i%n];
+       let h=high+length*(p.getY(i)-.5)-tilt*dx;
+       if(i<n)h=min(h,ground-.83);
+       if(h>ground-.58&&h<ground+3.54){
+         for(let j=0;j<planes.length;j++){
+           const normal=planes[j];
+           hull[j]=max(hull[j],side*(dx*normal.x+dz*normal.z)+.24)
+         }
+       }
+       p.setXYZ(i,dx,h,dz);
+       const t=T.MathUtils.smoothstep(h,1,high)*.48;
+       const light=.48+.52*T.MathUtils.smoothstep(h-ground,-.37,1.12);
+       tone.setXYZ(i,tone.getX(i)*light*(1+t),tone.getY(i)*light*(1+1.14*t),tone.getZ(i)*light*(1+1.28*t))
+     }
+     face.part(crag,stone,u,0,w,1,1,1);
      crag.dispose();
-     // Circular footprints keep a skiff from catching on an invisible corner.
-     bounds.push([x+u*side,z+w*side,a+.2,b+.2,true])
+     if(hull[0]>-Infinity)bounds.push([x+u*side,z+w*side,max(hull[0],hull[6]),max(hull[3],hull[9]),hull])
    }
    for(const s of [-1,1]){
-     crag(10.2*s,-9.6,7.2,5.7,east?(s<0?12:23):(s<0?21:13));
-     crag(15.7*s,-5.1,3.91,4.42,10+rand()*7);
-     crag(18.2*s,-.7,2.98,2.79,4+rand()*5);
-     for(let i=0;i<4;i++)crag((13.2+i*1.23)*s,-1.55-i*1.34,.98,1.51,4+rand()*7)
+     crag(10.2*s,-9.6,7.2,5.7,east?(s<0?12:23):(s<0?21:13),.16,.16*s);
+     crag(15.7*s,-5.1,3.91,4.42,10+rand()*7,.26,.49*s);
+     crag(18.2*s,-.7,2.98,2.79,4+rand()*5,.11,.35*s);
+     for(let i=0;i<4;i++)crag((13.2+i*1.23)*s,-1.55-i*1.34,1.18,1.51,4+rand()*5,.22,.34*s);
+     const exposed=east?s<0:s>0;
+     for(const [k,l,a,b,rise] of exposed?
+         [[20.5,-6.3,4.62,4.1,7.8],[22.75,-2.5,3.45,2.77,4.5],[25.78,-4.36,3.3,2.7,3.42],[28.63,-4.87,2.38,1.97,1.73],[30.84,-4.52,1.51,1.16,.88]]:
+         [[18.65,-7.51,3.92,3.48,7.2],[21.73,-7.34,2.67,2.22,4.8],[22.08,-5.17,1.79,1.91,1.87]]){
+       crag(k*s,l,a,b,max(land(k*s,l),-4)+rise,.32,.43*s)
+     }
    }
-   crag(1,-12.3,11.9,6.9,east?11.4:18.4);
-   crag(-4,-14,7.9,5.4,east?17.8:24.4);
+   crag(1,-12.3,11.9,6.9,east?11.4:18.4,.18,.21);
+   crag(-4,-14,7.9,5.4,east?17.8:24.4,.23,-.19);
    // The lower buttress is cut into the rubble fan at the market door.
-   const split=sandstone(T,3.13,8,1);
-   for(const s of [-1,1])for(let j=0;j<72;j++){
-     const a=j*2.3989,u=s*(14.68+sin(a)*2.52+.029*j),w=cos(a)*1.68+j*.038;
-     const size=(1-j/79)*(.14+.31*(.5+.5*cos(a*3)));
-     face.part(split,j%2?stone:0x69513f,u,land(u,w)-.046,w,size*1.27,size*1.39,size*.89,.24*sin(a),.41,a)
+   const split=sandstone(T,3.13,8,0);
+   function flake(col,u,w,a,h,b,roll,pitch,yaw,y){
+     // Put the underside in the slope, including on the steep shoulders
+     // at Saltwell. The same inclined plane supports a planted foot.
+     const cs=cos(yaw),sn=sin(yaw),r=max(.12,a*.88);
+     const du=(land(u+r,w)-land(u-r,w))/(2*r);
+     const dw=(land(u,w+r)-land(u,w-r))/(2*r);
+     roll+=cs*du-sn*dw;
+     pitch-=sn*du+cs*dw;
+     d.matrix.set(a*cs,0,b*sn,u,
+                  a*roll,h,-b*pitch,y,
+                  -a*sn,0,b*cs,w,
+                  0,0,0,1);
+     face.add(split,col);
+     if(h<.075)return;
+     plates.push({x:x+u*side,z:z+w*side,y:base+y+h*.54,r:max(a,b)+.084,
+       c:side*cs,s:side*sn,a:1/(a+.081),b:1/(b+.081),h:h*.48,roll:roll+.071*h/a,pitch})
+   }
+   for(const s of [-1,1]){
+     for(let j=0;j<72;j++){
+       const a=j*2.3989,u=s*(14.68+sin(a)*2.52+.029*j),w=cos(a)*1.68+j*.038;
+       const size=(1-j/79)*(.14+.31*(.5+.5*cos(a*3)));
+       flake(j%2?stone:0x735846,u,w,size*1.27,size*.99,size*.89,.19*sin(a),.21,a,land(u,w)-size*.089)
+     }
+     // A scatter of tilted spalls, with smaller fragments farther from the joint.
+     const extended=east?s<0:s>0;
+     const spills=extended?[[18,2.26,1.85],[21.4,1.14,1.66],[24.32,.06,2.36],[28.7,-2.74,1.67],[31,-3.42,1.25]]:
+       [[16.43,1.88,2.15],[19.2,2.19,1.66],[21.03,-.16,1.2],[22.35,-3.85,1.79]];
+     for(const [U,W,R] of spills)for(let j=0;j<19;j++){
+       const a=2.4*j+s*U,reach=R*Math.sqrt(j/19)*(.8+.26*sin(U+12.1*j));
+       const u=s*(U+reach*sin(a)),w=W+reach*(.51+cos(a));
+       const size=(.066+.47*(.5+.5*sin(a*3.15))**2)*(1-j*.04);
+       flake(j%3?stone:0x795d51,u,w,1.44*size,.89*size,size*.77,.19*sin(a),.13,a,land(u,w)-.112*size)
+     }
    }
    // A vaulted passage flanked by inhabited terraces. The first bay is
    // walkable, with an open view through to a recessed sealed door.
@@ -396,7 +473,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      const s=j%2?1:-1,u=s*(3.13+9.71*((j*.618)%1));
      const w=(abs(u)>4.8?-2.12:.19)+.88*(.5+.5*cos(j*121.12))**3;
      const r=.034+.183*(.5+.5*cos(8.48*j))**3;
-     face.part(split,j%5?0x985638:0xc79365,u,land(u,w)-.01,w,r*1.412,r*1.09,r*.87,.285*cos(j),.104,j)
+     flake(j%5?0x985638:0xc79365,u,w,r*1.412,r*1.09,r*.87,.285*cos(j),.104,j,land(u,w)-.01)
    }
    split.dispose();
    // The two towns have different skyline silhouettes and a common sun seal.
@@ -447,7 +524,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    awning(east?-6.9:7.9,2.88,5.79,5.1,east?4.19:4.6);
    // Pottery fermenters, copper tap and a crowded counter under the awning.
    const stall=east?-6.69:7.986,floor=land(stall,1.02);
-   box(soil,stall,floor-.12,1.02,3.81,2.1,1.18);block(stall,1.02,1.94,.61);
+   box(soil,stall,floor-.12,1.02,3.81,2.1,1.18);counter(stall,1.02,1.94,.61,floor+1.95);
    for(let k=0;k<5;k++)box(k===1?bronze:iron,stall,floor+.97,.542+k*.226,3.956,.13,.218);
    for(let i=0;i<7;i++){
      const x=stall-1.58+i*.515,r=.121+.09*rand(),dy=.164+.24*rand();
@@ -529,12 +606,12 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      for(let i=0;i<8;i++)pour.orb(i%3?0xc8fff9:0x8cd1d9,.031*sin(4*i),-.925+.017*sin(7*i),.026*cos(4*i),.006,.009,.006);
      stream=pour.finish();stream.position.set(u,sill+1.62,w)
    }else{
-     tea=teaStand(root,-.8,.91,land(-.8,.91));block(-.328,1.447,.417,.417);
+     tea=teaStand(root,-.8,.91,land(-.8,.91));counter(-.328,1.447,.417,.417,land(-.8,.91)+1.65);
    }
    yield;
    const display=waterWindow({T,root,east,batch,group,work,rock,lamps,worn,light,arc});
    if(east)cistern=display;else garden=display;
-   face.finish();rock.finish();work.finish();lamps.finish();
+   face.finish().name='Outcrop';rock.finish();work.finish();lamps.finish();
    area.court?.light(root);
    yield;
    function person(id,name,u,w,walk=0){
@@ -565,14 +642,36 @@ export function* buildSietches(T,scene,api,area,camera,cast){
  yield;
  yield* refuge(well,true);
  for(const g of [cube,tube,globe,arc,wire])g.dispose();
- function blocked(x,z){
-   if(abs(x-steps.x)>24&&abs(x-well.x)>24)return false;
+ function blocked(x,z,physical=true){
+   if(abs(x-steps.x)>34&&abs(x-well.x)>34)return false;
    if(lockWall(x,z))return true;
-   for(const [u,w,a,b,round] of bounds){
-     const dx=abs(x-u),dz=abs(z-w);
-     if(dx<a&&dz<b&&(!round||(dx/a)**2+(dz/b)**2<1))return true
+   outer:for(const [u,w,a,b,hull] of bounds){
+     const dx=x-u,dz=z-w;
+     if(abs(dx)>=a||abs(dz)>=b)continue;
+     if(hull)for(let i=0;i<hull.length;i++){
+       if(dx*planes[i].x+dz*planes[i].z>hull[i])continue outer
+     }
+     return true
    }
+   if(!physical)return false;
+   for(const [u,w,a,b] of counters)if(abs(x-u)<a&&abs(z-w)<b)return true;
    return people.some(n=>n.started&&(n.root.position.x-x)**2+(n.root.position.z-z)**2<.17)
+ }
+ // Pull the lens up over a nearby shoulder instead of treating everyone
+ // along the sightline as a wall that reaches above the camera.
+ function shoulder(x,z){
+   let level=-Infinity;
+   for(const [u,w,a,b,top] of counters){
+     const d=max(0,abs(x-u)-a,abs(z-w)-b);
+     if(d<1.5)level=max(level,top-d*d*.56)
+   }
+   for(const person of people){
+     if(!person.started)continue;
+     const p=person.root.position;
+     const d=(x-p.x)**2+(z-p.z)**2;
+     if(d<4)level=max(level,p.y+2.06-.31*d)
+   }
+   return level
  }
  function update(dt,t,player,ride,carrier,tremor){
    near=null;
@@ -724,7 +823,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    ][id]);
    return true
  }
- return {blocked,update,use,
+ return {blocked,update,use,rockTop,shoulder,
    get checking(){return watch>0},
    leave(){watch=0;serving=0;near=null;if(fill<1)fill=0},
    figure:people[0].root,

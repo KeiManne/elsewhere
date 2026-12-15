@@ -373,7 +373,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
  let souvenir=false,onDesk=false,returnVisit=false,gesture=0,voiceTime=0;
  function confirmGift(){
    if(!souvenir)return;
-   souvenir=false;
+   souvenir=onDesk=false;
    api.note('Boris gave you a mini cooler.',2.25)
  }
  const atDesk=()=>abs(player.x)<=1.61&&player.z<-.64;
@@ -620,7 +620,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
      const free=b.limbs[1];
      free.arm.rotation.z+=.147+.185*shrug;
      free.arm.rotation.x+=.12+.155*shrug;
-     free.elbow.rotation.x+=.64+.796*shrug;
+     free.elbow.rotation.x+=.64+.796*shrug+.34*reach;
      free.elbow.rotation.z-=.367*shrug
    }
    const mobile=camera.aspect<.9,k=smooth((step-.69)/.31),near=smooth((2.7-player.z)/4.29);
@@ -640,7 +640,9 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const take=smooth(shot);
    // Start on the whole exchange. Closing in before the parcel reaches
    // the desk sends the camera through Keith twice in half a second.
-   const offer=handing?1:!lid?0:steady?1:1-smooth((lid-.66)/.234);
+   // Static shots keep the desk in frame until the line finishes,
+   // including the instant handover under reduced motion.
+   const offer=handing||steady&&souvenir?1:lid?1-smooth((lid-.66)/.234):0;
    const portrait=smooth(dealer);
    const fov=(mobile?73:65-8*near-6*close)-(mobile?32:25)*take+offer*take*(mobile?17:8)-(mobile?24:16)*portrait;
    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}

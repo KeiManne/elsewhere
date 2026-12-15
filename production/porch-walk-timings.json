@@ -1,0 +1,142 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "homestead-desk",
+      "series": "baseline",
+      "sha256": "d4ab97b28c9325c5a340ccd365ad85362a26eb9220121a1d8a4b6335075c5292",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 133.3,
+      "over50": [
+        133.3
+      ],
+      "longFrames": 1,
+      "gameFrames": 1060,
+      "capturedFrames": 1056,
+      "maxCaptureGap": 133.3,
+      "captureGapsOver35": 2,
+      "crossings": [
+        {
+          "to": "dunes",
+          "atMs": 6265.6,
+          "maxWithin500ms": 16.8
+        },
+        {
+          "to": "house",
+          "atMs": 15281.9,
+          "maxWithin500ms": 133.3
+        }
+      ]
+    },
+    {
+      "ride": "homestead-touch",
+      "series": "baseline",
+      "sha256": "d4ab97b28c9325c5a340ccd365ad85362a26eb9220121a1d8a4b6335075c5292",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 19.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 116.7,
+      "over50": [
+        116.7
+      ],
+      "longFrames": 2,
+      "gameFrames": 1177,
+      "capturedFrames": 1173,
+      "maxCaptureGap": 133.3,
+      "captureGapsOver35": 2,
+      "crossings": [
+        {
+          "to": "dunes",
+          "atMs": 6416.5,
+          "maxWithin500ms": 33.4
+        },
+        {
+          "to": "house",
+          "atMs": 17216.1,
+          "maxWithin500ms": 116.7
+        }
+      ]
+    },
+    {
+      "ride": "homestead-desk",
+      "series": "candidate",
+      "sha256": "e0f2f1bd2b4e03d6f0f66a82b6fca35a2c93179ec6dcf7012998d3f262c6261c",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1066,
+      "capturedFrames": 1062,
+      "maxCaptureGap": 66.7,
+      "captureGapsOver35": 1,
+      "crossings": [
+        {
+          "to": "dunes",
+          "atMs": 6230.6,
+          "maxWithin500ms": 16.8
+        },
+        {
+          "to": "house",
+          "atMs": 15430.1,
+          "maxWithin500ms": 16.8
+        }
+      ]
+    },
+    {
+      "ride": "homestead-touch",
+      "series": "candidate",
+      "sha256": "e0f2f1bd2b4e03d6f0f66a82b6fca35a2c93179ec6dcf7012998d3f262c6261c",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 18.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "over50": [],
+      "longFrames": 1,
+      "gameFrames": 1109,
+      "capturedFrames": 1105,
+      "maxCaptureGap": 133.3,
+      "captureGapsOver35": 1,
+      "crossings": [
+        {
+          "to": "dunes",
+          "atMs": 6427.3,
+          "maxWithin500ms": 33.3
+        },
+        {
+          "to": "house",
+          "atMs": 16160.2,
+          "maxWithin500ms": 16.8
+        }
+      ]
+    }
+  ]
+}

@@ -268,7 +268,10 @@ function track(place,master,noise,waves,answer){
      if(!wind)return;
      const now=ctx.currentTime;
      if(Math.abs(lee-lastLee)>.006){
-       wind.gain.setTargetAtTime(1-.852*lee,now,.15);lastLee=lee
+       const level=1-.852*lee;
+       if(lastLee<0)wind.gain.setValueAtTime(level,now);
+       else wind.gain.setTargetAtTime(level,now,.15);
+       lastLee=lee
      }
      if(Math.abs(power-lastRotor)>.006){
        rotor.gain.setTargetAtTime(power,now,.147);lastRotor=power
@@ -392,7 +395,8 @@ export function makeSound(){
      if(id!==area){
        const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');
        const flare=area==='orbit'&&id==='moon'&&v!=null;
-       area=id;sync(stairs||flare);
+       const porch=area==='house'&&id==='dunes';
+       area=id;sync(stairs||flare||porch);
        // The lift motor belongs to the new channel. Closing the street
        // channel used to silence it before the cable took the load.
        if(id==='penthouse'&&ambience===1)foley?.('liftRide',.94)

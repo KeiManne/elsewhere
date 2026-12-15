@@ -23,6 +23,11 @@ function makeGrid(T){
    const x=warp(pos.getX(i))-crest(z)*fold;
    pos.setXYZ(i,x,height(x,z),z);
  }
+ return traceSun(T,geom)
+}
+
+export function traceSun(T,geom){
+ const pos=geom.attributes.position;
  // Trace the low sun once across the warped grid. Each row inherits the
  // horizon from the two upstream samples straddling this ray. The stored
  // height difference lets the shader soften just the boundary of the shade.
@@ -267,6 +272,19 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       sand=mix(sand,vec3(.989,.76,.52),aerial);
       sand+=vec3(.039,.027,.022)*gloss;
       sand*=mix(vec3(1.),vec3(.29,.35,.55),twilight);
+      // The north window throws warm light onto sand past the sill.
+      vec2 house=vPoint.xz-vec2(-146.,118.);
+      if(max(abs(house.x-1.),abs(house.y-1.))<8.&&dist<120.){
+        float gap=abs(house.x);
+        float sunroom=(1.-smoothstep(2.4,5.3,gap))*smoothstep(-3.9,2.,house.y);
+        float pane=1.-.72*(1.-smoothstep(.03,.21,abs(gap-1.23+.12*house.y)));
+        float shelf=1.-.69*smoothstep(1.54,2.27,gap);
+        float front=sunroom*pane*shelf;
+        float light=1.-smoothstep(.18,2.87,length(vec2(gap-1.36,house.y-1.86)));
+        float porch=1.-smoothstep(.43,2.29,length(house-vec2(5.99,4.99)));
+        float pool=front*.72+light*light*.9+porch*porch*.87;
+        sand+=vec3(.51,.274,.103)*pool*(.11+.89*twilight);
+      }
       gl_FragColor=vec4(sand+(hash(gl_FragCoord.xy)-.5)*.022,1.);
       gl_FragColor=sRGBTransferEOTF(gl_FragColor);
       #include <colorspace_fragment>

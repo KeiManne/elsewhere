@@ -2,7 +2,8 @@ import nightMail from './surfaces/night-mail.webp';
 import {reliefMap,weather} from './relief.js';
 import cedar from './surfaces/joinery.jpg';
 import clay from './surfaces/clay.jpg';
-import shale from './surfaces/shale.jpg';
+import {home} from './terrain.js';
+import {vista} from './porch.js';
 import {garden} from './sunflower.js';
 import valePrint from './valePrint.jpg';
 import {roomLight} from './roomLight.js';
@@ -12,8 +13,7 @@ import {doorway} from './doorway.js';
 import {decal} from './placements.js';
 import {reflection} from './reflections.js';
 import {firmament} from './sky.js';
-import {places as map} from './places.js';
-import {noiseMap,height} from '../src/sand.js';
+import {noiseMap} from '../src/sand.js';
 import {readingSeat,kilim,lantern,drapes,houseplant} from './upholstery.js';
 
 export function* buildHouse(T,scene,camera,api){
@@ -46,10 +46,10 @@ export function* buildHouse(T,scene,camera,api){
  const glow=new T.MeshBasicMaterial({toneMapped:false}),cube=new T.BoxGeometry();
  const ball=new T.SphereGeometry(1,16,12),tube=new T.CylinderGeometry(1,1,1,20),pot=new T.CylinderGeometry(1,.73,1,18);
  const batches=new Map(),d=new T.Object3D(),colour=new T.Color();
- function part(geo,c,x,y,z,w,h,l,a=0,b=0,r=0,mat=base){
+ function part(geo,c,x,y,z,w,h,l,a=0,b=0,r=0,mat=base,parent=scene){
    d.position.set(x,y,z);d.scale.set(w,h,l);d.rotation.set(a,b,r,'YXZ');d.updateMatrix();
-   const id=geo.uuid+mat.uuid;
-   if(!batches.has(id))batches.set(id,{geo,mat,parts:[]});
+   const id=geo.uuid+mat.uuid+parent.id;
+   if(!batches.has(id))batches.set(id,{geo,mat,parent,parts:[]});
    batches.get(id).parts.push([d.matrix.clone(),colour.set(c).clone()])
  }
  const box=(...a)=>part(cube,...a),orb=(...a)=>part(ball,...a),rod=(...a)=>part(tube,...a);
@@ -63,36 +63,19 @@ export function* buildHouse(T,scene,camera,api){
  }
  yield;
  const {sky,wind}=firmament(T,scene,noiseMap(T,rng));
- sky.material.uniforms.skyOrigin.value.set(map.house.pos[0],0,map.house.pos[1]);
- scene.fog=new T.FogExp2(0xe8aa79,.016);
+ scene.fog=new T.FogExp2(0xedc596,.0045);
  const dusk=sky.material.uniforms.twilight,night=new T.Color(0x332b44);
  dusk.value=api.has('coordinates')?1:0;
  const sun=new T.DirectionalLight(0xffc881,5.4);
  sun.position.set(-8,5,-16);sky.material.uniforms.lightAxis.value.copy(sun.position).normalize();sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
- Object.assign(sun.shadow.camera,{left:-9,right:9,top:8,bottom:-8,near:.3,far:34});
+ Object.assign(sun.shadow.camera,{left:-13.25,right:9,top:8,bottom:-8,near:.3,far:34});
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;
  const fill=new T.HemisphereLight(0xbcdaf8,0xffb179,.82);
  scene.add(sun,sun.target,fill);
- const sand=new T.PlaneGeometry(230,160,163,106);sand.rotateX(-PI/2);
- const pos=sand.attributes.position;
- for(let i=0;i<pos.count;i++){
-   const x=pos.getX(i),z=pos.getZ(i)-84;
-   pos.setXYZ(i,x,(height(x,z)-5.7)*.84,z)
- }
- sand.computeVertexNormals();scene.add(new T.Mesh(sand,new T.MeshStandardMaterial({color:0xea9552,roughness:.98})));
- // Keep the far side of the basin visible from the desk and the sill.
- const ridge=weather(new T.MeshStandardMaterial({roughness:.95}),reliefMap(T,scene,shale),12,1.53,1.19);
- const cliff=new T.DodecahedronGeometry(1,3),edge=cliff.attributes.position;
- for(let i=0;i<edge.count;i++){
-   const x=edge.getX(i),y=edge.getY(i),z=edge.getZ(i);
-   const shelf=.037*sin(22*y+2*x)+.06*cos(7*z+3*y)+.025*sin(14*x+9*z);
-   edge.setXYZ(i,x*(1+shelf),min(y*1.29,.71+.097*x+shelf),z*(1+shelf))
- }
- cliff.computeVertexNormals();
- for(let j=0;j<63;j++){
-   const x=rng()*155-77,z=-68-rng()*47,h=6+rng()*16,r=3+rng()*8;
-   part(cliff,j%2?0x873f25:0xb85d30,x,-8,z,r*1.35,h*.59,r,.09*sin(x),rng()*3,.07*cos(z),ridge)
- }
+ vista(T,scene,part,sky,api.arrivedRiding);
+ // Preserve the room's existing stagger of boards, stools and leaves.
+ for(let i=0;i<63*5;i++)rng();
+ yield;
  // Broad plank ceiling and a low sill opening onto the salt basin.
  for(let i=0;i<38;i++){
    const z=-4.75+i*.255;
@@ -100,7 +83,10 @@ export function* buildHouse(T,scene,camera,api){
    board(i%4?wood:walnut,0,4.27,z,11.8,.14,.253)
  }
  for(let i=0;i<8;i++)board(walnut,0,4.08,4.6-i*1.3,11.7,.24,.15);
- box(0xd6ac80,-5.68,2.09,0,.19,4.3,9.7,0,0,0,plaster);box(0xe3c493,5.68,2.09,0,.19,4.3,9.7,0,0,0,plaster);
+ box(0xd6ac80,-5.68,2.09,0,.19,4.3,9.7,0,0,0,plaster);
+ // The side door cuts right through the plaster to the east landing.
+ for(const [from,to] of [[-4.85,1.34],[2.52,4.85]])box(0xe3c493,5.68,2.09,(from+to)*.5,.19,4.3,to-from,0,0,0,plaster);
+ box(0xe3c493,5.68,3.33,1.93,.19,1.82,1.18,0,0,0,plaster);
  board(walnut,0,2.09,4.78,11.6,4.3,.16);
  for(let x of [-5.52,-3.03,2.95,5.52]){
    box(ink,x,2,-4.69,.103,4.12,.16);board(wood,x+.065,2,-4.7,.054,4.12,.14)
@@ -308,7 +294,7 @@ export function* buildHouse(T,scene,camera,api){
    }
    solid(x,z,.7*scale,.7*scale)
  }
- foliage(-4.35,-3.86,1.48);foliage(4.58,3.26,1.42);foliage(1.26,-3.79,.82,true);
+ foliage(-4.35,-3.86,1.48);foliage(4.95,3.65,1.09);foliage(1.26,-3.79,.82,true);
  yield;
  const plant=garden(T,scene,api,texture,image);
  use(1.26,-3.79,plant.label,plant.use,1.98);
@@ -385,12 +371,12 @@ export function* buildHouse(T,scene,camera,api){
    api.post.delivery();postmark(mail.image.getContext('2d'),560,354);mail.needsUpdate=true
  },2.91);
  const stand=objects.at(-1);
- for(const {geo,mat,parts} of batches.values()){
+ const door=doorway(T,scene,camera,api,false,{box,rod,base,timber,glow,light});
+ for(const {geo,mat,parent,parts} of batches.values()){
    const mesh=new T.InstancedMesh(geo,mat,parts.length);
    parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
-   mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true;scene.add(mesh)
+   mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true;parent.add(mesh)
  }
- const door=doorway(T,scene,camera,api,false);
  use(door.position.x,door.position.z,()=>'Step outside',door.leave,1.67);
  const position=V(2.44,1.58,3.11);
  let yaw=.274,pitch=-.105,dx=0,dz=0,near=null;
@@ -407,7 +393,7 @@ export function* buildHouse(T,scene,camera,api){
      fill.intensity=.82-.51*dusk.value;
      sun.position.y=5-dusk.value*4.6;
      sky.material.uniforms.lightAxis.value.copy(sun.position).normalize();
-     scene.fog.color.set(0xe8aa79).lerp(night,dusk.value)
+     scene.fog.color.set(0xedc596).lerp(night,dusk.value)
    }
    if(door.moving){door.walk(dt);return}
    yaw-=input.lookX*.0046;pitch=clamp(pitch-input.lookY*.0038,-1.26,1.24);
@@ -439,7 +425,7 @@ export function* buildHouse(T,scene,camera,api){
    }
    api.prompt(near?near.label():'')
  }
- function action(name){if(name==='use'||name==='primary')near?.run()}
+ function action(name){if(!door.moving&&(name==='use'||name==='primary'))near?.run()}
  function chart(){return {x:position.x,z:position.z,yaw,walls,points:objects.map(o=>({x:o.x,z:o.z,name:o.label(),icon:o===stand?'mail':undefined}))}}
  function items(){
    return [
@@ -454,5 +440,11 @@ export function* buildHouse(T,scene,camera,api){
  function equip(id){if(id==='computer'){api.browse('resume');return}(id==='press'&&express?express:id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
  yield;
  const freeLight=roomLight(T,scene,'house',dusk);
- return {dispose:freeLight,refresh:pc.refresh,get entering(){return door.moving},update,action,chart,items,equip}
+ // Let the incoming wind and the last piano notes overlap. The same
+ // wind bed keeps playing under the skiff when control returns outside.
+ const air={lee:1,rotor:0,pan:0};
+ return {dispose:freeLight,refresh:pc.refresh,get entering(){return door.moving},update,action,chart,items,equip,
+   get soundArea(){return door.open>.24?'dunes':'house'},
+   get ambience(){air.lee=1-(1-home.lee)*T.MathUtils.smoothstep(door.open,.28,.94);return air}
+ }
 }

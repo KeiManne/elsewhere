@@ -6,6 +6,7 @@ const setup=require('../roam/smoke.cjs');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const [dir,game]=process.argv.slice(2).filter(a=>!a.startsWith('--'));
 const stairs=process.argv.includes('--stairs');
+const steps=process.argv.includes('--step');
 const foyer=process.argv.includes('--foyer');
 const portraits=foyer||stairs||process.argv.includes('--portraits');
 if(!dir)throw Error('Supply an output folder');
@@ -41,8 +42,9 @@ async function run(browser,width,height){
    console.log(width,name,await p.evaluate(()=>at()+' '+prompted()))
  }
  if(process.argv.includes('--fixed'))await p.addInitScript(()=>localStorage.setItem('km.camera.v1','{"amount":0}'));
+ if(steps&&process.argv.includes('--afterpost'))await p.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz','valley-block','altima','liner-blade','circuit-box','coordinates'])));
  await p.goto(url);
- if(portraits){
+ if(portraits||steps){
    // The map transition runs on the browser clock. Skip the arrival
    // once the destination has actually taken control.
    const travel=async name=>{
@@ -54,6 +56,57 @@ async function run(browser,width,height){
      });
    };
    await p.evaluate(()=>{start();$('#arrival button')?.click();tick(5)});
+   if(steps){
+     const foot=process.argv.includes('--foot'),late=process.argv.includes('--afterpost');
+     if(foot)await p.evaluate(()=>{tap('KeyF');test($('#switch span').textContent==='Ride skiff','on foot')});
+     await travel('house');
+     await shot('letter',()=>test(['Check your stamps','Check the route to Alba'].includes(prompted()),'letter'));
+     await p.mouse.move(193,156);await p.mouse.down();await p.mouse.move(516,156,{steps:13});await p.mouse.up();
+     await shot('hall',()=>tick(6,1000/60));
+     await shot('mat',()=>{
+       key('KeyW');
+       for(let i=0;i<115&&prompted()!=='Step outside';i++)tick(1,1000/60);
+       key('KeyW',false);tick(13,1000/60);test(prompted()==='Step outside','walk to door')
+     });
+     await p.evaluate(()=>{key('KeyE');tick(1,1000/60);key('KeyE',false)});
+     if(!process.argv.includes('--fixed')&&portraits){
+       for(let k=1;k<=19;k++){
+         if(k===5)await p.evaluate(()=>{key('KeyE');key('KeyE',false)});
+         if([1,3,5,7,9,12,15,19].includes(k))await shot('step'+k,()=>{
+           tick(6,1000/60);test(at()==='house'&&!prompted(),'walking outside')
+         });
+         else await p.evaluate(()=>tick(7,1000/60))
+       }
+     }else assert(await p.evaluate(()=>at()==='dunes'||$('#stage').inert),'No camera tour');
+     await p.waitForFunction(()=>{tick(1,1000/60);return at()==='dunes'&&!$('#stage').inert},null,{polling:16,timeout:6800});
+     await p.evaluate(()=>{$('#arrival button')?.click();tick(12,1000/60)});
+     await shot('landing',()=>tick(1,1000/60));
+     await p.waitForTimeout(345);await shot('out',()=>tick(24,1000/60));
+     assert.equal(await p.locator('#switch span').textContent(),foot?'Ride skiff':'Dismount');
+     assert.equal(await p.evaluate(()=>found().includes('coordinates')),late);
+     assert.equal(await p.locator('#stage.airborne').count(),0);
+     assert.notEqual(await p.evaluate(()=>prompted()),'Go inside');
+     if(foot){
+       const look=async dx=>{
+         const count=Math.ceil(Math.abs(dx)/224);
+         for(let i=0;i<count;i++){
+           await p.mouse.move(width/2-.5*dx/count,152);await p.mouse.down();
+           await p.mouse.move(width/2+.5*dx/count,152,{steps:8});await p.mouse.up();
+           await p.evaluate(()=>tick(2,1000/60))
+         }
+       };
+       await look(-410);await shot('north',()=>tick(6));
+       await shot('yard',()=>move('W',13));
+       await look(-112);await shot('window',()=>{move('W',10);tick(7)});
+       await look(-56);await shot('porch',()=>{move('A',8);tick(6)});
+       await p.evaluate(()=>move('D',20));
+       await p.waitForFunction(()=>{tick(1,1000/60);return at()==='house'&&!$('#stage').inert},null,{polling:16,timeout:5800});
+       await p.evaluate(()=>{$('#arrival button')?.click();tick(3)});await p.waitForTimeout(320);
+       await shot('return',()=>tick(6));
+       assert.equal(await p.evaluate(()=>prompted()),late?'Check the route to Alba':'Check your stamps');
+     }
+     await p.close();return
+   }
    if(foyer){
      const arrive=async id=>{
        await p.waitForFunction(id=>{tick(1,1000/60);return at()===id&&!$('#stage').inert},id,{polling:25,timeout:8500});

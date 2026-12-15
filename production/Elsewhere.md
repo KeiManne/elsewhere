@@ -261,6 +261,10 @@ Choose [Free ride](Brine.md#free-ride) on the starting grid to explore the road 
 
 Give Keith a readable face, a jacket that catches the wind, gloves that stay on the wheel and a physical suspension response. Keep generous racer proportions. Build a collectible-scale kart you’d believe someone photographed on a real track. Match the uploaded kart’s lacquer, rubber and silhouette. Check the chase view at full speed, six racers abreast, overcast and in glare. Item silhouettes, track edges and rivals must stay distinct on a small phone.
 
+### Home at dusk
+
+[Walk out of the house and look back through the window](Window-light.md). Compare the ridge through the door with the view from the skiff. Check the letter and your route to Alba after you go inside again.
+
 ### Flight and Alba
 
 [No Man’s Sky](https://www.nomanssky.com/about/) sets the test for travel. A place you choose on the horizon stays where you expect as you approach. Study [the cloud layers](https://www.nomanssky.com/worlds-part-i-update/) and start with a single crossing through cloud shadow. The engine should sound different through the canopy, then give way to vibration through the seat and the radio.

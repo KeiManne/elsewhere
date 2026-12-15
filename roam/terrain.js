@@ -3,12 +3,15 @@ const {abs,sin,cos,max,min,sqrt}=Math;
 export const rim=330;
 // The courtyards are cut into the hillside. Keep their pad elevations
 // independent of later dune edits and common to baking, walking and driving.
+export const home={x:-146,z:118,lee:.79};
 export const steps={x:-98,y:.256,z:-79,name:'Red Steps',icon:'house'};
 export const well={x:93,y:-8.823,z:44,name:'Saltwell',icon:'house'};
 // The same lee that stops the wind at the traveller's ears also shelters
 // the airborne sand. The exposed crest and the open approaches stay loud.
 export function shelter(x,z){
  function edge(a){const t=max(0,min(1,a));return t*t*(3-2*t)}
+ // The veranda protects the landing and the first few steps outside.
+ if(x< -118&&z>95)return home.lee*edge((17-abs(x-home.x))/9)*edge((16-abs(z-home.z-4))/9);
  if(x< -75&&z< -58)return edge((19-abs(x-steps.x))/9)*edge((14-abs(z-steps.z))/10);
  if(x>70&&z>22)return edge((19-abs(x-well.x))/9)*edge((14-abs(z-well.z))/10);
  return .83*edge((36-abs(x))/13)*edge((37-abs(z+128))/14)
@@ -82,7 +85,7 @@ export function height(x,z){
   blend(max(abs(z-v.z)-11,x-v.x-22),.02,23);
   blend(max(abs(z-r.z)-12,r.x-x-29),.04,23);
   blend(max(abs(x)-26,abs(z+129)-23),0,18);
-  blend(max(abs(x+146)-8,abs(z-118)-8),13,15);
+  blend(max(abs(x-home.x)-8,abs(z-home.z)-8),13,15);
   if(x< -75&&z< -56)blend(max(abs(x-steps.x)-7,abs(z-steps.z)-2),steps.y,11);
   if(x>70&&z>23)blend(max(abs(x-well.x)-7,abs(z-well.z)-2),well.y,11);
   return y

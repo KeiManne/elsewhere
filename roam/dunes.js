@@ -1,3 +1,4 @@
+import {homestead,lampLight} from './homestead.js';
 import {bootHeight,headroom,lockCamera,clearView,underfoot} from './airlock.js';
 import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
@@ -87,33 +88,13 @@ export function* buildDunes(T,scene,camera,api,saved){
    (bright?lit:parts).push([d.matrix.clone(),c])
  };
  const light=(x,y,z,w,b,l,c)=>box(x,y,z,w,b,l,c,0,0,true);
- const ink=0x231821,white=0xffdf98,red=0xcd2714;
+ const ink=0x231821,white=0xffdf98;
  const [hx,hz]=places.house.pos,houseY=h(hx,hz);
- // Keep the eave behind the collision line so the house never fills the
- // camera when you step out. The skiff needs a clear strip on the east.
- box(hx,houseY+1.18,hz+5,9.3,5,5,0x66402d);
- box(hx,houseY+3.86,hz+5,10.12,.36,5.84,ink);
- box(hx,houseY+3.64,hz+2.32,9.82,.1,.47,0xb47853);
- const waiting=api.post.ready&&!api.has('coordinates');
- for(const side of [-1,1]){
-   const x=hx+side*2.97;
-   light(x,houseY+1.96,hz+2.42,3.12,2.95,.09,0xffbc68);
-   for(let i=-1;i<=1;i++)box(x+i*1.56,houseY+1.97,hz+2.32,.1,3.02,.11,ink);
-   for(let i=0;i<8;i++)box(hx+side*(3.79+i*.117),houseY+1.94,hz+2.21,.07,3.41,.23,0x643824,side*.41);
-   box(hx+side*.68,houseY+1.74,hz+2.42,1.33,3.45,.12,ink);
-   box(hx+side*.12,houseY+1.33,hz+2.28,.064,.69,.14,0xc89047);
-   // The envelope is on the little table inside. Leave both porch lamps on.
-   box(hx+side*1.3,houseY+2.3,hz+2.17,.25,.62,.23,ink);
-   if(waiting)light(hx+side*1.3,houseY+2.3,hz+2.04,.19,.46,.06,white);
-   box(x,houseY+.22,hz+2.07,3.18,.49,.66,0x815139);
-   for(let i=0;i<17;i++){
-     const u=x+side*(i-8)*.163;
-     box(u,houseY+.51,hz+2.02+sin(i*4)*.19,.28,.32+sin(i*3.7)*.19,.24,i%2?0x435434:0x333f29,0,.29*sin(i))
-   }
- }
+ const shutter=homestead(T,scene,hx,houseY,hz,api.post.ready&&!api.has('coordinates'),box,light);
  function batch(list,parent){
    const o=new T.InstancedMesh(cube,list===lit?new T.MeshBasicMaterial({toneMapped:false}):new T.MeshStandardMaterial({roughness:.8}),list.length);
    list.forEach(([m,c],i)=>{o.setMatrixAt(i,m);o.setColorAt(i,color.set(c))});
+   if(parent===scene&&list!==lit)lampLight(o.material,hx,houseY,hz);
    o.castShadow=parent===scene&&list!==lit;o.receiveShadow=true;parent.add(o);list.length=0
  }
  batch(parts,scene);batch(lit,scene);
@@ -167,8 +148,9 @@ export function* buildDunes(T,scene,camera,api,saved){
     hints();api.note('Back on the sand.',1.65)
  });
  const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x332b44);
- function houseLight(){
+ function houseLight(time=0){
     const dusk=api.has('coordinates')?1-T.MathUtils.smoothstep(hypot(player.x-hx,player.z-hz),16,96):0;
+    shutter(camera,dusk,time);
     area.sky.material.uniforms.twilight.value=dusk;
     area.sun.intensity=3.85-3.08*dusk;
     scene.fog.color.copy(dayFog).lerp(nightFog,dusk)
@@ -694,7 +676,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    rideCamera(dt,t,input);
    if(!api.cover){edge(dt,false);if(caught)return}
-   houseLight();
+   houseLight(api.reduced?0:t);
    if(!ride)for(const step of pilot.contacts){
      const level=villages.rockTop(step.x,step.z);
      step.rock=level>-Infinity&&level>surfaceY(step.x,step.z)+.018;
@@ -749,10 +731,11 @@ export function* buildDunes(T,scene,camera,api,saved){
  function mount(){
    // The letter can be closed or accepted after the desert has been
    // built. Choose a seat only once the player commits to the flight.
-   if(api.camp.launch||saved?.crossed==='house'&&ride){
+   if(api.camp.launch||saved?.crossed==='house'){
      const x=hx+7.5,z=hz-2.6;
      player.set(x,h(x,z),z);heading=walkYaw=.19;
-     ride=true;hints();rideCamera(0,0,{x:0,z:0,lookX:0,lookY:0})
+     if(api.camp.launch)ride=true;
+     hints();rideCamera(0,0,{x:0,z:0,lookX:0,lookY:0})
    }
    delete api.camp.ridge;
    api.root.append(transit.skip,alert,film);

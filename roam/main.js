@@ -92,7 +92,7 @@ function start(){
  }
  const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
    get cover(){return cover},get audible(){return audible},get output(){return sound.output},get reduced(){return reduced.matches},
-   get solo(){return sound.solo},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='jazz'||id==='gym'?'city':'dunes',true)},go:dest=>travel(dest,true),
+   get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='jazz'||id==='gym'?'city':'dunes',true)},go:dest=>travel(dest,true),
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
    has:key=>found.has(key),remember,mobile};
  const mail=api.post=post($,api,found,remember,page,go,close);
@@ -287,6 +287,8 @@ function start(){
  }
  function passage(){
    const {dest,info}=crossing;crossing=null;
+   // Slice the room across the fade. With no fade keep the immediate entry.
+   if(dest==='house'&&!reduced.matches)return travel(dest,false,info);
    // Port Nami starts here. A skiff circling outside the pass should never
    // pay for the street, its traffic, reflections or the sea.
    if(dest==='city'||id==='city'&&dest==='dunes')return travel(dest,dest==='dunes',info);

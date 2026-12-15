@@ -1,4 +1,4 @@
-import {border} from './terrain.js';
+import {border,home} from './terrain.js';
 const gate=id=>[border[id].x,border[id].z];
 export const places={
  dunes:{name:'Sirocco',short:'Desert',hint:'Head straight to the spaceport. Press T to take off.',touch:'Ride straight to the spaceport. Tap the rocket to fly.',keys:'WASD ride  ·  Drag to look  ·  Shift boost',guide:'Press T to fly to the moons. On the ground, Shift boosts the skiff, Space jumps and F lets you walk. I opens your pack.'},
@@ -9,7 +9,7 @@ export const places={
  moon:{name:'Alba',fp:true,icon:'orbit',hint:'Your letter is just ahead.',touch:'Walk to the paper and tap to pick it up.',keys:'WASD walk  ·  Space jump  ·  V view  ·  E collect',guide:'The white paper is under a rock. Walk back to your skiff to return to Sirocco.'},
  gym:{name:'Integr8 MMA',keys:'WASD move  ·  E use  ·  X punch  ·  G kick  ·  Space guard',hint:'Head to the ring to spar with Phil. Leave his kick shields alone.',touch:'Walk up to the ring to spar with Phil. His kick shields are on the right.',guide:'Walk up to the steps and press E to spar. X punches, G kicks and Space guards. You can also try the bags or take a walk down the turf on the right.',icon:'gym'},
  jazz:{name:'Chiefs',fp:true,secret:true,keys:'WASD walk  ·  Drag to look  ·  E use',hint:'Play the record, or try the computer on the table to your right.',touch:'Find the turntable or the computer on the table to your right.',guide:'Press E at the turntable to put a record on. Play along with the number keys, 1 to 8. The computer’s by the window.',icon:'vinyl'},
- house:{name:'Keith’s House',fp:true,secret:true,keys:'WASD walk  ·  Drag to look  ·  E use',hint:'Make yourself at home. Take a look at the prints.',touch:'Walk up to a print for a closer look.',guide:'Press E to look at a print, wind the clock or water the plant by the window.',pos:[-146,118],icon:'house',label:'Go inside'}
+ house:{name:'Keith’s House',fp:true,secret:true,keys:'WASD walk  ·  Drag to look  ·  E use',hint:'Make yourself at home. Take a look at the prints.',touch:'Walk up to a print for a closer look.',guide:'Press E to look at a print, wind the clock or water the plant by the window.',pos:[home.x,home.z],icon:'house',label:'Go inside'}
 }
 export const main=['valley','city','circuit','liner'];
 export const firstPerson=id=>!!places[id].fp;

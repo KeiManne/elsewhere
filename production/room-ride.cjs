@@ -7,6 +7,24 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='stepsout'||zone==='afterpost'||zone==='homestead'){
+   await nap(1390);await turn(323);await nap(240);
+   await press('w',833);await wait('Step outside');await nap(367);await use();
+   await area('dunes');await nap(1220);
+   if(zone==='homestead'){
+     if(await p.locator('#switch span').textContent()!=='Ride skiff')throw Error('Unexpected skiff');
+     await turn(-409);await nap(1520);
+     await press('w',636);await wait('Go inside');await nap(690);
+     await turn(-112);await press('w',490);await nap(1460);
+     await turn(-56);await press('a',372);await nap(430);
+     await press('d',1120);await area('house');await nap(1350);
+     if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
+     await wait('Check the route to Alba');await nap(930);return
+   }
+   await nap(530);await press('w',1850);await nap(690);
+   if(zone==='afterpost'&&!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('coordinates')))throw Error('Lost the route to Alba');
+   return
+ }
  if(zone==='lobby'){
    // Resume an existing delivery. The full Volga drive also visits
    // the dealer and watches the show before returning to the road.

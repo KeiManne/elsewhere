@@ -1,6 +1,6 @@
 // Twin ducted lift engines and a saddle built around the rider's contact points.
 // Forward is -Z. All suspension, wind and banking are local to the chassis.
-export function makeSkiff(T,scene,makeHead){
+export function makeSkiff(T,scene,makeHead,parked=false){
   const {sin,cos,PI,abs,exp,min,max}=Math, V=(...a)=>new T.Vector3(...a);
   const still=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   function group(p,x=0,y=0,z=0){
@@ -145,6 +145,17 @@ export function makeSkiff(T,scene,makeHead){
     shell(x,y,0xffebaf,[[1.498,.17],[1.5,.002]],1,lit);
     shell(x,y,0x942719,[[1.501,.105],[1.55,.082],[1.565,.001]]);
   }
+  function assemble(){
+    for(const [p,map] of batches)for(const [material,b] of map){
+      const geo=new T.BufferGeometry();
+      for(const [name,buffer] of [['position',b.positions],['normal',b.normals],['color',b.colors]])
+        geo.setAttribute(name,new T.Float32BufferAttribute(buffer,3));
+      geo.setIndex(b.indices);
+      mesh(p,geo,material,material!==lit)
+    }
+    batches.clear();
+  }
+  if(parked){assemble();return {root}}
   // Two bent legs and boots sit on the chassis. The body shifts against them on turns.
   for(const s of [-1,1]){
     const hip=[s*.107,1.12,.24],knee=[s*.253,.869,-.11],ankle=[s*.326,.611,.159];
@@ -188,14 +199,7 @@ export function makeSkiff(T,scene,makeHead){
   }
   for(let i=0;i<2;i++)add(pilot,fabric,ball,silk,0,.528+i*.042,-.241,.199,.078,.202,[.08,0,i?.13:-.13]);
 
-  for(const [p,map] of batches)for(const [material,b] of map){
-    const geo=new T.BufferGeometry();
-    for(const [name,buffer] of [['position',b.positions],['normal',b.normals],['color',b.colors]])
-      geo.setAttribute(name,new T.Float32BufferAttribute(buffer,3));
-    geo.setIndex(b.indices);
-    mesh(p,geo,material,material!==lit)
-  }
-  batches.clear();
+  assemble();
   const scarf=new T.MeshStandardMaterial({vertexColors:true,emissive:0x5f0a01,roughness:.95,side:T.DoubleSide});
   const tails=[0,1].map(i=>{
     const cloth=new T.PlaneGeometry(1,1,34,6),colors=[];

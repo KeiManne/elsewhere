@@ -2,7 +2,7 @@
 
 [Follow the current route order](Route-order.md) for the cinematic pass and the Melbourne references. Keep the full checks below for each return visit.
 
-[Walk from Glassworks to Melbourne](Melbourne.md), photograph the Yarra and find the print at home. [Ride up Swanston Street for dinner](Swanston.md).
+[Walk from Glassworks to Melbourne](Melbourne.md), photograph the Yarra and find the print at home. [Ride up Swanston Street for dinner](Swanston.md) or [catch the night train to Times Square](Broadway.md).
 
 [Play the local build](../roam/index.html) · [Compare 41 views](Cinema.html) · [Watch 53 seconds with sound](Cinema.mp4)
 

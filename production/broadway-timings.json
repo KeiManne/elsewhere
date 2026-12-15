@@ -1,0 +1,158 @@
+{
+  "note": "Intervals in milliseconds on an M5 in Chromium with sound. Touch uses a 390 × 844 browser viewport at 2×. Lights follows Seventh Avenue on foot. Local walks into Times Square from the station and takes the train back. Each clip has its own recording intervals.",
+  "lights-desk": {
+    "sha256": "e678d0e69f1865fb9fc417be9fc07e90bf4ec31231cc21c4217d7908b3f798cd",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      1280,
+      720
+    ],
+    "display": [
+      [
+        0,
+        1280,
+        720
+      ]
+    ],
+    "game": {
+      "count": 6364,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "over34": []
+    },
+    "recording": {
+      "count": 6368,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 16.67,
+      "over50": 0,
+      "over34": []
+    },
+    "slow": 0
+  },
+  "local-desk": {
+    "sha256": "e678d0e69f1865fb9fc417be9fc07e90bf4ec31231cc21c4217d7908b3f798cd",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      1280,
+      720
+    ],
+    "display": [
+      [
+        0,
+        1280,
+        720
+      ]
+    ],
+    "game": {
+      "count": 1748,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 50,
+      "over50": 0,
+      "over34": [
+        [
+          26744.1,
+          50
+        ]
+      ]
+    },
+    "recording": {
+      "count": 1745,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 149.99,
+      "over50": 1,
+      "over34": [
+        [
+          26877.23,
+          149.99
+        ]
+      ]
+    },
+    "slow": 0
+  },
+  "lights-touch": {
+    "sha256": "e678d0e69f1865fb9fc417be9fc07e90bf4ec31231cc21c4217d7908b3f798cd",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      682,
+      1477
+    ],
+    "display": [
+      [
+        0,
+        682,
+        1477
+      ]
+    ],
+    "game": {
+      "count": 6524,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 16.8,
+      "over50": 0,
+      "over34": []
+    },
+    "recording": {
+      "count": 6527,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 33.33,
+      "over50": 0,
+      "over34": []
+    },
+    "slow": 0
+  },
+  "local-touch": {
+    "sha256": "e678d0e69f1865fb9fc417be9fc07e90bf4ec31231cc21c4217d7908b3f798cd",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      682,
+      1477
+    ],
+    "display": [
+      [
+        0,
+        682,
+        1477
+      ]
+    ],
+    "game": {
+      "count": 1966,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "peak": 33.3,
+      "over50": 0,
+      "over34": []
+    },
+    "recording": {
+      "count": 1961,
+      "p50": 16.67,
+      "p95": 16.67,
+      "p99": 16.67,
+      "peak": 116.66,
+      "over50": 1,
+      "over34": [
+        [
+          30523.51,
+          116.66
+        ]
+      ]
+    },
+    "slow": 0
+  }
+}

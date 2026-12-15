@@ -24,6 +24,20 @@ module.exports=async function ride({zone,p,c,hit,touch,nap}){
  }
  const hold=await pedals(p,c,touch);
  const tap=async k=>{await hold(k);await nap(70);await hold(k,false)};
+ if(zone==='freeride'){
+   if(touch)await hit('#garage .ride button:last-child');
+   await nap(640);await hit('#interact');await nap(650);
+   await hold('w');await nap(13770);await hold('w',false);await nap(2420);
+   if(touch){
+     await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:7,x:70,y:410}]});
+     for(let i=1;i<=37;i++){
+       await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:7,x:70+7*i,y:410}]});
+       await nap(24)
+     }
+     await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+   }else{await p.keyboard.down('l');await nap(915);await p.keyboard.up('l')}
+   await nap(1690);await hold('w');await nap(4480);await hold('w',false);await nap(6400);await hold('w');await nap(3690);await hold('w',false);await hit('#interact');await nap(910);return
+ }
  if(zone==='bike'||(zone==='finish'&&touch))await hit('#garage .ride button:last-child');
  if(zone==='finish'){
    await hit('#garage button[aria-label="Next driver"]');await nap(720);

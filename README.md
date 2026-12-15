@@ -49,6 +49,7 @@ node approach.cjs /tmp/elsewhere/vesper --ice --touch --low
 node flightBench.cjs
 node ../production/salt-circuit.cjs /tmp/elsewhere/salt
 node ../production/salt-circuit.cjs /tmp/elsewhere/salt-steady --steady
+node ../production/salt-circuit.cjs /tmp/elsewhere/free-ride --cruise
 node ../production/vale.cjs /tmp/elsewhere/vale
 node ../production/vale.cjs /tmp/elsewhere/vale-steady --steady
 node ../production/avenues.cjs index.html 3 circuit

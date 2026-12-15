@@ -48,7 +48,7 @@ Open the envelope and choose any job. You can leave as soon as you get the stamp
 | --- | --- | --- |
 | Death Star | Pick up the blue saber on the ramp. | Break open a crate with X. Collect five gold nuts to fix the little mail plane. The lift takes you to the bridge. |
 | Blossom Vale | Hold the left mouse button or X to break a block. | Walk over it, press E and choose a recipe. Right-click or press G to place a block where the outline appears. On a phone, use Break, Inventory and Place. |
-| Salt Circuit | Hold W or Go and drive through an item box. | Steer with A and D. Hold Space through a bend, then let go to boost. On touch, steer with the stick and slide your thumb from Go to Drift and back. Press E or tap the item to use it. |
+| Salt Circuit | Hold W or Go and drive through an item box. | Steer with A and D. Hold Space through a bend, then let go to boost. On touch, steer with the stick and slide your thumb from Go to Drift and back. Press E or tap the item to use it. Choose Free ride on the grid to explore on your own. Stop and drag to look around. |
 | Port Nami | Find the Altima at Lucky’s Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower. Look for the amber lanterns by the arcade to find Chiefs. |
 
 When you have four stamps, visit Keith’s house. Read the forwarding notice on the little table. The skiff can fly itself to Alba. You can also drag to steer and press E to resume guidance. Land when prompted and look under the rock. You can read the paper again from the envelope.

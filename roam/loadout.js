@@ -16,13 +16,13 @@ export function loadout(id,level,api,page,inside,close,keepsakes){
  const city=id==='city',race=id==='circuit',ship=id==='liner',space=id==='moon'||level.airborne;
  const radial=city&&items.some(q=>q.id==='car0');
  const name=city?'Port Nami':race?'Salt Circuit':ship?'Death Star':space?'Lunar survey':'Sirocco';
- const title=city?(radial?'Quick select':items[0].name):race?(timing.watching?'Best lap':timing.finished?'Results':timing.started?'Power-ups':'Starting grid'):ship?'Flight deck':space?'Navigation':'Field kit';
+ const title=city?(radial?'Quick select':items[0].name):race?(timing.roaming?'Free ride':timing.watching?'Best lap':timing.finished?'Results':timing.started?'Power-ups':'Starting grid'):ship?'Flight deck':space?'Navigation':'Field kit';
  const slots=items.map((q,i)=>{
    const meta=q.locked?(race?'':'Locked'):q.count??(q.active?'Equipped':'');
    return '<button data-item="'+q.id+'" style="--paint:'+(q.paint||'inherit')+'" aria-pressed="false" class="'+(q.locked?'locked':'')+'">'+
      (q.art||icons[q.icon]||icons.stash)+'<span>'+q.name+'</span>'+(meta?'<small>'+meta+'</small>':'')+'</button>'
  }).join('');
- const time=race?(timing.watching?timing.clock.toFixed(2)+' s':timing.started?timing.rank+' · '+timing.clock.toFixed(2)+' s':timing.best?'Best '+timing.best.toFixed(2)+' s':'2 laps'):'';
+ const time=race?(timing.roaming?'Untimed':timing.watching?timing.clock.toFixed(2)+' s':timing.started?timing.rank+' · '+timing.clock.toFixed(2)+' s':timing.best?'Best '+timing.best.toFixed(2)+' s':'2 laps'):'';
  const trace=ship?'<i class="axis"></i>':'';
  const group=radial?wheel(icons):'';
  const description='<div class="inspect"><div class="pick"><button aria-label="Previous item" class="before">'+icons.arrow+'</button><div><output></output><h3></h3></div><button aria-label="Next item" class="after">'+icons.arrow+'</button></div><p></p><button class="action"></button></div>';

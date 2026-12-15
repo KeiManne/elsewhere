@@ -105,6 +105,13 @@ async function drive(browser,touch){
    for(const [width,height] of [[844,390],[568,320],[320,568],[390,844]]){
      await page.setViewportSize({width,height});await tick(2);
      await page.waitForTimeout(65);await photo(id+'-'+width);
+     const overlaps=await page.evaluate(()=>{
+       const a=$('#interact'),b=$('#toast');
+       if(!a.checkVisibility()||!b.checkVisibility())return false;
+       const s=a.getBoundingClientRect(),r=b.getBoundingClientRect();
+       return r.left<s.right&&s.left<r.right&&r.top<s.bottom&&s.top<r.bottom
+     });
+     assert(!overlaps,id+' prompt and toast '+width);
      const hidden=await page.evaluate(()=>[...document.querySelectorAll('#exit,#map,#garage button,.summary button,.backgrid,#interact,[data-control=drive]')].filter(button=>{
        const b=button.getBoundingClientRect();
        if(!b.width||!b.height||!button.checkVisibility())return false;
@@ -198,6 +205,46 @@ async function drive(browser,touch){
    return result
  }
  await enter();
+ if(process.argv.includes('--cruise')){
+   await rotate('grid');await photo('grid');
+   const go=async()=>{await tap('e');await tick(3)};
+   for(const ride of ['kart','bike']){
+     if(ride==='bike')await press('#garage .ride button:last-child');
+     await tick(3);assert.equal(await label('#interact span'),'Free ride');
+     const stored=await save();
+     await go();
+     assert.equal(await label('#interact span'),'Back to grid');
+     assert(await page.locator('.timing').isHidden());assert(await page.locator('.gearbox').isHidden());
+     await photo(ride+'-start');
+     await hold('w');await tick(213);assert(await speed()>83);
+     await photo(ride+'-sea');await tick(580);await hold('w',false);
+     await tick(389);assert.equal(await speed(),0);
+     await photo(ride+'-park');
+     if(touch){
+       for(let i=0;i<=5;i++)await cd.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{id:6,x:50+50*i,y:370}]});
+       await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+     }else{await hold('l');await tick(49);await hold('l',false)}
+     await tick(36);await photo(ride+'-look');
+     if(ride==='kart')await rotate('park');
+     await hold('w');await tick(222);await photo(ride+'-harbour');
+     await tick(112);await hold('w',false);await tick(180);await photo(ride+'-boat');
+     await tick(150);await photo(ride+'-sail');await hold('w');
+     for(let i=0;i<6;i++)await tick(600);
+     assert(await speed()>60);assert(await page.locator('.summary').isHidden());
+     await photo(ride+'-third');assert.deepEqual(await save(),stored);
+     if(ride==='kart'){
+       await go();await tick(8);await hold('w',false)
+     }else{
+       await hold('w',false);await page.evaluate(()=>drawNow=true);
+       await press('#bag');await tick(2);await photo('pit');
+       await press('.inspect .action')
+     }
+     await tick(8);await photo(ride+'-back');assert(await page.locator('#garage').isVisible());assert.deepEqual(await save(),stored)
+   }
+   await hold('w');await tick(240);await hold('w',false);await photo('race');
+   assert((await save()).stamps.includes('circuit-box'),'grid starts a real race after the ride');
+   await page.close();return 'Untimed'
+ }
  if(process.argv.includes('--intro')){
    await photo('intro-skip');assert(await page.locator('#garage').isVisible());
    assert(!await page.locator('#arrival button').isVisible());
@@ -264,6 +311,11 @@ async function drive(browser,touch){
  await press('#interact');await tick(18);assert.notEqual(await clock(),endTime);
  await press('.backgrid');await tick(5);assert.equal(await page.locator('#garage').isVisible(),true);
  assert.deepEqual(await save(),second,'watching leaves the race and driver saves untouched');
+ await press('#interact');await tick(3);assert.equal(await label('#interact span'),'Back to grid');
+ await hold('w');for(let n=0;n<4;n++)await tick(580);
+ await hold('w',false);await press('#interact');await tick(6);
+ assert.deepEqual(await save(),second,'free ride never rewrites the fastest lap');
+ assert.equal(await page.locator('#garage .echo').getAttribute('aria-pressed'),'true');
  await press('#garage .echo');
  await moveTo('dunes');await photo('exit');await enter();
  assert.equal(await page.locator('#garage .pro').getAttribute('aria-pressed'),'true');

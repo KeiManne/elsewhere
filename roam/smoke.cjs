@@ -266,7 +266,10 @@ try{
      for(let i=0;i<2300&&!prompted().includes('Race again');i++){
        tick(1,64);if(prompted()&&!prompted().includes('Race again'))tap('KeyE')
      }
-     key('KeyW',false);test(prompted()==='Race again','finish');tap('KeyE');test(!prompted(),'replay')
+     key('KeyW',false);test(prompted()==='Race again','finish');tap('KeyE');
+     test(prompted()==='Free ride'&&!$('#garage').hidden&&$('#racehud').hidden,'return to driver selection');
+     tap('KeyE');test(prompted()==='Back to grid'&&$('#racehud').classList.contains('roaming'),'solo ride');
+     tap('KeyE');test(!$('#garage').hidden,'leave solo ride')
    },
    gym(){
      mapTo('gym');tap('KeyM');

@@ -257,7 +257,7 @@ Remove the block that casts a shadow across the river. Sunlight should reach the
 
 Use **Mario Kart World** as the lead reference. In [Nintendo’s development interview](https://www.nintendo.com/en-gb/News/2025/May/Ask-the-Developer-Vol-18-Mario-Kart-World-Chapter-2-2832717.html), compare the same stretch of shore in different weather. Watch how a route continues into the landscape. Use [the riding techniques](https://www.nintendo.com/us/gaming-systems/switch-2/featured-games/mario-kart-world/items-and-techniques/) to study anticipation and landing poses.
 
-Design one original port-to-salt-flat route you can explore outside a race. On lap one, a ferry is loading. On lap two its departing ramp offers a shorter, riskier line. Keep the fair route open. Make the timing deterministic in replays. A successful jump lets you see the same skiff crossing overhead that you can fly later.
+Choose [Free ride](Brine.md#free-ride) on the starting grid to explore the road from the port to the salt flats. In a race, a ferry loads cargo on the first lap. On lap two its departing ramp offers a shorter, riskier line. Keep the fair route open. Make the timing deterministic in replays. A successful jump lets you see the same skiff crossing overhead that you can fly later.
 
 Give Keith a readable face, a jacket that catches the wind, gloves that stay on the wheel and a physical suspension response. Keep generous racer proportions. Build a collectible-scale kart you’d believe someone photographed on a real track. Match the uploaded kart’s lacquer, rubber and silhouette. Check the chase view at full speed, six racers abreast, overcast and in glare. Item silhouettes, track edges and rivals must stay distinct on a small phone.
 

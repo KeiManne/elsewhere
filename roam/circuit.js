@@ -124,6 +124,8 @@ export function* buildCircuit(T,scene,camera,api){
        terrain.part(cube,c,v.x,v.y,v.z,w,h,d,q.clone().multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),angle)),true)
      };
      panel(0,0,0,1.57,1.18,.102,0x222b36);
+     panel(0,-.07,-.114,.114,1.13,.117,0x3e4b57);
+     for(const j of [-1,1])panel(0,.34*j,-.081,1.38,.061,.06,0x8b989b);
      for(const k of [-1,1])for(const j of [-1,1])panel(k*.57/2,j*.196,.066,.58,.17,.045,0xffc229,side*j*.81);
      prop(s,side*7.54,.72,.136,1.36,.106,black)
    }
@@ -558,7 +560,7 @@ export function* buildCircuit(T,scene,camera,api){
  const laps=lapBook(setup,api.storage,garage,riders.length);
  const bubbles=Array.from({length:5},()=>{const b=shield.clone();b.visible=false;scene.add(b);return b});
  const echo=selector.querySelector('.echo'),pro=selector.querySelector('.pro');
- let expert=false,watching=null;
+ let expert=false,watching=null,roaming=false,pan=0,tilt=0,departure=null;
  function refreshGhost(){
    echo.parentElement.hidden=!laps.fastest;echo.setAttribute('aria-pressed',laps.enabled);
    echo.textContent='Ghost '+(laps.enabled?'on':'off');
@@ -643,12 +645,13 @@ export function* buildCircuit(T,scene,camera,api){
  });
  function reset(){
    if(api.speaking)api.stopVoice();
-   releaseToStart=(finished||!!watching)&&throttling;
+   releaseToStart=(finished||!!watching||roaming)&&throttling;
+   roaming=false;pan=tilt=0;departure=null;hud.classList.remove('roaming');
    if(watching){
      driver=watching.driver;bike=watching.bike;watching=null;
      hud.classList.remove('watching')
    }
-   choose(driver);
+   choose(driver,bike,false);
    laps.reset();refreshGhost();hits=chain=flash=warning=until=0;winTime=false;
    started=finished=held=wasSteering=false;
    clock=boost=grip=speed=steer=horizontal=drift=checkpoint=penalty=roll=slip=small=auto=beeS=beeX=sliding=hop=0;
@@ -660,7 +663,14 @@ export function* buildCircuit(T,scene,camera,api){
    for(const sweet of sweets)sweet.life=0;
    for(const p of prizes)p.lap=-1;
    for(const gate of course.rings)gate.passed=-1;
-   api.prompt('');api.note('')
+   api.prompt('Free ride');api.note('')
+ }
+ function freeRide(){
+   roaming=started=true;selector.hidden=true;hud.hidden=false;hud.classList.add('roaming');
+   for(const r of fleet.splice(1))r.root.visible=false;
+   for(const b of bubbles)b.visible=false;
+   api.clear();api.prompt('Back to grid');
+   api.note('Stop and drag to look around.',2.9)
  }
  // Play only the recorded line. No opponent simulation, pickups,
  // awards or changes to the selected driver during playback.
@@ -701,6 +711,8 @@ export function* buildCircuit(T,scene,camera,api){
    api.note('Back on the racing line.',1.35)
  }
  function action(name){
+   if(name==='use'&&!started){freeRide();return}
+   if(name==='use'&&roaming){reset();return}
    if(watching){
      if(name==='use'){
        if(clock>=laps.fastest/1000){
@@ -853,7 +865,7 @@ export function* buildCircuit(T,scene,camera,api){
      if(abs(input.x)>.66&&!wasSteering)choose(driver+Math.sign(input.x));
      wasSteering=abs(input.x)>.66;
      if(input.z<=.05)return;
-     started=true;countdown=1.62;hud.hidden=false;selector.hidden=true;api.note('');api.beep(447,.13)
+     started=true;countdown=1.62;hud.hidden=false;selector.hidden=true;api.prompt('');api.note('');api.beep(447,.13)
    }
    if(finished){finishTime+=dt;return}
    if(countdown>0){
@@ -936,7 +948,7 @@ export function* buildCircuit(T,scene,camera,api){
    const lateral=(me.express?6.7:0)+aim*min(speed*.58,(held?13.6:12.2)*(bike?1.17:1))+pull;
    // Let an unsteered car roll off the kerb. The inside line still
    // needs a steering input, and a sustained push into a rail costs time.
-   const edge=clamp((abs(me.x)-4.38)*.7,0,1)*(1-abs(steer));
+   const edge=clamp((abs(me.x)-4.38)*.7,0,1)*(1-abs(steer))*(roaming?min(speed,1):1);
    const assist=auto?clamp((course.line(me.s+9)-me.x)*5,-18,18):0;
    horizontal+=((auto?assist:lateral*(1-edge)-Math.sign(me.x)*edge*2)-horizontal)*(1-exp(-dt*(flight?2.44:held?5.12:9.61)));
    me.x+=horizontal*dt;
@@ -965,7 +977,7 @@ export function* buildCircuit(T,scene,camera,api){
    me.s+=speed*dt/clamp(1-bend*me.x,.85,1.15);
    const start=ramp+max(0,floor(me.s/length))*length;
    me.speed=speed;
-   const phase=jumpStep(me,before,start,dt,before>=length);
+   const phase=jumpStep(me,before,start,dt,roaming||before>=length);
    if(phase==='launch'){
      if(me.express){
        push(1.38);speed=max(48,speed);horizontal=6.7;
@@ -1033,7 +1045,7 @@ export function* buildCircuit(T,scene,camera,api){
    const turn=trick?Math.round(100*me.air/trick):spin?-Math.round(100*spin/.714):0;
    const slide=held?sliding*(1+Math.round(100*drift)):0;
    const thrust=flash?2:boost||auto||draft?1:0;
-   laps.cross(me,before,clock,dt,lean,slide||turn||thrust||grip?[slide,turn,thrust,Number(!!grip)]:null);
+   if(!roaming)laps.cross(me,before,clock,dt,lean,slide||turn||thrust||grip?[slide,turn,thrust,Number(!!grip)]:null);
    if(before<course.rings[0].s-50&&me.s>=course.rings[0].s-50)api.note('Drive through the green hoops for a boost.',2.21);
    for(const r of course.rings){
      const at=r.s+lap*length;
@@ -1044,13 +1056,16 @@ export function* buildCircuit(T,scene,camera,api){
      push(min(1.62,.63+chain*.18));burstAt(r.group.position,0x39ffd7);
      api.beep(694+min(6,chain)*81,.13)
    }
-   if(lap===1&&before<start-111&&me.s>=start-111){
-     sound.horn();api.note('The ferry’s leaving. Take the gold ramp on the left.',1.85)
+   if((roaming||lap===1)&&before<start-111&&me.s>=start-111){
+     sound.horn();
+     if(roaming)departure=clock;
+     else api.note('The ferry’s leaving. Take the gold ramp on the left.',1.85)
    }
    if(before<start-45&&me.s>=start-45)api.note(api.mobile()?'Tap Drift midair for a landing boost.':'Press Space midair for a landing boost.',2.1);
    for(const p of pads)if(abs(p.s-s)<3.4&&abs(p.x-me.x)<2.73){
      if(!boost){api.beep(577,.085);push(1.09)}
    }
+   if(roaming)return;
    for(const p of prizes)if(item===-1&&p.lap!==lap&&abs(p.s-s)<1.77&&abs(p.x-me.x)<1.97){
      item=(p.j+lap*3+(p.j&&p.i===0?2:p.j&&p.i===3?1:0))%power.length;
      if(item===5&&rank>=5)item=4;
@@ -1083,8 +1098,13 @@ export function* buildCircuit(T,scene,camera,api){
    }
    else if(dt>0)race(dt,input);
    animate(quiet?0:t,me.s,started);
-   const second=watching?laps.finalLap:me.s>=length;
-   packet(dt,quiet?0:clock,wrap(me.s)-ramp,second,quiet);
+   const second=watching?laps.finalLap:roaming||me.s>=length;
+   const toPier=wrap(me.s)-ramp;
+   // Races and ghosts share the same ferry position at each split. On a
+   // free ride, the mail flight keeps moving even if you park by the ramp.
+   if(toPier< -140)departure=null;
+   const passage=roaming?(departure===null?-111:(clock-departure)*33-111):toPier;
+   packet(dt,quiet?0:clock,passage,second,quiet);
    let frame;
    const {amount,impacts,speed:speedFX}=api.motion;
    const air=me.lift,flight=me.air,coast=finished?amount*(1-exp(-finishTime*1.04)):0;
@@ -1097,7 +1117,7 @@ export function* buildCircuit(T,scene,camera,api){
      signals.instanceColor.needsUpdate=true
    }
    const squat=quiet||!countdown?0:clamp((.54-countdown)*5,0,1);
-   const launchPhase=!quiet&&!watching&&started&&!countdown&&clock<.33&&!finished;
+   const launchPhase=!quiet&&!roaming&&!watching&&started&&!countdown&&clock<.33&&!finished;
    emit+=dt;
    const fire=!quiet&&emit>=.04;
    if(fire)emit%=.04;
@@ -1266,7 +1286,7 @@ export function* buildCircuit(T,scene,camera,api){
    const lap=max(0,floor(me.s/length));
    for(const p of prizes){
      const gap=wrap(p.s-me.s+10)-10;
-     p.g.visible=!watching&&p.lap!==lap&&gap<180;
+     p.g.visible=!watching&&!roaming&&p.lap!==lap&&gap<180;
      if(p.g.visible&&!quiet){p.box.rotation.y=t*1.93;p.g.position.y=p.y+.19*sin(t*2+p.x)}
    }
    lightMarkers();
@@ -1365,6 +1385,40 @@ export function* buildCircuit(T,scene,camera,api){
      const limit=narrow?.22:.19;
      camera.rotateY(-Math.atan2((x-clamp(x,-limit,limit))*span*camera.aspect,-driverAnchor.z))
    }
+   if(roaming){
+     if(speed<4&&input.z<=0){
+       pan=clamp(pan+input.lookX*.006,-PI,PI);
+       tilt=clamp(tilt+input.lookY*.01,-1.4,3.7)
+     }else{
+       // Return at a bounded rate from a reverse view.
+       pan=quiet||!amount?0:pan-clamp(pan*(1-exp(-dt*8)),-dt*5.9,dt*5.9);
+       tilt=quiet||!amount?0:tilt*exp(-dt*6)
+     }
+     // Rise above the rail if the driver parked alongside it.
+     const mix=clamp(abs(pan)*1.21+abs(tilt)*.64,0,1);
+     if(mix>.0001){
+       const arm=narrow?7.94:6.48,s=me.s-arm*cos(pan),d=wrap(s);
+       const vault=clamp(min(d-tunnelStart+10,tunnelEnd+10-d)/8,0,1);
+       const limit=7.02+(1-vault)*max(0,abs(me.x)+3.36-7.02);
+       const side=clamp(me.x+sin(pan)*arm,-limit,limit);
+       // Trade lost horizontal distance for height, keeping both wheels in
+       // the portrait frame. Leave room under the curved tunnel ceiling.
+       const rise=Math.sqrt((1.75+tilt)**2+max(0,(sin(pan)*arm)**2-(side-me.x)**2)*.77);
+       const roof=10-vault*(7.21-4.85*Math.sqrt(max(0,1-(side/7.84)**2)));
+       const eye=road(s,side,min(roof,1.33+rise));
+       camera.position.lerp(eye.v,mix);
+       camera.up.lerp(V(0,1,0),mix);
+       const aim=frame.v.clone().addScaledVector(frame.up,1.33);
+       camera.lookAt(look.v.lerp(aim,mix));
+       // The wall and ceiling can limit camera travel on the same side.
+       if(narrow&&vault){
+         const range=camera.position.distanceTo(aim);
+         const halfAngle=Math.atan2(2.25,range*camera.aspect)*360/PI;
+         camera.fov+=mix*vault*clamp(halfAngle-fov,0,32);
+         camera.updateProjectionMatrix()
+       }
+     }
+   }
    if(finished&&!quiet&&rank<=3){
      const lift=sin(PI*.5*clamp((finishTime-.48)/.49,0,1))*clamp((2.8-finishTime)/.66,0,1);
      const look=amount*clamp((finishTime-.68)/.54,0,1)*clamp((3.65-finishTime)/.77,0,1);
@@ -1404,6 +1458,7 @@ export function* buildCircuit(T,scene,camera,api){
    return {x:p.v.x,y:p.v.y,z:p.v.z,yaw:Math.atan2(-p.f.x,-p.f.z),speed:Math.round(speed*3.6),points,route:samples}
  }
  function items(){
+   if(roaming)return [{model:me.root,id:'grid',icon:'race',name:riders[driver].name+'’s '+(bike?'bike':'kart'),action:'Back to grid',description:'Take the harbour road on your own. Stop and drag to look around. Start a race to earn a stamp.'}];
    if(watching)return [{model:me.root,id:'grid',icon:'race',name:'Best lap',action:'Back to grid',description:'You’re watching '+riders[me.i].name+'’s '+(bike?'bike':'kart')+' on your fastest lap.'}];
    if(finished)return [{model:me.root,id:'replay',icon:'race',name:'Race again',action:'Choose a driver',description:'Return to the starting grid. Your best time stays saved.'}];
    const current={model:me.root,id:'ride',icon:'race',name:riders[driver].name+'’s '+(bike?'bike':'kart'),description:bike?'The bike accelerates faster and takes tighter turns.':'The kart loses less speed when you clip the rail.',active:item<0};
@@ -1419,12 +1474,12 @@ export function* buildCircuit(T,scene,camera,api){
  }
  function equip(id){
    if(id.startsWith('driver')&&!started)choose(+id.slice(6));
-   if(id==='grid'&&watching)reset();
+   if(id==='grid'&&(watching||roaming))reset();
    if(id==='ride')action('switch');
    if(id==='item'||id==='replay')action('use')
  }
  reset();
- return {update,action,chart,items,equip,recover,salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
+ return {update,action,chart,items,equip,recover,salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,roaming,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
 }
 
 function formatTime(ms){
@@ -1466,6 +1521,12 @@ function raceDisplay(api,route,power,use,watch,reset){
  #racehud .summary .watch,#racehud .backgrid{width:100%;margin-top:10px;min-height:41px;border-radius:3px;font-size:clamp(13px,1.2cqw,16px)}
  #racehud .backgrid{display:none;position:absolute;width:auto;left:50%;bottom:var(--low);translate:-50% 0;padding:0 14px;background:#171928;color:#fff7e3}
  #racehud.watching .backgrid{display:inline-flex}
+ #racehud.roaming :is(.place,.gearbox,.timing){display:none}
+ #stage[data-place=circuit]:has(#garage:not([hidden]),#racehud.roaming) #interact{top:calc(var(--top) + 49px);bottom:auto;background:#191824ec;color:#fff3d8;transform:none;box-shadow:none;border-radius:4px;min-height:44px}
+ #stage[data-place=circuit]:has(#racehud.roaming) #interact span{font:13px var(--mono);text-transform:none}
+ @container(max-width:650px) and (min-height:471px){
+   #stage[data-place=circuit]:has(#garage:not([hidden])) #interact{left:calc(50% + 20px);right:auto;top:auto;bottom:var(--low);translate:-50% 0}
+ }
  #racehud.watching :is(.place,.drift,.gearbox,.effect,.lap,.drop,.gap){display:none}
  #racehud .replaylabel{display:none}
  #racehud.watching .replaylabel{display:block;font-size:clamp(12px,1.6cqw,18px);background:#142137;color:#86ffee;padding:6px 9px}

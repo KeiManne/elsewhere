@@ -1,6 +1,7 @@
 import {streetPlate} from './streetPlate.js';
 import slabs from './surfaces/footpath.jpg';
 import grit from './surfaces/pavement.jpg';
+import shops from './surfaces/shopfronts.webp';
 import horizon from './surfaces/yarra.webp';
 import cloud from './surfaces/yarraSky.webp';
 
@@ -111,14 +112,17 @@ export function stone(T,uniforms){
    map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
    return {value:map}
  }
- const streets={tileMap:texture(slabs),roadMap:texture(grit)};
+ const merchantsReady={value:0};
+ const sheet=streetPlate(T,shops,new T.Texture(),()=>merchantsReady.value=1);
+ sheet.colorSpace=T.SRGBColorSpace;sheet.anisotropy=4;
+ const streets={tileMap:texture(slabs),roadMap:texture(grit),merchants:{value:sheet},merchantsReady};
  mat.uniforms=streets;
  mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms,streets);
    shader.vertexShader='attribute vec4 dye; varying vec4 tint; varying vec3 point; varying vec3 N;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      tint=dye;point=(modelMatrix*vec4(transformed,1.)).xyz;N=mat3(modelMatrix)*objectNormal;
      #include <project_vertex>`);
-   shader.fragmentShader=sunlight+'uniform sampler2D tileMap,roadMap; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+'uniform sampler2D tileMap,roadMap,merchants; uniform float merchantsReady; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(N),d=normalize(point-cameraPosition);
      float direct=clears(point);
      vec3 surface=reflectedLight.indirectDiffuse+.019;
@@ -139,7 +143,7 @@ export function stone(T,uniforms){
        vec3 light=min(vec3(3.),atmosphere(normalize(r+vec3(.0,dent,0.))))*mix(.057,.416,sky)*blinds;
        outgoingLight=outgoingLight*.48+light*(.337+.528*edge)+sparkle*direct*vec3(3.,2.2,1.1);
      }
-     if(tint.w>2.5){
+     if(tint.w>2.5&&tint.w<4.5){
        vec2 coord=point.xz;
        vec2 uv=coord/vec2(1.22,.624);
        vec2 dd=fwidth(uv);
@@ -158,6 +162,48 @@ export function stone(T,uniforms){
        float shadow=clamp(dot(reflectedLight.directDiffuse,vec3(.33))*1.95,0.,1.);
        vec3 streak=gloss*direct*shadow*vec3(1.,.686,.32)*(.51+scratch);
        outgoingLight=(base+streak+air(r)*.117*edge)*joint;
+     }
+     if(tint.w>4.5){
+       // Intersect the view ray with the back, sides, ceiling and floor of
+       // a recessed shop. The reflected street stays on the glass itself.
+       float id=floor(tint.w-4.49);
+       vec2 ray=vec2(dot(d,vec3(n.z,0.,-n.x)),d.y)/max(.016,-dot(n,d));
+       float w=tint.y*.5;
+       vec2 start=vec2(tint.x,point.y-10.505);
+       vec2 farWall=(vec2(ray.x>=0.?w:-w,ray.y>=0.?3.699:0.)-start);
+       vec2 stopAt=abs(farWall)/max(abs(ray),.001);
+       float deep=min(2.582,min(stopAt.x,stopAt.y));
+       vec2 q=start+ray*deep;
+       vec2 bit=vec2(.5+.5*q.x/w,q.y/3.699);
+       float side=1.-smoothstep(2.48,2.582,deep);
+       float up=step(stopAt.y,stopAt.x)*side;
+       float breadth=1.-deep/2.582;
+       bit.x-=sign(q.x)*breadth*.319*(side-up);
+       bit.y+=sign(1.8-q.y)*breadth*.286*up;
+       vec2 tile=vec2(mod(id,3.),3.-floor(id/3.));
+       vec2 st=(tile+clamp(bit,vec2(.017,.027),vec2(.983,.973)))/vec2(3.,4.);
+       vec3 display=texture2D(merchants,st).rgb;
+       vec3 dusk=vec3(.256,.149,.081)*(.54+.32*sin(q.x*1.737));
+       display=mix(dusk,display,merchantsReady);
+       float seam=1.-smoothstep(.003,.072,min(min(bit.x,1.-bit.x),min(bit.y,1.-bit.y)));
+       display*=mix(1.731,.671,side)*(1.-.572*seam)*(1.-up*.692);
+       float spot=abs(fract(q.x*.459)-.51);
+       display+=vec3(1.,.524,.226)*up*step(1.8,q.y)*(1.-smoothstep(.041,.081,spot));
+       float fresnel=.024+.82*pow(1.-min(1.,abs(dot(n,d))),4.);
+       float uvStreet=dot(point,vec3(n.z,0.,-n.x));
+       float posts=smoothstep(.047,.064,abs(fract((uvStreet+ray.x*2.343)*.314)-.5));
+       float sun=pow(max(0.,dot(normalize(west),r)),180.)*direct;
+       vec3 across=mix(vec3(.061,.042,.032),vec3(.128,.188,.216),posts);
+       vec3 sky=mix(across,air(r),smoothstep(.036,.277,r.y));
+       outgoingLight=mix(display,sky,fresnel)+vec3(.013,.017,.019)+sun*vec3(1.,.68,.37);
+     }
+     if(point.x>17.2&&point.x<167.&&abs(point.z+794.047)<5.33&&point.y<16.8&&tint.w<4.5){
+       float corner=abs(point.z+794.047);
+       float bulbs=abs(fract((point.x-31.47)/15.711+.5)-.5)*15.711;
+       float lit=1.-smoothstep(.124,4.115,bulbs);
+       float leak=(1.-smoothstep(.377,3.627,4.792-corner))*(1.-smoothstep(1.15,5.132,point.y-10.5));
+       float weave=.742+.258*cos(point.x*.697);
+       outgoingLight+=vec3(.553,.207,.045)*(leak*weave+.271*lit)*(.168+tint.rgb)*.778;
      }
      if(point.z< -65.&&point.z> -165.&&point.x< -10.&&point.x> -14.69&&point.y>10.38&&point.y<15.385){
        float window=1.-smoothstep(.91,2.64,abs(mod(point.z+70.557,5.34)-2.67));

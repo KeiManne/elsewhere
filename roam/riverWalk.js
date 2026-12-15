@@ -1,3 +1,4 @@
+import {streetLevel,northWalk,streetObstacle} from './tramStreets.js';
 const {max,min,hypot,abs}=Math;
 export const floor=10.5,quay=2.56,landing=-82,stair=-103,steps=48;
 export function south(x){
@@ -17,6 +18,8 @@ export function here(x,z){
 export function elevation(x,z){
  if(z>0&&x< -15&&z-south(x)<9.65)return quay;
  if(z>0&&x<landing)return quay+(floor-quay)*max(0,(x-stair)/(landing-stair));
+ const street=streetLevel(x,z);
+ if(street!=null)return street;
  if(z<=-201.14&&z>=-220.924||z< -156&&abs(x)<10.364)return 10.45;
  if(z< -173&&x< -18&&x> -46){
    const [u,v]=here(x,z);
@@ -33,6 +36,9 @@ export function edge(x){
 }
 export function walkway(x,z){
  if(x>=-130.74&&x<=-12.8&&z>south(x)+.94&&z<south(x)+edge(x))return true;
+ if(z< -222.1&&northWalk(x,z))return true;
+ if(z> -76.29&&z< -67.51&&x>3.373&&x<11.215)return true;
+ if(z< -76.16&&z> -156.1&&abs(x)>3.373&&abs(x)<5.58)return true;
  if(x>=-14.68&&x<=14.68&&z>=-197&&z<65){
    if(z>-66&&abs(x)<10.79)return false;
    if(z>-156&&z<=-66&&abs(x)<10.98)return false;
@@ -50,6 +56,8 @@ export function walkway(x,z){
 }
 export function blocksFoot(x,z){
  if(!walkway(x,z))return true;
+ if(z< -88.53&&z> -139.86&&abs(x)>5.081&&abs(x)<5.63)return true;
+ if(z< -222.1&&streetObstacle(x,z))return true;
  if(abs(abs(x)-14.746)<.633&&posts.some(z0=>abs(z-z0)<1.183))return true;
  if(x>14&&z< -116.5){
    if(z< -182.12&&z> -194.92&&x>16.145&&x<50.852)return true;

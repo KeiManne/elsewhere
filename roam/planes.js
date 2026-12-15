@@ -1,3 +1,4 @@
+import {treeX,treesOn,rows} from './tramStreets.js';
 import {south,north,floor,quay} from './riverWalk.js';
 import {masonry} from './civic.js';
 import {sunlight} from './yarraLight.js';
@@ -154,8 +155,8 @@ export function* riverside(stand){
  ],52);
  stand(line(15,(i,a)=>[25+9.717*i,quay,south(25+9.717*i)+5+4.3*a,12.9+5*a,6+random(),.27]),8);
  yield;
- for(const side of [-1,1]){
-   stand(line(12,(i,a)=>[side*(8.621+.293*a),floor,-238.28-i*17.34,12.21+a*5.21,4.149+random()*1.893,.414+.266*random()]),173+side);
+ for(const [z,n,d] of rows)for(const side of [-1,1]){
+   stand(line(n,(i,a)=>[treeX(side,i),floor,z-i*d,12.21+a*5.21,4.149+random()*1.893,.414+.266*random()]).slice(treesOn(side,z)),Math.round(509-z)+side);
    yield
  }
  stand([-125.727,-91.195,-58.776,-43.159,-23.417,24.148,46.63,65.191,84.257].map((x,i)=>

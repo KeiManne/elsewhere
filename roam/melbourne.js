@@ -1,8 +1,16 @@
+import {littleBourkeStreet} from './littleBourke.js';
+import {redGate} from './redGate.js';
+import {gate,littleBourke} from './tramStreets.js';
+import {arcades} from './arcades.js';
+import {hallFlags} from './hallFlags.js';
+import {townHall} from './townHall.js';
+import {cityTram} from './cityTram.js';
 import {south,blocksFoot,port,elevation,here,clocks} from './riverWalk.js';
 import {printCamera} from './prints.js';
 import {commuters} from './commuters.js';
 import {ferries} from './riverTraffic.js';
 import {riverSound} from './yarraSound.js';
+import {tramRide} from './tramRide.js';
 import {trams} from './tram.js';
 import {avenue} from './flindersTraffic.js';
 import {roads,stop} from './swanston.js';
@@ -31,6 +39,12 @@ const prints=[
  {id:'cathedral',name:'St Paul’s',label:'St Paul’s',yaw:-.538,pitch:.372,
    near:p=>{const [u,v]=here(p.x,p.z);return Math.abs(u)<6.4&&v>.6&&v<7.6;},
    caption:'Across the tracks from the station steps.'},
+ {id:'gate',name:'Chinatown',label:'Chinatown',target:{x:gate,z:littleBourke},pitch:.195,
+   near:p=>p.x> -7.09&&p.x< -.44&&Math.abs(p.z-littleBourke)<4.623,
+   caption:'Little Bourke Street, looking east from Swanston Street.'},
+ {id:'town',name:'Town Hall',label:'Town Hall',target:{x:19.713,z:-480.616},pitch:.349,
+   near:p=>p.x< -6.135&&p.x> -11.46&&p.z> -471&&p.z< -433,
+   caption:'The portico and clock tower at Swanston and Collins streets.'},
  {id:'square',name:'Fed Square',label:'Fed Square',yaw:-1.668,pitch:.157,
    near:p=>p.x>=14.669&&p.x<29&&p.z< -149&&p.z> -181,
    caption:'The shards of sandstone, zinc and glass at Federation Square.'}
@@ -38,7 +52,11 @@ const prints=[
 const knots=[
  port,{x:-89,z:41.36,name:'River Terrace',icon:'city'},
  {x:-12.9,z:-8,name:'Princes Bridge',icon:'city'},
- {x:-23,z:-193,name:'Flinders Street Station',icon:'ticket'}
+ {x:-23,z:-193,name:'Flinders Street Station',icon:'ticket'},
+ {x:-4.34,z:-137,name:'Northbound tram',icon:'ticket'},
+ {x:13.25,z:-487,name:'Town Hall',icon:'city'},
+ {x:19,z:-794,name:'Chinatown',icon:'city'},
+ {x:117.3,z:-799.29,name:'Celestial Avenue',icon:'city'}
 ];
 export function* melbourne(T,scene,camera,api){
  camera.far=2900;camera.near=.063;camera.updateProjectionMatrix();
@@ -48,6 +66,12 @@ export function* melbourne(T,scene,camera,api){
  banks(T,scene,mat);yield;
  bridge(T,scene,mat);yield;
  yield* roads(T,scene,mat);
+ yield* cityTram(T,scene,mat);
+ yield* arcades(T,scene,mat);
+ redGate(T,scene,mat);yield;
+ yield* littleBourkeStreet(T,scene,mat);
+ yield* townHall(T,scene,mat);
+ hallFlags(T,scene,mat,dusk.shared);yield;
  stop(T,scene,mat);yield;
  lamps(T,scene,mat);yield;
  yield* station(T,scene,mat);
@@ -58,34 +82,42 @@ export function* melbourne(T,scene,camera,api){
  yield* cathedral(T,scene,mat);
  yield* fedSquare(T,scene,mat,stand);
  const tide=yield* ferries(T,scene,mat,water);
- const service=trams(T,scene,mat);yield;
+ const service=trams(T,scene,mat,dusk.shared);yield;
  const traffic=avenue(T,scene,mat,dusk.shared);yield;
- const walk=yield* commuters(T,scene,dusk.shared);yield;
+ const walk=yield* commuters(T,scene,dusk.shared,service.fleet);yield;
  const occupied=(x,z)=>blocksFoot(x,z)||service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
  const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(occupied,[],traffic.cars);
  scene.add(hero.root);
  const light=sceneLight(T,scene,water,'melbourne');
  const landscape=riverSound(api),album=printCamera(api,prints);
  const p=new T.Vector3();
+ const journey=tramRide(api,service,p);
  let fp=true,heading=0,pitch=0,boom=0,last='';
  function recover(){
    p.set(-123.5,0,south(-123.5)+14.13);
    p.y=elevation(p.x,p.z);
    heading=-PI/2-.205;pitch=.012;boom=0;
-   feet.reset(heading);album.cancel();api.clear()
+   feet.reset(heading);journey.clear();album.cancel();api.clear()
  }
  recover();
  function atPort(){return hypot(p.x-port.x,p.z-port.z)<2.75}
  function update(dt,time,input){
-   heading-=input.lookX*.0049;
-   pitch=max(-1.134,min(1.15,pitch-input.lookY*.0036));
+   if(!journey.car){
+     heading-=input.lookX*.0049;
+     pitch=max(-1.134,min(1.15,pitch-input.lookY*.0036))
+   }
    tide.step(time,dt);
-   service.step(dt,p);
+   service.step(dt,p,journey.car);
    traffic.step(dt,time,p,service.fleet);
-   feet.step(dt,input,heading,p,road);
+   const ride=journey.update(dt,time,input);
+   if(ride){
+     heading=ride.yaw;pitch=ride.pitch;
+     if(ride.done)feet.reset(heading)
+   }
+   if(!journey.car)feet.step(dt,input,heading,p,road);
    const high=elevation(p.x,p.z),motion=api.reduced?0:api.motion.amount;
-   p.y=high;
-   walk(dt,time,p);
+   if(!journey.car)p.y=high;
+   walk(dt,time,p,service.fleet);
    const framing=album.update(dt,p,input);
    if(framing)[heading,pitch]=framing;
    hero.root.position.copy(p);hero.root.position.y+=feet.alt;
@@ -94,39 +126,48 @@ export function* melbourne(T,scene,camera,api){
    if(hero.root.userData.footfall)api.foley('bluestone',feet.land?.99:.34+feet.speed*.043);
    let reach=0;
    const sx=sin(heading)*cos(pitch),sz=cos(heading)*cos(pitch);
-   if(!fp&&!album.active)for(let k=.33;k<4.38;k+=.18){
+   if(!fp&&!album.active&&!journey.car)for(let k=.33;k<4.38;k+=.18){
      if(occupied(p.x+k*sx,p.z+k*sz)||high+1.35-sin(pitch)*k<elevation(p.x+k*sx,p.z+k*sz)+.27)break;
      reach=k
    }
    boom=reach<boom?reach:boom+(reach-boom)*(1-exp(-dt*10));
-   hero.root.visible=boom>.78;
+   hero.root.visible=boom>.78&&!journey.car;
    const foot=motion*min(1,feet.speed/4.2)*sin(time*11)*.017;
    camera.position.set(p.x+boom*sx,p.y+1.636+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.126-sin(pitch)),p.z+boom*sz);
-   camera.rotation.set(pitch,heading,0,'YXZ');
+   if(ride&&!ride.done)camera.position.set(p.x,ride.y,p.z);
+   camera.rotation.set(pitch,heading,ride?.roll||0,'YXZ');
    const f=lens(camera.aspect,fp||album.active?68:62,fp||album.active?82:76);
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
    dusk.track(p,time,true);
-   landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time);
-   const prompt=atPort()?'Walk to South Beach':album.prompt;
+   landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
+   const prompt=journey.car?journey.prompt():atPort()?'Walk to South Beach':journey.prompt()||album.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
+   if(journey.car){
+     if(name==='use')journey.use();
+     if(name==='jump')journey.express();
+     return
+   }
+   if(name==='use'&&journey.prompt()){feet.reset(heading);album.cancel();journey.use();return}
    if(name==='view'){album.cancel();fp=!fp}
    if(name==='jump')feet.jump();
    if(name==='use'&&atPort())api.exit();
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
- function chart(){return {x:p.x,z:p.z,yaw:heading,points:knots}}
+ function chart(){return {x:p.x,z:p.z,yaw:heading,hide:!!journey.car,points:knots}}
  function items(){return [
    ...album.items(),
    {name:'River walk',id:'steps',icon:'city',action:'Mark the steps',description:'Walk up the steps beside Hamer Hall. At the top, follow the river to Princes Bridge.'},
-   {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. The clocks are above the station steps, under the green dome.'}
+   {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. The clocks are above the station steps, under the green dome.'},
+   {name:'Swanston Street',id:'tram',icon:'ticket',action:'Mark the tram stop',description:'From the station, cross to the platform in the middle of the road. Ride to Chinatown or ring the bell for Town Hall.'}
  ]}
  return {update,action,chart,recover,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,
    render(renderer,...args){light.draw(renderer,...args);album.expose(renderer.domElement)},
-   dispose(){album.dispose();landscape.dispose()},
+   dispose(){journey.dispose();album.dispose();landscape.dispose()},
    items,equip(id){
      if(id==='steps'||id==='station')api.route(id==='steps'?'River Terrace':'Flinders Street Station');
+     else if(id==='tram')api.route('Northbound tram');
      else album.show(id)
    }}
 }

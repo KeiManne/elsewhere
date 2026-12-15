@@ -482,3 +482,14 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 .finder i:nth-child(n+3){top:auto;bottom:0;transform:scaleY(-1)}
 .finder small{position:absolute;left:50%;top:0;translate:-50%;font:12px var(--mono);letter-spacing:.066em;text-transform:uppercase;text-shadow:0 2px 5px #140d0a;white-space:nowrap}
 @media (pointer:coarse) and (orientation:portrait){.finder{top:calc(var(--top) + 118px);bottom:calc(var(--low) + 179px)}}
+.express{position:absolute;right:var(--pad);bottom:calc(var(--low) + 6px);min-height:45px;padding:0 15px;color:var(--paper);background:#1b1713b8;font:14px var(--mono);z-index:3}
+.passing-tram{position:absolute;inset:0;background:#110f0f;z-index:7}
+#playing:has(#special.riding) :is(#thumbs,#joystick,#keys,#switch){display:none}
+#playing:has(#special.riding) #interact{bottom:calc(var(--low) + 65px)}
+#playing:has(#special.riding) #conversation{pointer-events:none}
+.express::before{content:"Space";font-size:.85em;padding:1px 4px;border:1px solid #fffb;margin-right:10px}
+@media(pointer:coarse),(max-width:650px){
+ .express{padding:0 10px;font-size:13px}
+ .express::before{display:none}
+ #playing:has(#special.riding) #interact{font-size:17px}
+}

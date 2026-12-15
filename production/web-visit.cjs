@@ -5,7 +5,7 @@ const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:z
 const texture=name=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft');
-const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky');
+const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
 const denyFetch=process.argv.includes('--deny-fetch');
@@ -27,7 +27,7 @@ async function run(browser,touch){
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
- await page.addInitScript(([faces,salon,team,banks,sky])=>{
+ await page.addInitScript(([faces,salon,team,banks,sky,shops])=>{
    const lines=new WeakSet(),spoken=new WeakSet();
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
    Response.prototype.arrayBuffer=async function(){
@@ -49,6 +49,7 @@ async function run(browser,touch){
      if(this.url.endsWith(faces))pictures.set(data,faces);
      if(this.url.endsWith(team))pictures.set(data,team);
      if(this.url.endsWith(banks))pictures.set(data,banks);
+     if(this.url.endsWith(shops))pictures.set(data,shops);
      if(this.url.endsWith(sky))pictures.set(data,sky);
      if(this.url.endsWith(salon))pictures.set(data,salon);
      return data
@@ -65,6 +66,7 @@ async function run(browser,touch){
      if(reached(faces))window.castReady=true;
      if(reached(team))window.officeFaces=true;
      if(reached(banks))window.roofs=true;
+     if(reached(shops))window.merchants=true;
      if(reached(sky))window.cloudPlate=true;
      if(source?.width===448&&source?.height===756)window.officeStills=true;
      if(reached(salon))window.coachReady=true;
@@ -78,7 +80,7 @@ async function run(browser,touch){
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },[visitSteps?village:faces,salon,team,banks,sky]);
+ },[visitSteps?village:faces,salon,team,banks,sky,shops]);
  if(studio)await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
    HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
@@ -104,7 +106,7 @@ async function run(browser,touch){
    }
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
-     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(team)||name.endsWith('.mp4')||name.endsWith(salon)||name.endsWith(banks)||name.endsWith(sky)){
+     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(team)||name.endsWith('.mp4')||name.endsWith(salon)||name.endsWith(banks)||name.endsWith(sky)||name.endsWith(shops)){
        attempts.push(name);
        return r.fulfill({status:503,body:''})
      }
@@ -204,15 +206,15 @@ async function run(browser,touch){
    assert.equal(await page.evaluate(()=>!!window.castReady),!faults,'Port faces uploaded');
    const asked=suffix=>[...seen.keys()].some(k=>k.endsWith(suffix));
    assert(!asked('.mp4')&&!asked(team)&&!asked(loft),'Fastlane loaded out on the street');
-   assert(!asked(banks)&&!asked(sky),'Downloaded the Melbourne skyline in Port Nami');
+   assert(!asked(banks)&&!asked(sky)&&!asked(shops),'Downloaded the Melbourne skyline in Port Nami');
    if(melbourne){
      await hit('#map');await hit('[data-go=melbourne]');
      await page.locator('#stage[data-place=melbourne]').waitFor();
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
-     if(!faults)await page.waitForFunction(()=>window.roofs&&window.cloudPlate);
+     if(!faults)await page.waitForFunction(()=>window.roofs&&window.cloudPlate&&window.merchants);
      await count('southbank');
-     assert(asked(banks)&&asked(sky),'Missing the sky or roof atlas');
-     assert.equal(await page.evaluate(()=>!!window.roofs&&!!window.cloudPlate),!faults,'Missing Melbourne uploads');
+     assert(asked(banks)&&asked(sky)&&asked(shops),'Missing the sky, roofs or shops');
+     assert.equal(await page.evaluate(()=>!!window.roofs&&!!window.cloudPlate&&!!window.merchants),!faults,'Missing Melbourne uploads');
      await hit('#exit');await page.locator('#stage[data-place=city]').waitFor();
      await count('return');
      assert.deepEqual(errors,[]);

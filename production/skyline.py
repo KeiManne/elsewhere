@@ -45,9 +45,10 @@ def selected():
         height = p['footprint_max_elevation']
         if height < max(6, dist*.092) or p['footprint_extrusion'] < 1.3:
             continue
+        # Exclude the temporary works on Swanston and model Town Hall by hand.
         # Flinders Street, St Paul's, the Arts Centre and the hand-built
         # buildings on Federation Square and Southgate have their own meshes.
-        if p['structure_id'] in ('804817', '819362', '814434', '816815', '810427') or (
+        if p['structure_id'] in ('804817', '819362', '814434', '816815', '810427', '818838', '900434') or (
                 -109 < x < -10 and 23 < z < 146 or
                 -168 < x < -12 and 145 < z < 252 and height < 50 or
                 16 < x < 160 and -214 < z < -37 and height < 50):

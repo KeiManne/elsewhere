@@ -56,3 +56,5 @@ The desert cast uses `sirocco.webp`, a sheet of eight portraits in two rows. I g
 `yarraSky.webp` uses [Wasteland Clouds Pure Sky](https://polyhaven.com/a/wasteland_clouds_puresky) from Poly Haven under [CC0](https://polyhaven.com/en/license). Download the [4K HDR file](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/wasteland_clouds_puresky_4k.hdr). With Sharp available, run `node production/sky.cjs wasteland_clouds_puresky_4k.hdr roam/surfaces/yarraSky.webp`. The upper half stores log radiance. The sky shader puts the brightest part of the cloud bank over the river to the west.
 
 `yarra.webp` stores the shadows and sky visibility for the buildings. See [Melbourne](../../production/Melbourne.md) for the survey, credits and bake instructions.
+
+`shopfronts.webp` packs twelve original interiors into three columns and four rows. I generated the rooms with OpenAI ImageGen. Each shop on Swanston Street and Little Bourke Street projects one of them onto the five surfaces behind the glass.

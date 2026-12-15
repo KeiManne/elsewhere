@@ -1,3 +1,4 @@
+import {littleBourke,streetLevel} from './tramStreets.js';
 import faces from './surfaces/nami.webp';
 import {castMap,hairline,headShape} from './portFaces.js';
 import {south,north,floor,quay} from './riverWalk.js';
@@ -139,7 +140,7 @@ function* joints(T,scene,uniforms,count){
  function add(n,time,near){
    const {pace,phase,body,skin,pants,hairCut,yaw}=n;
    const swing=cos(phase)*pace;
-   const height=1.017-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key);
+   const height=(n.car?.548:1.017)-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key);
    trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
    matrix.copy(trunk);matrix.elements[13]+=.011;
    contact.setMatrixAt(contact.count++,matrix);
@@ -155,11 +156,11 @@ function* joints(T,scene,uniforms,count){
    for(let s=-1;s<=1;s+=2){
      const sipping=s===1&&n.cup;
      const sip=sipping?max(0,cos(time*.93+n.key))**5:0;
-     const t=sipping?.131+.59*sip:.367*s*swing;
+     const t=sipping?.131+.59*sip:n.car?.343:.367*s*swing;
      const bend=.129+pace*.404*max(0,-s*cos(phase));
      upper.makeRotationX(-.113+t+.35*bend).setPosition(s*.233,.483,0).premultiply(pivot);
      arm(upper,body,0,-.309,0);
-     lower.makeRotationX(sipping?1.471+.536*sip:.263+.097*swing).setPosition(0,-.31,0).premultiply(upper);
+     lower.makeRotationX(sipping?1.471+.536*sip:n.car?.976:.263+.097*swing).setPosition(0,-.31,0).premultiply(upper);
      arm(lower,body,0,-.31,0,.809,.947,.883);arm(lower,skin,0,-.406,0,.703,.345,.716);
      if(sipping){
        toe.makeRotationX(-1.529-.765*sip).setPosition(0,-.389,-.047).premultiply(lower);
@@ -169,7 +170,7 @@ function* joints(T,scene,uniforms,count){
      const travel=((phase/PI+(s>0?1:0))%2);
      const raised=travel>1?sin((travel-1)*PI):0;
      const dy=height-.086-.123*raised*pace;
-     const dz=.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace;
+     const dz=n.car?-.453:.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace;
      const angle=atan2(-dz,dy),k=Math.acos(min(1,hypot(dy,dz)/.95));
      upper.makeRotationX(angle+k).setPosition(s*.096,height,0).premultiply(trunk);
      leg(upper,pants,0,-.474,0);
@@ -191,7 +192,7 @@ function* joints(T,scene,uniforms,count){
  return {add,begin,finish}
 }
 
-export function* commuters(T,scene,shared){
+export function* commuters(T,scene,shared,trams){
  const group=[];
  function journey(n,x,y,z,dx=0,dz=0,length=0,wait=2){
    const id=group.length,d=hypot(dx,dz)||1,pace=length?1.172+.629*hash(id):0;
@@ -234,6 +235,41 @@ export function* commuters(T,scene,shared){
  for(let i=0;i<7;i++)journey(1,-44.182+i*4.484,floor,-196.834-i%2*.91,1,.007,10.452);
  for(const [x,z,dx,dz] of [[-19.13,-196.43,-1,1],[-21.24,-195.42,1,-1],[-33.18,-196.73,1,.12],[-31.89,-196.28,-1,-.28],[-27.88,-185.393,-1,-.23],[-29.066,-185.341,1,-.12]])
    journey(1,x,floor,z,dx,dz);
+ // The passengers share the footpath cast and its draw calls. Run the
+ // knee solver with feet below the lip of the seat rather than a stride.
+ for(const car of trams)for(const [side,z] of [[1,3.103],[-1,4.093],[-1,-5.224],[1,-3.261],[1,-4.525]]){
+   journey(3,side*.856,11.525,z,-side,.19);
+   const n=group.at(-1);
+   n.car=car;n.pack=0;n.cup=z>4;
+   n.scale.y=.964+.068*hash(n.key)
+ }
+ for(const side of [-1,1])for(let k=0;k<8;k++){
+   const z=-247-k*69.7;
+   for(let i=0;i<6;i++){
+     const a=i===0?0:(.627*i+hash(i)*.24);
+     const lane=[11.237,6.524,9.462,7.09,9.907,6.174][i];
+     journey(3,lane*side,floor,z-44*hash(k*6+i+side),0,-1,28.74+6.383*a,1.43);
+     group.at(-1).street=true
+   }
+ }
+ for(const s of [-1,1]){
+   // Along Little Bourke the lamp standards leave one clear strip beside
+   // the kerb. Use the quieter street side when two people pass.
+   for(let j=0;j<5;j++){
+     const mid=25.378+j*27.511;
+     for(let k=0;k<3;k++){
+       journey(2,mid,10.50,littleBourke+s*2.465,1,0,25.302,1.492);
+       const n=group.at(-1);
+       n.shop=s;
+       n.cruise=1.068+hash(j*41+s)*.637;
+       n.progress=(25.302+1.492)*2*((hash(j*17+s)+k/3)%1)
+     }
+   }
+   for(const x of [27.311,64.72,92.349,133.63]){
+     journey(2,x,10.505,littleBourke+s*3.674,1,s*.478);
+     journey(2,x+1.173,10.505,littleBourke+s*3.491,-1,-s*.376)
+   }
+ }
  const bones=yield* joints(T,scene,shared,group.length*3);
  function update(dt,time,p){
    bones.begin();
@@ -249,12 +285,14 @@ export function* commuters(T,scene,shared){
        n.yaw+=atan2(sin(yaw-n.yaw),cos(yaw-n.yaw))*(1-Math.exp(-8*dt));
        n.speed=v;n.phase=(n.phase+v*dt*tau/(1.311*n.scale.y))%tau;
        n.pace=min(1,v*.78);
-       n.x=n.originX+n.dx*step;n.z=n.originZ+n.dz*step
+       n.x=n.originX+n.dx*step;n.z=n.originZ+n.dz*step;
+       if(n.shop)n.z+=n.shop*(.406*sin(n.yaw)-.229)
      }else{n.x=n.originX;n.z=n.originZ}
+     if(n.car){n.x+=n.car.x;n.z+=n.car.z}
      const x=n.x-p.x,z=n.z-p.z;
      const r=x*x+z*z;
      if(r>210*210)continue;
-     if(r<7.38||n.avoid){
+     if(!n.car&&(r<7.38||n.avoid)){
        // Choose a passing side once. Crossing the centre of a visitor's
        // path should not flip them to the other shoulder mid-stride.
        const across=x*n.dz-z*n.dx;
@@ -266,6 +304,11 @@ export function* commuters(T,scene,shared){
      }
      n.look=.387*sin(.827*time+42.281*n.key);
      if(r<3.36)n.look+=.411*(x*cos(n.yaw)-z*sin(n.yaw));
+     if(n.shop){
+       n.z=littleBourke+n.shop*min(2.644,abs(n.z-littleBourke));
+       n.y=streetLevel(n.x,n.z)
+     }
+     if(n.street)n.y=streetLevel(n.x,n.z);
      bones.add(n,time,r<35*35)
    }
    bones.finish()

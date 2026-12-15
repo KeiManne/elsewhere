@@ -109,6 +109,11 @@ export function* roads(T,scene,mat){
  box(-6.95,road+.025,-194.513,6.955,.042,.326,line);
  box(0,road+.033,-194.513,5.824,.04,.326,line);
  // Embedded rail grooves carry on through the crossing.
+ for(const s of [1,-1]){
+   for(const z of s>0?[-72.134,-159.838]:[-159.838]){
+     for(let k=0;k<11;k++)box((3.702+k*.616)*s,road+.041,z,.374,.015,3.235,line)
+   }
+ }
  track(m,-218,288);
  m.finish(false);yield;
  const wires=masonry(T,scene,mat);

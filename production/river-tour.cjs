@@ -56,6 +56,50 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
  }else await turn(377,30);
  await tick(16);
  await act('W',958);await tick(28);await view('tram');
+ if(process.argv.includes('--tram')){
+   await act('W',677);await tick(19);await view('ramp');
+   await act('D',106);await tick(19);await view('kerb');
+   await act('S',252);await tick(18);await view('island','Ride to Chinatown');
+   await use('#interact');
+   for(const [n,label] of [[80,'platform'],[150,'door'],[57,'step'],[54,'seat'],[186,'moving'],[682,'intersection'],[610,'blocks']]){
+     await tick(n);await view(label)
+   }
+   if(process.argv.includes('--stop')){
+     await use('#interact');await tick(8);await view('ring');
+     await tick(1780);await view('off');
+     await act('W',220);await tick(16);await view('side');
+     await act('D',58);await tick(16);
+     await act('W',297);await tick(18);await view('walk');
+     await turn(-478,-121);await tick(8);await view('tower');
+     await shutter('town');
+     return
+   }
+   for(const [n,label] of [[738,'collins'],[222,'approach'],[620,'hall'],[850,'stores'],[523,'crossing'],[288,'last'],[491,'arrival'],[233,'chinatown']]){
+     await tick(n);await view(label)
+   }
+   await act('W',409);await tick(18);await turn(320,-72);await tick(16);
+   await view('red','Photograph Chinatown');
+   await tick(216);await view('frame');
+   await shutter('gate');
+   await act('W',225);await tick(17);await view('lantern');
+   await act('W',149);await tick(17);await view('alley');
+   if(process.argv.includes('--lane')){
+     await turn(0,48);await tick(18);await view('shops');
+     await act('W',424);await tick(22);await view('tea');
+     await act('W',613);await tick(16);await view('corner');await turn(-320);await tick(10);
+     await view('celestial');
+     return
+   }
+   await turn(641);await tick(5);await view('back');
+   await act('W',276);await tick(17);await turn(-321);await act('W',409);await tick(21);await view('stop','Ride to Flinders Street');
+   await use('#interact');await tick(613);await view('south');
+   await use('.express');await tick(182);await view('flinders');
+   await page.evaluate(()=>test(!$('.riding')&&$('.express').hidden,'Off at Flinders Street'));
+   await act('W',272);await tick(24);await turn(-320);await act('W',113);await tick(14);await view('pavement');
+   const here=await page.evaluate(()=>window.survey?.());
+   if(here&&here[0]<11.14)throw Error('Missed the pavement '+here)
+   return
+ }
  await act('W',860);await tick(27);await view('square');await turn(248,-82);await tick(15);await view('fed');await turn(-248,82);
  if(process.argv.includes('--square')){
    await act('D',382);await tick(17);await view('atrium','Photograph Fed Square');

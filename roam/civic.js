@@ -16,7 +16,7 @@ export function masonry(T,parent,mat){
    let col=tone.get(ink);
    if(!col){
      const t=new T.Color(ink&0xffffff);
-     tone.set(ink,col=[t.r,t.g,t.b,ink>>>24])
+     tone.set(ink,col=[t.r,t.g,t.b,ink>>>24].map(T.DataUtils.toHalfFloat))
    }
    const i=p.length/3;
    for(const q of e?[a,b,d,e]:[a,b,d]){
@@ -25,6 +25,19 @@ export function masonry(T,parent,mat){
    }
    indices.push(i,i+1,i+2);
    if(e)indices.push(i,i+2,i+3)
+ }
+ // Store a shop-local coordinate on each pane. Independent panes in a
+ // row then reveal the same room, including the two side walls.
+ function window(a,b,bottom,top,z,width,cell){
+   face([a,bottom,z],[b,bottom,z],[b,top,z],[a,top,z],0);
+   const half=T.DataUtils.toHalfFloat;
+   for(let i=0;i<4;i++){
+     const k=rgb.length-16+i*4;
+     rgb[k]=half(i===0||i===3?a:b);
+     rgb[k+1]=half(width);
+     rgb[k+2]=0;
+     rgb[k+3]=half(5+cell)
+   }
  }
  function box(x,y,z,w,h,b,ink,angle=0){
    const r=w*.5,t=b*.5,k=h*.5,f=cos(angle),g=sin(angle);
@@ -71,12 +84,12 @@ export function masonry(T,parent,mat){
    const geo=new T.BufferGeometry();
    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
    geo.setAttribute('normal',new T.Int8BufferAttribute(n,3,true));
-   geo.setAttribute('dye',new T.Float32BufferAttribute(rgb,4));
+   geo.setAttribute('dye',new T.Float16BufferAttribute(rgb,4));
    geo.setIndex(indices);geo.computeBoundingSphere();
    const root=new T.Mesh(geo,mat);root.receiveShadow=true;root.castShadow=cast;
    parent.add(root);return root
  }
- return {at,face,box,bar,turn,finish}
+ return {at,face,box,bar,turn,window,finish}
 }
 
 // Signs have real space behind them. The alpha cutout keeps the lettering

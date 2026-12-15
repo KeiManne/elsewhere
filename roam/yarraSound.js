@@ -49,13 +49,29 @@ function soundscape(output){
      src.connect(env);env.connect(lens.vol);start(src,t,t+life)
    }
  }
+ function doors(car,pan,level){
+   const t=clock(),slide=car.open<.5,life=slide?.438:.345;
+   const air=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+   const {vol,pan:from}=channel();
+   air.buffer=noise;air.playbackRate.value=slide?.842:.753;
+   filter.type='bandpass';filter.Q.value=.862;
+   filter.frequency.setValueAtTime(slide?2091:913,t);
+   filter.frequency.exponentialRampToValueAtTime(slide?441:1600,t+life);
+   if(from)from.pan.value=pan;
+   vol.gain.setValueAtTime(.00001,t);
+   vol.gain.linearRampToValueAtTime(level*.113,t+.047);
+   vol.gain.exponentialRampToValueAtTime(.00001,t+life+.087);
+   air.connect(filter);filter.connect(vol);start(air,t,t+life+.088);
+   const g=level*(slide?.054:.079);
+   partials(pan,t+life,[[173,g,.158,0,65],[322,g*.632,.125,0,214],[491,g*.32,.074,.037],[1112,g*.21,.156,.061]])
+ }
  const wind=[stream(211,.59,-.83),stream(277,1.19,.74)],swash=stream(689,1.23);
  const street=stream(136,.913),road=stream(731,1.222),motor=stream(94),screw=stream(61);
  const rail=stream(344,4.88),hum=stream(156),current=stream(1047,9.46);
  const wake=stream(325,1.27),counter=stream(361,1.047),step=stream(118,1.889);
- const at=new Map();
+ const at=new Map(),leaves=new Map();
  let next=0,reader=0;
- function frame(p,yaw,cars,trams,boat,time){
+ function frame(p,yaw,cars,trams,boat,time,carriage){
    const rightX=cos(yaw),rightZ=-sin(yaw);
    const dist=o=>hypot(o.x-p.x,o.z-p.z);
    const position=o=>((o.x-p.x)*rightX+(o.z-p.z)*rightZ)/max(3,dist(o));
@@ -69,32 +85,45 @@ function soundscape(output){
        l*=.788
      }
    }
-   for(const t of trams)if(t.ringing){bell(t);t.ringing=false}
+   for(const t of trams){
+     if(t.ringing){bell(t);t.ringing=false}
+     const state=t.open>0&&t.open<1?t.wait>3?1:-1:0;
+     if(state&&leaves.get(t)!==state&&dist(t)<33){
+       const source={x:t.s*2.951,z:t.z};
+       doors(t,position(source),1/(1+.135*dist(source)))
+     }
+     leaves.set(t,state)
+   }
    if(time<next)return;
    next=time+.046;
    const river=min(1,max(0,(82-abs(p.z))/42)),wash=river*(.76+.24*sin(2.31*time));
    wind[0](.027+.033*river+.009*sin(time*1.247));wind[1](.017+.017*river);
    swash(.034*wash,0,638+wash*721);
    const city=min(1,max(0,(16-p.z)/134));
-   street(.029+.059*city);
+   const cabin=carriage?1-.68*(1-carriage.open):1;
+   street((.029+.059*city)*cabin);
    let car=null,distance=132;
    for(const c of cars){
      const d=dist(c);
      if(c.speed>.14&&d<distance){car=c;distance=d}
    }
    const pan=car?position(car):0;
-   const volume=car?min(1,car.speed*.104)/(1+distance*.194):0;
+   const volume=car?cabin*min(1,car.speed*.104)/(1+distance*.194):0;
    const rate=car?car.speed:0;
    road(.176*volume,pan,496+43*rate);motor(.087*volume,pan,58+rate*4.6);
    let nearest=trams[0];
    for(const t of trams)if(abs(t.z-p.z)<abs(nearest.z-p.z))nearest=t;
    const point={x:nearest.s*1.654,z:nearest.z},bearing=position(point),s=nearest.speed;
    const tone=1/(1+.13*max(0,dist(point)-5));
-   hum(tone*(.006+.007*s),bearing,78+6.81*s);
-   rail(tone*.043*s,bearing,205+13*s);
-   current(tone*.012*s,bearing,696+23*s);
+   const inside=carriage===nearest;
+   hum(tone*(.006+(inside?.0037:.0057)*s),bearing,78+6.81*s);
+   rail(tone*(inside?.014:.031)*s,bearing,inside?124+8*s:205+13*s);
+   current(tone*(inside?.0034:.0097)*s,bearing,696+23*s);
    const span=Math.floor(nearest.z/13.44);
-   if(at.get(nearest)!==span&&tone>.225)partials(bearing,clock(),[[143,.028*tone,.158,0,75],[228,.022*tone,.118,.129,106]]);
+   if(at.get(nearest)!==span&&tone>.225&&s>.16){
+     const beat=1.423/max(1,s),g=tone*min(.053,s*.0072);
+     partials(bearing,clock(),[[143,g,.158,0,75],[228,g*.72,.118,beat,106],[547,g*.24,.088,beat],[74,g*.63,.245,.043,58]])
+   }
    at.set(nearest,span);
    const c=max(0,1-hypot(p.x+32,p.z+189)/38);
    counter(.091*c);
@@ -120,9 +149,9 @@ function soundscape(output){
 export function riverSound(api){
  let mix;
  function dispose(){mix?.dispose();mix=null}
- function listen(p,heading,cars,trams,boat,time){
+ function listen(p,heading,cars,trams,boat,time,carriage){
    if(!api.audible||!api.output){dispose();for(const t of trams)t.ringing=false;return}
-   mix??=soundscape(api.output);mix.frame(p,heading,cars,trams,boat,time)
+   mix??=soundscape(api.output);mix.frame(p,heading,cars,trams,boat,time,carriage)
  }
  return {listen,dispose}
 }

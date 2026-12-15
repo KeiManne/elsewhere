@@ -7,13 +7,28 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
- if(zone==='southbank'){
+ if(zone==='southbank'||zone==='citytram'){
    await nap(710);await turn(-295,-41);await nap(1455);await turn(295,41);
    await press('w',21590);await nap(420);await turn(-363,-19);await nap(845);
    await press('w',13730);
    await turn(227,-21);await nap(1130);await turn(-227,21);
    await wait('Photograph the Yarra');await use();await wait('Take photo');await nap(1670);await use();
    await nap(910);await turn(376,16);
+   if(zone==='citytram'){
+     await press('w',28645);await nap(313);
+     await press('d',1710);await nap(391);await press('s',5750);await nap(326);
+     await wait('Ride to Chinatown');
+     await turn(392,-9);await nap(721);await use();
+     await wait('Pull cord for Town Hall',16000);
+     await nap(3675);await turn(-251,-28);await nap(2870);await turn(251,28);
+     await nap(11529);await turn(-185,-36);await nap(1580);await turn(185,36);
+     await nap(5820);await turn(-51,-49);await nap(3733);await turn(51,49);
+     await nap(4400);await turn(-472,11);await nap(1930);await turn(472,-11);
+     await p.locator('.express').waitFor({state:'hidden',timeout:52000});
+     await nap(3061);await press('w',6503);await nap(403);
+     await turn(318,-54);await nap(2640);await wait('Photograph Chinatown');await use();await wait('Take photo');await nap(1440);await use();await nap(1359);
+     await turn(2,39);await press('w',23770);await nap(514);await turn(-320,-31);await nap(2714);return
+   }
    await press('w',30765);await nap(220);await turn(258,-45);await nap(1365);await turn(-258,45);
    await press('w',4360);await nap(367);await wait('Photograph the station');await use();
    await wait('Take photo');await nap(1140);await use();await nap(1860);await press('w',4165);

@@ -1,12 +1,13 @@
+import {saloon,tramGlass} from './tramCabin.js';
+import {departing,advance} from './tramLine.js';
 import {masonry,glass,lamp} from './civic.js';
 import {plate,wire,road} from './swanston.js';
 
-const {PI,sin,cos,min,max,abs,sqrt}=Math;
-const green=0x15563d,edge=0x398453,black=0x242525,rubber=0x282625;
+const {PI,abs}=Math;
+const oak=0x80573c,green=0x15563d,edge=0x398453,black=0x242525,rubber=0x282625;
 const butter=0xf1c660,cream=0xf6db95,roof=0xb6ab8e,brass=0xe2a94d,steel=0x757572;
 const windowInk=glass+0x17272a;
-const title=['20   City','20   Arts Centre'];
-export const stopAt=[-134.37,-95.12];
+const title=['20   Chinatown','20   Flinders St'];
 
 function cab(m,end){
  const {at,box,bar,face}=m;
@@ -50,10 +51,10 @@ function cab(m,end){
  bar(.102,2.186,.791,.482,2.545,.791,.022,black,4)
 }
 
-export function carriage(T,mat,side){
+function carriage(T,mat,side,panes){
  const rig=new T.Group(),m=masonry(T,rig,mat),{at,box,bar}=m;
- box(0,.687,0,2.362,.46,12.83,black);
- box(0,1.716,0,2.332,1.722,12.41,0x2f362b);
+ box(0,.54,0,2.157,.218,12.83,black);
+ const sway=saloon(T,rig,mat,panes);
  box(0,3.043,0,2.522,.167,13.291,black);
  box(0,3.186,0,2.387,.269,13.321,roof);
  box(0,3.32,0,1.879,.174,12.994,roof);
@@ -64,12 +65,13 @@ export function carriage(T,mat,side){
    cab(m,s);
    at(1.196*s,0,0,PI*s*.5);
    for(const [y,h,k] of [[.582,.411,green],[.889,.208,edge],[1.255,.596,green],[1.443,.056,butter],[1.681,.211,butter],[2.866,.334,cream]]){
-     box(0,y,0,12.94,h,.042,k)
+     if(y>2.7)box(0,y,0,12.94,h,.042,k);
+     else for(const v of [-1,1])box(4.277*v,y,0,4.393,h,.042,k)
    }
    for(let i=-6;i<6;i++){
      const t=(i+.5)*1.041;
      if(abs(i+.5)<1.6)continue;
-     box(t,2.22,0,.953,.996,.058,windowInk);
+     box(t,2.684,.006,.953,.061,.044,oak);
      box(t,2.487,.034,.917,.039,.073,black);
      box(t+.52,2.202,.013,.09,1.229,.081,butter);
      box(t,1.801,.049,.775,.043,.073,0x2b3427)
@@ -86,9 +88,7 @@ export function carriage(T,mat,side){
    }
    box(0,.491,.072,4.157,.087,.186,black);
    box(0,.513,.143,4.082,.047,.083,brass);
-   box(0,1.687,.041,4.044,2.066,.061,0x352a20);
-   box(0,.637,.032,3.869,.173,.088,steel);
-   box(0,1.544,.061,.183,1.72,.083,butter);
+   box(0,2.733,.032,4.163,.224,.088,cream);
    for(let i=-1;i<2;i++)box(i*3.247,3.008,.004,2.52,.163,.074,0xffe9b2);
    plate(T,rig,'SOUTHBANK    •    CITY',s*1.246,3.022,0,s*PI/2,4.382,.322,'#ffefdc','#173225');
    plate(T,rig,title[side],0,2.918,7.445*s,s<0?PI:0,1.446,.337,'#161714','#fff4c9');
@@ -98,57 +98,49 @@ export function carriage(T,mat,side){
      bar(.619*s,4.814,-2.815,.604*s,wire-road-.168,-.982,.05,black)
    }
  }
+ // Only the kerb side opens. The offside windows share a deep sill.
+ at(0,0,0);
+ box(1.206,.971,0,.119,1.026,4.183,green);
+ box(1.178,1.458,0,.17,.123,4.183,oak);
+ box(1.208,1.341,0,.137,.079,4.172,butter);
+ box(1.205,2.672,0,.144,.129,4.198,cream);
+ for(const z of [-2.052,-.867,.752,2.052])box(1.206,2.074,z,.113,1.119,.081,butter);
+ const window=masonry(T,rig,panes);
+ window.face([1.21,1.501,-2.051],[1.21,1.501,2.051],[1.21,2.615,2.051],[1.21,2.615,-2.051],0);
+ window.finish(false);
  // The live roof wire is a constant height above the rail head.
  bar(-.976,wire-road-.042,-.975,.976,wire-road-.042,-.975,.047,black);
  for(const k of [-1,1])bar(.976*k,wire-road-.042,-.975,1.288*k,wire-road-.262,-.98,.049,black);
  m.finish();
  const doors=[];
  for(const s of [-1,1]){
-   const leaf=masonry(T,rig,mat);
-   for(let i=0;i<3;i++){
-     const z=(.347+i*.657)*s;
-     for(const x of [1.294,-1.294]){
-       leaf.box(x,1.028,z,.067,.917,.661,green);
-       leaf.box(x,2.021,z,.057,1.176,.649,cream);
-       leaf.box(x,2.041,z,.079,.946,.511,windowInk);
-       leaf.box(x,1.575,z+.318*s,.082,2.079,.046,black)
-     }
+   const leaf=masonry(T,rig,mat),pane=masonry(T,rig,panes);
+   for(let i=0;i<2;i++){
+     const z=(.504+i*.994)*s;
+     const x=-1.274;
+     leaf.box(x,1.028,z,.067,.917,.995,green);
+     for(const y of [1.474,2.612])leaf.box(x,y,z,.057,.12,.993,cream);
+     for(const u of [-.462,.462])leaf.box(x,2.04,z+u,.069,1.129,.054,cream);
+     pane.face([x,1.524,z-.444],[x,1.524,z+.444],[x,2.569,z+.444],[x,2.569,z-.444],0);
+     leaf.box(x,1.575,z+.484*s,.082,2.079,.027,black)
    }
-   doors.push(leaf.finish())
+   const door=leaf.finish();door.add(pane.finish(false));doors.push(door)
  }
- return {rig,doors}
+ return {rig,doors,sway}
 }
 
-export function trams(T,scene,mat){
- const fleet=[0,1].map(i=>{
-   const car=carriage(T,mat,i),s=i===0?-1:1;
-   const state={...car,s,i,cruise:10.436,speed:10.436,z:i===0?233:-300,wait:0,called:false,open:0,passed:false};
+export function trams(T,scene,mat,shared){
+ const panes=tramGlass(T,shared);
+ const fleet=[-1,1].map((s,i)=>{
+   const car=carriage(T,mat,i,panes);
    car.rig.rotation.y=s<0?0:PI;scene.add(car.rig);
-   return state
+   return {...car,...departing(s),z:i===0?233:-300,at:0}
  });
- function step(dt,p){
+ function step(dt,p,riding){
    for(const car of fleet){
-     const {s,i,rig}=car,stop=stopAt[i],x=1.654*s;
-     const dist=s*(stop-car.z);
-     const ahead=(p.z-car.z)*s;
-     const brake=abs(p.x-x)<1.842&&ahead>0&&ahead<44;
-     let speed=car.cruise;
-     if(!car.passed)speed=min(speed,sqrt(2.716*max(0,dist)));
-     if(brake)speed=min(speed,sqrt(5.4*max(0,ahead-10.42)));
-     if(!car.passed&&dist<.026){
-       if(!car.wait)car.wait=6.4;
-       car.z=stop;car.speed=0;car.wait-=dt;
-       if(car.wait<=0){car.wait=0;car.passed=true;car.ringing=true}
-     }else{
-       car.speed+=max(-(brake?3.69:1.46)*dt,min(1.165*dt,speed-car.speed));
-       car.z+=s*min(brake?max(0,ahead-8.848):1e4,car.speed*dt)
-     }
-     if(ahead>9&&ahead<39&&abs(p.x-x)<28&&!car.called){car.ringing=true;car.called=true}
-     if(s*car.z>(i===0?510:288)){
-       car.z=-s*(i===0?268:510);car.passed=car.called=false
-     }
-     car.open=car.wait>0?max(0,min(1,(6.4-car.wait)*1.84,(car.wait-.287)*2.084)):0;
-     rig.position.set(x,road,car.z);
+     advance(car,dt,p,car===riding);
+     car.sway(car,dt);
+     car.rig.position.set(car.x,road,car.z);
      car.doors.forEach((door,k)=>{door.position.z=(k?1:-1)*1.99*car.open})
    }
  }

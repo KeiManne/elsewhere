@@ -1,6 +1,25 @@
 // Contact in metres along (s) and across (x) the course. The tyre envelope
 // is a rounded rectangle, so clipping a rear corner can turn into a pass.
 const {min,max,abs,hypot,sign,round}=Math;
+
+// Cross section shared by the tyre mesh and the point where it meets
+// the road. Each pair measures radius and distance along the axle.
+export const treadProfile=[[.49,-.592],[.718,-.658],[.838,-.642],[.931,-.551],[.981,-.435],
+ [.997,-.274],[.996,-.234],[.958,-.222],[.958,-.187],[1,-.179],[1,.179],[.958,.187],[.958,.222],
+ [.996,.234],[.997,.274],[.981,.435],[.931,.551],[.838,.642],[.718,.658],[.49,.592]];
+export const bikeRadius=.56,bikeAxle=1.13,bikeHalfWidth=.171;
+
+// Pivot a wheelie about the rear hub. Keep the lowest point of the
+// round shoulder on the bank as the rider leans into the turn.
+export function seatBike(offset,roll,pitch){
+ const s=Math.sin(roll),c=Math.cos(roll),p=Math.sin(pitch),q=Math.cos(pitch);
+ let edge=0;
+ for(const [r,x] of treadProfile)edge=max(edge,c*bikeRadius*r+s*bikeHalfWidth*x/.657);
+ const pivot=bikeAxle*p+bikeRadius*(1-q);
+ offset.set(-s*pivot,c*pivot+edge-c*bikeRadius,bikeAxle*(1-q)-bikeRadius*p);
+ return 2*bikeAxle*p*c
+}
+
 // The rail only reflects the outward speed. A glancing scrape costs less
 // than turning into the wall, and sustained contact can't keep kicking back.
 export function railContact(r,protectedDriver,first){

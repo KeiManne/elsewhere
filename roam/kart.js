@@ -1,3 +1,4 @@
+import {bikeAxle,bikeRadius,bikeHalfWidth,treadProfile,seatBike} from './kartContact.js';
 import harbourSky from './surfaces/harbour.webp';
 // Painted open-wheel racers. The driver leans independently of the chassis.
 export const riders=[
@@ -133,7 +134,7 @@ function fairing(T,part,paint,trim,pip){
 // The harbour bakes a static shadow map once. Project the moving shapes onto
 // the banked road separately, with a small dark contact patch under each tyre.
 function contactShadow(T,root,bike){
- const uniforms={sun:{value:new T.Vector2()},across:{value:new T.Vector3()},narrow:{value:Number(bike)},air:{value:0},light:{value:1}};
+ const uniforms={sun:{value:new T.Vector2()},across:{value:new T.Vector3()},narrow:{value:Number(bike)},air:{value:0},light:{value:1},frontLift:{value:0}};
  const shade=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShaderMaterial({
    uniforms,transparent:true,depthWrite:false,toneMapped:false,
    vertexShader:`
@@ -147,7 +148,7 @@ function contactShadow(T,root,bike){
    fragmentShader:`
      varying vec2 ground;
      uniform vec2 sun;
-     uniform float narrow,air,light;
+     uniform float narrow,air,light,frontLift;
      uniform vec3 across;
      // Distance from the caster's centre to the light ray through the
      // ground, measured in the caster's own ellipsoid.
@@ -164,7 +165,7 @@ function contactShadow(T,root,bike){
        vec2 tread=mix(vec2(.342,.29),vec2(.238,.31),narrow);
        vec2 width=mix(vec2(1.07,1.64),vec2(.51,1.33),narrow);
        vec2 p=ground;
-       float tyre=shadow(abs(p)-wheel,tread,.52);
+       float tyre=shadow(abs(p)-wheel,tread,.52)/(p.y<0.?1.+8.*frontLift:1.);
        float base=shadow(p,width,.58);
        float ao=max(.96*tyre,.88*base)/(1.+5.*air);
        ao=max(ao,.43*shadow(p,width*1.31,.73)/(1.+3.*air));
@@ -175,7 +176,7 @@ function contactShadow(T,root,bike){
        float projection=projectPart(q-sun*y,chassis,blur);
        float rad=mix(.47,.56,narrow);
        for(int i=0;i<2;i++){
-         vec2 w=q-sun*rad;w.y-=(i==0?1.:-1.)*wheel.y;
+         vec2 w=q-sun*(rad+(i==0?0.:frontLift));w.y-=(i==0?1.:-1.)*wheel.y;
          vec3 tyreShape=vec3(tread.x,rad,rad);
          w.x=abs(w.x)-wheel.x;
          w.x*=sign(q.x-sun.x*rad);
@@ -194,14 +195,15 @@ function contactShadow(T,root,bike){
  shade.rotation.order='YXZ';shade.rotation.x=-Math.PI/2;
  const turn=new T.Quaternion(),normal=new T.Vector3(0,1,0),local=new T.Vector3();
  const tyres=[new T.Vector3(),new T.Vector3()],direction=new T.Vector3();
- function ground(body,lift,sun,lit,lane){
+ function ground(body,lift,sun,lit,lane,frontLift){
+   uniforms.frontLift.value=frontLift;
    const scale=body.scale.x;
    turn.setFromAxisAngle(normal,body.rotation.y).premultiply(root.quaternion);
    uniforms.across.value.set(Math.cos(body.rotation.y)*scale,Math.sin(body.rotation.y)*scale,lane);
    shade.rotation.y=body.rotation.y;shade.scale.setScalar(scale);shade.position.y=.058;
    shade.visible=lift<3.1;
    direction.set(0,0,1).applyQuaternion(turn);
-   for(let j=0;j<2;j++)tyres[j].set((j*2-1)*(bike?.061:1.012)*scale,.034,(bike?1.13:.932)*scale)
+   for(let j=0;j<2;j++)tyres[j].set((j*2-1)*(bike?0:1.012)*scale,.034,(bike?bikeAxle:.932)*scale)
      .applyQuaternion(turn).add(root.position);
    local.copy(sun).applyQuaternion(turn.invert());
    uniforms.sun.value.set(local.x,local.z).multiplyScalar(-1/Math.max(.332,local.y));
@@ -214,14 +216,14 @@ function contactShadow(T,root,bike){
 // Tail lights and boost colours still belong to the individual car.
 export function kartParts(T){
  const ball=new T.SphereGeometry(1,20,14),dot=new T.SphereGeometry(1,9,6);
- const tyre=new T.LatheGeometry([[.49,-.592],[.718,-.658],[.838,-.642],[.931,-.551],[.981,-.435],
-  [.997,-.274],[.996,-.234],[.958,-.222],[.958,-.187],[1,-.179],[1,.179],[.958,.187],[.958,.222],[.996,.234],
-  [.997,.274],[.981,.435],[.931,.551],[.838,.642],[.718,.658],[.49,.592]].map(a=>new T.Vector2(...a)),32);
+ const tyre=new T.LatheGeometry(treadProfile.map(a=>new T.Vector2(...a)),32);
  const bead=new T.TorusGeometry(1,.048,5,24);
  const hubcap=new T.CylinderGeometry(1,1,1,20);
  const guard=new T.LatheGeometry([[.597,-.158],[.626,-.156],[.663,-.098],[.681,0],[.663,.098],[.626,.156],[.597,.158]]
    .map(a=>new T.Vector2(...a)),23,.892,1.573);
- return {ball,dot,tyre,bead,hubcap,guard,finishPaint:paintShop(T,tyre)}
+ const plume=new T.LatheGeometry([[.082,-.5],[.112,-.45],[.138,-.33],[.108,-.22],[.101,-.11],
+  [.084,.025],[.076,.12],[.056,.21],[.042,.33],[.027,.43],[.002,.5]].map(k=>new T.Vector2(...k)),12);
+ return {ball,dot,tyre,bead,hubcap,guard,plume,finishPaint:paintShop(T,tyre)}
 }
 
 export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
@@ -237,7 +239,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
  const tail=new T.MeshBasicMaterial({toneMapped:false});
  for(const end of [-1,1]){
    const hub=new T.Group(),steers=end<0&&!bike,wheels=[];
-   const z=end*(bike?1.13:.932),r=bike?.56:end===1?.494:.441,half=bike?.171:r*.61;
+   const z=end*(bike?bikeAxle:.932),r=bike?bikeRadius:end===1?.494:.441,half=bike?bikeHalfWidth:r*.61;
    hub.rotation.order='YXZ';hub.position.set(0,r,z);suspension.add(hub);axles.push({hub,r,wheels});
    const fixed=batch(hub);
    fixed.part(hubcap,black,0,0,0,.074,bike?.41:2.11,.074,across);
@@ -354,21 +356,33 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    rod(0x665f64,x,y,z-.24,.147,.52,.147,[PI*.528,0,0]);
    rod(brass,x,y+.012,z,.155,.074,.155,front);
    rod(black,x,y+.013,z+.043,.117,.024,.117,front);
-   const flame=new T.MeshBasicMaterial({color:0xffba40,toneMapped:false,transparent:true,depthWrite:false});
+   const flame=new T.MeshBasicMaterial({color:0xffba40,toneMapped:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+   const pulse={value:0};
    flame.onBeforeCompile=program=>{
-     program.vertexShader='varying float reach;\n'+program.vertexShader.replace('#include <begin_vertex>',`
+     program.uniforms.pulse=pulse;
+     const plume='uniform float pulse; varying vec3 plume;\n';
+     program.vertexShader=plume+program.vertexShader.replace('#include <begin_vertex>',`
        #include <begin_vertex>
-       reach=position.y+.5;
+       float z=position.y+.5;
+       float wave=sin(22.*z-pulse*29.+3.*position.x);
+       transformed.xz*=1.+z*(.21*wave+.19*sin(pulse*37.+17.*z));
+       transformed.xz+=z*z*vec2(.027*sin(12.*z-pulse*21.),-.041-.023*wave);
+       plume=vec3(position.xz,z);
      `);
-     program.fragmentShader='varying float reach;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
-       outgoingLight=mix(vec3(1.7,1.39,.783),outgoingLight,smoothstep(.03,.49,reach));
-       diffuseColor.a*=1.-smoothstep(.17,.97,reach);
+     program.fragmentShader=plume+program.fragmentShader.replace('#include <opaque_fragment>',`
+       float z=plume.z;
+       float w=sin(21.*z-17.*pulse+42.*plume.x)*sin(24.*z-21.*pulse+41.*plume.y);
+       float flicker=smoothstep(.04,.6,z)*w;
+       float core=1.-smoothstep(.0,.32,z);
+       outgoingLight=mix(1.8*outgoingLight,vec3(.64,.93,2.24),core)+.66*(1.-smoothstep(.06,.47,z));
+       diffuseColor.a*=smoothstep(.0,.052,z)*(1.-smoothstep(.01,.86,z+.12*flicker));
+       diffuseColor.a*=1.-.56*smoothstep(.035,.113,abs(plume.x));
        #include <opaque_fragment>
      `)
    };
-   const jet=new T.Mesh(new T.ConeGeometry(.13,1,14),flame);
+   const jet=new T.Mesh(parts.plume,flame);
    jet.renderOrder=1;
-   jet.rotation.x=PI/2;jet.position.set(x,y+.02,z+.046);jet.visible=false;body.add(jet);jets.push({jet,z:z+.05});
+   jet.rotation.x=PI/2;jet.position.set(x,y+.02,z+.046);jet.visible=false;body.add(jet);jets.push({jet,pulse,z:z+.05});
  }
  const seat=bike?.249:0;
  const rider=new T.Group(),arm=new T.Group(),cloth=new T.Group();
@@ -581,22 +595,24 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    tail.color.setRGB(braking?3.5:.48,braking?.131:.008,.003);
    // Ground the axles in the banked road frame, independent of chassis
    // roll and suspension travel. Keep the rear contact during a wheelie.
+   let frontLift=0;
    if(lift>.001){
      suspension.position.set(0,0,0);suspension.quaternion.identity()
    }else{
      chassis.copy(body.quaternion).invert();
      roadYaw.setFromAxisAngle(axis,body.rotation.y);
      suspension.quaternion.multiplyQuaternions(chassis,roadYaw);
-     suspension.position.set(0,-body.position.y/body.scale.y,0).applyQuaternion(chassis);
+     suspension.position.set(0,0,0);
      if(bike){
-       suspension.rotateZ(body.rotation.z);
-       suspension.position.y+=.044*Math.abs(body.rotation.z);
-       const pitch=Math.max(0,body.rotation.x);
-       suspension.rotateX(pitch);
-       suspension.position.y+=1.13*Math.sin(pitch)
+       const roll=body.rotation.z,pitch=Math.max(0,body.rotation.x);
+       suspension.rotateZ(roll);suspension.rotateX(pitch);
+       frontLift=seatBike(suspension.position,roll,pitch);
+       suspension.position.applyQuaternion(roadYaw)
      }
+     suspension.position.y-=body.position.y/body.scale.y;
+     suspension.position.applyQuaternion(chassis)
    }
-   contact.ground(body,lift,sun,lit,lane)
+   contact.ground(body,lift,sun,lit,lane,frontLift)
  }
  // Look at the lens and lift the outside glove for a beat. pose() owns
  // the reset, so skipping during the greeting never latches a hand up.

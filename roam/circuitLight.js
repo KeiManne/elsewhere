@@ -3,8 +3,16 @@
 // Mist reaches the paving near the pit quay, the high promenade and
 // the low ferry causeway. The same bands feed the spray and the shader.
 const bands=[[.025,.105],[.414,.519],[.555,.653]];
-export function brine(u){
- for(const [a,b] of bands)if(u>a&&u<b)return Math.min(1,(u-a)*92,(b-u)*92);
+export function brine(u,noise,x,s){
+ for(const [a,b] of bands)if(u>a&&u<b){
+   const tide=Math.min(1,(u-a)*92,(b-u)*92);
+   // Read the same patch of seepage the fragment under this axle sees.
+   const {data,width,height}=noise.image;
+   const i=Math.floor(x*.018*width)&(width-1),j=Math.floor(s*.007*height)&(height-1);
+   const water=data[4*(j*width+i)]/255+.039*Math.sin(Math.abs(Math.abs(x)-3.15)*5.7);
+   const h=Math.min(1,Math.max(0,(water-.27)/.31));
+   return tide*h*h*(3-2*h)
+ }
  return 0
 }
 export function circuitLight(T,material,start,end,length,sunlight,noise,volume){
@@ -35,16 +43,19 @@ export function circuitLight(T,material,start,end,length,sunlight,noise,volume){
      if(water>.001){
        vec2 salts=texture2D(seaMist,road*vec2(.018,.007)).rg;
        float rut=abs(abs(road.x)-3.15);
-       float track=smoothstep(.26,.58,salts.x+.08*shoulder-.06*flecks+.055*sin(rut*5.7));
-       wet=water*track;
+       float track=smoothstep(.27,.58,salts.x+.039*sin(rut*5.7));
+       vec2 film=texture2D(seaMist,road*vec2(.142,.038)).rg;
+       wet=water*track*(.81+.19*smoothstep(.15,.64,film.y));
        vec3 reflected=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
+       reflected=normalize(reflected+vec3(film.x-.5,film.y-.5,flecks-.56)*.126);
        float glint=max(0.,dot(reflected,sunDirection));
-       // Broken reflections, with a narrow sun inside a broad lobe.
-       float sparkle=.31+.62*flecks+.21*salts.y;
-       vec3 sky=mix(vec3(.089,.19,.31),vec3(1.,.74,.49),pow(glint,8.));
-       vec3 sheen=sky*(.18+.76*grazing)*sparkle;
-       sheen+=vec3(1.,.69,.29)*(.52*pow(glint,26.)+2.3*pow(glint,128.))*sparkle;
-       outgoingLight=mix(outgoingLight,outgoingLight*.63+sheen,wet);
+       float sparkle=.41+.51*flecks+.27*salts.y;
+       // A rough wet shoulder scatters light. Only a skin of standing
+       // water carries the clean sky reflection between the wheel tracks.
+       vec3 sky=mix(vec3(.062,.15,.29),vec3(.59,.78,.91),pow(glint,5.));
+       vec3 sheen=sky*(.12+.69*grazing)*sparkle;
+       sheen+=vec3(1.,.72,.43)*(.27*pow(glint,32.)+2.9*pow(glint,224.))*sparkle;
+       outgoingLight=mix(outgoingLight,outgoingLight*.42+sheen,wet);
      }
      outgoingLight+=vec3(.053,.081,.107)*grazing*(1.-cover)*flecks;
      vec2 relative=road-kart.xy;
@@ -130,64 +141,127 @@ export function markerLight(T,scene,road,prizes,rings){
  }
 }
 
-// Spray stays where the tyres left it, even after the next bend. A single
-// draw covers the pack. The GPU integrates each droplet until it falls.
-export function saltSpray(T,scene,sunlight){
- const count=1080,g=new T.BufferGeometry(),now={value:0};
- const stream=size=>new T.BufferAttribute(new Float32Array(count*size),size).setUsage(T.DynamicDrawUsage);
- const position=stream(3),velocity=stream(3),drop=stream(3);
- g.setAttribute('position',position);g.setAttribute('velocity',velocity);g.setAttribute('drop',drop);
- const spray=new T.Points(g,new T.ShaderMaterial({
-   transparent:true,depthWrite:false,uniforms:{now,sun:{value:sunlight}},
+// One draw for the entire pack. A sample at the rear wheel leaves a wet
+// tread, a sheet of spray and a few drops that break away from the sheet.
+export function saltSpray(T,scene,sunlight,noise){
+ // Six drivers, two tyres, six quads per sample for half a second at 60 Hz.
+ const count=2160,g=new T.InstancedBufferGeometry(),now={value:0};
+ g.instanceCount=count;
+ g.setIndex([0,1,2,2,1,3]);
+ g.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,-1,1,0,1,1,0],3));
+ const add=(name,size)=>{
+   const a=new T.InstancedBufferAttribute(new Float32Array(count*size),size).setUsage(T.DynamicDrawUsage);
+   g.setAttribute(name,a);return a
+ };
+ const base=add('heel',3),path=add('path',3),fan=add('fan',3),drop=add('drop',4);
+ const spray=new T.Mesh(g,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+   uniforms:{now,sun:{value:sunlight},mist:{value:noise}},
    vertexShader:`
     uniform float now;
     uniform vec3 sun;
-    attribute vec3 velocity,drop;
-    varying float opacity,halo;
-    varying vec3 tint;
+    attribute vec3 heel,path,fan;
+    attribute vec4 drop;
+    varying vec3 film;
+    varying vec2 st;
+    varying vec3 colour;
     void main(){
-      float t=now-drop.x;
-      if(t<0.||t>.49||drop.z<=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
-      vec3 here=position+velocity*t;
-      here.y-=6.5*t*t;
-      vec4 p=modelViewMatrix*vec4(here,1.);
-      float forward=max(0.,dot(normalize(here-cameraPosition),sun));
-      float glint=pow(forward,9.);
-      tint=mix(vec3(.59,.79,.91),vec3(1.72,1.18,.71),glint);
-      halo=step(.74,drop.y);
-      float radius=mix(19.+18.*drop.y,115.+640.*t,halo);
-      gl_PointSize=clamp(radius/max(1.,-p.z),1.25,68.);
-      opacity=drop.z*(1.-smoothstep(.06,.47,t))*smoothstep(-.03,.18,here.y-position.y);
-      opacity*=mix(.83,.15,halo)*smoothstep(1.8,5.,-p.z);
+      float t=now-drop.x,kind=drop.y;
+      if(t<0.||t>.5||drop.z<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      st=position.xy;
+      vec3 w=heel+path*st.y;
+      float glow=pow(max(0.,dot(normalize(w-cameraPosition),sun)),6.);
+      colour=mix(vec3(.62,.79,.93),vec3(1.98,1.51,.96),glow);
+      float time=t+(1.-st.y)/60.;
+      float alpha=drop.z*(1.-smoothstep(.09,.48,time));
+      if(kind==0.){
+        w+=fan*st.x*(1.+1.31*time);
+      }else if(kind==1.){
+        float v=st.x*.5+.5;
+        w+=fan*(.023+time)*v;
+        w.y-=4.9*time*time*v;
+      }else{
+        vec3 q=heel+fan*t;
+        q.y-=4.9*t*t;
+        alpha*=1.-smoothstep(.26,.5,t);
+        vec4 eye=modelViewMatrix*vec4(q,1.);
+        vec2 motion=normalize((mat3(viewMatrix)*(fan-path*60.-vec3(0.,9.8*t,0.))).xy+vec2(.001));
+        eye.xy+=drop.w*(motion*(st.y-.5)*4.2+vec2(motion.y,-motion.x)*st.x);
+        film=vec3(kind,alpha*smoothstep(1.65,4.,-eye.z),0.);
+        gl_Position=projectionMatrix*eye;
+        return;
+      }
+      st.y=(drop.x+st.y/60.)*8.;
+      vec4 p=modelViewMatrix*vec4(w,1.);
+      film=vec3(kind,alpha*smoothstep(1.45,3.4,-p.z),drop.w);
       gl_Position=projectionMatrix*p;
     }`,
    fragmentShader:`
-    varying float opacity,halo;
-    varying vec3 tint;
+    uniform sampler2D mist;
+    varying vec3 film,colour;
+    varying vec2 st;
     void main(){
-      vec2 v=gl_PointCoord*2.-1.;
-      float light=1.-smoothstep(.0,1.,dot(v,v));
-      gl_FragColor=vec4(tint,opacity*light*mix(1.,light,halo));
+      float alpha=film.y;
+      vec3 light=colour;
+      if(film.x<1.5){
+        vec2 bits=texture2D(mist,vec2(st.x*.11+film.z,st.y*.26)).rg;
+        if(film.x<.5){
+          float d=abs(st.x)+.59*(bits.g-.5);
+          light=vec3(.038,.047,.055);
+          alpha*=(.18+.34*bits.x)*(1.-smoothstep(.32,1.,d));
+        }else{
+          float v=st.x*.5+.5;
+          alpha*=smoothstep(.0,.2,v)*(1.-smoothstep(.22,1.,v+.71*(bits.g-.5)));
+          alpha*=.115+.64*bits.x*bits.x;
+        }
+      }else{
+        vec2 q=vec2(st.x,st.y*2.-1.);
+        alpha*=1.-smoothstep(.04,1.,dot(q,q));
+        light*=2.3;
+      }
+      gl_FragColor=vec4(light,alpha);
     }`
  }));
  spray.frustumCulled=false;spray.visible=false;scene.add(spray);
+ const rows=new Map(),across=new T.Vector3(),way=new T.Vector3(),v=new T.Vector3();
  let index=0,last=-1;
- function wake(r,right,wet,t){
-   const strength=wet*Math.min(1,r.speed/34);
-   for(let k=0;k<8;k++){
-     const i=index,side=k%2,foot=r.tyres[side],a=Math.sin(3.17*i+4*k),b=Math.cos(1.724*i);
-     const x=(side?1:-1)*(1.71+1.2*a)*strength+r.vx*.11,z=1.2+.97*b;
-     position.setXYZ(i,foot.x,foot.y,foot.z);
-     velocity.setXYZ(i,right.x*x+r.direction.x*z,1.15+strength*(1.42+1.29*b),right.z*x+r.direction.z*z);
-     drop.setXYZ(i,t,.5+.49*a,strength);
-     index=(i+1)%count
+ function emit(p,t,kind,strength,w){
+   base.setXYZ(index,p.x,p.y,p.z);path.setXYZ(index,way.x,way.y,way.z);
+   fan.setXYZ(index,v.x,v.y,v.z);drop.setXYZW(index,t,kind,strength,w);
+   index=(index+1)%count
+ }
+ function wake(r,p,left,right,t){
+   if(!rows.has(r))rows.set(r,{t:-1,feet:[new T.Vector3(),new T.Vector3()]});
+   const prev=rows.get(r);
+   for(let j=0;j<2;j++){
+     const foot=r.tyres[j],a=prev.feet[j],sign=j?1:-1;
+     const strength=(j?right:left)*Math.min(1,r.speed/32);
+     way.subVectors(foot,a);
+     if(strength>.004&&t-prev.t<.029&&way.lengthSq()<9&&way.lengthSq()>.0001){
+       across.crossVectors(way,p.up).normalize();
+       if(!r.bike||!j){
+         v.copy(across).multiplyScalar(r.bike?.187:.285);
+         emit(a,t,0,strength,sign*.31)
+       }
+       const shift=.24*r.vx,spread=sign*(r.bike?3.4:4.9);
+       v.copy(across).multiplyScalar(spread+shift).addScaledVector(p.up,4.07).addScaledVector(r.direction,1.33);
+       emit(a,t,1,strength,sign*.36);
+       for(let k=0;k<4;k++){
+         const b=Math.sin(index*13.53),d=Math.cos(index*1.38);
+         v.copy(across).multiplyScalar(shift+spread*(.63+.55*b))
+           .addScaledVector(p.up,2.41+1.72*d).addScaledVector(r.direction,1.28+2.43*b);
+         emit(foot,t,2,strength,.012+.008*d)
+       }
+       last=t
+     }
+     a.copy(foot)
    }
-   last=t
+   prev.t=t
  }
  function update(t,active){
    now.value=t;spray.visible=active&&t-last<.51;
-   if(last===t&&active)position.needsUpdate=velocity.needsUpdate=drop.needsUpdate=true
+   if(last===t&&active)base.needsUpdate=path.needsUpdate=fan.needsUpdate=drop.needsUpdate=true
  }
- function reset(){last=-1;drop.array.fill(0);index=0}
+ function reset(){last=-1;drop.array.fill(0);index=0;rows.clear()}
  return {wake,update,reset}
 }

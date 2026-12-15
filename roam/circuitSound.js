@@ -74,7 +74,7 @@ export function circuitSound(api){
      }
    }
    const wind=voice(.69),tyres=voice(5.3),crowd=voice(1.5,-.61);
-   const spray=voice(.81),motor=voice(0),pack=voice(0,0);
+   const spray=voice(.81),wake=voice(1.37,0),motor=voice(0),pack=voice(0,0);
    for(const n of live)n.start(now);
    let next=now;
    return {
@@ -101,8 +101,8 @@ export function circuitSound(api){
        bus.gain.setTargetAtTime(1,at,.021);
        bus.gain.setTargetAtTime(0,at+.11,.052);
        wind(at,325+v*14,.088*(v/49)**2+.041*air+.042*boost);
-       tyres(at,826+7*v+82*skid,.24*skid);
-       spray(at,2190+12*v,.083*wet*Math.min(1,v/40)*(1-air));
+       tyres(at,826+7*v+82*skid,.24*skid*(1-.53*wet));
+       spray(at,2190+12*v,.131*wet*Math.min(1,v/40)*(1-air));
        crowd(at,506+103*stand,.15*stand);
        applause.gain.setTargetAtTime(.54*stand,at,.081);
        const rpm=bike?133+5.47*v:81+2.34*v;
@@ -116,6 +116,8 @@ export function circuitSound(api){
          const dist=Math.hypot(me.s-r.s,me.x-r.x);
          if(dist<near){near=dist;rival=r}
        }
+       const tail=rival?.spray&&rival.s>=me.s?rival.spray*(1-near/16):0;
+       wake(at,1650+21*v,.095*tail,tail?Math.max(-1,Math.min(1,(rival.x-me.x)*.32)):0);
        if(rival){
          const shift=Math.max(-34,Math.min(34,(rival.speed-v)*Math.sign(me.s-rival.s)));
          pack(at,(rival.bike?121:76)+3.15*rival.speed+shift,.036*(1-near/16),

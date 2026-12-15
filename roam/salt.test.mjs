@@ -1,9 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {separateField,railContact} from './kartContact.js';
+import {brine,saltSpray} from './circuitLight.js';
+import {separateField,railContact,treadProfile,bikeHalfWidth,bikeRadius,bikeAxle,seatBike} from './kartContact.js';
 import {jumpStep,compression,passingLane,crossingTime,finishCall} from './kartMotion.js';
 import {lapBook} from './circuitGhost.js';
+
+test('the bike rolls onto its shoulder and lifts only the front hub during a boost',()=>{
+ const offset=new T.Vector3(),point=new T.Vector3(),rotation=new T.Quaternion();
+ for(let a=-15;a<=15;a++)for(let b=0;b<=15;b++){
+   const roll=a*.03,pitch=b*.02;
+   const lift=seatBike(offset,roll,pitch);
+   rotation.setFromEuler(new T.Euler(pitch,0,roll,'ZXY'));
+   // Check all 32 segments of the actual mesh profile against the local bank.
+   let low=Infinity;
+   for(const [r,x] of treadProfile)for(let k=0;k<32;k++){
+     const angle=Math.PI*k/16;
+     point.set(bikeHalfWidth*x/.657,bikeRadius*(1+r*Math.cos(angle)),bikeAxle+bikeRadius*r*Math.sin(angle));
+     low=Math.min(low,point.applyQuaternion(rotation).add(offset).y)
+   }
+   assert.ok(Math.abs(low)<.003,'rear contact at '+[roll,pitch,low]);
+   const hub=z=>point.set(0,bikeRadius,z).applyQuaternion(rotation).add(offset).y;
+   assert.ok(Math.abs(hub(-bikeAxle)-hub(bikeAxle)-lift)<1e-6);
+   assert.equal(lift>0,pitch>0)
+ }
+});
+
+test('puddles share the road texture and the tyre spray cannot jump a gap or replay',()=>{
+ const field=new Uint8Array(4*8*8),noise=new T.DataTexture(field,8,8);
+ field.fill(255);
+ for(const [a,b] of [[.025,.105],[.414,.519],[.555,.653]]){
+   assert.equal(brine(a,noise,-1,15),0);
+   assert.equal(brine((a+b)/2,noise,-1,15),1);
+   assert.equal(brine(b,noise,-1,15),0)
+ }
+ field.fill(0);assert.equal(brine(.08,noise,-1,15),0);
+ const scene=new T.Scene(),spray=saltSpray(T,scene,new T.Vector3(0,1,0),noise);
+ const rig={tyres:[new T.Vector3(-1,0,0),new T.Vector3(1,0,0)],speed:36,vx:0,direction:new T.Vector3(0,0,1)};
+ const mesh=scene.children[0],p={up:new T.Vector3(0,1,0)};
+ function drive(t,z){
+   for(const heel of rig.tyres)heel.z=z;
+   spray.wake(rig,p,1,1,t);spray.update(t,true)
+ }
+ drive(1,0);drive(1+1/60,-.6);assert(mesh.visible);
+ const {drop}=mesh.geometry.attributes;
+ const written=()=>drop.array.filter((v,i)=>i%4===2&&v>0).length;
+ const n=written();assert(n>0);
+ drive(1+2/60,-20);assert.equal(written(),n);
+ drive(1.4,-20.6);assert.equal(written(),n);
+ spray.update(1.6,true);assert(!mesh.visible);
+ spray.reset();spray.update(0,true);
+ assert.equal(written(),0);assert(!mesh.visible)
+});
 
 function car(s,x,speed,bike=false){
  return {s,x,speed,bike,vx:0,lift:0,air:0,vy:0,hit:0,twist:0,slow:0,width:bike?.668:1.29,

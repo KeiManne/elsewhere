@@ -92,7 +92,12 @@ export function* buildCircuit(T,scene,camera,api){
  yield;
  const {animate,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise}=harbour(setup);
  yield;
- const spray=saltSpray(T,scene,sunlight);
+ const spray=saltSpray(T,scene,sunlight,noise),offset=V();
+ function wetUnder(heel,p,s,lane){
+   offset.subVectors(heel,p.v);
+   const at=wrap(s+offset.dot(p.f));
+   return brine(at/length,noise,lane+offset.dot(p.right),at)
+ }
  const ramp=length*.58,packet=ferry(setup,ramp);
  const n=544,step=length/n;
  const positions=[],colours=[],uv=[],paint=new T.Color();
@@ -276,6 +281,9 @@ export function* buildCircuit(T,scene,camera,api){
    bevel.sub(corner).setLength(.178).add(corner);xyz.setXYZ(i,bevel.x,bevel.y,bevel.z)
  }
  crate.computeVertexNormals();
+ // An unclaimed parcel can pass between the chase camera and a rider.
+ // Fade the glass and the mark together as they pass behind the rear axle.
+ const clearLens='diffuseColor.a*=smoothstep(5.8,8.2,1./gl_FragCoord.w);';
  const glass=lootColours.map(color=>{
    const m=new T.MeshBasicMaterial({color,transparent:true,opacity:.43,depthWrite:false,toneMapped:false});
    m.onBeforeCompile=shader=>{
@@ -296,6 +304,7 @@ export function* buildCircuit(T,scene,camera,api){
        outgoingLight*=1.-.62*ink;
        outgoingLight+=vec3(.28,.34,.51)*rim+vec3(.61,.52,.37)*foil+glint;
        diffuseColor.a+=.46*rim+.17*ink+.17*glint;
+       ${clearLens}
        #include <opaque_fragment>
      `)
    };
@@ -309,7 +318,10 @@ export function* buildCircuit(T,scene,camera,api){
    sign.moveTo(64,102+y);sign.lineTo(64,103+y);sign.lineWidth=w;sign.strokeStyle=c;sign.stroke()
  }
  const token=new T.PlaneGeometry(1.18,1.18);
- const spark=new T.MeshBasicMaterial({map:new T.CanvasTexture(card),alphaTest:.21,toneMapped:false});
+ const spark=new T.MeshBasicMaterial({map:new T.CanvasTexture(card),alphaTest:.21,toneMapped:false,transparent:true,depthWrite:false});
+ spark.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',clearLens+'\n#include <opaque_fragment>')
+ };
  for(const [j,row] of rows.entries()){
    const {s,split}=row;row.boxes=[];
    for(const [i,x] of [-5.2,-1.74,1.74,5.2].entries()){
@@ -368,7 +380,7 @@ export function* buildCircuit(T,scene,camera,api){
  const drops=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0x82e7ff}),90);
  drops.frustumCulled=false;scene.add(drops);
  // Drift embers in road space, so the ribbon bends around corners behind you.
- const trail=new T.InstancedMesh(new T.OctahedronGeometry(.63),new T.MeshBasicMaterial({toneMapped:false}),48);
+ const trail=new T.InstancedMesh(new T.OctahedronGeometry(.63),new T.MeshBasicMaterial({toneMapped:false,depthWrite:false,transparent:true,blending:T.AdditiveBlending}),48);
  trail.frustumCulled=false;scene.add(trail);
  const fleck=new T.Object3D(),tint=new T.Color();
  const shards=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({toneMapped:false}),26);
@@ -605,7 +617,7 @@ export function* buildCircuit(T,scene,camera,api){
      const i=(driver+k)%riders.length,cycle=k?!!(i%2):bike;
      const r=garage(i,cycle);r.root.visible=true;
      r.s=-21+k*3.66;r.x=[0,-4,3.8,-1.9,2.1,-4][k];
-     r.slow=r.burst=r.bubble=r.speed=r.hit=r.vx=r.delay=r.tool=r.lift=r.twist=r.load=r.glance=r.lastSpeed=0;
+     r.slow=r.burst=r.bubble=r.speed=r.hit=r.vx=r.delay=r.tool=r.lift=r.twist=r.load=r.glance=r.lastSpeed=r.spray=0;
      r.express=false;r.finish=null;
      r.box=r.slip=r.air=r.vy=r.spring=r.springV=r.passTime=r.carve=r.charge=0;
      r.width=cycle?.668:1.29;r.half=cycle?1.69:1.58;r.limit=cycle?6.12:6.055;
@@ -684,7 +696,7 @@ export function* buildCircuit(T,scene,camera,api){
    startSignal=false;
    me.x=course.line(me.s);steer=horizontal=penalty=drift=spin=pursuit=0;held=false;
    camLane=me.x;lean=sliding=me.air=me.lift=me.vy=me.spring=me.springV=trick=hop=airTap=0;
-   me.vx=0;me.express=false;inking=false;
+   me.vx=0;me.express=false;inking=false;spray.reset();
    me.hit=me.twist=me.glance=rail=railStrength=bump=landing=0;
    api.note('Back on the racing line.',1.35)
  }
@@ -1163,10 +1175,12 @@ export function* buildCircuit(T,scene,camera,api){
      const day=clamp(max(tunnelStart-wrap(s),wrap(s)-tunnelEnd)*.23,0,1);
      if(!i)scene.userData.seaAir=1-day;
      r.ground(lift,sunlight,daylightAt(wrap(s),lane),braking,wrap(s)/length,lane);
-     const wet=brine(wrap(s)/length);
+     const left=wetUnder(r.tyres[0],p,s,lane),right=r.bike?left:wetUnder(r.tyres[1],p,s,lane);
+     const wet=lift?0:(left+right)*.5;
      if(wet&&dt&&!quiet&&!finished&&r.root.visible&&r.speed>11&&!lift&&abs(s-me.s)<52){
-       spray.wake(r,p.right,wet,t)
+       spray.wake(r,p,left,right,t)
      }
+     r.spray=wet;
      const skid=!quiet&&started&&!finished&&!lift&&r.speed>11&&abs(r.s-me.s)<37&&
        (i?abs(r.vx)>4&&abs(p.bend)>.02:held||spin||input.z<-.25||
          abs(horizontal)>7.1&&abs(lean)>.42||abs(p.bend)*speed*speed>29);
@@ -1190,10 +1204,12 @@ export function* buildCircuit(T,scene,camera,api){
      if(r.bike)r.axles[0].hub.rotation.y=steerAngle;
      else for(const wheel of r.axles[0].wheels)wheel.rotation.y=steerAngle*(1-.13*Math.sign(wheel.position.x*steerAngle));
      if(!started&&!i){r.head.rotation.y=.39+(quiet?0:sin(t*2)*.113);r.head.rotation.z=quiet?0:sin(t*1.5)*.06}
-     r.jets.forEach(({jet,z},side)=>{
+     r.jets.forEach(({jet,pulse,z},side)=>{
+       pulse.value=quiet?0:t+side*.91+i*1.283;
        jet.visible=started&&!finished;
        jet.scale.y=countdown?.15+.51*abs(rev):i?r.burst?1.39:.24:boost||auto||draft?1.86+.2*sin(t*24):drift>.3?.7:.02+speed*.006;
        if(!quiet)jet.scale.y*=1+.065*sin(t*42+side*3.32+i);
+       jet.material.opacity=clamp(jet.scale.y*.41,.11,.73);
        jet.position.z=z+jet.scale.y*.5;
        jet.material.color.set(i&&r.charge>.44?0x64dfff:!i&&flash?0x39ffd7:!i&&drift>.3?drift>1.27?0xff8ed9:drift>.77?0xffdc2a:0x70ffec:0xffc33d)
      });
@@ -1285,15 +1301,28 @@ export function* buildCircuit(T,scene,camera,api){
    }
    trail.visible=!!speedFX&&!finished&&(drift>.14||boost>0||auto>0||draft>0);
    if(trail.visible){
-     const reach=held?3.3:5.6,tail=road(me.s-1-reach,me.x,air+.27),head=road(me.s-1,me.x,air+.27);
+     // Drift sparks start on the tyre. A boost starts up at the exhaust.
+     // Keep both attached during a power slide and a jump.
+     const sliding=drift>.14,reach=sliding?2.9:4.2;
+     const tail=road(me.s-1-reach,me.x,air+.1),head=road(me.s-1,me.x,air+.1);
      for(let i=0;i<trail.count;i++){
-       const q=(clock*3.51+i*.378)%1,side=i%2?1:-1;
-       const x=side*((bike?.32:.9)+q*(.68+.43*cos(i*1.72)))-horizontal*.095*q;
-       fleck.position.lerpVectors(head.v,tail.v,q).addScaledVector(head.right,x).addScaledVector(head.up,q*abs(sin(i*15))*.94);
-       fleck.quaternion.slerpQuaternions(head.rot,tail.rot,q);fleck.scale.set(.063,.066,(held?.52:1.05)*(1-q));fleck.updateMatrix();
-       trail.setMatrixAt(i,fleck.matrix);trail.setColorAt(i,tint.set(flash?0x39ffd7:drift>1.27?0xff8ed9:drift>.77?0xffdc2a:drift>.14?0x90eaff:i%4?0xffc535:0xfff1de));
+       const q=(clock*(4.13+.69*cos(2.12*i))+i*.378)%1,side=i%2?1:-1;
+       const wheel=me.tyres[i%2],variation=sin(17.35*i);
+       fleck.position.copy(wheel).addScaledVector(head.up,.064+air);
+       if(!sliding)fleck.position.addScaledVector(me.direction,bike?.39:.674)
+         .addScaledVector(head.right,side*(bike?.283:-.53)).addScaledVector(head.up,bike?.69:.388);
+       fleck.position.addScaledVector(head.f,-reach*q)
+         .addScaledVector(head.right,q*(side*(.39+.32*variation)-horizontal*.073))
+         .addScaledVector(head.up,q*((sliding?.57:.19)+.44*sin(i*14.1)-.48*q));
+       fleck.quaternion.slerpQuaternions(head.rot,tail.rot,q);
+       fleck.rotateY(side*(.1+.08*variation)-horizontal*.018);
+       fleck.rotateX((sliding?-.15:0)+.19*q-.11*sin(i*14.1));
+       const radius=(sliding?.021:.027)*(1.-.46*q);
+       fleck.scale.set(radius,radius,(sliding?.23:.58)*(1.-q));fleck.updateMatrix();
+       const colour=flash?0x39ffd7:drift>1.27?0xff63e2:drift>.77?0xffad17:sliding?0x49caff:i%4?0xff8022:0xffda96;
+       trail.setMatrixAt(i,fleck.matrix);trail.setColorAt(i,tint.set(colour).multiplyScalar((2.2+variation)*(1.-q)))
      }
-     trail.instanceMatrix.needsUpdate=true;trail.instanceColor.needsUpdate=true
+     trail.instanceMatrix.needsUpdate=trail.instanceColor.needsUpdate=true
    }
    const narrow=camera.aspect<.81;
    const fast=speedFX*min(1,speed/46)*(1-coast);

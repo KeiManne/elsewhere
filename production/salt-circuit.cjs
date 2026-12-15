@@ -204,6 +204,22 @@ async function drive(browser,touch){
    await hold('w');await tick(218);assert(await speed()>0);await photo('intro-launch');
    await hold('w',false);await page.close();return 'intro'
  }
+ if(process.argv.includes('--spray')){
+   const bike=process.argv.includes('--bike');
+   if(bike)await press('#garage .ride button:last-child');
+   await hold('w');
+   // Stay in the pack. Keep the item in hand for the sunlit causeway.
+   for(const [label,start,count,step] of [['wake',203,12,14],['inlet',735,18,19]]){
+     await tick(start);
+     for(let n=0;n<count;n++){
+       await photo(label+'-'+n);
+       if(n+1<count)await tick(step-1)
+     }
+     assert.ok(await speed()>45,'Moving through '+label)
+   }
+   await hold('w',false);
+   assert.deepEqual(errors,[]);await page.close();return 'spray'
+ }
  if(process.argv.includes('--coast')){
    await photo('lineup');
    for(let k=0;k<7;k++){

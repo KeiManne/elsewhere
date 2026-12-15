@@ -497,6 +497,7 @@ export function* buildCircuit(T,scene,camera,api){
  #stage:has(#racehud:is(.done,.watching):not([hidden])) #touch{display:none}
  #stage[data-place=circuit]:has(#racehud:is(.done,.watching)) #interact{bottom:var(--low)}
  #stage[data-place=circuit]:has(#racehud.watching) #keys{display:none}
+ #stage:has(#garage:not([hidden])) #thumbs{width:auto}
  #stage:has(#garage:not([hidden])) #thumbs [data-control=jump]{display:none}
  @media(pointer:fine){
    @container(min-width:841px) and (min-height:580px){
@@ -521,7 +522,7 @@ export function* buildCircuit(T,scene,camera,api){
  }
  @container(max-width:640px){
    #garage:has(.rematch:not([hidden])){bottom:calc(var(--low) + 143px)}
-   #garage .rematch button{font-size:11px;padding:0 4px;min-height:44px}
+   #garage .rematch button{font-size:11px;padding:0 3px;min-width:max-content;min-height:44px}
  }
  @container(max-width:640px) and (min-height:600px){
    #stage[data-place=circuit]:has(#garage:not([hidden])) #toast{top:calc(var(--top) + 49px);left:auto;right:var(--pad);translate:none;max-width:58%;font-size:13px}
@@ -564,7 +565,7 @@ export function* buildCircuit(T,scene,camera,api){
  }catch{}
  let trick=0,spin=0,pursuit=0,waypoint=null,item=-1,started=false,finished=false,clock=0,boost=0,grip=0,speed=0,steer=0,horizontal=0,drift=0,checkpoint=0,rank=6,penalty=0,countdown=0,held=false;
  let roll=0,slip=0,small=0,auto=0,beeTarget=null,beeS=0,beeX=0,sliding=0,hop=0,wasSteering=false;
- let launch=false,draft=0,landing=0,cheer=0,burst=0,finishTime=0,camLane=0,bank=0,lean=0,kick=0,bump=0,airTap=0;
+ let launch=false,startSignal=false,draft=0,landing=0,cheer=0,burst=0,finishTime=0,camLane=0,bank=0,lean=0,kick=0,bump=0,airTap=0;
  let hits=0,chain=0,flash=0,warning=0,winTime=false,sparkColour=null;
  let callout='',until=0;
  function report(text,life=1.25){callout=text;until=clock+life}
@@ -638,7 +639,7 @@ export function* buildCircuit(T,scene,camera,api){
    laps.reset();refreshGhost();hits=chain=flash=warning=until=0;winTime=false;
    started=finished=held=wasSteering=false;
    clock=boost=grip=speed=steer=horizontal=drift=checkpoint=penalty=roll=slip=small=auto=beeS=beeX=sliding=hop=0;
-   trick=spin=pursuit=countdown=0;beeTarget=null;rank=6;item=-1;hud.hidden=true;selector.hidden=false;
+   startSignal=false;trick=spin=pursuit=countdown=0;beeTarget=null;rank=6;item=-1;hud.hidden=true;selector.hidden=false;
    launch=false;draft=landing=cheer=burst=finishTime=camLane=bank=lean=kick=bump=airTap=0;
    rail=railSide=railStrength=passSound=0;
    spray.reset();tyreMarks.count=markIndex=emit=trailHead=0;inking=false;
@@ -678,6 +679,8 @@ export function* buildCircuit(T,scene,camera,api){
  function recover(){
    if(finished||watching){reset();return}
    if(!started)return;
+   if(api.speaker==='Race control')api.stopVoice();
+   startSignal=false;
    me.x=course.line(me.s);steer=horizontal=penalty=drift=spin=pursuit=0;held=false;
    camLane=me.x;lean=sliding=me.air=me.lift=me.vy=me.spring=me.springV=trick=hop=airTap=0;
    me.vx=0;me.express=false;inking=false;
@@ -843,15 +846,21 @@ export function* buildCircuit(T,scene,camera,api){
    if(countdown>0){
      const old=Math.ceil(countdown/.54);countdown=max(0,countdown-dt);
      if(Math.ceil(countdown/.54)!==old)api.beep(countdown?447:886,countdown?.13:.21);
-     if(!countdown)api.speak('Race control','Go!',null,null,true);
-     if(!countdown)api.foley('flyby',launch?.38:.23,-.28);
+     if(!countdown){
+       startSignal=true;
+       api.speak('Race control','Go!',null,null,true);
+       api.foley('flyby',launch?.38:.23,-.28)
+     }
      if(!countdown&&launch&&input.z>.05){speed=21;boost=.79;kick=1}
      return
    }
    clock+=dt;
    // The starting lights already say Go. Don't let a late radio
    // download give a second start halfway down the first straight.
-   if(clock>=.8&&api.spokenLine==='Go!')api.stopVoice();
+   if(startSignal&&clock>=.8){
+     startSignal=false;
+     if(api.spokenLine==='Go!')api.stopVoice()
+   }
    boost=max(0,boost-dt);grip=max(0,grip-dt);penalty=max(0,penalty-dt);
    flash=max(0,flash-dt);warning=max(0,warning-dt);
    small=max(0,small-dt);auto=max(0,auto-dt);hop=max(0,hop-dt);
@@ -1355,7 +1364,7 @@ export function* buildCircuit(T,scene,camera,api){
      else if(slip>.26)status='Drafting'
    }
    const slot=finished?-1:item;
-   display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed,drift,effectText:status,slot,rolling:roll,count:countdown,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
+   display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed,drift,effectText:status,slot,rolling:roll,count:countdown,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
    if(waypoint&&hypot(frame.v.x-waypoint.x,frame.v.z-waypoint.z)<8)waypoint=null
  }
  function chart(){
@@ -1460,12 +1469,13 @@ function raceDisplay(api,route,power,use,watch,reset){
    #stage:has(#racehud:not(.done,[hidden])) #playing #conversation{top:calc(var(--top) + 94px);bottom:auto!important;left:calc(50% - 24px);width:calc(100% - 216px)}
    #stage:has(#racehud:not(.done,[hidden])) #subtitles{padding:5px 7px;text-wrap:balance}
  }
- @container(max-width:640px) and (max-height:685px){
-   #stage:has(#racehud.done:not([hidden])) #playing #conversation{top:calc(var(--top) + 87px);bottom:auto!important}
+ @container(max-width:640px) and (max-height:460px){
+   #stage:has(#racehud.done:not([hidden])) #playing #conversation{bottom:calc(var(--low) + 6px)!important}
  }
  #racehud .drop.go{color:#64ffc8;text-shadow:0 .046em 0 #08a7a5,.034em .084em 0 #171928}
  #stage:has(#racehud:not([hidden])) #toast{max-width:43%;font:italic 800 clamp(12px,1.6cqw,19px)/1.22 Arial,sans-serif;background:#1b1d2df2;border-bottom:3px solid #ffd844}
  @container(max-width:640px) and (max-height:685px) and (min-height:461px){
+   #stage:has(#racehud.done:not([hidden])) #playing #conversation{top:calc(var(--top) + 87px);bottom:auto!important}
    #racehud.done .podium{bottom:var(--low)}
    #racehud .summary{top:auto;bottom:calc(var(--low) + 57px);left:var(--pad);display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;transform:none}
    #racehud .summary b,#racehud .summary .watch{grid-column:1/-1}
@@ -1524,7 +1534,7 @@ function raceDisplay(api,route,power,use,watch,reset){
  const summary=$('.summary'),gap=$('.gap'),split=$('.gap span'),replayLabel=$('.replaylabel');
  $('.backgrid').onclick=()=>{reset();api.root.querySelector('#world').focus({preventScroll:true})};
  let oldRank='',oldSlot=-2,oldMsg='',oldCharge=-1,done=false;
- function update({rank,time,lapNumber,speed,drift,effectText,slot,rolling,count,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching}){
+ function update({rank,time,lapNumber,speed,drift,effectText,slot,rolling,count,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching}){
    const quiet=api.reduced;
    if(oldRank!==rank){place.innerHTML=rank.charAt(0)+'<sup>'+rank.slice(1)+'</sup>';oldRank=rank}
    if(done!==finished){
@@ -1564,7 +1574,7 @@ function raceDisplay(api,route,power,use,watch,reset){
      box.setAttribute('aria-label',power[pick]?.action||'No power-up');oldSlot=pick
    }
    box.disabled=pick<0||Boolean(rolling)||finished;
-   const msg=count>0?Math.ceil(count/.54):time<.8?'Go!':'';
+   const msg=count>0?Math.ceil(count/.54):startSignal?'Go!':'';
    if(msg!==oldMsg){
      oldMsg=msg;drop.hidden=!msg;drop.textContent=msg;drop.classList.toggle('go',msg==='Go!');
      if(msg&&!quiet)drop.animate([{scale:'1.2',opacity:.8},{scale:'1',opacity:1}],{duration:174,easing:'cubic-bezier(.23,1,.32,1)'})

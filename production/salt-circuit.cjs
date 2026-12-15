@@ -102,7 +102,7 @@ async function drive(browser,touch){
  }
  async function rotate(id){
    if(!touch)return;
-   for(const [width,height] of [[844,390],[320,568],[390,844]]){
+   for(const [width,height] of [[844,390],[568,320],[320,568],[390,844]]){
      await page.setViewportSize({width,height});await tick(2);
      await page.waitForTimeout(65);await photo(id+'-'+width);
      const hidden=await page.evaluate(()=>[...document.querySelectorAll('#exit,#map,#garage button,.summary button,.backgrid,#interact,[data-control=drive]')].filter(button=>{
@@ -172,7 +172,7 @@ async function drive(browser,touch){
    await radio(/^(First place!|And that’s the finish\.|That’s a new record!|You won it by a whisker!|Oh, that was close\.)$/);
    await photo(ride+'-flag');await clearCall(ride+' flag');
    if(ride==='kart')assert.notEqual(await label('.summary b'),'New race record');
-   await tick(54);await photo(ride+'-result');
+   await tick(process.argv.includes('--radio')?6:54);await photo(ride+'-result');
    assert.equal(jumps,2);
    if(ride==='bike')await rotate('results');
    const result=await save(),rows=result.ghost.rows;
@@ -216,14 +216,14 @@ async function drive(browser,touch){
  await press('#garage [aria-label="Previous driver"]');await tick(4);assert.match(await label('#garage output'),/Keith/);
  const first=await race('kart');
  assert.equal(first.driver,12);
- await press('#interact');await tick(19);await radio();await photo('rematch');
+ await press('#interact');await tick(1);await radio();await tick(18);await photo('rematch');
  await press('#garage .echo');assert.equal(await page.locator('#garage .echo').getAttribute('aria-pressed'),'false');
  await press('#garage .echo');await press('#garage .pro');
  assert.equal(await page.locator('#garage .pro').getAttribute('aria-pressed'),'true');
  await page.evaluate(()=>{window.lastLap=false});
  const second=await race('bike');
  assert.equal(second.driver,13);assert(second.total<=first.total);
- await press('.summary .watch');await tick(146);await radio();await photo('watch');
+ await press('.summary .watch');await tick(1);await radio();await tick(145);await photo('watch');
  await rotate('playback');
  const clock=()=>label('#racehud .chron span');
  assert.equal(await label('#interact span'),'Pause');await press('#interact');await tick(5);
@@ -259,6 +259,15 @@ async function drive(browser,touch){
  assert.equal(await page.locator('.backgrid').isVisible(),false);
  assert.deepEqual(await save(),second);
  assert.equal(power.size,6);
+ if(process.argv.includes('--radio')){
+   await hold('w');await tick(103);await hold('w',false);
+   await radio(/^Go!$/);
+   if(touch){await press('#map');await press('#rescue')}else await page.keyboard.press('r');
+   await tick(1);await radio();await photo('recovery');
+   assert(await page.locator('#racehud .drop').isHidden(),'Clear the starting signal on recovery');
+   assert.match(await label('#toast'),/Back on the racing line/);
+   assert.deepEqual(await save(),second)
+ }
  await page.close();
  return {items:[...power].sort(),best:second.total}
 }

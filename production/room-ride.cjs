@@ -104,6 +104,9 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    if(!await p.locator('#conversation').isHidden())throw Error('The conversation did not finish');
    await wait('Talk to Stilgar');
    return
+ }else if(zone==='lookout'){
+   await nap(546);await press('w',7780);await hit('#switch');await nap(1080);
+   await Promise.all([press('a',5550),wait('Talk to the lookout',5800)]);await nap(520);await turn(371);await nap(1660);return
  }else if(['flask','shutter','quarry','mint'].includes(zone)){
    // Use the drag to aim, then follow the heading on the skiff. The saved
    // inventory is from the Saltwell pickup. There is no position preset.

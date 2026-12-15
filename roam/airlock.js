@@ -64,20 +64,22 @@ export function headroom(x,z){
 // Pull in before the eye crosses the frame. Ease out when it clears a
 // post. At the panel we may only have a few centimetres behind the head.
 export function lockCamera(){
- let length=0,last=null;
- return function reach(x,z,y,pitch,yaw,range,blocked,dt){
+ let length=Infinity;
+ return function reach(x,z,y,pitch,yaw,range,blocked,dt,occludes){
    const site=entrance(x,z,range);
-   if(!site){last=null;return null}
+   // The exposed cliffs have the same hard limit as a doorway. Only
+   // the narrow frames need the finer search and the ceiling check.
+   const stride=site?.147:.31;
    const dx=sin(yaw),dz=cos(yaw);
    const rise=-sin(pitch);
    const hit=d=>{
      const a=x+d*dx,b=z+d*dz;
-     return blocked(a,b)||y+rise*d>=headroom(a,b)
+     return blocked(a,b)||(site?y+rise*d>=headroom(a,b):occludes?.(a,y+rise*d,b))
    };
    let limit=range;
-   for(let d=.147;d<range+.147;d+=.147){
+   for(let d=stride;d<range+stride;d+=stride){
      if(!hit(d))continue;
-     let near=d-.147,far=d;
+     let near=d-stride,far=d;
      for(let j=0;j<5;j++){
        const mid=(near+far)/2;
        if(hit(mid))far=mid;else near=mid
@@ -85,10 +87,22 @@ export function lockCamera(){
      limit=max(0,near-.064);
      break
    }
-   length=!dt||site!==last||length>limit?limit:length+(limit-length)*(1-exp(-dt*8));
-   last=site;
+   length=!dt||length>limit?limit:length+(limit-length)*(1-exp(-dt*8));
    return min(range,length)
  }
+}
+
+// Project a minimum camera height back along the line from the traveller.
+// A person can be between that point and the lens without touching either.
+export function clearView(x,z,ground,eye,yaw,range,surface,shoulder){
+ const dx=sin(yaw),dz=cos(yaw),a=x+dx*range,b=z+dz*range;
+ let floor=max(surface(a,b)+1.18,shoulder(a,b));
+ const low=ground+.68;
+ for(let d=.72;d<range;d+=.5){
+   const u=x+dx*d,v=z+dz*d,scale=range/d;
+   floor=max(floor,low+(surface(u,v)+.36-low)*scale,eye+(shoulder(u,v,true)-eye)*scale)
+ }
+ return floor
 }
 
 // Quarry cuts have a broken arris. Duplicate vertices along that edge so

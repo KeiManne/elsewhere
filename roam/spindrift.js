@@ -5,11 +5,19 @@ import {displacement} from './sandBed.js';
 // Use the terrain's actual triangles for both skimming grains and footprints.
 // Invert the compressed grid in sand.js, then interpolate over its diagonal.
 const bed=`
-  uniform sampler2D reliefMap;
+  uniform sampler2D reliefMap,daylight;
+  uniform float dayReady;
   uniform float time;
   uniform vec3 hero,lightAxis;
   const vec2 wind=vec2(-.38,.925);
   ${displacement}
+  // Follow the sun ray down from each grain to the shadow baked on the
+  // sand. A high crest of dust can still catch light above a shaded boot.
+  float sunAt(vec2 p,float above){
+    vec2 q=p-lightAxis.xz*max(0.,above)/max(.14,lightAxis.y);
+    float known=dayReady*(1.-smoothstep(326.,349.,max(abs(q.x),abs(q.y))));
+    return mix(1.,texture2D(daylight,q/704.+.5).r,known);
+  }
   float ground(vec2 p){
     float lift=upheaval(p).x;
     // Undo the row shift in sand.js before looking up its height samples.
@@ -30,12 +38,12 @@ const bed=`
   }
 `;
 
-export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,windTime,lightAxis},bedforms){
+export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,windTime,lightAxis,daylight,dayReady},bedforms){
  const n=Math.sqrt(pos.count),heights=new Float32Array(pos.count);
  for(let i=0;i<pos.count;i++)heights[i]=pos.getY(i);
  const atlas=new T.DataTexture(heights,n,n,T.RedFormat,T.FloatType);
  atlas.needsUpdate=true;
- const uniforms={...bedforms.uniforms,keel,lightAxis,time,hero,map,reliefMap:{value:atlas},visibility:{value:1},lee:{value:0}};
+ const uniforms={...bedforms.uniforms,keel,lightAxis,daylight,dayReady,time,hero,map,reliefMap:{value:atlas},visibility:{value:1},lee:{value:0}};
  const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
    transparent:true,depthWrite:false,uniforms,vertexShader:bed+vertexShader,
    fragmentShader:'uniform float visibility;\n'+fragmentShader
@@ -133,12 +141,16 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      vec4 impression=mix(printColor,trail,skid);
      gl_FragColor=vec4(mix(vec3(1.),impression.rgb,impression.a*visibility*fade),1.);
      #include <colorspace_fragment>
+     // Fixed point buffers clamp source RGB before blending. Carry any
+     // gain above one in alpha so the lit ridge survives on those too.
+     float gain=max(0.,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))-1.);
+     gl_FragColor=vec4(gl_FragColor.rgb-gain,gain);
    }`);
  // The exposed lip scatters a little more of the light already reaching
  // the ground. Under a rock it should stay in the shadow with the boot.
  marks.material.blending=T.CustomBlending;
  marks.material.blendSrc=T.DstColorFactor;
- marks.material.blendDst=T.ZeroFactor;
+ marks.material.blendDst=T.SrcAlphaFactor;
  marks.material.blendSrcAlpha=T.ZeroFactor;
  marks.material.blendDstAlpha=T.OneFactor;
  // A toe scuffs a tight fan of grains. Hot exhaust drives a broader, faster
@@ -150,7 +162,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
  const debris=mount(new T.Points(grit,material(`
    attribute vec4 impact;
    attribute vec2 stepDir;
-   varying float fade,shine;
+   varying float fade,shine,sunlit;
    void main(){
      float drive=step(1.6,abs(impact.w));
      float age=time-impact.z;
@@ -171,13 +183,15 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      vec4 mv=modelViewMatrix*vec4(end.x,y,end.y,1.);
      gl_Position=projectionMatrix*mv;
      shine=grain.x*.8+grain.z*.2;
+     sunlit=sunAt(end,y-bed);
      gl_PointSize=clamp((6.+shine*6.)/max(.1,-mv.z),1.,2.7);
      fade=(1.-smoothstep(.45*bounce,bounce+.14,t))*smoothstep(.3,1.7,-mv.z)*mix(.96,.67,drive);
    }`,`
-   varying float fade,shine;
+   varying float fade,shine,sunlit;
    void main(){
      vec2 q=gl_PointCoord-.5;
      vec3 grit=mix(vec3(.467,.263,.125),vec3(1.,.837,.518),shine);
+     grit*=mix(vec3(.46,.52,.66),vec3(1.),sunlit);
      gl_FragColor=sRGBTransferEOTF(vec4(grit,visibility*fade*(1.-smoothstep(.04,.25,dot(q,q)))));
      #include <colorspace_fragment>
    }`)));
@@ -186,7 +200,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    uniform sampler2D map;
    uniform float time;
    varying vec2 flow;
-   varying float light,above;
+   varying float light,above,sunlit;
    void main(){
      float dist=dot(v,v);
      if(dist>1.)discard;
@@ -194,16 +208,18 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      float cloud=field.x+.39*texture2D(map,flow*2.42+time*.024+field.y*.037).r;
      float smoke=smoothstep(.37,1.04,cloud)*(1.-smoothstep(.02,.94,dist))*smoothstep(-.02,.22,above);
      vec3 color=mix(vec3(.585,.337,.207),vec3(.943,.712,.453),light*.71+.31*cloud);
+     color*=mix(vec3(.4,.47,.64),vec3(1.),sunlit);
      gl_FragColor=sRGBTransferEOTF(vec4(color,visibility*smoke*fade*(1.-lee*.84)));
      #include <colorspace_fragment>
    }`;
  const haze=`
    varying vec2 flow;
-   varying float light,above;
+   varying float light,above,sunlit;
    void place(vec2 p,float h,float size,float seed){
      vec3 point=vec3(p.x,ground(p)+h,p.y);above=h;
      vec3 q=point-cameraPosition;
-     light=pow(max(0.,dot(normalize(q),lightAxis)),3.);
+     sunlit=sunAt(p,h);
+     light=pow(max(0.,dot(normalize(q),lightAxis)),3.)*(.34+.66*sunlit);
      fade*=smoothstep(1.5,4.2,length(q))*(.66+.63*light);
      flow=vec2(seed*13.-time*.043,seed*2.+time*.032)+v*vec2(size,.094);
      gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);

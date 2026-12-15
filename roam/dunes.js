@@ -1,4 +1,4 @@
-import {bootHeight,headroom,lockCamera,underfoot} from './airlock.js';
+import {bootHeight,headroom,lockCamera,clearView,underfoot} from './airlock.js';
 import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
 import portraits from './surfaces/sirocco.webp';
@@ -78,6 +78,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  const worm=wildlife(T,scene,api,h,area.block,area.bed);
  const start=api.cover||api.camp.ridge?133:2;
  const lockReach=lockCamera();
+ const shoulderHeight=(x,z,ray)=>max(villages.shoulder(x,z),port.shoulder(x,z),patrols.shoulder(x,z,ray));
  const cam=V(),player=V(0,h(0,start),start);
  scene.add(pilot.root);
  const cube=new T.BoxGeometry(),parts=[],lit=[],d=new T.Object3D(),color=new T.Color();
@@ -536,26 +537,15 @@ export function* buildDunes(T,scene,camera,api,saved){
    const highDune=smoothRidge(pz);
    const range=highDune*(ride?4:1.5)+(ride?8:5.45)+(camera.aspect<.93?1.15:0)+api.motion.speed*abs(pace)*.037;
    const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79)+highDune*.92;
-   const arm=lockReach(px,pz,targetY,pitch,yaw,range,cameraWall,dt);
-   let actual=arm??range;
-   if(arm==null)for(let i=.52;i<range;i+=.4){
-      const x=px+sin(yaw)*i,z=pz+cos(yaw)*i;
-      if(cameraWall(x,z)||worm.occludes(x,targetY-sin(pitch)*i,z)){actual=max(.56,i-.34);break}
-   }
+   const actual=lockReach(px,pz,targetY,pitch,yaw,range,cameraWall,dt,worm.occludes);
    cam.x=px+sin(yaw)*actual;cam.z=pz+cos(yaw)*actual;
    const ideal=targetY-sin(pitch)*actual;
-   // Keep the whole sightline clear while cresting a dune.
-   let floor=max(surfaceY(cam.x,cam.z)+1.18,villages.shoulder(cam.x,cam.z),
-     port.shoulder(cam.x,cam.z),patrols.shoulder(cam.x,cam.z));
-   for(let i=.72;i<actual;i+=.5){
-     const floorAtPoint=surfaceY(px+sin(yaw)*i,pz+cos(yaw)*i)+.36;
-     floor=max(floor,py+.68+(floorAtPoint-py-.68)*actual/i)
-   }
+   const floor=clearView(px,pz,py,targetY,yaw,actual,surfaceY,shoulderHeight);
    cam.y=max(ideal,floor);
    if(dt===0||still)camera.position.y=cam.y;
    camera.position.x=cam.x;camera.position.z=cam.z;
    camera.position.y=max(floor,camera.position.y+(cam.y-camera.position.y)*follow(15));
-   if(arm!=null)camera.position.y=min(camera.position.y,headroom(cam.x,cam.z));
+   camera.position.y=min(camera.position.y,headroom(cam.x,cam.z));
    if(still&&!api.reduced)camera.position.y+=.03*sin(t*.7);
    const up=clamp(Math.atan2(ideal-camera.position.y,max(actual,1.25)),-.88,.32);
    const offset=still?(camera.aspect>1.05?(api.root.clientHeight<470?.45:.178):.105):0;

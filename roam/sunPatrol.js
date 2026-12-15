@@ -226,6 +226,13 @@ export function foundry(T,root,sunward,louvre=''){
 
 // The two front patrols circle either side of the runway.
 // Each file follows its own offset from the same measured length spline.
+// Lift across a whole file. A narrow peak over each helmet makes
+// the lens bounce on a sideways walk. Keep extra room at the eye.
+export function patrolHeight(d2,heavy,ray){
+ if(ray)return (heavy?2.26:2.065)-.066*d2;
+ return (heavy?2.54:2.23)-.31*d2
+}
+
 export function sunPatrol(T,scene,h,api,sx,sz){
  const root=new T.Group();scene.add(root);root.position.set(sx,0,sz);
  const ground=(x,z)=>h(sx+x,sz+z);
@@ -411,11 +418,11 @@ export function sunPatrol(T,scene,h,api,sx,sz){
      if(m.visible){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true}
    }
  }
- function shoulder(x,z){
+ function shoulder(x,z,ray){
    let level=-Infinity;
    if(root.visible)for(const {units} of crews)for(const r of units){
      const d=(x-sx-r.x)**2+(z-sz-r.z)**2;
-     if(d<5)level=max(level,ground(r.x,r.z)+(r.heavy?2.54:2.23)-.31*d)
+     if(d<(ray?10:5))level=max(level,ground(r.x,r.z)+patrolHeight(d,r.heavy,ray))
    }
    return level
  }

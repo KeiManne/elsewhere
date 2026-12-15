@@ -43,7 +43,7 @@ test('Turning a full circle at the handle clears the shutter and both braces',()
 
 test('Leaving the wall eases back out. The same camera leaves the open desert alone.',()=>{
  const reach=lockCamera(),{x,y,z}=steps;
- assert.equal(reach(0,0,1.79,0,0,6.6,lockWall,1/60),null);
+ assert.equal(reach(0,0,1.79,0,0,6.6,lockWall,1/60),6.6);
  const at=(yaw,dt=1/60)=>reach(x,z-4,y+1.79,0,yaw,6.6,lockWall,dt);
  assert.ok(at(Math.PI)<.18);
  assert.ok(at(0)<1);

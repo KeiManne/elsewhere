@@ -693,7 +693,8 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    let level=-Infinity;
    const u=x-sx,w=z-sz;
    if(abs(u)>34||abs(w)>34)return level;
-   for(const {root} of crew){
+   for(const {root} of people){
+     if(!root.visible)continue;
      const p=root.position,d=(u-p.x)**2+(w-p.z)**2;
      if(d<4)level=max(level,p.y+2.06-.31*d)
    }

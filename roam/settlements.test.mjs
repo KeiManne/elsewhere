@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {buildSync} from 'esbuild';
 import * as T from 'three';
 import {shelter,height,steps,well} from './terrain.js';
+import {patrolHeight} from './sunPatrol.js';
+import {lockCamera,clearView} from './airlock.js';
 import {sandstone} from './sandstone.js';
 import {teaStream} from './foley.js';
 import {courtLighting} from './courtyard.js';
@@ -59,6 +61,37 @@ test('a second visit owns separate sun maps and does not wrap a shared material 
 
  const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['sietch.js'],bundle:true,write:false,format:'esm',loader:{'.jpg':'empty'}});
  const {sietches}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+test('backing up to the rock keeps the lens outside the crag on both sides',()=>{
+ const site=sietches(T,new T.Scene(),{has:()=>false},{ground:height});
+ const wall=(x,z)=>site.blocked(x,z,false),reach=lockCamera();
+ for(const o of [steps,well])for(const side of [-1,1]){
+   let count=0;
+   for(let j=-55;j<=54;j++){
+     const x=o.x+side*(17.5+j*.084),sign=o===steps?1:-1;
+     let z=o.z+sign*11;
+     for(let i=0;i<210&&!wall(x,z-sign*.07);i++)z-=sign*.07;
+     if(!wall(x,z-sign*.07))continue;
+     const length=reach(x,z,height(x,z)+1.79,0,sign>0?Math.PI:0,6.6,wall,0);
+     assert.ok(length<.08&&!wall(x,z-sign*length),'lens through '+[x,z,length]);
+     count++
+   }
+   assert.ok(count>=20, 'swept '+count+' positions along '+o.name)
+ }
+});
+
+test('the sightline clears a walker and both patrol heights between the traveller and the lens',()=>{
+ for(const range of [5.45,6.6])for(const height of [1.85,1.99,2.17]){
+   for(let d=.6;d<range;d+=.05){
+     const shoulder=(x,z,ray)=>{
+       const r=x*x+(d-z)**2;
+       return height===1.85?2.06-.31*r:patrolHeight(r,height>2,ray)
+     };
+     const y=clearView(0,0,0,1.79,0,range,()=>0,shoulder);
+     assert.ok(1.79+(y-1.79)*d/range>=height,'obstructed at '+d)
+   }
+ }
+});
+
 test('the exposed cliff stops a traveller and walkable flakes support a boot at both villages',()=>{
  const scene=new T.Scene();
  const site=sietches(T,scene,{has:()=>false},{ground:height});

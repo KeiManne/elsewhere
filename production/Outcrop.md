@@ -28,3 +28,11 @@ node production/sirocco.cjs /tmp/market --shoulder
 node production/sirocco.cjs /tmp/garden --mint
 node production/sirocco-reel.cjs /tmp/stone-film quarry-desk quarry-touch mint-desk mint-touch
 ```
+
+## Back up to the wall, then walk through the market
+
+Try walking sideways between the patrol and the fruit stall at Sunport. The old camera could see a clear patch of ground behind the patrol and place a helmet between you and the lens. It now checks the line of sight every half metre. In the first trial, the camera rose 43 cm in one frame on desktop and 52 cm in portrait. Rounding the clearance over each helmet brought those steps down to 18 cm and 22 cm. At the cliff the lens now stops as close as necessary, even with less than a hand’s width behind you. Run the settlement test above to repeat the wall sweep.
+
+The dust now samples the same shadow as the sand. To compare the fallback renderer, repeat the quarry run with `--quarry --direct`. Walk past Nila with `--shoulder` and cross the patrol with `--sentries`.
+
+The [recordings](sightline-timings.json) share build `6c44f919def9` for the new quarry and patrol runs. All four peaked at 16.8 ms between game frames. The desktop patrol recording has two gaps over 35 ms between captured images. The larger gap measured 66.7 ms. Use the portrait take to judge the motion. Both ran in Chromium on the Mac with touch emulated.

@@ -14,7 +14,11 @@ async function journey(browser,touch){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,400))});
  await page.addInitScript(setup);
- if(['--flats','--quarry','--shoulder'].some(flag=>process.argv.includes(flag)))await page.addInitScript(()=>{
+ if(process.argv.includes('--direct'))await page.addInitScript(()=>{
+   const gl=WebGL2RenderingContext.prototype,original=gl.getExtension;
+   gl.getExtension=function(name){return name==='EXT_color_buffer_float'?null:original.call(this,name)}
+ });
+ if(['--flats','--quarry','--shoulder','--sentries'].some(flag=>process.argv.includes(flag)))await page.addInitScript(()=>{
    // Observe the matrix given to the actual world shaders. The resolve
    // pass has an orthographic camera at the origin.
    const gl=WebGL2RenderingContext.prototype,view=new WeakSet();
@@ -297,9 +301,9 @@ async function journey(browser,touch){
  const enterBed=async()=>{
    await turnAtDoor(180);await step('D',35);await step('W',112)
  };
- async function panPast(name,frames){
+ async function panPast(name,frames,key='D'){
    await page.evaluate(()=>{drawNow=true;window.track=[]});
-   await move('D',frames);
+   await move(key,frames);
    const jump=await page.evaluate(()=>{
      drawNow=false;
      const points=track;window.track=null;
@@ -308,6 +312,13 @@ async function journey(browser,touch){
    });
    console.log('Passing '+name+', largest camera step',jump.toFixed(3),'m');
    assert.ok(jump<.24,'A passer-by should not pull the camera to the player')
+ }
+ if(process.argv.includes('--sentries')){
+   await begin();await road(0,470);await tick(33);await step('A',160);
+   await stop('approach','Talk to the lookout');
+   await panPast('the moving patrol',153,'A');await tick(31);
+   await stop('clear');await turnAtDoor(371);await tick(30);await stop('patrol');
+   await page.close();console.log('PASS',touch?'touch':'desktop','past the west patrol');return
  }
  if(process.argv.includes('--shoulder')){
    await begin();await road(0,533);

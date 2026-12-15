@@ -82,6 +82,25 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    if(touch)await hit('#thumbs [data-control=swing]');else await p.keyboard.press('x');
    await nap(2500);await press('w',535);await turn(0,156);await nap(1450);
    await turn(0,-156);await nap(1700);return
+ }else if(zone==='passenger'){
+   await press('w',8883);await hit('#switch');await nap(480);
+   await press('d',484);await nap(266);await press('w',1380);await nap(266);
+   await press('d',583);await nap(365);
+   await wait('Talk to Rook');await use();await nap(5870);
+   await hit('#reply');await nap(3470);await wait('Talk to Rook');await use();
+   await nap(5480);await hit('#later');await nap(730);
+   return
+ }else if(zone==='redsteps'){
+   await turn(-199);await nap(367);await press('w',9380);await hit('#switch');
+   await nap(550);
+   if(!await p.locator('#interact span',{hasText:'Stilgar'}).count()){
+     await press('a',438);await nap(240);await press('w',274);await nap(280)
+   }
+   await wait('Talk to Stilgar');
+   await use();await nap(7800);
+   if(!await p.locator('#conversation').isHidden())throw Error('The conversation did not finish');
+   await wait('Talk to Stilgar');
+   return
  }else if(zone==='flask'){
    // Use the drag to aim, then follow the heading on the skiff. The saved
    // inventory is from the Saltwell pickup. There is no position preset.

@@ -11,7 +11,7 @@ const {sin,cos,min,max,abs,hypot,atan2,PI}=Math,tau=2*PI;
 const bottle={x:86.6,z:41.6,name:'Blue flask',icon:'stash'};
 
 export function sietches(...args){return buildNow(buildSietches(...args))}
-export function* buildSietches(T,scene,api,area,camera){
+export function* buildSietches(T,scene,api,area,camera,cast){
  const {ground,surfaceY=ground}=area;
  let seed=3537,near=null;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -422,6 +422,7 @@ export function* buildSietches(T,scene,api,area,camera){
      const a=u-width*.5,b=u+width*.5;
      for(const x of [a,b]){
        pot(iron,x,roof*.5-2,w,.064,roof+4.42,.064);
+       block(x,w,.064,.064);
        pot(trim,x,roof+.213,w,.091,.119,.091);
        line(iron,x,roof,w,x,roof+1.01,w-length,.037)
      }
@@ -547,7 +548,16 @@ export function* buildSietches(T,scene,api,area,camera){
    area.court?.light(root);
    yield;
    function person(id,name,u,w,walk=0){
-     const rig=villager(T,id),worldX=x+side*u,worldZ=z+side*w;
+     const rig=villager(T,id,false,false,cast),worldX=x+side*u,worldZ=z+side*w;
+     if(id===2){
+       const strap=group(rig.body,.16,.069,-.164),cord=batch(strap);
+       const flask=bottleGlass(strap,.036,-.27,-.049,.192);
+       flask.rotation.z=.113;
+       cord.line(0xa66a3b,-.019,.02,.017,.018,-.077,-.047,.007);
+       cord.line(0x66351c,.074,-.02,.038,.024,-.078,-.041,.008);
+       cord.orb(bronze,.025,-.079,-.04,.031,.018,.029);
+       cord.finish();strap.visible=false;rig.strap=strap
+     }
      scene.add(rig.root);area.court?.light(rig.root);
      people.push({...rig,name,id,side,worldX,worldZ,walk,clock:id*1.97,site:origin,shadow:footprint()})
    }
@@ -557,7 +567,7 @@ export function* buildSietches(T,scene,api,area,camera){
    }else{
      person(0,'Ama',-.8,.91);
      yield;
-     person(1,'Solan',-3.99,1.231);
+     person(1,'Stilgar',-3.99,1.231);
      person(3,'Tali',7.75,6.1,4.58)
    }
  }
@@ -573,7 +583,7 @@ export function* buildSietches(T,scene,api,area,camera){
    }
    return people.some(n=>n.started&&(n.root.position.x-x)**2+(n.root.position.z-z)**2<.17)
  }
- function update(dt,t,player,ride,carrier){
+ function update(dt,t,player,ride,carrier,tremor){
    near=null;
    const time=api.reduced?0:t,complete=api.has('water-run'),held=api.has('water-flask');
    if(complete&&hypot(player.x-steps.x,player.z-steps.z)>46&&hypot(player.x-well.x,player.z-well.z)>46)visiting=true;
@@ -586,7 +596,7 @@ export function* buildSietches(T,scene,api,area,camera){
      flask.rotation.z=-.156
    }
    if(serving>0){serving+=dt;if(serving>3.46)serving=0}
-   tea.pose(serving,complete,time);
+   tea.pose(api.reduced?0:serving,complete,time);
    if(fill>0&&fill<1)fill=min(1,fill+dt/1.51);
    const flow=Math.min(1,fill*9,(1-fill)*7);
    handle.rotation.y=flow*PI*.49;
@@ -624,7 +634,7 @@ export function* buildSietches(T,scene,api,area,camera){
    }
    for(const n of people){
      if(visiting&&n.id===2&&n.site===well){
-       n.worldX=steps.x+3.51;n.worldZ=steps.z+2.86;
+       n.worldX=steps.x+3.43;n.worldZ=steps.z+3.91;n.strap.visible=true;
        n.side=1;n.started=false;n.site=steps
      }
      const {root,worldX,worldZ,side,walk,id}=n,p=root.position;
@@ -643,18 +653,25 @@ export function* buildSietches(T,scene,api,area,camera){
      }
      const dx=tx-player.x,dz=tz-player.z,range=hypot(dx,dz);
      const home=walk?atan2(-cos(u),-.66*cos(2*u)):id===2&&visiting?-1.85:side>0?PI:0;
-     const direction=!id&&serving?-2.76:range<6.46&&!speed?atan2(dx,dz):home;
-     n.pose(dt,time+id,speed,direction,range<5?.67:0,api.mouth(n.name));
-     if(!id&&serving)tea.hand(n);
+     const direction=!id&&serving&&!api.reduced?-2.76:range<6.46&&!speed?atan2(dx,dz):home;
+     const voice=api.mouth(n.name);
+     n.pose(dt,time+id,speed,direction,range<5?.67:0,voice);
+     if(range<13){
+       const quake=tremor?max(0,1-hypot(tx-tremor.x,tz-tremor.z)/89)*tremor.power:0;
+       n.perform(dt,api.spokenTime?.(n.name)??-1,api.spokenLine,voice,quake,api.reduced)
+     }
+     if(!id&&serving&&!api.reduced)tea.hand(n);
+     if(n.strap)n.strap.rotation.z=.07*sin(time*1.84)+.062*n.root.rotation.z;
      if(range<limit){near=n;limit=range}
    }
-   if(!near)return '';
+   if(!near||serving||api.speaking)return '';
    if(near===bottle)return !fill?'Fill the blue flask':fill<1?'':'Take the blue flask';
    if(near.id===0&&held&&!complete)return 'Give Ama her flask';
    return 'Talk to '+near.name
  }
  function use(){
    if(!near)return false;
+   if(serving||api.speaking)return true;
    if(near===bottle){
      if(fill<1){
        if(!fill){fill=.001;api.foley('fillFlask')}
@@ -666,10 +683,10 @@ export function* buildSietches(T,scene,api,area,camera){
      return true
    }
    const {id,name,site}=near,done=api.has('water-run'),held=api.has('water-flask');
-   const say=(body,button,run)=>api.speak(name,body,button,run);
+   const say=(body,button,run)=>api.speak(name,body,button,run,false,'',button?.19:0);
    if(!id&&held&&!done){
      say('He filled it up. I might forgive him after all. How do you take your tea?','Strong, thanks',()=>{
-       serving=api.reduced?0:.001;tea.sound('tea');
+       serving=.001;tea.sound('tea');
        api.discover('water-run','Ama poured you a cup of mint tea. The kettle’s always on at Red Steps.')
      })
    }else if((id===0||id===2)&&!held){
@@ -680,7 +697,7 @@ export function* buildSietches(T,scene,api,area,camera){
      })
    }else if(id===2&&!done)say('Ten minutes, I said. In fairness, I didn’t say which ten.','Find Ama',()=>api.route(steps.name));
    else say([
-     'There’s mint tea on the table. Pull up a seat.',
+     visiting?'Strong, wasn’t it? I left the leaves in.':'There’s mint tea on the table. Pull up a seat.',
      'Stand here at dawn and you can hear the sand sing. I come in an hour early for it.',
      'She made you tea? I got a lecture.',
      'I carry the post to Saltwell. Rafi’s asked me to take one small parcel back for him every day since winter.',
@@ -690,10 +707,14 @@ export function* buildSietches(T,scene,api,area,camera){
  }
  return {blocked,update,use,
    get host(){return people[0].root.position},
-   get pouring(){return min(1,serving*3,max(0,(3.46-serving)*2))},
+   get pouring(){return min(1,serving*1.86)},
    speaker:name=>people.find(n=>n.name===name)?.root.position,
    get filling(){return near===bottle&&fill>0&&!api.has('water-flask')},
-   get focus(){return near===bottle?pump:near?.root.position},
+   get focus(){
+     if(!near||near===bottle)return this.filling?{name:bottle.name,pump:true,x:pump.x,y:pump.y,z:pump.z}:null;
+     const {name,root}=near;
+     return {name,x:root.position.x,y:root.position.y,z:root.position.z,height:1.677*root.scale.y}
+   },
    get points(){
    return api.has('water-errand')&&!api.has('water-flask')?[steps,well,bottle]:[steps,well]
  }}

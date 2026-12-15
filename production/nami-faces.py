@@ -1,7 +1,7 @@
-"""Fit the game's head rigs to a 4 by 4 atlas of original studio references.
+"""Fit the game's head rigs to a studio portrait sheet with four columns.
 
 Run from the repository root with Python 3, mediapipe 1.4.0, scipy, pillow and numpy.
-Pass the Face Landmarker task file followed by nami or volga. No photos, inference library
+Pass the Face Landmarker task file followed by nami, volga or sirocco. No photos, inference library
 or model are needed at run time, only the atlas and the compact vertex data.
 """
 import base64
@@ -29,8 +29,10 @@ def measure(image, model):
     out = []
     options = FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=model))
     with FaceLandmarker.create_from_options(options) as net:
-        for i in range(16):
-            w = image.shape[1] / 4
+        w = image.shape[1] / 4
+        rows = round(image.shape[0] / w)
+        assert abs(rows * w - image.shape[0]) < 1
+        for i in range(4 * rows):
             x, y = round(i % 4 * w), round(i // 4 * w)
             # Restrict detection to a single cell, even on half-pixel boundaries.
             cell = np.ascontiguousarray(image[y:round(y+w), x:round(x+w)])
@@ -88,7 +90,7 @@ def pack(image, samples):
         assert uv.min() >= 0 and uv.max() <= 1
         u, v = np.round(uv.T * 4095).astype('uint32')
         z = np.rint(pts[:, 2]*460+87).clip(0,255).astype('uint32')
-        x,y = np.rint((uv+[i%4, i//4])*image.shape[0]/4).astype(int).T
+        x,y = np.rint((uv+[i%4, i//4])*image.shape[1]/4).astype(int).T
         r,g,b = image[y,x,:3].astype('uint16').T
         rgb = (r>>3)<<11 | (g>>2)<<5 | (b>>3)
         raw = (u | (v<<12) | (z<<24)).astype('<u4').tobytes()+rgb.astype('<u2').tobytes()
@@ -99,10 +101,10 @@ def pack(image, samples):
 if __name__ == '__main__':
     from PIL import Image as Decoder
     sheet = sys.argv[2] if len(sys.argv)>2 else 'nami'
-    assert sheet in ('nami','volga')
+    assert sheet in ('nami','volga','sirocco')
     pixels = np.asarray(Decoder.open(f'roam/surfaces/{sheet}.webp'))
     points = measure(pixels,sys.argv[1])
-    # Both casts use the same face topology and openings.
+    # All casts use the same face topology and openings.
     data = {}
     if sheet == 'nami':
         mesh = topology(points)

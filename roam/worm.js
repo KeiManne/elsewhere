@@ -349,7 +349,7 @@ export function wildlife(T,scene,api,h,blocked,bed){
  const up=breach(4),down=breach(6),path=[],distances=[],shelves=[];
  const point=V(),ahead=V(),f=V(),right=V(),top=V(),axis=V(0,1,0),basis=new T.Matrix4();
  const dummy=new T.Object3D(),last=V();
- let total=0,s=0,seconds=0,passing=false,active=false,seen=false,first=true,heard=false,cool=0,scale=1,near=false,approach=0,fall=0;
+ let total=0,s=0,seconds=0,passing=false,active=false,seen=false,first=true,cool=0,scale=1,near=false,approach=0,fall=0;
  function launch(x,z,dx,dz,close){
    solid=0;
    scale=close?1.43:1.08;near=close;active=true;s=seconds=0;saved=-1;bed.clear();
@@ -398,12 +398,22 @@ export function wildlife(T,scene,api,h,blocked,bed){
  const flats=p=>hypot(p.x+81,p.z+45);
  function crossing(player,angle,speed,called=false){
    const reach=called?30:min(86,56+speed*2.15);
-   for(const turn of [0,.26,-.26,.51,-.51,.87,-.87])for(const lead of [reach,reach-5,reach+4]){
+   const turns=called?[0,.26,-.26,.51,-.51,.87,-.87,1.18,-1.18,1.52,-1.52,1.91,-1.91,2.38,-2.38,PI]:[0,.26,-.26,.51,-.51,.87,-.87];
+   for(const turn of turns)for(const lead of [reach,reach-5,reach+4]){
      const ux=-sin(angle+turn),uz=-cos(angle+turn);
      const x=player.x+lead*ux,z=player.z+lead*uz;
      if(abs(x)>273||abs(z)>273||!called&&abs(x)<62&&z>-107&&z<64)continue;
      const hits=run=>blocked?.(x-run*uz,z+run*ux);
      if([-28,-23,-19,0,19,23,28].some(hits))continue;
+     if(called){
+       // Include the width and the lateral swing of the emerging head.
+       let clear=true;
+       for(let d=-32;d<=32;d+=4){
+         for(const side of [-6,0,6])if(blocked?.(x-d*uz+side*ux,z+d*ux+side*uz)){clear=false;break}
+         if(!clear)break
+       }
+       if(!clear)continue
+     }
      launch(x,z,-uz,ux,true);passing=!called;s=approach-(called?19:6);return
    }
    // Facing the walls of Red Steps leaves no clear run ahead. The open
@@ -461,7 +471,10 @@ export function wildlife(T,scene,api,h,blocked,bed){
    bed.shade.set(x+.51*sun,z+.86*sun,1/(2.45*r+sun)**2,
      .45*drive*smooth((gap+2*r)/(1.6*r))*(1-smooth((gap-r)/(2.9*r))))
  }
+ const tremor=V();
+ update.tremor=tremor;tremor.power=0;
  function roar(player,yaw,source){
+   tremor.copy(source);tremor.power=1.4;
    if(!api.audible)return;
    const dx=source.x-player.x,dz=source.z-player.z,d=hypot(dx,dz);
    api.foley('breakSand',.45+.71*clamp(1-d/80),.81*(dx*cos(yaw)-dz*sin(yaw))/max(1,d))
@@ -518,10 +531,10 @@ export function wildlife(T,scene,api,h,blocked,bed){
    if(prev<2.04&&age>=2.04)roar(player,yaw,target);
    // Sweep off-axis so the rider remains visible between the approaching jaws.
    // A fixed wide shot replaces the sweep and impact shake for reduced motion.
-   const reduced=api.reduced,portrait=camera.aspect<.9;
+   const reduced=api.reduced||api.motion?.amount===0,portrait=camera.aspect<.9;
    const turn=reduced?.59:(portrait?.17:.23)+(portrait?.36:.85)*smooth((age-.31)/1.85);
    const a=angle+turn*side,r=(portrait?16.5:13.3)+(reduced?0:1.87*smooth((age-1.76)/.8));
-   const shake=reduced?0:.16*exp(-abs(age-2.07)*5.66);
+   const shake=reduced||api.motion?.impacts===0?0:.16*exp(-abs(age-2.07)*5.66);
    eye.set(target.x+sin(a)*r,target.y+(reduced?3.3:2.05+2.2*smooth((age-1.38)/1.12)),target.z+cos(a)*r);
    for(let d=1;d<=r;d+=.75){
      const floor=h(target.x+sin(a)*d,target.z+cos(a)*d)+.44;
@@ -543,8 +556,9 @@ export function wildlife(T,scene,api,h,blocked,bed){
    return age
  }
  function update(dt,t,player,yaw=0){
+   tremor.power=max(0,tremor.power-dt*1.43);
    if(capture){
-     bed.clear();capture=active=animal.visible=false;near=true;heard=false;cool=6;first=false;
+     bed.clear();capture=active=animal.visible=false;near=true;cool=6;first=false;
      last.copy(player)
    }
    if(api.cover){last.copy(player);return}
@@ -571,10 +585,10 @@ export function wildlife(T,scene,api,h,blocked,bed){
    pose(t,openJaw);cache(seconds);pressure();
    up.advance(old,s,dt);down.advance(old,s,dt);
    if(near&&old<approach&&s>=approach)roar(player,yaw,point);
-   if(near&&!seen&&s>approach&&s<fall+tail){
-     along(min(total*.67,s*.72),point);
-     if(hypot(point.x-player.x,point.z-player.z)<49)heard=true;
-     if(heard&&s>=fall){
+   // Give the player the song when the breach reaches them. Leaving
+   // the Flats before the dive should not erase a sound already heard.
+   if(near&&!seen&&s>=approach&&s<fall+tail){
+     if(hypot(point.x-player.x,point.z-player.z)<49){
        seen=true;
        if(!api.has?.('sand-song'))api.discover('sand-song','You heard the sand sing.')
      }
@@ -624,11 +638,20 @@ export function wildlife(T,scene,api,h,blocked,bed){
  update.canCall=player=>flats(player)<24&&!active;
  update.summon=(player,yaw)=>{
    if(active)return;
-   first=false;heard=true;crossing(player,yaw,0,true)
+   first=false;crossing(player,yaw,0,true)
  };
  update.reset=()=>{
-   passing=false;near=capture;cool=capture?6:0;first=!capture;
-   active=capture=heard=animal.visible=false;bed.clear()
+   tremor.power=0;passing=false;near=capture;cool=capture?6:0;first=!capture;
+   active=capture=animal.visible=false;bed.clear()
+ };
+ // The ground may force the run away from the direction of the call.
+ // Lead the head slightly and hold on the crest as it dives.
+ update.breach=(out,amount)=>{
+   if(!active||capture||!near)return false;
+   // A fixed portrait frame needs more space on the takeoff side.
+   const centre=approach+(fall-approach)*(amount?.5:.355);
+   along(centre+amount*(max(approach,min(centre+6,s+4))-centre),out);
+   return true
  };
  // Follow the rising shoulder for an unsolicited crossing only. The
  // player keeps steering the original course even while looking up.

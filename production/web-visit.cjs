@@ -4,14 +4,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
 const texture=name=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
-const faces=texture('nami'),salon=texture('volga');
+const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
+const visitSteps=process.argv.includes('--village');
 const faults=process.argv.includes('--faults');
 const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
 async function run(browser,touch){
  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:720},
    deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
  const seen=new Map(),errors=[],sizes={},attempts=[],wire={};
- let sent=0;
+ let sent=0,release;
+ const loading=new Promise(done=>release=done);
+ if(visitSteps&&faults)await page.addInitScript(()=>{
+   const proto=WebGL2RenderingContext.prototype,get=proto.getExtension;
+   proto.getExtension=function(name){
+     return name==='EXT_color_buffer_float'?null:get.call(this,name)
+   }
+ });
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
@@ -42,7 +50,7 @@ async function run(browser,touch){
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },faces);
+ },visitSteps?village:faces);
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/WebGL:|Shader Error|GL_INVALID|INVALID_OPERATION|Context Lost/.test(m.text()))errors.push(m.text().slice(0,130))});
  await page.route('**/*',async r=>{
@@ -57,8 +65,9 @@ async function run(browser,touch){
    const bytes=fs.statSync(file).size;
    seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
    sent+=seen.get(name);
+   if(visitSteps&&name.endsWith(village))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
-     if(name.includes('/voices/')||name.endsWith(faces)){
+     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)){
        attempts.push(name);
        return r.fulfill({status:503,body:''})
      }
@@ -91,6 +100,35 @@ async function run(browser,touch){
    assert(![...seen.keys()].some(k=>k.includes('/music/')));
    assert(![...seen.keys()].some(k=>k.includes('/voices/')));
    assert(![...seen.keys()].some(k=>k.endsWith(faces)),'Port cast requested in the dunes');
+   assert(![...seen.keys()].some(k=>k.endsWith(village)),'Village faces requested at the ridge');
+   if(visitSteps){
+     // Keep the image pending until the conversation is in close-up.
+     // On the fault run deny floating point targets, the image and the voice.
+     if(touch){await hit('#map');await hit('#rescue')}else await page.keyboard.press('r');
+     const nap=ms=>page.waitForTimeout(ms);
+     const c=await page.context().newCDPSession(page);
+     await nap(730);
+     await require('./turn.cjs')({p:page,c,touch,nap})(-194);await nap(367);
+     await page.keyboard.down('w');
+     try{await page.waitForFunction(()=>document.querySelector('#interact span').textContent.includes('Talk to Ama'),null,{timeout:13000})}
+     finally{await page.keyboard.up('w')}
+     await page.waitForFunction(()=>document.querySelector('#interact span').textContent.includes('Talk to Ama'));
+     await hit('#interact');await page.locator('#reply').waitFor();
+     await nap(450);
+     assert([...seen.keys()].some(k=>k.endsWith(village)),'Missing village request');
+     assert(!await page.evaluate(()=>window.castReady),'Unexpected early face upload');
+     if(out)await page.screenshot({path:path.join(out,mode+'-waiting.jpg'),quality:94});
+     release();
+     if(faults)await page.locator('#subtitles b',{hasText:'Ama'}).waitFor();
+     else await page.waitForFunction(()=>window.castReady&&window.talking>0);
+     await count('ama');
+     assert.equal(!!await page.evaluate(()=>window.castReady),!faults,'Village texture upload');
+     assert.equal(attempts.filter(k=>k.endsWith(village)).length,Number(faults));
+     await hit('#reply');
+     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('water-errand'));
+     assert.deepEqual(errors,[]);
+     return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
+   }
    await hit('#map');await hit('[data-go=garage]');
    await page.locator('#stage[data-place=city]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
@@ -128,7 +166,7 @@ async function run(browser,touch){
    assert.deepEqual(errors,[]);
    if(faults)assert.equal(attempts.length,4);
    return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
- }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{await page.close()}
+ }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{release();await page.close()}
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});

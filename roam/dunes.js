@@ -1,3 +1,6 @@
+import {castMap} from './portFaces.js';
+import portraits from './surfaces/sirocco.webp';
+import faces from './siroccoHeads.json' with {type:'json'};
 import {sunPatrol} from './sunPatrol.js';
 import {keithHead} from './keith.js';
 import {patrol} from './patrol.js';
@@ -6,7 +9,7 @@ import {interceptors} from './interceptors.js';
 import {flight} from './flight.js';
 import {buildSunport} from './sunport.js';
 import {transfer} from './transfer.js';
-import {border,coords,rim,turnout,shelter,well,slideOrchard} from './terrain.js';
+import {border,coords,rim,turnout,shelter,well,steps,slideOrchard} from './terrain.js';
 import {buildBasin} from './basin.js';
 import {makeTraveller} from './rover.js';
 import {lossCard} from './knockout.js';
@@ -19,9 +22,10 @@ const clamp=(x,a,b)=>min(b,max(a,x));
 export function* buildDunes(T,scene,camera,api,saved){
  const area=yield* buildBasin(T,scene,camera),{ground:h,surfaceY,block,blocked:outside}=area;
  yield;
- const villages=yield* buildSietches(T,scene,api,area,camera);
+ const cast=castMap(T,null,faces.heads);
+ const villages=yield* buildSietches(T,scene,api,area,camera,cast);
  yield;
- const [sx,sz]=places.liner.pos,port=yield* buildSunport(T,scene,h,api,sx,sz,area.court);
+ const [sx,sz]=places.liner.pos,port=yield* buildSunport(T,scene,h,api,sx,sz,area.court,cast);
  yield;
  const patrols=sunPatrol(T,scene,area.surfaceY,api,sx,sz);
  yield;
@@ -142,7 +146,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  function recover(){
     squadron?.hide();danger=0;alert.hidden=true;worm.reset();
     if(orbital.active)orbital.finish();
-    player.set(0,h(0,2),2);ride=true;zoom=false;closeUp=bankView=riseView=framing=chatPan=chatTilt=0;face=guard=near=crossed=null;
+    player.set(0,h(0,2),2);ride=true;zoom=false;bankView=riseView=0;portrait=guard=near=crossed=null;
     trim=lean=heave=sink=look=heading=walkYaw=alt=v=dx=dz=pace=tilt=roll=turn=stall=watch=0;pitch=-.109;calling=false;
     hints();api.note('You’re back on the skiff.',1.7)
  }
@@ -207,7 +211,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    api.vehicle(ride?'Dismount':'Ride skiff',ride?places.dunes.keys:'WASD walk  ·  Shift run  ·  E interact')
  }
  const shoulder=V();
- let face=null,closeUp=0,bankView=0,riseView=0,framing=0,chatSide=1,chatPan=0,chatTilt=0;
+ let bankView=0,riseView=0;
  let heave=0,sink=0,roll=0,watch=0,calling=false,trim=0,lean=0,brush=0;
  let rise=0,introAngle=0,ride=true,heading=0,turn=0,look=0,pitch=-.109,walkYaw=0,pace=0,alt=0,v=0,tilt=0,dx=0,dz=0;
  function toggle(){
@@ -217,6 +221,72 @@ export function* buildDunes(T,scene,camera,api,saved){
  function jump(){if(alt===0&&v===0)v=(ride?7.5:6.6)+clamp(rise,-3,4)}
  function canCall(){return !calling&&!alt&&!v&&worm.canCall(player)}
  function smoothRidge(z){return T.MathUtils.smoothstep(z,61,119)}
+ function arcTime(seconds){return T.MathUtils.smoothstep(seconds,0,2)*(1-T.MathUtils.smoothstep(seconds,4.8,6.8))}
+ function glance(arc){
+   return api.motion.amount?.158*api.motion.amount*arc:watch?.126:0
+ }
+ // The shot belongs to a conversation, never to a direction of travel.
+ // Keep the usual view underneath it so a step, drag or jump gives the
+ // original heading and lens back, even after talking from a skiff.
+ let portrait=null;
+ function framePerson(actor){
+   if(!actor||!actor.name||zoom)return;
+   const from=Math.atan2(player.x-actor.x,player.z-actor.z);
+   const side=sin(from-heading)>=0?1:-1;
+   const range=actor.alien?2.08:1.29;
+   const clear=(angle,r)=>{
+     const x=sin(angle),z=cos(angle);
+     for(let d=.51;d<r+.19;d+=.12){
+       if(area.block(actor.x+x*d,actor.z+z*d))return false
+     }
+     return true
+   };
+   // Try each side of a post before tightening the shot. The wheel
+   // at Saltwell always shows its tap through the open side of the frame.
+   let angle;
+   if(actor.pump)angle=PI+.19;
+   else for(const turn of [-.24,.24,-.53,.53,-.84,.84,0,-1.14,1.14]){
+     const a=from+turn*side;
+     if(clear(a,range)){angle=a;break}
+   }
+   if(angle==null)return;
+   portrait={...actor,angle,side,age:0};
+   pace=dx=dz=0
+ }
+ function portraitView(dt){
+   const a=portrait,narrow=camera.aspect<.86;
+   const motion=api.reduced?0:api.motion.amount;
+   a.age+=dt;
+   const eye=a.y+a.height,alien=a.alien;
+   const r=(alien?(narrow?2.08:1.84):(narrow?1.27:1.143))+.083*motion*exp(-a.age*1.7);
+   const look=(narrow?.021:alien?.154:.104)*a.side;
+   const offset=sin(a.angle),across=cos(a.angle);
+   const pour=a.name==='Ama'?villages.pouring:0;
+   const belt=a.name==='Rafi'&&api.spokenLine.startsWith('I’ve got')?(motion?T.MathUtils.smoothstep(api.spokenTime('Rafi'),1.27,2.24):1):0;
+   const tea=pour?(motion?T.MathUtils.smoothstep(pour,0,1):1):0;
+   const x=a.x+offset*r,z=a.z+across*r;
+   const X=a.x+across*look,Z=a.z-offset*look;
+   const y=eye+(alien?.045:.025),Y=eye-(narrow?alien?.045:.01:alien?.14:.079);
+   let fov=(narrow?alien?61:52:alien?47:37)+(narrow?13:12)*tea;
+   a.walkY=camera.position.y;a.walkFov=camera.fov;
+   if(a.name==='Rook'&&port.knocking){
+     const p=port.crate;
+     camera.position.set(sx+p.x+.48,p.y+.79,sz+p.z+1.53);
+     camera.lookAt(sx+p.x,p.y+.58,sz+p.z+.49);fov=narrow?57:42
+   }else if(a.pump){
+     camera.position.set(a.x-.47,a.y+1.91,a.z-2.44);
+     camera.lookAt(a.x,a.y+1.83,a.z);fov=narrow?58:52
+   }else if(belt){
+     camera.position.set(x+offset*.09*belt,y-.63*belt,z+across*.09*belt);
+     camera.lookAt(X-(across*(look+.126))*belt,Y+(a.y+(narrow?1.013:.783)-Y)*belt,Z+(offset*(look+.126))*belt);
+     fov+=belt*7
+   }else{
+     camera.position.set(x+(a.x+.12-x)*tea,y+(a.y+1.68-y)*tea,z+(a.z+2.17-z)*tea);
+     camera.lookAt(X+(a.x+.432-X)*tea,Y+(a.y+1.196-Y)*tea,Z+(a.z+.28-Z)*tea)
+   }
+   if(abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
+   pilot.root.visible=skiff.root.visible=false
+ }
  function rideCamera(dt,t,input){
    const {z,x,lookX,lookY,boost}=input,still=api.cover;
    const before=pace;
@@ -246,23 +316,12 @@ export function* buildDunes(T,scene,camera,api,saved){
      pace=hypot(dx,dz);
      if(pace>.1){const a=Math.atan2(-dx,-dz)-walkYaw;walkYaw+=Math.atan2(sin(a),cos(a))*follow(18)}
    }
-   if(x||z||lookX||lookY||ride||(!api.speaking&&!villages.pouring&&!villages.filling))face=null;
-   // A merchant at the edge of the player's reach can be behind the
-   // lens on a phone. Keep them over one shoulder, yield to the next input.
-   const conversation=face&&!zoom&&!api.reduced&&api.motion.amount;
-   closeUp+=((conversation?1:0)-closeUp)*follow(5);
-   const actor=conversation&&face.y!==undefined;
-   framing+=((actor?1:0)-framing)*follow(4.4);
-   if(face){
-     const a=Math.atan2(player.x-face.x,player.z-face.z);
-     const delta=Math.atan2(sin(a-walkYaw),cos(a-walkYaw));
-     walkYaw+=delta*follow(9);
-     if(conversation){
-       const pan=Math.atan2(sin(a-heading),cos(a-heading));
-       const distance=hypot(player.x-face.x,player.z-face.z);
-       const margin=(camera.aspect<.85?face.offer?.34:.195:.39)*(1+1.86/max(1.12,distance));
-       const over=pan-chatSide*min(1.05,margin);
-       heading+=clamp(Math.atan2(sin(over),cos(over)),-.76,.76)*follow(6.1)
+   if(portrait){
+     if(portrait.walkY!=null){camera.position.y=portrait.walkY;camera.fov=portrait.walkFov;camera.updateProjectionMatrix()}
+     if(x||z||lookX||lookY||input.jump||portrait.cancel||zoom||(!api.speaking&&!villages.pouring&&!villages.filling&&!port.knocking))portrait=null;
+     else{
+       const yaw=Math.atan2(player.x-portrait.x,player.z-portrait.z);
+       walkYaw+=Math.atan2(sin(yaw-walkYaw),cos(yaw-walkYaw))*follow(11)
      }
    }
    pitch=clamp(pitch-lookY*.0033,-.81,.28);
@@ -321,22 +380,41 @@ export function* buildDunes(T,scene,camera,api,saved){
      }
      pace*=exp(-dt*3.6)
    }else stall=0;
+   if(watch&&(lookX||lookY||zoom)){
+     pitch=min(.28,pitch+glance(arcTime(watch)));
+     if(ride)look+=bankView;else heading+=bankView;
+     bankView=0;
+     watch=0
+   }
    watch=max(0,watch-dt*(x||z?4:1));
-   const breach=T.MathUtils.smoothstep(watch,0,2)*(1-T.MathUtils.smoothstep(watch,4.8,6.8));
+   const breach=arcTime(watch);
    // Frame the crossing through the chase camera. The nose enters from
    // one edge on narrow screens. Keep the skiff and the slope below it.
    let attention=0,pan=0;
-   if(ride&&api.motion.amount&&worm.sighting(shoulder,lookX||lookY||zoom)){
+   if(watch&&worm.breach(shoulder,api.motion.amount*(camera.aspect<.87?.79:.48))){
+     const offset=Math.atan2(player.x-shoulder.x,player.z-shoulder.z)-heading-look;
+     const delta=Math.atan2(sin(offset-bankView),cos(offset-bankView));
+     const take=T.MathUtils.smoothstep(watch,0,1.48);
+     pan=(bankView+delta)*take;
+     if(!api.motion.amount){
+       // One static view when the chosen lane lies outside the lens.
+       if(watch>6.71&&abs(delta)>(camera.aspect<.87?.065:.23))bankView+=delta;
+       pan=bankView
+     }
+   }else if(ride&&api.motion.amount&&worm.sighting(shoulder,lookX||lookY||zoom)){
      const u=player.x-shoulder.x,w=player.z-shoulder.z;
      const a=heading+look,depth=u*sin(a)+w*cos(a);
      const offset=Math.atan2(u*cos(a)-w*sin(a),depth);
      attention=api.motion.amount*T.MathUtils.smoothstep(depth,2,15)*(1-T.MathUtils.smoothstep(abs(offset),.46,.93));
      pan=attention*clamp(offset,-.38,.38)*(camera.aspect<.87?.81:.27)
    }
-   bankView+=(pan-bankView)*follow(3.7);
+   bankView+=(pan-bankView)*(api.motion.amount?follow(watch?4.7:3.7):1);
    riseView+=(attention-riseView)*follow(4.1);
-   const fov=zoom?27:(camera.aspect<.87?69:58)-(camera.aspect<.87?24:21)*framing+api.motion.speed*(abs(pace)*.35+6*breach+12*riseView);
-   if(abs(fov-camera.fov)>.025){camera.fov+=(fov-camera.fov)*(api.motion.speed?follow(8):1);camera.updateProjectionMatrix()}
+   const fov=zoom?27:(camera.aspect<.87?69:58)+api.motion.speed*(abs(pace)*.35+6*breach+12*riseView);
+   if(abs(fov-camera.fov)>.025){
+     camera.fov+=(fov-camera.fov)*(api.motion.speed?follow(8):1);
+     camera.updateProjectionMatrix()
+   }
    const floorY=surfaceY(player.x,player.z);
    // A jump is ballistic in world space. Carry the launch slope into the
    // arc and measure impact against the moving ground under the rider.
@@ -398,19 +476,19 @@ export function* buildDunes(T,scene,camera,api,saved){
      skiff.root.position.copy(player);skiff.root.position.y+=max(heave,clearance);
      skiff.root.rotation.set(pitch,heading,bank,'YXZ');skiff.update(dt,t,pace,turn,trim,heave)
    }else{
-     pilot.root.position.copy(player);pilot.root.rotation.y=walkYaw;pilot.update(dt,t,pace,alt,v,closeUp)
+     pilot.root.position.copy(player);pilot.root.rotation.y=walkYaw;pilot.update(dt,t,pace,alt,v)
    }
    const yaw=heading+look+bankView;
    const highDune=smoothRidge(pz);
-   const range=highDune*(ride?4:1.5)+(ride?8:5.45-closeUp*1.27-1.89*framing)+(camera.aspect<.93?1.15*(1-.91*framing):0)+api.motion.speed*abs(pace)*.037;
-   const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79-.24*closeUp)+highDune*.92;
+   const range=highDune*(ride?4:1.5)+(ride?8:5.45)+(camera.aspect<.93?1.15:0)+api.motion.speed*abs(pace)*.037;
+   const targetY=py+(ride?2.37+(api.motion.impacts?1.14*heave:0):1.79)+highDune*.92;
    let actual=range;
    for(let i=.52;i<range;i+=.4){
       const x=px+sin(yaw)*i,z=pz+cos(yaw)*i;
       if(area.block(x,z)||worm.occludes(x,targetY-sin(pitch)*i,z)){actual=max(.56,i-.34);break}
    }
    cam.x=px+sin(yaw)*actual;cam.z=pz+cos(yaw)*actual;
-   const ideal=targetY-sin(pitch)*(1-.69*framing)*actual;
+   const ideal=targetY-sin(pitch)*actual;
    // Keep the whole sightline clear while cresting a dune.
    let floor=surfaceY(cam.x,cam.z)+1.18;
    for(let i=.72;i<actual;i+=.5){
@@ -427,27 +505,10 @@ export function* buildDunes(T,scene,camera,api,saved){
    introAngle+=(offset-introAngle)*(still||dt===0?1:follow(4.5));
    // Glance up for the breach only while watching. Dragging transfers
    // the current view to manual control without a snap back to the dunes.
-   const glance=api.motion.amount*.158*breach;
-   if(lookY||lookX){watch=0;pitch=min(.28,pitch+glance)}
-   camera.rotation.set(pitch+up+introAngle*.15+(watch?glance:0)+riseView*.26,yaw+introAngle,api.motion.amount*lean*.032,'YXZ');
-   // The look offset eases back to the player's aim when they interrupt
-   // the line. The player can move or turn throughout the exchange.
-   let swivel=0,nod=0;
-   if(actor){
-     const pour=face===villages.host?villages.pouring:0;
-     const fill=villages.filling&&face===villages.focus;
-     const dx=face.x+.441*pour-camera.position.x,dz=face.z+.412*pour-camera.position.z;
-     const delta=Math.atan2(-dx,-dz)-camera.rotation.y;
-     swivel=Math.atan2(sin(delta),cos(delta))*min(1,(fill?.29:0)+(camera.aspect<.87?face.offer?.89:.65:.61)+.372*pour);
-     const eye=face.y+(fill?1.73:camera.aspect<.87?1.403:1.255)-pour*.272;
-     nod=Math.atan2(eye-camera.position.y,hypot(dx,dz))-camera.rotation.x
-   }
-   chatPan+=(swivel*framing-chatPan)*follow(13);
-   chatTilt+=(nod*framing-chatTilt)*follow(13);
-   camera.rotation.y+=chatPan;
-   camera.rotation.x+=chatTilt;
+   camera.rotation.set(pitch+up+introAngle*.15+glance(breach)+riseView*.26,yaw+introAngle,api.motion.amount*lean*.032,'YXZ');
    if(ride&&(actual<2.15||zoom))skiff.root.visible=false;
    if(!ride&&(actual<1||zoom))pilot.root.visible=false;
+   if(portrait)portraitView(dt);
 
  }
  hints();
@@ -588,7 +649,10 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(!api.cover){edge(dt,false);if(caught)return}
    houseLight();area.update(dt,t,player,ride,api.reduced,ride?null:pilot.contacts);
    if(!ride&&dt>0)for(const step of pilot.contacts||[])if(step.impact)api.foley?.('sand',step.weight);
-   port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root);
+   // All faces share one sheet. Request it en route, leaving at least
+   // 40 metres of travel before the first actors come into view.
+   if(!api.cover&&min(hypot(player.x-steps.x,player.z-steps.z),hypot(player.x-well.x,player.z-well.z),hypot(player.x-sx,player.z-sz))<92)cast.load(portraits);
+   port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor);
    const sec=api.reduced?0:t;
    ship.scale.setScalar(.46);ship.position.set(sx-21+3.2*sin(sec*.14),18+.56*sin(sec*.48),sz-15+2.3*cos(sec*.14));
    ship.rotation.z=.042+.024*cos(sec*.14);
@@ -603,6 +667,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    const used=[];
    for(const s of stops.slice().sort((a,b)=>a.d-b.d)){
      const el=s.el;el.hidden=true;
+     if(portrait)continue;
      if(border[s.key])s.point.y=h(s.x,s.z)+.087*s.d+6
      if(s.d>93||s===near||s.key===guard||s.key==='house'&&s.d>24&&!api.has('house')&&!api.post.ready)continue;
      ndc.copy(s.point).project(camera);
@@ -611,26 +676,23 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(x<65||x>w-65||y<134||y>H-88||used.some(([u,v])=>abs(x-u)<155&&abs(y-v)<55))continue;
      used.push([x,y]);el.style.left=x+'px';el.style.top=y+'px';el.hidden=false
    }
-   api.prompt(patrols.prompt||port.prompt||(near?near.p.label:local||(canCall()?'Call the worm':'')))
+   api.prompt(api.speaking||villages.pouring||port.knocking?'':patrols.prompt||port.prompt||(near?near.p.label:local||(canCall()?'Call the worm':'')))
  }
  function action(cmd){
    if(transit.active){if(['use','jump','primary'].includes(cmd))transit.dock();return}
    if(orbital.active){orbital.command(cmd);return}
    if(cmd==='launch'){launch(0);return}
-   if(cmd==='switch'){toggle();hints()}
+   if(cmd==='switch'){toggle();hints();if(portrait)portrait.cancel=true}
    if(cmd==='jump')jump();
    if(cmd==='tool')equip('glass');
-   if(cmd==='use'&&!ride){
-     face=port.focus||villages.focus;
-     if(face){
-       const a=Math.atan2(player.x-face.x,player.z-face.z);
-       chatSide=sin(a-heading)>=0?1:-1
-     }
-   }
-   if(cmd==='use'&&!patrols.use()&&!port.use()){
-     if(near?.key==='liner')board({ride,speed:0});
+   if(cmd==='use'&&(api.speaking||villages.pouring||port.knocking))return;
+   if(cmd==='use'&&!patrols.use()){
+     if(port.use())framePerson(port.focus);
+     else if(near?.key==='liner')board({ride,speed:0});
      else if(near)api.cross(near.key,{ride,speed:0});
-     else if(!villages.use()&&canCall()){calling=true;v=ride?4.9:3.6}
+     else if(villages.use()){
+       if(!portrait?.pump||!villages.filling)framePerson(villages.focus)
+     }else if(canCall()){calling=true;v=ride?4.9:3.6}
    }
  }
  // The previous area owns the controls until the fade ends. A parked

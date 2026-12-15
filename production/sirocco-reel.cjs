@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1';
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -36,7 +36,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
      if(zone==='lyrebird')flags.push('pier');
-     if(['nightcap','washer','solos','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
+     if(['redsteps','passenger','nightcap','washer','solos','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
      if(zone==='mail')flags.push('coordinates');
      if(zone!=='morning'&&(zone!=='homebound'||!localStorage.getItem('km.elsewhere.v1')))localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -52,7 +52,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await hit('#sound');
      await p.fill('#traveller','Gus');
    }else{await hit('#start');await hit('#arrival button')}
-   if(zone==='flask'||zone==='summon'||zone==='brush'||zone==='port'||zone==='south'||zone==='orchard'){
+   if(zone==='redsteps'||zone==='passenger'||zone==='flask'||zone==='summon'||zone==='brush'||zone==='port'||zone==='south'||zone==='orchard'){
      if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
@@ -139,7 +139,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        await p.screenshot({path:prefix+'-error.jpg'});
        console.error((await p.locator('#stage').innerText()).slice(0,900),errors);throw e
      }
-   }else if(rooms||zone==='flask'){
+   }else if(rooms||zone==='flask'||zone==='redsteps'||zone==='passenger'){
      try{await require('./room-ride.cjs')({zone,p,c,hit,touch,press,nap})}
      catch(e){await p.screenshot({path:prefix+'-error.jpg'});throw e}
    }else if(space){

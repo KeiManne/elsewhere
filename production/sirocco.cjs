@@ -4,21 +4,39 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('node:fs');
 const setup=require('../roam/smoke.cjs');
-const url=pathToFileURL(path.resolve(__dirname,'../roam/index.html')).href;
+const url=pathToFileURL(process.env.EW_GAME||path.resolve(__dirname,'../roam/index.html')).href;
 const folder=process.argv[2];
 if(folder)fs.mkdirSync(folder,{recursive:true});
 async function journey(browser,touch){
  const page=await browser.newPage({offline:true,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
-   viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:'no-preference'});
+   viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
  const cd=await page.context().newCDPSession(page),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,400))});
  await page.addInitScript(setup);
+ if(process.argv.includes('--flats'))await page.addInitScript(()=>{
+   // Observe the matrix given to the actual world shaders. The resolve
+   // pass has an orthographic camera at the origin.
+   const gl=WebGL2RenderingContext.prototype,view=new WeakSet();
+   const location=gl.getUniformLocation,write=gl.uniformMatrix4fv;
+   gl.getUniformLocation=function(p,name){
+     const key=location.call(this,p,name);
+     if(key&&name==='viewMatrix')view.add(key);
+     return key
+   };
+   gl.uniformMatrix4fv=function(key,transpose,m,...rest){
+     if(view.has(key)&&Math.hypot(m[12],m[13],m[14])>30)window.eye=[Math.atan2(m[2],m[10]),Math.asin(-m[6])];
+     return write.call(this,key,transpose,m,...rest)
+   }
+ });
  await page.addInitScript(()=>{
    if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
    localStorage.setItem('km.captions','on');
    let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  });
+ if(process.argv.includes('--people')||process.argv.includes('--mounted'))await page.addInitScript(()=>localStorage.setItem('km.mute','yes'));
+ if(process.argv.includes('--light'))await page.addInitScript(()=>localStorage.setItem('km.camera.v1','{"amount":0.4}'));
+ if(process.argv.includes('--steady'))await page.addInitScript(()=>localStorage.setItem('km.camera.v1','{"amount":0}'));
  const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
  const press=async selector=>{
    if(!touch)return page.evaluate(s=>click(s),selector);
@@ -48,7 +66,8 @@ async function journey(browser,touch){
      drawNow=true;tick(1,1000/60);drawNow=false;
      const gl=$('#world canvas').getContext('webgl2');
      test(!gl.getError()&&!gl.isContextLost(),'WebGL context');
-     if(q)test(prompted()===q,q)
+     if(q!=null)test(prompted()===q,'expected '+q+', saw '+prompted());
+     if(q==='')test($('#interact').hidden,'competing prompt')
    },expected);
    if(folder){
      await page.waitForTimeout(100);
@@ -73,6 +92,139 @@ async function journey(browser,touch){
  const talk=async()=>{await press('#interact');await tick(3)};
  const reply=async()=>{await press('#reply');await tick(3)};
  const line=text=>page.evaluate(text=>test($('#subtitles span').textContent.includes(text),text+' / '+$('#subtitles').textContent),text);
+ if(process.argv.includes('--people')){
+   // Take each route from the ridge. The two walkers stop at different
+   // points on their rounds as the player approaches.
+   const approach=async(turn,n,...moves)=>{
+     await begin();await road(turn,n);
+     for(const [k,frames] of moves){await move(k,frames);await tick(16)}
+   };
+   const speak=async(name,words,frame,tag)=>{
+     assert.equal(await page.evaluate(()=>prompted()),'Talk to '+name,tag);
+     await talk();await line(words);await tick(frame);await stop(tag,'')
+   };
+   const finish=async()=>{await tick(550);await page.evaluate(()=>test($('#conversation').hidden,'line ended'))};
+   await approach(-22,565,['A',26]);
+   await speak('Stilgar','at dawn',113,'sand');
+   await page.keyboard.press('e');await tick(5);await line('at dawn');
+   await move('S',87);await tick(24);
+   await page.evaluate(()=>test($('#conversation').hidden,'walk away ends the line'));
+   await approach(48,449);
+   await speak('Rafi','windmill',136,'well');await press('#later');await tick(3);
+   await approach(46,467);
+   await speak('Nim','washing',165,'washing');await finish();
+   await speak('Nim','socks',81,'socks');
+   await approach(-21,521);
+   await speak('Tali','one small parcel',89,'post');
+   await approach(0,480,['D',94]);
+   await speak('Taro','a map',151,'map');await reply();await tick(94);
+   await speak('Taro','There goes',132,'wind');await press('#later');
+   await approach(0,533,['D',50]);
+   await speak('Oren','window seat',61,'window');
+   await approach(0,533,['D',29],['W',83],['D',35]);
+   await speak('Rook','customs',134,'socks-crate');await reply();await tick(40);await stop('visitor','');
+   await page.keyboard.press('e');await tick(45);
+   await page.evaluate(()=>test($('#conversation').hidden&&$('#interact').hidden,'passenger is still listening'));
+   await tick(119);
+   await page.evaluate(()=>test(at()==='dunes'&&$('#skip-trip').hidden,'knocking did not board'));
+   await speak('Rook','eaten',79,'hungry');await press('#later');
+   // Seed the recorded events only. The ordinary flask trip below earns
+   // these on its own. This run checks callbacks in either visit order.
+   await page.evaluate(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify([...found(),'sand-song','water-run','water-flask','liner-blade'])));
+   await approach(-22,565,['A',26]);
+   await speak('Stilgar','humming',105,'song');
+   await approach(-22,565,['S',39],['D',42]);
+   await speak('Rafi','lecture',31,'interrupted');
+   await page.keyboard.press('Escape');await tick(18);
+   await speak('Rafi','lecture',99,'lecture');await finish();
+   await speak('Rafi','my belt',154,'belt');
+   await approach(-21,521);
+   await speak('Tali','my post',143,'returned');
+   await approach(-1,563);
+   await speak('Nila','as water',145,'water');
+   console.log('PASS',touch?'touch':'desktop','two settlements, market and station return');
+   await page.close();return
+ }
+ if(process.argv.includes('--flats')){
+   const observe=()=>page.evaluate(()=>eye);
+   const view=async(dx,dy=0)=>require('./turn.cjs')({p:page,c:cd,touch,nap:async()=>{}})(dx,dy);
+   const call=async(wall,walk)=>{
+     await begin();await reset();await move('A',wall?25:27);await tick(44);await move('W',wall?385:366);await tick(59);
+     if(walk){await press('#switch');await tick(8)}
+     if(wall){await view(walk?87:95);await tick(13)}
+     const tag=(wall?'cliff':'flat')+(walk?'-foot':'-ride');
+     await stop(tag,'Call the worm');
+     const face=await observe();
+     await talk();await tick(4);
+     if(wall){await press('#switch');await tick(5);await press('#switch')}
+     await tick(wall?7:12);
+     await page.evaluate(()=>test(!found().includes('sand-song')||sessionStorage.song,'no song before the sound'));
+     await tick(104);await stop(tag+'-out');
+     await page.evaluate(()=>{test(found().includes('sand-song'),'breach saved');sessionStorage.song='yes'});
+     if(!wall&&!walk)await page.evaluate(()=>test($('#toast').checkVisibility({visibilityProperty:true})&&$('#toast').textContent.includes('sand sing'),'visible song'));
+     await tick(96);await stop(tag+'-air');
+     const air=await observe();
+     await view(0,66);await tick(8);
+     const held=await observe();
+     assert.ok(held[1]<air[1]-.13,'vertical drag');
+     assert.ok(Math.abs(held[0]-air[0])<.032,'yaw preserved on vertical drag');
+     await tick(45);const end=await observe();
+     assert.ok(Math.abs(end[0]-held[0])<.02,'manual view held');
+     console.log(tag,[face,air,held].map(p=>p.map(x=>+x.toFixed(2))))
+   };
+   await begin();await reset();await move('A',27);await tick(44);await move('W',366);await tick(59);
+   await talk();await tick(39);await reset();
+   await page.evaluate(()=>test(!found().includes('sand-song'),'rescue before the breach keeps the song available'));
+   await call(false,false);
+   await reset();await press('#bag');await press('[data-item=song]');await press('.inspect .action');await tick(13);
+   await page.evaluate(()=>test(!$('#book').open,'Listen returns to play'));
+   await call(true,true);await call(true,false);await call(false,true);
+   await begin();await road(-22,565);await move('A',26);await tick(23);
+   await talk();await line('humming');await tick(32);await stop('remembered','');
+   await page.close();console.log('PASS',touch?'touch':'desktop','Singing Flats, manual view, Listen and Stilgar');return
+ }
+ if(process.argv.includes('--mounted')){
+   const ride=async(turn,n)=>{
+     await reset();await move(turn<0?'A':'D',Math.abs(turn));await tick(44);
+     await move('W',n-11);await tick(21)
+   };
+   await begin();
+   await ride(-22,565);await stop('mounted','Talk to Ama');
+   await talk();await page.keyboard.press('e');await tick(2);await line('last winter');
+   await page.evaluate(()=>test(!found().includes('water-errand')&&!$('#reply').hidden,'accidental double tap'));
+   await tick(100);await stop('listen','');await press('#later');await tick(15);
+   await stop('declined','Talk to Ama');
+   await talk();await tick(44);await reply();
+   await ride(49,421);await stop('pump','Fill the blue flask');
+   await talk();await tick(4);await page.keyboard.press('e');await tick(9);
+   await stop('tap','');
+   await move('S',87);await tick(35);await stop('away');
+   await page.evaluate(()=>test(!found().includes('water-flask'),'must collect in person'));
+   await ride(49,421);await stop('waiting','Take the blue flask');
+   await talk();await press('#book .action');await tick(21);
+   await stop('saddle');
+   await ride(48,460);await stop('flask-rafi','Talk to Rafi');
+   await talk();await line('which ten');await tick(54);await stop('which-ten','');
+   await press('#later');await tick(5);
+   await ride(-22,565);await stop('back','Give Ama her flask');
+   await talk();await tick(40);await press('#later');await tick(12);
+   await page.evaluate(()=>test(!found().includes('water-run')&&prompted().includes('Give Ama'),'decline and retry'));
+   await talk();await tick(106);await stop('invitation','');await reply();await tick(82);
+   await stop('mint','');
+   await page.evaluate(()=>{
+     const toast=$('#toast');
+     test(toast.checkVisibility({visibilityProperty:true})&&toast.innerText.includes('mint tea'),'tea reward visible');
+     test(found().includes('water-run'),'saved the delivery')
+   });
+   await tick(144);await talk();await line('Pull up a seat');await tick(48);await stop('fresh','');
+   await move('S',129);await tick(46);
+   await page.evaluate(()=>test($('#conversation').hidden,'ride away'));
+   await ride(-22,565);await talk();await line('left the leaves');await tick(60);await stop('leaves','');
+   await road(-22,565);
+   await move('S',39);await move('D',42);await tick(21);
+   await talk();await line('lecture');await tick(60);await stop('rafi','');
+   await page.close();console.log('PASS',touch?'touch':'desktop','mounted delivery, walk away and return without reload');return
+ }
  await begin();
  await stop('ridge');
  if(touch)await page.evaluate(()=>{
@@ -80,7 +232,7 @@ async function journey(browser,touch){
    test(b.top>innerHeight*.4&&b.bottom<$('#joystick').getBoundingClientRect().top,'clear sky and stick')
  });
  await road(-22,565);await stop('ask','Talk to Ama');
- await talk();await line('last winter');await tick(61);await stop('ama');await reply();
+ await talk();await line('last winter');await tick(61);await stop('ama','');await reply();
  await page.evaluate(()=>test(found().includes('water-errand'),'errand saved'));
  await road(49,421);await stop('collector','Fill the blue flask');
  await talk();await tick(40);await stop('stream');
@@ -90,20 +242,22 @@ async function journey(browser,touch){
  await stop('carry');await page.evaluate(()=>test(found().includes('water-flask'),'kept flask'));
  await begin();await road(-22,565);await stop('return','Give Ama her flask');
  await talk();await line('take your tea');await tick(48);await reply();await tick(47);
- await stop('lift','Talk to Ama');await tick(49);
- await stop('tea','Talk to Ama');await tick(139);await stop('rest','Talk to Ama');
+ await stop('lift','');await page.keyboard.press('e');await tick(49);
+ await stop('tea','');await tick(139);await stop('rest','Talk to Ama');
  await page.evaluate(()=>test(found().includes('water-run'),'tea saved'));
+ await talk();await line('Pull up a seat');
  await begin();await road(-22,565);await stop('visit','Talk to Ama');
  await talk();await line('left the leaves in');
  await road(-1,545);await stop('fruit','Talk to Vell');
  await talk();await line('half price');await tick(67);await stop('seller');await reply();await tick(10);
  await talk();await line('refund');
  await road(-1,563);await stop('queue','Talk to Nila');
- await talk();await line('delivering ice');await tick(55);await stop('ice');
+ await talk();await line('delivering ice');await tick(55);await stop('ice','');
  await page.evaluate(()=>{test(at()==='dunes'&&!$('#stage').classList.contains('taking-off'),'stay beside the ramp');
    for(const key of ['water-run','water-flask','jazz','house'])test(found().filter(s=>s===key).length===1,key)});
  const mode=touch?'390x844 touch':'1280x720 keyboard';
  console.log('PASS',mode,'pump, interrupted errand, tea, return, fruit, queue and existing save');
+ if(process.argv.includes('--cast')){await page.close();return}
  async function settle(place,shot){
    // The map curtain uses wall time. The shuttle and arrivals use game time.
    if(await page.locator('#skip-trip').isVisible())await tick(422);
@@ -138,5 +292,5 @@ async function journey(browser,touch){
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
- try{for(const touch of [false,true])await journey(browser,touch)}finally{await browser.close()}
+ try{for(const touch of process.argv.includes('--desk')?[false]:[false,true])await journey(browser,touch)}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

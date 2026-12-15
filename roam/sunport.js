@@ -12,7 +12,7 @@ const red=0xb63b1b,blue=0x206378,iron=0x443941,steel=0x8c8380,brass=0xc18752,bla
 const amber=0xffb153,ice=0x8de6ef,sides=[-1,1];
 
 export function sunport(...args){return buildNow(buildSunport(...args))}
-export function* buildSunport(T,scene,h,api,sx,sz,court){
+export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  const ground=(x,z)=>h(x+sx,z+sz);
  const port=new T.Group();port.position.set(sx,0,sz);scene.add(port);
  const base=ground(0,0);
@@ -369,7 +369,8 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
  for(const s of sides)block(s*7.201,-9.77,4.64,9.43);
  yield;
  wares.mount(port,linenFinish);
- stone.mount(port,plaster);metal.mount(port,weather(enamel.clone(),reliefMap(T,scene,plate),2.66,1.88,1.27));light.mount(port,lit);
+ const freight=weather(enamel.clone(),reliefMap(T,scene,plate),2.66,1.88,1.27);
+ stone.mount(port,plaster);metal.mount(port,freight);light.mount(port,lit);
  yield;
  const {shuttle,ramp,fans}=mailShuttle(T,scene,yard);
  port.add(shuttle);shuttle.position.set(0,base,-10);
@@ -377,16 +378,16 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
  function alien(id,name,text,x,z,heading){
    const seller=id===0,mapper=id===1;
    const [skin,cheek,robe,scarf]=[
-     [0x9f61a6,0xd294bb,0xffe8c5,0xc34224],
-     [0x37a2a4,0x91d5b1,0xefd3a0,0x155087],
-     [0xb97242,0xf9ad6e,0x6e5651,0x503243]
+     [0x915569,0xb67c70,0xe7c09d,0x8d3824],
+     [0x4b6653,0x8a9162,0xc1a77d,0x31414b],
+     [0x895436,0xb67349,0x695447,0x4b2f2a]
    ][id];
    function joint(parent,a=0,b=0,w=0){
      const g=new T.Group();parent.add(g);g.position.set(a,b,w);return g
    }
    const root=joint(port,x,ground(x,z),z),chest=joint(root,0,.793),head=joint(chest,0,.768,.028);
    root.scale.setScalar([.992,1.133,.799][id]);root.rotation.y=heading;
-   const eyeGroup=joint(head,0,.118,.224);
+   const eyeGroup=joint(head,0,.119,.177);
    const oval=(tint,x,y,z,a,b,r,roll=0)=>part(ball,tint,x,y,z,a,b,r,0,0,roll);
    // Vertical pleats widen at the hem and gather under a leather belt.
    function linen(tint,rows){
@@ -454,7 +455,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
      }else if(mapper){
        for(let j=0;j<4;j++){
          const a=s*(.417-.033*j),y=.317-.108*j;
-         oval(j%2?0x294c80:blue,s*.286,y-.063,0,.077,.253-j*.028,.069,-s*(.689+j*.375));
+         oval(j%2?0x333a39:0x605938,s*.286,y-.063,0,.077,.253-j*.028,.069,-s*(.689+j*.375));
          line(cheek,s*.21,y-.085,.054,a,y+.019,.04,.014)
        }
        for(let j=-1;j<=1;j++)oval(cheek,j*.077,.387-.022*abs(j),.052,.051,.119,.066);
@@ -473,12 +474,13 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
    }
    metal.mount(head,linenFinish);
    for(const j of seller?[-1,0,1]:sides){
-     const a=j*(seller?.163:.139),y=j?0:.137;
-     oval(seller?0x542342:iron,a,y,0,.104,.114,.099);
-     oval(ivory,a,y,.019,.094,.1,.093);
-     oval(mapper?blue:0x703825,a*.984,y,.089,.064,.071,.044);
+     const a=j*(seller?.14:.126),y=j?0:.137;
+     oval(skin,a,y+.027,-.024,.125,.132,.141);
+     oval(seller?0x542342:iron,a,y,.011,.104,.109,.098);
+     oval(0xbca37e,a,y,.019,.091,.095,.093);
+     oval(mapper?0x9d733b:0x64311f,a*.984,y,.089,.073,.077,.044);
      oval(black,a*.984,y,.123,.048,.058,.019);
-     oval(ivory,a-.018,y+.035,.142,.02,.024,.009)
+     oval(ivory,a-.018,y+.035,.142,.012,.014,.006)
    }
    metal.mount(eyeGroup,linenFinish);
    if(seller){
@@ -490,7 +492,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
      oval(0x697832,-.031,.097,-.009,.046,.009,.025,-.24);
      metal.mount(sample,linenFinish)
    }
-   let present=0,syllable=0;
+   let present=0,syllable=0,glance=0,offer=0;
    function pose(dt,t,speed,turn,attention,speech=0){
      const diff=turn+PI-root.rotation.y;
      syllable+=(speech-syllable)*(1-Math.exp(-dt*21));
@@ -498,24 +500,30 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
      lip.position.y=-.071-.012*syllable;
      lip.scale.x=1-.32*syllable;
      root.rotation.y+=atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*4));
-     head.rotation.set(.068*sin(t*1.78+id)-attention*.056+.085*speech,.167*sin(t*1.316),.068*cos(t*1.1));
+     const age=api.spokenTime(name);
+     const aside=age>0&&(mapper?age>2.24&&age<3.87:!seller&&age>1.35&&age<2.36);
+     glance+=((aside&&!api.reduced?1:0)-glance)*(1-Math.exp(-dt*6));
+     offer+=((seller&&sample.visible&&age>.2&&age<2.38&&!api.reduced?1:0)-offer)*(1-Math.exp(-dt*6));
+     const idle=1-.73*attention;
+     head.rotation.set(.057*sin(t*1.78+id)-attention*.056+.037*syllable+(mapper?-.3:.214)*glance+.159*offer,.136*idle*sin(t*1.316)+(mapper?.52:.56)*glance,.046*cos(t*1.1)-.1*offer);
+     chest.rotation.y=glance*.23;
      chest.position.y=.793+.013*sin(t*2.05);
      eyeGroup.scale.y=1-.956*max(0,min(1,(sin(t*1.635+id)-.984)*74));
-     arms[0].rotation.x=-.104-.079*sin(t*2)-attention*(.628+.238*sin(t*4));
+     arms[0].rotation.x=-.104-.079*sin(t*2)-attention*.346-.45*glance;
      arms[0].rotation.z=-.047-attention*.205;
      present+=((seller&&sample.visible?attention:0)-present)*(1-Math.exp(-dt*4));
-     arms[1].rotation.x=-.187-.174*sin(t*1.369)-.48*syllable-.368*present;
+     arms[1].rotation.x=-.187-.107*sin(t*1.369)-.049*syllable-.368*present-.414*offer;
      arms[1].rotation.y=-.297*present;
      if(seller)sample.rotation.x=-arms[1].rotation.x
    }
-   crew.push({name,text,root,pose,x,z,home:heading-PI})
+   crew.push({name,text,root,pose,x,z,home:heading-PI,alien:true})
  }
  yield;
  alien(0,'Vell','The purple ones let you see tomorrow. They’re half price on Thursdays.',-7.112,6.439,half);
  alien(1,'Taro','I can sell you a map of the dunes. It’s accurate until the wind picks up.',8.869,23.31,-.517);
  alien(2,'Rook','If customs asks, that crate’s full of socks. Don’t let it hear you say that.',6.467,2.851,-.723);
  function resident(id,name,text,x,z){
-   const rig=villager(T,id,id===4,id===0);port.add(rig.root);rig.root.position.set(x,ground(x,z),z);
+   const rig=villager(T,id,id===4,id===0,cast);port.add(rig.root);rig.root.position.set(x,ground(x,z),z);
    crew.push({...rig,name,text,x,z})
  }
  yield;
@@ -523,20 +531,44 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
  resident(4,'Oren','I bought a window seat. They gave me a window.',5.477,9.753);
  // A small stowaway rocks the top crate whenever visitors approach Rook.
  const cargo=new T.Group();port.add(cargo);cargo.position.set(6.727,1.067,1.462);
- pad(umber,0,.494,0,1.141,.968,.971);
- for(const a of sides)box(iron,a*.426,.49,0,.1,.983,1);
- for(let j=0;j<3;j++)box(black,0,.4+.133*j,.494,.62,.067,.027);
- metal.mount(cargo,enamel);
- for(const a of sides)light.box(amber,a*.117,.539,.511,.065,.047,.017);
- light.mount(cargo,lit);
+ pad(0xb5653f,0,.494,0,1.141,.968,.971);
+ for(const a of sides){
+   box(iron,a*.426,.49,0,.1,.983,1);
+   box(steel,0,.49+a*.431,.49,1.126,.075,.064);
+   box(brass,a*.426,.692,.503,.152,.231,.046);
+   box(shade,a*.426,.699,.526,.082,.133,.018);
+   pad(steel,a*.426,.674,.546,.094,.124,.039);
+   line(black,a*.49,.684,.565,a*.361,.684,.565,.011);
+   for(const y of [.059,.249,.818,.919])pot(iron,a*.425,y,.523,.019,.031,.019,half);
+   for(const y of [.123,.858])box(0xf0cea0,0,y,.486,.744,.015,.012);
+ }
+ // Scuffed vent frame, proud brass lips and a baggage ticket marked
+ // with a single striped sock. Rook swears that's the full manifest.
+ pad(0x3b3332,0,.534,.493,.713,.421,.033);
+ for(let j=0;j<3;j++){
+   const y=.4+.133*j;
+   box(0x0f0d10,0,y,.512,.624,.089,.022);
+   box(0xba8758,0,y+.052,.536,.64,.018,.087,-.171);
+   box(steel,0,y-.049,.53,.63,.011,.052);
+   for(const a of sides)pot(steel,.335*a,y,.512,.012,.014,.012,half)
+ }
+ box(0xf3d497,.032,.228,.5,.357,.128,.021,0,0,-.041);
+ for(let k=0;k<17;k++)box(shade,-.008+.012*k,.222-k*.0005,.514,.004+.005*abs(sin(k*7)),k%3?.053:.078,.005);
+ box(red,-.085,.243,.515,.046,.078,.006);
+ pad(red,-.107,.209,.515,.086,.041,.007);
+ for(const y of [.252,.264])box(ivory,-.085,y,.52,.048,.006,.006);
+ for(let k=0;k<17;k++)box(clay,.26*sin(6.32*k+1.47),k%2?.78+.028*cos(k):.205+.078*cos(k),.486,.013+.045*abs(cos(k)),.003,.004,0,0,.322*cos(7*k));
+ metal.mount(cargo,freight);
  // Two eyes peer through the louvres when the passenger hears a knock.
- const hatch=new T.Group();cargo.add(hatch);
+ const hatch=new T.Group();cargo.add(hatch);hatch.position.set(0,.665,.512);
  for(const s of sides){
-   light.part(ball,amber,s*.096,.664,.512,.061,.05,.023);
-   light.part(ball,black,s*.096,.665,.533,.018,.039,.007)
+   light.part(ball,amber,s*.096,0,0,.051,.036,.023);
+   light.part(ball,black,s*.096,0,.021,.014,.032,.007);
+   light.part(ball,ivory,s*.096-.013,.013,.027,.007,.007,.003)
  }
  light.mount(hatch,lit);
  let curious=0;
+ const tap=at=>at<0?0:sin(at*35)*Math.exp(-at*11);
  yield;
  const walkers=[villager(T,3,true),villager(T,2,true)];
  walkers[0].route='Saltwell';walkers[1].route='Red Steps';
@@ -569,12 +601,17 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
  function update(dt,t,player,ride){
    const x=player.x-sx,z=player.z-sz,distance=hypot(x,z);
    near=null;port.visible=distance<210;
-   if(!port.visible)return;
+   if(!port.visible){curious=0;return}
    let limit=ride?3.91:2.83;
    const old=curious;curious=max(0,curious-dt);
    if(old>2.62&&curious<=2.62)api.foley('crateReply');
-   hatch.visible=curious>0&&curious<2.66&&(api.reduced||abs(cos(5*curious))>.083);
-   cargo.rotation.z=api.reduced?0:.069*sin(t*23)*(curious>2.23?1:max(0,cos(t*1.88))**6);
+   // The passenger blinks behind the slats, then ducks back into the dark.
+   hatch.visible=curious>0&&curious<2.66&&(api.reduced||abs(curious-1.21)>.059);
+   if(hatch.visible)hatch.scale.y=api.reduced?1:min(1,curious*6,(2.66-curious)*8);
+   hatch.position.x=api.reduced?0:.05*Math.tanh((curious-1.27)*6);
+   const since=3.1-curious;
+   cargo.rotation.z=api.reduced?0:curious?.052*(tap(since)-tap(since-.179)-tap(since-.48)+tap(since-.56)-tap(since-.764)):.024*sin(t*23)*max(0,cos(t*1.88))**6;
+   cargo.position.y=1.067+.49*abs(cargo.rotation.z);
    for(const [j,walker] of walkers.entries()){
      walker.root.visible=distance<44;
      if(!walker.root.visible)continue;
@@ -594,19 +631,25 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
    for(const p of crew){
      const dx=p.x-x,dz=p.z-z,d=hypot(dx,dz);
      p.root.visible=d<48;
-     if(p.root.visible)p.pose(dt,api.reduced?0:t+p.x,0,d<6?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),d<5.3?1:0,api.mouth(p.name));
+     if(p.root.visible){
+       const voice=api.mouth(p.name);
+       p.pose(dt,api.reduced?0:t+p.x,0,d<6?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),d<5.3?1:0,voice);
+       if(d<13)p.perform?.(dt,api.spokenTime(p.name),api.spokenLine,voice,0,api.reduced)
+     }
      if(d<limit){limit=d;near=p}
    }
    contacts()
  }
  function use(){
    if(!near)return false;
+   if(api.speaking||curious&&near.name==='Rook')return true;
    const {name,text,route}=near;
    if(route){api.route(route);api.foley('stamp');return true}
-   if(name==='Taro')api.speak(name,text,'Mark the Singing Flats',()=>api.route('The Singing Flats'));
-   else if(name==='Rook')api.speak(name,text,'Knock twice',()=>{curious=3.1;api.foley('knock')});
+   const offer=(button,run)=>api.speak(name,text,button,run,false,'',.19);
+   if(name==='Taro')offer('Mark the Singing Flats',()=>api.route('The Singing Flats'));
+   else if(name==='Rook')offer('Knock twice',()=>{curious=3.1;api.foley('knock')});
    else if(name==='Vell'&&!api.storage.getItem('km.vell.fruit')){
-     api.speak(name,text,'Try a purple one',()=>{
+     offer('Try a purple one',()=>{
        api.storage.setItem('km.vell.fruit','1');sample.visible=false;api.foley('fruit');
        api.note('Tastes like an orange. You remember paying for it tomorrow.',3.8)
      })
@@ -614,11 +657,13 @@ export function* buildSunport(T,scene,h,api,sx,sz,court){
    return true
  }
  court?.light(port,true);
- const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,offer:p.name==='Vell'&&sample.visible};
+ const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,name:p.name,height:1.68*p.root.scale.y,alien:p.alien};
  return {shuttle,ramp,fans,update,blocked,use,
    speaker:name=>world(crew.find(p=>p.name===name)),
    get focus(){return world(near)},
-   get prompt(){return !near?'':near.route?'Ask for directions':'Talk to '+near.name}
+   get knocking(){return curious>0&&near?.name==='Rook'},
+   get crate(){return cargo.position},
+   get prompt(){return !near||api.speaking?'':near.route?'Ask for directions':'Talk to '+near.name}
  }
 }
 

@@ -7,16 +7,25 @@ const triangles=new Uint16Array(raw(fit.triangles).buffer);
 // colour too, so the actor stays visible on a slow or failed fetch.
 export function castMap(T,sheet,heads=fit.heads){
  const ready={value:0};
- const map=new T.TextureLoader().load(sheet,()=>{ready.value=1});
+ const map=new T.Texture();
  map.colorSpace=T.SRGBColorSpace;
- return {map,ready,heads}
+ let requested=false;
+ function load(url){
+   if(requested)return;
+   requested=true;
+   new T.ImageLoader().load(url,image=>{
+     map.image=image;map.needsUpdate=true;ready.value=1
+   },undefined,()=>{ready.value=0})
+ }
+ if(sheet)load(sheet);
+ return {map,ready,heads,load}
 }
 
 // Sweep locks back from the forehead and temples. The undercut turns
 // into the skull so the hairline stays closed when seen in profile.
 export function hairline(T,{p,c,index},hair,style){
  const {sin,cos,pow}=Math;
- const brushed=style==='brushed',n=brushed?232:style==='bun'?112:64,colour=new T.Color(hair);
+ const ridge=style==='ridge',field=style==='field'||ridge,brushed=style==='brushed',n=brushed?232:field||style==='bun'?112:64,colour=new T.Color(hair);
  const highlight=new T.Color(brushed?0xc5beb7:0xbd8757),shade=new T.Color();
  for(const [row,[f,r,w,light]] of [
    [0,.86,-.002,.32],[.016,1,.001,.58],[.06,1.038,.006,.77],
@@ -32,12 +41,12 @@ export function hairline(T,{p,c,index},hair,style){
      const grain=brushed?sin(i*2.818+.42*sin(13*a+f))+.5*cos(i*.83):0;
      const temple=brushed?pow(Math.abs(sin(a)),4):0;
      const hairline=brushed?.004+.024*pow(max(0,sin(a*2.16)**2*front),1.32)+.002*grain:0;
-     const low=arch+hairline+.005*tuft-.018*pow(max(0,-cos(2*a)),3);
+     const low=arch+hairline+.005*tuft+(field?.018+.006*sin(i):0)+(ridge?.009*front-.012*(1-front**2):0)-.018*pow(max(0,-cos(2*a)),3);
      const sweep=a+.062*sin(a)*f+.02*tuft*f+(brushed?-.71*f*max(0,front):0);
      const k=r*(1+.006*tuft+(i%2?.003:0)+.009*grain);
      const height=brushed?.251+r*(.011*sin(a+.64)+.002*grain):style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
      p.push(.112*sin(sweep)*k,height-(height-low)*(1-f)**1.39,w-(front>0?.122:.132)*cos(sweep)*k);
-     const salt=brushed?(1+.56*grain)*(.055+.277*temple*(1-f))+(i%7===0?.112:0):.016+.041*(1+sin(i*3.79))*(.86+tuft);
+     const salt=field?.009:brushed?(1+.56*grain)*(.055+.277*temple*(1-f))+(i%7===0?.112:0):.016+.041*(1+sin(i*3.79))*(.86+tuft);
      shade.copy(colour).lerp(highlight,salt).multiplyScalar(light);
      c.push(shade.r,shade.g,shade.b);
      const j=first+i,next=first+(i+1)%n;
@@ -61,10 +70,10 @@ export function hairline(T,{p,c,index},hair,style){
  }
 }
 
-function skin(T,cast,action){
+function skin(T,cast,action,spice){
  const material=new T.MeshStandardMaterial({map:cast.map,vertexColors:true,roughness:.72});
  material.onBeforeCompile=s=>{
-   s.uniforms.pose=action;s.uniforms.ready=cast.ready;
+   s.uniforms.spice={value:spice?1:0};s.uniforms.pose=action;s.uniforms.ready=cast.ready;
    s.vertexShader='uniform vec4 pose;attribute vec4 muscle;attribute vec3 surface;varying vec3 layer;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      layer=surface;
@@ -73,11 +82,16 @@ function skin(T,cast,action){
      transformed.z-=muscle.x*pose.x*.28;
      transformed.x+=muscle.w*pose.x;
    `);
-   s.fragmentShader='varying vec3 layer;uniform float ready;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
+   s.fragmentShader='varying vec3 layer;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
      .replace('#include <color_fragment>',`
        vec2 uv=vMapUv;
        if(layer.z>0.)uv.x+=pose.w*layer.z*.00172;
        vec3 tint=texture2D(map,uv).rgb;
+       if(layer.z>0. && spice>.5){
+         float value=dot(tint,vec3(.27,.65,.08));
+         vec3 blue=vec3(.007,.025,.081)+vec3(.147,.63,1.24)*min(.46,value*1.23);
+         tint=mix(tint,blue,smoothstep(.01,.31,layer.z)*(1.-smoothstep(.42,.81,value)));
+       }
        diffuseColor.rgb=mix(vColor.rgb,tint,layer.x*ready);
        if(layer.y>0.){
          float teeth=smoothstep(.1,.21,layer.y)*(1.-smoothstep(.325,.38,layer.y));
@@ -112,7 +126,7 @@ export function streetFace(T,guest,head,eyes){
  const col=new T.Color(),dye=new T.Color(guest.skin);
  const at=(x,y,z,tint,i,jaw=0,blink=0,brow=0,purse=0,map=1,mouth=0,eye=0)=>{
    p.push(x,y,z);c.push(tint.r,tint.g,tint.b);
-   uv.push(((id%4)+u(i))*.25,1-((id>>2)+v(i))*.25);
+   uv.push(((id%4)+u(i))*.25,1-((id>>2)+v(i))*4/guest.cast.heads.length);
    muscles.push(jaw,blink,brow,purse);surface.push(map,mouth,eye);
    return p.length/3-1
  };
@@ -125,7 +139,10 @@ export function streetFace(T,guest,head,eyes){
    const jaw=cut(y,mouth+.003,mouth-.009)*cut(abs(x),.083,.019);
    const brow=exp(-(((y-.148)/.017)**2+((abs(x)-.048)/.038)**2));
    const purse=-x*.093*cut(abs(x),.066,.029)*cut(abs(y-mouth),.028,0);
-   at(x,y,z,col,i,-.015*jaw,0,brow*.0048,purse)
+   // Keep the lower beard on the moving jaw. The hair at the edge of
+   // the chin fills out in profile without covering the lower lip.
+   const beard=guest.beard?cut(y,mouth-.005,-.013)*cut(abs(x),.082,.043):0;
+   at(x,y-.021*beard,z-.011*beard,col,i,-.015*jaw,0,brow*.0048,purse)
  }
 
  let ring=fit.edges;
@@ -157,6 +174,13 @@ export function streetFace(T,guest,head,eyes){
        const w=h/4;
        const interp=(arr,stride,n)=>arr[stride*a+n]*(1-w)+arr[stride*b+n]*w;
        col.setRGB(interp(c,3,0),interp(c,3,1),interp(c,3,2));
+       // The landmarker samples the lids. Paint the open eye between
+       // them as well so the interim face can still meet the player.
+       if(!lip&&h>0&&h<4&&i>0&&i<upper.length-1){
+         const r=abs(i-(upper.length-1)*.5);
+         col.setHex(r<.6?0x152235:guest.spice?r<2?0x366da2:0x5783ae:r<2?0x583b2b:0xb3a596);
+         if(h===1)col.multiplyScalar(.48)
+       }
        at(interp(p,3,0),interp(p,3,1),interp(p,3,2)+(lip?.0003:-.002*centre*Math.sin(w*Math.PI)),
          col,a,interp(muscles,4,0),interp(muscles,4,1),interp(muscles,4,2),interp(muscles,4,3),1,lip?.01+w:0,lip?0:centre);
        uv[uv.length-2]=interp(uv,2,0);uv[uv.length-1]=interp(uv,2,1);
@@ -174,7 +198,7 @@ export function streetFace(T,guest,head,eyes){
    geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
  geo.setIndex(index);geo.computeVertexNormals();
  const action={value:new T.Vector4(0,0,0,0)};
- const face=new T.Mesh(geo,skin(T,guest.cast,action));
+ const face=new T.Mesh(geo,skin(T,guest.cast,action,guest.spice));
  face.castShadow=face.receiveShadow=true;
  head.add(face);
  head.talk=(level,lift=0,look=0)=>action.value.set(level,eyes?1-eyes.scale.y:0,lift,max(-1,min(1,look)))

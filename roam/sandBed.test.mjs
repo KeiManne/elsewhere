@@ -62,10 +62,10 @@ test('pressure lifts and excavates the bed without a discontinuity at the edge',
  assert.ok(bed.uniforms.lobes.value.every(l=>!l.w))
 });
 
-function run(reduced=false,floor=()=>0){
+function run(reduced=false,floor=()=>0,motion,blocked=null){
  const bed=sandBed(T),scene=new T.Scene(),audio=[],events=[];
- const api={reduced,audible:true,foley(...a){audio.push(a)},discover(k){events.push(k)}};
- const worm=wildlife(T,scene,api,floor,null,bed);
+ const api={reduced,motion,audible:true,foley(...a){audio.push(a)},discover(k){events.push(k)}};
+ const worm=wildlife(T,scene,api,floor,blocked,bed);
  const player=new T.Vector3(-81,0,-45);
  const grains=scene.children[0].children.find(o=>o.material?.uniforms?.elapsed);
  return {worm,player,bed,grains,events,audio}
@@ -121,6 +121,44 @@ test('the boundary responds to terrain and clears its deformation on return',()=
    return first
  }
  assert.notEqual(strike(0),strike(.21))
+});
+
+test('the song saves at the first nearby breach and the camera sees the lane beyond a wall',()=>{
+ for(const hz of [30,60,120]){
+   const {worm,player,events,audio}=run(false,()=>0,undefined,(x,z)=>z< -58);
+   const goal=new T.Vector3();
+   worm.summon(player,0);
+   assert.equal(worm.breach(goal,1),true);
+   assert.ok(goal.z>=-58);
+   assert.deepEqual(events,[]);
+   for(let i=1;i<=2*hz;i++){
+     worm(1/hz,i/hz,player);
+     if(audio.some(([cue])=>cue==='breakSand'))break;
+     assert.deepEqual(events,[])
+   }
+   assert.deepEqual(events,['sand-song']);
+   worm.reset();
+   assert.equal(worm.breach(goal,1),false);
+   assert.deepEqual(events,['sand-song'])
+ }
+});
+
+test('a steady boundary camera stays fixed and impact shake can be disabled separately',()=>{
+ function strike(amount,impacts){
+   const {worm,player}=run(false,()=>0,{amount,impacts});
+   const camera=new T.PerspectiveCamera(68,.46,.04,500),track=[];
+   camera.position.set(-81,2,-37);
+   for(let i=1;i<=131;i++){
+     worm.eat(1/60,i/60,player,0,camera);
+     track.push([...camera.position,...camera.quaternion,camera.fov])
+   }
+   return track
+ }
+ const steady=strike(0,1),sweep=strike(1,0),shake=strike(1,1);
+ assert.ok(steady.every(row=>row.every((x,i)=>x===steady[0][i])));
+ assert.notDeepEqual(sweep[0],sweep[124]);
+ assert.ok(Math.abs(sweep[124][1]-shake[124][1])>.01);
+ assert.equal(sweep[124][0],shake[124][0])
 });
 
 test('a skiff meets either side of the rising shoulder and can reverse clear',()=>{

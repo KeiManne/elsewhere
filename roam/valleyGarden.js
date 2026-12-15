@@ -64,6 +64,12 @@ export function garden(T,scene,api,get,liquid,camera){
      }
    }
    for(const x of [-3,3]){
+     if(get(x,6,10)===6){
+       for(const h of [6.05,6.92])box(x+.5,h,10.5,1.069,.11,1.069,timber);
+       for(const u of [.04,.96])for(const v of [.04,.96])box(x+u,6.5,10+v,.103,.84,.103,timber);
+       box(x+.5,6.49,10.5,1.028,.04,1.028,brass);
+       box(x+.5,7,10.5,1.14,.062,1.14,ink)
+     }
      if(get(x,8,-6)===4)for(const y of [8,8.17])box(x+.5,y,-5.5,1.06,.071,1.06,brass);
      if(get(x,10,-6)===4){
        box(x+.5,10.81,-5.5,1.4,.23,1.46,timber);

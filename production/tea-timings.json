@@ -1,0 +1,176 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Milliseconds between animation callbacks while playing with sound. Intervals include the recording unless noted. These timings do not measure input lag.",
+  "runs": [
+    {
+      "ride": "tea-desk",
+      "series": "baseline",
+      "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 30.7,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "tea-touch",
+      "series": "baseline",
+      "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 31.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "joiner-desk",
+      "series": "baseline",
+      "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 24.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "joiner-touch",
+      "series": "baseline",
+      "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 24.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "tea-desk",
+      "series": "candidate",
+      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 48.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "tea-touch",
+      "series": "candidate",
+      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 48.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "joiner-desk",
+      "series": "candidate",
+      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 24.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "joiner-touch",
+      "series": "candidate",
+      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 24.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "keeper-desk",
+      "series": "candidate",
+      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "keeper-touch",
+      "series": "candidate",
+      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 17.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

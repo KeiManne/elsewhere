@@ -63,7 +63,7 @@ export function joiner(scene,api,model,add,joint,bind,get,canReach){
    bind(plank);planks.push(plank)
  }
  const log=()=>get(bench.x,bench.y,bench.z)===11;
- let lesson=-1,reach=0,turn=0;
+ let lesson=-1,reach=0,turn=0,showing=0;
  const show='Here, watch this. You get four planks out of one cedar log.';
  function talk(){
    if(api.storage.getItem('km.vale.planks')){
@@ -74,7 +74,6 @@ export function joiner(scene,api,model,add,joint,bind,get,canReach){
      api.speak('Moss','You get four planks out of one cedar log.');
      return
    }
-   lesson=0;
    api.speak('Moss',show,'How do I make them?',()=>{
      if(log())api.speak('Moss','Grab that log next to me. Break it, pick it up, then open your inventory.')
      else api.note('Use a cedar log to make planks in your inventory.',3)
@@ -89,13 +88,12 @@ export function joiner(scene,api,model,add,joint,bind,get,canReach){
    const dx=p.x-x,dz=p.z-z,range=hypot(dx,dz),voice=api.mouth('Moss');
    const attention=clamp((6.5-range)*.66),watch=attention*atan2(dx,dz);
    display.visible=log()&&y===bench.y&&!get(bench.x,bench.y+1,bench.z);
-   if(lesson>=0){
-     const start=lesson;lesson+=dt;
-     if(lesson>8||!display.visible)lesson=-1;
-     if(start<2.34&&lesson>=2.34&&range<5)api.foley('wood',.27)
-   }
-   const spreading=ease((lesson-1.73)*2.2)*(1-ease((lesson-6)*1.74));
-   const showing=api.reduced?+(spreading>.5):spreading;
+   const start=lesson;
+   lesson=display.visible&&api.spokenLine===show?api.spokenTime('Moss'):-1;
+   if(start<2.34&&lesson>=2.34&&range<5)api.foley('wood',.27);
+   // Leave the four planks out while the question is still on screen.
+   const spread=api.spokenLine!==show?0:lesson<0?1:ease((lesson-1.68)*2.3);
+   showing=api.reduced?+(spread>.5):showing+(spread-showing)*(1-exp(-dt*13));
    if(display.visible)for(let i=0;i<4;i++){
      const part=planks[i];
      part.position.z=i*.202*showing;
@@ -128,5 +126,5 @@ export function joiner(scene,api,model,add,joint,bind,get,canReach){
  function occupied(i,j,k){
    return i===bench.x&&k===bench.z-1&&j>=root.position.y&&j<root.position.y+2
  }
- return {talk,update,obstructs,occupied}
+ return {talk,update,obstructs,occupied,position:root.position}
 }

@@ -16,7 +16,7 @@ async function play(browser,touch){
  await page.addInitScript(setup);
  await page.addInitScript(()=>{
    if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
-   localStorage.setItem('km.captions','on');
+   localStorage.setItem('km.captions','on');localStorage.setItem('km.mute','yes');
    let seed=421;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  });
  const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
@@ -24,7 +24,7 @@ async function play(browser,touch){
    stock:JSON.parse(localStorage.getItem('km.valley.inventory.v2')),
    loose:JSON.parse(localStorage.getItem('km.valley.loose')||'[]'),
    edits:JSON.parse(localStorage.getItem('km.valley.v1')||'[]'),
-   tea:localStorage.getItem('km.valley.tea'),gift:localStorage.getItem('km.yui.gift'),found:found()
+   answer:localStorage.getItem('km.yui.tea'),tea:localStorage.getItem('km.valley.tea'),gift:localStorage.getItem('km.yui.gift'),found:found()
  }));
  async function centre(selector){
    const b=await page.locator(selector).first().boundingBox();
@@ -119,11 +119,57 @@ async function play(browser,touch){
  const progress=label=>console.log(mode,label);
  try{
    await arrive();
+   if(process.argv.includes('--keeper')){
+     const approach=async()=>{await drive('right',18);await drive('up',82);await look(150,0)};
+     const hidden=selector=>page.locator(selector).isHidden();
+     const line=async pattern=>assert.match(await page.locator('#subtitles span').textContent(),pattern);
+     const prompt=()=>page.evaluate(()=>prompted());
+     await approach();await photo('wait','Talk to Yui');await use();await tick(61);
+     await photo('roof','');await tick(109);await photo('offer','');
+     await rotate('choosing','#reply,#later');
+     await tap('#later');await tick(25);assert.equal((await saved()).gift,null);
+     await use();await tick(180);await drive('down',65);
+     assert(await hidden('#conversation'));assert.equal((await saved()).gift,null);
+     await reset();await approach();await use();await tick(395);await photo('held','');
+     await use(true);await tick(24);await photo('gift');
+     const gift=await saved();assert.equal(gift.gift,'yes');assert.equal(gift.stock.stock[15],1);
+     await arrive();await approach();await use();await tick(14);await line(/stole my bed/);
+     assert(await hidden('#reply'));
+     await reset();assert(await hidden('#conversation'));
+     await page.evaluate(()=>localStorage.setItem('km.valley.tea','full'));
+     await arrive();await approach();await use();await tick(26);await photo('question','');
+     await rotate('second','#reply,#later');
+     await tick(185);await tap('#later');await tick(25);
+     assert.equal((await saved()).answer,null);
+     await use();await tick(17);await line(/Did you leave/);await use(true);
+     await tick(65);await line(/There’s a door/);await photo('thanks','');
+     await tick(90);await photo('round','');await tick(180);
+     const cup=await saved();assert.equal(cup.answer,'full');assert.equal(cup.tea,'full');
+     assert.deepEqual(cup.stock,gift.stock);
+     await page.evaluate(()=>{
+       localStorage.setItem('km.elsewhere.v1',JSON.stringify([...found(),'grove-fox','vale-bell']))
+     });
+     await arrive();await approach();await use();await tick(90);
+     await line(/I can hear him/);await photo('listen','');
+     await reset();await approach();await use();await tick(98);await line(/I can hear him/);
+     await tick(135);await use();await tick(30);await line(/foot of my bed/);
+     assert.equal(await prompt(),'');assert(await hidden('#reply'));
+     await page.evaluate(()=>localStorage.setItem('km.valley.tea','empty'));
+     await arrive();await approach();await use();await tick(60);await use(true);
+     await tick(64);await line(/made that in March/);await photo('march','');
+     const empty=await saved();assert.equal(empty.answer,'empty');assert.equal(empty.tea,'empty');
+     assert.deepEqual(empty.stock,gift.stock);assert.deepEqual(empty.edits,gift.edits);
+     await tick(142);assert.equal(await prompt(),'Talk to Yui');
+     progress('Yui, decline, walk away, reload, two cups, interrupted bell and fox');
+     return
+   }
    if(process.argv.includes('--joiner')){
      const approach=async()=>{await look(-48,-61);await drive('up',38)};
      await photo('entry');
      await approach();await photo('walk','Talk to Moss');
-     await use();await tick(150);await photo('bench');
+     await use();await tick(150);await photo('bench','');
+     await tap('#later');await tick(24);await photo('stack','Talk to Moss');
+     await use();await tick(326);await photo('held','');
      await rotate('choosing','#reply,#later');
      const before=await saved();
      for(const key of ['primary','secondary']){
@@ -260,7 +306,10 @@ async function play(browser,touch){
    await drive('right',18);await drive('up',32);await look(150,0);await photo('guide','Talk to Yui');
    await use();await tick(25);await photo('yui');await rotate('reply','#reply,#bag,#map');await use(true);await tick(32);await photo('gift');
    s=await saved();assert.equal(s.gift,'yes');assert.equal(s.stock.stock[15],1);
-   await look(-150,0);await drive('left',18);await drive('up',87);await photo('bridge');
+   await look(-150,0);await drive('left',18);
+   await hold('up');await tick(55);await photo('cross');
+   assert.equal(await page.locator('.v-hint').textContent(),'','Clear the walking view');
+   await tick(31);await release();await tick(20);await photo('bridge');
    await look(403,-27);await photo('east');await look(-403,27);
    await drive('up',199);await photo('letter','Read the letter');await use();await tick(36);await photo('petal');
    assert((await saved()).found.includes('valley-letter'));
@@ -288,7 +337,12 @@ async function play(browser,touch){
    assert.equal(s.stock.stock[15],0);assert.equal(s.stock.stock[3],2);
    await drive('right',18);await drive('up',82);await look(150,0);await photo('return','Talk to Yui');
    await use();await tick(19);await page.waitForTimeout(120);await photo('memory');
-   assert(await page.evaluate(()=>$('#reply').hidden),'no second gift');
+   assert.match(await page.locator('#reply span').textContent(),/left you a cup/);
+   assert.match(await page.locator('#subtitles span').textContent(),/Did you leave me/);
+   await use(true);await tick(62);await photo('answer');
+   assert.match(await page.locator('#subtitles span').textContent(),/There’s a door/);
+   s=await saved();assert.equal(s.answer,'full');assert.equal(s.stock.stock[15],0);
+   await tick(265);await use();await tick(18);await photo('fox');
    assert.match(await page.locator('#subtitles span').textContent(),/He sleeps at the foot of my bed now/);
    await reset();
    progress('returning conversation');

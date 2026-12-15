@@ -26,8 +26,7 @@
  "You can keep this one. I’ve got another six at home.": "0004ff5ffa27fc2056542532100000000dd7fffffffefdc9fb39d98bb875310000000",
  "Do me a favour. If anyone asks, I came up through the ranks. My mum still thinks I run the lift.": "0006ceffe422165431222100000000000000001104c7ffffffffffff8547ff82ffffff222fffbfffff753135543000000000000000015668acca885642cc7115fa6568887888666653111010000000",
  "There’s eight dollars in the till. Your drugs are in the pink cooler by the fridges.": "fff52ff700ffffeca88dff428ad632000001ff47ffffb8ccffffb015ff70034ffdc7519a58229f935423851000000000000",
- "That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.": "fe133fff52b82ffffffff8efca430007f67fff6fca4ffb2ffd2b9fffff61ff823afff4ffbffffffffff7719b73bfc57864221000000000000000",
- "Tea is at the little house on the other side of the river. Take a springboard. I usually go in through the roof.": "7affff7ff9af19fffffd8efffb93afffb0dfdffbafffff72fbff8797620023ff2fca14ffffbcb87110005ffefffdbffff3ffffffc22be88b7cb521221000000000000000",
+ "That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.": "008f5111fff205541fffffe4affc44100000000fe25fff3f645fc0ff4147ffdc8100000000000fe413fffc29c95edddefffc335fb53cb53986630000000",
  "He filled it up. I might forgive him after all. How do you take your tea?": "003fffffff311affc6ffbdb976200100000000111108ffffa25b5ff88dffdda119dffffffb91000000018ffbff439fb03fe3239db875300000000",
  "Rafi borrowed my blue flask for a ten-minute walk. That was last winter. Can you fetch it from the windmill at Saltwell?": "000007ffc15b64edbba95baa48ee5118dcba433111fe825edffffe29eec940010000000000002bff9296259874314887426665200001111100000000002fffff211ff168f215fffffffffffffe123cfc45ccaa9820000000",
  "You know that blue flask under the windmill? I’ve been meaning to take it back to Ama. If she asks, I left yesterday.": "017ffffbfc10005ff733fffc528bd5ecfddeffc70000000000029afff5ffffffc3616d292ba224388554200000000000000002f68af59fffff5515743dfecdf319fb5252421100000000",
@@ -117,7 +116,7 @@
  "You took that flask back? That was half my post.": "001fe59f21ff7122fff95119fff6010000000000000005f9fc4578ff611ce9029eb73441100000000",
  "I’ve been waiting for a breeze since breakfast. These are my last clean socks.": "0001b67bbfff86726ef63afffffa65699510cfe1114233100000000001bb9cfefffffffb404ffffc66fffff51554100000",
  "You heard it too. Everyone at Saltwell thinks I’m humming.": "006ffaff995035ed8421000000000000001ffdffffed276fff613fef511b9778dba88dc985432100000000",
- "He sleeps at the foot of my bed now. I get the other end.": "feeafff939f1f633ffffffff7fffabfca8883000ffc8f41ffcfcffdb8753100000000000000",
+ "He sleeps at the foot of my bed now. I get the other end.": "001ff753fff134f04616fe75ff90ffa1eeba84000000000000ff4fa01fff4fccdcc5200000",
  "I redrew your map this morning. There goes the wind.": "0006cacf74afffffccfff3097446cffced96311000000000002749f93deffffb951000000",
  "You were here tomorrow. You asked for a refund.": "0008ffffa32effdcbca8655431000ae1bfd6324fff8ffd12d84331000000",
  "The socks have eaten through the crate.": "0008dfcfff58ac9202ff11ab5112bfff581469da512200000000",
@@ -199,5 +198,10 @@
  "This way. The twins want to know if you do weddings.": "06f863bffffb2000000111100009245eed47fefdfffa19c3de98ffffd622233100000",
  "Hey, are you going to North Pier? My ferry’s in five minutes. Give me a lift and the spare ticket’s yours.": "38dfff60006b98d4fff7bccfa103bbcd710000000000ff515ffffe6af20fffe4fecf702430000008effefadff711889551eff233a092448fffb734300000",
  "This one’s yours. Hang on to it. It’ll get you back, too.": "008b41eff49bffff833100000000000005ffffff26cfd15fea6b34a4fff30148dbdf40000",
- "They signed for the ice. Funny, they’ve put it down as water.": "000cf47ffff33feffff9544300000000000000001ffffa200000000bf21fff3ffff93fffad920000000"
+ "They signed for the ice. Funny, they’ve put it down as water.": "000cf47ffff33feffff9544300000000000000001ffffa200000000bf21fff3ffff93fffad920000000",
+ "Tea’s in the little house across the river. Here, take a springboard. I usually go in through the roof.": "05ffff4ffffffff8afe43627f951baff285200000000002ff7200000002f39515fff4b841000000000078bf75cdd19caca2195846fe62110000000",
+ "Did you leave me any tea?": "00ca4ffffeb9fff2fffffc13fde50000000",
+ "You did? Oh, that’s lovely. I’ll go round. There’s a door.": "01cf7dfff3100000000fffff8f924eff42cf620110000000000ff7ffffdcb62000000000003fc4a1b96420000000",
+ "Good. I made that in March.": "009fff94200000000002fffff18fdefffffb205630000000000",
+ "Oh, listen. I can hear him coming again.": "00bffff8200000009ff33fa5000000000000bf81ef49fff8ffb38ffffa19a9840000000"
 }

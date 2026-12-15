@@ -5,7 +5,7 @@ const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:z
 const texture=name=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
-const visitSteps=process.argv.includes('--village');
+const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
 const faults=process.argv.includes('--faults');
 const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
 async function run(browser,touch){
@@ -65,7 +65,7 @@ async function run(browser,touch){
    const bytes=fs.statSync(file).size;
    seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
    sent+=seen.get(name);
-   if(visitSteps&&name.endsWith(village))await loading;
+   if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
      if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)){
        attempts.push(name);
@@ -101,6 +101,33 @@ async function run(browser,touch){
    assert(![...seen.keys()].some(k=>k.includes('/voices/')));
    assert(![...seen.keys()].some(k=>k.endsWith(faces)),'Port cast requested in the dunes');
    assert(![...seen.keys()].some(k=>k.endsWith(village)),'Village faces requested at the ridge');
+   if(keeper){
+     await hit('#map');await hit('[data-go=valley]');
+     await page.locator('#stage[data-place=valley]').waitFor();
+     await page.waitForTimeout(560);
+     if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
+     await count('valley');
+     assert(![...seen.keys()].some(k=>k.includes('/voices/')),'Speech loaded before the player asked');
+     await page.keyboard.down('d');await page.waitForTimeout(350);await page.keyboard.up('d');
+     const yui=page.locator('#interact',{hasText:'Talk to Yui'});
+     await page.keyboard.down('w');
+     try{await yui.waitFor({timeout:3600})}finally{await page.keyboard.up('w')}
+     const request=page.waitForRequest('**/voices/*.mp3');
+     await hit('#interact');await request;await page.waitForTimeout(420);
+     await hit('#later');release();await page.waitForTimeout(420);
+     assert(!await page.evaluate(()=>window.talking||localStorage.getItem('km.yui.gift')),'A cancelled line or gift came back');
+     await hit('#interact');
+     if(faults)await page.locator('#subtitles b',{hasText:'Yui'}).waitFor();
+     else await page.waitForFunction(()=>window.talking>5);
+     await page.waitForTimeout(2730);
+     await count('speaker');
+     assert.equal(!!await page.evaluate(()=>window.talking),!faults,'Yui voice fallback');
+     assert.equal(attempts.some(k=>k.includes('/voices/')),faults,'Audio fault exercised');
+     await hit('#reply');await page.waitForFunction(()=>localStorage.getItem('km.yui.gift')==='yes');
+     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('km.valley.inventory.v2')).stock[15]),1);
+     assert.deepEqual(errors,[]);
+     return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
+   }
    if(visitSteps){
      // Keep the image pending until the conversation is in close-up.
      // On the fault run deny floating point targets, the image and the voice.

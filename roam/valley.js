@@ -1,7 +1,7 @@
 import {decal} from './placements.js';
 import {workshop} from './valleyPack.js';
 import {quarry} from './valleyDig.js';
-import {creatures} from './grove.js';
+import {creatures,keeperMark} from './grove.js';
 import {carpenter,bench} from './joiner.js';
 import {garden} from './valleyGarden.js';
 import {daylight} from './valleyLight.js';
@@ -143,7 +143,10 @@ export function* buildValley(T,scene,camera,api){
        const post=x+side+(landing?Math.sign(side):0);
        set(x+side,6,k,4);
        if(pier){
-         fill(post,2,k,1,6,1,11);set(post,8,k,6);set(post,9,k,8)
+         // Keep the two landing lamps below Yui’s hat and the bank
+         // beside them open for the dive under the bridge.
+         if(landing){fill(post,2,k,1,4,1,11);set(post,6,k,6)}
+         else {fill(post,2,k,1,6,1,11);set(post,8,k,6);set(post,9,k,8)}
        }
      }
    }
@@ -476,7 +479,7 @@ export function* buildValley(T,scene,camera,api){
  }
  let third=false;
  function chart(){
-   return {x:p.x,z:p.z,yaw,tile,revision,points:[carpenter,{x:2.78,z:12.35,name:'Yui',icon:'person'},{x:.5,z:31,name:'Desert',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
+   return {x:p.x,z:p.z,yaw,tile,revision,points:[carpenter,keeperMark,{x:.5,z:31,name:'Desert',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
  }
  const p=new T.Vector3(),direction=new T.Vector3(),probe=new T.Vector3(),sight=new T.Vector3();
  let yaw=0,pitch=-.28,vx=0,vy=0,vz=0,grounded=false,jumpBuffer=0,coyote=0,bob=0,eye=1.62,prompt='',target=null;
@@ -488,7 +491,10 @@ export function* buildValley(T,scene,camera,api){
      for(let j=floor(y);j<=yTop;j++)if(get(i,j,k))return true;
    return false
  }
+ let host=null,frame=0,watching=false;
+ const portrait=new T.Quaternion(),look=new T.Euler(0,0,0,'YXZ');
  function spawn(){
+   host=null;frame=0;watching=false;
    p.set(.5,6,20.5);
    while(blocked(p.x,p.y,p.z))p.y++;
    vx=vy=vz=yaw=0;pitch=-.28;grounded=true
@@ -507,10 +513,33 @@ export function* buildValley(T,scene,camera,api){
    return true
  }
  function listener(name){
-   const dx=(name==='Moss'?carpenter.x:2.78)-p.x,dz=(name==='Moss'?carpenter.z:12.35)-p.z;
-   return {x:p.x,z:p.z,pan:.71*(cos(yaw)*dx-sin(yaw)*dz)/max(1,hypot(dx,dz))}
+   const friend=name==='Moss'?crowd.moss:crowd.yui;
+   const dx=friend.x-p.x,dz=friend.z-p.z;
+   return {x:p.x,z:p.z,outOfRange:hypot(dx,dz)>4.7||abs(friend.y-p.y)>3,pan:.71*(cos(yaw)*dx-sin(yaw)*dz)/max(1,hypot(dx,dz))}
  }
- const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true);api.note('Place the springboard on the green tile by the tea house. Jump on top.',5)}}),get,liquid,canReach,light.cloth);
+ const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true)}}),get,liquid,canReach,light.cloth);
+ // Keep the faces and the work in the same view without changing aim.
+ // Check every step back for walls, including blocks the player has placed.
+ function conversation(dt,input,amount){
+   if(!host)return;
+   if(input.x||input.z||input.lookX||input.lookY||input.jump||input.mine||third||!api.speaking)watching=false;
+   frame+=((watching?1:0)-frame)*(1-exp(-dt*10));
+   if(!watching&&frame<.003){host=null;return}
+   if(!amount||third)return;
+   const dx=p.x-host.x,dz=p.z-host.z,range=hypot(dx,dz),mix=frame*amount;
+   const bell=host===crowd.yui?crowd.listen:0;
+   const back=clamp((camera.aspect<.81?2.24:1.83)+.59*bell-range,0,1.73)*mix;
+   if(range>.001)for(let i=1;i<=16&&back>0;i++){
+     const x=p.x+dx/range*back*i/16,z=p.z+dz/range*back*i/16;
+     if(get(floor(x),floor(camera.position.y),floor(z)))break;
+     camera.position.x=x;camera.position.z=z
+   }
+   const bench=host===crowd.moss,narrow=camera.aspect<.81;
+   const at=bench?1.27:(narrow?1.47:1.38)-.42*bell;
+   const x=camera.position.x-host.x+.39*bell,z=camera.position.z-host.z;
+   look.set(Math.atan2(host.y+at-camera.position.y,hypot(x,z)),Math.atan2(x,z),0);
+   camera.quaternion.slerp(portrait.setFromEuler(look),mix)
+ }
  function arrive(info){
    // Leave the steering room between the two entrance lanterns clear.
    p.set(clamp(info.lane??.5,-5.5,5.5),6,30.5);
@@ -641,8 +670,9 @@ export function* buildValley(T,scene,camera,api){
    dig.add(b,x+.5,y+.51,z+.5);gap=.13;stop();changed()
  }
  function action(name){
-   if(name==='view'){third=!third;return}
-   if(name==='reset'){spawn();return}
+   if(name==='view'){third=!third;host=null;frame=0;return}
+   if(name==='reset'){api.stopVoice();spawn();return}
+   if(name==='primary'||name==='secondary')watching=false;
    if(name==='jump'){jumpBuffer=.15;return}
    if(/^digit[1-9]$/.test(name)){pack.choose(+name.slice(-1)-1);return}
    if(name==='prev'||name==='next'){pack.choose(pack.active+(name==='next'?1:-1));return}
@@ -650,7 +680,13 @@ export function* buildValley(T,scene,camera,api){
      if(prompt==='Read the letter')read();
      else if(prompt==='Back to the dunes')api.exit();
      else if(prompt==='Pour tea'||prompt==='Drink tea')details.pour();
-     else if(prompt)crowd.use(prompt);
+     else if(prompt&&!api.speaking){
+       if(prompt==='Talk to Yui'||prompt==='Talk to Moss'){
+         host=prompt==='Talk to Moss'?crowd.moss:crowd.yui;
+         watching=!third;frame=0
+       }
+       crowd.use(prompt)
+     }
      return
    }
    if(name==='inspect'){
@@ -709,9 +745,18 @@ export function* buildValley(T,scene,camera,api){
       drop&&pitch<-.32&&hypot(drop.x-p.x,drop.z-p.z)<3&&animal!=='Take the bell')animal='';
    const tea=details.table(p);
    const atGate=p.z>29&&abs(p.x)<10;
-   const text=details.serving?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to the dunes':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
+   const text=details.serving||api.speaking?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to the dunes':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
    if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
-   if(animal&&!mining){border.visible=ghost.visible=outline.visible=false}
+   conversation(dt,input,amount);
+   if(belt.classList.contains('listening')!==watching)belt.classList.toggle('listening',watching);
+   // Keep the bridge in view while crossing. The edit still takes effect
+   // on the aimed face when the player places a block on the move.
+   const walking=clamp((hypot(vx,vz)-.8)/3.2,0,1);
+   if(ghost.visible){
+     ghost.material.opacity=.29*(1-walking);
+     outline.material.opacity=.92-.84*walking
+   }
+   if((animal||watching||walking===1)&&!mining)border.visible=ghost.visible=outline.visible=false;
    held.visible=!third;
    if(third){
      camera.getWorldDirection(direction);
@@ -723,22 +768,24 @@ export function* buildValley(T,scene,camera,api){
      camera.lookAt(p.x+direction.x*5,p.y+1.46+direction.y*5,p.z+direction.z*5)
    }
    if(text!==prompt){prompt=text;api.prompt(text)}
-   label.hidden=!!text||details.serving;
+   label.hidden=!!text||details.serving||watching||walking>.15;
    const touch=input.touch;
-   const help=text||details.serving?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
+   const help=text||details.serving||watching?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
      inWater?(touch?'Hold Crouch to dive. Jump to climb out.':'Hold C to dive. Space to climb out.'):
      obstacle>.15?(touch?'Tap Jump to climb the step.':'Press Space to jump.'):
      p.z>22&&abs(p.x)<10&&cos(yaw)>.6&&!api.has('valley-block')?'Moss is on the left. Yui’s by the bridge.':
      drop&&hypot(p.x-drop.x,p.z-drop.z)<10?'Walk up to the '+name(drop.b).toLowerCase()+' to pick it up.':
+     walking>.15?'':
      target&&get(target.x,target.y,target.z)===15?'Jump onto the springboard and keep moving forward.':
      target?.x===7&&target.y===5&&target.z===-10&&current===15?(touch?'Tap Place, then jump onto the springboard.':'Right-click, then jump onto the springboard.'):
-     current===15&&p.z<0&&p.x<9?'Set the springboard on the green tile by the tea house.':
+     current===15&&p.z>=0&&p.z<17?'Turn right at the letterbox across the bridge.':
+     current===15&&p.z<0&&p.x<9?'Place the springboard on the green tile by the tea house.':
      target&&get(target.x,target.y,target.z)===14?(touch?'Tap Break to read the letter.':'Click to read the letter.'):
      current===11&&abs(p.x-carpenter.x)<3&&abs(p.z-carpenter.z)<4?
        (touch?'Open Inventory and choose Cedar planks.':'Press E and choose Cedar planks.'):
-     !target?'Aim at a nearby block.':
+     !target?'':
      !current&&pack.empty?(touch?'Hold Break to dig ':'Hold X or the left mouse button to dig ')+name(get(target.x,target.y,target.z)).toLowerCase():
-     !current?(touch?'Tap a block on the hotbar.':'Press 1 to 9 to choose a block.'):
+     !current?'':
      !fits(target)?'Step back to make room.':
      touch?'Tap Place to build'+(pack.canCraft?'  ·  Inventory to craft':''):
      'Right-click to build'+(pack.canCraft?'  ·  E to craft':'');
@@ -749,7 +796,7 @@ export function* buildValley(T,scene,camera,api){
    block.visible=!!current&&!digging&&!details.sipping&&!crowd.petting;
    const swing=api.reduced?0:sin(PI*swipe),ratio=min(1,camera.aspect/1.24);
    const bounce=sin(bob)*.021*motion+clamp(-vy*.006,-.056,.054)*amount-landing*.047*impacts;
-   held.position.set((.517-(digging?.227:.095)*swing)*ratio,-.385+(digging?.18:.084)*swing+bounce,-.52-.12*swing);
+   held.position.set((.517-(digging?.227:.095)*swing)*ratio,-.385+(digging?.18:.084)*swing+bounce-.41*frame,-.52-.12*swing);
    if(details.sipping)held.position.lerp(probe.set(.171,-.201,-.323),details.sipping);
    held.position.applyQuaternion(camera.quaternion).add(camera.position);
    held.quaternion.copy(camera.quaternion);held.rotateY(.27+swing*.46);held.rotateX(-.22+swing*(pick.visible?-1.25:.25));
@@ -763,5 +810,5 @@ export function* buildValley(T,scene,camera,api){
  return {get gateDistance(){return 31.4-p.z},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on,fromSand){
    if(fromSand)scene.fog=on?approachFog:air;
    crowd.preview(on);held.visible=elbow.visible=false;border.visible=ghost.visible=outline.visible=false
- },recover(){stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
+ },recover(){api.stopVoice();stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
 }

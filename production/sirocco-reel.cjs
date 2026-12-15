@@ -10,7 +10,7 @@ const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.
 const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
 if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unknown graphics setting');
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -38,8 +38,12 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(zone==='flask')flags.push('water-errand','water-flask');
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
+     if(zone==='keeper'){
+       flags.push('grove-fox','vale-bell','valley-letter');
+       localStorage.setItem('km.yui.gift','yes');localStorage.setItem('km.valley.tea','full')
+     }
      if(zone==='lyrebird')flags.push('pier');
-     if(['redsteps','passenger','nightcap','washer','solos','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
+     if(['tea','joiner','keeper','redsteps','passenger','nightcap','washer','solos','bridge','sorting','sentries','saucers','berths'].includes(zone))localStorage.setItem('km.captions','on');
      if(zone==='mail')flags.push('coordinates');
      if(zone!=='morning'&&(zone!=='homebound'||!localStorage.getItem('km.elsewhere.v1')))localStorage.setItem('km.elsewhere.v1',JSON.stringify(flags));
      let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -70,7 +74,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    const station=['band','chorus','washer','solos','dance','ramp','nursery','bridge','sorting','sentries','saucers','berths','postcard','flyby','aster','duel','round'].includes(zone);
    const circuit=['kart','bike','finish'].includes(zone);
-   const vale=['brook','grove','bell','tea','pasture','joiner'].includes(zone);
+   const vale=['brook','grove','bell','tea','keeper','pasture','joiner'].includes(zone);
    if(station||circuit||vale){
      await hit('#map');await hit(vale?'[data-go=valley]':circuit?'[data-go=circuit]':['ramp','nursery','bridge','sorting','sentries','saucers','berths','postcard','flyby','aster'].includes(zone)?'[data-go=liner]':'[data-go=cantina]');
      await nap(580);

@@ -83,6 +83,13 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await together('crouch',1230,641);await nap(410);await hit('#interact');await nap(540);
    await together('crouch',320,1570);await nap(1080);
    await look(445,-44,936);await look(445,32,809);await nap(970)
+ }else if(zone==='keeper'){
+   await nap(510);await press('d',294);await nap(262);await press('w',1365);await nap(325);
+   await look(150,0,510);await hit('#interact');await nap(2020);
+   if(!(await p.locator('#reply').innerText()).includes('left you a cup'))throw Error('Missed Yui on return');
+   await hit('#reply');await nap(5150);await hit('#interact');await nap(1490);
+   if(!(await p.locator('#subtitles span').innerText()).includes('hear him'))throw Error('Missing bell reaction');
+   await nap(2680);await look(-150,54,542);await press('w',1140);await nap(670)
  }else if(zone==='tea'){
    await nap(380);await use('primary','x',610);await nap(722);
    await press('w',847);await nap(290);await press('d',294);await nap(278);
@@ -93,7 +100,15 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await look(449,79,921);await press('w',865);await nap(470);await use('secondary','g',68);
    await nap(440);await look(0,-66,317);await together('jump',119,1586);
    await nap(931);await press('a',423);await nap(643);await hit('#interact');await nap(2022);
-   await hit('#interact');await nap(1750)
+   await hit('#interact');await nap(1750);
+   if(await p.evaluate(()=>localStorage.getItem('km.valley.tea'))!=='empty')throw Error('Missed the first cup');
+   // Take the ground-floor opening back to the same end of the bridge.
+   await look(-449,-41,625);await look(-449,21,629);
+   await press('a',742);await nap(310);await press('w',2405);await nap(410);
+   await look(-449,0,811);await press('w',4200);await nap(420);await look(-449,28,746);
+   if(!(await p.locator('#interact').textContent()).includes('Yui'))throw Error('Missed Yui coming back');
+   await hit('#interact');await nap(1950);await hit('#reply');await nap(3380);
+   if(await p.evaluate(()=>localStorage.getItem('km.yui.tea'))!=='empty')throw Error('Missing answer')
  }else if(zone==='brook'){
    await nap(850);await press('d',816);await nap(290);await press('w',835);await nap(360);
    await look(0,76);await nap(380);await use('primary','x',774);await nap(1850);

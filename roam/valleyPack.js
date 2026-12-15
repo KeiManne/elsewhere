@@ -250,7 +250,11 @@ const style=`
 .v-hint:empty{display:none}
 #stage[data-place=valley] #bag span{display:inline}
 #stage[data-place=valley] #bag{gap:6px}
-#stage[data-place=valley] #playing.choosing #conversation{bottom:calc(var(--low) + 100px)}
+#stage[data-place=valley] #playing #conversation{
+ top:calc(var(--top) + 54px);bottom:calc(var(--low) + 100px)!important;
+ align-content:start;pointer-events:none
+}
+#stage[data-place=valley] #conversation .answers{position:absolute;bottom:0}
 #stage[data-place=valley] #bag:after{content:"E";border:1px solid #fff9;padding:1px 4px;font-size:12px}
 #book.valleyPack{width:min(624px,calc(100% - 20px));border:4px solid var(--cut);background:#e6c18e;box-shadow:inset 0 0 0 3px #ffe2a9,inset 0 0 0 6px #a76739,0 7px 28px #1a11156b;padding:5px 23px 16px;color:#331f1d}
 #book.valleyPack .bar{border:0;background:#613827;color:#ffefd0;margin:5px -13px 13px;padding:0 13px;font-size:13px}
@@ -287,9 +291,9 @@ const style=`
 @media(pointer:coarse),(max-width:650px){
  .valley-belt{bottom:calc(var(--low) + 116px)}.valley-belt button{width:8.9cqw}
  .valley-belt output{bottom:calc(100% + 40px)}.v-hint{bottom:calc(100% + 8px);top:auto;font-size:12px}
- #stage[data-place=valley] #playing.choosing #conversation:has(#subtitles[hidden]){
-   top:auto;bottom:calc(var(--low) + 185px)!important
- }
+ #stage[data-place=valley] #playing #conversation{top:calc(var(--top) + 80px);bottom:calc(var(--low) + 116px)!important}
+ #stage[data-place=valley] #playing.choosing .valley-belt{visibility:hidden}
+ #stage[data-place=valley] #conversation button{padding-inline:10px;font-size:17px}
  #stage[data-place=valley] #playing.choosing #radar,
  #stage[data-place=valley] #playing:has(#conversation:not([hidden])) #toast{visibility:hidden}
  #stage[data-place=valley] #bag:after,#stage[data-place=valley] #where,.valley-belt button:before,#book.valleyPack [data-slot]:before{display:none}
@@ -310,8 +314,14 @@ const style=`
  #book.valleyPack .v-make,#book.valleyPack .v-foot button{padding:8px 10px;font-size:13px}
  #book.valleyPack [data-block] small{right:2px;bottom:1px;font-size:11px}
 }
-@media(max-height:460px) and (orientation:landscape){
- #stage[data-place=valley] #playing.choosing #conversation:has(#subtitles[hidden]){bottom:calc(var(--low) + 57px)!important}
+@container(max-width:355px){
+ #stage[data-place=valley] #reply svg{display:none}
+ #stage[data-place=valley] #subtitles{font-size:16px;padding-inline:7px}
+}
+@container(max-height:500px){
+ #stage[data-place=valley] #playing #conversation{top:calc(var(--top) + 48px);bottom:var(--low)!important}
+ #stage[data-place=valley] #subtitles b{display:none}
+ #stage[data-place=valley] #playing.choosing .valley-belt{visibility:hidden}
 }
 @media(max-height:450px){.valley-belt{bottom:17px;width:45%}.valley-belt button{width:10.5%}.v-hint{font-size:11px}.valley-belt output{display:none}}
 `;

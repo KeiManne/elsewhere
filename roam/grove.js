@@ -10,6 +10,7 @@ export function footing(get,liquid,x,y,z){
  return true
 }
 const floor=Math.floor;
+export const keeperMark={x:2.78,z:12.35,name:'Yui',icon:'person'};
 
 // Small block rigs share one geometry and a palette of dyed timber and wool.
 export function creatures(T,scene,api,get,liquid,canReach,cloth){
@@ -117,11 +118,11 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
      add(root,0x804126,0,1.08,.21,.414,.412,.162);add(root,ochre,0,1.186,.298,.435,.181,.081);
      add(root,gold,0,1.107,.344,.06,.108,.036);
    }
-   const legs=[],arms=[];
+   const legs=[],arms=[],eyes=!role?joint(head,0,0,0):null;
    for(const side of [-1,1]){
      add(head,cream,side*(keith?.11:.126),.041,-.264,keith?.077:.104,.079,.035);
-     add(head,ink,side*.104,.041,-.282,keith?.045:.052,.079,.013);
-     add(head,cream,side*.104-.009,.066,-.291,.018,.019,.009);
+     add(eyes||head,ink,side*.104,.041,-.282,keith?.045:.052,.079,.013);
+     add(eyes||head,cream,side*.104-.009,.066,-.291,.018,.019,.009);
      const arm=joint(root,.36*side,1.298,0),leg=joint(root,side*.139,.712,0);
      add(arm,coat,0,-.235,0,.188,.51,.25);
      if(builder)add(arm,cream,0,-.362,0,.2,.14,.258);
@@ -130,6 +131,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
      add(leg,keith?0x303c52:blue,0,-.33,0,.237,.646,.27);
      add(leg,ink,0,-.614,-.029,.254,.192,.345);legs.push(leg);arms.push(arm)
    }
+   if(eyes)bind(eyes);
    bind(root,head,...arms,...legs);
    function gait(time,step,jump,swipe){
      legs.forEach((el,i)=>{
@@ -137,7 +139,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
        el.rotation.x=a;arms[i].rotation.x=-a+(i?swipe*1.25:0)
      })
    }
-   return {root,head,arms,gait}
+   return {root,head,arms,eyes,gait}
  }
  const hero=person(0x1b202a,0x17171a,'Keith'),keeper=person(0xb96831,0x512b25);
  const moss=joiner(scene,api,person(0x426b58,ink,'Moss'),add,joint,bind,get,canReach);
@@ -146,7 +148,8 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
  add(pin,0xf88aa7,0,0,0,.035,.087,.022);
  add(pin,gold,0,0,-.016,.025,.025,.017);
  bind(pin);
- keeper.root.position.set(2.78,6,12.35);keeper.root.rotation.y=Math.PI;
+ const {x:kx,z:kz}=keeperMark;
+ keeper.root.position.set(kx,6,kz);keeper.root.rotation.y=Math.PI;
  const mouth=add(keeper.head,ink,0,-.069,-.265,.099,.016,.019);
  const lids=joint(keeper.head,0,.041,-.296);
  for(const side of [-1,1]){
@@ -158,7 +161,10 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
  const board=joint(keeper.arms[1],0,-.61,0);
  add(board,0x205863,0,-.11,.037,.32,.084,.306);
  add(board,0x60dca6,0,-.115,.044,.299,.104,.284);
- for(const s of [-1,1])add(board,cream,s*.052,-.174,.035,.117,.018,.032).rotation.y=-s*.57;
+ for(const s of [-1,1]){
+   add(board,gold,s*.136,-.11,.037,.025,.11,.303);
+   for(const row of [-1,1])add(board,cream,s*.05,-.174,.033+.074*row,.117,.018,.032).rotation.y=-s*.57
+ }
  bind(board);
  // A red collar bell caught under the footbridge. The cord follows its
  // plank. If someone takes the plank, the bell comes to rest on the bed.
@@ -344,11 +350,30 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
  }
  let recovered=api.has('vale-bell');
  let stroking=null;
- let offer=0,bow=0,closest=null,tame=api.has('grove-fox'),fed=api.storage.getItem('km.yui.gift')==='yes';
+ let offer=0,bow=0,point=0,listen=0,tilt=0,heardBell=false,closest=null,tame=api.has('grove-fox'),fed=api.storage.getItem('km.yui.gift')==='yes';
+ const invitation='Tea’s in the little house across the river. Here, take a springboard. I usually go in through the roof.',question='Did you leave me any tea?';
+ const leftTea='You did? Oh, that’s lovely. I’ll go round. There’s a door.',drankTea='Good. I made that in March.';
+ const ringing='Oh, listen. I can hear him coming again.';
+ function talk(){
+   const tea=api.storage.getItem('km.valley.tea');
+   if(!fed){
+     api.speak('Yui',invitation,'Take the springboard',()=>{
+       fed=true;bow=1;api.foley('wood',.33);api.gift();api.storage.setItem('km.yui.gift','yes')
+     })
+   }else if((tea==='empty'||tea==='full')&&api.storage.getItem('km.yui.tea')!==tea){
+     const full=tea==='full';
+     api.speak('Yui',question,full?'I left you a cup.':'I drank it all.',()=>{
+       api.storage.setItem('km.yui.tea',tea);
+       api.speak('Yui',full?leftTea:drankTea)
+     })
+   }else api.speak('Yui',tame&&recovered?ringing:'That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.')
+ }
  // Stop at the animal’s shoulder. Never block a jump over it, or
  // movement away if a respawn put us inside its footprint.
  function obstructs(p,dx,dz,radius){
    if(moss.obstructs(p,dx,dz,radius))return true;
+   const q=keeper.root.position,u=p.x-q.x,v=p.z-q.z;
+   if(p.y<q.y+1.91&&p.y+1.56>q.y&&u*dx+v*dz<0&&(u+dx)**2+(v+dz)**2<(radius+.36)**2)return true;
    for(const pet of pets){
      if(!pet.kind)continue;
      const q=pet.root.position,x=p.x-q.x,z=p.z-q.z;
@@ -380,18 +405,40 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
    const reach=foundBell.visible&&p.y<4.55&&foundBell.position.distanceTo(p)<2.82&&
      canReach(.5,foundBell.position.y,6.63);
    if(reach&&!rang&&dt){rang=true;ring(0,.31)}
-   const dx=2.78-p.x,dz=12.35-p.z,near=hypot(dx,dz),d=atan2(dx,dz)-keeper.root.rotation.y;
+   const dx=kx-p.x,dz=kz-p.z,near=hypot(dx,dz),d=atan2(dx,dz)-keeper.root.rotation.y;
    const angle=atan2(sin(d),cos(d));
    keeper.root.rotation.y+=angle*(1-exp(-dt*5));
-   keeper.head.rotation.y=max(-.61,min(.61,angle))*.72;
+   const line=api.spokenLine,at=api.spokenTime('Yui'),voice=api.mouth('Yui');
+   const giving=line===invitation,ringingNow=line===ringing&&at>=0;
+   const fox=pets[0].root.position;
+   if(!ringingNow)heardBell=false;
+   else if(at>1.18&&!heardBell){
+     heardBell=true;ring(max(-.8,min(.8,(cos(yaw)*(fox.x-p.x)-sin(yaw)*(fox.z-p.z))*.37)),.88)
+   }
+   // Her eyes go across the river before the arm reaches out. On the
+   // return she listens for the collar and follows the fox in the grass.
+   const weight=1-exp(-dt*9);
+   const roof=giving&&(at>.19&&at<1.65||at>4.6&&at<5.48)||line===leftTea&&at>2.18&&at<3.7;
+   const aside=line===drankTea&&at>.76||line===leftTea&&at>.28&&at<1.24;
+   point+=((roof?1:0)-point)*weight;
+   listen+=((ringingNow&&at>.71?1:0)-listen)*weight;
+   tilt+=((line===question?.14:aside?-.17:0)-tilt)*weight;
    bow=max(0,bow-dt);
-   offer+=((!fed&&near<3.2?1:0)-offer)*(1-exp(-dt*9));
+   const presenting=giving&&(at>2.04||at<0);
+   offer+=((fed?0:presenting?1:near<3.2?.36:0)-offer)*weight;
    board.visible=!fed;
-   keeper.arms[1].rotation.x=.14+offer*1.19;
-   keeper.arms[0].rotation.x=.065+(api.reduced?0:.05*sin(t*2));
-   keeper.head.rotation.x=api.reduced?0:.034*sin(t*2)+offer*.028-.32*sin(PI*bow);
-   keeper.head.rotation.z=api.reduced?0:.044*offer*cos(t*.94);
-   const voice=api.mouth('Yui');
+   const aimX=kx-(listen>.01?fox.x:14),aimZ=kz-(listen>.01?fox.z:-11.5);
+   const turn=atan2(aimX,aimZ)-keeper.root.rotation.y;
+   const glance=max(-.94,min(.94,atan2(sin(turn),cos(turn))))*max(point,listen);
+   const left=max(0,-glance)*point*(fed?1:0),right=max(0,glance)*point;
+   keeper.arms[1].rotation.x=.14+offer*1.48+left*1.61;
+   keeper.arms[1].rotation.z=-.116*offer+.41*left;
+   keeper.arms[0].rotation.x=.065+(api.reduced?0:.05*sin(t*2))+right*1.72+listen*.64;
+   keeper.arms[0].rotation.z=-.38*right;
+   keeper.eyes.position.x=-.026*glance;
+   keeper.head.rotation.y=max(-.61,min(.61,angle))*.72+glance*.81;
+   keeper.head.rotation.x=(api.reduced?0:.021*sin(t*2)-.28*sin(PI*bow))+.12*point-.49*listen-.081*offer+.051*voice;
+   keeper.head.rotation.z=tilt-.125*listen;
    lids.visible=!api.reduced&&((t+.13*sin(t*1.82))%4.58<.117||bow>.35&&bow<.61);
    mouth.scale.y=.016+.055*voice;mouth.scale.x=.104-.027*voice;
    let floorY=floor(keeper.root.position.y);
@@ -409,8 +456,9 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
      const retreat=pet.kind&&dist<(pet.kind==='calf'?2.12:1.85)&&!pet.stroke;
      const flee=retreat||!pet.kind&&dist<4&&step>.92&&!follow,curious=dist<2.52&&!flee;
      const orbit=pet.kind?.36:1;
-     const tx=follow?p.x-1.18*cos(yaw):flee?pos.x+(pos.x-p.x)*1.63:x+orbit*1.97*cos(t*.51+i),
-       tz=follow?p.z+1.18*sin(yaw):flee?pos.z+(pos.z-p.z)*1.63:z+orbit*1.25*sin(t*.79+i);
+     const byBoots=follow&&ringingNow;
+     const tx=byBoots?kx-.86:follow?p.x-1.18*cos(yaw):flee?pos.x+(pos.x-p.x)*1.63:x+orbit*1.97*cos(t*.51+i),
+       tz=byBoots?kz-.12:follow?p.z+1.18*sin(yaw):flee?pos.z+(pos.z-p.z)*1.63:z+orbit*1.25*sin(t*.79+i);
      const a=atan2(pos.x-tx,pos.z-tz),dr=hypot(pos.x-tx,pos.z-tz);
      pet.stroke=max(0,pet.stroke-dt);
      const pause=(pet.stroke>0||curious&&!follow||grazing)&&!retreat;
@@ -446,11 +494,12 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
        if(get(ix,iy-1,iz)&&!get(ix,iy,iz))pos.set(bx,iy,bz)
      }
      contact(pos,pet.kind?1.523:ears?.703:.91);
-     const desired=curious||pet.stroke||retreat?atan2(pos.x-p.x,pos.z-p.z):a,d=desired-root.rotation.y;
+     const desired=byBoots&&dr<.32?atan2(pos.x-kx,pos.z-kz)-.68:curious||pet.stroke||retreat?atan2(pos.x-p.x,pos.z-p.z):a,d=desired-root.rotation.y;
      root.rotation.y+=atan2(sin(d),cos(d))*(1-exp(-dt*8));
      const lean=sin(PI*pet.stroke),slow=api.reduced?.21:1;
-     head.rotation.x+=((curious?.29:.067*sin(t*2.8+i))-.12*lean-head.rotation.x)*(1-exp(-dt*8));
-     head.rotation.z=lean*.35*slow;
+     const perk=i?0:listen;
+     head.rotation.x+=((curious?.29:.067*sin(t*2.8+i))-.12*lean+perk*.31-head.rotation.x)*(1-exp(-dt*8));
+     head.rotation.z=lean*.35*slow+perk*.26;
      if(pet.kind){
        const eating=grazing&&!curious&&!pet.stroke&&!flee;
        pet.bend+=((eating?1:0)-pet.bend)*(1-exp(-dt*5.4));
@@ -495,7 +544,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
    }
    shadows.instanceMatrix.needsUpdate=true;
    if(reach)return 'Take the bell';
-   if(near<2.65&&Math.abs(p.y-floorY)<3&&canReach(2.78,floorY+1.42,12.35))return 'Talk to Yui';
+   if(near<2.65&&Math.abs(p.y-floorY)<3&&canReach(kx,floorY+1.42,kz))return 'Talk to Yui';
    if(atBench)return 'Talk to Moss';
    if(pets[closest]?.kind)return pets[closest].kind==='calf'?'Scratch the calf':'Pet the sheep';
    if(closest!==null)return pets[closest].ears?'Pet the hare':!closest&&!tame?'Befriend the fox':'Pet the fox';
@@ -507,7 +556,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
      recovered=true;ring(0,.87);
      api.discover('vale-bell',tame?'You found the fox’s bell. He’s got it back on his collar.':'Tiny teeth marks on the cord. The fox might want this back.')
    }else if(prompt==='Talk to Yui'){
-     api.speak('Yui',fed?'“That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.”':'“Tea is at the little house on the other side of the river. Take a springboard. I usually go in through the roof.”',fed?null:'Take the springboard',()=>{fed=true;bow=1;api.gift();api.storage.setItem('km.yui.gift','yes')});
+     talk()
    }else if(closest!==null){
      const friend=pets[closest];
      if(friend.kind){
@@ -564,5 +613,9 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
  }
  const touch=new T.Vector3(),forward=new T.Vector3(),offset=new T.Vector3();
  const turn=new T.Quaternion(),axis=new T.Vector3(0,0,-1);
- return {update,use,obstructs,occupied:moss.occupied,petHand,get petting(){return !!stroking},model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
+ function occupied(i,j,k){
+   const y=keeper.root.position.y;
+   return i===2&&k===12&&j>=y&&j<y+2||moss.occupied(i,j,k)
+ }
+ return {update,use,obstructs,occupied,yui:keeper.root.position,moss:moss.position,get listen(){return listen},petHand,get petting(){return !!stroking},model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
 }

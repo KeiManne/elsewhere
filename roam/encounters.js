@@ -19,6 +19,7 @@ export const replies=[
  ["Tali","I carry","You took that flask back? That was half my post.","water-run"],
  ["Nim","One turn","I’ve been waiting for a breeze since breakfast. These are my last clean socks."],
  ["Stilgar","Stand here","You heard it too. Everyone at Saltwell thinks I’m humming.","sand-song"],
+ ["Yui","Oh, listen.","He sleeps at the foot of my bed now. I get the other end."],
  ["Yui","That fox","He sleeps at the foot of my bed now. I get the other end.","grove-fox"],
  ["Taro","I can sell","I redrew your map this morning. There goes the wind.","km.taro.map"],
  ["Vell","The purple","You were here tomorrow. You asked for a refund.","km.vell.fruit"],

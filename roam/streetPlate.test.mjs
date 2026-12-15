@@ -42,3 +42,27 @@ test('the fallback loads and decodes the original image when bitmaps are unavail
    await Promise.resolve();assert.equal(texture.image,face);texture.dispose()
  }finally{if(previous!==undefined)globalThis.createImageBitmap=previous}
 });
+
+test('a rejected sheet keeps the vertex colours and a late decode cannot revive a released cast',async()=>{
+ const {castMap}=await import('./portFaces.js');
+ const previous=globalThis.createImageBitmap;
+ let reject;
+ class ImageLoader{load(url,done){done({decode:()=>new Promise((resolve,fail)=>{reject=fail})})}}
+ const T={Texture,ImageLoader};
+ try{
+   delete globalThis.createImageBitmap;
+   for(const sheet of ['city.webp',null]){
+     const cast=castMap(T,sheet);
+     if(!sheet)cast.load('steps.webp');
+     reject(new Error('bad image'));
+     await Promise.resolve();
+     assert.equal(cast.ready.value,0);assert.equal(cast.map.image,null);assert.equal(cast.map.version,0);
+     cast.map.dispose()
+   }
+   let finish;
+   class Delayed{load(url,done){done({decode:()=>new Promise(resolve=>{finish=resolve})})}}
+   const cast=castMap({Texture,ImageLoader:Delayed},'street.webp');
+   cast.map.dispose();finish();await Promise.resolve();
+   assert.equal(cast.ready.value,0);assert.equal(cast.map.image,null)
+ }finally{if(previous!==undefined)globalThis.createImageBitmap=previous}
+});

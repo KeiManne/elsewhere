@@ -8,7 +8,7 @@ export function streetPlate(T,url,tex=new T.Texture(),onReady){
  }
  function fallback(){
    if(!disposed)new T.ImageLoader().load(url,image=>{
-     if(image.decode)image.decode().then(()=>ready(image),()=>ready(image));
+     if(image.decode)image.decode().then(()=>ready(image),()=>{});
      else ready(image)
    })
  }

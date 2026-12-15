@@ -10,7 +10,8 @@ export function castMap(T,sheet,heads=fit.heads){
  const ready={value:0};
  const map=new T.Texture();
  map.colorSpace=T.SRGBColorSpace;
- let requested=false;
+ let requested=false,disposed=false;
+ map.addEventListener('dispose',()=>{disposed=true});
  function load(url){
    if(requested)return;
    requested=true;
@@ -20,8 +21,8 @@ export function castMap(T,sheet,heads=fit.heads){
    new T.ImageLoader().load(url,image=>{
      // onload can precede the first full decode, which would otherwise
      // block the frame that brings the cast into view.
-     const apply=()=>{map.image=image;map.needsUpdate=true;ready.value=1};
-     if(image.decode)image.decode().then(apply,apply);
+     const apply=()=>{if(!disposed){map.image=image;map.needsUpdate=true;ready.value=1}};
+     if(image.decode)image.decode().then(apply,()=>{});
      else apply()
    },undefined,()=>{ready.value=0})
  }

@@ -217,7 +217,8 @@ export function roomLight(T,scene,id,dusk,grain){
          // The varnished desk and perimeter boards reflect the suite.
          // Leave the carpet, playing felt and clothes dry.
          vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-         float desk=(1.-smoothstep(.014,.067,abs(roomPoint.y-1.14)))
+         // The blotter is 24 mm above the clear coat.
+         float desk=(1.-smoothstep(.001,.004,abs(roomPoint.y-1.1395)))
            *(1.-smoothstep(2.41,2.5,abs(roomPoint.x)))*(1.-smoothstep(.73,.81,abs(roomPoint.z+2.74)));
          float floorboard=floorWeight*smoothstep(2.81,2.87,abs(roomPoint.x));
          gl_FragColor.a=1.+(.44*desk+.273*floorboard)*smoothstep(.9,.99,worldN.y);

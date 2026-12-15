@@ -64,7 +64,7 @@ function track(place,master,noise,waves,answer){
  // stays in the room. Use a mono centre on engines without StereoPanner.
  const stage=(place==='lounge'||place==='pressing'||place==='city'||place==='penthouse')&&ctx.createStereoPanner?.();
  const club=place==='lounge'||place==='pressing'||place==='jazz';
- const doorway=club&&ctx.createBiquadFilter();
+ const doorway=(club||place==='penthouse')&&ctx.createBiquadFilter();
  if(doorway){
    doorway.type='lowpass';doorway.frequency.value=20000;doorway.Q.value=.13;doorway.connect(bus)
  }
@@ -237,7 +237,7 @@ function track(place,master,noise,waves,answer){
      step++;next+=beat
    }
  }
- let timer,lastTraffic=-1,lastSurf=-1,lastLee=-1,lastRotor=-1;
+ let timer,lastTraffic=-1,lastSurf=-1,lastLee=-1,lastRotor=-1,lastDoor=-1;
  // Both diesels and the aerated water have the same source out in the
  // bay. They follow the ship when called from the other landing.
  let ferry,lastWake=0;
@@ -288,9 +288,11 @@ function track(place,master,noise,waves,answer){
      this.bearing(pan)
    },
    stairs(amount){
-     const k=Math.min(1,amount*1.28);
+     const k=club?Math.min(1,amount*1.28):amount;
+     if(k===lastDoor)return;
+     lastDoor=k;
      doorway.frequency.setTargetAtTime(20000*Math.pow(.069,k),ctx.currentTime,.067);
-     pit.gain.setTargetAtTime(.74-.49*k,ctx.currentTime,.089)
+     pit.gain.setTargetAtTime(club?.74-.49*k:.88-.827*k,ctx.currentTime,.089)
    },
    bearing(pan){
      if(stage&&Math.abs(pan-stage.pan.value)>.012)stage.pan.setTargetAtTime(pan,ctx.currentTime,.053)
@@ -390,11 +392,14 @@ export function makeSound(){
      if(id!==area){
        const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');
        const flare=area==='orbit'&&id==='moon'&&v!=null;
-       area=id;sync(stairs||flare)
+       area=id;sync(stairs||flare);
+       // The lift motor belongs to the new channel. Closing the street
+       // channel used to silence it before the cable took the load.
+       if(id==='penthouse'&&ambience===1)foley?.('liftRide',.94)
      }
      else music?.drive(speed);
      if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
-     if((id==='jazz'||id==='lounge'||id==='pressing')&&ambience)music?.stairs(ambience);
+     if((id==='jazz'||id==='lounge'||id==='pressing'||id==='penthouse')&&ambience!=null)music?.stairs(ambience);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)
    },

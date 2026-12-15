@@ -8,6 +8,8 @@ const folder=process.argv[2],route=process.argv.slice(3).find(v=>!v.startsWith('
 fs.mkdirSync(folder,{recursive:true});
 async function visit(browser,phone,id){
  const side=phone?'touch':'desktop';
+ const lift=id==='lift';
+ if(lift)id='garage';
  const coffee=id==='takeaway',avenue=id==='avenue',locals=id==='locals'||avenue||coffee,witness=id==='witness',withoutTicket=id==='landing';
  if(locals||witness||withoutTicket)id='city';
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
@@ -16,15 +18,15 @@ async function visit(browser,phone,id){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
- await page.addInitScript(({witness,locals,steady})=>{
+ await page.addInitScript(({witness,locals,steady,lift})=>{
    if(steady)localStorage.setItem('km.camera.v1','{"amount":0}');
    if(locals)localStorage.setItem('km.mute','yes');
    let seed=4851;
    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-   localStorage.setItem('km.elsewhere.v1',JSON.stringify(witness?['dunes','house','jazz']:['dunes','jazz']));
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(lift?['dunes','jazz','altima','parcel']:witness?['dunes','house','jazz']:['dunes','jazz']));
    localStorage.setItem('km.captions','on');
    window.frames60=n=>tick(n,1000/60)
- },{witness,locals:locals||id==='garage',steady:process.argv.includes('--steady')});
+ },{witness,lift,locals:locals||id==='garage',steady:process.argv.includes('--steady')});
  await page.goto(game);
  const tick=n=>page.evaluate(n=>frames60(n),n);
  const use=async selector=>{
@@ -226,6 +228,54 @@ async function visit(browser,phone,id){
      for(const label of ['ocean','palms','junction','lights','cars','bay','taxis','traffic']){await act('W',26);await stop(label)}
      await act('F');await tick(194);await stop('out');await turn(-1088);await tick(50);await stop('south');
      await turn(555);await tick(46);await stop('water')
+   }
+   if(lift){
+     if(process.argv.includes('--seam')){
+       // Compare like pixels on either side of the ride, apart from the HUD.
+       const distances=async(label,n)=>{
+        const changes=await page.evaluate(n=>{
+          const gl=$('#world canvas').getContext('webgl2');
+          const {drawingBufferWidth:w,drawingBufferHeight:h}=gl;
+          const bytes=new Uint8Array(w*h*4),copy=new Uint8Array(bytes.length),gaps=[];
+          drawNow=true;
+          for(let i=0;i<n;i++){
+            frames60(1);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+            let diff=0,brightness=0,count=0;
+            for(let j=0;j<bytes.length;j+=4*83){
+              for(let c=j;c<j+3;c++){
+                diff+=Math.abs(copy[c]-bytes[c]);copy[c]=bytes[c];
+                brightness+=bytes[c];count++
+              }
+            }
+            gaps.push([i+1,+(diff/(count*2.55)).toFixed(3),+(brightness/count).toFixed(2)])
+          }
+          test(!gl.getError()&&!gl.isContextLost(),'lift WebGL');
+          drawNow=false;return gaps
+        },n);
+        fs.writeFileSync(path.join(folder,side+'-'+label+'.json'),JSON.stringify(changes))
+       };
+       await stop('outside','lift to Boris');
+       await act('E');await distances('enter',193);await tick(57);
+       await act('S',69,'Take the lift down');await act('E');await distances('leave',151);await tick(51);
+       await stop('left','lift to Boris');
+       assert.deepEqual(errors,[]);
+       return
+     }
+     // An old save resumes on foot outside the Volga with the cooler.
+     await stop('street','lift to Boris');
+     await act('E');
+     let frame=0;
+     const sequence=async (label,points)=>{
+       for(const step of points){
+         await tick(step-frame-1);await stop(label+step);
+         frame=step
+       }
+     };
+     await sequence('up',[7,19,36,49,61,72,78,87,123,140,148,155,161,169,184,263]);
+     await act('S',68,'Take the lift down');await act('E');frame=0;
+     await sequence('down',[6,15,25,49,63,67,78,84,95,103,133,181]);
+     await stop('kerb','lift to Boris');
+     return
    }
    if(id==='garage'){
      await stop('lucky');await act('E');await tick(38);await stop('handle');await tick(37);await stop('closing');

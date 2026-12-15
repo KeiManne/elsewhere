@@ -77,6 +77,23 @@ export function lanes(blocked,cars=[],traffic=[]){
         angle+=da;p.x+=dx;p.z+=dz;continue
       }
       wall=true;
+      // A foot skimming a parked car can still advance along its side.
+      // Project the rejected step onto the same rounded outline as overlap.
+      if(!vehicle&&length){
+        const atX=p.x+dx,atZ=p.z+dz,b=obstruction(atX,atZ,.32,0,0,null);
+        if(b){
+          const centre=b.root?.position||b,yaw=b.root?.rotation.y??b.yaw,c=cos(yaw),s=sin(yaw);
+          const u=(p.x-centre.x)*c-(p.z-centre.z)*s,v=(p.x-centre.x)*s+(p.z-centre.z)*c;
+          const nx=u-min(b.width,max(-b.width,u)),nz=v-min(b.length,max(-b.length,v));
+          const d=hypot(nx,nz);
+          if(d>=.32){
+            const normalX=(nx*c+nz*s)/d,normalZ=(nz*c-nx*s)/d;
+            const push=.320001-d-(dx*normalX+dz*normalZ);
+            const x=atX+normalX*push,z=atZ+normalZ*push;
+            if(safe(x,z)){p.x=x;p.z=z;continue}
+          }
+        }
+      }
       // A scrape can block the nose rotating without blocking forward motion.
       if(da&&safe(p.x+dx,p.z+dz,vehicle,angle)){p.x+=dx;p.z+=dz;continue}
       if(da&&safe(p.x,p.z,vehicle,angle+da))angle+=da;
@@ -96,5 +113,25 @@ export function lanes(blocked,cars=[],traffic=[]){
     }
     return range
   }
-  return {safe,clear,move,roadside,distance,blocked,driving,contact,door:(x,z,car)=>!blocked(x,z)&&clear(x,z,.089,0,0,car)}
+  // Keep the line to the jacket above any parked roof between us.
+  // Fade the correction at the ends of each roof. Moving traffic is
+  // handled by the lane height, so a passing taxi cannot bob the lens.
+  function aboveCars(eye,p){
+    const dx=eye.x-p.x,dz=eye.z-p.z,range=hypot(dx,dz);
+    let height=eye.y;
+    if(range<.6)return height;
+    for(const b of cars){
+      const centre=b.root.position,x=centre.x-p.x,z=centre.z-p.z;
+      const along=(dx*x+dz*z)/range;
+      if(along<0||along>range+1.5)continue;
+      const side=abs(dx*z-dz*x)/range,off=max(0,along-range);
+      const w=min(1,max(0,1.93-hypot(side,off)),along);
+      if(!w)continue;
+      const slope=(b.roof+.09-1.061)/max(.73,along-.79);
+      const lift=min(1.68,1.061+slope*range-eye.y);
+      height=max(height,eye.y+lift*w*w*(3-2*w))
+    }
+    return height
+  }
+  return {safe,clear,move,roadside,distance,aboveCars,blocked,driving,contact,door:(x,z,car)=>!blocked(x,z)&&clear(x,z,.089,0,0,car)}
 }

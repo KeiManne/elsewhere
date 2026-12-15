@@ -1,3 +1,6 @@
+import {deskLight} from './volgaDesk.js';
+import {entrance,liftEye} from './volgaLift.js';
+import {lens as streetLens} from './graphics.js';
 import {liftDoor} from './footpath.js';
 import {roofline} from './volgaDusk.js';
 import {reliefMap,weather} from './relief.js';
@@ -51,57 +54,13 @@ function tower(T,scene){
  // Leave the centre of the podium hollow. The lift has enough depth to
  // close behind a passenger, even when the camera stays out by the car.
  box(0,3.64,-.47,8.65,1.49,.94,0x3d272d);
- box(0,1.42,-2.52,8.65,3.01,.18,0x271821);
- box(0,.027,-1.19,2.68,.055,2.838,0x56202a);
- box(0,2.853,-1.18,2.67,.054,2.54,0x592c2c);
- box(0,2.805,-1.15,1.9,.038,1.88,ivory);
- for(let i=-3;i<=3;i++)box(.28*i,2.781,-1.15,.015,.022,1.92,brass);
- for(let i=-1;i<=1;i++)box(0,2.78,-1.15+.68*i,1.94,.022,.018,brass);
- for(const x of [-1.12,1.12])box(x,.06,-1.16,.029,.009,2.342,brass);
- for(const z of [-2.25,-.063])box(0,.06,z,2.264,.009,.029,brass);
- for(let i=-7;i<=7;i++){
-   box(i*.163,1.48,-2.405,.149,2.901,.093,i%2?0x84422c:0x713523);
-   box(i*.163,1.17,-2.347,.017,2.45,.016,brass)
- }
- for(const y of [.2,1.036,2.671])box(0,y,-2.329,2.61,.058,.058,brass);
- for(const z of [.05,.125,.2])box(0,.058,z,2.49,.023,.037,brass);
- const panels=[];
- for(const side of [-1,1]){
-   for(let j=0;j<17;j++)box(2.87*side,.098+j*.164,.026,2.18,.155,.087,j%3?0x503e40:0x493535);
-   box(side*1.6,1.45,.01,.23,2.9,.23,ink);
-   box(side*2.81,1.45,-1.24,3.03,2.96,2.48,0x3d272d);
-   for(let j=0;j<8;j++){
-     box(side*1.288,1.46,-.22-j*.29,.052,2.86,.277,0x7c422b);
-     box(side*1.251,1.03,-.22-j*.29,.067,.071,.295,brass)
-   }
-   const panel=group(T,block);panels.push(panel);
-   const face=scenery(T,panel);
-   face.box(side*.608,1.447,-.07,1.206,2.894,.087,0x482734);
-   for(let i=0;i<10;i++){
-     face.box(side*(.119+i*.109),1.45,-.023,.081,2.89,.017,i%2?0x643736:0x713B37)
-   }
-   for(const x of [.036,.091,1.15])face.box(side*x,1.45,-.001,.024,2.89,.041,brass);
-   for(let k=0;k<3;k++)box(side*(1.26+.072*k),1.45,.142,.035,2.86,.075,brass);
-   for(let i=0;i<3;i++)face.rod(side*.09,1.5-i*.32,-.01,side*1.15,2.32-i*.32,-.01,.04,brass);
-   face.finish();
-   box(side*1.555,1.244,.153,.134,.369,.063,brass);
-   dot(side*1.555,1.294,.2,.046,ivory);
-   dot(1.54*side,2.19,.175,.134,ivory)
- }
+ const gate=entrance(T,scene,block);
  box(0,3,-.06,4.54,.19,2.05,ink);
  box(0,2.95,.971,4.54,.058,.039,0xff8f52);
  sign(0,3.61,.51,4.79,.99,'The Volga','#3e101c','#ffcd83',0,true);
  for(const side of [-1,1])sign(0,5.41,.5,2.61,1.04,'VOLGA','#54162a','#ffa96f',side*PI*.5);
- for(let i=0;i<4;i++){
-   const x=2.23+i*.39,h=.215+(i%2)*.105;
-   dot(x,h,.026,h,0x262030);box(x,h*2,.026,.075,.143,.077,0x3f3841)
- }
- for(let i=0;i<3;i++)box(-2.87+i*.24,1.44+.2*sin(4*i),.096,.39,.64,.019,[0x926a58,0x9c4538,0xcda678][i],.12-i*.095);
  finish();
- return k=>{
-   const width=1.203*smooth(k);
-   panels[0].position.x=-width;panels[1].position.x=width
- }
+ return gate
 }
 
 function panel(T,parent,x,y,z,w,h,canvas){
@@ -278,7 +237,7 @@ export function* suite(T,scene,reduced,cast){
  const context=shade.getContext('2d'),falloff=context.createRadialGradient(48,48,0,48,48,48);
  falloff.addColorStop(0,'#150617a0');falloff.addColorStop(.54,'#15061763');falloff.addColorStop(1,'#15061700');
  context.fillStyle=falloff;context.fillRect(0,0,96,96);
- const soft=new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,toneMapped:false});
+ const soft=new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),color:0x050104,transparent:true,depthWrite:false,toneMapped:false});
  function shadeAt(x,z,w,h){
    const blob=new T.Mesh(new T.PlaneGeometry(w,h),soft);blob.rotation.x=-PI/2;
    blob.position.set(x,.046,z);room.add(blob);return blob
@@ -289,51 +248,12 @@ export function* suite(T,scene,reduced,cast){
  const play=yield* salon(T,room,reduced,shadeAt,castMap(T,volga,guests.heads));
  yield;
  const glow=new T.PointLight(0xffb976,0,4.5);glow.position.set(4.28,2.74,.8);room.add(glow);
- const stamp=shadeAt(.85,-2.59,.83,.61);stamp.position.y=1.166;
+ const blotter=deskLight(T,material,parcel,gift);
  room.traverse(o=>{
    if(!o.material?.isMeshStandardMaterial)return;
    o.receiveShadow=true;o.castShadow=o.geometry.type!=='PlaneGeometry'
  });
- return {room,rim,city,boris,parcel,gift,play,glow,stamp,receipt,dispose:roomLight(T,room,'volga'),shadow:shadeAt(0,0,1.32,1.02)}
-}
-
-// The doors sit between the player and the camera until the lift arrives.
-function lift(T,room){
- const doors=group(T,room,0,0,5.25);
- const wings=[-1,1].map(s=>{
-   const wing=group(T,doors),{box,rod,finish}=scenery(T,wing);
-   box(s*3,1.5,0,6,9,.066,0x31202b);
-   for(let i=0;i<12;i++)box(s*(.19+i*.14),1.5,.049,.093,9,.03,i%2?0x603333:0x552b2e);
-   for(let j=0;j<9;j++){
-     const dx=.234+j*.156;
-     box(s*dx,1.49,.077,.011,8.66,.013,j%2?0x9c5839:0x783932)
-   }
-   for(let i=0;i<3;i++)rod(s*.094,1.65-i*.39,.079,s*1.81,2.91-i*.39,.079,.027,brass);
-   for(const x of [.023,.106,1.834,1.91])box(s*x,1.6,.063,.024,9,.033,brass);
-   // Brushed bronze catches the light along the handles as the doors part.
-   for(const x of [.165,1.739]){
-     box(s*x,1.6,.109,.015,8.28,.024,0xc58d52);
-     for(let i=0;i<4;i++)box(s*x,.47+.776*i,.126,.047,.038,.027,0xe7bd8c)
-   }
-   finish();return wing
- });
- const canvas=document.createElement('canvas');canvas.width=384;canvas.height=112;
- const strip=panel(T,doors,0,2.34,.13,1.06,.31,canvas),ctx=canvas.getContext('2d');
- let last=-1;
- return (k,up)=>{
-   const floor=Math.round(18*smooth(k/.62));
-   if(last!==floor){
-     last=floor;ctx.fillStyle='#200e16';ctx.fillRect(0,0,384,112);
-     ctx.strokeStyle='#ca8b50';ctx.lineWidth=4;ctx.strokeRect(3,3,378,106);
-     ctx.strokeStyle='#855332';ctx.lineWidth=2;ctx.strokeRect(10,10,364,92);
-     ctx.shadowColor='#ff9054';ctx.shadowBlur=7;
-     ctx.fillStyle='#ffc17c';ctx.font='bold 72px monospace';ctx.textAlign='center';
-     ctx.fillText(floor===18?'PH':!floor?'LOBBY':(up?'▲  ':'▼  ')+floor,192,81);
-     strip.material.map.needsUpdate=true
-   }
-   const open=smooth((k-.67)/.33);doors.visible=k<1;
-   strip.visible=k<.674;wings[0].position.x=-5.5*open;wings[1].position.x=5.5*open
- }
+ return {room,rim,city,boris,parcel,gift,play,glow,blotter,receipt,dispose:roomLight(T,room,'volga'),shadow:shadeAt(0,0,1.32,1.02)}
 }
 
 // Use the turning lid as the target, so the wrist follows the hinge as
@@ -361,7 +281,7 @@ function followGrip(T){
 
 export function penthouse(T,scene,camera,api,hero,parcel,cast){
  const portal=tower(T,scene),follow=followGrip(T);
- let den,doors,exterior,sky,reflect,fog,lens,step=1,returning=false,angle=0,place=0,pan=0,pitch=0;
+ let den,exterior,sky,reflect,fog,lens,step=1,returning=false,angle=0,place=0,pan=0,pitch=0;
  const player=new T.Vector3(),bg=new T.Color(0x211628);
  const origin=new T.Vector3(),start=new T.Vector3(),palm=new T.Vector3();
  let dance=0,clock=0,lid=0,reply=false,shoulder=-1,shot=0,called=-1,paid=0,applause=0,focus=0,reading=false;
@@ -401,7 +321,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
  function part(){
    build??=suite(T,scene,api.reduced,cast);
    const step=build.next();
-   if(step.done){den=step.value;doors=lift(T,den.room);build=null}
+   if(step.done){den=step.value;build=null}
  }
  function prepare(renderer,light){
    if(den?.room.visible)return true;
@@ -418,13 +338,16 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    sky=scene.background;reflect=scene.onBeforeRender;fog=scene.fog;lens=camera.fov;
    scene.onBeforeRender=()=>{};scene.background=bg;scene.fog=null;den.room.visible=true;
    scene.userData.salonSun=den.rim;
+   portal.ride(den.room);
    home();dance=0;step=api.reduced?1:0;
-   hero.root.visible=true;api.prompt('');api.note('');api.foley('liftRide',.86);
+   if(!step)api.vehicle('','');
+   hero.root.visible=true;api.prompt('');api.note('');
    update(0,0,{x:0,z:0})
  }
  function leave(){
    if(!den?.room.visible)return;
    confirmGift();
+   portal.leave();
    den.room.visible=false;exterior.forEach(o=>o.visible=true);
    scene.onBeforeRender=reflect;scene.background=sky;scene.fog=fog;
    delete scene.userData.salonSun;
@@ -435,7 +358,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    if(step<1||returning||api.has('boss')&&place<1)return;
    if(atLift()){
      if(api.reduced)return 'leave';
-     returning=true;api.prompt('');api.foley('liftSlide',.76);return
+     returning=true;api.vehicle('','');api.prompt('');api.foley('liftSlide',.76);return
    }
    if(atTable()){
      if(called!==-1||api.speaker==='Croupier')return;
@@ -469,12 +392,13 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
  }
  function update(dt,t,input){
    const prev=step;
-   step=clamp(step+dt*(returning?-1.24:.65));
+   step=clamp(step+dt*(returning?-.96:.556));
    if(returning&&step===0)return 'leave';
-   if(!returning&&prev<.62&&step>=.62){api.foley('bell',.55);api.foley('liftSlide',.82)}
-   if(returning&&prev>.67&&step<=.67)api.foley('liftRide',.52);
-   doors(step,!returning);
+   if(!returning&&prev<.57&&step>=.57){api.foley('bell',.55);api.foley('liftSlide',.82)}
+   if(returning&&prev>.61&&step<=.61)api.foley('liftRide',.52);
+   portal.travel(step);
    const ready=step===1&&!returning;
+   if(ready&&prev<1)api.vehicle('','WASD move  ·  Drag to look  ·  E interact');
    const prior=place,handing=api.has('boss')&&place<1;
    if(handing)place=api.reduced?1:min(1,place+dt/1.18);
    const drift=input.x||input.z||input.lookX||input.lookY;
@@ -544,7 +468,6 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const voice=api.mouth('Boris Orlov');
    den.boris.head.talk(voice);
    den.parcel.visible=api.has('boss');
-   den.stamp.visible=den.parcel.visible&&place>.395;
    if(den.parcel.visible){
      // Keith sets it on the near edge. Only after contact can Boris slide
      // it over the blotter. The handle clears his hand before the lid opens.
@@ -565,7 +488,6 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
      }
      den.parcel.open(smooth(lid/.129)*(1-smooth((lid-.391)/.216)));
      if(lid===1)lid=0;
-     den.stamp.position.x=den.parcel.position.x;den.stamp.position.z=den.parcel.position.z;
      if(prior<.5&&place>=.5)api.foley('cooler',.91,.16);
      if(prior<.775&&place>=.775){
        reply=!drift;onDesk=api.reduced;
@@ -623,7 +545,8 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
      free.elbow.rotation.x+=.64+.796*shrug+.34*reach;
      free.elbow.rotation.z-=.367*shrug
    }
-   const mobile=camera.aspect<.9,k=smooth((step-.69)/.31),near=smooth((2.7-player.z)/4.29);
+   den.blotter();
+   const mobile=camera.aspect<.9,k=smooth((step-.714)/.286),near=smooth((2.7-player.z)/4.29);
    if(ready){
      pan=max(-1.398,min(1.398,pan-(input.lookX||0)*.0041));
      pitch=max(-.68,min(.858,pitch-(input.lookY||0)*.0041));
@@ -643,12 +566,17 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    // Static shots keep the desk in frame until the line finishes,
    // including the instant handover under reduced motion.
    const offer=handing||steady&&souvenir?1:lid?1-smooth((lid-.66)/.234):0;
+   // Step in over the other shoulder while Boris checks the contents.
+   // Follow the miniature out, then bring his eyes back into the shot.
+   const check=steady||!offer?0:api.motion.amount*smooth((place-.42+lid*.85)/.735)*(1-smooth((lid-.332)/.391));
    const portrait=smooth(dealer);
-   const fov=(mobile?73:65-8*near-6*close)-(mobile?32:25)*take+offer*take*(mobile?17:8)-(mobile?24:16)*portrait;
+   const suiteLens=(mobile?73:65-8*near-6*close)-(mobile?32:25)*take+offer*take*(mobile?17:8)-check*take*(mobile?7:5)-(mobile?24:16)*portrait;
+   const departure=streetLens(camera.aspect),fov=departure+(suiteLens-departure)*k;
    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
    const shift=(mobile?.71:1.147)+.237*near-side*1.496;
    const cx=player.x+shift*(1-smooth((abs(player.x)-2.4)/1.2)),tx=player.x+shift*.26+side*1.4*(1-smooth((abs(player.x)-2.4)/1.2));
-   camera.position.set((cx+(side*.511-cx)*close)*k,1.79+k*(.827-.306*near+.227*close),7.49+(player.z+3.923-7.49-min(close*1.236,.541*(player.z+1.59)))*k);
+   const threshold=5.25+liftEye(camera.aspect,departure);
+   camera.position.set((cx+(side*.511-cx)*close)*k,1.681+k*(.936-.306*near+.227*close),threshold+(player.z+3.923-threshold-min(close*1.236,.541*(player.z+1.59)))*k);
    // The croupier stands at the far end. While the ball is rolling,
    // clear Keith's shoulder so the landing pocket stays in the frame.
    const frame=called!==-1||paid?1:mobile&&atTable()?.47:mobile&&atStage()?.86:applause?.86:0;
@@ -657,18 +585,25 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    camera.position.x+=((left?-2.511:mobile?.41:1.19)-camera.position.x)*focus;
    camera.position.y+=((left?3.577:2.26)-camera.position.y)*focus;
    camera.position.z+=((left?2.522:mobile?5.21:3.758)-camera.position.z)*focus;
-   const centre=(tx+(side*4.437-tx)*close)*k,eye=1.84-(.567-.149*near)*k;
+   const centre=(tx+(side*4.437-tx)*close)*k,eye=1.681-(.408-.149*near)*k;
    camera.lookAt(centre+((left?-4.68:4.442)-centre)*focus,eye+((left?1.09:1.237)-eye)*focus,(player.z-1.61)*(1-focus)+.22*focus);
    scene.userData.focusAmount=take;
    if(take){
      const point=den.boris.root.position;
      replyEye.set(.127+shoulder*(mobile?.608+.426*offer:.829)+player.x*.42,1.753+(mobile?.368:.216)*offer,-1.914+1.118*offer);
      replyView.position.set(.215+(mobile?.216:.157)*offer,1.782-(mobile?.334:.262)*offer,-3.52+(mobile?.466:0)*offer);
+     if(check){
+       replyEye.x+=(-.784-replyEye.x)*check;
+       replyEye.y+=(2.172-replyEye.y)*check;
+       replyEye.z+=(-1.912-replyEye.z)*check;
+       const target=replyView.position;
+       target.x+=(.587-target.x)*check;target.y+=(1.469-target.y)*check;target.z+=(-2.846-target.z)*check
+     }
      camera.position.lerp(replyEye,take);
      // Look from the window back at the eye. Object3D looks down its
      // positive Z, so the same rotation looks down the camera's negative Z.
      replyView.lookAt(replyEye);camera.quaternion.slerp(replyView.quaternion,take);
-     scene.userData.focusDepth=hypot(point.x-replyEye.x,point.z-replyEye.z)
+     scene.userData.focusDepth=hypot(point.x-replyEye.x,point.z-replyEye.z)*(1-check)+1.769*check
    }
    if(portrait){
      // Travel in over the felt once the ball has settled. Stay on this
@@ -680,7 +615,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
      camera.quaternion.slerp(replyView.quaternion,portrait);
      scene.userData.focusDepth=1.23;scene.userData.focusAmount=portrait
    }
-   camera.rotateY(pan*(1-take)*(1-portrait));camera.rotateX(pitch*(1-take)*(1-portrait));
+   camera.rotateY(pan*k*(1-take)*(1-portrait));camera.rotateX(pitch*k*(1-take)*(1-portrait));
    den.receipt(camera,reading,api.reduced||!ready||!dt,dt);
    api.prompt(!ready||handing?'':atDesk()?lid||api.speaker==='Boris Orlov'?'':api.has('boss')?'Talk to Boris':'Give Boris the cooler':atLift()?'Take the lift down':
      atTable()?called===-1&&api.speaker!=='Croupier'?'Call '+choice():'':atCash()?reading?'Fold the receipt':'Read the garage receipt':atStage()&&!applause?(api.has('boss')?seen?'Applaud again':'Applaud':'Call for an encore'):'');
@@ -691,5 +626,5 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const dx=4.58-x,dz=-.151-z;
    return .56*(m[0]*dx+m[2]*dz)/max(1,hypot(dx,dz))
  }
- return {prepare,soundPan,dispose(){build?.return();warm?.return();den?.dispose()},get inside(){return !!den?.room.visible},portal,speaker:name=>name==='Croupier'?croupier:den.boris.root.position,enter,leave,update,use,home}
+ return {prepare,soundPan,dispose(){build?.return();warm?.return();den?.dispose()},get inside(){return !!den?.room.visible},get muffled(){return portal.closed},portal:portal.street,speaker:name=>name==='Croupier'?croupier:den.boris.root.position,enter,leave,update,use,home}
 }

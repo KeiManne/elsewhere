@@ -22,6 +22,26 @@ function withCanvas(make){
 }
 const cars=()=>withCanvas(motorPool);
 
+test('the view from the Volga clears an Altima parked outside, even across its roof',()=>{
+ const car={...body,roof:1.395,root:{position:{x:2.947,z:-40.236},rotation:{y:.021}}};
+ const road=lanes(()=>false,[car]);
+ const eye={x:-.43,y:1.986,z:-40.12},p={x:4.49,z:-40.24};
+ const height=road.aboveCars(eye,p);
+ const jacket=1.061,edge=car.root.position.x+.74;
+ assert.ok(jacket+(height-jacket)*(p.x-edge)/(p.x-eye.x)>car.roof);
+ assert.equal(road.aboveCars({...eye,x:7.59},p),eye.y);
+ assert.equal(road.aboveCars({...eye,y:4.11},p),4.11);
+ assert.equal(lanes(()=>false,[],[car]).aboveCars(eye,p),eye.y);
+ let previous=height;
+ for(let i=1;i<60;i++){
+   eye.z+=.05;p.z+=.05;
+   const next=road.aboveCars(eye,p);
+   assert.ok(Math.abs(next-previous)<.14);
+   previous=next
+ }
+ assert.equal(previous,eye.y)
+});
+
 test('kerb props have different weights, settle and survive a return trip',()=>{
  for(const [kind,speed,min,max] of [['cone',19,.9,1],['bin',19,.9,1],['post',3,0,0],['post',12,.45,.6],['pole',22,0,0]]){
    const props=streetProps(T,new T.Scene());
@@ -254,3 +274,20 @@ test('the passenger window rolls back up in each model without changing the oppo
    }
  }
 })
+
+test('a glancing step past a skewed Altima slides along the body and clears its tail',()=>{
+ for(const side of [-1,1]){
+   const car={...body,x:2.947*side,z:-40.236,yaw:side*.021};
+   const road=lanes(()=>false,[car]),p={x:4.344*side,z:-41.39};
+   for(let i=0;i<60;i++){
+     const x=p.x,z=p.z;
+     road.move(p,0,.091,null);
+     assert.ok(road.safe(p.x,p.z));
+     assert.ok(Math.hypot(p.x-x,p.z-z)<=.09101)
+   }
+   assert.ok(p.z>-36,'caught on a parked car');
+   const q={x:car.x,z:car.z-3};
+   road.move(q,0,4,null);
+   assert.ok(q.z<car.z-car.length-.31,'walked through the bonnet')
+ }
+});

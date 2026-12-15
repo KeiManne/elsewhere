@@ -1,5 +1,6 @@
 import {coffee} from './encounters.js';
 import {takeaway} from './takeaway.js';
+import {liftEye} from './volgaLift.js';
 import {footpath,liftDoor,shopDoor} from './footpath.js';
 import {setback} from './clubDoor.js';
 import {lens} from './graphics.js';
@@ -301,12 +302,12 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    park(null)
  }
- function disembark(done){
+ function disembark(done,t=0){
    if(done==='leave'){
      // Step out on the walking line. The palms at x=5.32 need room for
      // their trunk and the player's shoulders on the way back to the shop.
      den.leave();street(liftDoor,{x:4.49,yaw:-PI/2});
-     if(!api.reduced)walkDoor(liftDoor,true)
+     if(!api.reduced){walkDoor(liftDoor,true);approach?.(0,t)}
    }
  }
  function retry(){shopping('retry')}
@@ -510,18 +511,20 @@ export function* buildCity(T,scene,camera,api,saved){
    lastLabel='-';board=false;look=alt=v=0;
    body.visible=true;pos.copy(path.shift());
    if(out)body.rotation.y=PI/2;
-   let elapsed=0,opening=out?1:0,closing=false;
-   if(lift)den.portal(opening);
+   let elapsed=0,opening=out&&!lift?1:0,closing=false;
+   if(lift)den.portal(opening,pos);
    if(club)chiefs=opening;
    approach=(dt,t)=>{
      elapsed+=dt;
+     // Show the closed street doors once before moving them upstairs.
+     const shut=closing&&opening===0;
      if(lift){
-       if(!closing&&!out&&hypot(pos.x-5.53,pos.z-z)<2.41){
+       if(!closing&&hypot(pos.x-5.53,pos.z-z)<2.41){
          if(!opening&&dt)api.foley('liftSlide',.67,.11);
          opening=min(1,opening+dt*2.64)
        }
-       if(closing)opening=max(0,opening-dt*3.37);
-       den.portal(opening)
+       if(closing)opening=max(0,opening-dt*2.26);
+       den.portal(opening,pos)
      }
      walkResidents(residents,dt,t,pos,null,0,fare||guest.walking,pierfront,road.clear,0,null,door);
      if(martDoor)mart?.street(dt,t,pos);
@@ -531,7 +534,7 @@ export function* buildCity(T,scene,camera,api,saved){
        chiefs=opening*opening*(3-2*opening);
        if(opening<.23)stride=0
      }
-     if(lift&&!out&&opening<.83&&path.length===1)stride=0;
+     if(lift&&opening<.83&&(out||path.length===1))stride=0;
      while(path.length){
        const q=path[0],d=hypot(pos.x-q.x,pos.z-q.z);
        if(d>.001){
@@ -548,9 +551,15 @@ export function* buildCity(T,scene,camera,api,saved){
        // One shoulder-height take from the passenger door to the lobby.
        // Stay outside the cabin so the panels close cleanly across the lens.
        const f=out||api.reduced?1:min(1,elapsed/.46),a=f*f*(3-2*f);
-       const offset=min(.77,camera.aspect*.84);
-       camera.position.set(min(2.91,pos.x-3.52),2.095,pos.z+offset);
-       camera.lookAt(pos.x+.39,1.26,pos.z+(z-pos.z)*.204);
+       const back=closing&&out?1-opening:0;
+       const shoulder=min(.66,camera.aspect*.57)*3.52/(4.66+(camera.aspect<.86?.26:0));
+       const offset=min(.77,camera.aspect*.84)*(1-back)+shoulder*back;
+       const pull=out?1-min(1,elapsed/.554):closing?1-opening:0;
+       const seal=pull*pull*(3-2*pull),range=liftEye(camera.aspect,baseLens());
+       const behind=min(2.91,pos.x-3.52),target=pos.z+(z-pos.z)*.204;
+       camera.position.set(behind+(5.53-range-behind)*seal,2.095-.414*seal-.109*back,(pos.z+offset)*(1-seal)+z*seal);
+       if(out)camera.position.y=road.aboveCars(camera.position,pos);
+       camera.lookAt(pos.x+.39,1.26+.421*seal-.138*back,target+(z-target)*seal+shoulder*back);
        camera.position.lerp(cameraStart,1-a);camera.quaternion.slerp(rotation,1-a)
      }else if(out&&club){
        // Stay between the leaves. Walk the lens through the opening before
@@ -576,11 +585,15 @@ export function* buildCity(T,scene,camera,api,saved){
      }
      camera.fov=baseLens();camera.updateProjectionMatrix();camera.updateMatrixWorld();
      if(!path.length){
-       if(lift&&opening>0){
+       if(lift&&(opening>0||!out&&!shut)){
          if(!closing)api.foley('liftSlide',.6);
          closing=true;return
        }
-       if(out){approach=null;boom=club?.98:3.89;api.clear()}
+       if(out){
+         approach=null;boom=club?.98:lift?3.52:3.89;
+         if(lift){yaw=body.rotation.y;feet.reset(yaw)}
+         api.clear()
+       }
        else if(lift){approach=null;den.enter()}
        else if(martDoor){approach=null;p.copy(kerb);yaw=heading=-PI/2;enterShop()}
        else api.go(gym?'gym':'jazz')
@@ -707,7 +720,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(den.inside){
      dash.suspend();pin.hidden=arrow.hidden=true;
-     disembark(den.update(dt,t,input));return
+     disembark(den.update(dt,t,input),t);return
    }
    if(mart?.inside){
      dash.suspend();pin.hidden=true;
@@ -915,7 +928,8 @@ export function* buildCity(T,scene,camera,api,saved){
    // On foot the chase eye swings out over Ocean Drive. Carry it over
    // the roofs across the whole lane, without bobbing for each passing car.
    const lane=!car&&!gesture?max(0,min(1,(4.72-abs(camera.position.x))/1.32)):0;
-   const lift=lane*lane*(3-2*lane)*max(0,1.986-camera.position.y);
+   const laneLift=lane*lane*(3-2*lane)*max(0,1.986-camera.position.y);
+   const lift=car||gesture?0:max(laneLift,road.aboveCars(camera.position,focus)-groundY-rise);
    camera.position.y+=lift;
    camera.rotation.set(max(-1.48,newPitch-atan2(lift,max(2.16,boom))),angle,motion.amount*tilt,'YXZ');
    if(gesture?.kerb){
@@ -1014,5 +1028,5 @@ export function* buildCity(T,scene,camera,api,saved){
    get weapons(){return freeHands()?kit:null},
    get wheel(){return chase?null:kit},
    get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return mart?.inside||den.inside?null:listen()},get soundArea(){return mart?.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart?.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){groceries.return();mart?.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return den.inside?den.muffled:mart?.inside?null:listen()},get soundArea(){return mart?.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart?.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){groceries.return();mart?.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

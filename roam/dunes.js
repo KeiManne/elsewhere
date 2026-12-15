@@ -204,7 +204,7 @@ export function* buildDunes(T,scene,camera,api,saved){
     points.push({name:"High Dunes",x:0,z:133,icon:"sun"});
     points.push({name:"The Singing Flats",x:-81,z:-45,icon:"orbit"});
     if(beacon)points.push({x:beacon.x,z:beacon.z,name:'Beacon',icon:'relay'});
-    return {hide:orbital.active,x:player.x,z:player.z,yaw:heading+look,speed:ride?Math.round(abs(pace)*3.6):null,points}
+    return {hide:orbital.active||!!portrait,x:player.x,z:player.z,yaw:heading+look,speed:ride?Math.round(abs(pace)*3.6):null,points}
  }
 
  function hints(){
@@ -257,7 +257,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    const a=portrait,narrow=camera.aspect<.86;
    const motion=api.reduced?0:api.motion.amount;
    a.age+=dt;
-   const eye=a.y+a.height,alien=a.alien;
+   const eye=a.y+a.height,alien=a.alien,chart=a.name==='Taro'&&!narrow;
    const r=(alien?(narrow?2.08:1.84):(narrow?1.27:1.143))+.083*motion*exp(-a.age*1.7);
    const look=(narrow?.021:alien?.154:.104)*a.side;
    const offset=sin(a.angle),across=cos(a.angle);
@@ -266,8 +266,8 @@ export function* buildDunes(T,scene,camera,api,saved){
    const tea=pour?(motion?T.MathUtils.smoothstep(pour,0,1):1):0;
    const x=a.x+offset*r,z=a.z+across*r;
    const X=a.x+across*look,Z=a.z-offset*look;
-   const y=eye+(alien?.045:.025),Y=eye-(narrow?alien?.045:.01:alien?.14:.079);
-   let fov=(narrow?alien?61:52:alien?47:37)+(narrow?13:12)*tea;
+   const y=eye+(alien?.045:.025),Y=eye-(chart?.537:narrow?alien?.045:.01:alien?.14:.079);
+   let fov=(chart?61:narrow?alien?61:52:alien?47:37)+(narrow?13:12)*tea;
    a.walkY=camera.position.y;a.walkFov=camera.fov;
    if(a.name==='Rook'&&port.knocking){
      const p=port.crate;
@@ -281,8 +281,8 @@ export function* buildDunes(T,scene,camera,api,saved){
      camera.lookAt(X-(across*(look+.126))*belt,Y+(a.y+(narrow?1.013:.783)-Y)*belt,Z+(offset*(look+.126))*belt);
      fov+=belt*7
    }else{
-     camera.position.set(x+(a.x+.12-x)*tea,y+(a.y+1.68-y)*tea,z+(a.z+2.17-z)*tea);
-     camera.lookAt(X+(a.x+.432-X)*tea,Y+(a.y+1.196-Y)*tea,Z+(a.z+.28-Z)*tea)
+     camera.position.set(x+(a.x+.12-x)*tea,y+(a.y+1.68-y)*tea,z+(a.z+(narrow?2.356:2.17)-z)*tea);
+     camera.lookAt(X+(a.x+(narrow?.386:.432)-X)*tea,Y+(a.y+1.196-Y)*tea,Z+(a.z+.28-Z)*tea)
    }
    if(abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
    pilot.root.visible=skiff.root.visible=false

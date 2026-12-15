@@ -25,7 +25,23 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  const bowl=new T.SphereGeometry(1,22,8,0,tau,0,half),ball=new T.SphereGeometry(1,10,7);
  const linenFinish=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.81});
  linenFinish.onBeforeCompile=s=>{
-   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*(vec3(.11,.17,.24)+vec3(.63,.529,.48)*max(0.,dot(normal,normalize(vec3(-.51,.67,.38)))));\n#include <opaque_fragment>')
+   s.vertexShader='varying vec3 thread;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nthread=position;');
+   s.fragmentShader='varying vec3 thread;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     vec3 q=fract(floor(thread*322.)*.1031);
+     q+=dot(q,q.yzx+33.33);
+     float grain=fract((q.x+q.y)*q.z);
+     float reveal=1.-smoothstep(.002,.009,max(length(dFdx(thread)),length(dFdy(thread))));
+     float mottling=cos(thread.y*117.+2.*sin(thread.z*36.))*sin(94.*thread.x+thread.z*67.);
+     diffuseColor.rgb*=.97+reveal*(.31*(grain-.5)+.095*mottling)+.062*cos(thread.x*29.+sin(27.*thread.y));
+   `).replace('#include <opaque_fragment>',`
+     vec3 n=inverseTransformDirection(normal,viewMatrix);
+     float bounce=max(0.,dot(n,vec3(.56,.71,-.41)));
+     float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+     outgoingLight+=diffuseColor.rgb*(vec3(.082,.111,.179)+vec3(.71,.55,.382)*bounce);
+     outgoingLight+=vec3(.088,.056,.028)*rim*(.24+.76*bounce);
+     #include <opaque_fragment>
+   `)
  };
  const plaster=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.96});
  // Dust collects in the pores of the plaster and darkens the wall at street level.
@@ -374,6 +390,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  yield;
  const {shuttle,ramp,fans}=mailShuttle(T,scene,yard);
  port.add(shuttle);shuttle.position.set(0,base,-10);
+ const cornea=new T.SphereGeometry(1,20,12),tusk=new T.CylinderGeometry(.006,.021,.073,11);
  // Visitors from the shoals. Each silhouette has its own fabric, face and gesture.
  function alien(id,name,text,x,z,heading){
    const seller=id===0,mapper=id===1;
@@ -433,16 +450,27 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      for(let j=-1;j<2;j++)oval(cheek,.063*s+j*.039,-.285,.429,.024,.031,.061);
      metal.mount(arm,linenFinish);return arm
    });
-   oval(skin,0,.093,-.01,mapper?.299:.322,mapper?.37:.303,.273);
-   oval(cheek,0,-.022,.149,.237,.173,.166);
+   part(cornea,skin,0,.093,-.01,mapper?.299:.322,mapper?.37:.303,.273);
+   part(cornea,cheek,0,-.022,.149,.237,.173,.166);
+   // A projecting muzzle, two short nostrils and a crease below each cheekbone.
+   part(cornea,cheek,0,.006,.291,.084,.044,.038);
+   for(const j of sides){
+     oval(cheek,j*.092,-.062,.268,.052,.021,.024,-.43*j);
+     oval(skin,j*.035,.004,.318,.03,.021,.012,.36*j);
+     for(let k=0;k<5;k++){
+       const h=.003+.002*cos(k*2.64);
+       oval(skin,j*(.074+.013*k),.009-.021*(k%2),.306-.006*k,h,h,.004)
+     }
+   }
    const lip=joint(head,0,-.072,.299);
    const voice=batch();
-   voice.part(ball,shade,0,0,.004,.104,.013,.014);
-   voice.part(ball,skin,0,-.019,-.007,.097,.012,.024);
+   voice.part(cornea,0x240f12,0,0,.002,.091,.009,.014);
+   voice.part(cornea,skin,0,-.013,-.003,.088,.007,.017);
+   voice.part(cornea,0x703428,0,-.005,.012,.053,.002,.004);
    voice.mount(lip,linenFinish);
    for(const s of sides){
      oval(cheek,s*.16,.009,.19,.117,.068,.093);
-     oval(shade,s*.039,.012,.312,.018,.011,.01);
+     oval(shade,s*.037,.006,.329,.014,.007,.006,.43*s);
      if(seller){
        line(skin,s*.172,.286,0,s*.341,.522,-.044,.024);
        oval(cheek,s*.344,.523,-.044,.066,.072,.063);
@@ -462,7 +490,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      }else{
        oval(skin,s*.302,.166,-.011,.116,.198,.098,-s*.773);
        oval(umber,s*.349,.19,.045,.056,.091,.034,-s*.773);
-       part(new T.CylinderGeometry(.004,.026,.084,7),ivory,s*.067,-.102,.309,.899,1,.742,PI);
+       part(tusk,0xcdbb94,s*.072,-.102,.309,.866,1,.742,PI-.17,0,-s*.15);
        oval(scarf,s*.249,.268,-.11,.169,.187,.222);
        line(shade,s*.31,.161,.112,s*.121,.163,.298,.034)
      }
@@ -470,19 +498,39 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    if(!seller&&!mapper){
      oval(scarf,0,.403,-.057,.367,.172,.318);
      oval(iron,0,.341,.128,.31,.079,.164);
+     for(const s of sides){
+       for(let j=0;j<6;j++){
+         const a=.28+j*.195;
+         line(scarf,s*.363*sin(a),.373,.314*cos(a)-.043,s*.363*sin(a+.215),.373,.314*cos(a+.215)-.043,.01);
+         oval(brass,s*.271*sin(a),.306,.294-.103*(1-cos(a)),.003,.006,.003)
+       }
+       part(cornea,0xad8250,s*.268,.113,.182,.032,.039,.016);
+       line(iron,s*.078,.317,.261,s*.223,.264,.197,.018)
+     }
      for(let j=0;j<3;j++)box(brass,j*.041-.037,.351,.292,.019,.062,.014,0,0,-.304)
    }
-   metal.mount(head,linenFinish);
-   for(const j of seller?[-1,0,1]:sides){
-     const a=j*(seller?.14:.126),y=j?0:.137;
-     oval(skin,a,y+.027,-.024,.125,.132,.141);
-     oval(seller?0x542342:iron,a,y,.011,.104,.109,.098);
-     oval(0xbca37e,a,y,.019,.091,.095,.093);
-     oval(mapper?0x9d733b:0x64311f,a*.984,y,.089,.073,.077,.044);
-     oval(black,a*.984,y,.123,.048,.058,.019);
-     oval(ivory,a-.018,y+.035,.142,.012,.014,.006)
+   const eyes=seller?[-1,0,1]:sides;
+   for(const j of eyes){
+     const a=j*(seller?.14:.126),y=.119+(j?0:.137);
+     oval(skin,a,y+.022,.17,.119,.118,.126);
+     part(cornea,shade,a,y,.223,.104,.085,.076);
+     part(cornea,cheek,a,y-.053,.243,.099,.046,.061,0,0,-.18*j);
+     part(cornea,skin,a,y+.069,.241,.119,.048,.077,0,0,.17*j);
+     part(cornea,cheek,a,y+.09,.243,.101,.023,.054,0,0,.13*j);
+     for(let k=0;k<3;k++){
+       const w=.124+k*.019;
+       oval(k===2?skin:cheek,a+j*w*.74,y+.045-k*.028,.23-.024*k,.024,.014,.032,.27*j)
+     }
    }
-   metal.mount(eyeGroup,linenFinish);
+   metal.mount(head,linenFinish);
+   // Use the same curved patch and UVs for every eye in a single draw.
+   const gaze=new T.Vector3(1,0,0),surface=cornea.attributes.position,coords=[];
+   for(const j of eyes){
+     part(cornea,skin,j*(seller?.14:.126),j?0:.137,.087,.089,.078,.062);
+     for(let i=0;i<surface.count;i++)coords.push(.5+.5*surface.getX(i),.5+.5*surface.getY(i))
+   }
+   const shell=metal.mount(eyeGroup,quayEyes(T,gaze,seller?0x977342:mapper?0x9f7934:0xa56827));
+   shell.geometry.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
    if(seller){
      sample=joint(arms[1],.067,-.167,.409);
      sample.visible=!api.storage?.getItem('km.vell.fruit');
@@ -492,7 +540,34 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      oval(0x697832,-.031,.097,-.009,.046,.009,.025,-.24);
      metal.mount(sample,linenFinish)
    }
-   let present=0,syllable=0,glance=0,offer=0;
+   // Taro folds the route in thirds. The pin by the red ring is
+   // west of the port and further south, on the Singing Flats.
+   let chart;
+   if(mapper){
+     chart=joint(arms[1],.056,-.253,.422);
+     const point=(u,v,r=0)=>[.013-.462*u,.028+.281*(v-.5),.012+.064*abs(u*3-Math.round(u*3))+r];
+     const stroke=(t,a,b,w)=>line(t,...point(...a,.003),...point(...b,.003),w);
+     for(let j=0;j<6;j++){
+       const u=j/6,r=u+1/6;
+       sheet(j%2?0xbe955f:0xe0bd81,point(u,0),point(r,0),point(r,1),point(u,1));
+       for(const y of [.047,.953])stroke(umber,[u,y],[r,y],.0018);
+       for(let h=0;h<2;h++){
+         const x=u+.046+.079*h,y=.58+.155*sin(j*3+h*4);
+         stroke(0x9c7441,[x-.043,y],[x,y+.06],.003);
+         stroke(0x9c7441,[x,y+.06],[x+.042,y],.003)
+       }
+     }
+     for(let j=0;j<17;j++){
+       const u=j/16;
+       const [a,b,z]=point(.249+.548*u,.796-.569*u+.076*sin(2*PI*u),.004);
+       oval(0x673d29,a,b,z,.005,.005,.002)
+     }
+     const ring=i=>[.796+.065*cos(i*PI/8),.228+.108*sin(i*PI/8)];
+     for(let j=0;j<16;j++)stroke(red,ring(j),ring(j+1),.005);
+     for(let j=0;j<3;j++)box(umber,-.102+.023*j,.117,.041,.013,.04-.008*j,.007);
+     metal.mount(chart,linenFinish)
+   }
+   let present=0,syllable=0,glance=0,offer=0,peek=0;
    function pose(dt,t,speed,turn,attention,speech=0){
      const diff=turn+PI-root.rotation.y;
      syllable+=(speech-syllable)*(1-Math.exp(-dt*21));
@@ -504,17 +579,33 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      const aside=age>0&&(mapper?age>2.24&&age<3.87:!seller&&age>1.35&&age<2.36);
      glance+=((aside&&!api.reduced?1:0)-glance)*(1-Math.exp(-dt*6));
      offer+=((seller&&sample.visible&&age>.2&&age<2.38&&!api.reduced?1:0)-offer)*(1-Math.exp(-dt*6));
-     const idle=1-.73*attention;
-     head.rotation.set(.057*sin(t*1.78+id)-attention*.056+.037*syllable+(mapper?-.3:.214)*glance+.159*offer,.136*idle*sin(t*1.316)+(mapper?.52:.56)*glance,.046*cos(t*1.1)-.1*offer);
-     chest.rotation.y=glance*.23;
+     // Rook listens over the shoulder nearest the slats. Pick a side
+     // once per glance so walking behind him can't snap his neck around.
+     if(id===2&&glance<.12){
+       const yaw=atan2(cargo.position.x-x,cargo.position.z+.51-z)-root.rotation.y;
+       peek=max(-1.14,min(1.14,atan2(sin(yaw),cos(yaw))))
+     }
+     const idle=1-.73*attention,look=(mapper?.75:peek)*glance;
+     head.rotation.set(.057*sin(t*1.78+id)-attention*.056+.037*syllable-(mapper?.3:.198)*glance+.159*offer,.136*idle*sin(t*1.316)+look*.71,.046*cos(t*1.1)-.1*offer);
+     chest.rotation.y=look*.29;
      chest.position.y=.793+.013*sin(t*2.05);
-     eyeGroup.scale.y=1-.956*max(0,min(1,(sin(t*1.635+id)-.984)*74));
+     const blink=api.reduced?0:max(0,min(1,(sin(t*1.635+id)-.989)*117));
+     gaze.set(1-blink,.207*look+.047*sin(3.1*t+id),-.17*offer+.067*glance+.024*sin(2.4*t));
      arms[0].rotation.x=-.104-.079*sin(t*2)-attention*.346-.45*glance;
      arms[0].rotation.z=-.047-attention*.205;
-     present+=((seller&&sample.visible?attention:0)-present)*(1-Math.exp(-dt*4));
-     arms[1].rotation.x=-.187-.107*sin(t*1.369)-.049*syllable-.368*present-.414*offer;
-     arms[1].rotation.y=-.297*present;
-     if(seller)sample.rotation.x=-arms[1].rotation.x
+     if(seller)present+=((sample.visible?attention:0)-present)*(1-Math.exp(-dt*4));
+     arms[1].rotation.x=-.187-.107*sin(t*1.369)-.049*syllable-(seller?.287*present+.265*offer:0);
+     arms[1].rotation.y=seller?-.124*present:0;
+     if(seller)sample.rotation.x=-arms[1].rotation.x;
+     if(chart){
+       const old=present;
+       present+=(attention-present)*(1-Math.exp(-dt*5));
+       if(old<.38&&present>=.38)api.foley('paper');
+       const gust=api.reduced?0:.072*sin(t*4.3)+.14*glance*sin(t*10.47);
+       arms[1].rotation.x-=.257*present;
+       chart.rotation.set(-arms[1].rotation.x-.18+.85*(1-present)+gust,-.14-.18*glance,.074-.102*glance+gust*.31);
+       head.rotation.x+=.147*present*(1-glance)
+     }
    }
    crew.push({name,text,root,pose,x,z,home:heading-PI,alien:true})
  }
@@ -646,8 +737,8 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    const {name,text,route}=near;
    if(route){api.route(route);api.foley('stamp');return true}
    const offer=(button,run)=>api.speak(name,text,button,run,false,'',.19);
-   if(name==='Taro')offer('Mark the Singing Flats',()=>api.route('The Singing Flats'));
-   else if(name==='Rook')offer('Knock twice',()=>{curious=3.1;api.foley('knock')});
+   if(name==='Taro')offer('Mark the flats',()=>api.route('The Singing Flats'));
+   else if(name==='Rook')offer('Knock twice',()=>{api.note('');curious=3.1;api.foley('knock')});
    else if(name==='Vell'&&!api.storage.getItem('km.vell.fruit')){
      offer('Try a purple one',()=>{
        api.storage.setItem('km.vell.fruit','1');sample.visible=false;api.foley('fruit');
@@ -669,6 +760,43 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
 
 // The same transport boards at Sunport, crosses the freight lock and parks
 // in Bay 01. Both scenes own their materials and can be discarded independently.
+// Keep the eye socket fixed. The two lids meet over the cornea and
+// the reflection follows the viewing angle during a glance.
+function quayEyes(T,gaze,iris){
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});
+ material.onBeforeCompile=s=>{
+   s.uniforms.gaze={value:gaze};s.uniforms.iris={value:new T.Color(iris)};
+   s.vertexShader='varying vec2 socket;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     socket=uv*2.-1.;
+   `);
+   s.fragmentShader='varying vec2 socket;uniform vec3 gaze,iris;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     vec2 pupil=(socket-gaze.yz)*vec2(1.,.86);
+     float radius=length(pupil),angle=atan(pupil.y,pupil.x+.00001);
+     float fibres=sin(angle*46.+.7*sin(radius*27.+12.*angle))*.13+cos(angle*21.)*.09;
+     vec3 glass=mix(iris*(1.+fibres-.42*radius),vec3(.087,.059,.038),smoothstep(.51,.59,radius));
+     glass=mix(vec3(.004,.002,.003),glass,smoothstep(.29,.341,radius));
+     float arch=sqrt(max(0.,1.-socket.x*socket.x));
+     float slit=socket.y+.089-.061*socket.x;
+     float rim=min(.64*arch*gaze.x-slit,.476*arch*gaze.x+slit);
+     float openEye=smoothstep(.024,.066,rim);
+     vec3 lid=diffuseColor.rgb*(.64+.29*arch+.086*cos(rim*19.+sin(socket.x*5.)));
+     diffuseColor.rgb=mix(lid,glass,openEye)*(.33+.67*smoothstep(.01,.174,abs(rim)));
+   `).replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor=mix(.81,.21,openEye);
+   `).replace('#include <opaque_fragment>',`
+     vec3 sky=reflect(-normalize(vViewPosition),normal);
+     float glint=pow(max(0.,dot(sky,normalize(vec3(-.52,.56,.77)))),112.);
+     outgoingLight+=vec3(.62,.78,.97)*openEye*(.044*max(0.,sky.y)+.98*glint);
+     outgoingLight+=diffuseColor.rgb*vec3(.26,.194,.156);
+     #include <opaque_fragment>
+   `)
+ };
+ return material
+}
+
 function shipyard(T){
  const cube=new T.BoxGeometry(),soft=new RoundedBoxGeometry(1,1,1,1,.12);
  const drum=new T.CylinderGeometry(1,1,1,16),wire=new T.CylinderGeometry(1,1,1,6);
@@ -710,7 +838,7 @@ function shipyard(T){
      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
      g.setIndex(index);g.computeVertexNormals();
      const m=new T.Mesh(g,material);m.castShadow=m.receiveShadow=material!==lit;parent.add(m);
-     pos.length=col.length=index.length=0
+     pos.length=col.length=index.length=0;return m
    }
    return {part,box,pad,pot,line,sheet,mount}
  }

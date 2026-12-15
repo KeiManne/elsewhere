@@ -70,11 +70,17 @@ export function effects(master,grain){
    if(kind==='knock'||kind==='crateReply'){
      const reply=kind==='crateReply';
      for(const delay of reply?[0,.081,.284]:[0,.179]){
-       const k=reply?1.43:1;
-       voice(delay,.16,249*k,107*k,.067);
-       voice(delay,.11,931*k,320*k,.162,.83,.13)
+       const k=(reply?1.43:1)*(delay?.95:1),side=reply?.21:-.13;
+       // The board rings under the knuckle. A lighter knock answers
+       // from inside the box, followed by a short intake of breath.
+       voice(delay,.16,219*k,152*k,.106,0,side,.003);
+       voice(delay,.105,1430*k,413*k,.29,1.2,side,.002);
+       voice(delay+.003,.163,537*k,498*k,.18,6,side,.004)
      }
-     if(reply)voice(.37,.19,504,969,.022,0,.05,.041);
+     if(reply){
+       voice(.37,.23,514,1012,.027,0,.14,.03,.044);
+       voice(.365,.31,1710,3480,.063,.91,.17,.052,.039)
+     }
      return
    }
    if(kind==='fruit'){

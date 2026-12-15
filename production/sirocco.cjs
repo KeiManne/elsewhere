@@ -34,7 +34,7 @@ async function journey(browser,touch){
    localStorage.setItem('km.captions','on');
    let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  });
- if(process.argv.includes('--people')||process.argv.includes('--mounted'))await page.addInitScript(()=>localStorage.setItem('km.mute','yes'));
+ if(process.argv.includes('--people')||process.argv.includes('--mounted')||process.argv.includes('--market'))await page.addInitScript(()=>localStorage.setItem('km.mute','yes'));
  if(process.argv.includes('--light'))await page.addInitScript(()=>localStorage.setItem('km.camera.v1','{"amount":0.4}'));
  if(process.argv.includes('--steady'))await page.addInitScript(()=>localStorage.setItem('km.camera.v1','{"amount":0}'));
  const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
@@ -92,7 +92,7 @@ async function journey(browser,touch){
  const talk=async()=>{await press('#interact');await tick(3)};
  const reply=async()=>{await press('#reply');await tick(3)};
  const line=text=>page.evaluate(text=>test($('#subtitles span').textContent.includes(text),text+' / '+$('#subtitles').textContent),text);
- if(process.argv.includes('--people')){
+ if(process.argv.includes('--people')||process.argv.includes('--market')){
    // Take each route from the ridge. The two walkers stop at different
    // points on their rounds as the player approaches.
    const approach=async(turn,n,...moves)=>{
@@ -104,6 +104,17 @@ async function journey(browser,touch){
      await talk();await line(words);await tick(frame);await stop(tag,'')
    };
    const finish=async()=>{await tick(550);await page.evaluate(()=>test($('#conversation').hidden,'line ended'))};
+   if(process.argv.includes('--market')){
+     await approach(-1,545);await speak('Vell','half price',111,'fruit');await reply();
+     await approach(0,480,['D',94]);await speak('Taro','a map',88,'chart');
+     await tick(63);await stop('blink','');await tick(16);await stop('after','');
+     await approach(0,533,['D',29],['W',83],['D',35]);
+     await speak('Rook','customs',58,'cap');await tick(56);await stop('listening','');await reply();
+     await tick(49);await stop('knock','');
+     await page.evaluate(()=>test($('#toast').hidden&&$('#radar').hidden,'clear view of the answer from the crate'));
+     await tick(150);await speak('Rook','eaten',68,'hungry');
+     await page.close();console.log('PASS',touch?'touch':'desktop','market close-ups');return
+   }
    await approach(-22,565,['A',26]);
    await speak('Stilgar','at dawn',113,'sand');
    await page.keyboard.press('e');await tick(5);await line('at dawn');

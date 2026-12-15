@@ -257,12 +257,23 @@ export function linkStreet(T,renderer,scene,eye,subject=scene){
  }finally{renderer.setRenderTarget(target);slot.dispose()}
 }
 
+// Three reuses one depth material across the renderer. A colour map on
+// solid wood is irrelevant to depth, but the cached sampler can upload
+// the grain again after the house and its textures have been disposed.
+function opaqueShadow(renderer,object,camera,shadowCamera,geometry,depth){
+ if(!depth.alphaTest&&!depth.alphaHash)depth.map=null
+}
 export function sceneLight(T,scene,reflection,area,early=[]){
  const pixel=new T.Vector2(),scale=new T.Vector2(),clips=new T.Vector2();
  const screen=new T.BufferGeometry(),camera=new T.Camera();
  screen.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
  const world=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  scene.userData.mainView=world;
+ function prepareShadow(o){
+   if(!o.castShadow||!o.material?.map||o.customDepthMaterial||o.customDistanceMaterial)return;
+   if(o.onBeforeShadow===T.Object3D.prototype.onBeforeShadow)o.onBeforeShadow=opaqueShadow
+ }
+ scene.traverse(prepareShadow);
  const shade=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
  const key=scene.children.find(x=>x.isDirectionalLight&&x.castShadow);
  const haze=area==='melbourne'?.32:area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
@@ -376,17 +387,14 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      if(o.isLight&&o.visible)batch.children.push(o);
      if(!o.isMesh||!o.castShadow||o.customDepthMaterial||o.isSkinnedMesh)return;
      const m=o.material;
-     if(Array.isArray(m)||m.alphaMap||m.displacementMap||m.alphaTest)return;
+     if(Array.isArray(m)||m.alphaMap||m.displacementMap||m.alphaTest||m.alphaToCoverage||m.map&&o.onBeforeShadow!==opaqueShadow)return;
      const side=m.shadowSide??(m.side===T.DoubleSide?T.DoubleSide:m.side===T.BackSide?T.FrontSide:T.BackSide);
-     // Three forwards the colour map to the depth pass even on fully
-     // opaque fabric. The extra UV variant first appears on the ramp.
-     const depth=side+3*(m.map?1+m.map.channel:0);
-     const id=depth*3+(o.isInstancedMesh?(o.instanceColor?2:1):0);
+     const id=side*3+(o.isInstancedMesh?(o.instanceColor?2:1):0);
      if(seen.has(id))return;
      seen.add(id);
-     if(!depthPass.has(depth))depthPass.set(depth,new T.MeshDepthMaterial({side,map:m.map??null,depthPacking:T.RGBADepthPacking}));
+     if(!depthPass.has(side))depthPass.set(side,new T.MeshDepthMaterial({side,depthPacking:T.RGBADepthPacking}));
      const caster=Object.create(o);
-     caster.material=depthPass.get(depth);caster.children=[];
+     caster.material=depthPass.get(side);caster.children=[];
      batch.children.push(caster)
    });
    if(!seen.size)return;
@@ -442,6 +450,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    for(const group of [room,player]){
      group.updateWorldMatrix(true,true);
      for(const part of group.children)part.traverseVisible(o=>{
+       prepareShadow(o);
        if(o.material||o.isLight)source.children.push(o);
        if(o.material?.map?.image?.width>=512)textures.add(o.material.map)
      })

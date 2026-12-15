@@ -215,6 +215,26 @@ test('desert sunlight follows the moving shadow camera and leaves space clear',(
  }finally{sun.shadow.map.dispose();light.dispose()}
 })
 
+test('a shared opaque shadow cannot upload a retired room’s colour map again',()=>{
+ const scene=new T.Scene(),box=new T.BoxGeometry(),grain=new T.Texture();
+ const wood=new T.MeshStandardMaterial({map:grain}),board=new T.Mesh(box,wood);
+ const curtain=new T.Mesh(box,new T.MeshPhongMaterial({map:grain,alphaTest:.5}));
+ const trim=board.clone();trim.onBeforeShadow=()=>{};
+ const custom=trim.onBeforeShadow,depth=new T.MeshDepthMaterial({map:grain});
+ board.castShadow=curtain.castShadow=trim.castShadow=true;
+ scene.add(board,curtain,trim);
+ const light=sceneLight(T,scene,null,'house');
+ try{
+   board.onBeforeShadow(null,board,null,null,box,depth);
+   assert.equal(depth.map,null);
+   assert.equal(wood.map,grain);
+   depth.map=grain;depth.alphaTest=.5;
+   curtain.onBeforeShadow(null,curtain,null,null,box,depth);
+   assert.equal(depth.map,grain);
+   assert.equal(trim.onBeforeShadow,custom)
+ }finally{light.dispose();box.dispose();grain.dispose();wood.dispose();curtain.material.dispose();depth.dispose()}
+})
+
 test('the hangar prepares the distinct opaque shadows without changing the cast',()=>{
  const scene=new T.Scene(),eye=new T.PerspectiveCamera(),sun=new T.DirectionalLight();
  sun.castShadow=true;
@@ -236,9 +256,9 @@ test('the hangar prepares the distinct opaque shadows without changing the cast'
      assert.equal(this.shadowMap.enabled,true);
      assert.equal(target,scene.userData.mainView);
      const variants=batch.children.filter(o=>o.isMesh);
-     assert.equal(variants.length,3);
+     assert.equal(variants.length,2);
      assert.equal(variants[1].instanceColor,stack.instanceColor);
-     assert.equal(variants[2].material.map,cloth);
+     assert.equal(cape.material.map,cloth);
      assert.equal(variants[0].material.map,null);
      for(const o of variants){
        assert.equal(o.children.length,0);
@@ -251,13 +271,13 @@ test('the hangar prepares the distinct opaque shadows without changing the cast'
  };
  try{
    Array.from(light.prime(renderer,eye));
-   assert.equal(draws,1);assert.equal(passes.size,2);
+   assert.equal(draws,1);assert.equal(passes.size,1);
    for(const p of passes)p.addEventListener('dispose',()=>released++);
    assert.equal(target,old);assert.equal(renderer.shadowMap.enabled,false);
    assert.equal(crate.children[0],stack);assert.equal(stack.parent,crate);
    assert.equal(crate.material,paint);assert.equal(stack.material,paint)
  }finally{light.dispose();stack.dispose();box.dispose();paint.dispose()}
- assert.equal(released,2)
+ assert.equal(released,1)
 })
 
 for(const direct of [false,true])test('a hidden room gets its own lights and keeps the active view intact '+(direct?'without HDR':'with HDR'),()=>{

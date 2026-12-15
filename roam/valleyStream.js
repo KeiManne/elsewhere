@@ -1,5 +1,5 @@
 import {floodplain} from './valeWater.js';
-import {reflection} from './reflections.js';
+import {reflection,riverWake} from './reflections.js';
 
 // The river, reflection, foam and fish read the same flood fill as the player.
 export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,river){
@@ -31,7 +31,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
      bed=streamBed;`);
    s.fragmentShader=`
      uniform float clock;
-     uniform vec3 rings[4];
+     ${riverWake}
      varying vec3 world;
      varying vec4 edge;
      varying vec2 bed;
@@ -44,23 +44,18 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
      float bank=min(min(edge.x,edge.y),min(edge.z,edge.w));
      float shallow=1.-smoothstep(.01,.89,bank);
      float froth=1.-smoothstep(.018,.057,bank-wave*.028);
-     float ripples=0.;
-     for(int i=0;i<4;i++){
-       float age=rings[i].z;
-       if(age>=1.4)continue;
-       float d=length(q-rings[i].xy)-sqrt(age)*1.24;
-       ripples+=max(0.,1.-age*.715)*(1.-smoothstep(.014,.058,min(abs(d),abs(d+.21))));
-     }
+     vec3 splash=wakeAt(q);
+     float ripples=splash.z;
      vec3 eye=normalize(cameraPosition-world);
      float fresnel=pow(1.-abs(eye.y),3.);
      float light=clamp(reflectedLight.directDiffuse.r*1.08,0.,1.);
      float depth=smoothstep(.65,3.12,bed.x);
-     vec3 colour=mix(vec3(.024,.296,.283),vec3(.009,.115,.158),depth);
-     colour=mix(colour,vec3(.17,.53,.368),.44*shallow);
-     colour*=vec3(.41,.58,.69)+light*vec3(.67,.52,.47);
-     colour+=vec3(.017,.042,.048)*wave;
-     colour+=vec3(.052,.118,.089)*(1.-depth)*light*(.58+.42*sin(a*4.21-b*3.9));
-     vec3 n=normalize(vec3(.078*a,1.,.13*b+.055*wave));
+     vec3 colour=mix(vec3(.013,.204,.185),vec3(.006,.069,.098),depth);
+     colour=mix(colour,vec3(.086,.34,.212),.39*shallow);
+     colour*=vec3(.28,.44,.58)+light*vec3(.86,.69,.58);
+     colour+=vec3(.006,.016,.015)*wave;
+     colour+=vec3(.025,.074,.052)*(1.-depth)*light*(.58+.42*sin(a*4.21-b*3.9));
+     vec3 n=normalize(vec3(.058*a+.23*splash.x,1.,.088*b+.036*wave+.23*splash.y));
      // Reflected pinpricks stretch along the current and split round a
      // moving foot. Keep the calmer, deep centre of the stream legible.
      float comb=sin(uv.x*24.+wave*3.2+uv.y*5.-clock*1.82);
@@ -70,8 +65,8 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
      vec3 foam=vec3(.5,.77,.77)*(.39+.66*light);
      float surge=1.-smoothstep(.02,.62,clock-bed.y);
      outgoingLight=max(colour,vec3(.001))+foam*(.34*froth+.89*ripples+.26*surge)+
-       vec3(1.,.86,.52)*light*(glitter*.4+shine*3.);
-     diffuseColor.a=clamp(.31+.21*depth+.26*fresnel+.14*shallow+.32*ripples+.23*froth+.57*shine,.24,.96);
+       vec3(1.,.86,.52)*light*(glitter*.22+shine*4.);
+     diffuseColor.a=clamp(.31+.27*depth+.17*fresnel+.058*shallow+.32*ripples+.23*froth+.57*shine,.24,.96);
      if(!gl_FrontFacing){
        outgoingLight=mix(vec3(.016,.158,.213),vec3(.236,.63,.719),light*.56+.3+.093*wave)+foam*ripples;
        diffuseColor.a=.58+.34*fresnel;
@@ -83,8 +78,8 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
 
  water.frustumCulled=false;scene.add(water);
  const mirror=reflection(T,scene,new T.BufferGeometry(),'river');
- mirror.position.y=level+.001;
- mirror.material.uniforms.clock=time;
+ mirror.position.y=level+.001;mirror.userData.seconds=0;
+ mirror.material.uniforms.clock=time;mirror.material.uniforms.rings={value:rings};
  let last,started=false;
  function flood(){
    last=undefined;
@@ -176,6 +171,9 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
      const amount=(1-d/81)**2/(3+d);
      balance+=amount*(dx*rx+dz*rz)/Math.sqrt(d+.1);weight+=amount
    }
+   const dx=43-p.x,dz=8.3-p.z,d=Math.hypot(dx,dz,p.y-level);
+   const falls=Math.max(0,1-d/27)**2;
+   balance+=falls*6*(dx*rx+dz*rz)/(d+.01);weight+=6*falls;
    if(weight<.0005){dispose();return}
    if(!noise){
      const n=ctx.sampleRate*3,buffer=ctx.createBuffer(1,n,ctx.sampleRate),samples=buffer.getChannelData(0);
@@ -189,8 +187,8 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
      pan?.connect(api.output);noise.start()
    }
    pan?.pan.setTargetAtTime(.67*balance/(weight+.01),now,.13);
-   volume.gain.setTargetAtTime(min(1,weight*.28)*(api.speaker?.008:.024),now,.16);
-   band.frequency.setTargetAtTime(p.y+1.56<level?208:817+87*sin(now*1.71),now,.14)
+   volume.gain.setTargetAtTime(min(1,weight*.28)*(api.speaker?.008:.024+.07*falls),now,.16);
+   band.frequency.setTargetAtTime(p.y+1.56<level?208:817+87*sin(now*1.71)-368*falls,now,.14)
  }
  function dispose(){
    if(!noise)return;
@@ -200,7 +198,8 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    noise.onended=()=>{for(const node of nodes)node?.disconnect()};
    noise=null
  }
- function update(dt,t,p,yaw){
+ function update(dt,t,p,yaw,revision){
+   mirror.userData.seconds+=dt;mirror.userData.revision=revision;
    listen(dt,p,yaw);
    for(const r of rings)r.z=api.reduced?5:r.z+dt;
    if(last===t)return;

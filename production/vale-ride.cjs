@@ -21,7 +21,7 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
      await finger('touchStart',b.x+b.width/2,b.y+b.height/2);await nap(ms);await finger('touchEnd')
    }else{await p.keyboard.down(key);await nap(ms);await p.keyboard.up(key)}
  }
- async function together(control,walk,duration){
+ async function together(control,walk,duration,lift=72){
    const b=await p.locator('[data-control='+control+']').boundingBox();
    const joy=await p.locator('#joystick').boundingBox();
    const finger=(move,button)=>c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
@@ -33,7 +33,7 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await nap(walk);
    if(touch)await finger(true,true);else await p.keyboard.down(jump?key:forward);
    if(jump){
-     await nap(72);
+     await nap(lift);
      if(touch){await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await finger(true,false)}
      else await p.keyboard.up(key)
    }
@@ -90,7 +90,7 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await hit('#reply');await nap(5150);await hit('#interact');await nap(1490);
    if(!(await p.locator('#subtitles span').innerText()).includes('hear him'))throw Error('Missing bell reaction');
    await nap(2680);await look(-150,54,542);await press('w',1140);await nap(670)
- }else if(zone==='tea'){
+ }else if(zone==='tea'||zone==='eaves'){
    await nap(380);await use('primary','x',610);await nap(722);
    await press('w',847);await nap(290);await press('d',294);await nap(278);
    await press('w',526);await nap(320);await look(150,0,510);
@@ -98,7 +98,21 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await look(-150,0,468);await press('a',294);await nap(350);
    await press('w',4750);await nap(540);await hit('#interact');await nap(1290);
    await look(449,79,921);await press('w',865);await nap(470);await use('secondary','g',68);
-   await nap(440);await look(0,-66,317);await together('jump',119,1586);
+   await nap(440);await look(0,-66,317);
+   if(zone==='eaves'){
+     await together('jump',119,873,685);await nap(735);
+     await look(430,40,1090);await look(222,0,730);await nap(560);
+     await press('w',752);await nap(2210);
+     await look(414,99,995);await look(280,0,694);await nap(360);
+     await press('w',647);await nap(938);
+     await look(449,-87,941);await press('w',410);await nap(303);await press('a',266);
+     await look(-124,-54,634);await nap(462);
+     if(!(await p.locator('#interact').innerText()).includes('Pour tea'))throw Error('Missed tea after the ridge');
+     await hit('#interact');await nap(2284);
+     if(await p.evaluate(()=>localStorage.getItem('km.valley.tea'))!=='full')throw Error('Missed the pot');
+     return
+   }
+   await together('jump',119,1586);
    await nap(931);await press('a',423);await nap(643);await hit('#interact');await nap(2022);
    await hit('#interact');await nap(1750);
    if(await p.evaluate(()=>localStorage.getItem('km.valley.tea'))!=='empty')throw Error('Missed the first cup');
@@ -109,6 +123,21 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    if(!(await p.locator('#interact').textContent()).includes('Yui'))throw Error('Missed Yui coming back');
    await hit('#interact');await nap(1950);await hit('#reply');await nap(3380);
    if(await p.evaluate(()=>localStorage.getItem('km.yui.tea'))!=='empty')throw Error('Missing answer')
+ }else if(zone==='falls'){
+   await nap(430);await use('primary','x',621);await nap(575);
+   await press('w',2855);await nap(453);await look(449,119,965);
+   await nap(340);await use('primary','x',703);await nap(657);
+   const gap=await p.evaluate(()=>JSON.parse(localStorage.getItem('km.valley.v1')||'[]').some(([i,b])=>i===42122&&b===0));
+   if(!gap)throw Error('Missed the red plank');
+   await look(0,-123,552);await press('w',293);await nap(538);
+   await look(0,-86,717);await press('w',4490);await nap(339);
+   await press('a',412);await nap(351);await press('w',3367);await nap(319);
+   await press('d',648);await nap(384);await look(0,-107,1082);
+   if((await p.locator('#toast').textContent()).includes('Aim at the face'))throw Error('Pan started mining');
+   await press('w',3296);await nap(975);await look(49,-52,782);await nap(957);
+   await look(-470,68,1370);await look(-474,85,1345);await nap(1110);
+   if(!/dive/.test(await p.locator('.v-hint').textContent()))throw Error('Missed the last pool');
+   await press('w',2136);await nap(620)
  }else if(zone==='brook'){
    await nap(850);await press('d',816);await nap(290);await press('w',835);await nap(360);
    await look(0,76);await nap(380);await use('primary','x',774);await nap(1850);

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as T from 'three';
+import {reflection} from './reflections.js';
 import {floodplain} from './valeWater.js';
 import {lightGrid} from './valleyLight.js';
 import {sunSpill} from './valeBounce.js';
@@ -103,4 +105,32 @@ test('local colour updates match a fresh cast at the edges, through foliage and 
      assert.equal(bad,-1,'Colour mismatch at '+bad+' after edit '+k)
    }
  }
+});
+
+test('the river keeps its last projection until an edit, camera cut or the next sample',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera(76,16/9,.04,200);
+ const river=reflection(T,scene,new T.PlaneGeometry(1,1),'river');
+ river.updateMatrixWorld();eye.position.set(0,2,3);eye.lookAt(0,0,0);
+ const view=river.material.uniforms.textureMatrix.value;
+ let passes=0,target=null;
+ const renderer={autoClear:true,getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+   shadowMap:{autoUpdate:true},xr:{enabled:false},extensions:{has:()=>true},
+   state:{buffers:{depth:{setMask(){}}}},render(){passes++}};
+ const draw=t=>{
+   eye.updateMatrixWorld();river.userData.seconds=t;
+   river.onBeforeRender(renderer,scene,eye);
+   assert.equal(target,null)
+ };
+ const lens=eye.projectionMatrix.clone();
+ for(let i=0;i<60;i++)draw(i/60);
+ assert.equal(passes,24);assert(eye.projectionMatrix.equals(lens));
+ draw(1.5);const drawn=view.clone(),count=passes;
+ eye.position.x=.02;draw(1.51);assert(view.equals(drawn));assert.equal(passes,count);
+ river.userData.revision=1;draw(1.512);assert(!view.equals(drawn));assert.equal(passes,count+1);
+ eye.aspect=.45;eye.updateProjectionMatrix();draw(1.514);assert.equal(passes,count+2);
+ eye.rotateY(Math.PI/4);draw(1.516);assert.equal(passes,count+3);
+ eye.position.y=-1;draw(1.518);assert.equal(river.material.uniforms.strength.value,0);
+ eye.position.y=1;scene.userData.lowPower=true;draw(2);assert.equal(passes,count+3);
+ scene.userData.lowPower=false;draw(2);assert.equal(passes,count+4);
+ river.geometry.dispose();river.dispose()
 });

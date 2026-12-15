@@ -152,9 +152,11 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
          float a=sin(6.3*p.x+sin(4.*p.y+tide)+.74*tide);
          float b=cos(5.8*p.y+cos(4.1*p.x-.9*tide)+.62*tide);
          float lace=1.-smoothstep(.04,.32,abs(a+b+.34*sin(p.x*11.-p.y*6.+tide)));
-         vec3 clear=exp(-depth*vec3(.94,.384,.204));
-         outgoingLight=mix(vec3(.014,.13,.151),outgoingLight+direct*lace*.89,clear);
-         outgoingLight*=vec3(.58,1.02,1.07);
+         // Refraction limits the angle of a ray below the surface.
+         float travel=depth*inversesqrt(.438+.562*eye.y*eye.y);
+         vec3 clear=exp(-travel*vec3(1.24,.63,.49));
+         outgoingLight=mix(vec3(.007,.086,.113),outgoingLight+direct*lace*.53,clear);
+         outgoingLight*=vec3(.58,1.,1.05);
        }
      }
      // Integrate the skylight between the eye and a shaded grove. Stop

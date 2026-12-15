@@ -87,6 +87,16 @@ export function effects(master,grain){
      for(let i=0;i<8;i++)voice(.022*i,.07,3620-i*193,962,.109,.83,.04);
      voice(.157,.184,374,116,.039);return
    }
+   if(kind==='swim'){
+     const rise=.8+Math.random()*.38,big=strength>.7;
+     voice(0,big?.58:.38,492*rise,126,.24*strength,.63,sidePan,.052);
+     voice(.024,.29,1170*rise,2170,.105*strength,.57,sidePan,.079);
+     for(let i=0;i<(big?5:2);i++){
+       const f=243+Math.random()*530;
+       voice(.035+i*.05,.053,f,f*1.58,.069*strength,7.4,sidePan,.008)
+     }
+     return
+   }
    if(kind==='spigot'){
      voice(0,.19,340,145,.078);
      voice(.025,.46,634,215,.093,1.25,sidePan,.12);

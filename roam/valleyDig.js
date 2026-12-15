@@ -51,7 +51,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
    crackMap.offset.x=min(9,floor(progress*10))*.1
  }
  function sound(b,strength){
-   api.foley?.(!b?'shore':b===2||b===11?'wood':b===12?'sand':[1,5,7,9,10].includes(b)?'grass':b===15?'metal':'stone',strength)
+   api.foley?.(b===2||b===11?'wood':b===12?'sand':[1,5,7,9,10].includes(b)?'grass':b===15?'metal':'stone',strength)
  }
  function place(x,y,z,b){
    sound(b,.73);
@@ -97,12 +97,22 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
      if(Number.isInteger(b)&&(b>0&&b<=12||b===15)&&[x,y,z].every(Number.isFinite)&&Math.abs(x)<41&&Math.abs(z)<41&&y>0&&y<48)add(b,x,y,z,false)
    }
  }catch{}
- function step(p,force,wet){
+ let stroke=0;
+ function step(p,force,wet,yaw=0){
+   if(wet){
+     const entry=force>.7;
+     stroke=entry?0:stroke>0?-1:1;
+     let x=p.x+.38*stroke*cos(yaw),z=p.z-.38*stroke*sin(yaw);
+     if(!liquid(x,z)){x=p.x;z=p.z}
+     splash(x,z);
+     burst(0,x,waterLevel+.03,z,entry?14:6,force);
+     api.foley('swim',force,stroke*.39);
+     return
+   }
    const b=get(floor(p.x),floor(p.y-.045),floor(p.z));
-   if(!wet&&!b)return;
-   if(wet)splash(p.x,p.z);
-   burst(wet?0:b,p.x,(wet?waterLevel:p.y)+.03,p.z,force>.64?14:5,force);
-   sound(wet?0:b,force)
+   if(!b)return;
+   burst(b,p.x,p.y+.03,p.z,force>.64?14:5,force);
+   sound(b,force)
  }
  const palm=new T.Vector3();
  function unobstructed(p,q){

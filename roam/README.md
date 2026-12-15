@@ -47,7 +47,7 @@ Open the envelope and choose any job. You can leave as soon as you get the stamp
 | Where | How to get the stamp | What else to try |
 | --- | --- | --- |
 | Death Star | Pick up the blue saber on the ramp. | Break open a crate with X. Collect five gold nuts to fix the little mail plane. The lift takes you to the bridge. |
-| Blossom Vale | Hold the left mouse button or X to break a block. | Walk over it, press E and choose a recipe. Right-click or press G to place a block where the outline appears. On a phone, use Break, Inventory and Place. |
+| Blossom Vale | Hold the left mouse button or X to break a block. | Walk over it, press E and choose a recipe. Right-click or press G to place a block where the outline appears. On a phone, use Break, Inventory and Place. Tap Jump or Space on Yui’s springboard for the skylight. Hold it to reach the roof. |
 | Salt Circuit | Hold W or Go and drive through an item box. | Steer with A and D. Hold Space through a bend, then let go to boost. On touch, steer with the stick and slide your thumb from Go to Drift and back. Press E or tap the item to use it. Choose Free ride on the grid to explore on your own. Stop and drag to look around. |
 | Port Nami | Find the Altima at Lucky’s Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower. Look for the amber lanterns by the arcade to find Chiefs. |
 

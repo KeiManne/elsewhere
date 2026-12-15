@@ -65,7 +65,12 @@ export function controls($,send,status){
     if(!drag||drag.id!==e.pointerId||document.pointerLockElement===view)return;
     const u=e.clientX-drag.x,v=e.clientY-drag.y,f=e.pointerType==='touch'?1.75:1;
     dx+=u*f;dy+=v*f;drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.abs(u)+Math.abs(v);
-    if(drag.d>=5&&drag.mine!=null)held.delete('primary')
+    if(drag.mine!=null&&(u||v)){
+      // A slow pan can take longer than the hold delay to cover five pixels.
+      // Count still time, not time since the mouse button went down.
+      drag.mine=0;
+      if(drag.d>=5)held.delete('primary')
+    }
   };
   view.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return;

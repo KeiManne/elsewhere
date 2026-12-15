@@ -395,7 +395,7 @@ export function* buildValley(T,scene,camera,api){
     }`
  }));
  sky.frustumCulled=false;sky.renderOrder=-10;scene.add(sky);
- range(T,scene);
+ range(T,scene,light.clock,waterLevel,map);
  const brook=stream(T,scene,api,get,inside,at,flooded,sources,liquid,waterLevel,river);
  const details=garden(T,scene,api,get,liquid,camera);
  const border=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.012,1.012,1.012)),new T.LineBasicMaterial({color:0xfff2b7,toneMapped:false}));
@@ -584,14 +584,15 @@ export function* buildValley(T,scene,camera,api){
      vy=0
    }else{p.y+=dy;grounded=false}
    if(grounded&&!crouch&&onSpringboard()){
-     vy=14.8;grounded=false;coyote=0;api.foley('wood',.68);api.beep(531,.125)
+     // A tap drops into the skylight. Holding through contact clears the ridge.
+     vy=input.jump?21:14.8;grounded=false;coyote=0;api.foley('wood',.68);api.beep(531,.125)
    }
    if(grounded||wet){
      const travel=hypot(vx,vz)*dt;
      bob+=travel*2;stride+=travel;
      if(stride>1.54){
        stride-=1.54;
-       if(!crouch)dig.step(p,input.boost?.62:wet?.54:.39,wet)
+       if(!crouch)dig.step(p,input.boost?.62:wet?.54:.39,wet,yaw)
      }
    }
    eye+=((crouch?1.27:1.62)-eye)*(1-exp(-dt*25))
@@ -779,7 +780,7 @@ export function* buildValley(T,scene,camera,api){
      p.z>22&&abs(p.x)<10&&cos(yaw)>.6&&!api.has('valley-block')?'Moss is on the left. Yui’s by the bridge.':
      drop&&hypot(p.x-drop.x,p.z-drop.z)<10?'Walk up to the '+name(drop.b).toLowerCase()+' to pick it up.':
      walking>.15?'':
-     target&&get(target.x,target.y,target.z)===15?'Jump onto the springboard and keep moving forward.':
+     target&&get(target.x,target.y,target.z)===15?(touch?'Run forward. Tap Jump for the skylight or hold for the roof.':'Run forward. Tap Space for the skylight or hold for the roof.'):
      target?.x===7&&target.y===5&&target.z===-10&&current===15?(touch?'Tap Place, then jump onto the springboard.':'Right-click, then jump onto the springboard.'):
      current===15&&p.z>=0&&p.z<17?'Turn right at the letterbox across the bridge.':
      current===15&&p.z<0&&p.x<9?'Place the springboard on the green tile by the tea house.':
@@ -808,7 +809,7 @@ export function* buildValley(T,scene,camera,api){
    if(!third&&crowd.petting&&!digging)crowd.petHand(camera,held,elbow,pat,tips,thumb);
    light.clock.value=ambient;
    scene.fog=camera.position.y<waterLevel&&liquid(camera.position.x,camera.position.z)?submerged:air;
-   brook.update(dt,ambient,p,yaw)
+   brook.update(dt,ambient,p,yaw,revision)
  }
  return {get gateDistance(){return 31.4-p.z},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on,fromSand){
    if(fromSand)scene.fog=on?approachFog:air;

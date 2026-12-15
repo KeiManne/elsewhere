@@ -1,0 +1,342 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "eaves-desk",
+      "series": "firstCamera",
+      "sha256": "c223b70ab03708fa736a65000bd9215376b3cf0c702988776795c41f600e7015",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 40.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2447,
+      "capturedFrames": 2450,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "eaves-touch",
+      "series": "firstCamera",
+      "sha256": "c223b70ab03708fa736a65000bd9215376b3cf0c702988776795c41f600e7015",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 40.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2453,
+      "capturedFrames": 2456,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "eaves-desk",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 40.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2451,
+      "capturedFrames": 2454,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "eaves-touch",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 40.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2452,
+      "capturedFrames": 2454,
+      "maxCaptureGap": 33.3,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "falls-desk",
+      "series": "firstSwim",
+      "sha256": "55afe1518cd1f470cc25d695a388142cbf78db93a7a1505af2c97447a3f26f1b",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 35.4,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2125,
+      "capturedFrames": 2127,
+      "maxCaptureGap": 33.3,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "falls-touch",
+      "series": "firstSwim",
+      "sha256": "55afe1518cd1f470cc25d695a388142cbf78db93a7a1505af2c97447a3f26f1b",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 35.3,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2122,
+      "capturedFrames": 2119,
+      "maxCaptureGap": 116.7,
+      "captureGapsOver35": 1
+    },
+    {
+      "ride": "falls-desk",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 35.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2119,
+      "capturedFrames": 2122,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "falls-touch",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 35.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2117,
+      "capturedFrames": 2118,
+      "maxCaptureGap": 33.3,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "brook-desk",
+      "series": "before",
+      "sha256": "cad117c7750561795382fe1d3d471e167c804a00bfc844cc4d2f37570e9ee559",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.8,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1069,
+      "capturedFrames": 1070,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "brook-touch",
+      "series": "before",
+      "sha256": "cad117c7750561795382fe1d3d471e167c804a00bfc844cc4d2f37570e9ee559",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 18.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1114,
+      "capturedFrames": 1116,
+      "maxCaptureGap": 33.3,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "grove-desk",
+      "series": "before",
+      "sha256": "cad117c7750561795382fe1d3d471e167c804a00bfc844cc4d2f37570e9ee559",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 21.2,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1276,
+      "capturedFrames": 1195,
+      "maxCaptureGap": 700,
+      "captureGapsOver35": 4
+    },
+    {
+      "ride": "grove-touch",
+      "series": "before",
+      "sha256": "cad117c7750561795382fe1d3d471e167c804a00bfc844cc4d2f37570e9ee559",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "over50": [],
+      "longFrames": 1,
+      "gameFrames": 1276,
+      "capturedFrames": 1190,
+      "maxCaptureGap": 716.6,
+      "captureGapsOver35": 4
+    },
+    {
+      "ride": "brook-desk",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 17.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1072,
+      "capturedFrames": 1068,
+      "maxCaptureGap": 83.3,
+      "captureGapsOver35": 2
+    },
+    {
+      "ride": "brook-touch",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 17.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1065,
+      "capturedFrames": 1067,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "grove-desk",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 21.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1274,
+      "capturedFrames": 1192,
+      "maxCaptureGap": 700,
+      "captureGapsOver35": 5
+    },
+    {
+      "ride": "grove-touch",
+      "series": "candidate",
+      "sha256": "efcd2d03e5405b687b0ef3f155632e6cad4d5ff76fa1ce04778ce8d6b50d0f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 21.3,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1282,
+      "capturedFrames": 1196,
+      "maxCaptureGap": 716.6,
+      "captureGapsOver35": 4
+    }
+  ]
+}

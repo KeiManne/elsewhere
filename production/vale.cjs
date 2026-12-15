@@ -13,13 +13,26 @@ async function play(browser,touch){
  const cd=await page.context().newCDPSession(page);
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,500))});
+ if(process.argv.includes('--brook'))await page.addInitScript(()=>{
+   const gl=WebGL2RenderingContext.prototype,viewport=gl.viewport;
+   window.passes=0;
+   gl.viewport=function(x,y,w,h){
+     if(w===640&&h===448)window.passes++;
+     return viewport.apply(this,arguments)
+   }
+ });
  await page.addInitScript(setup);
  await page.addInitScript(()=>{
    if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
    localStorage.setItem('km.captions','on');localStorage.setItem('km.mute','yes');
    let seed=421;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  });
- const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
+ const tick=n=>page.evaluate(n=>{
+   // The reflection can be up to two frames old. Keep its last real image
+   // paired with the matrix it was drawn with, including on a paused camera.
+   if(n>3)tick(n-3,1000/60);
+   drawNow=true;tick(Math.min(n,3),1000/60);drawNow=false
+ },n);
  const saved=()=>page.evaluate(()=>({
    stock:JSON.parse(localStorage.getItem('km.valley.inventory.v2')),
    loose:JSON.parse(localStorage.getItem('km.valley.loose')||'[]'),
@@ -126,6 +139,71 @@ async function play(browser,touch){
  const progress=label=>console.log(mode,label);
  try{
    await arrive();
+   if(process.argv.includes('--brook')){
+     // Cut the east handrail, walk to the gap, then put the very same block back.
+     await drive('primary',39);await drive('up',166);await look(451,119);await photo('aim');
+     await drive('primary',39);await photo('rail');
+     const changed=async b=>(await saved()).edits.some(([i,v])=>i===42122&&v===b);
+     assert(await changed(0),'one missing plank');
+     await drive('up',17);await tick(53);await look(0,-112);await photo('reach');
+     const stock=(await saved()).stock,slot=stock.slots.indexOf(4)+1;
+     assert(slot);assert.equal(stock.stock[4],1);
+     const passes=await page.evaluate(()=>{
+       window.passes=0;drawNow=true;tick(60,1000/60);drawNow=false;return window.passes
+     });
+     console.log(mode,'mirror views in 60 game frames:',passes);
+     assert(passes>=23&&passes<=25,'only repeat the distant bank at 24 Hz');
+     if(!touch){
+       await page.mouse.move(620,322);await page.mouse.down();
+       for(let y=323;y<=328;y++){await page.mouse.move(620,y);await tick(3)}
+       await page.mouse.up();await tick(1);
+       assert.doesNotMatch(await page.locator('#toast').textContent(),/Aim at the face/,'slow mouse pan');
+       assert.deepEqual((await saved()).edits,[[42840,0],[42122,0]]);
+       await look(0,-6)
+     }
+     await look(0,236);await photo('gap');
+     if(touch)await tap('.valley-belt [data-slot="'+slot+'"]');else await page.keyboard.press(String(slot));
+     await drive('secondary',1);await photo('restored');
+     assert(await changed(4));assert.equal((await saved()).stock.stock[4],0);
+     await reset();await drive('right',49);await drive('up',50);await look(0,76);await photo('bank');
+     await hold('primary');await tick(30);await photo('cut');
+     await tick(8);await photo('break');await tick(6);await release();
+     for(const k of [1,6,12,18,24,36]){await tick(k);await photo('foam'+k)}
+     await drive('up',24);await tick(30);await photo('loose');
+     const files=await saved();
+     assert(files.edits.some(([i,v])=>i===36284&&!v));assert.deepEqual(files.loose,[]);assert.equal(files.stock.stock[3],1);
+     const limestone=files.stock.slots.indexOf(3)+1;assert(limestone);
+     if(touch)await tap('.valley-belt [data-slot="'+limestone+'"]');else await page.keyboard.press(String(limestone));
+     await look(0,167);await drive('secondary',1);await photo('closed');
+     const after=await saved();
+     assert(after.edits.some(([i,b])=>i===36284&&b===3));
+     await arrive();assert.deepEqual((await saved()).edits,after.edits);
+     progress('bridge, reflection, wash, pickup, dry bank and reload');
+     return
+   }
+   if(process.argv.includes('--eaves')){
+     await drive('primary',39);await drive('up',50);await drive('right',18);await drive('up',32);await look(150,0);
+     await use();await tick(25);await use(true);await tick(32);
+     await look(-150,0);await drive('left',18);await drive('up',285);await use();await tick(36);
+     await look(449,79);await drive('up',52);await drive('secondary',1);
+     assert((await saved()).edits.some(([i,b])=>i===40847&&b===15),'board on the jade tile');
+     await look(0,-66);await hold('up');await tick(7);await hold('up','jump');await tick(93);await release();await tick(48);await photo('crest');
+     // Prove the landing by building on the ridge. The indoor view cannot reach it.
+     if(touch)await tap('.valley-belt [data-slot="1"]');else await page.keyboard.press('1');
+     await look(0,232);await drive('secondary',1);await photo('stone');
+     assert((await saved()).edits.some(([i,v])=>Math.floor(i/6400)===15&&v===12),'placed stone on the ridge');
+     await drive('primary',42);
+     assert((await saved()).edits.some(([i,v])=>Math.floor(i/6400)===15&&!v),'reclaimed ridge stone');
+     await look(430,-192);await look(222,0);await photo('over');
+     await drive('up',46);await photo('eaves');
+     await look(414,99);await look(280,0);await photo('home');await drive('up',39,60);await photo('land');
+     await look(449,-87);await drive('up',24);await drive('left',16);await look(-124,-54);await photo('table','Pour tea');
+     await use();await tick(95);await photo('cup','Drink tea');
+     assert.equal((await saved()).tea,'full');
+     await arrive();assert.equal((await saved()).tea,'full');
+     progress('springboard, ridge, eaves, skylight and saved tea');
+     return
+   }
    if(process.argv.includes('--keeper')){
      const approach=async()=>{await drive('right',18);await drive('up',82);await look(150,0)};
      const hidden=selector=>page.locator(selector).isHidden();
@@ -343,7 +421,7 @@ async function play(browser,touch){
    await look(0,-66);
    await hold('up');await tick(7);await hold('up','jump');await tick(2);await release();await hold('up');await tick(28);await photo('jump');
    await tick(17);await photo('rise');await tick(19);await photo('peak');
-   await tick(18);await photo('roof');await tick(12);await release();await tick(39);await photo('landing');
+   await tick(18);await photo('skylight');await tick(12);await release();await tick(39);await photo('landing');
    await look(0,-534);await photo('covered');await drive('primary',59,8);await photo('sky');
    await tick(74);await look(0,35);await photo('tile');
    assert.equal((await saved()).stock.stock[8],1,'the tile falls to the floor');

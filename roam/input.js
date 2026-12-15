@@ -95,13 +95,20 @@ export function controls($,send,status){
     x=u*gain;z=-v*gain;knob.style.transform='translate('+x*32+'px,'+-z*32+'px)'
   };
   stick.onlostpointercapture=center;
-  // The stick (or throttle) owns the primary touch. The second thumb's
-  // tap on a prompt won't synthesize a click.
-  $('#stage').addEventListener('pointerup',e=>{
-    if(e.pointerType!=='touch'||e.isPrimary)return;
+  // With overlapping thumbs a browser can drop the click even when
+  // the prompt was touched first. Dispatch once on release inside it.
+  $('#stage').addEventListener('touchend',e=>{
     const button=e.target.closest('#interact:not([hidden]),#racehud .gearbox:enabled');
-    if(button&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))send('use')
-  });
+    if(!button)return;
+    if(e.cancelable)e.preventDefault();
+    for(const tip of e.changedTouches){
+      if(!button.contains(document.elementFromPoint(tip.clientX,tip.clientY)))continue;
+      // Finish the old pan before opening a case. A new drag still exits.
+      if(status().id==='liner'){drag=null;dx=dy=0}
+      button.click();
+      break
+    }
+  },{passive:false});
   function releaseSlide(){
     if(held.delete('slide'))$('#thumbs').removeAttribute('data-slide')
   }

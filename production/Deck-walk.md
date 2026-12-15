@@ -29,3 +29,9 @@ Use `--section=held`, `--section=bar` and `--section=bar-first` with [the statio
 Entering from the map is slower than walking between rooms. One earlier touch run took 591 ms including the fade and had a 50.1 ms frame. On the latest build, three touch entries took 463, 453 and 470 ms. The longest frame on the way in or back out was 33.4 ms.
 
 I also traced the walk to the bunks twice with recording off. One trace caught two long frames during Tove’s poem while I was building another local copy. The repeat ran alone and peaked at 16.8 ms. The driver linked no new shaders on either walk.
+
+### Overlapping touches
+
+Two sequences still lost the case on the first frame. Tap Inspect before resting the other thumb on the stick, or start turning the camera and tap Inspect while still dragging. The game now acts on the finger that leaves the button, ends that pan and waits for the next drag. Both sequences also keep the player seated at the bar.
+
+Run `node production/night-watch.cjs /tmp/hands --section=held --touch` once per sequence. The default releases the button first. Use `--stick-first` to release the stick first, `--tap-first` to touch the button first, and `--pan-first` to start with the camera. All four passed in Chromium touch emulation.

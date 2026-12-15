@@ -197,8 +197,21 @@ async function journey(browser,touch,section){
        const finger={x:b.x+b.width/2+(right?34:-34),y:b.y+b.height/2,id:21};
        const tap={x:button.x+button.width/2,y:button.y+button.height/2,id:25};
        const send=(type,...touchPoints)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints});
-       await send('touchStart',finger);await tick(3);
-       await send('touchStart',finger,tap);await send('touchEnd',finger);
+       if(process.argv.includes('--tap-first')){
+         await send('touchStart',tap);
+         await send('touchStart',tap,finger);await tick(2);
+         await send('touchEnd',tap)
+       }else if(process.argv.includes('--pan-first')){
+         const pan={x:304,y:384,id:14};
+         await send('touchStart',pan);
+         await send('touchMove',{...pan,x:284});await tick(2);
+         await send('touchStart',{...pan,x:284},tap);
+         await send('touchEnd',tap);
+         await send('touchMove',{...pan,x:268});await tick(2)
+       }else{
+         await send('touchStart',finger);await tick(3);
+         await send('touchStart',finger,tap);await send('touchEnd',process.argv.includes('--stick-first')?finger:tap)
+       }
        await tick(12);await send('touchEnd')
      }else{
        const key=right?'d':'a';

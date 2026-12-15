@@ -50,7 +50,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #toast,#interact{position:absolute;left:50%;translate:-50% 0;z-index:4;text-align:center}
 #toast{top:calc(var(--top) + 53px);max-width:min(530px,70%);width:max-content;font:italic 18px/1.26 var(--italic);background:#130e14dc;border-radius:4px;padding:11px 17px;text-wrap:balance}
 #stage[data-place=circuit] #toast{top:auto;bottom:125px}
-#interact{bottom:calc(var(--low) + 61px);max-width:78%;width:max-content;font:400 20px/1.2 var(--serif);gap:12px;min-height:44px;padding:5px 16px}
+#interact{touch-action:none;bottom:calc(var(--low) + 61px);max-width:78%;width:max-content;font:400 20px/1.2 var(--serif);gap:12px;min-height:44px;padding:5px 16px}
 #stage[data-place=valley] #interact{bottom:136px}
 #stage[data-place=valley]:has(#interact:not([hidden])) #reticle,
 #stage[data-place=valley] #playing.choosing #reticle,

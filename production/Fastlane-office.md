@@ -14,6 +14,14 @@ Give the lounge the afternoon light of a Sydney beach house. On the 12.9 by 7.9 
 
 Follow Kev around an oval coffee table in black marble, with a cap and a copper bowl under a chrome arc lamp. The arch opens into a New York loft where cream chairs flank a long oak workbench. Leave a 1.4 metre aisle around it. Expose brick along the party wall and hang a projector from a steel beam facing five metres of white plaster.
 
+## How the team moves
+
+[Lyra’s founder film](https://lyrastudio.so/case-studies/fastlane) has three useful seated performances and a view across the desks. [Jock](https://lyrastudio.so/assets/case-studies/fastlane/reel-04.mp4) sits forward under a backward cap with his hands clasped. Give him that posture as he waits for the next take. [Gaurav](https://lyrastudio.so/assets/case-studies/fastlane/reel-06.mp4) looks across the camera in three-quarter profile. When Kev frames him against the bay, leave some room on the side he’s looking towards.
+
+[Anish](https://lyrastudio.so/assets/case-studies/fastlane/reel-15.mp4) lifts one hand to count off a point. [In the office](https://lyrastudio.so/assets/case-studies/fastlane/reel-14.mp4) people at the edges turn an instant after the person in the centre. Use that delay when the ad starts. Show the scene again from the sofa so we can see who keeps working.
+
+[Kev’s photograph](https://purplekev.github.io/) shows him carrying a camera low in one hand. Start him there between takes. The silhouette gives us his stance and the angle of the lens. Check his face against a named shot with the light on him before signing off.
+
 ## Between takes
 
 Study the turn from sofa to desks at 0:17 to 0:25 in Keith’s 11 December retro. The wallpaper exchange at 0:54 to 1:26 inspired the first scene. Use [Fastlane 2.0](https://www.youtube.com/watch?v=GxIr400OhQw) for timing.

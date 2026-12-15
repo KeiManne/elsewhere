@@ -1,3 +1,6 @@
+import {coffee} from './encounters.js';
+import {takeaway} from './takeaway.js';
+import {footpath,liftDoor,shopDoor} from './footpath.js';
 import {setback} from './clubDoor.js';
 import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
@@ -16,7 +19,7 @@ import {streetProps} from './streetProps.js';
 import {philChase} from './philChase.js';
 import {gymDoor} from './portArchitecture.js';
 import {cityHUD} from './cityHUD.js';
-import {promenade,shopDoor,queue} from './boardwalk.js';
+import {promenade,queue} from './boardwalk.js';
 import {market} from './mart.js';
 import {lanes} from './lanes.js';
 import {carDoor,seated,approach as pathToCar} from './carDoor.js';
@@ -29,7 +32,7 @@ import {cityHero} from './cityHero.js';
 import {motorPool,gearbox} from './cars.js';
 import {garage,bay,carryCooler} from './garage.js';
 import {printReceipt} from './garageReceipt.js';
-import {penthouse,liftDoor} from './penthouse.js';
+import {penthouse} from './penthouse.js';
 const {PI,sin,cos,min,max,hypot,abs,atan2,exp}=Math;
 export function* buildCity(T,scene,camera,api,saved){
  // Cut a soft window around Keith when the shoulder camera passes behind
@@ -46,9 +49,9 @@ export function* buildCity(T,scene,camera,api,saved){
    shader.fragmentShader='varying vec3 gap;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
      #include <clipping_planes_fragment>
      if(gap.z<1.){
-       float mask=length(gap.xy*vec2(1.75,.91))*smoothstep(0.,.47,gap.z);
+       float mask=length(gap.xy*vec2(2.57,.97));
        float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-       if(mask<.85+.55*grain)discard;
+       if(mask<gap.z*(.85+.31*grain))discard;
      }
    `)
  }
@@ -92,7 +95,7 @@ export function* buildCity(T,scene,camera,api,saved){
  let shoulderStep=0,heelStep=0,lastPass=-1;
  yield;
  const parcel=carryCooler(T,hero);
- const groceries=market(T,scene,camera,api,hero,parcel,cast);
+ const groceries=market(T,scene,camera,api,hero,parcel,cast,town.windows.shopGlass);
  let mart;
  function stockShop(){
    const step=groceries.next();
@@ -146,11 +149,12 @@ export function* buildCity(T,scene,camera,api,saved){
    [-4,23,'Eli','Look for the old Altima at Lucky’s Garage by South Beach. That dent was there when I found it.'],
    [-9.53,5.84,'Nell','We missed the ferry. My dad still wants to wave.'],
    [-10.49,5.84,'Vic','There she goes. Give her a wave.'],
-   [4.44,-8.55,'Mae','The woman at the counter knows my order. I wish she’d forget it.']
+   [4.44,-8.55,'Mae',coffee.first]
  ];
  const residents=[];
  function addLocal(i){
    const [x,z,name,text]=locals[i],person=resident(T,scene,x,z,i,api.reduced,cast);
+   if(name==='Mae')person.cup=takeaway(T,person,api);
    const surfaces=new Set();
    person.root.traverse(m=>{
      if(!m.isMesh)return;
@@ -187,7 +191,7 @@ export function* buildCity(T,scene,camera,api,saved){
  if(api.has('pier'))meetAtPier();
  const kit=streetActions(T,scene,camera,api,streetHero,p,road,props,residents,pool.traffic);
  yield;
- const reflection=passingTraffic(T,scene,[streetHero.root,...pool.cars.map(c=>c.root),pool.convoy,pool.beacons]);
+ const reflection=passingTraffic(T,scene,[streetHero.root,...pool.cars.map(c=>c.root),pool.convoy,pool.beacons],town.windows);
  const light=sceneLight(T,scene,reflection,null,early);
  southPass(T,scene);
  const jazz=V(4.83,0,9.19),pier=V(-3.4,0,-59);
@@ -537,7 +541,7 @@ export function* buildCity(T,scene,camera,api,saved){
        if(stride<d){pos.x+=(q.x-pos.x)*stride/d;pos.z+=(q.z-pos.z)*stride/d;break}
        pos.copy(path.shift());stride-=d
      }
-     pos.y=lift?.055*min(1,max(0,(pos.x-5.235)/.27)):gym||martDoor?0:max(0,(pos.x-5.799)*.582);
+     pos.y=lift||martDoor?footpath(min(pos.x,5.55),pos.z):gym?0:max(0,(pos.x-5.799)*.582);
      hero.update(dt,t,path.length&&stride?min(4.1,pace):0);
      if(body.userData.footfall)api.foley(pos.x>5.88?'wood':'stone',.73);
      if(lift){
@@ -589,6 +593,13 @@ export function* buildCity(T,scene,camera,api,saved){
    api.note(fare?'Drive Zia to North Pier to get your ticket.':'Zia has a spare ticket. Look for the yellow dot on the map.',4.4)
  }
  const talk=kerbTalk(T,camera,p,road,api);
+ function offerShop(){
+   if(!atShop()||getaway||car&&carrying())return false;
+   if(car||working()||carrying())return true;
+   if(sin(heading)>.65)return false;
+   if(near?.cup&&(api.speaking||sin(heading)>-.58))return false;
+   return true
+ }
  function greet(){
    if(feet.fall||alt>0)return;
    if(!car&&!getaway&&shuttle.board(tickets))return;
@@ -598,7 +609,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(ready()||returning()){drive();return}
    if(atLift()&&!getaway){if(car)stopAt(liftDoor);else walkDoor(liftDoor);return}
-   if(atShop()&&!getaway&&!(car&&carrying())){
+   if(offerShop()){
      if(car)stopAt(shopDoor);
      else if(abs(p.z-shopDoor.z)>1.13||p.x<4.23)walkDoor(shopDoor);
      else enterShop();
@@ -625,6 +636,7 @@ export function* buildCity(T,scene,camera,api,saved){
      if(aside)line=aside;
      const reaction=witnessLine(near);
      if(reaction){api.speak(near.name,reaction);return}
+     if(near.cup){near.cup.offer();return}
      api.speak(near.name,line,ask?'Give Zia a lift':null,()=>{fare=true;api.note(api.mobile()?'Get in a car. Take Zia to North Pier.':'Press F by a car. Take Zia to North Pier.',4)})
    }
  }
@@ -807,9 +819,9 @@ export function* buildCity(T,scene,camera,api,saved){
        crossing=true;api.cross('dunes',{ride:!!car,speed:car?abs(velocity):0,lane:p.x});return
      }
      hero.root.visible=true;
-     const height=pierfront.deck(p.x,p.z)?.033:0;
+     const height=pierfront.deck(p.x,p.z)?.033:car?0:footpath(p.x,p.z);
      if(!car){hero.root.position.copy(p);hero.root.position.y=alt+height;hero.root.rotation.y=yaw;hero.update(dt,t,feet.speed,alt,v,0,0,feet.load,feet);
-       if(hero.root.userData.footfall)api.foley(height?'wood':onBeach()?'shore':'stone',feet.land?1.32:.42+.073*feet.speed)
+       if(hero.root.userData.footfall)api.foley(pierfront.deck(p.x,p.z)?'wood':onBeach()?'shore':'stone',feet.land?1.32:.42+.073*feet.speed)
      }
      if(car){
        car.root.position.copy(p);car.root.position.y=height;car.root.rotation.y=heading;
@@ -888,11 +900,11 @@ export function* buildCity(T,scene,camera,api,saved){
    // Shorten immediately on approach. Ease back out after clearing a corner.
    boom=!boom||clearance<boom?clearance:boom+(clearance-boom)*(1-exp(-dt*8));
    const tight=max(0,1-boom/(3.25+2.55*weight));
-   const threshold=!car&&!gesture&&focus.x>0
-     ?max(0,min(1,2-abs(focus.z-jazz.z)*.5,3*(sin(angle)-.66))):0;
+   const threshold=!car&&!gesture&&focus.x>0&&focus.x<5.6
+     ?max(0,min(1,(19-abs(focus.z-2))*.5,3*(sin(angle)-.66))):0;
    const rise=(2.1+2.5*weight-.99*threshold)*tight;
    const base=1.18+motion.amount*heelStep+.16*shoulderView+weight*(.32+moving*.43+reverseCam*.66)+alt*.38+runCam*.065-motion.amount*feet.drop;
-   const groundY=max(.48,base-sin(pitch)*boom);
+   const groundY=max(.48,base-sin(pitch)*boom)+(!car&&!gesture?footpath(p.x,p.z):0);
    const natural=pitch-weight*reverseCam*.103-atan2(rise,max(.8,boom))*(.8-.57*threshold);
    const newPitch=natural+weight*(-atan2(groundY+rise-.53,boom)-natural)*min(1,tight*4);
    tilt+=(bodyRoll*.028-tilt)*(1-exp(-dt*9));
@@ -900,7 +912,12 @@ export function* buildCity(T,scene,camera,api,saved){
    // for the action prompt. Re-centre when a wall shortens the boom.
    const shoulder=offset*boom/range+min(.293,camera.aspect*.46)*tight*threshold;
    camera.position.set(focus.x+sin(angle)*boom+cos(angle)*shoulder,groundY+rise,focus.z+cos(angle)*boom-sin(angle)*shoulder);
-   camera.rotation.set(max(-1.48,newPitch),angle,motion.amount*tilt,'YXZ');
+   // On foot the chase eye swings out over Ocean Drive. Carry it over
+   // the roofs across the whole lane, without bobbing for each passing car.
+   const lane=!car&&!gesture?max(0,min(1,(4.72-abs(camera.position.x))/1.32)):0;
+   const lift=lane*lane*(3-2*lane)*max(0,1.986-camera.position.y);
+   camera.position.y+=lift;
+   camera.rotation.set(max(-1.48,newPitch-atan2(lift,max(2.16,boom))),angle,motion.amount*tilt,'YXZ');
    if(gesture?.kerb){
      // Hold the eye below the canopy through the reach for the handle.
      // At full seat weight it coincides with the normal chase view.
@@ -913,7 +930,7 @@ export function* buildCity(T,scene,camera,api,saved){
      camera.lookAt(focus.x,1.08+.42*w,focus.z);
      boom=range
    }
-   if(!car&&!gesture&&!chase)sight.set(p.x,1.04+alt,p.z);
+   if(!car&&!gesture&&!chase)sight.set(p.x,1.04+hero.root.position.y,p.z);
    if(car&&!gesture&&!chase?.finishing)view.apply(angle,max(0,clearance-boom));
    if(riding)guest.follow(camera,dt,p,car,input);
    near=walkResidents(residents,dt,t,p,car,velocity,riding,pierfront,road.clear,angle,api);
@@ -954,7 +971,7 @@ export function* buildCity(T,scene,camera,api,saved){
    drop=fare&&!!car&&guest.aboard===car&&p.distanceTo(pier)<4.8;
    const sailingTo=!car&&!getaway&&shuttle.prompt();
    if(closeUp){pin.hidden=arrow.hidden=true;api.prompt('');return}
-   api.prompt(sailingTo||(atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':atShop()&&!getaway&&!(car&&carrying())?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:''));
+   api.prompt(sailingTo||(atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':offerShop()?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:''));
    const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&distTo(bay)<35?bay:null;
    arrow.hidden=!fare&&!getaway&&!job;arrow.style.top=getaway||threshold>.45?'16%':'29%';
    if(!arrow.hidden){

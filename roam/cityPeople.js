@@ -1,3 +1,4 @@
+import {footpath,kerbEdge} from './footpath.js';
 import {cityHero} from './cityHero.js';
 import {streetAct} from './cityGags.js';
 const {atan2,sin,cos,hypot,min,max,abs,exp,PI}=Math;
@@ -103,7 +104,7 @@ function settle(n,dt,pier,clear){
      if(safe(a.x,a.z+dz))a.z+=dz;else b.vz*=-.16;
      b.vx*=damp;b.vz*=damp
    }
-   a.y=pier.deck(a.x,a.z)?.033:0;
+   a.y=pier.deck(a.x,a.z)?.033:footpath(a.x,a.z);
    root.rotation.y+=wrap(b.yaw-root.rotation.y)*(1-exp(-dt*8.5))
  }
  b.time+=dt;
@@ -127,7 +128,7 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    root.visible=d<51;
    n.fright=max(0,(n.fright||0)-dt);
    if(n.down){
-     if(settle(n,dt,pierfront,clear))continue;
+     if(settle(n,dt,pierfront,clear)){n.cup?.pose(dt,t);continue}
      n.down=null;n.startled=true;n.alarm=0
    }
    // One retreat per burst. A constant commotion mustn't herd people off the map.
@@ -167,7 +168,21 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const blocked=!safe(a.x,a.z);
    n.pause=max(0,n.pause-dt);
    const flee=flight?running:startled&&(!stationary||n.fright)&&(!n.reduced||n.fright);
-   if((flee||danger||blocked||(!car&&d<.78))&&(!n.pause||!safe(n.escapeX,n.escapeZ))){
+   // Make room across the pavement before we meet. Stepping straight
+   // away from the player can send someone down the road into traffic.
+   const edge=chat&&a.x>3.95&&!reacting&&!blocked&&!n.pause?kerbEdge(a.z):Infinity;
+   const passing=edge<4.42&&abs(p.z-a.z)<1.56&&abs(a.x-p.x)<.91;
+   let aside=0;
+   if(passing){
+     const inside=5.229,outside=edge+.128;
+     // Keep the chosen side through small course corrections. If a car
+     // takes that spot, fall back to the ordinary clear-path search.
+     const middle=(inside+outside)*.5;
+     const side=abs(p.x-middle)<.04&&n.aside?n.aside:p.x<middle?inside:outside;
+     if(safe(side,a.z))aside=side
+   }
+   n.aside=aside;
+   if((flee||danger||blocked||(!car&&!aside&&d<.78))&&(!n.pause||!safe(n.escapeX,n.escapeZ))){
      // A free path down the pavement beats crossing into traffic.
      const along=running&&a.x> -8&&abs(a.x-Math.round(a.x/30)*30)<7;
      // Open a path on the far side of the threshold. Picking the nearest
@@ -196,19 +211,19 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const range=n.x< -8?1.83:i===9?4.6:i===3||i===4?3.8:2.67;
    const destination=n.z+(n.step??1)*range;
    n.wait=max(0,(n.wait??0)-dt);
-   const targetX=n.pause?n.escapeX:n.x;
-   const targetZ=n.pause?n.escapeZ:stationary?n.z:destination;
+   const targetX=n.pause?n.escapeX:aside||n.x;
+   const targetZ=n.pause?n.escapeZ:aside?a.z:stationary?n.z:destination;
    const dx=targetX-a.x,dz=targetZ-a.z,dist=hypot(dx,dz);
    const waiting=reacting||chat&&(!stationary||hypot(p.x-n.x,p.z-n.z)<1.38||d<1.12);
    const course=atan2(-dx,-dz),turning=wrap(course-root.rotation.y);
    const pace=(n.hurt?.72:1.13+.12*(i%4))*min(1,dist*3.2)*max(0,cos(turning));
-   const step=n.pause?yielding&&!running?2.56:running?4.8*max(.12,cos(turning)):4.8:waiting||playing||n.wait?0:pace;
+   const step=n.pause?yielding&&!running?2.56:running?4.8*max(.12,cos(turning)):4.8:aside?min(2.47,dist*9):waiting||playing||n.wait?0:pace;
    const stride=dist>.012?min(1,dt*step/dist):0;
    let moved=0;
    if(stride&&(blocked||safe(a.x+dx*stride,a.z+dz*stride))){
      a.x+=dx*stride;a.z+=dz*stride;moved=stride*dist/max(dt,.001)
    }
-   a.y=pierfront.deck(a.x,a.z)?.033:0;
+   a.y=pierfront.deck(a.x,a.z)?.033:footpath(a.x,a.z);
    if(!stationary&&!waiting&&!n.wait&&!playing&&!n.pause&&(dist<.051||(stride&&!moved))){
      n.step*=-1;n.wait=n.family?1.65:1.03+.37*(i%5)
    }
@@ -238,6 +253,7 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
      if(n.pause)n.head.rotation.y+=(side?-.5:.5)*flinch
    }
    if(playing)n.act.pose();
+   n.cup?.pose(dt,t);
    if(stationary&&!n.reduced&&n.limbs){
      // Zia checks her ferry tickets. Ari checks the time. Both put their
      // attention back on a visitor as soon as a conversation is possible.
@@ -278,7 +294,7 @@ export function kerbTalk(T,camera,p,road,api){
    age+=dt;
    const a=actor.root.position,narrow=camera.aspect<.86;
    const side=a.x>0?-1:1,from=atan2(p.x-a.x,p.z-a.z)+side*.31;
-   const range=(narrow?1.38:1.12)+.09*api.motion.amount*exp(-age*1.37);
+   const range=(actor.cup?(narrow?1.42:1.21):narrow?1.38:1.12)+.09*api.motion.amount*exp(-age*1.37);
    if(road.distance(a,from,range)<range-.03){actor=null;return 0}
    const spoken=api.spokenTime(actor.name),voice=api.mouth(actor.name);
    elapsed=spoken<0?elapsed+dt:spoken;
@@ -291,6 +307,10 @@ export function kerbTalk(T,camera,p,road,api){
    if(index===1&&!api.has('jazz'))turn=-.56*signal(.22,1.99);
    if(index===2)nod=.085*signal(.08,1.43);
    if(index===9)turn=.43*signal(.58,2.4);
+   if(actor.cup){
+     nod=.34*actor.cup.glance;
+     turn=.11*actor.cup.glance
+   }
    if(family&&!family.down){
      const b=family.root.position;
      turn=max(-.84,min(.84,wrap(atan2(a.x-b.x,a.z-b.z)-from-PI)))*signal(index===10?1.4:.02,3.48);
@@ -327,8 +347,8 @@ export function kerbTalk(T,camera,p,road,api){
    }
    const height=a.y+actor.root.scale.y*1.72;
    eye.set(a.x+sin(from)*range,height+.015,a.z+cos(from)*range);
-   const edge=side*(narrow?.032:.097);
-   target.set(a.x-cos(from)*edge,height-(narrow?-.036:.127),a.z+sin(from)*edge);
+   const edge=actor.cup?0:side*(narrow?.032:.097);
+   target.set(a.x-cos(from)*edge,height-(actor.cup?(narrow?.071:.155):narrow?-.036:.127),a.z+sin(from)*edge);
    camera.position.copy(eye);camera.lookAt(target);
    return narrow?51:41
  }

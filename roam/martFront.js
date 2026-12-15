@@ -4,7 +4,7 @@ const plum=0x302137,red=0xb63528,cream=0xffedbe,slate=0x374352,brass=0xe4a147;
 
 // The shop occupies the actual Ocean Drive lot. Local -Z points down its main aisle.
 export const origin=10.41;
-export function fittings(T,room,api){
+export function fittings(T,room,api,glass){
  const ink=new T.MeshBasicMaterial({toneMapped:false});ink.userData.shop=true;
  // A west-facing window casts a warm, oblique pool of light across the floor.
  // Keep these gradients in the room's axes, even when the chase camera turns.
@@ -37,12 +37,15 @@ export function fittings(T,room,api){
      contact*=1.-.56*skirt*(1.-smoothstep(.08,.46,p.y));
      vec3 warmth=vec3(.94,.95,1.04)+sun*vec3(1.66,.82,.22);
      diffuseColor.rgb*=contact*light*warmth;
+     vec3 signGap=max(abs(p-vec3(5.06,2.066,4.735))-vec3(.68,.164,0.),0.);
+     diffuseColor.rgb+=vec3(.009,.086,.067)/(1.+48.*dot(signGap,signGap));
    `)
  };
  const shell=scenery(T,room,ink),lit=scenery(T,room);
  const {box,rod,sign}=shell;
- const glass=new T.MeshBasicMaterial({color:0xa7fff8,transparent:true,opacity:.13,side:T.DoubleSide,toneMapped:false,depthWrite:false});
  function pane(parent,x,y,z,w,h){
+   // The bake has no street and only needs the opaque geometry.
+   if(!glass)return;
    const pane=new T.Mesh(new T.PlaneGeometry(w,h),glass);pane.position.set(x,y,z);parent.add(pane)
  }
  // Bay windows, recessed tracks and an automatic pair of glazed sliding doors.
@@ -80,7 +83,11 @@ export function fittings(T,room,api){
  for(const h of [3.13,4.235])lit.box(0,h,5.277,12.866,.051,.108,0xffbd59);
  sign(0,3.676,5.279,8.19,1.019,'AFTERGLOW MART','#932923','#fff6ba');
  sign(0,2.47,4.787,1.19,.336,'EXIT','#185552','#faffdc',PI);
- sign(2.588,1.973,4.931,1.694,.49,'OPEN','#241f40','#63ffed');
+ // Suspend the sign in the end bay, behind the glass and clear of the track.
+ for(const x of [4.431,5.689])rod(x,2.264,4.729,x,2.835,4.729,.008,slate);
+ box(5.06,2.066,4.723,1.748,.546,.069,plum);
+ for(const y of [1.818,2.314])lit.box(5.06,y,4.76,1.677,.012,.014,0x73fff2);
+ sign(5.06,2.066,4.761,1.685,.472,'OPEN','#241f40','#63ffed');
  for(const n of [-1,1]){
    box(5.84*n,3.634,6.182,.18,1.16,2.494,plum);
    for(const s of [-1,1])sign(5.84*n+.108*s,3.65,6.19,2.38,1.036,'24 H','#762027','#fff6bc',s*PI/2)

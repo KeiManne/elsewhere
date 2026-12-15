@@ -52,7 +52,14 @@ export const teaReply={
  empty:'Good. I made that in March.'
 };
 
+export const coffee={
+ first:'I’ve been coming here eight years. He still spells Mae with a Y.',
+ thanks:'There. With an E. Thanks, love.',
+ again:'He got it right today. Mind you, I brought my own cup.'
+};
+
 export function recall(storage,found,name,line){
+ if(name==='Mae'&&line===coffee.thanks)return {line,heard:()=>storage.setItem('km.mae.cup','1')};
  if(name==='Yui'&&(line===teaReply.full||line===teaReply.empty)){
    return {line,heard:()=>storage.setItem('km.yui.tea',line===teaReply.full?'full':'empty')}
  }

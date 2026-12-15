@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {replies,recall,teaReply} from './encounters.js';
+import {replies,recall,teaReply,coffee} from './encounters.js';
 import {stampOrder} from './post.js';
 const bank=JSON.parse(readFileSync(new URL('./voices/lines.json',import.meta.url)));
 const memory=()=>{
@@ -60,4 +60,16 @@ test('a market pitch is remembered only if the player took the offer',()=>{
 test('mail keeps the first stamp from each world, in order, even for an old save',()=>{
  const flags=new Set(['jazz','podium','valley-block','circuit-box','altima','valley-letter','liner-pin','answer']);
  assert.deepEqual(stampOrder(flags).map(q=>q.id),['circuit','valley','city','liner'])
+});
+
+test('Mae gets her own cup only after she finishes correcting the Y',()=>{
+ const storage=memory(),found=new Set();
+ for(const line of Object.values(coffee))assert.ok(bank[line]);
+ const hear=line=>recall(storage,found,'Mae',line);
+ hear(coffee.first).heard?.();
+ hear(coffee.thanks);
+ assert.equal(storage.getItem('km.mae.cup'),undefined);
+ hear(coffee.thanks).heard();
+ assert.equal(storage.getItem('km.mae.cup'),'1');
+ assert.equal(found.size,0)
 });

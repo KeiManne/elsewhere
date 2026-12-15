@@ -1,0 +1,90 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "takeaway-desk",
+      "series": "first",
+      "sha256": "ad03f5e9b669af9602f37353fad0b7a0079d74ce979531c5e9a8da436772f0ed",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.6,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2555,
+      "capturedFrames": 2544,
+      "maxCaptureGap": 133.3,
+      "captureGapsOver35": 4
+    },
+    {
+      "ride": "takeaway-touch",
+      "series": "first",
+      "sha256": "ad03f5e9b669af9602f37353fad0b7a0079d74ce979531c5e9a8da436772f0ed",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 45.4,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2727,
+      "capturedFrames": 2729,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "takeaway-desk",
+      "series": "final",
+      "sha256": "62a30260a31bb7c2d3a84f8095316a90352f2e10964a6b5e5320270a987e3f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 42.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2552,
+      "capturedFrames": 2554,
+      "maxCaptureGap": 33.3,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "takeaway-touch",
+      "series": "final",
+      "sha256": "62a30260a31bb7c2d3a84f8095316a90352f2e10964a6b5e5320270a987e3f47",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 45.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2731,
+      "capturedFrames": 2730,
+      "maxCaptureGap": 50,
+      "captureGapsOver35": 2
+    }
+  ]
+}

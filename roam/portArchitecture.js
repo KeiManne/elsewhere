@@ -116,7 +116,7 @@ function lettering(T,scene){
 
 export function waterfront(T,scene){
  const wear=patina(T),lamp=new T.MeshBasicMaterial({toneMapped:false}),stone=plaster(T,false,wear),masonry=plaster(T,true,wear);
- const {clear:glass,room}=glazing(T);
+ const windows=glazing(T),{clear:glass,room}=windows;
  const surfboard=new T.SphereGeometry(.5,12,12);
  // A soft rail, fuller nose and pinched tail on the boards in the surf shop.
  const shell=surfboard.attributes.position;
@@ -713,7 +713,7 @@ export function waterfront(T,scene){
  signs.finish();
  // The lobby stair lights remain visible through the door as the leaves open.
  let slide=0;
- return (dt,visitor,chiefs=0)=>{
+ function update(dt,visitor,chiefs=0){
    const opening=visitor&&hypot(visitor.x-5.58,visitor.z-gymDoor.z)<3.41;
    slide+=((opening?1:0)-slide)*(1-exp(-dt*10));
    if(opening&&visitor.x>5.3)slide=1;
@@ -721,4 +721,5 @@ export function waterfront(T,scene){
    // A passer-by can brush the front without opening a leaf into a shoulder.
    for(const {hinge,s} of hinges)hinge.rotation.y=-PI/2+s*swing*chiefs
  }
+ return {update,windows}
 }

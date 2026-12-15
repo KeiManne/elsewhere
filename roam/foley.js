@@ -516,6 +516,11 @@ export function effects(master,grain){
      }
      return
    }
+   if(kind==='marker'){
+     // The fibre tip drags on the cup, then lifts at the edge of each stroke.
+     voice(0,.119,2283,4130,.112,1.68,sidePan,.012,.036);
+     voice(.022,.078,1112,792,.031,4.35,sidePan);return
+   }
    if(kind==='paper'){
      voice(0,.129,770,2770,.22,.69,-.35);
      voice(.064,.152,3160,809,.157,.98,.29);

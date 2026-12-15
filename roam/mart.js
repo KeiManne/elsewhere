@@ -3,19 +3,20 @@ import counterPlate from './surfaces/steel.jpg';
 import {human} from './cityPeople.js';
 import {fittings,origin} from './martFront.js';
 import {stock} from './shopGoods.js';
-import {scenery,shopDoor} from './boardwalk.js';
+import {shopDoor} from './footpath.js';
+import {scenery} from './boardwalk.js';
 import {cooler} from './garage.js';
 import {roomLight} from './roomLight.js';
 const {PI,atan2,exp,abs,hypot,min,max,sin,cos}=Math;
 
 // Afterglow Mart shares the street scene and uses the same walking controls.
-export function* market(T,scene,camera,api,hero,parcel,faces){
+export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  const room=new T.Group();scene.add(room);room.position.set(origin,0,shopDoor.z);room.rotation.y=-PI/2;
  room.visible=false;
- const sliding=fittings(T,room,api);
+ const enamel=reliefMap(T,scene,counterPlate);
+ const sliding=fittings(T,room,api,shopGlass?.(enamel,origin-4.856,shopDoor.z));
  // Project the fluorescent fittings onto the glazed tile from the live eye.
  // The freezer spills light through its doorway as the shutter clears.
- const enamel=reliefMap(T,scene,counterPlate);
  sliding.ink.reliefMap=enamel.plate;
  const feet=Array.from({length:4},()=>new T.Vector3(50,50,50));
  const shutterLight={value:0},paint=sliding.ink.onBeforeCompile;
@@ -636,7 +637,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces){
    else if(speed>.01)angle=turn(angle,atan2(-dx,-dz),1-exp(-dt*21));
    else if(!guided.length&&nearTill()&&player.x<-.91)angle=turn(angle,1.277,1-exp(-dt*9));
    else if(!guided.length&&job&&open())angle=turn(angle,heading,1-exp(-dt*8));
-   const floor=.029*smooth((5.54-player.z)*1.56)+.035*smooth((player.z-3.371)*4)*smooth((1.52-abs(player.x))*4);
+   const floor=.029+.025*smooth((player.z-3.371)*4)*smooth((1.52-abs(player.x))*4);
    position.set(origin-player.z,floor,shopDoor.z+player.x);
    hero.root.visible=true;hero.root.position.copy(position);hero.root.rotation.y=angle-PI/2;hero.update(dt,t,speed,0,0,0,0,reach);
    parcel.box.visible=api.has('parcel')&&!api.has('boss')&&lift<=grasp;
@@ -669,7 +670,8 @@ export function* market(T,scene,camera,api,hero,parcel,faces){
    if(active&&elapsed>=35)return 'retry';
    if(exiting&&!guided.length)return active&&count()===3?'escape':'leave';
    const action=job?open()?(nearBox()?'Take Daydream':''):(nearTill()?'Hold up the shop':''):active?'':api.has('parcel')&&!api.has('boss')?'Leave with the cooler':returning()?'Talk to the clerk':'Play The Soda Job';
-   api.prompt(beat||guided.length||returning()&&api.speaker==='Clerk'?'':atExit()?active&&count()===3?'Run to the wheel':'Leave shop':action);
+   const walkingIn=atExit()&&dz<-.001;
+   api.prompt(walkingIn||beat||guided.length||returning()&&api.speaker==='Clerk'?'':atExit()?active&&count()===3?'Run to the wheel':'Leave shop':action);
  }
  room.visible=true;
  return {room,dispose:roomLight(T,room,'mart'),get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},

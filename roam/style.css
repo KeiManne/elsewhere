@@ -433,6 +433,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #later{white-space:nowrap;pointer-events:auto;min-height:44px;padding:5px 13px;font:400 18px/1.2 var(--serif);color:#fff7e9;background:#1c1721dc;border:1px solid #fff5df7a;border-radius:4px}
 #reply{pointer-events:auto;min-height:44px;padding:5px 16px;font:400 20px/1.2 var(--serif);gap:12px}
 #playing.choosing #interact{display:none}
+@media (pointer:fine) and (min-width:751px){#stage[data-place=city] #playing.choosing #conversation{bottom:calc(var(--low) + 10px)}}
 #playing:has(#interact:not([hidden])):not(.choosing) #conversation{bottom:calc(var(--low) + 120px)}
 #reply:disabled{opacity:.64;cursor:default}
 #stage[data-place=dunes] #conversation:not([hidden])~#toast{visibility:hidden}

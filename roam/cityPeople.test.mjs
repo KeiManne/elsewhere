@@ -156,3 +156,34 @@ test('Eli keeps his walking route even when the rest of the street is still load
  assert.ok(Math.abs(alone.root.position.z)>1);
  assert.equal(alone.root.position.z,all[9].root.position.z)
 });
+
+test('passing walkers make room between the kerb and the windows in both directions',()=>{
+ const pier={collision:()=>false,deck:()=>false};
+ for(const dir of [-1,1])for(const x of [4.36,4.66,4.89,5.12]){
+   const mae=resident(T,new T.Scene(),4.44,-8.55,12,false);
+   const people=[mae],p=new T.Vector3();
+   let closest=Infinity;
+   for(let i=0;i<227;i++){
+     p.set(x,0,-8.55+dir*(i-113)*1.62/60);
+     walkResidents(people,1/60,i/60,p,null,0,false,pier,px=>px<5.38);
+     const a=mae.root.position;
+     assert.ok(a.x>4.23&&a.x<5.3);
+     closest=Math.min(closest,Math.hypot(p.x-a.x,p.z-a.z))
+   }
+   assert.ok(closest>.425,'pedestrian clearance '+closest)
+ }
+});
+
+test('small changes of course on the pavement do not send Mae back and forth',()=>{
+ const pier={collision:()=>false,deck:()=>false};
+ const mae=resident(T,new T.Scene(),4.44,-8.55,12,false);
+ const p=new T.Vector3(4.74,0,-9.34);
+ for(let i=0;i<54;i++){
+   p.x=i%2?4.77:4.74;
+   walkResidents([mae],1/60,i/60,p,null,0,false,pier,px=>px<5.38);
+ }
+ assert.ok(mae.root.position.x>5.19);
+ // A newly obstructed side must not remain her target.
+ walkResidents([mae],1/60,1,p,null,0,false,pier,px=>px<5.225);
+ assert.equal(mae.aside,0)
+});

@@ -681,7 +681,7 @@ export function cityHero(T,reduced,guest=null){
      }
    }
    let wrist,fingers;
-   if(guest?.local==='ren'){
+   if(guest?.local==='ren'||guest?.local===12){
      // The heel of the palm can lie on the counter while the forearm
      // slopes up to the elbow. Fold the fingers around the glass.
      wrist=joint(elbow,0,-.27);fingers=joint(wrist,0,-.092);

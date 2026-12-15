@@ -7,6 +7,27 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='takeaway'){
+   if(touch)await turn(-23);
+   await press('d',1900);await nap(240);
+   // Walk the east pavement at 1.62 m/s. A partial stick is equivalent to C.
+   if(touch){
+     const b=await p.locator('#joystick').boundingBox();
+     await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2-12.64,id:43}]});
+     await nap(16660);await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+   }else{
+     await p.keyboard.down('c');await press('w',16660);await p.keyboard.up('c')
+   }
+   await turn(657);await nap(310);await press('w',1230);await nap(186);
+   await wait('Talk to Mae',1300);await use();
+   await nap(5680);await hit('#reply');await nap(4130);await wait('Talk to Mae');await use();
+   await nap(4630);await press('w',390);await nap(283);
+   await turn(-321);await nap(426);await press('w',894);await nap(740);
+   await wait('Soda Job',1400);await turn(647);await nap(963);
+   await press('w',1190);await nap(980);
+   if(!await p.locator('#stage[data-place=city]').count()||await p.locator('#interact span').textContent()==='Leave shop')throw Error('Still in the shop');
+   return
+ }
  if(zone==='sunjack'){
    await press('w',1580);
    await press('d',1830);await wait('Play Sunjack');await nap(345);await use();

@@ -1,3 +1,4 @@
+import {liftDoor} from './footpath.js';
 import {roofline} from './volgaDusk.js';
 import {reliefMap,weather} from './relief.js';
 import walnutPlate from './surfaces/joinery.jpg';
@@ -15,7 +16,6 @@ const {PI,min,max,hypot,sin,cos,abs,atan2,exp}=Math;
 const clamp=x=>max(0,min(1,x));
 const smooth=x=>(x=clamp(x),x*x*(3-2*x));
 const ink=0x1a1220,brass=0xd19251,ivory=0xffdfab,walnut=0x4a2226,wine=0x8e2029;
-export const liftDoor={x:5,z:-42.5};
 
 function group(T,parent,x=0,y=0,z=0){
  const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g

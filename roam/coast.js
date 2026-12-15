@@ -1,3 +1,4 @@
+import {pave} from './footpath.js';
 import {streetPlate} from './streetPlate.js';
 import {avenuePalms} from './portPalms.js';
 import cloudPlate from '../assets/photos/mid/p10.jpg';
@@ -50,7 +51,7 @@ const asphalt=`
  #include <shadowmap_pars_fragment>
  uniform bool receiveShadow;
  #include <shadowmask_pars_fragment>
- varying vec3 wp;varying vec4 clip;
+ varying vec3 wp;varying vec4 clip;varying float apron;
  uniform sampler2D reflections;
  uniform sampler2D shade;
  uniform sampler2D pavement,pavementR,concrete,concreteR;
@@ -79,7 +80,7 @@ const asphalt=`
    vec3 v=normalize(cameraPosition-wp);
    float d=distance(cameraPosition,wp);
    vec2 slice=abs(mod(p+vec2(15.,0.),vec2(30.,40.))-vec2(15.,20.));
-   float curb=min(slice.x,slice.y),crossing=max(slice.x,slice.y);
+   float curb=apron>=0.?4.68+apron:min(slice.x,slice.y),crossing=max(slice.x,slice.y);
    float pixel=max(length(dFdx(p)),length(dFdy(p)));
    float dust=mix(n(p*87.),.5,smoothstep(.003,.018,pixel));
    float salt=mix(n(p*29.),.5,smoothstep(.009,.056,pixel));
@@ -212,7 +213,17 @@ const asphalt=`
          c=mix(c,vec3(.69,.18,.108),stripe(kerb-.086,.093)*paint*.89);
          c*=1.-.39*stripe(kerb-.191,.006);
        }
-       c*=1.-.27*smoothstep(5.5,5.95,curb);
+       if(apron>=0.){
+         // Sawn kerb stones have a bevel, expansion joints and tyre scuffs
+         // where delivery vans rub the corners on the way into the bay.
+         float nick=stripe(kerb-.07,.011);
+         float joint=1.-smoothstep(.002,.011+pixel,abs(fract(p.y*.882)-.5));
+         float nose=1.-smoothstep(.07,.09,kerb);
+         float scuff=smoothstep(.54,.71,.55*stone.r+.24*dust+.38*aggregate);
+         c*=1.-.57*nose-.16*scuff-.31*joint;
+         c+=vec3(.22,.194,.147)*nick*(.53+light);
+         c*=1.-.39*smoothstep(5.19,5.585,p.x);
+       }else c*=1.-.27*smoothstep(5.5,5.95,curb);
        float sheen=highlight(v,(stone.gb-.5)*1.3,clamp(.64+wear,.55,.74));
        c+=vec3(1.,.73,.48)*light*.026*sheen;
      }
@@ -387,6 +398,7 @@ export function coast(T,scene,cutaway){
    Object.assign(shadow.camera,{left:-26,right:26,top:16,bottom:-16,near:1,far:177});
    shadow.camera.updateProjectionMatrix();shadow.bias=-.000134;shadow.normalBias=.022;
    track({x:0,z:12});
+   pave(T,ground);
    ground.receiveShadow=true;const m=ground.material;m.lights=true;
    for(const [key,src] of Object.entries({pavement:asphaltMap,pavementR:asphaltFinish,concrete:concreteMap,concreteR:concreteFinish})){
      const tex=streetPlate(T,src);
@@ -398,11 +410,12 @@ export function coast(T,scene,cutaway){
    m.vertexShader=`
      #include <common>
      #include <shadowmap_pars_vertex>
-     varying vec3 wp;varying vec4 clip;
+     varying vec3 wp;varying vec4 clip;varying float apron;
      void main(){
        vec3 transformedNormal=normalMatrix*normal;
        vec4 worldPosition=modelMatrix*vec4(position,1.);
        #include <shadowmap_vertex>
+       apron=uv.y>1.5?uv.x:-1.;
        wp=worldPosition.xyz;clip=projectionMatrix*viewMatrix*worldPosition;gl_Position=clip;
      }`
  }

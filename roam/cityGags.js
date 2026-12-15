@@ -5,6 +5,33 @@ const clamp=x=>min(1,max(0,x));
 function smooth(a,b,x){
  const u=clamp((x-a)/(b-a));return u*u*(3-2*u)
 }
+export function grip(T,{limbs,body}){
+ const down=new T.Vector3(0,-1,0),v=new T.Vector3(),guide=new T.Vector3(),forearm=new T.Vector3(),q=new T.Quaternion(),hand=new T.Quaternion();
+ const level=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),PI/2);
+ // Place the palm at a prop using the original arm lengths. The elbow
+ // follows a pole vector behind the shoulder to keep its bend consistent.
+ return function hold(side,x,y,z,weight=1){
+   const {arm,elbow,wrist,fingers}=limbs[side>0?1:0];
+   const length=wrist?.27:.327;
+   // For a curling hand, solve to the wrist then lay the palm along -Z.
+   if(wrist)z+=.068;
+   v.set(x,y,z).sub(body.position).applyQuaternion(q.copy(body.quaternion).invert()).sub(arm.position);
+   const d=max(.064,min(.296+length,v.length())),along=(.297**2-length**2+d*d)/(2*d);
+   v.normalize();
+   guide.set(side*.41,-.84,.65).addScaledVector(v,-guide.dot(v)).normalize();
+   guide.multiplyScalar(sqrt(max(0,.297**2-along**2))).addScaledVector(v,along);
+   forearm.copy(v).multiplyScalar(d).sub(guide).normalize();
+   q.setFromUnitVectors(down,guide.normalize());
+   arm.quaternion.slerp(q,weight);
+   q.invert().multiply(hand.setFromUnitVectors(down,forearm));
+   elbow.quaternion.slerp(q,weight);
+   if(wrist){
+     q.copy(body.quaternion).multiply(hand).invert().multiply(level);
+     wrist.quaternion.identity().slerp(q,weight);
+     fingers.rotation.z=-side*weight*(side<0?.89:1.45)
+   }
+ }
+}
 export function streetAct(T,i,actor){
  if(i!==2&&i!==7&&i!==8)return;
  const {root,body,limbs,head}=actor,stage=new T.Group();
@@ -19,22 +46,7 @@ export function streetAct(T,i,actor){
  const ball=(p,r,tint,...v)=>part(p,new T.SphereGeometry(r,16,10),tint,...v);
  const box=(p,w,h,d,tint,...v)=>part(p,new T.BoxGeometry(w,h,d),tint,...v);
  const group=(parent,...xyz)=>{const obj=new T.Group();parent.add(obj);if(xyz.length)obj.position.set(...xyz);return obj};
- const down=new T.Vector3(0,-1,0),v=new T.Vector3(),guide=new T.Vector3(),forearm=new T.Vector3(),q=new T.Quaternion(),hand=new T.Quaternion();
- // Place the palm at a prop using the original arm lengths. The elbow
- // follows a pole vector behind the shoulder to keep its bend consistent.
- function hold(side,x,y,z,weight=1){
-   const {arm,elbow}=limbs[side>0?1:0];
-   v.set(x,y,z).sub(body.position).applyQuaternion(q.copy(body.quaternion).invert()).sub(arm.position);
-   const d=max(.064,min(.623,v.length())),along=(.297**2-.327**2+d*d)/(2*d);
-   v.normalize();
-   guide.set(side*.41,-.84,.65).addScaledVector(v,-guide.dot(v)).normalize();
-   guide.multiplyScalar(sqrt(max(0,.297**2-along**2))).addScaledVector(v,along);
-   forearm.copy(v).multiplyScalar(d).sub(guide).normalize();
-   q.setFromUnitVectors(down,guide.normalize());
-   arm.quaternion.slerp(q,weight);
-   q.invert().multiply(hand.setFromUnitVectors(down,forearm));
-   elbow.quaternion.slerp(q,weight)
- }
+ const hold=grip(T,actor);
  const ink=0x211c2b,white=0xfff4df,red=0xdd3026,orange=0xf27616;
  function basketball(){
    const r=.148,b=ball(stage,r,0xf26914);

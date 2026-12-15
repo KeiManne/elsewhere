@@ -566,7 +566,7 @@ export function create(T,scene,camera,{promenade=false,coast=null}={}){
   function update(dt,t,player,chiefs){
     time.value=t;
     if(player)visitor.value.set(player.x,player.z);
-    architecture?.(dt,player,chiefs);
+    architecture?.update(dt,player,chiefs);
     if(coast)return;
     ferry.position.set(-39,.087*sin(t*1.53),75-((t*3.56+43)%156));
     trains[0].position.set(64-((t*12+92)%188),11.71,-47);
@@ -577,6 +577,6 @@ export function create(T,scene,camera,{promenade=false,coast=null}={}){
     }
   }
   update(0,0);
-  return {home,focus,ground:()=>0,blocked,sites,route,update,dispose}
+  return {home,focus,ground:()=>0,blocked,sites,route,update,dispose,windows:architecture?.windows}
 }
 

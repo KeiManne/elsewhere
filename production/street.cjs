@@ -8,7 +8,7 @@ const folder=process.argv[2],route=process.argv.slice(3).find(v=>!v.startsWith('
 fs.mkdirSync(folder,{recursive:true});
 async function visit(browser,phone,id){
  const side=phone?'touch':'desktop';
- const avenue=id==='avenue',locals=id==='locals'||avenue,witness=id==='witness',withoutTicket=id==='landing';
+ const coffee=id==='takeaway',avenue=id==='avenue',locals=id==='locals'||avenue||coffee,witness=id==='witness',withoutTicket=id==='landing';
  if(locals||witness||withoutTicket)id='city';
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
      hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
@@ -77,6 +77,42 @@ async function visit(browser,phone,id){
      await act('W',470,'Idris');await use('#interact');await tick(54);await stop('basketball');
      await act('W',530,'Mira');await tick(16);await stop('directions');
      await use('#interact');await tick(60);await stop('dunes');
+     return
+   }
+   if(coffee){
+     if(phone)await turn(-23);
+     await act('D',114);await tick(15);await stop('cross');
+     for(const [label,time] of [['chiefs',148],['arcade',199],['lip',105],['bay',139],['doors',111],['coffee',100],['wall',108],['corner',89]]){
+      await act('CW',time);await stop(label)
+     }
+     await turn(257);await tick(31);await stop('opposite');
+     await turn(400);await tick(30);await stop('back');
+     await act('W',25);await tick(10);await stop('north1');await act('W',23);await tick(11);await stop('north2');
+     await act('W',23);await tick(11);await stop('north3','Talk to Mae');
+     const remembered=()=>page.evaluate(()=>localStorage.getItem('km.mae.cup'));
+     const subtitle=()=>page.locator('#subtitles').textContent();
+     const pending=async()=>{
+      await tick(14);assert.equal(await remembered(),null);
+      assert.ok(await page.locator('#interact').isVisible());
+      await use('#interact');await tick(36);assert.match(await subtitle(),/eight years/)
+     };
+     await pending();await tick(310);await use('#later');
+     await pending();await use('#reply');await tick(55);await stop('interrupt');
+     await page.keyboard.press('Escape');
+     await pending();await tick(131);await stop('show');
+     await tick(99);await stop('may');
+     await use('#reply');await tick(64);await stop('write');
+     await tick(121);await stop('thanks');
+     await tick(50);assert.equal(await remembered(),'1');
+     await use('#interact');await tick(162);await stop('own');
+     assert.match(await subtitle(),/my own cup/);await tick(116);
+     await act('W',25);await tick(10);await stop('north4');
+     await turn(-321);await tick(15);await stop('transom');await act('W',32);await tick(28);await stop('hello','Leave shop');
+     await act('W',25);await tick(12);await stop('till','Soda Job');
+     await turn(647);await tick(32);await stop('inside');
+     for(let i=0;i<9;i++){await act('W',8);await tick(1);await stop('out'+i)}
+     await tick(26);await stop('road');
+     assert.doesNotMatch(await page.evaluate(()=>prompted()),/Leave shop|Enter Afterglow Mart/);
      return
    }
    if(locals){

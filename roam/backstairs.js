@@ -161,7 +161,7 @@ function stairs(T,frame,leaf,material){
    box(edge,.638*s,1.209,0,.106,2.418,.465);
    box(oak,.657*s,1.212,.083,.152,2.424,.064);
    box(bronze,.589*s,1.194,.119,.008,2.388,.008);
-   for(const y of [.21,1.13,2.19])peg(brass,.577*s,y,-.034,.036,.144);
+   if(s>0)for(const y of [.21,1.13,2.19])peg(brass,.577*s,y,-.034,.036,.144);
    // The folded velvet on each side lies just outside the swing.
    for(let i=0;i<7;i++){
      const x=(.79+i*.084)*s;

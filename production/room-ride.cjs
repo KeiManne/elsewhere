@@ -221,6 +221,16 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      await nap(k===8?505:205)
    }
    await nap(970);await use();await nap(4620)
+ }else if(zone==='foyer'){
+   const leave=async()=>{
+     await turn(641);await nap(630);await press('w',208);
+     await wait('Back to Ocean Drive');await nap(580);await use();await area('city');
+     await nap(1110);
+     if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
+     await wait('Enter Integr8')
+   };
+   await nap(880);await leave();await nap(590);await turn(641);await nap(685);await use();await area('gym');await nap(1450);
+   await leave();await nap(810)
  }else if(zone==='bluecorner'){
    await hit('#exit');await area('city');await nap(740);
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');

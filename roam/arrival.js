@@ -9,7 +9,7 @@ export function director(T,$,api,places,inputs){
  let take=null;
  function begin(id,player,level,crossing=false){
    const repeat=seen.has(id);
-   if(api.reduced||level.locked||repeat&&!crossing&&id!=='moon')return;
+   if(api.reduced||level.locked||id==='city'&&level.entering||repeat&&!crossing&&id!=='moon')return;
    seen.add(id);
    const start=level.chart?.();
    take={id,player,level,elapsed:0,start,duration:id==='moon'?2.88+level.approach:repeat?2.15:id==='gym'?2.7:id==='house'||id==='jazz'?3.35:4.25};

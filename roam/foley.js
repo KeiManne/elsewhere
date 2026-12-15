@@ -540,6 +540,15 @@ export function effects(master,grain){
      for(let i=0;i<8;i++)voice(.49+i*.147+.029*Math.sin(i*4),.184,1760+i*136,513,.167*strength,.99,-.47+.33*Math.sin(i),.003);
      return
    }
+   if(kind==='runner'){
+     // Rubber rollers in the aluminium track, then the two soft stops.
+     voice(0,.281,312,132,.082*strength,0,0,.018);
+     for(const side of [-.37,.37]){
+       voice(0,.322,1810,514,.163*strength,1.45,side,.048);
+       voice(.263+.021*side,.116,581,112,.209*strength,.98,side,.003)
+     }
+     return
+   }
    if(kind==='liftSlide'){
      for(const edge of [-.28,.28]){
        voice(0,.36,350,740,.096*strength,2.3,edge,.108);

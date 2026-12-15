@@ -1,4 +1,6 @@
-import streets from './portGlass.webp';
+import {streetView} from './streetView.js';
+import streets from './surfaces/ocean-drive.webp';
+import {gymDoor,slidingFrame} from './gymWindow.js';
 import {grainPixels} from './grain.js';
 import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
@@ -608,10 +610,12 @@ export function* gymRoom(T,scene,camera,api={},cast){
  }
  flush();
  const entrance=group(root);
- // Follow the same kerb as the window outside. The photographer stood
- // at (3.74, 2.36, 35) on Ocean Drive, 2.8 metres beyond the doorway.
- const pane=new T.TextureLoader().load(streets);pane.colorSpace=T.SRGBColorSpace;
+ // Keep the car the player left outside. A map jump has no outgoing street.
+ const outside=api.fromStreet?.((renderer,city)=>streetView(T,renderer,city,gymDoor.z,.38,96));
+ const pane=outside?.texture||new T.TextureLoader().load(streets);
+ if(!outside)pane.colorSpace=T.SRGBColorSpace;
  const view=panel(entrance,0,1.659,.196,9.176,3.381,pane,PI,true);
+ if(outside)view.material.addEventListener('dispose',()=>outside.dispose());
  view.material.onBeforeCompile=s=>{
    s.vertexShader='varying vec3 panePoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
@@ -619,13 +623,14 @@ export function* gymRoom(T,scene,camera,api={},cast){
    `);
    s.fragmentShader='varying vec3 panePoint;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec3 ray=normalize(panePoint-cameraPosition);
-     float reach=22.8/max(.04,ray.z);
-     if(ray.y<-.001)reach=min(reach,max(3.47/ray.z,panePoint.y/-ray.y));
-     vec3 hit=panePoint+ray*reach-vec3(-.45,2.36,2.8);
-     vec2 frame=vec2(.5-atan(hit.x,max(.05,hit.z))/PI,.5-atan(hit.y,length(hit.xz))*2./PI);
-     vec2 pickup=clamp(frame,.017,.983);
-     vec3 coast=texture2D(map,vec2(.5*pickup.x,.75-.25*pickup.y)).rgb;
-     coast=mix(coast,vec3(.53,.71,.93),1.-smoothstep(-.06,.06,frame.y));
+     // Stop at the kerb below the threshold and at the far lane above it.
+     float reach=clamp(panePoint.y/max(.001,-ray.y),1.92/max(.04,ray.z),5.72/max(.04,ray.z));
+     vec3 delta=panePoint+ray*reach-vec3(0.,1.974,.32);
+     vec2 projected=mat2(.971338,-.237703,.237703,.971338)*delta.yz;
+     vec2 uv=.5+vec2(-delta.x,projected.x)/(max(.034,projected.y)*vec2(4.44245,2.221225));
+     vec3 coast=texture2D(map,clamp(uv,.002,.998)).rgb;
+     float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+     coast=mix(coast,vec3(.27,.264,.248),smoothstep(.471,.519,edge));
      float glare=pow(clamp(1.-ray.z,0.,1.),3.);
      vec3 sky=coast*vec3(1.12,1.02,.97)+vec3(.029,.042,.058);
      diffuseColor.rgb*=mix(sky,vec3(.159,.203,.239),.06+.59*glare);
@@ -634,28 +639,27 @@ export function* gymRoom(T,scene,camera,api={},cast){
  for(const s of [-1,1]){
    box(s*6.817,2.4,.105,4.39,4.878,.212,0xe6e4df);
    box(s*4.511,1.681,-.073,.218,3.363,.252,navy);
-   for(const u of [1.414,2.914])box(s*u,1.681,-.032,.094,3.36,.122,black);
+   for(const u of [1.18,2.98])box(s*u,1.681,-.032,.094,3.36,.122,black);
+   box(s*2.82,.193,.028,3.33,.38,.15,black);
+   for(const h of [.56,.66,2.51])box(s*2.82,h,.021,3.32,.049,.032,blue);
  }
  box(0,4.044,.113,9.223,1.666,.229,0xe6e6e3);
- box(0,3.179,-.051,9.177,.111,.193,black);
+ box(0,3.048,-.043,9.177,.342,.174,black);
+ box(0,2.911,-.13,4.869,.048,.091,steel);
+ box(0,3.082,-.143,4.828,.151,.033,navy);
  panel(entrance,0,3.937,-.015,3.781,1.118,mark,PI);
  const way=map(384,149,(c,w,h)=>{
    c.fillStyle='#10864d';c.fillRect(0,0,w,h);c.fillStyle='#f7fff6';c.font='bold 104px sans-serif';c.fillText('EXIT',71,113)
  });
- panel(entrance,0,3.039,-.174,.881,.338,way,PI,true);
- box(0,3.04,-.097,.918,.374,.109,black);
+ panel(entrance,0,3.039,-.226,.881,.338,way,PI,true);
+ box(0,3.04,-.161,.918,.374,.109,black);
  flush(entrance);
  const leaves=[];
  const glass=new T.MeshPhongMaterial({transparent:true,opacity:.22,color:0xbcd9f0,shininess:52,side:T.DoubleSide,depthWrite:false});
  for(const s of [-1,1]){
    const leaf=group(entrance);leaves.push({s,leaf});
-   box(s*.035,1.578,-.085,.074,3.169,.084,black);
-   box(s*1.387,1.578,-.085,.074,3.169,.084,black);
-   box(s*.145,1.219,-.182,.057,.81,.074,steel);
-   for(const h of [.977,1.52])box(s*.145,h,-.112,.069,.043,.122,steel);
-   for(let j=0;j<3;j++)box(s*(.331+j*.374),.945,-.112,.186,.082,.019,0xdcdfeb);
-   for(const h of [.101,2.978])box(s*.71,h,-.09,1.411,.142,.089,black);
-   mesh(leaf,new T.PlaneGeometry(1.332,3.106),glass,s*.689,1.581,-.097);
+   slidingFrame(s,box);
+   mesh(leaf,new T.PlaneGeometry(1.105,2.813),glass,0,1.45,0);
    flush(leaf)
  }
  // Wall fans sit above the cubbies. The wire guards stay fixed as the rotors turn.
@@ -700,7 +704,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
    c.fillStyle='#163969';c.fillRect(0,0,w,h);c.fillStyle='#fffaf2';c.font='bold 81px sans-serif';c.textAlign='center';c.fillText(api.has?.('phil-chase')?'KEITH. LEAVE THEM.':'PUT THE PADS BACK',512,118,958)
  });
  panel(root,8.924,2.739,-12.988,3.063,.562,kitPanel,-PI/2);
- let opening=0,slide=0,bell=0;
+ let opening=0,slide=0,bell=0,sensor=false;
  function ringBell(){
    bell=.42;
    const x=rx+rh-camera.position.x,z=rz+rh-camera.position.z;
@@ -736,10 +740,14 @@ export function* gymRoom(T,scene,camera,api={},cast){
  function update(dt,t,player,active=false,remaining=null,rest=0){
    const cam=camera.position,still=api.reduced;
    bell=max(0,bell-dt);striker.rotation.z=still?0:-.36*(bell/.42)**2*cos(32*(.42-bell));
-   const walkIn=player&&player.z> -2.146&&abs(player.x)<1.713;
+   // Leave room for a whole step between the arrival mark and the sensor.
+   // Keep the leaves apart until the last shoulder clears the track.
+   const walkIn=!!player&&player.z>(sensor?-1.818:-1.375)&&abs(player.x)<(sensor?1.86:1.61);
+   if(dt&&walkIn!==sensor&&(walkIn?slide<.1:slide>.9))api.foley?.('runner',walkIn?.88:.57);
+   sensor=walkIn;
    const f=walkIn?1:0;
-   slide+=(f-slide)*(still||!dt?1:1-exp(-dt*8.48));
-   for(const {s,leaf} of leaves)leaf.position.x=s*slide*1.402;
+   slide+=(f-slide)*(still||!dt?1:1-exp(-dt*(walkIn?11:6.4)));
+   for(const {s,leaf} of leaves)leaf.position.set(s*(.581+slide*1.135),0,-.119);
    for(const [i,o] of fans.entries())o.rotation.x=still?0:t*(6.787+i*.531);
    tick(t,remaining);
    members.update(dt,t,player,remaining,fallen,camera);

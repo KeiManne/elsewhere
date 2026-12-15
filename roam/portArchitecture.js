@@ -2,8 +2,9 @@ import {clubDoor,pivot,swing} from './clubDoor.js';
 // Ocean Drive. Each of the four corners of a city block has its own address.
 // Local u runs along the shopfront, +v is out towards the pavement.
 import {glazing} from './portGlazing.js';
+import {gymWindow,gymDoor,slidingFrame} from './gymWindow.js';
 import {gymMark} from './gymMark.js';
-export const gymDoor={x:4.96,z:35.45};
+export {gymDoor};
 const {PI,sin,cos,abs,min,max,exp,hypot,atan2}=Math;
 const ink=0x202431,bronze=0xa86e36,cream=0xffecbc,porcelain=0xfff3d0,terra=0xac4130,oak=0x975136;
 const teal=0x135362,blue=0x22566f,mint=0x92c0aa,brick=0x9b533e,shade=0x372737;
@@ -114,7 +115,7 @@ function lettering(T,scene){
  return {write,finish}
 }
 
-export function waterfront(T,scene){
+export function waterfront(T,scene,foley){
  const wear=patina(T),lamp=new T.MeshBasicMaterial({toneMapped:false}),stone=plaster(T,false,wear),masonry=plaster(T,true,wear);
  const windows=glazing(T),{clear:glass,room}=windows;
  const surfboard=new T.SphereGeometry(.5,12,12);
@@ -563,7 +564,7 @@ export function waterfront(T,scene){
  // High Tide's old workshop, looking out over South Beach.
  const sliders=[];
  function gymFront(){
-   const rubber=0x171b22,navy=0x144779,snow=0xf3f2eb;
+   const rubber=0x171b22,navy=0x144779;
    box(0,1.96,-6.74,12.91,3.92,5.39,rubber);
    box(-4.61,1.61,-2.39,3.73,3.22,3.34,teal);
    display(-5.04,-.027,2.268,'surf',8);door(-3.22,-.023,oak);
@@ -572,9 +573,9 @@ export function waterfront(T,scene){
    awning(-4.57,2.84,.51,3.81,9,terra);
    box(1.91,1.45,-4.03,9.08,2.97,.29,navy);
    box(1.91,.021,-1.99,9.08,.052,4.1,0x202226);
-   box(4.45,.051,-1.97,2.24,.021,3.95,0x478044);
+   gymWindow(T,scene);
    box(1.91,3.43,-1.83,9.22,1.054,4.27,rubber);
-   for(const u of [-2.57,-1.24,.72,3.08,4.77,6.32]){
+   for(const u of [-2.57,-1.08,.72,3.08,4.88,6.32]){
      box(u,1.47,-.019,.151,2.95,.196,rubber);
      if(u===-2.57||u===6.32)box(u,1.44,-2.03,.295,2.94,4.08,navy)
    }
@@ -585,25 +586,17 @@ export function waterfront(T,scene){
      for(const h of [.56,.66,2.51])box(u,h,.021,3.32,.049,.032,navy);
      for(const v of [-.8,-2.5])light(u,2.87,v,2.15,.044,.177,0xdceaff)
    }
-   for(let j=0;j<3;j++){
-     const u=-1.97+j*.985;
-     post(u,2.57,-1.68,.047,.69,slate);
-     post(u,1.53,-1.68,.49,1.53,j===1?0xb82d2f:rubber);
-     for(const h of [1.19,1.93])post(u,h,-1.68,.501,.047,snow)
-   }
+   box(1.9,.049,-.017,9.08,.021,.129,0x80898d);
    box(1.93,3.43,.305,8.956,1.02,.343,navy);
    label(1.91,3.432,.49,4.941,.948,'Integr8 MMA','#175899','#fffdf7',0,'gym');
    for(const h of [2.934,3.92])light(1.93,h,.494,8.916,.023,.037,0xd6edff);
-   label(1.9,1.93,-3.87,3.49,.71,'SINCE 1986','#141f2f','#fffcf4');
    box(1.9,.055,-.16,1.92,.04,.81,navy);
    flush();
    for(const s of [-1,1]){
      const leaf=new T.Group();
      aim(0,0,0);
      pane(0,1.45,0,1.16,2.896);
-     for(const edge of [-1,1])box(edge*.56,1.45,0,.063,2.88,.088,rubber);
-     for(const h of [.094,.61,2.53,2.848])box(0,h,0,1.13,.095,.083,h===.61?navy:rubber);
-     box(-.409*s,1.22,.066,.04,.65,.052,snow);
+     slidingFrame(s,box);
      flush(leaf);leaf.rotation.y=-PI/2;
      scene.add(leaf);sliders.push({leaf,s})
    }
@@ -712,9 +705,11 @@ export function waterfront(T,scene){
  }
  signs.finish();
  // The lobby stair lights remain visible through the door as the leaves open.
- let slide=0;
+ let slide=0,sensor=false;
  function update(dt,visitor,chiefs=0){
    const opening=visitor&&hypot(visitor.x-5.58,visitor.z-gymDoor.z)<3.41;
+   if(dt&&opening!==sensor&&(opening?slide<.1:slide>.9))foley?.('runner',opening?.57:.37);
+   sensor=opening;
    slide+=((opening?1:0)-slide)*(1-exp(-dt*10));
    if(opening&&visitor.x>5.3)slide=1;
    for(const {leaf,s} of sliders)leaf.position.set(5.729,0,gymDoor.z+s*(.581+slide*1.135));

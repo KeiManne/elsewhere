@@ -62,7 +62,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const shore=coast(T,scene,cutaway);
  // Hand off resources that aren't reachable by traversing a half-built scene.
  yield {dispose(){shore.shade.dispose();shore.clouds.dispose()}};
- const town=create(T,scene,camera,{promenade:true,coast:shore});
+ const town=create(T,scene,camera,{promenade:true,coast:shore,foley:api.foley});
  const renderer=yield town;
  const south=api.arrival?.from==='dunes';
  const night=nightShift(T,scene,api.reduced);
@@ -245,13 +245,13 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  if(api.camp.gymReturn){
    delete api.camp.gymReturn;
-   car=null;street(gymDoor,{x:4.98,yaw:0});
+   car=null;street(gymDoor,{x:4.98,yaw:api.camp.phil||api.reduced?0:PI/2});
    if(api.camp.phil){
      delete api.camp.phil;
      chase=philChase(T,scene,camera,api,road,p,shore.trees);
      parked=pool.cars.map(c=>({position:c.root.position.clone(),angle:c.root.rotation.y}));
      streetHero.root.visible=false;hero=chase.hero
-   }
+   }else if(!api.reduced)walkDoor(gymDoor,true)
  }
  const guest=ferryGuest(residents[0],road,api);
  if(api.has('pier'))residents[0].ticket.visible=false;
@@ -506,6 +506,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(out)path.reverse();
    const cameraStart=camera.position.clone(),rotation=camera.quaternion.clone();
    const body=hero.root,pos=body.position;
+   const returning=gym&&!out&&cameraStart.x>5.38&&abs(cameraStart.z-z)<1.12&&abs(p.z-z)<.87;
    const distance=path.reduce((sum,q,i)=>i?sum+q.distanceTo(path[i-1]):0,0);
    api.clear();api.note('');api.prompt('');api.vehicle('','');
    lastLabel='-';board=false;look=alt=v=0;
@@ -544,7 +545,7 @@ export function* buildCity(T,scene,camera,api,saved){
        if(stride<d){pos.x+=(q.x-pos.x)*stride/d;pos.z+=(q.z-pos.z)*stride/d;break}
        pos.copy(path.shift());stride-=d
      }
-     pos.y=lift||martDoor?footpath(min(pos.x,5.55),pos.z):gym?0:max(0,(pos.x-5.799)*.582);
+     pos.y=lift||martDoor?footpath(min(pos.x,5.55),pos.z):gym?.047*min(1,max(0,(pos.x-5.31)*3.9)):max(0,(pos.x-5.799)*.582);
      hero.update(dt,t,path.length&&stride?min(4.1,pace):0);
      if(body.userData.footfall)api.foley(pos.x>5.88?'wood':'stone',.73);
      if(lift){
@@ -561,6 +562,16 @@ export function* buildCity(T,scene,camera,api,saved){
        if(out)camera.position.y=road.aboveCars(camera.position,pos);
        camera.lookAt(pos.x+.39,1.26+.421*seal-.138*back,target+(z-target)*seal+shoulder*back);
        camera.position.lerp(cameraStart,1-a);camera.quaternion.slerp(rotation,1-a)
+     }else if(gym&&(out||returning)){
+       // Retrace the step through the sliders if the player doubles back
+       // while looking out to sea. Keep the camera on the gym side.
+       const u=min(1,elapsed*pace/distance),pull=u*u*(3-2*u);
+       camera.position.set(pos.x+2.74,1.832+.11*pull,pos.z-min(.438,.58*camera.aspect));
+       camera.rotation.set(-.106-.096*pull,PI/2,0,'YXZ');
+       if(returning){
+         camera.position.lerp(cameraStart,1-.46*pull);
+         camera.quaternion.slerp(rotation,1-pull)
+       }
      }else if(out&&club){
        // Stay between the leaves. Walk the lens through the opening before
        // they shut so the first sidestep on the street never crosses a wall.
@@ -581,7 +592,7 @@ export function* buildCity(T,scene,camera,api,saved){
        const f=min(1,elapsed*pace/min(distance*.65,1.99)),a=f*f*(3-2*f);
        const lead=martDoor&&!api.reduced?.57*Math.tanh((pos.z-z)/2.9):0;
        camera.position.set(pos.x-3.083*cos(lead),2.01+pos.y*.53,pos.z+.404+3.083*sin(lead)).lerp(cameraStart,1-a);
-       camera.rotation.set(-.154,-PI/2+lead*1.21,0,'YXZ');camera.quaternion.slerp(rotation,1-a)
+       camera.rotation.set(-.154,-PI/2+lead*1.21,0,'YXZ');camera.quaternion.slerp(rotation,1-a);
      }
      camera.fov=baseLens();camera.updateProjectionMatrix();camera.updateMatrixWorld();
      if(!path.length){
@@ -590,7 +601,7 @@ export function* buildCity(T,scene,camera,api,saved){
          closing=true;return
        }
        if(out){
-         approach=null;boom=club?.98:lift?3.52:3.89;
+         approach=null;boom=club?.98:gym?2.74:lift?3.52:3.89;
          if(lift){yaw=body.rotation.y;feet.reset(yaw)}
          api.clear()
        }
@@ -910,11 +921,18 @@ export function* buildCity(T,scene,camera,api,saved){
      const central=road.distance(focus,angle,range);
      if(central>clearance+.38){offset=0;clearance=central}
    }
+   // The street collision mask treats the glazed frontage as a solid wall.
+   // While the sliders are open, limit the boom against the nearer jamb.
+   const latch=!car&&!gesture?max(0,min(1,(focus.x-2.7)*1.6,(.94-abs(focus.z-gymDoor.z))*4)):0;
+   if(latch&&sin(angle)>-.14){
+     const side=cos(angle),gap=.79-(focus.z-gymDoor.z)*Math.sign(side);
+     clearance+=latch*max(0,min(2.74,gap/max(.01,abs(side)))-clearance)
+   }
    // Shorten immediately on approach. Ease back out after clearing a corner.
    boom=!boom||clearance<boom?clearance:boom+(clearance-boom)*(1-exp(-dt*8));
    const tight=max(0,1-boom/(3.25+2.55*weight));
    const threshold=!car&&!gesture&&focus.x>0&&focus.x<5.6
-     ?max(0,min(1,(19-abs(focus.z-2))*.5,3*(sin(angle)-.66))):0;
+     ?max(0,max(latch,min(1,(19-abs(focus.z-2))*.5,3*(sin(angle)-.66)))):0;
    const rise=(2.1+2.5*weight-.99*threshold)*tight;
    const base=1.18+motion.amount*heelStep+.16*shoulderView+weight*(.32+moving*.43+reverseCam*.66)+alt*.38+runCam*.065-motion.amount*feet.drop;
    const groundY=max(.48,base-sin(pitch)*boom)+(!car&&!gesture?footpath(p.x,p.z):0);
@@ -923,7 +941,7 @@ export function* buildCity(T,scene,camera,api,saved){
    tilt+=(bodyRoll*.028-tilt)*(1-exp(-dt*9));
    // Tuck the player to the left of the vanishing point and make room
    // for the action prompt. Re-centre when a wall shortens the boom.
-   const shoulder=offset*boom/range+min(.293,camera.aspect*.46)*tight*threshold;
+   const shoulder=(offset*boom/range+min(.293,camera.aspect*.46)*tight*threshold)*(1-.79*latch*abs(cos(angle)));
    camera.position.set(focus.x+sin(angle)*boom+cos(angle)*shoulder,groundY+rise,focus.z+cos(angle)*boom-sin(angle)*shoulder);
    // On foot the chase eye swings out over Ocean Drive. Carry it over
    // the roofs across the whole lane, without bobbing for each passing car.

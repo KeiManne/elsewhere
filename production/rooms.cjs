@@ -6,7 +6,8 @@ const setup=require('../roam/smoke.cjs');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const [dir,game]=process.argv.slice(2).filter(a=>!a.startsWith('--'));
 const stairs=process.argv.includes('--stairs');
-const portraits=stairs||process.argv.includes('--portraits');
+const foyer=process.argv.includes('--foyer');
+const portraits=foyer||stairs||process.argv.includes('--portraits');
 if(!dir)throw Error('Supply an output folder');
 const url=pathToFileURL(path.resolve(game||__dirname+'/../roam/index.html')).href;
 fs.mkdirSync(dir,{recursive:true});
@@ -31,7 +32,7 @@ async function run(browser,width,height){
      move('W',21);move('A',41);tick(3);
      test(prompted().includes('from Ren'),'reach Ren')
    };
-   window.pose=()=>{window.drawNow=true;tick(1,16.67);window.drawNow=false};
+   window.pose=()=>{const draw=window.drawNow;window.drawNow=true;tick(1,16.67);window.drawNow=draw};
  });
  async function shot(name,steps){
    await p.evaluate(steps);await p.evaluate(()=>pose());
@@ -53,6 +54,52 @@ async function run(browser,width,height){
      });
    };
    await p.evaluate(()=>{start();$('#arrival button')?.click();tick(5)});
+   if(foyer){
+     const arrive=async id=>{
+       await p.waitForFunction(id=>{tick(1,1000/60);return at()===id&&!$('#stage').inert},id,{polling:25,timeout:8500});
+       await p.evaluate(()=>{$('#arrival button')?.click();window.drawNow=false})
+     };
+     const use=()=>p.evaluate(()=>{if(navigator.maxTouchPoints)click('#interact');else tap('KeyE')});
+     const steps=async (word,frames)=>{
+       let at=0;
+       for(const n of frames){
+         if(await p.evaluate(()=>$('#stage').inert))break;
+         await p.evaluate(n=>tick(n,1000/60),n-at-1);
+         await shot(word+n,()=>{});at=n
+       }
+     };
+     await travel('gym');
+     await shot('lobby',()=>{});
+     await shot('receiving',()=>move('L',25));
+     await shot('push',()=>{move('W',4,'Back to');test(prompted()==='Back to Ocean Drive','reach the glass')});
+     await use();await steps('leaving',[3,11,18,25,33,42,50]);
+     await arrive('city');
+     await steps('outside',[1,8,17,25,34,46,56]);
+     await shot('ready',()=>{tick(8);test(prompted().includes('Enter Integr8'),'stand outside')});
+     // Turn both ways in front of the jamb, then retrace the last step.
+     await p.evaluate(()=>key('KeyJ'));await steps('pivot',[9,17,26,34,47,65,74]);
+     await p.evaluate(()=>{key('KeyJ',false);move('L',25);tick(16);window.drawNow=true});
+     await use();await steps('double',[1,6,13,19,25,32,41,48,55]);
+     await arrive('gym');
+     await steps('inside',[1,9,16,27,36]);
+     await shot('welcome',()=>tick(7));
+     await shot('service',()=>{
+       move('L',25);tick(4);
+       test(!$('#toast').textContent.includes('to the ring')||$('#toast').hidden,'returning to Integr8')
+     });
+     await shot('right',()=>{move('J',25);move('D',23);move('W',19);tick(5)});
+     await shot('return',()=>{move('L',20);tick(5)});
+     await travel('city');await travel('gym');
+     await p.evaluate(()=>move('S',13));
+     await arrive('city');await p.evaluate(()=>tick(36));
+     assert.match(await p.evaluate(()=>prompted()),/Enter Integr8/);
+     await p.evaluate(()=>key('KeyL'));await steps('toward',[8,19,28,37,48,69,74]);
+     await p.evaluate(()=>{key('KeyL',false);tick(22);window.drawNow=true});
+     await use();await steps('enter',[1,6,13,19,25,29]);
+     await arrive('gym');await shot('back',()=>tick(12));
+     assert.deepEqual(errors,[]);
+     await p.close();return
+   }
    if(stairs&&process.argv.includes('--street')){
      await travel('city');
      await p.evaluate(()=>{

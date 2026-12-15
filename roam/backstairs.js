@@ -1,3 +1,4 @@
+import {streetView} from './streetView.js';
 import {clubDoor,pivot,swing} from './clubDoor.js';
 import {droidKit} from './linerDroids.js';
 import {streetPlate} from './streetPlate.js';
@@ -81,35 +82,10 @@ function finish(T,{plate,loaded},open){
  })
 }
 
-// The city will be released before the player can see down the stairs.
-// Borrow the outgoing scene once and keep only this view of the parked cars.
-function streetView(T,renderer,city){
- const target=renderer.getRenderTarget(),hook=city.onBeforeRender,shadows=renderer.shadowMap.autoUpdate;
- // Clip the swing of the real leaves. The matching live meshes upstairs
- // occupy this space again as the player descends.
- const width=city.userData.lowPower?608:960;
- const outside=new T.WebGLRenderTarget(width,width/2);
- const eye=new T.PerspectiveCamera(70,2,1.31,418);
- eye.position.set(5.29,2.02,9.19);eye.rotation.set(-.24,PI/2,0,'YXZ');
- try{
-   // Keep the last road reflection and sun map. Redrawing the mirror
-   // here would resize its buffers and launch a second exterior pass.
-   city.onBeforeRender=()=>{};renderer.shadowMap.autoUpdate=false;
-   renderer.setRenderTarget(outside);
-   if(renderer.getContext().isContextLost()){outside.dispose();return}
-   renderer.render(city,eye);
-   return outside
- }catch(e){
-   outside.dispose();console.warn('Chiefs street view unavailable',e)
- }finally{
-   renderer.setRenderTarget(target);city.onBeforeRender=hook;renderer.shadowMap.autoUpdate=shadows
- }
-}
-
 // Reproject the panorama from the kerb outside Chiefs. The pavement is
 // close enough that translating the eye must move it faster than the pier.
 function seafront(T,frame,fromStreet){
- const outside=fromStreet?.((renderer,city)=>streetView(T,renderer,city));
+ const outside=fromStreet?.((renderer,city)=>streetView(T,renderer,city,9.19,1.31));
  const sky={value:outside?2:0},street=outside?.texture||streetPlate(T,streets,new T.Texture(),()=>sky.value=1);
  if(!outside)street.colorSpace=T.SRGBColorSpace;
  const view=new T.ShaderMaterial({

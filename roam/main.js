@@ -192,7 +192,7 @@ function start(){
    const slot={dest,info,scene:other,camera:eye,direct,active:false,hud:document.createElement('div'),markers:document.createElement('div')};
    const isolated=Object.create(api);
    const camp=direct?{...api.camp}:{};
-   if(direct&&id==='city'&&dest==='jazz'&&level?.entering)isolated.fromStreet=take=>take(renderer,scene);
+   if(direct&&id==='city'&&(dest==='jazz'||dest==='gym')&&level?.entering)isolated.fromStreet=take=>take(renderer,scene);
    // A preview can read the driver's choices and loose blocks, but a
    // passer-by should never create a save by looking through a gate.
    const storage={getItem:api.storage.getItem,setItem:(k,v)=>{if(slot.active)api.storage.setItem(k,v)}};
@@ -395,13 +395,14 @@ function start(){
    if(!takeoff)level.mount?.();
    lightScene(id,scene,level);
    if(!cover){
+    const backAtGym=id==='gym'&&found.has('gym');
     remember(id);
     credits.arrive(id);
     if(id==='house'&&mail.ready&&!found.has('coordinates'))note('Read the envelope on the little table.',3);
     else if(id==='liner'&&!cantina&&found.has('liner-blade'))note(found.has('liner-cantina')?'The bridge lift is straight ahead. Bay 01 takes you back to Sunport.':'Ask Dot on the ramp to show you the way to the band.',3.6);
     else if(beach)note('Turn left at the Beach sign.',2.15);
     else if(id==='city'&&arrival?.from==='dunes'&&!api.has('altima'))note('Lucky’s Garage is on your left.',2.15);
-    else if(!level.entering&&!level.locked&&id!=='valley'&&!cantina&&!garage&&(!restore||!paths[id]))note(mobile()?data.touch:data.hint,3.35);
+    else if(!backAtGym&&!level.entering&&!level.locked&&id!=='valley'&&!cantina&&!garage&&(!restore||!paths[id]))note(mobile()?data.touch:data.hint,3.35);
     if(id==='dunes'&&found.has('sunflower')&&!found.has('bloom')){
       remember('bloom');note('Looks like you watered the whole planet.',4.2)
     }

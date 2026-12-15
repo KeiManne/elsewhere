@@ -45,8 +45,12 @@ async function check(browser,kind){
        return get.call(this,type,...args)
      };
      if(kind==='street'){
-       key('KeyW');key('ShiftLeft');key('KeyD');run(6);key('KeyD',false);run(966);
-       key('ShiftLeft',false);key('KeyW',false)
+       key('KeyW');key('ShiftLeft');key('KeyD');run(6);key('KeyD',false);
+       for(let i=0;i<1100&&!$('#stage').hasAttribute('aria-busy');i++)run(1);
+       key('ShiftLeft',false);key('KeyW',false);
+       // The street must not try to allocate a canvas until we cross.
+       test($('#stage').hasAttribute('aria-busy')&&at()==='dunes'&&failures===0,'South Gate handoff');
+       return
      }else{
        tap('KeyR');run(44);key('KeyW');
        for(let j=0;j<850&&$('#skip-trip')?.hidden;j++)run(1);
@@ -54,12 +58,12 @@ async function check(browser,kind){
        if(kind==='shuttle')run(8);
        click('#skip-trip');run(3)
      }
-     test(failures===1,'reached the failed allocation')
    },kind);
-   if(kind==='curtain'){
+   if(kind==='curtain'||kind==='street'){
      await p.waitForFunction(()=>{tick(1,1000/60);return at()==='city'},null,{polling:35,timeout:4000})
    }
    if(kind!=='driver')await p.evaluate(expected=>{
+     if(window.failures!=null)test(failures===1,'one failed allocation and a successful retry');
      drawNow=true;tick(2,1000/60);
      test(at()===expected&&!$('#book').open,'destination active');
      test(!$('#world').closest('[inert]')&&!$('#ui').closest('[inert]'),'controls restored');

@@ -7,6 +7,7 @@ const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHa
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
 const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
+const square=texture('square','mp3','music');
 const nyc=process.argv.includes('--nyc'),covers=texture('covers'),playbill=texture('playbill');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
@@ -33,18 +34,24 @@ async function run(browser,touch){
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
- await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill])=>{
-   const lines=new WeakSet(),spoken=new WeakSet(),restaurant=new WeakSet();
+ await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square])=>{
+   const lines=new WeakSet(),spoken=new WeakSet(),restaurant=new WeakSet(),street=new WeakSet();
+   window.broadwayVoices=0;
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
    Response.prototype.arrayBuffer=async function(){
      const data=await body.call(this);
      if(this.url.endsWith(hum))restaurant.add(data);
+     if(this.url.endsWith(square))street.add(data);
      if(this.url.includes('/voices/'))lines.add(data);
      return data
    };
    AudioBufferSourceNode.prototype.start=function(...args){
      const result=play.apply(this,args);
      if(this.loop&&restaurant.has(this.buffer))window.heardSupper=true;
+     if(this.loop&&street.has(this.buffer)){
+       window.broadwayVoices++;
+       this.addEventListener('ended',()=>window.broadwayVoices--)
+     }
      if(spoken.has(this.buffer))window.talking=this.buffer.duration;
      return result
    };
@@ -94,12 +101,13 @@ async function run(browser,touch){
    const decode=AudioContext.prototype.decodeAudioData;
    AudioContext.prototype.decodeAudioData=function(data,...args){
      const size=data.byteLength,sound=decode.call(this,data,...args);
+     if(street.has(data))sound.then(b=>street.add(b),()=>{});
      if(restaurant.has(data))sound.then(b=>restaurant.add(b),()=>{});
      if(lines.has(data))sound.then(b=>spoken.add(b),()=>{});
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill]);
+ },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square]);
  if(studio)await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
    HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
@@ -237,13 +245,16 @@ async function run(browser,touch){
    const asked=suffix=>[...seen.keys()].some(k=>k.endsWith(suffix));
    assert(!asked('.mp4')&&!asked(team)&&!asked(loft),'Fastlane loaded out on the street');
    assert(!asked(banks)&&!asked(sky)&&!asked(shops)&&!asked(lane),'Downloaded the Melbourne skyline in Port Nami');
-   assert(!asked(covers)&&!asked(playbill),'Times Square ads downloaded in Port Nami');
+   assert(!asked(covers)&&!asked(playbill)&&!asked(square),'Times Square ads downloaded in Port Nami');
    if(nyc){
      await hit('#map');await hit('[data-go=nyc]');
      await page.locator('#stage[data-place=nyc]').waitFor();
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
-     if(!faults)await page.waitForFunction(()=>window.covers&&window.playbill);
+     if(!faults)await page.waitForFunction(()=>window.covers&&window.playbill&&window.broadwayVoices===2);
      await count('broadway');
+     assert(asked(square),'Missing voices above the subway');
+     assert.equal(await page.evaluate(()=>window.broadwayVoices),faults?0:2);
+     if(faults)assert.equal(attempts.filter(k=>k.endsWith(square)).length,1);
      assert(asked(covers)&&asked(playbill),'Both Times Square photo sheets are needed');
      assert.equal(await page.evaluate(()=>!!window.covers),!faults);
      assert.equal(await page.evaluate(()=>!!window.playbill),!faults);
@@ -251,6 +262,9 @@ async function run(browser,touch){
      await hit('#exit');await page.locator('#stage[data-place=melbourne]').waitFor();
      await page.locator('#interact',{hasText:'Photograph St Paul'}).waitFor();
      await count('station');
+     // Sources stop 167 ms after the street starts to fade. A fast
+     // desktop can already show Melbourne before the audio clock catches up.
+     await page.waitForFunction(()=>window.broadwayVoices===0,null,{timeout:470});
      assert.deepEqual(errors,[]);
      return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
    }

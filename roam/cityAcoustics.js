@@ -8,9 +8,10 @@ export function cityAcoustics(output){
  const rate=16000,noise=ctx.createBuffer(1,3*rate,rate);
  const v=noise.getChannelData(0);
  for(let i=0;i<v.length;i++)v[i]=Math.random()*2-1;
- function start(source,time=clock(),end){
+ function start(source,time=clock(),end,offset=0){
    sources.add(source);source.onended=()=>sources.delete(source);
-   source.start(time);if(end)source.stop(end+.02)
+   if(offset)source.start(time,offset);else source.start(time);
+   if(end)source.stop(end+.02)
  }
  function channel(){
    const pan=ctx.createStereoPanner?.(),vol=ctx.createGain();

@@ -9,3 +9,5 @@ The instrument recordings come from Versilian Studios. Both the [VSCO 2 Communit
 To rebuild, run `node production/players.cjs` from the project root with FFmpeg on your path. The script downloads and checks the selected samples. It trims the attacks, adjusts levels and packs the notes into one-second slots, with two seconds for each tenor note. The game includes the finished recording and plays offline.
 
 In Taqueria Sin Nombre, the people on the stools talk over one another. I mixed four original voices generated locally with Qwen into `supper.mp3`. The game positions the conversations behind you at the counter. The hiss on the grill and the clatter of plates move separately as you walk across the room.
+
+For Times Square, I mixed five locally generated Qwen voices in English and Spanish into `square.mp3`. The first part loops across the square. As you walk past a cart, the vendor calls out from that side of the street. A separate pair of takes plays when the photo goes up on the screens. The street and restaurant both drop late recordings if you leave during the download.

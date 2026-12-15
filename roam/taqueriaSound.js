@@ -1,9 +1,10 @@
+import {crowdRecording} from './crowdRecording.js';
 import diners from './music/supper.mp3';
 
 const {cos,sin,abs,hypot,max,min}=Math;
 function kitchen(output){
  const ctx=output.context,bus=ctx.createGain(),sources=new Set();
- const request=new AbortController(),clock=()=>ctx.currentTime;
+ const clock=()=>ctx.currentTime;
  bus.gain.value=0;bus.connect(output);
  const echo=ctx.createDelay(.25),returning=ctx.createGain();
  echo.delayTime.value=.057;returning.gain.value=.126;
@@ -34,16 +35,12 @@ function kitchen(output){
  }
  bed(noise,griddle,.946,4320,'bandpass');
  bed(noise,griddle,.721,495);
- const timer=setTimeout(()=>request.abort(),9000);
- fetch(diners,{signal:request.signal}).then(async response=>{
-   if(!response.ok)return;
-   const chorus=await ctx.decodeAudioData(await response.arrayBuffer());
-   if(request.signal.aborted||chorus.duration<17)return;
+ const stopCrowd=crowdRecording(ctx,diners,17,chorus=>{
    bed(chorus,tables,.981,1226,'lowpass',3.171);
    bed(chorus,tables,1.072,886,'lowpass',16.221);
    bed(chorus,bar,.891,1317,'lowpass',10.369);
    bed(chorus,bar,1.04,742,'lowpass',7.673)
- }).catch(()=>{}).finally(()=>clearTimeout(timer));
+ });
 
  function tone(out,time,hz,vol,length,broad=false){
    const node=broad?ctx.createBufferSource():ctx.createOscillator();
@@ -98,7 +95,7 @@ function kitchen(output){
    }
  }
  function stop(){
-   request.abort();clearTimeout(timer);
+   stopCrowd();
    bus.gain.setTargetAtTime(0,clock(),.013);
    for(const s of sources)s.stop(clock()+.09);
    sources.clear();setTimeout(()=>bus.disconnect(),147)

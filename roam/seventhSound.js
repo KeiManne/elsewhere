@@ -1,3 +1,6 @@
+import {carts} from './pushcart.js';
+import {crowdRecording} from './crowdRecording.js';
+import square from './music/square.mp3';
 import {cityAcoustics} from './cityAcoustics.js';
 import {subway} from './timesStreet.js';
 
@@ -14,7 +17,28 @@ export function seventhSound(api){
 }
 
 function avenue(api){
- const {stream,clock,partials,dispose}=cityAcoustics(api.output);
+ const {stream,clock,partials,dispose,ctx,start,channel}=cityAcoustics(api.output);
+ const voices=[channel(),channel()];
+ let recording,vendor,called=0;
+ // The first 19.88 s contain the crowd. The two carts and the people
+ // on the steps have separate takes in the tail of the same file.
+ const stopCrowd=crowdRecording(ctx,square,29.7,buffer=>{
+   recording=buffer;
+   for(const [i,lens] of voices.entries()){
+     const source=ctx.createBufferSource();
+     source.buffer=buffer;source.loop=true;source.loopEnd=19.88;
+     source.playbackRate.value=i?.946:1.053;
+     source.connect(lens.vol);start(source,clock(),null,i?11.27:2.13)
+   }
+ });
+ function voice(offset,length,pan,gain){
+   const source=ctx.createBufferSource(),out=channel();
+   source.buffer=recording;
+   out.vol.gain.value=gain;
+   if(out.pan)out.pan.pan.value=pan;
+   source.connect(out.vol);
+   const at=clock();start(source,at,at+length,offset)
+ }
  const air=stream(227,.781,-.73),rumble=stream(138,.849,.59);
  const road=stream(724,1.273),motor=stream(87),spray=stream(2173,1.716);
  const rail=stream(189,1.355),traction=stream(186),wheel=stream(991,12.92),slide=stream(1886,1.39);
@@ -80,6 +104,23 @@ function avenue(api){
    const crowd=above*(.55+.069*min(10,people.length))*(1+.58*show);
    left(.054*crowd,undefined,448+77*sin(3.3*time)+49*sin(6.07*time));
    right(.037*crowd,undefined,782+149*sin(time*4.167));
+   if(recording){
+     // Keep the voices with the people as the player turns or descends.
+     let balance=0;
+     for(const person of people)balance+=bearing(person.x,person.z);
+     balance/=max(1,people.length);
+     for(let i=0;i<2;i++){
+       const {vol,pan}=voices[i];
+       vol.gain.setTargetAtTime(.127*crowd,now,.26);
+       pan?.pan.setTargetAtTime((i?.46:-.46)+.47*balance,now,.16)
+     }
+     if(vendor&&hypot(vendor.x-p.x,vendor.z-p.z)>14)vendor=null;
+     if(!vendor&&time>called&&above>.9)for(const cart of carts){
+       if(hypot(cart.x-p.x,cart.z-p.z)>5.9)continue;
+       vendor=cart;called=time+35;
+       voice(cart===carts[0]?20.055:22.213,2.084,bearing(cart.x,cart.z),.241);break
+     }
+   }
    if(time>foot)for(const n of people)if(n.speed>.52&&cos(n.phase*2)>.87){
      api.foley('running',.35/(1+.381*hypot(n.x-p.x,n.z-p.z)),bearing(n.x,n.z));
      foot=time+.16;break
@@ -91,8 +132,9 @@ function avenue(api){
    }
    if(show>.63&&time>call){
      partials(bearing(12,-116),now,[[932,.026,.93],[2794,.009,.51],[1243,.036,1.36,.14],[1867,.012,.63,.14]]);
+     if(recording)voice(call?26.88:24.45,call?2.905:2.376,.426,.27);
      call=time+15
    }
  }
- return {frame,dispose}
+ return {frame,dispose(){stopCrowd();dispose()}}
 }

@@ -49,3 +49,33 @@ export function passingLane(r,leader,field,length){
  }
  return null
 }
+
+// Two racers can cross the stripe in one tick. Keep the time of the
+// first crossing, even if a contact pushes a kart back over the paint.
+export function crossingTime(r,line,clock,dt){
+ if(r.finish==null&&r.s>=line){
+   const q=r.s>r.previous?max(0,(line-r.previous)/(r.s-r.previous)):1;
+   r.finish=clock-dt*(1-q)
+ }
+ return r.finish
+}
+
+export function finishCall(field,line,clock,dt,best){
+ const player=field[0].finish;
+ const fraction=max(0,min(1,1-(clock-player)/dt));
+ let rank=1,leader=Infinity,margin=Infinity;
+ for(let i=1;i<field.length;i++){
+   const r=field[i];
+   if(r.finish!=null&&r.finish<player){
+     rank++;
+     leader=min(leader,r.finish)
+   }else margin=min(margin,line-(r.previous+(r.s-r.previous)*fraction))
+ }
+ // Use the distance still left at the instant the player crossed. The
+ // simulation stops at the flag, so we don't invent a runner-up's time.
+ const lineCall=rank===1&&margin<=1.5?'You won it by a whisker!':
+   rank===2&&player-leader<=.1?'Oh, that was close.':
+   best>0&&player<best?'That’s a new record!':
+   rank===1?'First place!':'And that’s the finish.';
+ return {rank,line:lineCall}
+}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {separateField,railContact} from './kartContact.js';
-import {jumpStep,compression,passingLane} from './kartMotion.js';
+import {jumpStep,compression,passingLane,crossingTime,finishCall} from './kartMotion.js';
 import {lapBook} from './circuitGhost.js';
 
 function car(s,x,speed,bike=false){
@@ -128,4 +128,30 @@ test('the ghost records two exact crossings and plays the saved driver to the fi
  assert.equal(make().fastest,25600);assert.equal(make().finalLap,false);
  record.rows[300][0]=1;
  store.set('km.salt.splits.v1',JSON.stringify(record));assert.equal(make().fastest,undefined)
+});
+
+test('Two drivers cross in the same tick. Interpolate at the stripe, not at the end of the tick',()=>{
+ const slow={previous:99.97,s:100.1},fast={previous:99.65,s:100.25};
+ const finish=(field,best=0)=>finishCall(field,100,60,1/60,best);
+ for(const r of [slow,fast])crossingTime(r,100,60,1/60);
+ assert.ok(slow.finish<fast.finish);
+ assert.deepEqual(finish([slow,fast]),{rank:1,line:'You won it by a whisker!'});
+ assert.deepEqual(finish([fast,slow]),{rank:2,line:'Oh, that was close.'});
+ const time=slow.finish;
+ slow.s=99.89;crossingTime(slow,100,61,1/60);
+ slow.s=100.6;crossingTime(slow,100,62,1/60);
+ assert.equal(slow.finish,time);
+ assert.equal(finish([fast,slow]).rank,2);
+ assert.equal(finish([fast,{...fast}]).rank,1)
+});
+
+test('Race control calls a new record only after beating a saved time',()=>{
+ const player={s:101,previous:99},other={s:97,previous:96};
+ assert.equal(crossingTime(player,100,60,1/30),60-1/60);
+ assert.equal(crossingTime(other,100,60,1/30),undefined);
+ const finish=best=>finishCall([player,other],100,60,1/30,best);
+ assert.deepEqual(finish(0),{rank:1,line:'First place!'});
+ assert.equal(finish(61).line,'That’s a new record!');
+ other.finish=57;
+ assert.deepEqual(finish(55),{rank:2,line:'And that’s the finish.'})
 });

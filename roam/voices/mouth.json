@@ -67,9 +67,8 @@
  "I’ve been keeping score. We’ve run out of numbers.": "0039ffffb5dffe44aec23fbb7a51fffffed73210000000006974fffffffc6bddec9763212210000000",
  "I wrote a poem on the way here. Home is a light in a window. I left mine on.": "4ffcffdc024bfffdeeddc9db94228876530000000000000018fffff6dcdfec20cff6fffe776551000000000000fffff912ffffffd97555000000000000",
  "It’s my first landing. Does that moon look bigger to you?": "7410111102749ff41fffd4afffffb6610111000000000000004a7cc15ffffff7001964fb57efffa310000000000",
- "Final lap.": "01feffd74653210100000000000",
- "That’s the finish!": "1ff514f29fa43333100000000000",
- "Go!": "09fff967200000000000",
+ "Final lap.": "0001fffffe6fffa01000000",
+ "Go!": "04ffffc4100000",
  "Next stop, the Death Star. Keep your hands and feet inside the shuttle.": "0ff8565fff01ae39ff2494bba64100017f1ff5fff5ff11cf7ff66a82a87bc6530011110000000",
  "The lift at the Volga goes all the way up. Boris will take the cooler off your hands.": "005efff1483e5cfff5f64ff8cffbfdeddca500000000ffff62a56f40824ffffedd82699bca743320000",
  "The purple ones let you see tomorrow. They’re half price on Thursdays.": "07707fa1fbcfec5bf4a765ffdddfffc654418c65bff1014ffa64ab70dff961753344100000000",
@@ -130,7 +129,7 @@
  "You missed a bit. Same pan as last time.": "00dfff637c4ff80000000145fffe617effff74ffff6316ca6431000000000",
  "Another encore? All right. This time I’ll use brushes.": "000137bcdffff961fffff40000000014cffffffff6100000018f641dfffd8efc8bdc852dffa46822320000",
  "I brought soup today. I don’t know why I did that.": "000541ff6134a217686530000000000001cfffffcfffff86f66fa51000000",
- "Last lap. Bring it home.": "1fffe611c9542000000fff738a6332100000000000000",
+ "Last lap. Bring it home.": "006ffc212fff301000000005fddf679ffffb62000000",
  "Did you find what you went up there for? Your ice has melted.": "001836d522dfffeb86fd133ba9fc82ba002eb8212a96410000000000001fffffff8758d67efff22364100000",
  "That blue droid ordered a round, then fell asleep when I brought the bill.": "05fffa7efff6affffff830ffc9cdf9aca9bcefabb209cbe8432dfc31a99b39dd1463ffeb520000000",
  "Quick, ring the bell on the next table before he nods off again.": "00012ff8020110004fffff88ffffffffffe1323ffbaf8b918ffbadffeff92fff23659542110000000",
@@ -203,5 +202,10 @@
  "Did you leave me any tea?": "00ca4ffffeb9fff2fffffc13fde50000000",
  "You did? Oh, that’s lovely. I’ll go round. There’s a door.": "01cf7dfff3100000000fffff8f924eff42cf620110000000000ff7ffffdcb62000000000003fc4a1b96420000000",
  "Good. I made that in March.": "009fff94200000000002fffff18fdefffffb205630000000000",
- "Oh, listen. I can hear him coming again.": "00bffff8200000009ff33fa5000000000000bf81ef49fff8ffb38ffffa19a9840000000"
+ "Oh, listen. I can hear him coming again.": "00bffff8200000009ff33fa5000000000000bf81ef49fff8ffb38ffffa19a9840000000",
+ "And that’s the finish.": "003afffff0214e006fff966401100000",
+ "That’s a new record!": "02f802f8dde3bf807ffc81000000",
+ "First place!": "03ff7200bff7311100000",
+ "You won it by a whisker!": "03f95fefc11ffff55d61129fe600000",
+ "Oh, that was close.": "000122211115fffff4ffe9a1015cfffd310000"
 }

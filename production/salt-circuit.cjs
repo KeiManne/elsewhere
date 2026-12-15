@@ -14,10 +14,11 @@ async function drive(browser,touch){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,680))});
  await page.addInitScript(setup);
- await page.addInitScript(()=>{
+ await page.addInitScript(quiet=>{
+   if(quiet){localStorage.setItem('km.captions','on');localStorage.setItem('km.mute','yes')}
    if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
    let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- });
+ },process.argv.includes('--radio'));
  const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
  const press=async selector=>{
    const b=await page.locator(selector).boundingBox();assert(b,selector);
@@ -71,11 +72,34 @@ async function drive(browser,touch){
  const speed=async()=>Number(await label('#racehud .velocity span'));
  const effect=()=>label('#racehud .effect');
  const power=new Set();
+ const radio=async words=>{
+   if(!process.argv.includes('--radio'))return;
+   if(!words){assert(!await page.locator('#subtitles').isVisible(),'Stale race call');return}
+   assert(await page.locator('#subtitles').isVisible());
+   assert.equal(await label('#subtitles b'),'Race control');
+   assert.match(await label('#subtitles span'),words)
+ };
  const slide=async on=>{
    const b=await page.locator(on?'[data-control=jump]':'[data-control=drive]').boundingBox();
    await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:b.x+b.width/2,y:b.y+b.height/2}]});
    assert.equal(await page.locator('#thumbs[data-slide]').count(),Number(on))
  };
+ async function clearCall(id){
+   if(!process.argv.includes('--radio'))return;
+   const covered=await page.evaluate(()=>{
+     const a=document.querySelector('#subtitles');
+     if(!a.checkVisibility({opacityProperty:true}))return [];
+     const r=a.getBoundingClientRect(),out=[];
+     if(r.left<0||r.right>innerWidth||r.top<=1||r.bottom>innerHeight)out.push('outside');
+     for(const b of document.querySelectorAll('.summary,.timing,.gearbox,.place,#interact,#ui>header')){
+       if(!b.checkVisibility())continue;
+       const c=b.getBoundingClientRect();
+       if(c.width&&c.height&&c.left<r.right&&c.right>r.left&&c.top<r.bottom&&c.bottom>r.top)out.push(b.className||b.tagName)
+     }
+     return out
+   });
+   assert.deepEqual(covered,[],id+' caption')
+ }
  async function rotate(id){
    if(!touch)return;
    for(const [width,height] of [[844,390],[320,568],[390,844]]){
@@ -86,7 +110,8 @@ async function drive(browser,touch){
        if(!b.width||!b.height||!button.checkVisibility())return false;
        return !button.contains(document.elementFromPoint(b.x+b.width*.5,b.y+b.height*.5))
      }).map(v=>v.textContent));
-     assert.deepEqual(hidden,[],id+' '+width)
+     assert.deepEqual(hidden,[],id+' '+width);
+     await clearCall(id+' '+width)
    }
  }
  async function race(ride){
@@ -94,7 +119,7 @@ async function drive(browser,touch){
    await photo(ride+'-grid');
    await hold('w');await tick(78);await tap('Space');await tick(6);
    assert.equal(await effect(),'Ready!');await photo(ride+'-ready');
-   await tick(42);assert.ok(await speed()>95,'launch');await photo(ride+'-launch');
+   await tick(42);assert.ok(await speed()>95,'launch');await photo(ride+'-launch');await radio(/^Go!$/);
    await tick(88);
    assert.ok((await save()).stamps.includes('circuit-box'),'stamp before finish');
    assert.equal(await label('#interact span'),'Boost');power.add('Boost');await tap('e');
@@ -122,7 +147,7 @@ async function drive(browser,touch){
      });
      if(state.prompt==='Race again')break;
      if(state.lap!==lap){
-       lap=2;await tick(36);await photo(ride+'-lap');assert.ok((await save()).ghost);
+       lap=2;await tick(36);await radio(ride==='kart'?/^Final lap\.$/:/^Last lap\. Bring it home\.$/);await photo(ride+'-lap');await clearCall(ride+' bell');assert.ok((await save()).ghost);
        assert.equal(await page.locator('#racehud .gap').isVisible(),true)
      }
      if(state.ramp){
@@ -143,7 +168,11 @@ async function drive(browser,touch){
      }else if(++shoot<=4)await photo(ride+'-sector'+shoot)
    }
    assert.equal(await label('#interact span'),'Race again');
-   await hold('w',false);await tick(133);await photo(ride+'-result');
+   await hold('w',false);await tick(78);
+   await radio(/^(First place!|And that’s the finish\.|That’s a new record!|You won it by a whisker!|Oh, that was close\.)$/);
+   await photo(ride+'-flag');await clearCall(ride+' flag');
+   if(ride==='kart')assert.notEqual(await label('.summary b'),'New race record');
+   await tick(54);await photo(ride+'-result');
    assert.equal(jumps,2);
    if(ride==='bike')await rotate('results');
    const result=await save(),rows=result.ghost.rows;
@@ -187,14 +216,14 @@ async function drive(browser,touch){
  await press('#garage [aria-label="Previous driver"]');await tick(4);assert.match(await label('#garage output'),/Keith/);
  const first=await race('kart');
  assert.equal(first.driver,12);
- await press('#interact');await tick(19);await photo('rematch');
+ await press('#interact');await tick(19);await radio();await photo('rematch');
  await press('#garage .echo');assert.equal(await page.locator('#garage .echo').getAttribute('aria-pressed'),'false');
  await press('#garage .echo');await press('#garage .pro');
  assert.equal(await page.locator('#garage .pro').getAttribute('aria-pressed'),'true');
  await page.evaluate(()=>{window.lastLap=false});
  const second=await race('bike');
  assert.equal(second.driver,13);assert(second.total<=first.total);
- await press('.summary .watch');await tick(146);await photo('watch');
+ await press('.summary .watch');await tick(146);await radio();await photo('watch');
  await rotate('playback');
  const clock=()=>label('#racehud .chron span');
  assert.equal(await label('#interact span'),'Pause');await press('#interact');await tick(5);

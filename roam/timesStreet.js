@@ -1,0 +1,99 @@
+import {blocks,pavements,plazas} from './midtown.js';
+
+const {min,max,hypot,abs}=Math;
+// The renderer, radar, collision and reflection pass use the same rings.
+function outline(raw,offset=0){
+ let x=0,z=0,x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+ const points=[];
+ for(let i=offset;i<raw.length;i+=2){
+   x+=raw[i];z+=raw[i+1];
+   x0=min(x,x0);x1=max(x,x1);z0=min(z,z0);z1=max(z,z1);
+   points.push([x*.1,z*.1])
+ }
+ return {x0:x0*.1,x1:x1*.1,z0:z0*.1,z1:z1*.1,points}
+}
+export function footprint(shape,x,z,r=0){
+ if(x<shape.x0-r||x>shape.x1+r||z<shape.z0-r||z>shape.z1+r)return false;
+ const v=shape.points;
+ let inside=false;
+ for(let i=0,j=v.length-1;i<v.length;j=i++){
+   const a=v[j][0],b=v[j][1],c=v[i][0],d=v[i][1];
+   if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside;
+   if(r>0){
+     const u=c-a,w=d-b;
+     const f=min(1,max(0,((x-a)*u+(z-b)*w)/max(1e-7,u*u+w*w)));
+     if((x-a-u*f)**2+(z-b-w*f)**2<r*r)return true
+   }
+ }
+ return inside
+}
+
+export const stair={toe:-126.87,back:-144.17,right:-14.08,left:-24.52,splay:.24,count:27,height:4.903};
+export const bottom=x=>stair.left-stair.splay*(stair.toe-x);
+export const climb=z=>min(1,max(0,(stair.toe-z)/(stair.toe-stair.back)));
+export const stops=[
+ {x:35.5,z:220,name:'42nd Street',icon:'city'},
+ {x:16,z:182,name:'One Times Square',icon:'city'},
+ {x:11,z:119,name:'Broadway Plaza',icon:'city'},
+ {x:-18,z:-30,name:'Marquis',icon:'city'},
+ {x:-20.8,z:-129.5,name:'Red steps',icon:'city'}
+];
+export function timesStreet(){
+ const towers=blocks.map(row=>({...outline(row,2),bin:row[0],h:row[1]*.1}));
+ const islands=pavements.map(p=>outline(p)),squares=plazas.map(p=>outline(p));
+ const walls=towers.filter(v=>v.z1>=-192&&v.z0<=260&&v.x1>=-104&&v.x0<=124);
+ const fixed=[];
+ const under=(x,z,r=0)=>islands.some(v=>footprint(v,x,z,r));
+ function ground(x,z){
+   if(z<stair.toe&&z>=stair.back&&x>=bottom(z)&&x<=stair.right)return climb(z)*stair.height;
+   if(under(x,z))return 0;
+   return under(x,z,.117)?-.061:-.131
+ }
+ function blocked(x,z){
+   if(z< -178||z>252||x< -87||x>103)return true;
+   if(z<stair.toe-.42&&z>stair.back-.34&&x>=bottom(z)-.38&&x<stair.right+.38&&
+     (z<stair.back+.926||x<bottom(z)+.48||x>stair.right-.48))return true;
+   if(fixed.some(o=>abs(x-o.x)<o.w&&abs(z-o.z)<o.d&&(!o.r||hypot(x-o.x,z-o.z)<o.r)))return true;
+   return walls.some(v=>footprint(v,x,z,.36))
+ }
+ function box(x,z,w,d){fixed.push({x,z,w:w/2+.292,d:d/2+.292})}
+ function post(x,z,r){r+=.28;fixed.push({x,z,w:r,d:r,r})}
+ return {towers,islands,squares,walls,ground,blocked,under,post,box}
+}
+
+// Static panels from the survey share a single draw per material. 'tag'
+// carries the finish and span so grout, stone joints and glazing stay in metres.
+export function panels(T){
+ const coords=[],normals=[],tags=[],uv=[],index=[];
+ function quad(vertices,n,tag,w=1,h=1,offset=0,upper=offset+w){
+   const base=coords.length/3;
+   for(const p of vertices){coords.push(...p);normals.push(...n);tags.push(...tag)}
+   uv.push(offset,0,upper,0,upper,h,offset,h);
+   index.push(base,base+1,base+2,base,base+2,base+3)
+ }
+ function run(x,z,a,b,y,top,tag,offset=0){
+   const d=hypot(x-a,z-b);if(d<.002)return;
+   quad([[x,y,z],[a,y,b],[a,top,b],[x,top,z]],[(z-b)/d,0,(a-x)/d],tag,d,top-y,offset)
+ }
+ function cap(v,y,tag){
+   const base=coords.length/3;
+   for(const [x,z] of v){
+     coords.push(x,y,z);normals.push(0,1,0);tags.push(...tag);uv.push(x,z)
+   }
+   for(const [a,b,c] of T.ShapeUtils.triangulateShape(v.map(([x,z])=>new T.Vector2(x,z)),[]))index.push(base+a,base+c,base+b)
+ }
+ function rim(v,y,top,tag){
+   const ccw=v.reduce((a,[x,z],i)=>a+x*v[(i+1)%v.length][1]-z*v[(i+1)%v.length][0],0)>0;
+   for(let i=0;i<v.length;i++){
+     const a=v[i],b=v[(i+1)%v.length];
+     run(...(ccw?b:a),...(ccw?a:b),y,top,tag)
+   }
+ }
+ function draw(parent,material){
+   const g=new T.BufferGeometry();
+   for(const [name,data,n] of [['position',coords,3],['normal',normals,3],['uv',uv,2],['tag',tags,4]])g.setAttribute(name,new T.Float32BufferAttribute(data,n));
+   g.setIndex(index);
+   const mesh=new T.Mesh(g,material);parent.add(mesh);return mesh
+ }
+ return {quad,run,cap,rim,draw}
+}

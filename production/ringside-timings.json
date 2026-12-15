@@ -374,6 +374,40 @@
       "max": 16.8,
       "over50": [],
       "longFrames": 0
+    },
+    {
+      "ride": "rematch-desk",
+      "series": "elbows",
+      "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 46,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "rematch-touch",
+      "series": "elbows",
+      "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 46.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
     }
   ]
 }

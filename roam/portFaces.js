@@ -154,27 +154,30 @@ export function streetFace(T,guest,head,eyes){
 
  let ring=fit.edges;
  const bare=guest.local==='phil';
- const shape=bare?[[1.019,1.027,.005,.64],[1.035,1.071,.023,.26],[1.018,1.084,.026,0],
-   [.992,1.087,.057,0],[.914,1.036,.086,0],[.794,.964,.106,0],[.621,.772,.128,0],
-   [.399,.548,.137,0],[.199,.295,.143,0],[.013,.018,.145,0]]:
+ const shape=bare?[-.22,-.54,0,.194,.388,.582,.776,.97,1.164,1.358,1.558]:
    [[1.058,1.085,.009,.41],[.998,1.108,.057,0],[.8,.96,.103,0],[.49,.613,.13,0],[.013,.018,.14,0]];
- for(const [scale,h,z,mix] of shape){
+ for(const section of shape){
    const next=fit.edges.map(i=>{
      const x=p[3*i],y=p[3*i+1],front=p[3*i+2],low=cut(y,.09,.015);
-     // The top forehead landmarks stop at the hairline. On a shaved
-     // head carry the crown up smoothly to the back of the skull.
+     if(bare){
+       // Bridge the photographed outline to a section through the ears.
+       // Behind it a quarter ellipse closes the crown and the nape together.
+       const bridge=section<0?-section:1,angle=max(0,section);
+       const jaw=cut(y,.099,.072),taper=Math.cos(angle);
+       const ear=max(front+.026,.025-.059*low);
+       const depth=front+bridge*(ear-front)+Math.sin(angle)*(.146-ear);
+       const dome=cut(y,.117,.199)*.061*(1-(1-bridge)**3);
+       const top=.133+(y+dome+.008*low*bridge-.133)*taper;
+       const width=taper*(1+bridge*(.024-.086*low));
+       col.copy(dye).multiplyScalar(1-.76*low*cut(.079-depth,0,.069)-.104*cut(y,.16,.21));
+       return at(x*width,top,depth,col,i,muscles[4*i]*taper,0,0,0,(1-bridge)**1.45*(1-.89*jaw))
+     }
+     const [scale,h,z,mix]=section;
      const crown=guest.style==='bald'?Math.sin((z+.032)*18)*.041:0;
      const lift=max(0,y-.117)*(1-scale*.51)*.168+crown*cut(y,.117,.197);
      const depth=z+front*(mix?.76:.24)-low*.04;
-     let top=.119+(y-.119)*h+lift+low*(.012+.03*(1-scale));
-     col.copy(dye);
-     if(bare){
-       const dome=.128+.133*Math.sqrt(max(.02,1-(x*scale/.116)**2-((depth-.007)/.15)**2));
-       top+=(dome-top)*cut(y,.128,.191);
-       const chin=low*cut(.079-depth,0,.069);
-       col.multiplyScalar(1-.74*chin-.104*cut(y,.16,.21));
-     }
-     return at(x*scale,top,depth,col,i,muscles[4*i]*scale,0,0,0,mix)
+     const top=.119+(y-.119)*h+lift+low*(.012+.03*(1-scale));
+     return at(x*scale,top,depth,dye,i,muscles[4*i]*scale,0,0,0,mix)
    });
    for(let j=0;j<ring.length;j++){
      const k=(j+1)%ring.length;

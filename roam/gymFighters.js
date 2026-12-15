@@ -379,12 +379,12 @@ export function fighter(T,phil=false,reduced=false,cast=phil?gymCast(T):null){
      // At rest each glove sits just above the top cord. Release
      // upwards before bringing the wrists into the guard.
      if(rest){
-       gx=mix(gx,s*.802,rest);
-       gy=mix(gy,1.272,rest)+.076*sin(rest*PI);
-       gz=mix(gz,.209,rest)
+       gx=mix(gx,.022+s*.72,rest);
+       gy=mix(gy,1.275+.002*s,rest)+.076*sin(rest*PI);
+       gz=mix(gz,.217,rest)
      }
      hand.set(mix(gx,.516*s,fall),mix(gy,.128,fall),mix(gz,.458+s*.105,fall));
-     solve(arm,fore,hand,.313,.342,s*(.45+.52*fall),-1+1.16*fall+.61*rest,.235+.242*fall+.6*rest)
+     solve(arm,fore,hand,.313,.342,s*(.45+.52*fall-.38*rest),-1+1.16*fall,.235+.242*fall+.417*rest)
    }
    for(const update of skinAt)update()
  }

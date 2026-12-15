@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildSync} from 'esbuild';
+import topology from './namiHeads.json' with {type:'json'};
 import portraits from './volgaHeads.json' with {type:'json'};
 
 const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['gymFighters.js'],
@@ -31,10 +32,35 @@ test('Phil can wait at the ropes without skating or floating either glove',t=>{
    soles=points;
    for(const glove of hands){
      const p=new T.Vector3(0,-.342,0).applyQuaternion(glove.quaternion).add(glove.position);
+     const elbow=glove.position;
+     assert.ok(p.y-elbow.y>.012,'a raised elbow leaves the arm too straight');
+     assert.ok(Math.abs(elbow.z-.219)<.066,'forearm has left the back rope');
      // Back rope centre measured above the platform under the glove.
      const height=.931+3*.309-.04-.03-.64;
+     const supported=Math.hypot(elbow.z-.219,elbow.y-height);
+     assert.ok(supported>.072&&supported<.111,'rope must meet the elbow, got '+supported);
      const gap=Math.hypot(p.z-.219,p.y-height)-.028-.102;
      assert.ok(Math.abs(gap)<.017,`glove to cord ${gap} m`)
+   }
+ }
+});
+
+test('the beard follows the jaw in front of the scalp when Phil speaks',t=>{
+ const {head}=coach(t);
+ const {position,muscle,surface}=head.children.find(o=>o.geometry?.attributes.muscle).geometry.attributes;
+ for(const [j,i] of topology.edges.entries()){
+   if(position.getY(i)>.072)continue;
+   const neck=468+j;
+   const depth=(k,open)=>position.getZ(k)-muscle.getX(k)*open*.28;
+   for(const open of [0,1])assert.ok(depth(neck,open)>depth(i,open),`ridge at point ${i}`);
+   assert.ok(surface.getX(neck)<.24,'bright backing from the outer edge of the face')
+ }
+ // At the ear the back of the head should curve under, never fold over itself.
+ const side=[356,454,323,361,288,397].map(i=>468+topology.edges.indexOf(i));
+ for(let j=0;j<11;j++){
+   const base=j*topology.edges.length;
+   for(let k=1;k<side.length;k++){
+     assert.ok(position.getY(base+side[k-1])>position.getY(base+side[k]),'fold at ring '+j)
    }
  }
 });

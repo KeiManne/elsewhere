@@ -34,3 +34,9 @@ Both faces used to catch the same orange light outside and indoors. Watch the li
 Leaving Chiefs still costs a frame. The longest gap as the street returned was 167 ms on desktop and 67 ms in the narrow recording. With the recorder off, it reached 67 ms on both. Repeat this test when the landing replaces the flat stripes behind the exit.
 
 Both phone layouts emulate touch on the Mac. A physical phone still needs a separate run.
+
+## Watch Phil turn
+
+Neon spotted a pale line under the beard and a straight right arm. I checked the same frame against the ringside photo. Phil now rests his forearms on the rope and turns from his corner to meet your eye. The back of his head curves down behind the ear. The test caught both problems on the previous build. It also checks the jaw when Phil opens his mouth.
+
+Both rematches reached the coffee counter. In the two recordings marked `elbows`, the longest gaps were 33.3 ms on desktop and 16.8 ms with touch emulation.

@@ -447,8 +447,8 @@ export function* gym(T,scene,camera,api){
      const pitch=listening?atan2(p.y-q.y,max(1.2,distance(p,q))):state==='down'?-.39*ease(age/.72):0;
      nod+=(pitch-jaw*.074-nod)*(1-exp(-dt*9));
      const glance=state==='climb'?1-ease((age-.182)/.277):state==='floor'?1-ease((12-distance(p,q))*.4):0;
-     phil.head.rotation.y+=look-.238*glance;
-     phil.head.rotation.x+=nod
+     phil.head.rotation.y+=look-.531*glance;
+     phil.head.rotation.x+=nod+.062*glance
    }
    const at=api.spokenTime('Phil');
    const offer=state==='climb'?sin(PI*ease((at-.14)/.65)):0;

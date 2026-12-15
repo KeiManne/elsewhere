@@ -1,6 +1,6 @@
 import {weather,reliefMap} from './relief.js';
 import fines from './surfaces/fines.jpg';
-import daylight from './surfaces/alba.png';
+import daylight from './surfaces/alba.webp';
 import breccia from './surfaces/shale.jpg';
 import {routes} from './post.js';
 import {entry,lens as arrivalLens,setback} from './lunarTurn.js';

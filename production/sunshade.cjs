@@ -4,7 +4,7 @@
 const {buildSync}=require('esbuild');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {crc32,deflateSync}=require('node:zlib');
+const sharp=require('sharp');
 const alba=process.argv.includes('--alba');
 const rays=Number(process.argv[2]||32),width=Number(process.argv[3]||1280);
 if(!Number.isInteger(width)||width<64||width>4096||!Number.isInteger(rays)||rays<1)throw Error('Bad sample count or resolution');
@@ -67,28 +67,21 @@ try{
  if(data.length!==width*width*3)throw Error('Short bake');
  // Preserve the shadow line. Blur only diffuse occlusion and bounce, then
  // quantise them to suppress sampling noise on an uninterrupted dune face.
- const image=Buffer.alloc(width*(1+width*3));
+ const image=Buffer.alloc(data.length);
  for(let y=0;y<width;y++)for(let x=0;x<width;x++){
-   const i=(y*width+x)*3,d=i+y+1;
-   image[d]=data[i];
+   const i=(y*width+x)*3;
+   image[i]=data[i];
    for(let c=1;c<3;c++){
      let sum=0;
      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
        const p=x+a<0||x+a>=width||y+b<0||y+b>=width?i:i+(b*width+a)*3;
        sum+=data[p+c]*(a?1:2)*(b?1:2)
      }
-     image[d+c]=Math.min(255,8*Math.round(sum/128))
+     image[i+c]=Math.min(255,8*Math.round(sum/128))
    }
  }
- const word=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b};
- function chunk(name,bytes){
-   const raw=Buffer.concat([Buffer.from(name),bytes]);
-   return Buffer.concat([word(bytes.length),raw,word(crc32(raw))])
- }
- const ihdr=Buffer.concat([word(width),word(width),Buffer.from([8,2,0,0,0])]);
- const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),
-   chunk('IDAT',deflateSync(image,{level:9})),chunk('IEND',Buffer.alloc(0))]);
- const file=process.env.EW_SUN_MAP||path.join(__dirname,alba?'../roam/surfaces/alba.png':'../roam/surfaces/sundial.png');
- fs.writeFileSync(file,png);
- console.log(file,png.length,'bytes')
+ const file=process.env.EW_SUN_MAP||path.join(__dirname,alba?'../roam/surfaces/alba.webp':'../roam/surfaces/sundial.webp');
+ sharp(image,{raw:{width,height:width,channels:3}}).webp({lossless:true,effort:6}).toFile(file)
+   .then(info=>console.log(file,info.size,'bytes'))
+   .catch(err=>{console.error(err);process.exitCode=1});
 }finally{fs.rmSync(dir,{recursive:true,force:true})}

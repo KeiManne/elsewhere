@@ -12,6 +12,8 @@ In `pavement.jpg` and `footpath.jpg`, red stores variations in brightness. Green
 
 ## Sirocco
 
+The two offline light bakes use Sharp 0.35.5. To regenerate them, install it locally with `npm install --no-save sharp@0.35.5`. Run `node production/sunshade.cjs 48 1536` for `sundial.webp`. This file stores the exact values for the shadow, occlusion and bounce at each point on the dunes.
+
 [Poly Haven](https://polyhaven.com/license) releases the four scans below under CC0. Each image stores brightness and cavity shade in red and the OpenGL normal in green and blue. The rock and plaster use [world space projection](../relief.js) so the pattern continues across adjoining pieces. The sand uses its own projection alongside the wind ripples and tracks.
 
 * James Ray Cock, Jenelle van Heerden and Dario Barresi made [Cliff Side](https://polyhaven.com/a/cliff_side), used for the cliff faces in `bluff.jpg`.
@@ -33,7 +35,7 @@ Rob Tuytel’s [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) su
 
 Vesper uses Rob Tuytel’s [Snow 02](https://polyhaven.com/a/snow_02) for the crust on the lake and glacier. The recorder housing and the mail fleet use Metal Plate 02. For Alba’s dust, `fines.jpg` combines the fine grit and crevices from Dario Barresi’s [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) in red. Green and blue hold the first two components of the OpenGL normal map. Rock Face 03 supplies the grain for the broken basalt.
 
-Build `alba.png` with `node production/sunshade.cjs 24 1280 --alba`. This traces light over the landing site using the same hills and rocks the player walks past. The map covers 384 metres. Rebuild it after changing the terrain, the seed, rock placement or the direction of the sun.
+Build `alba.webp` with `node production/sunshade.cjs 24 1280 --alba`. This traces light over the landing site using the same hills and rocks the player walks past. The map covers 384 metres. Rebuild it after changing the terrain, the seed, rock placement or the direction of the sun.
 
 ## Night mail
 

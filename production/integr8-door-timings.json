@@ -1,0 +1,414 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "foyer-desk",
+      "series": "baseline",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 12.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 66.6,
+      "over50": [
+        66.6
+      ],
+      "longFrames": 2,
+      "gameFrames": 744,
+      "capturedFrames": 738,
+      "maxCaptureGap": 183.3,
+      "captureGapsOver35": 2
+    },
+    {
+      "ride": "foyer-touch",
+      "series": "baseline",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 14.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 2,
+      "gameFrames": 887,
+      "capturedFrames": 883,
+      "maxCaptureGap": 150,
+      "captureGapsOver35": 3
+    },
+    {
+      "ride": "bluecorner-desk",
+      "series": "baseline",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.5,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 133.3,
+      "over50": [
+        66.8,
+        133.3
+      ],
+      "longFrames": 4,
+      "gameFrames": 1997,
+      "capturedFrames": 1979,
+      "maxCaptureGap": 300,
+      "captureGapsOver35": 5
+    },
+    {
+      "ride": "bluecorner-touch",
+      "series": "baseline",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 66.7,
+      "over50": [
+        66.6,
+        66.7
+      ],
+      "longFrames": 2,
+      "gameFrames": 2003,
+      "capturedFrames": 1999,
+      "maxCaptureGap": 150,
+      "captureGapsOver35": 3
+    },
+    {
+      "ride": "foyer-desk",
+      "series": "candidate",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 12.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 737,
+      "capturedFrames": 736,
+      "maxCaptureGap": 66.7,
+      "captureGapsOver35": 1
+    },
+    {
+      "ride": "foyer-touch",
+      "series": "candidate",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 14.7,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.3,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 885,
+      "capturedFrames": 883,
+      "maxCaptureGap": 66.7,
+      "captureGapsOver35": 1
+    },
+    {
+      "ride": "bluecorner-desk",
+      "series": "candidate",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.1,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1985,
+      "capturedFrames": 1984,
+      "maxCaptureGap": 66.7,
+      "captureGapsOver35": 3
+    },
+    {
+      "ride": "bluecorner-touch",
+      "series": "candidate",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.4,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.3,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 2004,
+      "capturedFrames": 2002,
+      "maxCaptureGap": 83.3,
+      "captureGapsOver35": 1
+    }
+  ],
+  "fades": {
+    "method": "Two consecutive returns to Ocean Drive on emulated touch. The instrumented build times travel through the first street draw. The build column sums the slices of city construction. The longest single step preparing the graphics is maxPrime. All times in milliseconds.",
+    "bench": [
+      {
+        "change": "Build the full city",
+        "sha256": "09cda75a4bdb9382843bac2e2d9f12f7ce0383f374ec7cb11e475a9ed87f37c8",
+        "runs": [
+          {
+            "elapsed": 314.8,
+            "steps": 19,
+            "build": 144.3,
+            "maxPrime": 22.8,
+            "entry": 17.7
+          },
+          {
+            "elapsed": 297.6,
+            "steps": 19,
+            "build": 119.4,
+            "maxPrime": 59.6,
+            "entry": 20.1
+          }
+        ]
+      },
+      {
+        "change": "Stage the shop and distant pedestrians",
+        "sha256": "b4a934fe7b86157a76d5aea3f3c1bd386363237e6871910fc063cafcc31c4570",
+        "runs": [
+          {
+            "elapsed": 278.4,
+            "steps": 12,
+            "build": 130.2,
+            "maxPrime": 13.8,
+            "entry": 14.3
+          },
+          {
+            "elapsed": 223.8,
+            "steps": 12,
+            "build": 90.7,
+            "maxPrime": 31.5,
+            "entry": 9.8
+          }
+        ]
+      },
+      {
+        "change": "Stage, then upload textures before checking shaders",
+        "sha256": "32636a021346ec3214649a1ea1194320ffc9c1ef767841a35acfb1ea9a9548af",
+        "runs": [
+          {
+            "elapsed": 298.3,
+            "steps": 12,
+            "build": 142.1,
+            "maxPrime": 14.1,
+            "entry": 16.3
+          },
+          {
+            "elapsed": 248,
+            "steps": 12,
+            "build": 106.2,
+            "maxPrime": 32.1,
+            "entry": 10.1
+          }
+        ]
+      },
+      {
+        "change": "Stage, then wait for outstanding GPU work",
+        "sha256": "92648edd9bc65e23bbd6b08a8d0203838ceb2365fb9b3457067a8efa0c7ce4d1",
+        "runs": [
+          {
+            "elapsed": 277,
+            "steps": 12,
+            "build": 142.9,
+            "maxPrime": 15.5,
+            "entry": 15.4
+          },
+          {
+            "elapsed": 270.5,
+            "steps": 12,
+            "build": 116.7,
+            "maxPrime": 20.5,
+            "entry": 23.6
+          }
+        ]
+      }
+    ]
+  },
+  "noCapture": [
+    {
+      "ride": "foyer-desk",
+      "series": "beforeStaging",
+      "sha256": "185595db32d2002b5c1ae61c5130abba49ab45e62cf137f0a91df76c4378aeed",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 12.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 66.7,
+      "over50": [
+        66.7
+      ],
+      "longFrames": 1
+    },
+    {
+      "ride": "foyer-touch",
+      "series": "beforeStaging",
+      "sha256": "185595db32d2002b5c1ae61c5130abba49ab45e62cf137f0a91df76c4378aeed",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 16,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 116.6,
+      "over50": [
+        66.6,
+        116.6
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "bluecorner-desk",
+      "series": "beforeStaging",
+      "sha256": "185595db32d2002b5c1ae61c5130abba49ab45e62cf137f0a91df76c4378aeed",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50.1,
+      "over50": [
+        50.1
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "bluecorner-touch",
+      "series": "beforeStaging",
+      "sha256": "185595db32d2002b5c1ae61c5130abba49ab45e62cf137f0a91df76c4378aeed",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 66.6,
+      "over50": [
+        66.6
+      ],
+      "longFrames": 2
+    },
+    {
+      "ride": "foyer-desk",
+      "series": "afterStaging",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 12.4,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "foyer-touch",
+      "series": "afterStaging",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 15.9,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 33.2,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "bluecorner-desk",
+      "series": "afterStaging",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 33.1,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "bluecorner-touch",
+      "series": "afterStaging",
+      "sha256": "2c283d5a119dd937280a0e69fcf74a87950e7b1764f0b153c7762df778ee254a",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 33.4,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 50,
+      "over50": [],
+      "longFrames": 0
+    }
+  ]
+}

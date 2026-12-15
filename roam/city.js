@@ -64,10 +64,10 @@ export function* buildCity(T,scene,camera,api,saved){
  yield {dispose(){shore.shade.dispose();shore.clouds.dispose()}};
  const town=create(T,scene,camera,{promenade:true,coast:shore,foley:api.foley});
  const renderer=yield town;
- const south=api.arrival?.from==='dunes';
+ const staged=api.arrival?.from==='dunes'||!!api.camp.gymReturn;
  const night=nightShift(T,scene,api.reduced);
- const early=south&&renderer?linkStreet(T,renderer,scene,camera):[];
- if(south)yield;
+ const early=staged&&renderer?linkStreet(T,renderer,scene,camera):[];
+ if(staged)yield;
  const pool=motorPool(T,scene);
  yield;
  const streetHero=cityHero(T,api.reduced);
@@ -102,7 +102,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const step=groceries.next();
    if(step.done)mart=step.value
  }
- if(!south)while(!mart){stockShop();if(!mart)yield}
+ if(!staged)while(!mart){stockShop();if(!mart)yield}
  const den=penthouse(T,scene,camera,api,hero,parcel,cast);
  const carrying=()=>api.has('parcel')&&!api.has('boss');
  const working=()=>api.has('altima')&&!api.has('parcel');
@@ -172,18 +172,18 @@ export function* buildCity(T,scene,camera,api,saved){
    });
    residents.push(Object.assign(person,{name,text}))
  }
- // Only the first two stops and Eli have a sightline to South Gate.
- // Keep their places and Zia's seat intact on the very first street frame.
+ // South Gate and Integr8 both face the south end of Ocean Drive.
+ // Keep Eli and the two nearest stops in view. Stock the shop after the cut.
  const later=[];
  for(let i=0;i<locals.length;i++){
-   if(!south||i<2||i===9)addLocal(i);else later.push(i);
-   if(!south&&i%3===2)yield
+   if(!staged||i<2||i===9)addLocal(i);else later.push(i);
+   if(!staged&&i%3===2)yield
  }
  function family(){
    residents.sort((a,b)=>a.index-b.index);
    residents[10].family=residents[11];residents[11].family=residents[10]
  }
- if(!south)family();
+ if(!staged)family();
  yield;
  function meetAtPier(){
    const zia=residents[0];
@@ -1022,7 +1022,7 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  let upstairs=false,firstStreet=true,stocking;
  function render(renderer,...args){
-   if(south&&!firstStreet){
+   if(staged&&!firstStreet){
      if(later.length){
        addLocal(later.shift());
        if(!later.length)family()

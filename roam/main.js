@@ -693,6 +693,12 @@ function start(){
  }
  enter('dunes');
  new ResizeObserver(fit).observe(world);
- new IntersectionObserver(([e])=>{visible=e.isIntersecting;if(!visible){voices.stop();inputs.free();stats.send()}}).observe(root);
+ new IntersectionObserver(([e])=>{
+   visible=e.isIntersecting;
+   if(!visible){voices.stop();inputs.free();stats.send()}
+   // Scrolling an embedded game offscreen leaves the document visible.
+   // Pause the mixer without changing the player's saved sound setting.
+   sound.enable(visible&&audible)
+ }).observe(root);
  requestAnimationFrame(frame)
 }

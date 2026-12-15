@@ -21,6 +21,7 @@ function monitor(){
    if(this.loop){loops.add(this);this.addEventListener('ended',()=>loops.delete(this))}
    return start.apply(this,args)
  };
+ window.audioState=()=>outputs[0]?.context.state;
  window.measure=async()=>{
    const samples=new Float32Array(4096),meter=outputs[0];let peak=0;
    for(let i=0;i<14;i++){
@@ -106,6 +107,20 @@ function monitor(){
    await check('jazz',()=>{tap('KeyI');click('[data-item=keys]');click('.inspect .action');tick(2);click('#sound')},'muted');
    await check('dunes',()=>mapTo('dunes'),'muted');
    await check('city',()=>{mapTo('city');click('#sound');tick(5)},'street');
+   // Leave the game in an article, then scroll back with each sound preference.
+   for(const audible of [true,false]){
+     if(!audible)await p.evaluate(()=>click('#sound'));
+     await p.evaluate(()=>{
+       document.body.style.paddingBottom='105vh';
+       scrollTo(0,innerHeight+5)
+     });
+     await p.waitForFunction(()=>$('#stage').getBoundingClientRect().bottom<0,null,{polling:50,timeout:1500});
+     await p.waitForTimeout(650);
+     assert.equal(await p.evaluate(()=>audioState()),'suspended','offscreen audio');
+     assert.equal(await p.getAttribute('#sound','aria-pressed'),String(audible));
+     await check('city',()=>{scrollTo(0,0);document.body.style.paddingBottom=''},audible?'street':'muted')
+   }
+   await p.evaluate(()=>click('#sound'));
    await check('dunes',()=>{mapTo('dunes');tap('KeyT');tick(48)},'cabin');
    await check('dunes',()=>{
      tap('KeyF');

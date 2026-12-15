@@ -16,8 +16,8 @@ export function castMap(T,sheet,heads=fit.heads){
 // into the skull so the hairline stays closed when seen in profile.
 export function hairline(T,{p,c,index},hair,style){
  const {sin,cos,pow}=Math;
- const n=style==='bun'?112:64,colour=new T.Color(hair);
- const highlight=new T.Color(0xbd8757),shade=new T.Color();
+ const brushed=style==='brushed',n=brushed?232:style==='bun'?112:64,colour=new T.Color(hair);
+ const highlight=new T.Color(brushed?0xc5beb7:0xbd8757),shade=new T.Color();
  for(const [row,[f,r,w,light]] of [
    [0,.86,-.002,.32],[.016,1,.001,.58],[.06,1.038,.006,.77],
    [.23,1.077,.011,1],[.44,1.04,.016,.94],[.62,.916,.023,1],
@@ -27,12 +27,18 @@ export function hairline(T,{p,c,index},hair,style){
    for(let i=0;i<n;i++){
      const a=i*2*Math.PI/n,front=cos(a),tuft=sin(a*7+.7)*.33+cos(a*13)*.21+sin(1.44*i)*.09;
      const arch=.119+.061*front+.014*cos(a*2-.3)+.005*cos(4*a-.1)-.012*pow(max(0,front),20);
-     const low=arch+.005*tuft-.018*pow(max(0,-cos(2*a)),3);
-     const sweep=a+.062*sin(a)*f+.02*tuft*f;
-     const k=r*(1+.006*tuft+(i%2?.003:0));
-     const height=style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
+     // Carry the part over the crown. A few lighter, shorter locks turn
+     // down at each temple, following the skull behind the ears.
+     const grain=brushed?sin(i*2.818+.42*sin(13*a+f))+.5*cos(i*.83):0;
+     const temple=brushed?pow(Math.abs(sin(a)),4):0;
+     const hairline=brushed?.004+.024*pow(max(0,sin(a*2.16)**2*front),1.32)+.002*grain:0;
+     const low=arch+hairline+.005*tuft-.018*pow(max(0,-cos(2*a)),3);
+     const sweep=a+.062*sin(a)*f+.02*tuft*f+(brushed?-.71*f*max(0,front):0);
+     const k=r*(1+.006*tuft+(i%2?.003:0)+.009*grain);
+     const height=brushed?.251+r*(.011*sin(a+.64)+.002*grain):style==='wave'?.252+.014*sin(a+.5)*r:style==='crop'?.24:.266;
      p.push(.112*sin(sweep)*k,height-(height-low)*(1-f)**1.39,w-(front>0?.122:.132)*cos(sweep)*k);
-     shade.copy(colour).lerp(highlight,.016+.041*(1+sin(i*3.79))*(.86+tuft)).multiplyScalar(light);
+     const salt=brushed?(1+.56*grain)*(.055+.277*temple*(1-f))+(i%7===0?.112:0):.016+.041*(1+sin(i*3.79))*(.86+tuft);
+     shade.copy(colour).lerp(highlight,salt).multiplyScalar(light);
      c.push(shade.r,shade.g,shade.b);
      const j=first+i,next=first+(i+1)%n;
      if(row)index.push(j-n,j,next,j-n,next,next-n)

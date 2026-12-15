@@ -11,19 +11,20 @@ async function visit(browser,phone,id){
  const avenue=id==='avenue',locals=id==='locals'||avenue,witness=id==='witness',withoutTicket=id==='landing';
  if(locals||witness||withoutTicket)id='city';
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
-     hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:'no-preference'});
+     hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
- await page.addInitScript(({witness,locals})=>{
+ await page.addInitScript(({witness,locals,steady})=>{
+   if(steady)localStorage.setItem('km.camera.v1','{"amount":0}');
    if(locals)localStorage.setItem('km.mute','yes');
    let seed=4851;
    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(witness?['dunes','house','jazz']:['dunes','jazz']));
    localStorage.setItem('km.captions','on');
    window.frames60=n=>tick(n,1000/60)
- },{witness,locals:locals||id==='garage'});
+ },{witness,locals:locals||id==='garage',steady:process.argv.includes('--steady')});
  await page.goto(game);
  const tick=n=>page.evaluate(n=>frames60(n),n);
  const use=async selector=>{

@@ -368,6 +368,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces){
  const turn=(from,to,k)=>from+atan2(sin(to-from),cos(to-from))*k;
  const smooth=x=>(x=max(0,min(1,x)),x*x*(3-2*x));
  let holdDoor=false,chat=false,clue=false,shot=0,lean=0,lead=0,lift=0,polisherTime=0;
+ let knows=0,point=0,stamp=0;
  const pickup=.53,exchange=1.85;
  let inside=false,active=false,elapsed=0,stun=0,beat=0,angle=0,heading=0,pitch=-.124,boom=0;
  let guided=[],exiting=false,entry=0,entryFov=58;
@@ -380,7 +381,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces){
  const open=()=>!active&&api.has('holdup');
  function home(){
    player.set(0,0,2.49);heading=angle=0;pitch=-.124;
-   stun=.55;lift=shot=lean=lead=beat=boom=entry=0;chat=clue=false;guided=[];exiting=false
+   stun=.55;knows=point=stamp=lift=shot=lean=lead=beat=boom=entry=0;chat=clue=false;guided=[];exiting=false
  }
  function enter(pose){
    active=false;inside=true;holdDoor=false;home();
@@ -508,13 +509,15 @@ export function* market(T,scene,camera,api,hero,parcel,faces){
    const watch=inside?max(-.86,min(.86,turn(0,aim,1))):.43;
    const age=api.spokenTime('Clerk');
    const word=(start,end)=>api.reduced?0:smooth(min((age-start)*3.6,(end-age)*3.3));
-   const press=api.reduced?0:beat?smooth(min((exchange-beat)*4,(beat-.88)*3.5)):returning()?word(.18,1.028):0;
-   const knows=!api.has('boss')?word(2.1,4.13):word(.86,2.2);
-   const point=!api.has('boss')?word(4.24,6.18):0;
+   const ease=1-exp(-dt*17);
+   stamp+=((returning()?word(.18,1.028):0)-stamp)*ease;
+   const press=api.reduced?0:beat?smooth(min((exchange-beat)*4,(beat-.88)*3.5)):stamp;
+   knows+=((api.has('boss')?word(.86,2.2):word(2.1,4.13))-knows)*ease;
+   point+=((api.has('boss')?0:word(4.24,6.18))-point)*ease;
    clerk.update(dt,t,0,watch*(1-press)-.54*press+.48*point,0);
    clerk.head.talk(api.mouth('Clerk'),knows,.43*press-.84*point);
    clerk.head.rotation.z+=knows*.093;
-   clerk.head.rotation.y+=knows*.074-watch*lean*.59;
+   clerk.head.rotation.y+=knows*.074-watch*lean*smooth(shot)*.59;
    clerk.head.rotation.x+=.05-.49*press-.083*point;
    clerk.body.rotation.y+=.33*point-.42*press;
    clerk.body.rotation.x-=.167*press+.05*point;
@@ -568,9 +571,11 @@ export function* market(T,scene,camera,api,hero,parcel,faces){
      clue=false;
      if(!exiting&&robbery()&&!nearBox())api.note('Take the pink cooler from the cold room.',4)
    }
-   const stay=chat&&!api.reduced&&api.motion?.amount!==0;
-   shot=stay?min(1,shot+dt*2.24):max(0,shot-dt*3.18);
-   if(stay){
+   const fixed=api.reduced||api.motion?.amount===0;
+   shot=fixed?Number(chat):chat?min(1,shot+dt*2.24):max(0,shot-dt*3.18);
+   if(fixed){
+     lean=chat?1:0;lead=chat&&!api.has('boss')?.62:0
+   }else if(chat){
      const time=api.spokenTime('Clerk');
      lean=smooth((time-.83)/.91);
      lead=api.has('boss')?0:smooth((time-3.56)/1.08)

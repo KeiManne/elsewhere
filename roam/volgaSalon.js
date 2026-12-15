@@ -223,7 +223,7 @@ export function* salon(T,room,reduced,shadeAt,cast){
  linen.colorSpace=T.SRGBColorSpace;linen.anisotropy=4;
  const napkin=new T.Mesh(new T.PlaneGeometry(.446,.335),new T.MeshBasicMaterial({map:linen,toneMapped:false}));
  napkin.rotation.set(-PI*.5,0,.169);room.add(napkin);
- let written='',slide=1;
+ let written='',slide=1,greet=0,at=0;
  const bets=group(room),stack=scenery(T,bets,wood);
  for(let j=0;j<4;j++)stack.box(0,.012+j*.02,0,.076,.018,.076,j%2?gold:cream,0,j*1.97);
  stack.finish();shadeAt(tx,tz,4.213,3.061);
@@ -370,7 +370,7 @@ export function* salon(T,room,reduced,shadeAt,cast){
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(c))});room.add(mesh)
  }
  staticProps.finish();warm.finish();
- return (dt,t,wheelTime,voice,spoken,encore,repeat,last,call,show)=>{
+ return (dt,t,wheelTime,voice,spoken,encore,repeat,last,call,show,reaction)=>{
    if(reduced)t=0;
    if(last&&last!==written){
      stamp.fillStyle='#ffeec4';stamp.fillRect(0,0,384,288);
@@ -415,17 +415,22 @@ export function* salon(T,room,reduced,shadeAt,cast){
        a.limbs[0].arm.rotation.z=-.231;
        a.limbs[1].elbow.rotation.x=.547+.142*check;
        if(j===2){
-         const greet=reduced?0:smooth((spoken-.17)/.58);
-         const nod=greet*(1-smooth((spoken-1.05)/.41));
-         const aside=greet*smooth((spoken-1.15)/.36)*(1-smooth((spoken-1.91)/.39));
-         a.head.talk(voice,nod,.54*nod-.76*aside);
-         a.head.rotation.y+=.21*greet-.314*aside;
+         if(spoken>=0)at=spoken;
+         greet+=((reduced?0:smooth((spoken-.17)/.58))-greet)*(1-Math.exp(-dt*13));
+         const nod=greet*(1-smooth((at-1.05)/.41));
+         // Zero draws her eyes to Boris. On a loss she indicates the
+         // napkin, but a returning winner earns a raised eyebrow.
+         const aside=greet*smooth((at-1.07)/.36)*(1-smooth((at-1.95)/.39));
+         const glance=aside*(reaction==='zero'?-1.54:reaction==='again'?0:1);
+         const ask=reaction==='again'?aside:0,down=reaction==='loss'?aside:0;
+         a.head.talk(voice,nod+.88*ask,.54*nod-.76*glance);
+         a.head.rotation.y+=.21*greet-.314*glance;
          a.body.rotation.y+=.071*greet;
-         a.head.rotation.x-=.204*(1-greet)+.052*nod+.038*voice;
-         a.head.rotation.z+=.071*nod;
+         a.head.rotation.x-=.204*(1-greet)+.052*nod+.038*voice+.156*down-.066*ask;
+         a.head.rotation.z+=.071*nod-.112*ask;
          a.limbs[0].arm.rotation.x=.48;
          a.limbs[0].elbow.rotation.x=1.19;
-         a.limbs[1].arm.rotation.x=.51+.622*react+.136*nod;
+         a.limbs[1].arm.rotation.x=.51+.622*react+.136*nod+.228*down;
          a.limbs[1].elbow.rotation.x=.928-.646*react+.32*nod
        }
      }

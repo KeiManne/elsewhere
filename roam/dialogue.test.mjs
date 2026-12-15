@@ -20,6 +20,7 @@ test('muted lines follow the take, close at the end and stop when we leave',t=>{
  const values=Array.from(cues[line],(_,i)=>{
    if(i)voices.tick(.05);
    assert.equal(voices.speaker,'Phil');
+   assert.equal(voices.line,line);
    if(i===8)voices.mute();
    assert.equal(voices.mouth('Ren'),0);
    assert.equal(voices.spokenTime('Ren'),-1);
@@ -40,6 +41,7 @@ test('muted lines follow the take, close at the end and stop when we leave',t=>{
  x=6;
  voices.tick(.2);
  assert.equal(voices.speaking,false);
+ assert.equal(voices.line,'');
  assert.equal(voices.spokenTime('Phil'),-1);
  assert.equal(get('#subtitles').hidden,true)
 });

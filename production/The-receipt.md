@@ -19,3 +19,11 @@ Run `npm run build`, then `node production/delivery.cjs`. Add `--reduce` to try 
 Run `node production/street.cjs /tmp/volga garage` for both sets of close views with subtitles. The [recording times](receipt-timings.json) come from `node production/sirocco-reel.cjs /tmp/receipt volga-desk volga-touch` at normal speed with sound. The recording ends on the street when the lift opens. The return conversation runs in the separate delivery test.
 
 The [web test](web-visit.cjs) estimated 4.69 MB at the dunes and 6.55 MB at the garage, counting the compressed page and game files. It excludes third parties. The browser left the salon portraits unloaded on this first visit to the garage.
+
+## If you walk away
+
+At the desk, press Escape as Boris opens the lid. Try to talk again before he puts the little cooler down. On the next run, step back instead. Watch where it lands. You keep it either way, and the confirmation should appear once, after the handoff.
+
+On a narrow screen, Keith’s shoulder used to hide the small cooler. The camera now looks across the desk as Boris opens the lid. It moves closer once he passes the gift to Keith. Watch his face when he checks the lift on the second visit. His hands and eyes still move with camera motion off.
+
+Run `node production/delivery.cjs --handoff` with and without `--reduce`. Add `--steady` to the street recording command to turn off camera motion alone. Compare [both drives](lift-timings.json) on the same Mac. The portrait run emulates touch.

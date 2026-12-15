@@ -170,5 +170,5 @@ export function dialogue($,sound,storage,position,focus,found){
  $('#later').onclick=()=>{stop();focus()};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {speak,mouth,spokenTime,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get speaking(){return !!active},get speaker(){return active&&!active.done?active.name:null}}
+ return {speak,mouth,spokenTime,stop,control,tick,mute,settings,get captions(){return cc()||!enabled()},get line(){return active?.line||''},get speaking(){return !!active},get speaker(){return active&&!active.done?active.name:null}}
 }

@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url');
 const setup=require('../roam/smoke.cjs');
 const game=pathToFileURL(process.env.EW_GAME||__dirname+'/../roam/index.html').href;
 
-async function trip(browser,phone){
+async function trip(browser,phone,interrupt){
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
    hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
  const errors=[];
@@ -45,7 +45,7 @@ async function trip(browser,phone){
  }
  try{
    await resume();
-   await page.evaluate(wide=>{
+   await page.evaluate(({wide,interrupt,steady})=>{
      // The second route turns one tick longer. Before the kerb it stranded
      // Keith between traffic and the cashier's window when both doors jammed.
      act('E');frames60(156);test(found().includes('altima'),'car');
@@ -60,13 +60,39 @@ async function trip(browser,phone){
      renderHere();act('E');frames60(161);
      test(prompted().includes('Get back'),'car reachable from shop');
      act('F');frames60(240);act('W',650,'Take the lift');act('E');frames60(375);
-     renderHere();act('W',120,'Give Boris');act('E');frames60(110);
+     renderHere();act('W',120,'Give Boris');act('E');
+     if(interrupt){
+       frames60(steady?6:79);
+       if(interrupt==='skip'){
+         tap('Escape');frames60(5);
+         if(!steady){
+           test($('#toast').hidden&&$('#interact').hidden,'no gift or next line until the hand is empty');
+           act('E');frames60(11);test($('#subtitles').hidden,'no speech over the pass');
+           frames60(108)
+         }
+       }else{
+         act('S',26);
+         // Check the whole handoff, including the caption-only version
+         // whose final syllable can land before the audible take.
+         for(let i=0;i<340&&$('#toast').hidden;i++)frames60(1);
+         test($('#subtitles').hidden,'speech finishes before the reward');
+         frames60(95)
+       }
+       renderHere();
+       test(!$('#toast').hidden&&$('#toast').textContent.includes('mini cooler'),'gift acknowledged after '+interrupt);
+       test(found().filter(k=>k==='boss').length===1,'one boss reward');
+       if(interrupt==='skip')test(prompted().includes('Talk to Boris'),'talk after the pass');
+       console.log('PASS delivery '+interrupt);
+       return
+     }
+     frames60(110);
      test(found().includes('boss')&&$('#interact').hidden,'delivery');
      act('E');frames60(54);
      test($('#subtitles').textContent.includes('another six'),'early key preserves delivery line');
      frames60(203);test(prompted().includes('Talk to Boris'),'Boris is ready');
      console.log('PASS garage, checkout, cooler, kerb, traffic, lift and handover')
-   },phone);
+   },{wide:phone,interrupt,steady:process.argv.includes('--reduce')});
+   if(interrupt){assert.deepEqual(errors,[]);return}
    await page.evaluate(()=>{
      act('A',48,'Call red');frames60(26);act('E');frames60(650);
      test(saved('napkin')&&saved('call')==='red','settled red');
@@ -125,6 +151,6 @@ async function trip(browser,phone){
 }
 (async()=>{
  const browser=await chromium.launch(process.platform==='darwin'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:{args:['--enable-unsafe-swiftshader']});
- try{for(const phone of [false,true]){console.log(phone?'390 x 844 touch, float targets disabled':'1280 x 720 desktop');await trip(browser,phone)}}
+ try{for(const phone of [false,true]){console.log(phone?'390 x 844 touch, float targets disabled':'1280 x 720 desktop');for(const mode of process.argv.includes('--handoff')?['skip','walk']:[null])await trip(browser,phone,mode)}}
  finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -14,7 +14,9 @@ The [measurements](volga-lift-timings.json) compare the last frame in one room w
 
 On the first two desktop recordings the game paused after the cooler pickup for 317 ms and 250 ms. Chromium reported no long script at that point. In a separate trace Chromium submitted 21 shader programs for the room while the player was still in the shop.
 
-In the next test the Mac was on battery power. Chromium ran at 30 Hz. With the recorder off, both trips from Lucky’s through Afterglow to Volga and back to the street ran with a maximum gap of 33.5 ms between frames. Repeat the drive on power at 60 Hz, with and without recording, to isolate the pause. The shorter recordings start with the cooler at the lift, so they skip the shop. Chromium ran those at 60 Hz with a maximum gap of 16.8 ms on both layouts. The touch runs use phone emulation on the same Mac.
+In the next test the Mac was on battery power. Chromium ran at 30 Hz. With the recorder off, both trips from Lucky’s through Afterglow to Volga and back to the street ran with a maximum gap of 33.5 ms between frames. The shorter recordings start with the cooler at the lift, so they skip the shop. Chromium ran those at 60 Hz with a maximum gap of 16.8 ms on both layouts. The touch runs use phone emulation on the same Mac.
+
+On mains power I repeated the desktop pickup and the full drive at 60 Hz, first without recording and then with it. The widest gap between game frames was 16.8 ms across all four runs. The recorder did miss frames. Its longest gap was 183 ms during the short test and 50 ms on the full trip. I couldn’t reproduce the pause in play or pin down its cause.
 
 ## Play it again
 

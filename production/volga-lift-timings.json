@@ -1,6 +1,6 @@
 {
   "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
-  "method": "Intervals in ms. The full trip used the same controls. The full timing run without capture used battery and ran at 30 Hz. The shorter recordings ran at 60 Hz on battery. The saved delivery starts outside the lift. The switch test used fixed 60 Hz input and sampled RGB every 83 pixels. Change is mean absolute difference relative to full scale. Brightness is the mean channel value out of 255.",
+  "method": "Intervals in ms. The full trip used the same controls. The full timing run without capture used battery and ran at 30 Hz. The shorter recordings ran at 60 Hz on battery. AC runs used mains power at 60 Hz. The saved delivery starts outside the lift. The switch test used fixed 60 Hz input and sampled RGB every 83 pixels. Change is mean absolute difference relative to full scale. Brightness is the mean channel value out of 255.",
   "switches": [
     {
       "sha256": "62a30260a31bb7c2d3a84f8095316a90352f2e10964a6b5e5320270a987e3f47",
@@ -230,6 +230,84 @@
       "capturedFrames": 1066,
       "maxCaptureGap": 16.7,
       "captureGapsOver35": 0
+    },
+    {
+      "ride": "volga-desk",
+      "series": "AC pickup, no recording",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 24.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1474
+    },
+    {
+      "ride": "volga-desk",
+      "series": "AC pickup, recorded",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 24.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 1471,
+      "capturedFrames": 1441,
+      "maxCaptureGap": 183.3,
+      "captureGapsOver35": 7
+    },
+    {
+      "ride": "volga-desk",
+      "series": "AC full, no recording",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 79.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 4758
+    },
+    {
+      "ride": "volga-desk",
+      "series": "AC full, recorded",
+      "sha256": "c7dbc80e1199307dde8848a71bcdb3c38baa0e0104761a3c93cc017067449036",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 79.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 4755,
+      "capturedFrames": 4755,
+      "maxCaptureGap": 50,
+      "captureGapsOver35": 3
     }
   ]
 }

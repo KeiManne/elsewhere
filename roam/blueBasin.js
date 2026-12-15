@@ -81,7 +81,7 @@ function faults(T,random){
  }
  for(let i=0;i<19;i++)split(random()*s,random()*s,turn*random(),12+random()*46,.6+random()*1.45);
  const map=new T.CanvasTexture(canvas);
- map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
+ map.format=T.RedFormat;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
  return map
 }
 
@@ -170,7 +170,7 @@ function reflection(T,scene,models){
  const image=new T.Scene(),amount={value:0},previous=scene.onBeforeRender;
  image.matrixWorldAutoUpdate=false;image.fog=scene.fog;
  image.children.push(...models);
- scene.onBeforeRender=function(renderer,current,view,...rest){
+ function draw(renderer,current,view,...rest){
    previous.call(this,renderer,current,view,...rest);
    amount.value=scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float')?0:1-smooth(12,24,view.position.y);
    if(amount.value<=0)return;
@@ -189,7 +189,9 @@ function reflection(T,scene,models){
      renderer.setRenderTarget(source);renderer.setClearColor(clear,alpha);renderer.shadowMap.autoUpdate=shadows
    }
  };
- return {iceImage:{value:target.texture},amount,dispose(){scene.onBeforeRender=previous;target.dispose()}}
+ return {iceImage:{value:target.texture},amount,
+   mount(){image.fog=scene.fog;scene.onBeforeRender=draw},
+   dispose(){if(scene.onBeforeRender===draw)scene.onBeforeRender=previous;target.dispose()}}
 }
 
 function lake(T,root,grid,uniforms){
@@ -527,8 +529,7 @@ export function* surveyIce(T){
 }
 
 export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
- const root=new T.Group(),previousFog=scene.fog;
- scene.add(root);scene.fog=new T.FogExp2(0xa4d3e8,.0065);
+ const root=new T.Group(),previousFog=scene.fog,fog=new T.FogExp2(0xa4d3e8,.0065);
  const direction=new T.Vector3(.245,.119,-1).normalize();
  const key=new T.DirectionalLight(0xffc497,3.59);
  key.position.copy(direction).multiplyScalar(57);
@@ -549,6 +550,8 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
  return {
    ground,gear,feet,sun:direction,print:recorder.print,
+   prepare(renderer,eye,light){return light.interior(renderer,eye,root,ship,fog,new Set([snow,cracks]))},
+   mount(){scene.add(root);scene.fog=fog;mirror.mount()},
    update(dt,t,position){
      const speed=recorder.update(dt,t,position,reduced?.matches);
      drift(dt,position,reduced?.matches,speed);feet.update(dt)
@@ -560,7 +563,7 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
        o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()
      });
      key.shadow.dispose();cracks.dispose();snow.dispose();crust.plate.dispose();metal.plate.dispose();
-     scene.fog=previousFog
+     if(scene.fog===fog)scene.fog=previousFog
    }
  }
 }

@@ -1,9 +1,10 @@
-// node flightBench.cjs [path/to/build.html] [--low] [--touch] [--loops]
+// node flightBench.cjs [path/to/build.html] [--low] [--touch] [--loops | --pullup | --veer]
 // Sample the two visible cloud bands. readPixels waits for GPU completion.
 // The slow clock exercises the game's actual resolution controller.
 const {pathToFileURL}=require('node:url'),path=require('node:path');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const setup=require('./smoke.cjs'),low=process.argv.includes('--low'),touch=process.argv.includes('--touch');
+const graphics=process.env.EW_GRAPHICS||'auto';
 const file=process.argv.slice(2).find(a=>!a.startsWith('--'))||'index.html';
 (async()=>{const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
 try{
@@ -12,9 +13,11 @@ try{
  const errors=[];
  p.on('pageerror',e=>{if(!errors.length)console.error(e);errors.push(e.message)});
  p.on('console',m=>{if(/shader error|gl_invalid|invalid_framebuffer/i.test(m.text()))errors.push(m.text())});
- const loops=process.argv.includes('--loops');
+ const loops=process.argv.includes('--loops'),pullup=process.argv.includes('--pullup'),veer=process.argv.includes('--veer');
  await p.addInitScript(setup);
- if(loops)await p.addInitScript(()=>{
+ if(process.argv.includes('--memory'))await p.addInitScript(require('../production/allocations.cjs'));
+ if(graphics!=='auto')await p.addInitScript(g=>localStorage.setItem('km.graphics.v1',g),graphics);
+ if(loops||pullup||veer)await p.addInitScript(()=>{
    // Count explicit GL ownership, without holding the objects alive.
    const proto=WebGL2RenderingContext.prototype;
    window.live={};
@@ -54,6 +57,89 @@ try{
    if(low)tick(116,50);
    mapTo('house');tap('KeyP');click('[data-job=launch]');elapsed(1.36)
  },low);
+ if(veer){
+   // With reduced motion there is no braking pass. Steering away before
+   // touchdown must retire the already linked shelf and leave orbit intact.
+   await p.evaluate(()=>{
+     tap('KeyF');
+     window.waitIce=()=>{
+       for(let n=0;n<1440&&prompted()!=='Land on Vesper';n++)tick();
+       test(prompted()==='Land on Vesper','fly to Vesper');
+       window.drawNow=true;tick(82,1000/60)
+     };
+     waitIce()
+   });
+   const counts=await p.evaluate(()=>({...live}));
+   await p.evaluate(()=>{
+     key('KeyD');tick(3);key('KeyD',false);
+     test(prompted()==='Resume course','manual steering')
+   });
+   await p.waitForFunction(n=>{
+     tick();
+     return live.Texture<n.Texture&&live.Program<n.Program
+   },counts,{polling:16,timeout:6000});
+   const released=await p.evaluate(()=>({...live}));
+   await p.evaluate(()=>{
+     tap('KeyE');waitIce();tap('KeyE');
+     for(let n=0;n<470&&prompted()!=='Take off';n++)tick();
+     test(prompted()==='Take off','land after a course correction');
+     tap('KeyE');
+     for(let n=0;n<300&&prompted()!=='Land on Vesper';n++)tick();
+     tick(74);
+     const gl=$('#world canvas').getContext('webgl2');
+     test(!gl.isContextLost()&&gl.getError()===0,'takeoff WebGL');
+     test(prompted()==='Land on Vesper','back in orbit')
+   });
+   const back=await p.evaluate(()=>({...live}));
+   if(back.Texture>=counts.Texture||back.Program>=counts.Program)throw Error('Rebuilt shelf on takeoff '+JSON.stringify({counts,back}));
+   if(errors.length)throw Error(errors.join('\n'));
+   console.log('reduced',JSON.stringify({counts,released,back}));
+   return
+ }
+ if(pullup){
+   // Use the instant shortcut only to reach orbit. The real braking
+   // interval is required to exercise the loader at intermediate steps.
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   await p.evaluate(()=>{
+     tap('KeyF');
+     for(let n=0;n<1440&&prompted()!=='Land on Vesper';n++)tick();
+     test(prompted()==='Land on Vesper','approach')
+   });
+   let baseline;
+   for(const frame of [88,5,14,18,23,40,79,88,88,88]){
+     let counts=await p.evaluate(frame=>{
+       window.drawNow=true;
+       const frames=n=>tick(n,1000/60);
+       key('KeyE');key('KeyE',false);frames(frame);
+       test(prompted()==='Pull up','mid-brake '+frame);
+       tap('KeyE');frames(36);
+       test(prompted()==='Land on Vesper','back in orbit');
+       const gl=$('#world canvas').getContext('webgl2');
+       test(!gl.isContextLost()&&gl.getError()===0,'cancel WebGL');
+       return live
+     },frame);
+     // Advancing the game clock in a single task doesn't give pending GL
+     // programs wall time to link. Drive the deferred release until it runs.
+     if(baseline&&Object.keys(counts).some(k=>counts[k]>baseline[k])){
+       await p.waitForFunction(n=>{
+         tick(1,1000/60);
+         return Object.keys(live).every(k=>live[k]<=n[k])
+       },baseline,{polling:16,timeout:3000});
+       counts=await p.evaluate(()=>({...live}))
+     }
+     console.log('pull up',frame,JSON.stringify(counts));
+     if(baseline)for(const key of Object.keys(counts))if(counts[key]>baseline[key])throw Error(key+' grew after cancellation');
+     baseline??=counts
+   }
+   await p.evaluate(()=>{
+     tap('KeyE');tick(455,1000/60);
+     test(prompted()==='Take off','landing after cancellation');
+     tap('KeyF');tick(480,1000/60);
+     test(at()==='dunes'&&$('#stage').classList.contains('airborne'),'leaving Vesper')
+   });
+   if(errors.length)throw Error(errors.join('\n'));
+   return
+ }
  if(loops){
    for(let i=0;i<10;i++){
      const counts=await p.evaluate(i=>{
@@ -79,7 +165,7 @@ try{
    return
  }
  for(const name of ['ascent','fleet','ice','surface','orbit','moon']){
-   const r=await p.evaluate(({name,low})=>{
+   const r=await p.evaluate(({name,low,graphics})=>{
      const n=low?28:60,until=label=>{for(let i=0;i<2200&&prompted()!==label;i++)tick();test(prompted()===label,label)};
      if(name==='fleet')elapsed(5.8);
      if(name==='ice'){tap('KeyF');until('Land on Vesper');tap('KeyE');elapsed(.82)}
@@ -95,11 +181,12 @@ try{
      window.drawNow=false;samples.sort((a,b)=>a-b);
      const clouds=name==='ice'||name==='ascent',ext=gl.getExtension('WEBGL_debug_renderer_info');
      const end=$('.flight output')?.textContent;
-     if(clouds)test(window.taps===(low?13:30),'expected cloud budget, got '+window.taps+' start '+start+' end '+end);
+     const budget=graphics==='balanced'?16:graphics==='performance'||(low&&graphics==='auto')?13:30;
+     if(clouds)test(window.taps===budget,'expected cloud budget, got '+window.taps+' start '+start+' end '+end);
      const error=gl.getError();test(error===gl.NO_ERROR,'gl error '+error);
      return {renderer:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),size:[gl.drawingBufferWidth,gl.drawingBufferHeight],taps:clouds?window.taps:undefined,
-       n,initial,p50:samples[n/2-1],p95:samples[Math.ceil(n*.95)-1],max:samples[n-1],error,start,end}
-   },{name,low});
+       memory:window.allocation?.(),n,initial,p50:samples[n/2-1],p95:samples[Math.ceil(n*.95)-1],max:samples[n-1],error,start,end}
+   },{name,low,graphics});
    console.log(name,JSON.stringify(r));
    if(errors.length)throw Error(errors.join('\n'))
  }

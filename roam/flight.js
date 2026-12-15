@@ -1,4 +1,5 @@
-import {surveyIce} from './blueBasin.js';
+import {lens} from './graphics.js';
+import {blueBasin,surveyIce} from './blueBasin.js';
 import {lunarTurn,entry as lunarEntry} from './lunarTurn.js';
 import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
@@ -117,10 +118,31 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  let ice=null,departFor=null,lastH=0,brake=0,emerge=0,flare=0,entryLean=0;
  const orbitView=[];
- let survey=null,site=null;
+ let survey=null,site=null,iceUpload;
  function mapIce(){
    survey??=surveyIce(T);
-   site??=survey.next().value
+   const part=survey.next();
+   if(part.done)site=blueBasin(T,scene,skiff.root,part.value)
+ }
+ // Cross the cloud in orbit. Only switch the fog, lights and reflection
+ // once the camera is inside it. A pull-up can happen between any steps.
+ function prepareIce(renderer,light){
+   if(!site||iceUpload===null)return;
+   try{
+     iceUpload??=site.prepare(renderer,camera,light);
+     if(iceUpload.next().done)iceUpload=null
+   }catch(error){
+     // The shelf is still complete and can draw normally on touchdown.
+     iceUpload=null;console.warn('Vesper preparation skipped',error)
+   }
+ }
+ function clearSurvey(){
+   iceUpload?.return();
+   if(site){
+     if(iceUpload!==undefined)api.afterLink(site.dispose);
+     else site.dispose()
+   }
+   site=survey=null;iceUpload=undefined
  }
  function landIce(){
    if(rear)reverse();
@@ -132,8 +154,8 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    area.space.value=0;
    view.hidden=true;aim.hidden=true;where.textContent='Ice shelf';
    while(!site)mapIce();
-   speed=0;ice=iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site);
-   survey=site=null
+   site.mount();speed=0;ice=iceRun(T,camera,api,skiff,wings,clouds,readout,status,site);
+   site=null;clearSurvey()
  }
  function leaveIce(){
    if(!ice)return;
@@ -175,7 +197,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function finish(){
    descent=null;view.hidden=false;
-   leaveIce();brake=emerge=0;survey=site=null;api.discardNext();
+   leaveIce();brake=emerge=0;clearSurvey();api.discardNext();
    if(rear)reverse();
    stream.visible=false;above(false);area.station.visible=true;
    p.copy(origin);light(0,0);clouds(0,origin,0);fleet.hide();
@@ -186,6 +208,8 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function park(){
    if(rear)reverse();
+   const shadow=area.sun.shadow;
+   shadow.map?.dispose();shadow.map=null;
    launch.hidden=true;api.root.classList.remove('airborne');api.markers.hidden=false
  }
  function departAlba(){
@@ -218,7 +242,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      return
    }
    if(!mode||mode==='down'&&i===2)return;
-   if(i!==1)survey=site=null;
+   if(i!==1||!api.reduced)clearSurvey();
    if(i!==0&&selected===0)api.discardNext();
    if(mode==='up'&&i===2)mode='down';
    else if(mode==='down'&&i!==2)mode='up';
@@ -466,10 +490,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    wings(api.reduced?0:t,stage?smooth(h/21):1,power,bank,load);
    // A visual chase spring is independent of steering. During orbit the radial
    // vector replaces world-up so a complete lap has no pole discontinuity.
-   const lens=camera.aspect<.84?max(11.2,6.48/camera.aspect):8.35;
+   const reach=lens(camera.aspect,8.35,max(11.2,6.48/camera.aspect));
    const {amount,impacts,speed:stretch}=api.motion;
    recoil*=exp(-dt*9);
-   chaseDistance=chaseDistance?chaseDistance+(lens-chaseDistance)*approach(dt,4):lens;
+   chaseDistance=chaseDistance?chaseDistance+(reach-chaseDistance)*approach(dt,4):reach;
    const distance=chaseDistance+(power*1.21+load*.34)*stretch-recoil*impacts*.82;
    bearing.set(0,0,-1).applyQuaternion(chase);
    ceiling.set(0,1,0).applyQuaternion(chase);
@@ -505,7 +529,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      camera.quaternion.slerp(pullView,smooth(pullout))
    }
    stern=rear;cut=false;
-   const fov=(camera.aspect<.84?69:58)+stretch*power*8;
+   const fov=lens(camera.aspect)+stretch*power*8;
    if(abs(camera.fov-fov)>.03){camera.fov+=(fov-camera.fov)*approach(dt,4);camera.updateProjectionMatrix()}
    orbitViewpoint();
    const b=planets[selected];
@@ -516,7 +540,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    // can be cancelled at any point without releasing the active sky.
    if(!selected&&locked&&range<1260&&api.has('coordinates'))api.prepare?.('moon');
    else if(!selected&&!locked&&range>1400)api.discardNext();
-   if(!site&&(brake||api.reduced&&selected===1&&locked&&range<750))mapIce();
+   // Reduced motion cuts straight to descent. Use the inbound flight
+   // only, so taking off doesn't immediately build the same shelf again.
+   const inbound=api.reduced&&selected===1&&locked&&!emerge&&range<750&&(mode==='flight'||survey);
+   if(!site&&(brake||inbound))mapIce();
+   else if(survey&&!brake&&(!locked||range>900||!api.reduced))clearSurvey();
    const detail=brake||emerge?'Crossing the cloud deck':mode==='orbit'?round(speed)+' m/s':
      round(max(0,range))+' m   ·   '+round(speed)+' m/s';
    if(readout.textContent!==detail)readout.textContent=detail;
@@ -532,7 +560,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    get onIce(){return !!ice},get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
    get speed(){return speed},get targetIndex(){return departFor??selected},
-   dispose(){ice?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
+   prepareIce,dispose(){clearSurvey();ice?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
 }
 
 // A repeating volume of ice grains in fixed world coordinates. Each mark spans

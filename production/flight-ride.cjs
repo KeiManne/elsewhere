@@ -6,7 +6,8 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    catch(e){throw Error('Expected '+text+' on '+await p.locator('#stage').innerText(),{cause:e})}
  };
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
- if(zone==='porch'||zone==='homebound'){
+ const fromHouse=zone==='porch'||zone==='homebound'||zone==='crosswind';
+ if(fromHouse){
    await wait('Read the forwarding notice');
    await nap(820);await use();await nap(1640);await hit('.notice .action');
    await p.waitForFunction(()=>document.querySelector('#stage').classList.contains('airborne'));
@@ -19,7 +20,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await p.locator('#boundary').waitFor({state:'visible',timeout:22000});
    await nap(2350);await use();await nap(4500);return
  }
- if(zone!=='homebound')await hit('#launch');
+ if(!fromHouse)await hit('#launch');
  if(zone==='abort'){
    await nap(2260);await hit('#launch');await nap(560);await hit('#switch');await nap(450);await hit('#switch');
    await wait('Land on Vesper',41000);await use();await nap(3560);
@@ -27,7 +28,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await wait('Take off',10300);await nap(480);await use();await nap(2020);
    await use();await wait('Take off',7400);await nap(930);return
  }
- if(zone==='shelf'){
+ if(zone==='shelf'||zone==='crosswind'){
    await nap(710);await hit('#switch');await wait('Land on Vesper',41000);
    await nap(680);await use();await wait('Take off',10500);await nap(380);
    await press('w',5290);await wait('Read the weather log');await use();

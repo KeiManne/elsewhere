@@ -309,7 +309,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      // Chiefs runs without shadow maps. Its outgoing frame can still be
      // on screen while the destination compiles its sunlit materials.
      renderer.shadowMap.enabled=true;
-     const float=renderer.extensions.has('EXT_color_buffer_float'),direct=scene.userData.lowPower||!float;
+     // Switching the output colour space forces a new program for every
+     // material. Keep it fixed even when dropping to fewer pixels.
+     const direct=!renderer.extensions.has('EXT_color_buffer_float');
      let mirror=!!reflection;
      const batch=new T.Group(),seen=new Map();
      function keep(tex){
@@ -334,7 +336,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
        if(!direct)compilePasses(renderer);
        else{
          if(mirror){
-           if(!float)world.texture.type=T.UnsignedByteType;
+           world.texture.type=T.UnsignedByteType;
            renderer.setRenderTarget(world);renderer.compile(batch,eye,scene)
          }
          renderer.setRenderTarget(null)
@@ -373,7 +375,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  }
  // Queue the destination's buffers over the length of the flight. Batch
  // by vertex count as well as draw count, since one hull can be 2 MB.
- function* sendMeshes(renderer,eye,source,all=false){
+ function* sendMeshes(renderer,eye,source,all=false,destination=world){
    const batch=new T.Scene(),queue=[];
    batch.matrixWorldAutoUpdate=false;batch.fog=source.fog;
    function enqueue(o){
@@ -399,7 +401,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      try{
        for(const o of changed)o.frustumCulled=false;
        renderer.shadowMap.autoUpdate=false;
-       renderer.setRenderTarget(world);
+       renderer.setRenderTarget(destination);
        flatBatch(batch,()=>renderer.render(batch,eye))
      }finally{
        renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows;
@@ -408,11 +410,11 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      yield
    }
  }
- // Keep the outside sun and fog out of the room's shader variants. Use
- // the same small batches as a flight, with the room still hidden in town.
- function* interior(renderer,eye,room,player){
-   const direct=scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float');
-   const source=new T.Scene(),textures=new Set();
+ // Compile with the destination's lights and fog while the player is
+ // still outside. Keep its meshes off the main framebuffer until entry.
+ function* interior(renderer,eye,room,player,fog=null,textures=new Set()){
+   const direct=!renderer.extensions.has('EXT_color_buffer_float');
+   const source=new T.Scene();source.fog=fog;
    for(const group of [room,player]){
      group.updateWorldMatrix(true,true);
      for(const part of group.children)part.traverseVisible(o=>{
@@ -428,11 +430,14 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    const linked=programs.slice(first);
    yield;
    yield* settle(renderer,linked,textures);
-   if(!direct)yield* sendMeshes(renderer,eye,source,true)
+   if(direct)return;
+   const scratch=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
+   try{yield* sendMeshes(renderer,eye,source,true,scratch)}
+   finally{scratch.dispose()}
  }
  function* prime(renderer,eye,departure,direct){
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
-   const inFlight=departure&&!scene.userData.lowPower&&renderer.extensions.has('EXT_color_buffer_float');
+   const inFlight=departure&&renderer.extensions.has('EXT_color_buffer_float');
    if(inFlight){
      const target=renderer.getRenderTarget();
      try{
@@ -441,7 +446,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      }finally{renderer.setRenderTarget(target)}
      yield
    }
-   const room=direct&&area==='jazz'&&!scene.userData.lowPower&&renderer.extensions.has('EXT_color_buffer_float');
+   const room=direct&&area==='jazz'&&renderer.extensions.has('EXT_color_buffer_float');
    if(room)matchSamples(renderer);
    compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
@@ -542,23 +547,26 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  }
  let samples;
  function matchSamples(renderer){
-   if(samples===undefined){
-     const gl=renderer.getContext();
-     // Support for rendering into a float target doesn't guarantee multisampling.
-     samples=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0
-   }
-   world.samples=renderer.domElement.width<840?0:samples
+   if(samples!==undefined)return;
+   // Changing sample count mid-visit can synchronously compile a second
+   // pipeline for every visible material on Metal. Resize the buffers now
+   // and pick the new sample count on the next district's first draw.
+   const gl=renderer.getContext();
+   const {clientWidth,clientHeight}=renderer.domElement;
+   const high=!scene.userData.lowPower&&!scene.userData.balanced&&clientWidth>=840&&clientHeight>=500;
+   samples=high&&gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0;
+   if(samples){world.dispose();world.samples=samples}
  }
  function draw(renderer,eye,border,airborne,dt=0){
-   if(scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float')){
+   if(!renderer.extensions.has('EXT_color_buffer_float')){
      valid=false;renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
    if(!area||area==='jazz')uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0);
    const {width:w,height:h}=renderer.domElement;
+   const first=samples===undefined;
+   matchSamples(renderer);
    if(world.width!==w||world.height!==h){
-     const first=samples===undefined;
-     matchSamples(renderer);
      world.setSize(w,h);shade.setSize(Math.ceil(w/2),Math.ceil(h/2));
      pixel.set(1/w,1/h);
      if(first&&reflection)compileScene(renderer,eye)
@@ -607,5 +615,8 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    history?.dispose();reading?.dispose();eyeMeter?.material.dispose();
    reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
  }
- return {draw,dispose,approach,prime,interior}
+ // No frame from orbit is sampled on the surface. Three recreates
+ // these targets on the next draw when the player lifts off.
+ function park(){world.setSize(1,1);shade.setSize(1,1);valid=false}
+ return {draw,dispose,approach,prime,interior,park}
 }

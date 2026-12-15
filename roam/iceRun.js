@@ -1,11 +1,10 @@
-import {blueBasin} from './blueBasin.js';
 const {sin,cos,min,max,hypot,exp,floor,round}=Math;
 const smooth=v=>{v=min(1,max(0,v));return v*v*(3-2*v)};
 
 // A local tangent frame over the shelf. Keep the orbital position in flight.js.
 // A missed approach rewinds the same arc. Once parked, climb over the mast.
-export function iceRun(T,scene,camera,api,skiff,wings,clouds,readout,status,site){
- const basin=blueBasin(T,scene,skiff.root,site),where=new T.Vector3(),centre=new T.Vector3();
+export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
+ const where=new T.Vector3(),centre=new T.Vector3();
  const aim=new T.Vector3(),eye=new T.Vector3(),gaze=new T.Quaternion(),level=new T.Quaternion();
  // During cloud-out change reference frames without changing the size
  // or angle of the skiff in the view. The same pose joins the climb out.

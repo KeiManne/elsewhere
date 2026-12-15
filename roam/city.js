@@ -1,3 +1,4 @@
+import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
 import faces from './surfaces/nami.webp';
 import {waterBus} from './waterBus.js';
@@ -50,6 +51,9 @@ export function* buildCity(T,scene,camera,api,saved){
      }
    `)
  }
+ // Decoding the portraits can overlap the street build on a return
+ // from Chiefs. Nothing in town loads from the desert side of the gate.
+ const cast=castMap(T,faces);
  const shore=coast(T,scene,cutaway);
  // Hand off resources that aren't reachable by traversing a half-built scene.
  yield {dispose(){shore.shade.dispose();shore.clouds.dispose()}};
@@ -87,14 +91,13 @@ export function* buildCity(T,scene,camera,api,saved){
  let shoulderStep=0,heelStep=0,lastPass=-1;
  yield;
  const parcel=carryCooler(T,hero);
- const cast=castMap(T,faces);
  const groceries=market(T,scene,camera,api,hero,parcel,cast);
  let mart;
  function stockShop(){
    const step=groceries.next();
    if(step.done)mart=step.value
  }
- if(!south)while(!mart)stockShop();
+ if(!south)while(!mart){stockShop();if(!mart)yield}
  const den=penthouse(T,scene,camera,api,hero,parcel,cast);
  const carrying=()=>api.has('parcel')&&!api.has('boss');
  const working=()=>api.has('altima')&&!api.has('parcel');
@@ -127,7 +130,7 @@ export function* buildCity(T,scene,camera,api,saved){
    streetSound.surf=min(1,max(0,(9-ear.x)/32));
    return streetSound
  }
- const baseLens=()=>camera.aspect<.87?69:58;
+ const baseLens=()=>lens(camera.aspect);
  yield {dispose(){mart?.dispose();town.dispose?.()}};
  const locals=[
    [-4.06,9.77,'Zia','Hey, are you going to North Pier? My ferry’s in five minutes. Give me a lift and the spare ticket’s yours.'],
@@ -167,7 +170,8 @@ export function* buildCity(T,scene,camera,api,saved){
  // Keep their places and Zia's seat intact on the very first street frame.
  const later=[];
  for(let i=0;i<locals.length;i++){
-   if(!south||i<2||i===9)addLocal(i);else later.push(i)
+   if(!south||i<2||i===9)addLocal(i);else later.push(i);
+   if(!south&&i%3===2)yield
  }
  function family(){
    residents.sort((a,b)=>a.index-b.index);

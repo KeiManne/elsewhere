@@ -1,6 +1,6 @@
 # What Afterlight and Tailfin change for Elsewhere
 
-Keep the light on a face when the browser starts struggling. That’s the first change to test after the Red Steps release. When [the renderer](../roam/main.js) drops below 85% resolution scale, it also switches off parts of [the lighting](../roam/cityLight.js). Record the same person at the counter on either side of the switch to see how much the lighting changes.
+[The first experiment](Graphics.md) keeps the light on the clerk’s face when the browser reduces detail. The flight test also caught a pause as the ice shelf came into view. We now prepare it during the turn above Vesper. The proposed automatic settings still need a test on a physical phone.
 
 Astra and Neon reviewed [Thomas Ricouard’s account of building Afterlight](https://developers.openai.com/blog/building-afterlight-with-astra) and [Felix Yang’s Tailfin source](https://github.com/felixpy/tailfin). These are proposed tests in Elsewhere. We haven’t timed either reference game.
 
@@ -16,7 +16,7 @@ Then change one cost at a time. These numbers are starting points for the tests.
 | --- | ---: | --- |
 | High | 1.74 million | Keep the current full light and 30 cloud samples. Use multisampling where supported. |
 | Balanced | 1.05 million | Keep the final colour pass, contact shadows and light bouncing onto people. Measure the cost of multisampling first, then try 16 cloud samples and fewer reflection updates. |
-| Performance | 650,000 | Keep the simpler direct path for constrained hardware. Compare the current 13 cloud samples with 12 before changing it. |
+| Performance | 650,000 | Keep the colour pass on capable hardware. Use the direct path where the browser needs it. Compare 13 cloud samples with 12 before changing it. |
 
 Offer Auto and the three settings with a live resolution readout. Keep the simpler renderer available when the device lacks the right colour buffers. Preserve the single offline file. Keep Port Nami unloaded until the player crosses South Gate.
 

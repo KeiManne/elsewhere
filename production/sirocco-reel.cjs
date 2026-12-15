@@ -1,14 +1,16 @@
 // Record the ordinary local build at wall speed. Use a fresh directory.
 // FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
 // EW_TIMING=1 repeats the inputs and sound without video capture.
+// EW_GRAPHICS=high|balanced|performance sets a saved preference before launch.
 // Omit the shot names for the six desktop and portrait checks.
 const path=require('node:path'),{createHash}=require('node:crypto');
 const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
-const timing=process.env.EW_TIMING==='1';
+const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
+if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unknown graphics setting');
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|shelf|patrol|abort|porch|homebound|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -28,10 +30,11 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
    const rooms=['sunjack','volga','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
-   const space=['mail','shelf','patrol','abort','porch','homebound'].includes(zone);
-   await p.addInitScript(zone=>{
+   const space=['mail','crosswind','shelf','patrol','abort','porch','homebound'].includes(zone);
+   await p.addInitScript(({zone,graphics})=>{
+     if(graphics!=='auto')localStorage.setItem('km.graphics.v1',graphics);
      const flags=['dunes','house','jazz'];
-     if(['mail','porch','homebound','gardentag'].includes(zone))flags.push('altima','liner-blade','valley-block','circuit-box');
+     if(['mail','crosswind','porch','homebound','gardentag'].includes(zone))flags.push('altima','liner-blade','valley-block','circuit-box');
      if(zone==='flask')flags.push('water-errand','water-flask');
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
@@ -45,7 +48,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        if(dest===this.context.destination){window.tapBus=this.context.createMediaStreamDestination();link.call(this,window.tapBus)}
        return link.call(this,dest,...other)
      }
-   },zone);
+   },{zone,graphics});
    await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(6000);
    const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
    if(morning){
@@ -61,7 +64,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
-   if(zone==='porch'||zone==='homebound'){
+   if(zone==='porch'||zone==='homebound'||zone==='crosswind'){
      await hit('#map');await hit('[data-go=house]');await nap(580);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
@@ -90,7 +93,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      const chunks=[],audio=new MediaRecorder(window.tapBus.stream,{mimeType:'audio/webm;codecs=opus'}),trace=[];
      const done=new Promise(r=>audio.onstop=r);
      audio.ondataavailable=e=>chunks.push(e.data);
-     const start=performance.now(),slow=[];
+     const start=performance.now(),slow=[],display=[],canvas=document.querySelector('#world canvas');
      if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
        new PerformanceObserver(list=>{
          for(const e of list.getEntries()){
@@ -109,6 +112,8 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        if(row[5]==='valley')row.push(v('.v-hint'),v('.valley-belt output'),v('#reply:not([hidden])'),v('#subtitles:not([hidden]) span'));
        if(!document.querySelector('#arcade').hidden)row.push(v('.sa-dealer p'),v('.sa-rule'));
        if(morning)row.push(v('#post span'),v('#book[open] #booktop'),v('#departures:not([hidden]) h2'));
+       const previous=display.at(-1);
+       if(!previous||canvas.width!==previous[1]||canvas.height!==previous[2])display.push([trace.length,canvas.width,canvas.height]);
        trace.push(row);
        if(audio.state==='recording')requestAnimationFrame(frame)
      }
@@ -116,7 +121,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        audio.stop();await done;
        const blob=new Blob(chunks,{type:'audio/webm'});
        const data=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
-       return {data,trace,slow}
+       return {data,trace,slow,display}
      };
      audio.start();requestAnimationFrame(frame);return performance.timeOrigin+start
    },morning);
@@ -184,12 +189,12 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }else if(zone==='opening'){
      await nap(3950);await press('w',6500);await nap(870);
    }
-   const {data,trace,slow}=await p.evaluate(()=>finish());
+   const {data,trace,slow,display}=await p.evaluate(()=>finish());
    const render=await p.evaluate(()=>{const c=document.querySelector('#world canvas');return [c.width,c.height]});
    console.log('screen',mode,browser.version(),render);
    if(!timing)await c.send('Page.stopScreencast');
    if(errors.length)throw Error(errors.join(', '));
-   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),render,at,trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
    if(zone==='homebound'){
      await p.reload();
      await p.waitForFunction(()=>document.querySelector('#saved').textContent.includes('You found the answer on Alba.'));

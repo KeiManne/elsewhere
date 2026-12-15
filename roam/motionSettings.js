@@ -18,6 +18,7 @@ export function motionSettings(storage,reduced){
      for(const input of group.querySelectorAll('input'))input.checked=!!value(input.name)
    }
    group.onchange=({target})=>{
+     if(!target.name)return;
      prefs[target.name]=target.type==='checkbox'?Number(target.checked):Number(target.value);
      storage.setItem(key,JSON.stringify(prefs))
    };

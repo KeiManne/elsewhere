@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {sceneLight,linkStreet} from './cityLight.js';
 
-for(const mode of ['low power','no float targets']){
- test('Port Nami draws one main view and the crossing in '+mode+' mode',()=>{
+for(const lowPower of [false,true]){
+ test('without float targets the street draws directly on '+(lowPower?'Performance':'High'),()=>{
    const scene=new T.Scene(),camera=new T.PerspectiveCamera(),calls=[];
-   scene.userData.lowPower=mode==='low power';
-   const renderer={extensions:{has:()=>mode!=='no float targets'},render(s,c){
+   scene.userData.lowPower=lowPower;
+   const renderer={extensions:{has:()=>false},render(s,c){
      assert.equal(s,scene);assert.equal(c,camera);calls.push('main')
    }};
    const light=sceneLight(T,scene,{draw:()=>calls.push('reflection'),dispose(){}});
@@ -17,6 +17,39 @@ for(const mode of ['low power','no float targets']){
    }finally{light.dispose()}
  })
 }
+
+for(const [name,width,height,density,mode,expected] of [
+ ['desktop',1280,720,1,'high',2],['performance',1280,720,1,'lowPower',0],
+ ['balanced',1280,720,1,'balanced',0],['landscape phone',844,390,1.75,'high',0],
+ ['portrait phone',390,844,1.75,'high',0]
+])test(name+' keeps the HDR passes and a stable sample count through a resize',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera(),calls=[];
+ scene.userData[mode]=true;
+ let target=null;
+ const canvas={width:Math.floor(width*density),height:Math.floor(height*density),clientWidth:width,clientHeight:height};
+ const renderer={domElement:canvas,extensions:{has:()=>true},
+   getContext:()=>({getInternalformatParameter:()=>[2]}),
+   setRenderTarget:t=>target=t,getRenderTarget:()=>target,
+   render(s){
+     if(s===scene){
+       assert.equal(target.texture.type,T.HalfFloatType);
+       assert.equal(target.samples,expected);
+       assert.equal(target.width,canvas.width);
+       calls.push('main')
+     }else calls.push(target?'contact':'display')
+   }
+ };
+ const light=sceneLight(T,scene);
+ try{
+   for(let i=0;i<2;i++){
+     calls.length=0;light.draw(renderer,eye,()=>calls.push('crossing'));
+     assert.deepEqual(calls,['main','crossing','contact','display']);
+     assert.equal(target,null);
+     scene.userData.lowPower=!scene.userData.lowPower;
+     Object.assign(canvas,{width:1000,height:1080,clientWidth:1000,clientHeight:1080})
+   }
+ }finally{light.dispose()}
+});
 
 test('the first trip prepares each visible texture once and restores the renderer between steps',()=>{
  const scene=new T.Scene(),camera=new T.PerspectiveCamera();
@@ -86,18 +119,24 @@ for(const interrupt of [false,true]){
  })
 }
 
-for(const mode of ['low power','no float targets']){
- test('prepare only the screen variant of the scene shaders in '+mode+' mode',()=>{
-   const scene=new T.Scene(),camera=new T.PerspectiveCamera(),targets=[];
-   scene.userData.lowPower=mode==='low power';
-   const renderer={info:{programs:[]},shadowMap:{enabled:true},extensions:{has:()=>mode!=='no float targets'},
-     getRenderTarget:()=>null,setRenderTarget:t=>targets.push(t),
-     compile(batch,eye,world){assert.equal(world,scene);assert.equal(eye,camera)}
+for(const float of [false,true]){
+ test('Performance prepares '+(float?'the HDR scene and post passes':'only the direct shader without float targets'),()=>{
+   const scene=new T.Scene(),camera=new T.PerspectiveCamera(),calls=[];
+   scene.userData.lowPower=true;
+   let target=null;
+   const renderer={info:{programs:[]},shadowMap:{enabled:true},extensions:{has:()=>float},
+     getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+     compile(batch,eye,world){
+       if(world){assert.equal(world,scene);assert.equal(eye,camera)}
+       calls.push([world?'scene':'post',target?.texture?.type??null])
+     }
    };
    const light=sceneLight(T,scene,null,'liner');
    try{
      Array.from(light.prime(renderer,camera));
-     assert.deepEqual(targets,[null,null])
+     const hdr=T.HalfFloatType;
+     assert.deepEqual(calls,float?[['post',null],['post',hdr],['post',hdr],['scene',hdr]]:[['scene',null]]);
+     assert.equal(target,null)
    }finally{light.dispose()}
  })
 }

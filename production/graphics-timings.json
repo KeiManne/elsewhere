@@ -1,0 +1,758 @@
+{
+  "hardware": "Apple M5. Desktop and emulated touch, Chromium using ANGLE Metal. Timings in milliseconds. Separate readings with one blocking pixel read and live frame intervals. Memory counts WebGL allocations only.",
+  "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+  "sizesMiB": {
+    "presets": [
+      "high",
+      "balanced",
+      "performance"
+    ],
+    "before": {
+      "sha256": "4bf52f3208a93a6a0460f0b3636869a83c8e840b046cd695358e623e89abca6d",
+      "portraitShop": [
+        179.1,
+        174.9,
+        170.1
+      ],
+      "portraitFlightThroughAlba": [
+        192,
+        183.6,
+        174.1
+      ]
+    },
+    "after": {
+      "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+      "portraitShop": [
+        142,
+        137.7,
+        133
+      ],
+      "landscapeShop": [
+        142.9,
+        138.6,
+        133.9
+      ],
+      "portraitFlightThroughAlba": [
+        144,
+        139.8,
+        135.1
+      ]
+    }
+  },
+  "firstSwitch": {
+    "before": [
+      {
+        "sha256": "e9c9350571a15857cfd5b7ffae2ed18a7bc48afcf90512162cfdb3a1cc60a97e",
+        "browser": "webkit 27.2",
+        "deskFirstHighToBalanced": 263,
+        "peakMs": {
+          "desk": 263,
+          "touch": 13,
+          "direct": 10
+        },
+        "resizeMaxMs": 16
+      },
+      {
+        "sha256": "e9c9350571a15857cfd5b7ffae2ed18a7bc48afcf90512162cfdb3a1cc60a97e",
+        "browser": "firefox 159.0",
+        "deskFirstHighToBalanced": 376,
+        "peakMs": {
+          "desk": 376,
+          "touch": 13,
+          "direct": 14
+        },
+        "resizeMaxMs": 15
+      }
+    ],
+    "after": [
+      {
+        "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+        "browser": "chromium 158.0.8127.18",
+        "deskFirstHighToBalanced": 4.4,
+        "peakMs": {
+          "desk": 8.1,
+          "touch": 11.9,
+          "landscape": 8.3,
+          "direct": 11.5
+        },
+        "resizeMaxMs": 9.5
+      },
+      {
+        "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+        "browser": "webkit 27.2",
+        "deskFirstHighToBalanced": 5,
+        "peakMs": {
+          "desk": 9,
+          "touch": 13,
+          "landscape": 10,
+          "direct": 11
+        },
+        "resizeMaxMs": 14
+      },
+      {
+        "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+        "browser": "firefox 159.0",
+        "deskFirstHighToBalanced": 6,
+        "peakMs": {
+          "desk": 8,
+          "touch": 12,
+          "landscape": 14,
+          "direct": 12
+        },
+        "resizeMaxMs": 10
+      }
+    ]
+  },
+  "flight": {
+    "cancel": [
+      {
+        "mode": "High",
+        "attempts": 10,
+        "first": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 288,
+          "Program": 39,
+          "VertexArray": 135
+        },
+        "last": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 288,
+          "Program": 39,
+          "VertexArray": 135
+        }
+      },
+      {
+        "mode": "Performance",
+        "attempts": 10,
+        "first": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 288,
+          "Program": 39,
+          "VertexArray": 135
+        },
+        "last": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 288,
+          "Program": 39,
+          "VertexArray": 135
+        }
+      },
+      {
+        "mode": "No HDR",
+        "attempts": 10,
+        "first": {
+          "Texture": 24,
+          "Framebuffer": 4,
+          "Renderbuffer": 1,
+          "Buffer": 287,
+          "Program": 47,
+          "VertexArray": 133
+        },
+        "last": {
+          "Texture": 24,
+          "Framebuffer": 4,
+          "Renderbuffer": 1,
+          "Buffer": 287,
+          "Program": 47,
+          "VertexArray": 133
+        }
+      }
+    ],
+    "reducedTurnAway": [
+      {
+        "mode": "Balanced",
+        "counts": {
+          "Texture": 30,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 338,
+          "Program": 48,
+          "VertexArray": 148
+        },
+        "released": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 287,
+          "Program": 38,
+          "VertexArray": 134
+        },
+        "back": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 287,
+          "Program": 38,
+          "VertexArray": 134
+        }
+      },
+      {
+        "mode": "Performance",
+        "counts": {
+          "Texture": 30,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 338,
+          "Program": 48,
+          "VertexArray": 148
+        },
+        "released": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 287,
+          "Program": 38,
+          "VertexArray": 134
+        },
+        "back": {
+          "Texture": 25,
+          "Framebuffer": 6,
+          "Renderbuffer": 1,
+          "Buffer": 287,
+          "Program": 38,
+          "VertexArray": 134
+        }
+      },
+      {
+        "mode": "No HDR",
+        "counts": {
+          "Texture": 24,
+          "Framebuffer": 4,
+          "Renderbuffer": 1,
+          "Buffer": 286,
+          "Program": 46,
+          "VertexArray": 132
+        },
+        "released": {
+          "Texture": 22,
+          "Framebuffer": 4,
+          "Renderbuffer": 1,
+          "Buffer": 286,
+          "Program": 36,
+          "VertexArray": 132
+        },
+        "back": {
+          "Texture": 22,
+          "Framebuffer": 4,
+          "Renderbuffer": 1,
+          "Buffer": 286,
+          "Program": 36,
+          "VertexArray": 132
+        }
+      }
+    ],
+    "roundTrips": 10,
+    "clouds": {
+      "high": [
+        {
+          "taps": 30,
+          "p95": 3.7,
+          "max": 4.1,
+          "error": 0
+        },
+        {
+          "taps": 30,
+          "p95": 2.5,
+          "max": 3.4,
+          "error": 0
+        }
+      ],
+      "balanced": [
+        {
+          "taps": 16,
+          "p95": 3,
+          "max": 5.9,
+          "error": 0
+        },
+        {
+          "taps": 16,
+          "p95": 1.5,
+          "max": 2.9,
+          "error": 0
+        }
+      ],
+      "fast": [
+        {
+          "taps": 13,
+          "p95": 2.7,
+          "max": 3,
+          "error": 0
+        },
+        {
+          "taps": 13,
+          "p95": 2,
+          "max": 2.3,
+          "error": 0
+        }
+      ],
+      "low": [
+        {
+          "taps": 13,
+          "p95": 2.9,
+          "max": 8.2,
+          "error": 0
+        },
+        {
+          "taps": 13,
+          "p95": 4.1,
+          "max": 4.1,
+          "error": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "before": {
+      "sha256": "7b41791bf7f444e01f91988c7beb217b34f91aba5842e4483cb65a3434641f8a",
+      "runs": [
+        {
+          "shot": "checkout-desk",
+          "frames": 2660,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "switches": [],
+          "decisions": []
+        },
+        {
+          "shot": "checkout-touch",
+          "frames": 2541,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "switches": [],
+          "decisions": []
+        },
+        {
+          "shot": "crosswind-desk",
+          "frames": 3221,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 50,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 3104.2,
+              "area": "dunes",
+              "dt": 16.6
+            }
+          ],
+          "decisions": []
+        },
+        {
+          "shot": "crosswind-touch",
+          "frames": 3310,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 266.7,
+          "over50": 1,
+          "switches": [
+            {
+              "at": 3176.7,
+              "area": "dunes",
+              "dt": 16.7
+            }
+          ],
+          "decisions": []
+        },
+        {
+          "shot": "lastcall-desk",
+          "frames": 1398,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 100,
+          "over50": 4,
+          "switches": [
+            {
+              "at": 4307.3,
+              "area": "jazz",
+              "dt": 16.7
+            },
+            {
+              "at": 21823.2,
+              "area": "city",
+              "dt": 16.6
+            }
+          ],
+          "decisions": []
+        },
+        {
+          "shot": "lastcall-touch",
+          "frames": 1487,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 49.9,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 4224.8,
+              "area": "jazz",
+              "dt": 16.7
+            },
+            {
+              "at": 23007.4,
+              "area": "city",
+              "dt": 16.6
+            }
+          ],
+          "decisions": []
+        }
+      ]
+    },
+    "after": {
+      "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+      "runs": [
+        {
+          "shot": "checkout-desk",
+          "frames": 2661,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "switches": [],
+          "decisions": []
+        },
+        {
+          "shot": "checkout-touch",
+          "frames": 2615,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 133.4,
+          "over50": 1,
+          "switches": [],
+          "decisions": []
+        },
+        {
+          "shot": "crosswind-desk",
+          "frames": 3225,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.4,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 3118.1,
+              "area": "dunes",
+              "dt": 16.6
+            }
+          ],
+          "decisions": []
+        },
+        {
+          "shot": "crosswind-touch",
+          "frames": 3312,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 3193.1,
+              "area": "dunes",
+              "dt": 33.3
+            }
+          ],
+          "decisions": []
+        },
+        {
+          "shot": "lastcall-desk",
+          "frames": 1387,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 33.3,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 3974.1,
+              "area": "jazz",
+              "dt": 16.6
+            },
+            {
+              "at": 21323.4,
+              "area": "city",
+              "dt": 16.6
+            }
+          ],
+          "decisions": []
+        },
+        {
+          "shot": "lastcall-touch",
+          "frames": 1514,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 50,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 4374.7,
+              "area": "jazz",
+              "dt": 16.7
+            },
+            {
+              "at": 23490.6,
+              "area": "city",
+              "dt": 16.7
+            }
+          ],
+          "decisions": []
+        }
+      ]
+    },
+    "recorded": {
+      "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+      "runs": [
+        {
+          "shot": "checkout-touch",
+          "frames": 2668,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "switches": [],
+          "decisions": []
+        },
+        {
+          "shot": "crosswind-desk",
+          "frames": 3224,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 3097.3,
+              "area": "dunes",
+              "dt": 16.7
+            }
+          ],
+          "decisions": []
+        },
+        {
+          "shot": "crosswind-touch",
+          "frames": 3305,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.4,
+          "over50": 0,
+          "switches": [
+            {
+              "at": 3166.4,
+              "area": "dunes",
+              "dt": 16.7
+            }
+          ],
+          "decisions": []
+        }
+      ]
+    }
+  },
+  "southGate": [
+    {
+      "peak": 52.7,
+      "approachPeak": 4.3,
+      "approachP95": 3.8,
+      "postPeak": 21.9,
+      "stalls": [
+        [
+          127,
+          52.7
+        ]
+      ],
+      "arrival": {
+        "frame": 978,
+        "ms": 36.9,
+        "transition": 306.9
+      },
+      "speed": 76
+    },
+    {
+      "peak": 50.7,
+      "approachPeak": 4.6,
+      "approachP95": 4,
+      "postPeak": 21.8,
+      "stalls": [
+        [
+          127,
+          50.7
+        ]
+      ],
+      "arrival": {
+        "frame": 978,
+        "ms": 34.3,
+        "transition": 292.2
+      },
+      "speed": 76
+    }
+  ],
+  "doors": {
+    "sha256": "faf2d6d23e0e67e00b774a3e038e74b97a939f7d59941847ef6dcd2ea40a44a4",
+    "desktop": [
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 365,
+        "frames": 55,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 222,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 334,
+        "frames": 51,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 205,
+        "frames": 45,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 353,
+        "frames": 51,
+        "peak": 50,
+        "over34": [
+          50
+        ]
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 223,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 332,
+        "frames": 51,
+        "peak": 50,
+        "over34": [
+          50
+        ]
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 208,
+        "frames": 44,
+        "peak": 33.2,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 314,
+        "frames": 49,
+        "peak": 33.3,
+        "over34": []
+      }
+    ],
+    "touch": [
+      {
+        "from": "dunes",
+        "to": "city",
+        "elapsed": 380,
+        "frames": 53,
+        "peak": 50,
+        "over34": [
+          50
+        ]
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 257,
+        "frames": 48,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 305,
+        "frames": 50,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 224,
+        "frames": 45,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 326,
+        "frames": 50,
+        "peak": 50.1,
+        "over34": [
+          50.1
+        ]
+      },
+      {
+        "from": "city",
+        "to": "jazz",
+        "elapsed": 225,
+        "frames": 46,
+        "peak": 16.8,
+        "over34": []
+      },
+      {
+        "from": "jazz",
+        "to": "city",
+        "elapsed": 311,
+        "frames": 50,
+        "peak": 33.3,
+        "over34": []
+      },
+      {
+        "from": "city",
+        "to": "gym",
+        "elapsed": 223,
+        "frames": 45,
+        "peak": 33.4,
+        "over34": []
+      },
+      {
+        "from": "gym",
+        "to": "city",
+        "elapsed": 315,
+        "frames": 49,
+        "peak": 50,
+        "over34": [
+          50
+        ]
+      }
+    ]
+  }
+}

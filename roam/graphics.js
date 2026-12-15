@@ -1,0 +1,86 @@
+// Sample 90 active frames at a time. Keep scene switches and resizes
+// out of the decision, especially on slower mobile browsers.
+export const presets=['performance','balanced','high'];
+export function monitor(start='high'){
+ let tier=presets.indexOf(start),count=0,slow=0,fast=0,failed=-1,rest=2400;
+ const window=new Float32Array(90);
+ function reset(ms=2000){rest=ms;slow=fast=count=0}
+ function sample(dt){
+   if(!(dt>0))return;
+   // Explicit visibility and resize events reset the window. Clamping a
+   // long upload still lets repeated slow frames reach the decision.
+   dt=Math.min(dt,180);
+   if(rest>0){rest-=dt;return}
+   window[count++]=dt;
+   if(count<90)return;
+   count=0;window.sort();
+   // A clean 33 ms interval can mean 30 Hz with spare time or a GPU
+   // missing every second refresh. Neither justifies moving up.
+   const p75=window[67];
+   slow=p75>36||window[9]<20&&p75>24||window[81]>45?slow+1:0;
+   fast=p75<18.5&&slow===0?fast+1:0;
+   if(tier>0&&(p75>47||slow>=2)){
+     failed=Math.max(failed,tier);tier--;reset(4200)
+   }else if(tier<2&&fast>=(tier<failed?18:6)){
+     tier++;reset(5100)
+   }else return;
+   return presets[tier]
+ }
+ return {sample,reset,get level(){return presets[tier]}}
+}
+
+// Keep the current Auto behaviour in release builds while the new
+// controller is measured against the same routes on slower hardware.
+function original(){
+ let total=0,frames=0,scale=1;
+ return {
+   sample(ms){
+     if(!ms||ms>=250)return;
+     total+=ms;frames++;
+     if(total<=2500)return;
+     const fps=1000*frames/total,old=scale;
+     if(fps<27)scale=Math.max(.66,scale-.12);
+     if(fps>53||fps>29&&fps<31)scale=Math.min(1,scale+.06);
+     total=frames=0;
+     return scale!==old
+   },
+   get level(){return scale<.85?'performance':'high'},
+   get scale(){return scale}
+ }
+}
+
+export function lens(aspect,wide=58,narrow=69){
+ const t=Math.max(0,Math.min(1,(.98-aspect)/.22));
+ return wide+(narrow-wide)*t*t*(3-2*t)
+}
+
+export function graphicsSettings(storage,pilot){
+ const key='km.graphics.v1';
+ let mode,auto;
+ function load(){
+   const saved=storage.getItem(key);
+   mode=presets.includes(saved)?saved:'auto';
+   auto=pilot?monitor():original()
+ }
+ load();
+ function select(value){
+   if(value!==mode){
+     storage.setItem(key,value);load()
+   }
+ }
+ function ratio(w,h,dpr){
+   const full=Math.sqrt(1740000/(w*h));
+   if(mode==='auto'&&!pilot)return Math.min(dpr*auto.scale,1.75,full*auto.scale);
+   const level=mode==='auto'?auto.level:mode;
+   if(level==='balanced')return Math.min(dpr,1.5,Math.sqrt(1050000/(w*h)));
+   if(level==='performance')return Math.min(dpr,1.16,Math.sqrt(650000/(w*h)));
+   return Math.min(dpr,1.75,full)
+ }
+ return {
+   load,select,ratio,
+   sample:ms=>mode==='auto'&&auto.sample(ms),
+   reset:()=>auto.reset?.(),
+   get mode(){return mode},
+   get level(){return mode==='auto'?auto.level:mode}
+ }
+}

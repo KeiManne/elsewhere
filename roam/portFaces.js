@@ -14,7 +14,11 @@ export function castMap(T,sheet,heads=fit.heads){
    if(requested)return;
    requested=true;
    new T.ImageLoader().load(url,image=>{
-     map.image=image;map.needsUpdate=true;ready.value=1
+     // onload can precede the first full decode, which would otherwise
+     // block the frame that brings the cast into view.
+     const apply=()=>{map.image=image;map.needsUpdate=true;ready.value=1};
+     if(image.decode)image.decode().then(apply,apply);
+     else apply()
    },undefined,()=>{ready.value=0})
  }
  if(sheet)load(sheet);

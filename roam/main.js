@@ -26,6 +26,7 @@ import {buildValley} from './valley.js';
 import {buildLiner} from './liner.js';
 import {openArcade} from '../sun/arcade.js';
 import {dialogue} from './dialogue.js';
+import {graphicsSettings,lens} from './graphics.js';
 import {motionSettings} from './motionSettings.js';
 import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
@@ -54,6 +55,7 @@ if(renderer)start();
 function start(){
  let audible=false;
  const sound=makeSound(),profiles=players($),found=profiles.load();
+ const graphics=graphicsSettings(profiles.storage,TRIAL_GRAPHICS);
  const motion=motionSettings(profiles.storage,reduced),ticks=simulationClock(),poses=renderPoses(T);
  let id='dunes',cover=true,scene,camera,level,then=0,t=0,clock=0,busy=false,visible=true,arcade=null;
  const paths={},status=()=>({id,cover,auto:id==='city'&&level?.weapons?.id==='ak',modal:busy||book.open||!!arcade,arcade:!!arcade});
@@ -88,7 +90,7 @@ function start(){
    $('#switch').setAttribute('aria-label',label||'Vehicle');
    if(keys)$('#keys').textContent=keys
  }
- const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,cross,get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
+ const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
    get cover(){return cover},get audible(){return audible},get output(){return sound.output},get reduced(){return reduced.matches},
    get solo(){return sound.solo},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='jazz'||id==='gym'?'city':'dunes',true)},go:dest=>travel(dest,true),
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
@@ -107,19 +109,33 @@ function start(){
  }
  const guide=departures($,api,go,focus,opening);
  api.showWorlds=()=>guide.show(false);
- let quality=1,total=0,frames=0;
+ function detail(area){
+   if(!area)return;
+   area.userData.lowPower=graphics.level==='performance';
+   area.userData.balanced=graphics.level==='balanced'
+ }
+ function readout(){
+   const size=$('#resolution');
+   if(size)size.value=renderer.domElement.width+' × '+renderer.domElement.height+' px'
+ }
+ let viewWidth,viewHeight;
+ function sizeView(){
+   detail(scene);detail(next?.scene);
+   const w=world.clientWidth,h=world.clientHeight;
+   if(!w||!h)return;
+   const scale=graphics.ratio(w,h,devicePixelRatio||1);
+   if(viewWidth!==w||viewHeight!==h||renderer.getPixelRatio()!==scale){
+     renderer.setDrawingBufferSize(w,h,scale);viewWidth=w;viewHeight=h
+   }
+   readout()
+ }
  function fit(){
    const w=world.clientWidth,h=world.clientHeight;if(!w||!h)return;
-   const ratio=Math.min((devicePixelRatio||1)*quality,1.75,Math.sqrt(1740000/(w*h))*quality);
-   if(scene)scene.userData.lowPower=quality<.85;
-   if(quality<.85&&next?.warming){
-     next.warming.return();next.warming=null
-   }
-   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
+   graphics.reset();sizeView();
    camera.aspect=w/h;
    if(next){next.camera.aspect=w/h;next.camera.updateProjectionMatrix()}
-   if(id==='dunes'||id==='city')camera.fov=camera.aspect<.87?69:58;
-   if(id==='jazz'||id==='house')camera.fov=camera.aspect<.87?78:65;
+   if(id==='dunes'||id==='city')camera.fov=lens(camera.aspect);
+   if(id==='jazz'||id==='house')camera.fov=lens(camera.aspect,65,78);
    camera.updateProjectionMatrix();level?.resize?.();
    if(guide.active()&&level?.render)renderLevel()
  }
@@ -143,29 +159,33 @@ function start(){
  // controls change. Its geometry and resources stay live across the boundary.
  let next=null,failedApproach=null,crossing=null,arrival=null,orbit=null;
  const here=new T.PerspectiveCamera(),forward=new T.Vector3(),rotate=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
+ // Let pending ANGLE programs finish before Three deletes their handles.
+ function afterLink(dispose){
+   const linked=renderer.info.programs.filter(p=>!p.isReady());
+   function retire(){
+     if(linked.some(p=>p.program&&!p.isReady())&&!renderer.getContext().isContextLost()){
+       requestAnimationFrame(retire);return
+     }
+     dispose()
+   }
+   retire()
+ }
  function discardNext(){
    const old=next;next=null;failedApproach=null;
    if(!old)return;
    try{
      old.build?.return();old.warming?.return()
    }finally{
-     // ANGLE can still be linking a program when a player closes the
-     // letter. Let the driver finish before Three deletes the GL handle.
-     const linked=old.warming?renderer.info.programs.filter(p=>!p.isReady()):[];
-     function retire(){
-       if(linked.some(p=>p.program&&!p.isReady())&&!renderer.getContext().isContextLost()){
-         requestAnimationFrame(retire);return
-       }
-       // Undefined would select the active level in release().
-       release(old.scene,old.level??old.partial??null)
-     }
-     retire()
+     // Undefined would select the active level in release().
+     const dispose=()=>release(old.scene,old.level??old.partial??null);
+     if(old.warming)afterLink(dispose);else dispose()
    }
  }
  function prepare(dest,info,direct=false,saved){
    if(!direct&&(next?.dest===dest||failedApproach===dest))return;
    discardNext();
    const other=new T.Scene(),eye=new T.PerspectiveCamera(direct?64:61,camera.aspect,.046,1000);
+   detail(other);
    const slot={dest,info,scene:other,camera:eye,direct,active:false,hud:document.createElement('div'),markers:document.createElement('div')};
    const isolated=Object.create(api);
    const camp=direct?{...api.camp}:{};
@@ -193,8 +213,7 @@ function start(){
    ready(next,step.value);
    next.partial=null;
    const light=next.level.lighting;
-   if(!warm||!light||scene.userData.lowPower&&!next.direct)return;
-   next.scene.userData.lowPower=scene.userData.lowPower;
+   if(!warm||!light)return;
    const arrivalFlight=!next.direct&&next.dest==='liner';
    const departure=arrivalFlight?level.departure?.():null;
    next.warming=next.direct||arrivalFlight?light.prime(renderer,next.camera,departure,next.direct):light.approach(renderer)
@@ -227,7 +246,7 @@ function start(){
    // A chosen destination has no view through a gate. Keep simulation,
    // pickups and the first conversation on hold until the player arrives.
    if(slot.direct||dest==='liner'){lightScene(dest,other,level);return}
-   if((dest==='moon'||dest==='valley')&&!scene.userData.lowPower)lightScene(dest,other,level);
+   if(dest==='moon'||dest==='valley')lightScene(dest,other,level);
    slot.level.update(0,0,{x:0,z:0,lookX:0,lookY:0,boost:false,jump:false,crouch:false});
    slot.sky=other.children.filter(o=>o.material?.isShaderMaterial&&o.geometry?.type==='SphereGeometry');
    const cap={valley:40,circuit:16.8}[dest];
@@ -321,7 +340,7 @@ function start(){
    const takeoff=orbit&&dest==='dunes'&&arrival?.ascent;
    if(id==='dunes'&&dest==='moon'&&arrival?.from==='dunes'){
      orbit={scene,camera,level,t,hud:[...api.hud.childNodes],pins:[...api.markers.childNodes]};
-     level.park()
+     level.park();level.lighting?.park()
    }else{
      release();
      if(orbit&&!takeoff){release(orbit.scene,orbit.level);orbit=null}
@@ -453,7 +472,7 @@ function start(){
  function begin(){
    if(!cover)return;
    if(profiles.select()){
-     motion.reload();
+     motion.reload();graphics.load();
      found.clear();for(const item of profiles.load())found.add(item);
      discardNext();
      mail.render();enter('dunes')
@@ -534,7 +553,13 @@ function start(){
    if(k===id){close();begin()}else travel(k)
  }
  function atlas(){
-   gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()});voices.settings();motion.settings()
+   gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()});voices.settings();motion.settings();
+   const option=$('#graphics');
+   option.value=graphics.mode;readout();
+   option.onchange=()=>{
+     graphics.select(option.value);sizeView();
+     renderLevel()
+   }
  }
  function send(cmd){
    if(busy||crossing||level?.caught)return;
@@ -614,6 +639,7 @@ function start(){
    poses.draw(camera,current,mix);
    camera.updateMatrixWorld();renderLevel(dt);
    poses.restore();
+   if(dt&&level.airborne)level.prepareIce?.(renderer,level.lighting);
    if(crossing)passage();
    else if(dt&&!busy)prepareNeighbour()
  }
@@ -641,18 +667,8 @@ function start(){
    if(!visible||document.hidden||book.open||busy||guide.active()){then=0;ticks.reset();return}
    const dt=then?Math.max(0,(now-then)*.001):0;
    then=now;
-   if(dt>0&&dt<.25){
-     frames++;total+=dt;
-     if(total>2.5){
-       const fps=frames/total,old=quality;
-       // Browsers can pace even an empty page at 30 Hz. Keep that clean
-       // cadence sharp instead of needlessly reducing resolution every 2.5s.
-       if(fps<27)quality=Math.max(.66,quality-.12);
-       if(fps>53||fps>29&&fps<31)quality=Math.min(1,quality+.06);
-       if(quality!==old)fit();
-       frames=total=0
-     }
-   }
+   if(dt===0)graphics.reset();
+   else if(graphics.sample(dt*1000))sizeView();
    draw(Math.min(4/60,dt),dt)
  }
  enter('dunes');

@@ -36,8 +36,10 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      if(touch){
        const x=steer.x+steer.width/2,y=steer.y+steer.height/2;
        const stick=(dx,type='touchMove')=>c.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:x+dx,y:y-32,id:43}]});
-       await stick(0,'touchStart');await nap(1010);await stick(84);await nap(201);await stick(0);
-       await nap(595);await stick(-84);await nap(334);await stick(0)
+       await stick(0,'touchStart');await nap(1010);await stick(18);await nap(420);await stick(0);
+       // A gentle turn gives the thumb a few frames of leeway on the way
+       // past the Sunjack cabinet. Keep the pedal down into the avenue.
+       await nap(205);await stick(-18);await nap(604);await stick(0)
      }else{
        await pedal();await nap(1010);await press('d',181);await nap(597);await press('a',312)
      }

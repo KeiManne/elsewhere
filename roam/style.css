@@ -139,6 +139,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #camera-settings summary{font:14px/44px var(--mono);cursor:pointer}
 #camera-settings summary::marker{color:var(--red)}
 #camera-settings div{display:flex;justify-content:space-between;gap:0 20px;flex-wrap:wrap}
+#resolution{align-self:center;font:13px/2 var(--mono);color:#625343}
 #camera-settings label{min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:13px;cursor:pointer}
 #camera-settings select{color:var(--ink);font:inherit;background:transparent;border:1px solid #48332270;border-radius:3px;min-height:39px;padding:0 6px}
 #camera-settings input{width:18px;height:18px;accent-color:var(--red);margin:0}

@@ -1,3 +1,4 @@
+import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
 import portraits from './surfaces/sirocco.webp';
 import faces from './siroccoHeads.json' with {type:'json'};
@@ -425,7 +426,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    bankView+=(pan-bankView)*(api.motion.amount?follow(watch?4.7:3.7):1);
    riseView+=(attention-riseView)*follow(4.1);
-   const fov=zoom?27:(camera.aspect<.87?69:58)+api.motion.speed*(abs(pace)*.35+6*breach+12*riseView);
+   const fov=zoom?27:(lens(camera.aspect))+api.motion.speed*(abs(pace)*.35+6*breach+12*riseView);
    if(abs(fov-camera.fov)>.025){
      camera.fov+=(fov-camera.fov)*(api.motion.speed?follow(8):1);
      camera.updateProjectionMatrix()
@@ -623,7 +624,7 @@ export function* buildDunes(T,scene,camera,api,saved){
      orbital.intercept();
      customs??=patrol(T,scene,camera,api,skiff);customs.start(local?squadron:null)
    }else{
-     zoom=false;camera.fov=camera.aspect<.87?69:58;camera.updateProjectionMatrix()
+     zoom=false;camera.fov=lens(camera.aspect);camera.updateProjectionMatrix()
    }
  }
  const orbitEye=V(),orbitAxis=new T.Quaternion();
@@ -725,5 +726,5 @@ export function* buildDunes(T,scene,camera,api,saved){
    const footer=api.root.querySelector('#footer');
    footer.insertBefore(orbital.button,footer.querySelector('#switch'))
  }
- return {mount,arrive,departure:transit.departure,park:orbital.park,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {mount,arrive,departure:transit.departure,park:orbital.park,prepareIce:orbital.prepareIce,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?min(30,orbital.speed*.08):ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

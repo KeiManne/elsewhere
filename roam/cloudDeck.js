@@ -146,6 +146,6 @@ export function cloudDeck(T,scene,sun){
    veil.visible=true;
    const u=veil.material.uniforms;
    u.sun.value.copy(axis);u.centre.value.copy(origin);u.age.value=t;u.blue.value=blue;u.dusk.value=dusk;
-   u.samples.value=!fade?0:scene.userData.lowPower?13:30;u.mist.value=mist;u.strength.value=Math.max(fade,mist)
+   u.samples.value=!fade?0:scene.userData.lowPower?13:scene.userData.balanced?16:30;u.mist.value=mist;u.strength.value=Math.max(fade,mist)
  }
 }

@@ -180,10 +180,12 @@ export function journal($,api,found,icons){
    const all=list.map(k=>shortcuts[k]?'<button class="along" data-go="'+k+'">'+icons[shortcuts[k][1]]+shortcuts[k][0]+icons.out+'</button>':'<button data-go="'+k+'" class="'+(k===id?'here':'')+'">'+icons[places[k].icon||'sun']+places[k].name+(k===id?'<small>Here</small>':icons.out)+'</button>').join('');
    const clue=api.post.ready&&!found.has('coordinates')?'Your letter is waiting at Keith’s house.':!found.has('jazz')?'Look for the amber lanterns in Port Nami.':!found.has('house')?'Check the window table in the jazz bar.':'Keith’s house is southwest, beyond the high dunes.';
    page('Sirocco  /  Atlas','<div class="spread"><div><div id="atlas"><canvas width="820" height="820"></canvas><b>N</b></div><output class="chartnote" aria-live="polite"></output></div><div><h2 id="heading">'+stop+'</h2><p>'+guide+'</p><div id="places">'+all+'</div></div></div><div class="mapfoot"><button type="button" id="cc">Subtitles</button><button id="jobs">'+icons.mail+' Missions</button><p class="hint">'+clue+'</p><button id="rescue">'+icons.reset+(level.recover?'Recover':'Restart')+'</button></div>','atlas');
-   inside.insertAdjacentHTML('beforeend','<details id="camera-settings"><summary>Camera settings</summary><small>Applies across the game</small><div>'+
+   inside.insertAdjacentHTML('beforeend','<details id="camera-settings"><summary>Camera and graphics</summary><small>Applies across the game</small><div>'+
      '<label>Camera motion<select name="amount"><option value="1">Full</option><option value="0.4">Gentle</option><option value="0">Off</option></select></label>'+
      '<label>Impact camera<input type="checkbox" name="impacts"></label>'+
-     '<label>Speed effects<input type="checkbox" name="speed"></label></div></details>');
+     '<label>Speed effects<input type="checkbox" name="speed"></label></div>'+
+     '<div><label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="performance">Performance</option></select></label>'+
+     '<output id="resolution"></output></div></details>');
    for(const b of inside.querySelectorAll('[data-go]'))b.onclick=()=>go(b.dataset.go);
    $('#rescue').onclick=recover;$('#jobs').onclick=api.post.open;
    const pos=render($('#atlas canvas').getContext('2d'),s,false);

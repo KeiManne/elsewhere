@@ -19,20 +19,29 @@ export function scenery(T,root,finishMaterial){
  function sign(x,y,z,w,h,label,bg,fg,yaw=0,script=false){
    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
    const ctx=canvas.getContext('2d');
-   ctx.fillStyle=bg;ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.shadowColor=fg;ctx.shadowBlur=14;ctx.strokeStyle=fg;ctx.lineWidth=4;ctx.strokeRect(11,11,746,170);
+   ctx.fillStyle='#000';ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.shadowColor=ctx.strokeStyle='#fff';ctx.shadowBlur=14;ctx.lineWidth=4;ctx.strokeRect(11,11,746,170);
    // Paint the wayfinding mark ourselves. Looking up a fallback font for
    // a single arrow stalled the first drive, and changed its weight by OS.
    const arrow=label.match(/[←→↑]/)?.[0],left=arrow==='←';
-   ctx.fillStyle=fg;ctx.font=script?'italic bold 129px Georgia':'bold 116px monospace';
+   ctx.fillStyle='#fff';ctx.font=script?'italic bold 129px Georgia':'bold 116px monospace';
    ctx.fillText(arrow?label.replace(arrow,'').trim():label,arrow?(left?452:316):384,101,arrow?536:695);
    if(arrow){
      ctx.translate(left?119:649,96);ctx.rotate(left?PI:arrow==='↑'?-PI/2:0);
      ctx.beginPath();ctx.moveTo(-54,-11);ctx.lineTo(18,-11);ctx.lineTo(-6,-36);ctx.lineTo(9,-51);
      ctx.lineTo(59,0);ctx.lineTo(9,51);ctx.lineTo(-6,36);ctx.lineTo(18,11);ctx.lineTo(-54,11);ctx.fill()
    }
-   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-   const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,toneMapped:false}));
+   // Each board has two inks. One coverage channel keeps the fine
+   // lettering without uploading four copies of the same mask.
+   const map=new T.CanvasTexture(canvas);map.format=T.RedFormat;map.anisotropy=4;
+   const paint=new T.MeshBasicMaterial({map,toneMapped:false});
+   paint.onBeforeCompile=s=>{
+     s.uniforms.paper={value:new T.Color(bg).convertLinearToSRGB()};
+     s.uniforms.ink={value:new T.Color(fg).convertLinearToSRGB()};
+     s.fragmentShader='uniform vec3 paper,ink;\n'+s.fragmentShader.replace('#include <map_fragment>',
+       'diffuseColor=sRGBTransferEOTF(vec4(mix(paper,ink,texture2D(map,vMapUv).r),1.));')
+   };
+   const panel=new T.Mesh(new T.PlaneGeometry(w,h),paint);
    panel.position.set(x,y,z);panel.rotation.y=yaw;root.add(panel)
  }
  function finish(receive=false){

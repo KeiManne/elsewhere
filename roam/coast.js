@@ -84,11 +84,11 @@ const asphalt=`
    float dust=mix(n(p*87.),.5,smoothstep(.003,.018,pixel));
    float salt=mix(n(p*29.),.5,smoothstep(.009,.056,pixel));
    float aggregate=strata(p*.83);
-   vec3 bakedLight=texture2D(shade,(p-vec2(-55.,-84.))/vec2(132.,156.)).rgb;
+   vec2 bakedLight=texture2D(shade,(p-vec2(-55.,-84.))/vec2(132.,156.)).rg;
    float baked=bakedLight.r;
    float light=baked;
    #if NUM_DIR_LIGHT_SHADOWS > 0
-     light=mix(getShadowMask()*mix(.12,1.,bakedLight.b),baked,smoothstep(17.,24.,length(p-visitor)));
+     light=mix(getShadowMask()*mix(.12,1.,bakedLight.g),baked,smoothstep(17.,24.,length(p-visitor)));
    #endif
    float roll=36.*(smoothstep(24.,35.,p.y)*(1.-smoothstep(54.,69.,p.y))+smoothstep(22.,33.,-p.y)*(1.-smoothstep(43.,54.,-p.y)));
    float bay=smoothstep(2.,30.,roll)*(1.23*sin(.41*p.y)+1.52*cos(.204*p.y));
@@ -356,7 +356,8 @@ export function coast(T,scene,cutaway){
  const wake=new T.Vector4(-41.57,-62.5,0,0);
  const motionTime={value:0},tail=new T.Vector4(0,1,0,0);
  avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime);
- const shade=new T.CanvasTexture(canvas);shade.flipY=false;shade.anisotropy=4;
+ // Red stores all shadows. Green stores the palm silhouettes only.
+ const shade=new T.CanvasTexture(canvas);shade.format=T.RGFormat;shade.flipY=false;shade.anisotropy=4;
  // Both the sea reflection and the main view share one shadow pass. The
  // light follows the player in whole shadow texels to keep edges stable.
  const sun=new T.Vector3(-.21,.205,-1).normalize(),size=1536;

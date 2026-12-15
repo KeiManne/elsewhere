@@ -66,7 +66,7 @@ export function deckPaint(material,texture,room){
        outgoingLight*=vec3(.28,.32,.41);
        outgoingLight+=paint*bounce*3.73;
        outgoingLight+=vec3(.58,.249,.083)*lamp*(.43+paint);
-       outgoingLight+=vec3(.016,.149,.22)*exp(-abs(p.z-42.)*.74)*smoothstep(1.,8.,p.x);
+       outgoingLight+=vec3(.016,.149,.22)*exp(-abs(p.z-42.)*.74)*smoothstep(1.,8.,p.x)*(1.-smoothstep(18.,23.3,p.x));
        outgoingLight+=vec3(.015,.132,.21)*exp(-abs(p.z-56.96)*.91-abs(p.x)*.39);
        outgoingLight+=vec3(.182,.067,.012)*exp(-abs(abs(p.z-45.66)-4.67)*.79-abs(p.x+11.)*.47);
      }else{

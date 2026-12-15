@@ -218,7 +218,7 @@ export function nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open}){
  const clock={value:0};
  crops(T,garden,fleck,open,clock);
  shield(T,garden,fleck);
- box(0,6.22,70,23,.46,27,ink);
+ box(0,6.22,71.25,23,.46,24.5,ink);
  for(const s of [-1,1]){
    box(3*s,9.8,60.2,1.44,6.75,3.67,ink);
    neon(2.26*s,6.58,60.2,.04,.11,4.14,0xa0ebff);
@@ -323,7 +323,8 @@ function envelope(T){
 // the pack on later trips, and the empty slot tells the same story.
 export function seedLibrary({T,api,garden,box,neon,block,sign,use,saved}){
  const walnut=0x5a3021,honey=0xac652e,ink=0x251c17,cream=0xfce6b0;
- block(0,79,2.32,1.04);
+ // Leave standing room for the pulled-out tray.
+ block(0,78.615,2.32,1.81);
  box(0,7.144,79,2.29,1.31,.94,walnut);
  box(0,7.855,79,2.47,.131,1.094,honey);
  box(0,8.33,79.24,2.34,.785,.496,ink);

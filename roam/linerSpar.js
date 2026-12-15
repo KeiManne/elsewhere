@@ -207,7 +207,7 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
      active=false;cooldown=1.2;panel.hidden=true;
      for(const b of bots)b.vx=b.vz=0
    }
-   const near=x<13&&z>23&&z<61;
+   const near=z>23&&z<61;
    rig.begin(t,near);
    for(const b of bots){
      const r=max(.001,hypot(x-b.x,z-b.z));

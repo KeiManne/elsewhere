@@ -101,10 +101,9 @@ export function* buildLiner(T,scene,camera,api){
  const ambient=new T.HemisphereLight(0xb2d9ff,0xe19475,.86);
  const light=new T.DirectionalLight(0xffe1bf,4.79);light.position.set(-16,22,-68);
  light.target.position.set(0,0,-6);scene.add(light.target);
- light.castShadow=true;light.shadow.mapSize.set(1536,1536);
+ light.castShadow=true;light.shadow.mapSize.set(1280,1152);
  Object.assign(light.shadow.camera,{left:-43,right:43,top:41,bottom:-41,near:1,far:138});
  light.shadow.normalBias=.032;light.shadow.bias=-.00029;
- const aimDeck=deckWindow(light);
  const sheen=reflection(T,scene,new T.PlaneGeometry(51.94,71.94),'deck');
  sheen.position.set(0,.004,-6);
  const rim=new T.DirectionalLight(0x78b8ff,.94);rim.position.set(14,18,23);
@@ -156,13 +155,24 @@ export function* buildLiner(T,scene,camera,api){
  function sign(text,x,y,z,w,h,colour='#ffe5b1',ry=0){
    const board=document.createElement('canvas');board.width=1024;board.height=256;
    const c=board.getContext('2d');
-   if(!/^0[1-6]$|^NIGHT SHIFT$|^ASTER 04$/.test(text)){
-     c.fillStyle='#0b121e';c.fillRect(0,0,1024,256)
-   }
-   c.fillStyle=colour;c.textAlign='center';c.textBaseline='middle';
+   const cutout=/^0[1-6]$|^NIGHT SHIFT$|^ASTER 04$/.test(text);
+   c.fillStyle='#000';c.fillRect(0,0,board.width,board.height);
+   c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
    c.font='bold 163px monospace';c.fillText(text,512,136,943);
-   const tex=new T.CanvasTexture(board);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false,alphaTest:.37}));
+   // Only upload the letter coverage. The bay numbers use a clear
+   // backing and the other panels use the same navy as the bulkhead.
+   const tex=new T.CanvasTexture(board);tex.format=T.RedFormat;tex.anisotropy=4;
+   const mat=new T.MeshBasicMaterial({map:tex,toneMapped:false,alphaTest:.37});
+   mat.onBeforeCompile=s=>{
+     s.uniforms.ink={value:new T.Color(colour)};
+     s.uniforms.panel={value:new T.Vector4(...new T.Color(0x0b121e).toArray(),cutout?0:1)};
+     s.fragmentShader='uniform vec3 ink;uniform vec4 panel;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+       float coverage=texture2D(map,vMapUv).r;
+       diffuseColor=mix(panel,vec4(ink,1.),coverage);
+       if(panel.a==0.)diffuseColor.rgb=ink;
+     `)
+   };
+   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);
    mesh.position.set(x,y,z);mesh.rotation.y=ry;group.add(mesh);
    if(text==='NIGHT SHIFT'||text==='02')baySigns.push(mesh);
    return mesh
@@ -415,7 +425,9 @@ export function* buildLiner(T,scene,camera,api){
      neon(x,7.17,23.39,1.61,.076,.12,i%2?gold:ice)
    }
  }
- box(0,3.2,27,9,6.5,6.5,ink);
+ // The hold starts at 29 m. Butt the ramp against it, or the
+ // coincident steel faces flicker through one another on the last step.
+ box(0,3.2,26.375,9,6.5,5.25,ink);
  for(let j=0;j<4;j++){
    box(0,6.46,24.6+j*1.44,8.34,.028,1.399,steel);
    for(const s of [-1,1])neon(s*3.84,6.49,24.6+j*1.44,.094,.027,1.19,gold)
@@ -506,7 +518,7 @@ export function* buildLiner(T,scene,camera,api){
      box(x,y,57.12,.79,.15,.095,ink);neon(x+.6,y,57.12,.079,.067,.09,i%3?gold:ice)
    }
  }
- sign('FLIGHT DECK',0,12.81,30.28,10,2);
+ sign('FLIGHT DECK',0,12.66,30.28,7.94,1.67);
  box(0,13.05,30,43,2.67,.38,ink);
  // Three deep pressure frames shelter the sorting aisle. They run over
  // the freight stacks, leaving both the player and the chase camera room.
@@ -529,6 +541,31 @@ export function* buildLiner(T,scene,camera,api){
      for(let j=0;j<6;j++)box(s*3.85,6.65,z-1.12+j*.428,.19,.031,.19,hull,s*.32)
    }
  }
+ // The recessed shoes take a sliding hatch. A scuffed running plate
+ // spans both floor finishes, with the fixings outside the line of feet.
+ function sill(x,z,angle){
+   const c=cos(angle),s=sin(angle);
+   function fit(u,v,h,w,d,material,turned=0,lit=false){
+     box(x+u*c+v*s,6.45+h,z-u*s+v*c,w,.012,d,material,angle+turned,0,0,lit)
+   }
+   fit(0,0,.006,1.59,4.42,ink);
+   for(const side of [-1,1]){
+     fit(.416*side,0,.017,.686,4.26,0x67717b);
+     fit(.698*side,0,.026,.048,4.26,hull);
+     fit(.096*side,0,.024,.041,4.26,copper);
+     for(const end of [-1,1]){
+       fit(.41*side,1.89*end,.028,.488,.378,ink);
+       for(let j=0;j<3;j++)fit((.269+.138*j)*side,1.89*end,.04,.059,.247,0xe2a856,-.36*side);
+       fit(.408*side,1.614*end,.024,.36,.043,side<0?ice:gold,0,true);
+     }
+     for(let j=-4;j<=4;j++){
+       fit(.418*side,j*.343,.026,.396,.031,j%2?dark:ink);
+       fit(.624*side,j*.343,.036,.049,.049,steel)
+     }
+   }
+ }
+ sill(21.17,42,0);
+ sill(0,57.84,PI/2);
  // The blue branch off the brass runner goes through the gaps in the freight.
  for(const side of [-1,1]){
    const x=1.83*side;
@@ -1018,21 +1055,27 @@ export function* buildLiner(T,scene,camera,api){
    if(!deck&&a>20&&b>30)return rec.wall(a,b,h);
    if(deck)return abs(a)>21.2||b> -4.51;
    if(b>56.94&&b<62.42&&(abs(a)>1.99||door<.79))return true;
-   if(b>62.42&&(abs(a)>6.22||b>=82.6||Math.abs(a)<1.31&&Math.abs(b-79)<.63&&h<9.5))return true;
+   if(b>62.42&&(abs(a)>6.22||b>=82.6))return true;
    if(b>30.16&&b<57.7&&abs(a)>20.34||b>23.68&&b<30.33&&abs(a)>4.07)return true;
    if(b<30&&abs(a)>24.31)return true;
-   if(x> -4.5&&b>30&&b<57.68&&a< -4.25&&a> -5.28&&abs(b-45.68)>2.44)return true;
-   if(b>30&&b<57.68&&h<12.42)return solids.some(([x,z,w,d,k,top])=>!k&&h<top&&z>31&&z<57&&a<x+w&&a>x-w&&abs(b-z)<d&&(w>1.71||d>2.3||z===47.74));
+   if(b>30&&b<57.68&&a< -4.25&&a> -5.28&&abs(b-45.68)>2.44)return true;
+   // The press has room for a boot around the belt. Only the two
+   // uprights can catch the lens. Keep the cargo stacks continuous.
+   if(b>30&&b<57.68&&h<12.42)return solids.some(([x,z,w,d,k,top])=>
+     !k&&h<top&&z>31&&z<57&&abs(a-x)<w&&
+     (z===47.74?abs(b-z)<d-.22:abs(b-z)<d&&(w>1.71||d>2.3)));
    return false
  }
+ const aimDeck=deckWindow(T,scene,light);
  function showRooms(){
    const onDeck=!deck&&!travel&&!flotilla.active&&!sorter.active;
-   aimDeck(onDeck&&x>12&&z>29,onDeck&&z>58.8);
    bridge.visible=!!(deck||travel||flotilla.active||z< -22);
-   hangar.visible=flotilla.active||(!deck||travel||z< -30)&&z<66&&x<30;
+   hangar.visible=flotilla.active||(!deck||travel||z< -30)&&Math.abs(x)<30;
    hold.visible=onDeck&&(z>5||cos(yaw)<0)||flotilla.active;
-   garden.visible=onDeck&&(z>52||open&&z>19||x>20);
-   sheen.visible=!deck&&!travel&&!flotilla.active&&z<30;
+   garden.visible=onDeck&&open;
+   const distance=T.MathUtils.smoothstep(z,29,42);
+   sheen.visible=onDeck&&distance<1;
+   sheen.userData.opacity=1-distance;
    globe.visible=!!deck||!!travel
  }
  showRooms();
@@ -1044,6 +1087,7 @@ export function* buildLiner(T,scene,camera,api){
    }
    const time=reduced?0:t;
    showRooms();
+   if(flotilla.active||travel||sorter.active)aimDeck(camera,false);
    if(globe.visible){
      chartKey.label=crew.chart?'Step back':'Read the star chart';
      radioKey.label=tune?'Switch off the radio':'Tune the radio';
@@ -1110,7 +1154,8 @@ export function* buildLiner(T,scene,camera,api){
      }
      const beat=Math.floor(elapsed*2.63/PI);
      elapsed+=hypot(x-fromX,z-fromZ);
-     const surface=z>=62.48?'wood':bar.inside?'stone':'metal';
+     const threshold=!deck&&(abs(z-57.84)<.8||abs(x-21.17)<.8&&abs(z-42)<2.2);
+     const surface=threshold?'grate':z>=63.9?'wood':bar.inside?'stone':'metal';
      if(!alt&&!bar.playing&&Math.floor(elapsed*2.63/PI)!==beat)api.foley?.(surface,input.crouch?.26:input.boost?.86:.61);
      gliding=!drop&&!bar.playing&&jumps===2&&!!input.jump&&vy<=0;
      vy-=(bar.playing&&vy<0?8:23.4)*dt;
@@ -1177,6 +1222,7 @@ export function* buildLiner(T,scene,camera,api){
    if(rec.screen||looking||bar.close){actor.hide();if(!bar.waking)bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic,bar.floorShot);
+   aimDeck(camera,!deck&&!travel&&!flotilla.active&&!sorter.active);
    crewHUD?.update(first,equipped,selected==='amber',blade||amber)
  }
  function action(name){

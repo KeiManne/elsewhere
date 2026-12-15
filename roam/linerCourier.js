@@ -236,15 +236,39 @@ export function follow(T,camera,reduced){
    const k=reduced||lastY===undefined||travel?1:1-exp(-dt*13);
    lastY=lastY===undefined?y:lastY+(y-lastY)*k;
    const focus=lastY+high+alt*.718;
-   let target=1;
-   if(!travel)for(let i=1;i<=26;i++){
-     const u=i/26;
-     if(blocked(x+dx*u,z+dz*u,focus+sin(tilt)*length*u)){
-       target=max(.055,u-.064);break
+   let target=1,headroom=Infinity;
+   // Bring the arm inside the jambs before reaching them. Check the
+   // whole sightline so the return trip clears the same lintel.
+   if(!deck&&!travel&&z>34&&z<53){
+     function passage(a,b,clear,pad){
+       const side=(dz<0?-1:1)*(z-b);
+       const gap=abs(x+dx*.5-a)-abs(dx)*.5;
+       const weight=1-T.MathUtils.smoothstep(abs(side),clear+.4,clear+2.4);
+       if(!weight)return;
+       const opening=max(.37,clear-side)/max(.1,abs(dz));
+       const squeeze=weight*Math.pow(1-T.MathUtils.smoothstep(gap,pad,10),.71);
+       target=min(target,1-squeeze*max(0,1-opening));
+       headroom=min(headroom,11.17+max(0,gap-1.34)*.74+5*(1-weight))
      }
+     passage(21.02,42,1.82,1.2);
+     passage(-4.87,45.68,2.16,.81)
+   }
+   const rise=sin(tilt)*length;
+   const aimHeight=.81-.32*cruise;
+   const hit=u=>blocked(x+dx*u,z+dz*u,min(headroom,focus+aimHeight*(1-u)+rise*u));
+   if(!travel)for(let i=1;i<=26;i++){
+     let near=target*(i-1)/26,far=target*i/26;
+     if(!hit(far))continue;
+     // A coarse test alone moves the eye by a whole cell on each step.
+     for(let j=0;j<4;j++){
+       const mid=(near+far)*.5;
+       if(hit(mid))far=mid;else near=mid
+     }
+     target=max(.055,near-.16/length);
+     break
    }
    reach=target<reach||reduced?target:reach+(target-reach)*(1-exp(-dt*9.1));
-   let h=focus+length*sin(tilt)*reach+min(1.64,(1-reach)*3.5);
+   let h=min(headroom,focus+rise*reach+min(1.64,(1-reach)*3.5)+max(0,.22-reach)*5.32);
    if(deck===0&&!travel){
      const rear=z+dz*reach;
      // Clear the lintel for the entire sightline, including the frames
@@ -255,11 +279,13 @@ export function follow(T,camera,reduced){
      // camera is through. Limit the full segment and ease back up at both ends.
      const seal=abs((z+rear)*.5-60.13)-abs(z-rear)*.5;
      if(z>48)h=min(h,9.09+max(0,seal-3.91)*.49,10.32+max(0,67-z)*.31);
+     // Keep the seed drawer, including its extended tray, below the eye on a turn.
+     if(z>68)h=max(h,8.4+4.3*T.MathUtils.smoothstep(rear,73,78.22));
      if(rear>=32&&rear<=56.5)h=min(h,11.49+min(1.92,max(0,abs(x+dx*reach)-5.56)*.69))
    }
    eye.set(x+dx*reach,h,z+dz*reach);
-   const ahead=.69+.93*cruise;
-   anchor.set(x-sin(yaw)*ahead,focus+(.81-.32*cruise)*reach,z-cos(yaw)*ahead);
+   const ahead=(.69+.93*cruise)*(.57+.43*reach);
+   anchor.set(x-sin(yaw)*ahead,focus+aimHeight*reach,z-cos(yaw)*ahead);
    camera.position.copy(eye);camera.lookAt(anchor);
    return reach
  }

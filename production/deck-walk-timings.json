@@ -1,0 +1,498 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "At each threshold, count pixels where any colour channel changes by more than 16 of 255. Repeat the second frame as a control. Camera path tests move at 30 and 60 Hz. Storage counts WebGL allocations, excluding browser overhead. Walks measure intervals between animation callbacks in milliseconds with audio on. Each transfer lists the previous build first. Elapsed includes the map fade. The Chromium shader disk cache is off for the transfers.",
+  "before": {
+    "geometry": {
+      "pairs": 152,
+      "overHalfPercent": 39,
+      "maxChangedPercent": 59.2923,
+      "frame": "touch-glass-out-floor",
+      "control": 0,
+      "paths": 1280,
+      "clipped": 528,
+      "peakMetres": 8.065,
+      "peakDegrees": 27.256,
+      "peakBytes": {
+        "desktop": 166726424,
+        "touch": 146033188
+      }
+    },
+    "walks": [
+      {
+        "name": "hatches-desk",
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 27.3,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "hatches-touch",
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 30.4,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "nursery-desk",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 20.5,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 33.3,
+        "over50": 0,
+        "longFrames": 1
+      },
+      {
+        "name": "nursery-touch",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 22.9,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.3,
+        "over50": 0,
+        "longFrames": 1
+      },
+      {
+        "name": "berths-desk",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 30.9,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "berths-touch",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 31.2,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "ramp-desk",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 10.9,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "ramp-touch",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 11,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      }
+    ]
+  },
+  "after": {
+    "geometry": {
+      "pairs": 152,
+      "overHalfPercent": 0,
+      "maxChangedPercent": 0.1332,
+      "frame": "desk-gasket-out-floor",
+      "control": 0,
+      "paths": 1280,
+      "clipped": 0,
+      "peakMetres": 0.863,
+      "peakDegrees": 4.149,
+      "peakBytes": {
+        "desktop": 158127252,
+        "touch": 137434156
+      }
+    },
+    "walks": [
+      {
+        "name": "hatches-desk",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 27.3,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "hatches-touch",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 29.8,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "nursery-desk",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 20.5,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "nursery-touch",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 22.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "berths-desk",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 31.4,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0,
+        "longFrames": 2
+      },
+      {
+        "name": "berths-touch",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 31.5,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 66.8,
+        "over50": 1,
+        "longFrames": 2
+      },
+      {
+        "name": "ramp-desk",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 10.8,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "ramp-touch",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 11,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      }
+    ]
+  },
+  "transfers": [
+    [
+      {
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 409
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.8,
+            "elapsed": 374
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 50,
+            "elapsed": 434
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 370
+          }
+        ]
+      },
+      {
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 418
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 344
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.3,
+            "elapsed": 463
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 359
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.2,
+            "elapsed": 377
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.8,
+            "elapsed": 314
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 50,
+            "elapsed": 381
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 50,
+            "elapsed": 474
+          }
+        ]
+      },
+      {
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 457
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 364
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.2,
+            "elapsed": 476
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 419
+          }
+        ]
+      }
+    ]
+  ],
+  "ramp": {
+    "method": "Repeat the run to the bunks. The first two runs include recording. Probes log WebGL linkProgram times during play without encoding a video. The last probe adds the mapped shadow pass.",
+    "repeat": [
+      {
+        "mode": "touch",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "peak": 16.8
+      },
+      {
+        "mode": "desk",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "peak": 16.8
+      }
+    ],
+    "probe": [
+      {
+        "mode": "touch",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "peak": 16.8,
+        "liveProgramLinks": [
+          2275.1
+        ]
+      },
+      {
+        "mode": "desk",
+        "sha256": "319c517a4f0c7e53d9ba239a6933a2b1421ade080db51a14e1181b1c7524aa83",
+        "peak": 16.8,
+        "liveProgramLinks": [
+          2235.2
+        ]
+      }
+    ],
+    "mapped": [
+      {
+        "mode": "touch",
+        "sha256": "30c7feba1a06abe89828bcf85b235eecd26a8b390f679079faf6f371345caf9a",
+        "peak": 16.8,
+        "liveProgramLinks": []
+      }
+    ],
+    "transfer": {
+      "sha256": "30c7feba1a06abe89828bcf85b235eecd26a8b390f679079faf6f371345caf9a",
+      "desktop": [
+        {
+          "from": "dunes",
+          "to": "liner",
+          "elapsed": 434,
+          "frames": 57,
+          "peak": 33.2,
+          "over34": []
+        },
+        {
+          "from": "liner",
+          "to": "dunes",
+          "elapsed": 384,
+          "frames": 55,
+          "peak": 33.2,
+          "over34": [],
+          "ride": "Dismount",
+          "gate": "Death Star · 5 m"
+        }
+      ],
+      "touch": [
+        {
+          "from": "dunes",
+          "to": "liner",
+          "elapsed": 523,
+          "frames": 62,
+          "peak": 33.4,
+          "over34": []
+        },
+        {
+          "from": "liner",
+          "to": "dunes",
+          "elapsed": 399,
+          "frames": 55,
+          "peak": 50.1,
+          "over34": [
+            50.1
+          ],
+          "ride": "Dismount",
+          "gate": "Death Star · 5 m"
+        }
+      ]
+    }
+  }
+}

@@ -484,7 +484,7 @@ function jumpTune(api){
 export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
  const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,ocean=0x355358;
  const song=jumpTune(api);
- let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,downbeat=0,count=0,hint=0;
+ let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,count=0,hint=0;
  const club=new T.Group();scene.add(club);
  flush();group(club);
  function cluster(){
@@ -736,18 +736,20 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    levels:song.levels,fill:song.fill,get songBeat(){return count},
    rhythm(t,x,z,yaw,deck,broadcast){
      const here=!deck&&x< -4.5&&z>35.75&&z<54.38;
-     if(here!==inside)downbeat=t;
      // Outside the room, only the sound passing through the arch reaches you.
      const range=hypot(x+17.89,z-45.59),opening=hypot(x+4.5,z-45.68);
-     const clear=deck?0:here?1:ease(1-opening/16);
-     const level=(here?.55-.013*range:.19*clear*clear)*(api.speaker ? .43 : 1);
+     const through=deck||z<35.75||z>54.38?0:ease((-x-3.41)/3.03);
+     const clear=deck?0:ease(1-opening/16);
+     const level=((1-through)*.19*clear*clear+through*(.55-.013*range))*(api.speaker?.43:1);
      const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
      const air=broadcast&&!here;
-     const playing=(air||!!clear)&&api.audible&&!document.hidden;
+     const playing=(air||!!clear||here)&&api.audible&&!document.hidden;
      const position=air?song.update(playing,api.speaker?.109:.361,0,.207)
-       :song.update(playing,level,.58*azimuth,here?1:.031+.18*clear);
-     count=position??max(0,(t-downbeat)/beat);
-     return here&&!(rival>=0&&glance)?count:null
+       :song.update(playing,level,.58*azimuth,through+(1-through)*(.031+.18*clear));
+     // The band and dancers are visible through the arch from the
+     // postal deck. Keep their place in the tune when the sound is off.
+     count=position??max(0,t/beat);
+     return !deck&&!(rival>=0&&glance)?count:null
    },
    update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins,free){
      const here=x< -4.5&&z>35.75&&z<54.38;
@@ -792,7 +794,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const k=blend*blend*(3-2*blend);
        camera.position.lerp(eye.position,k);camera.quaternion.slerp(eye.quaternion,k)
      }
-     club.visible=z>17&&z<64&&x<24;
+     club.visible=z>17;
      dance.update(dt,count,here&&free&&!first&&!alt&&!playing&&!glance&&twins[0].hp&&twins[1].hp);
      const judges=!notice&&encore>=0&&encore<3.51&&floorShot>.99&&free;
      if(!judges)floorShot=dance.active?dance.pose?.amount??0:max(0,floorShot-dt*3.51);
@@ -829,8 +831,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        if(ring>=.24)ring=-1
      }
      if(club.visible)serve(api.reduced?0:t,fill);
-     // Cut away only the near wall when the chase arm trails outside the room.
-     doorway.visible=first||!here||camera.position.x< -5.6;
+     // Cut away only the side wall when the chase arm trails outside the room.
      walls[0].visible=first||!here||camera.position.z>36.1;
      walls[1].visible=first||!here||camera.position.z<53.9;
      if(here!==inside){
@@ -872,7 +873,13 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        if(i===2&&age>=1.36&&age-dt<1.36)api.foley('switch',.39,-.54);
        card.rotation.x=api.reduced?(flip<.5?PI:0):PI*(1-flip*flip*(3-2*flip))+.076*sin(phase)*reach
      }
-     amber.visible=!taken;amber.position.y=7.88+.06*sin(t*2.4);
+     // Clear the lens on the way out, like the other floor pickups.
+     const lensPosition=camera.position;
+     const range=hypot(lensPosition.x+13,lensPosition.z-45.7,max(0,abs(lensPosition.y-7.91)-.81));
+     const size=first?1:T.MathUtils.smoothstep(range,1.15,2.62);
+     amber.visible=!taken&&size>0;
+     amber.scale.setScalar(size);
+     amber.position.y=7.88+.06*sin(t*2.4);
      const speed=min(1,hypot(vx,vz)/7);
      const wasUp=waking>.39;
      waking=max(0,waking-dt*.67);

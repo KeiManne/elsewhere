@@ -263,7 +263,7 @@ export function vault(T,club,noise,block,clayPlate){
  block(-18.51,45.59,3.99,12.56);
  block(-18.79,45.05,2.43,18.23);
  batch();
- // Broad plaster throat at the landing. It cuts away for the chase camera.
+ // The chase camera stays inside the broad plaster throat at the landing.
  arch(-4.87,45.68,2.84,2.9,9.04,.64);
  for(const side of [-1,1]){
    block(-4.84,45.68+side*5.925,.59,6.15);

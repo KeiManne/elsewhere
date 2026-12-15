@@ -302,6 +302,12 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      work()
    }finally{for(const [o,children] of saved)o.children=children}
  }
+ // The station is one continuous deck. A closed seal can hide a whole
+ // room during arrival, including materials on the far side of the door.
+ // Queue the links here. Drawing and buffer uploads still use visibility.
+ function prepareMeshes(visit){
+   if(area==='liner')scene.traverse(visit);else scene.traverseVisible(visit)
+ }
  function compileScene(renderer,eye,textures){
    if(warmed)return;
    const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
@@ -317,7 +323,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      function keep(tex){
        if(tex?.isTexture&&!tex.isRenderTargetTexture&&tex.image?.width>=512)textures.add(tex)
      }
-     scene.traverseVisible(o=>{
+     prepareMeshes(o=>{
        if(!o.material)return;
        if(o.isReflector&&!scene.userData.lowPower)mirror=true;
        // One finish can cover a body, a wheel and an instanced fleet.
@@ -351,18 +357,21 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const depthPass=new Map();
  function primeShadows(renderer,eye){
    const batch=new T.Group(),seen=new Set();
-   scene.traverseVisible(o=>{
-     if(o.isLight)batch.children.push(o);
+   prepareMeshes(o=>{
+     if(o.isLight&&o.visible)batch.children.push(o);
      if(!o.isMesh||!o.castShadow||o.customDepthMaterial||o.isSkinnedMesh)return;
      const m=o.material;
-     if(Array.isArray(m)||m.map||m.alphaMap||m.displacementMap||m.alphaTest)return;
+     if(Array.isArray(m)||m.alphaMap||m.displacementMap||m.alphaTest)return;
      const side=m.shadowSide??(m.side===T.DoubleSide?T.DoubleSide:m.side===T.BackSide?T.FrontSide:T.BackSide);
-     const id=side*3+(o.isInstancedMesh?(o.instanceColor?2:1):0);
+     // Three forwards the colour map to the depth pass even on fully
+     // opaque fabric. The extra UV variant first appears on the ramp.
+     const depth=side+3*(m.map?1+m.map.channel:0);
+     const id=depth*3+(o.isInstancedMesh?(o.instanceColor?2:1):0);
      if(seen.has(id))return;
      seen.add(id);
-     if(!depthPass.has(side))depthPass.set(side,new T.MeshDepthMaterial({side,depthPacking:T.RGBADepthPacking}));
+     if(!depthPass.has(depth))depthPass.set(depth,new T.MeshDepthMaterial({side,map:m.map??null,depthPacking:T.RGBADepthPacking}));
      const caster=Object.create(o);
-     caster.material=depthPass.get(side);caster.children=[];
+     caster.material=depthPass.get(depth);caster.children=[];
      batch.children.push(caster)
    });
    if(!seen.size)return;
@@ -464,17 +473,21 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    if(inFlight||room)yield* sendMeshes(renderer,eye,scene);
    // Some drivers defer the final pipeline until a draw with the same
    // sample count. Let that small room draw retire before lifting the fade.
-   if(room){
-     const gl=renderer.getContext(),fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-     if(!fence)return;
-     try{
-       gl.flush();
-       const limit=performance.now()+360;
-       while(performance.now()<limit&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)yield 'linking'
-     }finally{gl.deleteSync(fence)}
-   }
+   if(room)yield* waitForGPU(renderer)
+ }
+ function* waitForGPU(renderer){
+   const gl=renderer.getContext(),fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   if(!fence)return;
+   try{
+     gl.flush();
+     const limit=performance.now()+360;
+     while(performance.now()<limit&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)yield 'linking'
+   }finally{gl.deleteSync(fence)}
  }
  function* settle(renderer,linked,textures,direct=false){
+   // On a map jump the whole station links in one batch. Let the GPU
+   // drain that queue before the first uniform check or canvas upload.
+   if(direct&&area==='liner')yield* waitForGPU(renderer);
    // A fresh desert shader can block the first status query. Let the
    // linker run during texture uploads, after the house has been released.
    const desert=direct&&area==='dunes';
@@ -577,7 +590,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    const target=renderer.getRenderTarget();
    try{
      renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
-     const room=scene.userData.salonSun,sun=room||key;
+     const room=scene.userData.salonSun,sun=room||scene.userData.shaft||key;
      uniforms.sunMap.value=!airborne&&sun?.visible&&sun.castShadow&&haze?sun.shadow.map?.texture||null:null;
      uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze+1.48*(scene.userData.seaAir||0)):0;
      if(!area){
@@ -589,7 +602,8 @@ export function sceneLight(T,scene,reflection,area,early=[]){
        }else pane.w=-1
      }
      if(eyeMeter){
-       const pane=uniforms.pane.value,x=key?.userData.windowX;
+       uniforms.scatter.value*=scene.userData.mist??1;
+       const pane=uniforms.pane.value,x=sun?.userData.windowX;
        if(x!=null){
          const v=eye.matrixWorldInverse.elements;
          pane.set(v[0],v[1],v[2],Math.max(0,x-eye.position.x))

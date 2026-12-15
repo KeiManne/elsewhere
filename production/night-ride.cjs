@@ -46,6 +46,15 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await use();await nap(4170);await reply();await use();await nap(1270);
    await walk('w',300);await use();await nap(4930);
    if(touch)await hit('#later');else await p.keyboard.press('Escape')
+ }else if(zone==='hatches'){
+   const turn=require('./turn.cjs')({p,c,touch,nap});
+   await walk('s',3200);await walk('d',4890);await expect('Last Saucer');
+   await walk('a',4630);await walk('s',540);
+   await turn(-561);await nap(540);
+   await walk('w',1080);await nap(2080);
+   if(!/Dance|twin|droid/i.test(await label()))throw Error('Missed the band. Found '+await label());
+   await turn(1122);await nap(350);await walk('w',1530);
+   await turn(-561);await walk('w',3730);
  }else if(zone==='berths'){
    await walk('s',3200);await walk('d',4900);await walk('w',1150);
    await walk('d',1800);await expect('Tove');await use();await nap(7570);

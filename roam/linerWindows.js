@@ -1,33 +1,56 @@
 import {roomMaps,glossGLSL} from './roomLight.js';
 
-// When the player is in the cross passage the bay is behind solid steel.
-// Reuse the single shadow camera for the blue light off the planet instead
-// of running a second shadow pass for windows the player can't see.
-export function deckWindow(light){
- const lens=light.shadow.camera;
- let place='hangar';
- return function lookAtWindows(port,nursery){
-   const next=nursery?'nursery':port?'port':'hangar';
-   if(place===next)return;
-   place=next;
-   light.userData.windowX=port?50.29:null;
-   if(nursery){
-     light.color.setHex(0xffe0a4);light.intensity=5.63;
-     light.target.position.set(0,8,73);
-     light.position.set(24,36,93);
-     Object.assign(lens,{left:-16,right:16,top:13,bottom:-13});
-     lens.updateProjectionMatrix();light.shadow.needsUpdate=true;
-     return
+// All three openings can be seen from the postal hold. Share the old
+// shadow texel budget between the bay, the bunks and the glasshouse.
+// A light stays on its own side of the bulkhead as the viewer crosses it.
+export function deckWindow(T,scene,bay){
+ const smooth=T.MathUtils.smoothstep;
+ function window(colour,power,pos,aim,w,h,pixels){
+   const lamp=new T.DirectionalLight(colour,power);
+   lamp.position.set(...pos);lamp.target.position.set(...aim);
+   lamp.castShadow=true;lamp.shadow.mapSize.set(...pixels);
+   Object.assign(lamp.shadow.camera,{left:-w,right:w,top:h,bottom:-h,near:1,far:118});
+   lamp.shadow.normalBias=.032;lamp.shadow.bias=-.00029;
+   scene.add(lamp.target,lamp);
+   return lamp
+ }
+ const port=window(0xd7edff,4.31,[92,22,59],[35,8,43],23,15,[896,640]);
+ const garden=window(0xffe0a4,5.63,[24,36,93],[0,8,73],16,13,[576,512]);
+ port.userData.windowX=50.29;
+ // Three sorts directional lights with shadows before the rim. The
+ // order of the shadow casters is the order we added them to the scene.
+ const lighting=T.ShaderChunk.lights_fragment_begin
+   .replace('DirectionalLight directionalLight;',`
+     vec3 station=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+     float gardenLight=smoothstep(56.9,62.3,station.z);
+     float cabinLight=smoothstep(17.,23.,station.x)*smoothstep(29.,31.,station.z);
+     vec4 sunlight=vec4(1.-smoothstep(24.,36.,station.z),cabinLight,gardenLight,1.);
+     DirectionalLight directionalLight;`)
+   .replace('getDirectionalLightInfo( directionalLight, directLight );',`
+     getDirectionalLightInfo( directionalLight, directLight );
+     directLight.color*=sunlight[UNROLLED_LOOP_INDEX];
+     directLight.visible=sunlight[UNROLLED_LOOP_INDEX]>0.;`);
+ const seen=new Set();
+ scene.traverse(object=>{
+   const mat=object.material;
+   if(!(mat?.isMeshStandardMaterial||mat?.isMeshPhongMaterial||mat?.isMeshLambertMaterial)||seen.has(mat))return;
+   seen.add(mat);
+   const key=mat.customProgramCacheKey(),compile=mat.onBeforeCompile;
+   mat.customProgramCacheKey=()=>key+'|station';
+   mat.onBeforeCompile=function(shader,renderer){
+     compile.call(this,shader,renderer);
+     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lighting)
    }
-   light.color.setHex(port?0xd7edff:0xffe1bf);
-   light.intensity=port?4.31:4.79;
-   light.target.position.set(port?35:0,port?8:0,port?43:-6);
-   if(port)light.position.set(92,22,59);
-   else light.position.set(-16,22,-68);
-   const w=port?23:43,h=port?15:41;
-   Object.assign(lens,{left:-w,right:w,top:h,bottom:-h});
-   lens.updateProjectionMatrix();
-   light.shadow.needsUpdate=true
+ });
+ // One shaft pass. Across the enclosed hold it falls away completely
+ // before the next window comes into view.
+ return function air(eye,onDeck){
+   const {x,z}=eye.position;
+   const panes=onDeck&&z>29&&x>12;
+   const plants=onDeck&&!panes&&z>54;
+   scene.userData.shaft=plants?garden:panes?port:bay;
+   scene.userData.mist=plants?smooth(z,54,64)*(1-smooth(x,7,12)):panes?smooth(x,12,25)*smooth(z,29,32):
+     onDeck?1-smooth(z,19,29):1
  }
 }
 
@@ -61,6 +84,9 @@ export function cabinPaint(T,mat){
      float edge=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
      outgoingLight*=mix(vec3(.27,.29,.39),vec3(.94,1.,1.),.24+.76*light.a);
      outgoingLight+=albedo*light.rgb*light.rgb*3.56;
+     // The blue floor guide in the hold runs into the amber cabin lights.
+     outgoingLight+=vec3(.016,.149,.22)*exp(-abs(p.z-42.)*.74-abs(p.y)*.77)*(1.-smoothstep(18.,23.3,p.x));
+     outgoingLight+=vec3(.12,.059,.012)*exp(-abs(p.x-22.1)*.48-abs(abs(p.z-42.)-1.65)*1.45-abs(p.y)*.7);
      outgoingLight+=vec3(.014,.243,.36)*exp(-.164*dot(board,board));
      outgoingLight+=vec3(.154,.059,.27)*exp(-.054*dot(tape,tape));
      outgoingLight+=vec3(.021,.099,.139)*exp(-abs(p.x-50.)*.62);
@@ -84,8 +110,8 @@ export function cabinPaint(T,mat){
        float glass=smoothstep(1.36,1.64,window.x)*(1.-smoothstep(5.16,6.22,window.x))
          *(1.-smoothstep(.396,.492,panel))*smoothstep(30.,31.,window.y)*(1.-smoothstep(56.,57.,window.y));
        float glossy=deck*(.28+1.52*edge);
-       outgoingLight+=glossy*(.22*reflected+vec3(.09,.18,.27)*glass);
-       outgoingLight+=vec3(.48,.526,.59)*deck*light.a*(.065+.26*edge);
+       outgoingLight+=glossy*(.22*reflected+vec3(.09,.18,.27)*glass)*smoothstep(21.16,24.51,p.x);
+       outgoingLight+=vec3(.48,.526,.59)*deck*light.a*(.065+.26*edge)*smoothstep(21.16,24.51,p.x);
      }
      #include <opaque_fragment>
    `)

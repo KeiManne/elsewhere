@@ -56,7 +56,7 @@ export function reflection(T,scene,geometry,surface){
    if(!renderer.autoClear||target&&target!==area.userData.mainView||area.userData.lowPower)return;
    if(!renderer.extensions.has('EXT_color_buffer_float'))this.getRenderTarget().texture.type=T.UnsignedByteType;
    pass.call(this,renderer,area,eye);
-   u.strength.value=1
+   u.strength.value=panel.userData.opacity??1
  };
  scene.add(panel);
  return panel

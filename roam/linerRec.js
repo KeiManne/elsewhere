@@ -586,7 +586,7 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
  const block=(x,z,w,d)=>obstacles.push([x,z,w*.5+.314,d*.5+.314]);
  const ring=new T.TorusGeometry(1,.023,5,48);
  // Outer shell, wide observation ports and an amber line back to the hold.
- box(navy,36.1,-.205,43.75,29.38,.41,27.5);
+ box(navy,36.145,-.205,43.75,29.29,.41,27.5);
  box(ink,36.24,7.849,43.75,30.1,.54,27.5);
  box(ink,36.19,3.78,30.08,30.13,7.65,.41);
  for(const z of [39.597,44.403]){
@@ -594,7 +594,22 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
    strip(amber,20.36,2.53,z,.093,4.5,.08);
    strip(silk,21.716,2.53,z,.058,4.48,.123);
    box(rust,21.02,.65,z,1.413,1.262,.414);
-   strip(amber,26.08,.029,42+(z-42)*.688,9.28,.014,.048)
+   // Recess the grab bar between two clamps and protect the return
+   // guide from the mail carts on both sides of the opening.
+   const edge=42+Math.sign(z-42)*2.184;
+   for(const side of [-1,1]){
+     box(ink,21.02+.43*side,.665,edge,.132,1.227,.067);
+     box(steel,21.02+.43*side,.671,edge,.059,1.107,.089);
+     for(const y of [.248,.98])box(ink,21.02+.43*side,y,edge,.11,.09,.101);
+     box(ink,21.02+.46*side,2.57,edge,.28,2.03,.085);
+     for(let j=0;j<4;j++)box(steel,21.02+.46*side,2.877+.151*j,edge,.221,.044,.105);
+     box(steel,21.02+.46*side,1.877,edge,.169,.339,.108);
+     strip(amber,21.02+.46*side,1.962,edge,.114,.052,.117)
+   }
+   box(ink,21.02,2.47,edge,.39,2.3,.123);
+   for(const y of [1.51,3.37])box(steel,21.02,y,edge,.21,.127,.281);
+   peg(0xce9953,21.02,2.44,edge-Math.sign(z-42)*.136,.109,1.88);
+   strip(amber,26.36,.029,42+(z-42)*.688,8.72,.014,.048)
  }
  box(rust,21,5.172,42,1.412,.438,5.169);
  box(ink,21,5.674,42,1.57,.699,5.56);
@@ -755,7 +770,7 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
  const windowView=lookout(T,room,camera,api,use,plane,fleck,tex);
  const inside=(x,z)=>x>21.44&&x<50.41&&z>30.26&&z<56.93;
  function wall(x,z,y){
-   return x>49.96||z<30.471||z>56.712||x<21.87&&(abs(z-42)>2.13||y>11.33)||x>26.77&&x<37.23&&z<31.31
+   return x>49.96||z<30.471||z>56.712||x<21.87&&(abs(z-42)>1.975||y>11.33)||x>26.77&&x<37.23&&z<31.31
  }
  function blocked(x,z){
    return wall(x,z,0)||x<22.09&&abs(z-42)>1.834||hypot(x-34,z-43)<2.157||x>31.79&&x<33&&abs(z-43)<1.31||
@@ -764,7 +779,8 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
  let resting=false,screen=false,look=null;
  function update(dt,t,x,z,deck,free,first,alt){
    resting=screen=false;look=null;
-   room.visible=!deck&&z>20&&z<64&&x>-6;
+   // The cantina and crew hatches share a sightline across the hold.
+   room.visible=!deck&&z>20;
    if(!room.visible)return;
    dishes.visible=!api.has('liner-dishes');
    const time=api.reduced?0:t;

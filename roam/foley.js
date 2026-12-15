@@ -37,7 +37,7 @@ export function effects(master,grain){
  const ctx=master.context;
  const surfaces={
    sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
-   metal:[161,2360,.08,.29],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
+   metal:[161,2360,.08,.29],grate:[208,3010,.073,.34],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
  };
  let last=0,crowd=0,side=1,mint,take=0;
  function play(kind,strength=1,sidePan=0){
@@ -564,6 +564,10 @@ export function effects(master,grain){
    voice(.049,duration*.73,hz*1.8,hz*1.07,amount*.22*v,1.2,side*.19);
    if(kind==='sand'||kind==='grass'){
      for(let i=0;i<6;i++)voice(.02+Math.random()*.098,.035,1200+Math.random()*3100,460,.037*v,2,side*.28)
+   }
+   if(kind==='grate'){
+     voice(.014,.157,674*k,592*k,.029*v,0,side*.19);
+     voice(.047,.231,924*k,884*k,.019*v,0,side*.24)
    }
    if(kind==='metal'){voice(.01,.24,427*k,401*k,.021*v);voice(.014,.29,739*k,702*k,.008*v)}
  }

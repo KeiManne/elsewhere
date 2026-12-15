@@ -73,7 +73,7 @@ test('the first trip prepares each visible texture once and restores the rendere
        {isReady:()=>calls.includes(atlas),getUniforms:()=>calls.push('late')})
    }
  };
- const light=sceneLight(T,scene,null,'liner');
+ const light=sceneLight(T,scene,null,'city');
  try{
    const warm=light.prime(renderer,camera);
    do{
@@ -84,6 +84,39 @@ test('the first trip prepares each visible texture once and restores the rendere
    assert.deepEqual(calls,['ready',atlas,'late'])
  }finally{light.dispose()}
 })
+
+for(const cancel of [false,true]){
+ test('a station map jump links the closed nursery and releases its fence on '+(cancel?'cancellation':'arrival'),()=>{
+   const scene=new T.Scene(),eye=new T.PerspectiveCamera(),room=new T.Group();
+   const map=new T.Texture({width:512}),plant=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({map}));
+   room.visible=false;room.add(plant);scene.add(room);
+   const calls=[],fence={};
+   let waiting=true;
+   const gl={TIMEOUT_EXPIRED:1,fenceSync:()=>fence,flush:()=>calls.push('flush'),
+     clientWaitSync(f,flags,wait){assert.equal(f,fence);assert.equal(wait,0);return waiting?1:2},
+     deleteSync(f){assert.equal(f,fence);calls.push('release')}
+   };
+   const renderer={info:{programs:[]},getContext:()=>gl,shadowMap:{},extensions:{has:()=>true},
+     getRenderTarget:()=>null,setRenderTarget(){},initTexture(tex){calls.push(tex)},
+     compile(batch,camera,world){
+       if(world!==scene)return;
+       assert.deepEqual(batch.children,[plant]);
+       this.info.programs.push({isReady:()=>true,getUniforms:()=>calls.push('ready')})
+     }
+   };
+   const light=sceneLight(T,scene,null,'liner');
+   try{
+     const it=light.prime(renderer,eye,null,true);
+     it.next();
+     assert.equal(it.next().value,'linking');
+     assert.deepEqual(calls,['flush']);
+     waiting=false;
+     if(cancel)it.return();else Array.from(it);
+     assert.deepEqual(calls,cancel?['flush','release']:['flush','release','ready',map]);
+     assert.equal(room.visible,false)
+   }finally{light.dispose()}
+ })
+}
 
 for(const interrupt of [false,true]){
  test('the flight warms before the hangar and restores the live shuttle '+(interrupt?'on failure':'after each step'),()=>{
@@ -190,7 +223,9 @@ test('the hangar prepares the distinct opaque shadows without changing the cast'
  stack.setColorAt(0,new T.Color('red'));
  crate.castShadow=stack.castShadow=true;
  crate.add(stack);
- scene.add(sun,crate,crate.clone(false));
+ const cloth=new T.Texture(),cape=new T.Mesh(box,new T.MeshPhongMaterial({map:cloth}));
+ cape.castShadow=true;
+ scene.add(sun,crate,crate.clone(false),cape);
  const light=sceneLight(T,scene,null,'liner');
  const old={},passes=new Set();
  let target=old,released=0,draws=0;
@@ -201,8 +236,10 @@ test('the hangar prepares the distinct opaque shadows without changing the cast'
      assert.equal(this.shadowMap.enabled,true);
      assert.equal(target,scene.userData.mainView);
      const variants=batch.children.filter(o=>o.isMesh);
-     assert.equal(variants.length,2);
+     assert.equal(variants.length,3);
      assert.equal(variants[1].instanceColor,stack.instanceColor);
+     assert.equal(variants[2].material.map,cloth);
+     assert.equal(variants[0].material.map,null);
      for(const o of variants){
        assert.equal(o.children.length,0);
        assert.equal(o.material.depthPacking,T.RGBADepthPacking);
@@ -214,13 +251,13 @@ test('the hangar prepares the distinct opaque shadows without changing the cast'
  };
  try{
    Array.from(light.prime(renderer,eye));
-   assert.equal(draws,1);assert.equal(passes.size,1);
+   assert.equal(draws,1);assert.equal(passes.size,2);
    for(const p of passes)p.addEventListener('dispose',()=>released++);
    assert.equal(target,old);assert.equal(renderer.shadowMap.enabled,false);
    assert.equal(crate.children[0],stack);assert.equal(stack.parent,crate);
    assert.equal(crate.material,paint);assert.equal(stack.material,paint)
  }finally{light.dispose();stack.dispose();box.dispose();paint.dispose()}
- assert.equal(released,1)
+ assert.equal(released,2)
 })
 
 for(const direct of [false,true])test('a hidden room gets its own lights and keeps the active view intact '+(direct?'without HDR':'with HDR'),()=>{

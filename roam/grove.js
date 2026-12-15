@@ -1,4 +1,5 @@
 import {workClothes,joiner} from './joiner.js';
+import {teaReply} from './encounters.js';
 
 // Check the whole footprint, including short steps at the water's edge.
 // Broad hooves cannot balance on the centre of one floating block.
@@ -352,7 +353,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
  let stroking=null;
  let offer=0,bow=0,point=0,listen=0,tilt=0,heardBell=false,closest=null,tame=api.has('grove-fox'),fed=api.storage.getItem('km.yui.gift')==='yes';
  const invitation='Tea’s in the little house across the river. Here, take a springboard. I usually go in through the roof.',question='Did you leave me any tea?';
- const leftTea='You did? Oh, that’s lovely. I’ll go round. There’s a door.',drankTea='Good. I made that in March.';
+ const {full:leftTea,empty:drankTea}=teaReply;
  const ringing='Oh, listen. I can hear him coming again.';
  function talk(){
    const tea=api.storage.getItem('km.valley.tea');
@@ -363,8 +364,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth){
    }else if((tea==='empty'||tea==='full')&&api.storage.getItem('km.yui.tea')!==tea){
      const full=tea==='full';
      api.speak('Yui',question,full?'I left you a cup.':'I drank it all.',()=>{
-       api.storage.setItem('km.yui.tea',tea);
-       api.speak('Yui',full?leftTea:drankTea)
+       api.speak('Yui',teaReply[tea])
      })
    }else api.speak('Yui',tame&&recovered?ringing:'That fox stole my bed. I tried to sleep outside, but apparently there are monsters nearby.')
  }

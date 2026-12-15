@@ -73,15 +73,15 @@
     {
       "ride": "tea-desk",
       "series": "candidate",
-      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "sha256": "6182987e40e8cee82d7f1ad400bd4fa45319286cb8190c76db14c82efa5516c5",
       "browser": "158.0.8127.18",
       "render": [
         1280,
         720
       ],
-      "seconds": 48.5,
+      "seconds": 48.1,
       "median": 16.7,
-      "p95": 16.8,
+      "p95": 16.7,
       "p99": 16.8,
       "max": 16.8,
       "over50": [],
@@ -90,7 +90,7 @@
     {
       "ride": "tea-touch",
       "series": "candidate",
-      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "sha256": "6182987e40e8cee82d7f1ad400bd4fa45319286cb8190c76db14c82efa5516c5",
       "browser": "158.0.8127.18",
       "render": [
         682,
@@ -107,7 +107,7 @@
     {
       "ride": "joiner-desk",
       "series": "candidate",
-      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "sha256": "6182987e40e8cee82d7f1ad400bd4fa45319286cb8190c76db14c82efa5516c5",
       "browser": "158.0.8127.18",
       "render": [
         1280,
@@ -124,13 +124,13 @@
     {
       "ride": "joiner-touch",
       "series": "candidate",
-      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "sha256": "6182987e40e8cee82d7f1ad400bd4fa45319286cb8190c76db14c82efa5516c5",
       "browser": "158.0.8127.18",
       "render": [
         682,
         1477
       ],
-      "seconds": 24.8,
+      "seconds": 25,
       "median": 16.7,
       "p95": 16.7,
       "p99": 16.8,
@@ -141,7 +141,7 @@
     {
       "ride": "keeper-desk",
       "series": "candidate",
-      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "sha256": "6182987e40e8cee82d7f1ad400bd4fa45319286cb8190c76db14c82efa5516c5",
       "browser": "158.0.8127.18",
       "render": [
         1280,
@@ -158,7 +158,7 @@
     {
       "ride": "keeper-touch",
       "series": "candidate",
-      "sha256": "7baf331dc3317dcc31331acacec27606b83c304f80c50ec06909bee14a0fd019",
+      "sha256": "6182987e40e8cee82d7f1ad400bd4fa45319286cb8190c76db14c82efa5516c5",
       "browser": "158.0.8127.18",
       "render": [
         682,
@@ -166,7 +166,7 @@
       ],
       "seconds": 17.8,
       "median": 16.7,
-      "p95": 16.8,
+      "p95": 16.7,
       "p99": 16.8,
       "max": 16.8,
       "over50": [],

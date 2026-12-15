@@ -14,6 +14,12 @@ In the first phone recording the edge of the screen cut off the board. The next 
 
 I made the seven takes locally with Qwen3 VoiceDesign. The test clock can race ahead of the audio. The silent run now uses the mouth movements from the recording. In the live run, watch Moss spread the planks as he says “four”. Leave his question open and count them. You still have to dig up the log to keep any wood.
 
+## Interrupt a reply
+
+Ask Yui about tea. Answer her, then open the map while she’s speaking. When you come back, she should ask again. Let her finish and she’ll remember your answer. Switch to third person and back during a question. Decline and check that the aiming mark returns.
+
+At 568 × 320, the first layout left less than a pixel between “Not now” and Crouch. The arrow now disappears on short, narrow screens. The test checks for at least eight pixels between a reply and the movement controls. Break and Place disappear while you choose. You can use them as soon as Moss tells you to grab the log.
+
 ## Repeat the walk
 
 Run these in the game repository. The last command needs FFmpeg.

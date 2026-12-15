@@ -314,8 +314,11 @@ const style=`
  #book.valleyPack .v-make,#book.valleyPack .v-foot button{padding:8px 10px;font-size:13px}
  #book.valleyPack [data-block] small{right:2px;bottom:1px;font-size:11px}
 }
-@container(max-width:355px){
+#stage[data-place=valley] #playing.choosing #thumbs :is([data-control=primary],[data-control=secondary]){visibility:hidden}
+@container(max-width:355px) or ((max-height:500px) and (max-width:640px)){
  #stage[data-place=valley] #reply svg{display:none}
+}
+@container(max-width:355px){
  #stage[data-place=valley] #subtitles{font-size:16px;padding-inline:7px}
 }
 @container(max-height:500px){

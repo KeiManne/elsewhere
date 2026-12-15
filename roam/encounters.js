@@ -45,7 +45,17 @@ export const replies=[
  ["Race control","Final lap","Last lap. Bring it home.","podium"]
 ];
 
+// These are the two things Yui can actually have heard back about the cup.
+// Only finish() hands the answer to her memory after her reply plays.
+export const teaReply={
+ full:'You did? Oh, that’s lovely. I’ll go round. There’s a door.',
+ empty:'Good. I made that in March.'
+};
+
 export function recall(storage,found,name,line){
+ if(name==='Yui'&&(line===teaReply.full||line===teaReply.empty)){
+   return {line,heard:()=>storage.setItem('km.yui.tea',line===teaReply.full?'full':'empty')}
+ }
  const row=replies.find(([actor,cue])=>name===actor&&line.startsWith(cue));
  if(!row)return {line};
  const [,cue,after,event]=row;

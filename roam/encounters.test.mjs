@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {replies,recall} from './encounters.js';
+import {replies,recall,teaReply} from './encounters.js';
 import {stampOrder} from './post.js';
 const bank=JSON.parse(readFileSync(new URL('./voices/lines.json',import.meta.url)));
 const memory=()=>{
@@ -32,6 +32,17 @@ test('changing the state of the world can change a line without replaying it fir
    const saved=memory();
    if(flag.startsWith('km.'))saved.setItem(flag,'1');
    assert.equal(recall(saved,new Set([flag]),name,line).line,reply)
+ }
+});
+test('Yui remembers the last reply she finished and can try either one again',()=>{
+ const saved=memory();
+ for(const tea of ['full','empty','full']){
+   const answer=teaReply[tea],talk=()=>recall(saved,new Set(),'Yui',answer);
+   assert.ok(bank[answer]);
+   assert.equal(talk().line,answer);
+   assert.notEqual(saved.getItem('km.yui.tea'),tea);
+   talk().heard();
+   assert.equal(saved.getItem('km.yui.tea'),tea)
  }
 });
 test('a market pitch is remembered only if the player took the offer',()=>{

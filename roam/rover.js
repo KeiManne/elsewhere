@@ -175,7 +175,7 @@ export function makeTraveller(T,surfaceY=height){
    c.multiplyScalar((.94+.18*sin(12*v+4*u))*(j===0||j===8?.6:1))
  }));
  const contacts=legs.map(({s})=>({side:s,plant:false,impact:false,weight:0,x:0,z:0,ux:0,uz:-1}));
- let settle=0,lastSpeed=0;
+ let settle=0;
  const previous=new T.Vector3();
  let cycle=0,speed=0,air=0,touch=0,drift=0,previousYaw=null,wasUp=false;
  function update(dt,t,pace,alt=0,v=0,shelter=0){
@@ -186,6 +186,7 @@ export function makeTraveller(T,surfaceY=height){
    previous.copy(root.position);
    const moving=dt>0&&gap<dt*10.5&&gap>.0001;
    const rate=moving?min(abs(pace),gap/dt):0;
+   const resting=speed<=.2;
    speed+=(rate-speed)*smooth(15);
    const up=alt>.001||v>0;
    const landing=wasUp&&!up;
@@ -211,7 +212,9 @@ export function makeTraveller(T,surfaceY=height){
        +(1-walking)*s*.055+air*(s===1?-.284:.192);
      const planted=!up&&(p<stance||!moving||landing);
      const feetX=px-.123*s*uz+ux*(.075-z),feetZ=pz+.123*s*ux+uz*(.075-z);
-     const plant=planted&&moving&&(!contact.plant||lastSpeed<.2);
+     // Follow the weight transfer, not the little bit of motion left
+     // after release. During double support only the leading boot lands.
+     const plant=planted&&rate>.2&&speed>.2&&(!contact.plant||resting&&p<.5);
      contact.impact=landing||plant;
      contact.weight=landing?1.49:.68+.5*run;
      // Keep the sole fixed for the stance portion, including during a turn.
@@ -230,7 +233,6 @@ export function makeTraveller(T,surfaceY=height){
      contact.offset=anchor+beat*lift*(.134+.215*run)*(1+.3*cos(PI*f))+air*(s===1?.263:.142);
      if(planted)sink=min(sink,contact.offset+Math.sqrt(max(.04,.879**2-z*z))-base)
    }
-   lastSpeed=rate;
    settle+=(max(-.26,sink)-settle)*smooth(sink<settle?36:15);
    const rise=base+settle;
    body.position.set(.019*sway,rise,0);

@@ -1,0 +1,187 @@
+import {panelSource} from './broadwayAds.js';
+
+// The light field sits in world space. Five planes per height store the
+// incident light on the ground and four walls. A billboard illuminates a
+// bounded area of this atlas once, regardless of how many people walk by.
+export const neon=`
+ uniform sampler2D radiance;
+ uniform float liveLight;
+ float grain(vec2 p){
+   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+   q+=dot(q,q.yzx+31.32);return fract((q.x+q.y)*q.z);
+ }
+ vec3 volume(vec2 uv,vec2 t,float face){
+   vec2 q=uv+vec2(t.x*.25,face*.2);
+   return mix(texture2D(radiance,q).rgb,texture2D(radiance,q+vec2(.25,0.)).rgb,t.y)*2.;
+ }
+ vec3 splash(vec3 p,vec3 n){
+   vec2 u=clamp(p.xz/vec2(176.,484.)+vec2(.5,212./484.),.004,.996);
+   u*=vec2(.25,.2);
+   float layer=clamp(min(p.y/7.,min(1.+(p.y-7.)/17.,2.+(p.y-24.)/40.)),0.,2.999);
+   vec2 t=vec2(floor(layer),fract(layer));
+   vec3 light=volume(u,t,0.)*(.176+.824*max(n.y,0.));
+   if(abs(n.x)>.01)light+=volume(u,t,1.+step(0.,n.x))*abs(n.x);
+   if(abs(n.z)>.01)light+=volume(u,t,3.+step(0.,n.z))*abs(n.z);
+   float d=length(max(abs(p.xz-vec2(0.,30.))-vec2(60.,195.),vec2(0.)));
+   float fall=exp(-d*.057-max(p.y-56.,0.)*.056);
+   return vec3(.042,.048,.078)*(.73+.27*n.y)+fall*mix(vec3(.229,.222,.247),light,liveLight);
+ }
+ vec3 mist(vec3 p,vec3 c){
+   float d=distance(cameraPosition,p);
+   vec3 air=vec3(.027,.033,.054)+vec3(.034,.017,.018)*exp(-abs(p.y)*.027);
+   return mix(air,c,exp(-d*.0023));
+ }
+`;
+const lampVertex=`
+ attribute vec4 centre,ray,show,ink;
+ varying vec3 delta,colour,origin;
+ varying vec4 side;
+ varying vec3 section;
+ ${panelSource}
+ void main(){
+   float k=mod(float(gl_InstanceID),20.);
+   float sectionY=floor(k*.2),l=mod(k,5.);
+   float y=sectionY<1.?0.:sectionY<2.?7.:sectionY<3.?24.:64.;
+   float r=centre.w;
+   vec2 xz=centre.xz+position.xy*r;
+   origin=centre.xyz;
+   delta=vec3(centre.x,centre.y,centre.z)-vec3(xz.x,y,xz.y);
+   side=ray;
+   section=vec3(l,1./r,sectionY);
+   if(ink.w>0.)colour=ink.rgb;
+   else{
+     vec2 sel=choice(show);
+     vec3 rgb=shot(sel.x,vec2(.5),6.5);
+     colour=mix(rgb,vec3(.38),.24)*mix(2.22,4.41,fract(show.z*157.))*mix(.13,1.,sel.y);
+   }
+   vec2 p=xz/vec2(176.,484.)+vec2(.5,212./484.);
+   gl_Position=vec4((p+vec2(sectionY,l))*vec2(.5,.4)-1.,0.,1.);
+ }`;
+const lampFragment=`
+ varying vec3 delta,colour,origin;
+ varying vec4 side;
+ varying vec3 section;
+ uniform sampler2D blocks;
+ float topAt(vec2 q){
+   return texture2D(blocks,(q+vec2(256.,480.))*vec2(1./512.,1./1024.)).r*255.;
+ }
+ void main(){
+   // Split draw regions at the boundaries of the directional slices.
+   if(abs(floor(gl_FragCoord.y/242.)-section.x)>.1||abs(floor(gl_FragCoord.x/88.)-section.z)>.1)discard;
+   vec3 d=normalize(delta);
+   float incidence=length(side.xy)>.5?max(0.,dot(-d.xz,side.xy)):1.;
+   vec2 n=vec2(section.x==1.?-1.:section.x==2.?1.:0.,section.x==3.?-1.:section.x==4.?1.:0.);
+   float lambert=section.x<.5?d.y:dot(n,d.xz);
+   float area=side.z*side.w;
+   float spread=min(1.,area/(dot(delta,delta)+.39*area));
+   float fall=max(0.,1.-dot(delta,delta)*section.y*section.y);
+   if(fall*incidence<.0001)discard;
+   // A high wall between a panel and a probe blocks the direct wash.
+   vec3 a=origin-delta*.33,b=origin-delta*.71;
+   if(topAt(a.xz)>a.y+1.2||topAt(b.xz)>b.y+1.2)incidence*=.1;
+   gl_FragColor=vec4(colour*(.047+.52*max(0.,lambert))*incidence*spread*fall*.351,1.);
+ }`;
+
+function roofMap(T,street){
+ const c=document.createElement('canvas');
+ c.width=512;c.height=1024;
+ const ctx=c.getContext('2d');ctx.translate(256,480);
+ for(const b of street.towers.slice().sort((a,b)=>a.h-b.h)){
+   const red=Math.min(255,Math.round(b.h));
+   ctx.fillStyle='rgb('+red+',0,0)';
+   ctx.beginPath();for(const [x,z] of b.points)ctx.lineTo(x,z);ctx.closePath();ctx.fill()
+ }
+ const rgba=ctx.getImageData(0,0,c.width,c.height).data,red=new Uint8Array(c.width*c.height);
+ for(let i=0;i<red.length;i++)red[i]=rgba[i*4];
+ const map=new T.DataTexture(red,c.width,c.height,T.RedFormat);map.needsUpdate=true;
+ return map
+}
+
+export function night(T,scene,street,api){
+ const colors=[],centres=[],sides=[],programs=[];
+ function source(x,y,z,w,h,n,info,rgb){
+   const reach=Math.min(83,Math.max(16,Math.sqrt(w*h)*4.67));
+   centres.push(x,y,z,reach);sides.push(n[0],n[2],w,h);
+   programs.push(...(info||[0,0,0,1]));
+   if(rgb)colors.push(...rgb,1);else colors.push(0,0,0,0)
+ }
+ const shared={clock:{value:0},change:{value:0},liveLight:{value:0},blocks:{value:roofMap(T,street)},radiance:{value:null}};
+ const reduced=api.reduced;
+ const target=new T.WebGLRenderTarget(88*4,242*5,{depthBuffer:false,generateMipmaps:false});
+ shared.radiance.value=target.texture;
+ function lamps(){
+   const g=new T.InstancedBufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+   g.setIndex([0,1,2,0,2,3]);
+   for(const [key,data] of [['centre',centres],['ray',sides],['show',programs],['ink',colors]]){
+     g.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(data),4,false,20))
+   }
+   g.instanceCount=centres.length*5;
+   const shader=new T.ShaderMaterial({uniforms:{...shared,radiance:{value:null}},vertexShader:lampVertex,fragmentShader:lampFragment,
+     blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,toneMapped:false});
+   const mesh=new T.Mesh(g,shader);mesh.frustumCulled=false;
+   return mesh
+ }
+ const paint=new T.ShaderMaterial({
+   uniforms:shared,vertexShader:`
+     varying vec3 v,n,p;
+     void main(){
+       vec4 a=vec4(position,1.);
+       vec3 normal0=normal;
+       v=vec3(.25);
+       #ifdef USE_INSTANCING
+       a=instanceMatrix*a;
+       mat3 m=mat3(instanceMatrix);
+       normal0=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+       #endif
+       #ifdef USE_INSTANCING_COLOR
+       v=instanceColor;
+       #endif
+       n=normalize(mat3(modelMatrix)*normal0);p=(modelMatrix*a).xyz;
+       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+     }`,
+   fragmentShader:neon+`
+     varying vec3 v,n,p;
+     void main(){
+       vec3 N=normalize(n),ray=reflect(normalize(p-cameraPosition),N);
+       vec3 c=splash(p,N)*(v+.008);
+       c+=pow(max(dot(ray,normalize(vec3(.17,.7,.13))),0.),9.)*.088;
+       c+=splash(p,ray)*.037;
+       gl_FragColor=vec4(mist(p,c),1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ });
+ const bright=new T.MeshBasicMaterial({color:new T.Color(3.9,3.9,3.9)});
+ const sky=new T.Mesh(new T.SphereGeometry(1300,32,16),new T.ShaderMaterial({
+   side:T.BackSide,depthWrite:false,uniforms:shared,
+   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
+   fragmentShader:`
+     varying vec3 dir;
+     void main(){
+       vec3 r=normalize(dir);float t=exp(-max(r.y,0.)*4.7);
+       gl_FragColor=vec4(mix(vec3(.0013,.0028,.008),vec3(.043,.052,.087),t),1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ }));
+ sky.frustumCulled=false;sky.renderOrder=5;scene.add(sky);
+ let frame=0,lamp,last=-1,ready=-1;
+ const prev=new T.Color();
+ function irradiate(renderer,eye){
+   const mask=shared.loaded.value.x+shared.loaded.value.y;
+   if(shared.clock.value-last<.094&&mask===ready)return;
+   lamp??=lamps();
+   const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
+   renderer.getClearColor(prev);
+   try{
+     renderer.setRenderTarget(target);renderer.setClearColor(0,0);
+     renderer.render(lamp,eye);
+     shared.liveLight.value=1;ready=mask;last=shared.clock.value
+   }finally{renderer.setRenderTarget(old);renderer.setClearColor(prev,alpha)}
+ }
+ return {paint,bright,shared,source,irradiate,
+   get frame(){return frame},
+   tick(time){frame=time;shared.clock.value=reduced?0:time},
+   dispose(){lamp?.geometry.dispose();lamp?.material.dispose();target.dispose()}}
+}

@@ -106,6 +106,10 @@ export function* melbourne(T,scene,camera,api,saved){
    queue=null;feet.reset(heading);journey.clear();album.cancel();api.clear()
  }
  recover();
+ if(saved?.train){
+   p.set(-27.61,elevation(-27.61,-188.48),-188.48);
+   heading=-1.947;pitch=.048;feet.reset(heading)
+ }
  if(saved?.supper){
    heading=PI;pitch=-.054;
    p.set(116.922,elevation(116.922,entrance.z),entrance.z);

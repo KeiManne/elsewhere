@@ -6,7 +6,7 @@ import {height,rim,border} from './terrain.js';
 const {hypot,min,max,round,PI,cos,sin}=Math;
 const tau=PI*2,dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 const symbols={gym:'8',person:'Z',car:'C',vinyl:'♫',ticket:'F',wheel:'✧',shop:'$',arcade:'A',rocket:'↑',house:'⌂',blocks:'B',city:'P',race:'S',relay:'✧',mail:'✉',blade:'✦',home:'⌂'};
-const extents={taqueria:[.31,-4.925,11.1],melbourne:[-1,-389,1112],gym:[0,-12,28],moon:[0,0,52],dunes:[0,0,rim*2+36],city:[17,0,144],liner:[0,21,142],valley:[0,0,84],jazz:[0,0,13],house:[0,0,13]};
+const extents={nyc:[0,37,473],taqueria:[.31,-4.925,11.1],melbourne:[-1,-389,1112],gym:[0,-12,28],moon:[0,0,52],dunes:[0,0,rim*2+36],city:[17,0,144],liner:[0,21,142],valley:[0,0,84],jazz:[0,0,13],house:[0,0,13]};
 function surface(size){
  const el=document.createElement('canvas');el.width=el.height=size;
  return el.getContext('2d')
@@ -34,7 +34,7 @@ function drawBase(id,data){
  if(id==='liner'&&data.deck){cz=-22;span=57}
  const unit=size/span;
  c.translate(size/2,size/2);c.scale(unit,unit);c.translate(-cx,-cz);
- const dark=id==='city'||id==='liner'||id==='melbourne';
+ const dark=id==='city'||id==='liner'||id==='melbourne'||id==='nyc';
  const base=dark?'#142736':id==='valley'?'#807551':'#b87b4d';
  box(cx-span,cz-span,span*2,span*2,base);
  if(id==='moon'){
@@ -60,6 +60,12 @@ function drawBase(id,data){
    for(let x=-318;x<border.valley.x;x+=5)for(let z=-48;z<18;z+=5)dot(x,z,3.65,z<-15?'#758755':'#969056');
    for(let j=0;j<43;j++)dot(295+sin(j*.148)*27,cos(j*.148)*65,4.7,'#674739');
    box(-14,-139,29,6,'#573530');box(-6,-146,8,14,'#774435')
+ }else if(id==='nyc'&&data.street){
+   box(-321,-384,642,834,'#272633');
+   for(const poly of data.street.islands)line(poly.points,'#777688',1,true);
+   for(const poly of data.street.squares)line(poly.points,'#d4a684',1,true);
+   for(const poly of data.street.towers)line(poly.points,'#505269',1,true);
+   box(-26,-144,12,17,'#ff3e3b')
  }else if(id==='melbourne'){
    box(-644,-1048,1288,1430,'#4a4544');
    line([[-623,-69],[-265,-56],[-110,-32],[0,-2],[200,57],[644,154]],'#2c6076',95);
@@ -200,7 +206,7 @@ export function journal($,api,found,icons){
    const guide=level.guide?.()||(level.airborne?'Drag to steer. The map shows where you took off.':api.mobile()?places[id].touch:places[id].guide);
    const stop=places[id].name+(id==='liner'?(s.deck?' · Bridge':' · Lower deck'):'');
    const shortcuts={garage:[found.has('boss')||!found.has('altima')?'Lucky’s Garage':found.has('parcel')?'Volga Tower':'Afterglow Mart','key'],ridge:['High Dunes','sun'],beach:['Ocean Drive','car'],cantina:['Cantina','vinyl']};
-   list.splice(1,0,'ridge');list.splice(list.indexOf('city')+1,0,'garage','beach','gym','melbourne');list.splice(list.indexOf('liner')+1,0,'cantina');
+   list.splice(1,0,'ridge');list.splice(list.indexOf('city')+1,0,'garage','beach','gym','melbourne','nyc');list.splice(list.indexOf('liner')+1,0,'cantina');
    if(found.has('taqueria-supper'))list.splice(list.indexOf('melbourne')+1,0,'taqueria');
    const all=list.map(k=>shortcuts[k]?'<button class="along" data-go="'+k+'">'+icons[shortcuts[k][1]]+shortcuts[k][0]+icons.out+'</button>':'<button data-go="'+k+'" class="'+(k===id?'here':'')+'">'+icons[places[k].icon||'sun']+places[k].name+(k===id?'<small>Here</small>':icons.out)+'</button>').join('');
    const clue=api.post.ready&&!found.has('coordinates')?'Your letter is waiting at Keith’s house.':!found.has('jazz')?'Look for the amber lanterns in Port Nami.':!found.has('house')?'Check the window table in the jazz bar.':'Keith’s house is southwest, beyond the high dunes.';
@@ -243,7 +249,7 @@ export function journal($,api,found,icons){
    const relics=[['water-run','Ama’s tea'],['liner-storm','Night shift'],['phil-spar','Phil’s scorecard'],['phil-chase','Gym ban'],['coordinates','Alba coordinates'],['answer','Folded paper'],['alba','Alba rock'],['vesper','Vesper basalt'],['ice-log','Vesper weather log'],['liner-pin','Sparring pin'],['sand-song','Song of the dunes'],['grove-fox','Fox friend'],['soda','Pacific pass'],['valley-letter','Pressed blossom'],['pier','Ferry ticket'],['record','Jazz record'],['coffee','Coffee ring'],['orrery','Pocket planet'],['sunflower','Sunflower'],['port-orbit','Orbit token'],['port-jack','Mox’s token']].filter(([k])=>found.has(k));
    if(['city','liner','circuit','dunes','moon'].includes(id)){loadout(id,level,api,page,inside,close,relics);return}
    const slots=list.map((q,i)=>'<button data-item="'+q.id+'" aria-pressed="false" class="'+(q.locked?'locked':q.active?'on':'')+'"><span>'+ (icons[q.icon]||icons.stash)+'</span>'+q.name+'<small>'+(q.locked?'Find':q.active?'In use':q.count??'')+'</small></button>').join('');
-   page(places[id].name+'  /  Inventory','<h2 id="heading">'+({city:'Glove box',melbourne:'Along the Yarra',taqueria:'At the counter',liner:'Flight kit',circuit:'Pit box',gym:'Gym bag',jazz:'Record case',house:'Desk drawer'}[id]||'Saddlebag')+'</h2><div class="gear">'+slots+'</div><section class="inspect"><p></p><button class="action"></button></section>'+(relics.length?'<div class="relics">Keepsakes &nbsp; / &nbsp; '+relics.map(a=>a[1]).join(' · ')+'</div>':''),'inventory');
+   page(places[id].name+'  /  Inventory','<h2 id="heading">'+({city:'Glove box',melbourne:'Along the Yarra',nyc:'On Broadway',taqueria:'At the counter',liner:'Flight kit',circuit:'Pit box',gym:'Gym bag',jazz:'Record case',house:'Desk drawer'}[id]||'Saddlebag')+'</h2><div class="gear">'+slots+'</div><section class="inspect"><p></p><button class="action"></button></section>'+(relics.length?'<div class="relics">Keepsakes &nbsp; / &nbsp; '+relics.map(a=>a[1]).join(' · ')+'</div>':''),'inventory');
    const buttons=inside.querySelectorAll('[data-item]'),use=$('.inspect .action');
    function select(i){
      const item=list[i];

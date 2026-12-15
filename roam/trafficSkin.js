@@ -4,7 +4,7 @@ const {sin,cos,sqrt,PI,abs,max}=Math;
 const mix=(a,b,t)=>a+(b-a)*t;
 const paint=0xffffff,seal=0x15161c,steel=0x8b9196,glass=0x1c3043;
 
-function shell(body,estate){
+export function shell(body,estate){
  const {patch,box}=body;
  const radius=z=>.91+.028*sin(PI*z/2.44)**2-.136*max(0,(abs(z)-1.57)/.32)**2;
  const sill=z=>.246+sqrt(max(0,.417**2-(abs(z)-1.22)**2));
@@ -111,7 +111,7 @@ function shell(body,estate){
  }
 }
 
-function lenses(batch){
+export function lenses(batch){
  const {box}=batch;
  for(const s of [-1,1]){
    box(0xcb1710,s*.577,.787,1.969,.397,.069,.012);

@@ -7,6 +7,11 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='lights'){
+   await nap(792);await press('w',3331);
+   await turn(-180,-24);await nap(1602);await turn(164,39);await press('w',4114);
+   await nap(1964);return
+ }
  if(zone==='supper'){
    const order=async n=>touch?hit('.supper button:nth-child('+n+')'):p.keyboard.press(String(n));
    await nap(1154);await turn(273,24);await nap(1320);await turn(-205,-24);

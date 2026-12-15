@@ -14,6 +14,11 @@ const complexions=[0xbf724e,0xe2a16e,0x724333,0xe0a67e,0xb77458,0x98503a,0xd59a6
 const jeans=[0x392e2e,0x343843,0x222127,0x24354a,0x1a1e22,0x595356,0x756858];
 const hair=[0x271b16,0x140f0e,0x613820,0x362526,0xb28046,0x171615,0x6e4933];
 
+export function pedestrian(id){
+ const style=id%styles.length;
+ return {style,skin:complexions[style],hairCut:hair[style%hair.length],long:styles[style]==='bob'}
+}
+
 // One static head per cast member, reused by walkers at conversation
 // distance. Hair, neck and ears share the face draw and its shadow.
 function streetHead(T,cast,id){
@@ -46,7 +51,7 @@ function streetHead(T,cast,id){
 
 // A shared set of joints for the people beyond talking distance. A
 // passing group costs the same draw count as one walker.
-function* joints(T,scene,uniforms,count){
+function daylight(T,uniforms){
  const ink=new T.MeshLambertMaterial({vertexColors:true});
  ink.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms);
@@ -70,6 +75,10 @@ function* joints(T,scene,uniforms,count){
      outgoingLight=mist(outgoingLight,v);
      #include <opaque_fragment>`)
  };
+ return ink
+}
+
+export function* joints(T,scene,ink,count){
  const space=new T.Group(),parts=[];
  const colour=new T.Color(),matrix=new T.Matrix4();
  function part(build){
@@ -160,14 +169,15 @@ function* joints(T,scene,uniforms,count){
    const scroll=busy?(.785+.17*sin(1.432*idlePhase)):0;
    const wait=idle*(sin(idlePhase)*.033+.025*cos(n.key*2.351));
    const chat=n.talking||0;
-   const height=(n.car?.548:1.017)-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key);
+   const height=(n.seat||(n.car?.548:1.017))-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key);
    trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
    matrix.copy(trunk);matrix.elements[13]+=.011;
    contact.setMatrixAt(contact.count++,matrix);
    pivot.makeRotationY(.11*swing+.083*scroll+.079*chat).setPosition(.019*swing+wait,height,.012*idle).premultiply(trunk);
    shirt(pivot,body);
+   if(n.jacket)n.jacket(n,pivot);
    if(n.pack)bag(pivot,n.pack);
-   upper.makeRotationY(n.look).multiply(bendArm.makeRotationX(-scroll*.574+idle*.043*sin(time*3.34+n.key))).setPosition(0,.658,-.019-.041*scroll).premultiply(pivot);
+   upper.makeRotationY(n.look).multiply(bendArm.makeRotationX((n.gaze||0)-scroll*.574+idle*.043*sin(time*3.34+n.key))).setPosition(0,.658,-.019-.041*scroll).premultiply(pivot);
    if(near)heads[n.style](upper,0xffffff,0,-.059,-.005,.95,.97,.946);
    else{
      face(upper,skin);cut(upper,hairCut,0,0,0,1,n.long?1.096:1,n.long?1.13:1);
@@ -176,22 +186,23 @@ function* joints(T,scene,uniforms,count){
    for(let s=-1;s<=1;s+=2){
      const sipping=s===1&&n.cup;
      const sip=sipping?max(0,cos(time*.93+n.key))**5:0;
-     const usePhone=busy&&s<0;
+     const usePhone=(busy||n.picture)&&s<0,shade=n.canopy&&s>0;
      const speak=chat*(s<0?.183:.36+.195*sin(time*3.376+n.key));
      const fold=idle*(.329+.274*sin(n.key*6.564+idlePhase*.457));
-     const t=sipping?.131+.59*sip:usePhone?.482:n.car?.343:.367*s*swing;
+     const t=shade?.287:n.picture&&usePhone?1.088:sipping?.131+.59*sip:usePhone?.482:n.car?.343:.367*s*swing;
      const bend=.129+pace*.404*max(0,-s*cos(phase));
      upper.makeRotationX(-.113+t+.35*bend+speak).multiply(bendArm.makeRotationZ(idle*s*(.103+.023*sin(idlePhase))));
      upper.setPosition(s*.221,.483-.012*idle,0).premultiply(pivot);
      arm(upper,body,0,-.309,0);
-     const elbow=sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
-     lower.makeRotationY(s*(usePhone?.665:sipping?.411:.42*idle)).multiply(bendArm.makeRotationX(elbow));
+     const elbow=shade?1.248:n.picture&&usePhone?1.084:sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
+     lower.makeRotationY(s*(usePhone?.665:sipping?.411:shade?.38:.42*idle)).multiply(bendArm.makeRotationX(elbow));
      lower.setPosition(0,-.31,0).premultiply(upper);
      arm(lower,body,0,-.31,0,.809,.947,.883);arm(lower,skin,0,-.406,0,.703,.345,.716);
      if(usePhone){
-       toe.makeRotationX(-2.72+.028*sin(time*4.63)).setPosition(0,-.394,-.062).premultiply(lower);
+       toe.makeRotationX((n.picture?-2.18:-2.72)+.028*sin(time*4.63)).setPosition(0,-.394,-.062).premultiply(lower);
        phone(toe,0xffffff)
      }
+     if(shade)n.canopy(n,lower);
      if(sipping){
        toe.makeRotationX(-1.529-.765*sip).setPosition(0,-.389,-.047).premultiply(lower);
        cup(toe,0xf3ddab,-.063,.044,0)
@@ -200,7 +211,7 @@ function* joints(T,scene,uniforms,count){
      const travel=((phase/PI+(s>0?1:0))%2);
      const raised=travel>1?sin((travel-1)*PI):0;
      const dy=height-.086-.123*raised*pace;
-     const dz=n.car?-.453:.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace+idle*s*.116*sin(n.key*.738);
+     const dz=n.seat?-.513+.05*s:n.car?-.453:.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace+idle*s*.116*sin(n.key*.738);
      const width=s*(.096+idle*.027);
      const angle=atan2(-dz,dy),k=Math.acos(min(1,hypot(dy,dz)/.95));
      upper.makeRotationX(angle+k).setPosition(width,height,0).premultiply(trunk);
@@ -309,7 +320,7 @@ export function* commuters(T,scene,shared,trams,guests){
    n.pack=i===2||i===5?0x593529:0;
    n.body=coats[(i*5+4)%coats.length]
  }
- const bones=yield* joints(T,scene,shared,group.length*3);
+ const bones=yield* joints(T,scene,daylight(T,shared),group.length*3);
  function update(dt,time,p){
    bones.begin();
    for(const n of group){

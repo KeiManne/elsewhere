@@ -1,0 +1,135 @@
+import asphalt from './surfaces/pavement.jpg';
+import {streetPlate} from './streetPlate.js';
+import {reflectPlane} from './reflectPlane.js';
+import {panels} from './timesStreet.js';
+import {neon} from './timesLight.js';
+
+const rain=neon+`
+ uniform sampler2D street,puddle;
+ uniform mat4 mirror;
+ uniform float grit,reflecting;
+ uniform vec2 blur;
+ varying vec3 p,N;
+ varying vec4 code;
+ float noise(vec2 p){
+   vec2 a=floor(p),uv=fract(p);uv=uv*uv*(3.-2.*uv);
+   return mix(mix(grain(a),grain(a+vec2(1.,0.)),uv.x),mix(grain(a+vec2(0.,1.)),grain(a+1.),uv.x),uv.y);
+ }
+ float line(float v,float r,float aa){
+   return 1.-smoothstep(r-aa,r+aa,abs(v));
+ }
+ float stripe(float x,float w,float pix){
+   return mix(line(fract(x+.5)-.5,w,pix),2.*w,smoothstep(.32,.8,pix));
+ }
+ void main(){
+   vec2 q=p.xz;
+   bool road=code.x<.5;
+   vec3 view=normalize(cameraPosition-p);
+   float d=distance(cameraPosition,p);
+   vec2 pixel=fwidth(q);
+   float fp=max(.00054,max(pixel.x,pixel.y)*.53);
+   vec3 bump=mix(vec3(.5),texture2D(street,q*(road?.281:.454)).rgb,grit);
+   vec2 coarse=texture2D(street,q.yx*.092).gb-.5;
+   float rain=noise(q*.47+.17)+.28*noise(q*2.94);
+   float wet=smoothstep(.417,.828,rain);
+   vec3 albedo;
+   float seam=0.,paint=0.,rough;
+   if(road){
+     float z=(q.y-5.)/79.97,j=floor(z+.5);
+     float v=(z-j)*79.97-(j==3.?4.93:0.);
+     float lane=q.x+1.192;
+     float stop=abs(v)-8.51;
+     float fade=smoothstep(.24,.88,bump.r+.161*noise(q*.694));
+     float walk=line(stop,1.83,fp)*line(q.x,10.47,fp)*stripe(lane*.81,.27,pixel.x*.44);
+     walk=max(walk,stripe(q.y*.865,.26,pixel.y*.43)*line(abs(lane)-12.92,1.78,fp)*line(v,5.1,fp));
+     float dashed=stripe(lane/3.31,.023,pixel.x/6.62)*stripe(q.y/7.81,.184,pixel.y/15.62);
+     float beam=max(line(lane-7.14,.087,fp),line(lane+6.71,.087,fp));
+     paint=max(walk,(dashed+beam)*line(lane,7.48,fp)*smoothstep(12.,13.,abs(v)));
+     paint=max(paint,line(v+12.,.152,fp)*line(q.x,7.4,fp));
+     float rut=stripe(lane/3.31+.29,.115,pixel.x/5.)+stripe(lane/3.31-.29,.115,pixel.x/5.);
+     albedo=mix(vec3(.077,.076,.088)*(.64+.57*bump.r),vec3(.549,.542,.505),paint*fade);
+     albedo*=.72+.48*noise(floor(q*vec2(.285,.11)));
+     wet=clamp(.85*wet+.19*rain-.247*rut,.0,1.);
+     rough=.72-.62*wet+.166*paint;
+   }else{
+     vec2 pave=vec2(.9638*q.x-.2666*q.y,.2666*q.x+.9638*q.y);
+     float side=step(.0,q.y);
+     float f=step(-.2,mix(q.x+37.-(q.y+65.)*.252,51.-(161.-q.y)*.231,side));
+     vec2 uv=mix(q/vec2(1.85,1.912),pave/vec2(.631,1.47),f);
+     uv.y+=floor(uv.x)*.35;
+     vec2 cell=floor(uv),fract0=fract(uv);
+     float fleck=grain(cell),plinth=step(.82,fleck);
+     float cut=1.-smoothstep(.05,.43,fp);
+     float joint=min(.638*min(fract0.x,1.-fract0.x),1.46*min(fract0.y,1.-fract0.y));
+     seam=(1.-smoothstep(.002,.006+fp,joint))*cut;
+     float bevel=exp(-83.*joint)*cut;
+     vec2 studs=vec2(fract0.x*.63-.12,(fract(fract0.y*14.)-.5)*.107);
+     float rivet=(1.-smoothstep(.008,.015+fp,length(studs)))*plinth*cut;
+     albedo=mix(vec3(.112,.12,.126),vec3(.348,.323,.312),fleck)*(.529+.812*bump.r);
+     albedo*=.814+.186*f+.142*cut*grain(floor(q*388.))+.37*bevel;
+     albedo=mix(albedo,vec3(.738),rivet);
+     wet=.24+.61*wet+.104*fleck;
+     rough=.535-.467*wet+.137*plinth+.224*bevel;
+     bump.gb+=vec2(.121,-.15)*(fract0-.5)*bevel;
+     if(N.y<.3){albedo=vec3(.22);wet=0.;}
+   }
+   vec2 distort=(bump.gb-.5)*.14+coarse*grit*.088;
+   vec3 normal=normalize(N+rough*vec3(distort.x,0.,distort.y));
+   float grazing=pow(clamp(1.-dot(normal,view),0.,1.),3.3);
+   vec3 ambient=splash(p,normal);
+   vec3 base=ambient*albedo*mix(1.,.423,wet);
+   vec3 reflected=ambient*.25;
+   vec4 h=mirror*vec4(q.x,-.054,q.y,1.);
+   vec2 at=h.xy/max(h.w,.0001)*.5+.5;
+   if(reflecting>.5&&min(at.x,at.y)>.008&&max(at.x,at.y)<.992){
+     vec2 uv=at+distort*rough*vec2(.5,.722);
+     vec2 dd=blur*(.585+6.49*rough);
+     reflected=texture2D(puddle,uv).rgb*.343;
+     reflected+=.16425*(texture2D(puddle,uv+vec2(dd.x,dd.y)).rgb+texture2D(puddle,uv+vec2(-dd.x,-dd.y)).rgb
+                  +texture2D(puddle,uv+vec2(.51*dd.x,-dd.y*2.1)).rgb+texture2D(puddle,uv+vec2(-.51*dd.x,dd.y*2.1)).rgb);
+   }
+   float a=(.051+.594*grazing)*(.066+.646*wet)*(1.-.746*rough)*max(0.,N.y);
+   vec3 c=mix(base,reflected,a);
+   c*=1.-seam*.746;
+   gl_FragColor=vec4(mist(p,c),1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+ }`;
+
+export function granite(T,scene,street,light){
+ const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
+ const r=reflectPlane(T),reflecting={value:0},grit={value:0},blur=new T.Vector2();
+ const tile=streetPlate(T,asphalt,undefined,()=>grit.value=1);
+ tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.anisotropy=4;
+ const material=new T.ShaderMaterial({uniforms:{...light.shared,
+   grit,street:{value:tile},mirror:{value:r.matrix},reflecting,puddle:{value:buffer.texture},blur:{value:blur}},
+   vertexShader:`attribute vec4 tag;
+     varying vec3 p,N;varying vec4 code;
+     void main(){p=position;N=normal;code=tag;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+   fragmentShader:rain});
+ const v=panels(T);
+ v.cap([[-1100,-1100],[1100,-1100],[1100,1100],[-1100,1100]],-.131,[0,0,0,0]);
+ for(const {points} of street.islands){
+   v.cap(points,0,[1,0,0,0]);v.rim(points,-.146,0,[2,0,0,0])
+ }
+ const surface=v.draw(scene,material);
+ let since=-1;
+ const last=new T.Quaternion(),at=new T.Vector3();
+ function draw(renderer,camera){
+   light.irradiate(renderer,camera);
+   const low=scene.userData.lowPower;
+   const t=1000*light.frame;
+   if(reflecting.value&&t-since<(low?74:29)&&Math.abs(last.dot(camera.quaternion))>.99927&&at.distanceToSquared(camera.position)<.092)return;
+   if(!r.set(camera,-.054)){reflecting.value=0;return}
+   const {width,height}=renderer.domElement,scale=Math.min(low?.27:.525,(low?358:737)/Math.max(width,height));
+   buffer.setSize(Math.max(2,Math.round(width*scale)),Math.max(2,Math.round(height*scale)));
+   blur.set(1/buffer.width,1/buffer.height);
+   const old=renderer.getRenderTarget();
+   surface.visible=false;
+   try{
+     renderer.setRenderTarget(buffer);renderer.render(scene,r.eye);
+     since=t;last.copy(camera.quaternion);at.copy(camera.position);reflecting.value=1
+   }finally{renderer.setRenderTarget(old);surface.visible=true}
+ }
+ return {draw,dispose(){buffer.dispose();light.dispose()}}
+}

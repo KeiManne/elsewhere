@@ -1,3 +1,4 @@
+import {reflectPlane} from './reflectPlane.js';
 import {north,south} from './riverWalk.js';
 import {sunlight} from './yarraLight.js';
 const {max,min}=Math;
@@ -7,8 +8,7 @@ const {max,min}=Math;
 export function river(T,scene,shared){
  const {time}=shared;
  const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
- const clip=new T.Plane(),q=new T.Vector4(),matrix=new T.Matrix4();
- const eye=new T.PerspectiveCamera(),forward=new T.Vector3(),last=new T.Vector3();
+ const reflection=reflectPlane(T),{eye,matrix}=reflection,last=new T.Vector3();
  const reflecting={value:0},wake={value:new T.Vector3(1e4,0,0)};
  const material=new T.ShaderMaterial({
    uniforms:{...shared,current:{value:buffer.texture},mirror:{value:matrix},reflecting,wake},
@@ -96,23 +96,7 @@ export function river(T,scene,shared){
      const {width,height}=renderer.domElement;
      const scale=min(low?.274:.498,(low?356:698)/max(width,height));
      buffer.setSize(max(2,Math.round(width*scale)),max(2,Math.round(height*scale)));
-     eye.position.copy(at);eye.position.y*=-1;
-     cam.getWorldDirection(forward);forward.y*=-1;
-     eye.up.set(0,1,0).applyQuaternion(cam.quaternion);eye.up.y*=-1;
-     eye.lookAt(forward.add(eye.position));eye.updateMatrixWorld();
-     eye.near=cam.near;eye.far=cam.far;
-     eye.projectionMatrix.copy(cam.projectionMatrix);
-     const m=eye.projectionMatrix.elements;m[0]*=.896;m[5]*=.896;
-     // Reject everything below the waterline, even at grazing angles.
-     clip.setComponents(0,1,0,-.012).applyMatrix4(eye.matrixWorldInverse);
-     const u=clip.normal;
-     q.set((Math.sign(u.x)+m[8])/m[0],(Math.sign(u.y)+m[9])/m[5],-1,(1+m[10])/m[14]);
-     const dot=u.x*q.x+u.y*q.y+u.z*q.z+clip.constant*q.w;
-     if(dot<.001){reflecting.value=0;return}
-     const k=2/dot;
-     m[2]=u.x*k;m[6]=u.y*k;m[10]=u.z*k+1;m[14]=clip.constant*k;
-     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
-     matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+     if(!reflection.set(cam)){reflecting.value=0;return}
      renderer.setRenderTarget(buffer);renderer.render(scene,eye);
      due=(Math.abs(due-time.value)<period*.91?due:time.value)+period;last.copy(at);reflecting.value=1
    }finally{

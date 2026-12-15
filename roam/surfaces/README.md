@@ -66,3 +66,7 @@ The desert cast uses `sirocco.webp`, a sheet of eight portraits in two rows. I g
 In Taqueria Sin Nombre, `supper.webp` holds eight original portraits I generated with OpenAI ImageGen. The face meshes in `supperHeads.json` use landmarks from those portraits. The staff and diners are fictional.
 
 `comal.webp` stores the light that bounces off the kitchen, the counter and the dining room. Rebuild it with `EW_RAYS=96 node production/office-light.cjs --taqueria` from the project root.
+
+## Times Square
+
+`covers.webp` and `playbill.webp` contain twenty stills I generated with OpenAI’s image tool for fictional campaigns. The game adds the wording, light, changes of programme and the perspective of each billboard. The photographs used to study Times Square stay outside the game.

@@ -22,7 +22,7 @@ async function visit(browser,phone,id){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
- if((studio||id==='melbourne')&&process.argv.includes('--memory'))await page.addInitScript(require('./allocations.cjs'));
+ if((studio||id==='melbourne'||id==='nyc')&&process.argv.includes('--memory'))await page.addInitScript(require('./allocations.cjs'));
  await page.addInitScript(({witness,locals,steady,lift,album})=>{
    if(steady)localStorage.setItem('km.camera.v1','{"amount":0}');
    if(locals)localStorage.setItem('km.mute','yes');
@@ -85,7 +85,7 @@ async function visit(browser,phone,id){
    await page.evaluate(id=>{
      frames60(2);click('#start');$('#arrival button')?.click();frames60(4);click('#map');click('[data-go='+id+']')
    },id);
-   await page.waitForFunction(place=>{frames60(1);return at()===place&&!$('#stage').inert},id==='melbourne'?id:'city',{polling:30,timeout:7000});
+   await page.waitForFunction(place=>{frames60(1);return at()===place&&!$('#stage').inert},id==='melbourne'||id==='nyc'?id:'city',{polling:30,timeout:7000});
    await page.evaluate(()=>{frames60(3);$('#arrival button')?.click();frames60(43)});
    const armory=async(stowed,choice='none')=>{
      if(phone)await use('#weapons');else await page.keyboard.press('Tab');
@@ -126,6 +126,7 @@ async function visit(browser,phone,id){
      }else await see('outside');
      return
    }
+   if(id==='nyc')return await require('./broadway.cjs')({page,phone,resize,tick,act,turn,use,stop});
    if(id==='melbourne')return await require('./river-tour.cjs')({page,phone,resize,tick,act,turn,use,stop});
    if(studio)return await require('./studio-tour.cjs')({page,phone,tick,act,turn,use,stop});
    if(avenue){

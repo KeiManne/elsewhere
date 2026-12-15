@@ -10,7 +10,7 @@ const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.
 const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
 if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unknown graphics setting');
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|takeaway|sunjack|volga|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|regatta|brook|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|takeaway|sunjack|volga|lobby|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|bluecorner|roundtrip|latte|rematch|gardentag|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -29,13 +29,14 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    const errors=[];
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
-   const rooms=['takeaway','sunjack','volga','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
+   const rooms=['takeaway','sunjack','volga','lobby','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','bluecorner','roundtrip','latte','rematch','gardentag','desk'].includes(zone);
    const space=['mail','crosswind','shelf','patrol','abort','porch','homebound'].includes(zone);
    await p.addInitScript(({zone,graphics})=>{
      if(graphics!=='auto')localStorage.setItem('km.graphics.v1',graphics);
      const flags=['dunes','house','jazz'];
      if(['mail','crosswind','porch','homebound','gardentag'].includes(zone))flags.push('altima','liner-blade','valley-block','circuit-box');
      if(zone==='flask'||zone==='mint')flags.push('water-errand','water-flask');
+     if(zone==='lobby'){flags.push('altima','parcel');localStorage.setItem('km.captions','on')}
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
      if(zone==='keeper'){
@@ -64,7 +65,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
    if(rooms){
-     const dest={takeaway:'city',sunjack:'city',volga:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',desk:'house'}[zone];
+     const dest={takeaway:'city',sunjack:'city',volga:'garage',lobby:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',desk:'house'}[zone];
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }

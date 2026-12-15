@@ -7,6 +7,16 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
+ if(zone==='lobby'){
+   // Resume an existing delivery. The full Volga drive also visits
+   // the dealer and watches the show before returning to the road.
+   await wait('Take the lift');await nap(590);await use();
+   await nap(3970);await press('w',1410);await wait('Give Boris');await nap(430);await use();
+   await wait('Talk to Boris',8000);await nap(750);
+   await press('s',1750);await wait('lift to Boris',6000);await nap(1820);
+   if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('boss')))throw Error('Lost the delivery on the way down');
+   return
+ }
  if(zone==='takeaway'){
    if(touch)await turn(-23);
    await press('d',1900);await nap(240);

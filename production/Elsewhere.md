@@ -275,7 +275,7 @@ Use a shared sun direction, altitude, heading and landmark coordinates for the g
 
 ### What we actually have
 
-The project has a working game, 140 dialogue clips, procedural characters, shader work, maps of the moon and a useful photographic archive. I found no production character rig, measured scan set or ready-to-light library of 3D objects in the game and the two reference folders. Keith’s portrait is a single 448 by 560 view. It establishes the beanie, glasses and face from one angle. A drawing of the missing profile is an interpretation.
+The Volga release included 216 voice files. The game builds its characters in code and uses lunar maps and a photographic archive for surface detail. I found no production character rig, measured scan set or ready-to-light library of 3D objects in the game and the two reference folders. Keith’s portrait is a single 448 by 560 view. It establishes the beanie, glasses and face from one angle. A drawing of the missing profile is an interpretation.
 
 Use the nine supplied references for the relevant designs and poses. Keep Keith as the player. Use the original films and games to examine lighting, motion, architecture and scale. Keep study images in this private book, outside the public asset pack. Build characters with missing source material as original residents. Keep asset origin, creator, permitted use, source path, object scale, material maps, collision, animation sockets, quality levels and a review image together. Record which parts the artist inferred.
 
@@ -305,7 +305,7 @@ Keep faces and private originals local. Give a public build only the exported, r
 
 ### How the browser loads the street
 
-Keep the site entry, one renderer, gameplay rules, mission IDs, controls, save keys and the compact offline game. Retain Three.js r180 and WebGL 2 for the first proof. The project has 37 custom shader constructors and 31 material compile hooks in the current import graph. [Three’s WebGPU guide](https://threejs.org/manual/pages/webgpurenderer) explains why those materials need work to migrate. Test one identical street under WebGPU only after the baseline is repeatable. Require visibly better light at the same cost or a 20% improvement in slow frames on two target devices before widening that experiment.
+Keep the site entry, one renderer, gameplay rules, mission IDs, controls, save keys and the compact offline game. Retain Three.js r180 and WebGL 2 for the first proof. The game relies on custom shaders and changes to Three.js materials across the districts. [Three’s WebGPU guide](https://threejs.org/manual/pages/webgpurenderer) explains why those materials need work to migrate. Test one identical street under WebGPU only after the baseline is repeatable. Require visibly better light at the same cost or a 20% improvement in slow frames on two target devices before widening that experiment.
 
 | Where to work | First change | Failure test |
 | --- | --- | --- |
@@ -321,14 +321,16 @@ Today Salt Circuit can start preparing just 91 world units from its centre. Its 
 
 **Three.js r180 runs the WebGL 2 renderer.** The game builds the districts, controls movement and mixes sound. Most meshes use Three.js materials. The skiff, ice, sand, sky, glass and several other surfaces have their own shader code.
 
+Start with [the tests from Afterlight and Tailfin](Afterlight.md). Measure the effect of a quality change on a conversation before adding another surface to the street.
+
 The pool images Keith shared show the difference between sunlight landing on a surface and the room lighting up around it. In Chiefs, look under the bar. At the house, compare the floor beside the window with the light beneath the coffee table. Move a hand through the light and check whether it belongs in the room.
 
 | Technique in the reference | Where to find it in this build | What remains visible |
 | --- | --- | --- |
-| Bounced light | An offline C++ program traces up to three diffuse bounces through the actual house and bar geometry. Each room gets a 96 by 96 floor map and 2,048 colour samples in the air. The GPU blends nearby samples as objects move. | Opening a door or moving a chair leaves the original indirect light in place. The other districts still need their own lighting solutions. |
+| Bounced light | An [offline C++ program](bounce.cpp) traces up to three diffuse bounces. The [bake](bake.cjs) covers 13 areas, including Red Steps, the station hangar, Chiefs and the shop. Each gets a 96 by 96 floor map and 2,048 colour samples in the air. Moving objects sample the light around them. | Opening a door or moving a chair leaves the original indirect light in place. |
 | Direct light and shadow | The outdoor sun casts filtered shadows. Some streets cache their shadow maps. The house uses the same direction for the sun in the sky and the shadow on the floor. | Check for shadows that lag a moving hand, wheel or door. |
 | Contact and shafts | The regular path uses depth to shade tight gaps. In the city and house it samples the shadow map along the line of sight to the sun. | Lower settings skip the extra depth and light pass. The contact shade has no information outside the frame. |
-| Reflections and exposure | Selected city surfaces use a reflected view. The main pass uses high dynamic range colour and a separate grade for each area. | Reflections have a limited footprint. Exposure does not adapt continuously to the eye. |
+| Reflections and exposure | Selected city surfaces use a reflected view. Five areas also have baked reflections. The full renderer uses high dynamic range colour and a grade for each area. The station adjusts exposure as the view changes. | Reflections cover a limited area. Check the view into the sun and back before extending automatic exposure beyond the station. |
 | Assets | Blender rounds the corners of the Afterglow cooler. Cycles shades its creases. The browser draws the result as an indexed mesh. | Large flat walls, faces and cloth still need close-up work. |
 | Atmosphere | The skiff crosses a moving, three-dimensional cloud field. The game stores how much light gets through each part of the cloud and samples that field along the camera ray. | Sirocco and Vesper have air. Alba gets a ballistic dust plume and a separate surface scene. |
 

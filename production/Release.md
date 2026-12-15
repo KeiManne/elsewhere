@@ -27,11 +27,15 @@ Use the [existing timing targets](Elsewhere.md#what-we-measured). Measure from t
 3. Change one cost at a time. Repeat the same inputs on the same hardware. Compare the stamps, landing position, handling and the pictures at playing height. Reduce visual effects first when a phone needs help. Keep collisions, people, timing and controls consistent.
 4. Review complex code with the passing route in hand. Start where a transition, input or save has more than one owner. Write a failing test for any bug before fixing it. Separate structural changes from gameplay changes. Remove unused branches and assets only after checking the standalone build, the embedded game and older saves.
 
+Use [the quality comparison](Afterlight.md#first-experiment-after-red-steps) to separate a slow phone from a screen running at 30 Hz. Record the graphics setting on each change and save the cost of the first frame at the new size.
+
 Neon’s first code review flagged places to measure. Log how often the resolution changes near the frame rate threshold. Check that the cheaper city renderer actually takes effect. Try a device without floating point render targets. Compare the number of live audio nodes before and after repeated visits. Watch the first cloud upload and the rebuild after a block edit. These are questions for a hardware test. A code review alone cannot establish the cost or prove a leak.
 
 Astra implements the changes. Ask Gemini Neon on xhigh for an independent review when a change crosses several worlds, alters saves or disposal, or leaves a performance result unexplained. Verify each finding against the game. Keep the last passing revision available for comparison.
 
 ## Film one mystery and one playthrough
+
+Use [Tailfin’s per-frame checks](https://github.com/felixpy/tailfin/blob/main/docs/recording.md) for the trailer. Reject a take if a required texture is missing, a shader is still compiling or the canvas is too small. Preserve real pauses in the gameplay demo. Report frames lost during recording separately. Verify picture and sound before replacing a good export.
 
 The [TUPACABRA cut Keith picked](https://x.com/tupacabra/status/2121357879341166683) uses a recurring voice to hold very different scenes together. Around 53 seconds the voice falls away and we hear a breath. The title lands around 74 seconds. The counting comes back afterwards. Use that rhythm with our own recordings and the sounds of Sirocco Post.
 

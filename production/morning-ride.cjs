@@ -90,3 +90,41 @@ exports.resume=async({p,hit})=>{
  assert.equal(await p.locator('[data-depart].earned').count(),0);
  console.log('PASS reload, reread, separate player')
 };
+
+// Continue on the same save and in the same tab, with sound and ordinary
+// input. Finish the last circuit before reloading to check both profiles.
+exports.repeat=async(input,minutes)=>{
+ const {p,hit,nap,touch,press}=input;
+ const start=performance.now(),turn=require('./turn.cjs')(input);
+ const elapsed=()=>Math.round((performance.now()-start)/1000);
+ const edits=()=>p.evaluate(()=>localStorage.getItem('km.valley.v1'));
+ const stop=async id=>{
+   await p.locator('#stage[data-place='+id+']').waitFor();
+   if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
+   await arrive(p,id);await nap(640)
+ };
+ const travel=async id=>{await hit('#map');await hit('[data-go='+id+']');await stop(id)};
+ for(let lap=1;elapsed()<minutes*60;lap++){
+   console.log('Circuit',lap,elapsed(),'seconds');
+   if(lap===1){await hit('#exit');await stop('dunes')}
+   if(touch){await hit('#map');await hit('#rescue')}else await p.keyboard.press('r');
+   await nap(710);await turn(60);await nap(360);await press('w',24300);
+   await stop('city');await press('w',6470);await nap(410);
+   await travel('valley');
+   const before=await edits();
+   await require('./vale-ride.cjs')({...input,zone:'brook'});
+   const after=await edits();
+   if(lap===1)assert.notEqual(after,before,'the river bank changed on this save');
+   await travel('circuit');
+   await require('./salt-ride.cjs')({...input,zone:'finish'});
+   await stop('dunes');
+   assert.equal(await edits(),after,'river edits survived the race');
+   await require('./flight-ride.cjs')({...input,zone:'shelf',returning:lap>1});
+   await hit('#launch');
+   await p.locator('#stage:not(.airborne)[data-place=dunes]').waitFor({timeout:39000});
+   await nap(1120);await stamps(p,4);
+   assert.equal(await p.locator('#sound').getAttribute('aria-pressed'),'true');
+   assert.equal(await p.evaluate(()=>window.tapBus.context.state),'running');
+   console.log('PASS race, edits, Vesper and return',lap,elapsed(),'seconds')
+ }
+};

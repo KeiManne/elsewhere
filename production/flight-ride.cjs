@@ -1,6 +1,6 @@
 // Normal-speed runs from the Sirocco start. Wait for the player's prompts
 // instead of assuming a particular display rate or changing the simulation.
-module.exports=async({zone,p,c,hit,touch,press,nap})=>{
+module.exports=async({zone,p,c,hit,touch,press,nap,returning=false})=>{
  const wait=async (text,timeout=5400)=>{
    try{await p.waitForFunction(text=>document.querySelector('#interact span').textContent.trim()===text,text,{timeout})}
    catch(e){throw Error('Expected '+text+' on '+await p.locator('#stage').innerText(),{cause:e})}
@@ -31,7 +31,8 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  if(zone==='shelf'||zone==='crosswind'){
    await nap(710);await hit('#switch');await wait('Land on Vesper',41000);
    await nap(680);await use();await wait('Take off',10500);await nap(380);
-   await press('w',5290);await wait('Read the weather log');await use();
+   await press('w',5290);await wait(returning?'Read the next entry':'Read the weather log');await use();
+   if(returning)await p.locator('#toast').filter({hasText:'Day 843.'}).waitFor({state:'visible'});
    await nap(2150);await wait('Read the next entry');await use();await nap(1620);
    // Drag halfway around to see the tracks and the parked skiff.
    if(touch){

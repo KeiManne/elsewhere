@@ -1,0 +1,1331 @@
+{
+  "method": "Apple M5. WebGL storage estimates exclude driver overhead and the canvas. Audio node counts follow mute and garbage collection. Touch viewports are emulated.",
+  "old": {
+    "sha256": "e678d0e69f1865fb9fc417be9fc07e90bf4ec31231cc21c4217d7908b3f798cd",
+    "chromium": "158.0.8127.18",
+    "route": [
+      "city",
+      "jazz",
+      "-city",
+      "gym",
+      "-city",
+      "melbourne",
+      "nyc",
+      "-melbourne",
+      "taqueria",
+      "-melbourne",
+      "-city",
+      "-dunes",
+      "valley",
+      "-dunes",
+      "circuit",
+      "-dunes",
+      "liner",
+      "-dunes",
+      "house",
+      "-dunes"
+    ],
+    "runs": [
+      {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+        "viewport": {
+          "width": 1512,
+          "height": 922
+        },
+        "touch": false,
+        "total": 40,
+        "peakBytes": 212737713,
+        "peakAt": "-city",
+        "returns": [
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 27,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 72,
+              "VertexArray": 69
+            },
+            "textureBytes": 104334788,
+            "totalBytes": 179813970,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 28,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 72,
+              "VertexArray": 69
+            },
+            "textureBytes": 104859084,
+            "totalBytes": 180338266,
+            "quietNodes": 14
+          }
+        ]
+      },
+      {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "touch": true,
+        "total": 40,
+        "peakBytes": 157421347,
+        "peakAt": "-city",
+        "returns": [
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 72,
+              "VertexArray": 53
+            },
+            "textureBytes": 92086208,
+            "totalBytes": 121729186,
+            "quietNodes": 18
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 27,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 72,
+              "VertexArray": 53
+            },
+            "textureBytes": 92610504,
+            "totalBytes": 122253482,
+            "quietNodes": 14
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "sha256": "c4d94b33c74dfda447dcb2409a84f1e8c7a55f25755ff8139eded72628e9bc38",
+    "chromium": "158.0.8127.18",
+    "route": [
+      "city",
+      "jazz",
+      "-city",
+      "gym",
+      "-city",
+      "melbourne",
+      "nyc",
+      "-melbourne",
+      "taqueria",
+      "-melbourne",
+      "-city",
+      "-dunes",
+      "valley",
+      "-dunes",
+      "circuit",
+      "-dunes",
+      "liner",
+      "-dunes",
+      "house",
+      "-dunes"
+    ],
+    "runs": [
+      {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+        "viewport": {
+          "width": 1512,
+          "height": 922
+        },
+        "touch": false,
+        "total": 200,
+        "peakBytes": 212213417,
+        "peakAt": "-city",
+        "returns": [
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 18
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              1689,
+              1030
+            ],
+            "live": {
+              "Texture": 26,
+              "Buffer": 205,
+              "Framebuffer": 7,
+              "Renderbuffer": 3,
+              "Program": 70,
+              "VertexArray": 69
+            },
+            "textureBytes": 103810492,
+            "totalBytes": 179289674,
+            "quietNodes": 14
+          }
+        ]
+      },
+      {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "touch": true,
+        "total": 200,
+        "peakBytes": 156897051,
+        "peakAt": "-city",
+        "returns": [
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 18
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          },
+          {
+            "render": [
+              682,
+              1477
+            ],
+            "live": {
+              "Texture": 25,
+              "Buffer": 140,
+              "Framebuffer": 6,
+              "Renderbuffer": 1,
+              "Program": 70,
+              "VertexArray": 53
+            },
+            "textureBytes": 91561912,
+            "totalBytes": 121204890,
+            "quietNodes": 14
+          }
+        ]
+      }
+    ]
+  },
+  "transfer": {
+    "method": "Local site build. Gzip for HTML and full media bytes per request. Excludes analytics and headers.",
+    "before": [
+      {
+        "mode": "desk",
+        "title": 4827067,
+        "choice": 4827067,
+        "dunes": 4827067,
+        "city": 6784595,
+        "back": 6784595,
+        "ascent": 7242537,
+        "phil": 7709438
+      },
+      {
+        "mode": "touch",
+        "title": 4827067,
+        "choice": 4827067,
+        "dunes": 4827067,
+        "city": 6784595,
+        "back": 6784595,
+        "ascent": 7242537,
+        "phil": 7709438
+      }
+    ],
+    "noReuse": [
+      {
+        "mode": "desk",
+        "title": 4825579,
+        "choice": 4825579,
+        "dunes": 4825579,
+        "city": 6255933,
+        "broadway": 8484996,
+        "station": 10681160
+      },
+      {
+        "mode": "touch",
+        "title": 4825579,
+        "choice": 4825579,
+        "dunes": 4825579,
+        "city": 6255933,
+        "broadway": 8484996,
+        "station": 10681160
+      }
+    ],
+    "after": [
+      {
+        "mode": "desk",
+        "title": 4825643,
+        "choice": 4825643,
+        "dunes": 4825643,
+        "city": 6255997,
+        "broadway": 7598746,
+        "station": 8199524
+      },
+      {
+        "mode": "touch",
+        "title": 4825643,
+        "choice": 4825643,
+        "dunes": 4825643,
+        "city": 6255997,
+        "broadway": 7598746,
+        "station": 8199524
+      }
+    ],
+    "supper": [
+      {
+        "mode": "desk",
+        "title": 4825643,
+        "dunes": 4825643,
+        "city": 6255997,
+        "southbank": 7412293,
+        "supper": 8455038,
+        "return": 8958633
+      },
+      {
+        "mode": "touch",
+        "title": 4825643,
+        "dunes": 4825643,
+        "city": 6255997,
+        "southbank": 7412293,
+        "supper": 8455038,
+        "return": 8904236
+      }
+    ],
+    "link": [
+      {
+        "mode": "desk",
+        "title": 4825643,
+        "choice": 4825643,
+        "dunes": 4825643,
+        "drive": 6255997,
+        "responseMs": 389,
+        "facesMs": 318,
+        "stampMs": 2686
+      },
+      {
+        "mode": "touch",
+        "title": 4825643,
+        "choice": 4825643,
+        "dunes": 4825643,
+        "drive": 6255997,
+        "responseMs": 457,
+        "facesMs": 326,
+        "stampMs": 2757
+      }
+    ]
+  },
+  "graphics": {
+    "browser": "158.0.8127.18",
+    "sha256": "7b6838c83a9e35cfc3e38c3d516d1ff1d36be10df88bcd626869153c25031d1e",
+    "cases": {
+      "desk": [
+        {
+          "preset": "high",
+          "width": 1280,
+          "height": 720,
+          "live": 157759232,
+          "multisample": false,
+          "p95": 4.4,
+          "wait": 7
+        },
+        {
+          "preset": "balanced",
+          "width": 1280,
+          "height": 720,
+          "live": 157759232,
+          "multisample": false,
+          "p95": 3.7,
+          "wait": 4.6
+        },
+        {
+          "preset": "performance",
+          "width": 1074,
+          "height": 604,
+          "live": 146659192,
+          "multisample": true,
+          "p95": 3.3,
+          "wait": 6.5
+        }
+      ],
+      "touch": [
+        {
+          "preset": "high",
+          "width": 682,
+          "height": 1477,
+          "live": 136069192,
+          "multisample": false,
+          "p95": 4.5,
+          "wait": 13.7
+        },
+        {
+          "preset": "balanced",
+          "width": 585,
+          "height": 1266,
+          "live": 131625416,
+          "multisample": false,
+          "p95": 3.1,
+          "wait": 8.1
+        },
+        {
+          "preset": "performance",
+          "width": 452,
+          "height": 979,
+          "live": 126657608,
+          "multisample": false,
+          "p95": 2.5,
+          "wait": 4.7
+        }
+      ],
+      "landscape": [
+        {
+          "preset": "high",
+          "width": 1477,
+          "height": 682,
+          "live": 137019544,
+          "multisample": false,
+          "p95": 4.9,
+          "wait": 6.1
+        },
+        {
+          "preset": "balanced",
+          "width": 1266,
+          "height": 585,
+          "live": 132575768,
+          "multisample": false,
+          "p95": 3.4,
+          "wait": 7.8
+        },
+        {
+          "preset": "performance",
+          "width": 979,
+          "height": 452,
+          "live": 127607960,
+          "multisample": false,
+          "p95": 3,
+          "wait": 5.6
+        }
+      ],
+      "direct": [
+        {
+          "preset": "high",
+          "width": 682,
+          "height": 1477,
+          "live": 117103036,
+          "multisample": false,
+          "p95": 4.6,
+          "wait": 14
+        },
+        {
+          "preset": "balanced",
+          "width": 585,
+          "height": 1266,
+          "live": 117103036,
+          "multisample": false,
+          "p95": 2.8,
+          "wait": 6.4
+        },
+        {
+          "preset": "performance",
+          "width": 452,
+          "height": 979,
+          "live": 117103036,
+          "multisample": false,
+          "p95": 2.6,
+          "wait": 3.9
+        }
+      ]
+    },
+    "resize": [
+      {
+        "width": 1477,
+        "height": 682,
+        "submitted": 6.2,
+        "wait": 13.9,
+        "msaa": []
+      },
+      {
+        "width": 682,
+        "height": 1477,
+        "submitted": 2.6,
+        "wait": 8.9,
+        "msaa": []
+      },
+      {
+        "width": 1477,
+        "height": 682,
+        "submitted": 3.9,
+        "wait": 10.7,
+        "msaa": []
+      },
+      {
+        "width": 682,
+        "height": 1477,
+        "submitted": 2.3,
+        "wait": 11.3,
+        "msaa": []
+      }
+    ]
+  },
+  "playback": {
+    "desktop": {
+      "sha256": "b9145cf1ab4b2e4fdb87ee2b67184e64ff1a54dd75d06c1045f15ea4ee5336ea",
+      "browser": "158.0.8127.18",
+      "graphics": "auto",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 106.09,
+      "display": 1,
+      "frames": {
+        "count": 6366,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      "byPlace": {
+        "nyc": {
+          "count": 6366,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0
+        }
+      },
+      "changes": 0,
+      "over50": [],
+      "slow": 0,
+      "captured": {
+        "count": 6370,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.7,
+        "max": 16.7,
+        "over50": 0
+      }
+    },
+    "touch": {
+      "sha256": "b9145cf1ab4b2e4fdb87ee2b67184e64ff1a54dd75d06c1045f15ea4ee5336ea",
+      "browser": "158.0.8127.18",
+      "graphics": "auto",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 108.45,
+      "display": 1,
+      "frames": {
+        "count": 6507,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      "byPlace": {
+        "nyc": {
+          "count": 6507,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0
+        }
+      },
+      "changes": 0,
+      "over50": [],
+      "slow": 0,
+      "captured": {
+        "count": 6507,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.7,
+        "max": 33.3,
+        "over50": 0
+      }
+    }
+  },
+  "session": {
+    "sha256": "7b6838c83a9e35cfc3e38c3d516d1ff1d36be10df88bcd626869153c25031d1e",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      1280,
+      720
+    ],
+    "seconds": 1366.81,
+    "display": 1,
+    "frames": {
+      "count": 81932,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50.1,
+      "over50": 1
+    },
+    "byPlace": {
+      "dunes": {
+        "count": 38708,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 50,
+        "over50": 0
+      },
+      "change": {
+        "count": 34,
+        "p50": 16.7,
+        "p95": 33.4,
+        "p99": 50,
+        "max": 50,
+        "over50": 0
+      },
+      "city": {
+        "count": 4889,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      "valley": {
+        "count": 7365,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0
+      },
+      "circuit": {
+        "count": 28558,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 50.1,
+        "over50": 1
+      },
+      "liner": {
+        "count": 619,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0
+      },
+      "house": {
+        "count": 435,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      "moon": {
+        "count": 1324,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      }
+    },
+    "changes": 34,
+    "over50": [
+      [
+        802636.7,
+        "circuit",
+        "circuit",
+        50.1
+      ]
+    ],
+    "slow": 32,
+    "captured": null,
+    "longAnimationFrames": {
+      "count": 32,
+      "max": 72,
+      "maxBlocked": 8
+    }
+  },
+  "arrivals": [
+    {
+      "route": "direct without float targets",
+      "sha256": "b9145cf1ab4b2e4fdb87ee2b67184e64ff1a54dd75d06c1045f15ea4ee5336ea",
+      "runs": [
+        {
+          "touch": false,
+          "states": [
+            "city",
+            "valley",
+            "circuit",
+            "liner"
+          ],
+          "firstMs": [
+            585.9,
+            469.7,
+            400.1,
+            1370.2
+          ],
+          "worstIntervalInNext12Ms": [
+            94.8,
+            18.5,
+            134.3,
+            324.6
+          ]
+        },
+        {
+          "touch": true,
+          "states": [
+            "city",
+            "valley",
+            "circuit",
+            "liner"
+          ],
+          "firstMs": [
+            438.3,
+            199.1,
+            222.7,
+            436.7
+          ],
+          "worstIntervalInNext12Ms": [
+            18.5,
+            18.6,
+            18.4,
+            18.7
+          ]
+        }
+      ]
+    },
+    {
+      "route": "HDR",
+      "sha256": "b9145cf1ab4b2e4fdb87ee2b67184e64ff1a54dd75d06c1045f15ea4ee5336ea",
+      "runs": [
+        {
+          "touch": false,
+          "states": [
+            "city",
+            "valley",
+            "circuit",
+            "liner"
+          ],
+          "firstMs": [
+            321.8,
+            200.1,
+            186.6,
+            355.2
+          ],
+          "worstIntervalInNext12Ms": [
+            16.9,
+            17.4,
+            16.8,
+            16.9
+          ]
+        },
+        {
+          "touch": true,
+          "states": [
+            "city",
+            "valley",
+            "circuit",
+            "liner"
+          ],
+          "firstMs": [
+            338.7,
+            198.1,
+            189.6,
+            354.8
+          ],
+          "worstIntervalInNext12Ms": [
+            18.2,
+            18.8,
+            18.4,
+            18.3
+          ]
+        }
+      ]
+    },
+    {
+      "route": "house and takeoff",
+      "sha256": "b9145cf1ab4b2e4fdb87ee2b67184e64ff1a54dd75d06c1045f15ea4ee5336ea",
+      "runs": [
+        {
+          "touch": false,
+          "states": [
+            "house",
+            "dunes"
+          ],
+          "firstMs": [
+            181.2,
+            186
+          ],
+          "worstIntervalInNext12Ms": [
+            17.9,
+            23.7
+          ]
+        },
+        {
+          "touch": true,
+          "states": [
+            "house",
+            "dunes"
+          ],
+          "firstMs": [
+            181.6,
+            188.2
+          ],
+          "worstIntervalInNext12Ms": [
+            17.9,
+            26.5
+          ]
+        }
+      ]
+    },
+    {
+      "route": "map and returns",
+      "sha256": "b9145cf1ab4b2e4fdb87ee2b67184e64ff1a54dd75d06c1045f15ea4ee5336ea",
+      "runs": [
+        {
+          "touch": false,
+          "states": [
+            "city",
+            "jazz",
+            "city",
+            "gym",
+            "city",
+            "melbourne",
+            "nyc",
+            "melbourne",
+            "taqueria",
+            "melbourne",
+            "city",
+            "dunes",
+            "valley",
+            "dunes",
+            "circuit",
+            "dunes",
+            "liner",
+            "dunes",
+            "house",
+            "dunes"
+          ],
+          "firstMs": [
+            338.1,
+            216.7,
+            294.5,
+            213.7,
+            225.6,
+            288.9,
+            227,
+            260.7,
+            181.8,
+            258.6,
+            264.9,
+            264.9,
+            195.9,
+            264.1,
+            215.1,
+            285.6,
+            352,
+            287.7,
+            184,
+            295
+          ],
+          "worstIntervalInNext12Ms": [
+            16.9,
+            16.9,
+            17.2,
+            18,
+            17.9,
+            17.6,
+            19.4,
+            18.1,
+            17.1,
+            17.7,
+            18.7,
+            18.8,
+            19,
+            33.9,
+            18.1,
+            41.7,
+            18.2,
+            19.5,
+            18,
+            19.8
+          ]
+        },
+        {
+          "touch": true,
+          "states": [
+            "city",
+            "jazz",
+            "city",
+            "gym",
+            "city",
+            "melbourne",
+            "nyc",
+            "melbourne",
+            "taqueria",
+            "melbourne",
+            "city",
+            "dunes",
+            "valley",
+            "dunes",
+            "circuit",
+            "dunes",
+            "liner",
+            "dunes",
+            "house",
+            "dunes"
+          ],
+          "firstMs": [
+            355.4,
+            250.7,
+            282.1,
+            212.9,
+            234.1,
+            305.1,
+            213.7,
+            235,
+            182.1,
+            264.3,
+            281.1,
+            295.8,
+            195.1,
+            311.9,
+            214.8,
+            314.3,
+            372.4,
+            282.8,
+            182.1,
+            281
+          ],
+          "worstIntervalInNext12Ms": [
+            18.3,
+            18.1,
+            18.9,
+            17.9,
+            19.5,
+            18.4,
+            18.3,
+            18.9,
+            18.3,
+            18.5,
+            18,
+            18.9,
+            18.5,
+            31.2,
+            18.5,
+            41.3,
+            17.6,
+            19.2,
+            17.9,
+            18.4
+          ]
+        }
+      ]
+    }
+  ],
+  "otherBrowsers": [
+    {
+      "engine": "webkit",
+      "desktop": "keyboard",
+      "version": "27.2",
+      "nyc": [
+        [
+          "desk",
+          "title",
+          "choice",
+          "dunes",
+          "city",
+          "broadway",
+          "station"
+        ],
+        [
+          "touch",
+          "title",
+          "choice",
+          "dunes",
+          "city",
+          "broadway",
+          "station"
+        ]
+      ],
+      "supper": [
+        [
+          "desk",
+          "title",
+          "dunes",
+          "city",
+          "southbank",
+          "supper",
+          "return"
+        ],
+        [
+          "touch",
+          "title",
+          "dunes",
+          "city",
+          "southbank",
+          "supper",
+          "return"
+        ]
+      ]
+    },
+    {
+      "engine": "firefox",
+      "desktop": "mouse",
+      "version": "159.0",
+      "nyc": [
+        [
+          "desk",
+          "title",
+          "choice",
+          "dunes",
+          "city",
+          "broadway",
+          "station"
+        ],
+        [
+          "touch",
+          "title",
+          "choice",
+          "dunes",
+          "city",
+          "broadway",
+          "station"
+        ]
+      ],
+      "supper": [
+        [
+          "desk",
+          "title",
+          "dunes",
+          "city",
+          "southbank",
+          "supper",
+          "return"
+        ],
+        [
+          "touch",
+          "title",
+          "dunes",
+          "city",
+          "southbank",
+          "supper",
+          "return"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 // Record the ordinary local build at wall speed. Use a fresh directory.
 // FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
 // EW_TIMING=1 repeats the inputs and sound without video capture.
+// EW_TIMING=1 EW_MINUTES=20 continues the morning route in the same tab.
 // EW_GRAPHICS=high|balanced|performance sets a saved preference before launch.
 // Omit the shot names for the six desktop and portrait checks.
 const path=require('node:path'),{createHash}=require('node:crypto');
@@ -9,8 +10,10 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
 if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unknown graphics setting');
+const minutes=Number(process.env.EW_MINUTES||0);
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
 if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|lights|local|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(minutes&&(!timing||modes.some(m=>!m.startsWith('morning-')))||!Number.isFinite(minutes)||minutes<0)throw Error('EW_MINUTES requires a timed morning ride');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -163,7 +166,11 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    };
    await nap(410);
    if(morning){
-     try{await require('./morning-ride.cjs').play({p,c,hit,touch,press,nap})}
+     try{
+       const trip=require('./morning-ride.cjs'),input={p,c,hit,touch,press,nap};
+       await trip.play(input);
+       if(minutes)await trip.repeat(input,minutes)
+     }
      catch(e){
        await p.screenshot({path:prefix+'-error.jpg'});
        console.error((await p.locator('#stage').innerText()).slice(0,900),errors);throw e
@@ -228,7 +235,13 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      if(errors.length)throw Error(errors.join(', '));
      console.log(mode,'Alba and the paper survived a reload')
    }
-   if(timing){await p.close();console.log(mode,trace.length,'frames',slow.length,'slow');continue}
+   if(timing){
+     if(morning){
+       await require('./morning-ride.cjs').resume({p,hit});
+       if(errors.length)throw Error(errors.join(', '))
+     }
+     await p.close();console.log(mode,trace.length,'frames',slow.length,'slow');continue
+   }
    fs.writeFileSync(prefix+'.webm',Buffer.from(data,'base64'));
    const dir=fs.mkdtempSync(prefix+'-frames-');
    const manifest=[];

@@ -1,6 +1,9 @@
 // Track the union of requested files once per fresh visit. Use gzip on
 // the document, count media in full and refuse requests outside the fixture.
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const engines=require('playwright'),assert=require('node:assert/strict');
+const engine=process.env.EW_BROWSER||'chromium';
+assert(['chromium','webkit','firefox'].includes(engine));
+const keys=process.env.EW_KEYBOARD==='1';
 const path=require('node:path'),fs=require('node:fs'),{gzipSync}=require('node:zlib');
 const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/'+type+'/'+name+'.'+ext))).digest('hex').slice(0,16)+'.'+ext;
@@ -19,7 +22,7 @@ const faults=process.argv.includes('--faults'),noBitmap=process.argv.includes('-
 const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
 async function run(browser,touch){
  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:720},
-   deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
+   deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch&&engine!=='firefox',serviceWorkers:'block'});
  const seen=new Map(),errors=[],sizes={},attempts=[],wire={};
  let sent=0,release,available=0;
  const loading=new Promise(done=>release=done),faceRequests=[];
@@ -35,7 +38,12 @@ async function run(browser,touch){
    }
  });
  page.setDefaultTimeout(18000);
- const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
+ const hit=async selector=>{
+   const button=page.locator(selector).first();
+   if(touch)return button.tap();
+   if(!keys)return button.click();
+   await button.waitFor({state:'visible'});await button.focus();await button.press('Enter')
+ };
  const mode=touch?'touch':'desk';
  await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square])=>{
    const lines=new WeakSet(),spoken=new WeakSet(),restaurant=new WeakSet(),street=new WeakSet();
@@ -213,7 +221,7 @@ async function run(browser,touch){
      // On the fault run deny floating point targets, the image and the voice.
      if(touch){await hit('#map');await hit('#rescue')}else await page.keyboard.press('r');
      const nap=ms=>page.waitForTimeout(ms);
-     const c=await page.context().newCDPSession(page);
+     const c=touch&&await page.context().newCDPSession(page);
      await nap(730);
      await require('./turn.cjs')({p:page,c,touch,nap})(-194);await nap(367);
      await page.keyboard.down('w');
@@ -323,7 +331,7 @@ async function run(browser,touch){
    }
    if(studio){
      const nap=t=>page.waitForTimeout(t);
-     const turn=require('./turn.cjs')({p:page,c:await page.context().newCDPSession(page),touch,nap});
+     const turn=require('./turn.cjs')({p:page,c:touch&&await page.context().newCDPSession(page),touch,nap});
      await turn(304,-47);await nap(1300);
      await page.keyboard.down('w');await nap(1750);await page.keyboard.up('w');
      const door=page.locator('#interact',{hasText:'Go upstairs to Fastlane'});
@@ -400,10 +408,11 @@ async function run(browser,touch){
  }catch(e){console.error(errors.slice(0,3));if(out)await page.screenshot({path:path.join(out,'issue.jpg')});throw e}finally{release();await page.close()}
 }
 (async()=>{
- const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
+ if(engine!=='chromium'&&(studio||visitSteps)&&!process.argv.includes('--desktop'))throw Error('Swipes use Chromium. Run this walk with --desktop.');
+ const browser=await engines[engine].launch(engine==='chromium'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:{});
  try{
    const visits=[];
    for(const touch of process.argv.includes('--desktop')?[false]:[false,true])visits.push(await run(browser,touch));
-   console.log(JSON.stringify({version:browser.version(),visits},null,1))
+   console.log(JSON.stringify({engine,desktop:keys?'keyboard':'mouse',version:browser.version(),visits},null,1))
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,5 +1,7 @@
 # What the browser downloads
 
+The [16 December retest](Return-trips.md) measures the current route to Lucky’s. This page also keeps the earlier measurements for comparison.
+
 A fresh start in the dunes took 4.73 MB of game files in the [Red Steps test](red-steps-web.json). The first conversation with Ama brought the total to 4.98 MB on desktop and 5.01 MB in the portrait test. Her portrait and voice load as you approach and talk to her.
 
 The [original request log](first-visit.json) shows the change from 8.05 MB for the old page alone to 4.57 MB for the first playable view. It follows a new player from the title to the four prints, through the dunes and into Lucky’s garage. It follows them back to the sand, up to Alba and down to the ring at Integr8. The count reached 6.05 MB at Lucky’s and 6.51 MB in orbit.

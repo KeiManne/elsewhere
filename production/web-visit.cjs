@@ -6,14 +6,15 @@ const texture=name=>require('node:crypto').createHash('sha256')
  .update(fs.readFileSync(path.join(__dirname,'../roam/surfaces/'+name+'.webp'))).digest('hex').slice(0,16)+'.webp';
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
-const faults=process.argv.includes('--faults');
+const faults=process.argv.includes('--faults'),noBitmap=process.argv.includes('--no-bitmap');
 const dir=path.resolve(process.argv[2]||'dist'),out=process.argv[3],origin='https://elsewhere.test';
 async function run(browser,touch){
  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:720},
    deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
  const seen=new Map(),errors=[],sizes={},attempts=[],wire={};
  let sent=0,release;
- const loading=new Promise(done=>release=done);
+ const loading=new Promise(done=>release=done),faceRequests=[];
+ if(noBitmap)await page.addInitScript(()=>{delete window.createImageBitmap});
  if(visitSteps&&faults)await page.addInitScript(()=>{
    const proto=WebGL2RenderingContext.prototype,get=proto.getExtension;
    proto.getExtension=function(name){
@@ -36,13 +37,27 @@ async function run(browser,touch){
      if(spoken.has(this.buffer))window.talking=this.buffer.duration;
      return result
    };
+   // Keep the URL identity through the off-thread decode. Only count the
+   // exact cast sheet once it reaches WebGL, even if other bitmaps arrive.
+   const pictures=new WeakSet(),bitmaps=new WeakSet();
+   const readBlob=Response.prototype.blob,bitmap=window.createImageBitmap;
+   Response.prototype.blob=async function(){
+     const data=await readBlob.call(this);
+     if(this.url.endsWith(faces))pictures.add(data);
+     return data
+   };
+   if(bitmap)window.createImageBitmap=async function(src,...args){
+     const image=await bitmap.call(this,src,...args);
+     if(pictures.has(src))bitmaps.add(image);
+     return image
+   };
    const tex=WebGL2RenderingContext.prototype.texSubImage2D;
    WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
-     const source=args.at(-1);
-     if(source?.src?.endsWith(faces)&&source.naturalWidth)window.castReady=true;
+     const source=args.at(-1),result=tex.apply(this,args);
+     if(source?.src?.endsWith(faces)&&source.naturalWidth||bitmaps.has(source)&&source.width)window.castReady=true;
      if(source?.src?.endsWith(salon)&&source.naturalWidth)window.coachReady=true;
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
-     return tex.apply(this,args)
+     return result
    };
    const decode=AudioContext.prototype.decodeAudioData;
    AudioContext.prototype.decodeAudioData=function(data,...args){
@@ -66,6 +81,7 @@ async function run(browser,touch){
    const bytes=fs.statSync(file).size;
    seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
    sent+=seen.get(name);
+   if(visitSteps&&name.endsWith(village))faceRequests.push(r.request().resourceType());
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
      if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(salon)){
@@ -151,11 +167,12 @@ async function run(browser,touch){
      else await page.waitForFunction(()=>window.castReady&&window.talking>0);
      await count('ama');
      assert.equal(!!await page.evaluate(()=>window.castReady),!faults,'Village texture upload');
-     assert.equal(attempts.filter(k=>k.endsWith(village)).length,Number(faults));
      await hit('#reply');
      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('water-errand'));
+     // A failed bitmap fetch should fall back to exactly one HTML image.
+     assert.deepEqual(faceRequests,noBitmap?['image']:faults?['fetch','image']:['fetch']);
      assert.deepEqual(errors,[]);
-     return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
+     return {mode,sizes,wire,attempts,faceRequests,files:Object.fromEntries(seen)}
    }
    await hit('#map');await hit('[data-go=garage]');
    await page.locator('#stage[data-place=city]').waitFor();

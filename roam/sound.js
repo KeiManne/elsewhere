@@ -100,7 +100,18 @@ function track(place,master,noise,waves,answer){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
  let motor,volume,tyres,shore,road,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,previous=-1;
- if(place==='ice'){
+ // The freezer motors are audible through the staircase. Keep the same
+ // shop channel so the tape and metal footfalls retain their tails.
+ let chill;
+ if(place==='shop'){
+   chill=gain(bus,0);
+   const fan=gain(chill,.115);
+   pulse(fan.gain,.23,.029);
+   const bearings=noiseBand(fan,287,1.93,start);
+   pulse(bearings.frequency,2.026,32);
+   for(const hz of [49.9,99.8,101.1,150.3])begin(osc(hz),gain(chill,hz<100?.019:.008));
+   noiseBand(gain(chill,.042),1783,1.14,start)
+ }else if(place==='ice'){
    const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
    pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
    for(const hz of [278,417.45]){
@@ -202,7 +213,7 @@ function track(place,master,noise,waves,answer){
      if(n%2)noiseBand(envelope(time,.36,.068,.038),4500,1.15,time,.36)
    }else if(place==='shop'){
      // A small overhead speaker, with the bass rolled off.
-     if(n!==3)note([64,71,76,0,69,66,62,0,59,66,71,0,62,69,66,0][step%16],time,.81,.024,'keys')
+     if(n!==3&&lastDoor<1)note([64,71,76,0,69,66,62,0,59,66,71,0,62,69,66,0][step%16],time,.81,.024*(1-Math.max(0,lastDoor)),'keys')
    }else if(place==='penthouse'){
      if(band.ready)revue(band,pit,step,time,beat)
    }else if(place==='arcade'){
@@ -294,6 +305,7 @@ function track(place,master,noise,waves,answer){
      const k=club?Math.min(1,amount*1.28):amount;
      if(k===lastDoor)return;
      lastDoor=k;
+     if(chill){chill.gain.setTargetAtTime(k,ctx.currentTime,.14);return}
      doorway.frequency.setTargetAtTime(20000*Math.pow(.069,k),ctx.currentTime,.067);
      pit.gain.setTargetAtTime(club?.74-.49*k:.88-.827*k,ctx.currentTime,.089)
    },
@@ -404,7 +416,7 @@ export function makeSound(){
      }
      else music?.drive(speed);
      if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
-     if((id==='jazz'||id==='lounge'||id==='pressing'||id==='penthouse')&&ambience!=null)music?.stairs(ambience);
+     if((id==='jazz'||id==='lounge'||id==='pressing'||id==='penthouse'||id==='shop')&&ambience!=null)music?.stairs(ambience);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)
    },

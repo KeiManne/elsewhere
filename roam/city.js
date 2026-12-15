@@ -350,6 +350,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called '+(api.storage.getItem('km.volga.call')==='black'?'black':'red')+'.'});
    if(den.inside)return [{id:'down',name:'The Volga',icon:'city',description:'Take the lift down to Ocean Drive.',action:'Take lift'},...slip];
    if(mart?.inside){
+     if(mart.below)return [{id:'leave',name:'Afterglow Mart',icon:'shop',description:'Head back up the stairs to the shop.',action:'Go upstairs'},...slip];
      const items=[{id:'leave',name:'Afterglow Mart',icon:'shop',description:mart.playing?'Stop the clock and head back outside.':'Step outside onto the waterfront.',action:'Leave shop'}];
      if(!mart.playing)items.push({id:'soda',name:'The Soda Job',icon:'wheel',description:'Grab three gold cans and reach the Pacific Wheel in 35 seconds.',action:'Play'});
      return items.concat(slip)
@@ -364,7 +365,7 @@ export function* buildCity(T,scene,camera,api,saved){
      ...pool.cars.map((a,i)=>({id:'car'+i,name:a.name,model:a.root,icon:i===0?'key':'car',action:a===car?'Repark':'Call car',active:a===car,
        locked:a===altima&&!api.has('altima'),
        description:a===altima?api.has('altima')?'You took the Altima from Lucky’s Garage. The dent came with it.':'Look for the red tool chest at Lucky’s Garage.':carNotes[i]})),
-     ...(working()?[{id:'job',name:'Afterglow Mart',icon:'shop',description:api.has('holdup')?'The pink cooler is at the back of the shop, by the fridges.':'Find the clerk at the red counter in the corner shop on Ocean Drive.',action:'Mark shop'}]:[]),
+     ...(working()?[{id:'job',name:'Afterglow Mart',icon:'shop',description:api.has('holdup')?'Follow the stairs behind the fridges to the pink cooler.':'Find the clerk at the red counter in the corner shop on Ocean Drive.',action:'Mark shop'}]:[]),
      {id:'arcade',name:'Sunjack',icon:'jack',description:'Play Mox by Chiefs. Get as close to 11 as you can without going over. You win ties.',action:'Mark arcade'},
      {id:'orbit',name:'Low Orbit',icon:'orbit',description:'Look for the glowing planet above the cinema. The arcade machine is between the doors.',action:'Mark arcade'},
      {id:'radio',name:'Game sound',icon:'radio',description:'Turn voices, music and sound effects on or off.',active:api.audible,action:api.audible?'Mute':'Unmute'},
@@ -670,7 +671,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(chase?.finishing){chase.action(name);return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
    if(den.inside){if(name==='use')disembark(den.use());return}
-   if(mart?.inside){if(name==='use')shopping(mart.use());return}
+   if(mart?.inside){if(mart.below)mart.command(name);else if(name==='use')shopping(mart.use());return}
    if(ride){if(name==='use')endRide();return}
    if(name==='switch')drive();
    if(name==='jump'&&!car)feet.jump(chase);
@@ -735,6 +736,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    if(mart?.inside){
      dash.suspend();pin.hidden=true;
+     if(mart.below){arrow.hidden=true;mart.update(dt,t,input);return}
      pierfront.update(dt,api.reduced,0);town.update(dt,t,mart.position);
      pool.update(dt,road,p,null,residents,null,t,mart.playing&&mart.count()===3?shopDoor:null);
      walkResidents(residents,dt,t,mart.position,null,0,fare||guest.walking,pierfront,road.clear,0,null,shopDoor);
@@ -1038,13 +1040,16 @@ export function* buildCity(T,scene,camera,api,saved){
      }
    }
    firstStreet=false;
-   if(!upstairs&&api.has('parcel')&&(carrying()||distTo(liftDoor)<43))upstairs=den.prepare(renderer,light);
+   if(mart?.inside)mart.prime(renderer,light);
+   // The suite requires the street outfit. Wait for the upstairs landing,
+   // when the basement's lighting is off the player's jacket and cooler.
+   if(!upstairs&&!mart?.below&&api.has('parcel')&&(carrying()||distTo(liftDoor)<43))upstairs=den.prepare(renderer,light);
    light.draw(renderer,...args)
  }
  return {lighting:light,render,portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,
    cancelDoor(){if(!chase){gesture?.cancel();if(gesture?.cancelled)guest.cancel()}},
    get weapons(){return freeHands()?kit:null},
-   get wheel(){return chase?null:kit},
+   get wheel(){return chase||mart?.below?null:kit},
    get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase},get caught(){return !!chase?.cinematic},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return den.inside?den.muffled:mart?.inside?null:listen()},get soundArea(){return mart?.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart?.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){groceries.return();mart?.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase||mart?.lost},get caught(){return !!chase?.cinematic||mart?.lost},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return den.inside?den.muffled:mart?.inside?mart.depth:listen()},get soundArea(){return mart?.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart?.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){groceries.return();mart?.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

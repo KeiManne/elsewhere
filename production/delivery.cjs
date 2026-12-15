@@ -54,8 +54,9 @@ async function trip(browser,phone,interrupt){
      act('E');frames60(270);test(prompted().includes('Hold up'),'till');
      act('E');frames60(115);
      test(found().includes('holdup')&&$('#toast').hidden,'clerk gets to finish the line');
-     act('W',120,'Daydream');
-     test($('#toast').textContent.includes('pink cooler'),'walking away reveals directions');act('E');frames60(60);
+     act('W',120,'downstairs');
+     test($('#toast').textContent.includes('pink cooler'),'walking away reveals directions');
+     packingFloor();winCooler();act('E');frames60(60);upstairs();
      test(found().includes('parcel')&&prompted().includes('Leave'),'collection');
      renderHere();act('E');frames60(161);
      test(prompted().includes('Get back'),'car reachable from shop');

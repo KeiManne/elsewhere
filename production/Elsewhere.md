@@ -267,6 +267,8 @@ Give Keith a readable face, a jacket that catches the wind, gloves that stay on 
 
 ### Flight and Alba
 
+[Go downstairs at Afterglow](Basement.md). Try turning back on the stairs, then try the room again after a loss. Take the cooler back through the shop to the car and deliver it to Boris.
+
 [Fly to Vesper and back through the cloud](Cloudwalk.md). Check the shadow across the wings and listen for the change from engine noise to wind at touchdown.
 
 [No Man’s Sky](https://www.nomanssky.com/about/) sets the test for travel. A place you choose on the horizon stays where you expect as you approach. Study [the cloud layers](https://www.nomanssky.com/worlds-part-i-update/) and start with a single crossing through cloud shadow. The engine should sound different through the canopy, then give way to vibration through the seat and the radio.

@@ -94,7 +94,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      }
      await wait('Afterglow');await release();await use();
      await wait('Hold up');await nap(687);await use();await nap(6700);
-     await press('w',1520);await wait('Daydream');await nap(440);await use();await nap(1140);
+     await require('./packing-ride.cjs')({p,c,touch,nap,use,wait});
      await wait('Leave');await use();await wait('Get back');await nap(470);
      if(touch)await hit('#switch');else await p.keyboard.press('f');
      await p.waitForFunction(()=>document.querySelector('#switch span').textContent==='Get out');

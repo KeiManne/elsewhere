@@ -20,6 +20,26 @@ function setup(){
  window.mapTo=id=>{click('#map');click('[data-go="'+id+'"]');tick(4);if(at()!==id)throw Error('map to '+id)};
  window.found=()=>JSON.parse(localStorage.getItem('km.elsewhere.v1'));
  window.test=(cond,msg)=>{if(!cond)throw Error(msg+' at '+at()+' with '+prompted())};
+ // Afterglow shares a live action clock with the street. Exercise it at
+ // 60 Hz on both the long smoke route and the matched close-up runs.
+ window.untilShop=(text,n=360)=>{
+   for(let i=0;i<n&&!prompted().includes(text);i++)tick(1,1000/60);
+   test(prompted().includes(text),'Expected '+text)
+ };
+ window.packingFloor=()=>{
+   test(prompted().includes('downstairs'),'shutter');
+   tap('KeyE');untilShop('Back upstairs');
+   test($('#weapons').hidden&&$('[data-control=jump]').textContent==='Guard','packing controls')
+ };
+ window.winCooler=()=>{
+   test(!found().includes('parcel'),'cooler held at lamp');
+   key('KeyW');key('KeyX');untilShop('Daydream',535);key('KeyX',false);key('KeyW',false);
+   test(found().includes('daydream-clear')&&!found().includes('parcel'),'both guards down before pickup')
+ };
+ window.upstairs=()=>{
+   untilShop('Carry upstairs');tap('KeyE');untilShop('Leave with the cooler',565);
+   test(found().includes('parcel')&&!found().includes('boss'),'delivery pending')
+ };
  window.show=tag=>console.log(tag+' '+at()+' '+prompted());
 }
 module.exports=setup;
@@ -227,7 +247,7 @@ try{
      tap('KeyM');click('[data-go=garage]');tick(5);
      test(prompted().includes('Afterglow'),'resume the job');
      tap('KeyE');tick(38);tap('KeyE');tick(32);test(found().includes('holdup'),'holdup');
-     move('W',28,'Daydream');tap('KeyE');test(found().includes('parcel'),'pick up the cooler');
+     move('W',38,'downstairs');packingFloor();winCooler();tap('KeyE');upstairs();
      tap('KeyE');tick(50);tap('KeyF');tick(42);move('W',85,'Take the lift');tap('KeyE');tick(80);
      move('W',32,'Give Boris');tap('KeyE');tick(4);test(found().includes('boss'),'delivery');move('S',34)
    },

@@ -1,0 +1,85 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "checkout-desk",
+      "series": "first playable basement",
+      "sha256": "006c008d4e4e1e1851bee6b6451597ba823eeafa1d3af7521ae0172fd3aa7a71",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 63.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0
+    },
+    {
+      "ride": "checkout-touch",
+      "series": "first playable basement",
+      "sha256": "006c008d4e4e1e1851bee6b6451597ba823eeafa1d3af7521ae0172fd3aa7a71",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 63.5,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 116.6,
+      "over50": [
+        66.6,
+        116.6
+      ],
+      "longFrames": 3
+    },
+    {
+      "ride": "checkout-desk",
+      "series": "after warming actors in the shop",
+      "sha256": "f36e1e7ff698c5c2959fc1a2e450dea6dbec1dcd87c1df3b938d057d35c47cab",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 65.4,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 3924,
+      "capturedFrames": 3928,
+      "maxCaptureGap": 16.7,
+      "captureGapsOver35": 0
+    },
+    {
+      "ride": "checkout-touch",
+      "series": "after warming actors in the shop",
+      "sha256": "f36e1e7ff698c5c2959fc1a2e450dea6dbec1dcd87c1df3b938d057d35c47cab",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 64.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 3890,
+      "capturedFrames": 3886,
+      "maxCaptureGap": 50,
+      "captureGapsOver35": 2
+    }
+  ]
+}

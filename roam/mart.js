@@ -5,7 +5,7 @@ import {fittings,origin} from './martFront.js';
 import {stock} from './shopGoods.js';
 import {shopDoor} from './footpath.js';
 import {scenery} from './boardwalk.js';
-import {cooler} from './garage.js';
+import {daydream} from './daydream.js';
 import {roomLight} from './roomLight.js';
 const {PI,atan2,exp,abs,hypot,min,max,sin,cos}=Math;
 
@@ -201,14 +201,15 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  for(const s of [-1,1]){
    box(3.836*s,3.063,-4.605,5.386,.968,.713,plum);
    box(1.18*s,1.35,-4.027,.078,2.7,.204,0xa3f4df);
+   if(s>0)continue;
    box(1.718*s,1.33,-5.742,.109,2.668,2.379,green);
    for(let i=0;i<3;i++){
      box(1.37*s,.36+i*.667,-5.919,.64,.637,1.226,0x995958);
      box(1.37*s,.391+i*.667,-5.281,.282,.27,.028,0xffc791)
    }
  }
- // Steel crate racks, strapping and the roller bed beneath the consignment.
- for(const s of [-1,1]){
+ // The right rack came out when the basement stairs opened.
+ for(const s of [-1]){
    for(const z of [-5.08,-6.717])box(1.037*s,1.201,z,.059,2.349,.061,0x81979b);
    for(let i=0;i<3;i++){
      const y=.041+.667*i;
@@ -218,17 +219,9 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
      for(let j=-3;j<=3;j++)box(1.527*s+j*.018,y+.324,-5.254,.009,.076,.014,plum)
    }
    box(1.451*s,2.341,-5.164,.61,.046,.102,cream);
-   box(.484*s,.138,-5.35,.063,.212,1.38,blue)
- }
- for(let i=-7;i<=7;i++){
-   box(0,.258,-5.35+i*.092,1.042,.061,.076,0x8c9898);
-   box(0,.29,-5.35+i*.092,1.021,.009,.018,0xd3eff4)
  }
  for(let j=-6;j<=6;j++)box(j*.071,.055,-4.587,.038,.026,.33,0x1d2a3c);
- box(0,.009,-5.89,3.37,.043,2.373,blue);
- box(0,1.569,-7.131,3.559,3.189,.124,plum);
- for(let k=-2;k<=2;k++)box(.42*k,1.33,-7.04,.035,2.86,.041,blue);
- sign(0,2.37,-7.043,2.756,.705,'COLD STORAGE','#32182d','#84ece6');
+ box(-.424,.009,-5.95,2.456,.043,2.452,blue);
  sign(-3.51,3.102,-4.234,5.014,.974,'AFTERGLOW MART','#842228','#ffda74');
  sign(4.99,3.102,-4.234,2.25,.974,'24 H','#472642','#6cfff5');
  sign(2.49,3.102,-4.234,2.25,.974,'ICE','#472642','#6cfff5');
@@ -346,10 +339,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  for(const actor of [clerk,guest]){
    const o=patch.clone();o.position.copy(actor.root.position);o.position.y=.051;room.add(o)
  }
- const packageBox=cooler(T,room);packageBox.position.set(.179,.293,-4.981);
- const under=patch.clone();under.scale.set(.58,.59,1);room.add(under);
- const ring=new T.Mesh(new T.TorusGeometry(.607,.014,6,32),new T.MeshBasicMaterial({color:0xffdf78,toneMapped:false}));
- ring.rotation.x=Math.PI/2;ring.position.set(0,.092,-5.29);room.add(ring);
+ let bay,retry=false;
  // Paper feeds through the top slot. Keep the receipt for a return visit.
  const slip=new T.Group();room.add(slip);
  const receipt=scenery(T,slip);
@@ -368,21 +358,33 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  const lens=new T.PerspectiveCamera(),entryPos=new T.Vector3(),entryQ=new T.Quaternion();
  const turn=(from,to,k)=>from+atan2(sin(to-from),cos(to-from))*k;
  const smooth=x=>(x=max(0,min(1,x)),x*x*(3-2*x));
- let holdDoor=false,chat=false,clue=false,shot=0,lean=0,lead=0,lift=0,polisherTime=0;
+ let holdDoor=false,chat=false,clue=false,shot=0,lean=0,lead=0,polisherTime=0;
  let knows=0,point=0,stamp=0;
- const pickup=.53,exchange=1.85;
+ const exchange=1.85;
  let inside=false,active=false,elapsed=0,stun=0,beat=0,angle=0,heading=0,pitch=-.124,boom=0;
  let guided=[],exiting=false,entry=0,entryFov=58;
  const robbery=()=>!active&&api.has('altima')&&!api.has('parcel');
- const nearBox=()=>hypot(player.x,player.z+4.981)<1.183;
+ const stairs=()=>abs(player.x)<.91&&player.z< -3.36;
+ function upstairs(lost){
+   retry=lost;
+   player.set(0,0,lost?-3.58:-3.75);angle=heading=lost?0:PI;pitch=-.114;boom=0;
+   entryPos.copy(camera.position);entryQ.copy(camera.quaternion);entryFov=camera.fov;
+   entry=api.reduced||lost?0:.38;hero.root.visible=true;
+   if(lost)api.prompt('Retry downstairs')
+ }
+ function unpack(){
+   if(!bay)bay=daydream(T,room,camera,api,hero,parcel,position,shutterLight,enamel,faces,upstairs);
+   return bay
+ }
  const nearTill=()=>player.x<.25&&player.z>1.51&&player.z<3.99;
  const returning=()=>!active&&api.has('boss')&&player.x<-.91&&nearTill();
  const atExit=()=>abs(player.x)<1.14&&player.z>3.98;
  const count=()=>cans.filter(c=>!c.node.visible).length;
  const open=()=>!active&&api.has('holdup');
  function home(){
-   player.set(0,0,2.49);heading=angle=0;pitch=-.124;
-   stun=.55;knows=point=stamp=lift=shot=lean=lead=beat=boom=entry=0;chat=clue=false;guided=[];exiting=false
+   if(bay?.active)bay.reset();
+   retry=false;player.set(0,0,2.49);heading=angle=0;pitch=-.124;
+   stun=.55;knows=point=stamp=shot=lean=lead=beat=boom=entry=0;chat=clue=false;guided=[];exiting=false
  }
  function enter(pose){
    active=false;inside=true;holdDoor=false;home();
@@ -401,8 +403,9 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
      }
    }
  }
- function leave(){scene.userData.focusAmount=0;holdDoor=true;active=inside=exiting=chat=false;shot=lift=0;guided=[];api.prompt('')}
+ function leave(){if(bay?.active)bay.reset();scene.userData.focusAmount=0;holdDoor=true;active=inside=exiting=chat=false;shot=0;guided=[];api.prompt('')}
  function exit(){
+   if(bay?.active){bay.ascend();return}
    if(exiting||guided.length||beat)return;
    const {x,z}=player;
    // Head around a rack before walking down the centre aisle.
@@ -417,19 +420,17 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    }})
  }
  function use(){
+   if(bay?.active){bay.command('use');return}
    if(beat>0||guided.length||exiting)return;
    if(atExit())return exit();
+   if(open()&&stairs()&&!api.has('parcel')){unpack().begin();return}
    if(robbery()){
      if(!api.has('holdup')&&nearTill()){
        beat=exchange;chat=clue=true;
        api.discover('holdup','');
        api.speak('Clerk','Eight bucks. That’s all I’ve got. Oh, you’re with Boris? Pink cooler, out back.');
        api.foley('switch')
-     }else if(api.has('holdup')&&nearBox()){
-       lift=api.reduced?0:pickup;
-       if(!lift)api.foley('cooler',.76,.25);
-       api.discover('parcel','Take the cooler to Boris at the Volga.');
-     }else api.note(api.has('holdup')?'Head to the pink cooler by the fridges.':'Find the clerk at the red counter.',1.75);
+     }else api.note(open()?'The stairs are behind the fridges.':'Find the clerk at the red counter.',1.75);
      return
    }
    if(!active&&api.has('parcel')&&!api.has('boss'))return exit();
@@ -551,26 +552,26 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    if(d<21)cast(dt,t);
    drawer.visible=false;
    slip.visible=display.visible=api.has('holdup');slip.scale.y=1;
-   shutterLight.value=+open();
+   shutterLight.value=0;
    if(d>4.7)holdDoor=false;
    sliding.slide(dt,holdDoor||d<2.34);
-   shutters.scale.y=open()?.025:1;
-   under.visible=packageBox.visible=ring.visible=robbery()&&open();
-   packageBox.open(0);
+   shutters.scale.y=1;
+   if(bay)bay.set.visible=false;
    for(const c of cans)c.node.visible=c.ring.visible=false;
    for(const o of polishers)o.visible=false;
    circle.visible=false
  }
  function update(dt,t,input){
    room.visible=true;
-   const prior=beat,lastLift=lift;
-   beat=max(0,beat-dt);lift=max(0,lift-dt);
+   if(bay?.active){bay.set.visible=true;bay.prepare(dt,t);bay.update(dt,t,input);return}
+   const prior=beat;
+   beat=max(0,beat-dt);
    if(api.speaker!=='Clerk'||exiting||input.x||input.z||input.lookX||input.lookY)chat=false;
    // The drawer opens on contact. Let the clerk explain the delivery
    // before showing the hint, unless the customer has already moved on.
    if(clue&&!chat){
      clue=false;
-     if(!exiting&&robbery()&&!nearBox())api.note('Take the pink cooler from the cold room.',4)
+     if(!exiting&&robbery()&&!stairs())api.note('The pink cooler is downstairs behind the fridges.',4)
    }
    const fixed=api.reduced||api.motion?.amount===0;
    shot=fixed?Number(chat):chat?min(1,shot+dt*2.24):max(0,shot-dt*3.18);
@@ -585,7 +586,10 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    if(beat&&prior>exchange-.25&&age>=.25)api.foley?.('stamp');
    if(beat&&prior>exchange-.48&&age>=.48)api.foley('receipt');
    if(beat&&prior>exchange-.94&&age>=.94)api.foley?.('metal',.92);
-   const opened=open()?(api.reduced?1:smooth((age-.78)/.79)):0;
+   // The customer is still walking up the aisle. Link the cellar while
+   // the shutter covers it. A visit for a soda never needs these actors.
+   if((job||open())&&!bay)unpack();
+   const opened=open()&&(bay.ready||!guided.length)?(api.reduced?1:smooth((age-.78)/.79)):0;
    shutters.scale.y=1-.975*opened;
    shutterLight.value=opened;
    const tillOpen=api.reduced?0:smooth(min((age-.23)*5.4,beat*2.26));
@@ -593,23 +597,12 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    drawer.position.set(-3.482+.386*tillOpen,1.329,3.257);
    display.visible=slip.visible=api.has('holdup')&&(api.reduced||age>.25);
    slip.scale.y=api.reduced?1:max(.001,smooth((age-.25)*1.68));
-   // The shutter releases the rollers. Transfer the same size box to the
-   // wrist only after the hand reaches the handle, even on a queued exit.
-   const reach=lift?smooth(min((pickup-lift)/.235,lift/.295)):0;
-   const grasp=.295;
-   if(lastLift>.419&&lift<=.419)api.foley('switch');
-   if(lastLift>grasp&&lift<=grasp)api.foley('cooler',.84,.27);
-   packageBox.position.z=-5.687+.706*(api.reduced?1:smooth((age-.81)/.6));
-   ring.visible=job&&open();
-   packageBox.visible=ring.visible||lift>grasp;
-   packageBox.open(smooth((-player.z-1.82)/1.91)*(lift?1-reach:1));
-   under.visible=packageBox.visible;under.position.set(.179,.307,packageBox.position.z);
+   if(bay){
+     bay.set.visible=opened>.001;
+     if(!bay.ready||bay.set.visible)bay.prepare(dt,t)
+   }
    const wasX=player.x,wasZ=player.z;
-   if(lift){
-     const pull=min(1,dt/max(.001,dt,lastLift-grasp));
-     player.x+=(-.205-player.x)*pull;player.z+=(-4.49-player.z)*pull;
-     angle=turn(angle,0,pull)
-   }else if(guided.length){
+   if(guided.length){
      const [x,z]=guided[0],a=x-player.x,b=z-player.z;
      const range=hypot(a,b),step=min(1,dt*(exiting?5.36:4.94)/max(.001,range));
      const goal=exiting?PI:guided.length===1&&x< -1.5?1.36:0;
@@ -631,17 +624,17 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
      if(clear(player.x,player.z+dz))player.z+=dz;
      if(atExit()&&player.z>4.519&&dz>.005)exit()
    }
-   if(open())player.z=max(player.z,job?-4.49:-6.37);
+   if(open())player.z=max(player.z,-4.49);
    const dx=player.x-wasX,dz=player.z-wasZ,speed=hypot(dx,dz)/max(.001,dt);
-   if(lift||beat>.492||chat)angle=turn(angle,lift?0:1.31,1-exp(-dt*15));
+   if(beat>.492||chat)angle=turn(angle,1.31,1-exp(-dt*15));
    else if(speed>.01)angle=turn(angle,atan2(-dx,-dz),1-exp(-dt*21));
    else if(!guided.length&&nearTill()&&player.x<-.91)angle=turn(angle,1.277,1-exp(-dt*9));
    else if(!guided.length&&job&&open())angle=turn(angle,heading,1-exp(-dt*8));
    const floor=.029+.025*smooth((player.z-3.371)*4)*smooth((1.52-abs(player.x))*4);
    position.set(origin-player.z,floor,shopDoor.z+player.x);
-   hero.root.visible=true;hero.root.position.copy(position);hero.root.rotation.y=angle-PI/2;hero.update(dt,t,speed,0,0,0,0,reach);
-   parcel.box.visible=api.has('parcel')&&!api.has('boss')&&lift<=grasp;
-   if(parcel.box.visible||lift)parcel.hold(reach);
+   hero.root.visible=true;hero.root.position.copy(position);hero.root.rotation.y=angle-PI/2;hero.update(dt,t,speed);
+   parcel.box.visible=api.has('parcel')&&!api.has('boss');
+   if(parcel.box.visible)parcel.hold();
 
    if(hero.root.userData.footfall)api.foley(player.z<-3.3?'metal':'stone',.58);
    circle.visible=player.z<4.73;circle.position.set(player.x,.081,player.z);
@@ -669,11 +662,14 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    follow(dt);
    if(active&&elapsed>=35)return 'retry';
    if(exiting&&!guided.length)return active&&count()===3?'escape':'leave';
-   const action=job?open()?(nearBox()?'Take Daydream':''):(nearTill()?'Hold up the shop':''):active?'':api.has('parcel')&&!api.has('boss')?'Leave with the cooler':returning()?'Talk to the clerk':'Play The Soda Job';
+   if(open()&&!beat&&player.z< -4.44&&dz<0&&!guided.length){circle.visible=false;unpack().begin();return}
+   const action=job?open()?(stairs()?retry?'Retry downstairs':'Go downstairs':''):(nearTill()?'Hold up the shop':''):active?'':api.has('parcel')&&!api.has('boss')?'Leave with the cooler':returning()?'Talk to the clerk':'Play The Soda Job';
    const walkingIn=atExit()&&dz<-.001;
    api.prompt(walkingIn||beat||guided.length||returning()&&api.speaker==='Clerk'?'':atExit()?active&&count()===3?'Run to the wheel':'Leave shop':action);
  }
  room.visible=true;
- return {room,dispose:roomLight(T,room,'mart'),get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},
+ const release=roomLight(T,room,'mart');
+ return {room,dispose(){bay?.dispose();release()},get lost(){return !!bay?.lost},get inside(){return inside},get playing(){return active},get remaining(){return 35-elapsed},
+   get depth(){return bay?.depth||0},get below(){return bay?.active},prime:(renderer,light)=>bay?.prime(renderer,light),command:name=>bay?.command(name),
    get exitPoint(){return {x:4.67,z:shopDoor.z,yaw:PI/2}},position,clerk:clerk.root.getWorldPosition(new T.Vector3()),street,exit,enter,leave,update,home,start,use,count}
 }

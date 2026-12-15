@@ -72,7 +72,7 @@ function monitor(){
    await p.addInitScript(setup);await p.addInitScript(monitor);
    await p.goto(pathToFileURL(__dirname+'/index.html').href,{waitUntil:'domcontentloaded'});
    const bands={
-     dunes:[891,187,1060],street:[224,162,478,984,242,663],gym:[214,1130],
+     dunes:[891,187,1060],street:[224,162,478,984,242,663],shop:[287,1783],gym:[214,1130],
      race:[350,'GainNode'],cabin:[415,109],shelf:[510,415,109],ice:[510],noLoops:[],muted:[]
    };
    const check=async(place,route,mix='noLoops')=>{
@@ -89,7 +89,7 @@ function monitor(){
    await check('dunes',()=>{tick(3);click('#start');tick(4)},'dunes');
    await check('city',()=>mapTo('city'),'street');
    // On narrow screens the camera looks along the kerb towards the car.
-   await check('city',()=>{if(innerWidth/innerHeight<.73)move('J',6);move('W',73);move('D',32);tap('KeyE');tick(38);test(prompted().includes('Soda'),'inside the shop')});
+   await check('city',()=>{if(innerWidth/innerHeight<.73)move('J',6);move('W',73);move('D',32);tap('KeyE');tick(38);test(prompted().includes('Soda'),'inside the shop')},'shop');
    await check('city',()=>{click('#map');click('[data-go=beach]');tick(6);test($('#switch span').textContent==='Get out','driving')},'street');
    await check('dunes',()=>{tap('KeyQ');tick(10)},'dunes');
    await check('city',()=>{key('KeyS');for(let i=0;i<60&&at()==='dunes';i++)tick();key('KeyS',false);tick(2)},'street');

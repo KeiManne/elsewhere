@@ -282,8 +282,11 @@ async function visit(browser,phone,id){
      await tick(79);await stop('garage');await act('W',61);await act('WD',11);await act('W',36);await act('WA',19);await stop('merge');
      await act('W',190,'Afterglow');await stop('mart');await act('E');await tick(63);await stop('kerb');
      await tick(58);await stop('foyer');await tick(45);await stop('mat');await tick(100);await stop('clerk','Hold up');await armory(true);
-     await act('E');await tick(58);await stop('counter');await tick(83);await stop('recognised');await tick(129);await stop('fridge');await tick(118);await act('W',120,'Daydream');await stop('cold');
-     await act('E');await tick(60);await stop('parcel','Leave');await act('E');await tick(76);await stop('reverse');
+     await act('E');await tick(58);await stop('counter');await tick(83);await stop('recognised');await tick(129);await stop('fridge');await tick(118);await act('W',120,'downstairs');await stop('cold');
+     await page.evaluate(()=>packingFloor());await tick(44);await stop('shift');
+     await page.evaluate(()=>winCooler());await stop('locker','Take Daydream');
+     await act('E');await page.evaluate(()=>untilShop('Carry upstairs'));await stop('parcel','Carry upstairs');
+     await page.evaluate(()=>upstairs());await tick(27);await stop('shutter','Leave');await act('E');await tick(76);await stop('reverse');
      await tick(84);await stop('outside','Get back');await act('F');await tick(240);
      await act('W',650,'Take the lift');await stop('tower');await act('E');await tick(104);await stop('reception');
      await tick(81);await stop('lift');await tick(63);await stop('opening');await tick(123);await stop('salon');await armory(true);

@@ -76,6 +76,8 @@ const asphalt=`
  void main(){
    vec2 p=wp.xz,uv=clip.xy/clip.w*.5+.5;
    if(p.y>69.4&&p.x> -8.5)discard;
+   // The service stair is below the slab between Afterglow and Daybreak.
+   if(p.x>15.44&&p.x<17.54&&p.y> -5.68&&p.y<1.45)discard;
    uv.x=1.-uv.x;
    vec3 v=normalize(cameraPosition-wp);
    float d=distance(cameraPosition,wp);

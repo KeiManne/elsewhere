@@ -53,7 +53,7 @@ export function post($,api,found,remember,page,go,close){
    press.onfinish=()=>seal.remove()
  }
  function city(){
-   return found.has('parcel')?'Take the lift at the Volga. Give Boris the pink cooler.':found.has('holdup')?'Pick up the pink cooler in the cold room.':'Hold up Afterglow Mart. Look for the cold room.'
+   return found.has('parcel')?'Take the lift at the Volga. Give Boris the pink cooler.':found.has('holdup')?'The pink cooler is downstairs behind the fridges.':'Hold up Afterglow Mart. Look for the cold room.'
  }
  function landing(){
    const address=found.has('coordinates');

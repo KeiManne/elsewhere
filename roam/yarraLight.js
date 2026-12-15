@@ -1,6 +1,7 @@
 import {streetPlate} from './streetPlate.js';
 import slabs from './surfaces/footpath.jpg';
 import grit from './surfaces/pavement.jpg';
+import lane from './surfaces/celestial.webp';
 import shops from './surfaces/shopfronts.webp';
 import horizon from './surfaces/yarra.webp';
 import cloud from './surfaces/yarraSky.webp';
@@ -115,14 +116,16 @@ export function stone(T,uniforms){
  const merchantsReady={value:0};
  const sheet=streetPlate(T,shops,new T.Texture(),()=>merchantsReady.value=1);
  sheet.colorSpace=T.SRGBColorSpace;sheet.anisotropy=4;
- const streets={tileMap:texture(slabs),roadMap:texture(grit),merchants:{value:sheet},merchantsReady};
+ const pasted={value:0},paper=streetPlate(T,lane,new T.Texture(),()=>pasted.value=1);
+ paper.colorSpace=T.SRGBColorSpace;paper.anisotropy=4;
+ const streets={paper:{value:paper},pasted,tileMap:texture(slabs),roadMap:texture(grit),merchants:{value:sheet},merchantsReady};
  mat.uniforms=streets;
  mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms,streets);
    shader.vertexShader='attribute vec4 dye; varying vec4 tint; varying vec3 point; varying vec3 N;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      tint=dye;point=(modelMatrix*vec4(transformed,1.)).xyz;N=mat3(modelMatrix)*objectNormal;
      #include <project_vertex>`);
-   shader.fragmentShader=sunlight+'uniform sampler2D tileMap,roadMap,merchants; uniform float merchantsReady; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(N),d=normalize(point-cameraPosition);
      float direct=clears(point);
      vec3 surface=reflectedLight.indirectDiffuse+.019;
@@ -163,7 +166,84 @@ export function stone(T,uniforms){
        vec3 streak=gloss*direct*shadow*vec3(1.,.686,.32)*(.51+scratch);
        outgoingLight=(base+streak+air(r)*.117*edge)*joint;
      }
-     if(tint.w>4.5){
+     if(tint.w>31.5&&tint.w<33.5){
+       bool lane=tint.w>32.5;
+       // Use the same aggregate sample from the footpath, but resolve
+       // the old running bond in metres and lose the joints at distance.
+       vec2 wall=abs(n.x)>.56?point.zy:point.xy;
+       vec2 uv=lane?point.zx:wall;
+       float chips=texture2D(roadMap,uv*.47).r;
+       float rough=texture2D(tileMap,uv*vec2(.113,.251)).r;
+       vec2 index=uv/(lane?vec2(.335,.182):vec2(.235,.0835));
+       float row=floor(index.y);
+       index.x+=mod(row,2.)*.5;
+       float a=fract(sin(dot(floor(index),vec2(51.11,17.178)))*482.31);
+       float nick=(chips-.464)*.081;
+       vec2 edgeDistance=.5-abs(fract(index)-.5)+vec2(nick*.73,nick);
+       vec2 bevel=fwidth(index);
+       vec2 span=lane?vec2(.042,.079):vec2(.021,.059);
+       vec2 seam=1.-smoothstep(span*.369,span+bevel*.453,edgeDistance);
+       float dist=1.-smoothstep(.47,1.226,bevel.y);
+       float line=max(seam.x,seam.y)*dist;
+       vec3 dust=vec3(1.063,.931,.825);
+       float scale=.935+.186*a;
+       if(!lane)scale*=.644+.613*chips;
+       vec3 mixed=outgoingLight*scale*(.571+rough*.849);
+       float low=point.y-10.483;
+       if(lane){
+         mixed*=.67+chips*.663;
+         float wet=clamp((rough-.421)*5.+.391,0.,1.);
+         mixed+=vec3(.094,.113,.158)*wet*(.283+edge)*(.832+chips*.3);
+         mixed*=1.-.53*line;
+       }else{
+         mixed=mix(mixed,.073*dust+mixed*.627,line);
+         float streaks=texture2D(roadMap,uv*vec2(.56,.061)).r;
+         float grime=clamp(.42+.76*rough+.597*(streaks-.394),.27,1.253);
+         mixed*=grime*(.49+.51*smoothstep(.11,.96,(rough+.534)*low));
+         mixed*=1.-.196*max(0.,sin(10.74*uv.x-1.3)*rough)*smoothstep(.75,3.,low);
+         float head=1.-smoothstep(.113,.26,fract(index.y));
+         mixed+=vec3(.014)*head*dist;
+       }
+       outgoingLight=mixed;
+     }
+     if(tint.w>33.5){
+       bool shutter=tint.w<34.5;
+       vec2 origin=shutter?vec2(-808.668,12.005):vec2(-830.764,12.283);
+       vec2 scale=shutter?vec2(3.957,2.978):vec2(3.281,1.892);
+       vec2 uv=clamp((point.zy-origin)/scale+.5,.01,.99);
+       vec2 st=vec2(uv.x,(uv.y+(shutter?1.:0.))*.5);
+       vec3 photo=texture2D(paper,st).rgb;
+       float weather=texture2D(roadMap,point.zy*.673).r;
+       float rag=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+       float edgePaper=shutter?1.:smoothstep(.026,.089,rag+.183*(weather-.51));
+       vec3 ink=mix(tint.rgb*.64,photo*(shutter?1.28:1.),edgePaper);
+       outgoingLight=mix(outgoingLight,ink*surface,pasted);
+     }
+     if(point.z< -799.&&point.x>113.&&point.x<139.6&&point.z> -858.&&(tint.w<.5||tint.w>31.5)){
+       vec3 wx=vec3(118.,10.481,-827.)-point;
+       float u=wx.x,v=wx.z,h=-wx.y;
+       float rim=(.337+.663*smoothstep(.105,2.9,min(2.139+u,2.41-u)+h*.45));
+       if(h<.19&&point.x>119.9&&v>1.9&&v<5.24)rim=.716;
+       float sky=smoothstep(-3.,14.,h);
+       vec3 old=outgoingLight*mix(rim,1.,sky);
+       vec3 glow=tint.rgb;
+       vec3 light=vec3(0.);
+       vec3 lamps=point-vec3(117.366,14.104,-807.933);
+       vec3 kitchen=point-vec3(119.385,13.004,-827.35);
+       vec3 diner=point-vec3(115.67,13.373,-833.431);
+       vec3 service=point-vec3(125.35,13.331,-822.633);
+       light+=vec3(.82,.45,.193)*5.13*max(.14,dot(n,normalize(-kitchen)))/(1.+dot(kitchen,kitchen));
+       light+=vec3(.85,.499,.154)*6.63*max(.16,dot(n,normalize(-diner)))/(1.+dot(diner,diner));
+       light+=vec3(.425,.573,.862)*(4./(2.+dot(lamps,lamps))+5./(2.+dot(service,service)));
+       outgoingLight=old+glow*light;
+       if(tint.w>32.5&&tint.w<33.5){
+         float z=point.z+827.35;
+         float reflection=exp(-abs(z)*2.7)*smoothstep(115.24,119.71,point.x);
+         float windows=exp(-abs(point.z+833.27)*1.34)*(1.-smoothstep(114.79,119.43,point.x));
+         outgoingLight+=vec3(.331,.184,.061)*(windows+.81*reflection)*(.4+grain)*texture2D(roadMap,point.xz*.72).r;
+       }
+     }
+     if(tint.w>4.5&&tint.w<31.5){
        // Intersect the view ray with the back, sides, ceiling and floor of
        // a recessed shop. The reflected street stays on the glass itself.
        float id=floor(tint.w-4.49);

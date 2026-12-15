@@ -6,7 +6,7 @@ import {height,rim,border} from './terrain.js';
 const {hypot,min,max,round,PI,cos,sin}=Math;
 const tau=PI*2,dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 const symbols={gym:'8',person:'Z',car:'C',vinyl:'♫',ticket:'F',wheel:'✧',shop:'$',arcade:'A',rocket:'↑',house:'⌂',blocks:'B',city:'P',race:'S',relay:'✧',mail:'✉',blade:'✦',home:'⌂'};
-const extents={melbourne:[-39,-84,377],gym:[0,-12,28],moon:[0,0,52],dunes:[0,0,rim*2+36],city:[17,0,144],liner:[0,21,142],valley:[0,0,84],jazz:[0,0,13],house:[0,0,13]};
+const extents={melbourne:[-1,-389,1112],gym:[0,-12,28],moon:[0,0,52],dunes:[0,0,rim*2+36],city:[17,0,144],liner:[0,21,142],valley:[0,0,84],jazz:[0,0,13],house:[0,0,13]};
 function surface(size){
  const el=document.createElement('canvas');el.width=el.height=size;
  return el.getContext('2d')
@@ -22,7 +22,7 @@ function brush(c){
  return {line,box,dot}
 }
 function drawBase(id,data){
- const size=892,c=surface(size);
+ const size=id==='melbourne'?1600:892,c=surface(size);
  const {box,line,dot}=brush(c);
  let [cx,cz,span]=extents[id]||[0,0,110];
  const track=data.route?.map(p=>[p.x,p.z]);
@@ -61,13 +61,16 @@ function drawBase(id,data){
    for(let j=0;j<43;j++)dot(295+sin(j*.148)*27,cos(j*.148)*65,4.7,'#674739');
    box(-14,-139,29,6,'#573530');box(-6,-146,8,14,'#774435')
  }else if(id==='melbourne'){
-   box(-256,-1048,492,1430,'#4a4544');
-   line([[-265,-56],[-110,-32],[0,-2],[200,57]],'#2c6076',95);
+   box(-644,-1048,1288,1430,'#4a4544');
+   line([[-623,-69],[-265,-56],[-110,-32],[0,-2],[200,57],[644,154]],'#2c6076',95);
    line([[-166,288],[-35,219]],'#373434',62);
    line([[-204,-211],[165,-211]],'#a19487',30);
    for(const z of [-329,-445,-561,-677,-794])line([[-225,z],[203,z]],'#a19487',z===-445||z===-677?25:11);
+   line([[117.53,-794],[117.53,-858]],'#dfc899',5);
+   line([[117.53,-823.4],[138.7,-823.4]],'#dfc899',3);
    box(-15.3,-964,30.6,1146,'#9c8e7e');
    box(-2,-964,4,1146,'#524945');
+   for(const z of [-494.65,-758.24])for(const s of [-1,1])box(s*4.32-1.2,z-10,2.4,20,'#ffde79');
    box(-298,-196,281,30,'#bd824e');box(-52,-178,36,106,'#b4824b');
    dot(-38,-182,14,'#558579');dot(-57,84,32,'#7a6252');
    line([[-142,26],[-86,37],[-13,53]],'#dfc899',14)
@@ -184,7 +187,7 @@ export function journal($,api,found,icons){
  function atlas(id,level,page,inside,go,recover,close){
    const s=level.chart?.()||{x:0,z:2,yaw:0,points:[]};
    const list=['dunes',...main,...['jazz','house'].filter(k=>found.has(k)||k==='house'&&api.post.ready)];
-   const guide=level.airborne?'Drag to steer. The map shows where you took off.':api.mobile()?places[id].touch:places[id].guide;
+   const guide=level.guide?.()||(level.airborne?'Drag to steer. The map shows where you took off.':api.mobile()?places[id].touch:places[id].guide);
    const stop=places[id].name+(id==='liner'?(s.deck?' · Bridge':' · Lower deck'):'');
    const shortcuts={garage:[found.has('boss')||!found.has('altima')?'Lucky’s Garage':found.has('parcel')?'Volga Tower':'Afterglow Mart','key'],ridge:['High Dunes','sun'],beach:['Ocean Drive','car'],cantina:['Cantina','vinyl']};
    list.splice(1,0,'ridge');list.splice(list.indexOf('city')+1,0,'garage','beach','gym','melbourne');list.splice(list.indexOf('liner')+1,0,'cantina');
@@ -206,7 +209,7 @@ export function journal($,api,found,icons){
    const used=[pos(s)];
    for(const [i,p] of s.points.entries()){
      let [x,z]=pos(p),px=x,pz=z;
-     const near=()=>used.some(([u,v])=>hypot(x-u,z-v)<10);
+     const near=()=>id==='melbourne'&&(x<6||x>94||z<6||z>94)||used.some(([u,v])=>hypot(x-u,z-v)<(id==='melbourne'?12.5:10));
      for(let j=0;j<75&&near();j++){
        x=px+cos(j*2.4)*Math.sqrt(j)*3.7;z=pz+sin(j*2.4)*Math.sqrt(j)*3.7
      }

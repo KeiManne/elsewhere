@@ -1,3 +1,4 @@
+import {celestial,entrance,tableLine} from './celestial.js';
 import {littleBourkeStreet} from './littleBourke.js';
 import {redGate} from './redGate.js';
 import {gate,littleBourke} from './tramStreets.js';
@@ -39,6 +40,9 @@ const prints=[
  {id:'cathedral',name:'St Paul’s',label:'St Paul’s',yaw:-.538,pitch:.372,
    near:p=>{const [u,v]=here(p.x,p.z);return Math.abs(u)<6.4&&v>.6&&v<7.6;},
    caption:'Across the tracks from the station steps.'},
+ {id:'avenue',name:'Celestial Avenue',label:'Celestial Avenue',yaw:0,pitch:.083,
+   near:p=>p.x>115.14&&p.x<120.15&&Math.abs(p.z-littleBourke)<3.971,
+   caption:'The queue winds down the little side lane opposite Supper Inn.'},
  {id:'gate',name:'Chinatown',label:'Chinatown',target:{x:gate,z:littleBourke},pitch:.195,
    near:p=>p.x> -7.09&&p.x< -.44&&Math.abs(p.z-littleBourke)<4.623,
    caption:'Little Bourke Street, looking east from Swanston Street.'},
@@ -56,7 +60,8 @@ const knots=[
  {x:-4.34,z:-137,name:'Northbound tram',icon:'ticket'},
  {x:13.25,z:-487,name:'Town Hall',icon:'city'},
  {x:19,z:-794,name:'Chinatown',icon:'city'},
- {x:117.3,z:-799.29,name:'Celestial Avenue',icon:'city'}
+ {x:117.3,z:-799.29,name:'Celestial Avenue',icon:'city'},
+ {...entrance,name:'Taqueria Sin Nombre',icon:'shop'}
 ];
 export function* melbourne(T,scene,camera,api){
  camera.far=2900;camera.near=.063;camera.updateProjectionMatrix();
@@ -70,6 +75,7 @@ export function* melbourne(T,scene,camera,api){
  yield* arcades(T,scene,mat);
  redGate(T,scene,mat);yield;
  yield* littleBourkeStreet(T,scene,mat);
+ const line=tableLine(),entranceDoor=yield* celestial(T,scene,mat);
  yield* townHall(T,scene,mat);
  hallFlags(T,scene,mat,dusk.shared);yield;
  stop(T,scene,mat);yield;
@@ -84,8 +90,8 @@ export function* melbourne(T,scene,camera,api){
  const tide=yield* ferries(T,scene,mat,water);
  const service=trams(T,scene,mat,dusk.shared);yield;
  const traffic=avenue(T,scene,mat,dusk.shared);yield;
- const walk=yield* commuters(T,scene,dusk.shared,service.fleet);yield;
- const occupied=(x,z)=>blocksFoot(x,z)||service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
+ const walk=yield* commuters(T,scene,dusk.shared,service.fleet,line.guests);yield;
+ const occupied=(x,z)=>blocksFoot(x,z)||x>117.8&&z< -818&&line.guests.some(q=>!q.hide&&(q.x-x)**2+(q.z-z)**2<.073)||service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
  const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(occupied,[],traffic.cars);
  scene.add(hero.root);
  const light=sceneLight(T,scene,water,'melbourne');
@@ -117,7 +123,8 @@ export function* melbourne(T,scene,camera,api){
    if(!journey.car)feet.step(dt,input,heading,p,road);
    const high=elevation(p.x,p.z),motion=api.reduced?0:api.motion.amount;
    if(!journey.car)p.y=high;
-   walk(dt,time,p,service.fleet);
+   entranceDoor(line.update(dt));
+   walk(dt,time,p);
    const framing=album.update(dt,p,input);
    if(framing)[heading,pitch]=framing;
    hero.root.position.copy(p);hero.root.position.y+=feet.alt;
@@ -156,13 +163,20 @@ export function* melbourne(T,scene,camera,api){
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
  function chart(){return {x:p.x,z:p.z,yaw:heading,hide:!!journey.car,points:knots}}
+ function guide(){
+   if(journey.car)return journey.prompt()?'Ring the bell for Town Hall, or stay on for the last stop.':'Get off at the next stop or skip ahead.';
+   if(p.x>112&&p.z< -796)return 'Taqueria Sin Nombre is at number 12-14. Look for the queue by the side lane.';
+   if(p.z< -704)return 'Walk through the red gate. Follow the lanterns for 100 metres and turn left at Celestial Avenue.';
+   if(p.z< -156)return 'The northbound tram stops on the west side of the tracks. It stops at Town Hall and Chinatown.';
+   return 'Cross Princes Bridge. Board the tram to Chinatown by Flinders Street Station.'
+ }
  function items(){return [
    ...album.items(),
    {name:'River walk',id:'steps',icon:'city',action:'Mark the steps',description:'Walk up the steps beside Hamer Hall. At the top, follow the river to Princes Bridge.'},
    {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. The clocks are above the station steps, under the green dome.'},
    {name:'Swanston Street',id:'tram',icon:'ticket',action:'Mark the tram stop',description:'From the station, cross to the platform in the middle of the road. Ride to Chinatown or ring the bell for Town Hall.'}
  ]}
- return {update,action,chart,recover,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,
+ return {update,action,chart,guide,recover,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,
    render(renderer,...args){light.draw(renderer,...args);album.expose(renderer.domElement)},
    dispose(){journey.dispose();album.dispose();landscape.dispose()},
    items,equip(id){

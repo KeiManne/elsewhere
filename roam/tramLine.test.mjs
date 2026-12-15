@@ -66,5 +66,9 @@ test('The station ramp, both Town Hall platforms and Little Bourke Street are li
    assert.equal(street.safe(gate,littleBourke+s*3.741),false)
  }
  walk(-11,-444,15,-444);
- walk(-10,littleBourke,38,littleBourke)
+ walk(-10,littleBourke,116.96,littleBourke);
+ walk(116.96,littleBourke,116.96,-856.1);
+ walk(116.96,-822.95,135.5,-822.95);
+ assert.equal(street.safe(115.86,-812.3),false);
+ assert.equal(street.safe(120.72,-827.47),false)
 });

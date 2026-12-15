@@ -58,6 +58,15 @@ function* joints(T,scene,uniforms,count){
      float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
      outgoingLight=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse*clears(street);
      outgoingLight+=vec3(.086,.064,.042)*rim;
+     if(street.z< -817.&&street.x>115.&&street.z> -837.){
+       vec3 light=vec3(119.63,13.016,-827.33)-street;
+       vec3 strip=vec3(125.67,13.31,-822.35)-street;
+       vec3 N=inverseTransformDirection(normal,viewMatrix);
+       float lit=dot(N,normalize(light)),cool=dot(N,normalize(strip));
+       outgoingLight+=diffuseColor.rgb*(vec3(1.,.57,.28)*(.16+max(0.,lit))*6.87/(.9+dot(light,light))
+         +vec3(.53,.69,.88)*(.26+max(0.,cool))*7.37/(1.2+dot(strip,strip)));
+       outgoingLight*=.34+.66*smoothstep(.015,.55,street.y-10.481);
+     }
      outgoingLight=mist(outgoingLight,v);
      #include <opaque_fragment>`)
  };
@@ -136,18 +145,29 @@ function* joints(T,scene,uniforms,count){
  const cup=part(({turn})=>{
    turn(0,0,0,[[-.036,.031],[.079,.041],[.084,.044,0x1d191c],[.093,.043,0x161315],[.096,0,0x181919]],0xf8eedc,7)
  });
+ const phone=part(({box})=>{
+   box(0,0,0,.089,.164,.019,0x141313);
+   box(0,0,.011,.079,.147,.006,0x95bfce);
+   for(let j=0;j<3;j++)box(.003,.03-.022*j,.015,.058,.008,.004,0xe5edef)
+ });
+ const bendArm=new T.Matrix4();
  const trunk=new T.Matrix4(),upper=new T.Matrix4(),lower=new T.Matrix4(),pivot=new T.Matrix4(),toe=new T.Matrix4();
  function add(n,time,near){
    const {pace,phase,body,skin,pants,hairCut,yaw}=n;
    const swing=cos(phase)*pace;
+   const idle=n.guest?1-pace:0;
+   const busy=idle&&n.phone,idlePhase=time*.736+n.key*2.176;
+   const scroll=busy?(.785+.17*sin(1.432*idlePhase)):0;
+   const wait=idle*(sin(idlePhase)*.033+.025*cos(n.key*2.351));
+   const chat=n.talking||0;
    const height=(n.car?.548:1.017)-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key);
    trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
    matrix.copy(trunk);matrix.elements[13]+=.011;
    contact.setMatrixAt(contact.count++,matrix);
-   pivot.makeRotationY(.11*swing).setPosition(.019*swing,height,0).premultiply(trunk);
+   pivot.makeRotationY(.11*swing+.083*scroll+.079*chat).setPosition(.019*swing+wait,height,.012*idle).premultiply(trunk);
    shirt(pivot,body);
    if(n.pack)bag(pivot,n.pack);
-   upper.makeRotationY(n.look).setPosition(0,.658,-.019).premultiply(pivot);
+   upper.makeRotationY(n.look).multiply(bendArm.makeRotationX(-scroll*.574+idle*.043*sin(time*3.34+n.key))).setPosition(0,.658,-.019-.041*scroll).premultiply(pivot);
    if(near)heads[n.style](upper,0xffffff,0,-.059,-.005,.95,.97,.946);
    else{
      face(upper,skin);cut(upper,hairCut,0,0,0,1,n.long?1.096:1,n.long?1.13:1);
@@ -156,12 +176,22 @@ function* joints(T,scene,uniforms,count){
    for(let s=-1;s<=1;s+=2){
      const sipping=s===1&&n.cup;
      const sip=sipping?max(0,cos(time*.93+n.key))**5:0;
-     const t=sipping?.131+.59*sip:n.car?.343:.367*s*swing;
+     const usePhone=busy&&s<0;
+     const speak=chat*(s<0?.183:.36+.195*sin(time*3.376+n.key));
+     const fold=idle*(.329+.274*sin(n.key*6.564+idlePhase*.457));
+     const t=sipping?.131+.59*sip:usePhone?.482:n.car?.343:.367*s*swing;
      const bend=.129+pace*.404*max(0,-s*cos(phase));
-     upper.makeRotationX(-.113+t+.35*bend).setPosition(s*.233,.483,0).premultiply(pivot);
+     upper.makeRotationX(-.113+t+.35*bend+speak).multiply(bendArm.makeRotationZ(idle*s*(.103+.023*sin(idlePhase))));
+     upper.setPosition(s*.221,.483-.012*idle,0).premultiply(pivot);
      arm(upper,body,0,-.309,0);
-     lower.makeRotationX(sipping?1.471+.536*sip:n.car?.976:.263+.097*swing).setPosition(0,-.31,0).premultiply(upper);
+     const elbow=sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
+     lower.makeRotationY(s*(usePhone?.665:sipping?.411:.42*idle)).multiply(bendArm.makeRotationX(elbow));
+     lower.setPosition(0,-.31,0).premultiply(upper);
      arm(lower,body,0,-.31,0,.809,.947,.883);arm(lower,skin,0,-.406,0,.703,.345,.716);
+     if(usePhone){
+       toe.makeRotationX(-2.72+.028*sin(time*4.63)).setPosition(0,-.394,-.062).premultiply(lower);
+       phone(toe,0xffffff)
+     }
      if(sipping){
        toe.makeRotationX(-1.529-.765*sip).setPosition(0,-.389,-.047).premultiply(lower);
        cup(toe,0xf3ddab,-.063,.044,0)
@@ -170,13 +200,14 @@ function* joints(T,scene,uniforms,count){
      const travel=((phase/PI+(s>0?1:0))%2);
      const raised=travel>1?sin((travel-1)*PI):0;
      const dy=height-.086-.123*raised*pace;
-     const dz=n.car?-.453:.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace;
+     const dz=n.car?-.453:.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace+idle*s*.116*sin(n.key*.738);
+     const width=s*(.096+idle*.027);
      const angle=atan2(-dz,dy),k=Math.acos(min(1,hypot(dy,dz)/.95));
-     upper.makeRotationX(angle+k).setPosition(s*.096,height,0).premultiply(trunk);
+     upper.makeRotationX(angle+k).setPosition(width,height,0).premultiply(trunk);
      leg(upper,pants,0,-.474,0);
      lower.makeRotationX(-2*k).setPosition(0,-.475,0).premultiply(upper);
      leg(lower,pants,0,-.474,0,.837,1,.849);
-     toe.makeRotationX(-.321*raised).setPosition(s*.096,height-dy,dz).premultiply(trunk);
+     toe.makeRotationY(-idle*s*.174).multiply(bendArm.makeRotationX(-.321*raised*pace)).setPosition(width,height-dy,dz).premultiply(trunk);
      shoe(toe,n.shoes)
    }
  }
@@ -192,7 +223,7 @@ function* joints(T,scene,uniforms,count){
  return {add,begin,finish}
 }
 
-export function* commuters(T,scene,shared,trams){
+export function* commuters(T,scene,shared,trams,guests){
  const group=[];
  function journey(n,x,y,z,dx=0,dz=0,length=0,wait=2){
    const id=group.length,d=hypot(dx,dz)||1,pace=length?1.172+.629*hash(id):0;
@@ -270,6 +301,14 @@ export function* commuters(T,scene,shared,trams){
      journey(2,x+1.173,10.505,littleBourke+s*3.491,-1,-s*.376)
    }
  }
+ for(const [i,guest] of guests.entries()){
+   journey(1,guest.x,10.481,guest.z,1,0);
+   const n=group.at(-1);
+   n.guest=guest;n.yaw=guest.turn;
+   n.cup=i===1||i===7;n.phone=i===3||i===9;
+   n.pack=i===2||i===5?0x593529:0;
+   n.body=coats[(i*5+4)%coats.length]
+ }
  const bones=yield* joints(T,scene,shared,group.length*3);
  function update(dt,time,p){
    bones.begin();
@@ -288,11 +327,26 @@ export function* commuters(T,scene,shared,trams){
        n.x=n.originX+n.dx*step;n.z=n.originZ+n.dz*step;
        if(n.shop)n.z+=n.shop*(.406*sin(n.yaw)-.229)
      }else{n.x=n.originX;n.z=n.originZ}
+     if(n.guest){
+       const q=n.guest;
+       if(q.hide)continue;
+       n.x=q.x;n.z=q.z;
+       n.y=10.481+.17*min(1,max(0,(q.x-119.289)*2.312))*(q.place===0);
+       n.pace=q.tail?1:q.speed*.587;
+       n.phase=(n.phase+dt*n.pace*6.384)%tau;
+       const pair=q.place===1||q.place===5||q.place===8;
+       const addressed=q.place===2||q.place===6||q.place===9;
+       const listen=max(0,min(1,.8+1.67*sin(.438*time+.107*q.place)));
+       n.talking=pair&&!n.phone?listen*(1-n.pace):0;
+       const turn=q.turn+(1-n.pace)*(.268*sin(.676*time+n.key*2.3)+.327*cos(3.48*q.place)
+         +(pair?-1.872:addressed?.417:0)*listen);
+       n.yaw+=atan2(sin(turn-n.yaw),cos(turn-n.yaw))*(1-Math.exp(-8.73*dt))
+     }
      if(n.car){n.x+=n.car.x;n.z+=n.car.z}
      const x=n.x-p.x,z=n.z-p.z;
      const r=x*x+z*z;
      if(r>210*210)continue;
-     if(!n.car&&(r<7.38||n.avoid)){
+     if(!n.car&&!n.guest&&(r<7.38||n.avoid)){
        // Choose a passing side once. Crossing the centre of a visitor's
        // path should not flip them to the other shoulder mid-stride.
        const across=x*n.dz-z*n.dx;
@@ -304,6 +358,11 @@ export function* commuters(T,scene,shared,trams){
      }
      n.look=.387*sin(.827*time+42.281*n.key);
      if(r<3.36)n.look+=.411*(x*cos(n.yaw)-z*sin(n.yaw));
+     if(n.guest){
+       n.look-=.491*n.talking;
+       if(n.phone)n.look=.153;
+       else if(r<3.79)n.look-=.28
+     }
      if(n.shop){
        n.z=littleBourke+n.shop*min(2.644,abs(n.z-littleBourke));
        n.y=streetLevel(n.x,n.z)

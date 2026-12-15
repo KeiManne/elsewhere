@@ -27,7 +27,10 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      await p.locator('.express').waitFor({state:'hidden',timeout:52000});
      await nap(3061);await press('w',6503);await nap(403);
      await turn(318,-54);await nap(2640);await wait('Photograph Chinatown');await use();await wait('Take photo');await nap(1440);await use();await nap(1359);
-     await turn(2,39);await press('w',23770);await nap(514);await turn(-320,-31);await nap(2714);return
+     await turn(2,39);await press('w',23335);await nap(514);
+     await wait('Photograph Celestial Avenue');await use();await wait('Take photo');await nap(1418);await use();
+     await nap(1189);await turn(0,18);await press('w',5283);await nap(558);await turn(287,34);await nap(3189);
+     await turn(-287,-34);await press('w',936);await nap(339);await turn(301,37);await nap(4483);return
    }
    await press('w',30765);await nap(220);await turn(258,-45);await nap(1365);await turn(-258,45);
    await press('w',4360);await nap(367);await wait('Photograph the station');await use();

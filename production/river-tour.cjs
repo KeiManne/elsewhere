@@ -87,7 +87,29 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
      await turn(0,48);await tick(18);await view('shops');
      await act('W',424);await tick(22);await view('tea');
      await act('W',613);await tick(16);await view('corner');await turn(-320);await tick(10);
-     await view('celestial');
+     await view('celestial','Photograph Celestial Avenue');
+     await shutter('avenue');await turn(0,18);
+     await act('A',14);await act('W',124);await tick(16);await view('cobbles');
+     await act('W',144);await tick(16);await view('line');
+     await act('W',54);await tick(16);await turn(320,44);await tick(7);await view('service');
+     if(process.argv.includes('--side')){
+       await act('W',130);await tick(14);await view('rear');await turn(-638);await tick(10);await view('cut');
+       await act('W',137);await tick(12);await turn(318,-44)
+     }else await turn(-320,-44);
+     await act('W',60);await tick(12);await turn(320,44);await tick(14);await view('doorway');
+     await use('#map');await view('map');
+     await page.evaluate(()=>{
+       const btns=[...document.querySelectorAll('#atlas button')];
+       for(const b of btns){
+         const r=b.getBoundingClientRect();
+         test(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b,'Reach '+b.title)
+       }
+     });
+     await use('#close');
+     for(let shot=0;shot<14;shot++){await tick(64);await view('waiting'+shot)}
+     await turn(-320,-44);await act('W',73);await tick(15);await turn(-320,-86);await tick(8);await view('supper');
+     await turn(-320,86);await act('W',84);await tick(14);await view('around');
+     await act('W',360);await tick(13);await view('again');
      return
    }
    await turn(641);await tick(5);await view('back');

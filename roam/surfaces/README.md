@@ -58,3 +58,5 @@ The desert cast uses `sirocco.webp`, a sheet of eight portraits in two rows. I g
 `yarra.webp` stores the shadows and sky visibility for the buildings. See [Melbourne](../../production/Melbourne.md) for the survey, credits and bake instructions.
 
 `shopfronts.webp` packs twelve original interiors into three columns and four rows. I generated the rooms with OpenAI ImageGen. Each shop on Swanston Street and Little Bourke Street projects one of them onto the five surfaces behind the glass.
+
+`celestial.webp` holds the roller shutter and a torn fish market poster on Celestial Avenue. I generated both designs with OpenAI ImageGen. They share a single texture.

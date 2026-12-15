@@ -422,7 +422,7 @@ The last column gives a reason to keep working on a place even after the main ob
 
 ### Who makes each call
 
-Keith sets the art direction. Fable can direct a review. Astra implements the changes and runs the routes. Bring in Gemini Neon on xhigh for an independent second opinion when a change affects several areas or the evidence is unclear. A reviewer should be able to point to the frame, sound or input that needs work.
+Keith sets the art direction. Astra implements each change and reviews it in the game. Point to the frame, sound or input that needs work, then replay the route to verify the fix.
 
 Commit a tested change on its own branch. Check the clean build before merging to the private game repository. The site uses a separate packaging step. Before a site release, check the packaged sounds, the handoff from the homepage and the route back to an article.
 

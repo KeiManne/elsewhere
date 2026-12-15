@@ -6,7 +6,7 @@ The [Red Steps visit](Daylight.md) now includes the ride back, the tea service a
 
 ## How we decide what ships
 
-Neon reviews the plan and the evidence at each checkpoint. Astra changes the game and repeats the trip. Give Neon the weakest frame, the timings for a complete crossing, the files that changed and any check that failed. Ask what to fix first, what to cut and what would change that judgment. Record what we did about each release issue here or in the route notes.
+Astra handles implementation and review in the same session. Keep Antigravity out of the review process. At each checkpoint, compare the weakest frame with the last passing build. Time the complete crossing, repeat failed checks and record the results in the route notes.
 
 Keep the Death Star name, sky, bridge sign, R2-D2, C-3PO, Stormtroopers and Super Battle Droids. Keith wants more encounters using the references he supplied. Give the cantina droids a routine the player can join and let the crew recognise the player on the walk back to the hangar. Check the timing against the live music, then walk back through the room after the duel.
 

@@ -31,7 +31,7 @@ Use [the quality comparison](Afterlight.md#first-experiment-after-red-steps) to 
 
 Neon’s first code review flagged places to measure. Log how often the resolution changes near the frame rate threshold. Check that the cheaper city renderer actually takes effect. Try a device without floating point render targets. Compare the number of live audio nodes before and after repeated visits. Watch the first cloud upload and the rebuild after a block edit. These are questions for a hardware test. A code review alone cannot establish the cost or prove a leak.
 
-Astra implements the changes. Ask Gemini Neon on xhigh for an independent review when a change crosses several worlds, alters saves or disposal, or leaves a performance result unexplained. Verify each finding against the game. Keep the last passing revision available for comparison.
+Astra checks each change in the game. Keep the last passing revision available for comparison. When a change affects several worlds, repeat the trip through each one. Check existing saves, memory use after leaving and any unexpected pause before release.
 
 ## Film one mystery and one playthrough
 

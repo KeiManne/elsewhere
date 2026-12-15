@@ -1,6 +1,9 @@
+import {condensation} from './condensation.js';
+
 // Telescoping ceramic outriggers. The hinges, jets and lamps all share
 // the turbine suspension, including the last few centimetres of touchdown.
-export function glider(T,skiff){
+export function glider(T,skiff,eye){
+ const tips=[];
  const mount=new T.Group(),wings=[],exhaust=[],flaps=[];
  skiff.root.children[0].add(mount);mount.visible=false;
  const paint=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.44,metalness:.24});
@@ -91,12 +94,13 @@ export function glider(T,skiff){
    flap.position.copy(hinge);
    flaps.push({flap,axis:new T.Vector3(1,s*.136,s*.23328).normalize()});
    const marker=new T.Mesh(lamp,new T.MeshBasicMaterial({color:s<0?0xff4217:0x82ffff,toneMapped:false}));
-   marker.position.set(2.541*s,1.022,1.742);marker.scale.z=1.78;panel.add(marker);
+   marker.position.set(2.541*s,1.022,1.742);marker.scale.z=1.78;panel.add(marker);tips.push(marker);
    const jet=new T.Mesh(cone,glow);jet.position.set(s*.684,.716,1.532);mount.add(jet);exhaust.push(jet)
  }
- return (t,fan,power,bank=0,load=0)=>{
+ const wake=eye&&condensation(T,mount,tips);
+ return (t,fan,power,bank=0,load=0,height=0,ice=false)=>{
    mount.visible=fan>.001;
-   if(!mount.visible)return;
+   if(!mount.visible){wake?.(0);return}
    for(let i=0;i<2;i++){
      const side=i?1:-1,w=wings[i];
      w.scale.set(fan,Math.min(1,fan*2),.51+.49*fan);
@@ -105,6 +109,7 @@ export function glider(T,skiff){
      flaps[i].flap.quaternion.setFromAxisAngle(flaps[i].axis,side*.73*bank-.28*load-.49*(1-fan));
      exhaust[i].scale.z=(.38+power*(3.44+.18*Math.sin(31*t)))*fan
    }
-   glow.uniforms.clock.value=t;glow.uniforms.force.value=power
+   glow.uniforms.clock.value=t;glow.uniforms.force.value=power;
+   wake?.(t,eye,height,ice)
  }
 }

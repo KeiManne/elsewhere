@@ -73,7 +73,7 @@ function monitor(){
    await p.goto(pathToFileURL(__dirname+'/index.html').href,{waitUntil:'domcontentloaded'});
    const bands={
      dunes:[891,187,1060],street:[224,162,478,984,242,663],gym:[214,1130],
-     race:[350,'GainNode'],cabin:[415,109],ice:[510],noLoops:[],muted:[]
+     race:[350,'GainNode'],cabin:[415,109],shelf:[510,415,109],ice:[510],noLoops:[],muted:[]
    };
    const check=async(place,route,mix='noLoops')=>{
      const muted=mix==='muted';
@@ -110,9 +110,16 @@ function monitor(){
    await check('dunes',()=>{
      tap('KeyF');
      for(let i=0;i<900&&prompted()!=='Land on Vesper';i++)tick();
-     test(prompted()==='Land on Vesper','ice approach');tap('KeyE');tick(144)
-   },'ice');
-   await check('dunes',()=>{tap('KeyF');tick(117)},'cabin');
+     test(prompted()==='Land on Vesper','ice approach');tap('KeyE');tick(33)
+   },'cabin');
+   // The cabin wind should decay under the first sounds of the mast.
+   // The mixer runs on the real audio clock, independent of tick().
+   await check('dunes',()=>tick(97),'shelf');
+   await p.waitForTimeout(1090);
+   await check('dunes',()=>test(prompted()==='Take off','walk on ice'),'ice');
+   await check('dunes',()=>{tap('KeyF');tick(51)},'shelf');
+   await p.waitForTimeout(1090);
+   await check('dunes',()=>tick(52),'cabin');
    await check('moon',()=>{for(let i=0;i<820&&!prompted().includes('Land');i++)tick();tap('KeyE');tick(8)});
  }finally{await b.close()}
 })().catch(e=>{console.error(e.stack.slice(0,630));process.exitCode=1})

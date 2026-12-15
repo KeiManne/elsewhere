@@ -88,7 +88,7 @@ function start(){
    $('#switch').hidden=!label;$('#switch span').textContent=label||'';
    if(id==='city'&&$('#thumbs [data-control=jump]'))$('#thumbs [data-control=jump]').textContent=label==='Get out'?'Brake':'Jump';
    $('#switch').setAttribute('aria-label',label||'Vehicle');
-   if(keys)$('#keys').textContent=keys
+   if(keys!=null)$('#keys').textContent=keys
  }
  const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
    get cover(){return cover},get audible(){return audible},get output(){return sound.output},get reduced(){return reduced.matches},

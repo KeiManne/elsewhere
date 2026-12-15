@@ -35,7 +35,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }));
  canopy.frustumCulled=false;canopy.renderOrder=-90;canopy.visible=false;area.sky.add(canopy);
  const clouds=cloudDeck(T,scene,sky.lightAxis),fleet=mailFleet(T,scene,sky.lightAxis);
- const wings=glider(T,skiff);
+ const wings=glider(T,skiff,camera);
  const tailDust=skiff.root.getObjectByProperty('isPoints',true);
  const stream=particles(T,scene);
  const where=api.root.querySelector('#where');
@@ -162,7 +162,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    ice.dispose();ice=null;emerge=1;
    for(const child of orbitView)child.visible=true;
    orbitView.length=0;
-   view.hidden=false;area.space.value=1;
+   view.hidden=false;area.space.value=1;api.buttons('dunes');
    const dest=departFor;departFor=null;
    if(dest!==null)target(dest);
    label();cut=true
@@ -177,7 +177,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    title.textContent=planets[selected].name;
    api.vehicle('Fly to '+planets[nextMoon()].name,'W boost  ·  S brake  ·  A D steer  ·  Drag to turn');
    api.prompt(selected===3?'Fly to Alba':!locked?'Resume course':mode==='orbit'&&selected===1?'Land on Vesper':mode==='orbit'&&!selected&&api.has('coordinates')?'Land on Alba':'');
-   status.textContent=mode==='hold'?'Holding position':mode==='orbit'?'In orbit':mode==='down'?'Descending':mode==='up'?'Launching':locked?'On course':'Free flight'
+   status.textContent=mode==='hold'?'Holding position':mode==='orbit'?'In orbit':mode==='down'?'Descending':mode==='up'?'Launching':locked?(api.mobile()?'Autopilot  ·  Drag to steer':'Autopilot'):'Free flight'
  }
  function begin(yaw,index=0){
    if(mode)return;
@@ -192,7 +192,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    chase.setFromRotationMatrix(matrix.lookAt(zero,forward,lift));
    locked=true;mode='up';hud.hidden=false;
    api.root.classList.add('airborne');api.beep(83,.95);api.beep(131,1.2);
-   api.note(api.mobile()?'The skiff flies itself. Drag to steer or hold Boost to speed up.':'The skiff flies itself. Drag to steer or press F to switch moons.',3.1);
+   api.note('');
    label()
  }
  function finish(){
@@ -200,7 +200,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    leaveIce();brake=emerge=0;clearSurvey();api.discardNext();
    if(rear)reverse();
    stream.visible=false;above(false);area.station.visible=true;
-   p.copy(origin);light(0,0);clouds(0,origin,0);fleet.hide();
+   p.copy(origin);light(0,0);clouds(0,0,origin,0,p);fleet.hide();
    wings(0,0,0);hud.hidden=true;launch.hidden=false;
    api.markers.hidden=false;api.root.classList.remove('airborne');
    mode='';speed=emerge=0;
@@ -454,8 +454,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    light(space,h);
    emerge=max(0,emerge-dt*1.34);
    const vapour=Math.max(emerge,smooth((brake-.37)/.62));
-   if(vapour)clouds(travel,p,0,1,0,vapour);
-   else clouds(travel,origin,stage?h:0,0,twilight);
+   const shade=vapour?clouds(dt,t,p,0,p,1,0,vapour):clouds(dt,travel,origin,stage?h:0,p,0,twilight);
+   area.sun.intensity*=1-.82*shade;
+   fill.intensity*=1-.18*shade;
    if(stage&&((rising&&h>=34&&lastH<34)||(!rising&&h<118&&lastH>=118)))api.foley('cloud',rising?.68:1);
    lastH=h;
    if(stage&&downwash!==(h>.44)){
@@ -487,7 +488,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(stream.visible){
      stream.position.copy(p);stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(speed)
    }
-   wings(api.reduced?0:t,stage?smooth(h/21):1,power,bank,load);
+   wings(api.reduced?0:t,stage?smooth(h/21):1,power,bank,load,stage?h:0);
    // A visual chase spring is independent of steering. During orbit the radial
    // vector replaces world-up so a complete lap has no pole discontinuity.
    const reach=lens(camera.aspect,8.35,max(11.2,6.48/camera.aspect));
@@ -546,7 +547,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(!site&&(brake||inbound))mapIce();
    else if(survey&&!brake&&(!locked||range>900||!api.reduced))clearSurvey();
    const detail=brake||emerge?'Crossing the cloud deck':mode==='orbit'?round(speed)+' m/s':
-     round(max(0,range))+' m   ·   '+round(speed)+' m/s';
+     (stage?'Altitude '+round(h):round(max(0,range)))+' m   ·   '+round(speed)+' m/s';
    if(readout.textContent!==detail)readout.textContent=detail;
    aim.hidden=locked||rear;
    if(!locked&&!rear){
@@ -557,7 +558,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
  }
  return {begin,update,command,target,finish,park,departAlba,button:launch,
-   get onIce(){return !!ice},get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
+   get onIce(){return !!ice?.outside},get motorSpeed(){return ice?ice.thrust:min(30,speed*.08)},get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
    get speed(){return speed},get targetIndex(){return departFor??selected},
    prepareIce,dispose(){clearSurvey();ice?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}

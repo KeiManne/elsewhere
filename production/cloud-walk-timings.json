@@ -1,0 +1,423 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "Gaps between game frames and between captured images in milliseconds. Both routes use the same inputs, HUD and audio. The recorder can start or finish a few images either side of the timer.",
+  "runs": [
+    {
+      "ride": "crosswind-desk",
+      "series": "baseline",
+      "sha256": "e0f2f1bd2b4e03d6f0f66a82b6fca35a2c93179ec6dcf7012998d3f262c6261c",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 53.7,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 3226,
+      "capturedFrames": 3131,
+      "maxCaptureGap": 1650,
+      "captureGapsOver35": 1
+    },
+    {
+      "ride": "crosswind-touch",
+      "series": "baseline",
+      "sha256": "e0f2f1bd2b4e03d6f0f66a82b6fca35a2c93179ec6dcf7012998d3f262c6261c",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 55.1,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 3309,
+      "capturedFrames": 3213,
+      "maxCaptureGap": 1683.3,
+      "captureGapsOver35": 1
+    },
+    {
+      "ride": "homebound-desk",
+      "series": "baseline",
+      "sha256": "e0f2f1bd2b4e03d6f0f66a82b6fca35a2c93179ec6dcf7012998d3f262c6261c",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 66.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 3978,
+      "capturedFrames": 3774,
+      "maxCaptureGap": 1650,
+      "captureGapsOver35": 3
+    },
+    {
+      "ride": "homebound-touch",
+      "series": "baseline",
+      "sha256": "e0f2f1bd2b4e03d6f0f66a82b6fca35a2c93179ec6dcf7012998d3f262c6261c",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 66.7,
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 133.3,
+      "over50": [
+        133.3
+      ],
+      "longFrames": 2,
+      "gameFrames": 3995,
+      "capturedFrames": 3703,
+      "maxCaptureGap": 1683.3,
+      "captureGapsOver35": 6
+    },
+    {
+      "ride": "crosswind-desk",
+      "series": "candidate",
+      "sha256": "f2421d11458eecd953cc84b9d372aeef7cb88897344be1f2219e8599936aa444",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 53.8,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 3229,
+      "capturedFrames": 3131,
+      "maxCaptureGap": 1666.6,
+      "captureGapsOver35": 2
+    },
+    {
+      "ride": "crosswind-touch",
+      "series": "candidate",
+      "sha256": "f2421d11458eecd953cc84b9d372aeef7cb88897344be1f2219e8599936aa444",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 55.2,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "over50": [],
+      "longFrames": 1,
+      "gameFrames": 3313,
+      "capturedFrames": 3205,
+      "maxCaptureGap": 1716.6,
+      "captureGapsOver35": 5
+    },
+    {
+      "ride": "homebound-desk",
+      "series": "candidate",
+      "sha256": "f2421d11458eecd953cc84b9d372aeef7cb88897344be1f2219e8599936aa444",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 66.3,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.3,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 3976,
+      "capturedFrames": 3771,
+      "maxCaptureGap": 1633.3,
+      "captureGapsOver35": 4
+    },
+    {
+      "ride": "homebound-touch",
+      "series": "candidate",
+      "sha256": "f2421d11458eecd953cc84b9d372aeef7cb88897344be1f2219e8599936aa444",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 66.6,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": [],
+      "longFrames": 0,
+      "gameFrames": 4000,
+      "capturedFrames": 3776,
+      "maxCaptureGap": 1683.3,
+      "captureGapsOver35": 4
+    }
+  ],
+  "bench": {
+    "method": "Each row gives the first tick, then the median and 95th percentile of n more ticks, in milliseconds. Each tick includes a GPU readback. Skip omits the cloud draw only. Peak counts observed WebGL allocations. Auto low forces the fallback without float targets.",
+    "values": {
+      "baseline high-desk ascent": {
+        "size": [
+          1689,
+          1030
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 196939306,
+        "draw": [
+          [68.9, 6.1, 6.7],
+          [83.4, 6.1, 6.4],
+          [77.3, 6.2, 6.6]
+        ],
+        "skip": [
+          [74.6, 5.4, 6.8],
+          [72.1, 5, 5.7],
+          [83.1, 4.9, 5.5]
+        ]
+      },
+      "baseline high-desk ice": {
+        "size": [
+          1689,
+          1030
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 216893681,
+        "draw": [
+          [13, 3.2, 3.5],
+          [12, 3.1, 3.4],
+          [11.9, 3.1, 3.4]
+        ],
+        "skip": [
+          [11.3, 1.9, 2.1],
+          [10.5, 2.1, 2.2],
+          [11.5, 1.9, 2.1]
+        ]
+      },
+      "baseline high-touch ascent": {
+        "size": [
+          682,
+          1477
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 116487302,
+        "draw": [
+          [47.1, 3.6, 6],
+          [45.5, 3.1, 3.3],
+          [49.6, 3.1, 3.3]
+        ],
+        "skip": [
+          [49.2, 2.5, 2.8],
+          [43.9, 2.5, 2.7],
+          [44.5, 2.4, 2.7]
+        ]
+      },
+      "baseline high-touch ice": {
+        "size": [
+          682,
+          1477
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 135376397,
+        "draw": [
+          [8.4, 1.7, 1.9],
+          [7.3, 1.7, 1.9],
+          [7, 1.7, 1.8]
+        ],
+        "skip": [
+          [6.5, 1.2, 1.3],
+          [6.9, 1.2, 1.3],
+          [7.7, 1.7, 2.1]
+        ]
+      },
+      "candidate high-desk ascent": {
+        "size": [
+          1689,
+          1030
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 200420706,
+        "draw": [
+          [70.8, 5.4, 6.5],
+          [71.6, 5.4, 5.8],
+          [71.8, 5.3, 5.7]
+        ],
+        "skip": [
+          [66.1, 5.3, 5.8],
+          [68.1, 4.9, 5.3],
+          [78.5, 4.9, 5.6]
+        ]
+      },
+      "candidate high-desk ice": {
+        "size": [
+          1689,
+          1030
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 220375081,
+        "draw": [
+          [11.4, 2.3, 2.5],
+          [12.4, 2.5, 2.7],
+          [11.6, 2.4, 2.6]
+        ],
+        "skip": [
+          [10.7, 2.1, 2.2],
+          [10.5, 2.1, 2.2],
+          [10.9, 2.1, 2.2]
+        ]
+      },
+      "candidate high-touch ascent": {
+        "size": [
+          682,
+          1477
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 116487302,
+        "draw": [
+          [45.5, 2.7, 3.2],
+          [49.3, 2.7, 2.9],
+          [44.6, 2.7, 3]
+        ],
+        "skip": [
+          [66.6, 2.5, 2.7],
+          [59, 2.5, 2.7],
+          [46.6, 2.5, 3.8]
+        ]
+      },
+      "candidate high-touch ice": {
+        "size": [
+          682,
+          1477
+        ],
+        "taps": 30,
+        "n": 60,
+        "peakBytes": 137392389,
+        "draw": [
+          [7.1, 1.4, 1.5],
+          [6.7, 1.4, 1.5],
+          [7.1, 1.4, 1.5]
+        ],
+        "skip": [
+          [6.7, 1.2, 1.3],
+          [6.6, 1.2, 1.3],
+          [7.8, 1.8, 2.2]
+        ]
+      },
+      "candidate balanced-touch ascent": {
+        "size": [
+          585,
+          1266
+        ],
+        "taps": 16,
+        "n": 60,
+        "peakBytes": 112043526,
+        "draw": [
+          [86.1, 2.6, 5.7]
+        ],
+        "skip": [
+          [57.8, 2.2, 2.4]
+        ]
+      },
+      "candidate balanced-touch ice": {
+        "size": [
+          585,
+          1266
+        ],
+        "taps": 16,
+        "n": 60,
+        "peakBytes": 132416373,
+        "draw": [
+          [7.2, 1.2, 1.4]
+        ],
+        "skip": [
+          [6.5, 1.1, 1.2]
+        ]
+      },
+      "candidate performance-touch ascent": {
+        "size": [
+          452,
+          979
+        ],
+        "taps": 13,
+        "n": 60,
+        "peakBytes": 107075718,
+        "draw": [
+          [49.4, 1.9, 2.1]
+        ],
+        "skip": [
+          [45.1, 3.7, 4.2]
+        ]
+      },
+      "candidate performance-touch ice": {
+        "size": [
+          452,
+          979
+        ],
+        "taps": 13,
+        "n": 60,
+        "peakBytes": 126850733,
+        "draw": [
+          [5.4, 1, 1.1]
+        ],
+        "skip": [
+          [6.5, 1.5, 1.7]
+        ]
+      },
+      "candidate auto-low ascent": {
+        "size": [
+          514,
+          1114
+        ],
+        "taps": 13,
+        "n": 28,
+        "peakBytes": 99702258,
+        "draw": [
+          [54.8, 2.3, 6.9]
+        ],
+        "skip": [
+          [45.3, 2.1, 4.2]
+        ]
+      },
+      "candidate auto-low ice": {
+        "size": [
+          514,
+          1114
+        ],
+        "taps": 13,
+        "n": 28,
+        "peakBytes": 118237369,
+        "draw": [
+          [6.5, 1.2, 3.4]
+        ],
+        "skip": [
+          [4.8, 1.3, 2.8]
+        ]
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet] [--turns] [--retune]
+// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet] [--turns] [--retune] [--icing]
 // Fixed 60 Hz reference cameras, using the real controls with a seeded save.
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
@@ -59,6 +59,24 @@ try{
    await p.evaluate(()=>tap('KeyE'));await clip(236);
    return
  }
+ if(process.argv.includes('--icing')){
+   // Fixed ticks through both cloud decks. Keep the full flight HUD and
+   // the exact lens used on the route from the house to the shelf.
+   for(const [name,n] of [['eaves',46],['pale',22],['lower',16],['furnace',14],['embers',12],['upper',15],['crown',13],['thin',12],['limb',21]])await frame(name,n);
+   await frame('turn',()=>{tap('KeyF');for(let n=0;n<2400&&prompted()!=='Land on Vesper';n++)tick();test(prompted()==='Land on Vesper','ice orbit');tick(45)});
+   await p.evaluate(()=>tap('KeyE'));
+   if(!reduced){
+     await frame('braking',41);
+     await frame('blind',55)
+   }
+   for(const [name,n] of [['reveal',19],['vapour',16],['peak',18],['crest',16],['shadow',16],['gap',16],['thaw',19],['shelf',36],['feet',104],['settle',46]])await frame(name,n);
+   await frame('mast',()=>{move('W',410,'Read the weather log');test(prompted()==='Read the weather log','weather station');move('W',71);tap('KeyE');tick(6)});
+   await frame('ruts',83);
+   await p.evaluate(()=>{move('S',465,'Take off');test(prompted()==='Take off','back at the skiff');tap('KeyE')});
+   for(const [name,n] of [['weight',60],['climb',51],['gale',17],['mist',14],['ascent',11],['escape',9],['out',28],['return',57]])await frame(name,n);
+   if(!reduced)await p.evaluate(()=>test(prompted()==='Land on Vesper'&&$('#thumbs').textContent.includes('Boost'),'back in orbit'));
+   return
+ }
  if(process.argv.includes('--fleet')){
    await frame('lane',419);
    await frame('hull',72);
@@ -98,10 +116,11 @@ try{
      const rear=$('.reverse'),safe=rear.hidden&&rear.getAttribute('aria-pressed')!=='true';
      tap('KeyE');tick(3);const restored=!rear.hidden&&prompted()==='Land on Vesper';
      tap('KeyE');waitFor('Take off');move('W',78);tick(22);
-     test($('#interact').hidden,'open ice');
-     tap('KeyF');tick(13);test(prompted()==='Land again','boarding');
+     const pedals=()=>$('#thumbs').textContent;
+     test($('#interact').hidden&&pedals()==='Run','open ice has only the running control');
+     tap('KeyF');tick(13);test(prompted()==='Land again'&&!pedals(),'no running while boarding');
      tap('KeyE');tick(72);
-     const clear=$('#interact').hidden&&$('.flight small').textContent==='On foot';
+     const clear=$('#interact').hidden&&$('.flight small').textContent==='On foot'&&pedals()==='Run';
      test(safe&&restored&&clear,JSON.stringify({safe,restored,clear,prompt:prompted()}));
      move('W',380,'Read the weather log');test(prompted()==='Read the weather log','walk after abort')
    });

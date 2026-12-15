@@ -19,22 +19,21 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
  const saved=[...rider,...plumes].map(o=>[o,o.visible]);
  const ground=basin.ground;
  const touch=4.32,park=5.33;
- let age=0,climb=false,outbound=false,landed=false,walk=false,near='',pace=0;
+ let descent=0,age=0,climb=false,outbound=false,landed=false,walk=false,near='',pace=0;
  let yaw=0,pitch=0,x=0,z=-2.37,vx=0,vz=0,pan=0,glance=0;
  let time=0,entry=api.has('ice-log')?1:0,wind=0;
  const write=s=>{if(readout.textContent!==s)readout.textContent=s};
- const airborne='E turn back  ·  F fly to Alba  ·  T return home';
  api.note('');api.prompt('Pull up');status.textContent='Descending';api.foley('windup',.5);
- api.vehicle('Fly to Alba',airborne);
+ api.buttons('boarding');api.vehicle('Fly to Alba','');
  function leave(){
    if(climb)return;
    climb=true;
    if(walk){
-     outbound=true;walk=false;
+     outbound=true;walk=false;api.buttons('boarding');
      eye.copy(camera.position);gaze.copy(camera.quaternion)
    }
    near='';status.textContent='Climbing';api.note('');api.prompt('Land again');
-   api.vehicle('Fly to Alba',airborne);api.foley('windup')
+   api.vehicle('Fly to Alba','');api.foley('windup')
  }
  function returnToIce(){
    if(!climb)return;
@@ -108,6 +107,8 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
    const u=max(0,1-age/touch),pull=outbound?0:u,rise=outbound?smooth(u):0;
    const h=132*(pull*pull+rise*rise);
    const vertical=264*rate*(pull+rise*6*u*(1-u))/touch;
+   if((!climb&&descent>48&&vertical<=48)||(climb&&descent<64&&vertical>=64))api.foley('cloud',.71);
+   descent=vertical;
    const cross=age-touch;
    const hit=cross>=0&&!landed&&!climb;
    const rock=cross>=0&&!climb?-.122*sin(18*cross)*exp(-7*cross):0;
@@ -124,7 +125,7 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
      // If the pilot cancels lift-off, return to their own footprints and
      // heading, including when boarding from the far side of the skiff.
      api.note(entry?'The weather station has another entry.':'Walk to the mast to read the weather log.',4);
-     api.vehicle('Fly to Alba','W A S D walk  ·  Drag to look');
+     api.buttons('ice');api.vehicle('Fly to Alba','W A S D walk  ·  Shift run  ·  Drag to look');
      status.textContent='On foot'
    }
    const bank=.155*sin(pull*5.5)*pull;
@@ -134,7 +135,7 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
    if(!walk){
      skiff.update(dt,api.reduced?0:t,18*power,-bank,0,rock*2);
      if(dust)dust.visible=false;
-     wings(t,smooth(h/8),power,bank);
+     wings(api.reduced?0:t,smooth(h/8),power,bank,0,h,true);
      basin.gear(skiff.root,1-smooth((h-1.1)/5.6),hit&&!api.reduced);
      for(const o of rider)o.visible=age<4.65;
      for(const o of plumes)o.visible=age<4.59;
@@ -177,14 +178,14 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
      camera.position.lerp(aim,cover);
      camera.quaternion.slerp(lens.multiplyQuaternions(skiff.root.quaternion,offset),cover)
    }
-   clouds(t,centre,h,1,0,cover,basin.sun);
+   basin.cloudCover(clouds(dt,t,centre,h,skiff.root.position,1,0,cover,basin.sun));
    basin.update(dt,t,where);
    return false
  }
  function dispose(){
-   clouds(0,centre,0);
+   clouds(0,0,centre,0,centre);
    for(const [o,visible] of saved)o.visible=visible;
    basin.dispose()
  }
- return {update,use,leave,returnToIce,dispose,get climbing(){return climb}}
+ return {update,use,leave,returnToIce,dispose,get climbing(){return climb},get outside(){return walk||outbound&&landed},get thrust(){return min(30,descent*.48)}}
 }

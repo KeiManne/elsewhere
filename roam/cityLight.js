@@ -112,6 +112,10 @@ const meter=`
  }`;
 const resolve=`
  uniform sampler2D frame,contact,depth;
+ #ifdef CLOUD_BANK
+ uniform sampler2D cloudColour;
+ uniform float insideBank;
+ #endif
  #ifdef ADAPT
  uniform sampler2D adapted;
  uniform vec4 pane;
@@ -206,6 +210,12 @@ const resolve=`
    if(pane.w>=0.)airTint=vec3(.463,.718,1.);
    #endif
    lit+=finish.y*min(glint,vec3(.62))+airTint*occ.y;
+   #ifdef CLOUD_BANK
+   if(insideBank>=0.){
+     vec4 mist=texture2D(cloudColour,uvv);
+     lit+=mix(insideBank*.27,1.,smoothstep(17.6,23.,z))*(mist.rgb-lit*mist.a);
+   }
+   #endif
    #ifdef ADAPT
    lit*=exp2(texture2D(adapted,vec2(.5)).r);
    #endif
@@ -268,6 +278,11 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const ao=pass(contact),display=pass(resolve);
  if(area==='house')ao.material.defines={INTERIOR:1};
  if(area){display.material.defines={LOCAL_LIGHT:1};display.material.toneMapped=true}
+ let skyLayer;
+ if(area==='dunes'){
+   display.material.defines.CLOUD_BANK=1;
+   uniforms.cloudColour={value:null};uniforms.insideBank={value:-1}
+ }
  if(area==='jazz')display.material.defines.LISTENING_ROOM=1;
  if(!area||area==='circuit')display.material.defines.SURFACE_REFLECTION=1;
  const eyeMeter=area==='liner'?pass(meter):null;
@@ -585,6 +600,24 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    samples=high&&gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0;
    if(samples){world.dispose();world.samples=samples}
  }
+ // Keep the sun and the solid edges at full resolution. Only the
+ // 3D density integral needs a separate, smaller colour buffer.
+ function drawBank(renderer,eye,bank){
+   if(!skyLayer){
+     skyLayer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
+     uniforms.cloudColour.value=skyLayer.texture
+   }
+   skyLayer.setSize(shade.width,shade.height);
+   renderer.setRenderTarget(skyLayer);
+   const mat=bank.material,u=mat.uniforms;
+   mat.blending=T.NoBlending;
+   u.surface.value=world.depthTexture;u.clipPlanes.value.copy(clips);
+   try{renderer.render(bank,eye)}
+   finally{
+     mat.blending=T.NormalBlending;
+     u.surface.value=null;u.clipPlanes.value.set(0,0)
+   }
+ }
  function draw(renderer,eye,border,airborne,dt=0){
    if(!renderer.extensions.has('EXT_color_buffer_float')){
      valid=false;renderer.render(scene,eye);border?.();return
@@ -604,7 +637,14 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    reflection?.draw(renderer,eye);
    const target=renderer.getRenderTarget();
    try{
-     renderer.setRenderTarget(world);renderer.render(scene,eye);border?.();
+     const bank=scene.userData.billows;
+     if(uniforms.insideBank)uniforms.insideBank.value=bank?.visible?bank.material.uniforms.mist.value:-1;
+     renderer.setRenderTarget(world);
+     if(bank?.visible){
+       bank.visible=false;
+       try{renderer.render(scene,eye);border?.()}finally{bank.visible=true}
+       drawBank(renderer,eye,bank)
+     }else{renderer.render(scene,eye);border?.()}
      const room=scene.userData.salonSun,sun=room||scene.userData.shaft||key;
      uniforms.sunMap.value=!airborne&&sun?.visible&&sun.castShadow&&haze?sun.shadow.map?.texture||null:null;
      uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze+1.48*(scene.userData.seaAir||0)):0;
@@ -641,11 +681,11 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  }
  function dispose(){
    for(const pass of depthPass.values())pass.dispose();
-   history?.dispose();reading?.dispose();eyeMeter?.material.dispose();
+   skyLayer?.dispose();history?.dispose();reading?.dispose();eyeMeter?.material.dispose();
    reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
  }
  // No frame from orbit is sampled on the surface. Three recreates
  // these targets on the next draw when the player lifts off.
- function park(){world.setSize(1,1);shade.setSize(1,1);valid=false}
+ function park(){skyLayer?.setSize(1,1);world.setSize(1,1);shade.setSize(1,1);valid=false}
  return {draw,dispose,approach,prime,interior,firstFigure,park}
 }

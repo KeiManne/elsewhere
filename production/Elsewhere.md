@@ -267,6 +267,8 @@ Give Keith a readable face, a jacket that catches the wind, gloves that stay on 
 
 ### Flight and Alba
 
+[Fly to Vesper and back through the cloud](Cloudwalk.md). Check the shadow across the wings and listen for the change from engine noise to wind at touchdown.
+
 [No Man’s Sky](https://www.nomanssky.com/about/) sets the test for travel. A place you choose on the horizon stays where you expect as you approach. Study [the cloud layers](https://www.nomanssky.com/worlds-part-i-update/) and start with a single crossing through cloud shadow. The engine should sound different through the canopy, then give way to vibration through the seat and the radio.
 
 For the second sunset, try simple geometry first. Put the sun just below the local horizon, raise the camera and calculate whether the ray to the sun still intersects the planet. The ground, clouds and cockpit should catch the light at different moments. Test descent, a turn away, manual steering and assisted flight. Keep the real flight controls in `flight.js`. The market shuttle in `transfer.js` currently runs a separate 6.9 second sequence with a cut at 2.15 seconds.

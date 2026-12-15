@@ -396,7 +396,8 @@ export function makeSound(){
        const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');
        const flare=area==='orbit'&&id==='moon'&&v!=null;
        const porch=area==='house'&&id==='dunes';
-       area=id;sync(stairs||flare||porch);
+       const shelf=area==='orbit'&&id==='ice'||area==='ice'&&id==='orbit';
+       area=id;sync(stairs||flare||porch||shelf);
        // The lift motor belongs to the new channel. Closing the street
        // channel used to silence it before the cable took the load.
        if(id==='penthouse'&&ambience===1)foley?.('liftRide',.94)

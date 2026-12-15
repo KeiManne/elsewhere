@@ -552,6 +552,7 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
    ground,gear,feet,sun:direction,print:recorder.print,
    prepare(renderer,eye,light){return light.interior(renderer,eye,root,ship,fog,new Set([snow,cracks]))},
    mount(){scene.add(root);scene.fog=fog;mirror.mount()},
+   cloudCover(amount){key.intensity=3.59*(1-.82*amount);skyLight.intensity=1.89*(1-.18*amount)},
    update(dt,t,position){
      const speed=recorder.update(dt,t,position,reduced?.matches);
      drift(dt,position,reduced?.matches,speed);feet.update(dt)

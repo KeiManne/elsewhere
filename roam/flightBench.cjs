@@ -1,10 +1,11 @@
-// node flightBench.cjs [path/to/build.html] [--low] [--touch] [--loops | --pullup | --veer]
+// node flightBench.cjs [path/to/build.html] [--low] [--touch] [--clear] [--bands] [--loops | --pullup | --veer]
 // Sample the two visible cloud bands. readPixels waits for GPU completion.
 // The slow clock exercises the game's actual resolution controller.
 const {pathToFileURL}=require('node:url'),path=require('node:path');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
 const setup=require('./smoke.cjs'),low=process.argv.includes('--low'),touch=process.argv.includes('--touch');
-const graphics=process.env.EW_GRAPHICS||'auto';
+const graphics=process.env.EW_GRAPHICS||'auto',bands=process.argv.includes('--bands');
+const clear=process.argv.includes('--clear');
 const file=process.argv.slice(2).find(a=>!a.startsWith('--'))||'index.html';
 (async()=>{const b=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
 try{
@@ -32,15 +33,35 @@ try{
      proto['delete'+kind]=function(o){if(made.delete(o))live[kind]--;remove.call(this,o)}
    }
  });
- await p.addInitScript(low=>{
+ await p.addInitScript(({low,clear})=>{
    const advance=window.tick;
    window.tick=(n=1,ms=low?36:1000/60)=>advance(n,ms);
    window.elapsed=seconds=>tick(Math.round(seconds*(low?1000/36:60)));
    const gl=WebGL2RenderingContext.prototype,location=gl.getUniformLocation,write=gl.uniform1i;
-   const samples=new WeakSet();
+   // Measure the same flight with the cloud shader skipped. Keep the
+   // buffer updates, skiff, post effects, shadow and depth passes intact.
+   const samples=new WeakSet(),billows=new WeakSet(),separate=new WeakSet();
+   let current;
+   if(clear){
+     const use=gl.useProgram,empty=new Float32Array(4);
+     gl.useProgram=function(program){current=program;return use.call(this,program)};
+     for(const op of ['drawElements','drawArrays']){
+       const draw=gl[op];
+       gl[op]=function(...args){
+         if(window.drawNow&&billows.has(current)){
+           // A separate cloud layer composites with premultiplied alpha.
+           // Leave it transparent, without clearing the direct view on fallback.
+           if(!low&&separate.has(current))this.clearBufferfv(this.COLOR,0,empty);
+           window.skipped++;return
+         }
+         return draw.apply(this,args)
+       }
+     }
+   }
    gl.getUniformLocation=function(program,name){
      const loc=location.call(this,program,name);
-     if(loc&&name==='samples')samples.add(loc);
+     if(loc&&name==='clipPlanes')separate.add(program);
+     if(loc&&name==='samples'){samples.add(loc);billows.add(program)}
      return loc
    };
    gl.uniform1i=function(loc,n){if(samples.has(loc))window.taps=n;return write.call(this,loc,n)};
@@ -50,7 +71,7 @@ try{
    }
    localStorage.setItem('km.mute','yes');
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(['house','jazz','coordinates','altima','liner-blade','valley-block','circuit-box']));
- },low);
+ },{low,clear});
  await p.goto(pathToFileURL(path.resolve(__dirname,file)).href);await p.waitForTimeout(710);
  await p.evaluate(low=>{
    click('#start');tick(20);
@@ -165,7 +186,9 @@ try{
    return
  }
  for(const name of ['ascent','fleet','ice','surface','orbit','moon']){
-   const r=await p.evaluate(({name,low,graphics})=>{
+   if(bands&&!['ascent','ice'].includes(name))continue;
+   const r=await p.evaluate(({name,low,graphics,clear})=>{
+     window.skipped=0;
      const n=low?28:60,until=label=>{for(let i=0;i<2200&&prompted()!==label;i++)tick();test(prompted()===label,label)};
      if(name==='fleet')elapsed(5.8);
      if(name==='ice'){tap('KeyF');until('Land on Vesper');tap('KeyE');elapsed(.82)}
@@ -182,11 +205,12 @@ try{
      const clouds=name==='ice'||name==='ascent',ext=gl.getExtension('WEBGL_debug_renderer_info');
      const end=$('.flight output')?.textContent;
      const budget=graphics==='balanced'?16:graphics==='performance'||(low&&graphics==='auto')?13:30;
+     if(clear&&clouds)test(window.skipped>n/2,'missed the cloud pass');
      if(clouds)test(window.taps===budget,'expected cloud budget, got '+window.taps+' start '+start+' end '+end);
      const error=gl.getError();test(error===gl.NO_ERROR,'gl error '+error);
      return {renderer:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),size:[gl.drawingBufferWidth,gl.drawingBufferHeight],taps:clouds?window.taps:undefined,
-       memory:window.allocation?.(),n,initial,p50:samples[n/2-1],p95:samples[Math.ceil(n*.95)-1],max:samples[n-1],error,start,end}
-   },{name,low,graphics});
+       skipped:window.skipped||undefined,memory:window.allocation?.(),n,initial,p50:samples[n/2-1],p95:samples[Math.ceil(n*.95)-1],max:samples[n-1],error,start,end}
+   },{name,low,graphics,clear});
    console.log(name,JSON.stringify(r));
    if(errors.length)throw Error(errors.join('\n'))
  }

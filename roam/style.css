@@ -264,6 +264,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #footer #launch:not([hidden])+#switch{margin-left:0}
 #places .along{padding-left:24px;color:#7a3521;font:italic 17px var(--italic);min-height:35px}
 .flight .readings{position:absolute;bottom:calc(var(--low) + 76px);left:var(--pad);text-shadow:0 2px 5px #080b18,0 0 16px #080b18}
+.flight small,.flight output,.airborne #keys{text-shadow:0 1px 2px #080716,0 0 4px #080716,0 0 9px #080716}
 .flight strong{display:block;font:normal clamp(34px,4.1cqw,68px)/1.13 var(--serif);letter-spacing:-.035em}
 .flight small,.flight output{font:13px/1.5 var(--mono);white-space:pre}
 .flight .reverse{position:absolute;right:var(--pad);bottom:calc(var(--low) + 53px);text-shadow:0 1px 3px #080716}

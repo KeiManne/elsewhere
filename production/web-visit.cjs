@@ -7,6 +7,7 @@ const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHa
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
 const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
+const nyc=process.argv.includes('--nyc'),covers=texture('covers'),playbill=texture('playbill');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
 const denyFetch=process.argv.includes('--deny-fetch');
@@ -32,7 +33,7 @@ async function run(browser,touch){
  page.setDefaultTimeout(18000);
  const hit=selector=>touch?page.locator(selector).first().tap():page.locator(selector).first().click();
  const mode=touch?'touch':'desk';
- await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum])=>{
+ await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill])=>{
    const lines=new WeakSet(),spoken=new WeakSet(),restaurant=new WeakSet();
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
    Response.prototype.arrayBuffer=async function(){
@@ -60,6 +61,8 @@ async function run(browser,touch){
      if(this.url.endsWith(host))pictures.set(data,host);
      if(this.url.endsWith(kitchen))pictures.set(data,kitchen);
      if(this.url.endsWith(lane))pictures.set(data,lane);
+     if(this.url.endsWith(covers))pictures.set(data,covers);
+     if(this.url.endsWith(playbill))pictures.set(data,playbill);
      if(this.url.endsWith(sky))pictures.set(data,sky);
      if(this.url.endsWith(salon))pictures.set(data,salon);
      return data
@@ -80,6 +83,8 @@ async function run(browser,touch){
      if(reached(host))window.cooks=true;
      if(reached(kitchen))window.roomReady=true;
      if(reached(lane))window.lane=true;
+     if(reached(covers))window.covers=true;
+     if(reached(playbill))window.playbill=true;
      if(reached(sky))window.cloudPlate=true;
      if(source?.width===448&&source?.height===756)window.officeStills=true;
      if(reached(salon))window.coachReady=true;
@@ -94,7 +99,7 @@ async function run(browser,touch){
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum]);
+ },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill]);
  if(studio)await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
    HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
@@ -120,7 +125,11 @@ async function run(browser,touch){
    }
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
-     if(name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(team)||name.endsWith('.mp4')||name.endsWith(salon)||name.endsWith(banks)||name.endsWith(sky)||name.endsWith(shops)||name.endsWith(lane)||name.endsWith(kitchen)||name.endsWith(host)){
+     if(name.endsWith(playbill)){
+       attempts.push(name);
+       return r.fulfill({body:Buffer.alloc(bytes),contentType:'image/webp'})
+     }
+     if(name.endsWith(covers)||name.includes('/voices/')||name.endsWith(faces)||name.endsWith(village)||name.endsWith(team)||name.endsWith('.mp4')||name.endsWith(salon)||name.endsWith(banks)||name.endsWith(sky)||name.endsWith(shops)||name.endsWith(lane)||name.endsWith(kitchen)||name.endsWith(host)){
        attempts.push(name);
        return r.fulfill({status:503,body:''})
      }
@@ -224,6 +233,23 @@ async function run(browser,touch){
    const asked=suffix=>[...seen.keys()].some(k=>k.endsWith(suffix));
    assert(!asked('.mp4')&&!asked(team)&&!asked(loft),'Fastlane loaded out on the street');
    assert(!asked(banks)&&!asked(sky)&&!asked(shops)&&!asked(lane),'Downloaded the Melbourne skyline in Port Nami');
+   assert(!asked(covers)&&!asked(playbill),'Times Square ads downloaded in Port Nami');
+   if(nyc){
+     await hit('#map');await hit('[data-go=nyc]');
+     await page.locator('#stage[data-place=nyc]').waitFor();
+     if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
+     if(!faults)await page.waitForFunction(()=>window.covers&&window.playbill);
+     await count('broadway');
+     assert(asked(covers)&&asked(playbill),'Both Times Square photo sheets are needed');
+     assert.equal(await page.evaluate(()=>!!window.covers),!faults);
+     assert.equal(await page.evaluate(()=>!!window.playbill),!faults);
+     assert(!asked(banks)&&!asked(sky)&&!asked(lane),'Direct map visit loaded Melbourne');
+     await hit('#exit');await page.locator('#stage[data-place=melbourne]').waitFor();
+     await page.locator('#interact',{hasText:'Photograph St Paul'}).waitFor();
+     await count('station');
+     assert.deepEqual(errors,[]);
+     return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
+   }
    if(melbourne||supper){
      await hit('#map');await hit('[data-go=melbourne]');
      await page.locator('#stage[data-place=melbourne]').waitFor();

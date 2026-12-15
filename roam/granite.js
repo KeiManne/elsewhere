@@ -1,7 +1,7 @@
 import asphalt from './surfaces/pavement.jpg';
 import {streetPlate} from './streetPlate.js';
 import {reflectPlane} from './reflectPlane.js';
-import {panels} from './timesStreet.js';
+import {panels,subway} from './timesStreet.js';
 import {neon} from './timesLight.js';
 
 const rain=neon+`
@@ -9,6 +9,7 @@ const rain=neon+`
  uniform mat4 mirror;
  uniform float grit,reflecting;
  uniform vec2 blur;
+ uniform vec4 opening;
  varying vec3 p,N;
  varying vec4 code;
  float noise(vec2 p){
@@ -23,6 +24,7 @@ const rain=neon+`
  }
  void main(){
    vec2 q=p.xz;
+   if(all(lessThan(abs(q-opening.xy),opening.zw)))discard;
    bool road=code.x<.5;
    vec3 view=normalize(cameraPosition-p);
    float d=distance(cameraPosition,p);
@@ -102,6 +104,7 @@ export function granite(T,scene,street,light){
  const tile=streetPlate(T,asphalt,undefined,()=>grit.value=1);
  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.anisotropy=4;
  const material=new T.ShaderMaterial({uniforms:{...light.shared,
+   opening:{value:new T.Vector4(subway.x,subway.z+.5*subway.length,.5*subway.width,.5*subway.length)},
    grit,street:{value:tile},mirror:{value:r.matrix},reflecting,puddle:{value:buffer.texture},blur:{value:blur}},
    vertexShader:`attribute vec4 tag;
      varying vec3 p,N;varying vec4 code;
@@ -117,6 +120,7 @@ export function granite(T,scene,street,light){
  const last=new T.Quaternion(),at=new T.Vector3();
  function draw(renderer,camera){
    light.irradiate(renderer,camera);
+   if(camera.position.y<.081){reflecting.value=0;return}
    const low=scene.userData.lowPower;
    const t=1000*light.frame;
    if(reflecting.value&&t-since<(low?74:29)&&Math.abs(last.dot(camera.quaternion))>.99927&&at.distanceToSquared(camera.position)<.092)return;

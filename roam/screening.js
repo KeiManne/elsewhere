@@ -1,3 +1,4 @@
+import {ferryAd} from './ferryAd.js';
 import reel from './surfaces/pier.mp4';
 import posters from './surfaces/stills.jpg';
 import {streetPlate} from './streetPlate.js';
@@ -17,7 +18,7 @@ export function screening(T,room,light){
      varying vec2 v;
      void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
    `,
-   fragmentShader:`
+   fragmentShader:ferryAd+`
      varying vec2 v;
      uniform sampler2D image,still;
      uniform float frame,mixFilm,preview,clock,loaded;
@@ -30,15 +31,7 @@ export function screening(T,room,light){
        vec3 colour=.047*paper+film*film*1.962*edge;
        if(preview>0.){
          float t=clamp(clock/1.56,0.,1.);
-         float phase=preview>1.?t*6.2831853:0.;
-         vec2 p=vec2(v.x*1.778-.323-1.151*t,v.y-.49+.012*sin(t*9.));
-         p=mat2(cos(phase),sin(phase),-sin(phase),cos(phase))*p;
-         p.x=abs(p.x);
-         float a=smoothstep(-.005,.005,min(.026-p.y,min(p.y+.087,.352-p.x+p.y)));
-         float b=smoothstep(-.006,.006,min(p.y-.018,.236-1.31*p.x-p.y));
-         vec3 boat=mix(vec3(.946,.724,.444),vec3(1.48,1.278,1.01),step(.054,p.y+.4*p.x));
-         vec3 field=mix(vec3(.038,.174,.223),vec3(1.06,.53,.28),smoothstep(.44,.449,v.y));
-         colour=mix(mix(field,boat,max(a,b))*edge,colour,smoothstep(.8,1.,t));
+         colour=mix(ferry(v,t,preview)*edge,colour,smoothstep(.8,1.,t));
        }
        gl_FragColor=vec4(colour,1.);
        #include <colorspace_fragment>

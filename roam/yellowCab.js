@@ -72,7 +72,7 @@ function meter(part,sign,estate){
    for(const z of [-.531,.478])part.box(0x191b1c,.939*s,.613,z,.009,.032,a);
    part.disc(0x141313,.938*s,.543,-.275,.127,.027);
    for(const j of [-1,0,1])part.box(0xec9b23,.953*s,.547,-.276+.05*j,.008,.11-.026*abs(j),.024);
-   for(let j=0;j<3;j++)part.box(0x201820,.119*s+j*.024*s,y+.157,.184-.16*s,.012,.073,.337)
+   for(let j=0;j<3;j++)part.box(0x201820,.119*s+j*.024*s,y+.157,.186-.161*s,.012,.073,.016)
  }
 }
 function distant(batch,estate){

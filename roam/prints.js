@@ -17,7 +17,7 @@ async function photograph(key,value){
  }finally{db.close()}
 }
 
-async function readPrint(ref){
+export async function readPrint(ref){
  if(!ref)return;
  let file=await prints.get(ref);
  if(!file)try{file=await photograph(ref)}catch{}
@@ -139,7 +139,8 @@ export function printCamera(api,views){
      }catch{
        if(ticket===serial)api.note('Photo in Inventory for this session. Download it to keep it.')
      }
-   })
+   });
+   return id
  }
  function items(){
    return views.filter(v=>api.storage.getItem(key(v))).map(v=>({

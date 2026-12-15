@@ -28,11 +28,12 @@ export function footprint(shape,x,z,r=0){
  return inside
 }
 
+export const subway={x:35.53,z:216.76,width:4.48,run:5.43,length:8.75,depth:2.616,count:16};
 export const stair={toe:-126.87,back:-144.17,right:-14.08,left:-24.52,splay:.24,count:27,height:4.903};
 export const bottom=x=>stair.left-stair.splay*(stair.toe-x);
 export const climb=z=>min(1,max(0,(stair.toe-z)/(stair.toe-stair.back)));
 export const stops=[
- {x:35.5,z:220,name:'42nd Street',icon:'city'},
+ {x:subway.x,z:subway.z,name:'42nd Street',icon:'city'},
  {x:16,z:182,name:'One Times Square',icon:'city'},
  {x:11,z:119,name:'Broadway Plaza',icon:'city'},
  {x:-18,z:-30,name:'Marquis',icon:'city'},
@@ -45,6 +46,7 @@ export function timesStreet(){
  const fixed=[];
  const under=(x,z,r=0)=>islands.some(v=>footprint(v,x,z,r));
  function ground(x,z){
+   if(z>=subway.z&&z<=subway.z+subway.length&&abs(x-subway.x)<subway.width/2)return -subway.depth*min(1,(z-subway.z)/subway.run);
    if(z<stair.toe&&z>=stair.back&&x>=bottom(z)&&x<=stair.right)return climb(z)*stair.height;
    if(under(x,z))return 0;
    return under(x,z,.117)?-.061:-.131

@@ -209,6 +209,7 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
    await shutter('clocks');await tick(18)
  }
  await act('W',212);await tick(25);await view('porch');await act('W',75);await tick(12);await view('meet');
+ if(process.argv.includes('--train'))return require('./broadway.cjs')({page,phone,resize,tick,act,turn,use,stop});
  await turn(624,178);await tick(21);await view('across');
  await turn(-58,-159);await tick(21);await view('spire');
  if(!photos)return;

@@ -115,6 +115,11 @@ export function* melbourne(T,scene,camera,api,saved){
    p.set(116.922,elevation(116.922,entrance.z),entrance.z);
    feet.reset(heading)
  }
+ function atTrain(){
+   if(album.active||p.x> -23||p.z> -166)return false;
+   const [u,v]=here(p.x,p.z);
+   return Math.abs(u)<5.85&&v>.645&&v<5.491&&cos(heading-PI*.75)>.452
+ }
  function inLine(){
    return p.x>114.88&&p.x<120.42&&p.z< -820.98&&p.z>entrance.z-2.76||
      p.x>=120.42&&p.x<129.09&&p.z< -821.77&&p.z> -825.05
@@ -184,7 +189,7 @@ export function* melbourne(T,scene,camera,api,saved){
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
-   const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':journey.prompt()||album.prompt;
+   const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':journey.prompt()||album.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
@@ -194,6 +199,7 @@ export function* melbourne(T,scene,camera,api,saved){
      if(name==='jump')journey.express();
      return
    }
+   if(name==='use'&&atTrain()){api.clear();api.go('nyc');return}
    if(name==='use'&&journey.prompt()){feet.reset(heading);album.cancel();journey.use();return}
    if(name==='view'){album.cancel();fp=!fp}
    if(name==='jump')feet.jump();
@@ -212,7 +218,7 @@ export function* melbourne(T,scene,camera,api,saved){
  function items(){return [
    ...album.items(),
    {name:'River walk',id:'steps',icon:'city',action:'Mark the steps',description:'Walk up the steps beside Hamer Hall. At the top, follow the river to Princes Bridge.'},
-   {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. The clocks are above the station steps, under the green dome.'},
+   {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. Face the clocks on the station steps to take the night train to Times Square.'},
    {name:'Swanston Street',id:'tram',icon:'ticket',action:'Mark the tram stop',description:'From the station, cross to the platform in the middle of the road. Ride to Chinatown or ring the bell for Town Hall.'}
  ]}
  return {update,action,chart,guide,recover,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,

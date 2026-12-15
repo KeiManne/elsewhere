@@ -1,16 +1,71 @@
 module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop}){
+ const move=async(keys,n,until='')=>{await act(keys,n,until);await tick(15)};
+ const arrive=place=>page.waitForFunction(k=>{frames60(1);return at()===k&&!$('#stage').inert},place,{polling:24,timeout:12000});
+ const view=async(label,prompt)=>{
+   await page.evaluate(()=>{drawNow=true;frames60(6);drawNow=false});
+   await stop(label,prompt);
+   if(process.argv.includes('--memory')){
+     const {live,peak,texture,buffer,renderbuffer,unknown}=await page.evaluate(()=>window.allocation());
+     if(unknown.length)throw Error('Unknown format '+unknown);
+     console.log(label,'MiB',[live,peak,texture,buffer,renderbuffer].map(x=>+(x/1048576).toFixed(2)))
+   }
+   const sample=await page.evaluate(()=>window.read?.());
+   if(sample)console.log(label,sample)
+ };
+ const useIt=async()=>{await use('#interact');await tick(6)};
+ const shoot=async()=>{
+   await view('top','Photograph Seventh Avenue');await useIt();await tick(63);
+   await view('finder','Take photo');await use('#interact');await view('shot');
+   await tick(17);await view('offer','Show your photo');await useIt();await tick(10);
+   await page.waitForFunction(()=>{frames60(6);return prompted().includes('End the show')},null,{polling:17,timeout:5000});
+   await tick(57);await view('show','End the show');
+   await move('A',4);await view('shift');
+   await useIt();await tick(41);await view('again','Photograph Seventh Avenue');
+   if(phone){
+     await resize(844,390);await tick(12);await useIt();await tick(63);
+     await view('second','Take photo');await use('#interact');await view('landscape');
+     await tick(12);await useIt();
+     await page.waitForFunction(()=>{frames60(4);return prompted().includes('End the show')},null,{polling:17});
+     await tick(63);await view('rotated','End the show');
+     await tick(855);await view('timeout','Photograph Seventh Avenue');
+     await resize(390,844);await tick(6)
+   }
+ };
  await tick(15);
  if(process.env.EW_STUDY){
    for(const [label,...pose] of JSON.parse(process.env.EW_STUDY)){
      await page.evaluate(pose=>window.placeView(...pose),pose);
-     await tick(7);await page.evaluate(()=>{drawNow=true;frames60(8);drawNow=false});await stop(label);
-     if(process.argv.includes('--memory')){
-       const {live,peak,texture,buffer,renderbuffer,unknown}=await page.evaluate(()=>window.allocation());
-       if(unknown.length)throw Error('Unknown format '+unknown);
-       console.log(label,'MiB',[live,peak,texture,buffer,renderbuffer].map(x=>+(x/1048576).toFixed(2)))
-     }
+     await tick(7);await view(label)
    }
+   if(process.env.EW_SHOW)await shoot();
    return
  }
- await stop('arrival')
+ if(process.argv.includes('--train')){
+   await view('train','Night train to Times Square');
+   await use('#interact');await arrive('nyc');await tick(33);await view('subway');
+   await move('W',147);await turn(33,43);await tick(12);
+   await view('open');await turn(-641,28);await tick(8);await view('reverse');
+   await turn(-33,75);await move('W',169,'Return to Flinders Street');await view('entry','Return to Flinders Street');
+   await move('W',58);await view('turnstile','Return to Flinders Street');
+   await use('#interact');await arrive('melbourne');await tick(33);await view('home');
+   return
+ }
+ await view('arrival');
+ await turn(-50,12);await move('W',437);await view('block');
+ await turn(88,-10);await move('W',301);await view('crossing');
+ await move('W',331);await view('plaza');
+ await move('W',312);await view('fortyfour');
+ await turn(-81);await move('W',201);await view('choir');
+ await turn(81);await move('W',374);await view('north');
+ await move('W',340);await view('here');
+ await move('W',173);await view('broadway');
+ await turn(-321,-9);await move('W',359);await view('over');
+ await turn(321);await move('W',308);await view('marquis');
+ await move('W',366);await view('sixth');
+ await move('W',156);await move('A',15);await move('W',209);await view('cross');
+ await move('D',54);
+ await move('W',356);await view('drums');
+ await move('W',218);await view('stairs');
+ await move('A',63);await move('W',214);await turn(-623,58);await tick(20);
+ await shoot();
 }

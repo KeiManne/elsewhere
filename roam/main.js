@@ -421,6 +421,7 @@ function start(){
  function travel(dest,restore=false,inlet=null){
    guide.close();
    if(busy||!places[dest])return;
+   if(dest==='nyc')paths.nyc=restore&&id==='melbourne'?{train:true}:null;
    if(dest==='melbourne')paths.melbourne=restore&&id==='nyc'?{train:true}:restore&&id==='taqueria'?{supper:true}:null;
    if(book.open)close();cover=false;busy=true;
    const driving=inlet&&dest==='city';

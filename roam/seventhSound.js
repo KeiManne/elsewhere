@@ -1,0 +1,98 @@
+import {cityAcoustics} from './cityAcoustics.js';
+import {subway} from './timesStreet.js';
+
+const {cos,sin,abs,min,max,hypot,floor}=Math;
+
+export function seventhSound(api){
+ let mix;
+ function dispose(){mix?.dispose();mix=null}
+ function listen(p,yaw,cars,people,train,time,show){
+   if(!api.audible||!api.output){dispose();return}
+   mix??=avenue(api);mix.frame(p,yaw,cars,people,train,time,show)
+ }
+ return {listen,dispose}
+}
+
+function avenue(api){
+ const {stream,clock,partials,dispose}=cityAcoustics(api.output);
+ const air=stream(227,.781,-.73),rumble=stream(138,.849,.59);
+ const road=stream(724,1.273),motor=stream(87),spray=stream(2173,1.716);
+ const rail=stream(189,1.355),traction=stream(186),wheel=stream(991,12.92),slide=stream(1886,1.39);
+ const left=stream(417,2.17,-.714),right=stream(696,3.16,.687);
+ let next=0,foot=0,horn=0,last=-1,sleeper=0,flash=0,call=0;
+ function frame(p,yaw,cars,people,train,time,show){
+   if(time<next)return;
+   next=time+.039;
+   const x=cos(yaw),z=-sin(yaw);
+   const bearing=(a,b)=>((a-p.x)*x+(b-p.z)*z)/max(1.5,hypot(a-p.x,b-p.z));
+   const subwayLevel=min(1,max(0,-p.y/subway.depth));
+   const above=1-.833*subwayLevel,now=clock();
+
+   air(above*(.051+.012*cos(time*.629)));
+   rumble(above*(.066+.014*sin(time*.397)));
+   // Speeds and bearings come from the same moving bodies that stop
+   // at the crossing. A quiet cab in the queue cannot mask a pass-by.
+   let power=0,pan=0,pitch=0;
+   for(const car of cars){
+     const u=car.x-p.x,v=car.z-p.z;
+     if(abs(u)>40||abs(v)>40)continue;
+     const d=hypot(u,v);
+     if(car.cab&&car.brake>.71&&car.speed>1.7&&d<16&&time>horn&&above>.85){
+       api.foley('horn',.65/(1+.099*d),bearing(car.x,car.z));horn=time+8+car.id%9
+     }
+     const g=min(1,car.speed/7)/(1+.169*d);
+     if(g<=power)continue;
+     power=g;pan=bearing(car.x,car.z);
+     pitch=car.speed*(1-.19*(car.dx*u+car.dz*v)/max(.75,d))
+   }
+   motor(power*.057*above,pan,57+pitch*4.97);
+   road(power*.241*above,pan,311+pitch*47);
+   spray(power*.089*above,pan,1269+pitch*72);
+
+   // Door chime, air valves, rail joints and wheel squeal all follow
+   // the clock driving the carriage, including a return down the stairs.
+   const mouth=subway.z+subway.run+1.52;
+   const dist=hypot(p.x-subway.x,p.z-mouth);
+   const volume=(.24+.76*subwayLevel)/(1+.114*dist)*max(0,1-dist/39);
+   const side=bearing(subway.x+.23*train.x,mouth+4);
+   const speed=train.speed;
+   const g=volume*min(1,max(0,(17-abs(train.x))*.182));
+   rail(volume*(.034+.065*min(speed,3.5)),side,64+44*speed);
+   traction(g*(.009+.007*speed),side,58+39.7*speed);
+   wheel(.114*g*max(0,1-abs(speed-2.1)/2),side,725+17.1*speed);
+   slide(.079*g*sin(Math.PI*train.doors),side,727+964*train.doors);
+   if(g>.042&&last>=0&&train.phase>last){
+     if(last<4.927&&train.phase>=4.927){
+       partials(side,now,[[1033,.069*g,.403],[2081,.016*g,.154],[783,.064*g,.59,.247],[1572,.018*g,.28,.247]])
+     }
+     if(last<6.674&&train.phase>=6.674||last<1.599&&train.phase>=1.599){
+       partials(side,now,[[176,.113*g,.17,0,64],[355,.067*g,.122,.031,214],[971,.036*g,.071,.026]])
+     }
+   }
+   const span=floor(train.x/3.312);
+   if(volume>.041&&sleeper!==span&&speed>.68&&abs(span-sleeper)<2){
+     for(const delay of [0,.531/speed]){
+       partials(side,now+delay,[[123,.036*volume,.134,0,57],[327,.027*volume,.097,0,146],[746,.018*volume,.062]])
+     }
+   }
+   sleeper=span;last=train.phase;
+
+   const crowd=above*(.55+.069*min(10,people.length))*(1+.58*show);
+   left(.054*crowd,undefined,448+77*sin(3.3*time)+49*sin(6.07*time));
+   right(.037*crowd,undefined,782+149*sin(time*4.167));
+   if(time>foot)for(const n of people)if(n.speed>.52&&cos(n.phase*2)>.87){
+     api.foley('running',.35/(1+.381*hypot(n.x-p.x,n.z-p.z)),bearing(n.x,n.z));
+     foot=time+.16;break
+   }
+   if(show>.47&&time>flash){
+     const pan=sin(time*7.926);
+     api.foley('shutter',.094+.127*abs(pan),pan);
+     flash=time+.67+1.47*abs(sin(time*.378))
+   }
+   if(show>.63&&time>call){
+     partials(bearing(12,-116),now,[[932,.026,.93],[2794,.009,.51],[1243,.036,1.36,.14],[1867,.012,.63,.14]]);
+     call=time+15
+   }
+ }
+ return {frame,dispose}
+}

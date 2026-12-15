@@ -52,6 +52,8 @@ const lampVertex=`
    else{
      vec2 sel=choice(show);
      vec3 rgb=shot(sel.x,vec2(.5),6.5);
+     if(floor(show.x/32.)==1.&&change>0.)
+       rgb=mix(rgb,pow(textureLod(postcard,vec2(.5),6.).rgb,vec3(2.2)),change);
      colour=mix(rgb,vec3(.38),.24)*mix(2.22,4.41,fract(show.z*157.))*mix(.13,1.,sel.y);
    }
    vec2 p=xz/vec2(176.,484.)+vec2(.5,212./484.);
@@ -105,7 +107,8 @@ export function night(T,scene,street,api){
    programs.push(...(info||[0,0,0,1]));
    if(rgb)colors.push(...rgb,1);else colors.push(0,0,0,0)
  }
- const shared={clock:{value:0},change:{value:0},liveLight:{value:0},blocks:{value:roofMap(T,street)},radiance:{value:null}};
+ const take=api.storage.getItem('km.fastlane.take');
+ const shared={take:{value:take==='spin'?2:take==='straight'?1:0},postcard:{value:new T.Texture()},ratio:{value:1},clock:{value:0},change:{value:0},liveLight:{value:0},blocks:{value:roofMap(T,street)},radiance:{value:null}};
  const reduced=api.reduced;
  const target=new T.WebGLRenderTarget(88*4,242*5,{depthBuffer:false,generateMipmaps:false});
  shared.radiance.value=target.texture;
@@ -166,18 +169,18 @@ export function night(T,scene,street,api){
      }`
  }));
  sky.frustumCulled=false;sky.renderOrder=5;scene.add(sky);
- let frame=0,lamp,last=-1,ready=-1;
+ let frame=0,lamp,last=-1,ready=-1,lastChange=0;
  const prev=new T.Color();
  function irradiate(renderer,eye){
    const mask=shared.loaded.value.x+shared.loaded.value.y;
-   if(shared.clock.value-last<.094&&mask===ready)return;
+   if(shared.clock.value-last<.094&&mask===ready&&lastChange===shared.change.value)return;
    lamp??=lamps();
    const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
    renderer.getClearColor(prev);
    try{
      renderer.setRenderTarget(target);renderer.setClearColor(0,0);
      renderer.render(lamp,eye);
-     shared.liveLight.value=1;ready=mask;last=shared.clock.value
+     shared.liveLight.value=1;ready=mask;lastChange=shared.change.value;last=shared.clock.value
    }finally{renderer.setRenderTarget(old);renderer.setClearColor(prev,alpha)}
  }
  return {paint,bright,shared,source,irradiate,

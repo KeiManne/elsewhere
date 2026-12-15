@@ -1,3 +1,4 @@
+import {ferryAd} from './ferryAd.js';
 import covers from './surfaces/covers.webp';
 import playbill from './surfaces/playbill.webp';
 import {streetPlate} from './streetPlate.js';
@@ -40,7 +41,9 @@ function type(T){
 export const panelSource=`
  uniform sampler2D covers,playbill,letter;
  uniform vec2 loaded;
- uniform float clock,change;
+ uniform float clock,change,take;
+ uniform sampler2D postcard;
+ uniform float ratio;
  vec3 groundColour(float j){
    if(j<.5)return vec3(.066,.28,.88);
    if(j<1.5)return vec3(.83,.127,.006);
@@ -52,6 +55,7 @@ export const panelSource=`
    return vec3(.36,.698,.05);
  }
  vec2 choice(vec4 signID){
+   signID.x=mod(signID.x,32.);
    float a=(clock+signID.z*37.)/(12.8+fract(signID.z*94.)*9.);
    float w=smoothstep(-.075,.075,-sin(3.14159265*a));
    return vec2(mix(signID.x,signID.y,step(.5,w)),abs(w*2.-1.));
@@ -81,7 +85,7 @@ export const panelSource=`
    return c;
  }
 `;
-const artwork=panelSource+`
+const artwork=panelSource+ferryAd+`
  varying vec2 v;
  varying vec4 info;
  varying vec3 p;
@@ -118,6 +122,47 @@ const artwork=panelSource+`
    }
    vec3 dye=(id==28.)?vec3(.015):id==20.?vec3(.84,1.,.296):vec3(.978,.965,.938);
    rgb=mix(rgb,dye,mark);
+   float slot=floor(info.x/32.);
+   if(slot==1.&&change>0.){
+     // Four adjacent signs have different proportions. A single metre
+     // in the photograph spans the same distance across every cabinet.
+     bool tall=ratio<.93,first=p.z< -115.;
+     vec2 coord=vec2(p.z+116.27,p.y-29.49);
+     vec2 centre=tall?vec2(-11.12,1.83):vec2(0.,-1.38);
+     float width=tall?min(15.84,33.*ratio):min(39.07,25.*ratio);
+     vec2 size=vec2(width,width/ratio);
+     vec2 uv=(coord-centre)/size+.5;
+     float edge=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
+     vec2 crop=clamp((coord-centre)*.018+.5,.002,.998);
+     vec3 back=pow(textureLod(postcard,crop,3.).rgb,vec3(2.2))*.147;
+     back=back*vec3(1.,.49,.55)+vec3(.072,.005,.012);
+     vec3 photo=pow(texture2D(postcard,clamp(uv,.0,1.)).rgb,vec3(2.2));
+     float stroke=1.-smoothstep(.0,.0025,abs(edge+.0071));
+     float title=0.;
+     if(coord.y<0.){
+       if(first)title=ink(22.,(coord-vec2(-9.9,tall?-18.31:-16.12))/vec2(17.31,4.15)+.5);
+       else if(!tall)title=ink(30.,(coord-vec2(10.897,-15.43))/vec2(14.15,3.87)+.5);
+     }else if(first&&!tall)title=ink(29.,(coord-vec2(-11.16,15.866))/vec2(14.57,4.69)+.5);
+     if(!first&&tall){
+       // Give the portrait one luminous frame. The right tower carries
+       // the running title, like a theatre marquee beside the screen.
+       vec2 g=coord-vec2(11.05,0.);
+       title=ink(30.,(g-vec2(0.,8.2))/vec2(15.07,3.9)+.5);
+       title+=ink(29.,(g+vec2(0.,5.37))/vec2(15.12,4.13)+.5);
+       float line=abs(abs(g.x)-7.923);
+       title+=.8*(1.-smoothstep(.036,.119,line))*smoothstep(.32,.62,cos(g.y*3.+clock*2.87));
+     }
+     vec3 print=mix(mix(back,vec3(1.,.891,.682),max(title,stroke)),.681*photo,smoothstep(-.002,.002,edge));
+     rgb=mix(rgb,print,change);
+     run.y=mix(run.y,1.,change);
+   }else rgb*=1.-change*.313;
+   if(slot==2.&&take>.5){
+     float phase=mod(clock+3.,13.);
+     float a=.5-.5*cos(phase*.847);
+     vec3 scene=ferry(vec2(.5+(v.x-.5)*aspect*.5625,v.y),.09+.82*a,take);
+     scene=mix(scene,vec3(1.),ink(20.,vec2(v.x*1.41-.205,v.y*3.7-.26)));
+     rgb=mix(rgb,scene,smoothstep(.0,.5,phase)*(1.-smoothstep(6.9,7.517,phase)));
+   }
    vec2 cell=v*vec2(723.*aspect,723.);
    vec2 stripe=smoothstep(vec2(.004),vec2(.16),abs(fract(cell)-.5));
    rgb*=mix(.53+.47*stripe.x*stripe.y,1.,smoothstep(.26,.55,max(fwidth(cell).x,fwidth(cell).y)));
@@ -139,10 +184,10 @@ export function campaignsOn(T,scene,light){
    letter:{value:type(T)},loaded:{value:loaded}
  });
  let serial=0;
- function wrap(points,y,h,a,b=a){
+ function wrap(points,y,h,a,b=a,slot=0){
    const span=(u,v)=>hypot(v[0]-u[0],v[1]-u[1]);
    const total=points.slice(1).reduce((w,p,i)=>w+span(points[i],p),0);
-   const info=[a,b,(++serial*.381966)%1,total/h];
+   const info=[a+32*slot,b,(++serial*.381966)%1,total/h];
    let offset=0;
    for(let i=1;i<points.length;i++){
      const [x,z]=points[i-1],[u,v]=points[i],w=span(points[i-1],points[i]);

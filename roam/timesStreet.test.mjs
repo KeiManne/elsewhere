@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {timesStreet,stair,bottom,footprint} from './timesStreet.js';
+import {express} from './express.js';
+import {timesStreet,stair,bottom,footprint,subway} from './timesStreet.js';
 
 const street=timesStreet();
 test('Broadway plaza and Seventh Avenue follow the city survey',()=>{
@@ -29,4 +30,28 @@ test('Walk all 27 steps, stay inside the rails and stop at the top',()=>{
     if(i<count-1)assert.equal(street.blocked(-21,z),false)
   }
   assert.equal(street.blocked(-21,back),true)
+});
+
+test('Walk through the 42nd Street opening and come back at pavement height',()=>{
+  const {x,z,run,length,count,depth}=subway;
+  for(const direction of [1,-1])for(let i=0;i<=count;i++){
+    const f=direction>0?i/count:1-i/count;
+    assert.ok(Math.abs(street.ground(x,z+f*run)+depth*f)<1e-5);
+    assert.equal(street.ground(x-2.7,z+f*run),0);
+    assert.equal(street.ground(x+2.7,z+f*run),0)
+  }
+  assert.equal(street.ground(x,z+length-.1),-depth);
+  assert.equal(street.ground(x,z-.5),0)
+});
+
+test('No part of the express resets in sight or leaves with a door open',()=>{
+  let last=express(0);
+  for(let i=1;i<=24*60;i++){
+    const s=express(i/60);
+    if(s.doors>0)assert.equal(s.speed,0);
+    if(Math.abs(s.x)<17||Math.abs(last.x)<17)assert.ok(Math.abs(s.x-last.x)<.16);
+    last=s
+  }
+  assert.deepEqual(last,express(0));
+  assert.equal(express(4).doors,1)
 });

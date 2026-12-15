@@ -54,6 +54,10 @@ export function roomLight(T,scene,id,dusk,grain){
    const bar=m.isMeshBasicMaterial&&m.vertexColors&&['surface','polish'].includes(m.customProgramCacheKey());
    const shop=id==='mart'&&m.userData.shop;
    const finish=id==='jazz'&&m.userData.finish;
+   if(finish==='tumbler'){
+     m.uniforms.roomGloss=lighting.roomGloss;m.uniforms.glossEye=lighting.glossEye;
+     return
+   }
    const leather=id==='gym'&&m.userData.leather;
    if(!bar&&!shop&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
    visited.add(m);
@@ -94,13 +98,6 @@ export function roomLight(T,scene,id,dusk,grain){
        // Only the horn, glassware and bottle use the lacquer reflection.
        // The pan follows the listener, so the highlight travels down the bell.
        const brass=finish==='brass';
-       if(finish==='malt'){
-         shader.vertexShader='varying float level;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-           #include <begin_vertex>
-           level=position.y+.5;
-         `);
-         shader.fragmentShader='varying float level;\n'+shader.fragmentShader
-       }
        shader.fragmentShader=glossGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
          vec3 N=inverseTransformDirection(normal,viewMatrix);
          vec3 V=normalize(cameraPosition-roomPoint);
@@ -115,22 +112,6 @@ export function roomLight(T,scene,id,dusk,grain){
            float back=dot(R,normalize(vec3(-2.12,2.133,-3.146)-roomPoint));
            vec3 fire=vec3(1.,.356,.062)*smoothstep(.42,1.,back);
            outgoingLight=outgoingLight*.22+(shine+fire)*vec3(1.1,.629,.26)+.094*rim;
-         `:finish==='malt'?`
-           // Trace a chord through the drink. The thin rim transmits
-           // more of the stage light than the centre of the glass.
-           vec3 ray=refract(-V,N,.735);
-           vec3 behind=roomReflection(roomPoint,ray,.23);
-           float path=max(.08,dot(V,N));
-           vec3 transmittance=exp(-vec3(.94,3.42,8.64)*path);
-           // The lamp strikes the back of the glass. Across a curved
-           // wall the little crescent on the base travels with the eye.
-           float bend=dot(ray,bulb);
-           float meniscus=1.-smoothstep(.963,1.,level);
-           float focus=pow(1.-level,3.)*exp(-47.*(bend-.48)*(bend-.48));
-           float band=exp(-520.*(bend-.18)*(bend-.18));
-           vec3 light=vec3(.216,.092,.019)+vec3(.96,.34,.08)*(focus+.14*band);
-           outgoingLight=(behind*.41+light)*transmittance*(.39+.61*meniscus)+
-             vec3(.037,.006,.001)+shine*(.047+.34*rim);
          `:`
            outgoingLight=outgoingLight*.518+shine*(.43+rim)+rim*vec3(.463,.294,.131);
            diffuseColor.a=clamp(diffuseColor.a+sun*.38+rim*.45,0.,1.);

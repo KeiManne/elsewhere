@@ -1,3 +1,4 @@
+import {tumbler as rocksGlass} from './tumbler.js';
 import {cityHero} from './cityHero.js';
 import {castMap} from './portFaces.js';
 import faces from './surfaces/nami.webp';
@@ -31,8 +32,6 @@ export function bartender(T,scene,camera,api,room){
  const metal=new T.MeshPhongMaterial({color:0xc4964c,shininess:76,specular:0xffc879});
  const glass=new T.MeshPhongMaterial({color:0xf7d59c,transparent:true,opacity:.086,depthWrite:false,shininess:99,specular:0xffedce});
  const rim=new T.MeshBasicMaterial({color:0xffda92,transparent:true,opacity:.26,depthWrite:false});
- const ice=new T.MeshPhongMaterial({color:0xffe6c7,transparent:true,opacity:.473,shininess:72,specular:0xffefdb});
- const whiskey=new T.MeshPhongMaterial({color:0x7f3007,emissive:0x2f0e00,shininess:66,specular:0xffd36c});
  function mesh(parent,shape,material,x=0,y=0,z=0){
    const o=new T.Mesh(shape,material);o.position.set(x,y,z);parent.add(o);return o
  }
@@ -51,30 +50,13 @@ export function bartender(T,scene,camera,api,room){
  const brown=new T.MeshPhongMaterial({color:0x50200e,emissive:0x180601,shininess:75,specular:0xbd7a42});
  const profile=[[.001,-.152],[.064,-.152],[.068,-.143],[.068,.016],[.062,.044],[.026,.074],[.021,.181],[.026,.19],[.026,.203],[.017,.203]];
  const bottleForm=new T.LatheGeometry(profile.map(v=>new T.Vector2(...v)),32);
- for(const mat of [glass,ice,brown])mat.userData.finish='glass';
- whiskey.userData.finish='malt';
+ for(const mat of [glass,brown])mat.userData.finish='glass';
  mesh(bottle,bottleForm,brown);
  const band=mesh(bottle,new T.CylinderGeometry(.0688,.0688,.127,32,1,true),new T.MeshPhongMaterial({map:skin,shininess:12}),0,-.065);
  band.rotation.y=PI;
  cyl(bottle,.023,.062,.148,metal);ring(bottle,.024,.198,.003,metal);
  const tumbler=group();
- cyl(tumbler,.073,.018,.01,glass);
- mesh(tumbler,new T.CylinderGeometry(.077,.072,.166,32,1,true),glass,0,.092);
- ring(tumbler,.076,.175,.0026,rim);ring(tumbler,.072,.017,.0034,rim);
- const drink=cyl(tumbler,.070,1,0,whiskey);
- const skinTop=cyl(tumbler,.069,.001,.031,new T.MeshPhongMaterial({color:0x7c3804,emissive:0x331201,shininess:146}));
- ring(skinTop,.0695,0,.0017,rim);
- const shape=new T.BoxGeometry(.084,.088,.084,6,6,6),vertices=shape.attributes.position;
- const point=V(),centre=V();
- for(let i=0;i<vertices.count;i++){
-   point.fromBufferAttribute(vertices,i);
-   centre.copy(point).clampScalar(-.033,.033);
-   const edge=point.sub(centre);
-   if(edge.length()>.009)edge.setLength(.009);
-   point.add(centre);vertices.setXYZ(i,point.x,point.y,point.z)
- }
- shape.computeVertexNormals();
- const cube=mesh(tumbler,shape,ice);
+ const fillGlass=rocksGlass(T,tumbler);
  const contact=document.createElement('canvas');contact.width=contact.height=64;
  const ink=contact.getContext('2d'),fade=ink.createRadialGradient(32,32,0,32,32,32);
  fade.addColorStop(0,'#fff');fade.addColorStop(.57,'#ffffffba');fade.addColorStop(1,'#ffffff00');
@@ -259,16 +241,10 @@ export function bartender(T,scene,camera,api,room){
      if(age>.328){amount=0;tumbler.position.set(X,counter,bar);tumbler.scale.setScalar(a(.329,.493))}
    }else{tumbler.scale.setScalar(1);pad.visible=true}
    const top=.022+.109*amount;
-   drink.scale.y=.002+.109*amount;drink.position.y=.02+drink.scale.y/2;
-   skinTop.visible=drink.visible=amount>.005;skinTop.position.y=top;
-   cube.visible=!melted||age<3.13&&age>.328;
    // Ice lags the slide, rocks against the near wall and settles.
    const since=max(0,age-2.54);
    const rock=since<1.9&&!api.reduced?sin(since*13.3)*Math.exp(-2.47*since):0;
-   cube.position.set(.004,.069+.047*amount+.011*rock,-.026*rock);
-   cube.rotation.set(.197-.303*rock,.391+.224*amount,.129+.105*rock);
-   skinTop.rotation.x=.092*rock;
-   drink.rotation.x=.087*rock;
+   fillGlass(amount,rock,melted&&!(age<3.13&&age>.328));
    if(!wiping)hold(-1,X+.092-.06*slide,1.167,min(-1.16,z-.06),a(.062,.533)*(1-a(2.579,2.869)),0,.951);
    neck.set(0,.201,0).applyQuaternion(bottle.quaternion).add(bottle.position);
    const flow=a(.918,1.004)*(1-a(1.94,2.041));

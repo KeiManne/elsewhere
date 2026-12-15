@@ -481,7 +481,7 @@ function jumpTune(api){
    dispose(){room?.disconnect();bus?.disconnect();filter?.disconnect();pan?.disconnect()}
  }
 }
-export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber}){
+export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group,cyl,lens,oct,api,takeAmber,leaveStool}){
  const {PI,sin,cos}=Math,ink=0x2a2423,cream=0xffe2ad,brass=0xd49a50,ocean=0x355358;
  const song=jumpTune(api);
  let met=api.has?.('liner-pip')||false,playing=false,inside=false,arriving=met,count=0,hint=0;
@@ -524,6 +524,9 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  }
  yield;
  const patrons=regulars(T,club,api,use,focus,room.light);
+ group(club);
+ spot(-7.84,7.9188,38.463,.86,.67,0,.94);
+ spot(-7.478,7.9189,38.388,.528,.484,0,.78);
  const sources={Roz:[-12.87,37.04],Ollo:[-7.01,52.54],Kit:[-14.22,52.48],
    'Red twin':[-9.09,43.72],'Blue twin':[-10.25,47.62],Pianist:[-17.89,45.59],Drummer:[-17.89,41.5],'Horn player':[-17.89,49.68]};
  group(doorway);
@@ -706,6 +709,40 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    }
    api.read?.({kicker:'The Odd Nuts  /  Table 4',title:'One small repair',body:'“Someone left a little blue droid at the next table. Could you wake him up? He’s the only one who knows how to pay the bill.”'})
  },0,2.88,'Roz');
+ let seated=false,panned=false;
+ function stand(){
+   if(!seated)return;
+   leaveStool(eye.rotation.y,eye.rotation.x,panned);
+   seated=false;api.root.classList.remove('at-bar');stool.label='Sit at the bar';api.foley('stool',.5);
+   if(glance==='Stool'){glance='';if(api.reduced)blend=0}
+ }
+ function lookAround(dx,dy){
+   if(!dx&&!dy)return;
+   eye.rotation.z=0;
+   eye.rotation.y-=dx*.0028;
+   eye.rotation.x=max(-1.36,min(1.34,eye.rotation.x-dy*.0028));
+   panned=true
+ }
+ block(-6.64,39.57,.59,.59);
+ const stool=use(-6.74,40.03,'Sit at the bar',()=>{
+   if(seated){stand();return}
+   if(api.speaking)return;
+   seated=true;api.root.classList.add('at-bar');panned=false;focus('Stool');fromStool();stool.label='Stand up';
+   api.foley('stool',.78)
+ },0,1.35);
+ stool.stop=true;
+ function fromStool(){
+   const steady=!api.motion.amount||api.reduced;
+   const u=ease((age-1.58)/2.57);
+   const scan=steady?Number(age>=2.18):u*u*(3-2*u);
+   eye.rotation.order='YXZ';
+   eye.position.set(-6.78,7.916,39.476);
+   eye.lookAt(-7.845,7.493,38.49);
+   const {x,y}=eye.rotation;
+   eye.lookAt(-17.89,8.26,45.66);
+   // A seated pan turns at the neck. Keep the counter and stage level.
+   eye.rotation.set(x+(eye.rotation.x-x)*scan,y+(eye.rotation.y-y)*scan,0,'YXZ');
+ }
  const tap=use(-10,37.8,'Fill a glass',()=>{
    if(fill>0&&fill<1)return;
    focus('Tap');fill=.001;api.foley('switch');api.foley('pour',.8)
@@ -717,11 +754,11 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    get steps(){return dance.pose},get floorShot(){return floorShot},
    source:name=>name==='Pip'?[pip.position.x,pip.position.z]:sources[name],
    verdict(message){notice=message;encore=0;song.verdict()},
-   focus,get reply(){return !!glance&&glance!=='Tap'&&(api.speaking||glance==='Receipt'&&tip>=0)},
+   focus,stand,lookAround,get seated(){return seated},get reply(){return !!glance&&glance!=='Tap'&&(api.speaking||glance==='Receipt'&&tip>=0)},
    get close(){return blend>.55&&rival<0},get waking(){return glance==='Pip'||waking>0||tip>=0},get framing(){return blend>0||dance.active||floorShot>.01},get look(){return dance.active||floorShot>.1?-PI/2:glance?turnTo:null},
    get inside(){return inside},silence(){song.update(false)},get playing(){return playing},get met(){return met},model:pip,socket,partner,
    item:()=>({id:'pip',name:'Pip',icon:'robot',description:met?'Pip hovers after a jump and pulls in loose nuts.':'Wake the robot on a cantina table.',action:playing?'Play as knight':'Play as Pip',locked:!met,active:playing}),
-   hidden:(a,taken)=>a===bladeAction&&taken||a===friend&&met,
+   hidden:(a,taken)=>a===bladeAction&&taken||a===friend&&met||a===stool&&api.speaking,
    equip(id){
      if(id!=='pip')return;
      if(!met){api.note('Wake Pip at a table in the cantina.');return}
@@ -741,7 +778,8 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      const through=deck||z<35.75||z>54.38?0:ease((-x-3.41)/3.03);
      const clear=deck?0:ease(1-opening/16);
      const level=((1-through)*.19*clear*clear+through*(.55-.013*range))*(api.speaker?.43:1);
-     const azimuth=((-17.89-x)*cos(yaw)-(45.59-z)*sin(yaw))/max(1,range);
+     const listener=seated?eye.rotation.y:yaw;
+     const azimuth=((-17.89-x)*cos(listener)-(45.59-z)*sin(listener))/max(1,range);
      const air=broadcast&&!here;
      const playing=(air||!!clear||here)&&api.audible&&!document.hidden;
      const position=air?song.update(playing,api.speaker?.109:.361,0,.207)
@@ -758,16 +796,24 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const paid=glance==='Receipt';
        const voice=paid?'Roz':glance;
        const spoken=api.spokenTime(voice);
-       const hold=glance==='Tap'?age<2.23:paid&&tip>=0||spoken>=0||glance==='Pip'&&api.speaking&&!api.speaker;
+       const hold=seated||glance==='Tap'&&age<2.23||paid&&tip>=0||spoken>=0||glance==='Pip'&&api.speaking&&!api.speaker;
        // At the pause after "washer", cut across the room to Roz. Never
        // interpolate through the dancers and the bar on the way back.
        if(paid&&!cutaway&&spoken>1.36&&tip<0){frame('Roz');cutaway=true}
-       if(!here||first||!free||alt>.05||!hold){
+       if(!here||first&&!seated||!free||alt>.05||!hold){
+         stand();
          if(cutaway)blend=0;
          glance=''
        }
      }
-     if(!here||first)blend=0;
+     if(!here||first&&!seated)blend=0;
+     if(seated){
+       if(!panned)fromStool();
+       if(age>=.52&&!api.has('liner-twelve')){
+         api.remember('liner-twelve');
+         if(api.has('liner-fruit'))api.note('There’s number twelve.',2.14)
+       }
+     }
      if(glance||blend){
        if(glance==='Pip'){
          const p=pip.position;
@@ -790,7 +836,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
          eye.position.set(min(-5.5,b.x+d*sin(a)),7.711,b.z+d*cos(a));
          eye.lookAt(b.x+.193*sin(turnTo),7.239,b.z+.193*cos(turnTo))
        }
-       blend=api.motion.amount===0?Number(!!glance):glance?min(1,blend+dt*2.94):max(0,blend-dt*4.2);
+       blend=api.motion.amount===0||api.reduced&&seated?Number(!!glance):glance?min(1,blend+dt*2.94):max(0,blend-dt*4.2);
        const k=blend*blend*(3-2*blend);
        camera.position.lerp(eye.position,k);camera.quaternion.slerp(eye.quaternion,k)
      }
@@ -954,6 +1000,6 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        if(flight>=.95)finishPayment()
      }
    },
-   dispose(){song.dispose()}
+   dispose(){api.root.classList.remove('at-bar');song.dispose()}
  }
 }

@@ -460,6 +460,12 @@ export function effects(master,grain){
      voice(.79,.44,117,39,.072*strength);
      return
    }
+   if(kind==='stool'){
+     voice(0,.181,610,183,.085*strength,.83,-.11,.038);
+     voice(.013,.104,178,96,.044*strength,0,-.07);
+     voice(.076,.219,1274,428,.048*strength,1.11,.09,.026);
+     voice(.17,.16,186,82,.046*strength);return
+   }
    if(kind==='tray'){
      voice(0,.38,510,1625,.131*strength,.87,sidePan,.087);
      voice(.055,.33,179,196,.027*strength);

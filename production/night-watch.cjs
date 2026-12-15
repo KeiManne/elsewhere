@@ -189,6 +189,73 @@ async function journey(browser,touch,section){
    await talk();await tick(42);await walk('A',35);
    assert.notEqual(await prompt(),'Close the case')
  }
+ if(section==='held'){
+   // Approach with the stick still down, and use the other thumb to sit.
+   async function engage(right,expected){
+     if(touch){
+       const b=await page.locator('#joystick').boundingBox(),button=await page.locator('#interact').boundingBox();
+       const finger={x:b.x+b.width/2+(right?34:-34),y:b.y+b.height/2,id:21};
+       const tap={x:button.x+button.width/2,y:button.y+button.height/2,id:25};
+       const send=(type,...touchPoints)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints});
+       await send('touchStart',finger);await tick(3);
+       await send('touchStart',finger,tap);await send('touchEnd',finger);
+       await tick(12);await send('touchEnd')
+     }else{
+       const key=right?'d':'a';
+       await page.keyboard.down(key);await tick(3);await page.keyboard.press('e');
+       await tick(12);await page.keyboard.up(key)
+     }
+     await tick(2);assert.equal(await prompt(),expected)
+   }
+   await go('liner');await walk('W',319);await walk('A',46);await engage(false,'Close the case');
+   await talk();await tick(32);assert.equal(await has('liner-fruit'),false);
+   await move('D',12,'',true);await talk();await tick(37);
+   await stop('brake','Close the case');await flags('liner-fruit');await talk();
+   assert.equal(await prompt(),'Inspect shuttle 03');
+   await go('cantina');await walk('W',12);await walk('D',48);await walk('S',13);
+   await engage(true,'Stand up');await look(12,0);await tick(13);await flags('liner-twelve');
+   await stop('nudge','Stand up');await talk();
+   await hot('view');await talk();await tick(151);await look(-134,32);await stop('scan','Stand up');
+   await talk();await tick(23);await stop('facing','Sit at the bar');
+   await go('cantina');await walk('W',12);await walk('D',48);await walk('W',29);
+   if(await page.locator('#sound').getAttribute('aria-pressed')==='true')await press('#sound');
+   await stop('attendant','Talk to Roz');await talk();
+   await move('S',39);await tick(13);await stop('still-talking');
+   assert.ok(await page.locator('#conversation').isVisible());
+   assert.notEqual(await prompt(),'Sit at the bar');
+   await tick(440);await stop('finished','Sit at the bar');
+ }
+ if(section==='bar-first'){
+   await go('cantina');await walk('W',12);await walk('D',48);await walk('S',13);
+   await talk();await tick(52);await flags('liner-twelve');assert.equal(await has('liner-fruit'),false);
+   assert.doesNotMatch(await page.locator('#toast').textContent(),/twelve/);
+   await talk();await begin();await go('liner');await walk('W',319);await walk('A',49);
+   await talk();await tick(49);await flags('liner-fruit','liner-twelve');
+   assert.match(await page.locator('#toast').textContent(),/Eleven here. One on the bar/);
+ }
+ if(!section||section==='bar'){
+   await go('liner');await walk('W',319);await walk('A',49);
+   if(section==='bar'){
+     await talk();await talk();await tick(36);assert.equal(await has('liner-fruit'),false)
+   }
+   await talk();await tick(65);await stop('manifest','Close the case');await flags('liner-fruit');await talk();
+   await walk('D',49);await look(1122,0);await walk('W',544);await stop('deck-turn');
+   await look(561,0);await walk('W',68);await walk('D',50);await walk('S',15);await stop('stool','Sit at the bar');
+   await talk();await tick(47);await stop('twelve','Stand up');await flags('liner-twelve');
+   assert.match(await page.locator('#toast').textContent(),/There’s number twelve/);
+   if(touch)assert.equal(await page.locator('#thumbs').isVisible(),false);
+   await tick(103);await stop('turn-to-band','Stand up');await tick(126);await stop('at-bar','Stand up');
+   await talk();await stop('stood','Sit at the bar');
+   if(touch)assert.equal(await page.locator('#thumbs').isVisible(),true);
+   await hot('view');await talk();await tick(32);await stop('bar-eye','Stand up');
+   await look(-380,111);await tick(11);await stop('bar-away','Stand up');
+   await walk('A',7);assert.notEqual(await prompt(),'Stand up');
+   assert.equal(await page.locator('.at-bar').count(),0);
+   await begin();await go('liner');await walk('W',319);await walk('A',49);await talk();await tick(46);
+   await stop('eleven','Close the case');await flags('liner-fruit','liner-twelve');
+   await go('cantina');await walk('W',12);await walk('D',48);await walk('S',13);await talk();await tick(40);await reset();await wait('liner');
+   assert.notEqual(await prompt(),'Stand up');assert.equal(await page.locator('.at-bar').count(),0)
+ }
  if(section==='bell'){
    // Walk up from Ollo's side. Rewind just this purchase between attempts.
    const steady=process.argv.includes('--steady');

@@ -133,14 +133,13 @@ export function cargo(T,hangar,api,camera,tex){
  }
  let current=null,age=0;
  const still=new T.PerspectiveCamera(),view=new T.Vector3(),target=new T.Vector3();
+ function close(){
+   current.lid.rotation.x=0;current=null;liftLight.value=0;api.note('')
+ }
  function inspect(id){
-   if(current){
-     current.lid.rotation.x=0;
-     if(current.i===id){current=null;liftLight.value=0;api.note('');api.foley('metal',.67);return}
-   }
    current=cases.find(o=>o.i===id);age=0;
    api.foley('liftSlide',.37);
-   const message=id===1&&api.has('liner-vinyl')?
+   const message=id===3&&api.has('liner-twelve')?'Eleven here. One on the bar.':id===1&&api.has('liner-vinyl')?
      (api.has('ren-vinyl')?'A second copy. Ren asked for the side without the signatures.':'Ren’s still waiting for this one.'):current.note;
    if(id===1&&!api.has('liner-vinyl'))api.discover('liner-vinyl',message);
    else api.note(message,3.62)
@@ -148,11 +147,12 @@ export function cargo(T,hangar,api,camera,tex){
  function frame(dt,cancel){
    if(!current)return false;
    const last=age;age+=dt;
-   if(cancel||age>=4.1){current.lid.rotation.x=0;current=null;liftLight.value=0;api.note('');return false}
+   if(cancel||age>=4.1){close();return false}
    const {lid,stand,i}=current;
    const k=api.reduced?1:ease(age/.58)*(1-ease((age-3.43)/.55));
    lid.rotation.x=-1.82*k;liftLight.value=k;
    if(age>=.52&&last<.52){
+     if(i===3)api.remember('liner-fruit');
      api.foley(i===1?'needle':i===6?'windClock':i===5?'paper':'wood',.53)
    }
    if(last<3.89&&age>=3.89)api.foley('metal',.63);
@@ -165,5 +165,96 @@ export function cargo(T,hangar,api,camera,tex){
    camera.fov=narrow?82:58;camera.updateProjectionMatrix();
    return true
  }
- return {inspect,frame,at:id=>cases.find(o=>o.i===id)?.stand.position,get active(){return !!current}}
+ return {inspect,frame,close(){close();api.foley('metal',.67)},at:id=>cases.find(o=>o.i===id)?.stand.position,get active(){return !!current}}
+}
+
+// Follow the freight from the opened cases in the hangar up to the hold.
+// The long face carries a lifting frame. A single route card clips to the
+// end that faces the aisle. Reuse each stencil across its own consignment.
+export function freightFrames(T,hold,paint,box,neon){
+ const routes=['CHIEFS','NURSERY','NIGHT SHIFT','MOON LUNCH','ALBA','RED STEPS','THE PALMS','SALTWELL'];
+ const sheet=document.createElement('canvas');sheet.width=1024;sheet.height=512;
+ const pen=sheet.getContext('2d'),labels=[],pose=new T.Object3D();
+ for(const [i,name] of routes.entries()){
+   pen.save();pen.translate(i%2*512,(i>>1)*128);
+   pen.fillStyle=i%3===1?'#e1ac51':'#e6d6b1';pen.fillRect(0,0,512,128);
+   pen.fillStyle=['#90321e','#153b41','#153244','#b43120'][i%4];pen.fillRect(0,0,112,128);
+   pen.font='bold 71px monospace';pen.fillStyle='#f0e4c8';pen.fillText('0'+(i+1),13,85);
+   pen.fillStyle='#161c20';pen.font='bold 45px monospace';pen.fillText(name,130,62,332);
+   pen.fillRect(128,76,352,3);
+   for(let x=131;x<292;x+=9)pen.fillRect(x,85,2+((i*3+x)%7),24);
+   pen.font='bold 23px monospace';pen.fillText('SKY POST',343,107);
+   pen.restore()
+ }
+ function stack(x,y,z,s,k,i,j,shade){
+   const id=(j*5+k*3+i+(s<0?1:0))%routes.length;
+   const chilled=id<2||id===3;
+   const band=[0xc09054,0xd6b980,0x204351,0x754730,0xb96e2d,0x9bada3,0xba4327,0x6b8183][id];
+   const casing=shade===0x556478?[0x3b575f,0x48556a,0x6a7376][id%3]:[0x943f29,0x775142,0x8e3924][id%3];
+   const frame=0x30343b,foot=0x161d24;
+   box(x,y,z,3.52,1.67,2.68,casing);
+   for(const v of [-1,1]){
+     // Two clamping collars run right round the case, clear of the skids.
+     box(x+v*1.317,y,z,.217,1.775,2.774,frame);
+     box(x+v*1.317,y,z,.069,1.798,2.793,band);
+     box(x,y+.818*v,z,3.56,.115,2.716,frame);
+     for(const b of [-1,1])box(x+v*1.325,y-.844,z+b*1.275,.411,.153,.252,foot);
+     // Wide faces along the route to the bunks.
+     const face=z+v*1.342;
+     for(let n=-1;n<=1;n++){
+       const at=x+.742*n;
+       box(at,y,face,.615,1.248,.064,frame);
+       box(at,y,face+v*.026,.545,1.17,.047,casing);
+       if(chilled&&n){
+         box(at,y+.14,face+v*.055,.421,.634,.038,foot);
+         for(let r=0;r<5;r++)box(at,y-.108+.123*r,face+v*.089,.407,.064,.081,steel,0,.27*v)
+       }else if(id%2||n)for(const edge of [-1,1])box(at+edge*.151,y,face+v*.058,.045,.897,.052,shade)
+     }
+     box(x,y-.202,face+v*.056,.475,.216,.027,foot);
+     box(x,y-.178,face+v*.089,.378,.052,.042,steel);
+     neon(x+.759*v,y+.409,face+v*.06,.151,.037,.029,i?0xffb653:0xbcf2ff)
+   }
+   if(k!==0&&j!==1&&j!==3)return;
+   // The near stacks have corner castings, struts and a spring clip.
+   const end=x-1.77*s;
+   if(k===0)for(const edge of [-1,1]){
+     box(end,y,z+edge*1.217,.084,1.69,.152,frame);
+     box(end,y+.689*edge,z,.09,.092,2.373,shade);
+     box(end,y+.706*edge,z+.84,.107,.139,.348,band);
+     if(chilled){
+       box(end,y-.154,z+edge*.457,.108,.502,.706,foot);
+       for(let r=0;r<4;r++)box(end-s*.052,y-.327+r*.112,z+edge*.457,.067,.059,.662,steel,0,0,.3*s)
+     }else{
+       box(end,y-.148,z+edge*.563,.096,.924,.102,frame,0,edge*.91);
+       box(end,y-.148,z+edge*.563,.111,.924,.04,shade,0,edge*.91)
+     }
+   }
+   const axial=k===0,dir=axial?-s:j===1?1:-1;
+   const dx=axial?end-.088*s:x,dz=axial?z:z+dir*1.461;
+   const ry=axial?dir*Math.PI/2:dir<0?Math.PI:0;
+   const cy=y+.256+(id%3)*.054;
+   box(dx,cy,dz,1.116,.389,.039,foot,ry);
+   box(dx,cy+.188,dz,1.166,.054,.101,steel,ry);
+   pose.position.set(dx+(axial?dir*.022:0),cy,dz+(axial?0:dir*.022));
+   pose.rotation.set(0,ry,0);pose.updateMatrix();
+   labels.push([pose.matrix.clone(),id])
+ }
+ function finish(){
+   const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+   const geo=new T.PlaneGeometry(1.03,.263),offsets=[];
+   const mat=new T.MeshStandardMaterial({map,roughness:.82}),compile=paint.onBeforeCompile;
+   mat.onBeforeCompile=function(shader,renderer){
+     compile.call(this,shader,renderer);
+     shader.vertexShader='attribute vec2 ticket;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+       #include <uv_vertex>
+       vMapUv=ticket+(vMapUv*.98+.01)*vec2(.5,.25);`)
+   };
+   const manifest=new T.InstancedMesh(geo,mat,labels.length);
+   labels.forEach(([matrix,id],n)=>{
+     manifest.setMatrixAt(n,matrix);offsets.push(id%2*.5,.75-(id>>1)*.25)
+   });
+   geo.setAttribute('ticket',new T.InstancedBufferAttribute(new Float32Array(offsets),2));
+   manifest.receiveShadow=true;hold.add(manifest)
+ }
+ return {stack,finish}
 }

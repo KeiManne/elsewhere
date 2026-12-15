@@ -95,11 +95,12 @@ export function controls($,send,status){
     x=u*gain;z=-v*gain;knob.style.transform='translate('+x*32+'px,'+-z*32+'px)'
   };
   stick.onlostpointercapture=center;
-  // A second finger doesn't produce a click on touch browsers. Otherwise
-  // the player has to release the throttle before spending a power-up.
+  // The stick (or throttle) owns the primary touch. The second thumb's
+  // tap on a prompt won't synthesize a click.
   $('#stage').addEventListener('pointerup',e=>{
-    if(e.pointerType==='touch'&&!e.isPrimary&&status().id==='circuit'&&
-       e.target.closest('#interact,#racehud .gearbox:enabled'))send('use')
+    if(e.pointerType!=='touch'||e.isPrimary)return;
+    const button=e.target.closest('#interact:not([hidden]),#racehud .gearbox:enabled');
+    if(button&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))send('use')
   });
   function releaseSlide(){
     if(held.delete('slide'))$('#thumbs').removeAttribute('data-slide')

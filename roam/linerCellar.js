@@ -118,7 +118,7 @@ export function cellar(T,club,uniforms){
  disc(iron,-10.08,2.702,38.374,.255,.104);
  disc(copper,-10.08,2.702,38.414,.199,.076);
  for(const s of [-1,1]){
-   for(let k=0;k<4;k++){
+   for(let k=0;k<(s<0?4:2);k++){
      const x=-10.08+s*(1.17+k*.5),z=38.18+.11*sin(x*3.8);
      const h=.213+.097*((s+k+2)%3);
      pipe(k%2?iron:copper,x,1.464+h*.5,z,.126,h);

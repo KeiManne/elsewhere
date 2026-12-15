@@ -46,6 +46,14 @@ module.exports=async function ride({zone,p,c,hit,touch,press,nap}){
    await use();await nap(4170);await reply();await use();await nap(1270);
    await walk('w',300);await use();await nap(4930);
    if(touch)await hit('#later');else await p.keyboard.press('Escape')
+ }else if(zone==='mandarin'){
+   await walk('w',5316);await walk('a',818);await expect('03');await use();await nap(2860);
+   const turn=require('./turn.cjs')({p,c,touch,nap});
+   await use();await nap(510);await walk('d',818);
+   await turn(1122);await nap(380);await walk('w',9067);
+   await turn(561);await nap(380);await walk('w',1133);await walk('d',834);await walk('s',250);
+   await expect('Sit at the bar');
+   await use();await nap(7490);await expect('Stand up');await use();await nap(1200)
  }else if(zone==='hatches'){
    const turn=require('./turn.cjs')({p,c,touch,nap});
    await walk('s',3200);await walk('d',4890);await expect('Last Saucer');

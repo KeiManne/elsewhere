@@ -16,4 +16,16 @@ The map shortcut now lets the graphics driver finish linking the hidden rooms be
 
 The touch recording to the bunks caught a 66.8 ms gap about two seconds in. The second take topped out at 16.8 ms. With recording off, the driver linked a new shadow shader 2.28 seconds into the walk. That happened on desktop too. After preparing shadows for textured cloth at arrival, the [touch trace](deck-walk-timings.json) showed no new links on the entire walk. The trace alone cannot tell us what caused that first gap.
 
-Watch the freight on the right at five seconds on the return walk. The repeated barcodes still give away the stack.
+A later test of the cloth fix recorded a 50.1 ms frame on the return to the desert. The full trip back took 399 ms on that run. The figures above cover the earlier doorway test.
+
+## Counting the fruit
+
+Look for the cold boxes along the right of the hold on the way back. Their straps, vents and destination labels now show which way up the cases travel. Open the one by shuttle 03. Wait for the lid to clear the fruit, then follow the corridor to the bar. The missing mandarin sits beside the coffee. Turn to watch the band or stay with the bill. After you stand up, the case remembers where you found number twelve.
+
+Closing the case before the lid lifts leaves the count unknown. Turning in the seat keeps the horizon level. On a touchscreen, hold the stick with one thumb and sit with the other. Release the stick and push again to stand. Try finding the fruit in the opposite order on a new profile.
+
+Use `--section=held`, `--section=bar` and `--section=bar-first` with [the station tests](night-watch.cjs). Record the continuous walk with `mandarin-desk` and `mandarin-touch`. All ten [walks with sound](manifest-timings.json) stayed at or below 16.8 ms per frame. After fitting the new cases and counter, I repeated all 152 lighting comparisons and 1,280 camera paths. The largest change was 0.133% of the picture. Every path cleared the door. The emulated phone used up to 135.8 MiB in WebGL.
+
+Entering from the map is slower than walking between rooms. One earlier touch run took 591 ms including the fade and had a 50.1 ms frame. On the latest build, three touch entries took 463, 453 and 470 ms. The longest frame on the way in or back out was 33.4 ms.
+
+I also traced the walk to the bunks twice with recording off. One trace caught two long frames during Tove’s poem while I was building another local copy. The repeat ran alone and peaked at 16.8 ms. The driver linked no new shaders on either walk.

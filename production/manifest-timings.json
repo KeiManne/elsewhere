@@ -1,0 +1,585 @@
+{
+  "device": "Apple M5. Chromium on Metal with the game offline. Touch emulates a phone at 390 by 844 on the same Mac.",
+  "method": "At each threshold, count pixels where any colour channel changes by more than 16 of 255. Repeat the second frame as a control. Camera path tests move at 30 and 60 Hz. Storage counts WebGL allocations, excluding browser overhead. Walks measure intervals between animation callbacks in milliseconds with audio on. Each transfer lists the previous build first. Elapsed includes the map fade. The Chromium shader disk cache is off for the transfers.",
+  "before": {
+    "geometry": {
+      "pairs": 152,
+      "overHalfPercent": 39,
+      "maxChangedPercent": 59.2923,
+      "frame": "touch-glass-out-floor",
+      "control": 0,
+      "paths": 1280,
+      "clipped": 528,
+      "peakMetres": 8.065,
+      "peakDegrees": 27.256,
+      "peakBytes": {
+        "desktop": 166726424,
+        "touch": 146033188
+      }
+    },
+    "walks": [
+      {
+        "name": "hatches-desk",
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 27.3,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "hatches-touch",
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 30.4,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "nursery-desk",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 20.5,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 33.3,
+        "over50": 0,
+        "longFrames": 1
+      },
+      {
+        "name": "nursery-touch",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 22.9,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.3,
+        "over50": 0,
+        "longFrames": 1
+      },
+      {
+        "name": "berths-desk",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 30.9,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "berths-touch",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 31.2,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "ramp-desk",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 10.9,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "ramp-touch",
+        "sha256": "11d813b728546ce5d870a8e5b9c5a6ee1e91b2ed4a8b73383161073c3eff5a68",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 11,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      }
+    ]
+  },
+  "after": {
+    "geometry": {
+      "pairs": 152,
+      "overHalfPercent": 0,
+      "maxChangedPercent": 0.133,
+      "frame": "desk-gasket-out-floor",
+      "control": 0,
+      "paths": 1280,
+      "clipped": 0,
+      "peakMetres": 0.863,
+      "peakDegrees": 4.149,
+      "peakBytes": {
+        "desktop": 163080792,
+        "touch": 142387696
+      }
+    },
+    "walks": [
+      {
+        "name": "mandarin-desk",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 35.4,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "mandarin-touch",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 37.5,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "hatches-desk",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 27.2,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "hatches-touch",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 29.6,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "nursery-desk",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 20.5,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "nursery-touch",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 23.3,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "berths-desk",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 30.9,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "berths-touch",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 31.2,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "ramp-desk",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "sec": 10.8,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      },
+      {
+        "name": "ramp-touch",
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "sec": 11,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFrames": 0
+      }
+    ]
+  },
+  "transfers": [
+    [
+      {
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 16.8,
+            "elapsed": 361
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.8,
+            "elapsed": 314
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 50,
+            "elapsed": 368
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.4,
+            "elapsed": 364
+          }
+        ]
+      },
+      {
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 413
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.8,
+            "elapsed": 326
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 463
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.8,
+            "elapsed": 354
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 16.8,
+            "elapsed": 358
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 357
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.3,
+            "elapsed": 396
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 50,
+            "elapsed": 404
+          }
+        ]
+      },
+      {
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 16.8,
+            "elapsed": 384
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 326
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 453
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.7,
+            "elapsed": 375
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "sha256": "9b6351282b135f32b4ac13a0300b41527db1cd565912e7e94da4fbdd1a001fb8",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 16.8,
+            "elapsed": 384
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.8,
+            "elapsed": 332
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 49.9,
+            "elapsed": 406
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.3,
+            "elapsed": 380
+          }
+        ]
+      },
+      {
+        "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+        "desktop": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 429
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 16.8,
+            "elapsed": 332
+          }
+        ],
+        "touch": [
+          {
+            "from": "dunes",
+            "to": "liner",
+            "peak": 33.4,
+            "elapsed": 470
+          },
+          {
+            "from": "liner",
+            "to": "dunes",
+            "peak": 33.4,
+            "elapsed": 376
+          }
+        ]
+      }
+    ]
+  ],
+  "priorTouch": {
+    "sha256": "f28446eab464c7cd32b177ecdc5f9e7f03c80a3a29c2a37a480ba63ba363be00",
+    "touch": [
+      {
+        "from": "dunes",
+        "to": "liner",
+        "peak": 50.1,
+        "elapsed": 591
+      },
+      {
+        "from": "liner",
+        "to": "dunes",
+        "peak": 33.4,
+        "elapsed": 492
+      }
+    ]
+  },
+  "profileNote": "Separate timing runs with instrumentation, no recording. First run overlapped a local build. During map transfer 2 a separate capture also ran on this computer. Transfers 1 and 3 ran alone.",
+  "profiles": [
+    {
+      "name": "berths-touch",
+      "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "sec": 31.6,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "over50": 0,
+      "longFrames": 2,
+      "slow": [
+        {
+          "at": 15763,
+          "duration": 71,
+          "blocked": 6,
+          "scripts": [
+            [
+              "FrameRequestCallback",
+              "",
+              55
+            ]
+          ]
+        },
+        {
+          "at": 15837,
+          "duration": 50,
+          "blocked": 0,
+          "scripts": [
+            [
+              "FrameRequestCallback",
+              "",
+              41
+            ]
+          ]
+        }
+      ],
+      "links": []
+    },
+    {
+      "name": "berths-touch",
+      "sha256": "25710a7f4b80409820ae181e8cb3f2e98cb701efec8282bf8a4e192e7ce132cd",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "sec": 31.5,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": 0,
+      "longFrames": 0,
+      "slow": [],
+      "links": []
+    }
+  ]
+}

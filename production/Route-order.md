@@ -31,7 +31,7 @@ After the Red Steps conversations, run [the graphics experiment from Afterlight 
 5. **Flight, home and Alba.** [Read the letter or walk outside](Letterlight.md), then [take the last turn into Alba](Alba.md). Keep the offline game in one file. [Check the first download](First-visit.md) before adding more district art. Aim for a first visit under 5 MB compressed and time the walk out of the house. Check the fleet from both sides, the patrol, Vesper’s weather station, a cancelled takeoff and the return through cloud. Revisit the house before and after the fourth stamp. Collect the paper on Alba and check what survives a reload.
 6. **Voices and conversations.** You can hear the new recordings at [Chiefs and Integr8](Voices.md), on [the bridge](Bridge.md), in [the crew quarters](Crew-quarters.md), on [the walk from the ramp to the parcel game](Cloud-duty.md) and at [Table 4](Table-four.md). Try [the dance](Second-chorus.md) before you head back to the ramp. In Port Nami, [give Zia a lift](North-Pier.md) and speak to her again on the pier. [Deliver the pink cooler](The-receipt.md), then go back to the clerk. [Beat Mox at Sunjack](Sunjack.md) and see what he says when you come back. [Take Ama her flask](Flask.md), then knock on the crate beside Rook. Listen to a first meeting and a return visit without watching. Can you tell who’s speaking and what changed? Then mute the scene. Check where each person looks, when they take a breath and how they listen. Give every speaking character the same review in their own setting. Keep the subtitles in time, leave space for the reply and let the player walk away.
 7. **Second visit on foot.** Follow the crew through the station. Check the desert villages and Port Nami at arm’s length. Use the questions below to compare each location on the way back. [Look both ways across a doorway](Afterlight.md#where-to-look-next) and check the shadow and reflected light as the cooler opens.
-8. **City expansion.** Keep the pier. Walk from it into the Yarra riverfront and Melbourne CBD. Follow Little Bourke Street into Celestial Avenue and join the queue at Taqueria Sin Nombre. Give Times Square its own arrival and a way back. Start with real street dimensions in Blosm and Blender. Record data sources and attribution before shipping any geometry.
+8. **City expansion.** Start the Melbourne pass with [the basement at Afterglow](#daydream-below-afterglow). Keep the pier. Walk from it into the Yarra riverfront and Melbourne CBD. Follow Little Bourke Street into Celestial Avenue and join the queue at Taqueria Sin Nombre. Give Times Square its own arrival and a way back. Start with real street dimensions in Blosm and Blender. Record data sources and attribution before shipping any geometry.
 9. **Release and films.** Run [the platform tests](Release.md), profile the slowest scenes and simplify the code. Record a real gameplay demo and a separate cinematic trailer from the tested build.
 
 ## What still looks artificial
@@ -51,6 +51,14 @@ Keep the gameplay result separate from the art review. A working shortcut tells 
 3. In Port Nami, inspect the garage in the shade, the street in low sun and the pier against the water. Walk through Afterglow to the back room. Take the lift up to Volga. Revisit the bar, ring and street after dark.
 4. At Salt Circuit, watch the tyres in a turn and follow a rival through spray. In Blossom Vale, edit a bank in shade and look back across the water from the roof.
 5. At home, read the letter and use the computer. Follow the fleet towards Vesper, check the ice from the weather station and walk across Alba to the last delivery.
+
+## Daydream below Afterglow
+
+After the clerk points you to the back of Afterglow Mart, the roller door rises behind the fridges. Follow the stairs down to the basement. You hear the packing crew before you see them. The crew packs the fictional drug Daydream. They abandon the tables when the fight starts.
+
+Boris’s pink cooler sits beyond the guards. They can hurt you. You have to kill the guards to collect the cooler. Leave the workers out of the fight. Make the stairs work both ways, even if you retreat halfway through. On defeat, show **Wasted** and offer a retry at the shutter. Keep the car outside and the visit to the clerk on the save.
+
+Check the locked pickup, damage, retreat, defeat, retry and a clean win on keyboard and touch. Reload before and after taking the cooler. Keep old deliveries valid and make sure the Volga lift still works. The four stamps stay the same.
 
 ## Taqueria Sin Nombre
 

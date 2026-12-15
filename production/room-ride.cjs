@@ -7,7 +7,19 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  };
  const area=id=>p.waitForFunction(id=>document.querySelector('#stage').dataset.place===id,id,{timeout:6000});
  const turn=require('./turn.cjs')({p,c,touch,nap});
- if(zone==='studio'){
+ if(zone==='southbank'){
+   await nap(710);await turn(-295,-41);await nap(1455);await turn(295,41);
+   await press('w',21590);await nap(420);await turn(-363,-19);await nap(845);
+   await press('w',13730);
+   await turn(227,-21);await nap(1130);await turn(-227,21);
+   await wait('Photograph the Yarra');await use();await wait('Take photo');await nap(1670);await use();
+   await nap(910);await turn(376,16);
+   await press('w',30765);await nap(220);await turn(258,-45);await nap(1365);await turn(-258,45);
+   await press('w',4360);await nap(367);await wait('Photograph the station');await use();
+   await wait('Take photo');await nap(1140);await use();await nap(1860);await press('w',4165);
+   await nap(565);await wait('Photograph St Paul');await use();await wait('Take photo');await nap(1940);await use();
+   await nap(1530);return
+ }else if(zone==='studio'){
    await turn(304,-47);await nap(1360);await press('w',1760);await nap(410);
    await wait('Go upstairs to Fastlane');await use();await wait('Go downstairs',9600);
    await nap(1030);await turn(-123);await press('w',1460);await nap(305);

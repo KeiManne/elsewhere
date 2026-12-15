@@ -132,7 +132,7 @@ function skin(T,cast,action,spice){
 
 // Keep the front mesh, sockets and back of the skull in one draw. The
 // shared triangles are fitted offline. Each actor has independent anatomy.
-export function streetFace(T,guest,head,eyes){
+export function headShape(T,guest){
  const id=guest.face??guest.local;
  const bytes=raw(guest.cast.heads[id]),points=new DataView(bytes.buffer);
  const u=k=>(points.getUint16(k*4,true)&4095)/4095;
@@ -234,6 +234,10 @@ export function streetFace(T,guest,head,eyes){
  for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3],['lid',lids,2]])
    geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
  geo.setIndex(index);geo.computeVertexNormals();
+ return geo
+}
+export function streetFace(T,guest,head,eyes){
+ const geo=headShape(T,guest);
  const action={value:new T.Vector4(0,0,0,0)};
  const face=new T.Mesh(geo,skin(T,guest.cast,action,guest.spice));
  face.castShadow=face.receiveShadow=true;

@@ -1,3 +1,4 @@
+import {passage,blockedWalk} from './passage.js';
 import {coffee} from './encounters.js';
 import {takeaway} from './takeaway.js';
 import {liftEye} from './volgaLift.js';
@@ -89,7 +90,7 @@ export function* buildCity(T,scene,camera,api,saved){
  yield;
  const shuttle=waterBus(T,scene,camera,api,shore,streetHero,p,saved?.berth);
  yield;
- const road=lanes((x,z,vehicle)=>pierfront.collision(x,z,vehicle)||shop.blocked(x,z),pool.cars,pool.traffic);
+ const road=lanes((x,z,vehicle)=>pierfront.collision(x,z,vehicle)||shop.blocked(x,z)||blockedWalk(x,z,vehicle),pool.cars,pool.traffic);
  const props=streetProps(T,scene,saved?.props,road),motion=api.motion,view=driveView(camera,motion);
  const motor=gearbox(),dash=cityHUD(api);
  let follow=0,cameraSpeed=0,braking=false,bodyRoll=0,crossing=false,wheel=0;
@@ -114,6 +115,11 @@ export function* buildCity(T,scene,camera,api,saved){
  let getaway=0,ride=0,viewAngle=0,viewPitch=0;
  const distTo=q=>hypot(q.x-p.x,q.z-p.z);
  const onBeach=()=>p.x< -8.5&&(p.z< -22&&p.z> -54||p.z>24)&&!(p.x> -22&&p.z>=32&&p.z<53);
+ const atPassage=()=>!car&&!chase&&!getaway&&!carrying()&&distTo(passage)<3.686;
+ function southbank(){
+   heading=yaw=PI/2;
+   api.go('melbourne')
+ }
  const atOffice=()=>!car&&!chase&&!getaway&&!carrying()&&distTo(fastlaneDoor)<2.71;
  const atGym=()=>!getaway&&distTo(gymDoor)<3.65;
  const atShop=()=>distTo(shopDoor)<(car&&working()?7:3.73),atRide=()=>distTo(queue)<3.71;
@@ -432,7 +438,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const points=pool.cars.filter(c=>c!==car&&(c!==altima||api.has('altima'))).map(c=>({x:c.root.position.x,z:c.root.position.z,name:c.name,icon:'car'}));
    if(!api.has('altima'))points.push({...bay,name:'Lucky’s Garage',icon:'key'});
    if(api.has('parcel'))points.push({...liftDoor,name:'The Volga',icon:'city'});
-   points.push({...fastlaneDoor,name:'Fastlane',icon:'city'},{...gymDoor,name:'Integr8 MMA',icon:'gym'},{x:0,z:63,name:'Dunes',icon:'sun'},{...shopDoor,name:'Afterglow Mart',icon:'shop'},{...queue,name:'Pacific Wheel',icon:'wheel'});
+   points.push(passage,{...fastlaneDoor,name:'Fastlane',icon:'city'},{...gymDoor,name:'Integr8 MMA',icon:'gym'},{x:0,z:63,name:'Dunes',icon:'sun'},{...shopDoor,name:'Afterglow Mart',icon:'shop'},{...queue,name:'Pacific Wheel',icon:'wheel'});
    if(fare||api.has('pier'))points.push({x:pier.x,z:pier.z,name:'North ferry',icon:'ticket'});
    if(api.has('pier'))points.push({x:-30,z:19,name:'Pier 8 ferry',icon:'ticket'});
    if(!fare&&!residents[0].down)points.push({x:residents[0].root.position.x,z:residents[0].root.position.z,name:'Zia',icon:'person'});
@@ -642,6 +648,7 @@ export function* buildCity(T,scene,camera,api,saved){
  function greet(){
    if(feet.fall||alt>0)return;
    if(!car&&!getaway&&shuttle.board(tickets))return;
+   if(atPassage()){southbank();return}
    if(atOffice()){walkDoor(fastlaneDoor);return}
    if(atGym()){
      if(car)stopAt(gymDoor);else walkDoor(gymDoor);
@@ -856,6 +863,7 @@ export function* buildCity(T,scene,camera,api,saved){
      // During a pivot Keith takes a half-step forward. Require input into the door too.
      const entering=!chase&&!car&&!getaway&&!alt&&!feet.fall&&dx>.1&&p.x>4.75&&
        input.x*cos(heading)-input.z*sin(heading)>.1;
+     if(entering&&atPassage()&&p.x>68.121&&abs(p.z-passage.z)<1.729){southbank();return}
      if(entering&&atOffice()&&abs(p.z-fastlaneDoor.z)<.686){
        walkDoor(fastlaneDoor);return
      }
@@ -1037,7 +1045,7 @@ export function* buildCity(T,scene,camera,api,saved){
    drop=fare&&!!car&&guest.aboard===car&&p.distanceTo(pier)<4.8;
    const sailingTo=!car&&!getaway&&shuttle.prompt();
    if(closeUp){pin.hidden=arrow.hidden=true;api.prompt('');return}
-   api.prompt(sailingTo||(atOffice()?'Go upstairs to Fastlane':atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':offerShop()?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:''));
+   api.prompt(sailingTo||(atPassage()?'Walk to Melbourne':atOffice()?'Go upstairs to Fastlane':atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':offerShop()?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:''));
    const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&distTo(bay)<35?bay:null;
    arrow.hidden=!fare&&!getaway&&!job;arrow.style.top=getaway||threshold>.45?'16%':'29%';
    if(!arrow.hidden){

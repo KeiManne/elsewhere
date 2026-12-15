@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {blocksFoot,elevation,floor,quay,port,south,stair,steps,landing,paving,clocks,tables,garden} from './riverWalk.js';
+import {lanes} from './lanes.js';
+import {blockedWalk,passage} from './passage.js';
+
+const road=lanes(blocksFoot);
+function walk(x,z,X,Z){
+ const n=Math.ceil(Math.hypot(X-x,Z-z)*12);
+ for(let i=0;i<=n;i++){
+   const a=x+(X-x)*i/n,b=z+(Z-z)*i/n;
+   assert.ok(road.safe(a,b),'Blocked at '+a.toFixed(2)+', '+b.toFixed(2))
+ }
+}
+
+test('Both mouths of the covered walk admit a pedestrian but block the road and side piers',()=>{
+ assert.equal(blockedWalk(passage.x,passage.z,true),true);
+ for(const s of [-1,1]){
+   assert.equal(blockedWalk(passage.x,passage.z+s*2.4,false),true);
+   assert.equal(blockedWalk(passage.x,passage.z+s*1.42,false),false);
+   assert.equal(blocksFoot(port.x,port.z+s*2.4),true)
+ }
+ walk(port.x,port.z,-123.5,port.z)
+});
+
+test('The river walk reaches the western footpath without breaking through a railing',()=>{
+ const z=south(-123.5)+14.13;
+ walk(-123.5,z,-13.09,57.42);
+ walk(-13.09,57.42,-13.39,-199.42);
+ walk(-13.2,-175.5,25,-175.5);
+ for(let z=32;z> -146;z-=4)for(const x of [0,-10.55,-15.03])assert.equal(blocksFoot(x,z),true);
+ for(const x of [-100,-77,-46,-23])assert.ok(!road.safe(x,south(x)+9.8))
+});
+
+test('The light standards stop the camera and leave a clear path past each stone plinth',()=>{
+ for(const side of [-1,1])for(const z of [-57.24,-12.48,32.28]){
+   assert.ok(!road.safe(side*14.311,z));
+   walk(side*13.42,z-1.9,side*13.42,z+1.9)
+ }
+});
+
+test('Stone treads stay within one riser of the walking plane beside the lower quay',()=>{
+ let last=quay;
+ for(let i=0;i<=steps*16;i++){
+   const x=stair+(landing-stair)*i/(steps*16),y=elevation(x,south(x)+13);
+   assert.ok(y>=last);assert.ok(Math.abs(paving(x)-y)<.166);
+   assert.equal(elevation(x,south(x)+2),quay);last=y
+ }
+ assert.equal(last,floor)
+});
+
+test('The steps lead to the clocks, not through the wall or the rails',()=>{
+ const at=(u,v)=>[clocks.x+(v-u)*Math.SQRT1_2,clocks.z-(v+u)*Math.SQRT1_2];
+ walk(...at(0,6),...at(0,1.15));
+ assert.equal(elevation(...at(0,5)),floor);
+ assert.equal(elevation(...at(0,1)),floor+1.456);
+ assert.equal(road.safe(...at(0,.3)),false);
+ for(const u of [-1.71,1.71])assert.equal(road.safe(...at(u,2)),false);
+ for(const [x,z] of [...tables,...garden])assert.equal(road.safe(x,z),false)
+});

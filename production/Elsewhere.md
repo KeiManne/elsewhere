@@ -2,6 +2,8 @@
 
 [Follow the current route order](Route-order.md) for the cinematic pass and the Melbourne references. Keep the full checks below for each return visit.
 
+[Walk from Glassworks to Melbourne](Melbourne.md), photograph the Yarra and find the print at home.
+
 [Play the local build](../roam/index.html) · [Compare 41 views](Cinema.html) · [Watch 53 seconds with sound](Cinema.mp4)
 
 The [14 December playtest](Cinema.md) includes the full trip on desktop and emulated touch. The [earlier gallery](Journeys.html) covers the first 24 views. The [landing study](Approaches.mp4) runs for 26 seconds without sound.

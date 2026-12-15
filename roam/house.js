@@ -1,3 +1,4 @@
+import {homePrint} from './prints.js';
 import nightMail from './surfaces/night-mail.webp';
 import {reliefMap,weather} from './relief.js';
 import cedar from './surfaces/joinery.jpg';
@@ -108,6 +109,7 @@ export function* buildHouse(T,scene,camera,api){
  }
  reflection(T,scene,new T.PlaneGeometry(11,3.9),'glass').position.set(0,2.18,-4.68);
  // Prints hang at eye level above a run of low cabinets.
+ const latest=homePrint(T,api,scene);
  const places=['Nagano','Melbourne','Mazatlán','Tokyo','Mexico City'],countries=['Japan','Australia','Mexico','Japan','Mexico'];
  const loader=new T.TextureLoader();
  for(let i=0;i<5;i++){
@@ -121,7 +123,8 @@ export function* buildHouse(T,scene,camera,api){
    box(gold,-5.505,3.11,z,.131,.069,.076);
    box(gold,-5.24,3.1,z,.063,.055,.72);
    box(0xffd998,-5.24,3.063,z,.063,.028,.66,0,0,0,glow);
-   use(-5.25,z,()=>'See '+places[i],()=>api.read({title:places[i],body:countries[i],image:i,link:'gallery',linkText:'Open gallery'}),2.18)
+   use(-5.25,z,()=>'See '+places[i],()=>api.read({title:places[i],body:countries[i],image:i,link:'gallery',linkText:'Open gallery',
+     button:i===1&&latest?.ready?'See your print':null,run:latest?.open}),2.18)
  }
  board(walnut,-5.24,.4,0,.66,.71,8.32);board(wood,-5.21,.787,0,.72,.079,8.42);
  solid(-5.24,0,.66,8.42);
@@ -429,6 +432,7 @@ export function* buildHouse(T,scene,camera,api){
  function chart(){return {x:position.x,z:position.z,yaw,walls,points:objects.map(o=>({x:o.x,z:o.z,name:o.label(),icon:o===stand?'mail':undefined}))}}
  function items(){
    return [
+     ...latest?.ready?[{id:'latest',name:'Your photo',icon:'sun',action:'See your print',description:'Your last photograph is on the cabinet below Melbourne.'}]:[],
      ...express?[{id:'press',name:'Night mail',icon:'mail',action:'Turn it over',description:'The postcard you sent from the sorting room.'}]:[],
      {id:'letter',name:'Letter',icon:'ticket',action:'Read',description:'You found this one inside a book. It’s got a red stamp.'},
      {id:'clock',name:'Brass key',icon:'key',action:orbitSpeed===1?'Wind':'Slow',description:'Wind the little planets on Keith’s wall.'},
@@ -437,7 +441,7 @@ export function* buildHouse(T,scene,camera,api){
    ]
  }
  let print=0;
- function equip(id){if(id==='computer'){api.browse('resume');return}(id==='press'&&express?express:id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
+ function equip(id){if(id==='latest'){latest?.open();return}if(id==='computer'){api.browse('resume');return}(id==='press'&&express?express:id==='letter'?bookshelf:id==='clock'?clock:objects[print++%5]).run()}
  yield;
  const freeLight=roomLight(T,scene,'house',dusk);
  // Let the incoming wind and the last piano notes overlap. The same

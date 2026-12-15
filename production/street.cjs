@@ -10,6 +10,7 @@ async function visit(browser,phone,id){
  const side=phone?'touch':'desktop';
  const studio=id==='studio';
  if(studio)id='garage';
+ const arcade=id==='passage';if(arcade)id='city';
  const lift=id==='lift';
  if(lift)id='garage';
  const coffee=id==='takeaway',avenue=id==='avenue',locals=id==='locals'||avenue||coffee,witness=id==='witness',withoutTicket=id==='landing';
@@ -17,24 +18,39 @@ async function visit(browser,phone,id){
  const page=await browser.newPage({offline:true,viewport:phone?{width:390,height:844}:{width:1280,height:720},
      hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
  const errors=[];
+ if(process.env.EW_TRACE)page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(m.text().slice(0,1640))});
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
- if(studio&&process.argv.includes('--memory'))await page.addInitScript(require('./allocations.cjs'));
- await page.addInitScript(({witness,locals,steady,lift})=>{
+ if((studio||id==='melbourne')&&process.argv.includes('--memory'))await page.addInitScript(require('./allocations.cjs'));
+ await page.addInitScript(({witness,locals,steady,lift,album})=>{
    if(steady)localStorage.setItem('km.camera.v1','{"amount":0}');
    if(locals)localStorage.setItem('km.mute','yes');
    let seed=4851;
    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-   localStorage.setItem('km.elsewhere.v1',JSON.stringify(lift?['dunes','jazz','altima','parcel']:witness?['dunes','house','jazz']:['dunes','jazz']));
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(album?['dunes','house','jazz']:lift?['dunes','jazz','altima','parcel']:witness?['dunes','house','jazz']:['dunes','jazz']));
    localStorage.setItem('km.captions','on');
    window.frames60=n=>tick(n,1000/60)
- },{witness,lift,locals:locals||id==='garage',steady:process.argv.includes('--steady')});
+ },{witness,lift,album:process.argv.includes('--photos'),locals:locals||id==='garage',steady:process.argv.includes('--steady')});
+ if(process.argv.includes('--slow-print'))await page.addInitScript(()=>{
+   const method=HTMLCanvasElement.prototype.toBlob;
+   HTMLCanvasElement.prototype.toBlob=function(done,...args){return method.call(this,b=>setTimeout(()=>done(b),900),...args)};
+   Object.defineProperty(window,'indexedDB',{value:null})
+ });
  await page.goto(game);
  const tick=n=>page.evaluate(n=>frames60(n),n);
  const use=async selector=>{
    const b=page.locator(selector);
    if(phone)await b.tap();else await b.click()
+ };
+ const resize=async(width,height)=>{
+   await page.setViewportSize({width,height});
+   // ResizeObserver changes the drawing buffer on a real browser
+   // frame. Wait for that before advancing our controlled clock.
+   await page.waitForFunction(()=>{
+     const box=$('#world'),screen=box.querySelector('canvas');
+     return screen.width&&Math.abs(screen.width/screen.height-box.clientWidth/box.clientHeight)<.004
+   },null,{polling:16,timeout:1400});
  };
  const stop=async(label,expect)=>{
    const msg=await page.evaluate(label=>{
@@ -69,7 +85,7 @@ async function visit(browser,phone,id){
    await page.evaluate(id=>{
      frames60(2);click('#start');$('#arrival button')?.click();frames60(4);click('#map');click('[data-go='+id+']')
    },id);
-   await page.waitForFunction(()=>{frames60(1);return at()==='city'&&!$('#stage').inert},null,{polling:30,timeout:7000});
+   await page.waitForFunction(place=>{frames60(1);return at()===place&&!$('#stage').inert},id==='melbourne'?id:'city',{polling:30,timeout:7000});
    await page.evaluate(()=>{frames60(3);$('#arrival button')?.click();frames60(43)});
    const armory=async(stowed,choice='none')=>{
      if(phone)await use('#weapons');else await page.keyboard.press('Tab');
@@ -77,6 +93,40 @@ async function visit(browser,phone,id){
      assert.equal(await page.isVisible('#weapons[data-stowed]'),stowed);
      await use('[data-weapon="'+choice+'"]');await tick(6)
    };
+   if(arcade){
+     const arrived=async place=>page.waitForFunction(place=>{frames60(1);return at()===place&&!$('#stage').inert},place,{polling:30,timeout:10000});
+     if(phone)await turn(-23);
+     await act('S',144);await tick(24);await turn(321,-9);await tick(24);
+     const see=async(name,expect)=>{
+       await stop(name,expect);
+       await page.evaluate(()=>window.here?.()).then(a=>a&&console.log(name,a))
+     };
+     await see('inland');
+     await act('W',681);await tick(14);await see('laneway');
+     await act('A',58);await tick(17);await see('edge');
+     const park=process.argv.includes('--park');
+     if(park){
+       await use('#bag');await use('[data-section="0"]');await use('#book .after');await use('#book .inspect .action');
+       await tick(90);await see('car');
+       await use('#switch');await tick(81);await see('park');
+       await turn(641);await act('W',54);await tick(14);await act('A',44);await tick(12);await see('past')
+     }
+     await act('W',park?78:136);await tick(17);await see('portico','Walk to Melbourne');
+     await use('#interact');await arrived('melbourne');await tick(65);await stop('southbank');
+     await turn(-641);await tick(15);await act('W',36,'Walk to South Beach');await tick(15);await see('out','Walk to South Beach');
+     await use('#interact');await arrived('city');await tick(28);await see('beach');
+     await act('W',park?128:227);await tick(18);
+     if(park){
+       await act('A',12);await tick(12);
+       await see('outside');
+       await page.evaluate(()=>test($('#switch').textContent.includes('Night Cab'),'Find the same car'));
+       await use('#switch');await tick(155);await see('driver');
+       await page.evaluate(()=>test($('#switch').textContent.includes('Get out'),'Re-enter the car'));
+       await act('W',81);await tick(6);await see('leave')
+     }else await see('outside');
+     return
+   }
+   if(id==='melbourne')return await require('./river-tour.cjs')({page,phone,resize,tick,act,turn,use,stop});
    if(studio)return await require('./studio-tour.cjs')({page,phone,tick,act,turn,use,stop});
    if(avenue){
      if(phone)await turn(-23);
@@ -127,13 +177,7 @@ async function visit(browser,phone,id){
      await tick(117);await stop('hold');
      if(phone){
        for(const [width,height,label] of [[320,568,'short'],[844,390,'landscape'],[390,844,'upright']]){
-         await page.setViewportSize({width,height});
-         // ResizeObserver changes the drawing buffer on a real browser
-         // frame. Wait for that before advancing our controlled clock.
-         await page.waitForFunction(()=>{
-           const box=$('#world'),screen=box.querySelector('canvas');
-           return screen.width&&Math.abs(screen.width/screen.height-box.clientWidth/box.clientHeight)<.004
-         },null,{polling:16,timeout:1400});
+         await resize(width,height);
          await tick(9);await stop(label);
          const b=await page.locator('#conversation').boundingBox();
          assert.ok(b.x>=0&&b.x+b.width<=width+.5&&b.y>=0&&b.y+b.height<=height+.5,'Offscreen replies at '+label);

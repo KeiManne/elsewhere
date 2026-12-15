@@ -124,7 +124,7 @@ export function controls($,send,status){
     driving=id==='driving'||id==='circuit';
     const list={duel:['jump Guard','tool Kick','swing Punch'],chase:['jump Jump','boost Run','tool Kick','swing Punch'],gym:['jump Guard','boost Run','tool Kick','swing Punch'],moon:['jump Jump','view View'],valley:['primary Break','secondary Place','crouch Crouch','jump Jump','view View'],circuit:['jump Drift','drive Go'],jazz:[],house:[],liner:['tool Saber','swing Swing','boost Run','jump Jump'],city:['jump Jump','boost Sprint'],dunes:['jump Jump','boost Boost']};
     list.armed=['jump Jump','boost Sprint','swing Fire'];
-    list.stairs=[];list.fan=['view Spin'];list.packing=['jump Guard','swing Strike'];
+    list.melbourne=['jump Jump','boost Run','view View'];list.stairs=[];list.fan=['view Spin'];list.packing=['jump Guard','swing Strike'];
     list.ice=['boost Run'];list.boarding=[];list.ferry=['view View'];
     list.bat=['jump Jump','boost Sprint','swing Swing'];
     list.driving=['boost Boost','brake Brake / Reverse','drive Go'];

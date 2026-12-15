@@ -241,7 +241,7 @@ const resolve=`
 const grades={
  dunes:[.72,.37,.99],flight:[.56,.18,1],moon:[.62,.17,1],
  valley:[.91,.24,1.06],circuit:[.87,.52,1.04],liner:[.79,.42,1.05],
- jazz:[.72,.5,1.08],house:[.85,.38,1.02],gym:[.82,.34,1.02]
+ melbourne:[.87,.26,1.06],jazz:[.72,.5,1.08],house:[.85,.38,1.02],gym:[.82,.34,1.02]
 };
 // Once through South Gate the buildings and all five lights are ready.
 // Queue their real offscreen variants while the CPU constructs the vehicles.
@@ -265,7 +265,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  scene.userData.mainView=world;
  const shade=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
  const key=scene.children.find(x=>x.isDirectionalLight&&x.castShadow);
- const haze=area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
+ const haze=area==='melbourne'?.32:area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
  const finish=new T.Vector3();
  const uniforms={finish:{value:finish},focus:{value:new T.Vector2()},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
  function pass(fragmentShader){

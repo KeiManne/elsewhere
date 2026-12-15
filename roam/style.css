@@ -472,3 +472,13 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 .packing>div{position:absolute;left:var(--pad,17px);top:calc(var(--top) + 58px);padding:9px 11px;color:#ffefd5;background:#211918d6;border-radius:4px;font:13px/1.16 var(--mono)}
 .packing span{display:block;width:95px;height:6px;background:linear-gradient(90deg,#ffad78 var(--lives),#816058 var(--lives));mask:repeating-linear-gradient(to right,black 0 17px,transparent 17px 19px);margin-bottom:6px}
 @container(max-width:530px){.packing>div{top:calc(var(--top) + 94px);left:14px}}
+
+/* Only the world goes onto the print. Keep the release and the thumb
+   controls in reach outside the framing marks. */
+#playing:has(.finder:not([hidden])) :is(#radar,#markers,#keys,#reticle){visibility:hidden}
+.finder{position:absolute;inset:max(10cqh,calc(var(--top) + 55px)) 5.6cqw max(14cqh,calc(var(--low) + 68px));color:#fff8e8}
+.finder i{position:absolute;left:0;top:0;width:4vmin;height:4vmin;border:solid currentColor;border-width:2px 0 0 2px;filter:drop-shadow(0 1px 2px #20171088)}
+.finder i:nth-child(even){left:auto;right:0;scale:-1 1}
+.finder i:nth-child(n+3){top:auto;bottom:0;transform:scaleY(-1)}
+.finder small{position:absolute;left:50%;top:0;translate:-50%;font:12px var(--mono);letter-spacing:.066em;text-transform:uppercase;text-shadow:0 2px 5px #140d0a;white-space:nowrap}
+@media (pointer:coarse) and (orientation:portrait){.finder{top:calc(var(--top) + 118px);bottom:calc(var(--low) + 179px)}}

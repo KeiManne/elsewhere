@@ -50,3 +50,9 @@ The eyes and mouth have separate surfaces so the actors can look at a passenger,
 I used the same process for the second sheet, `volga.webp`. Pass `volga` after the task file to rebuild `roam/volgaHeads.json`. Both casts use the same triangle indices. The Volga sheet starts with the guests and the two performers. Boris and the Afterglow clerk use the street sheet. The web build can show both men without downloading the salon guests.
 
 The desert cast uses `sirocco.webp`, a sheet of eight portraits in two rows. I generated the portraits using the Fremen still Keith supplied for the eyes, hair and Stilgar’s face. The first six cells belong to Ama, Stilgar, Rafi, Tali, Nim and Nila. Run the same command with `sirocco` after the task file to rebuild `roam/siroccoHeads.json`. Each person keeps their own jaw and eyes while the web image loads on the way to a settlement. The offline game includes the sheet.
+
+## Melbourne
+
+`yarraSky.webp` uses [Wasteland Clouds Pure Sky](https://polyhaven.com/a/wasteland_clouds_puresky) from Poly Haven under [CC0](https://polyhaven.com/en/license). Download the [4K HDR file](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/wasteland_clouds_puresky_4k.hdr). With Sharp available, run `node production/sky.cjs wasteland_clouds_puresky_4k.hdr roam/surfaces/yarraSky.webp`. The upper half stores log radiance. The sky shader puts the brightest part of the cloud bank over the river to the west.
+
+`yarra.webp` stores the shadows and sky visibility for the buildings. See [Melbourne](../../production/Melbourne.md) for the survey, credits and bake instructions.

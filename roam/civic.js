@@ -1,0 +1,94 @@
+// Build one indexed mesh for a piece of street furniture or a stretch
+// of architecture. Colours are sRGB. The extra byte marks glass or light.
+export const lamp=0x1000000,glass=0x2000000;
+const {PI,sin,cos,hypot}=Math;
+export function masonry(T,parent,mat){
+ const p=[],n=[],rgb=[],indices=[],tone=new Map();
+ let tx=0,ty=0,tz=0,c=1,s=0;
+ function at(x,y,z,a=0){
+   tx=x;ty=y;tz=z;c=cos(a);s=sin(a)
+ }
+ function face(a,b,d,e,ink){
+   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
+   const u=d[0]-a[0],v=d[1]-a[1],w=d[2]-a[2];
+   const l=y*w-z*v,m=z*u-x*w,h=x*v-y*u,k=1/(Math.sqrt(l*l+m*m+h*h)||1);
+   const X=(l*c+h*s)*k,Y=m*k,Z=(h*c-l*s)*k;
+   let col=tone.get(ink);
+   if(!col){
+     const t=new T.Color(ink&0xffffff);
+     tone.set(ink,col=[t.r,t.g,t.b,ink>>>24])
+   }
+   const i=p.length/3;
+   for(const q of e?[a,b,d,e]:[a,b,d]){
+     p.push(tx+q[0]*c+q[2]*s,ty+q[1],tz+q[2]*c-q[0]*s);
+     n.push(Math.round(X*127),Math.round(Y*127),Math.round(Z*127));rgb.push(...col)
+   }
+   indices.push(i,i+1,i+2);
+   if(e)indices.push(i,i+2,i+3)
+ }
+ function box(x,y,z,w,h,b,ink,angle=0){
+   const r=w*.5,t=b*.5,k=h*.5,f=cos(angle),g=sin(angle);
+   function q(i,j,m){return [x+i*r*f+m*t*g,y+j*k,z+m*t*f-i*r*g]}
+   const a=q(-1,-1,1),u=q(1,-1,1),v=q(1,1,1),d=q(-1,1,1);
+   const e=q(-1,-1,-1),w0=q(1,-1,-1),w1=q(1,1,-1),h0=q(-1,1,-1);
+   face(a,u,v,d,ink);face(w0,e,h0,w1,ink);
+   face(d,v,w1,h0,ink);face(e,w0,u,a,ink);
+   face(u,w0,w1,v,ink);face(e,a,d,h0,ink)
+ }
+ function bar(x,y,z,u,v,w,r,ink,steps=6,end=r){
+   const dx=u-x,dy=v-y,dz=w-z,dist=hypot(dx,dy,dz);
+   if(dist<.00001)return;
+   const L=hypot(dx,dz),a=L?dz/L:1,b=L?-dx/L:0;
+   const A=dy*b/dist,B=(dz*a-dx*b)/dist,D=-dy*a/dist;
+   let U,V;
+   for(let i=0;i<=steps;i++){
+     const t=PI*2*i/steps,j=cos(t),l=sin(t),f=a*j+A*l,g=B*l,h=b*j+D*l;
+     const P=[x+r*f,y+r*g,z+r*h],Q=[u+end*f,v+end*g,w+end*h];
+     if(i){
+       face(U,P,Q,V,ink);
+       {
+         face(U,[x,y,z],P,null,ink);face(V,Q,[u,v,w],null,ink)
+       }
+     }
+     U=P;V=Q
+   }
+ }
+ // Profile pairs run from the base towards the crown.
+ function turn(x,y,z,profile,ink,steps=12,stretch=1,phi=0){
+   let prev;
+   for(let i=0;i<=steps;i++){
+     const t=phi+2*PI*i/steps,F=sin(t),D=cos(t)*stretch;
+     const ring=profile.map(([v,r])=>[x+F*r,y+v,z+D*r]);
+     if(i)for(let j=1;j<ring.length;j++){
+       const col=profile[j][2]??ink;
+       if(!profile[j-1][1])face(prev[j-1],ring[j],prev[j],null,col);
+       else face(prev[j-1],ring[j-1],ring[j],profile[j][1]?prev[j]:null,col)
+     }
+     prev=ring
+   }
+ }
+ function finish(cast=true){
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   geo.setAttribute('normal',new T.Int8BufferAttribute(n,3,true));
+   geo.setAttribute('dye',new T.Float32BufferAttribute(rgb,4));
+   geo.setIndex(indices);geo.computeBoundingSphere();
+   const root=new T.Mesh(geo,mat);root.receiveShadow=true;root.castShadow=cast;
+   parent.add(root);return root
+ }
+ return {at,face,box,bar,turn,finish}
+}
+
+// Signs have real space behind them. The alpha cutout keeps the lettering
+// sharp at oblique angles without a transparent bounding rectangle.
+export function sign(T,room,x,y,z,w,h,yaw,paint,width=512){
+ const canvas=document.createElement('canvas');canvas.width=width;
+ canvas.height=Math.max(16,Math.round(width*h/w));
+ const ctx=canvas.getContext('2d');
+ paint(ctx,width,canvas.height);
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ map.anisotropy=4;
+ const mat=new T.MeshBasicMaterial({map,alphaTest:.4});
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);
+ mesh.position.set(x,y,z);mesh.rotation.y=yaw;room.add(mesh);return mesh
+}

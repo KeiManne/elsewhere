@@ -1,0 +1,274 @@
+import faces from './surfaces/nami.webp';
+import {castMap,hairline,headShape} from './portFaces.js';
+import {south,north,floor,quay} from './riverWalk.js';
+import {masonry} from './civic.js';
+import {sunlight} from './yarraLight.js';
+
+const {PI,sin,cos,hypot,abs,min,max,atan2}=Math;
+const tau=PI*2;
+const hash=i=>{const a=sin(i*542.22+159.373)*8383.271;return a-Math.floor(a)};
+const coats=[0x438580,0x61252c,0x364361,0x1c222b,0xccbea1,0x646351,0x35527f,0xac683a,0x333333,0xd4ab49,0x675c62,0x263140,0x28372e,0xeeeadc];
+const styles=['bob','wave','crop','bob','bun','curl','crop','bob','wave','crop','tucked','wave'];
+const complexions=[0xbf724e,0xe2a16e,0x724333,0xe0a67e,0xb77458,0x98503a,0xd59a6e,0x7b4931,0xd7986b,0x934d35,0xe4ad83,0xb17653];
+const jeans=[0x392e2e,0x343843,0x222127,0x24354a,0x1a1e22,0x595356,0x756858];
+const hair=[0x271b16,0x140f0e,0x613820,0x362526,0xb28046,0x171615,0x6e4933];
+
+// One static head per cast member, reused by walkers at conversation
+// distance. Hair, neck and ears share the face draw and its shadow.
+function streetHead(T,cast,id){
+ const shade=complexions[id],style=styles[id];
+ const geo=headShape(T,{cast,face:id,skin:shade});
+ const {position,color,uv,surface}=geo.attributes;
+ const form={p:[...position.array],c:[...color.array],index:[...geo.index.array]};
+ hairline(T,form,hair[id%hair.length],style);
+ const piece=masonry(T,new T.Group(),null);
+ piece.turn(0,-.018,.034,[[-.123,.077],[-.009,.06],[.055,.067]],shade,8,1.191);
+ for(const s of [-1,1])piece.turn(s*.103,.088,.017,[[-.027,.009],[.003,.019],[.04,.015],[.049,0]],shade,6,1.15);
+ if(style==='bun')piece.turn(0,.164,.146,[[0,.05],[.066,.068],[.106,.04],[.117,0]],hair[id%hair.length],8,1.144);
+ const geom=piece.finish().geometry,offset=form.p.length/3;
+ form.p.push(...geom.attributes.position.array);
+ const dye=geom.attributes.dye;
+ for(let i=0;i<dye.count;i++)form.c.push(dye.getX(i),dye.getY(i),dye.getZ(i));
+ for(const k of geom.index.array)form.index.push(offset+k);
+ geom.dispose();
+ const n=form.p.length/3,layer=new Float32Array(n),coords=new Float32Array(n*2);
+ for(let i=0;i<surface.count;i++)layer[i]=surface.getX(i);
+ coords.set(uv.array);
+ geo.deleteAttribute('normal');geo.deleteAttribute('surface');geo.deleteAttribute('lid');geo.deleteAttribute('muscle');
+ geo.setAttribute('uv',new T.BufferAttribute(coords,2));
+ geo.setAttribute('layer',new T.BufferAttribute(layer,1));
+ geo.setAttribute('position',new T.Float32BufferAttribute(form.p,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(form.c,3));
+ geo.setIndex(form.index);geo.computeVertexNormals();
+ return geo
+}
+
+// A shared set of joints for the people beyond talking distance. A
+// passing group costs the same draw count as one walker.
+function* joints(T,scene,uniforms,count){
+ const ink=new T.MeshLambertMaterial({vertexColors:true});
+ ink.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,uniforms);
+   shader.vertexShader='varying vec3 street;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     street=(instanceMatrix*vec4(transformed,1.)).xyz;
+     #include <project_vertex>`);
+   shader.fragmentShader=sunlight+'varying vec3 street;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 v=street-cameraPosition;
+     float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
+     outgoingLight=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse*clears(street);
+     outgoingLight+=vec3(.086,.064,.042)*rim;
+     outgoingLight=mist(outgoingLight,v);
+     #include <opaque_fragment>`)
+ };
+ const space=new T.Group(),parts=[];
+ const colour=new T.Color(),matrix=new T.Matrix4();
+ function part(build){
+   const geo=masonry(T,space,ink);
+   build(geo);
+   const form=geo.finish().geometry,attr=form.getAttribute('dye');
+   const rgb=new Float32Array(attr.count*3);
+   for(let i=0;i<attr.count;i++){
+     rgb[i*3]=attr.getX(i);rgb[i*3+1]=attr.getY(i);rgb[i*3+2]=attr.getZ(i)
+   }
+   form.deleteAttribute('dye');
+   form.setAttribute('color',new T.BufferAttribute(rgb,3));
+   return mount(form,ink,count*2)
+ }
+ function mount(form,material,capacity){
+   const mesh=new T.InstancedMesh(form,material,capacity);
+   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);
+   mesh.count=0;parts.push(mesh);
+   return (root,c,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{
+     matrix.makeScale(sx,sy,sz);matrix.setPosition(x,y,z);matrix.premultiply(root);
+     mesh.setMatrixAt(mesh.count,matrix);mesh.setColorAt(mesh.count++,colour.set(c))
+   }
+ }
+ const cast=castMap(T,faces),heads=[];
+ const facesInk=new T.MeshLambertMaterial({map:cast.map,vertexColors:true});
+ facesInk.onBeforeCompile=shader=>{
+   ink.onBeforeCompile(shader);
+   shader.uniforms.resolved=cast.ready;
+   shader.vertexShader='attribute float layer;varying float mask;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     mask=layer;
+     #include <begin_vertex>`);
+   shader.fragmentShader='varying float mask;uniform float resolved;\n'+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
+     #include <color_fragment>
+     diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vMapUv).rgb,mask*resolved);`)
+ };
+ for(let i=0;i<styles.length;i++){
+   heads.push(mount(streetHead(T,cast,i),facesInk,Math.ceil(count/styles.length)));
+   if(i%3===2)yield
+ }
+ const shirt=part(({turn})=>turn(0,0,0,[[-.143,0],[-.131,.188],[-.025,.195,0xd5d0c7],[-.013,.184],[.014,.189],[.169,.169],[.335,.205],[.416,.213],[.498,.228],[.545,.186],[.584,.101,0xd7d5c9],[.604,.081],[.586,0]],0xffffff,9,.712));
+ const face=part(({turn,box})=>{
+   turn(0,0,0,[[-.176,.064],[-.062,.064],[-.045,.079],[.022,.092],[.103,.091],[.163,.062],[.178,0]],0xffffff,9,1.236);
+   box(0,.039,-.109,.029,.056,.041,0xe9cdac);
+   for(const s of [-1,1]){
+     box(.042*s,.067,-.097,.027,.012,.022,0x392d28);
+     box(.089*s,.053,.004,.023,.047,.031,0xf5dec9)
+   }
+   box(0,-.003,-.104,.051,.01,.018,0x804133)
+ });
+ const cut=part(({turn})=>{
+   turn(0,.064,.012,[[.018,.084],[.056,.109],[.109,.09],[.132,.049],[.137,0]],0xffffff,9,1.223);
+   turn(0,0,.064,[[-.039,.067],[.053,.093],[.112,.091],[.161,.043]],0xffffff,8,.839)
+ });
+ const arm=part(({turn})=>turn(0,0,0,[[0,0],[.007,.039],[.172,.055],[.326,.063],[.37,.034],[.371,0]],0xffffff,6,1.17));
+ const leg=part(({turn})=>turn(0,0,0,[[0,.057],[.229,.071],[.399,.091],[.486,.081],[.492,.0]],0xffffff,7,1.162));
+ const shoe=part(({turn})=>turn(0,-.085,-.05,[[0,0],[0,.065],[.023,.068,0xb1afad],[.073,.061],[.119,.041],[.126,.0]],0xffffff,7,2.196));
+ const bag=part(({turn})=>turn(0,0,.17,[[.109,0],[.122,.152],[.432,.149],[.53,.094],[.541,0]],0xffffff,7,.742));
+ // Overcast patches below the feet persist in the shade of the station.
+ const contact=new T.InstancedMesh(new T.PlaneGeometry(1.636,1.13).rotateX(-PI/2),new T.ShaderMaterial({
+   vertexShader:`varying vec2 point;
+    void main(){
+      point=uv-.5;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);
+    }`,
+   fragmentShader:`varying vec2 point;
+    void main(){
+      float d=dot(point,point);
+      gl_FragColor=vec4(.012,.008,.006,.59*exp(-d*23.));
+    }`,
+   depthWrite:false,transparent:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+ }),count);
+ contact.frustumCulled=false;contact.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(contact);
+ const cup=part(({turn})=>{
+   turn(0,0,0,[[-.036,.031],[.079,.041],[.084,.044,0x1d191c],[.093,.043,0x161315],[.096,0,0x181919]],0xf8eedc,7)
+ });
+ const trunk=new T.Matrix4(),upper=new T.Matrix4(),lower=new T.Matrix4(),pivot=new T.Matrix4(),toe=new T.Matrix4();
+ function add(n,time,near){
+   const {pace,phase,body,skin,pants,hairCut,yaw}=n;
+   const swing=cos(phase)*pace;
+   const height=1.017-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key);
+   trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
+   matrix.copy(trunk);matrix.elements[13]+=.011;
+   contact.setMatrixAt(contact.count++,matrix);
+   pivot.makeRotationY(.11*swing).setPosition(.019*swing,height,0).premultiply(trunk);
+   shirt(pivot,body);
+   if(n.pack)bag(pivot,n.pack);
+   upper.makeRotationY(n.look).setPosition(0,.658,-.019).premultiply(pivot);
+   if(near)heads[n.style](upper,0xffffff,0,-.059,-.005,.95,.97,.946);
+   else{
+     face(upper,skin);cut(upper,hairCut,0,0,0,1,n.long?1.096:1,n.long?1.13:1);
+     if(n.long)cut(upper,hairCut,0,-.087,.092,.96,1.227,.772)
+   }
+   for(let s=-1;s<=1;s+=2){
+     const sipping=s===1&&n.cup;
+     const sip=sipping?max(0,cos(time*.93+n.key))**5:0;
+     const t=sipping?.131+.59*sip:.367*s*swing;
+     const bend=.129+pace*.404*max(0,-s*cos(phase));
+     upper.makeRotationX(-.113+t+.35*bend).setPosition(s*.233,.483,0).premultiply(pivot);
+     arm(upper,body,0,-.309,0);
+     lower.makeRotationX(sipping?1.471+.536*sip:.263+.097*swing).setPosition(0,-.31,0).premultiply(upper);
+     arm(lower,body,0,-.31,0,.809,.947,.883);arm(lower,skin,0,-.406,0,.703,.345,.716);
+     if(sipping){
+       toe.makeRotationX(-1.529-.765*sip).setPosition(0,-.389,-.047).premultiply(lower);
+       cup(toe,0xf3ddab,-.063,.044,0)
+     }
+     // Solve the knee against a planted sole on the support half-cycle.
+     const travel=((phase/PI+(s>0?1:0))%2);
+     const raised=travel>1?sin((travel-1)*PI):0;
+     const dy=height-.086-.123*raised*pace;
+     const dz=.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace;
+     const angle=atan2(-dz,dy),k=Math.acos(min(1,hypot(dy,dz)/.95));
+     upper.makeRotationX(angle+k).setPosition(s*.096,height,0).premultiply(trunk);
+     leg(upper,pants,0,-.474,0);
+     lower.makeRotationX(-2*k).setPosition(0,-.475,0).premultiply(upper);
+     leg(lower,pants,0,-.474,0,.837,1,.849);
+     toe.makeRotationX(-.321*raised).setPosition(s*.096,height-dy,dz).premultiply(trunk);
+     shoe(toe,n.shoes)
+   }
+ }
+ function begin(){contact.count=0;for(const m of parts)m.count=0}
+ function finish(){
+   contact.instanceMatrix.needsUpdate=true;
+   for(const m of parts){
+     m.visible=m.count>0;
+     if(!m.visible)continue;
+     m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true
+   }
+ }
+ return {add,begin,finish}
+}
+
+export function* commuters(T,scene,shared){
+ const group=[];
+ function journey(n,x,y,z,dx=0,dz=0,length=0,wait=2){
+   const id=group.length,d=hypot(dx,dz)||1,pace=length?1.172+.629*hash(id):0;
+   const height=.894+.162*hash(id+271),width=.819+.291*hash(id+179);
+   const style=id%styles.length;
+   group.push({key:id,style,body:coats[(id*3+n)%coats.length],skin:complexions[style],hairCut:hair[style%7],
+     pants:jeans[(id*2+n)%7],shoes:id%3?0x241e19:0xdddacf,pack:id%4?0:0x60371c,long:styles[style]==='bob',
+     scale:new T.Vector3(width,height,height),originX:x,originZ:z,y,dx:dx/d,dz:dz/d,
+     length,wait,cup:id%4===3,avoid:0,cruise:pace,progress:hash(id+342)*2*(length+wait),speed:0,
+     yaw:atan2(-dx,-dz),look:0,phase:hash(id+419)*tau,pace:0})
+ }
+ for(let i=0;i<11;i++){
+   const x=-227+11.579*i;
+   journey(2,x,quay,south(x)+2.04+i%2,1,.184,61+hash(i)*16)
+ }
+ for(let i=0;i<13;i++){
+   const x=-202+i*13.287;
+   journey(0,x,2.7,north(x)-1.43-i%3,1,.19,27)
+ }
+ for(let i=0;i<11;i++){
+   const side=i%2===0?1:-1;
+   journey(1,(11.516+.84*(i%4))*side,floor,30.67-4*i,0,-1,99+i%4*9,1+i%3)
+ }
+ for(let i=0;i<6;i++)journey(2,11.33+.519*(i%5),floor,-62-60*hash(i),0,-1,60);
+ for(let i=0;i<11;i++){
+   const x=-74.8+i*4.802;
+   journey(4,x,quay,south(x)+3.142,1,.211,21)
+ }
+ for(let i=0;i<16;i++){
+   const side=i%2?1:-1;
+   journey(1,side*(3.786+hash(i)*.927),10.71,-81-i*4.311,-side,-.14+i%3*.251)
+ }
+ for(let i=0;i<14;i++)journey(1,-154+i*6.593,floor,-197.229-i%3*.788,1,0,28+hash(i)*12);
+ for(let i=0;i<10;i++)journey(0,17.5+i*2.92,floor,-226.17+(i%3)*1.5,1,0,37);
+ for(let i=0;i<12;i++)journey(4,19.417+i*3.841,floor,-174.07+i%5*3.216,.91,.16,17.261);
+ for(let i=0;i<17;i++)journey(0,-9.369-(i%4)*1.024,floor,-245-i*5.66,0,-1,71);
+ for(let i=0;i<9;i++)journey(0,-11.432-(i%2)*2.275,floor,50.271-22*i,0,-1,38.461);
+ for(let i=0;i<6;i++)journey(1,-14.267,floor,21.36-i*13.46,-1,-.353+hash(i+87));
+ for(let i=0;i<12;i++)journey(1,-11.553-1.098*(i%3),floor,-102-i*6.7,0,-1,35.17);
+ for(let i=0;i<7;i++)journey(1,-44.182+i*4.484,floor,-196.834-i%2*.91,1,.007,10.452);
+ for(const [x,z,dx,dz] of [[-19.13,-196.43,-1,1],[-21.24,-195.42,1,-1],[-33.18,-196.73,1,.12],[-31.89,-196.28,-1,-.28],[-27.88,-185.393,-1,-.23],[-29.066,-185.341,1,-.12]])
+   journey(1,x,floor,z,dx,dz);
+ const bones=yield* joints(T,scene,shared,group.length*3);
+ function update(dt,time,p){
+   bones.begin();
+   for(const n of group){
+     const span=n.length+n.wait;
+     if(n.length){
+       const side=n.progress<span?1:-1;
+       const d=n.progress%span;
+       const v=n.cruise*Math.min(1,Math.max(0,(n.length-d)*2.1),.16+d*2.2);
+       n.progress=(n.progress+(v>.191?v:n.cruise)*dt)%(2*span);
+       const step=side>0?min(n.length,d):max(0,n.length-d);
+       const yaw=atan2(-side*n.dx,-side*n.dz)+(d>n.length?PI*(d-n.length)/n.wait:0);
+       n.yaw+=atan2(sin(yaw-n.yaw),cos(yaw-n.yaw))*(1-Math.exp(-8*dt));
+       n.speed=v;n.phase=(n.phase+v*dt*tau/(1.311*n.scale.y))%tau;
+       n.pace=min(1,v*.78);
+       n.x=n.originX+n.dx*step;n.z=n.originZ+n.dz*step
+     }else{n.x=n.originX;n.z=n.originZ}
+     const x=n.x-p.x,z=n.z-p.z;
+     const r=x*x+z*z;
+     if(r>210*210)continue;
+     if(r<7.38||n.avoid){
+       // Choose a passing side once. Crossing the centre of a visitor's
+       // path should not flip them to the other shoulder mid-stride.
+       const across=x*n.dz-z*n.dx;
+       const side=n.avoid===0?(across<0?-1:1):Math.sign(n.avoid);
+       const shift=side*max(0,.872-abs(across))*max(0,1-r/7.38);
+       n.avoid+=(shift-n.avoid)*(1-Math.exp(-10*dt));
+       if(abs(n.avoid)<.001)n.avoid=0;
+       n.x+=n.dz*n.avoid;n.z-=n.dx*n.avoid
+     }
+     n.look=.387*sin(.827*time+42.281*n.key);
+     if(r<3.36)n.look+=.411*(x*cos(n.yaw)-z*sin(n.yaw));
+     bones.add(n,time,r<35*35)
+   }
+   bones.finish()
+ }
+ return update
+}

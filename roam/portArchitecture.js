@@ -1,3 +1,4 @@
+import {passageFrame,passage,wayfinding} from './passage.js';
 import {palmsFront} from './palmsFront.js';
 import {clubDoor,pivot,swing} from './clubDoor.js';
 // Ocean Drive. Each of the four corners of a city block has its own address.
@@ -727,6 +728,10 @@ export function waterfront(T,scene,foley){
    }
    flush()
  }
+ wayfinding({aim,box,post,label});
+ aim(passage.x,passage.z,-PI/2);
+ passageFrame({box,light,label},passage.name);
+ flush();
  signs.finish();
  // The lobby stair lights remain visible through the door as the leaves open.
  let slide=0,sensor=false;

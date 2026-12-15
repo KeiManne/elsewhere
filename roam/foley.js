@@ -36,7 +36,7 @@ export function teaStream(rate){
 export function effects(master,grain){
  const ctx=master.context;
  const surfaces={
-   sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
+   bluestone:[91,937,.153,.22],sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
    metal:[161,2360,.08,.29],grate:[208,3010,.073,.34],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
  };
  let last=0,crowd=0,side=1,mint,take=0;
@@ -55,6 +55,13 @@ export function effects(master,grain){
      if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;env.connect(p);p.connect(master)}else env.connect(master);
      if(tone)src.start(at);else src.start(at,Math.random()*.26);
      src.stop(at+length+.012)
+   }
+   if(kind==='shutter'){
+     // First curtain, release and mirror return.
+     voice(0,.063,6347,737,.226*strength,1.37,.11,.001);
+     voice(.01,.049,417,174,.125*strength,0,.09,.002);
+     voice(.084,.108,4163,2091,.131*strength,2.12,-.12,.002);
+     voice(.111,.124,740,193,.079*strength,.55,-.041,.001);return
    }
    if(kind==='pop'||kind==='rattle'||kind==='boom'){
      const big=kind==='boom',fast=kind==='rattle',speed=.95+Math.random()*.1;
@@ -634,6 +641,13 @@ export function effects(master,grain){
    if(!surfaces[kind]||now-last<.102||strength<.03)return;
    last=now;side*=-1;
    const [heel,hz,duration,amount]=surfaces[kind],v=Math.min(1.5,strength),k=.84+Math.random()*.31;
+   if(kind==='bluestone'){
+     const load=v*(side>0?.91:1.05);
+     voice(0,.152,heel*k,47,.074*load,0,side*.14,.016);
+     voice(.007,duration,hz*k,237,.144*load,.83,side*.17);
+     voice(.055+.022*Math.random(),.162,1547*k,571,.056*load,1.3,side*.13,.037);
+     return
+   }
    voice(0,.117,heel*k,49,.062*v,0,side*.19);
    voice(.004,duration,hz*k,hz*.29,.22*v,.7,side*.19);
    voice(.049,duration*.73,hz*1.8,hz*1.07,amount*.22*v,1.2,side*.19);

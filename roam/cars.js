@@ -1,5 +1,5 @@
 import {avenueLight} from './night.js';
-import {streetFleet,alloyWheel} from './trafficSkin.js';
+import {streetFleet,alloyWheel,vehicleParts} from './trafficSkin.js';
 import {coupeSkin,coupeDoor} from './coupeSkin.js';
 import {sedanSkin} from './sedanSkin.js';
 import {bay} from './garage.js';
@@ -147,60 +147,7 @@ export function motorPool(T,scene){
      #include <opaque_fragment>`)
  };
  const lights=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
- const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,20),d=new T.Object3D(),c=new T.Color(),pt=new T.Vector3();
- function batch(){
-   const positions=[],colours=[],surfaces=[];
-   function vertex(x,y,z){positions.push(x,y,z);colours.push(c.r,c.g,c.b)}
-   function part(shape,tint,x,y,z,w,h,l,pitch=0,yaw=0,roll=0){
-     d.rotation.set(pitch,yaw,roll,'YXZ');d.position.set(x,y,z);d.scale.set(w,h,l);d.updateMatrix();
-     c.set(tint);
-     for(const i of shape.index.array){
-       pt.fromBufferAttribute(shape.attributes.position,i).applyMatrix4(d.matrix);
-       vertex(pt.x,pt.y,pt.z)
-     }
-   }
-   function box(...args){part(cube,...args)}
-   function disc(tint,x,y,z,r,h,back=false){part(round,tint,x,y,z,r,h,r,back?PI/2:0,0,back?0:PI/2)}
-   function quad(tint,a,b,e,f){
-     c.set(tint);
-     for(const p of [a,b,e,a,e,f])vertex(...p)
-   }
-   // Each row describes the width and height of a section along the body.
-   function loft(tint,rows,base){
-     const segments=rows.map(([z,w,y,a=w])=>[
-       [-a,base,z],[-w,y-.054,z],[-w+.065,y,z],[w-.065,y,z],[w,y-.054,z],[a,base,z]
-     ]);
-     for(let i=1;i<segments.length;i++){
-       const prev=segments[i-1],next=segments[i];
-       for(let j=0;j<6;j++)quad(tint,prev[j],next[j],next[(j+1)%6],prev[(j+1)%6])
-     }
-     for(const seg of [segments[0],segments.at(-1).slice().reverse()]){
-       quad(tint,seg[0],seg[1],seg[4],seg[5]);quad(tint,seg[1],seg[2],seg[3],seg[4])
-     }
-   }
-   // Keep the vertices shared within each curved surface, with a hard
-   // normal split wherever two separate panels meet.
-   function patch(tint,n,m,sample){surfaces.push({tint,n,m,sample})}
-   function geometry(){
-     const g=new T.BufferGeometry();
-     if(surfaces.length){
-       const indices=Array.from({length:positions.length/3},(_,i)=>i);
-       for(const {tint,n,m,sample} of surfaces){
-         c.set(tint);
-         for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
-           const k=positions.length/3;
-           vertex(...sample(i/n,j/m));
-           if(i&&j)indices.push(k-m-2,k-1,k,k,k-m-1,k-m-2)
-         }
-       }
-       g.setIndex(indices)
-     }
-     g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-     g.setAttribute('color',new T.Float32BufferAttribute(colours,3));g.computeVertexNormals();
-     return g
-   }
-   return {box,disc,loft,quad,patch,geometry}
- }
+ const {batch,dispose}=vehicleParts(T),d=new T.Object3D(),c=new T.Color();
  const wheelGeo=alloyWheel(batch,true);
  const glyphs={K:['101','110','100','110','101'],M:['10001','11011','10101','10001','10001'],T:['111','010','010','010','010'],A:['010','101','111','101','101'],X:['101','101','010','101','101'],I:['111','010','010','010','111']};
  function lettering(group,text,y,z,step,back=true){
@@ -640,6 +587,6 @@ export function motorPool(T,scene){
    }
    shadows.instanceMatrix.needsUpdate=true
  }
- cube.dispose();round.dispose();
+ dispose();
  return {cars,traffic,convoy,beacons,start,update,parking,shunt}
 }

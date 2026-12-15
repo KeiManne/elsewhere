@@ -189,6 +189,33 @@ async function journey(browser,touch,section){
    await talk();await tick(42);await walk('A',35);
    assert.notEqual(await prompt(),'Close the case')
  }
+ if(section==='bell'){
+   // Walk up from Ollo's side. Rewind just this purchase between attempts.
+   const steady=process.argv.includes('--steady');
+   for(const mode of steady?['wait']:['wait','switch','walk','driving']){
+     await page.evaluate(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify([...new Set([...found(),'liner-pip'])].filter(k=>k!=='liner-tab'))));
+     await begin();await go('cantina');
+     if(await page.locator('#sound').getAttribute('aria-pressed')==='true')await press('#sound');
+     await walk('W',8);await walk('A',33);await stop(mode+'-arrival','Settle Pip’s bill');
+     if(mode==='driving')await hot('pip');
+     await talk();await flags('liner-tab');
+     if(mode==='switch'){
+       if(touch)await hot('pip');else await page.keyboard.press('f');
+       await tick(4);await stop('switched','Read the receipt');
+     }else if(mode==='wait'){
+       await tick(12);await stop('rim');await tick(14);await stop('bell');
+       await tick(85);await line('washer');await tick(58);await stop('behind-bar');
+       await page.keyboard.press('Escape');await tick(1);await stop('release','Read the receipt')
+     }else{
+       await move('S',1);await tick(4);
+       assert.notEqual(await prompt(),'Settle Pip’s bill');
+       if(mode==='walk')assert.notEqual(await prompt(),'Read the receipt');
+       await tick(124);await stop(mode+'-ended','Read the receipt')
+     }
+     await talk();assert.match(await page.locator('#book').innerText(),/Paid in full/);
+     await press('#close');await flags('liner-tab')
+   }
+ }
  if(section==='floor'){
    const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
    if(audible)await press('#sound');
@@ -203,7 +230,7 @@ async function journey(browser,touch,section){
    await tick(130);await stop('nod','Step out');
    await tick(102);await stop('marks');await flags('liner-dance');
    assert.equal(await has('liner-pin'),false,'dancing does not win the sparring pin');
-   await tick(247);await stop('another','Dance again');
+   await tick(70);await stop('nine');await tick(176);await stop('another','Dance again');
    await begin();await go('cantina');await tick(22);await stop('regular','Dance again');
    await talk();await tick(34);await swing();await swing();await swing();await tick(28);await lineOfScore();await flags('liner-pin','liner-dance');
    await stop('crowd');await press('#exit');await wait('dunes');
@@ -305,7 +332,9 @@ async function journey(browser,touch,section){
    await talk();await tick(66);await walk('W',18);await talk();await tick(106);
    await line('pans');await stop('my-hat');await flags('liner-dishes');await tapAway('Play again');await line('pans');
    if(touch)await press('#later');else await page.keyboard.press('Escape');
-   await tick(29);assert(await page.locator('#conversation').isHidden(),'leave the table');
+   await tick(2);assert(await page.locator('#conversation').isHidden(),'leave the table');
+   await talk();await tick(24);await line('Last Saucer');await stop('fresh-invite');
+   await press('#later');await tick(29);
    const audible=await page.locator('#sound').getAttribute('aria-pressed')==='true';
    if(audible)await press('#sound');
    await walk('S',44);await walk('D',26);await stop('scorekeeper','Talk to Bram');await talk();await line('keeping score');await tick(63);await stop('plates','');await tick(255);await talk();await line('counting in plates');await tick(52);await stop('score-back','');

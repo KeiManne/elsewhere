@@ -26,3 +26,11 @@ In the first take Roz spoke while the washer was still in the air. In the second
 The longest gap between frames was 16.8 ms on the M5 in [both takes](chorus-timings.json), with the controls, subtitles and band on. I used desktop Chromium and its 390 by 844 touch mode. A physical phone still needs a run.
 
 I also checked Moss’s longest reply at 320, 390 and 844 pixels wide. You can decline with one tap. Holding Break or Place while you decide leaves the blocks alone.
+
+## Watch the horn player
+
+Ollo tells you to watch the horn player. In the first recording the drummer had the upside-down nine. Now the horn player checks his card and turns it over. You can see all three marks on a tall phone, including with camera motion off.
+
+I checked the [dance and the bill](horn-timings.json) again on the Mac and in the touch layout. The longest interval between frames was 16.8 ms in all four new recordings.
+
+Run `node production/night-watch.cjs /tmp/bell --section=bell` to approach from Ollo’s side. Switch to Pip before the bell rings, walk away during payment or interrupt Roz. Pip takes the long way around the cups. You can read his receipt as soon as he’s finished.

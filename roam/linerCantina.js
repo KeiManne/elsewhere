@@ -360,7 +360,7 @@ function musicians(T,scene,d,api){
    }
    const name=['Drummer','Pianist','Horn player'][i];
    let speaking=0,level=0;
-   function act(dt,t,phase,reach){
+   function act(dt,t,phase,reach,age){
      const spoken=api.spokenTime(name),k=api.reduced?1:1-exp(-dt*9);
      speaking+=(Number(spoken>=0)-speaking)*k;
      level+=(api.mouth(name)-level)*k;
@@ -369,7 +369,13 @@ function musicians(T,scene,d,api){
      const cue=i===1?-1:i===0?1:0;
      head.rotation.set(.071+.067*pulse*(1-speaking)+level*.147-speaking*.071,
        .223*sin(phase*.37)*swaying*(1-speaking)+speaking*cue*.44,.048*sin(phase+1)+speaking*.1);
-     if(horn)horn.rotation.x=.37*speaking;
+     if(horn){
+       // He catches the upside-down mark just before he turns it over.
+       const glance=api.reduced?0:ease((age-.52)*4)*ease((1.58-age)*4);
+       head.rotation.x-=.31*glance;
+       head.rotation.y+=.54*glance;
+       horn.rotation.x=.37*speaking+.18*glance
+     }
      for(let j=0;j<2;j++){
        const s=sides[j],stroke=.5+.5*cos(phase+s*PI/2);
        const hand=hands[j];
@@ -610,8 +616,21 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  part(new T.TorusGeometry(.089,.031,7,24),0,0,0,1,1,.498,0xadb9bf,0,PI/2);
  flush();group(club);
  seal.visible=api.has('liner-tab');seal.position.set(-8.518,7.706,50.616);
- const paidAt=seal.position.clone(),release=new T.Vector3(),reachBell=new T.Vector3(),beside=new T.Vector3(-9.826,7.273,50.977);
- let tip=-1,ring=-1,ding=0,pipHint=false;
+ const paidAt=seal.position.clone(),release=new T.Vector3(),reachBell=new T.Vector3(),beside=new T.Vector3(-9.88,7.273,50.977);
+ let tip=-1,ring=-1,ding=0,pipHint=false,approach=0;
+ const departure=new T.Vector3();
+ // Work about the rim. A straight chord from Ollo's side goes through
+ // the tabletop and a late change in the escort's shoulder swaps sides.
+ const bearing=p=>atan2(p.z-50.96,-8.22-p.x);
+ function roundTable(p,origin,k){
+   const angle=bearing(origin)*(1-k)+bearing(beside)*k;
+   const r=max(1.66,hypot(origin.x+8.22,origin.z-50.96))*(1-k)+1.66*k;
+   p.set(-8.22-r*cos(angle),origin.y+(beside.y-origin.y)*k+.32*sin(PI*k),50.96+r*sin(angle))
+ }
+ function finishPayment(){
+   seal.visible=true;seal.position.copy(paidAt);seal.rotation.x=0;
+   tip=-1;tool.rotation.x=0;bill.label='Read the receipt'
+ }
  function bell(){ring=0;api.foley('deskBell',.91,.16)}
  printBill(seal.visible);
  yield;
@@ -635,7 +654,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    const ctx=paper.getContext('2d');
    ctx.fillStyle='#ffedbc';ctx.fillRect(0,0,192,192);
    ctx.fillStyle='#30192a';ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.font='900 145px monospace';ctx.fillText(i?'10':'9',96,108);
+   ctx.font='900 145px monospace';ctx.fillText(i===2?'9':'10',96,108);
    const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;
    const face=new T.Mesh(new T.PlaneGeometry(1.32,1.26),new T.MeshBasicMaterial({map,toneMapped:false}));
    face.rotation.y=PI/2;face.position.x=.092;card.add(face);
@@ -677,9 +696,11 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      return
    }
    if(met){
-     focus('Receipt');bill.label='Read the receipt';tip=0;waking=0;
+     focus('Receipt');bill.label='';tip=0;waking=0;
+     departure.copy(pip.position);
+     approach=max(.414,.241*abs(bearing(departure)));
      // Ring on the next eighth after Pip reaches the edge of the table.
-     ding=beat*(Math.ceil(2*(count+.467/beat))*.5-count);
+     ding=beat*(Math.ceil(2*(count+(approach+.053)/beat))*.5-count);
      api.discover('liner-tab','');
      return
    }
@@ -704,6 +725,11 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
    equip(id){
      if(id!=='pip')return;
      if(!met){api.note('Wake Pip at a table in the cantina.');return}
+     // Hand control over immediately. The bill was saved when it was paid.
+     if(tip>=0){
+       if(tip<ding+.619)printBill(true);
+       finishPayment();glance='';blend=0
+     }
      playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
@@ -735,7 +761,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        // interpolate through the dancers and the bar on the way back.
        if(paid&&!cutaway&&spoken>1.36&&tip<0){frame('Roz');cutaway=true}
        if(!here||first||!free||alt>.05||!hold){
-         if(cutaway)frame('Receipt');
+         if(cutaway)blend=0;
          glance=''
        }
      }
@@ -746,7 +772,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
          eye.position.set(p.x-1.01,7.98+.31*(p.y-6.55),p.z-(camera.aspect<.86?2.74:1.96));
          eye.lookAt(p.x,p.y+.13,p.z)
        }
-       if(glance==='Receipt'&&!cutaway&&tip>=0&&!api.reduced){
+       if(glance==='Receipt'&&!cutaway&&tip>=0&&api.motion.amount&&!api.reduced){
          // Bring the little brass fingers into view, then follow the washer.
          const v=ease((tip-ding-.03)/.61),s=v*v*(3-2*v);
          eye.position.set(-9.217+.757*s,8.36+.38*s,48.874+.916*s);
@@ -770,12 +796,13 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      dance.update(dt,count,here&&free&&!first&&!alt&&!playing&&!glance&&twins[0].hp&&twins[1].hp);
      const judges=!notice&&encore>=0&&encore<3.51&&floorShot>.99&&free;
      if(!judges)floorShot=dance.active?dance.pose?.amount??0:max(0,floorShot-dt*3.51);
-     if(floorShot&&api.motion.amount&&!first){
-       const k=floorShot;
+     if(floorShot&&!first){
+       const still=api.motion.amount===0;
+       const k=still?Number(dance.active||judges):floorShot;
        // Keep the three pairs of boots in shot, including on portrait.
        const spread=camera.aspect<.86;
-       const lift=notice||encore<0?0:ease(encore*1.54);
-       eye.position.set((spread?2.17:-2.01)+lift*.72,(spread?7.72:7.31)+lift*.98,45.68-.39*cos(count*PI/8));
+       const lift=still?Number(judges):notice||encore<0?0:ease(encore*1.54);
+       eye.position.set((spread?2.17:-2.01)+lift*.72,(spread?7.72:7.31)+lift*.98,45.68-(still?0:.39*cos(count*PI/8)));
        eye.lookAt(-8.84,7.02+lift*.97,45.68);
        const mix=k*k*(3-2*k);
        camera.position.lerp(eye.position,mix);camera.quaternion.slerp(eye.quaternion,mix)
@@ -791,10 +818,10 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        if(here&&!playing)api.note('Choose Pip in Inventory to hover and collect nuts.',3.5);
        pipHint=false
      }
+     const lastTip=tip;
      if(tip>=0){
-       const was=tip;
-       tip=api.reduced?2:tip+dt;
-       if(was<ding&&tip>=ding)bell()
+       tip=api.reduced||playing&&!glance?ding+1.2:tip+dt;
+       if(lastTip<ding&&tip>=ding)bell()
      }
      if(ring>=0){
        ring+=dt;
@@ -828,21 +855,22 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const player=trio[i],actor=player.root;
        actor.visible=here||z>29&&z<60;
        if(actor.visible)actor.position.set(-17.89,8.62,45.59+(i-1)*4.09);
-       const {arm,card}=cards[i],age=encore-.18*(2-i);
+       const {arm,card}=cards[i],age=encore-.18*i;
        arm.visible=card.visible=age>=0&&encore<3.87;
        const lift=card.visible?(api.reduced?1:Math.min(1,age/.24,(3.87-encore)/.32)):0;
        const reach=1-(1-lift)**3;
        if(actor.visible){
-         player.act(dt,count*beat,phase,reach);
+         player.act(dt,count*beat,phase,reach,age);
          stage[i].material.opacity=api.reduced?.19:.14+.07*(.5+.5*cos(phase))+.071*reach
        }
        if(!card.visible)continue;
-       const z0=actor.position.z+(1-i)*.58;
+       const z0=actor.position.z+(1-i)*1.07;
        arm.position.set(-17.21,8.76,z0);arm.scale.y=reach;
        card.position.set(-17.19,8.76+1.92*reach,z0);
        card.scale.setScalar(reach);
-       const flip=i?1:Math.max(0,Math.min(1,(age-1.07)/.29));
-       card.rotation.x=api.reduced?0:PI*(1-flip*flip*(3-2*flip))+.076*sin(phase)*reach
+       const flip=i===2?ease((age-1.07)/.29):1;
+       if(i===2&&age>=1.36&&age-dt<1.36)api.foley('switch',.39,-.54);
+       card.rotation.x=api.reduced?(flip<.5?PI:0):PI*(1-flip*flip*(3-2*flip))+.076*sin(phase)*reach
      }
      amber.visible=!taken;amber.position.y=7.88+.06*sin(t*2.4);
      const speed=min(1,hypot(vx,vz)/7);
@@ -876,13 +904,12 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      }
      let hand=0;
      if(tip>=0&&!api.reduced){
-       const arrive=ease(tip/.414),away=ease((tip-ding-.59)/.36);
+       const arrive=ease(tip/approach),away=ease((tip-ding-.59)/.36);
        const move=arrive*(1-away),k=move*move*(3-2*move);
-       pip.position.lerp(beside,k);
-       pip.position.y+=.32*sin(PI*move);
+       roundTable(pip.position,away?pip.position:departure,k);
        pip.rotation.y+=atan2(-sin(pip.rotation.y),cos(pip.rotation.y))*k;
        look+=atan2(sin(.386-look),cos(.386-look))*k;
-       hand=ease((tip-.213)/.213)*ease((ding+.52-tip)/.249)
+       hand=ease((tip-approach+.201)/.213)*ease((ding+.52-tip)/.249)
      }
      shade.visible=pip.visible;wash.visible=met&&pip.visible;
      shade.position.set(pip.position.x,floor+.058,pip.position.z);
@@ -912,12 +939,12 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        seal.position.lerpVectors(release,paidAt,u);
        seal.position.y+=1.037*u*(1-u);
        seal.rotation.x=PI*2*(u-1);
-       if(flight>=.46&&flight-dt<.46||api.reduced){
+       if(lastTip<ding+.619&&tip>=ding+.619){
          printBill(true);
          if(here)api.foley('washer',.92,-.12);
          if(glance==='Receipt'||here&&first&&!api.speaking)api.speak('Roz','He tipped me a washer. I’ve been looking for one that size.')
        }
-       if(flight>=.95){tip=-1;tool.rotation.x=0}
+       if(flight>=.95)finishPayment()
      }
    },
    dispose(){song.dispose()}

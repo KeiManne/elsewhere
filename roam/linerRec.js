@@ -188,6 +188,7 @@ function saucers(T,room,camera,api,use,kit){
  const finishTime=2.87,tossTime=.593;
  function ask(){
    if(over>finishTime-tossTime)return;
+   over=0;
    if(saved)invite('Pax','I saved your seat. Still your turn.','Resume');
    else invite('Pax','Care for a game of Last Saucer? Take one or two. Whoever takes the last one does the dishes.','Play')
  }

@@ -670,7 +670,7 @@ export function* buildValley(T,scene,camera,api){
    dig.add(b,x+.5,y+.51,z+.5);gap=.13;stop();changed()
  }
  function action(name){
-   if(name==='view'){third=!third;host=null;frame=0;return}
+   if(name==='view'){third=!third;host=null;watching=false;frame=0;return}
    if(name==='reset'){api.stopVoice();spawn();return}
    if(name==='primary'||name==='secondary')watching=false;
    if(name==='jump'){jumpBuffer=.15;return}
@@ -768,9 +768,12 @@ export function* buildValley(T,scene,camera,api){
      camera.lookAt(p.x+direction.x*5,p.y+1.46+direction.y*5,p.z+direction.z*5)
    }
    if(text!==prompt){prompt=text;api.prompt(text)}
-   label.hidden=!!text||details.serving||watching||walking>.15;
+   // A choice blocks editing. Moss's next line invites the player
+   // to break a log and should leave the pickup hint visible.
+   const talking=details.serving||watching||api.speaking&&!!belt.closest('.choosing');
+   label.hidden=!!text||talking||walking>.15;
    const touch=input.touch;
-   const help=text||details.serving||watching?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
+   const help=text||talking?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
      inWater?(touch?'Hold Crouch to dive. Jump to climb out.':'Hold C to dive. Space to climb out.'):
      obstacle>.15?(touch?'Tap Jump to climb the step.':'Press Space to jump.'):
      p.z>22&&abs(p.x)<10&&cos(yaw)>.6&&!api.has('valley-block')?'Moss is on the left. Yui’s by the bridge.':

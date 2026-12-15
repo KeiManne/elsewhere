@@ -100,12 +100,19 @@ async function play(browser,touch){
  }
  async function rotate(stage,controls){
    if(!touch)return;
-   for(const [width,height] of [[844,390],[320,568],[390,844]]){
+   for(const [width,height] of [[844,390],[568,320],[320,568],[390,844]]){
      await page.setViewportSize({width,height});await tick(3);
      await page.waitForTimeout(95);await photo(stage+'-'+width);
      const blocked=await page.evaluate(selectors=>[...document.querySelectorAll(selectors)].filter(el=>{
        const b=el.getBoundingClientRect();
        if(!b.width||!b.height)return true;
+       if(el.id==='reply'||el.id==='later'){
+         for(const pad of document.querySelectorAll('#joystick,#thumbs button')){
+           if(getComputedStyle(pad).visibility==='hidden')continue;
+           const p=pad.getBoundingClientRect();
+           if(b.left<p.right+8&&b.right+8>p.left&&b.top<p.bottom+8&&b.bottom+8>p.top)return true
+         }
+       }
        return b.left<0||b.top<0||b.right>innerWidth||b.bottom>innerHeight||
          !el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
      }).map(el=>el.id||el.className||el.textContent),controls);
@@ -124,10 +131,20 @@ async function play(browser,touch){
      const hidden=selector=>page.locator(selector).isHidden();
      const line=async pattern=>assert.match(await page.locator('#subtitles span').textContent(),pattern);
      const prompt=()=>page.evaluate(()=>prompted());
+     const view=async()=>{
+       if(touch)await tap('[data-control=view]');else await page.keyboard.press('v');
+       await tick(8)
+     };
+     const checkChoice=async()=>{
+       assert.equal(await page.locator('.v-hint').textContent(),'','No building hint over a reply');
+       assert(await hidden('.valley-belt output'),'Keep the selected stack off the reply')
+     };
      await approach();await photo('wait','Talk to Yui');await use();await tick(61);
      await photo('roof','');await tick(109);await photo('offer','');
      await rotate('choosing','#reply,#later');
-     await tap('#later');await tick(25);assert.equal((await saved()).gift,null);
+     await view();await view();await tap('#later');await tick(25);
+     assert.equal(await page.locator('.valley-belt.listening').count(),0,'View returns aiming control');
+     assert.equal((await saved()).gift,null);
      await use();await tick(180);await drive('down',65);
      assert(await hidden('#conversation'));assert.equal((await saved()).gift,null);
      await reset();await approach();await use();await tick(395);await photo('held','');
@@ -139,9 +156,13 @@ async function play(browser,touch){
      await page.evaluate(()=>localStorage.setItem('km.valley.tea','full'));
      await arrive();await approach();await use();await tick(26);await photo('question','');
      await rotate('second','#reply,#later');
+     await view();await checkChoice();await view();
      await tick(185);await tap('#later');await tick(25);
      assert.equal((await saved()).answer,null);
      await use();await tick(17);await line(/Did you leave/);await use(true);
+     await tick(65);await line(/There’s a door/);await reset();
+     assert.equal((await saved()).answer,null,'A cut-off answer is still available');
+     await approach();await use();await tick(17);await line(/Did you leave/);await use(true);
      await tick(65);await line(/There’s a door/);await photo('thanks','');
      await tick(90);await photo('round','');await tick(180);
      const cup=await saved();assert.equal(cup.answer,'full');assert.equal(cup.tea,'full');
@@ -157,9 +178,11 @@ async function play(browser,touch){
      await page.evaluate(()=>localStorage.setItem('km.valley.tea','empty'));
      await arrive();await approach();await use();await tick(60);await use(true);
      await tick(64);await line(/made that in March/);await photo('march','');
+     assert.equal((await saved()).answer,'full','The answer changes on the last word');
+     await tick(142);
      const empty=await saved();assert.equal(empty.answer,'empty');assert.equal(empty.tea,'empty');
      assert.deepEqual(empty.stock,gift.stock);assert.deepEqual(empty.edits,gift.edits);
-     await tick(142);assert.equal(await prompt(),'Talk to Yui');
+     assert.equal(await prompt(),'Talk to Yui');
      progress('Yui, decline, walk away, reload, two cups, interrupted bell and fox');
      return
    }
@@ -341,8 +364,10 @@ async function play(browser,touch){
    assert.match(await page.locator('#subtitles span').textContent(),/Did you leave me/);
    await use(true);await tick(62);await photo('answer');
    assert.match(await page.locator('#subtitles span').textContent(),/There’s a door/);
+   assert.equal((await saved()).answer,null,'No memory until the line finishes');
+   await tick(265);
    s=await saved();assert.equal(s.answer,'full');assert.equal(s.stock.stock[15],0);
-   await tick(265);await use();await tick(18);await photo('fox');
+   await use();await tick(18);await photo('fox');
    assert.match(await page.locator('#subtitles span').textContent(),/He sleeps at the foot of my bed now/);
    await reset();
    progress('returning conversation');

@@ -3,6 +3,7 @@
 // EW_TIMING=1 repeats the inputs and sound without video capture.
 // EW_TIMING=1 EW_MINUTES=20 continues the morning route in the same tab.
 // EW_DEMO=1 films the morning trip up to the paper, leaving the answer sealed.
+// EW_PIT=1 takes the studio walk past the car and TV before meeting Kev.
 // EW_GRAPHICS=high|balanced|performance sets a saved preference before launch.
 // Omit the shot names for the six desktop and portrait checks.
 const path=require('node:path'),{createHash}=require('node:crypto');
@@ -25,20 +26,20 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
 // Put the nearest captured frame at each display time. Concat's default
 // JPEG time base is 1/25 s, which drops frames even on a clean 60 Hz run.
 // Leave pauses in place and never synthesize an intermediate view.
-async function exportDemo(prefix,frames,start,duration,width,height){
+async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
  const {spawn}=require('node:child_process'),{once}=require('node:events');
- const n=Math.round(duration*60/1000),file=prefix+'.partial.mp4';
+ const n=Math.round(duration*fps/1000),file=prefix+'.partial.mp4';
  if(!frames.length||!(n>0))throw Error('Missing demo frames');
  const vf='crop='+width+':'+height+':0:0,scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p';
- const encode=spawn(ff,['-loglevel','error','-f','image2pipe','-framerate','60','-vcodec','mjpeg','-i','pipe:0',
-   '-i',prefix+'.webm','-vf',vf,'-r','60','-c:v','libx264','-preset','fast','-crf','17',
+ const encode=spawn(ff,['-loglevel','error','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0',
+   '-i',prefix+'.webm','-vf',vf,'-r',String(fps),'-c:v','libx264','-preset','fast','-crf','17',
    '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
    '-c:a','aac','-b:a','192k','-movflags','+faststart',file],{stdio:['pipe','ignore','inherit']});
  const closed=once(encode,'close');
  try{
    let i=0;
    for(let f=0;f<n;f++){
-     const at=start+1000*f/60;
+     const at=start+1000*f/fps;
      while(i+1<frames.length&&frames[i+1].time+frames[i].time<=2*at)i++;
      if(!encode.stdin.write(frames[i].data))await once(encode.stdin,'drain')
    }
@@ -47,7 +48,7 @@ async function exportDemo(prefix,frames,start,duration,width,height){
  if(code)throw Error('Demo encoder exit '+code);
  execFileSync(ff,['-loglevel','error','-xerror','-i',file,'-f','null','-']);
  fs.renameSync(file,prefix+'.mp4');
- console.log('Exported',n,'frames at 60 fps from',frames.length,'timestamps')
+ console.log('Exported',n,'frames at',fps,'fps from',frames.length,'timestamps')
 }
 (async()=>{
  const scale=modes.every(m=>m.endsWith('-touch'))?2:1;
@@ -127,7 +128,24 @@ async function exportDemo(prefix,frames,start,duration,width,height){
    }
    await nap(650);
    const c=await p.context().newCDPSession(p), frames=[];
-   c.on('Page.screencastFrame',r=>{c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});frames.push({time:r.metadata.timestamp*1000,data:Buffer.from(r.data,'base64')})});
+   const pit=zone==='studio'&&process.env.EW_PIT==='1';
+   // Keep the full-resolution walk off the JS heap. The temporary file
+   // only has an open descriptor, so even an interrupted take releases it.
+   const cache=pit&&!timing?fs.openSync(prefix+'.jpgs','wx+'):null;
+   if(cache!==null)fs.unlinkSync(prefix+'.jpgs');
+   let size=0;
+   c.on('Page.screencastFrame',r=>{
+     c.send('Page.screencastFrameAck',{sessionId:r.sessionId}).catch(()=>{});
+     const time=r.metadata.timestamp*1000;
+     if(cache===null){frames.push({time,data:Buffer.from(r.data,'base64')});return}
+     const offset=size,count=fs.writeSync(cache,r.data,undefined,'base64');
+     size+=count;
+     frames.push({time,get data(){
+       const view=Buffer.allocUnsafe(count);
+       if(fs.readSync(cache,view,0,count,offset)!==count)throw Error('Missing office image');
+       return view
+     }})
+   });
    const width=viewport.width*scale,height=viewport.height*scale;
    if(touch&&!timing){
      // CDP captures the outer browser surface. Size it for the whole
@@ -136,7 +154,26 @@ async function exportDemo(prefix,frames,start,duration,width,height){
      await c.send('Browser.setWindowBounds',{windowId,bounds:{width:500,height:viewport.height+144}});
      await p.waitForTimeout(100)
    }
-   if(!timing)await c.send('Page.startScreencast',{format:'jpeg',quality:89,maxWidth:touch?600*scale:width,maxHeight:touch?height+144*scale:height,everyNthFrame:1});
+   // Chromium can switch from 30 to 60 Hz when capture starts. Measure
+   // with it running before sampling the office walk at 30 fps.
+   const record=everyNthFrame=>c.send('Page.startScreencast',{format:'jpeg',quality:pit?82:89,
+     maxWidth:touch?600*scale:width,maxHeight:touch?height+144*scale:height,everyNthFrame});
+   if(!timing)await record(1);
+   const stride=pit&&!timing?await p.evaluate(async()=>{
+     const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+     let last=await next();
+     const gaps=[];
+     for(let i=0;i<9;i++){
+       const now=await next();gaps.push(now-last);last=now
+     }
+     const gap=gaps.sort((a,b)=>a-b)[4];
+     return Math.max(1,Math.round(1000/(30*gap)))
+   }):1;
+   if(stride>1){
+     await c.send('Page.stopScreencast');
+     await record(stride)
+   }
+   if(pit)frames.length=0;
    const at=await p.evaluate(morning=>{
      if(document.querySelector('#sound').getAttribute('aria-pressed')!=='true')throw Error('Muted');
      const chunks=[],audio=new MediaRecorder(window.tapBus.stream,{mimeType:'audio/webm;codecs=opus'}),trace=[];
@@ -255,8 +292,11 @@ async function exportDemo(prefix,frames,start,duration,width,height){
    const render=await p.evaluate(()=>{const c=document.querySelector('#world canvas');return [c.width,c.height]});
    console.log('screen',mode,browser.version(),render);
    if(!timing)await c.send('Page.stopScreencast');
+   // A large JPEG can arrive after the following frame. The office film
+   // and the morning demo both sample by presentation time.
+   if(pit||demo)frames.sort((a,b)=>a.time-b.time);
    if(errors.length)throw Error(errors.join(', '));
-   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(demo?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(pit?{duration,stride}:demo?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
    if(zone==='homebound'){
      await p.reload();
      await p.waitForFunction(()=>document.querySelector('#saved').textContent.includes('You found the answer on Alba.'));
@@ -274,9 +314,11 @@ async function exportDemo(prefix,frames,start,duration,width,height){
      await p.close();console.log(mode,trace.length,'frames',slow.length,'slow');continue
    }
    fs.writeFileSync(prefix+'.webm',Buffer.from(data,'base64'));
-   if(demo){
+   if(demo||pit){
      await p.close();
-     await exportDemo(prefix,frames,at,duration,width,height);continue
+     try{await exportDemo(prefix,frames,at,duration,width,height,pit?30:60)}
+     finally{if(cache!==null)fs.closeSync(cache)}
+     continue
    }
    const dir=fs.mkdtempSync(prefix+'-frames-');
    const manifest=[];

@@ -2,11 +2,17 @@
 
 Leave Lucky’s Garage on foot, cross Ocean Drive and look for the pink Fastlane plaque under the awnings at The Palms. Choose **Go upstairs to Fastlane**. At the top of the stairs, turn past the sofa towards the long table. Kev needs help filming a ferry made from a coffee receipt.
 
+## No. 31
+
+Turn back at the landing and walk down the aisle beside the stairs. The office extends another 3.52 metres towards Alto, adding 44 square metres of floor space. Walk around the nose of Fastlane No. 31 and face the cockpit from either side. Choose **Sit in No. 31** and drag to look around. Use **Step out** or start walking to leave. The car stays on display upstairs.
+
+Face the screen above the car from the near side of the rail. Choose **Watch the ads** to start the car spot. Use **Next ad** to switch to Salt Circuit, the Pacific Wheel or the surf shop. Move to leave the close-up. The projector by the sofa and the TV above the car play the same silent video. The TV spans 5.28 metres. With reduced motion on, you can step through a still from each spot.
+
 ## Two cuts for the projector
 
 Ask Kev to set up the fan. Start it as it points towards the mug for a straight crossing. Catch a side wind and the ferry spins. With reduced motion on, choose the take directly. On a keyboard, E sends the boat straight and V gives it a spin.
 
-Look up when the boat reaches the other end. The projector cuts from your paper ferry to [the Lyrebird](../roam/waterBus.js) crossing Port Nami. The shot joins ads for the Pacific Wheel and Surf Rental. Replay the cut from Inventory, or return to Kev and shoot another one. Walking away during a retake keeps the last completed version. Each player has their own `km.fastlane.take`. The office is optional and leaves all four stamps alone.
+Look up when the boat reaches the other end. The projector cuts from your paper ferry to [the Lyrebird](../roam/waterBus.js) crossing Port Nami. Your shot becomes the fifth ad on both screens. Replay the cut from Inventory, or return to Kev and shoot another one. Walking away during a retake keeps the last completed version. Each player has their own `km.fastlane.take`. The office is optional and leaves all four stamps alone.
 
 ## Who’s at the table
 
@@ -14,18 +20,28 @@ Keith’s 11 December retro gave us the walk from the sofa to the engineers at 0
 
 The ten characters use the team’s first names. The faces are original approximations. The 23 synthetic lines belong to the game and use invented voices. No private recordings or photographs ship with it. We used [Jock’s posture](https://lyrastudio.so/assets/case-studies/fastlane/reel-04.mp4), [Gaurav’s turn](https://lyrastudio.so/assets/case-studies/fastlane/reel-06.mp4), [Anish’s hands](https://lyrastudio.so/assets/case-studies/fastlane/reel-15.mp4) and [Kev’s camera stance](https://purplekev.github.io/) as references.
 
+Ryan wears his speckled cap and wire frames. Bahar wears a pendant and has longer waves that turn with her shoulders. [Hindie’s glasses](https://lyrastudio.so/assets/case-studies/fastlane/reel-07.mp4), Grace’s tied hair and Anish’s curls help distinguish them from the other end of the table. The names and recordings in existing saves still work.
+
 ## The room and the light
 
 [The Nancy Street beach house](https://www.enclavearchitects.com.au/nancy-street-beach-house) informed the light at the windows. The brick and black steel come from studying [a Franklin Street loft](https://tenberke.com/project/franklin-street-loft/). Stand at the glass and follow a car past Lucky’s. You can see the street below from the same room where the ad plays.
 
 [The lighting bake](office-light.cjs) traces three bounces through the furnished room. It stores the light on fixed surfaces and samples it in six directions around the moving cast. Rebuild it with `EW_RAYS=144 node production/office-light.cjs` if you move the furniture. The projector changes the light as the picture changes. Its video pauses when the tab goes into the background. Still images cover playback failures.
 
-## What we checked
+## The walk from Lucky’s
 
-The [two recordings](studio-timings.json) follow the stairs both ways with sound and the usual controls. The first build took 83.4 ms for its slowest frame on each route. Building the room in stages on the climb and preparing the first person before the reveal brought that down to 16.8 ms on both routes. The longest gap in the recorded images was 33.3 ms.
+Watch the stairs first. The [first office recordings](studio-timings.json) predate the car. Preparing the room in stages on the climb brought the longest frame from 83.4 to 16.8 ms. The larger room now starts loading when you choose the door. Turn back on the first flight, then take the steps again. By the time you clear the rail, you should be able to see Kev filming Gaurav near the window.
 
-The street signs now store one channel of lettering. This saved about 19 MiB on emulated touch. The second and tenth visits used 157.78 MiB each. Walking away brought reported WebGL allocation down to 127.88 MiB. Walking back and replaying the cut peaked at 158.98 MiB. These figures exclude the browser’s display buffers and video decoder. Both routes ran on an M5 in Chromium. A physical phone still needs testing.
+The [recorded visits](studio-bay.json) took 65 seconds on desktop and 70 seconds with touch emulation. The game ran at 60 frames per second on both routes. The videos play at 30. One earlier desktop run paused for 267 ms as Kev projected the ferry. The pause did not repeat on the same build.
 
-* Run `node production/street.cjs /tmp/crew studio --team` to walk up and talk to everyone.
-* Use `--cycles --memory` in place of `--team` for ten visits, a walk past the gym and a return. Use `--reduce` for both cuts without the timing challenge.
-* After a web build, run `node production/web-visit.cjs dist /tmp/loft --studio --faults` to withhold the film, portraits and speech. Check the stills, the faces, Kev’s subtitles and the reply.
+On emulated touch the second and tenth visits each used 157.85 MiB of WebGL memory. Walking past the gym brought that down to 126.19 MiB. The return peaked at 159.05 MiB, excluding the browser’s display buffers and video decoder. We still need a physical phone test.
+
+* Run `node production/street.cjs /tmp/crew studio --pit --team` to step through four ads, sit in the car, get out and talk to everyone. Repeat with `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
+* Run `node production/web-visit.cjs dist /tmp/loft --studio` after a web build. Check that the street skips the video and playback advances upstairs. Add `--faults` to withhold the film, portraits and speech. Check the stills, the faces, Kev’s subtitles and the reply.
+* For a normal-speed recording with game audio, run `EW_PIT=1 node production/sirocco-reel.cjs /tmp/ride studio-desk`. Run again with `studio-touch` for the full portrait view. Compare the game clock in `trace` with the recorded timestamps in `frames` before attributing a pause to the game.
+
+## The 24-second film
+
+Run `node production/film/capture.cjs /tmp/palms --office --take` from the game directory. In `/tmp/palms`, run `python3 -B "$game/production/film/office.py" Fastlane-Office.mp4 "$mix"` with `game` set to the game directory and `mix` pointing to a 24-second stereo track. The [film guide](film/README.md) covers the dependencies. Keep the private music mix out of the game and the website.
+
+The [car shoot](film/pole.cjs) uses the same model as the office. To rebuild the silent reel, give [the editor](film/palms-reel.cjs) the car frames, Salt Circuit masters, waterfront frames and an output directory. Check the first frame of each spot and the stills before replacing `pier.mp4` and `stills.jpg`.

@@ -95,7 +95,21 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
  }else if(zone==='studio'){
    await turn(304,-47);await nap(1360);await press('w',1760);await nap(410);
    await wait('Go upstairs to Fastlane');await use();await wait('Go downstairs',9600);
-   await nap(1030);await turn(-123);await press('w',1460);await nap(305);
+   await nap(1030);
+   if(process.env.EW_PIT==='1'){
+     await turn(-778,-34);await nap(180);await press('w',1010);await turn(-163);
+     await wait('Watch the ads');await nap(810);await use();await wait('Next ad');
+     await nap(7770);await use();await nap(5460);
+     await press('d',1400,'Watch the ads');await nap(205);await turn(-164,54);await nap(123);
+     await press('w',1736);await turn(370);await wait('Sit in No. 31');await nap(921);
+     await use();await wait('Step out');await nap(1550);
+     await turn(204,-71);await nap(1204);await use();await wait('Sit in No. 31');
+     await turn(284,-54);await nap(220);await press('w',1736);
+     await turn(327,34);await nap(197);await press('w',2380)
+   }else{
+     await turn(-123);await press('w',1460)
+   }
+   await nap(305);
    await turn(327);await nap(480);await press('w',2095);await nap(260);
    await turn(327,-35);await wait('Talk to Kev');await nap(630);await use();
    await nap(4710);await hit('#reply');await wait('Start the fan');

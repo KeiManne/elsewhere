@@ -1,0 +1,256 @@
+{
+  "build": "688fc26eccf8c2be1eaf224eb727d1c12007727dc74218ae3851408a386e40e6",
+  "website": "0c02ab2577305b302b473177cb17ede0e195063fb3069685deb5331735ae1f72",
+  "hardware": "Apple M5. Touch uses an emulated 390 by 844 viewport on the same Mac.",
+  "method": "Chromium with Metal. Game intervals and capture gaps are milliseconds at normal speed. Both videos show the HUD at 30 fps. The recorder received about 60 images per second for desktop and 30 for touch. The graphics figures are WebGL allocations in MiB and exclude the decoder and browser display buffers.",
+  "visits": [
+    {
+      "mode": "desk",
+      "browser": "158.0.8127.18",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 64.96,
+      "ferry": "straight",
+      "game": {
+        "frames": 3898,
+        "median": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longAnimationFrames": 0
+      },
+      "recording": {
+        "rate": 30,
+        "captured": 3900,
+        "median": 16.67,
+        "p95": 16.67,
+        "p99": 16.67,
+        "max": 33.34,
+        "over50": 0,
+        "sha256": "563b4227433ca7a25c7d84fa890f811b7722262c7d0d307377462fee0ab0acc0"
+      }
+    },
+    {
+      "mode": "touch",
+      "browser": "158.0.8127.18",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 69.97,
+      "ferry": "spin",
+      "game": {
+        "frames": 4199,
+        "median": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longAnimationFrames": 0
+      },
+      "recording": {
+        "rate": 30,
+        "captured": 2101,
+        "median": 33.33,
+        "p95": 33.34,
+        "p99": 33.34,
+        "max": 50.0,
+        "over50": 0,
+        "sha256": "946f2988397c3fde77f1b9fec3247dceab83a6d14ba4371c840d6ff285183f0c"
+      }
+    }
+  ],
+  "webglMiB": {
+    "desktop": {
+      "road": 145.65,
+      "peak": 179.71,
+      "first": 178.4,
+      "second": 178.51,
+      "tenth": 178.51,
+      "away": 146.85,
+      "rebuilt": 159.45,
+      "cockpit": 179.71,
+      "bench": 179.71,
+      "projection": 179.71
+    },
+    "touch": {
+      "road": 124.6,
+      "peak": 159.05,
+      "first": 157.44,
+      "second": 157.85,
+      "tenth": 157.85,
+      "away": 126.19,
+      "rebuilt": 138.37,
+      "cockpit": 158.63,
+      "bench": 159.05,
+      "projection": 159.05
+    }
+  },
+  "network": "Cumulative bytes in the local fixture. Sizes count each asset once and gzip the document. Wire counts the entire file on each request, including repeats.",
+  "otherRuns": {
+    "desktop": {
+      "gameMaxMs": 266.5,
+      "recordingMaxMs": 1349.95,
+      "atSeconds": 54.7,
+      "action": "Kev projects the ferry. A repeat with the same build showed no long frame at that point."
+    },
+    "portrait": {
+      "gameMaxMs": 16.8,
+      "recordingMaxMs": 399.99
+    },
+    "recorderCheck": {
+      "mode": "desk",
+      "gameMaxMs": 33.3,
+      "recordingMaxMs": 299.98,
+      "captureStride": 2
+    }
+  },
+  "normal": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.18",
+      "visits": [
+        {
+          "mode": "desk",
+          "display": {
+            "playing": true,
+            "failed": false,
+            "team": true,
+            "stills": true
+          },
+          "sizes": {
+            "title": 4843358,
+            "choice": 4843358,
+            "dunes": 4843358,
+            "city": 6273712,
+            "upstairs": 8844301,
+            "kev": 8872954
+          },
+          "wire": {
+            "title": 4843358,
+            "choice": 4843358,
+            "dunes": 4843358,
+            "city": 6273712,
+            "upstairs": 9200051,
+            "kev": 9228704
+          }
+        },
+        {
+          "mode": "touch",
+          "display": {
+            "playing": true,
+            "failed": false,
+            "team": true,
+            "stills": true
+          },
+          "sizes": {
+            "title": 4843358,
+            "choice": 4843358,
+            "dunes": 4843358,
+            "city": 6273712,
+            "upstairs": 8844301,
+            "kev": 8872954
+          },
+          "wire": {
+            "title": 4843358,
+            "choice": 4843358,
+            "dunes": 4843358,
+            "city": 6273712,
+            "upstairs": 9200051,
+            "kev": 9228704
+          }
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "visits": [
+        {
+          "mode": "desk",
+          "display": {
+            "playing": true,
+            "failed": false,
+            "team": true,
+            "stills": true
+          },
+          "sizes": {
+            "title": 4843358,
+            "choice": 4843358,
+            "dunes": 4843358,
+            "city": 6273712,
+            "upstairs": 8844301,
+            "kev": 8872954
+          },
+          "wire": {
+            "title": 4843358,
+            "choice": 4843358,
+            "dunes": 4843358,
+            "city": 6273712,
+            "upstairs": 9200051,
+            "kev": 9228704
+          }
+        }
+      ]
+    }
+  ],
+  "withheld": {
+    "engine": "chromium",
+    "version": "158.0.8127.18",
+    "visits": [
+      {
+        "mode": "desk",
+        "display": {
+          "playing": false,
+          "failed": true,
+          "team": false,
+          "stills": true
+        },
+        "sizes": {
+          "title": 4843358,
+          "choice": 4843358,
+          "dunes": 4843358,
+          "city": 6273712,
+          "upstairs": 8844301,
+          "kev": 8872954
+        },
+        "wire": {
+          "title": 4843358,
+          "choice": 4843358,
+          "dunes": 4843358,
+          "city": 6273712,
+          "upstairs": 9200051,
+          "kev": 9228704
+        }
+      },
+      {
+        "mode": "touch",
+        "display": {
+          "playing": false,
+          "failed": true,
+          "team": false,
+          "stills": true
+        },
+        "sizes": {
+          "title": 4843358,
+          "choice": 4843358,
+          "dunes": 4843358,
+          "city": 6273712,
+          "upstairs": 8844301,
+          "kev": 8872954
+        },
+        "wire": {
+          "title": 4843358,
+          "choice": 4843358,
+          "dunes": 4843358,
+          "city": 6273712,
+          "upstairs": 9200051,
+          "kev": 9228704
+        }
+      }
+    ]
+  }
+}

@@ -1,15 +1,18 @@
 // Run in the game root. The default is a five-image contact sheet per shot.
-// Set EW_GAME to the tested offline build. --take encodes, --window selects One Light.
+// Set EW_GAME to the tested offline build. --take encodes, --window selects One Light, --short and --portrait select Look Up.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
 const setup=require(path.resolve('roam/smoke.cjs'));
 const camera=require('./camera.cjs');
-const script=process.argv.includes('--window')?require('./window.cjs'):require('./shots.cjs');
+const tall=process.argv.includes('--portrait');
+const script=tall||process.argv.includes('--short')?require('./lookup.cjs')(tall):
+ process.argv.includes('--window')?require('./window.cjs'):require('./shots.cjs');
 const game=path.resolve(process.env.EW_GAME||'roam/index.html');
 const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 const out=path.resolve(process.argv[2]),take=process.argv.includes('--take'),folder=path.join(out,take?'master':'views');
-const width=+(process.env.WIDTH||(take?1920:800)),height=Math.round(width*17/80)*2;
+const width=+(process.env.WIDTH||(tall?(take?1080:432):(take?1920:800)));
+const height=tall?Math.round(width*16/9):Math.round(width*17/80)*2;
 const ids=process.argv.slice(3).filter(name=>!name.startsWith('--'));
 const ff=process.env.FFMPEG||'ffmpeg';
 function recorder(name){
@@ -82,10 +85,12 @@ async function prepare(page,row){
  }
  await page.mouse.move(width/2,height/2);
  const code=fn=>fn?fn.toString():'null';
- await page.evaluate(({setup,lens,during})=>{
-   window.lens=eval('('+lens+')');window.during=eval('('+during+')');
+ await page.evaluate(({setup,lens,frame,during})=>{
+   const eye=eval('('+lens+')'),compose=eval('('+frame+')');
+   window.lens=compose?(t,c)=>compose(t,c,eye?.(t,c)||{}):eye;
+   window.during=eval('('+during+')');
    eval('('+setup+')')?.()
- },{setup:code(row.setup),lens:code(row.lens),during:code(row.during)});
+ },{setup:code(row.setup),lens:code(row.lens),frame:code(row.frame),during:code(row.during)});
  await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000});
  await page.evaluate(([n,mark])=>{if(mark)press(mark);step(n)},[row.roll??6,row.onMark]);
  await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000})

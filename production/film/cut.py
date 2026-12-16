@@ -10,7 +10,7 @@ import tempfile
 from four import SEQUENCE, TOTAL, CAPTIONS
 
 FF = [os.environ.get('FFMPEG', 'ffmpeg'), '-nostdin', '-hide_banner', '-loglevel', 'error']
-W, H = 1920, 816
+WIDE = (1920, 816)
 # Saturation, midtone lift, warm bias. Preserve different times of day.
 STOCK = {
     'type': (0, 0, 0), 'lamp': (.922, .052, .008),
@@ -48,7 +48,7 @@ def check_marks(sequence):
     return marks
 
 
-def check(sequence, total):
+def check(sequence, total, size=WIDE):
     assert sequence[0][0] == 0
     sources = {}
     build = None
@@ -62,7 +62,7 @@ def check(sequence, total):
             data = json.loads(Path('master',name+'.json').read_text())
             if build is None:
                 build = data['hash']
-            assert data['hash']==build and data['width']==W and data['height']==H, name
+            assert data['hash']==build and (data['width'],data['height'])==size, name
             assert data['frames']>=tail and data['samples'] in (4,16,24), (name, tail)
             assert not data['end']['errors'] and not data['end']['images'], name
             assert sha(Path('master',name+'.mp4')) == data['movie'], name
@@ -77,8 +77,8 @@ def decode(name, first, length, plate):
           f'scale=in_range={colour}:out_range=pc:flags=bicubic+accurate_rnd,format=rgb24')
     return FF+['-threads','3','-filter_threads','2']+source+['-vf',filt,'-vsync','0','-f','rawvideo','pipe:1']
 
-def encode(movie, pcm, captions, gain, title):
-    inputs=['-y','-f','rawvideo','-s',f'{W}x{H}','-pix_fmt','rgb24','-framerate','30',
+def encode(movie, pcm, captions, gain, title, size):
+    inputs=['-y','-f','rawvideo','-s',f'{size[0]}x{size[1]}','-pix_fmt','rgb24','-framerate','30',
             '-i','pipe:0','-i',pcm]
     graph=['[0:v]scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd,format=yuv420p[v0]']
     for i,(name,first,last) in enumerate(captions):
@@ -98,8 +98,10 @@ def smooth(f):
 def fade(j):
     return smooth((j+1)/11)*smooth((TOTAL-1-j)/26)
 
-def print_movie(output, sequence, total, captions, envelope, pcm, gain, title, actions=None):
-    report=check(sequence,total)
+def print_movie(output, sequence, total, captions, envelope, pcm, gain, title, actions=None, size=WIDE):
+    width,height=size
+    assert width%8==height%8==0
+    report=check(sequence,total,size)
     if sequence == SEQUENCE:
         report['marks'] = check_marks(sequence)
     if actions:
@@ -110,14 +112,15 @@ def print_movie(output, sequence, total, captions, envelope, pcm, gain, title, a
     with tempfile.TemporaryDirectory() as tmp:
         lib=Path(tmp,'finish.so')
         source=Path(__file__).with_name('finish.c')
-        subprocess.run(['cc','-O3','-ffast-math','-std=c99','-fPIC','-shared',source,'-o',lib,'-lm'],check=True)
+        subprocess.run(['cc','-O3','-ffast-math','-std=c99','-fPIC','-shared',
+                        f'-DW={width}',f'-DH={height}',source,'-o',lib,'-lm'],check=True)
         finish=c.CDLL(str(lib)).finish
         finish.argtypes=[c.c_void_p,c.c_uint32]+[c.c_float]*4
         finish.restype=None
-        rgb=bytearray(W*H*3)
+        rgb=bytearray(width*height*3)
         ptr=c.addressof(c.c_char.from_buffer(rgb))
         j=0
-        with subprocess.Popen(encode(partial,pcm,captions,gain,title),stdin=subprocess.PIPE) as encoder:
+        with subprocess.Popen(encode(partial,pcm,captions,gain,title,size),stdin=subprocess.PIPE) as encoder:
             for index,(start,name,first,stock) in enumerate(sequence):
                 assert j==start
                 stop=sequence[index+1][0] if index+1<len(sequence) else total

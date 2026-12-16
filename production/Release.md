@@ -1,6 +1,6 @@
 # Elsewhere release checks and films
 
-[Four Postmarks, One Light and both gameplay recordings](film/README.md) use the build tested on the [return trips](Return-trips.md) with the glass at Chiefs updated for Ren’s last line. Use the checks below when changing a route or recording again. The morning playtest reel is for spotting problems during development.
+[Look Up, Four Postmarks, One Light and both gameplay recordings](film/README.md) use the build tested on the [return trips](Return-trips.md) with the glass at Chiefs updated for Ren’s last line. Use the checks below when changing a route or recording again. The morning playtest reel is for spotting problems during development.
 
 ## Check the same journey on every device
 
@@ -40,6 +40,10 @@ Use [Tailfin’s per-frame checks](https://github.com/felixpy/tailfin/blob/main/
 The [TUPACABRA cut Keith picked](https://x.com/tupacabra/status/2121357879341166683) uses a recurring voice to hold very different scenes together. Around 53 seconds the voice falls away and we hear a breath. The title lands around 74 seconds. The counting comes back afterwards. Use that rhythm with our own recordings and the sounds of Sirocco Post.
 
 ### Launch trailer
+
+The [30-second edit](film/README.md#record-look-up) has a separate portrait cut. Use the game sound exports for sharing until the music in the private previews is cleared. Check the handoff from Kev’s line to the flight and the position of the four stamps when the title appears.
+
+The timing below follows *Four Postmarks*.
 
 Open on the smallest sound in the game. A glass touches the bar at Chiefs. Ren asks, “Did you find what you went up there for?” The next shot is a tiny skiff under two enormous moons. Leave the question hanging.
 

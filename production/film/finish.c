@@ -1,8 +1,8 @@
-// 1920 x 816, full-range RGB. Film finishing only, never linked into the game.
+// Full-range RGB. The film exporter supplies W and H in multiples of eight.
 #include <stdint.h>
 #include <math.h>
 
-enum { W = 1920, H = 816, D = 8, X = W/D, Y = H/D };
+enum { D = 8, X = W/D, Y = H/D };
 static inline float clip(float value) { return fminf(1.f, fmaxf(0.f, value)); }
 static inline uint8_t byte(float f) { return (uint8_t)(255*clip(f)+.5f); }
 static inline float luminance(const uint8_t *p) {

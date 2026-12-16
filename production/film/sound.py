@@ -16,9 +16,8 @@ VOICES = {'ren': 'f5eca59e4c4a', 'tove': '80b7bcc0b62d', 'return': 'a490d0f50abc
           'radio': '067643d10ce0', 'kev': '73879e57fb54', 'bellfox': 'b8a617663be3'}
 
 
-def prepare(work):
+def prepare(work, effects_only=False):
     samples, stems = work/'orchestra', work/'stems'
-    samples.mkdir(exist_ok=True, parents=True)
     stems.mkdir(exist_ok=True, parents=True)
 
     def fetch(entry):
@@ -33,9 +32,11 @@ def prepare(work):
             raise ValueError('Unexpected recording for '+name)
         wav.write_bytes(sound)
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(fetch, LIBRARY['library'].items()))
-    print(len(LIBRARY['library']), 'orchestral recordings verified', flush=True)
+    if not effects_only:
+        samples.mkdir(exist_ok=True, parents=True)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(fetch, LIBRARY['library'].items()))
+        print(len(LIBRARY['library']), 'orchestral recordings verified', flush=True)
 
     subprocess.run(['node', HERE/'foley.cjs', stems], cwd=ROOT, check=True)
     for name, voice in VOICES.items():
@@ -45,4 +46,4 @@ def prepare(work):
 
 
 if __name__ == '__main__':
-    prepare(Path(sys.argv[1]).resolve())
+    prepare(Path(sys.argv[1]).resolve(), '--effects' in sys.argv)

@@ -11,6 +11,7 @@ duration=74
 length=round(duration*rate)
 rng=np.random.default_rng(413)
 group={}
+score_only=False
 
 def time(seconds):
     return np.arange(round(rate*seconds))/rate
@@ -39,6 +40,9 @@ def bus(name):
     return group[name]
 
 def place(at,x,db,pan=0,name='music',send=.22,attack=.004,release=.04):
+    # Filter before reverb, after the cue has consumed its random draws.
+    # That keeps the orchestra performance identical when isolated.
+    if score_only and name in ('foley','speech'):return
     y=fade(np.array(x,dtype='f',copy=True),attack,release)
     y*=10**(db/20)/level(y)
     i=round(rate*at)

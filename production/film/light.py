@@ -1,4 +1,5 @@
 """Light in a Window, an original score for One Light. The timing sheet is in picture frames."""
+import sys
 import numpy as np
 import soundfile as sf
 import studio
@@ -375,6 +376,7 @@ def switch_off():
 
 if __name__ == '__main__':
     studio.length = TOTAL*rate//30
+    studio.score_only = '--score-only' in sys.argv
     book()
     crossing()
     streets()
@@ -383,4 +385,8 @@ if __name__ == '__main__':
     mail()
     flight()
     switch_off()
-    render()
+    if studio.score_only:
+        music = group['music'] + group['pulse'] + studio.echo(group['hall'],3.6)
+        sf.write('stems/Light.wav',eq(music,27,18600),rate,subtype='FLOAT')
+    else:
+        render()

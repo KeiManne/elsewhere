@@ -101,6 +101,8 @@ module.exports=function camera(){
    frame(j,n,lens,expose=true,samples=1){
      const canvas=renderer.domElement,gl=renderer.getContext();
      if(!print){
+       // The game caps live pixels. Request a native frame for the offline camera.
+       if(canvas.width!==innerWidth||canvas.height!==innerHeight)renderer.setDrawingBufferSize(innerWidth,innerHeight,1);
        const sheet=document.createElement('canvas');
        sheet.width=innerWidth;sheet.height=innerHeight;print=sheet.getContext('2d',{alpha:false})
      }

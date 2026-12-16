@@ -90,7 +90,11 @@
         "frame": 1775
       }
     ],
-    "archiveReprintMatches": true
+    "archiveReprintMatches": true,
+    "separateAudio": {
+      "Audio": "70447d1c0e777501d1190429d2c04deec672fc1c878916a4c40751620b310ada",
+      "Score": "55c1f82fdb00ec7ae53466b7a96c271bdcf91d57352b4c27993f66be4c0716de"
+    }
   },
   "desk": {
     "clip": {
@@ -313,5 +317,93 @@
         "dunes"
       ]
     ]
+  },
+  "lookUp": {
+    "wideGameAudio": {
+      "sha256": "c7c60e912de118c5b5ff018071b6b5573c635ed6ba73f72bf8b7cbbfd8c4881d",
+      "bytes": 79292570,
+      "frames": 900,
+      "fps": 30,
+      "encoded": "1920x816",
+      "seconds": 30.0,
+      "LUFS": -23.7,
+      "truePeak": -2.2
+    },
+    "widePrivate": {
+      "sha256": "0c43faa8eed91e8569d46a4c4db55237424f25ed5e0c1039ca454b74df25a1ea",
+      "bytes": 79399903,
+      "frames": 900,
+      "fps": 30,
+      "encoded": "1920x816",
+      "seconds": 30.0,
+      "LUFS": -15.4,
+      "truePeak": -3.3
+    },
+    "portraitGameAudio": {
+      "sha256": "0344a6252bdf9af7bc2d3615d4e1401bc9f081b600eac3b294bbe70d8ded4c0f",
+      "bytes": 96950685,
+      "frames": 900,
+      "fps": 30,
+      "encoded": "1080x1920",
+      "seconds": 30.0,
+      "LUFS": -23.7,
+      "truePeak": -2.2
+    },
+    "portraitPrivate": {
+      "sha256": "b72b7b980255b54a5c42bc11e1683d515d4134d904ecfaaba008a7df8e34e0c9",
+      "bytes": 97058018,
+      "frames": 900,
+      "fps": 30,
+      "encoded": "1080x1920",
+      "seconds": 30.0,
+      "LUFS": -15.4,
+      "truePeak": -3.3
+    },
+    "sourceTakesPerFormat": 23,
+    "actions": [
+      {
+        "event": "valley-block",
+        "shot": "open",
+        "tick": 61,
+        "frame": 401
+      },
+      {
+        "event": "circuit-box",
+        "shot": "box",
+        "tick": 68,
+        "frame": 476
+      },
+      {
+        "event": "liner-sent",
+        "shot": "cancellation",
+        "tick": 42,
+        "frame": 663
+      }
+    ],
+    "dialogue": [
+      [
+        "lens",
+        90,
+        124
+      ],
+      [
+        "higher",
+        127,
+        164
+      ]
+    ],
+    "titleFrame": 795,
+    "gameAudioArchiveReprintMatches": true,
+    "team": {
+      "sha256": "2a8b841882d4384fe034c47a74e9856fa9a78c25eb1bbe7c746ecd2c6af5db03",
+      "bytes": 15711174,
+      "frames": 900,
+      "fps": 30,
+      "encoded": "1280x544",
+      "seconds": 30.0,
+      "LUFS": -18.1,
+      "truePeak": -1.8
+    },
+    "separateAudio": "cfdb846c51d3e8fd0f2606dc0601cebc2cb45e5f3c0488c427a58a52b4560063"
   }
 }

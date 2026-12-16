@@ -1,9 +1,14 @@
 # Elsewhere on film
 
-The two trailers and both gameplay recordings use the same offline build of [d5484db](https://github.com/KeiManne/elsewhere/commit/d5484db04b53955089bef2d110febda39dcfb571).
+All three trailers and both gameplay recordings use the same offline build of [d5484db](https://github.com/KeiManne/elsewhere/commit/d5484db04b53955089bef2d110febda39dcfb571).
 
 | File | Duration | Picture | Stereo loudness |
 | --- | --- | --- | --- |
+| Elsewhere-30s.mp4 (private) | 30 s | 1920 × 816 at 30 fps | −15.4 LUFS |
+| Elsewhere-30s-Vertical.mp4 (private) | 30 s | 1080 × 1920 at 30 fps | −15.4 LUFS |
+| Elsewhere-Team-30s.mp4 | 30 s | 1280 × 544 at 30 fps | −18.1 LUFS |
+| Game-sound.mp4 | 30 s | 1920 × 816 at 30 fps | −23.7 LUFS |
+| Game-sound-Vertical.mp4 | 30 s | 1080 × 1920 at 30 fps | −23.7 LUFS |
 | Elsewhere-Launch.mp4 | 74 s | 1920 × 816 at 30 fps | −16.6 LUFS |
 | Elsewhere-One-Light.mp4 | 94 s | 1920 × 816 at 30 fps | −16.8 LUFS |
 | Elsewhere-Gameplay.mp4 | 117.73 s | 1280 × 720 at 60 fps | −27.9 LUFS |
@@ -12,6 +17,12 @@ The two trailers and both gameplay recordings use the same offline build of [d54
 The [recording log](playback.json) includes file hashes, peaks, scene changes and frame intervals. The videos and sound stems stay outside the website and repository.
 
 ## How the films differ
+
+*Look Up* opens on the worm. When Kev says “Look up,” the camera rises from a wet crossing in Times Square. Flight gives way to the drive through Port Nami. The riverbank breaks in Blossom Vale at frame 401. The rider hits an item box on Salt Circuit at 476. The bike jump cuts to a ship leaving the hangar. Its flight ring frames the doorway into the station garden. The press hits at 663 and lifts to reveal the red ink. The four marks on the letter line up with the title at 795.
+
+The [short edit](lookup.py) uses the same 23 takes in both formats. The [phone cameras](lookup.cjs) show more sky over the worm and follow the bike through its spin. Each version runs for 900 frames. The recorder drew the portrait version at 1080 × 1920 on the Mac. It still needs a physical phone check.
+
+The private preview uses the vocal from the [second Dune Part Two trailer](https://www.youtube.com/watch?v=_YUzQa_1RCE&t=116s). Hans Zimmer’s [Cornfield Chase](https://www.youtube.com/watch?v=JuSsvM8B4Jc) comes in under Kev at 4.5 seconds. Keep those two exports private until the music is cleared. The versions with [game sounds](looksound.py) and dialogue alone use the same picture.
 
 *Four Postmarks* starts with a question from Ren at Chiefs. It uses 37 takes with cinematic cameras. The game stages each scene through its controls and can start a take with earlier progress saved. Each of the four qualifying actions happens on camera. The Altima door catches at frame 313. The riverbank breaks at 428. The kart hits the item box at 553. The ramp lights up at 673. Each cut to the matching ink comes after the save changes. The film ends before the paper turns over.
 
@@ -59,6 +70,40 @@ python3 -B production/film/sound.py "$second"
 )
 ```
 
-For a camera test, omit `--take` and give the shot names after the work directory. The script saves five frames per shot. Each frame combines four exposures. *One Light* samples 16 or 24 lens positions for close work. The two edits list frame offsets and subtitles for [Ren](four.py) and [Tove](one.py). The exporter checks the build, save events and every take’s checksum before encoding. It decodes the output to catch errors. A second export from the archived takes and mix matched the first file byte for byte.
+For a camera test, omit `--take` and give the shot names after the work directory. The script saves five frames per shot. Each frame combines four exposures. *One Light* samples 16 or 24 lens positions for close work. The longer edits list frame offsets and subtitles for [Ren](four.py) and [Tove](one.py). The exporter checks the build, save events and every take’s checksum before encoding. It decodes the output to catch errors. A second export from the archived takes and mix matched the first file byte for byte.
 
 The original score uses [Versilian’s CC0 orchestra](https://versilian-studios.com/vsco-community/). The [sample list](library.json) pins each recording by revision and checksum. [The sound script](sound.py) downloads missing samples, renders cues from the game and decodes the dialogue. The mix keeps speech, effects, orchestra and percussion on separate tracks.
+
+## Record Look Up
+
+Start in the game root. The two formats need separate folders because their shot names match. The default export has dialogue and game sounds.
+
+```sh
+root="$PWD"
+short="$(mktemp -d)"
+python3 -B production/film/sound.py "$short" --effects
+(cd "$short" && python3 -B "$root/production/film/looksound.py")
+for view in wide portrait
+do
+  flag=--short
+  if [ "$view" = portrait ]; then flag=--portrait; fi
+  take="$short/$view"
+  node production/film/capture.cjs "$take" "$flag" --take
+  node production/film/print.cjs "$take/type" "$flag"
+  ln -s "$short/stems" "$take/stems"
+  (
+    cd "$take"
+    if [ "$view" = portrait ]; then
+      python3 -B "$root/production/film/lookup.py" Game-sound-Vertical.mp4 --portrait
+    else
+      python3 -B "$root/production/film/lookup.py" Game-sound.mp4
+    fi
+  )
+done
+```
+
+The 15 MB team preview uses the widescreen edit with Kev’s voice and game sounds. It has 6 dB more gain and a limiter to keep the peaks below full scale.
+
+For a private listening copy, pass `--mix` and the path to a finished 30-second stereo file. This replaces the entire soundtrack, including speech. The default export needs no music files.
+
+For the original 94-second score on its own, run `light.py --score-only` in the *One Light* work directory with the same Python environment. It writes `stems/Light.wav`. The music and percussion keep their original timing. The effects are silent before they reach the reverb. To match the film’s gain, add 3 dB when encoding the audio.

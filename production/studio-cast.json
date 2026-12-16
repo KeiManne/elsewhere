@@ -1,0 +1,217 @@
+{
+  "build": "773047d832366c7ec468e494f2ebdddf9fe976436acfa082ce9d2a64a13e8908",
+  "website": "aae616dfc93946b7ada029380b18658530093f420ba4d8d056e5994ee85acf2d",
+  "device": "Apple M5 with Chromium on Metal. Touch emulates 390 by 844 on this Mac. No physical phone measurements.",
+  "method": "Offline game at normal speed with sound. Prompt times are for Jock, Gaurav and Kev in order. Times between game frames and captured images are in milliseconds. The output files play at 30 fps.",
+  "captures": [
+    {
+      "mode": "desk",
+      "render": [
+        1280,
+        720
+      ],
+      "browser": "158.0.8127.18",
+      "seconds": 32.12,
+      "promptsMs": [
+        14458,
+        20624.4,
+        26140.8
+      ],
+      "game": {
+        "frames": 1927,
+        "median": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longAnimationFrames": 0
+      },
+      "recording": {
+        "rate": 30,
+        "captured": 965,
+        "median": 33.33,
+        "p95": 33.34,
+        "p99": 33.34,
+        "max": 33.34,
+        "over50": 0,
+        "sha256": "d7b2d5aa7fe8a4101a2efe7bc5659733ab94a26e66bb85fd022b88512f0b5613"
+      }
+    },
+    {
+      "mode": "touch",
+      "render": [
+        682,
+        1477
+      ],
+      "browser": "158.0.8127.18",
+      "seconds": 34.39,
+      "promptsMs": [
+        16359.9,
+        22659.6,
+        28226
+      ],
+      "game": {
+        "frames": 2063,
+        "median": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longAnimationFrames": 0
+      },
+      "recording": {
+        "rate": 30,
+        "captured": 1031,
+        "median": 33.33,
+        "p95": 33.34,
+        "p99": 33.34,
+        "max": 50,
+        "over50": 0,
+        "sha256": "6868deba7c3f1286917dbc7383ec8361191f16f90d198d6d33ef32f9278ae74b"
+      }
+    }
+  ],
+  "graphics": "Live WebGL allocation counts exclude display buffers and the video decoder. The ten visits use a separate run.",
+  "webglMiB": {
+    "desktop": {
+      "road": 145.85,
+      "peak": 178.49,
+      "first": 177.18,
+      "second": 177.28,
+      "tenth": 177.28,
+      "away": 147.06,
+      "rebuilt": 160.06,
+      "cockpit": 178.49,
+      "bench": 178.49,
+      "projection": 178.49
+    },
+    "touch": {
+      "road": 124.79,
+      "peak": 157.83,
+      "first": 156.21,
+      "second": 156.62,
+      "tenth": 156.62,
+      "away": 126.4,
+      "rebuilt": 138.98,
+      "cockpit": 157.43,
+      "bench": 157.83,
+      "projection": 157.83
+    }
+  },
+  "transfer": "Local website test with the site bridge. Cumulative bytes count each asset once and gzip the page. Fonts, analytics and network overhead are excluded.",
+  "network": [
+    {
+      "mode": "desk",
+      "bytes": {
+        "title": 4834175,
+        "choice": 4834175,
+        "dunes": 4834175,
+        "city": 6264529,
+        "upstairs": 13322632,
+        "kev": 13351285
+      }
+    },
+    {
+      "mode": "touch",
+      "bytes": {
+        "title": 4834175,
+        "choice": 4834175,
+        "dunes": 4834175,
+        "city": 6264529,
+        "upstairs": 13322632,
+        "kev": 13351285
+      }
+    }
+  ],
+  "otherRuns": {
+    "overlap": {
+      "build": "650e40996aa5fdd5b26736d839e55c1b231f495162e247cc738d506d6eec2743",
+      "mode": "desk",
+      "median": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 250,
+      "over50": 2,
+      "note": "A second browser was testing conversations while this run went up the stairs."
+    },
+    "stairs": [
+      {
+        "build": "650e40996aa5fdd5b26736d839e55c1b231f495162e247cc738d506d6eec2743",
+        "mode": "desk",
+        "median": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longAnimationFrames": 0
+      },
+      {
+        "build": "650e40996aa5fdd5b26736d839e55c1b231f495162e247cc738d506d6eec2743",
+        "mode": "touch",
+        "median": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longAnimationFrames": 0
+      }
+    ],
+    "recorder": {
+      "mode": "touch",
+      "maxGameGap": 16.8,
+      "maxRecordingGap": 400,
+      "note": "The first portrait file missed frames. We repeated the capture on its own."
+    },
+    "firefox": "The first Firefox test timed out waiting for network idle at the title while Brave was running. The same visit passed on its own."
+  },
+  "browsers": [
+    {
+      "browser": "Chromium",
+      "version": "158.0.8127.18",
+      "desktop": "mouse",
+      "layouts": [
+        "desk",
+        "touch"
+      ],
+      "media": "Film, portraits, voice and exit passed."
+    },
+    {
+      "browser": "Brave",
+      "version": "150.0.7871.128",
+      "desktop": "mouse",
+      "layouts": [
+        "desk",
+        "touch"
+      ],
+      "media": "Film, portraits, voice and exit passed."
+    },
+    {
+      "browser": "Firefox",
+      "version": "159.0",
+      "desktop": "mouse",
+      "layouts": [
+        "desk"
+      ],
+      "media": "Film, portraits, voice and exit passed."
+    },
+    {
+      "browser": "WebKit",
+      "version": "27.2",
+      "desktop": "keyboard",
+      "layouts": [
+        "desk"
+      ],
+      "media": "Film, portraits, voice and exit passed."
+    },
+    {
+      "browser": "Chromium",
+      "version": "158.0.8127.18",
+      "desktop": "mouse",
+      "layouts": [
+        "desk",
+        "touch"
+      ],
+      "media": "Playback, portraits and voice unavailable. Stills and subtitles worked."
+    }
+  ]
+}

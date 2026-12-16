@@ -14,11 +14,11 @@ Ask Kev to set up the fan. Start it as it points towards the mug for a straight 
 
 Look up when the boat reaches the other end. The projector cuts from your paper ferry to [the Lyrebird](../roam/waterBus.js) crossing Port Nami. Your shot becomes the third ad on both screens. Replay the cut from Inventory, or return to Kev and shoot another one. Walking away during a retake keeps the last completed version. Each player has their own `km.fastlane.take`. The office is optional and leaves all four stamps alone.
 
-## Who’s at the table
+## The ten performances
 
 Keith’s 11 December retro gave us the walk from the sofa to the engineers at 0:17 and the wallpaper joke at 0:54. Turn towards Grace’s screen while Kev raises the camera. Anish closes his laptop. Follow the fan across the table to Jackson, Ryan, Anakin and Hindie. Look at Bahar’s lighthouse, Gaurav at the window and the cue card Jock holds upside down.
 
-Each teammate has a separate 3D face. We measured 468 points per person and fitted their photo to the moving cheeks, lids and jaw. The [face texture](../roam/surfaces/pier.webp) also supplies the hair colour at the temples and crown. If the texture fails to load, the [head models](../roam/pierHeads.json) carry enough colour to keep each person distinct.
+Each teammate has a separate 3D face. We measured 468 points on each person’s face so we could keep their features in place as they blink, smile and talk. The [face texture](../roam/surfaces/pier.webp) also supplies the hair colour at the temples and crown. If the texture fails to load, the [head models](../roam/pierHeads.json) carry enough colour to keep each person distinct.
 
 Jock’s face comes from [the launch](https://x.com/jock_ferguson/status/2056659775665099097). Keith confirmed Kev in the office footage and supplied references for his glasses, Jackson and Bahar. Kev’s far cheek is an estimate from the visible side. [Hindie’s source](https://lyrastudio.so/assets/case-studies/fastlane/reel-07.mp4) has the least detail. The game includes the fitted textures. The original screenshots and private footage stay out of the build.
 
@@ -26,17 +26,38 @@ The 23 spoken lines use invented voices. We used [Gaurav’s turn](https://lyras
 
 Ryan wears his speckled cap and wire frames. Bahar wears a pendant and has longer waves that turn with her shoulders. [Hindie’s glasses](https://lyrastudio.so/assets/case-studies/fastlane/reel-07.mp4), Grace’s tied hair and Anish’s curls help distinguish them from the other end of the table. The names and recordings in existing saves still work.
 
+## Refitting a portrait
+
+Use the original photos to rebuild the heads. The office has ten faces in two rows of five, with a separate strip of hair below. Other districts use four columns.
+
+Keep the photos and `portraits.json` together outside the game. The file maps each name in [the seating plan](studio-faces.py) to its own filename. For Kev use the frame by the window. His profile photo hides part of his jaw. If a crop changes, check the hairline in [studio-hair.cjs](studio-hair.cjs) and the fit of the glasses in [studio-faces.cjs](studio-faces.cjs).
+
+We used MediaPipe 1.4.0 with Face Landmarker, NumPy 2.5.5, Pillow 13.0.0 and Sharp 0.35.6. From the game folder, run the commands below with `model` set to the task file and `photos` set to the private folder. For an unchanged set of photos both comparisons should be silent.
+
+```sh
+fit=$(mktemp -d)
+python3 -B production/studio-faces.py "$model" "$photos/portraits.json" "$fit"
+cmp "$fit/pierHeads.json" roam/pierHeads.json
+cmp "$fit/pier.webp" roam/surfaces/pier.webp
+```
+
 ## The room and the light
 
 [The Nancy Street beach house](https://www.enclavearchitects.com.au/nancy-street-beach-house) informed the light at the windows. The brick and black steel come from studying [a Franklin Street loft](https://tenberke.com/project/franklin-street-loft/). Stand at the glass and follow a car past Lucky’s. You can see the street below from the same room where the ad plays.
 
 [The lighting bake](office-light.cjs) traces three bounces through the furnished room. It stores the light on fixed surfaces and samples it in six directions around the moving cast. Rebuild it with `EW_RAYS=144 node production/office-light.cjs` if you move the furniture. The projector changes the light as the picture changes. Its video pauses when the tab goes into the background. Still images cover playback failures.
 
-## The walk from Lucky’s
+## Testing repeat visits
 
 Watch the stairs first. The [first office recordings](studio-timings.json) predate the car. Preparing the room in stages on the climb brought the longest frame from 83.4 to 16.8 ms. The larger room now starts loading when you choose the door. Turn back on the first flight, then take the steps again. By the time you clear the rail, you should be able to see Kev filming Gaurav near the window.
 
 The [recorded visits](studio-bay.json) took 65 seconds on desktop and 70 seconds with touch emulation. The game ran at 60 frames per second on both routes. The videos play at 30. One earlier desktop run paused for 267 ms as Kev projected the ferry. The pause did not repeat on the same build.
+
+On 16 December we [walked from Lucky’s to Jock, Gaurav and Kev](studio-cast.json) with sound on. The longest frame was 16.8 ms on both desktop and emulated touch. One earlier climb paused for 250 ms while a second browser ran. The recorder also missed 400 ms of a separate portrait take while the game kept drawing. We repeated the recording. It peaked at 50 ms.
+
+The website fetched 4.83 MB by the time we reached the dunes and 6.26 MB by Lucky’s. Going upstairs brought that to 13.32 MB, including Jock’s film. The restaurant film loads when Jock finishes or you choose **Next ad**.
+
+On the Mac we walked upstairs in Brave, Chromium, Firefox and WebKit, watched the first film start, asked Kev about the fan and checked that leaving the room stopped playback. We also blocked both films and the portraits in Chromium. The screens showed stills. Kev’s conversation still worked.
 
 With the new faces and launch films, the second and tenth visits each used 177.28 MiB of WebGL memory on desktop and 156.62 MiB on emulated touch. On touch, walking past the gym brought that down to 126.40 MiB. Returning to the projector peaked at 157.83 MiB. These figures exclude the browser’s display buffers and video decoder. We still need a physical phone test.
 
@@ -44,9 +65,12 @@ With the new faces and launch films, the second and tenth visits each used 177.2
 * Run `EW_TRACE=1 node production/street.cjs /tmp/crew studio --pit --team --rotate` to check sound at the TV, sit in the car and talk to everyone. The test rotates the screen while Jock and Kev speak. Check Jock’s hands and card, then try both replies to Kev at each size.
 * Use `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
 * Run `node production/web-visit.cjs dist /tmp/loft --studio` after a web build. Check that the street skips the video and playback advances upstairs. Add `--faults` to withhold the film, portraits and speech. Check the stills, the faces, Kev’s subtitles and the reply.
+* Set `EW_CHROMIUM_PATH` to the Brave executable to repeat the web test in a fresh Brave profile. Run one browser at a time when measuring frame intervals.
 * For a normal-speed recording with game audio, run `EW_PIT=1 node production/sirocco-reel.cjs /tmp/ride studio-desk`. Use `EW_CAST=1` in place of `EW_PIT=1` to walk from Lucky’s to Jock, Gaurav and Kev. Run again with `studio-touch` for the full portrait view. Compare the game clock in `trace` with the recorded timestamps in `frames` before attributing a pause to the game.
 
 ## The 24-second film
+
+The camera clears the window rail on the way in. Jock turns the cue card over at nine seconds. Three seconds later we move to Kev’s side, close enough to see his eyes over the camera as he follows the ferry. The film ends on No. 31, with the Fastlane sign and Jock’s launch on the TV behind it.
 
 Run `node production/film/capture.cjs /tmp/palms --office --take` from the game directory. In `/tmp/palms`, run `python3 -B "$game/production/film/office.py" Fastlane-Office.mp4 "$mix"` with `game` set to the game directory and `mix` pointing to a 24-second stereo track. The [film guide](film/README.md) covers the dependencies. Keep the private music mix out of the game and the website.
 

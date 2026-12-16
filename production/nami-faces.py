@@ -1,7 +1,8 @@
 """Fit the game's head rigs to a studio portrait sheet with four columns.
 
 Run from the repository root with Python 3, mediapipe 1.4.0, scipy, pillow and numpy.
-Pass the Face Landmarker task file followed by nami, volga, sirocco, pier or supper. No photos, inference library
+Pass the Face Landmarker task file followed by nami, volga, sirocco or supper.
+Fastlane uses studio-faces.py. No photos, inference library
 or model are needed at run time, only the atlas and the compact vertex data.
 """
 import base64
@@ -101,7 +102,9 @@ def pack(image, samples):
 if __name__ == '__main__':
     from PIL import Image as Decoder
     sheet = sys.argv[2] if len(sys.argv)>2 else 'nami'
-    assert sheet in ('nami','volga','sirocco','pier','supper')
+    if sheet == 'pier':
+        sys.exit('Fastlane uses the original frames. Run production/studio-faces.py instead.')
+    assert sheet in ('nami','volga','sirocco','supper')
     pixels = np.asarray(Decoder.open(f'roam/surfaces/{sheet}.webp'))
     points = measure(pixels,sys.argv[1])
     # All casts use the same face topology and openings.

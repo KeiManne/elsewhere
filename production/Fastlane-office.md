@@ -6,7 +6,7 @@ Leave Lucky’s Garage on foot, cross Ocean Drive and look for the white Fastlan
 
 Turn back at the landing and walk down the aisle beside the stairs. The office extends another 3.52 metres towards Alto, adding 44 square metres of floor space. Walk around the nose of Fastlane No. 31 and face the cockpit from either side. Choose **Sit in No. 31** and drag to look around. Use **Step out** or start walking to leave. The car stays on display upstairs.
 
-Face the screen above the car from the near side of the rail. Choose **Watch the ads** to start [Jock’s launch film](https://x.com/jock_ferguson/status/2056659775665099097). Choose **Next ad** for [the restaurant film](https://x.com/gauravsbuilding/status/2113170669877997889). The TV and projector share one video player. The sound follows the game volume while you watch. Walking away mutes the film. With reduced motion on, the screens show stills until you choose to watch.
+Face the screen above the car from the near side of the rail. Choose **Watch the ads** to start [Fastlane’s Claude for Ads film](https://x.com/UseFastlane/status/2114554988374720913). Choose **Next ad** for [the restaurant film](https://x.com/gauravsbuilding/status/2113170669877997889). The TV and projector share one video player. The sound follows the game volume while you watch. Walking away mutes the film. With reduced motion on, the screens show stills until you choose to watch.
 
 ## Two cuts for the projector
 
@@ -55,7 +55,7 @@ The [recorded visits](studio-bay.json) took 65 seconds on desktop and 70 seconds
 
 On 16 December we [walked from Lucky’s to Jock, Gaurav and Kev](studio-cast.json) with sound on. The longest frame was 16.8 ms on both desktop and emulated touch. One earlier climb paused for 250 ms while a second browser ran. The recorder also missed 400 ms of a separate portrait take while the game kept drawing. We repeated the recording. It peaked at 50 ms.
 
-The website fetched 4.83 MB by the time we reached the dunes and 6.26 MB by Lucky’s. Going upstairs brought that to 13.32 MB, including Jock’s film. The restaurant film loads when Jock finishes or you choose **Next ad**.
+The website fetched 4.83 MB by the time we reached the dunes and 6.26 MB by Lucky’s. Going upstairs brought that to 13.48 MB, including Claude for Ads. The restaurant film loads when the first film ends or you choose **Next ad**.
 
 On the Mac we walked upstairs in Brave, Chromium, Firefox and WebKit, watched the first film start, asked Kev about the fan and checked that leaving the room stopped playback. We also blocked both films and the portraits in Chromium. The screens showed stills. Kev’s conversation still worked.
 
@@ -70,8 +70,8 @@ With the new faces and launch films, the second and tenth visits each used 177.2
 
 ## The 24-second film
 
-The camera clears the window rail on the way in. Jock turns the cue card over at nine seconds. Three seconds later we move to Kev’s side, close enough to see his eyes over the camera as he follows the ferry. The film ends on No. 31, with the Fastlane sign and Jock’s launch on the TV behind it.
+The camera clears the window rail on the way in. Jock turns the cue card over at nine seconds. Three seconds later we move to Kev’s side, close enough to see his eyes over the camera as he follows the ferry. The film ends on No. 31 as the red car in Claude for Ads races past on the TV.
 
 Run `node production/film/capture.cjs /tmp/palms --office --take` from the game directory. In `/tmp/palms`, run `python3 -B "$game/production/film/office.py" Fastlane-Office.mp4 "$mix"` with `game` set to the game directory and `mix` pointing to a 24-second stereo track. The [film guide](film/README.md) covers the dependencies. Keep the private music mix out of the game and the website.
 
-Run `node production/film/studio-reel.cjs first.mp4 restaurant.mp4 /tmp/films` with the two X downloads in release order. [The editor](film/studio-reel.cjs) copies the ferry, encodes the launches at 960 × 540 and picks a still from each film. Check the three videos and `stills.jpg` before copying them to `roam/surfaces`.
+Run `node production/film/studio-reel.cjs claude-for-ads.mp4 roam/surfaces/restaurant.mp4 /tmp/films` with the 1080p download from Fastlane’s post. [The editor](film/studio-reel.cjs) keeps the full 105 seconds at 30 frames per second, matches the sound to the restaurant film and takes the still from the red car at 5.2 seconds. Check `launch.mp4` and `stills.jpg` before copying them to `roam/surfaces`.

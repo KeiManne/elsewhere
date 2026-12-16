@@ -338,7 +338,8 @@ async function run(browser,touch){
      await door.waitFor();await nap(380);await hit('#interact');
      await page.locator('#interact',{hasText:'Go downstairs'}).waitFor();
      await count('upstairs');
-     assert(asked('.mp4')&&asked(team)&&asked(loft),'Office did not load');
+     assert(asked(texture('launch','mp4'))&&asked(texture('stills','jpg')),'Expected the current Fastlane film and posters');
+     assert(asked(team)&&asked(loft),'Office did not load');
      assert.equal([...seen.keys()].filter(url=>url.endsWith('.mp4')).length,1,'Fetched another film before it was shown');
      if(!faults)await page.waitForFunction(()=>window.projector?.currentTime>0,null,{timeout:10000});
      const display=await page.evaluate(()=>({

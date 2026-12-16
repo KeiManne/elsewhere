@@ -1,5 +1,6 @@
 // Run in the game root. The default is a five-image contact sheet per shot.
 // --mail selects the two new trailers and --scout the shooting tests. Add --portrait for either.
+// --office takes the camera upstairs at The Palms, including the two working screens.
 // Set EW_GAME to the tested offline build. --take encodes, --window selects One Light, --short and --portrait select Look Up.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -12,7 +13,8 @@ const mail=process.argv.includes('--mail');
 const set=mail&&require('esbuild').buildSync({
  entryPoints:[path.join(__dirname,'mail/stage.js')],bundle:true,write:false,minify:true
 }).outputFiles[0].text;
-const script=mail?require('./mailShots.cjs')(tall):scout?require('./scouts.cjs')(tall):
+const script=process.argv.includes('--office')?require('./office.cjs'):
+ mail?require('./mailShots.cjs')(tall):scout?require('./scouts.cjs')(tall):
  tall||process.argv.includes('--short')?require('./lookup.cjs')(tall):
  process.argv.includes('--window')?require('./window.cjs'):require('./shots.cjs');
 const game=path.resolve(process.env.EW_GAME||'roam/index.html');
@@ -37,6 +39,10 @@ async function prepare(page,row){
  await page.addInitScript(setup);
  if(set)await page.addInitScript({content:set});
  await page.addInitScript(camera);
+ if(row.spot!=null)await page.addInitScript(()=>{
+   const play=HTMLVideoElement.prototype.play;
+   HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
+ });
  await page.addInitScript(({extra,flags})=>{
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz','house','taqueria-supper',...extra]));
    localStorage.setItem('km.mute','yes');localStorage.setItem('km.graphics.v1','high');
@@ -101,6 +107,10 @@ async function prepare(page,row){
  },{setup:code(row.setup),lens:code(row.lens),frame:code(row.frame),during:code(row.during)});
  await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000});
  await page.evaluate(([n,mark])=>{if(mark)press(mark);step(n)},[row.roll??6,row.onMark]);
+ if(row.spot!=null){
+   await page.waitForFunction(()=>window.projector?.readyState>=2,null,{polling:20,timeout:5000});
+   await page.evaluate(()=>window.projector.pause())
+ }
  await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000})
 }
 async function shoot(browser,row){
@@ -120,13 +130,25 @@ async function shoot(browser,row){
    try{
      for(let j=0;j<count;j+=2){
        if(!take&&!marks.has(j))continue;
-       const snap=await page.evaluate(({previous,j,count,samples})=>{
+       const snap=await page.evaluate(async({previous,j,count,samples,spot})=>{
+         // Step the real office decoder alongside the 60 Hz game clock.
+         // Recording a long exposure mustn't advance the TV by wall time.
+         if(spot!=null){
+           const v=window.projector,t=spot+j/60;
+           if(Math.abs(v.currentTime-t)>.001){
+             await new Promise((resolve,reject)=>{
+               const timer=setTimeout(()=>reject(Error('Office TV seek '+t)),3000);
+               v.addEventListener('seeked',()=>{clearTimeout(timer);resolve()},{once:true});
+               v.currentTime=t
+             })
+           }
+         }
          for(let i=previous+1;i<=j;i++){
            during?.(i);
            const frame=director.frame(i,count,lens,i===j,samples);
            if(frame)return frame
          }
-       },{previous,j,count,samples});
+       },{previous,j,count,samples,spot:row.spot});
        previous=j;check();
        const buf=Buffer.from(snap.jpeg,'base64');
        if(enc)await enc.write(buf);

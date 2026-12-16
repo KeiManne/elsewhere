@@ -1,4 +1,5 @@
 // Run in the game root. The default is a five-image contact sheet per shot.
+// --scout selects the shooting tests. Add --portrait for the five Alba shots.
 // Set EW_GAME to the tested offline build. --take encodes, --window selects One Light, --short and --portrait select Look Up.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -6,7 +7,9 @@ const {spawn}=require('node:child_process'),{once}=require('node:events');
 const setup=require(path.resolve('roam/smoke.cjs'));
 const camera=require('./camera.cjs');
 const tall=process.argv.includes('--portrait');
-const script=tall||process.argv.includes('--short')?require('./lookup.cjs')(tall):
+const scout=process.argv.includes('--scout');
+const script=scout?require('./scouts.cjs')(tall):
+ tall||process.argv.includes('--short')?require('./lookup.cjs')(tall):
  process.argv.includes('--window')?require('./window.cjs'):require('./shots.cjs');
 const game=path.resolve(process.env.EW_GAME||'roam/index.html');
 const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(game)).digest('hex');

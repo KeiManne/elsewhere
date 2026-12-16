@@ -107,3 +107,23 @@ The 15 MB team preview uses the widescreen edit with Kev’s voice and game soun
 For a private listening copy, pass `--mix` and the path to a finished 30-second stereo file. This replaces the entire soundtrack, including speech. The default export needs no music files.
 
 For the original 94-second score on its own, run `light.py --score-only` in the *One Light* work directory with the same Python environment. It writes `stems/Light.wav`. The music and percussion keep their original timing. The effects are silent before they reach the reverb. To match the film’s gain, add 3 dB when encoding the audio.
+
+## Reproduce the Alba camera test
+
+The 12-second test opens under the worm. Noor asks “What did the paper say?” over the envelope. Both picture and sound cut out for 11 frames. The map comes up at frame 126. At frame 183 the moon on the paper cuts to Alba in orbit. The skiff flies over the camera, then lands.
+
+Use the same game build and tools as the films above. The [camera moves](scouts.cjs) use separate lenses for portrait and widescreen. The [edit](alba.py) expects a 12-second stereo WAV. For the private cut, pass the absolute path to `Film/Direction/Alba-private-mix.wav` in `MIX`. The music stays outside the repository.
+
+```sh
+root="$PWD"
+work="$(mktemp -d)"
+for view in wide portrait
+do
+  flag=""
+  if [ "$view" = portrait ]; then flag=--portrait; fi
+  node production/film/capture.cjs "$work/$view" --scout $flag --take dodge letter chart postflight blast
+  (cd "$work/$view" && python3 -B "$root/production/film/alba.py" Alba.mp4 "$MIX" $flag)
+done
+```
+
+For all ten widescreen tests, run `node production/film/capture.cjs "$work/views-wide" --scout`. This saves five stills per take. Add `--take` to record full takes.

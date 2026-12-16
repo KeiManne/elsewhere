@@ -1,6 +1,6 @@
 # Shoot a ferry ad with Kev above South Beach
 
-Leave Lucky’s Garage on foot, cross Ocean Drive and look for the pink Fastlane plaque under the awnings at The Palms. Choose **Go upstairs to Fastlane**. At the top of the stairs, turn past the sofa towards the long table. Kev needs help filming a ferry made from a coffee receipt.
+Leave Lucky’s Garage on foot, cross Ocean Drive and look for the white Fastlane sign above the glass doors. Choose **Go upstairs to Fastlane**. At the top of the stairs, turn past the sofa towards the long table. Kev needs help filming a ferry made from a coffee receipt.
 
 ## No. 31
 
@@ -40,6 +40,7 @@ The [recorded visits](studio-bay.json) took 65 seconds on desktop and 70 seconds
 
 On emulated touch the second and tenth visits each used 157.85 MiB of WebGL memory. Walking past the gym brought that down to 126.19 MiB. The return peaked at 159.05 MiB, excluding the browser’s display buffers and video decoder. We still need a physical phone test.
 
+* Run `node production/street.cjs /tmp/street studio --front` to walk across from Lucky’s Garage. Check the sign from the opposite pavement, then look through the open door at the stairs on desktop and in portrait.
 * Run `node production/street.cjs /tmp/crew studio --pit --team` to hear both launches, sit in the car, get out and talk to everyone. Repeat with `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
 * Run `node production/web-visit.cjs dist /tmp/loft --studio` after a web build. Check that the street skips the video and playback advances upstairs. Add `--faults` to withhold the film, portraits and speech. Check the stills, the faces, Kev’s subtitles and the reply.
 * For a normal-speed recording with game audio, run `EW_PIT=1 node production/sirocco-reel.cjs /tmp/ride studio-desk`. Run again with `studio-touch` for the full portrait view. Compare the game clock in `trace` with the recorded timestamps in `frames` before attributing a pause to the game.

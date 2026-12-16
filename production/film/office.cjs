@@ -1,4 +1,4 @@
-// The Palms, Port Nami. Use capture.cjs <directory> --office [--take].
+// Fastlane, Port Nami. Use capture.cjs <directory> --office [--take].
 // Positions in the room's metre grid. Point at the second mark over a take.
 const windows=require('./window.cjs');
 function upstairs(){

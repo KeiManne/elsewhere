@@ -172,7 +172,7 @@ export function cargo(T,hangar,api,camera,tex){
 // The long face carries a lifting frame. A single route card clips to the
 // end that faces the aisle. Reuse each stencil across its own consignment.
 export function freightFrames(T,hold,paint,box,neon){
- const routes=['CHIEFS','NURSERY','NIGHT SHIFT','MOON LUNCH','ALBA','RED STEPS','THE PALMS','SALTWELL'];
+ const routes=['CHIEFS','NURSERY','NIGHT SHIFT','MOON LUNCH','ALBA','RED STEPS','FASTLANE','SALTWELL'];
  const sheet=document.createElement('canvas');sheet.width=1024;sheet.height=512;
  const pen=sheet.getContext('2d'),labels=[],pose=new T.Object3D();
  for(const [i,name] of routes.entries()){

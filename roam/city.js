@@ -361,7 +361,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const last=api.storage.getItem('km.volga.napkin');
    if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called '+(api.storage.getItem('km.volga.call')==='black'?'black':'red')+'.'});
    if(studio.active){
-     const actions=[{id:'landing',name:'Fastlane',icon:'city',description:'Return to the stairs above The Palms.',action:'Find stairs'}];
+     const actions=[{id:'landing',name:'Fastlane',icon:'city',description:'Return to the stairs at the front of the office.',action:'Find stairs'}];
      if(studio.film)actions.unshift({id:'showreel',name:'Kev’s cut',icon:'ticket',description:studio.film,action:'Play on the wall'});
      return actions
    }
@@ -952,9 +952,13 @@ export function* buildCity(T,scene,camera,api,saved){
    const step=!car&&!gesture&&!chase&&!framing&&!feet.fall?motion.amount:0;
    shoulderStep+=((feet.sway||0)*step-shoulderStep)*(1-exp(-dt*16));
    heelStep+=((feet.dip||0)*step-heelStep)*(1-exp(-dt*18));
-   const range=4.66-1.26*shoulderView+runCam*.35+weight*(1.85+moving*1.28+reverseCam*.93-2.11*tightBay)+(camera.aspect<.86?.26+weight*(.74-tightBay):0);
+   // Leave space for the whole sign as the player crosses from Lucky's.
+   // Keep the normal shoulder distance when looking back along Ocean Drive.
+   const shopView=!car&&!gesture&&!framing&&camera.aspect<.72
+     ?max(0,min(1,(.72-camera.aspect)*4.1,3*(-sin(angle)-.61),1.75-distTo(fastlaneDoor)*.24)):0;
+   const range=4.66+shopView*max(0,min(2.18,focus.x-2.33))-1.26*shoulderView+runCam*.35+weight*(1.85+moving*1.28+reverseCam*.93-2.11*tightBay)+(camera.aspect<.86?.26+weight*(.74-tightBay):0);
    const doorway=!car&&!gesture&&focus.x>0&&abs(focus.z-shopDoor.z)<.76&&sin(angle)>.94;
-   let offset=(1-weight)*min(doorway?.48:.66+shoulderStep*motion.amount,camera.aspect*.57+.38*shoulderView);
+   let offset=(1-weight)*min(doorway?.48:.66+shoulderStep*motion.amount,camera.aspect*.57+.38*shoulderView)+.212*shopView;
    let clearance=doorway?range:road.distance(focus,angle+atan2(offset,range),hypot(range,offset))*range/hypot(range,offset);
    // If only the shoulder clips a shopfront, slide towards the centre
    // before lifting the camera over the player.
@@ -1047,7 +1051,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const sailingTo=!car&&!getaway&&shuttle.prompt();
    if(closeUp){pin.hidden=arrow.hidden=true;api.prompt('');return}
    api.prompt(sailingTo||(atPassage()?'Walk to Melbourne':atOffice()?'Go upstairs to Fastlane':atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':offerShop()?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:''));
-   const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&distTo(bay)<35?bay:null;
+   const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&!atOffice()&&distTo(bay)<35?bay:null;
    arrow.hidden=!fare&&!getaway&&!job;arrow.style.top=getaway||threshold>.45?'16%':'29%';
    if(!arrow.hidden){
      const missing=fare&&car&&guest.aboard!==car;

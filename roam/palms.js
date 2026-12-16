@@ -1,8 +1,8 @@
-// At The Palms, +X runs south along the shopfront and +Z faces the ocean.
+// At Fastlane, +X runs south along the shopfront and +Z faces the ocean.
 // The door, stairs, upstairs cutout and walking camera share one set of treads.
 const {cos,sin,min,max,PI}=Math;
 export const frontage=5.61,fastlaneDoor={x:4.986,z:46.45};
-// The Palms shares the upstairs partition with Alto.
+// Fastlane shares the upstairs partition with Alto.
 // The street entrances and the first flight stay in their original place.
 export const annex=3.52,backWall=-9.111-annex;
 export const sill=.04,tread=.27,rise=.188,count=11,storey=sill+2*count*rise;

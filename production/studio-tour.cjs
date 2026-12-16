@@ -37,7 +37,19 @@ module.exports=async({page,phone,tick,act,turn,use,stop})=>{
    await windows();
    await act('W',180);await turn(327,44);await tick(3)
  }
- await cross();await stop('awning');await meter('road');
+ if(process.argv.includes('--front')){
+   await turn(304,-91);await tick(85);await act('W',84);await stop('opposite');
+   await turn(0,44);await tick(3);await act('W',22);await tick(20);
+   await stop('entrance','Go upstairs to Fastlane');await meter('road');
+   await interact();await tick(26);await stop('reach');
+   await tick(18);await stop('handle');await tick(43);await stop('stairs');
+   await tick(302);await prompt('Go downstairs');
+   await use('#exit');await tick(248);await stop('inside');
+   await tick(88);await stop('outside','Go upstairs to Fastlane');
+   await act('W',58);await act('A',97);await turn(488,-63);await tick(37);await stop('corner');
+   return
+ }
+ await cross();await stop('entrance');await meter('road');
  // Turn back partway up the first flight. Repeat in both directions.
  await interact();await tick(reduced?100:147);await stop('turn','Back to the street');
  await interact();await tick(23);await stop('reverse','Go back up');

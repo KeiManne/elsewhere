@@ -143,7 +143,7 @@ export function glazing(T){
              float glint=.11+.65*rim+.17*weight+.024*abs(grain.x);
              gl_FragColor=vec4(reflected*(1.-.76*film),min(.88,glint+.28*film));
            #else
-             gl_FragColor=vec4(reflected*(.62+.38*recess),min(.88,shine+.079+.27*weight));
+             gl_FragColor=vec4(reflected*(.62+.38*recess),min(.88,(shine+.079)*pigment.r+.27*weight));
            #endif
          #endif
          #include <tonemapping_fragment>

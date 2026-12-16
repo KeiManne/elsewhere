@@ -169,7 +169,7 @@ export function waterfront(T,scene,foley){
  }
  function box(...p){add('wall',...p)}
  function light(...p){add('bulb',...p)}
- function pane(x,y,z,w,h,yaw=0){add('pane',x,y,z,w,h,1,0xb3ced3,yaw)}
+ function pane(x,y,z,w,h,yaw=0,coat=0xffffff){add('pane',x,y,z,w,h,1,coat,yaw)}
  function globe(x,y,z,d,c=tube){add('round',x,y,z,d,d,d,c)}
  function post(x,y,z,d,h,c){add('pole',x,y,z,d,h,d,c)}
  function label(...p){signs.write(frame,...p)}
@@ -538,15 +538,13 @@ export function waterfront(T,scene,foley){
    const brickwork=style==='loft',c=brickwork?0x9e644a:style==='mission'?cream:style==='motel'?mint:0xe4ae76;
    // Daybreak shares a wall with the walk-in cooler at Afterglow Mart.
    const depth=seed===6?4.34:7.48;
-   if(seed!==9)add(brickwork?'brick':'wall',0,1.972,-1.95-depth/2,12.92,3.951,depth,c);
+   add(brickwork?'brick':'wall',0,1.972,-1.95-depth/2,12.92,3.951,depth,c);
    for(const x of [-6.231,-3.678,-.948,.948,3.678,6.231]){
      add(brickwork?'brick':'wall',x,1.816,-.91,.399,3.672,2.202,c);
      box(x,.23,-.01,.467,.488,.554,ink)
    }
-   if(seed!==9){
-     box(0,1.507,-1.116,2.128,3.048,.42,shadeWood);
-     door(0,-.796,style==='mission'?teal:wine)
-   }
+   box(0,1.507,-1.116,2.128,3.048,.42,shadeWood);
+   door(0,-.796,style==='mission'?teal:wine)
    for(const s of [-1,1]){
      display(s*2.309,-.036,2.423,type,seed+1);
      display(s*4.966,-.036,2.285,type,seed);
@@ -684,7 +682,7 @@ export function waterfront(T,scene,foley){
  const plans=[
    ['cafe','loft',3,'Cafe Leo'], ['records','mission',1,'VINYL'], ['surf','motel',2,'South Beach'], ['cafe','ocean',4,'Lido'],
    ['surf','mission',1,''], ['records','jazz',2,''], ['cafe','loft',2,'Daybreak'], ['surf','ocean',3,'CANAL'],
-   ['surf','motel',2,'High Tide'], ['cafe','mission',1,'The Palms'], ['records','loft',2,'SIDE B'], ['cafe','ocean',2,'Alto'],
+   ['surf','motel',2,'High Tide'], ['studio','arcade',1,'Fastlane'], ['records','loft',2,'SIDE B'], ['cafe','ocean',2,'Alto'],
    ['cafe','ocean',4,'Ocean Club'], ['records','orbit',2,''], ['surf','motel',2,'Reef'], ['cafe','loft',2,'Sunset'],
    ['records','loft',3,'TAPE CLUB'], ['cafe','mission',1,'La Isla'], ['surf','ocean',3,'WAVES'], ['cafe','motel',2,'Sunny Side'],
    ['surf','mission',1,'Laguna'], ['cafe','loft',2,'Bellini'], ['cafe','motel',2,'Grove'], ['records','ocean',3,'STEREO']
@@ -701,16 +699,15 @@ export function waterfront(T,scene,foley){
      if(!id)h=cafe();
      else if(style==='jazz'){jazz();h=9.73}
      else if(style==='orbit')h=cinema();
-     else{
-       if(id===8)gymFront();else if(!store)gallery(use,style,id,name);
-       if(id===9){
-         office=palmsFront(T,scene,{aim,flush,box,light,arch,label,pane,post});
-         h=9.24
-       }else h=flats(style,levels,id)
-     }
-     if(style!=='jazz'){
-       side(middle+4.7*direction,row+end*13.013,end<0?PI:0,h,style==='mission'?cream:style==='motel'?mint:0xdda97f,style)
+     else if(use==='studio'){
+       office=palmsFront(T,scene,{aim,flush,add,box,light,arch,rail,pane,post})
      }else{
+       if(id===8)gymFront();else if(!store)gallery(use,style,id,name);
+       h=flats(style,levels,id)
+     }
+     if(style!=='jazz'&&use!=='studio'){
+       side(middle+4.7*direction,row+end*13.013,end<0?PI:0,h,style==='mission'?cream:style==='motel'?mint:0xdda97f,style)
+     }else if(style==='jazz'){
        // Return face of the lounge, behind the rounded corner.
        aim(11.678,13.031,0);
        box(0,1.935,-.347,6.737,3.848,.791,teal);

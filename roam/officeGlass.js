@@ -1,6 +1,6 @@
 // The wind reaches the leaves first, then the hem of the linen.
 const {PI,sin,cos,pow}=Math;
-export function seaBreeze(T,room){
+export function seaBreeze(T,room,lobby){
  const time={value:0};
  const p=[],colour=[],weight=[],tri=[],tint=new T.Color();
  function frond(x,y,z,a,size,bend,tone,splay){
@@ -31,7 +31,7 @@ export function seaBreeze(T,room){
      frond(x+.061*cos(a),y,z+.068*sin(a),a,height*(.652+mix*.37),bent,green[j%6],mix+.58)
    }
  }
- for(const bay of [-5.16,0,5.16]){
+ if(!lobby)for(const bay of [-5.16,0,5.16]){
    for(let j=-2;j<=2;j++)spray(bay+j*.233-.08,.328,-.693,.635+.174*sin(j+bay),10)
  }
  // Potted birds of paradise flank the projection wall.
@@ -40,12 +40,16 @@ export function seaBreeze(T,room){
    const clay=new T.Mesh(new T.CylinderGeometry(w,w*.712,h,24),mat);
    clay.position.set(x,h/2,z);room.add(clay);
    const soil=new T.Mesh(new T.CircleGeometry(w*.921,24),new T.MeshBasicMaterial({color:0x301f1a}));
-   soil.rotation.x=-PI/2;soil.position.set(x,h+.002,z);room.add(soil);
+   soil.rotation.x=-PI/2;soil.position.set(x,h+.002,z);room.add(soil)
    spray(x,h,z,leaf,22)
  };
- pot(5.75,-1.547,.474,.242,1.69);
- pot(5.84,-6.786,.512,.297,1.844);
- pot(-6.001,-2.179,.985,.189,1.151);
+ if(lobby){
+   for(const [x,h,z,r] of lobby)spray(x,h,z,r,17)
+ }else{
+   pot(5.75,-1.547,.474,.242,1.69);
+   pot(5.84,-6.786,.512,.297,1.844);
+   pot(-6.001,-2.179,.985,.189,1.151)
+ }
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(colour,3));
@@ -73,6 +77,7 @@ export function seaBreeze(T,room){
      }`
  }));
  room.add(leaves);
+ if(lobby)return;
  const g=new T.PlaneGeometry(1,1,21,15);
  const cloth=new T.InstancedMesh(g,new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{time},

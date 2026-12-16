@@ -2,6 +2,33 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Texture} from 'three';
 import {streetPlate} from './streetPlate.js';
+import {reliefMap} from './relief.js';
+
+test('the station can wait off camera and share one decode between a first sighting and takeoff',async t=>{
+ const previous=globalThis.document;
+ globalThis.document={};
+ t.after(()=>{if(previous===undefined)delete globalThis.document;else globalThis.document=previous});
+ const bitmap=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap');
+ t.after(()=>{if(bitmap)Object.defineProperty(globalThis,'createImageBitmap',bitmap);else delete globalThis.createImageBitmap});
+ delete globalThis.createImageBitmap;
+ const requests=[];
+ const T={Texture,ImageLoader:class{load(url,done){requests.push({url,done})}}};
+ const scene={},sky=reliefMap(T,scene,'shell.webp',true);
+ assert.equal(requests.length,0);
+ sky.load();sky.load();
+ assert.equal(requests.length,1);
+ assert.equal(sky.loaded.value,0);
+ const image={width:1024};
+ requests[0].done(image);
+ assert.equal(sky.plate.image,image);
+ assert.equal(sky.loaded.value,1);
+ // The actual hangar needs the same detail immediately, in its own scene.
+ const bay=reliefMap(T,{},'shell.webp');
+ assert.equal(requests.length,2);
+ bay.plate.dispose();requests[1].done(image);
+ assert.equal(bay.loaded.value,0);
+ sky.plate.dispose()
+});
 
 test('a decoded shop window belongs only to the street that requested it',async t=>{
  const queue=[];

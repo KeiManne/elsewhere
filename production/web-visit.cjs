@@ -10,7 +10,7 @@ const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHa
 // --link shares one simulated 20 Mbit/s downlink across the files.
 // Add 60 ms latency per request, allowing concurrent requests to overlap.
 const link=process.argv.includes('--link');
-const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft');
+const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft'),shell=texture('orbital');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
 const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
 const square=texture('square','mp3','music');
@@ -374,6 +374,7 @@ async function run(browser,touch){
    await hit('#launch');
    await page.locator('#stage.airborne').waitFor();
    await page.waitForTimeout(1730);await count('ascent');
+   assert(asked(shell),'Station detail missing at takeoff');
    assert([...seen.keys()].some(k=>!before.has(k)&&k.endsWith('.jpg')&&seen.get(k)>400000),'Missing orbital detail');
    if(process.argv.includes('--orbit')){
      await page.waitForFunction(()=>document.querySelector('.flight small')?.textContent==='In orbit',null,{timeout:45000});

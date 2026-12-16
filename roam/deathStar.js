@@ -458,7 +458,14 @@ export function deathStar(T,sky,liveBay=false){
  mesh.setIndex(idx);mesh.computeVertexNormals();
  const lock={value:new T.Vector3(0,1,2)};
  root.userData.apron=lock.value;
- const shellMesh=new T.Mesh(mesh,skin(T,sky,lock,reliefMap(T,root,orbital)));
+ // The skiff and shuttle request the close detail at takeoff. Looking up
+ // from the sand can also bring the shell into view before either flight.
+ const surface=reliefMap(T,root,orbital,!liveBay);
+ const shellMesh=new T.Mesh(mesh,skin(T,sky,lock,surface));
+ if(!liveBay){
+   root.userData.loadSurface=surface.load;
+   shellMesh.onBeforeRender=surface.load
+ }
  shellMesh.name='Station, exposed decks and delivery lock';
  root.add(shellMesh);
  return root

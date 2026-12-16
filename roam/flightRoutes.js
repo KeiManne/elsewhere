@@ -14,6 +14,8 @@ const homeLight=new T.Vector3(...surfaceSun).normalize(),spaceLight=new T.Vector
 const lightAxis={value:homeLight.clone()};
 const sky=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({uniforms:{lightAxis,ascent:{value:0},twilight:{value:0}}}));
 const area={loadLunarAtlas(){},sun:new T.DirectionalLight(),station:new T.Group(),sky,space:{value:0},ground:height,press(){},update(){}};
+let surfaceRequests=0;
+area.station.userData.loadSurface=()=>surfaceRequests++;
 const ship={root:new T.Group(),update(){}};ship.root.add(new T.Group());
 scene.add(sky,ship.root,area.sun,area.station);
 let arrived=false;
@@ -36,7 +38,9 @@ function tick(){
 const rows=[-260,-195,-130,-65,0,65,130,195,260];
 for(const x of rows)for(const z of rows)for(const boost of [true,false])for(const target of [0,1]){
  player.set(x,height(x,z),z);input.boost=boost;arrived=false;
+ const before=surfaceRequests;
  air.begin(0,target);camera.quaternion.identity();
+ assert.equal(surfaceRequests,before+1,'Queue the station surface on takeoff');
  for(let i=0;i<2600&&!arrived;i++)tick();
  assert.ok(arrived,'unreachable moon '+JSON.stringify({x,z,boost,target}));
  for(let i=0;i<90;i++)tick();

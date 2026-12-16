@@ -3,15 +3,21 @@ import {streetPlate} from './streetPlate.js';
 // The image is data, not sRGB. R contains albedo variation and cavity shade.
 // GB contain the first two components of the tangent-space normal.
 const libraries=new WeakMap();
-export function reliefMap(T,scene,url){
+export function reliefMap(T,scene,url,defer=false){
  let library=libraries.get(scene);
  if(!library){library=new Map();libraries.set(scene,library)}
  if(library.has(url))return library.get(url);
  const loaded={value:0};
  const plate=new T.Texture();
- if(typeof url==='string'&&url&&typeof document!=='undefined')streetPlate(T,url,plate,()=>{loaded.value=1});
+ let started=false;
+ function load(){
+   if(started||typeof url!=='string'||!url||typeof document==='undefined')return;
+   started=true;
+   streetPlate(T,url,plate,()=>{loaded.value=1})
+ }
+ if(!defer)load();
  plate.wrapS=plate.wrapT=T.RepeatWrapping;plate.anisotropy=4;
- const data={plate,loaded};library.set(url,data);return data
+ const data={plate,loaded,load};library.set(url,data);return data
 }
 
 

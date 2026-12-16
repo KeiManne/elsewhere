@@ -611,6 +611,13 @@ export function effects(master,grain){
      return
    }
    if(kind==='stamp'){voice(0,.095,185,58,.12);voice(.019,.16,1512,274,.21,.84);return}
+   if(kind==='lid'){
+     // Thin aluminium contacts the rubber stop, then the desk resonates.
+     voice(0,.043,3560,1200,.14*strength,1.33,sidePan,.001);
+     voice(.003,.073,419,256,.087*strength,.23,sidePan,.001);
+     voice(.008,.148,142,96,.152*strength,0,sidePan,.002);
+     return
+   }
    if(kind==='keys'){
      const base=1+Math.random()*.21;
      for(const delay of [0,.073,.138,.296]){

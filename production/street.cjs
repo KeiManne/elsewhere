@@ -22,6 +22,7 @@ async function visit(browser,phone,id){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
+ if(studio&&process.argv.includes('--saved-take'))await page.addInitScript(()=>localStorage.setItem('km.fastlane.take','spin'));
  if(studio&&process.argv.includes('--pit'))await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
    HTMLVideoElement.prototype.play=function(){window.officeFilm=this;return play.call(this)};

@@ -96,6 +96,15 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await turn(304,-47);await nap(1360);await press('w',1760);await nap(410);
    await wait('Go upstairs to Fastlane');await use();await wait('Go downstairs',9600);
    await nap(1030);
+   if(process.env.EW_CALL==='1'){
+     await turn(-123);await press('w',1366);await turn(327);await nap(173);
+     await press('w',3550);await turn(327,7);await press('w',383);await turn(82,57);
+     await wait('Talk to Grace');await nap(483);await use();await nap(3460);
+     await hit('#reply');await p.locator('#conversation',{hasText:'Wi-Fi'}).waitFor({timeout:7400});
+     await wait('Talk to Grace',7640);await nap(490);await use();
+     await p.locator('#conversation',{hasText:'Ethernet'}).waitFor();
+     await nap(2670);return
+   }
    if(process.env.EW_CAST==='1'){
      const talk=async name=>{
        await wait('Talk to '+name);await nap(386);await use();

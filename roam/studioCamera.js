@@ -95,39 +95,114 @@ export function cueCard(T,jock){
  }
 }
 
+export function lunchFork(T,grace){
+ const mount=new T.Group(),metal=scenery(T,mount);
+ grace.limbs[1].wrist.add(mount);
+ mount.position.set(-.033,-.075,-.023);
+ metal.box(0,-.026,0,.016,.131,.006,0xb4b4b8);
+ metal.box(-.005,-.026,.003,.004,.129,.001,0xededeb);
+ metal.rod(0,.036,0,0,.103,.012,.011,0x7c8493);
+ metal.rod(.004,.036,0,.004,.103,.012,.004,0xf4f6fc);
+ metal.box(0,.107,.012,.036,.023,.005,0x798293);
+ for(const i of [-3,-1,1,3]){
+   const x=.005*i,y=.166-.0015*Math.abs(i);
+   metal.rod(x,.116,.012,x,y,.006,.0046,0x5d5960);
+   metal.rod(x+.0015,.116,.014,x+.0015,y,.008,.0024,0xf9f7f3)
+ }
+ metal.finish();
+ const grip=new T.Quaternion(),pose=new T.Euler();
+ return (raise,t)=>{
+   mount.visible=raise>.035;
+   if(!mount.visible)return;
+   const point=.5-.5*cos(PI*Math.min(1,Math.max(0,(t-.57)/.43)));
+   mount.rotation.set(-2.016,-.81,.083,'ZXY');
+   grip.setFromEuler(pose.set(1.923-.527*point,.168+.125*point,.12,'YXZ'));
+   grace.hold(1,.186+.045*point,1.056+.207*raise+.012*sin(t*6),-.219-.1*point,raise,grip)
+ }
+}
+
+// The plug stays in shot when the lid closes. Its cable runs round the
+// mug and disappears behind Grace's monitor, into the desk trunking.
+function ethernet(T,base){
+ const body=0x252935,wire=0xf9b523;
+ base.box(-.19,.016,-.064,.034,.014,.018,body);
+ base.rod(-.204,.016,-.064,-.235,.013,-.064,.006,body);
+ base.box(-.261,.013,-.064,.059,.022,.029,0x7c8193);
+ base.box(-.29,.013,-.064,.004,.018,.024,body);
+ base.box(-.302,.013,-.064,.025,.015,.017,0xebe1bf);
+ base.box(-.304,.022,-.064,.022,.006,.008,0xe8d6aa,0,0,.23);
+ base.box(-.283,.025,-.057,.006,.002,.004,0x8dea49);
+ base.box(-.32,.013,-.064,.017,.016,.018,wire);
+ for(let i=0;i<4;i++)base.box(-.331-i*.004,.013,-.064,.002,.012,.013,0xe49316);
+ const path=new T.CatmullRomCurve3([[-.324,.013,-.064],[-.371,.009,-.072],[-.394,.002,-.115],
+   [-.372,.001,-.231],[-.298,.001,-.303],[-.261,.001,-.473],[-.284,.001,-.61],[-.254,.001,-.727]].map(v=>new T.Vector3(...v)));
+ const points=path.getPoints(34);
+ for(let i=1;i<points.length;i++){
+   const p=points[i-1],q=points[i];
+   base.tube(p.x,p.y,p.z,q.x,q.y,q.z,.009,wire)
+ }
+}
+
+function slide(T){
+ const canvas=document.createElement('canvas');canvas.width=640;canvas.height=392;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#f4ede5';ctx.fillRect(0,0,640,392);
+ ctx.fillStyle='#18191f';ctx.fillRect(0,0,640,69);
+ ctx.fillStyle='#146348';ctx.fillRect(0,0,423,69);
+ ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(25,20,35,24);ctx.fillStyle='#fff';ctx.fillRect(34,49,17,3);
+ ctx.font='600 31px Arial';ctx.fillText('You’re presenting',82,45);
+ ctx.fillStyle='#b72438';ctx.fillRect(429,7,204,55);
+ ctx.fillStyle='#fff';ctx.font='600 26px Arial';ctx.fillText('Stop sharing',451,43);
+ ctx.fillStyle='#19191b';ctx.font='600 42px Arial';ctx.fillText('Fastlane',38,146);
+ ctx.font='bold 82px Arial';ctx.fillText('Launch plan',34,286);
+ ctx.fillStyle='#c82539';ctx.fillRect(38,317,115,9);
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const screen=new T.Mesh(new T.PlaneGeometry(.339,.207),new T.MeshBasicMaterial({map,toneMapped:false}));
+ screen.position.set(0,.123,.01);
+ return screen
+}
+
 export function laptop(T,room,light){
  const computer=new T.Group(),lid=new T.Group();
  computer.add(lid);room.add(computer);
  const base=scenery(T,computer),back=scenery(T,lid);
  computer.position.set(-2.841,.781,-3.541);
- base.box(0,.015,0,.368,.024,.247,0x86878b);
- for(let j=0;j<5;j++)base.box(0,.031,-.083+j*.023,.316,.006,.018,ink);
- base.box(0,.031,.066,.149,.003,.08,0x62626b);
- lid.position.set(0,.034,-.114);
+ computer.rotation.y=PI/2;
+ base.box(0,.013,0,.368,.021,.247,0x90919c);
+ base.box(0,.002,0,.354,.006,.235,0x373841);
+ base.box(0,.024,-.04,.326,.002,.124,0x454750);
+ for(let j=0;j<6;j++)for(let i=0;i<15;i++){
+   if(j===5&&i>3&&i<10)continue;
+   const space=j===5&&i===3;
+   base.box((i-7+(space?3:0))*.0214,.027,-.091+j*.0203,space?.148:.0198,.005,.018,j===0&&i===14?0x3d3e43:ink)
+ }
+ base.box(0,.024,.069,.148,.002,.079,0x666771);
+ base.box(0,.025,.069,.145,.001,.076,0x92939e);
+ base.tube(-.15,.03,-.112,.15,.03,-.112,.016,0x343340);
+ ethernet(T,base);
+ lid.position.set(0,.042,-.114);
  back.box(0,.12,0,.371,.242,.01,0x757581);
  back.box(0,.123,.006,.359,.225,.004,ink);
- back.box(0,.123,.009,.339,.207,.003,0xffb1a2);
- back.sign(0,.124,.012,.311,.084,'Nice try.','#ffb1a2','#80203e',0,true);
+ back.box(0,.231,.011,.054,.012,.003,ink);
+ back.box(.013,.233,.013,.003,.003,.002,0x67df82);
+ lid.add(slide(T));
  base.finish();back.finish();light.cast(computer);
- return (angle,shut)=>{
-   computer.rotation.y=PI/2+.984*angle;
-   lid.rotation.x=-.262+shut*1.761
- }
+ return lid
 }
 
-// Anish's wallpaper prank outlives the shoot. Use the very same face
-// that sits across the desk. A blocked sheet leaves the design board up.
-export function wallpaper(T,root,grace,cast){
+// Two copies of the same paper, both sampling the portrait already in use.
+// On Anish's laptop it only covers the slide, leaving the call bar intact.
+export function wallpaper(T,root,grace,cast,lid){
  const boat={value:0};
  const mat=new T.ShaderMaterial({
-   uniforms:{sheet:{value:cast.map},boat},
+   uniforms:{sheet:{value:cast.map},loaded:cast.ready,boat},
    vertexShader:`
      varying vec2 v;
      void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
    `,
    fragmentShader:`
      uniform sampler2D sheet;
-     uniform float boat;
+     uniform float boat,loaded;
      varying vec2 v;
      void main(){
        vec2 cell=v*vec2(4.,2.);
@@ -142,7 +217,12 @@ export function wallpaper(T,root,grace,cast){
          vec3 hull=mix(vec3(1.11,.972,.785),vec3(.87,.568,.316),step(q.y,.32*q.x));
          paper=mix(paper,hull,smoothstep(-.012,.005,max(edge,sail)));
        }else{
-         vec3 photo=texture2D(sheet,(vec2(1.5,2.5)+q*.908)/vec2(5.,3.)).rgb;
+         vec3 photo=texture2D(sheet,(vec2(1.5,2.5)+q*vec2(1.014,1.08))/vec2(5.,3.)).rgb;
+         if(loaded<.5){
+           float glyph=min(.034-abs(d-.093+q.y*.42),.197-abs(q.y));
+           glyph=max(glyph,min(.082-d,.03-abs(q.y+.05)));
+           photo=mix(vec3(.19,.042,.079),vec3(1.),smoothstep(-.01,.01,glyph));
+         }
          float cut=length(q*vec2(1.19,1.));
          paper=mix(paper,vec3(.996,.929,.811),1.-smoothstep(.428,.448,cut));
          paper=mix(paper,photo,1.-smoothstep(.395,.408,cut));
@@ -155,7 +235,14 @@ export function wallpaper(T,root,grace,cast){
  const pane=new T.Mesh(new T.PlaneGeometry(.678,.351),mat);
  pane.rotation.y=-PI/2;pane.position.set(grace.x+.91,1.184,grace.z);
  root.add(pane);
- return saved=>{pane.visible=!!cast.ready.value||!!saved;boat.value=saved?1:0}
+ const copy=new T.Mesh(new T.PlaneGeometry(.339,.171),mat);
+ copy.position.set(0,.105,.011);lid.add(copy);
+ return (saved,call)=>{
+   const photos=call.phase==='fork'&&call.time>=.91;
+   copy.visible=call.phase==='share'&&call.time>=.29&&call.time<2.32;
+   pane.visible=photos||!!saved&&!copy.visible;
+   boat.value=photos||copy.visible?0:1
+ }
 }
 
 export function sprintClock(T,root){

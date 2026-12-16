@@ -1,5 +1,5 @@
 import {atSea,boatTravel} from './deskFan.js';
-import {cueCard,laptop,shoulderRig,wallpaper,sprintClock} from './studioCamera.js';
+import {cueCard,laptop,lunchFork,shoulderRig,wallpaper,sprintClock} from './studioCamera.js';
 import {cityHero} from './cityHero.js';
 import {grip} from './cityGags.js';
 import {castMap} from './portFaces.js';
@@ -18,7 +18,7 @@ export function moment(t,start,end,ramp=.5){return ease((t-start)/ramp)*ease((en
 const irises=[0x423027,0x40291b,0x493125,0x37201a,0x637371,0x40281f,0x4f3023,0x40271c,0x382720,0x594537];
 // Front views keep the photographed eye colour. Only redirect a gaze
 // if the source was looking away, or the glasses obscured the pupil.
-const retouch=[.13,.17,.16,.07,.388,.41,.12,.124,.143,.032];
+const retouch=[.94,.82,.16,.07,.388,.41,.12,.124,.143,.032];
 const clothing=[
  [0xbb8268,0x25181b,0x15141a,0x202230,'tucked','tank',.948,.902],
  [0xb7805f,0x140f13,0x17151a,0xdacbb1,'tucked','tee',1.01,.961],
@@ -66,8 +66,11 @@ function typing(a,t,rest){
    const click=active*powTap(sin(t*15.29+i+2.29*s));
    const y=bench.height+.082+.009*click+.038*rest;
    const target=s*.103+.044+(hand?-.084*active:0)+.017*sin(t*2.82+s);
-   hold(s,target/width,y/height,z+.025*sin(t*1.82+i+s)-.013*click);
-   a.limbs[s>0?1:0].fingers.rotation.x=-.424+.139*click
+   const arm=a.limbs[s>0?1:0];
+   // Roll the palm down so the four fingertips span the key row.
+   hold(s,target/width,y/height,z+.091+.025*sin(t*1.82+i+s)-.013*click,1,arm.flat);
+   arm.fingers.rotation.x=-.083+.062*click;
+   arm.fingers.rotation.z=-s*(.297+.142*click)
  }
 }
 function powTap(x){return x*x*x*x}
@@ -81,25 +84,32 @@ export function* studioCast(T,root,api,light){
    const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,crown:hairCut(i),portrait:true,width:i===9?1.087:i===8?1.025:1,iris:irises[i],retouch:retouch[i],skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
      tailor:parts=>wardrobe(T,parts,i,hair,top,skin)});
    const node=actor.root;node.name=p.name;
+   if(p.side)for(const arm of actor.limbs){
+     arm.flat=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,arm.s*1.524,'ZXY'))
+   }
    actor.head.rotation.order='YXZ';
    node.scale.set(width,height,height);node.position.set(p.x,0,p.z);node.rotation.y=p.yaw;
    company.add(node);
    members.push({...p,...actor,i,height,width,hold:grip(T,actor),yawLook:0,tilt:0,mouth:0,listen:0,check:0});
    yield
  }
- const kev=members[8],rig=shoulderRig(T,kev),card=cueCard(T,members[9]);
- let rightSide=0;
+ const kev=members[8],rig=shoulderRig(T,kev),card=cueCard(T,members[9]),fork=lunchFork(T,members[0]);
+ let rightSide=0,prank=0;
  light.cast(company);
  // Keep the crew's props with them during shader preparation on the stairs.
- const screen=laptop(T,company,light),clockFace=sprintClock(T,company);
- const wallpaperAt=wallpaper(T,company,members[0],cast);
- function perform(dt,time,x,z,beat,filming,travel,saved){
-   clockFace(time);wallpaperAt(saved);
+ const lid=laptop(T,company,light),clockFace=sprintClock(T,company);
+ const wallpaperAt=wallpaper(T,company,members[0],cast,lid);
+ function perform(dt,time,x,z,beat,filming,travel,saved,call){
+   clockFace(time);
    const clock=api.reduced?0:time%26;
    const rehearsal=moment(clock,2.8,10.41,1.03)*(1-filming);
-   const prank=moment(clock,12,20.7,.93)*(1-filming);
-   const shut=moment(clock,16.164,19.8,.37)*(1-filming);
-   screen(prank,shut);
+   wallpaperAt(saved,call);
+   const sharing=call.phase==='share',back=call.phase==='back',cue=call.time;
+   const filmGrace=call.phase==='fork'?ease((cue-.71)/.94):sharing?1-ease(cue/1.48):0;
+   prank=api.reduced?0:prank+(filmGrace-prank)*(1-exp(-dt*8));
+   const shut=api.reduced?0:sharing?ease((cue-2.082)/.238):back?1-ease(cue/.66)*.91:0;
+   const reach=api.reduced?0:sharing?ease((cue-1.548)/.49):back?1-ease((cue-.744)/.39):0;
+   lid.rotation.x=-.262+shut*1.833;
    // The aisle is free at the end of the desk. Kev steps around the
    // lamp to pick up the shot rather than filming through a monitor.
    const step=filming,oldX=kev.x,oldZ=kev.z;
@@ -109,10 +119,16 @@ export function* studioCast(T,root,api,light){
    kev.root.rotation.y=kev.yaw+turn;
    for(const a of members){
      const {root,body,head,i,name}=a,t=api.reduced?0:time+.83*i;
-     const talk=api.speaker===name,reading=talk?api.spokenTime(name):-1,look=atan2(a.x-x,a.z-z);
+     const talk=api.speaker===name,reading=talk?api.spokenTime(name):-1;
+     const showing=i===0&&call.phase==='fork'&&!api.reduced&&api.motion.amount;
+     const look=showing?-2.13+ease((cue-.922)/.423)*.559:atan2(a.x-x,a.z-z);
      const near=hypot(x-a.x,z-a.z)<1.43&&abs(wrap(look-a.yaw))<1.954;
      const watch=ease((beat-.113*((i*7)%10))/.75)*ease((7.5-beat)/1.1);
-     const concern=talk||near&&!watch;
+     const presenting=i===1&&(sharing||back);
+     // Jackson hears the lid from one desk over. He watches Anish come
+     // back on the call, then goes back to work before Anish looks over.
+     const turnBack=i===3&&!api.reduced?(sharing?ease((cue-2.37)/.45):back?1-ease((cue-1.64)/.44):0):0;
+     const concern=!presenting&&(showing?cue<1.26:talk||near&&!watch);
      const f=1-exp(-dt*7.1);
      a.listen+=(Number(concern)-a.listen)*f;
      a.mouth+=(api.mouth(name)-a.mouth)*(1-exp(-dt*25));
@@ -121,16 +137,33 @@ export function* studioCast(T,root,api,light){
      let angle=root.rotation.y;
      let tilt=i<6?-.231:i===6?-.483:-.047;
      if(a.side){
-       seated(a,t,.097+.045*sin(.907*t)-.142*watch,.2);
-       typing(a,t,max(watch,a.listen));
-       if(i===1){
-         const y=.984-.114*shut;
-         a.hold(-1,-.115+.043*shut,y,-.592+.078*shut,max(prank,a.listen));
-         tilt-=prank*.231
-       }else if(i===0){
-         tilt+=prank*.141;
-         a.hold(1,.185,1.105,-.48,prank*.88)
+       const lean=presenting?.284*reach+(back?.117*moment(cue,.778,4.22,.7):0):0;
+       seated(a,t,.097+.045*sin(.907*t)-.142*watch+lean,.2);
+       if(showing){
+         // She shrugs with the fork, then drops that shoulder as she
+         // turns her chair and points at what happened to the display.
+         body.rotation.z+=.071*moment(cue,.091,.811,.301)-.048*moment(cue,.86,1.72,.34)
        }
+       typing(a,t,presenting?1:max(watch,a.listen,turnBack));
+       if(i===1){
+         // Track the outer edge of the lid through its actual hinge arc.
+         const hinge=lid.rotation.x;
+         if(presenting){
+           // The near hand clears the keyboard before the lid comes down.
+           a.hold(-1,-.239,.857,-.389,1,a.limbs[0].flat);
+           a.limbs[0].fingers.rotation.z=.284;
+           const height=.853+.234*cos(hinge)*reach+.283*reach*(1-reach);
+           const along=-.387+(-.248+.234*sin(hinge))*reach;
+           a.hold(1,.124,height/a.height,along/a.height,1,a.limbs[1].flat);
+           a.limbs[1].fingers.rotation.z=-.374
+         }
+         tilt-=prank*.231;
+         if(presenting){
+           tilt=-.452-.197*shut+(sharing?.368*moment(cue,.56,1.883,.297):.151);
+           angle+=sharing?.41*moment(cue,.679,1.951,.379):.057*sin(cue*3)
+         }
+       }
+       if(turnBack){angle+=1.49*turnBack;tilt+=.394*turnBack}
        if(i===2||i===4)angle+=.453*filming;
      }else if(i===9){
        seated(a,t,-.111,1);
@@ -183,13 +216,16 @@ export function* studioCast(T,root,api,light){
      if(a.listen>.01){
        // Match the player's actual eye height, even from the low couch.
        // Solve in torso space so the head stays level as the shoulders turn.
-       body.worldToLocal(company.localToWorld(eye.set(x,1.596,z))).sub(head.position);
+       if(showing)eye.set(-4.35,1.332-.214*ease((cue-.922)/.423),-2.583-.958*ease((cue-.922)/.423));
+       else eye.set(x,1.596,z);
+       body.worldToLocal(company.localToWorld(eye)).sub(head.position);
        const pitch=atan2(eye.y-.107,hypot(eye.x,eye.z));
        const gaze=atan2(-eye.x,-eye.z),r=head.rotation;
        r.x+=(max(-.36,min(.483,pitch))-r.x+.029*a.mouth)*a.listen;
        r.y+=max(-.48,min(.48,wrap(gaze-r.y)))*a.listen;
        r.y=max(-1.19,min(1.19,r.y))
      }
+     if(i===0)fork(call.phase==='fork'&&!api.reduced?moment(cue,0,2.046,.242):0,cue);
      // Jock notices the cue card is upside down. Kev checks the fan.
      // Ease back to the player even when the line ends early.
      let glance=api.reduced?0:.163*sin(.84*t)+.128*sin(t*2.43);
@@ -202,8 +238,22 @@ export function* studioCast(T,root,api,light){
        head.rotation.z+=(i===9?-.094:.042)*a.check;
        glance=glance*.56+a.listen*(i===9?-.108:.265)+(i===9?.11:-.32)*a.check
      }else if(a.listen)glance*=1-.82*a.listen;
-     const smile=.056*a.listen+.246*a.mouth+(i===9?.264*moment(reading,2.7,4.1,.52):0);
-     head.talk(.86*a.mouth,smile,(diff-a.yawLook)*.57+glance);
+     // The vowels move the jaw. The glance at the monitor leads the turn,
+     // and the brow drops when Anish realises everyone can see the slide.
+     let expression=.056*a.listen+.51*turnBack+(i===9?.264*moment(reading,2.7,4.1,.52):0);
+     let gaze=(diff-a.yawLook)*.57+glance,blink;
+     if(showing){
+       const point=ease((cue-.787)/.116);
+       gaze=.048-.863*point;
+       expression=-.87+.31*moment(cue,.21,.839,.24);
+       head.rotation.z-=.059*moment(cue,.18,1.33,.46);
+       blink=.135+.865*moment(cue,.892,1.036,.069)
+     }else if(presenting&&!api.reduced){
+       expression=sharing?.64*moment(cue,.541,1.684,.24)-.31*reach:-.31+.38*ease(cue/1.262);
+       gaze=sharing?.81*moment(cue,.607,1.631,.135)-.162:.187*moment(cue,2.133,3.486,.207);
+       blink=moment(cue,sharing?1.684:.53,sharing?1.846:.68,.07)
+     }
+     head.talk((showing?.71:.86)*a.mouth,expression,gaze,blink);
      if(i===8)rig(t,max(filming,rehearsal,prank)*(1-.39*a.listen),-.069,-.315*filming,filming>.37||rehearsal>.72||prank>.23);
      if(i===9){
        const flip=reading<0?moment(clock,8.24,11.11,.654):ease((reading-2.71)/.681);

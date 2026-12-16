@@ -123,6 +123,14 @@ const fragmentShader=base+`
      light=lit*lit*5.+.019;
    }else if(p.y>-.01)light=upstairs(p,n);
    else light=stairLights(p,n);
+   if(kind==1.&&abs(p.y-.774)<.018&&n.y>.8){
+     // Contact on the oak beneath the aluminium base and the adapter.
+     vec2 q=abs(p.xz+vec2(2.841,3.541))-vec2(.121,.182);
+     float body=length(max(vec2(0.),q));
+     q=abs(p.xz+vec2(2.905,3.28))-vec2(.014,.033);
+     light*=.47+.53*smoothstep(0.,.041,body);
+     light*=.49+.51*smoothstep(0.,.014,length(max(vec2(0.),q)));
+   }
    vec3 reflectRay=reflect(normalize(p-eye),n);
    float side=abs(dot(n,normalize(p-eye)));
    float gloss=.011;
@@ -208,8 +216,9 @@ export function studioLight(T){
      m.onBeforeCompile=(s,renderer)=>{
        prior.call(m,s,renderer);
        s.uniforms.studioReady=ready;s.uniforms.studioVolume=atlas;s.uniforms.lampLight=wash;
-       s.vertexShader=loftVolume+s.vertexShader.replace('#include <project_vertex>',`
+       s.vertexShader='varying vec3 cutPoint;\n'+loftVolume+s.vertexShader.replace('#include <project_vertex>',`
          #include <project_vertex>
+         cutPoint=transformed;
          vec4 qStudio=vec4(transformed,1.);
          #ifdef USE_INSTANCING
            qStudio=instanceMatrix*qStudio;
@@ -220,7 +229,7 @@ export function studioLight(T){
          vec3 normalRoom=vec3(n.z,n.y,-n.x);
          roomIrradiance=studioReady>.5?sampleLoft(p,normalRoom):vec3(.65,.59,.526)+max(normalRoom.z,0.)*.37;
        `);
-       s.fragmentShader='varying vec3 roomIrradiance;uniform vec3 lampLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+       s.fragmentShader='varying vec3 cutPoint,roomIrradiance;uniform vec3 lampLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
          vec3 nStudio=inverseTransformDirection(normal,viewMatrix);
          float velvet=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
          vec3 wrap=mix(vec3(.493,.428,.393),vec3(.82,.88,1.),.5-.5*nStudio.x);
@@ -233,9 +242,11 @@ export function studioLight(T){
            float spec=pow(max(0.,dot(key,normal)),29.);
            float transmission=pow(max(0.,dot(-v,strip)),2.)*velvet;
            vec3 soft=vec3(.115,.053,.032)*transmission;
-           float cheek=.667+.306*max(0.,dot(normal,strip));
+           // Broad daylight from the arched window, with cooler bounce
+           // on the far cheek. Keep the white of the eye under the lid.
+           float cheek=.53+.573*smoothstep(-.36,1.,dot(normal,strip));
            float hair=1.-max(step(0.,layer.z),-layer.y);
-           vec3 keyLight=mix(vec3(1.,.917,.876)*cheek,vec3(1.),hair);
+           vec3 keyLight=mix(mix(vec3(.48,.47,.506),vec3(1.154,1.037,.95),cheek*1.56-.722),vec3(1.),hair);
            outgoingLight=room*keyLight+.068*outgoingLight+soft+spec*vec3(.045,.033,.022)*(1.-hair);
            if(layer.z<0.){
              // A broad highlight runs across the hair below the crown.
@@ -243,20 +254,35 @@ export function studioLight(T){
              float seam=uv.x+.011*sin(32.*uv.y+61.*uv.x)+.0021*sin(203.*uv.x);
              float streak=sin(1830.*seam)*sin(712.*seam+31.*uv.y);
              float silk=max(0.,1.-6.*abs(band-.893));
-             outgoingLight+=vec3(.016,.015,.016)*hair*silk*silk*(.726+.274*streak);
+             outgoingLight+=vec3(.034,.035,.038)*hair*silk*silk*(.667+.333*streak);
            }else if(layer.z>0.){
              vec2 q=glint-vec2(.12,.084);
-             float reflection=exp(-246.*dot(q,q));
-             outgoingLight+=vec3(.318,.358,.406)*reflection*(1.-pose.y)*smoothstep(.55,.87,layer.z);
+             float reflection=exp(-182.*dot(q,q));
+             // The lashes occlude daylight at the upper lid, including
+             // when a sideways glance moves the pupil under the lid.
+             float shade=smoothstep(.014,.258,pupil.y);
+             outgoingLight*=.82-.51*shade;
+             outgoingLight+=vec3(.57,.65,.75)*reflection*(1.-pose.y)*smoothstep(.55,.87,layer.z);
            }
          #elif defined(STUDIO_CAST)
            // Give skin and fabric the same window direction as the face.
            float windowSide=dot(nStudio,normalize(vec3(-.82,.61,.344)));
            float edge=max(0.,dot(nStudio,normalize(vec3(.34,.45,-.91))));
-           float fabric=1.-smoothstep(.015,.142,diffuseColor.r);
-           float facing=max(0.,dot(nStudio,normalize(vec3(-.49,.72,.496))));
-           outgoingLight=room*(.686+.32*windowSide+.148*nStudio.y)+.103*outgoingLight
-             +velvet*wrap*(.023+.066*edge)+fabric*vec3(.011,.013,.018)*facing*facing;
+           float fabric=1.-smoothstep(.024,.164,diffuseColor.r);
+           float facing=max(0.,windowSide);
+           vec3 key=normalize(normalize(vViewPosition)+mat3(viewMatrix)*normalize(vec3(-.82,.61,.344)));
+           float glancing=pow(max(0.,dot(normal,key)),22.);
+           // The two thread directions stay with the joint. Filter them
+           // out beyond arm's reach and keep the softer folds of the knit.
+           vec2 st=cutPoint.xy+cutPoint.z*vec2(.603,.398);
+           float weave=1.-smoothstep(.00059,.00241,length(fwidth(st)));
+           float fold=sin(61.*st.y+9.*sin(11.*st.x)+2.1*sin(18.*st.y-23.*st.x));
+           float lint=sin(st.x*2398.)*cos(st.y*2355.);
+           float cloth=1.+.108*fold+.166*weave*lint;
+           outgoingLight=room*(.618+.372*windowSide+.12*nStudio.y)*mix(1.,cloth,fabric)+.094*outgoingLight
+             +velvet*wrap*(.015+.086*edge)+fabric*vec3(.019,.022,.031)*facing*facing*cloth
+             +glancing*mix(vec3(.009,.011,.016),vec3(.048,.034,.025),flesh);
+           outgoingLight+=flesh*vec3(.056,.018,.008)*max(0.,-windowSide)*velvet;
          #else
            outgoingLight=room+.108*outgoingLight+.046*velvet*wrap;
          #endif

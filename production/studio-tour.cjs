@@ -50,6 +50,57 @@ module.exports=async({page,phone,tick,act,turn,use,stop,resize})=>{
    return
  }
  await cross();await stop('entrance');await meter('road');
+ if(process.argv.includes('--prank')){
+   const heard=()=>page.evaluate(()=>localStorage.getItem('km.fastlane.call'));
+   const ferry=process.argv.includes('--saved-take')?'spin':null;
+   assert.equal(await flag(),ferry);
+   async function findGrace(){
+     await enter();await windows();await act('W',213);
+     await turn(327,7);await act('W',23);await turn(82,57);await tick(8);
+     await stop('desk','Talk to Grace')
+   }
+   await findGrace();
+   await interact();await tick(26);await stop('ask');
+   await page.keyboard.press('e');await tick(24);await caption('fork');await stop('fork');
+   assert.equal(await page.locator('#reply').isDisabled(),true);
+   if(phone&&process.argv.includes('--rotate')){
+     for(const [w,h] of [[320,568],[568,320],[844,390],[390,844]]){
+       await resize(w,h);await tick(1);await stop('ask-'+w)
+     }
+   }
+   await tick(62);await stop('paper');
+   if(phone&&process.argv.includes('--rotate')){
+     for(const [w,h] of [[320,568],[568,320],[844,390],[390,844]]){
+       await resize(w,h);await tick(1);await stop('answer-'+w);
+       for(const id of ['#reply','#later'])await page.locator(id).tap({trial:true,timeout:1000})
+     }
+   }
+   await tick(160);await caption('fork');
+   await use('#later');await tick(14);assert.equal(await heard(),null);
+   await interact();await tick(113);await use('#reply');await tick(59);
+   await caption('sharing');await stop('presenting');
+   await act('S',3);await tick(290);assert.equal(await heard(),null);
+   await act('W',3);await tick(6);await prompt('Talk to Grace');
+   await interact();await tick(118);await use('#reply');await tick(245);await caption('Wi-Fi');
+   if(phone){await act('S',3);await act('W',3)}else await page.keyboard.press('Escape');
+   await tick(300);await prompt('Talk to Grace');
+   assert.equal(await heard(),null);assert.equal(await flag(),ferry);
+   await interact();await tick(175);await use('#reply');await tick(10);await stop('slide');
+   await tick(39);await stop('return');await caption('sharing');
+   await tick(51);await stop('caught');await tick(24);await stop('reach');
+   await tick(12);await stop('closing');await tick(27);await stop('shut');
+   await tick(55);await stop('reopen');await caption('Wi-Fi');
+   await tick(84);await stop('call');await meter('presentation');
+   await tick(199);assert.equal(await heard(),'1');assert.equal(await flag(),ferry);
+   await prompt('Talk to Grace');await interact();await tick(34);await caption('Ethernet');await stop('wire');
+   await leave();await findGrace();await interact();await tick(25);await caption('Ethernet');
+   assert.equal(await page.locator('#reply').isVisible(),false);
+   await leave();await enter();await windows();await act('W',51);await turn(327,7);
+   await act('A',83);await act('W',39);await turn(-327,52);await tick(6);
+   await prompt('Talk to Anish');await interact();await tick(34);await caption('copy of that slide');
+   await stop('copy');assert.equal(await flag(),ferry);
+   await leave();return
+ }
  // Turn back partway up the first flight. Repeat in both directions.
  await interact();await tick(reduced?100:147);await stop('turn','Back to the street');
  await interact();await tick(23);await stop('reverse','Go back up');
@@ -111,7 +162,7 @@ module.exports=async({page,phone,tick,act,turn,use,stop,resize})=>{
          if(name==='Kev')for(const id of ['#reply','#later'])await page.locator(id).tap({trial:true})
        }
      }
-     if(name==='Kev')await use('#later');
+     if(name==='Kev'||name==='Grace')await use('#later');
      await tick(296)
    };
    await act('W',51);await turn(327,7);await act('W',11);await tick(4);await chat('Jock');

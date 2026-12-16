@@ -3,13 +3,13 @@ import {bench} from './studioBench.js';
 import {frontage,storey,fastlaneDoor,backWall} from './palms.js';
 import {inBay,inRoom,pit} from './pitBay.js';
 import {ease} from './studioCast.js';
+import {officeCall} from './officeCall.js';
 
 const {sin,cos,PI,min,max,hypot}=Math;
 const lines={
  Kev:['Could you give us a hand? Start the fan when it points at the mug.','That’s the shot. Look up.','Oh, it spun! Keep that.','Another take? I’ve still got the last one.'],
  Jock:['Can you read that from there? Oh. It’s upside down.','I’m keeping this card.'],
  Gaurav:['Last ferry home. Hang on. It’s the first ferry.','Did I make the cut?'],
- Grace:['Look what he set as my wallpaper.','He’s put the boat on mine now.'],
  Anish:['Quick, close the lid.','That’s going on the big screen?'],
  Ryan:['We were using that fan, you know.','Can I get my fan back?'],
  Jackson:['Gentle breeze or small cyclone?','The fan gets a credit, right?'],
@@ -21,6 +21,7 @@ const key='km.fastlane.take';
 const aim={x:bench.x,z:fanZ},idle=-2,ready=-1;
 export function officeTake(T,room,crew,camera,api,view){
  const fan=deskFan(T,crew.company,room.light);
+ const call=officeCall(api);
  const screen=room.projector,focus=new T.Vector3(),walkingView=new T.Quaternion();
  let saved=api.storage.getItem(key),take='',committed=false;
  let x=0,z=0,yaw=0,age=idle,angle=0,timer=0,lift=0,near=null,waiting=false;
@@ -30,6 +31,7 @@ export function officeTake(T,room,crew,camera,api,view){
    screen.start(saved,api.reduced)
  }
  function stop(){
+   call.stop();
    if(age!==idle||viewing){api.buttons('stairs');api.vehicle('','WASD walk  ·  Drag to look  ·  E interact')}
    viewing='';
    age=idle;committed=false;near=speaking=subject=null;visit=0;waiting=false;
@@ -72,7 +74,7 @@ export function officeTake(T,room,crew,camera,api,view){
      if(cmd==='use'&&committed){stop();api.stopVoice()}
      return
    }
-   if(cmd!=='use'||!near||api.speaking)return;
+   if(cmd!=='use'||!near||api.speaking||call.phase)return;
    if(near==='car'||near==='ads'){
      viewing=near;near=subject=null;waiting=true;look=0;tilt=-.283;
      api.clear();api.foley('switch',.36);
@@ -89,6 +91,7 @@ export function officeTake(T,room,crew,camera,api,view){
    if(director)line=saved?3:0;
    speaking=near===aim?null:near;
    api.prompt('');
+   if(call.talk(name)){waiting=true;return}
    if(director)api.speak(name,lines[name][line],saved?'Film another take':'Set up the fan',start);
    else api.speak(name,lines[name][line])
  }
@@ -141,6 +144,25 @@ export function officeTake(T,room,crew,camera,api,view){
    camera.lookAt(focus);camera.fov=camera.aspect<.83?narrow:wide;
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
  }
+ function callShot(){
+   const {phase,time:t}=call,still=api.reduced||!api.motion.amount;
+   const push=still?0:api.motion.amount;
+   if(phase==='fork'&&t<1.14&&!still){
+     lens(-4.35,1.332,-2.583,-4.584,camera.aspect<.83?1.259:1.214,-3.448,39,65)
+   }else if(phase==='fork'&&!still){
+     // Over Grace's shoulder. Keep the screen clear above both replies.
+     lens(-4.915+.061*push*ease((t-1.14)/1.51),1.4,-3.062,-3.84,1.128,-3.515,34,78)
+   }else if(phase==='share'&&(t<1.45||still)){
+     lens(-2.389,1.146,-3.379,-2.981,.932,-3.54,31,65)
+   }else if((phase==='share'||phase==='back')&&!still){
+     const drift=phase==='back'?push*ease(t/3.24):0;
+     lens(-3.279+.058*drift,1.43,-2.382-.171*drift,-2.609+.103*drift,1.075+.081*drift,-3.545,48-5*drift,88-5*drift)
+   }else if(phase==='cable'&&!still){
+     lens(-2.622,.94,-3.08,-2.909,.793,-3.291,27,68)
+   }else return false;
+   view.focusDepth=camera.position.distanceTo(focus);view.focusAmount=.94;
+   return true
+ }
  function finder(){
    if(committed){
      lens(1.581,1.309,-3.962,6.205,2.217,-3.913,38,102);
@@ -158,6 +180,7 @@ export function officeTake(T,room,crew,camera,api,view){
    x=u;z=v;yaw=heading;
    const walking=input.x||input.z||input.jump;
    if(!walking)waiting=false;
+   call.tick(stairs||walking&&!waiting||input.lookX||input.lookY);
    if(speaking&&(walking||input.lookX||input.lookY||!api.speaking))speaking=null;
    if((age!==idle||viewing)&&walking&&!waiting){
      stop();api.stopVoice();
@@ -189,7 +212,7 @@ export function officeTake(T,room,crew,camera,api,view){
    const shooting=age!==idle&&!committed;
    lift+=((shooting?1:0)-lift)*(1-Math.exp(-dt*4));
    fan.run(dt,time,angle,age,take==='spin',api.reduced);
-   crew.perform(dt,time,x,z,beat,api.reduced?0:ease(lift),api.reduced?-1:age,saved);
+   crew.perform(dt,time,x,z,beat,api.reduced?0:ease(lift),api.reduced?-1:age,saved,call);
    screen.advance(dt,saved,api.reduced,viewing==='ads',api.audible&&!api.speaking?api.output:null);
    if(age!==idle){finder();return}
    if(stairs)return;
@@ -201,7 +224,8 @@ export function officeTake(T,room,crew,camera,api,view){
    near=nearby();
    const tag=near==='car'?'Sit in No. 31':near==='ads'?'Watch the ads':
      near===aim?saved?'Film another take':'Film the paper ferry':near?'Talk to '+near.name:'';
-   api.prompt(api.speaking?'':tag);
+   api.prompt(api.speaking||call.phase?'':tag);
+   if(call.phase&&callShot()){subject=speaking=null;visit=0;return}
    if(speaking)subject=speaking;
    if(subject&&!api.reduced&&api.motion.amount){
      const a=subject,d=hypot(x-a.x,z-a.z);

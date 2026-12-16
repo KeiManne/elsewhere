@@ -97,7 +97,9 @@ export function dialogue($,sound,storage,position,focus,found){
    }
    show();check=0;
    turn.timer=setTimeout(()=>{if(active===turn){turn.request.abort();fallback(turn)}},2700);
-   play(turn)
+   play(turn);
+   // A scene may continue after the line, but never after a skip or walk-away.
+   return ()=>!!turn.done
  }
  function accept(){
    if(!active?.run)return false;
@@ -122,7 +124,9 @@ export function dialogue($,sound,storage,position,focus,found){
  }
  function tick(dt){
    if(active?.linger>0&&(active.linger-=dt)<=0)return stop();
-   if(active?.delay>0&&(active.delay-=dt)<=0)answer.disabled=false;
+   // Do not spend the reply delay waiting for a recording to download.
+   // The gesture begins with the voice or its silent fallback.
+   if(active?.delay>0&&(active.source||active.until!=null||active.done)&&(active.delay-=dt)<=0)answer.disabled=false;
    // Silent lines use the game clock. They pause with the scene and keep
    // their place if the player muted halfway through a recording.
    if(active?.until!=null&&!active.done){

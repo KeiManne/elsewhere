@@ -153,15 +153,36 @@ export function wardrobe(T,parts,i,hair,top,skin){
      [.291,.072,.01,-.149],[.218,.069,.012,-.133]],.004,22)
  }
  if(i===0){
+   // Ease the sleeve opening round the upper arm. Keep the rig lengths
+   // unchanged so the hands still land on the keys after the chair turns.
+   for(const {s,arm,elbow,wrist} of limbs){
+     arm.position.x-=s*.008;arm.position.y+=.012;
+     for(const node of [arm,elbow]){
+       const {p,c}=batches.get(node);
+       for(let j=0;j<p.length;j+=3){
+         const y=p[j+1],cap=node===arm?ramp((y+.13)/.144):0;
+         const inside=ramp(.48-s*p[j]*9);
+         p[j]=p[j]*(.824+.179*cap)-s*.003*cap;
+         p[j+2]*=.826+.143*cap;
+         const light=1-.27*inside*(.45+.55*cap);
+         c[j]*=light;c[j+1]*=light;c[j+2]*=light
+       }
+     }
+     wrist.scale.set(.87,.916,.862)
+   }
    oval(head,hair,.009,.154,.159,.067,.07,.059);
    for(let k=0;k<43;k++){
      const a=tau*k/43;
-     strand(t=>[.117*cos(a)*(1-.68*t),.164+.088*sin(PI*t)-.101*t*t+.016*cos(a),
-       -.008+.197*t+.062*sin(a)],.012,.009,.032*sin(3*a)**2)
+     strand(t=>[.101*cos(a)*(1-.68*t),.174+.075*sin(PI*t)-.101*t*t+.009*cos(a),
+       .023+.156*t+.052*sin(a)],.011,.009,.032*sin(3*a)**2)
    }
    for(const s of [-1,1]){
-     oval(head,0xffebcb,.125*s,.069,-.018,.007,.008,.008);
-     cord(head,hair,.0012,[[.095*s,.176,-.035],[.109*s,.15,-.021],[.114*s,.12,-.016],[.115*s,.09,-.021]])
+     oval(head,0xf1dab8,.113*s,.081,-.007,.0054,.0054,.0054);
+     for(let j=0;j<18;j++){
+       const f=j/17;
+       strand(t=>[s*(.082+.027*sin(1.83*t)+.003*f),.187-.082*t+.007*f,
+         -.072+.045*t+.052*f-.004*sin(6*t)],.004,.003,.005+.021*f,9)
+     }
    }
  }
 

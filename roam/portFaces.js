@@ -354,5 +354,5 @@ export function streetFace(T,guest,head,eyes){
  const face=new T.Mesh(geo,skin(T,guest.cast,action,guest.spice,guest.iris,guest.retouch));
  face.castShadow=face.receiveShadow=true;
  head.add(face);
- head.talk=(level,lift=0,look=0)=>action.value.set(level,eyes?1-eyes.scale.y:0,lift,max(-1,min(1,look)))
+ head.talk=(level,lift=0,look=0,blink=eyes?1-eyes.scale.y:0)=>action.value.set(level,blink,lift,max(-1,min(1,look)))
 }

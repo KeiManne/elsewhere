@@ -16,7 +16,7 @@ test('muted lines follow the take, close at the end and stop when we leave',t=>{
  const voices=dialogue(get,{duck:noop,output:{context:{state:'running'}}},{getItem:noop},()=>({x,z:0}),noop,new Set());
  t.after(voices.stop);
  const line='Easy round, yeah?';
- voices.speak('Phil',line);
+ const heard=voices.speak('Phil',line);
  const values=Array.from(cues[line],(_,i)=>{
    if(i)voices.tick(.05);
    assert.equal(voices.speaker,'Phil');
@@ -37,10 +37,12 @@ test('muted lines follow the take, close at the end and stop when we leave',t=>{
  voices.tick(3);
  assert.equal(voices.speaker,null);
  assert.equal(voices.speaking,false);
- voices.speak('Phil',line);
+ assert.equal(heard(),true);
+ const interrupted=voices.speak('Phil',line);
  x=6;
  voices.tick(.2);
  assert.equal(voices.speaking,false);
+ assert.equal(interrupted(),false);
  assert.equal(voices.line,'');
  assert.equal(voices.spokenTime('Phil'),-1);
  assert.equal(get('#subtitles').hidden,true)
@@ -80,6 +82,10 @@ test('muting a finished line keeps the reply without replaying the face',async t
  assert.equal(unlocked,1);
  assert.equal(get('#reply').disabled,true);
  for(const cmd of ['use','primary','secondary'])assert.equal(voices.control(cmd),true);
+ voices.tick(1.95);
+ assert.equal(get('#reply').disabled,true);
+ assert.equal(voices.control('use'),true);
+ await new Promise(setImmediate);
  voices.tick(.5);
  assert.equal(replies,1);
  assert.equal(get('#reply').disabled,true);

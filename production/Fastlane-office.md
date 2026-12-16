@@ -14,15 +14,21 @@ Ask Kev to set up the fan. Start it as it points towards the mug for a straight 
 
 Look up when the boat reaches the other end. The projector cuts from your paper ferry to [the Lyrebird](../roam/waterBus.js) crossing Port Nami. Your shot becomes the third ad on both screens. Replay the cut from Inventory, or return to Kev and shoot another one. Walking away during a retake keeps the last completed version. Each player has their own `km.fastlane.take`. The office is optional and leaves all four stamps alone.
 
-## The ten performances
+## Out to Lunch
 
-Keith’s 11 December retro gave us the walk from the sofa to the engineers at 0:17 and the wallpaper joke at 0:54. Turn towards Grace’s screen while Kev raises the camera. Anish closes his laptop. Follow the fan across the table to Jackson, Ryan, Anakin and Hindie. Look at Bahar’s lighthouse, Gaurav at the window and the cue card Jock holds upside down.
+Talk to Grace at the end of the long table. She went to get a fork. Look at her wallpaper to see what Anish did while she was gone. Choose **Get Anish back** and watch his laptop. On your next visit, ask them each how the call went.
+
+Keith’s 11 December retro shows the walk from the sofa to the engineers at 0:17 and the wallpaper at 0:54. We invented the video call and Anish’s excuse.
+
+Walking away before he finishes his apology lets you try again. [The conversation](../roam/officeCall.js) saves `km.fastlane.call` for the current player. It leaves Kev’s ferry take and the four stamps alone.
+
+## The ten performances
 
 Each teammate has a separate 3D face. We measured 468 points on each person’s face so we could keep their features in place as they blink, smile and talk. The [face texture](../roam/surfaces/pier.webp) also supplies the hair colour at the temples and crown. If the texture fails to load, the [head models](../roam/pierHeads.json) carry enough colour to keep each person distinct.
 
 Jock’s face comes from [the launch](https://x.com/jock_ferguson/status/2056659775665099097). Keith confirmed Kev in the office footage and supplied references for his glasses, Jackson and Bahar. Kev’s far cheek is an estimate from the visible side. [Hindie’s source](https://lyrastudio.so/assets/case-studies/fastlane/reel-07.mp4) has the least detail. The game includes the fitted textures. The original screenshots and private footage stay out of the build.
 
-The 23 spoken lines use invented voices. We used [Gaurav’s turn](https://lyrastudio.so/assets/case-studies/fastlane/reel-06.mp4), [Anish’s hands](https://lyrastudio.so/assets/case-studies/fastlane/reel-15.mp4) and [Kev’s camera stance](https://purplekev.github.io/) as references for the performances.
+The 26 spoken lines use synthetic voices. We used [Gaurav’s turn](https://lyrastudio.so/assets/case-studies/fastlane/reel-06.mp4), [Anish’s hands](https://lyrastudio.so/assets/case-studies/fastlane/reel-15.mp4) and [Kev’s camera stance](https://purplekev.github.io/) as references for the performances.
 
 Ryan wears his speckled cap and wire frames. Bahar wears a pendant and has longer waves that turn with her shoulders. [Hindie’s glasses](https://lyrastudio.so/assets/case-studies/fastlane/reel-07.mp4), Grace’s tied hair and Anish’s curls help distinguish them from the other end of the table. The names and recordings in existing saves still work.
 
@@ -63,6 +69,8 @@ With the new faces and launch films, the second and tenth visits each used 177.2
 
 * Run `node production/street.cjs /tmp/street studio --front` to walk across from Lucky’s Garage. Check the sign from the opposite pavement, then look through the open door at the stairs on desktop and in portrait.
 * Run `EW_TRACE=1 node production/street.cjs /tmp/crew studio --pit --team --rotate` to check sound at the TV, sit in the car and talk to everyone. The test rotates the screen while Jock and Kev speak. Check Jock’s hands and card, then try both replies to Kev at each size.
+* Run `EW_TRACE=1 node production/street.cjs /tmp/lunch studio --prank --rotate --saved-take --memory` to decline Grace’s offer, interrupt Anish twice and hear both sides of the story on return. Repeat with `--prank --reduce` for reduced motion and `--prank --steady` for a fixed camera.
+* Run `EW_CALL=1 node production/sirocco-reel.cjs /tmp/call studio-desk studio-touch` to record the exchange with sound. The lid should hit the keyboard just before Anish goes quiet. Look over his shoulder to see Jackson stop typing.
 * Use `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
 * Run `node production/web-visit.cjs dist /tmp/loft --studio` after a web build. Check that the street skips the video and playback advances upstairs. Add `--faults` to withhold the film, portraits and speech. Check the stills, the faces, Kev’s subtitles and the reply.
 * Set `EW_CHROMIUM_PATH` to the Brave executable to repeat the web test in a fresh Brave profile. Run one browser at a time when measuring frame intervals.

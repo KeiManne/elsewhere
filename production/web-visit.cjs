@@ -421,7 +421,10 @@ async function run(browser,touch){
 }
 (async()=>{
  if(engine!=='chromium'&&(studio||visitSteps)&&!process.argv.includes('--desktop'))throw Error('Swipes use Chromium. Run this walk with --desktop.');
- const browser=await engines[engine].launch(engine==='chromium'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:{});
+ // Run the same walk in a local Chromium browser with a fresh profile.
+ const binary=process.env.EW_CHROMIUM_PATH;
+ const chromium=binary?{executablePath:binary}:{channel:'chromium'};
+ const browser=await engines[engine].launch(engine==='chromium'?{...chromium,args:['--enable-gpu','--use-angle=metal']}:{});
  try{
    const visits=[];
    for(const touch of process.argv.includes('--desktop')?[false]:[false,true])visits.push(await run(browser,touch));

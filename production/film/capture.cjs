@@ -1,5 +1,5 @@
 // Run in the game root. The default is a five-image contact sheet per shot.
-// --scout selects the shooting tests. Add --portrait for the five Alba shots.
+// --mail selects the two new trailers and --scout the shooting tests. Add --portrait for either.
 // Set EW_GAME to the tested offline build. --take encodes, --window selects One Light, --short and --portrait select Look Up.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -8,7 +8,11 @@ const setup=require(path.resolve('roam/smoke.cjs'));
 const camera=require('./camera.cjs');
 const tall=process.argv.includes('--portrait');
 const scout=process.argv.includes('--scout');
-const script=scout?require('./scouts.cjs')(tall):
+const mail=process.argv.includes('--mail');
+const set=mail&&require('esbuild').buildSync({
+ entryPoints:[path.join(__dirname,'mail/stage.js')],bundle:true,write:false,minify:true
+}).outputFiles[0].text;
+const script=mail?require('./mailShots.cjs')(tall):scout?require('./scouts.cjs')(tall):
  tall||process.argv.includes('--short')?require('./lookup.cjs')(tall):
  process.argv.includes('--window')?require('./window.cjs'):require('./shots.cjs');
 const game=path.resolve(process.env.EW_GAME||'roam/index.html');
@@ -31,6 +35,7 @@ function recorder(name){
 }
 async function prepare(page,row){
  await page.addInitScript(setup);
+ if(set)await page.addInitScript({content:set});
  await page.addInitScript(camera);
  await page.addInitScript(({extra,flags})=>{
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz','house','taqueria-supper',...extra]));

@@ -1,5 +1,53 @@
 # Elsewhere on film
 
+## Four Stamps to the Moon and The Answer’s on the Moon
+
+Start with [the two shooting scripts](Scripts.md). Ren asks a question over black in the 60-second film. The shorter cut turns the camera upside down over the dunes and leaves Noor with the last line.
+
+These are private cinematic trailers. Both open with the vocal from the second *Dune Part Two* trailer and move into *Cornfield Chase*. Keep the films and mixes off the site until the music is cleared or replaced.
+
+| Film | Length at 30 fps | Main cut to black | Stereo loudness |
+| --- | --- | --- | --- |
+| Four Stamps to the Moon | 1,800 frames | 34.8 to 35.6 seconds | −15.0 LUFS |
+| The Answer’s on the Moon | 900 frames | 16 to 16.5 seconds | −14.9 LUFS |
+
+Both cuts go silent six frames before the picture disappears. The [edit](mail.py) holds the black for 24 frames in the long cut and 15 in the short one. The door, the passing ship and the paper each have their own sound cue.
+
+The [cameras](mailShots.cjs) follow the same actions at 1920 × 816 and 1080 × 1920. The [film set](mail/stage.js) adds three mail ships, sparks from the lightning strike, a clear patch for the postmark and a glove that lifts one corner of the letter. Only the recorder loads the set. The game and its ending stay intact.
+
+### Print both cuts
+
+Run from the game root with the [recording tools](#record-again). Set `mixes` to the absolute path of the private `Film/Direction/Reprint` folder. It holds the finished stereo WAVs and both sets of takes. To reuse those takes, set `work="$mixes"` and skip the two Node commands. Pick a separate output folder so you can compare the new files with the originals.
+
+```sh
+set -e
+root="$PWD"
+: "${mixes:?Set mixes to the Reprint folder}"
+work="$(mktemp -d)"
+output="$(mktemp -d)"
+for view in Wide Phone
+do
+  flag=
+  if [ "$view" = Phone ]; then flag=--portrait; fi
+  node production/film/capture.cjs "$work/$view" --mail --take $flag
+  node production/film/mailCards.cjs "$work/$view/type" $flag
+  (
+    cd "$work/$view" || exit 1
+    for duration in 60 30
+    do
+      python3 -B "$root/production/film/mail.py" "$duration" \
+        "$output/$view-$duration.mp4" "$mixes/Private-${duration}s.wav" $flag
+    done
+  )
+done
+```
+
+Omit `--take` for five stills per scene. Append a shot name such as `sent` to check just the press. Each export writes a JSON file with the exact edit and the game events that fall inside the cuts.
+
+We decoded all 5,400 frames and checked every cut to black. The [recording log](playback.json) lists the file hashes and the exact frame numbers for each action. Both versions of each film have identical audio. The loudest peak in each export measured −2.3 dBTP. On the Mac, Apple’s AVFoundation decoder confirmed every frame timestamp and returned exactly 48,000 audio samples per second. The portrait renders came from Chromium on the same Mac. We haven’t tested playback on a physical phone.
+
+## Earlier films
+
 All three trailers and both gameplay recordings use the same offline build of [d5484db](https://github.com/KeiManne/elsewhere/commit/d5484db04b53955089bef2d110febda39dcfb571).
 
 | File | Duration | Picture | Stereo loudness |

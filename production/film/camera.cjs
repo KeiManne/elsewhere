@@ -63,7 +63,8 @@ module.exports=function camera(){
      p[8]-=p[0]*x/v.focus;p[9]-=p[5]*y/v.focus;
      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
    }
-   cam.updateMatrixWorld(true);adjusted++;intended=data(cam)
+   cam.updateMatrixWorld(true);window.filmSet?.(scene,cam,v);
+   adjusted++;intended=data(cam)
  }
  seen.addEventListener('observe',({detail:r})=>{
    if(!r.isWebGLRenderer||renderer)return;
@@ -114,7 +115,7 @@ module.exports=function camera(){
        const r=samples>1?Math.sqrt((2*(sub>>1)+1)/samples):0;
        const a=(sub>>1)*2.399963229728653+(sub%2)*Math.PI;
        aperture.x=r*Math.cos(a);aperture.y=r*Math.sin(a);
-       tick(1,elapsed*1000/60);
+       tick(1,elapsed*(window.filmRate??1)*1000/60);
        elapsed=expose?1/samples:1;
        if(undo)throw Error('Unfinished post pass');
        if(lens&&adjusted!==1)throw Error('No lens on this frame '+j);

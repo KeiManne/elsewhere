@@ -405,5 +405,161 @@
       "truePeak": -1.8
     },
     "separateAudio": "cfdb846c51d3e8fd0f2606dc0601cebc2cb45e5f3c0488c427a58a52b4560063"
+  },
+  "fourStamps": {
+    "widePrivate": {
+      "sha256": "6deb4b331fd1f2d0f93e085ef1e1013c4d508e930ed69c0a1e6c6eb9f1bd8303",
+      "bytes": 130968198,
+      "frames": 1800,
+      "fps": 30,
+      "encoded": "1920x816",
+      "seconds": 60.0,
+      "LUFS": -15.0,
+      "truePeak": -2.3
+    },
+    "portraitPrivate": {
+      "sha256": "23c9c291b4162b12bb90171c82bf89846083f23b208446937c27f911eafe07b2",
+      "bytes": 164522672,
+      "frames": 1800,
+      "fps": 30,
+      "encoded": "1080x1920",
+      "seconds": 60.0,
+      "LUFS": -15.0,
+      "truePeak": -2.3
+    },
+    "sourceTakesPerFormat": 31,
+    "actions": [
+      {
+        "event": "valley-block",
+        "shot": "rush",
+        "tick": 61,
+        "frame": 257
+      },
+      {
+        "event": "circuit-box",
+        "shot": "gift",
+        "tick": 79,
+        "frame": 328
+      },
+      {
+        "event": "liner-blade",
+        "shot": "gleam",
+        "tick": 49,
+        "frame": 370
+      },
+      {
+        "event": "liner-sent",
+        "shot": "sent",
+        "tick": 42,
+        "frame": 726
+      }
+    ],
+    "blackFramesInOut": [
+      [
+        57,
+        102
+      ],
+      [
+        168,
+        174
+      ],
+      [
+        228,
+        234
+      ],
+      [
+        339,
+        345
+      ],
+      [
+        744,
+        753
+      ],
+      [
+        1044,
+        1068
+      ],
+      [
+        1512,
+        1524
+      ]
+    ],
+    "titleFrame": 1524,
+    "privateStereoSha256": "a3bead8b56b508847307f9bddc8fad061753ef9e5fbc53b30b86629e16a0ab4f",
+    "aacAdtsSha256": "3dac7b3b74ccc6ae22e65436857408700d2848287a1f789fb5ab135b37ad6a87"
+  },
+  "theAnswer": {
+    "widePrivate": {
+      "sha256": "9fa8d41c57a887c454b96774c5c7ce77281259d6e9989489d60d9a16cc47947f",
+      "bytes": 61623893,
+      "frames": 900,
+      "fps": 30,
+      "encoded": "1920x816",
+      "seconds": 30.0,
+      "LUFS": -14.9,
+      "truePeak": -2.3
+    },
+    "portraitPrivate": {
+      "sha256": "f4bcd5d3a37533f054d703c03907ede6636e00dae368ed69a368c1c894623199",
+      "bytes": 78920383,
+      "frames": 900,
+      "fps": 30,
+      "encoded": "1080x1920",
+      "seconds": 30.0,
+      "LUFS": -14.9,
+      "truePeak": -2.3
+    },
+    "sourceTakesPerFormat": 19,
+    "actions": [
+      {
+        "event": "valley-block",
+        "shot": "rush",
+        "tick": 61,
+        "frame": 231
+      },
+      {
+        "event": "circuit-box",
+        "shot": "box",
+        "tick": 68,
+        "frame": 327
+      },
+      {
+        "event": "liner-blade",
+        "shot": "gleam",
+        "tick": 49,
+        "frame": 380
+      },
+      {
+        "event": "liner-sent",
+        "shot": "sent",
+        "tick": 42,
+        "frame": 567
+      }
+    ],
+    "blackFramesInOut": [
+      [
+        147,
+        153
+      ],
+      [
+        207,
+        213
+      ],
+      [
+        357,
+        363
+      ],
+      [
+        480,
+        495
+      ],
+      [
+        720,
+        729
+      ]
+    ],
+    "titleFrame": 729,
+    "privateStereoSha256": "92edb25d10b98e8f10d77e403942f6f9cb828e6ff82c090f446e63aab3709c50",
+    "aacAdtsSha256": "99ed86ab8774abc319982701e631c7da6af04a541c90f0d8d8e347df4205f242"
   }
 }

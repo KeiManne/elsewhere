@@ -1,0 +1,403 @@
+{
+  "repeat": {
+    "sha256": "773047d832366c7ec468e494f2ebdddf9fe976436acfa082ce9d2a64a13e8908",
+    "chromium": "158.0.8127.18",
+    "route": [
+      "city",
+      "jazz",
+      "-city",
+      "gym",
+      "-city",
+      "melbourne",
+      "nyc",
+      "-melbourne",
+      "taqueria",
+      "-melbourne",
+      "-city",
+      "-dunes",
+      "valley",
+      "-dunes",
+      "circuit",
+      "-dunes",
+      "liner",
+      "-dunes",
+      "house",
+      "-dunes"
+    ],
+    "runs": [
+      {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+        "viewport": {
+          "width": 1512,
+          "height": 922
+        },
+        "touch": false,
+        "total": 200,
+        "peakBytes": 212213417,
+        "peakAt": "-melbourne",
+        "atDoor": {
+          "render": [
+            1689,
+            1030
+          ],
+          "textureCount": 26,
+          "textureBytes": 103810492,
+          "totalBytes": 179289674,
+          "matchingReturns": 10,
+          "quietNodes": [
+            18,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        }
+      },
+      {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "touch": true,
+        "total": 200,
+        "peakBytes": 156897051,
+        "peakAt": "-melbourne",
+        "atDoor": {
+          "render": [
+            682,
+            1477
+          ],
+          "textureCount": 24,
+          "textureBytes": 85969508,
+          "totalBytes": 115612486,
+          "matchingReturns": 10,
+          "quietNodes": [
+            18,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        }
+      }
+    ]
+  },
+  "session": {
+    "sha256": "773047d832366c7ec468e494f2ebdddf9fe976436acfa082ce9d2a64a13e8908",
+    "browser": "158.0.8127.18",
+    "graphics": "auto",
+    "render": [
+      1280,
+      720
+    ],
+    "seconds": 1366.47,
+    "frames": {
+      "count": 81597,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 83.3,
+      "over50": 19
+    },
+    "byPlace": {
+      "dunes": {
+        "count": 38694,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 66.6,
+        "over50": 3
+      },
+      "change": {
+        "count": 34,
+        "p50": 16.7,
+        "p95": 33.4,
+        "p99": 33.4,
+        "max": 33.4,
+        "over50": 0
+      },
+      "city": {
+        "count": 4828,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0
+      },
+      "valley": {
+        "count": 7373,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0
+      },
+      "circuit": {
+        "count": 28292,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 83.3,
+        "over50": 16
+      },
+      "liner": {
+        "count": 620,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.3,
+        "over50": 0
+      },
+      "house": {
+        "count": 434,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      "moon": {
+        "count": 1322,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      }
+    },
+    "over50": [
+      [
+        195632.2,
+        "circuit",
+        "circuit",
+        66.6
+      ],
+      [
+        197248.9,
+        "circuit",
+        "circuit",
+        66.7
+      ],
+      [
+        197448.9,
+        "circuit",
+        "circuit",
+        50.1
+      ],
+      [
+        197632.2,
+        "circuit",
+        "circuit",
+        66.7
+      ],
+      [
+        197782.1,
+        "circuit",
+        "circuit",
+        66.6
+      ],
+      [
+        198398.9,
+        "circuit",
+        "circuit",
+        50.1
+      ],
+      [
+        199232.2,
+        "circuit",
+        "circuit",
+        50.1
+      ],
+      [
+        199848.7,
+        "circuit",
+        "circuit",
+        66.6
+      ],
+      [
+        199915.5,
+        "circuit",
+        "circuit",
+        66.8
+      ],
+      [
+        199982.1,
+        "circuit",
+        "circuit",
+        66.6
+      ],
+      [
+        200165.5,
+        "circuit",
+        "circuit",
+        50.1
+      ],
+      [
+        202115.4,
+        "circuit",
+        "circuit",
+        50.1
+      ],
+      [
+        206315.2,
+        "circuit",
+        "circuit",
+        50.1
+      ],
+      [
+        208498.5,
+        "circuit",
+        "circuit",
+        50.1
+      ],
+      [
+        258829.7,
+        "circuit",
+        "circuit",
+        66.6
+      ],
+      [
+        465154.8,
+        "circuit",
+        "circuit",
+        83.3
+      ],
+      [
+        540918.5,
+        "dunes",
+        "dunes",
+        50.1
+      ],
+      [
+        770492.6,
+        "dunes",
+        "dunes",
+        66.6
+      ],
+      [
+        953102,
+        "dunes",
+        "dunes",
+        50.1
+      ]
+    ],
+    "longAnimationFrames": {
+      "count": 59,
+      "max": 82,
+      "maxBlocked": 32
+    }
+  },
+  "race": {
+    "desk": {
+      "sha256": "773047d832366c7ec468e494f2ebdddf9fe976436acfa082ce9d2a64a13e8908",
+      "browser": "158.0.8127.18",
+      "graphics": "auto",
+      "render": [
+        1280,
+        720
+      ],
+      "seconds": 78.6,
+      "frames": {
+        "count": 4713,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0
+      },
+      "byPlace": {
+        "circuit": {
+          "count": 4605,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.4,
+          "over50": 0
+        },
+        "change": {
+          "count": 1,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.7,
+          "max": 16.7,
+          "over50": 0
+        },
+        "dunes": {
+          "count": 107,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.4,
+          "over50": 0
+        }
+      },
+      "over50": [],
+      "longAnimationFrames": {
+        "count": 1,
+        "max": 58,
+        "maxBlocked": 0
+      }
+    },
+    "touch": {
+      "sha256": "773047d832366c7ec468e494f2ebdddf9fe976436acfa082ce9d2a64a13e8908",
+      "browser": "158.0.8127.18",
+      "graphics": "auto",
+      "render": [
+        682,
+        1477
+      ],
+      "seconds": 77.77,
+      "frames": {
+        "count": 4663,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0
+      },
+      "byPlace": {
+        "circuit": {
+          "count": 4553,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.4,
+          "over50": 0
+        },
+        "change": {
+          "count": 1,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.7,
+          "max": 16.7,
+          "over50": 0
+        },
+        "dunes": {
+          "count": 109,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.3,
+          "over50": 0
+        }
+      },
+      "over50": [],
+      "longAnimationFrames": {
+        "count": 2,
+        "max": 60,
+        "maxBlocked": 6
+      }
+    }
+  }
+}

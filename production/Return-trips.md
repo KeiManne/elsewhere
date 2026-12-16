@@ -53,6 +53,14 @@ The station now links each room’s shaders while the next room takes shape. [Th
 
 We couldn’t reproduce the previous 325 ms pause on either build. The driver cache stayed intact.
 
+## Playing the 16 December release
+
+Gus could still read his letter after earning all four stamps, flying home from Alba, taking six more trips and reloading the game. Lena’s book started empty.
+
+When you leave the house, the game waits until you see the station or take off to load the detailed exterior. That saves 5.3 MiB on the ground. In [400 scene changes](returns-16.json), every return to the dunes showed the same texture count. Desktop held 26 and emulated touch held 24.
+
+Across the 22-minute session, 99% of 81,597 frame intervals took at most 16.8 ms. Nineteen exceeded 50 ms. Fourteen clustered in one race. Two came while leaving the track, including the longest gap of 83.3 ms, and three came in the dunes. The cause is still unclear. When we repeated the race and exit on their own, the longest interval was 33.4 ms on both layouts.
+
 ## Repeat the tests
 
 Run these from the game repository. Use separate runs for timing and allocation counts. The morning route starts with an empty book, then spends at least twenty more minutes travelling on the same save. It finishes the current race and flight before reloading.
@@ -71,4 +79,5 @@ node production/web-visit.cjs dist /tmp/supper --supper
 EW_KEYBOARD=1 EW_BROWSER=webkit node production/web-visit.cjs dist /tmp/new-york --nyc
 EW_BROWSER=firefox node production/web-visit.cjs dist /tmp/supper --supper
 EW_TIMING=1 EW_MINUTES=20 node production/sirocco-reel.cjs /tmp/session morning-desk
+EW_TIMING=1 node production/sirocco-reel.cjs /tmp/finish finish-desk finish-touch
 ```

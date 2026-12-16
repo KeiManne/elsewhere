@@ -15,7 +15,8 @@ async function checkNote(p){
  assert.match(await p.innerText('#booktop'),/Gus/);
  assert.equal(await p.locator('.scrap').evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'answer fits')
 }
-exports.play=async({p,c,hit,touch,press,nap})=>{
+exports.play=async input=>{
+ const {p,c,hit,touch,press,nap,demo}=input;
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
  const prompt=(text,timeout=5800)=>p.waitForFunction(text=>{
    const b=document.querySelector('#interact');
@@ -50,24 +51,34 @@ exports.play=async({p,c,hit,touch,press,nap})=>{
  await p.locator('#switch span',{hasText:'Steal Altima'}).waitFor();
  if(touch)await hit('#switch');else await p.keyboard.press('f');
  await stamps(p,1);await nap(540);
- await hold('w','drive',()=>nap(1380));await nap(380);
+ if(demo)await require('./room-ride.cjs')({...input,zone:'ocean'});
+ else{await hold('w','drive',()=>nap(1380));await nap(380)}
  await go(1);
- await hold('x','primary',()=>nap(610));await stamps(p,2);await nap(650);
- await press('w',890);await nap(560);
+ if(demo){
+   await require('./vale-ride.cjs')({...input,zone:'bank'});await stamps(p,2);
+ }else{
+   await hold('x','primary',()=>nap(610));await stamps(p,2);await nap(650);
+   await press('w',890);await nap(560)
+ }
  await go(2);
- await hold('w','drive',async()=>{await stamps(p,3);await nap(1040)});
- await nap(570);
+ if(demo){
+   await require('./salt-ride.cjs')({...input,zone:'grid'});await stamps(p,3)
+ }else{
+   await hold('w','drive',async()=>{await stamps(p,3);await nap(1040)});
+   await nap(570)
+ }
  await go(3);await prompt('Take the blue');await use();await stamps(p,4);
- await nap(1550);await press('w',1030);await nap(420);
+ await nap(1550);await press('w',demo?3750:1030);await nap(demo?1200:420);
  await post(4);await hit('[data-job=house]');await arrive(p,'house');
  await prompt('Read the forwarding');await nap(680);await use();
  await p.locator('#book.notice[open] .address').waitFor();
- await nap(2480);await hit('.notice .action');
+ await nap(demo?3870:2480);await hit('.notice .action');
  await p.locator('#stage.airborne').waitFor();
  await nap(10650);await hit('.reverse');await nap(2210);await hit('.reverse');
  await prompt('Land on Alba',41000);await nap(770);await use();
  await p.waitForFunction(()=>document.querySelector('#stage').dataset.place==='moon');
  await nap(7000);await press('w',3470);await prompt('Pick up the paper');await nap(730);
+ if(demo){await nap(1590);return}
  await use();await checkNote(p);await nap(1910);await hit('.turnNote');await nap(1950);
  assert.deepEqual(await p.locator('.routeMarks .postmark').allTextContents(),names);
  await hit('#close');await nap(640);

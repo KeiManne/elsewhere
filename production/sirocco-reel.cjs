@@ -2,6 +2,7 @@
 // FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
 // EW_TIMING=1 repeats the inputs and sound without video capture.
 // EW_TIMING=1 EW_MINUTES=20 continues the morning route in the same tab.
+// EW_DEMO=1 films the morning trip up to the paper, leaving the answer sealed.
 // EW_GRAPHICS=high|balanced|performance sets a saved preference before launch.
 // Omit the shot names for the six desktop and portrait checks.
 const path=require('node:path'),{createHash}=require('node:crypto');
@@ -10,15 +11,44 @@ const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
 if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unknown graphics setting');
+const demo=process.env.EW_DEMO==='1';
 const minutes=Number(process.env.EW_MINUTES||0);
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
 if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|lights|local|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 if(minutes&&(!timing||modes.some(m=>!m.startsWith('morning-')))||!Number.isFinite(minutes)||minutes<0)throw Error('EW_MINUTES requires a timed morning ride');
+if(demo&&(minutes||modes.some(m=>!m.startsWith('morning-'))))throw Error('EW_DEMO requires a morning ride with no repeat laps');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
 fs.mkdirSync(folder,{recursive:true});
 const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
+// Put the nearest captured frame at each display time. Concat's default
+// JPEG time base is 1/25 s, which drops frames even on a clean 60 Hz run.
+// Leave pauses in place and never synthesize an intermediate view.
+async function exportDemo(prefix,frames,start,duration,width,height){
+ const {spawn}=require('node:child_process'),{once}=require('node:events');
+ const n=Math.round(duration*60/1000),file=prefix+'.partial.mp4';
+ if(!frames.length||!(n>0))throw Error('Missing demo frames');
+ const vf='crop='+width+':'+height+':0:0,scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p';
+ const encode=spawn(ff,['-loglevel','error','-f','image2pipe','-framerate','60','-vcodec','mjpeg','-i','pipe:0',
+   '-i',prefix+'.webm','-vf',vf,'-r','60','-c:v','libx264','-preset','fast','-crf','17',
+   '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+   '-c:a','aac','-b:a','192k','-movflags','+faststart',file],{stdio:['pipe','ignore','inherit']});
+ const closed=once(encode,'close');
+ try{
+   let i=0;
+   for(let f=0;f<n;f++){
+     const at=start+1000*f/60;
+     while(i+1<frames.length&&frames[i+1].time+frames[i].time<=2*at)i++;
+     if(!encode.stdin.write(frames[i].data))await once(encode.stdin,'drain')
+   }
+ }finally{encode.stdin.end()}
+ const [code]=await closed;
+ if(code)throw Error('Demo encoder exit '+code);
+ execFileSync(ff,['-loglevel','error','-xerror','-i',file,'-f','null','-']);
+ fs.renameSync(file,prefix+'.mp4');
+ console.log('Exported',n,'frames at 60 fps from',frames.length,'timestamps')
+}
 (async()=>{
  const scale=modes.every(m=>m.endsWith('-touch'))?2:1;
  const browser=await chromium.launch({channel:'chromium',args:['--force-device-scale-factor='+scale,'--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
@@ -140,10 +170,11 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
        if(audio.state==='recording')requestAnimationFrame(frame)
      }
      window.finish=async()=>{
+       const duration=performance.now()-start;
        audio.stop();await done;
        const blob=new Blob(chunks,{type:'audio/webm'});
        const data=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
-       return {data,trace,slow,display}
+       return {data,trace,slow,display,duration}
      };
      audio.start();requestAnimationFrame(frame);return performance.timeOrigin+start
    },morning);
@@ -167,7 +198,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    await nap(410);
    if(morning){
      try{
-       const trip=require('./morning-ride.cjs'),input={p,c,hit,touch,press,nap};
+       const trip=require('./morning-ride.cjs'),input={p,c,hit,touch,press,nap,demo};
        await trip.play(input);
        if(minutes)await trip.repeat(input,minutes)
      }
@@ -220,12 +251,12 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }else if(zone==='opening'){
      await nap(3950);await press('w',6500);await nap(870);
    }
-   const {data,trace,slow,display}=await p.evaluate(()=>finish());
+   const {data,trace,slow,display,duration}=await p.evaluate(()=>finish());
    const render=await p.evaluate(()=>{const c=document.querySelector('#world canvas');return [c.width,c.height]});
    console.log('screen',mode,browser.version(),render);
    if(!timing)await c.send('Page.stopScreencast');
    if(errors.length)throw Error(errors.join(', '));
-   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(demo?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
    if(zone==='homebound'){
      await p.reload();
      await p.waitForFunction(()=>document.querySelector('#saved').textContent.includes('You found the answer on Alba.'));
@@ -236,13 +267,17 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
      console.log(mode,'Alba and the paper survived a reload')
    }
    if(timing){
-     if(morning){
+     if(morning&&!demo){
        await require('./morning-ride.cjs').resume({p,hit});
        if(errors.length)throw Error(errors.join(', '))
      }
      await p.close();console.log(mode,trace.length,'frames',slow.length,'slow');continue
    }
    fs.writeFileSync(prefix+'.webm',Buffer.from(data,'base64'));
+   if(demo){
+     await p.close();
+     await exportDemo(prefix,frames,at,duration,width,height);continue
+   }
    const dir=fs.mkdtempSync(prefix+'-frames-');
    const manifest=[];
    const clip=frames.filter(r=>r.time>=at);
@@ -253,7 +288,7 @@ const nap=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
    }
    if(!clip.length)throw Error('Missing frames');
    fs.writeFileSync(dir+'/frames.txt',manifest.join('\n'));
-   if(morning){
+   if(morning&&!demo){
      await require('./morning-ride.cjs').resume({p,hit,touch,nap});
      if(errors.length)throw Error(errors.join(', '));
    }

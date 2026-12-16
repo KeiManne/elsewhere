@@ -138,13 +138,15 @@ module.exports=async function play({zone,p,c,hit,touch,nap,press}){
    await look(-470,68,1370);await look(-474,85,1345);await nap(1110);
    if(!/dive/.test(await p.locator('.v-hint').textContent()))throw Error('Missed the last pool');
    await press('w',2136);await nap(620)
- }else if(zone==='brook'){
+ }else if(zone==='brook'||zone==='bank'){
    await nap(850);await press('d',816);await nap(290);await press('w',835);await nap(360);
    await look(0,76);await nap(380);await use('primary','x',774);await nap(1850);
    await press('w',touch?357:372);await nap(680);await look(0,180);await nap(430);
    await use('secondary','g',96);await nap(680);
    console.log('Bank',await p.evaluate(()=>[localStorage.getItem('km.valley.v1'),localStorage.getItem('km.valley.loose')]));
-   await look(-277,-262,940);await nap(670);await look(277,0,720);
+   await look(-277,-262,940);await nap(670);
+   if(zone==='bank')return;
+   await look(277,0,720);
    await press('w',1100);await nap(480);await look(-270,-49,775);await nap(760);
    await look(270,25,750);await press('s',540);await nap(625)
  }else{

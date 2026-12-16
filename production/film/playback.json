@@ -1,0 +1,283 @@
+{
+  "game": "d5484db04b53955089bef2d110febda39dcfb571",
+  "standaloneSha256": "c9d030b33e247dbdc0fa8e8b91114f86ec88d5943fc13c3168c7045f04ee5a46",
+  "launch": {
+    "clip": {
+      "sha256": "ff77529f7db88d5fd6d536a0b57682c512d59351e75f7c7bffab558f694db734",
+      "bytes": 166476282,
+      "frames": 2220,
+      "fps": 30,
+      "encoded": "1920x816",
+      "seconds": 74.0,
+      "LUFS": -16.6,
+      "truePeak": -1.6
+    },
+    "sourceTakes": 37,
+    "marks": [
+      {
+        "event": "altima",
+        "shot": "latch",
+        "tick": 116,
+        "frame": 313,
+        "postmark": 315
+      },
+      {
+        "event": "valley-block",
+        "shot": "reeds",
+        "tick": 61,
+        "frame": 428,
+        "postmark": 437
+      },
+      {
+        "event": "circuit-box",
+        "shot": "splash",
+        "tick": 53,
+        "frame": 553,
+        "postmark": 558
+      },
+      {
+        "event": "liner-blade",
+        "shot": "mantleblue",
+        "tick": 49,
+        "frame": 673,
+        "postmark": 678
+      }
+    ],
+    "dialogue": [
+      [
+        "ask",
+        36,
+        110
+      ],
+      [
+        "glass",
+        1994,
+        2051
+      ]
+    ],
+    "soundSha256": "9a5344c02f4668b8e1ee5ae62b2c0a50198686e7c3b4505c7ae23dc79c4dd1e9",
+    "gain": "2.1dB"
+  },
+  "desk": {
+    "clip": {
+      "sha256": "388809c269c337f1a098fd8f0ee3181726725c13aa6ebb33fab2f8ddad912c23",
+      "bytes": 211036815,
+      "frames": 7064,
+      "fps": 60,
+      "encoded": "1280x720",
+      "seconds": 117.733,
+      "LUFS": -27.9,
+      "truePeak": -5.4
+    },
+    "browser": "158.0.8127.18",
+    "render": [
+      1280,
+      720
+    ],
+    "gameMs": 117726.9,
+    "enteredMs": [
+      [
+        "dunes",
+        7.3
+      ],
+      [
+        "city",
+        5257.1
+      ],
+      [
+        "valley",
+        21473.1
+      ],
+      [
+        "circuit",
+        40789
+      ],
+      [
+        "liner",
+        59271.6
+      ],
+      [
+        "house",
+        73671.1
+      ],
+      [
+        "dunes",
+        82287.3
+      ],
+      [
+        "moon",
+        104903.1
+      ]
+    ],
+    "stampsMs": {
+      "Port Nami stamp \u00b7 1 of 4": 12706.8,
+      "Blossom Vale stamp \u00b7 2 of 4": 31056.1,
+      "Salt Circuit stamp \u00b7 3 of 4": 49122,
+      "You\u2019ve got all four stamps. Check the mail at Keith\u2019s house.": 64604.7
+    },
+    "browserFrames": 7050,
+    "browserGapsMs": {
+      "p95": 16.7,
+      "p99": 16.8,
+      "longest": 50.1,
+      "over50ms": 1
+    },
+    "longAnimationFrames": 6,
+    "recordedFrames": 6006,
+    "captureGapsMs": {
+      "p95": 16.67,
+      "p99": 16.67,
+      "longest": 3916.57,
+      "over50ms": 18
+    },
+    "activeCaptureGapsMs": {
+      "p95": 16.67,
+      "p99": 16.67,
+      "longest": 183.32,
+      "over50ms": 8
+    },
+    "holds": [
+      [
+        5090.5,
+        183.3,
+        "dunes"
+      ],
+      [
+        26439.9,
+        83.3,
+        "valley"
+      ],
+      [
+        40739.5,
+        66.7,
+        "circuit"
+      ],
+      [
+        59089.1,
+        66.7,
+        "circuit"
+      ],
+      [
+        59155.7,
+        133.3,
+        "circuit"
+      ],
+      [
+        60822.4,
+        66.7,
+        "liner"
+      ],
+      [
+        66905.5,
+        66.7,
+        "liner"
+      ],
+      [
+        73622.0,
+        66.7,
+        "house"
+      ]
+    ]
+  },
+  "touch": {
+    "clip": {
+      "sha256": "fd26452769d58132c91254f21ad1b192f9672c92aed54fee18303b310ad5fa37",
+      "bytes": 261970651,
+      "frames": 7169,
+      "fps": 60,
+      "encoded": "780x1688",
+      "seconds": 119.483,
+      "LUFS": -27.8,
+      "truePeak": -5.2
+    },
+    "browser": "158.0.8127.18",
+    "render": [
+      682,
+      1477
+    ],
+    "gameMs": 119476.6,
+    "enteredMs": [
+      [
+        "dunes",
+        3
+      ],
+      [
+        "city",
+        5302.8
+      ],
+      [
+        "valley",
+        21635.5
+      ],
+      [
+        "circuit",
+        41601.4
+      ],
+      [
+        "liner",
+        60783.9
+      ],
+      [
+        "house",
+        75283.4
+      ],
+      [
+        "dunes",
+        83949.7
+      ],
+      [
+        "moon",
+        106615.4
+      ]
+    ],
+    "stampsMs": {
+      "Port Nami stamp \u00b7 1 of 4": 12802.5,
+      "Blossom Vale stamp \u00b7 2 of 4": 31501.8,
+      "Salt Circuit stamp \u00b7 3 of 4": 49984.4,
+      "You\u2019ve got all four stamps. Check the mail at Keith\u2019s house.": 66183.7
+    },
+    "browserFrames": 7163,
+    "browserGapsMs": {
+      "p95": 16.7,
+      "p99": 16.8,
+      "longest": 50.0,
+      "over50ms": 0
+    },
+    "longAnimationFrames": 2,
+    "recordedFrames": 6116,
+    "captureGapsMs": {
+      "p95": 16.67,
+      "p99": 16.67,
+      "longest": 3916.56,
+      "over50ms": 14
+    },
+    "activeCaptureGapsMs": {
+      "p95": 16.67,
+      "p99": 16.67,
+      "longest": 216.66,
+      "over50ms": 4
+    },
+    "holds": [
+      [
+        5103.0,
+        216.7,
+        "dunes"
+      ],
+      [
+        60568.2,
+        100.0,
+        "circuit"
+      ],
+      [
+        60668.2,
+        133.3,
+        "circuit"
+      ],
+      [
+        105567.0,
+        66.7,
+        "dunes"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,138 @@
+// Run in the game root. The default is a five-image contact sheet per shot.
+// EW_GAME points to the tested offline build. --take encodes each shot.
+const {chromium}=require('playwright');
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const {spawn}=require('node:child_process'),{once}=require('node:events');
+const setup=require(path.resolve('roam/smoke.cjs'));
+const camera=require('./camera.cjs'),script=require('./shots.cjs');
+const game=path.resolve(process.env.EW_GAME||'roam/index.html');
+const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(game)).digest('hex');
+const out=path.resolve(process.argv[2]),take=process.argv.includes('--take'),folder=path.join(out,take?'master':'views');
+const width=+(process.env.WIDTH||(take?1920:800)),height=Math.round(width*17/80)*2;
+const ids=process.argv.slice(3).filter(name=>!name.startsWith('--'));
+const ff=process.env.FFMPEG||'ffmpeg';
+function recorder(name){
+ const args=['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0',
+  '-vf',"scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p",
+  '-an','-r','30','-c:v','libx264','-threads','4','-preset','fast','-crf','11','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',name];
+ const child=spawn(ff,args,{stdio:['pipe','ignore','inherit']});
+ const closed=once(child,'close');
+ return {
+   async write(buffer){if(!child.stdin.write(buffer))await once(child.stdin,'drain')},
+   async finish(){child.stdin.end();const [code]=await closed;if(code)throw Error('Encoder exit '+code)}
+ }
+}
+async function prepare(page,row){
+ await page.addInitScript(setup);
+ await page.addInitScript(camera);
+ await page.addInitScript(({extra,flags})=>{
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','jazz','house','taqueria-supper',...extra]));
+   localStorage.setItem('km.mute','yes');localStorage.setItem('km.graphics.v1','high');
+   for(const [k,v] of Object.entries(flags))localStorage.setItem(k,v)
+ },{extra:row.save||[],flags:row.flags||{}});
+ await page.goto(pathToFileURL(game).href,{waitUntil:'domcontentloaded'});
+ await page.evaluate(dest=>{
+   window.drawNow=true;
+   window.step=n=>tick(n,1000/60);
+   window.skip=n=>{window.drawNow=false;try{step(n)}finally{window.drawNow=true}};
+   window.weather=()=>{
+     click('#launch');step(43);click('#switch');skip(860);
+     until(()=>prompted()==='Land on Vesper',2200);step(19);press('E')
+   };
+   window.land=()=>{
+     click('#launch');skip(1000);
+     until(()=>prompted()==='Land on Alba',1500);step(17);press('E');until(()=>at()==='moon',340)
+   };
+   window.press=(letter,n=1)=>{key('Key'+letter);step(n);key('Key'+letter,false)};
+   window.until=(ok,max=1200)=>{
+     for(let j=0;j<max&&!ok();j++)step(1);
+     test(ok(),'Timed out')
+   };
+   step(3);click('#start');step(1);
+   if(!$('#departures').hidden)click('#stay');
+   if(!$('#arrival').hidden)click('#arrival button');
+   step(5);
+   if(dest!=='dunes'){click('#map');click('[data-go="'+dest+'"]')}
+ },row.go);
+ const district=({garage:'city',beach:'city',cantina:'liner',ridge:'dunes'})[row.go]||row.go;
+ await page.waitForFunction(id=>{
+   step(1);return at()===id&&!$('#book').open&&!$('#ui').inert
+ },district,{polling:13,timeout:12000});
+ await page.evaluate(()=>{
+   if(!$('#arrival').hidden)click('#arrival button');
+   step(9)
+ });
+ await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000});
+ if(row.porch){
+   await page.evaluate(()=>press('Q'));
+   await page.waitForFunction(()=>{step(1);return at()==='dunes'&&!$('#ui').inert},null,{polling:13,timeout:7000});
+   await page.evaluate(()=>step(14))
+ }
+ const code=fn=>fn?fn.toString():'null';
+ await page.evaluate(({setup,lens,during})=>{
+   window.lens=eval('('+lens+')');window.during=eval('('+during+')');
+   eval('('+setup+')')?.()
+ },{setup:code(row.setup),lens:code(row.lens),during:code(row.during)});
+ await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000});
+ await page.evaluate(([n,mark])=>{if(mark)press(mark);step(n)},[row.roll??6,row.onMark]);
+ await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000})
+}
+async function shoot(browser,row){
+ const page=await browser.newPage({offline:true,viewport:{width,height},reducedMotion:'no-preference'});
+ const errors=[],prefix=path.join(folder,row.name),count=Math.round(row.seconds*30)*2;
+ page.on('pageerror',e=>errors.push(e.message.slice(0,360)));
+ page.on('console',m=>{if(/THREE.WebGLProgram: Shader Error|GL_INVALID|Framebuffer is incomplete|Retrying without preparation|Context Lost/.test(m.text()))errors.push(m.text().slice(0,400))});
+ const meta={hash,version:browser.version(),width,height,shot:row.name,frames:count/2,links:[],stills:[]};
+ const samples=take?4:1;
+ const marks=new Set([0,.25,.5,.75,1].map(t=>Math.round(t*(count/2-1))*2));
+ const check=()=>{if(errors.length)throw Error(errors.join(', '))};
+ try{
+   await prepare(page,row);check();
+   meta.start=await page.evaluate(()=>director.slate());
+   const enc=take?recorder(prefix+'.partial.mp4'):null;
+   let saved=0,previous=-1;
+   try{
+     for(let j=0;j<count;j+=2){
+       if(!take&&!marks.has(j))continue;
+       const snap=await page.evaluate(({previous,j,count,samples})=>{
+         for(let i=previous+1;i<=j;i++){
+           during?.(i);
+           const frame=director.frame(i,count,lens,i===j,samples);
+           if(frame)return frame
+         }
+       },{previous,j,count,samples});
+       previous=j;check();
+       const buf=Buffer.from(snap.jpeg,'base64');
+       if(enc)await enc.write(buf);
+       if(meta.links.at(-1)?.[1]!==snap.links)meta.links.push([j,snap.links]);
+       if(marks.has(j)){
+         fs.writeFileSync(prefix+'-'+saved+'.jpg',buf);
+         meta.stills.push([j,snap.pose]);saved++
+       }
+     }
+   }finally{if(enc)await enc.finish()}
+   meta.end=await page.evaluate(()=>director.slate());check();
+   if(enc){
+     const movie=fs.readFileSync(prefix+'.partial.mp4'),ix=movie.lastIndexOf('stsz');
+     if(ix<0||movie.readUInt32BE(ix+12)!==meta.frames)throw Error('Wrong frame count');
+     meta.samples=samples;meta.movie=require('node:crypto').createHash('sha256').update(movie).digest('hex')
+   }
+   fs.writeFileSync(prefix+'.json',JSON.stringify(meta,null,1)+'\n');
+   if(enc)fs.renameSync(prefix+'.partial.mp4',prefix+'.mp4');
+   console.log('PASS',row.name,meta.frames,meta.start.at,meta.end.at,meta.links.length,'links')
+ }catch(e){
+   console.error('FAIL',row.name,await page.evaluate(()=>window.director?.slate()).catch(()=>null),errors);
+   throw e
+ }finally{await page.close()}
+}
+(async()=>{
+ fs.mkdirSync(folder,{recursive:true});
+ const browser=await chromium.launch({channel:'chromium',args:['--use-angle=metal','--enable-gpu']});
+ try{
+   for(const name of ids.length?ids:script.map(row=>row.name)){
+     const row=script.find(o=>o.name===name);
+     if(!row)throw Error('Unknown shot '+name);
+     try{await shoot(browser,row)}catch(e){console.error(e.message.slice(0,550));process.exitCode=1}
+   }
+ }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})

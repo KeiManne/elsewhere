@@ -1,6 +1,6 @@
-# What has to work before we film Elsewhere
+# Elsewhere release checks and films
 
-Finish the playable routes first. Optimise and simplify the whole game next. Record both films from the build that passes the checks below. The morning playtest reel is for spotting problems while there’s still time to fix them.
+[Four Postmarks and the two gameplay recordings](film/README.md) use the build tested on the [return trips](Return-trips.md) with the glass at Chiefs updated for Ren’s last line. Use the checks below when changing a route or recording again. The morning playtest reel is for spotting problems during development.
 
 ## Check the same journey on every device
 

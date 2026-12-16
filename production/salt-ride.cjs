@@ -52,6 +52,7 @@ module.exports=async function ride({zone,p,c,hit,touch,nap}){
  await nap(1510);await hold('a');await nap(650);await hold('a',false);
  await nap(960);
  if(await p.locator('#interact').isVisible())await tap('e');
+ if(zone==='grid'){await nap(1020);await hold('w',false);await nap(420);return}
  await nap(2950);
  if(zone==='finish'){
    const start=Date.now();

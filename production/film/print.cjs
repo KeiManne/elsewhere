@@ -1,0 +1,136 @@
+// Title plates. The same sloped Bookman cut is used on the game's mail.
+const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
+const folder=process.argv[2];
+async function plates({book,sloped,grain,seals}){
+ const install=async(name,src)=>{
+   const face=new FontFace(name,'url(data:font/woff2;base64,'+src+')');
+   document.fonts.add(await face.load())
+ };
+ await Promise.all([install('title',sloped),install('type',book)]);
+ const paper=new Image();paper.src='data:image/webp;base64,'+grain;await paper.decode();
+ const surface=document.createElement('canvas');
+ surface.width=1920;surface.height=816;
+ const c=surface.getContext('2d',{willReadFrequently:true}),result={};
+ function save(name){
+   result[name]=surface.toDataURL().split(',')[1];c.clearRect(0,0,1920,816)
+ }
+ function backdrop(){
+   const g=c.createRadialGradient(910,345,13,937,305,1070);
+   g.addColorStop(0,'#2a1c19');g.addColorStop(.54,'#171315');g.addColorStop(1,'#08090a');
+   c.fillStyle=g;c.fillRect(0,0,1920,816);
+   c.globalAlpha=.064;
+   c.fillStyle=c.createPattern(paper,'repeat');c.fillRect(0,0,1920,816);
+   c.globalAlpha=1
+ }
+ function line(str,font,y,tracking,colour='#fff2d7'){
+   c.fillStyle=colour;c.font=font;c.textAlign='center';c.textBaseline='alphabetic';c.letterSpacing=tracking+'px';
+   const m=c.measureText(str);
+   c.fillText(str,960+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,y)
+ }
+ function orbit(t){
+   c.save();
+   c.translate(960,401);c.rotate(-.26+.027*t);
+   c.strokeStyle='rgba(213,160,98,.19)';
+   for(let r=0;r<2;r++){
+     c.lineWidth=r?1:2;
+     c.beginPath();c.ellipse(0,0,818+r*6,236+r*5,0,0,Math.PI*2);c.stroke()
+   }
+   const orbit=5.011+.746*t;
+   c.translate(818*Math.cos(orbit),236*Math.sin(orbit));c.rotate(.26-.027*t);
+   c.shadowColor='rgba(251,151,57,.68)';c.shadowBlur=12;
+   const g=c.createRadialGradient(-3,-3,1,-3,-3,12);
+   g.addColorStop(0,'#ffdba0');g.addColorStop(1,'#915331');
+   c.fillStyle=g;c.beginPath();c.arc(0,0,8,0,Math.PI*2);c.fill();
+   c.fillStyle='#2a1917';c.beginPath();c.arc(3.2,.5,7.15,0,Math.PI*2);c.fill();
+   c.restore()
+ }
+ function die(which,j,n){
+   // Use the four postmarks on the notice, in the order of the film.
+   const inks=['#5d2e43','#384f2c','#922f17','#13374a'];
+   const t=j/(n-1),tap=.044*Math.exp(-j*.61)*Math.cos(1.39*j);
+   const scale=7.34*(1+tap-.096*t);
+   c.save();
+   c.translate(960+113*(.5-t),416+(.5-t)*42);
+   c.rotate([-.139,.088,-.07,.121][which]+.067*(t-.5)-tap);
+   c.scale(scale,scale);
+   const fill=c.createRadialGradient(-18,-42,4,-15,-28,203);
+   fill.addColorStop(0,'#efcf92');fill.addColorStop(.52,'#c19161');fill.addColorStop(1,'#553626');
+   c.fillStyle=fill;c.fillRect(-256,-114,512,228);
+   c.save();c.scale(.26,.26);
+   c.globalAlpha=.164;c.globalCompositeOperation='multiply';
+   c.fillStyle=c.createPattern(paper,'repeat');c.fillRect(-1024,-512,2048,1024);
+   c.restore();
+   c.lineJoin='round';c.lineCap='round';
+   for(let i=0;i<4;i++){
+     const x=106*(i-which);
+     if(Math.abs(x)>185)continue;
+     c.save();c.translate(x,0);
+     c.strokeStyle=i>which?'#987452':inks[i];
+     c.rotate([-.074,.047,-.07,.1][i]);
+     c.globalAlpha=i>which?.53:.92;
+     if(i===which){
+       c.globalAlpha=.94-.31*Math.exp(-2.4*j);
+       c.shadowColor='rgba(35,15,7,.25)';c.shadowOffsetY=2.26;c.shadowBlur=2.7
+     }
+     c.lineWidth=3.55;
+     c.beginPath();c.arc(0,0,37,0,Math.PI*2);c.stroke();
+     c.translate(-27,-27);c.scale(2.25,2.25);c.lineWidth=1.49;
+     c.stroke(new Path2D(seals[i]));c.restore()
+   }
+   c.strokeStyle='#915c37';c.lineWidth=1.7;c.beginPath();c.moveTo(-261,49);c.lineTo(261,49);c.stroke();
+   c.fillStyle='#562d1b';c.fillRect(-253,62,506,53);
+   c.restore();
+   const g=c.createLinearGradient(0,0,1920,106);
+   g.addColorStop(0,'#26110ad2');g.addColorStop(.36,'#26110a05');g.addColorStop(.59,'#26110a00');g.addColorStop(1,'#26110aaf');
+   c.fillStyle=g;c.fillRect(0,0,1920,816)
+ }
+ window.plateFrame=(id,j,n)=>{
+   const t=j/(n-1);c.clearRect(0,0,1920,816);
+   if(id==='name'){
+     backdrop();orbit(t);
+     const zoom=1+.043*(1-(1-t)**1.76);
+     c.save();c.translate(960,396);c.scale(zoom,zoom);c.translate(-960,-396);
+     line('Elsewhere','263px title',484,-17.1);
+     c.globalAlpha=Math.min(1,t*6.1);
+     line('A GAME BY KEITH MENEZES','32px Courier New, Courier, monospace',255,4.52,'#e6ca9d');
+     c.restore()
+   }else if(id==='play'){
+     backdrop();
+     c.save();c.translate(960,366);c.scale(1+.014*t,1+.014*t);c.translate(-960,-366);
+     line('Elsewhere','159px title',362,-10.6);
+     line('keithjmenezes.com/elsewhere','56px type',496,-1.2);
+     c.restore();
+     line('Captured in game with cinematic cameras','31px type',715,-.2,'#c7ab8c')
+   }else die(Number(id.slice(-1))-1,j,n);
+   return surface.toDataURL('image/jpeg',.987).split(',')[1]
+ };
+ for(const [name,text] of [['ask','Did you find what you went up there for?'],['glass','Your ice has melted.']]){
+   const g=c.createLinearGradient(0,562,0,816);
+   g.addColorStop(0,'rgba(8,5,6,0)');g.addColorStop(1,'rgba(8,5,6,.54)');
+   c.fillStyle=g;c.fillRect(0,560,1920,256);
+   c.shadowColor='rgba(8,6,5,.9)';c.shadowBlur=7;c.shadowOffsetY=3;
+   line(text,'500 45px Helvetica Neue, Helvetica, sans-serif',747,.03,'#fffaf0');
+   c.shadowColor='transparent';save(name)
+ }
+ return result
+}
+(async()=>{
+ const b=await chromium.launch();
+ try{
+   const data=file=>fs.readFileSync('assets/'+file,'base64');
+   const pg=await b.newPage({offline:true,viewport:{width:1920,height:816}});
+   const build=fs.readFileSync('roam/build.cjs','utf8');
+   const seals=['key','blocks','race','blade'].map(art=>build.match(new RegExp(art+":'([^']+)'"))[1]);
+   const result=await pg.evaluate(plates,{book:data('fonts/bonum-web-regular.woff2'),sloped:data('fonts/bonum-sloped-regular.woff2'),grain:data('paper/grain-1.webp'),seals});
+   fs.mkdirSync(folder,{recursive:true});
+   for(const [key,url] of Object.entries(result))fs.writeFileSync(path.join(folder,key+'.png'),Buffer.from(url,'base64'));
+   const reel={name:108,play:147,seal1:13,seal2:13,seal3:13,seal4:13};
+   for(const [id,n] of Object.entries(reel)){
+     for(let j=0;j<n;j++){
+       const jpeg=await pg.evaluate(args=>plateFrame(...args),[id,j,n]);
+       fs.writeFileSync(path.join(folder,id+'-'+String(j).padStart(3,0)+'.jpg'),Buffer.from(jpeg,'base64'))
+     }
+     console.log(id,n)
+   }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

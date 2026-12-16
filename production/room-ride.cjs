@@ -170,7 +170,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    if(!await p.locator('#arcade').isHidden())throw Error('Arcade still open');
    return
  }
- if(zone==='checkout'||zone==='volga'){
+ if(zone==='checkout'||zone==='volga'||zone==='ocean'){
    const steer=touch?await p.locator('#joystick').boundingBox():null;
    const pedal=async()=>{
      if(!touch)return p.keyboard.down('w');
@@ -179,8 +179,10 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    };
    const release=()=>touch?c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}):p.keyboard.up('w');
    try{
-     await nap(530);if(touch)await hit('#switch');else await use();
-     await nap(2570);
+     if(zone!=='ocean'){
+       await nap(530);if(touch)await hit('#switch');else await use();
+       await nap(2570)
+     }
      if(touch){
        const x=steer.x+steer.width/2,y=steer.y+steer.height/2;
        const stick=(dx,type='touchMove')=>c.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:x+dx,y:y-32,id:43}]});
@@ -191,7 +193,9 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      }else{
        await pedal();await nap(1010);await press('d',181);await nap(597);await press('a',312)
      }
-     await wait('Afterglow');await release();await use();
+     await wait('Afterglow');await release();
+     if(zone==='ocean'){await nap(820);return}
+     await use();
      await wait('Hold up');await nap(687);await use();await nap(6700);
      await require('./packing-ride.cjs')({p,c,touch,nap,use,wait});
      await wait('Leave');await use();await wait('Get back');await nap(470);

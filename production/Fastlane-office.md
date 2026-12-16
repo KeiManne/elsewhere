@@ -18,7 +18,11 @@ Look up when the boat reaches the other end. The projector cuts from your paper 
 
 Keith’s 11 December retro gave us the walk from the sofa to the engineers at 0:17 and the wallpaper joke at 0:54. Turn towards Grace’s screen while Kev raises the camera. Anish closes his laptop. Follow the fan across the table to Jackson, Ryan, Anakin and Hindie. Look at Bahar’s lighthouse, Gaurav at the window and the cue card Jock holds upside down.
 
-The ten characters use the team’s first names. The faces are original approximations. The 23 synthetic lines belong to the game and use invented voices. No private recordings or photographs ship with it. We used [Jock’s posture](https://lyrastudio.so/assets/case-studies/fastlane/reel-04.mp4), [Gaurav’s turn](https://lyrastudio.so/assets/case-studies/fastlane/reel-06.mp4), [Anish’s hands](https://lyrastudio.so/assets/case-studies/fastlane/reel-15.mp4) and [Kev’s camera stance](https://purplekev.github.io/) as references.
+Each teammate has a separate 3D face. We measured 468 points per person and fitted their photo to the moving cheeks, lids and jaw. The [face texture](../roam/surfaces/pier.webp) also supplies the hair colour at the temples and crown. If the texture fails to load, the [head models](../roam/pierHeads.json) carry enough colour to keep each person distinct.
+
+Jock’s face comes from [the launch](https://x.com/jock_ferguson/status/2056659775665099097). Keith confirmed Kev in the office footage and supplied references for his glasses, Jackson and Bahar. Kev’s far cheek is an estimate from the visible side. [Hindie’s source](https://lyrastudio.so/assets/case-studies/fastlane/reel-07.mp4) has the least detail. The game includes the fitted textures. The original screenshots and private footage stay out of the build.
+
+The 23 spoken lines use invented voices. We used [Gaurav’s turn](https://lyrastudio.so/assets/case-studies/fastlane/reel-06.mp4), [Anish’s hands](https://lyrastudio.so/assets/case-studies/fastlane/reel-15.mp4) and [Kev’s camera stance](https://purplekev.github.io/) as references for the performances.
 
 Ryan wears his speckled cap and wire frames. Bahar wears a pendant and has longer waves that turn with her shoulders. [Hindie’s glasses](https://lyrastudio.so/assets/case-studies/fastlane/reel-07.mp4), Grace’s tied hair and Anish’s curls help distinguish them from the other end of the table. The names and recordings in existing saves still work.
 

@@ -205,14 +205,22 @@ export function officeTake(T,room,crew,camera,api){
    if(speaking)subject=speaking;
    if(subject&&!api.reduced&&api.motion.amount){
      const a=subject,d=hypot(x-a.x,z-a.z);
-     const f=(a.side||a.i===9?1.367:1.713*a.height);
-     const q=min(1,d/1.062);
      visit=max(0,min(1,visit+dt*(speaking?3.1:-4.59)));
      const frame=ease(visit)*api.motion.amount;
      if(d>.51&&frame>0){
        walkingView.copy(camera.quaternion);
-       lens(x,1.596,z,a.x,f,a.z,69-24*frame*q,78-23*frame*q);
-       camera.quaternion.slerp(walkingView,1-frame);camera.updateMatrixWorld()
+       // Keep the whole expression and the hands in frame as the speaker
+       // turns. Follow their actual eye line from the player's position.
+       camera.position.set(frontage-z,storey+1.596,fastlaneDoor.z+x);
+       a.head.localToWorld(focus.set(0,.127,-.079));
+       const range=camera.position.distanceTo(focus),narrow=camera.aspect<.83;
+       const half=narrow?.512:a.i===9?.431:.335;
+       focus.y-=half*.23;
+       camera.lookAt(focus);
+       const fov=2*Math.atan(half/range)*180/PI;
+       camera.fov+=(min(camera.fov,max(narrow?32:23,fov))-camera.fov)*frame;
+       camera.quaternion.slerp(walkingView,1-frame);
+       camera.updateProjectionMatrix();camera.updateMatrixWorld()
      }else subject=null
    }else visit=0
  }

@@ -7,6 +7,7 @@ import {seat} from './sunroom.js';
 import {deskSeats,bench} from './studioBench.js';
 import faces from './surfaces/pier.webp';
 import portraits from './pierHeads.json' with {type:'json'};
+import {hairCut} from './studioHair.js';
 import {wardrobe} from './studioWardrobe.js';
 
 const {min,max,sin,cos,atan2,hypot,PI,abs,acos,exp}=Math;
@@ -14,17 +15,21 @@ const clamp=a=>max(0,min(1,a));
 const wrap=a=>atan2(sin(a),cos(a));
 export function ease(x){const u=clamp(x);return u*u*(3-2*u)}
 export function moment(t,start,end,ramp=.5){return ease((t-start)/ramp)*ease((end-t)/ramp)}
+const irises=[0x423027,0x40291b,0x493125,0x37201a,0x637371,0x40281f,0x4f3023,0x40271c,0x382720,0x594537];
+// Front views keep the photographed eye colour. Only redirect a gaze
+// if the source was looking away, or the glasses obscured the pupil.
+const retouch=[.96,.86,.2,.07,.19,.44,.12,.11,.24,.06];
 const clothing=[
- [0xd18b68,0x25181b,0x15141a,0x202230,'tucked','tank',.948,.902],
- [0xc28052,0x140f13,0x17151a,0xdacbb1,'tucked','tee',1.01,.961],
- [0xd99875,0x191418,0xf5f1ee,0x293c56,'tucked','tee',.984,.962],
- [0xd69775,0x311d19,0xeee9e3,0x241f25,'field','tee',.998,1.033],
- [0xbe7654,0x141318,0xe8e8e3,0x4a413b,'tucked','tee',1.014,.997],
+ [0xbb8268,0x25181b,0x15141a,0x202230,'tucked','tank',.948,.902],
+ [0xb7805f,0x140f13,0x17151a,0xdacbb1,'tucked','tee',1.01,.961],
+ [0xbe896e,0x191418,0xf5f1ee,0x293c56,'tucked','tee',.984,.962],
+ [0xcd957d,0x101016,0xeee9e3,0x241f25,'field','tee',.998,1.033],
+ [0xc99577,0x141318,0xe8e8e3,0x4a413b,'tucked','tee',1.014,.997],
  [0xbe815d,0x171519,0x14161c,0x31323a,'tucked','tee',.974,.96],
- [0xc78a6a,0x1f161a,0xf9f6ef,0x472d2b,'tucked','tank',.942,.9],
- [0xb5704b,0x171514,0x1a1b20,0x675c55,'tucked','tee',.988,1.035],
- [0xce916e,0x151318,0x14131c,0x272633,'tucked','tee',.965,.998],
- [0xd19472,0x482a20,0x203249,0xb9ac9b,'tucked','tee',1.021,1.057]
+ [0xb67a65,0x1f161a,0xf9f6ef,0x472d2b,'tucked','tank',.942,.9],
+ [0xc1855f,0x171514,0x1a1b20,0x675c55,'tucked','tee',.988,1.035],
+ [0xad8169,0x151318,0x14131c,0x272633,'tucked','tee',.965,.998],
+ [0xac7d66,0x291c19,0x203249,0xb9ac9b,'tucked','tee',1.021,1.057]
 ];
 export const team=[
  ...deskSeats,
@@ -68,18 +73,18 @@ function typing(a,t,rest){
 function powTap(x){return x*x*x*x}
 
 export function* studioCast(T,root,api,light){
- const cast=castMap(T,faces,portraits.heads);
+ const cast=castMap(T,faces,portraits.heads,portraits.columns,portraits.rows);
  const company=new T.Group();company.visible=false;root.add(company);
  const members=[],eye=new T.Vector3();
  for(const [i,p] of team.entries()){
    const [skin,hair,top,jean,style,fit,height,width]=clothing[i];
-   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
-     tailor:parts=>wardrobe(T,parts,i,hair,top)});
+   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,crown:hairCut(i),portrait:true,width:i===9?1.091:i===8?.987:1,iris:irises[i],retouch:retouch[i],skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
+     tailor:parts=>wardrobe(T,parts,i,hair,top,skin)});
    const node=actor.root;node.name=p.name;
    actor.head.rotation.order='YXZ';
    node.scale.set(width,height,height);node.position.set(p.x,0,p.z);node.rotation.y=p.yaw;
    company.add(node);
-   members.push({...p,...actor,i,height,width,hold:grip(T,actor),yawLook:0,tilt:0,mouth:0,listen:0});
+   members.push({...p,...actor,i,height,width,hold:grip(T,actor),yawLook:0,tilt:0,mouth:0,listen:0,check:0});
    yield
  }
  const kev=members[8],rig=shoulderRig(T,kev),card=cueCard(T,members[9]);
@@ -104,7 +109,7 @@ export function* studioCast(T,root,api,light){
    kev.root.rotation.y=kev.yaw+turn;
    for(const a of members){
      const {root,body,head,i,name}=a,t=api.reduced?0:time+.83*i;
-     const talk=api.speaker===name,look=atan2(a.x-x,a.z-z);
+     const talk=api.speaker===name,reading=talk?api.spokenTime(name):-1,look=atan2(a.x-x,a.z-z);
      const near=hypot(x-a.x,z-a.z)<1.43&&abs(wrap(look-a.yaw))<1.954;
      const watch=ease((beat-.113*((i*7)%10))/.75)*ease((7.5-beat)/1.1);
      const concern=talk||near&&!watch;
@@ -112,7 +117,8 @@ export function* studioCast(T,root,api,light){
      a.listen+=(Number(concern)-a.listen)*f;
      a.mouth+=(api.mouth(name)-a.mouth)*(1-exp(-dt*25));
      a.update(dt,t,i===8&&dt?hypot(kev.x-oldX,kev.z-oldZ)/dt:0);
-     let angle=i===8?root.rotation.y:a.yaw;
+     if(i!==8)root.rotation.y=a.yaw;
+     let angle=root.rotation.y;
      let tilt=i<6?-.231:i===6?-.483:-.047;
      if(a.side){
        seated(a,t,.097+.045*sin(.907*t)-.142*watch,.2);
@@ -159,8 +165,12 @@ export function* studioCast(T,root,api,light){
      const change=1-exp(-dt*9.6);
      a.yawLook+=(diff-a.yawLook)*change;
      a.tilt+=(tilt-a.tilt)*change;
-     const turn=a.yawLook*(.377+(i===6?.279:.135)*a.listen);
-     body.rotation.y+=turn;
+     // Let the office chairs swivel. For the people on their feet,
+     // spread a look back over feet, spine and neck.
+     const turn=a.yawLook*(.397+(i===6?.312:.181)*a.listen);
+     const pivot=turn*(a.side?.41:i===6||i===7?.58:0);
+     root.rotation.y+=pivot;
+     body.rotation.y+=turn-pivot;
      head.rotation.y=a.yawLook-turn+.026*sin(t*1.374);
      if(a.side&&a.listen>.01){
        // Lean on the chair arm for the turn, with one hand still on the desk.
@@ -178,12 +188,24 @@ export function* studioCast(T,root,api,light){
        const gaze=atan2(-eye.x,-eye.z),r=head.rotation;
        r.x+=(max(-.36,min(.483,pitch))-r.x+.029*a.mouth)*a.listen;
        r.y+=max(-.48,min(.48,wrap(gaze-r.y)))*a.listen;
-       r.y=max(-1.341,min(1.341,r.y))
+       r.y=max(-1.19,min(1.19,r.y))
      }
-     head.talk(.83*a.mouth,.296*a.mouth+.122*a.listen,(diff-a.yawLook)*.57);
+     // Jock notices the cue card is upside down. Kev checks the fan.
+     // Ease back to the player even when the line ends early.
+     let glance=api.reduced?0:.163*sin(.84*t)+.128*sin(t*2.43);
+     const check=api.reduced?0:i===9?moment(reading,1.15,2.66,.42):i===8&&!saved?moment(reading,1.26,2.62,.39):0;
+     a.check+=(check-a.check)*change;
+     if(i===8||i===9){
+       const turn=i===9?.064:.125;
+       head.rotation.y+=turn*a.listen+(i===9?.214:-.432)*a.check;
+       head.rotation.x-=(i===9?.526:.231)*a.check;
+       head.rotation.z+=(i===9?-.094:.042)*a.check;
+       glance=glance*.56+a.listen*(i===9?-.17:.18)+(i===9?.16:-.32)*a.check
+     }else if(a.listen)glance*=1-.82*a.listen;
+     const smile=(i===9?.32:.056)*a.listen+.291*a.mouth;
+     head.talk(.86*a.mouth,smile,(diff-a.yawLook)*.57+glance);
      if(i===8)rig(t,max(filming,rehearsal,prank)*(1-.39*a.listen),-.069,-.315*filming,filming>.37||rehearsal>.72||prank>.23);
      if(i===9){
-       const reading=api.spokenTime(name);
        const flip=reading<0?moment(clock,8.24,11.11,.654):ease((reading-2.71)/.681);
        rightSide+=(flip-rightSide)*change;
        card(t,max(rehearsal,a.listen),1-rightSide)

@@ -28,15 +28,27 @@ function displays(T,root){
        ctx.fillStyle=j===1?'#fb8295':'#535e70';
        ctx.fillRect(15,36+j*17,31+j,4)
      }
+     // Three frames from the launch edit sit above the audio timeline.
+     ctx.font='600 14px Arial';ctx.fillStyle=i===1?'#252327':'#f7f6f5';
+     ctx.fillText('Fastlane   /   Launch edit',84,39);
      for(let j=0;j<3;j++){
-       const x=87+j*136;
-       ctx.fillStyle=['#ef7895','#fae2b1','#7cb8ad'][j];ctx.fillRect(x,40,121,164);
-       ctx.fillStyle='#51182b';ctx.font='italic 900 33px Georgia';ctx.fillText(['Palms','Waves','Ride'][j],x+9,83);
-       for(let a=0;a<3;a++){
-         ctx.beginPath();ctx.arc(x+36+a*25,132+13*cos(a),23,0,PI*2);ctx.fill()
+       const x=85+j*139;
+       ctx.fillStyle=['#161618','#ec3245','#ffebe5'][j];ctx.fillRect(x,52,133,104);
+       ctx.fillStyle=j===2?'#17161a':'#fff';
+       if(j===0){
+         ctx.save();ctx.translate(x+26,86);ctx.scale(.78,.78);
+         ctx.fill(new Path2D('M16 30L30 16H42Q51 16 57 11L72 1H114L105 16H61Q53 16 47 21L36 30ZM0 48L14 34H26Q35 34 41 29L53 20H92L83 35H48Q41 35 34 40L22 48Z'));
+         ctx.restore()
+       }else{
+         ctx.font='bold 23px Arial';ctx.fillText(j===1?'Grow faster.':'Fastlane',x+(j===1?5:19),110)
        }
-       ctx.fillStyle='#453045';ctx.fillRect(x,219,69,6)
+       ctx.fillStyle=['#718fbb','#735171','#488574'][j];ctx.fillRect(x,176,133,23);
+       for(let a=0;a<32;a++){
+         const h=16+10*cos(a*4.7+j)+5*cos(a*.6);
+         ctx.fillRect(x+4*a,221-.5*h,2,h)
+       }
      }
+     ctx.fillStyle='#ff4637';ctx.fillRect(261,164,2,80)
    }else{
      for(let j=0;j<16;j++){
        const indent=21+16*(j%5);

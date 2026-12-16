@@ -226,7 +226,23 @@ export function studioLight(T){
          vec3 wrap=mix(vec3(.493,.428,.393),vec3(.82,.88,1.),.5-.5*nStudio.x);
          vec3 bounce=roomIrradiance/(.95+.156*roomIrradiance);
          vec3 room=diffuseColor.rgb*(bounce*.781+.168*wrap+lampLight*max(0.,-nStudio.z));
-         outgoingLight=room+.108*outgoingLight+.046*velvet*wrap;
+         #ifdef STUDIO_EYES
+           vec3 v=normalize(vViewPosition);
+           vec3 strip=normalize(mat3(viewMatrix)*vec3(-.82,.61,.344));
+           vec3 key=normalize(v+strip);
+           float spec=pow(max(0.,dot(key,normal)),29.);
+           float transmission=pow(max(0.,dot(-v,strip)),2.)*velvet;
+           vec3 soft=vec3(.115,.053,.032)*transmission;
+           float cheek=.83+.23*max(0.,dot(normal,strip));
+           outgoingLight=room*cheek+.099*outgoingLight+soft+spec*vec3(.034,.029,.022)*step(0.,layer.z);
+           if(layer.z>0.){
+             vec2 q=glint-vec2(.12,.084);
+             float reflection=exp(-246.*dot(q,q));
+             outgoingLight+=vec3(.19,.222,.267)*reflection*(1.-pose.y)*smoothstep(.55,.87,layer.z);
+           }
+         #else
+           outgoingLight=room+.108*outgoingLight+.046*velvet*wrap;
+         #endif
          #include <opaque_fragment>
        `)
      }

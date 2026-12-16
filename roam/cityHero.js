@@ -110,8 +110,8 @@ export function figure(T,guest=null,port=false){
      }
    }
  }
- if(neighbour&&style!=='bald')hairline(T,batches.get(head),hair,ren?'parted':orlov?'brushed':style);
- else if(style!=='bald')cut(head,hair,[[.274,.001,.001,.018],[.263,.078,.084,.015],[.236,.104,.11,.01],[.19,.114,.127,.007],[.167,.116,.112,.029],[.129,.113,.092,.049],[.073,.099,.077,.056],[.035,.071,.042,.067],[.025,.049,.025,.064]],.012);
+ if(neighbour&&style!=='bald'&&!guest.crown)hairline(T,batches.get(head),hair,ren?'parted':orlov?'brushed':style);
+ else if(style!=='bald'&&!guest?.crown)cut(head,hair,[[.274,.001,.001,.018],[.263,.078,.084,.015],[.236,.104,.11,.01],[.19,.114,.127,.007],[.167,.116,.112,.029],[.129,.113,.092,.049],[.073,.099,.077,.056],[.035,.071,.042,.067],[.025,.049,.025,.064]],.012);
  const hilite=new T.Color(hair).lerp(new T.Color(0x966754),.058);
  if(!guest){
    // A ribbed, double-folded black beanie, pulled lower at the nape.
@@ -263,11 +263,13 @@ export function figure(T,guest=null,port=false){
  if(shades)box(head,gold,0,.128,-.144,.038,.005,.006);
  for(const s of [-1,1]){
    const x=s*.047;
-   oval(head,skin,s*.109,.098,.002,.019,.036,.026);
-   oval(head,cheek,s*.121,.1,-.008,.009,.022,.013);
-   if(neighbour){
-     oval(head,new T.Color(skin).multiplyScalar(.34),s*.119,.095,-.017,.006,.012,.009);
-     oval(head,skin,s*.113,.081,-.023,.006,.015,.006,-s*.22)
+   if(!guest?.portrait){
+     oval(head,skin,s*.109,.098,.002,.019,.036,.026);
+     oval(head,cheek,s*.121,.1,-.008,.009,.022,.013);
+     if(neighbour){
+       oval(head,new T.Color(skin).multiplyScalar(.34),s*.119,.095,-.017,.006,.012,.009);
+       oval(head,skin,s*.113,.081,-.023,.006,.015,.006,-s*.22)
+     }
    }
    if(slim&&port){
      solid(head,new T.TorusGeometry(.022,.0025,4,14),0xdbab64,.119*s,.044,-.011,1,1,1,0,0,s*.93)
@@ -398,8 +400,15 @@ export function cityHero(T,reduced,guest=null){
    solid(parent,new T.TubeGeometry(line,points.length*2,r,5),tint,0,0,0,1,1,1)
  }
  const tank=guest?.fit==='tank',shorts=guest?.shorts;
- const neck=new T.Color(skin).multiplyScalar(.65);
- cut(body,skin,port?[[.752,.071,.072,-.009,0,neck],[.669,.061,.071,-.005,0,neck],[.603,.068,.07],[.565,.128,.096],[.523,.184,.114]]:[[.75,.075,.069],[.676,.067,.072],[.615,.074,.082],[.554,.154,.112]]);
+ // Taper the neck into the base of the skull, below the jaw hinge.
+ // A long cylinder here clips the cheek when the head looks back.
+ const neck=new T.Color(skin).multiplyScalar(guest?.cast ? .48 : .65);
+ if(guest?.cast)cut(body,skin,[
+   [.704,.033,.033,-.012,0,neck],[.665,.045,.048,-.008,0,neck],
+   [.633,.051,.055,-.003,0,new T.Color(skin).multiplyScalar(.73)],
+   [.603,.064,.066],[.565,.128,.096],[.523,.184,.114]
+ ],0,20);
+ else cut(body,skin,port?[[.752,.071,.072,-.009,0,neck],[.669,.061,.071,-.005,0,neck],[.603,.068,.07],[.565,.128,.096],[.523,.184,.114]]:[[.75,.075,.069],[.676,.067,.072],[.615,.074,.082],[.554,.154,.112]]);
  if(guest)cut(pelvis,denim,[[.035,.182,.134],[-.038,.209,.145],[-.095,.2,.131],[-.132,.173,.106],[-.141,.113,.044],[-.146,.001,.001]]);
  if(guest){
    const {top,fit,trim}=guest;
@@ -542,6 +551,10 @@ export function cityHero(T,reduced,guest=null){
        cord(body,0xdaa464,.0027,[[-.091,.586,-.071],[-.081,.511,-.131],[-.047,.463,-.16],[0,.427,-.177],[.047,.463,-.16],[.081,.511,-.131],[.091,.586,-.071]]);
        oval(body,0xdca660,0,.421,-.177,.012,.016,.003);
        for(const s of [-1,1])cord(body,new T.Color(top).multiplyScalar(1.29),.006,[[.119*s,.543,-.085],[.149*s,.478,-.118],[.189*s,.433,-.089],[.209*s,.39,-.054]])
+     }else if(guest.portrait){
+       const rim=new T.Color(top).multiplyScalar(.72);
+       cut(body,trim,[[.605,.057,.059,0,0,rim],[.613,.069,.072],[.611,.082,.076],
+         [.596,.099,.09],[.588,.146,.104,0,0,rim],[.571,.178,.114]],.002,28)
      }else cut(body,trim,[[.615,.081,.091],[.604,.107,.101]],.004);
      if(tank&&!port){
        for(let i=0;i<21;i++){

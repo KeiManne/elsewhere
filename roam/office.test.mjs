@@ -4,6 +4,8 @@ import * as T from 'three';
 import {buildSync} from 'esbuild';
 import {headShape} from './portFaces.js';
 import cast from './pierHeads.json' with {type:'json'};
+import {hairCut} from './studioHair.js';
+import layout from './namiHeads.json' with {type:'json'};
 import {inBay,inRoom,pit,carDistance} from './pitBay.js';
 import {climb,length} from './palms.js';
 
@@ -11,10 +13,28 @@ const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['o
  bundle:true,write:false,format:'esm',loader:{'.webp':'empty','.jpg':'empty','.png':'empty','.mp4':'empty'}});
 const {walkable}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 
-test('The ten faces have a light direction at both corners of the mouth, including closed lips',()=>{
- for(let face=0;face<10;face++){
-   const geo=headShape(T,{face,cast,skin:0x986543});
-   const normals=geo.attributes.normal;
+test('Each portrait keeps its own face and hair in the atlas, even with closed lips and eyes',()=>{
+ const {columns,rows,heads}=cast;
+ assert.equal(heads.length,10);
+ assert.equal(new Set(heads).size,10);
+ for(let face=0;face<heads.length;face++){
+   const geo=headShape(T,{face,cast,skin:0x986543,hair:0x18171b,portrait:true,crown:hairCut(face)});
+   const {normal:normals,position,uv,muscle,surface,color}=geo.attributes;
+   for(const attribute of [uv,position,muscle,color])assert.ok(attribute.array.every(Number.isFinite));
+   for(let j=0;j<uv.count;j++){
+     const crown=surface.getZ(j)<0;
+     assert.equal(Math.floor(uv.getX(j)*columns),face%columns);
+     const row=(1-uv.getY(j))*rows;
+     if(crown)assert.equal(Math.floor((row-2)*2),Math.floor(face/columns));
+     else assert.equal(Math.floor(row),Math.floor(face/columns))
+   }
+   for(const [upper,lower] of layout.openings.slice(0,2)){
+     const shut=i=>position.getY(i)+muscle.getY(i);
+     for(let j=0;j<upper.length;j++)assert.ok(Math.abs(shut(upper[j])-shut(lower[j]))<1e-6)
+   }
+   const closed=position.getY(13)-position.getY(14);
+   assert.ok(closed<.003,'Resting mouth hangs open on portrait '+face);
+   assert.ok(closed+muscle.getX(13)-muscle.getX(14)>.01);
    for(let i=0;i<normals.count;i++){
      const r=Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i));
      assert.ok(Math.abs(r-1)<.001,'Missing normal on face '+face+' vertex '+i)

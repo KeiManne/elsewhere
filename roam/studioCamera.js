@@ -121,8 +121,10 @@ export function wallpaper(T,root,grace,cast){
          vec3 hull=mix(vec3(1.11,.972,.785),vec3(.87,.568,.316),step(q.y,.32*q.x));
          paper=mix(paper,hull,smoothstep(-.012,.005,max(edge,sail)));
        }else{
-         vec3 photo=texture2D(sheet,(vec2(1.5,3.5)+q*1.086)*.25).rgb;
-         paper=mix(paper,photo,1.-smoothstep(.414,.43,length(q)));
+         vec3 photo=texture2D(sheet,(vec2(1.5,2.5)+q*.908)/vec2(5.,3.)).rgb;
+         float cut=length(q*vec2(1.19,1.));
+         paper=mix(paper,vec3(.996,.929,.811),1.-smoothstep(.428,.448,cut));
+         paper=mix(paper,photo,1.-smoothstep(.395,.408,cut));
        }
        gl_FragColor=vec4(paper,1.);
        #include <colorspace_fragment>

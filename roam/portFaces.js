@@ -6,7 +6,7 @@ const triangles=new Uint16Array(raw(fit.triangles).buffer);
 
 // One texture per cast. Each vertex has a lower resolution
 // colour too, so the actor stays visible on a slow or failed fetch.
-export function castMap(T,sheet,heads=fit.heads){
+export function castMap(T,sheet,heads=fit.heads,columns=4,rows=heads.length/columns){
  const ready={value:0};
  const map=new T.Texture();
  map.colorSpace=T.SRGBColorSpace;
@@ -19,7 +19,7 @@ export function castMap(T,sheet,heads=fit.heads){
    return streetPlate(T,url,map,()=>{ready.value=1})
  }
  if(sheet)load(sheet);
- return {map,ready,heads,load}
+ return {map,ready,heads,columns,rows,load}
 }
 
 // Sweep locks back from the forehead and temples. The undercut turns
@@ -74,28 +74,34 @@ export function hairline(T,{p,c,index},hair,style){
  }
 }
 
-function skin(T,cast,action,spice){
+function skin(T,cast,action,spice,iris,retouch){
  const material=new T.MeshStandardMaterial({map:cast.map,vertexColors:true,roughness:.72});
+ if(iris)material.defines={...material.defines,STUDIO_EYES:1};
  material.onBeforeCompile=s=>{
+   if(iris){
+     const tint=new T.Color(iris);
+     s.uniforms.iris={value:new T.Vector4(tint.r,tint.g,tint.b,retouch)}
+   }
    s.uniforms.spice={value:spice?1:0};s.uniforms.pose=action;s.uniforms.ready=cast.ready;
-   s.vertexShader='uniform vec4 pose;uniform float spice;attribute vec4 muscle;attribute vec2 lid;attribute vec3 surface;varying vec3 layer;varying vec2 glint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   s.vertexShader='uniform vec4 pose;uniform float spice;attribute vec4 muscle;attribute vec2 lid;attribute vec3 surface;varying vec3 layer;varying vec2 glint,pupil;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      layer=surface;
      glint=vec2(1.);
-     if(spice>.5&&layer.z>0.){
+     pupil=layer.z<0.?lid:lid-vec2(.218*pose.w,.037);
+     if(layer.z>0.){
        // Approximate the bright courtyard opening reflected by the cornea.
        // Work in the plane of the eye so a turn carries the glint over the iris.
        vec3 view=normalize(-(modelViewMatrix*vec4(position,1.)).xyz);
        vec3 halfRay=normalize(view+mat3(viewMatrix)*normalize(vec3(-.67,.69,.42)));
        vec2 offset=vec2(dot(halfRay,normalize(modelViewMatrix[0].xyz)),dot(halfRay,normalize(modelViewMatrix[1].xyz)));
-       glint=lid-.43*offset-vec2(.124*pose.w,0.);
+       glint=pupil-.36*offset;
      }
      // The jaw opens on a hinge. The lower teeth move with it.
      transformed.y+=dot(muscle.xyz,pose.xyz);
      transformed.z-=muscle.x*pose.x*.28;
      transformed.x+=muscle.w*pose.x;
    `);
-   s.fragmentShader='varying vec3 layer;varying vec2 glint;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
+   s.fragmentShader='varying vec3 layer;varying vec2 glint,pupil;uniform vec4 iris;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
      .replace('#include <color_fragment>',`
        vec2 uv=vMapUv;
        if(layer.z>0.)uv.x+=pose.w*layer.z*.00172;
@@ -106,18 +112,40 @@ function skin(T,cast,action,spice){
          tint=mix(tint,blue,smoothstep(.01,.31,layer.z)*(1.-smoothstep(.42,.81,value)));
        }
        diffuseColor.rgb=mix(vColor.rgb,tint,layer.x*ready);
+       #ifdef STUDIO_EYES
+       if(layer.y<0.)diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,pupil).rgb,-layer.y*ready);
+       // A photograph can look off to one side. The lids and lashes stay
+       // on the measured face, while the iris follows the player.
+       if(layer.z>0.){
+         float d=length(pupil*vec2(1.043,1.018));
+         float seam=smoothstep(.02,.57,layer.z);
+         float shade=mix(.34,.97,1.-smoothstep(-.12,.287,pupil.y));
+         float fibre=1.+.061*sin(24.*atan(pupil.y,pupil.x+.0001));
+         vec3 colour=iris.rgb*fibre*mix(1.,.33,smoothstep(.25,.34,d));
+         colour=mix(vec3(.004,.003,.004),colour,smoothstep(.109,.167,d));
+         vec3 sclera=vec3(.486,.412,.397)*mix(.26,.94,seam);
+         vec3 eye=mix(colour,sclera,smoothstep(.358,.443,d))*shade;
+         diffuseColor.rgb=mix(diffuseColor.rgb,eye,seam*mix(1.,iris.w,ready));
+       }
+       #endif
        if(layer.y>0.){
-         float teeth=smoothstep(.1,.21,layer.y)*(1.-smoothstep(.325,.38,layer.y));
-         diffuseColor.rgb=mix(vec3(.021,.004,.003),vec3(.68,.53,.42),teeth*smoothstep(.31,.76,pose.x));
+         float edge=1.-smoothstep(.42,.95,abs(pupil.x));
+         float y=layer.y+.073*pupil.x*pupil.x;
+         float teeth=smoothstep(.06,.19,y)*(1.-smoothstep(.38,.45,y));
+         float gap=.74+.26*smoothstep(.0,.22,abs(fract(pupil.x*3.86+.5)-.5));
+         vec3 inside=vec3(.032,.005,.004)+vec3(.081,.014,.01)*smoothstep(.62,.95,y)*edge;
+         diffuseColor.rgb=mix(inside,vec3(.57,.447,.335)*gap,teeth*edge*smoothstep(.16,.62,pose.x));
        }
      `).replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor=mix(.63,.29,layer.z);
+       roughnessFactor=mix(.63,.29,max(0.,layer.z));
      `).replace('#include <opaque_fragment>',`
-       if(spice>.5&&layer.z>0.){
+       #ifndef STUDIO_EYES
+       if(layer.z>0.){
          float spark=exp(-224.*dot(glint,glint));
-         outgoingLight+=vec3(.94,1.02,1.09)*spark*(1.-pose.y)*smoothstep(.52,.83,layer.z);
+         outgoingLight+=vec3(.94,1.02,1.09)*spark*(1.-pose.y)*smoothstep(.52,.83,layer.z)*mix(.49,1.,spice);
        }
+       #endif
        #ifndef INTERIOR_PORTRAIT
        // Broad, warm bounce from the pavement and cool light from the sky.
        vec3 n=inverseTransformDirection(normal,viewMatrix);
@@ -135,7 +163,7 @@ function skin(T,cast,action,spice){
 // Keep the front mesh, sockets and back of the skull in one draw. The
 // shared triangles are fitted offline. Each actor has independent anatomy.
 export function headShape(T,guest){
- const id=guest.face??guest.local;
+ const id=guest.face??guest.local,columns=guest.cast.columns??4,rows=guest.cast.rows??guest.cast.heads.length/columns;
  const bytes=raw(guest.cast.heads[id]),points=new DataView(bytes.buffer);
  const u=k=>(points.getUint16(k*4,true)&4095)/4095;
  const v=k=>(points.getUint16(k*4+1,true)>>4)/4095;
@@ -145,14 +173,33 @@ export function headShape(T,guest){
  const col=new T.Color(),dye=new T.Color(guest.skin);
  const at=(x,y,z,tint,i,jaw=0,blink=0,brow=0,purse=0,map=1,mouth=0,eye=0,lx=0,ly=0)=>{
    p.push(x,y,z);c.push(tint.r,tint.g,tint.b);
-   uv.push(((id%4)+u(i))*.25,1-((id>>2)+v(i))*4/guest.cast.heads.length);
+   uv.push((id%columns+u(i))/columns,1-(Math.floor(id/columns)+v(i))/rows);
    muscles.push(jaw,blink,brow,purse);surface.push(map,mouth,eye);lids.push(lx,ly);
    return p.length/3-1
  };
  const cut=(n,a,b)=>min(1,max(0,(n-a)/(b-a)));
- const mouth=(base-v(13))*height-.012;
+ const mouth=(base-(v(13)+v(14))*.5)*height-.012;
+ // Portraits can be smiling when photographed. Close the gap in the resting
+ // jaw without changing the lip UVs. The two surfaces meet at the seam.
+ const [upperLip,lowerLip]=fit.openings[2];
+ const smiling=(v(14)-v(13))*height>.002;
+ function relax(i,y){
+   if(!smiling||abs(y-mouth)>.052)return y;
+   const x=u(i);
+   for(let k=1;k<upperLip.length;k++){
+     const a=upperLip[k-1],b=upperLip[k];
+     if(x<u(a)||x>u(b))continue;
+     const w=u(a)===u(b)?0:cut(x,u(a),u(b));
+     const row=line=>(base-v(line[k-1])*(1-w)-v(line[k])*w)*height-.012;
+     const hi=row(upperLip),lo=row(lowerLip);
+     const half=max(0,(hi-lo-.00065)*.5);
+     const mid=(hi+lo)*.5;
+     return y-max(-half,min(half,y-mid))*cut(abs(y-mid),.042,.013)
+   }
+   return y
+ }
  for(let i=0;i<468;i++){
-   const x=(mid-u(i))*width,y=(base-v(i))*height-.012,z=(bytes[i*4+3]-87)*width/460-.096;
+   const x=(mid-u(i))*width,y=relax(i,(base-v(i))*height-.012),z=(bytes[i*4+3]-87)*width/460-.096;
    const pixel=points.getUint16(468*4+i*2,true);
    col.setRGB((pixel>>11)/31,((pixel>>5)&63)/63,(pixel&31)/31,T.SRGBColorSpace);
    const jaw=cut(y,mouth+.003,mouth-.009)*cut(abs(x),.083,.019);
@@ -161,9 +208,17 @@ export function headShape(T,guest){
    // Keep the lower beard on the moving jaw. The hair at the edge of
    // the chin fills out in profile without covering the lower lip.
    const beard=guest.beard?cut(y,mouth-.005,-.013)*cut(abs(x),.082,.043):0;
-   at(x,y-.021*beard,z-.011*beard,col,i,-.015*jaw,0,brow*.0048,purse)
+   const cheek=guest.portrait?exp(-(((abs(x)-.046)/.017)**2+((y-mouth-.005)/.024)**2)):0;
+   // Colour at the silhouette of a source photo often belongs to the
+   // background. Blend into skin before carrying the cheek behind the ear.
+   const cover=guest.portrait?cut(z,-.023,-.078):1;
+   if(cover<1)col.lerp(dye,1-cover);
+   const tip=guest.portrait?max(0,-.117-z)*.26:0;
+   const chin=guest.portrait?.009*cut(y,.03,-.013)*cut(abs(x),.069,.012):0;
+   at(x,y-.021*beard,z-.011*beard+tip-chin,col,i,-.015*jaw,0,brow*.0048+cheek*.007,purse,cover)
  }
 
+ const hair=guest.portrait?new T.Color(guest.hair):null;
  let ring=fit.edges;
  const bare=guest.local==='phil';
  const shape=bare?[-.22,-.54,0,.194,.388,.582,.776,.97,1.164,1.358,1.558]:
@@ -187,9 +242,15 @@ export function headShape(T,guest){
      const [scale,h,z,mix]=section;
      const crown=guest.style==='bald'?Math.sin((z+.032)*18)*.041:0;
      const lift=max(0,y-.117)*(1-scale*.51)*.168+crown*cut(y,.117,.197);
-     const depth=z+front*(mix?.76:.24)-low*.04;
+     const depth=max(front+.009,z+front*(mix?.76:.24)-low*.037);
      const top=.119+(y-.119)*h+lift+low*(.012+.03*(1-scale));
-     return at(x*scale,top,depth,dye,i,muscles[4*i]*scale,0,0,0,mix)
+     col.copy(dye).multiplyScalar((1-.53*low)*(mix?.865:.82));
+     if(hair){
+       // Close-cropped hair thins behind the ears and into the nape.
+       const line=.121-.82*depth;
+       col.lerp(hair,cut(depth,.006,.064)*cut(top,line-.033,line+.016))
+     }
+     return at(x*scale,top,depth,col,i,muscles[4*i]*scale,0,0,0,guest.portrait?0:mix)
    });
    for(let j=0;j<ring.length;j++){
      const k=(j+1)%ring.length;
@@ -201,12 +262,14 @@ export function headShape(T,guest){
 
  for(const [which,[upper,lower]] of fit.openings.entries()){
    const lip=which===2;
+   const start=p[3*upper[0]],end=p[3*upper[upper.length-1]];
+   const span=abs(end-start),midX=(start+end)*.5;
    let last;
    for(let i=0;i<upper.length;i++){
      const a=upper[i],b=lower[i],gap=p[3*a+1]-p[3*b+1];
      const centre=Math.sin(Math.PI*i/(upper.length-1));
-     if(lip){muscles[4*a]=.001*centre;muscles[4*b]=-.015*centre}
-     else{muscles[4*a+1]=-gap*.79;muscles[4*b+1]=gap*.21}
+     if(lip&&a!==b){muscles[4*a]=.001*centre;muscles[4*b]=-.015*centre}
+     else if(!lip){muscles[4*a+1]=-gap*.79;muscles[4*b+1]=gap*.21}
      const k=p.length/3;
      for(let h=0;h<=4;h++){
        const w=h/4;
@@ -221,7 +284,7 @@ export function headShape(T,guest){
        }
        at(interp(p,3,0),interp(p,3,1),interp(p,3,2)+(lip?.0003:-.002*centre*Math.sin(w*Math.PI)),
          col,a,interp(muscles,4,0),interp(muscles,4,1),interp(muscles,4,2),interp(muscles,4,3),1,lip?.01+w:0,lip?0:centre,
-         (which===1?-1:1)*(1-2*i/(upper.length-1)),(.5-w)*.74);
+         (interp(p,3,0)-midX)*2/span,lip?0:(.48-w)*gap*2/span);
        uv[uv.length-2]=interp(uv,2,0);uv[uv.length-1]=interp(uv,2,1);
        if(i&&h){
          const r=k+h,l=last+h;
@@ -232,15 +295,34 @@ export function headShape(T,guest){
      last=k
    }
  }
+ // The fringe can begin at the boundary of the measured forehead.
+ // The second UV in the hair shares the pupil attribute with the eyes.
+ guest.crown?.(T,at,index,uv,guest.hair,p,fit.edges,(x,y)=>[
+   (id%columns+mid-x/width)/columns,
+   1-(Math.floor(id/columns)+base-(min(.197,y)+.012)/height)/rows
+ ]);
  const geo=new T.BufferGeometry();
  for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3],['lid',lids,2]])
    geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
  geo.setIndex(index);faceNormals(geo);
+ if(guest.crown){
+   // Avoid a lighting crease where the upper forehead meets the scalp.
+   const normal=geo.attributes.normal,n=new T.Vector3(),curve=new T.Vector3();
+   for(let j=0;j<normal.count;j++){
+     const [x,y,z]=[p[3*j],p[3*j+1],p[3*j+2]];
+     if(y<.153||z>-.026)continue;
+     const w=cut(y,.153,.177)*cut(y,.245,.205)*cut(z,-.026,-.07);
+     n.fromBufferAttribute(normal,j);
+     curve.set(x*1.19,y-.153,z).normalize();
+     n.lerp(curve,w).normalize();
+     normal.setXYZ(j,n.x,n.y,n.z)
+   }
+ }
  return geo
 }
 // Closed lips and the ends of eyelids can have zero area until a spoken
 // line opens them. Never send a zero normal through the lighting shader.
-export function faceNormals(geo){
+function faceNormals(geo){
  geo.computeVertexNormals();
  const n=geo.attributes.normal;
  for(let i=0;i<n.count;i++){
@@ -249,8 +331,17 @@ export function faceNormals(geo){
 }
 export function streetFace(T,guest,head,eyes){
  const geo=headShape(T,guest);
+ if(guest.portrait){
+   // The scan has square texels. Restore its measured temple-to-chin
+   // proportion on the hair, ears and glasses as well as the skin.
+   const uv=geo.attributes.uv;
+   const w=(uv.getX(454)-uv.getX(234))*guest.cast.columns;
+   const h=(uv.getY(10)-uv.getY(152))*guest.cast.rows;
+   head.scale.set(.926*w/h*(guest.width??1),.879,.844);
+   head.position.set(0,.648,-.019)
+ }
  const action={value:new T.Vector4(0,0,0,0)};
- const face=new T.Mesh(geo,skin(T,guest.cast,action,guest.spice));
+ const face=new T.Mesh(geo,skin(T,guest.cast,action,guest.spice,guest.iris,guest.retouch));
  face.castShadow=face.receiveShadow=true;
  head.add(face);
  head.talk=(level,lift=0,look=0)=>action.value.set(level,eyes?1-eyes.scale.y:0,lift,max(-1,min(1,look)))

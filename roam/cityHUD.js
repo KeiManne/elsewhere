@@ -37,6 +37,10 @@ const css=`
  #stage[data-place=city] #playing.choosing #conversation{top:calc(var(--top) + 51px);gap:4px}
  #stage[data-place=city] #playing.choosing #subtitles{padding:3px 8px;font-size:16px}
 }
+@container(max-width:374px){
+ #stage[data-place=city] #reply svg{display:none}
+ #stage[data-place=city] #reply{font-size:18px;padding-inline:12px}
+}
 @container(max-height:500px){
  #stage[data-place=city] #playing #conversation{top:auto;bottom:max(9px,env(safe-area-inset-bottom))!important;gap:4px}
  #stage[data-place=city] #playing #subtitles{padding:3px 6px}

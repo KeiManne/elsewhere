@@ -38,12 +38,13 @@ Watch the stairs first. The [first office recordings](studio-timings.json) preda
 
 The [recorded visits](studio-bay.json) took 65 seconds on desktop and 70 seconds with touch emulation. The game ran at 60 frames per second on both routes. The videos play at 30. One earlier desktop run paused for 267 ms as Kev projected the ferry. The pause did not repeat on the same build.
 
-On emulated touch the second and tenth visits each used 157.85 MiB of WebGL memory. Walking past the gym brought that down to 126.19 MiB. The return peaked at 159.05 MiB, excluding the browser’s display buffers and video decoder. We still need a physical phone test.
+With the new faces and launch films, the second and tenth visits each used 177.28 MiB of WebGL memory on desktop and 156.62 MiB on emulated touch. On touch, walking past the gym brought that down to 126.40 MiB. Returning to the projector peaked at 157.83 MiB. These figures exclude the browser’s display buffers and video decoder. We still need a physical phone test.
 
 * Run `node production/street.cjs /tmp/street studio --front` to walk across from Lucky’s Garage. Check the sign from the opposite pavement, then look through the open door at the stairs on desktop and in portrait.
-* Run `node production/street.cjs /tmp/crew studio --pit --team` to hear both launches, sit in the car, get out and talk to everyone. Repeat with `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
+* Run `EW_TRACE=1 node production/street.cjs /tmp/crew studio --pit --team --rotate` to check sound at the TV, sit in the car and talk to everyone. The test rotates the screen while Jock and Kev speak. Check Jock’s hands and card, then try both replies to Kev at each size.
+* Use `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
 * Run `node production/web-visit.cjs dist /tmp/loft --studio` after a web build. Check that the street skips the video and playback advances upstairs. Add `--faults` to withhold the film, portraits and speech. Check the stills, the faces, Kev’s subtitles and the reply.
-* For a normal-speed recording with game audio, run `EW_PIT=1 node production/sirocco-reel.cjs /tmp/ride studio-desk`. Run again with `studio-touch` for the full portrait view. Compare the game clock in `trace` with the recorded timestamps in `frames` before attributing a pause to the game.
+* For a normal-speed recording with game audio, run `EW_PIT=1 node production/sirocco-reel.cjs /tmp/ride studio-desk`. Use `EW_CAST=1` in place of `EW_PIT=1` to walk from Lucky’s to Jock, Gaurav and Kev. Run again with `studio-touch` for the full portrait view. Compare the game clock in `trace` with the recorded timestamps in `frames` before attributing a pause to the game.
 
 ## The 24-second film
 

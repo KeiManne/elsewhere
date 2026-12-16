@@ -96,6 +96,20 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    await turn(304,-47);await nap(1360);await press('w',1760);await nap(410);
    await wait('Go upstairs to Fastlane');await use();await wait('Go downstairs',9600);
    await nap(1030);
+   if(process.env.EW_CAST==='1'){
+     const talk=async name=>{
+       await wait('Talk to '+name);await nap(386);await use();
+       const caption=p.locator('#conversation',{hasText:name});
+       await caption.waitFor({timeout:2200});
+       if(name!=='Kev')await caption.waitFor({state:'hidden',timeout:9600})
+     };
+     await turn(-123);await press('w',1366);await turn(327);await nap(142);
+     await press('w',850);await turn(327,7);await press('w',182);await talk('Jock');
+     await nap(445);await press('s',182);await press('a',433);await talk('Gaurav');
+     await nap(421);await press('a',687);await talk('Kev');
+     await nap(4950);await hit('#later');await nap(554);
+     return
+   }
    if(process.env.EW_PIT==='1'){
      await turn(-778,-34);await nap(180);await press('w',1010);await turn(-163);
      await wait('Watch the ads');await nap(810);await use();await wait('Next ad');

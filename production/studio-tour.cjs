@@ -1,6 +1,6 @@
 // Called by street.cjs after entering Lucky's Garage through the normal map.
 const assert=require('node:assert/strict');
-module.exports=async({page,phone,tick,act,turn,use,stop})=>{
+module.exports=async({page,phone,tick,act,turn,use,stop,resize})=>{
  const reduced=process.argv.includes('--reduce');
  const flag=()=>page.evaluate(()=>localStorage.getItem('km.fastlane.take'));
  const prompt=async expected=>assert.ok((await page.evaluate(()=>prompted())).includes(expected),'Expected '+expected);
@@ -105,6 +105,12 @@ module.exports=async({page,phone,tick,act,turn,use,stop})=>{
    const chat=async name=>{
      await prompt('Talk to '+name);await interact();await tick(62);
      await caption(name);await stop(name);
+     if(phone&&process.argv.includes('--rotate')&&(name==='Jock'||name==='Kev')){
+       for(const [w,h] of [[320,568],[568,320],[844,390],[390,844]]){
+         await resize(w,h);await tick(3);await caption(name);await stop(name+'-'+w);
+         if(name==='Kev')for(const id of ['#reply','#later'])await page.locator(id).tap({trial:true})
+       }
+     }
      if(name==='Kev')await use('#later');
      await tick(296)
    };

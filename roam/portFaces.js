@@ -104,7 +104,11 @@ function skin(T,cast,action,spice,iris,retouch){
    s.fragmentShader='varying vec3 layer;varying vec2 glint,pupil;uniform vec4 iris;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
      .replace('#include <color_fragment>',`
        vec2 uv=vMapUv;
+       #ifdef STUDIO_EYES
+       if(layer.z>0.)uv.x+=pose.w*layer.z*.00348;
+       #else
        if(layer.z>0.)uv.x+=pose.w*layer.z*.00172;
+       #endif
        vec3 tint=texture2D(map,uv).rgb;
        if(layer.z>0. && spice>.5){
          float value=dot(tint,vec3(.27,.65,.08));
@@ -222,6 +226,9 @@ export function headShape(T,guest){
  let ring=fit.edges;
  const bare=guest.local==='phil';
  const shape=bare?[-.22,-.54,0,.194,.388,.582,.776,.97,1.164,1.358,1.558]:
+   hair?[[1.016,1.022,.012,.88],[1.036,1.03,.026,.702],[1.041,1.016,.041,.54],
+     [1.025,.98,.062,.371],[.963,.928,.084,.24],[.857,.828,.105,.132],
+     [.735,.708,.122,.061],[.465,.438,.135,0],[.181,.181,.141,0],[.012,.018,.144,0]]:
    [[1.058,1.085,.009,.41],[.998,1.108,.057,0],[.8,.96,.103,0],[.49,.613,.13,0],[.013,.018,.14,0]];
  for(const section of shape){
    const next=fit.edges.map(i=>{
@@ -242,15 +249,18 @@ export function headShape(T,guest){
      const [scale,h,z,mix]=section;
      const crown=guest.style==='bald'?Math.sin((z+.032)*18)*.041:0;
      const lift=max(0,y-.117)*(1-scale*.51)*.168+crown*cut(y,.117,.197);
-     const depth=max(front+.009,z+front*(mix?.76:.24)-low*.037);
-     const top=.119+(y-.119)*h+lift+low*(.012+.03*(1-scale));
-     col.copy(dye).multiplyScalar((1-.53*low)*(mix?.865:.82));
+     // Roll below the jaw, carrying the outline gradually towards the neck.
+     const depth=hair?max(front+.007,z+front*mix-low*.024*(1-mix)):
+       max(front+.009,z+front*(mix?.76:.24)-low*.037);
+     const under=hair?(1-mix)*.019:.012;
+     const top=.119+(y-.119)*h+lift+low*(under+.03*(1-scale));
+     col.copy(dye).multiplyScalar(hair?.866-low*(.504-.298*mix):(1-.53*low)*(mix?.865:.82));
      if(hair){
        // Close-cropped hair thins behind the ears and into the nape.
-       const line=.121-.82*depth;
-       col.lerp(hair,cut(depth,.006,.064)*cut(top,line-.033,line+.016))
+       const line=.157-.83*depth;
+       col.lerp(hair,cut(top,line-.057,line+.009)*cut(depth,-.024,.032))
      }
-     return at(x*scale,top,depth,col,i,muscles[4*i]*scale,0,0,0,guest.portrait?0:mix)
+     return at(x*scale,top,depth,col,i,muscles[4*i]*scale,0,0,0,hair?0:mix)
    });
    for(let j=0;j<ring.length;j++){
      const k=(j+1)%ring.length;
@@ -299,7 +309,7 @@ export function headShape(T,guest){
  // The second UV in the hair shares the pupil attribute with the eyes.
  guest.crown?.(T,at,index,uv,guest.hair,p,fit.edges,(x,y)=>[
    (id%columns+mid-x/width)/columns,
-   1-(Math.floor(id/columns)+base-(min(.197,y)+.012)/height)/rows
+   1-(Math.floor(id/columns)+base-(min(.199,y)+.012)/height)/rows
  ]);
  const geo=new T.BufferGeometry();
  for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3],['lid',lids,2]])

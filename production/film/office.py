@@ -45,4 +45,4 @@ if __name__ == '__main__':
     if mix.channels != 2 or mix.frames*30 != FRAMES*mix.samplerate:
         parser.error('Supply a 24-second stereo file.')
     print_movie(args.output, EDIT, FRAMES, [], shutter, args.mix, '0dB',
-                'Elsewhere | Fastlane at The Palms')
+                'Elsewhere | Fastlane on Ocean Drive')

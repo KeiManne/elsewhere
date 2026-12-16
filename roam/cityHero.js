@@ -9,6 +9,7 @@ export function figure(T,guest=null,port=false){
  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.82});
  // Wrap warm light onto the shadow side of exposed skin. Keep the
  // highlight narrow on hair, broader on cloth and soft on the cheeks.
+ if(guest?.portrait)cloth.defines={STUDIO_CAST:1};
  cloth.onBeforeCompile=s=>{
    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
@@ -271,9 +272,9 @@ export function figure(T,guest=null,port=false){
        oval(head,skin,s*.113,.081,-.023,.006,.015,.006,-s*.22)
      }
    }
-   if(slim&&port){
+   if(slim&&port&&!guest?.portrait){
      solid(head,new T.TorusGeometry(.022,.0025,4,14),0xdbab64,.119*s,.044,-.011,1,1,1,0,0,s*.93)
-   }else if(slim)oval(head,gold,s*.119,.062,-.01,.009,.013,.01);
+   }else if(slim&&!guest?.portrait)oval(head,gold,s*.119,.062,-.01,.009,.013,.01);
    if(!neighbour&&(guest?.local===1||guest?.local===6)){
      oval(head,hair,s*.017,.062,-.126,.022,.005,.008,-s*.145);
      oval(head,hair,s*.041,.015,-.106,.031,.016,.014,-s*.12,0,-s*.38);
@@ -399,11 +400,32 @@ export function cityHero(T,reduced,guest=null){
    const line=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
    solid(parent,new T.TubeGeometry(line,points.length*2,r,5),tint,0,0,0,1,1,1)
  }
- const tank=guest?.fit==='tank',shorts=guest?.shorts;
+ const training=guest?.fit==='training',tank=training||guest?.fit==='tank',shorts=guest?.shorts;
  // Taper the neck into the base of the skull, below the jaw hinge.
  // A long cylinder here clips the cheek when the head looks back.
  const neck=new T.Color(skin).multiplyScalar(guest?.cast ? .48 : .65);
- if(guest?.cast)cut(body,skin,[
+ if(guest?.portrait){
+   // Join the underside of the jaw behind the ears and flare towards the
+   // clavicles. Keep the shadow on the throat when the head turns.
+   const r=slim?.045:training?.06:.054;
+   const half=new T.Color(skin).multiplyScalar(.58);
+   const edge=new T.Color(skin).multiplyScalar(.83);
+   const {p,c}=batches.get(body),base=p.length;
+   cut(body,skin,[
+     [.733,r*.77,.041,.005,0,neck],[.698,r,.054,.001,0,neck],
+     [.666,r*.99,.061,0,0,neck],[.633,r,.065,-.003,0,half],
+     [.613,r*1.09,.071,-.004,0,edge],[.593,r*1.32,.08,-.007,0,edge],
+     [.571,.118,.098,-.003,0,half],[.537,.156,.104,0,0,half],[.48,.149,.096]
+   ],0,28);
+   for(let k=base;k<p.length;k+=3){
+     const side=abs(p[k]),h=p[k+1],front=clamp(-p[k+2]*22);
+     const line=side-(r*.48+(h-.605)*.279);
+     const ridge=exp(-line*line*13200)*front;
+     p[k+2]-=.0042*ridge;
+     const light=1-.39*front*clamp((h-.583)*16)+ridge*.192-.061*front;
+     c[k]*=light;c[k+1]*=light;c[k+2]*=light
+   }
+ }else if(guest?.cast)cut(body,skin,[
    [.704,.033,.033,-.012,0,neck],[.665,.045,.048,-.008,0,neck],
    [.633,.051,.055,-.003,0,new T.Color(skin).multiplyScalar(.73)],
    [.603,.064,.066],[.565,.128,.096],[.523,.184,.114]
@@ -541,20 +563,25 @@ export function cityHero(T,reduced,guest=null){
      box(body,trim,-.111,.414,-.158,.049,.011,.006,0,0,.41)
    }
    if(tank||fit==='tee'){
-     if(!tank){
+     if(!tank&&!guest.portrait){
        cut(body,trim,[[.403,.219,.159,-.012],[.371,.217,.161,-.012]]);
        cut(body,trim,[[.357,.214,.16,-.012],[.347,.212,.158,-.012]])
      }
-     if(port&&tank){
+     if(training){
+       drape(body,1,top,[
+         [.608,.079,.08,0,0,.003],[.6,.111,.092],[.58,.166,.107],
+         [.555,.187,.119,-.002],[.51,.2,.126,-.004],[.473,.192,.137,-.008]
+       ],.006)
+     }else if(port&&tank){
        cut(body,top,[[.59,.096,.096],[.577,.142,.102],[.552,.168,.113]]);
        cut(body,trim,[[.592,.097,.097],[.587,.121,.103]],.004);
-       cord(body,0xdaa464,.0027,[[-.091,.586,-.071],[-.081,.511,-.131],[-.047,.463,-.16],[0,.427,-.177],[.047,.463,-.16],[.081,.511,-.131],[.091,.586,-.071]]);
-       oval(body,0xdca660,0,.421,-.177,.012,.016,.003);
+       if(!guest.portrait)cord(body,0xdaa464,.0027,[[-.091,.586,-.071],[-.081,.511,-.131],[-.047,.463,-.16],[0,.427,-.177],[.047,.463,-.16],[.081,.511,-.131],[.091,.586,-.071]]);
+       if(!guest.portrait)oval(body,0xdca660,0,.421,-.177,.012,.016,.003);
        for(const s of [-1,1])cord(body,new T.Color(top).multiplyScalar(1.29),.006,[[.119*s,.543,-.085],[.149*s,.478,-.118],[.189*s,.433,-.089],[.209*s,.39,-.054]])
      }else if(guest.portrait){
        const rim=new T.Color(top).multiplyScalar(.72);
-       cut(body,trim,[[.605,.057,.059,0,0,rim],[.613,.069,.072],[.611,.082,.076],
-         [.596,.099,.09],[.588,.146,.104,0,0,rim],[.571,.178,.114]],.002,28)
+       cut(body,trim,[[.602,.06,.06,0,0,rim],[.614,.072,.08,-.006],[.612,.085,.086,-.006],
+         [.596,.109,.094,-.004],[.593,.112,.096,-.004,0,rim],[.577,.157,.107],[.555,.179,.106]],.002,28)
      }else cut(body,trim,[[.615,.081,.091],[.604,.107,.101]],.004);
      if(tank&&!port){
        for(let i=0;i<21;i++){
@@ -625,8 +652,8 @@ export function cityHero(T,reduced,guest=null){
  }
  let ticket;
  const limbs=[-1,1].map(s=>{
-   const arm=joint(body,(tank?.191:suit&&guest.cast?.207:.223)*s,port?.518:.533),elbow=joint(arm,0,-.297);
-   if(port&&guest?.local!=='ren')arm.scale.set(slim?.797:.934,1,slim?.837:.964);
+   const arm=joint(body,(guest?.portrait?slim?.175:.191:tank?.191:suit&&guest.cast?.207:.223)*s,port?.518:.533),elbow=joint(arm,0,-.297);
+   if(port&&guest?.local!=='ren'&&!guest?.portrait)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
      if(guest.local==='ren')linen(arm,s,[
@@ -640,10 +667,29 @@ export function cityHero(T,reduced,guest=null){
        [-.046,.094,.098,0,-.018,.008],[-.115,.081,.087,0,0,-.005],[-.16,.077,.08,.007,0,.014],
        [-.222,.074,.08,-.001,0,-.007],[-.257,.068,.074,.001,0,.008],[-.302,.064,.066],[-.329,.049,.046]
      ],.013);
-     else if(clerk||guest.cast&&!tank&&!suit)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
+     else if(guest.portrait){
+       // Shape the deltoid and the turn into the biceps. Under a short
+       // sleeve only the lower half of the arm needs to be modelled.
+       cut(arm,skin,[
+         ...(tank?[[.057,.008,.012,0,-s*.059],[.047,.042,.056,0,-s*.034],
+           [.013,.068,.077,0,-s*.012],[-.035,.071,.08,-.001,-s*.002],[-.081,.068,.074]]:[]),
+         [-.126,.063,.071,-.004],[-.166,.064,.069,-.004],[-.214,.06,.065],[-.261,.054,.054,.004],
+         [-.298,.049,.051,.005],[-.326,.032,.036],[-.337,.001,.001]
+       ],0,20)
+     }else if(clerk||guest.cast&&!tank&&!suit)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
      else cut(arm,sleeve,[[.053,.006,.009],[.043,.053,.057],[.016,.078,.075],[-.043,.081,.079],[-.112,.071,.072],[-.187,.069,.07],[-.231,.059,.063],[-.29,.054,.059],[-.328,.038,.034]]);
      if(clerk){
        drape(arm,s,guest.top,[[.063,.02,.018,0,-.048],[.048,.073,.069,0,-.037],[.008,.098,.09,0,-.016],[-.066,.091,.097,0,0,.01],[-.105,.099,.098,0,0,-.007],[-.119,.088,.091],[-.151,.095,.096],[-.162,.099,.098,0,0,0,0x79241b],[-.17,.097,.096,0,0,0,guest.trim],[-.174,.085,.082,0,0,0,0x421a19]])
+     }else if(guest.portrait&&!tank){
+       const hem=new T.Color(guest.top).multiplyScalar(.56);
+       drape(arm,s,guest.top,[
+         [.064,.016,.021,0,-.062],[.059,.039,.05,0,-.048,-.004],
+         [.036,.066,.076,0,-.029,-.01],[.012,.078,.083,0,-.017,-.008],
+         [-.025,.081,.087,0,-.009,-.004],[-.067,.08,.084,0,-.003,.003],
+         [-.107,.08,.084,0,0,-.009],[-.141,.076,.081,0,.002,.006],
+         [-.155,.079,.081,0,.004,.01,hem],[-.157,.08,.083,0,.004,.01],
+         [-.166,.08,.083,0,.004,.01],[-.167,.065,.067,0,.004,.01,hem]
+       ],.025)
      }else if(guest.cast&&!tank&&!suit){
        const dark=new T.Color(guest.top).multiplyScalar(.61);
        drape(arm,s,guest.top,[
@@ -656,7 +702,11 @@ export function cityHero(T,reduced,guest=null){
      }else if(!tank&&!suit){
        cut(arm,guest.top,[[.063,.009,.008],[.041,.078,.076],[.008,.087,.088],[-.128,.086,.083],[-.151,.088,.082],[-.152,.088,.082,0,0,guest.trim],[-.173,.087,.081,0,0,guest.trim]],.012)
      }
-     cut(elbow,guest.local==='ren'?skin:sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
+     if(guest.portrait){
+       cut(elbow,skin,[[.047,.017,.021],[.028,.042,.043],[.002,.053,.054],[-.036,.059,.056],
+         [-.083,.057,.054],[-.152,.047,.045],[-.209,.037,.039],[-.25,.03,.036],
+         [-.272,.029,.034],[-.29,.021,.026],[-.299,.002,.002]],0,18)
+     }else cut(elbow,guest.local==='ren'?skin:sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
      if(suit&&guest.local!=='ren')cut(elbow,cream,[[-.244,.047,.049],[-.268,.041,.046]]);
      if(guest.local==='ren'){
        linen(elbow,s,[[.05,.022,.033],[.008,.066,.069],[-.035,.072,.071],[-.08,.065,.067]]);
@@ -677,7 +727,7 @@ export function cityHero(T,reduced,guest=null){
        oval(elbow,0xbc9963,.045,-.244,0,.008,.028,.025);
        oval(elbow,0x13202b,.051,-.244,0,.006,.023,.022);
        box(elbow,cream,.057,-.239,-.003,.002,.018,.002,0,.37)
-     }else if(s===1)cut(elbow,gold,[[-.248,.046,.047],[-.263,.044,.045]])
+     }else if(s===1&&!training)cut(elbow,gold,[[-.248,.046,.047],[-.263,.044,.045]])
    }else{
      // Round deltoid, then room for the upper arm under the leather.
      drape(arm,s,leather,[
@@ -713,9 +763,10 @@ export function cityHero(T,reduced,guest=null){
      // slopes up to the elbow. Fold the fingers around the glass.
      wrist=joint(elbow,0,-.27);fingers=joint(wrist,0,-.092);
      const shade=new T.Color(skin).multiplyScalar(.78);
+     if(guest.portrait)oval(wrist,skin,0,0,0,.03,.03,.034);
      cut(wrist,skin,[[.016,.029,.034],[-.008,.024,.037],[-.044,.026,.047],[-.079,.021,.043],[-.093,.018,.042],[-.102,.004,.018]],0,16);
-     oval(wrist,skin,-s*.017,-.045,-.036,.018,.038,.021,-s*.44,.63);
-     oval(wrist,skin,-s*.039,-.063,-.057,.014,.031,.013,-s*.82,-.2);
+     oval(wrist,skin,-s*.017,training?-.037:-.045,-.036,.018,.038,.021,-s*.44,.63);
+     oval(wrist,skin,-s*.039,training?-.047:-.063,-.057,.014,.031,.013,-s*.82,-.2);
      for(let i=0;i<4;i++){
        const z=.03-i*.021,h=[.052,.068,.077,.069][i];
        oval(wrist,skin,s*.004,-.09,z,.014,.017,.012);

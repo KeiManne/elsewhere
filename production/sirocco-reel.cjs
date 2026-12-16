@@ -4,6 +4,7 @@
 // EW_TIMING=1 EW_MINUTES=20 continues the morning route in the same tab.
 // EW_DEMO=1 films the morning trip up to the paper, leaving the answer sealed.
 // EW_PIT=1 takes the studio walk past the car and TV before meeting Kev.
+// EW_CAST=1 stops to talk to Jock and Gaurav before joining Kev.
 // EW_GRAPHICS=high|balanced|performance sets a saved preference before launch.
 // Omit the shot names for the six desktop and portrait checks.
 const path=require('node:path'),{createHash}=require('node:crypto');
@@ -128,7 +129,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    }
    await nap(650);
    const c=await p.context().newCDPSession(p), frames=[];
-   const pit=zone==='studio'&&process.env.EW_PIT==='1';
+   const pit=zone==='studio'&&(process.env.EW_PIT==='1'||process.env.EW_CAST==='1');
    // Keep the full-resolution walk off the JS heap. The temporary file
    // only has an open descriptor, so even an interrupted take releases it.
    const cache=pit&&!timing?fs.openSync(prefix+'.jpgs','wx+'):null;

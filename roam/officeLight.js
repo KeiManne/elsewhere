@@ -233,13 +233,30 @@ export function studioLight(T){
            float spec=pow(max(0.,dot(key,normal)),29.);
            float transmission=pow(max(0.,dot(-v,strip)),2.)*velvet;
            vec3 soft=vec3(.115,.053,.032)*transmission;
-           float cheek=.83+.23*max(0.,dot(normal,strip));
-           outgoingLight=room*cheek+.099*outgoingLight+soft+spec*vec3(.034,.029,.022)*step(0.,layer.z);
-           if(layer.z>0.){
+           float cheek=.667+.306*max(0.,dot(normal,strip));
+           float hair=1.-max(step(0.,layer.z),-layer.y);
+           vec3 keyLight=mix(vec3(1.,.917,.876)*cheek,vec3(1.),hair);
+           outgoingLight=room*keyLight+.068*outgoingLight+soft+spec*vec3(.045,.033,.022)*(1.-hair);
+           if(layer.z<0.){
+             // A broad highlight runs across the hair below the crown.
+             float band=dot(key,normal);
+             float seam=uv.x+.011*sin(32.*uv.y+61.*uv.x)+.0021*sin(203.*uv.x);
+             float streak=sin(1830.*seam)*sin(712.*seam+31.*uv.y);
+             float silk=max(0.,1.-6.*abs(band-.893));
+             outgoingLight+=vec3(.016,.015,.016)*hair*silk*silk*(.726+.274*streak);
+           }else if(layer.z>0.){
              vec2 q=glint-vec2(.12,.084);
              float reflection=exp(-246.*dot(q,q));
-             outgoingLight+=vec3(.19,.222,.267)*reflection*(1.-pose.y)*smoothstep(.55,.87,layer.z);
+             outgoingLight+=vec3(.318,.358,.406)*reflection*(1.-pose.y)*smoothstep(.55,.87,layer.z);
            }
+         #elif defined(STUDIO_CAST)
+           // Give skin and fabric the same window direction as the face.
+           float windowSide=dot(nStudio,normalize(vec3(-.82,.61,.344)));
+           float edge=max(0.,dot(nStudio,normalize(vec3(.34,.45,-.91))));
+           float fabric=1.-smoothstep(.015,.142,diffuseColor.r);
+           float facing=max(0.,dot(nStudio,normalize(vec3(-.49,.72,.496))));
+           outgoingLight=room*(.686+.32*windowSide+.148*nStudio.y)+.103*outgoingLight
+             +velvet*wrap*(.023+.066*edge)+fabric*vec3(.011,.013,.018)*facing*facing;
          #else
            outgoingLight=room+.108*outgoingLight+.046*velvet*wrap;
          #endif

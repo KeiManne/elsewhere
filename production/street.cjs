@@ -142,7 +142,7 @@ async function visit(browser,phone,id){
    }
    if(id==='nyc')return await require('./broadway.cjs')({page,phone,resize,tick,act,turn,use,stop});
    if(id==='melbourne')return await require('./river-tour.cjs')({page,phone,resize,tick,act,turn,use,stop});
-   if(studio)return await require('./studio-tour.cjs')({page,phone,tick,act,turn,use,stop});
+   if(studio)return await require('./studio-tour.cjs')({page,phone,tick,act,turn,use,stop,resize});
    if(avenue){
      if(phone)await turn(-23);
      await act('W',470,'Idris');await use('#interact');await tick(54);await stop('basketball');

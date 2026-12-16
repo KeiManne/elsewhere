@@ -1,6 +1,6 @@
 // Run in the game root. The default is a five-image contact sheet per shot.
 // --mail selects the two new trailers and --scout the shooting tests. Add --portrait for either.
-// --office takes the camera upstairs at The Palms, including the two working screens.
+// --office takes the camera upstairs at Fastlane, including the two working screens.
 // Set EW_GAME to the tested offline build. --take encodes, --window selects One Light, --short and --portrait select Look Up.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');

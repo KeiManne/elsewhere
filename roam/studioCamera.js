@@ -39,20 +39,26 @@ export function shoulderRig(T,kev){
  const geometry=new T.PlaneGeometry(1,1,1,32);
  const band=new T.Mesh(geometry,new T.MeshStandardMaterial({color:plum,side:T.DoubleSide,roughness:.79}));
  band.frustumCulled=false;kev.root.add(band);
- const tape=geometry.attributes.position;
+ const tape=geometry.attributes.position,grip=new T.Vector3(),turn=new T.Quaternion();
+ const handle=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,0));
+ const cradle=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,.527,'ZXY'));
  return (time,lift,pan,pitch,recording)=>{
    camera.position.set(-.294+.263*lift,1.027+.538*lift,-.064-.237*lift);
    camera.rotation.set(pitch*lift-.384*(1-lift),pan,.079*sin(time*2.3)*(1-lift),'YXZ');
    lamp.visible=recording;
-   const {x,y,z}=camera.position;
-   kev.hold(-1,x-.097,y,z-.027);
-   kev.hold(1,x+.04,y-.076,z-.132,Math.min(1,lift*1.729));
+   // Both contact points are on the rig, so the wrists follow its pitch.
+   const q=camera.quaternion;
+   grip.set(-.124,-.004,-.002).applyQuaternion(q).add(camera.position);
+   kev.hold(-1,grip.x,grip.y,grip.z,1,turn.multiplyQuaternions(q,handle));
+   grip.set(.068,-.04,-.054).applyQuaternion(q).add(camera.position);
+   kev.hold(1,grip.x,grip.y,grip.z,Math.min(1,lift*1.729),turn.multiplyQuaternions(q,cradle));
    for(let j=0;j<=32;j++){
      const a=j/32,d=sin(a*PI);
      const w=.277*d*(1-.43*lift);
      for(let b=0;b<2;b++){
        const edge=.012*(2*b-1);
-       tape.setXYZ(2*j+b,x-.094+.188*a+edge*cos(PI*a)+w*.315*sin(time*2.591),y+.033-d*.406-edge*d,z+.009-w-.131*d*lift)
+       grip.set(-.094+.188*a+edge*cos(PI*a),.033,.009).applyQuaternion(q).add(camera.position);
+       tape.setXYZ(2*j+b,grip.x+w*.315*sin(time*2.591),grip.y-d*.406-edge*d,grip.z-w-.131*d*lift)
      }
    }
    tape.needsUpdate=true;geometry.computeVertexNormals()
@@ -63,14 +69,29 @@ export function cueCard(T,jock){
  const mount=new T.Group();jock.root.add(mount);
  const card=scenery(T,mount);
  card.box(0,0,0,.413,.242,.005,0xffe9c3);
- card.sign(0,.022,-.0035,.387,.142,'NORTH PIER','#fff0ca','#28242c',PI);
+ card.sign(0,.022,-.0035,.322,.136,'NORTH PIER','#fff0ca','#28242c',PI);
  card.sign(.088,-.079,-.0035,.204,.053,'Take 03','#fff0ca','#c63925',PI);
  card.sign(0,.024,.0035,.192,.056,'Fastlane','#fff0ca','#b23127',0,true);
  card.finish();
+ const wrist=new T.Vector3(),grasp=new T.Quaternion(),plane=new T.Quaternion(),turn=new T.Euler();
+ const palm=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),PI/2);
  return (t,show,upside)=>{
-   const h=.836+.329*show,z=-.391+.078*show;
-   mount.position.set(0,h,z);mount.rotation.set(.763*(1-show)+.072,.066*sin(t),PI*upside);
-   for(const s of [-1,1])jock.hold(s,.189*s,h-.042,z-.002)
+   const angle=PI*upside;
+   const twist=sin(angle)*show,h=.836+.329*show-.058*twist,z=-.391+.078*show+.064*twist;
+   // Present the card to the listener, even when they approach beside the couch.
+   const yaw=jock.listen*Math.max(-1,Math.min(1,jock.yawLook));
+   mount.position.set(z*sin(yaw),h,z*cos(yaw));
+   mount.rotation.set(.763*(1-show)+.072+.146*twist,yaw+.066*sin(t),angle,'YXZ');
+   // Roll the wrists with the cue card. Feed its corners between the
+   // fingers as the grip travels from the short edges to the long ones.
+   const roll=.526*sin(2*angle),a=angle-roll;
+   const edge=1/Math.max(Math.abs(cos(a))/.2065,Math.abs(sin(a))/.121);
+   plane.setFromEuler(turn.set(mount.rotation.x,mount.rotation.y,roll,'YXZ'));
+   grasp.multiplyQuaternions(plane,palm);
+   for(const s of [-1,1]){
+     wrist.set((edge+.026)*s,-.025,.074).applyQuaternion(plane).add(mount.position);
+     jock.hold(s,wrist.x,wrist.y,wrist.z,1,grasp)
+   }
  }
 }
 

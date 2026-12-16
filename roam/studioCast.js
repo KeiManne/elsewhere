@@ -18,7 +18,7 @@ export function moment(t,start,end,ramp=.5){return ease((t-start)/ramp)*ease((en
 const irises=[0x423027,0x40291b,0x493125,0x37201a,0x637371,0x40281f,0x4f3023,0x40271c,0x382720,0x594537];
 // Front views keep the photographed eye colour. Only redirect a gaze
 // if the source was looking away, or the glasses obscured the pupil.
-const retouch=[.96,.86,.2,.07,.19,.44,.12,.11,.24,.06];
+const retouch=[.13,.17,.16,.07,.388,.41,.12,.124,.143,.032];
 const clothing=[
  [0xbb8268,0x25181b,0x15141a,0x202230,'tucked','tank',.948,.902],
  [0xb7805f,0x140f13,0x17151a,0xdacbb1,'tucked','tee',1.01,.961],
@@ -28,8 +28,8 @@ const clothing=[
  [0xbe815d,0x171519,0x14161c,0x31323a,'tucked','tee',.974,.96],
  [0xb67a65,0x1f161a,0xf9f6ef,0x472d2b,'tucked','tank',.942,.9],
  [0xc1855f,0x171514,0x1a1b20,0x675c55,'tucked','tee',.988,1.035],
- [0xad8169,0x151318,0x14131c,0x272633,'tucked','tee',.965,.998],
- [0xac7d66,0x291c19,0x203249,0xb9ac9b,'tucked','tee',1.021,1.057]
+ [0xb58669,0x0e0d12,0x14131c,0x272633,'tucked','tee',.965,.998],
+ [0xb07356,0x2b1b17,0x17161a,0xb9ac9b,'tucked','training',1.021,1.057]
 ];
 export const team=[
  ...deskSeats,
@@ -78,7 +78,7 @@ export function* studioCast(T,root,api,light){
  const members=[],eye=new T.Vector3();
  for(const [i,p] of team.entries()){
    const [skin,hair,top,jean,style,fit,height,width]=clothing[i];
-   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,crown:hairCut(i),portrait:true,width:i===9?1.091:i===8?.987:1,iris:irises[i],retouch:retouch[i],skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
+   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,crown:hairCut(i),portrait:true,width:i===9?1.087:i===8?1.025:1,iris:irises[i],retouch:retouch[i],skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
      tailor:parts=>wardrobe(T,parts,i,hair,top,skin)});
    const node=actor.root;node.name=p.name;
    actor.head.rotation.order='YXZ';
@@ -196,13 +196,13 @@ export function* studioCast(T,root,api,light){
      const check=api.reduced?0:i===9?moment(reading,1.15,2.66,.42):i===8&&!saved?moment(reading,1.26,2.62,.39):0;
      a.check+=(check-a.check)*change;
      if(i===8||i===9){
-       const turn=i===9?.064:.125;
-       head.rotation.y+=turn*a.listen+(i===9?.214:-.432)*a.check;
+       const turn=i===9?.036:-.216;
+       head.rotation.y+=turn*a.listen+(i===9?-.062:-.432)*a.check;
        head.rotation.x-=(i===9?.526:.231)*a.check;
        head.rotation.z+=(i===9?-.094:.042)*a.check;
-       glance=glance*.56+a.listen*(i===9?-.17:.18)+(i===9?.16:-.32)*a.check
+       glance=glance*.56+a.listen*(i===9?-.108:.265)+(i===9?.11:-.32)*a.check
      }else if(a.listen)glance*=1-.82*a.listen;
-     const smile=(i===9?.32:.056)*a.listen+.291*a.mouth;
+     const smile=.056*a.listen+.246*a.mouth+(i===9?.264*moment(reading,2.7,4.1,.52):0);
      head.talk(.86*a.mouth,smile,(diff-a.yawLook)*.57+glance);
      if(i===8)rig(t,max(filming,rehearsal,prank)*(1-.39*a.listen),-.069,-.315*filming,filming>.37||rehearsal>.72||prank>.23);
      if(i===9){

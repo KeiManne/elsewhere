@@ -19,7 +19,7 @@ const lines={
 };
 const key='km.fastlane.take';
 const aim={x:bench.x,z:fanZ},idle=-2,ready=-1;
-export function officeTake(T,room,crew,camera,api){
+export function officeTake(T,room,crew,camera,api,view){
  const fan=deskFan(T,crew.company,room.light);
  const screen=room.projector,focus=new T.Vector3(),walkingView=new T.Quaternion();
  let saved=api.storage.getItem(key),take='',committed=false;
@@ -214,8 +214,12 @@ export function officeTake(T,room,crew,camera,api){
        camera.position.set(frontage-z,storey+1.596,fastlaneDoor.z+x);
        a.head.localToWorld(focus.set(0,.127,-.079));
        const range=camera.position.distanceTo(focus),narrow=camera.aspect<.83;
-       const half=narrow?.512:a.i===9?.431:.335;
-       focus.y-=half*.23;
+       // The card is closer to the lens than Jock. Leave both hands
+       // clear of the sides when the player holds their phone upright.
+       const half=a.i===9?max(.504,min(.91,.309*range/(camera.aspect*max(.47,range-.213)))):narrow?.512:.335;
+       // Pull focus with the lens, keeping the screen behind the face soft.
+       view.focusDepth=range;view.focusAmount=1.12*frame;
+       focus.y-=half*(narrow?.068:a.i===9?.403:.23);
        camera.lookAt(focus);
        const fov=2*Math.atan(half/range)*180/PI;
        camera.fov+=(min(camera.fov,max(narrow?32:23,fov))-camera.fov)*frame;

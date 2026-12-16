@@ -26,16 +26,16 @@ const cuts={
  6:cut(187,121,295,134,2,132),
  7:cut(178,129,279,133,-8,136),
  8:[
-   [164,113,43,98,100,89,-3],
-   [161,118,51,115,121,114,-3],
-   [159,134,68,122,139,132,-4],
-   [169,149,83,131,147,146,-4],
-   [191,184,122,137,149,152,-3],
-   [217,208,168,127,136,148,-1],
-   [239,231,209,111,107,133,2],
-   [255,251,236,79,73,97,4],
-   [265,263,254,43,27,63,6],
-   [269,269,269,1,-18,19,6]
+   [159,110,43,95,98,87,-3],
+   [158,116,51,106,118,108,-4],
+   [164,129,68,113,133,128,-6],
+   [173,145,83,121,144,142,-6],
+   [189,169,122,126,146,149,-4],
+   [216,198,167,125,139,144,-4],
+   [241,232,207,107,115,126,1],
+   [258,254,241,78,76,97,5],
+   [269,267,261,42,29,60,9],
+   [273,273,273,1,-15,16,10]
  ],
  9:[
    [184,102,29,97,102,98,-1],
@@ -83,23 +83,26 @@ export function hairCut(i){
        // Three segments per interval from temple to temple. Grow the hair
        // directly out of the forehead for styles with an exposed hairline.
        const open=i!==8&&!curly&&i!==7;
-       const join=open?min(1,max(0,(c-.51)*3.7))*min(1,max(0,3-r)):0;
+       const join=open&&r<3?min(1,max(0,(c-.51)*3.7))*[1,.58,.136][r]:0;
        if(open&&c>0&&r<5){
          const t=(j-n/2)/3+edges.length;
          const left=Math.floor(t),q=t-left;
          const edge=k=>(1-q)*p[3*edges[left%edges.length]+k]+q*p[3*edges[(left+1)%edges.length]+k];
          const w=min(1,c*2.5)*[1,.928,.755,.511,.22][r];
          x+=(-edge(0)*1000-x)*w;
-         y+=(edge(1)*1000+r*6-y)*w;
+         y+=(edge(1)*1000+r*(i===6?10:6)-y)*w;
          z+=(edge(2)*1000-r*3-z)*w
        }
        if(i===9){
          y+=v*v*6+c*(1.6*sin(4*a+2*v)-3*c)*sin(v*PI);
          x*=1+.043*v
        }
-       if(i===8&&r<4){
+       if(i===8){
          // The gold arm sits above the ear and below the short fade.
-         y+=17*max(0,1-c*c*2.4)*(1-r/4)
+         y+=(38*max(0,1-c*c*1.97)-3*c**4+4*sin(a*3.6)*max(0,c))*max(0,1-r/4)-.139*fringe;
+         // Sweep the part towards one temple and soften the edge above the frames.
+         y+=sin(a*3.32+.42)*c*5*sin(v*PI)+sin(v*PI)*4.2*s;
+         x+=7*sin(v*PI)*c
        }
        const [u1,v1]=skin(-x*.001,y*.001);
        const k=at(-x*.001,y*.001,z*.001,colour,10,0,0,0,0,blend,-join,-1,u1,v1);

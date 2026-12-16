@@ -46,7 +46,7 @@ export function office(T,scene,camera,api,doors){
    const part=hiring.next();
    if(!part.done)return;
    crew=part.value;hiring=null;
-   shoot=officeTake(T,room,crew,camera,api);
+   shoot=officeTake(T,room,crew,camera,api,scene.userData);
    if(active)shoot.open()
  }
  function prepare(renderer,light){

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildSync} from 'esbuild';
 import {headShape} from './portFaces.js';
+import {cityHero} from './cityHero.js';
+import {grip} from './cityGags.js';
 import cast from './pierHeads.json' with {type:'json'};
 import {hairCut} from './studioHair.js';
 import layout from './namiHeads.json' with {type:'json'};
@@ -40,6 +42,27 @@ test('Each portrait keeps its own face and hair in the atlas, even with closed l
      assert.ok(Math.abs(r-1)<.001,'Missing normal on face '+face+' vertex '+i)
    }
    geo.dispose()
+ }
+});
+
+test('Both wrists stay on a turned prop as the actor leans and looks across the room',()=>{
+ for(const face of [8,9]){
+   const actor=cityHero(T,false,{local:18+face,portrait:true,cast,face,crown:hairCut(face),hands:true,
+     skin:0xb07356,hair:0x211519,style:'tucked',fit:face===9?'training':'tee',top:0x17161a,jean:0x242636});
+   const hold=grip(T,actor),{body,limbs}=actor;
+   const actual=new T.Vector3(),target=new T.Vector3(),palm=new T.Quaternion();
+   for(const yaw of [-.33,.246]){
+     body.rotation.set(.11,yaw,.022);
+     for(const {s,arm,elbow,wrist} of limbs){
+       target.set(s*.205,body.position.y+.412,-.285);
+       palm.setFromEuler(new T.Euler(1.48,.072,.51*s));
+       hold(s,target.x,target.y,target.z,1,palm);
+       wrist.getWorldPosition(actual);
+       assert.ok(actual.distanceTo(target)<1e-6);
+       const q=body.quaternion.clone().multiply(arm.quaternion).multiply(elbow.quaternion).multiply(wrist.quaternion);
+       assert.ok(q.angleTo(palm)<1e-6)
+     }
+   }
  }
 });
 

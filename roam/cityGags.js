@@ -10,12 +10,14 @@ export function grip(T,{limbs,body}){
  const level=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),PI/2);
  // Place the palm at a prop using the original arm lengths. The elbow
  // follows a pole vector behind the shoulder to keep its bend consistent.
- return function hold(side,x,y,z,weight=1){
+ return function hold(side,x,y,z,weight=1,grasp=null){
    const {arm,elbow,wrist,fingers}=limbs[side>0?1:0];
    const length=wrist?.27:.327;
    // For a curling hand, solve to the wrist then lay the palm along -Z.
-   if(wrist)z+=.068;
-   v.set(x,y,z).sub(body.position).applyQuaternion(q.copy(body.quaternion).invert()).sub(arm.position);
+   if(wrist&&!grasp)z+=.068;
+   v.set(x,y,z).sub(body.position).applyQuaternion(q.copy(body.quaternion).invert());
+   if(grasp)v.divide(body.scale);
+   v.sub(arm.position);
    const d=max(.064,min(.296+length,v.length())),along=(.297**2-length**2+d*d)/(2*d);
    v.normalize();
    guide.set(side*.41,-.84,.65).addScaledVector(v,-guide.dot(v)).normalize();
@@ -26,9 +28,9 @@ export function grip(T,{limbs,body}){
    q.invert().multiply(hand.setFromUnitVectors(down,forearm));
    elbow.quaternion.slerp(q,weight);
    if(wrist){
-     q.copy(body.quaternion).multiply(hand).invert().multiply(level);
+     q.copy(body.quaternion).multiply(hand).invert().multiply(grasp||level);
      wrist.quaternion.identity().slerp(q,weight);
-     fingers.rotation.z=-side*weight*(side<0?.89:1.45)
+     fingers.rotation.z=-side*weight*(grasp?1.58:side<0?.89:1.45)
    }
  }
 }

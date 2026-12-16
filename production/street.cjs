@@ -22,6 +22,20 @@ async function visit(browser,phone,id){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
+ if(studio&&process.argv.includes('--pit'))await page.addInitScript(()=>{
+   const play=HTMLVideoElement.prototype.play;
+   HTMLVideoElement.prototype.play=function(){window.officeFilm=this;return play.call(this)};
+   const source=AudioContext.prototype.createMediaElementSource;
+   AudioContext.prototype.createMediaElementSource=function(video){
+     const elem=source.call(this,video),probe=this.createAnalyser(),samples=new Float32Array(probe.fftSize);
+     elem.connect(probe);
+     video.signal=()=>{
+       probe.getFloatTimeDomainData(samples);
+       return samples.some(x=>Math.abs(x)>.002)
+     };
+     return elem
+   }
+ });
  if((studio||id==='melbourne'||id==='nyc')&&process.argv.includes('--memory'))await page.addInitScript(require('./allocations.cjs'));
  await page.addInitScript(({witness,locals,steady,lift,album})=>{
    if(steady)localStorage.setItem('km.camera.v1','{"amount":0}');

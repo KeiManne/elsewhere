@@ -34,8 +34,9 @@ const html=src.replace(speech,(_,tag,current)=>{
    bank[line]=store('voices/'+digest(bytes).slice(0,12)+'.mp3',bytes)
  }
  return tag+JSON.stringify(bank).replaceAll('<','\\u003c')
-}).replace(/data:(?:image|audio|video)\/(webp|jpeg|png|mpeg|mp4);base64,([A-Za-z0-9+/=]{2048,})/g,(url,type,encoded)=>{
- if(first.has(encoded))return url;
+}).replace(/data:(?:image|audio|video)\/(webp|jpeg|png|mpeg|mp4);base64,([A-Za-z0-9+/=]+)/g,(url,type,encoded)=>{
+ // A lower bound on the regex repeat exhausts V8's stack on a whole film.
+ if(encoded.length<2048||first.has(encoded))return url;
  const bytes=Buffer.from(encoded,'base64');
  const id=digest(bytes).slice(0,16);
  if(type==='mpeg')return store('music/'+id+'.mp3',bytes);

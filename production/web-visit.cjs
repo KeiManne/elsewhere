@@ -104,7 +104,7 @@ async function run(browser,touch){
      if(reached(covers))window.covers=true;
      if(reached(playbill))window.playbill=true;
      if(reached(sky))window.cloudPlate=true;
-     if(source?.width===384&&source?.height===1080)window.officeStills=true;
+     if(source?.width===480&&source?.height===810)window.officeStills=true;
      if(reached(salon))window.coachReady=true;
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
      return result
@@ -339,6 +339,8 @@ async function run(browser,touch){
      await page.locator('#interact',{hasText:'Go downstairs'}).waitFor();
      await count('upstairs');
      assert(asked('.mp4')&&asked(team)&&asked(loft),'Office did not load');
+     assert.equal([...seen.keys()].filter(url=>url.endsWith('.mp4')).length,1,'Fetched another film before it was shown');
+     if(!faults)await page.waitForFunction(()=>window.projector?.currentTime>0,null,{timeout:10000});
      const display=await page.evaluate(()=>({
        playing:window.projector?.currentTime>0,failed:!!window.projector?.error,
        team:!!window.officeFaces,stills:!!window.officeStills
@@ -351,7 +353,7 @@ async function run(browser,touch){
          const v=window.projector;
          return {width:v.videoWidth,height:v.videoHeight,seconds:Math.round(v.duration),muted:v.muted}
        });
-       assert.deepEqual(reel,{width:640,height:360,seconds:32,muted:true});
+       assert.deepEqual(reel,{width:960,height:540,seconds:105,muted:true});
      }
      await turn(-123);await nap(80);await page.keyboard.down('w');await nap(1470);await page.keyboard.up('w');
      await turn(327);await nap(400);await page.keyboard.down('w');await nap(2040);await page.keyboard.up('w');

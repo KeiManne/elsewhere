@@ -57,7 +57,7 @@ export function officeTake(T,room,crew,camera,api){
    if(viewing){
      if(cmd!=='use')return;
      if(viewing==='car')stop();
-     else screen.next(saved);
+     else screen.next(saved,api.audible?api.output:null);
      api.foley('switch',.36);
      return
    }
@@ -76,7 +76,7 @@ export function officeTake(T,room,crew,camera,api){
    if(near==='car'||near==='ads'){
      viewing=near;near=subject=null;waiting=true;look=0;tilt=-.283;
      api.clear();api.foley('switch',.36);
-     if(viewing==='ads')screen.tune(0);
+     if(viewing==='ads')screen.watch(api.audible?api.output:null);
      api.vehicle('',viewing==='car'?'Drag to look  ·  E step out':'Move to return to the room');
      api.prompt(viewing==='car'?'Step out':'Next ad');
      return
@@ -163,7 +163,7 @@ export function officeTake(T,room,crew,camera,api){
      stop();api.stopVoice();
    }
    if(beat>=0)beat+=dt;
-   if(!stairs&&!api.speaking&&age===idle&&(keys-=dt)<=0){
+   if(!stairs&&!viewing&&!api.speaking&&age===idle&&(keys-=dt)<=0){
      const i=Math.floor(time*2.312)%6,a=crew.members[i];
      api.foley('keys',.61/(1+.69*hypot(x-a.x,z-a.z)),pan(a.x,a.z));
      keys=.57+.412*(1+sin(time*4.29))
@@ -190,7 +190,7 @@ export function officeTake(T,room,crew,camera,api){
    lift+=((shooting?1:0)-lift)*(1-Math.exp(-dt*4));
    fan.run(dt,time,angle,age,take==='spin',api.reduced);
    crew.perform(dt,time,x,z,beat,api.reduced?0:ease(lift),api.reduced?-1:age,saved);
-   screen.advance(dt,saved,api.reduced);
+   screen.advance(dt,saved,api.reduced,viewing==='ads',api.audible&&!api.speaking?api.output:null);
    if(age!==idle){finder();return}
    if(stairs)return;
    if(viewing==='car'){driver(input);return}

@@ -6,13 +6,13 @@ Leave Lucky’s Garage on foot, cross Ocean Drive and look for the pink Fastlane
 
 Turn back at the landing and walk down the aisle beside the stairs. The office extends another 3.52 metres towards Alto, adding 44 square metres of floor space. Walk around the nose of Fastlane No. 31 and face the cockpit from either side. Choose **Sit in No. 31** and drag to look around. Use **Step out** or start walking to leave. The car stays on display upstairs.
 
-Face the screen above the car from the near side of the rail. Choose **Watch the ads** to start the car spot. Use **Next ad** to switch to Salt Circuit, the Pacific Wheel or the surf shop. Move to leave the close-up. The projector by the sofa and the TV above the car play the same silent video. The TV spans 5.28 metres. With reduced motion on, you can step through a still from each spot.
+Face the screen above the car from the near side of the rail. Choose **Watch the ads** to start [Jock’s launch film](https://x.com/jock_ferguson/status/2056659775665099097). Choose **Next ad** for [the restaurant film](https://x.com/gauravsbuilding/status/2113170669877997889). The TV and projector share one video player. The sound follows the game volume while you watch. Walking away mutes the film. With reduced motion on, the screens show stills until you choose to watch.
 
 ## Two cuts for the projector
 
 Ask Kev to set up the fan. Start it as it points towards the mug for a straight crossing. Catch a side wind and the ferry spins. With reduced motion on, choose the take directly. On a keyboard, E sends the boat straight and V gives it a spin.
 
-Look up when the boat reaches the other end. The projector cuts from your paper ferry to [the Lyrebird](../roam/waterBus.js) crossing Port Nami. Your shot becomes the fifth ad on both screens. Replay the cut from Inventory, or return to Kev and shoot another one. Walking away during a retake keeps the last completed version. Each player has their own `km.fastlane.take`. The office is optional and leaves all four stamps alone.
+Look up when the boat reaches the other end. The projector cuts from your paper ferry to [the Lyrebird](../roam/waterBus.js) crossing Port Nami. Your shot becomes the third ad on both screens. Replay the cut from Inventory, or return to Kev and shoot another one. Walking away during a retake keeps the last completed version. Each player has their own `km.fastlane.take`. The office is optional and leaves all four stamps alone.
 
 ## Who’s at the table
 
@@ -40,7 +40,7 @@ The [recorded visits](studio-bay.json) took 65 seconds on desktop and 70 seconds
 
 On emulated touch the second and tenth visits each used 157.85 MiB of WebGL memory. Walking past the gym brought that down to 126.19 MiB. The return peaked at 159.05 MiB, excluding the browser’s display buffers and video decoder. We still need a physical phone test.
 
-* Run `node production/street.cjs /tmp/crew studio --pit --team` to step through four ads, sit in the car, get out and talk to everyone. Repeat with `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
+* Run `node production/street.cjs /tmp/crew studio --pit --team` to hear both launches, sit in the car, get out and talk to everyone. Repeat with `--pit --cycles --memory` to check ten visits and both ferry takes. Use `--pit --reduce` to check the stills and the untimed ferry controls.
 * Run `node production/web-visit.cjs dist /tmp/loft --studio` after a web build. Check that the street skips the video and playback advances upstairs. Add `--faults` to withhold the film, portraits and speech. Check the stills, the faces, Kev’s subtitles and the reply.
 * For a normal-speed recording with game audio, run `EW_PIT=1 node production/sirocco-reel.cjs /tmp/ride studio-desk`. Run again with `studio-touch` for the full portrait view. Compare the game clock in `trace` with the recorded timestamps in `frames` before attributing a pause to the game.
 
@@ -48,4 +48,4 @@ On emulated touch the second and tenth visits each used 157.85 MiB of WebGL memo
 
 Run `node production/film/capture.cjs /tmp/palms --office --take` from the game directory. In `/tmp/palms`, run `python3 -B "$game/production/film/office.py" Fastlane-Office.mp4 "$mix"` with `game` set to the game directory and `mix` pointing to a 24-second stereo track. The [film guide](film/README.md) covers the dependencies. Keep the private music mix out of the game and the website.
 
-The [car shoot](film/pole.cjs) uses the same model as the office. To rebuild the silent reel, give [the editor](film/palms-reel.cjs) the car frames, Salt Circuit masters, waterfront frames and an output directory. Check the first frame of each spot and the stills before replacing `pier.mp4` and `stills.jpg`.
+Run `node production/film/studio-reel.cjs first.mp4 restaurant.mp4 /tmp/films` with the two X downloads in release order. [The editor](film/studio-reel.cjs) copies the ferry, encodes the launches at 960 × 540 and picks a still from each film. Check the three videos and `stills.jpg` before copying them to `roam/surfaces`.

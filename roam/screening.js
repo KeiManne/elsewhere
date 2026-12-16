@@ -1,15 +1,16 @@
 import {ferryAd} from './ferryAd.js';
-import reel from './surfaces/pier.mp4';
+import launch from './surfaces/launch.mp4';
+import restaurant from './surfaces/restaurant.mp4';
+import boat from './surfaces/ferry.mp4';
 import posters from './surfaces/stills.jpg';
 import {streetPlate} from './streetPlate.js';
 import {scenery} from './boardwalk.js';
 import {backWall} from './palms.js';
 
 const {sin,PI}=Math;
-// Both walls sample one decoder. The ferry is the player's own edit and
-// only joins the loop once Kev has a take. See film/palms-reel.cjs.
-const starts=[0,8,14,20,26],ferry=starts[4],end=ferry+6;
-const channel=t=>t<8?0:Math.min(4,1+Math.floor((t-8)/6));
+// The projector and TV always share one decoder. Only the film that is
+// actually playing has a source. See production/film/studio-reel.cjs.
+const films=[launch,restaurant,boat],ferry=2;
 export function screening(T,room,light){
  const image={value:null},paint=light.paint;
  const still={value:streetPlate(T,posters)},frame={value:0},mix={value:0};
@@ -29,7 +30,7 @@ export function screening(T,room,light){
        vec3 paper=vec3(.64,.562,.46);
        vec3 film=paper;
        if(mixFilm>.5)film=texture2D(image,v).rgb;
-       else if(loaded>.5)film=texture2D(still,vec2(v.x,(clamp(v.y,.004,.996)+4.-frame)/5.)).rgb;
+       else if(loaded>.5)film=texture2D(still,vec2(v.x,(clamp(v.y,.004,.996)+2.-frame)/3.)).rgb;
        float edge=1.-.492*dot(v-.5,v-.5);
        vec3 colour=.047*paper+film*film*1.962*edge;
        if(preview>0.){
@@ -57,84 +58,115 @@ export function screening(T,room,light){
    for(const [r,y] of [[.147,.633],[.077,.801]])mount.rod(5.881,y,z,5.862,y,z,r,0x161514)
  }
  mount.finish();glass.finish();
- const now=()=>document.hidden||document.querySelector('dialog[open]');
- let movie,paused=false,live=false,pending=false,unavailable=false;
- let time=0,stuck=0;
+ const book=document.getElementById('book'),failed=new Set();
+ let movie,source,volume,live=false,paused=false,stillOnly=false,time=0;
+ let silent=false,attempt=0;
  function pause(){
-   if(movie&&!movie.paused)movie.pause();
-   paused=true
+   if(!movie||(!document.hidden&&!book?.open))return;
+   paused=true;movie.pause()
+ }
+ const observer=new MutationObserver(pause);
+ function disconnect(){
+   if(!movie)return;
+   movie.pause();movie.onerror=null;silent=false;
+   source?.disconnect();volume?.disconnect();
+   movie.removeAttribute('src');movie.load();
+   image.value.dispose();image.value=movie=source=volume=null;
+   paused=false;mix.value=0
+ }
+ function sound(output){
+   if(!movie)return;
+   if(output&&!silent&&!source&&frame.value!==ferry){
+     try{
+       const ctx=output.context;
+       source=ctx.createMediaElementSource(movie);
+       volume=ctx.createGain();volume.gain.value=.71;
+       source.connect(volume);volume.connect(output)
+     }catch{
+       // A browser may forbid connecting media to the audio context.
+       source?.disconnect();source=null;silent=true
+     }
+   }
+   const muted=!output||!source||silent;
+   if(movie.muted!==muted)movie.muted=muted
  }
  function play(){
-   if(pending||!live||now()||unavailable||!movie)return;
-   paused=false;pending=true;
-   const player=movie;
-   player.play().catch(()=>{if(player===movie&&!paused)unavailable=true}).finally(()=>{if(player===movie)pending=false})
+   const v=movie;
+   if(document.hidden||book?.open){pause();return}
+   paused=false;
+   const token=++attempt;
+   v.play().catch(()=>{
+     // A source change, a pop-up or leaving the room can abort play().
+     if(v!==movie||paused||token!==attempt)return;
+     if(!v.muted){silent=true;v.muted=true;play()}
+     else failed.add(frame.value)
+   })
  }
- function visibility(){
-   if(document.hidden)pause()
+ function tune(index,output){
+   disconnect();frame.value=index;time=preview.value=0;
+   if(stillOnly||failed.has(index))return;
+   const v=movie=document.createElement('video');
+   v.playsInline=true;v.disablePictureInPicture=true;
+   v.onerror=()=>{if(movie===v)failed.add(index)};
+   v.src=films[index];
+   image.value=new T.VideoTexture(v);
+   sound(output);play()
  }
  function start(saved,reduced){
-   time=saved?ferry:2.15;frame.value=channel(time);live=true;
-   if(reduced)return;
-   if(saved)roll(saved);
-   const v=movie=document.createElement('video');
-   v.muted=true;v.playsInline=true;v.loop=true;v.disablePictureInPicture=true;
-   v.onerror=()=>{if(movie===v)unavailable=true};
-   v.onloadedmetadata=()=>{if(v===movie&&time>0)v.currentTime=time};
-   v.src=reel;
-   image.value=new T.VideoTexture(v);
-   document.addEventListener('visibilitychange',visibility);
-   play()
+   live=true;stillOnly=reduced;
+   document.addEventListener('visibilitychange',pause);
+   if(book)observer.observe(book,{attributes:true,attributeFilter:['open']});
+   if(saved)roll(saved);else tune(0)
  }
- function tune(index){
-   preview.value=0;stuck=0;time=starts[index];frame.value=index;
-   if(!unavailable&&movie?.readyState>=1)movie.currentTime=time
+ function watch(output){
+   // A deliberate request to watch can play even under reduced motion.
+   silent=stillOnly=false;failed.delete(0);
+   if(movie&&frame.value===0&&!movie.error){
+     movie.currentTime=0;sound(output);play()
+   }else tune(0,output)
  }
  function roll(take){
-   tune(4);preview.value=take==='spin'?2:1;clock.value=0
+   tune(ferry);preview.value=take==='spin'?2:1;clock.value=0
  }
- function next(saved){
-   const index=(frame.value+1)%(saved?5:4);
-   if(index===4)roll(saved);else tune(index)
+ function next(saved,output){
+   const index=(frame.value+1)%(saved?films.length:ferry);
+   if(index===ferry)roll(saved);else tune(index,output)
  }
- function advance(dt,saved,reduced){
+ function advance(dt,saved,reduced,watching,output){
    if(!live)return;
    loaded.value=still.value.image?1:0;
-   if(!reduced&&preview.value>0){
-     clock.value+=dt;
-     if(clock.value>1.56)preview.value=0
+   if(reduced&&!watching){
+     if(!stillOnly)disconnect();
+     stillOnly=true;preview.value=0
+   }else if(stillOnly){
+     stillOnly=false;tune(frame.value)
    }
-   if(reduced)preview.value=0;
-   const previous=time;
-   if(movie&&!unavailable){
-     if(paused)play();
-     if(movie.readyState>=1&&!movie.seeking)time=movie.currentTime;
-     if(!saved&&time>=ferry-.03)tune(0);
-     if(paused||time!==previous)stuck=0;
-     else if(!stuck)stuck=performance.now();
-     else if(performance.now()-stuck>4000){pause();unavailable=true}
-   }else if(!reduced)time=(time+dt)%(saved?end:ferry);
-   if(saved&&previous<ferry&&time>=ferry)roll(saved);
-   mix.value=movie&&!unavailable&&!movie.seeking&&movie.readyState>=2?1:0;
-   frame.value=channel(time);
+   if(preview.value>0&&(clock.value+=dt)>1.56)preview.value=0;
+   const listen=watching?output:null;
+   if(!stillOnly){
+     if(failed.has(frame.value)){
+       if((time+=dt)>7)next(saved,listen)
+     }else if(movie.ended)next(saved,listen);
+     else{
+       sound(listen);
+       if(paused)play();
+       time=movie.currentTime
+     }
+   }
+   mix.value=movie&&!movie.error&&!movie.seeking&&movie.readyState>=2?1:0;
    const colour=light.wash.value;
-   const glow=reduced?1:.95+.05*sin(time*2.4);
-   if(frame.value===0)colour.set(.186,.043,.035);
-   else if(frame.value===1)colour.set(.127,.142,.166);
-   else if(frame.value===3&&time>22.79)colour.set(.077,.111,.129);
-   else if(frame.value===4&&time>29.64)colour.set(.026,.055,.072);
+   const glow=stillOnly?1:.95+.05*sin(time*2.4);
+   if(frame.value===0)colour.set(.157,.086,.055);
+   else if(frame.value===1)colour.set(.121,.143,.151);
+   else if(time>3.64)colour.set(.026,.055,.072);
    else colour.set(.157,.106,.082);
    colour.multiplyScalar(glow)
  }
  function stop(){
-   document.removeEventListener('visibilitychange',visibility);
-   if(movie){
-     pause();movie.onloadedmetadata=movie.onerror=null;
-     movie.removeAttribute('src');movie.load();
-     image.value.dispose();image.value=movie=null
-   }
-   live=pending=paused=unavailable=false;stuck=preview.value=mix.value=0;
+   observer.disconnect();
+   document.removeEventListener('visibilitychange',pause);
+   disconnect();failed.clear();live=false;preview.value=0;
    light.wash.value.set(0,0,0)
  }
- return {start,roll,advance,stop,tune,next}
+ return {start,roll,advance,stop,watch,next}
 }

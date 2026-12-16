@@ -58,11 +58,26 @@ module.exports=async({page,phone,tick,act,turn,use,stop})=>{
  if(process.argv.includes('--pit')){
    await turn(-778,-34);await tick(2);await act('W',58);
    await turn(-163);await tick(2);await stop('bay','Watch the ads');
-   await interact();await tick(8);await stop('spot','Next ad');
-   for(const shot of ['circuit','wheel','surf','loop']){
-     await interact();await tick(6);await stop(shot,'Next ad')
+   if(!reduced)assert(await page.evaluate(()=>window.officeFilm?.muted),'Film started with sound from the stairs');
+   await use('#sound');await tick(2);
+   assert.equal(await page.getAttribute('#sound','aria-pressed'),'true');
+   for(const [shot,seconds] of [['launch',105],['restaurant',224],['loop',105]]){
+     await interact();await tick(6);
+     await page.waitForFunction(seconds=>{
+       const v=window.officeFilm;
+       return v?.readyState>=2&&Math.round(v.duration)===seconds&&v.currentTime>.08
+     },seconds,{polling:60,timeout:8000});
+     await page.waitForFunction(()=>!window.officeFilm.muted&&window.officeFilm.signal?.(),null,{polling:50,timeout:8000});
+     await page.evaluate(()=>{
+       const old=window.previous;
+       if(old&&(!old.paused||old.hasAttribute('src')))throw Error('Previous video still active');
+       window.previous=window.officeFilm
+     });
+     await stop(shot,'Next ad')
    }
    await act('D');await tick(5);
+   assert(await page.evaluate(()=>window.officeFilm.muted||!window.officeFilm.hasAttribute('src')),'Film audible across the room');
+   await use('#sound');await tick(2);
    await turn(-164,54);await tick(2);await act('W',99);
    await turn(370);await tick(3);await stop('side','Sit in No. 31');
    await interact();await tick(11);await stop('seat','Step out');

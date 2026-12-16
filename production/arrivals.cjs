@@ -1,6 +1,7 @@
 // node production/arrivals.cjs [game.html] [fresh runs] [visits per world]
 // Use a single visit for timing. Repeat visits count live WebGL objects instead.
 // EW_FALLBACK=1 hides floating point targets, then loses and restores WebGL.
+// EW_STATION=1 goes straight from Start to the station in a fresh browser per sample.
 // EW_ROUND=1 follows map links through the cities and interiors, then takes each exit.
 // With at least two rounds, count allocations separately from play timings.
 // EW_MAIL=1 starts with four stamps, then measures the house and lift-off.
@@ -10,7 +11,8 @@ const {pathToFileURL}=require('node:url'),{createHash}=require('node:crypto'),as
 const game=path.resolve(process.argv[2]||path.join(__dirname,'../roam/index.html'));
 const mail=process.env.EW_MAIL==='1',fallback=process.env.EW_FALLBACK==='1';
 const runs=+(process.argv[3]||1),visits=+(process.argv[4]||1);
-const round=process.env.EW_ROUND==='1';
+const round=process.env.EW_ROUND==='1',station=process.env.EW_STATION==='1';
+if(station)assert(!mail&&!round&&visits===1);
 if(round)assert(!mail&&!fallback);
 if(mail)assert(!fallback);
 if(fallback||mail)assert.equal(visits,1);
@@ -121,7 +123,7 @@ async function visit(browser,touch){
    const renderer=await p.evaluate(measure);
    if((round||mail)&&await p.isVisible('#arrival button'))await press('#arrival button');
    // A minus sign selects the exit and names its expected destination.
-   const route=round?['city','jazz','-city','gym','-city','melbourne','nyc','-melbourne','taqueria','-melbourne','-city','-dunes',
+   const route=station?['liner']:round?['city','jazz','-city','gym','-city','melbourne','nyc','-melbourne','taqueria','-melbourne','-city','-dunes',
      'valley','-dunes','circuit','-dunes','liner','-dunes','house','-dunes']:mail?['house','dunes']:['city','valley','circuit','liner'];
    for(let i=0;i<visits;i++)for(const leg of route){
      const back=leg[0]==='-',id=back?leg.slice(1):leg;
@@ -177,7 +179,7 @@ async function visit(browser,touch){
      assert.deepEqual(errors,[]);
      samples.push(sample)
    }
-   if(fallback){
+   if(fallback&&!station){
      await loseAndRestore(p,press);
      assert.deepEqual(errors.filter(e=>!/Context Lost/i.test(e)),[])
    }
@@ -185,10 +187,17 @@ async function visit(browser,touch){
  }finally{await p.close()}
 }
 (async()=>{
- const b=await chromium.launch(process.platform==='darwin'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:{args:['--enable-unsafe-swiftshader']});
- const results={mail,fallback,round,sha256:createHash('sha256').update(fs.readFileSync(game)).digest('hex'),chromium:b.version(),runs:[]};
+ const options=process.platform==='darwin'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:{args:['--enable-unsafe-swiftshader']};
+ if(station)options.args.push('--disable-gpu-shader-disk-cache');
+ const results={mail,fallback,round,station,sha256:createHash('sha256').update(fs.readFileSync(game)).digest('hex'),runs:[]};
+ let b;
  try{
-   for(let i=0;i<runs;i++)for(const touch of [false,true])results.runs.push(await visit(b,touch));
+   for(let i=0;i<runs;i++)for(const touch of [false,true]){
+     b??=await chromium.launch(options);
+     results.chromium=b.version();
+     results.runs.push(await visit(b,touch));
+     if(station){await b.close();b=null}
+   }
    console.log(JSON.stringify(results,(k,v)=>typeof v==='number'?Math.round(v*10)/10:v,2))
- }finally{await b.close()}
+ }finally{await b?.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

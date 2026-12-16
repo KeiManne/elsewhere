@@ -1,6 +1,7 @@
 import {officers,consoles} from './linerBridge.js';
 import {nursery,seedLibrary} from './linerNursery.js';
 import {outgoing} from './linerPress.js';
+import {sceneLight} from './cityLight.js';
 import {deckWindow} from './linerWindows.js';
 import {cargo,freightFrames} from './linerCargo.js';
 import {roomMaps} from './roomLight.js';
@@ -693,7 +694,15 @@ export function* buildLiner(T,scene,camera,api){
 
  let amber=has('amber'),selected=amber?'amber':'blade';
  equipped=amber||blade;
- yield;
+ const {aimDeck,apply:lightDeck}=deckWindow(T,scene,light);
+ const renderer=yield;
+ // A direct trip has no shuttle sequence in which to hide shader work.
+ // The lights and fog are final here, even though the rooms are not.
+ const lighting=renderer&&!api.arrival?sceneLight(T,scene,null,'liner'):null;
+ if(lighting){
+   yield {lighting};
+   lightDeck();yield* lighting.section(renderer,camera)
+ }
  const bar=yield* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use,flush,group:g=>group=g,cyl,lens,oct,api,
    leaveStool(y,p,turned){if(turned||first){yaw=y;pitch=clamp(p,first?-1.41:-1.12,first?1.41:.39)}},
    takeAmber(){
@@ -703,8 +712,9 @@ export function* buildLiner(T,scene,camera,api){
    }
  });
  yield;
- const rec=recreation(T,scene,camera,api,tex,use,flotilla.model,fleck);
+ const rec=yield* recreation(T,scene,camera,api,tex,use,flotilla.model,fleck);
  yield;
+ if(lighting){lightDeck();yield* lighting.section(renderer,camera)}
  const sorter=postal(T,scene,camera,api,tex,use,block,actor,!ringside&&!has('cantina')?dockZ:null);
  const controls=document.createElement('style');
  controls.textContent='.mailrun .linerCrew,.mailrun #radar,.mailrun #reticle,.mailrun #thumbs [data-control=tool],.mailrun #thumbs [data-control=swing],.mailrun #thumbs [data-control=jump]{display:none!important}';
@@ -963,7 +973,7 @@ export function* buildLiner(T,scene,camera,api){
  // Swing beside the courier, then follow through the opening under its lintel.
  let beforeWatch;
  yield;
- const watch=weatherWatch(T,scene,camera,api,tex,use,(a,b)=>{
+ const watch=yield* weatherWatch(T,scene,camera,api,tex,use,(a,b)=>{
    x=a;z=b;deck=0;first=false;yaw=watch.active?watch.bearing:PI/2;pitch=-.105;
    vx=vz=alt=vy=jumps=travel=chain=windowLeft=recovery=0;
    current=null;lastLabel='';queued=drop=false;api.prompt('');
@@ -1049,7 +1059,7 @@ export function* buildLiner(T,scene,camera,api){
      (z===47.74?abs(b-z)<d-.22:abs(b-z)<d&&(w>1.71||d>2.3)));
    return false
  }
- const aimDeck=deckWindow(T,scene,light);
+ lightDeck();
  function showRooms(){
    const onDeck=!deck&&!travel&&!flotilla.active&&!sorter.active;
    bridge.visible=!!(deck||travel||flotilla.active||z< -22);
@@ -1305,5 +1315,5 @@ export function* buildLiner(T,scene,camera,api){
    const m=camera.matrixWorld.elements,dx=source[0]-camera.position.x,dz=source[1]-camera.position.z;
    return {x,z,deck,pan:clamp((dx*m[0]+dz*m[2])/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,arrive:flotilla.lock.enter,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

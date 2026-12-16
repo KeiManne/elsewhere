@@ -334,49 +334,64 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  function prepareMeshes(visit){
    if(area==='liner')scene.traverse(visit);else scene.traverseVisible(visit)
  }
- function compileScene(renderer,eye,textures){
+ // While building the station, let the driver work on the finished rooms.
+ // Keep textures on the CPU until the previous scene has retired.
+ let queued;
+ function* section(renderer,eye){
+   const programs=renderer.info.programs,first=programs.length;
+   queued??=new WeakMap();
+   yield* compileScene(renderer,eye,null,true);
+   early.push(...programs.slice(first));
+   renderer.getContext().flush();
+   yield
+ }
+ function* compileScene(renderer,eye,textures,partial=false){
    if(warmed)return;
-   const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
-   try{
-     // Chiefs runs without shadow maps. Its outgoing frame can still be
-     // on screen while the destination compiles its sunlit materials.
-     renderer.shadowMap.enabled=true;
-     // Switching the output colour space forces a new program for every
-     // material. Keep it fixed even when dropping to fewer pixels.
-     const direct=!renderer.extensions.has('EXT_color_buffer_float');
-     let mirror=!!reflection;
-     const batch=new T.Group(),seen=new Map();
-     function keep(tex){
-       if(tex?.isTexture&&!tex.isRenderTargetTexture&&tex.image?.width>=512)textures.add(tex)
+   const direct=!renderer.extensions.has('EXT_color_buffer_float');
+   let mirror=!!reflection;
+   const batch=new T.Group(),seen=queued||new Map(),queue=[];
+   function keep(tex){
+     if(tex?.isTexture&&!tex.isRenderTargetTexture&&tex.image?.width>=512)textures.add(tex)
+   }
+   prepareMeshes(o=>{
+     if(!o.material)return;
+     if(o.isReflector&&!scene.userData.lowPower)mirror=true;
+     // One finish can cover a body, a wheel and an instanced fleet.
+     const flag=o.isInstancedMesh?(o.instanceColor?4:2):o.isSkinnedMesh?8:1;
+     const variants=seen.get(o.material)||0;
+     if(queued)prepareShadow(o);
+     if(!(variants&flag)){
+       seen.set(o.material,variants|flag);queue.push(o)
      }
-     prepareMeshes(o=>{
-       if(!o.material)return;
-       if(o.isReflector&&!scene.userData.lowPower)mirror=true;
-       // One finish can cover a body, a wheel and an instanced fleet.
-       const flag=o.isInstancedMesh?(o.instanceColor?4:2):o.isSkinnedMesh?8:1;
-       const variants=seen.get(o.material)||0;
-       if(variants&flag)return;
-       seen.set(o.material,variants|flag);batch.children.push(o);
-       if(textures){
-         keep(o.material.map);keep(o.material.reliefMap);
-         for(const u of Object.values(o.material.uniforms||{}))keep(u.value)
-       }
-     });
-     // With no post effects the screen and the reflections use different
-     // colour spaces. The unused 1px target stands in for the water or deck.
-     flatBatch(batch,()=>{
-       if(!direct)compilePasses(renderer);
-       else{
-         if(mirror){
-           world.texture.type=T.UnsignedByteType;
-           renderer.setRenderTarget(world);renderer.compile(batch,eye,scene)
+     if(textures){
+       keep(o.material.map);keep(o.material.reliefMap);
+       for(const u of Object.values(o.material.uniforms||{}))keep(u.value)
+     }
+   });
+   // A station visit can submit over 150 programs, including reflections.
+   // Restore the camera target and the scene graph before each yield.
+   const length=Math.max(1,queue.length),count=area==='liner'?32:length;
+   for(let i=0;i<length;i+=count){
+     if(i)yield;
+     batch.children=queue.length>count?queue.slice(i,i+count):queue;
+     const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
+     try{
+       renderer.shadowMap.enabled=true;
+       flatBatch(batch,()=>{
+         if(!direct){
+           if(i||partial)renderer.setRenderTarget(world);else compilePasses(renderer)
+         }else{
+           if(mirror){
+             world.texture.type=T.UnsignedByteType;
+             renderer.setRenderTarget(world);renderer.compile(batch,eye,scene)
+           }
+           renderer.setRenderTarget(null)
          }
-         renderer.setRenderTarget(null)
-       }
-       renderer.compile(batch,eye,scene)
-     });
-     warmed=true
-   }finally{renderer.setRenderTarget(target);renderer.shadowMap.enabled=shadows}
+         renderer.compile(batch,eye,scene)
+       })
+     }finally{renderer.setRenderTarget(target);renderer.shadowMap.enabled=shadows}
+   }
+   if(!partial){warmed=true;queued=null}
  }
  // Shadow maps are drawn before the colour pass with a fog-free scene.
  // Link one opaque depth variant per face orientation and instance format.
@@ -496,7 +511,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
    const room=direct&&area==='jazz'&&renderer.extensions.has('EXT_color_buffer_float');
    if(room)matchSamples(renderer);
-   compileScene(renderer,eye,textures);
+   yield* compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
    const linked=early.concat(programs.slice(first));
    early=[];
@@ -576,7 +591,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      // The flight or skiff still has a few seconds to run. Queue the
      // terrain and sky, then let the driver link before the upload draw.
      const first=renderer.info.programs.length;
-     compileScene(renderer,eye);
+     yield* compileScene(renderer,eye);
      const links=renderer.info.programs.slice(first);
      for(let i=0;i<16&&links.some(program=>!program.isReady());i++)yield
    }else try{compilePasses(renderer)}finally{renderer.setRenderTarget(original)}
@@ -639,7 +654,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    if(world.width!==w||world.height!==h){
      world.setSize(w,h);shade.setSize(Math.ceil(w/2),Math.ceil(h/2));
      pixel.set(1/w,1/h);
-     if(first&&reflection)compileScene(renderer,eye)
+     if(first&&reflection)for(const _ of compileScene(renderer,eye)){}
    }
    clips.set(1/eye.near,1/eye.far);
    scale.set(2/eye.projectionMatrix.elements[0],2/eye.projectionMatrix.elements[5]);
@@ -696,5 +711,5 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // No frame from orbit is sampled on the surface. Three recreates
  // these targets on the next draw when the player lifts off.
  function park(){skyLayer?.setSize(1,1);world.setSize(1,1);shade.setSize(1,1);valid=false}
- return {draw,dispose,approach,prime,interior,firstFigure,park}
+ return {draw,dispose,section,approach,prime,interior,firstFigure,park}
 }

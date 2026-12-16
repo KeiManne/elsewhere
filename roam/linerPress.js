@@ -1,3 +1,4 @@
+import {streetPlate} from './streetPlate.js';
 import nightMail from './surfaces/night-mail.webp';
 import {postalEnamel} from './linerPatina.js';
 import {droidKit} from './linerDroids.js';
@@ -95,7 +96,7 @@ export function outgoing(T,hold,camera,api,tex,block,use){
  peg(rust,0,0,0,.393,.209);
  peg(lead,0,-.145,0,.423,.083);
  const punch=mount(root,-.436,1.914,-.065);
- const print=new T.TextureLoader().load(nightMail);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
+ const print=streetPlate(T,nightMail);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
  box(cream,0,0,0,1.491,.021,.976);
  box(0xffedcb,0,.013,0,1.477,.008,.956);
  const card=mount(root,.22,1.348,-.137);

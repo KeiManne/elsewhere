@@ -524,6 +524,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  }
  yield;
  const patrons=regulars(T,club,api,use,focus,room.light);
+ yield;
  group(club);
  spot(-7.84,7.9188,38.463,.86,.67,0,.94);
  spot(-7.478,7.9189,38.388,.528,.484,0,.78);
@@ -639,6 +640,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  yield;
  const kit=workshop(T);
  const trio=musicians(T,club,kit,api);
+ yield;
  // The house band doubles as the judging panel. The last player has a
  // perfectly respectable nine, once he gets his paddle the right way up.
  let encore=-1,notice='',floorShot=0;

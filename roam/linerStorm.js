@@ -11,12 +11,13 @@ const point=(x,z)=>({x:X+x,z:Z+z});
 
 // The empty berth is also the weather crew's training floor. Amber circles
 // call the next discharge. The violet wave sweeps out across the whole pad.
-export function weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLight,growLight,apronLight){
+export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLight,growLight,apronLight){
  const {root,suits}=watchModels(T,scene,tex,apronLight);
  // Moss and Clove meet new arrivals. After the cantina visit they
  // rejoin the night shift in Bay 02, out of sight of the band.
  root.visible=false;
- suits.push(gale(T,root,tex,api,chartLight,growLight));
+ yield;
+ suits.push(yield* gale(T,root,tex,api,chartLight,growLight));
  const visits=()=>api.has('liner-cantina');
  const reduced=api.reduced;
  let active=false,boss=false,elapsed=0,hurt=0,lives=4,keys='',line='',clock=0,phase=0,cycle=0;

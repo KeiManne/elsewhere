@@ -1,0 +1,278 @@
+{
+  "scenario": "Offline. Start, then select the station. Each visit opens a new Chromium process with its GPU shader disk cache disabled. No operating system or driver caches were reset. Times in ms.",
+  "command": "EW_STATION=1 node production/arrivals.cjs roam/index.html 3",
+  "fallback": "Add EW_FALLBACK=1 to withhold EXT_color_buffer_float.",
+  "first": "Click to first station frame",
+  "peak": "Largest frame gap during the transition",
+  "post": "Largest gap across the following twelve frames",
+  "earlyLinks": "Programs linked during the transition",
+  "lateLinks": "Programs linked on arrival or during the next twelve frames",
+  "runs": [
+    {
+      "build": "Before",
+      "sha256": "688fc26eccf8c2be1eaf224eb727d1c12007727dc74218ae3851408a386e40e6",
+      "fallback": false,
+      "touchEmulation": false,
+      "viewport": {
+        "width": 1512,
+        "height": 922
+      },
+      "samples": [
+        {
+          "peak": 37.1,
+          "first": 418.3,
+          "post": 17.6,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 38.4,
+          "first": 434.7,
+          "post": 16.9,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 48.6,
+          "first": 528.8,
+          "post": 18.4,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        }
+      ]
+    },
+    {
+      "build": "Before",
+      "sha256": "688fc26eccf8c2be1eaf224eb727d1c12007727dc74218ae3851408a386e40e6",
+      "fallback": false,
+      "touchEmulation": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "samples": [
+        {
+          "peak": 40,
+          "first": 452.1,
+          "post": 17.9,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 42.1,
+          "first": 439.7,
+          "post": 16.9,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 38.5,
+          "first": 451.8,
+          "post": 18.1,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        }
+      ]
+    },
+    {
+      "build": "After",
+      "sha256": "6a045d578fadb9cedcb154651d7337a1983dfc7b95f25e1eb9797c42611af363",
+      "fallback": false,
+      "touchEmulation": false,
+      "viewport": {
+        "width": 1512,
+        "height": 922
+      },
+      "samples": [
+        {
+          "peak": 36.7,
+          "first": 404.8,
+          "post": 17.6,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 35.9,
+          "first": 408.7,
+          "post": 17.9,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 37.3,
+          "first": 404.9,
+          "post": 17.4,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        }
+      ]
+    },
+    {
+      "build": "After",
+      "sha256": "6a045d578fadb9cedcb154651d7337a1983dfc7b95f25e1eb9797c42611af363",
+      "fallback": false,
+      "touchEmulation": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "samples": [
+        {
+          "peak": 41.4,
+          "first": 436.8,
+          "post": 17.5,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 50.2,
+          "first": 406.1,
+          "post": 17.4,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        },
+        {
+          "peak": 45.5,
+          "first": 388.7,
+          "post": 17.1,
+          "earlyLinks": 78,
+          "lateLinks": 0
+        }
+      ]
+    },
+    {
+      "build": "Before",
+      "sha256": "688fc26eccf8c2be1eaf224eb727d1c12007727dc74218ae3851408a386e40e6",
+      "fallback": true,
+      "touchEmulation": false,
+      "viewport": {
+        "width": 1512,
+        "height": 922
+      },
+      "samples": [
+        {
+          "peak": 70.7,
+          "first": 619.7,
+          "post": 17.7,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 65.2,
+          "first": 586.1,
+          "post": 28.4,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 59.7,
+          "first": 553.8,
+          "post": 18.4,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        }
+      ]
+    },
+    {
+      "build": "Before",
+      "sha256": "688fc26eccf8c2be1eaf224eb727d1c12007727dc74218ae3851408a386e40e6",
+      "fallback": true,
+      "touchEmulation": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "samples": [
+        {
+          "peak": 58.6,
+          "first": 593.6,
+          "post": 17.8,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 66.2,
+          "first": 603.7,
+          "post": 17.9,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 64.3,
+          "first": 549.5,
+          "post": 19.3,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        }
+      ]
+    },
+    {
+      "build": "After",
+      "sha256": "6a045d578fadb9cedcb154651d7337a1983dfc7b95f25e1eb9797c42611af363",
+      "fallback": true,
+      "touchEmulation": false,
+      "viewport": {
+        "width": 1512,
+        "height": 922
+      },
+      "samples": [
+        {
+          "peak": 42,
+          "first": 594.4,
+          "post": 19.3,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 46.2,
+          "first": 548.7,
+          "post": 19.9,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 37,
+          "first": 511.5,
+          "post": 17.3,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        }
+      ]
+    },
+    {
+      "build": "After",
+      "sha256": "6a045d578fadb9cedcb154651d7337a1983dfc7b95f25e1eb9797c42611af363",
+      "fallback": true,
+      "touchEmulation": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "samples": [
+        {
+          "peak": 36.9,
+          "first": 507.3,
+          "post": 17.2,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 46.4,
+          "first": 564.1,
+          "post": 18,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        },
+        {
+          "peak": 37.7,
+          "first": 616.4,
+          "post": 19.1,
+          "earlyLinks": 152,
+          "lateLinks": 0
+        }
+      ]
+    }
+  ],
+  "chromium": "158.0.8127.18",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+}

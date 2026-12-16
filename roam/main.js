@@ -184,7 +184,7 @@ function start(){
    }finally{
      // Undefined would select the active level in release().
      const dispose=()=>release(old.scene,old.level??old.partial??null);
-     if(old.warming)afterLink(dispose);else dispose()
+     if(old.warming||old.partial?.lighting)afterLink(dispose);else dispose()
    }
  }
  function prepare(dest,info,direct=false,saved){

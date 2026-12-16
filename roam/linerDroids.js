@@ -1,5 +1,4 @@
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {postalEnamel} from "./linerPatina.js";
 
@@ -22,21 +21,43 @@ export function droidKit(T,tex,finish){
  function part(shape,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,lit=false){
    dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz,'YXZ');
    dummy.scale.set(w,h,d);dummy.updateMatrix();
-   // Cloning a bevelled box or arch runs its constructor a second time.
-   // The joint only needs the finished triangles, never the shape generator.
-   const g=shape.index?shape.toNonIndexed():new T.BufferGeometry().copy(shape);
-   if(finish&&!lit){
-     const p=g.attributes.position,m=new Float32Array(p.count*4);
-     const metal=c===nickel||c===steel||c===copper||c===brass?.92:c===ink||c===ash?.53:c===glass?.84:.06;
-     for(let i=0;i<p.count;i++){
-       m[i*4]=p.getX(i);m[i*4+1]=p.getY(i);m[i*4+2]=p.getZ(i);m[i*4+3]=metal
-     }
-     g.setAttribute("machining",new T.BufferAttribute(m,4))
+   panels[+lit].push({shape,c,matrix:dummy.matrix.clone()})
+ }
+ // Transform each distinct vertex once. Keep the original triangle order,
+ // including bevels that arrive unindexed, and the unscaled machining UVs.
+ const v=new T.Vector3(),normal=new T.Matrix3();
+ function join(list,etched){
+   let vertices=0,indices=0;
+   for(const {shape} of list){
+     vertices+=shape.attributes.position.count;
+     indices+=shape.index?.count??shape.attributes.position.count
    }
-   g.deleteAttribute('uv');g.applyMatrix4(dummy.matrix);
-   const n=g.attributes.position.count,a=new Float32Array(n*3);
-   colour.setHex(c);for(let i=0;i<n;i++)colour.toArray(a,3*i);
-   g.setAttribute('color',new T.BufferAttribute(a,3));panels[+lit].push(g)
+   const mesh=new T.BufferGeometry();
+   function attribute(name,size){
+     const data=new Float32Array(vertices*size);
+     mesh.setAttribute(name,new T.BufferAttribute(data,size));return data
+   }
+   const positions=attribute('position',3),normals=attribute('normal',3),colours=attribute('color',3);
+   const machining=etched&&attribute('machining',4);
+   const triangles=vertices>65535?new Uint32Array(indices):new Uint16Array(indices);
+   let first=0,k=0;
+   for(const {shape,c,matrix} of list){
+     const {position:p,normal:n}=shape.attributes;
+     const metal=c===nickel||c===steel||c===copper||c===brass?.92:c===ink||c===ash?.53:c===glass?.84:.06;
+     colour.setHex(c);normal.getNormalMatrix(matrix);
+     for(let i=0;i<p.count;i++){
+       const j=first+i;
+       v.fromBufferAttribute(p,i);
+       if(machining){v.toArray(machining,j*4);machining[j*4+3]=metal}
+       v.applyMatrix4(matrix).toArray(positions,j*3);
+       v.fromBufferAttribute(n,i).applyNormalMatrix(normal).toArray(normals,j*3);
+       colour.toArray(colours,j*3)
+     }
+     const index=shape.index?.array;
+     for(let i=0,count=index?.length??p.count;i<count;i++)triangles[k++]=first+(index?index[i]:i);
+     first+=p.count
+   }
+   mesh.setIndex(new T.BufferAttribute(triangles,1));return mesh
  }
  const box=(...args)=>part(cube,...args),round=(...args)=>part(shell,...args);
  const disc=(c,x,y,z,r,h,lit=false)=>part(tube,c,x,y,z,r,h,r,PI/2,0,0,lit);
@@ -47,7 +68,7 @@ export function droidKit(T,tex,finish){
    const joint=new T.Group();joint.position.set(x,y,z);parent.add(joint);
    panels.forEach((list,k)=>{
      if(!list.length)return;
-     const m=new T.Mesh(mergeGeometries(list),k?light:paint);
+     const m=new T.Mesh(join(list,finish&&!k),k?light:paint);
      m.receiveShadow=!k;m.castShadow=!!finish&&!k;joint.add(m);list.length=0
    });
    return joint

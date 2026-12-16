@@ -333,12 +333,13 @@ function crimson(T,d,hand,tex){
  return grip
 }
 
-export function gale(T,root,tex,api,light,glow){
+export function* gale(T,root,tex,api,light,glow){
  const d=tailoring(T),full=d.joint(root),rig=d.joint(full),body=d.joint(rig);
  full.name='Gale';rig.scale.setScalar(1.93);
  const {head,eyes}=portrait(T,body,d);
  const mouth=d.joint(head,0,-.068,.117);
  d.oval(mouth,0x47161a,0,-.003,0,.026,.011,.003);mouth.visible=false;
+ yield;
  costume(d,body);for(const s of sides)leg(d,rig,s);
  const cast=arm(d,body,-1),guard=arm(d,body,1);
  const grip=crimson(T,d,guard.hand,tex),world=new T.Vector3(),normal=new T.Vector3(0,1,0),parentQ=new T.Quaternion();

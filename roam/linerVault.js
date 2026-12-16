@@ -187,12 +187,14 @@ export function vault(T,club,noise,block,clayPlate){
  }
  // A hollow arch with an actual reveal. Only the plaster above the spring
  // line is extruded. Two piers carry it down to a darker stone footing.
- function arch(x,z,r,spring,half,depth,across=false){
+ function crown(r,spring,half,depth){
    const a=new T.Shape();
    a.moveTo(-half,0);a.lineTo(-r,0);a.absarc(0,0,r,PI,0,true);
    a.lineTo(half,0);a.lineTo(half,8-spring);a.lineTo(-half,8-spring);a.closePath();
    const top=new T.ExtrudeGeometry(a,{depth,curveSegments:12,bevelEnabled:true,bevelThickness:.038,bevelSize:.028,bevelSegments:2});
-   top.translate(0,0,-depth/2);
+   return {top:top.translate(0,0,-depth/2),r,spring,half,depth}
+ }
+ function arch(x,z,{top,r,spring,half,depth},across=false){
    part(top,clay,x,spring,z,1,1,1,0,across?0:PI/2);
    for(const dir of [-1,1]){
      const k=dir*(half+r)*.5;
@@ -264,7 +266,7 @@ export function vault(T,club,noise,block,clayPlate){
  block(-18.79,45.05,2.43,18.23);
  batch();
  // The chase camera stays inside the broad plaster throat at the landing.
- arch(-4.87,45.68,2.84,2.9,9.04,.64);
+ arch(-4.87,45.68,crown(2.84,2.9,9.04,.64));
  for(const side of [-1,1]){
    block(-4.84,45.68+side*5.925,.59,6.15);
    const z=45.68+side*3.2;
@@ -273,14 +275,14 @@ export function vault(T,club,noise,block,clayPlate){
    round(soot,-4.432,1.023,z,.16,.86,.55)
  }
  const doorway=batch();
- const walls=[];
+ const walls=[],alcove=crown(2.08,2.94,2.405,.753);
  for(const side of [-1,1]){
    const z=45+side*9.35;
    block(-12.42,z,15.85,.41);
    box(clay,-12.56,4,z,16,.5+7.63,.4);
    box(iron,-12.47,.42,z-side*.23,15.91,.84,.21);
    for(const x of [-8.22,-13.02]){
-     arch(x,side<0?36.44:53.26,2.08,2.94,2.405,.753,true);
+     arch(x,side<0?36.44:53.26,alcove,true);
      if(side===1){
        round(leather,x,.55,52.61,4.1,1.1,1.01);
        round(leather,x,1.25,52.92,4.12,1.05,.42);

@@ -30,8 +30,8 @@ export function deckWindow(T,scene,bay){
      getDirectionalLightInfo( directionalLight, directLight );
      directLight.color*=sunlight[UNROLLED_LOOP_INDEX];
      directLight.visible=sunlight[UNROLLED_LOOP_INDEX]>0.;`);
- const seen=new Set();
- scene.traverse(object=>{
+ const seen=new WeakSet();
+ function applyWindowLight(object){
    const mat=object.material;
    if(!(mat?.isMeshStandardMaterial||mat?.isMeshPhongMaterial||mat?.isMeshLambertMaterial)||seen.has(mat))return;
    seen.add(mat);
@@ -41,10 +41,10 @@ export function deckWindow(T,scene,bay){
      compile.call(this,shader,renderer);
      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lighting)
    }
- });
+ }
  // One shaft pass. Across the enclosed hold it falls away completely
  // before the next window comes into view.
- return function air(eye,onDeck){
+ function aimDeck(eye,onDeck){
    const {x,z}=eye.position;
    const panes=onDeck&&z>29&&x>12;
    const plants=onDeck&&!panes&&z>54;
@@ -52,6 +52,7 @@ export function deckWindow(T,scene,bay){
    scene.userData.mist=plants?smooth(z,54,64)*(1-smooth(x,7,12)):panes?smooth(x,12,25)*smooth(z,29,32):
      onDeck?1-smooth(z,19,29):1
  }
+ return {apply:()=>scene.traverse(applyWindowLight),aimDeck}
 }
 
 // Most of the crew deck, including the moving curtain, uses one material.

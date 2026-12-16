@@ -578,7 +578,7 @@ function bunks(T,room,camera,api,use,block,kit){
  }
 }
 
-export function recreation(T,scene,camera,api,tex,use,plane,fleck){
+export function* recreation(T,scene,camera,api,tex,use,plane,fleck){
  const room=new T.Group();scene.add(room);room.position.y=floorY;
  const point={x:23.6,z:42,name:'Crew quarters',icon:'robot'};
  const kit=droidKit(T,tex),{box,round,peg,part,cap,disc,pool,strip,mount}=kit;
@@ -762,9 +762,11 @@ export function recreation(T,scene,camera,api,tex,use,plane,fleck){
  plaque('CREW QUARTERS',20.187,5.647,42,5.53,-PI/2,'#ffcb75');
  plaque('POSTAL HOLD',21.81,5.647,42,5.53,PI/2,'#ffcb75');
  plaque('MOON LUNCH',32,6.232,31.013,4.769,0,'#b4edfe');
+ yield;
  const view=cartoon(T,room,camera,api,use);
  const board=saucers(T,room,camera,api,use,kit);
  const curtains=bunks(T,room,camera,api,use,block,kit);
+ yield;
  const visit=stowaways(T,room,api,use,tex,camera);
  block(44,35.1,2.16,2.16);block(44.8,50.8,1.49,1.491);
  const windowView=lookout(T,room,camera,api,use,plane,fleck,tex);

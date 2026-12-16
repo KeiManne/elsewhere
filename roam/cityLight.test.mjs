@@ -365,3 +365,43 @@ test('a distant figure stays hidden while the driver links the real desert light
    light.dispose()
  }
 });
+
+for(const hdr of [false,true])test('a cold station links its rooms over several slices without losing a variant '+(hdr?'in HDR':'on the deck and the screen'),()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera(),door=new T.Group();
+ door.visible=false;scene.add(door);
+ const surface=new T.BoxGeometry(),sheet=new T.Texture({width:1024});
+ const panels=Array.from({length:340},()=>new T.Mesh(surface,new T.MeshBasicMaterial({map:sheet})));
+ panels[0].isReflector=true;
+ door.add(...panels);
+ const regular=panels[0],rack=new T.InstancedMesh(surface,regular.material,2);
+ regular.add(rack);
+ const saved={},linear=[],screen=[],uploaded=[];
+ let target=saved;
+ const renderer={extensions:{has:()=>hdr},shadowMap:{enabled:false},info:{programs:[]},
+   getContext:()=>({fenceSync:()=>null,flush(){}}),getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+   compile(batch,camera,world){
+     if(world!==scene)return;
+     assert.equal(this.shadowMap.enabled,true);
+     for(const o of batch.children)assert.equal(o.children.length,0);
+     (target?linear:screen).push(...batch.children)
+   },
+   initTexture:t=>uploaded.push(t)
+ };
+ const light=sceneLight(T,scene,null,'liner');
+ try{
+   let partial=false;
+   const nextRoom=new T.Mesh(surface,new T.MeshBasicMaterial({map:sheet}));
+   for(const _ of light.section(renderer,eye)){
+     if(linear.length&&linear.length<panels.length)partial=true;
+     assert.equal(target,saved);assert.equal(renderer.shadowMap.enabled,false);
+     assert.equal(regular.children[0],rack)
+   }
+   assert(partial);
+   assert.deepEqual(uploaded,[]);
+   door.add(nextRoom);
+   Array.from(light.prime(renderer,eye,null,true));
+   const expected=[regular,rack,...panels.slice(1),nextRoom];
+   assert.deepEqual(linear,expected);assert.deepEqual(screen,hdr?[]:expected);
+   assert.deepEqual(uploaded,[sheet])
+ }finally{light.dispose()}
+})

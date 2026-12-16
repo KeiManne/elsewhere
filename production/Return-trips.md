@@ -47,6 +47,12 @@ The largest pause came on the first desktop visit to the station with floating p
 
 The local web trips through Times Square and Sin Nombre also passed in Playwright’s Firefox 159 and WebKit 27.2 on Mac. WebKit sent some desktop clicks outside the viewport even on an empty test page. I used keyboard activation on desktop and emulated taps in portrait. Physical phones, installed Safari, Windows and Linux still need separate checks.
 
+## Starting at the station on 16 December
+
+The station now links each room’s shaders while the next room takes shape. [Three fresh Chromium starts per layout](station-starts.json) on the M5 put median arrival at 405 ms on desktop and 406 ms on emulated touch. With floating point targets disabled, the longest gap during the fade fell from 71 to 46 ms on desktop and 66 to 46 ms on touch. One HDR touch fade took a 50 ms frame. All twelve runs stayed below 20 ms per frame after arrival.
+
+We couldn’t reproduce the previous 325 ms pause on either build. The driver cache stayed intact.
+
 ## Repeat the tests
 
 Run these from the game repository. Use separate runs for timing and allocation counts. The morning route starts with an empty book, then spends at least twenty more minutes travelling on the same save. It finishes the current race and flight before reloading.

@@ -1,5 +1,6 @@
 import {passageFrame,passage,wayfinding} from './passage.js';
 import {palmsFront} from './palmsFront.js';
+import {annex} from './palms.js';
 import {clubDoor,pivot,swing} from './clubDoor.js';
 // Ocean Drive. Each of the four corners of a city block has its own address.
 // Local u runs along the shopfront, +v is out towards the pavement.
@@ -495,7 +496,9 @@ export function waterfront(T,scene,foley){
    const color=tall?brick:sea?0xe4c58c:ice?mint:0xe3c5a8;
    for(let j=0;j<floors;j++){
      const h=y+3.05*j;
-     add(tall?'brick':'wall',0,h+1.52,-4.713,12.929,3.063,9.388,color);
+     // Alto shares its rear wall with Fastlane, across the block.
+     const inset=seed===11?annex:0;
+     add(tall?'brick':'wall',0,h+1.52,-4.713+inset/2,12.929,3.063,9.388-inset,color);
      box(0,h+.041,.011,13.017,.141,.39,tall?0x503f3b:porcelain);
      if(sea||ice){
        box(0,h,.354,12.954,.214,1.643,cream);

@@ -10,7 +10,7 @@ async function capture(page){
  const js=await es.build({stdin:{contents:`
    import * as T from 'three';
    import {furnish} from './${kitchen?'taqueriaRoom':'officeRoom'}.js';
-   import {studioChart,extent,volumeStart,levels,depth,across} from './officeChart.js';
+   import {studioChart,extent,volumeStart,levels,${kitchen?'depth':'officeDepth as depth'},across} from './officeChart.js';
    window.studio={T,furnish,studioChart,extent,volumeStart,levels,depth,across}
  `,resolveDir:source},bundle:true,plugins:[{name:'skip-result',setup(build){
    build.onResolve({filter:/(loft|comal)\.webp$/},args=>({path:args.path,namespace:'bake'}));
@@ -29,11 +29,14 @@ async function capture(page){
      for(const z of [-4.18,-8.39]){
        for(const x of [-2.01,-3.44,-4.91])lights.push(x,2.397,z,.732,.53,.346)
      }
-     lights.push(2.136,1.691,-3.232,1.19,.74,.363)
+     lights.push(2.136,1.691,-3.232,1.19,.74,.363);
+     for(const z of [-8.81,-11.54]){
+       for(let i=-2;i<=2;i++)lights.push(i*1.31,3.876,z,1.21,1.085,.972)
+     }
    }
    const v=new T.Vector3(),n=new T.Vector3(),m=new T.Matrix4(),c=new T.Color();
    const data=new Float32Array(6*extent*extent);
-   studioChart(T,root,({o,i,j,u,v:axis,w,h,position,normal,pixel},left,top)=>{
+   studioChart(T,root,({o,i,j,u,v:axis,w,h,side:inside,position,normal,pixel},left,top)=>{
      if(position){
        n.fromBufferAttribute(normal,i);
        v.fromBufferAttribute(position,i).addScaledVector(n,.004);
@@ -42,8 +45,8 @@ async function capture(page){
      }
      o.getMatrixAt(i,m);
      const coords=[0,0,0];
-     for(const side of [0,1]){
-       coords[j]=side-.5;
+     for(let side=0;side<(inside?1:2);side++){
+       coords[j]=inside?inside*.5:side-.5;
        n.fromArray(coords).transformDirection(m);
        for(let a=0;a<w;a++)for(let b=0;b<h;b++){
          const index=(top+b+1)*extent+left+side*(w+2)+1+a;
@@ -61,7 +64,7 @@ async function capture(page){
      const row=volumeStart+face*levels+level;
      for(let x=0;x<across;x++)for(let z=0;z<depth;z++){
        const offset=6*(row*extent+z*across+x);
-       v.set(x*.5-5.75,level*.5+.21,z*.5-8.75).toArray(data,offset);
+       v.set(x*.5-5.75,level*.5+.21,(z-depth+1)*.5-1.25).toArray(data,offset);
        data[offset+3+(face>>1)]=face%2?1:-1
      }
    }
@@ -78,19 +81,23 @@ async function capture(page){
        for(const j of [-1.098,0,1.098])wall(x+j,2.29,-1.05,.049,4.512,.073);
        for(const y of [.236,1.678,3.386,4.384])wall(x,y,-1.05,2.58,.045,.067);
      }
-     wall(0,4.93,-4.8,13.1,.163,10.61);
+     wall(0,4.93,-6.56,13.1,.163,14.13);
      wall(0,.236,-.236,12.97,.471,.378);
    }
    root.updateMatrixWorld(true);
    root.traverse(o=>{
      if(!o.isMesh||o.material.transparent||o.material.map||o.userData.loose)return;
-     const g=o.geometry,{position,color}=g.attributes;
+     const g=o.geometry,{position,color,dye}=g.attributes;
      const idx=i=>g.index?g.index.getX(i):i;
      for(let i=0;i<(o.isInstancedMesh?o.count:1);i++){
        if(o.isInstancedMesh){o.getMatrixAt(i,m);m.premultiply(o.matrixWorld);if(o.instanceColor)o.getColorAt(i,c)}
        else{m.copy(o.matrixWorld);c.set(o.material.color||0xeddccd)}
        for(let k=0;k<(g.index||position).count;k+=3){
          if(color)c.fromBufferAttribute(color,idx(k));
+         if(dye){
+           const v=idx(k);
+           c.setRGB(dye.getX(v)/255,dye.getY(v)/255,dye.getZ(v)/255,T.SRGBColorSpace)
+         }
          for(let q=0;q<3;q++){
            v.fromBufferAttribute(position,idx(k+q)).applyMatrix4(m);
            faces.push(v.x,v.y,v.z)

@@ -23,21 +23,23 @@ export function studioChart(T,root,visit){
      for(let j=0;j<3;j++){
        const [u,v]=order[j],x=xyz[u],y=xyz[v];
        if(Math.min(x,y)<.041||x*y<.048)continue;
-       const density=Math.abs(m.elements[13])<.11&&j===1?33:18;
+       const density=Math.abs(m.elements[13])<.11&&j===1?(o.material.userData.slab?30:33):18;
        const w=Math.max(3,Math.ceil(x*density)),h=Math.max(3,Math.ceil(y*density));
-       patches.push({o,i,j,u,v,w,h,attr:attr[j]})
+       // Only the inside of the floor and ceiling slabs is exposed.
+       const side=j===1&&o.material.userData.slab&&x>2&&y>1.8?o.material.userData.slab:0;
+       patches.push({o,i,j,u,v,w,h,attr:attr[j],side})
      }
    }
  });
  patches.sort((a,b)=>b.h-a.h||b.w-a.w);
  let x=0,y=0,row=0;
  for(const tile of patches){
-   const {w,h,i,attr}=tile;
-   if(x+(w+2)*2>extent){x=0;y+=row;row=0}
+   const {w,h,i,attr,side}=tile,width=(w+2)*(side?1:2);
+   if(x+width>extent){x=0;y+=row;row=0}
    if(y+h+2>extent)throw Error('Studio lightmap overflows at '+(y+h+2)+' rows');
-   attr.setXYZW(i,x+1,y+1,w,h);
+   attr.setXYZW(i,x+1,y+1,w,side?-h:h);
    if(visit)visit(tile,x,y);
-   x+=2*(w+2);row=Math.max(row,h+2)
+   x+=width;row=Math.max(row,h+2)
  }
  // Curved pieces use one sample at each existing vertex. Store the
  // result at texel centres so seams don't interpolate across charts.
@@ -51,7 +53,7 @@ export function studioChart(T,root,visit){
    }
    geo.setAttribute('patchPoint',uv)
  }
- if(pixel>volumeStart*extent)throw Error('Too many studio samples');
+ if(pixel>volumeStart*extent)throw Error('Studio map needs '+Math.ceil(pixel/extent)+' rows of '+volumeStart);
  return Math.ceil(pixel/extent)
 }
 
@@ -72,8 +74,8 @@ export const wallVertex=(orientation='n')=>`
      vec4 tile=abs(n.x)>.5?chart0:abs(n.y)>.5?chart1:chart2;
      if(tile.z>.5){
        vec2 face=abs(n.x)>.5?position.zy:abs(n.y)>.5?position.xz:position.xy;
-       patchUV=tile.xy+tile.zw*(face+.5);
-       if(n.x+n.y+n.z>0.)patchUV.x+=tile.z+2.;
+       patchUV=tile.xy+abs(tile.zw)*(face+.5);
+       if(tile.w>0.&&n.x+n.y+n.z>0.)patchUV.x+=tile.z+2.;
        patchUV/=${extent}.;
        patchUV.y=1.-patchUV.y;
      }
@@ -96,7 +98,9 @@ export const wallVertex=(orientation='n')=>`
 
 // Each probe stores six hemispheres. Interpolate in X and height with
 // the texture filter, then in depth between adjacent strips.
-export const volume=`
+export const officeDepth=23;
+function irradiance(planes){
+ return `
  uniform sampler2D studioVolume;
  uniform float studioReady;
  varying vec3 roomIrradiance;
@@ -107,9 +111,11 @@ export const volume=`
    return mix(a*a,b*b,fract(at.z))*5.;
  }
  vec3 sampleLoft(vec3 p,vec3 n){
-   vec3 q=clamp((p-vec3(-5.75,.21,-8.75))*2.,vec3(0.),vec3(${across-1}.,${levels-1}.,${depth-1}.-.00001));
+   vec3 q=clamp((p-vec3(-5.75,.21,${-1.25-(planes-1)*.5}))*2.,vec3(0.),vec3(${across-1}.,${levels-1}.,${planes-1}.-.00001));
    vec3 sun=step(vec3(0.),n)+vec3(0.,2.,4.);
    vec3 w=n*n;
    return w.x*receive(q,sun.x)+w.y*receive(q,sun.y)+w.z*receive(q,sun.z);
  }
 `;
+}
+export const volume=irradiance(depth),loftVolume=irradiance(officeDepth);

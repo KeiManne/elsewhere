@@ -1,6 +1,7 @@
 import {deskFan,fanZ,atSea,boatTravel,swing,takeFor} from './deskFan.js';
 import {bench} from './studioBench.js';
-import {frontage,storey,fastlaneDoor} from './palms.js';
+import {frontage,storey,fastlaneDoor,backWall} from './palms.js';
+import {inBay,inRoom,pit} from './pitBay.js';
 import {ease} from './studioCast.js';
 
 const {sin,cos,PI,min,max,hypot}=Math;
@@ -19,16 +20,18 @@ const lines={
 const key='km.fastlane.take';
 const aim={x:bench.x,z:fanZ},idle=-2,ready=-1;
 export function officeTake(T,room,crew,camera,api){
- const fan=deskFan(T,room.root,room.light);
+ const fan=deskFan(T,crew.company,room.light);
  const screen=room.projector,focus=new T.Vector3(),walkingView=new T.Quaternion();
  let saved=api.storage.getItem(key),take='',committed=false;
  let x=0,z=0,yaw=0,age=idle,angle=0,timer=0,lift=0,near=null,waiting=false;
  let speaking=null,subject=null,visit=0,beat=-1,keys=0;
+ let viewing='',look=0,tilt=0;
  function open(){
    screen.start(saved,api.reduced)
  }
  function stop(){
-   if(age!==idle){api.buttons('stairs');api.vehicle('','WASD walk  ·  Drag to look  ·  E interact')}
+   if(age!==idle||viewing){api.buttons('stairs');api.vehicle('','WASD walk  ·  Drag to look  ·  E interact')}
+   viewing='';
    age=idle;committed=false;near=speaking=subject=null;visit=0;waiting=false;
    api.prompt('')
  }
@@ -51,6 +54,13 @@ export function officeTake(T,room,crew,camera,api){
    api.foley('switch',.32)
  }
  function act(cmd){
+   if(viewing){
+     if(cmd!=='use')return;
+     if(viewing==='car')stop();
+     else screen.next(saved);
+     api.foley('switch',.36);
+     return
+   }
    if(age===ready){
      if(cmd!=='use'&&!(api.reduced&&cmd==='view'))return;
      if(timer<.28)return;
@@ -63,6 +73,14 @@ export function officeTake(T,room,crew,camera,api){
      return
    }
    if(cmd!=='use'||!near||api.speaking)return;
+   if(near==='car'||near==='ads'){
+     viewing=near;near=subject=null;waiting=true;look=0;tilt=-.283;
+     api.clear();api.foley('switch',.36);
+     if(viewing==='ads')screen.tune(0);
+     api.vehicle('',viewing==='car'?'Drag to look  ·  E step out':'Move to return to the room');
+     api.prompt(viewing==='car'?'Step out':'Next ad');
+     return
+   }
    if(near===aim&&api.reduced){start();return}
    const director=near===aim||near.name==='Kev';
    const name=director?'Kev':near.name;
@@ -102,7 +120,19 @@ export function officeTake(T,room,crew,camera,api){
    }
    const at=hypot(x-aim.x,z-aim.z);
    if(z>fanZ&&at<1.446&&at*.75<best&&cos(yaw)>.31)return aim;
+   if(!found&&z< -7.48){
+     const {u,v}=inBay(x,z);
+     if(Math.abs(u+.11)<1.04&&Math.abs(v)<2.12&&v*cos(yaw-pit.yaw)>.58)return 'car';
+     const dz=z-backWall;
+     if(dz>1.77&&sin(yaw)*x+cos(yaw)*dz>.866*hypot(x,dz))return 'ads'
+   }
    return found
+ }
+ function driver(input){
+   look=max(-1.76,min(1.76,look-input.lookX*.0048));
+   tilt=max(-.91,min(.77,tilt-input.lookY*.0036));
+   const eye=inRoom(-.222,.035),aim=inRoom(-.222+cos(look),.035-sin(look));
+   lens(eye.x,.773,eye.z,aim.x,.773+Math.tan(tilt),aim.z,76,94)
  }
  // The camera can cut to Kev's viewfinder. The player's feet stay put.
  function lens(u,h,v,toX,toY,toZ,wide,narrow){
@@ -129,7 +159,7 @@ export function officeTake(T,room,crew,camera,api){
    const walking=input.x||input.z||input.jump;
    if(!walking)waiting=false;
    if(speaking&&(walking||input.lookX||input.lookY||!api.speaking))speaking=null;
-   if(age!==idle&&walking&&!waiting){
+   if((age!==idle||viewing)&&walking&&!waiting){
      stop();api.stopVoice();
    }
    if(beat>=0)beat+=dt;
@@ -163,8 +193,14 @@ export function officeTake(T,room,crew,camera,api){
    screen.advance(dt,saved,api.reduced);
    if(age!==idle){finder();return}
    if(stairs)return;
+   if(viewing==='car'){driver(input);return}
+   if(viewing==='ads'){
+     lens(0,1.731,-7.538,0,2.581,backWall+.221,41,103);
+     return
+   }
    near=nearby();
-   const tag=near===aim?saved?'Film another take':'Film the paper ferry':near?'Talk to '+near.name:'';
+   const tag=near==='car'?'Sit in No. 31':near==='ads'?'Watch the ads':
+     near===aim?saved?'Film another take':'Film the paper ferry':near?'Talk to '+near.name:'';
    api.prompt(api.speaking?'':tag);
    if(speaking)subject=speaking;
    if(subject&&!api.reduced&&api.motion.amount){
@@ -180,5 +216,5 @@ export function officeTake(T,room,crew,camera,api){
      }else subject=null
    }else visit=0
  }
- return {act,step,open,reset,listener,note,replay}
+ return {act,step,open,reset,listener,note,replay,get viewing(){return !!viewing}}
 }

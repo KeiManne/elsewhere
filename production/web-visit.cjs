@@ -104,7 +104,7 @@ async function run(browser,touch){
      if(reached(covers))window.covers=true;
      if(reached(playbill))window.playbill=true;
      if(reached(sky))window.cloudPlate=true;
-     if(source?.width===448&&source?.height===756)window.officeStills=true;
+     if(source?.width===384&&source?.height===1080)window.officeStills=true;
      if(reached(salon))window.coachReady=true;
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
      return result
@@ -344,6 +344,15 @@ async function run(browser,touch){
        team:!!window.officeFaces,stills:!!window.officeStills
      }));
      assert.deepEqual(display,{playing:!faults,failed:faults,team:!faults,stills:true});
+     if(!faults){
+       const start=await page.evaluate(()=>window.projector.currentTime);
+       await page.waitForFunction(t=>window.projector.currentTime>t+.26,start,{timeout:4500});
+       const reel=await page.evaluate(()=>{
+         const v=window.projector;
+         return {width:v.videoWidth,height:v.videoHeight,seconds:Math.round(v.duration),muted:v.muted}
+       });
+       assert.deepEqual(reel,{width:640,height:360,seconds:32,muted:true});
+     }
      await turn(-123);await nap(80);await page.keyboard.down('w');await nap(1470);await page.keyboard.up('w');
      await turn(327);await nap(400);await page.keyboard.down('w');await nap(2040);await page.keyboard.up('w');
      await turn(327,-32);await page.locator('#interact',{hasText:'Talk to Kev'}).waitFor();

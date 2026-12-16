@@ -55,6 +55,24 @@ module.exports=async({page,phone,tick,act,turn,use,stop})=>{
    await act('A',223);await tick(49);await stop('return','Go upstairs to Fastlane');
    await enter();await meter('rebuilt')
  }
+ if(process.argv.includes('--pit')){
+   await turn(-778,-34);await tick(2);await act('W',58);
+   await turn(-163);await tick(2);await stop('bay','Watch the ads');
+   await interact();await tick(8);await stop('spot','Next ad');
+   for(const shot of ['circuit','wheel','surf','loop']){
+     await interact();await tick(6);await stop(shot,'Next ad')
+   }
+   await act('D');await tick(5);
+   await turn(-164,54);await tick(2);await act('W',99);
+   await turn(370);await tick(3);await stop('side','Sit in No. 31');
+   await interact();await tick(11);await stop('seat','Step out');
+   await turn(204,-71);await tick(5);await stop('mirror','Step out');
+   await interact();await tick(3);await stop('out','Sit in No. 31');
+   await interact();await act('A',3);await tick(3);await prompt('Sit in No. 31');
+   await meter('cockpit');
+   assert.equal(await flag(),null);
+   await leave();await enter()
+ }
  if(process.argv.includes('--team')){
    await windows();
    const chat=async name=>{

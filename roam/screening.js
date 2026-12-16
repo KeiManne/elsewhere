@@ -3,10 +3,13 @@ import reel from './surfaces/pier.mp4';
 import posters from './surfaces/stills.jpg';
 import {streetPlate} from './streetPlate.js';
 import {scenery} from './boardwalk.js';
+import {backWall} from './palms.js';
 
 const {sin,PI}=Math;
-// Three six-second cuts filmed from the actual waterfront at 15 fps. The
-// projector also works as a still carousel when autoplay or video is off.
+// Both walls sample one decoder. The ferry is the player's own edit and
+// only joins the loop once Kev has a take. See film/palms-reel.cjs.
+const starts=[0,8,14,20,26],ferry=starts[4],end=ferry+6;
+const channel=t=>t<8?0:Math.min(4,1+Math.floor((t-8)/6));
 export function screening(T,room,light){
  const image={value:null},paint=light.paint;
  const still={value:streetPlate(T,posters)},frame={value:0},mix={value:0};
@@ -26,7 +29,7 @@ export function screening(T,room,light){
        vec3 paper=vec3(.64,.562,.46);
        vec3 film=paper;
        if(mixFilm>.5)film=texture2D(image,v).rgb;
-       else if(loaded>.5)film=texture2D(still,vec2(v.x,(v.y+2.-frame)/3.)).rgb;
+       else if(loaded>.5)film=texture2D(still,vec2(v.x,(clamp(v.y,.004,.996)+4.-frame)/5.)).rgb;
        float edge=1.-.492*dot(v-.5,v-.5);
        vec3 colour=.047*paper+film*film*1.962*edge;
        if(preview>0.){
@@ -40,6 +43,8 @@ export function screening(T,room,light){
  });
  const wall=new T.Mesh(new T.PlaneGeometry(4.62,2.599),mat);
  wall.rotation.y=-PI/2;wall.position.set(6.226,2.31,-3.902);room.add(wall);
+ const tv=new T.Mesh(new T.PlaneGeometry(5.28,2.97),mat);
+ tv.position.set(0,2.689,backWall+.221);room.add(tv);
  const mount=scenery(T,room,paint(2)),box=mount.box;
  box(.285,4.262,-3.9,.078,1.081,.078,0x1e1e1c);
  box(.285,3.724,-3.9,.452,.17,.62,0x383537);
@@ -54,7 +59,7 @@ export function screening(T,room,light){
  mount.finish();glass.finish();
  const now=()=>document.hidden||document.querySelector('dialog[open]');
  let movie,paused=false,live=false,pending=false,unavailable=false;
- let time=0;
+ let time=0,stuck=0;
  function pause(){
    if(movie&&!movie.paused)movie.pause();
    paused=true
@@ -69,7 +74,7 @@ export function screening(T,room,light){
    if(document.hidden)pause()
  }
  function start(saved,reduced){
-   time=saved?12:0;frame.value=saved?2:0;live=true;
+   time=saved?ferry:2.15;frame.value=channel(time);live=true;
    if(reduced)return;
    if(saved)roll(saved);
    const v=movie=document.createElement('video');
@@ -81,9 +86,16 @@ export function screening(T,room,light){
    document.addEventListener('visibilitychange',visibility);
    play()
  }
+ function tune(index){
+   preview.value=0;stuck=0;time=starts[index];frame.value=index;
+   if(!unavailable&&movie?.readyState>=1)movie.currentTime=time
+ }
  function roll(take){
-   preview.value=take==='spin'?2:1;clock.value=0;time=12;
-   if(movie?.readyState>=1)movie.currentTime=12
+   tune(4);preview.value=take==='spin'?2:1;clock.value=0
+ }
+ function next(saved){
+   const index=(frame.value+1)%(saved?5:4);
+   if(index===4)roll(saved);else tune(index)
  }
  function advance(dt,saved,reduced){
    if(!live)return;
@@ -96,16 +108,21 @@ export function screening(T,room,light){
    const previous=time;
    if(movie&&!unavailable){
      if(paused)play();
-     if(movie.readyState>=1)time=movie.currentTime;
-     if(!saved&&time>=11.97)time=movie.currentTime=0
-   }else if(!reduced)time=(time+dt)%(saved?18:12);
-   if(saved&&previous<12&&time>=12)roll(saved);
+     if(movie.readyState>=1&&!movie.seeking)time=movie.currentTime;
+     if(!saved&&time>=ferry-.03)tune(0);
+     if(paused||time!==previous)stuck=0;
+     else if(!stuck)stuck=performance.now();
+     else if(performance.now()-stuck>4000){pause();unavailable=true}
+   }else if(!reduced)time=(time+dt)%(saved?end:ferry);
+   if(saved&&previous<ferry&&time>=ferry)roll(saved);
    mix.value=movie&&!unavailable&&!movie.seeking&&movie.readyState>=2?1:0;
-   frame.value=Math.min(2,Math.floor(time/6));
+   frame.value=channel(time);
    const colour=light.wash.value;
    const glow=reduced?1:.95+.05*sin(time*2.4);
-   if(frame.value===1&&time>8.79)colour.set(.077,.111,.129);
-   else if(frame.value===2&&time>15.64)colour.set(.026,.055,.072);
+   if(frame.value===0)colour.set(.186,.043,.035);
+   else if(frame.value===1)colour.set(.127,.142,.166);
+   else if(frame.value===3&&time>22.79)colour.set(.077,.111,.129);
+   else if(frame.value===4&&time>29.64)colour.set(.026,.055,.072);
    else colour.set(.157,.106,.082);
    colour.multiplyScalar(glow)
  }
@@ -116,8 +133,8 @@ export function screening(T,room,light){
      movie.removeAttribute('src');movie.load();
      image.value.dispose();image.value=movie=null
    }
-   live=pending=paused=unavailable=false;preview.value=mix.value=0;
+   live=pending=paused=unavailable=false;stuck=preview.value=mix.value=0;
    light.wash.value.set(0,0,0)
  }
- return {start,roll,advance,stop}
+ return {start,roll,advance,stop,tune,next}
 }

@@ -1,9 +1,10 @@
 import diffuse from './surfaces/loft.webp';
-import {wallVertex,volume} from './officeChart.js';
+import {wallVertex,loftVolume} from './officeChart.js';
 import timber from './surfaces/joinery.jpg';
 import plaster from './surfaces/lime.jpg';
 import {streetPlate} from './streetPlate.js';
-import {fastlaneDoor,storey,frontage} from './palms.js';
+import {fastlaneDoor,storey,frontage,backWall} from './palms.js';
+import {pit} from './pitBay.js';
 
 const base=`
  vec3 loft(vec3 p){return vec3(p.z-${fastlaneDoor.z},p.y-${storey},${frontage}-p.x);}
@@ -39,6 +40,7 @@ const base=`
    for(int j=0;j<2;j++){
      vec3 l=vec3(clamp(p.x,-5.32,-1.45),2.481,-4.18-4.21*float(j));
      light+=lamp(p,n,l,vec3(1.44,.88,.51),1.634);
+     light+=lamp(p,n,vec3(clamp(p.x,-3.3,3.3),3.86,-8.81-2.73*float(j)),vec3(.817,.758,.681),3.5);
    }
    return light;
  }
@@ -131,12 +133,30 @@ const fragmentShader=base+`
      light+=picture*(kind==2.?3.61:.46)*vec3(.74,.901,1.);
      c=mix(c,vec3(.89,.877,.826),gloss*picture);
    }
-   float wallDist=min(6.326-abs(p.x),p.z+9.16);
+   float wallDist=min(6.326-abs(p.x),p.z+${-backWall});
    float ao=.56+.44*smoothstep(.0,.282,abs(n.y)>.72?wallDist:abs(p.y));
    if(kind>=5.)ao*=.76+.24*smoothstep(0.,.22,p.y);
    vec3 screen=vec3(6.21,2.31,-3.9)-p;
    light+=wash*(.331+max(0.,dot(n,normalize(screen))))/(.52+.26*dot(screen,screen));
+   vec3 pit=vec3(0.,2.689,${backWall+.227})-p;
+   light+=wash*(.412+max(0.,dot(n,normalize(pit))))/(.46+.14*dot(pit,pit));
    vec3 colour=(mapped?1.:ao)*c*light;
+   if(kind==4.&&p.z< -7.6){
+     vec2 q=mat2(${Math.cos(pit.yaw)},${Math.sin(pit.yaw)},${-Math.sin(pit.yaw)},${Math.cos(pit.yaw)})*(p.xz-vec2(${pit.x},${pit.z}));
+     vec2 gap=abs(q)-vec2(2.905,1.208);
+     float edge=min(max(gap.x,gap.y),0.)+length(max(gap,0.))-.122;
+     float aa=max(fwidth(edge),.002);
+     // The old oak is still visible under the black stain and keylines.
+     vec3 pad=mix(vec3(.073,.091,.123),vec3(.76,.45,.188),slat(edge+.061,.005,aa));
+     float axle=min(abs(q.x+1.876),abs(q.x-1.57));
+     float track=abs(abs(q.y)-.79);
+     float mark=slat(abs(axle-.288),.011,aa)*slat(track,.246,aa);
+     pad=mix(pad,vec3(.846,.924,1.),mark);
+     float contact=smoothstep(.008,.124,length(vec2(max(.0,axle-.062),max(.0,track-.141))));
+     pad*=.18+.82*contact;
+     pad*=.49+.51*smoothstep(.2,1.31,length(vec2(max(.0,abs(q.x)-1.17),q.y)));
+     colour=mix(colour,colour*pad,1.-smoothstep(-aa,aa,edge));
+   }
    if(kind==2.||kind>=6.){
      vec3 q=p+reflectRay*((-1.04-p.z)/max(.01,reflectRay.z));
      float picture=arcade(q.xy,.032)*smoothstep(.01,.096,reflectRay.z);
@@ -165,7 +185,7 @@ export function studioLight(T){
  function paint(kind){
    if(paints[kind])return paints[kind];
    const material=new T.ShaderMaterial({
-     userData:{studio:true},
+     userData:{studio:true,slab:kind===4?1:kind===0?-1:0},
      uniforms:{wood,stone,loaded,atlas,ready,wash,kind:{value:kind}},vertexColors:true,side:T.DoubleSide,vertexShader,fragmentShader
    });
    material.defaultAttributeValues.patchPoint=[0,0];
@@ -188,7 +208,7 @@ export function studioLight(T){
      m.onBeforeCompile=(s,renderer)=>{
        prior.call(m,s,renderer);
        s.uniforms.studioReady=ready;s.uniforms.studioVolume=atlas;s.uniforms.lampLight=wash;
-       s.vertexShader=volume+s.vertexShader.replace('#include <project_vertex>',`
+       s.vertexShader=loftVolume+s.vertexShader.replace('#include <project_vertex>',`
          #include <project_vertex>
          vec4 qStudio=vec4(transformed,1.);
          #ifdef USE_INSTANCING
@@ -212,5 +232,5 @@ export function studioLight(T){
      }
    })
  }
- return {paint,wash,cast}
+ return {paint,wash,cast,atlas,ready}
 }

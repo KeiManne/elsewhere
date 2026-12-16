@@ -5,9 +5,9 @@ import {grip} from './cityGags.js';
 import {castMap} from './portFaces.js';
 import {seat} from './sunroom.js';
 import {deskSeats,bench} from './studioBench.js';
-import {scenery} from './boardwalk.js';
 import faces from './surfaces/pier.webp';
 import portraits from './pierHeads.json' with {type:'json'};
+import {wardrobe} from './studioWardrobe.js';
 
 const {min,max,sin,cos,atan2,hypot,PI,abs,acos,exp}=Math;
 const clamp=a=>max(0,min(1,a));
@@ -15,16 +15,16 @@ const wrap=a=>atan2(sin(a),cos(a));
 export function ease(x){const u=clamp(x);return u*u*(3-2*u)}
 export function moment(t,start,end,ramp=.5){return ease((t-start)/ramp)*ease((end-t)/ramp)}
 const clothing=[
- [0xce8660,0x21171a,0x191b20,0x202230,'bun','tank',.935,.872],
- [0xba7650,0x17121a,0x252332,0xdacbb1,'curl','tee',.99,.982],
- [0xd6956e,0x191418,0xede6d9,0x293c56,'parted','tee',.968,.972],
- [0xd69775,0x442a22,0x5c7883,0x241f25,'brushed','shirt',1,1.012],
- [0xbe7654,0x211b19,0xfaf3e7,0x4a413b,'parted','tee',.991,.966],
- [0xbe815d,0x211b19,0x345562,0x2f2d3a,'wave','tee',.98,1.028],
- [0xcd8e6c,0x20161b,0xf2dec3,0x472d2b,'bob','shirt',.928,.9],
- [0xb5704b,0x1c171b,0x252829,0x675c55,'brushed','shirt',.985,1.01],
- [0xce916e,0x171316,0x241d2f,0x272633,'parted','tee',.969,.973],
- [0xd19472,0x442a1a,0x1c3043,0xc9b38b,'brushed','shirt',.995,1.017]
+ [0xd18b68,0x25181b,0x15141a,0x202230,'tucked','tank',.948,.902],
+ [0xc28052,0x140f13,0x17151a,0xdacbb1,'tucked','tee',1.01,.961],
+ [0xd99875,0x191418,0xf5f1ee,0x293c56,'tucked','tee',.984,.962],
+ [0xd69775,0x311d19,0xeee9e3,0x241f25,'field','tee',.998,1.033],
+ [0xbe7654,0x141318,0xe8e8e3,0x4a413b,'tucked','tee',1.014,.997],
+ [0xbe815d,0x171519,0x14161c,0x31323a,'tucked','tee',.974,.96],
+ [0xc78a6a,0x1f161a,0xf9f6ef,0x472d2b,'tucked','tank',.942,.9],
+ [0xb5704b,0x171514,0x1a1b20,0x675c55,'tucked','tee',.988,1.035],
+ [0xce916e,0x151318,0x14131c,0x272633,'tucked','tee',.965,.998],
+ [0xd19472,0x482a20,0x203249,0xb9ac9b,'tucked','tee',1.021,1.057]
 ];
 export const team=[
  ...deskSeats,
@@ -33,23 +33,6 @@ export const team=[
  {name:'Kev',x:-.795,z:-2.981,yaw:-2.24},
  {name:'Jock',...seat(.661)}
 ];
-function accessories(T,actor,index){
- if(index===2){
-   const wire=scenery(T,actor.head);
-   for(const s of [-1,1]){
-     for(let j=0;j<24;j++){
-       const a=j*PI/12,b=(j+1)*PI/12;
-       wire.rod(s*.049+.043*cos(a),.124+.03*sin(a),-.136,s*.049+.043*cos(b),.124+.03*sin(b),-.136,.0027,0x453535)
-     }
-     wire.rod(s*.092,.134,-.136,s*.115,.111,.024,.004,0x62483c)
-   }
-   wire.box(0,.133,-.137,.018,.003,.004,0x665545);wire.finish()
- }
- if(index===1||index===8){
-   const type=scenery(T,actor.body);
-   type.sign(.095,.433,-.148,.096,.026,'Fastlane','#241e2a','#ffa1b2',PI,true);type.finish()
- }
-}
 // Place the soles beneath the desk. The driving animation normally
 // reaches for pedals, which are much further away than the chair legs.
 function seated(a,t,lean,relax){
@@ -87,22 +70,24 @@ function powTap(x){return x*x*x*x}
 export function* studioCast(T,root,api,light){
  const cast=castMap(T,faces,portraits.heads);
  const company=new T.Group();company.visible=false;root.add(company);
- const members=[];
+ const members=[],eye=new T.Vector3();
  for(const [i,p] of team.entries()){
    const [skin,hair,top,jean,style,fit,height,width]=clothing[i];
-   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true});
+   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
+     tailor:parts=>wardrobe(T,parts,i,hair,top)});
    const node=actor.root;node.name=p.name;
+   actor.head.rotation.order='YXZ';
    node.scale.set(width,height,height);node.position.set(p.x,0,p.z);node.rotation.y=p.yaw;
    company.add(node);
-   accessories(T,actor,i);
    members.push({...p,...actor,i,height,width,hold:grip(T,actor),yawLook:0,tilt:0,mouth:0,listen:0});
    yield
  }
  const kev=members[8],rig=shoulderRig(T,kev),card=cueCard(T,members[9]);
  let rightSide=0;
- const screen=laptop(T,root,light),clockFace=sprintClock(T,root);
- const wallpaperAt=wallpaper(T,root,members[0],cast);
  light.cast(company);
+ // Keep the crew's props with them during shader preparation on the stairs.
+ const screen=laptop(T,company,light),clockFace=sprintClock(T,company);
+ const wallpaperAt=wallpaper(T,company,members[0],cast);
  function perform(dt,time,x,z,beat,filming,travel,saved){
    clockFace(time);wallpaperAt(saved);
    const clock=api.reduced?0:time%26;
@@ -174,7 +159,7 @@ export function* studioCast(T,root,api,light){
      const change=1-exp(-dt*9.6);
      a.yawLook+=(diff-a.yawLook)*change;
      a.tilt+=(tilt-a.tilt)*change;
-     const turn=a.yawLook*(.377+.135*a.listen);
+     const turn=a.yawLook*(.377+(i===6?.279:.135)*a.listen);
      body.rotation.y+=turn;
      head.rotation.y=a.yawLook-turn+.026*sin(t*1.374);
      if(a.side&&a.listen>.01){
@@ -185,7 +170,17 @@ export function* studioCast(T,root,api,light){
      }
      head.rotation.x=a.tilt-body.rotation.x+.041*a.mouth+.018*sin(1.703*t);
      head.rotation.z=.026*sin(t*.674);
-     head.talk(a.mouth,.296*a.mouth+.122*a.listen,(diff-a.yawLook)*.57);
+     if(a.listen>.01){
+       // Match the player's actual eye height, even from the low couch.
+       // Solve in torso space so the head stays level as the shoulders turn.
+       body.worldToLocal(company.localToWorld(eye.set(x,1.596,z))).sub(head.position);
+       const pitch=atan2(eye.y-.107,hypot(eye.x,eye.z));
+       const gaze=atan2(-eye.x,-eye.z),r=head.rotation;
+       r.x+=(max(-.36,min(.483,pitch))-r.x+.029*a.mouth)*a.listen;
+       r.y+=max(-.48,min(.48,wrap(gaze-r.y)))*a.listen;
+       r.y=max(-1.341,min(1.341,r.y))
+     }
+     head.talk(.83*a.mouth,.296*a.mouth+.122*a.listen,(diff-a.yawLook)*.57);
      if(i===8)rig(t,max(filming,rehearsal,prank)*(1-.39*a.listen),-.069,-.315*filming,filming>.37||rehearsal>.72||prank>.23);
      if(i===9){
        const reading=api.spokenTime(name);

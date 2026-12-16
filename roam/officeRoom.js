@@ -2,10 +2,11 @@ import {screening} from './screening.js';
 import {seaBreeze} from './officeGlass.js';
 import {studioChart} from './officeChart.js';
 import {scenery} from './boardwalk.js';
-import {workplace,storey,count,tread,rise,start,radius,bend,lip,landing,sill} from './palms.js';
+import {workplace,storey,count,tread,rise,start,radius,bend,lip,landing,sill,annex,backWall} from './palms.js';
 import {workbench} from './studioBench.js';
 import {sunroom} from './sunroom.js';
 import {studioLight} from './officeLight.js';
+import {formula} from './formula.js';
 
 const {PI}=Math;
 const lime=0xede4d0,almond=0xd9c6ae,white=0xf7f2e5;
@@ -86,7 +87,7 @@ function loft(T,root,paint){
  const boards=scenery(T,root,paint(4)),light=scenery(T,root);
  const {box}=wall,ironBar=steel.box;
  function floor(a,b,c,d){boards.box((a+b)/2,-.021,-(c+d)/2,b-a,.042,d-c,0xd4a36c)}
- floor(-6.4,6.4,.02,bend-.42);floor(-6.4,6.4,landing+radius+.08,9.27);
+ floor(-6.4,6.4,.02,bend-.42);floor(-6.4,6.4,landing+radius+.08,9.27+annex);
  floor(-6.4,-.82,bend-.42,landing+radius+.08);
  floor(lip,6.4,bend-.42,landing+radius+.08);
  // The main arch carries the old party wall between the front rooms.
@@ -98,9 +99,10 @@ function loft(T,root,paint){
  const plaster=new T.ExtrudeGeometry(shape,{depth:.236,bevelSize:.021,bevelThickness:.018,bevelSegments:3,curveSegments:26});
  const arch=new T.Mesh(plaster,paint(0));
  arch.position.set(x-.118,0,z);arch.rotation.y=PI/2;root.add(arch);
- box(6.312,2.417,-5.164,.142,4.913,8.177,white);
+ box(6.312,2.417,-5.164-annex/2,.142,4.913,8.177+annex,white);
  box(-6.34,1.024,-5.14,.118,2.06,8.16,almond);
- brick.box(-3.09,2.41,-9.156,6.379,4.878,.09,0xaf6950);
+ brick.box(0,2.41,backWall-.045,12.58,4.878,.09,0x984d38);
+ brick.box(-6.252,2.41,-9.128-annex/2,.071,4.878,annex+.072,0xb67152);
  brick.box(-6.252,.879,-5.125,.071,1.77,8.169,0xb67152);
  for(let i=0;i<4;i++){
    const a=-2.074-i*2.02;
@@ -109,15 +111,14 @@ function loft(T,root,paint){
    for(let j=0;j<4;j++)ironBar(-6.234,1.812+.757*j,a,.059,.048,2.048,iron);
    frame.box(-6.203,1.772,a,.314,.113,2.04,nut)
  }
- box(3.093,2.436,-9.141,6.336,4.88,.1,lime);
- box(0,4.864,-5.08,12.836,.144,8.094,white);
+ box(0,4.864,-5.08-annex/2,12.836,.144,8.094+annex,white);
  for(let i=-2;i<=2;i++){
    const x=i*2.58;
    for(const s of [-1,1])box(x+s*1.126,2.451,-1.164,.198,4.931,.214,white);
    frame.box(x,.12,-1.141,2.158,.18,.289,ash)
  }
- for(let j=0;j<=24;j++)frame.box(-3.16,4.692,-1.279-.32*j,6.23,.167,.096,shades[j%5]);
- for(let i=0;i<=3;i++){
+ for(let j=0;j<=35;j++)frame.box(-3.16,4.692,-1.279-.32*j,6.23,.167,.096,shades[j%5]);
+ for(let i=0;i<=4;i++){
    const z=-1.337-2.528*i;
    frame.box(-3.11,4.435,z,6.349,.411,.24,nut);
    box(3.137,4.52,z,6.461,.279,.25,lime);
@@ -128,6 +129,51 @@ function loft(T,root,paint){
      light.box(x,3.894,z,.102,.01,.109,0xffd79b)
    }
  }
+ // A pair of strip lights follows the car. Their long reflections travel
+ // over the body as you walk round the end of the workbench.
+ for(const z of [-8.81,-11.54]){
+   for(const x of [-2.87,2.87])ironBar(x,4.378,z,.014,.827,.014,iron);
+   ironBar(0,3.962,z,6.82,.071,.184,iron);
+   light.box(0,3.924,z,6.744,.012,.149,0xfff6df)
+ }
+ // The pit screen is set off the brick on a black steel rail.
+ ironBar(0,2.689,backWall+.078,4.822,2.34,.154,iron);
+ ironBar(0,2.689,backWall+.177,5.37,3.05,.078,0x111319);
+ for(const s of [-1,1]){
+   ironBar(3.508*s,2.42,backWall+.072,.16,4.86,.136,iron);
+   frame.box(4.842*s,.47,backWall+.29,2.358,.87,.579,deep);
+   frame.box(4.842*s,.934,backWall+.29,2.461,.065,.602,ash);
+   for(let j=0;j<4;j++){
+     const x=s*(3.964+.586*j);
+     frame.box(x,.469,backWall+.587,.576,.846,.028,nut);
+     ironBar(x,.805,backWall+.618,.22,.015,.048,iron)
+   }
+   // The old tool cabinets now carry the team's silverware and helmets.
+   for(let j=0;j<2;j++){
+     const u=s*(4.084+j*.66),v=backWall+.297;
+     const h=.287+.053*j;
+     ironBar(u,.99,v,.171,.054,.15,iron);
+     steel.tube(u,1.005,v,u,1.01+h,v,.034,brass);
+     steel.oval(u,1.012+h,v,.073,.081,.073,brass);
+     steel.tube(u,1.018+h,v,u,1.092+h,v,.144,brass);
+     for(const k of [-1,1]){
+       steel.rod(u+.055*k,1.065+h,v,u+.117*k,1.062+h,v,.013,brass);
+       steel.rod(u+.117*k,1.062+h,v,u+.093*k,.993+h,v,.011,brass);
+       steel.rod(u+.093*k,.993+h,v,u+.044*k,.975+h,v,.013,brass)
+     }
+   }
+   const x=s*5.462,z=backWall+.315,colour=s>0?0xbc1721:0xede0bd;
+   steel.oval(x,1.145,z,.149,.174,.175,colour);
+   steel.oval(x,1.133,z+.045,.154,.091,.168,0x191d2c);
+   steel.oval(x,1.048,z+.048,.143,.073,.174,colour);
+   steel.oval(x,1.007,z,.145,.048,.157,iron);
+   for(const k of [-1,1])steel.tube(x+k*.149,1.127,z,x+k*.158,1.127,z,.039,brass)
+ }
+ // An illuminated team sign faces the nose of the car.
+ ironBar(6.157,1.824,-9.514,.165,1.34,3.844,iron);
+ light.box(6.069,1.824,-9.514,.023,1.309,3.815,0xb90f2a);
+ for(const y of [.142,3.676])ironBar(6.184,y,-9.914,.113,.047,4.946,iron);
+ for(let i=0;i<14;i++)frame.box(6.183,1.883,-11.948+.314*i,.104,3.48,.109,nut);
  for(const z of [-4.18,-8.39]){
    for(const s of [-1,1])ironBar(-3.41+s*1.68,3.374,z,.011,1.71,.011,iron);
    ironBar(-3.41,2.5,z,4.412,.079,.117,iron);
@@ -143,6 +189,7 @@ export function* furnish(T){
  loft(T,root,light.paint);yield;
  sunroom(T,root,light.paint);yield;
  workbench(T,root,light.paint);yield;
+ yield* formula(T,root,light);yield;
  const breeze=seaBreeze(T,root);yield;
  studioChart(T,root);
  return {root,light,breeze}

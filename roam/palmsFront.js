@@ -1,4 +1,4 @@
-import {fastlaneDoor,frontage,storey,bend,landing,radius,lip} from './palms.js';
+import {fastlaneDoor,frontage,storey,bend,landing,radius,lip,annex} from './palms.js';
 
 const {PI}=Math;
 const shell=0xffedcf,peach=0xe8b48e,rail=0x392e2b,brass=0xba834c,green=0x11514f;
@@ -37,11 +37,12 @@ export function palmsFront(T,scene,{aim,flush,box,light,arch,label,pane,post}){
  // Leave a slot above the entire top flight and the last lower tread.
  const front=bend-.42,back=landing+radius+.08;
  function slab(a,b,c,d){box((a+b)/2,storey-.184,-(c+d)/2,b-a,.34,d-c,shell)}
- slab(-6.43,6.43,0,front);slab(-6.43,6.43,back,9.33);
+ slab(-6.43,6.43,0,front);slab(-6.43,6.43,back,9.33+annex);
  slab(-6.43,-.82,front,back);slab(lip,6.43,front,back);
  const height=5.06;
  // Street level can see through the arcade to the planted window ledge.
- box(0,storey+2.51,-9.304,12.85,5.09,.187,peach);
+ box(0,storey+2.51,-9.304-annex,12.85,5.09,.187,peach);
+ for(const s of [-1,1])box(s*6.361,storey+2.51,-9.287-annex/2,.134,5.09,annex+.17,peach);
  for(let i=-2;i<=2;i++){
    const x=i*2.58;
    arch(x,storey+3.434,-.237,1.184,.26,.38,shell);
@@ -63,7 +64,7 @@ export function palmsFront(T,scene,{aim,flush,box,light,arch,label,pane,post}){
    box(x,storey+2.38,-1.065,.369,4.772,.288,shell)
  }
  box(0,storey+height-.247,-.53,13.05,.58,1.26,shell);
- box(0,storey+height,-4.443,13.174,.226,9.873,0xba6745);
+ box(0,storey+height,-4.443-annex/2,13.174,.226,9.873+annex,0xba6745);
  box(0,storey+height-.061,.404,13.192,.121,.28,peach);
  flush();
  const blinds=new T.Group();scene.add(blinds);

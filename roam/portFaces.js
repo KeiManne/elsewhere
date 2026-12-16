@@ -235,8 +235,17 @@ export function headShape(T,guest){
  const geo=new T.BufferGeometry();
  for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3],['lid',lids,2]])
    geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
- geo.setIndex(index);geo.computeVertexNormals();
+ geo.setIndex(index);faceNormals(geo);
  return geo
+}
+// Closed lips and the ends of eyelids can have zero area until a spoken
+// line opens them. Never send a zero normal through the lighting shader.
+export function faceNormals(geo){
+ geo.computeVertexNormals();
+ const n=geo.attributes.normal;
+ for(let i=0;i<n.count;i++){
+   if(!n.getX(i)&&!n.getY(i)&&!n.getZ(i))n.setXYZ(i,0,0,-1)
+ }
 }
 export function streetFace(T,guest,head,eyes){
  const geo=headShape(T,guest);

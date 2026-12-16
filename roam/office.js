@@ -1,9 +1,10 @@
 import {officeTake} from './officeTake.js';
 import {studioCast} from './studioCast.js';
-import {frontage,fastlaneDoor,storey,climb,length,lip} from './palms.js';
+import {frontage,fastlaneDoor,storey,climb,length,lip,backWall} from './palms.js';
 import {bench,deskSeats} from './studioBench.js';
 import {lounge} from './sunroom.js';
 import {officeRoom} from './officeRoom.js';
+import {carDistance} from './pitBay.js';
 
 const {cos,sin,PI,min,max,hypot,atan2,exp}=Math;
 const smooth=x=>(x=max(0,min(1,x)),x*x*(3-2*x));
@@ -11,9 +12,10 @@ const turn=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a));
 const stepOff=climb(length),street=fastlaneDoor.x-frontage;
 
 export function walkable(x,z){
- if(x< -5.568||x>5.51||z> -1.532||z< -8.76)return false;
+ if(x< -5.568||x>5.51||z> -1.532||z<backWall+(Math.abs(x)>3.4?.878:.529))return false;
  if(x> -1.06&&x<lip+.224&&z> -7.322&&z< -4.784)return false;
- if(Math.abs(x-.086)<.382&&z< -4.58)return false;
+ if(Math.abs(x-.086)<.382&&z< -4.58&&z> -5.316)return false;
+ if(z< -7.9&&carDistance(x,z)<.23)return false;
  const dx=lounge.x-x,dz=lounge.z-z;
  if(dx>-.622&&dz>-.276&&hypot(dx,dz)<2.822)return false;
  if(hypot(x-.767,z+4.16)<.4||hypot(x-5.75,z+1.547)<.53||hypot(x-5.84,z+6.786)<.51)return false;
@@ -25,7 +27,7 @@ export function walkable(x,z){
 // Keep the street running below the windows, including your own car.
 export function office(T,scene,camera,api,doors){
  const pos=new T.Vector3(),from=new T.Vector3(),rotation=new T.Quaternion();
- let shoot,building,hiring,linking;
+ let shoot,building,hiring,linking,interior;
  let crew,upTime=0;
  let room=null,active=false,route=0,d=street,elapsed=0;
  let x=0,z=0,yaw=0,pitch=0,pan=0,fov=65,angle=0,previous=0,foot=0,hero;
@@ -48,8 +50,28 @@ export function office(T,scene,camera,api,doors){
    if(active)shoot.open()
  }
  function prepare(renderer,light){
-   if(building)furnish();
-   else if(hiring&&active){
+   if(building){
+     // Link the loft while the player walks from the kerb to the handle.
+     // There may be only nine display frames on a 30 Hz screen.
+     const start=performance.now();
+     do{furnish()}while(building&&performance.now()-start<4);
+     if(room){
+       interior=light.firstFigure(renderer,camera,room.root);
+       interior.next()
+     }
+     return
+   }
+   if(interior){
+     // Give the driver a frame to link. Collect the small programs together,
+     // but never spin on a GPU fence or hold up a footstep for the whole set.
+     const start=performance.now();
+     do{
+       const step=interior.next();
+       if(step.done)interior=null;
+       if(step.value==='linking')break
+     }while(interior&&performance.now()-start<2)
+   }
+   if(hiring&&active){
      seat();
      if(crew)linking=light.firstFigure(renderer,camera,crew.company)
    }
@@ -67,7 +89,7 @@ export function office(T,scene,camera,api,doors){
    room=hiring=crew=shoot=linking=null
  }
  function dispose(){
-   building?.return();hiring?.return();linking?.return();
+   building?.return();hiring?.return();linking?.return();interior?.return();interior=null;
    room?.projector.stop();doors.open(0)
  }
  function join(){
@@ -80,6 +102,7 @@ export function office(T,scene,camera,api,doors){
    api.prompt(step>0?'Back to the street':'Go back up')
  }
  function enter(actor){
+   // A player already at the handle may not have had an approach frame.
    while(!room)furnish();
    upTime=0;
    doors.reveal(true);room.root.visible=true;shoot?.open();
@@ -149,9 +172,11 @@ export function office(T,scene,camera,api,doors){
      if(d===street&&route===-1){leave();return true}
      return
    }
-   yaw-=dx*.0048;
-   pitch=max(-1.501,min(1.29,pitch-dy*.0036));angle=yaw;
-   const a=input.x||0,b=input.z||0;
+   if(!shoot.viewing){
+     yaw-=dx*.0048;
+     pitch=max(-1.501,min(1.29,pitch-dy*.0036));angle=yaw
+   }
+   const a=shoot.viewing?0:input.x||0,b=shoot.viewing?0:input.z||0;
    const pace=(input.boost?4.44:2.694)*dt/max(1,hypot(a,b));
    const u=pace*(cos(yaw)*a-sin(yaw)*b),v=-pace*(sin(yaw)*a+cos(yaw)*b);
    const sx=x,sz=z;

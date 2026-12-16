@@ -137,6 +137,7 @@ export function wallpaper(T,root,grace,cast){
 
 export function sprintClock(T,root){
  const clock=scenery(T,root);
+ for(const x of [-2.704,-1.9])clock.box(x,3.878,-9.074,.012,1.82,.012,0x282126);
  clock.box(-2.302,2.77,-9.054,1.072,.397,.097,0x392627);
  clock.box(-2.302,2.77,-9.003,1.031,.376,.024,0x1a1414);
  clock.finish();

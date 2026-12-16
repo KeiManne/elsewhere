@@ -856,6 +856,7 @@ export function cityHero(T,reduced,guest=null){
    hide.minFilter=T.LinearMipmapLinearFilter;hide.magFilter=T.LinearFilter;hide.needsUpdate=true;
    coatMaterial.bumpMap=coatMaterial.roughnessMap=hide;coatMaterial.bumpScale=.00042
  }
+ guest?.tailor?.({head,body,limbs,batches,oval,box,cut,cord,drape});
  finish(parent=>coatMaterial&&(parent===body||limbs.some(l=>parent===l.arm||parent===l.elbow))&&coatMaterial);
  if(!guest){
    // A curved chenille badge, hand-drawn on canvas once. A sunset over

@@ -242,8 +242,9 @@ def away():
         fade=round(rate*1.14)
         x[-fade:]*=np.linspace(1,0,fade)[:,None]
 
-arrive()
-letters()
-night()
-away()
-render()
+if __name__ == '__main__':
+    arrive()
+    letters()
+    night()
+    away()
+    render()

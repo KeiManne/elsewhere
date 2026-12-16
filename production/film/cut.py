@@ -23,24 +23,28 @@ STOCK = {
 def sha(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 
+def action(sequence, i, event):
+    """Locate the first saved tick on the 30 fps timeline."""
+    start, name, first, _ = sequence[i]
+    changes = json.loads(Path('master',name+'.json').read_text())['end']['changes']
+    if event in changes[0][1]:
+        raise ValueError('Already earned '+event)
+    # An odd tick becomes visible at the start of the next exposure.
+    earned = next((t for t,save,_ in changes if event in save),None)
+    if earned is None:
+        raise ValueError('Missing '+event+' in '+name)
+    frame = start+(earned+1)//2-first
+    if not start<=frame<sequence[i+1][0]:
+        raise ValueError('Action outside cut in '+name)
+    return dict(event=event, shot=name, tick=earned, frame=frame)
+
+
 def check_marks(sequence):
     """Require each new stamp inside its shot and before the matching ink."""
     marks = []
     for i, event in enumerate(('altima', 'valley-block', 'circuit-box', 'liner-blade')):
         plate = next(j for j,x in enumerate(sequence) if x[1]=='seal'+str(i+1))
-        start, name, first, _ = sequence[plate-1]
-        cut = sequence[plate][0]
-        data = json.loads(Path('master',name+'.json').read_text())
-        changes = data['end']['changes']
-        if event in changes[0][1]:
-            raise ValueError('Already earned '+event)
-        # Saves are sampled at 60 Hz. A change on an odd tick is visible
-        # at the start of the next 30 fps exposure.
-        earned = next(t for t,save,_ in changes if event in save)
-        frame = start+(earned+1)//2-first
-        if not start<=frame<cut:
-            raise ValueError('Missing action in '+name)
-        marks.append(dict(event=event, shot=name, tick=earned, frame=frame, postmark=cut))
+        marks.append(dict(action(sequence,plate-1,event),postmark=sequence[plate][0]))
     return marks
 
 
@@ -59,7 +63,7 @@ def check(sequence, total):
             if build is None:
                 build = data['hash']
             assert data['hash']==build and data['width']==W and data['height']==H, name
-            assert data['frames']>=tail and data['samples']==4, (name, tail)
+            assert data['frames']>=tail and data['samples'] in (4,16,24), (name, tail)
             assert not data['end']['errors'] and not data['end']['images'], name
             assert sha(Path('master',name+'.mp4')) == data['movie'], name
             sources[name]=data['movie']
@@ -94,10 +98,13 @@ def smooth(f):
 def fade(j):
     return smooth((j+1)/11)*smooth((TOTAL-1-j)/26)
 
-def print_movie(output, sequence, total, captions, envelope, pcm, gain, title):
+def print_movie(output, sequence, total, captions, envelope, pcm, gain, title, actions=None):
     report=check(sequence,total)
     if sequence == SEQUENCE:
         report['marks'] = check_marks(sequence)
+    if actions:
+        indices = {cut[1]:i for i,cut in enumerate(sequence)}
+        report['actions'] = [action(sequence,indices[name],event) for name,event in actions.items()]
     report.update(captions=captions, score=sha(Path(pcm)), gain=gain)
     partial=output.with_suffix('.partial.mp4')
     with tempfile.TemporaryDirectory() as tmp:

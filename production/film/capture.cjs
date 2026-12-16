@@ -1,10 +1,11 @@
 // Run in the game root. The default is a five-image contact sheet per shot.
-// EW_GAME points to the tested offline build. --take encodes each shot.
+// Set EW_GAME to the tested offline build. --take encodes, --window selects One Light.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
 const setup=require(path.resolve('roam/smoke.cjs'));
-const camera=require('./camera.cjs'),script=require('./shots.cjs');
+const camera=require('./camera.cjs');
+const script=process.argv.includes('--window')?require('./window.cjs'):require('./shots.cjs');
 const game=path.resolve(process.env.EW_GAME||'roam/index.html');
 const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 const out=path.resolve(process.argv[2]),take=process.argv.includes('--take'),folder=path.join(out,take?'master':'views');
@@ -43,6 +44,17 @@ async function prepare(page,row){
      click('#launch');skip(1000);
      until(()=>prompted()==='Land on Alba',1500);step(17);press('E');until(()=>at()==='moon',340)
    };
+   // Deliver a mouse drag through the game's pointer handlers. Seed the mouse
+   // in this tab before asking the canvas for pointer capture.
+   window.pan=(x,y=0)=>{
+     const view=$('#world');
+     for(const event of ['pointerdown','pointermove','pointerup']){
+       const motion=event!=='pointerdown';
+       view.dispatchEvent(new PointerEvent(event,{pointerType:'mouse',pointerId:1,
+         buttons:event==='pointerup'?0:1,clientX:innerWidth/2+(motion?x:0),clientY:innerHeight/2+(motion?y:0)}))
+     }
+     step(3)
+   };
    window.press=(letter,n=1)=>{key('Key'+letter);step(n);key('Key'+letter,false)};
    window.until=(ok,max=1200)=>{
      for(let j=0;j<max&&!ok();j++)step(1);
@@ -63,11 +75,12 @@ async function prepare(page,row){
    step(9)
  });
  await page.waitForFunction(()=>director.pending()===0,null,{polling:10,timeout:6000});
- if(row.porch){
+ if(row.porch||row.returnTo){
    await page.evaluate(()=>press('Q'));
-   await page.waitForFunction(()=>{step(1);return at()==='dunes'&&!$('#ui').inert},null,{polling:13,timeout:7000});
+   await page.waitForFunction(id=>{step(1);return at()===id&&!$('#ui').inert},row.returnTo||'dunes',{polling:13,timeout:7000});
    await page.evaluate(()=>step(14))
  }
+ await page.mouse.move(width/2,height/2);
  const code=fn=>fn?fn.toString():'null';
  await page.evaluate(({setup,lens,during})=>{
    window.lens=eval('('+lens+')');window.during=eval('('+during+')');
@@ -83,7 +96,7 @@ async function shoot(browser,row){
  page.on('pageerror',e=>errors.push(e.message.slice(0,360)));
  page.on('console',m=>{if(/THREE.WebGLProgram: Shader Error|GL_INVALID|Framebuffer is incomplete|Retrying without preparation|Context Lost/.test(m.text()))errors.push(m.text().slice(0,400))});
  const meta={hash,version:browser.version(),width,height,shot:row.name,frames:count/2,links:[],stills:[]};
- const samples=take?4:1;
+ const samples=row.samples||(take?4:1);
  const marks=new Set([0,.25,.5,.75,1].map(t=>Math.round(t*(count/2-1))*2));
  const check=()=>{if(errors.length)throw Error(errors.join(', '))};
  try{

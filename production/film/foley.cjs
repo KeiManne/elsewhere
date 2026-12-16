@@ -2,7 +2,7 @@
 // Usage from the repo root: node production/film/foley.cjs /tmp/score
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const kinds='glass stamp ignition car-open car-shut shutter paper skiffLand skiffBrush breakSand burrow rattle flyby gust squall releaseAir windup corona vane seal lid receipt pour cup mint windClock shopBell liftRide liftSlide bell sleeve boards metal sand grass stone wood edit grate switch clutch'.split(' ');
+const kinds='glass stamp ignition car-open car-shut shutter paper skiffLand skiffBrush breakSand burrow rattle flyby gust squall releaseAir windup corona vane seal lid receipt pour cup mint windClock shopBell liftRide liftSlide bell sleeve boards metal sand grass stone wood edit grate switch clutch card fan ferry keys mooring iceStep pressure tea swim drip glove cloud postRun gear clap swing bodywork moonBoot passing plating scrape'.split(' ');
 async function bounce(kind){
  let seed=59;
  const random=Math.random;

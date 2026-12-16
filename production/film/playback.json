@@ -58,6 +58,40 @@
     "soundSha256": "9a5344c02f4668b8e1ee5ae62b2c0a50198686e7c3b4505c7ae23dc79c4dd1e9",
     "gain": "2.1dB"
   },
+  "oneLight": {
+    "clip": {
+      "sha256": "bae1ef566a24f70d950a36035b141b3a31e6efc0de1b1ea2ea82ae8c068b70f7",
+      "bytes": 229730347,
+      "frames": 2820,
+      "fps": 30,
+      "encoded": "1920x816",
+      "seconds": 94.0,
+      "LUFS": -16.8,
+      "truePeak": -1.2
+    },
+    "sourceTakes": 62,
+    "actions": [
+      {
+        "event": "valley-block",
+        "shot": "open",
+        "tick": 61,
+        "frame": 1129
+      },
+      {
+        "event": "circuit-box",
+        "shot": "box",
+        "tick": 68,
+        "frame": 1307
+      },
+      {
+        "event": "liner-sent",
+        "shot": "cancellation",
+        "tick": 42,
+        "frame": 1775
+      }
+    ],
+    "archiveReprintMatches": true
+  },
   "desk": {
     "clip": {
       "sha256": "388809c269c337f1a098fd8f0ee3181726725c13aa6ebb33fab2f8ddad912c23",

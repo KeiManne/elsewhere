@@ -12,7 +12,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LIBRARY = json.loads((HERE / 'library.json').read_text())
 URL = 'https://raw.githubusercontent.com/sgossner/VSCO-2-CE/' + LIBRARY['revision'] + '/'
-VOICES = {'ren': 'f5eca59e4c4a'}
+VOICES = {'ren': 'f5eca59e4c4a', 'tove': '80b7bcc0b62d', 'return': 'a490d0f50abc',
+          'radio': '067643d10ce0', 'kev': '73879e57fb54', 'bellfox': 'b8a617663be3'}
 
 
 def prepare(work):

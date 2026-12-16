@@ -3,6 +3,8 @@
 module.exports=function camera(){
  const seen=new EventTarget();
  window.__THREE_DEVTOOLS__=seen;
+ const aperture={x:0,y:0};
+ let elapsed=1;
  let renderer,scene,eye,move,undo,draws=0,adjusted=0,pose;
  const waiting=new WeakSet(),errors=[],changes=[];
  let lastState,print,intended;
@@ -48,9 +50,20 @@ module.exports=function camera(){
    if(v.roll)cam.rotateZ(v.roll);
    if(v.fov)cam.fov=v.fov;
    if(v.focus!=null){
-     scene.userData.focusDepth=v.focus;scene.userData.focusAmount=v.blur??.82
+     scene.userData.focusDepth=v.focus;scene.userData.focusAmount=v.iris?0:v.blur??.82
    }
-   cam.updateProjectionMatrix();cam.updateMatrixWorld(true);adjusted++;intended=data(cam)
+   cam.updateProjectionMatrix();
+   // Sample a circular lens with parallel eyes. Offset the frustum so that
+   // the point under any pixel at the focus distance stays at that pixel.
+   if(v.iris){
+     if(!(v.focus>0))throw Error('Missing focal plane');
+     const {elements:p}=cam.projectionMatrix;
+     const x=aperture.x*v.iris,y=aperture.y*v.iris;
+     cam.translateX(x);cam.translateY(y);
+     p[8]-=p[0]*x/v.focus;p[9]-=p[5]*y/v.focus;
+     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+   }
+   cam.updateMatrixWorld(true);adjusted++;intended=data(cam)
  }
  seen.addEventListener('observe',({detail:r})=>{
    if(!r.isWebGLRenderer||renderer)return;
@@ -83,7 +96,7 @@ module.exports=function camera(){
  window.director={
    pending:()=>images,
    slate:()=>({at:at(),pose,prompt:prompted(),images,errors,changes}),
-   // Shoot with a 180-degree shutter. Four equally spaced views use the
+   // Shoot with a 180-degree shutter. Equally spaced views use the
    // same render interpolation as a fast display. Gameplay advances at 60 Hz.
    frame(j,n,lens,expose=true,samples=1){
      const canvas=renderer.domElement,gl=renderer.getContext();
@@ -94,7 +107,13 @@ module.exports=function camera(){
      for(let sub=0;sub<samples;sub++){
        draws=adjusted=0;
        if(lens)move=cam=>lens((j+sub/samples)/(n-1),cam);
-       tick(1,(sub||j%2?1/samples:1)*1000/60);
+       // Opposite pairs balance both ends of the exposure. The fractional
+       // step left to the next tick depends on the last frame exposed.
+       const r=samples>1?Math.sqrt((2*(sub>>1)+1)/samples):0;
+       const a=(sub>>1)*2.399963229728653+(sub%2)*Math.PI;
+       aperture.x=r*Math.cos(a);aperture.y=r*Math.sin(a);
+       tick(1,elapsed*1000/60);
+       elapsed=expose?1/samples:1;
        if(undo)throw Error('Unfinished post pass');
        if(lens&&adjusted!==1)throw Error('No lens on this frame '+j);
        if(draws!==1||lens&&JSON.stringify(pose)!==JSON.stringify(intended))throw Error('Unexpected view '+JSON.stringify({j,sub,draws,pose,intended}));

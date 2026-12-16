@@ -1,7 +1,7 @@
 // Title plates. The same sloped Bookman cut is used on the game's mail.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
-const folder=process.argv[2];
-async function plates({book,sloped,grain,seals}){
+const folder=process.argv[2],second=process.argv.includes('--window');
+async function plates({book,sloped,grain,seals,second}){
  const install=async(name,src)=>{
    const face=new FontFace(name,'url(data:font/woff2;base64,'+src+')');
    document.fonts.add(await face.load())
@@ -84,9 +84,62 @@ async function plates({book,sloped,grain,seals}){
    g.addColorStop(0,'#26110ad2');g.addColorStop(.36,'#26110a05');g.addColorStop(.59,'#26110a00');g.addColorStop(1,'#26110aaf');
    c.fillStyle=g;c.fillRect(0,0,1920,816)
  }
+ // The window on Tove's book, right down to the sill and the narrow stiles.
+ function oneLight(t,end){
+   const zoom=end?1:1.026+.041*(1-(1-t)**2.17);
+   const y=258;
+   const glow=(x,y,r,colour)=>{
+     const g=c.createRadialGradient(x,y,0,x,y,r);
+     g.addColorStop(0,colour);g.addColorStop(1,colour.slice(0,7)+'00');
+     c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
+   };
+   c.save();
+   c.fillStyle='#05060a';c.fillRect(0,0,1920,816);
+   glow(1098,738-144*t,1130,'#2023388a');
+   glow(706+224*t,-258,1238,'#43190750');
+   let seed=318;
+   const rand=()=>(seed=Math.imul(seed,16807)>>>0)/4294967296;
+   for(let i=0;i<987;i++){
+     const x=rand()*1976-28,y=rand()*852-18,r=rand()**5;
+     c.globalAlpha=(.05+.59*r)*Math.min(1,Math.abs(y-432)/186);
+     c.fillStyle=i%4?'#aab9d9':'#ffe6c7';
+     const d=(.6+1.42*r);
+     c.fillRect(x+(x-960)*.008*t,y+(y-408)*.008*t,d,d)
+   }
+   c.globalAlpha=1;
+   c.translate(960,405);c.scale(zoom,zoom);c.translate(-960,-405);
+   if(end){
+     line('Play in your browser','55px type',326,-.69,'#e8cca2');
+     line('keithjmenezes.com/elsewhere','87px title',451,-3.11,'#fff2d9');
+     line('Captured in game with cinematic cameras','31px type',716,0,'#b4b3bb')
+   }else{
+     const flare=.78+.22*Math.exp(-4.4*t);
+     c.globalAlpha=flare;
+     glow(960,y,625,'#be522225');glow(960,y,170,'#e1863734');
+     glow(960,y,58,'#ffc36141');
+     c.globalAlpha=1;
+     c.translate(960,y);
+     const g=c.createLinearGradient(0,-33,0,31);
+     g.addColorStop(0,'#fff2a9');g.addColorStop(.5,'#fff6cd');g.addColorStop(1,'#ffbb6e');
+     c.shadowBlur=18;c.shadowColor='#ec872ade';c.fillStyle=g;
+     for(let i of [-24,3])for(let j of [-35,-1])c.fillRect(i,j,21,28);
+     c.fillRect(-33,32,66,4);
+     c.translate(-960,-y);
+     c.shadowBlur=8;c.shadowColor='#fca25335';
+     const foil=c.createLinearGradient(257,505,1558,411);
+     const centre=.416+.112*t;
+     foil.addColorStop(0,'#d8b17c');foil.addColorStop(centre-.294,'#f4deb9');
+     foil.addColorStop(centre,'#fff9db');foil.addColorStop(centre+.256,'#f6e7cd');foil.addColorStop(1,'#bd9167');
+     line('Elsewhere','248px title',527,-15.86,foil);
+     c.shadowColor='transparent';c.globalAlpha=Math.min(1,t*5.2);
+     line('A GAME BY KEITH MENEZES','31px Courier New, Courier, monospace',630,4.06,'#e2c8a2')
+   }
+   c.restore()
+ }
  window.plateFrame=(id,j,n)=>{
    const t=j/(n-1);c.clearRect(0,0,1920,816);
-   if(id==='name'){
+   if(second)oneLight(t,id==='address');
+   else if(id==='name'){
      backdrop();orbit(t);
      const zoom=1+.043*(1-(1-t)**1.76);
      c.save();c.translate(960,396);c.scale(zoom,zoom);c.translate(-960,-396);
@@ -104,7 +157,12 @@ async function plates({book,sloped,grain,seals}){
    }else die(Number(id.slice(-1))-1,j,n);
    return surface.toDataURL('image/jpeg',.987).split(',')[1]
  };
- for(const [name,text] of [['ask','Did you find what you went up there for?'],['glass','Your ice has melted.']]){
+ const lines=second?[
+   ['poem','I wrote a poem on the way here.'],['window','Home is a light in a window.'],['left','I left mine on.'],
+   ['camera','That’s the shot. Look up.'],['fox','Oh, listen.'],['lap','Last lap. Bring it home.'],
+   ['see','I can see my window from here.'],['off','I really should go and turn that light off.']
+ ]:[['ask','Did you find what you went up there for?'],['glass','Your ice has melted.']];
+ for(const [name,text] of lines){
    const g=c.createLinearGradient(0,562,0,816);
    g.addColorStop(0,'rgba(8,5,6,0)');g.addColorStop(1,'rgba(8,5,6,.54)');
    c.fillStyle=g;c.fillRect(0,560,1920,256);
@@ -121,10 +179,10 @@ async function plates({book,sloped,grain,seals}){
    const pg=await b.newPage({offline:true,viewport:{width:1920,height:816}});
    const build=fs.readFileSync('roam/build.cjs','utf8');
    const seals=['key','blocks','race','blade'].map(art=>build.match(new RegExp(art+":'([^']+)'"))[1]);
-   const result=await pg.evaluate(plates,{book:data('fonts/bonum-web-regular.woff2'),sloped:data('fonts/bonum-sloped-regular.woff2'),grain:data('paper/grain-1.webp'),seals});
+   const result=await pg.evaluate(plates,{book:data('fonts/bonum-web-regular.woff2'),sloped:data('fonts/bonum-sloped-regular.woff2'),grain:data('paper/grain-1.webp'),seals,second});
    fs.mkdirSync(folder,{recursive:true});
    for(const [key,url] of Object.entries(result))fs.writeFileSync(path.join(folder,key+'.png'),Buffer.from(url,'base64'));
-   const reel={name:108,play:147,seal1:13,seal2:13,seal3:13,seal4:13};
+   const reel=second?{light:114,address:132}:{name:108,play:147,seal1:13,seal2:13,seal3:13,seal4:13};
    for(const [id,n] of Object.entries(reel)){
      for(let j=0;j<n;j++){
        const jpeg=await pg.evaluate(args=>plateFrame(...args),[id,j,n]);

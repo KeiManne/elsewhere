@@ -1,6 +1,6 @@
 # Elsewhere release checks and films
 
-[Four Postmarks and the two gameplay recordings](film/README.md) use the build tested on the [return trips](Return-trips.md) with the glass at Chiefs updated for Ren’s last line. Use the checks below when changing a route or recording again. The morning playtest reel is for spotting problems during development.
+[Four Postmarks, One Light and both gameplay recordings](film/README.md) use the build tested on the [return trips](Return-trips.md) with the glass at Chiefs updated for Ren’s last line. Use the checks below when changing a route or recording again. The morning playtest reel is for spotting problems during development.
 
 ## Check the same journey on every device
 

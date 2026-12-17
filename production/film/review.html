@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Elsewhere · Launch films</title>
+<style>
+@font-face{font-family:Book;src:url(data:font/woff2;base64,{web})}
+@font-face{font-family:Book;src:url(data:font/woff2;base64,{sloped});font-style:italic}
+*{box-sizing:border-box}
+:root{--paper:#f9f0db;--gold:#f3bf7e;--dim:#b9b0a2;--line:#423c37;--bg:#141210;--label:500 12px/1.45 ui-monospace,'SFMono-Regular',Consolas,monospace}
+body{margin:auto;max-width:1610px;padding:0 clamp(18px,4vw,64px) 64px;background:var(--bg);color:var(--paper);font:16px/1.54 system-ui,sans-serif}
+a,button{color:inherit;cursor:pointer;touch-action:manipulation}a{color:var(--gold);text-underline-offset:.21em}
+button{font:inherit;background:none;padding:0;border:0;text-align:left}
+:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+header,.controls,.line,.score,nav button,.subhead{display:flex;align-items:center}
+header,.controls,.line,.subhead{justify-content:space-between;gap:14px}
+header{padding:24px 0;border-bottom:1px solid var(--line);margin-bottom:30px}
+header h1{font:400 32px/1.15 Book;margin:0;letter-spacing:-.056em}
+header h1 span{display:inline-block;font:var(--label);color:var(--dim);position:relative;top:-4px;padding-left:16px;margin-left:14px;border-left:1px solid var(--line)}
+header a,.controls a,.subhead a{font-size:14px;text-decoration:none}
+a:hover,button:hover{color:white}
+main{display:grid;grid-template-columns:minmax(0,2.28fr) minmax(280px,1fr);column-gap:clamp(28px,3.4vw,58px);row-gap:38px;align-items:start}
+video{display:block;width:100%;aspect-ratio:16/9;background:black;outline:1px solid #ffffff12}
+.controls{margin:18px 0 22px;flex-wrap:wrap}
+.score{flex-wrap:wrap;gap:3px;border-bottom:1px solid var(--line);font-size:14px}
+.score button{min-height:37px;color:var(--dim);text-align:center;padding:5px 12px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.score [aria-pressed=true]{border-color:var(--gold);color:var(--paper)}
+#warning{margin:-10px 0 18px;color:var(--gold);font-size:14px}
+#warning:empty {display:none}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+nav button{position:relative;flex-direction:column;align-items:flex-start;padding:0 0 9px;gap:10px;min-width:0}
+nav button img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;opacity:.66}
+nav [aria-pressed=true] img,nav button:hover img{opacity:1}
+nav [aria-pressed=true] img{outline:2px solid var(--gold);outline-offset:3px}
+nav [aria-pressed=true]{color:var(--gold)}
+nav span{font:400 clamp(16px,1.43vw,22px)/1.18 Book;letter-spacing:-.034em}
+nav small{position:absolute;right:7px;top:7px;background:#100e0ccd;padding:1px 6px;font:var(--label);color:white}
+.label{font:var(--label);text-transform:uppercase;letter-spacing:.085em;color:var(--dim)}
+#idx{color:var(--gold)}
+h2{font:400 clamp(40px,4.1vw,70px)/1.05 Book;letter-spacing:-.065em;margin:19px 0 20px;text-wrap:balance}
+#pitch{font:italic 400 clamp(20px,1.8vw,28px)/1.33 Book;letter-spacing:-.028em}
+#post{white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(15px,1.16vw,18px);margin:13px 0 0}
+.line{padding-top:19px;margin-top:28px;border-top:1px solid var(--line)}
+#copy{font-size:14px;color:var(--gold);padding:7px 0 7px 8px}
+#copy svg{vertical-align:-3px;margin-right:6px}
+#idea{margin-top:0}
+.subhead{border-bottom:1px solid var(--line);padding-bottom:15px}
+h3{font:400 27px/1.2 Book;letter-spacing:-.04em;margin:0}
+#script{list-style:none;margin:0;padding:0}
+#script button{display:grid;grid-template-columns:96px 1fr;align-items:baseline;width:100%;padding:16px 0;border-bottom:1px solid var(--line);text-wrap:pretty}
+#script button time{font:var(--label);color:var(--dim)}
+#script [aria-current] time,#script button:hover time{color:var(--gold)}
+#script [aria-current]{background:linear-gradient(90deg,#e4aa5e10,transparent)}
+#direction p{color:var(--dim);text-wrap:pretty}
+#direction p:first-of-type{color:var(--paper)}
+footer{color:var(--dim);font-size:14px;max-width:64ch;margin-top:30px}
+@media(max-width:965px){
+ main{grid-template-columns:1fr;gap:28px}
+ aside{display:grid;grid-template-columns:1fr 1fr;column-gap:36px;align-items:start}
+ .line{margin-top:0;padding-top:0;border-top:none}
+ #script button{font-size:15px}
+ #direction{order:2}
+}
+@media(max-width:630px){
+ body{padding:0 16px 40px}header{margin-bottom:16px;padding:19px 0}header h1{font-size:26px}
+ header h1 span{display:none}.controls{gap:10px;margin:10px 0 22px}
+ .controls a,.score button{font-size:13px}
+ .score button{padding:4px 7px;min-height:42px}
+ nav{gap:11px}nav span{font-size:16px}nav small{font-size:10px;right:4px;top:4px}
+ aside{display:block}h2{margin:12px 0}.line{border-top:1px solid var(--line);margin-top:20px;padding-top:10px}
+ #script button{grid-template-columns:77px 1fr}
+ #script button time{font-size:11px}
+ .subhead a{font-size:13px}
+}
+</style>
+<header>
+ <h1>Elsewhere<span>Launch films</span></h1>
+ <a href="https://keithjmenezes.com/elsewhere" target="_blank" rel="noopener">Play the game ↗</a>
+</header>
+<main>
+ <section aria-label="Player">
+  <video id="player" playsinline controls preload="metadata" aria-label="The Website"></video>
+  <div class="controls">
+   <div class="score" role="group" aria-label="Soundtrack">
+    <button aria-pressed="true">Sound design</button>
+    <button aria-pressed="false">Private score</button>
+   </div>
+   <a id="mp4" target="_blank" rel="noopener">Open MP4 ↗</a>
+  </div>
+  <div id="warning" role="status"></div>
+  <nav aria-label="Choose a film"></nav>
+ </section>
+ <aside aria-label="Post">
+  <div><span class="label" id="idx"></span><h2 id="title"></h2><p id="pitch"></p></div>
+  <div>
+   <div class="line"><span class="label">Post on X</span>
+    <button id="copy">
+     <svg width="16" height="16" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true"><rect x="6.5" y="6" width="9" height="10.5" rx="1.7"/><path d="M4.5 12H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">Copy text</span>
+    </button>
+   </div>
+   <p id="post"></p>
+  </div>
+ </aside>
+ <section>
+  <div class="subhead"><h3>Script</h3><a href="Briefs.md" target="_blank">All three briefs ↗</a></div>
+  <ol id="script"></ol>
+ </section>
+ <section id="direction">
+  <div class="subhead"><h3>Behind the cut</h3></div>
+  <p id="idea"></p><p id="notes"></p>
+  <p>Click any line of the script to play from that moment. The last two digits count frames at 30 frames per second.</p>
+ </section>
+</main>
+<footer>The sound design cut uses dialogue and effects. The private mix adds commercial music for review. The footage combines play with camera moves staged inside the game.</footer>
+<script>
+const cuts=/* data */null;
+const el=q=>document.querySelector(q),player=el('video'),nav=el('nav'),modes=[...document.querySelectorAll('.score button')];
+const script=el('#script'),copy=el('#copy span');
+let film=0,mode=0,request=0,copyTimer,latestTime=0;
+function active(){
+ const next=cuts[film].rows.findLastIndex(r=>r.sec<=player.currentTime+.001);
+ [...script.children].forEach((entry,n)=>{
+   const b=entry.firstElementChild;
+   if(n===next)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')
+ })
+}
+function loadFilm(k,m,keep=false){
+ const time=keep?(player.readyState?player.currentTime:latestTime):0,playing=keep&&!player.paused&&!player.ended;
+ latestTime=time;
+ const token=++request;
+ film=k;mode=m;
+ const cut=cuts[k];
+ [...nav.children].forEach((e,i)=>e.setAttribute('aria-pressed',i===film));
+ modes.forEach((e,i)=>e.setAttribute('aria-pressed',i===mode));
+ el('#mp4').href=cut.src[mode];
+ el('#warning').textContent=mode?(k===2?'Cornfield Chase':'Dune trailer cue and Cornfield Chase')+'. For private review only.':'';
+ el('#idx').textContent='Film '+cut.number+' / 03';
+ el('#title').textContent=cut.title;
+ el('#pitch').textContent=cut.idea;
+ el('#idea').textContent=cut.note;
+ el('#notes').innerHTML=cut.edit;
+ el('#post').textContent=cut.post;
+ clearTimeout(copyTimer);copy.textContent='Copy text';
+ script.replaceChildren();
+ cut.rows.forEach(cue=>{
+   const li=document.createElement('li'),b=document.createElement('button'),tc=document.createElement('time');
+   tc.textContent=cue.mark;
+   b.append(tc,document.createTextNode(cue.text));
+   b.onclick=()=>{
+     latestTime=cue.sec;
+     if(player.readyState)player.currentTime=cue.sec;
+     else player.addEventListener('loadedmetadata',()=>{if(token===request)player.currentTime=cue.sec},{once:true});
+     player.play().catch(()=>{});
+     if(player.getBoundingClientRect().top<0)player.scrollIntoView({block:'center'})
+   };
+   li.append(b);script.append(li);
+ });
+ player.setAttribute('aria-label',cut.title);
+ player.onloadedmetadata=()=>{
+   if(token!==request)return;
+   if(time>0)player.currentTime=Math.min(time,player.duration);
+   active()
+ };
+ if(time>0)player.removeAttribute('poster');else player.poster=cut.cover;
+ player.src=cut.src[m];
+ if(playing)player.play().catch(()=>{});
+}
+cuts.forEach((c,k)=>{
+ const b=document.createElement('button'),img=document.createElement('img'),title=document.createElement('span'),dur=document.createElement('small');
+ img.src=c.thumb;img.alt='';title.textContent=c.title;dur.textContent='0:'+c.length;
+ b.append(img,dur,title);b.onclick=()=>{if(k!==film)loadFilm(k,mode)};
+ nav.append(b)
+});
+modes.forEach((b,m)=>b.onclick=()=>{if(m!==mode)loadFilm(film,m,true)});
+player.addEventListener('timeupdate',()=>{latestTime=player.currentTime;active()});
+el('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(cuts[film].post);copy.textContent='Copied'}
+ catch{
+   const range=document.createRange();range.selectNodeContents(el('#post'));
+   const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+   copy.textContent=document.execCommand('copy')?'Copied':'Text selected'
+ }
+ clearTimeout(copyTimer);copyTimer=setTimeout(()=>copy.textContent='Copy text',2100)
+};
+loadFilm(0,0);
+</script>
+</html>

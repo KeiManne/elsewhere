@@ -1,5 +1,47 @@
 # Elsewhere on film
 
+## Second launch on X
+
+Open [the shooting scripts](Launch-two.md) for the dialogue, timecodes and post copy. All three films run at 30 frames per second in a 1600 × 900 frame.
+
+### Recording the browser and the bar
+
+The website bridge gives the editor the position of each button. At Chiefs the same camera move runs twice, first with a fresh drink and then with a save that includes Ren’s call. The captures use disposable browser profiles.
+
+Run these commands from the game root after building the local game. Install the [recording tools](#record-again) and OpenCV for Python. The playtest archive supplies the following material.
+
+| Folder | Required footage or sound |
+| --- | --- |
+| Playtest root | Elsewhere-Gameplay, Phil-Ringside, Fastlane-Ocean-Drive-v2, Headwaters-desk and Salt-Circuit |
+| Two-Counters | Chiefs |
+| Film/Direction/Reprint | Wide masters and Mix effects |
+| Film/Four-Postmarks | Masters |
+| Film/Look-Up/wide | Masters and effects |
+| Film/One-Light | Effects |
+
+```sh
+archive="$HOME/Downloads/Elsewhere-Playtest"
+film="$PWD/production/film"
+edit="$(mktemp -d)"
+export FFMPEG="$(command -v ffmpeg)"
+node production/chiefs-study.cjs "$edit/bar" --camera
+node "$film/siteButton.cjs" "$edit/bar" "$edit"
+node "$film/lastOrders.cjs" "$edit/bar" "$edit"
+cd "$edit"
+python3 "$film/xCut.py" "$archive" --check
+python3 "$film/xCut.py" "$archive"
+python3 "$film/xSound.py" "$archive" "$edit/output"
+```
+
+The last command produces the three dialogue and effects cuts. To compare both mixes locally, set `music` to the private folder with the approved 48 kHz stereo `wide.wav` and `corn.wav` excerpts. The review page needs both mixes.
+
+```sh
+python3 "$film/xSound.py" "$archive" "$edit/output" "$music"
+python3 "$film/xReview.py" "$edit/output"
+```
+
+Open `output/Watch.html` next to both movie folders. Switch mixes mid-line, play from a script cue and test copying each post. Confirm that the delivery slip stays readable, that the letter is still closed at the cut and that Back to site is visible in the final zoom. The commercial music and rendered movies stay outside the repository.
+
 ## Four Stamps to the Moon and The Answer’s on the Moon
 
 Start with [the two shooting scripts](Scripts.md). Ren asks a question over black in the 60-second film. The shorter cut turns the camera upside down over the dunes and leaves Noor with the last line.

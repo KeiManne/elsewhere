@@ -332,8 +332,9 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    }
    if(zone!=='shutter'){
      try{await wait('Give Ama')}catch(e){await p.screenshot({path:process.argv[2]+'/missed.jpg'});throw e}
-     await use();await nap(6100);await hit('#reply');await nap(5170);
-     await wait('Talk to Ama');
+     await use();await nap(6100);await hit('#reply');
+     await wait('Take the tea',5400);await nap(628);await use();
+     await nap(440);await wait('Talk to Ama',5400);await nap(600);
      if(zone==='flask')return
    }
    // The longer sidestep reaches the jamb. The shorter one passes

@@ -127,6 +127,15 @@ export function effects(master,grain){
      }
      voice(1.41,.17,313,126,.056);return
    }
+   if(kind==='sip'){
+     // Lip air, two short water transients and a low swallow.
+     voice(0,.218,1780,3070,.037*strength,.88,0,.037,.126);
+     voice(.062,.086,894,1595,.046*strength,2.2,.043,.011);
+     voice(.141,.078,675,1225,.048*strength,2.5,-.033,.006);
+     voice(.223,.149,374,155,.095*strength,1.79,0,.027);
+     voice(.348,.42,745,548,.029*strength,1.1,0,.063,.058);
+     return
+   }
    if(kind==='tea'){
      // The lid and bail trail the weight of the body on the wood.
      voice(0,.129,193,98,.072*strength,0,sidePan,.002);

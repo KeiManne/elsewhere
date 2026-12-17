@@ -326,7 +326,8 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    uniforms.cloudColour={value:null};uniforms.insideBank={value:-1}
  }
  const counter=area==='jazz'||area==='taqueria';
- if(counter)display.material.defines.LISTENING_ROOM=1;
+ const canFocus=counter||area==='dunes';
+ if(canFocus)display.material.defines.LISTENING_ROOM=1;
  if(!area||area==='circuit')display.material.defines.SURFACE_REFLECTION=1;
  const eyeMeter=area==='liner'?pass(meter):null;
  let history,reading,valid=false;
@@ -683,8 +684,8 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
    const {width:w,height:h}=renderer.domElement;
-   if(!area||counter)uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0,
-     !counter||scene.userData.lowPower?0:Math.min(19,Math.min(w,h)*.019));
+   if(!area||canFocus)uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0,
+     !canFocus||scene.userData.lowPower?0:Math.min(19,Math.min(w,h)*.019));
    const first=samples===undefined;
    matchSamples(renderer);
    if(world.width!==w||world.height!==h){

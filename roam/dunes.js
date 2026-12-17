@@ -1,3 +1,4 @@
+import {rise as beat} from './teaMotion.js';
 import {homestead,lampLight} from './homestead.js';
 import {bootHeight,headroom,lockCamera,clearView,underfoot} from './airlock.js';
 import {lens} from './graphics.js';
@@ -157,7 +158,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  }
  function leaveMarket(){
     stopLinking();api.stopVoice();villages.leave();port.leave();
-    restoreWalk();portrait=null
+    restoreWalk();portrait=null;api.root.classList.remove('at-table')
  }
  function launch(i){
     if(orbital.active){orbital.target(i);return}
@@ -255,12 +256,15 @@ export function* buildDunes(T,scene,camera,api,saved){
  let portrait=null;
  const walkEye=V(),walkFacing=new T.Quaternion();
  function restoreWalk(){
+   scene.userData.focusAmount=0;
    if(portrait?.walkFov==null)return;
    camera.position.copy(walkEye);camera.quaternion.copy(walkFacing);
    camera.fov=portrait.walkFov;camera.updateProjectionMatrix()
  }
  function framePerson(actor){
-   if(!actor||!actor.name||zoom)return;
+   if(!actor||!actor.name)return;
+   if(actor.name==='Ama')zoom=false;
+   if(zoom)return;
    const from=Math.atan2(player.x-actor.x,player.z-actor.z);
    const side=sin(from-heading)>=0?1:-1;
    const range=actor.alien?2.08:1.29;
@@ -274,7 +278,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    // Try each side of a post before tightening the shot. The wheel
    // at Saltwell always shows its tap through the open side of the frame.
    let angle;
-   if(actor.bed)angle=0;
+   if(actor.bed||actor.name==='Ama'&&villages.drinking)angle=0;
    else if(actor.pump)angle=PI+.19;
    else for(const turn of [-.24,.24,-.53,.53,-.84,.84,0,-1.14,1.14]){
      const a=from+turn*side;
@@ -292,13 +296,18 @@ export function* buildDunes(T,scene,camera,api,saved){
    const r=(alien?(narrow?2.08:1.84):(narrow?1.27:1.143))+.083*motion*exp(-a.age*1.7);
    const look=(narrow?.021:alien?.154:.104)*a.side;
    const offset=sin(a.angle),across=cos(a.angle);
-   const pour=a.name==='Ama'?villages.pouring:0;
+   const atTea=a.name==='Ama'&&(villages.pouring||villages.teaReady);
+   const sip=atTea?villages.drinking:0;
+   if(!alien&&!a.bed&&!a.pump&&!port.knocking){
+     scene.userData.focusDepth=r-.105;
+     scene.userData.focusAmount=.93
+   }
+   const pour=atTea&&!sip?villages.pouring:0;
    const belt=a.name==='Rafi'&&api.spokenLine.startsWith('I’ve got')?(motion?T.MathUtils.smoothstep(api.spokenTime('Rafi'),1.27,2.24):1):0;
-   const tea=pour?(motion?T.MathUtils.smoothstep(pour,0,1):1):0;
    const x=a.x+offset*r,z=a.z+across*r;
    const X=a.x+across*look,Z=a.z-offset*look;
    const y=eye+(alien?.045:.025),Y=eye-(chart?.537:narrow?alien?.045:.01:alien?.14:.079);
-   let fov=(chart?61:narrow?alien?61:52:alien?47:37)+(narrow?13:12)*tea;
+   let fov=(chart?61:narrow?alien?61:52:alien?47:37);
    walkEye.copy(camera.position);walkFacing.copy(camera.quaternion);a.walkFov=camera.fov;
    if(a.name==='Rook'&&port.knocking){
      const p=port.crate;
@@ -315,9 +324,25 @@ export function* buildDunes(T,scene,camera,api,saved){
      camera.position.set(x+offset*.09*belt,y-.63*belt,z+across*.09*belt);
      camera.lookAt(X-(across*(look+.126))*belt,Y+(a.y+(narrow?1.013:.783)-Y)*belt,Z+(offset*(look+.126))*belt);
      fov+=belt*7
+   }else if(atTea){
+     // Follow the kettle down to the rim. Leave the cup and the stained
+     // corner of the paper in view while the player decides when to drink.
+     const wide=motion?beat(pour,0,.52):1;
+     const detail=pour?(motion?beat(pour,.63,1.375):1):1;
+     const settle=pour&&motion?beat(pour,2.21,3.34):1;
+     const read=sip?(motion?beat(sip,.46,1.51)-beat(sip,2.47,3.386):1):0;
+     const mix=(left,right,t)=>left+(right-left)*t;
+     const aim=(start,open,onLip,table,note)=>mix(mix(start,open,wide),mix(mix(onLip,table,settle),note,read),detail);
+     camera.position.set(a.x+aim(x-a.x,narrow?.286:.218,1.007,.856,.729),
+       a.y+aim(y-a.y,1.662,1.223,1.4,1.16),a.z+aim(z-a.z,narrow?2.14:1.94,1.024,1.129,.675));
+     camera.lookAt(a.x+aim(X-a.x,narrow?.314:.423,narrow?.766:.715,narrow?.719:.645,.791),
+       a.y+aim(Y-a.y,1.183,.872,.865,.741),a.z+aim(Z-a.z,.302,.409,.457,.405));
+     scene.userData.focusDepth=aim(r-.105,narrow?1.9:1.7,.674,.841,.493);
+     const passing=motion?(beat(sip,.71,1.02)-beat(sip,1.12,1.41))+(beat(sip,2.46,2.71)-beat(sip,2.83,3.22)):0;
+     scene.userData.focusAmount=aim(.93,.61,1.05,.87,.72)*(1-.8*passing);
+     fov=aim(fov,narrow?65:49,narrow?53:35,narrow?56:34,narrow?59:34)
    }else{
-     camera.position.set(x+(a.x+.12-x)*tea,y+(a.y+1.68-y)*tea,z+(a.z+(narrow?2.356:2.17)-z)*tea);
-     camera.lookAt(X+(a.x+(narrow?.386:.432)-X)*tea,Y+(a.y+1.196-Y)*tea,Z+(a.z+.28-Z)*tea)
+     camera.position.set(x,y,z);camera.lookAt(X,Y,Z)
    }
    if(abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
    pilot.root.visible=skiff.root.visible=false
@@ -353,7 +378,10 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    if(portrait){
      restoreWalk();
-     if(x||z||lookX||lookY||input.jump||portrait.cancel||zoom||(!api.speaking&&!villages.pouring&&!villages.filling&&!villages.checking&&!port.knocking))portrait=null;
+     if(x||z||lookX||lookY||input.jump||portrait.cancel||zoom){
+       villages.putDown();portrait=null
+     }else if(!api.speaking&&!villages.pouring&&!villages.filling&&!villages.checking&&!port.knocking&&
+       !(portrait.name==='Ama'&&villages.teaReady))portrait=null;
      else{
        const yaw=Math.atan2(player.x-portrait.x,player.z-portrait.z);
        walkYaw+=Math.atan2(sin(yaw-walkYaw),cos(yaw-walkYaw))*follow(11)
@@ -538,6 +566,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(ride&&(actual<2.15||zoom))skiff.root.visible=false;
    if(!ride&&(actual<1||zoom))pilot.root.visible=false;
    if(portrait)portraitView(dt);
+   api.root.classList.toggle('at-table',portrait?.name==='Ama'&&!!(villages.pouring||villages.teaReady));
 
  }
  hints();
@@ -683,7 +712,7 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(dt>0&&step.impact)api.foley?.(step.rock?'stone':underfoot(step.x,step.z),step.weight)
    }
    area.update(dt,t,player,ride,api.reduced,ride?null:pilot.contacts);
-   port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor);
+   port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor,dx,dz);
    const sec=api.reduced?0:t;
    ship.scale.setScalar(.46);ship.position.set(sx-21+3.2*sin(sec*.14),18+.56*sin(sec*.48),sz-15+2.3*cos(sec*.14));
    ship.rotation.z=.042+.024*cos(sec*.14);
@@ -742,5 +771,5 @@ export function* buildDunes(T,scene,camera,api,saved){
    const footer=api.root.querySelector('#footer');
    footer.insertBefore(orbital.button,footer.querySelector('#switch'))
  }
- return {mount,arrive,preparePeople,departure:transit.departure,park:orbital.park,prepareIce:orbital.prepareIce,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){stopLinking();transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?orbital.motorSpeed:ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {mount,arrive,preparePeople,departure:transit.departure,park:orbital.park,prepareIce:orbital.prepareIce,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){api.root.classList.remove('at-table');stopLinking();transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?orbital.motorSpeed:ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

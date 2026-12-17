@@ -9,6 +9,28 @@ const smooth=x=>(x=max(0,min(1,x)),x*x*(3-2*x));
 const length=.224,width=.108;
 export const slide=.409;
 
+// The clerk writes in a broad, upright blue pen. Leave the line about
+// the dent clear of the thumb when Keith turns the slip around.
+function annotation(c){
+ c.save();c.translate(39,565);c.rotate(-.041);
+ c.lineJoin=c.lineCap='round';
+ function stroke(d,width=4.6){
+   const path=new Path2D(d);
+   c.strokeStyle='#49579556';c.lineWidth=width+1.9;c.stroke(path);
+   c.strokeStyle='#233880';c.lineWidth=width;c.stroke(path)
+ }
+ // You can't claim
+ stroke('M0 4 Q7 24 13 25 L28 2 M13 25 L11 43 M36 21 C20 17 19 47 32 43 C45 40 42 19 34 20 M48 21 C45 54 60 46 65 21 Q62 44 68 42');
+ stroke('M99 24 C80 9 74 54 99 39 M121 22 C109 11 94 47 111 43 Q119 40 122 21 Q119 46 126 42 M133 21 L132 42 C144 5 150 26 149 42 M160 7 L157 16 M177 11 C171 35 171 52 186 39 M166 25 L187 22');
+ stroke('M218 26 C198 9 194 53 217 41 M228 8 Q223 44 230 43 M253 24 C235 10 230 53 246 41 Q252 37 254 20 Q252 47 258 43 M265 23 Q263 39 266 43 M267 12 l1 -2 M274 23 L274 43 Q288 4 288 42 Q303 6 302 43');
+ // the dent, Keith.
+ stroke('M9 62 Q-1 108 16 93 M1 76 L19 74 M26 57 L22 96 Q41 54 39 96 M48 86 C70 79 56 65 48 81 Q41 104 64 92');
+ stroke('M94 77 C81 64 69 100 84 97 Q94 94 98 57 Q92 93 99 96 M106 87 C128 78 113 68 107 81 Q98 105 124 93 M132 76 L131 96 C143 55 149 82 148 96 M163 65 Q154 106 173 94 M153 79 L175 76 M183 94 L178 106');
+ stroke('M206 61 L202 99 M229 61 L204 83 Q217 84 232 98 M234 87 C258 79 240 65 235 81 Q226 105 252 94 M260 77 L258 96 M261 65 l.8 -1 M277 65 Q267 105 284 95 M266 79 L287 76 M294 62 L291 98 Q307 59 307 96 M317 96 l1 -1');
+ stroke('M76 107 Q118 101 165 106',2.6);
+ c.restore()
+}
+
 // The slip in the inventory and the paper under his hand are one print.
 export function printCopy(copy){
  const paper=document.createElement('canvas');
@@ -31,12 +53,8 @@ export function printCopy(copy){
  c.font='bold 22px monospace';pair('1  PINK COOLER','0.00',351);pair('   TO B. ORLOV','',387);
  c.font='bold 19px monospace';pair('   CONTENTS','DIDN’T LOOK',429);
  line(469);c.font='bold 26px monospace';pair('TOTAL','$0.00',513);line(540);
- if(copy===3){
-   c.save();c.translate(190,607);c.rotate(-.062);
-   c.textAlign='center';c.fillStyle='#323c87';c.font='italic bold 32px Georgia';
-   c.fillText('You can’t claim',0,-2);c.fillText('the dent, Keith.',0,37);
-   c.restore()
- }else{
+ if(copy===3)annotation(c);
+ else{
    c.textAlign='center';c.font='bold 20px monospace';c.fillText('NO RETURNS',192,600);
    c.font='18px monospace';c.fillText('ESPECIALLY THIS ONE',192,636)
  }

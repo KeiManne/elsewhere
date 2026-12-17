@@ -132,9 +132,10 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    await nap(650);
    const c=await p.context().newCDPSession(p), frames=[];
    const pit=zone==='studio'&&(process.env.EW_PIT==='1'||process.env.EW_CAST==='1'||process.env.EW_CALL==='1');
+   const handoff=zone==='flask'||zone==='mint'||zone==='reprint';
    // Keep the full-resolution walk off the JS heap. The temporary file
    // only has an open descriptor, so even an interrupted take releases it.
-   const cache=pit&&!timing?fs.openSync(prefix+'.jpgs','wx+'):null;
+   const cache=(pit||handoff&&!touch)&&!timing?fs.openSync(prefix+'.jpgs','wx+'):null;
    if(cache!==null)fs.unlinkSync(prefix+'.jpgs');
    let size=0;
    c.on('Page.screencastFrame',r=>{
@@ -145,7 +146,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
      size+=count;
      frames.push({time,get data(){
        const view=Buffer.allocUnsafe(count);
-       if(fs.readSync(cache,view,0,count,offset)!==count)throw Error('Missing office image');
+       if(fs.readSync(cache,view,0,count,offset)!==count)throw Error('Missing capture frame for '+mode);
        return view
      }})
    });
@@ -159,7 +160,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    }
    // Chromium can switch from 30 to 60 Hz when capture starts. Measure
    // with it running before sampling the office walk at 30 fps.
-   const record=everyNthFrame=>c.send('Page.startScreencast',{format:'jpeg',quality:pit?82:89,
+   const record=everyNthFrame=>c.send('Page.startScreencast',{format:'jpeg',quality:pit||handoff&&touch?82:89,
      maxWidth:touch?600*scale:width,maxHeight:touch?height+144*scale:height,everyNthFrame});
    if(!timing)await record(1);
    const stride=pit&&!timing?await p.evaluate(async()=>{
@@ -295,11 +296,12 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    const render=await p.evaluate(()=>{const c=document.querySelector('#world canvas');return [c.width,c.height]});
    console.log('screen',mode,browser.version(),render);
    if(!timing)await c.send('Page.stopScreencast');
-   // A large JPEG can arrive after the following frame. The office film
-   // and the morning demo both sample by presentation time.
-   if(pit||demo)frames.sort((a,b)=>a.time-b.time);
+   // A large JPEG can arrive after the next frame. Use presentation
+   // time for the kettle, cup and printer so the impacts stay in sync.
+   const byTime=demo||handoff;
+   if(pit||byTime)frames.sort((a,b)=>a.time-b.time);
    if(errors.length)throw Error(errors.join(', '));
-   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(pit?{duration,stride}:demo?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(pit?{duration,stride}:byTime?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
    if(zone==='homebound'){
      await p.reload();
      await p.waitForFunction(()=>document.querySelector('#saved').textContent.includes('You found the answer on Alba.'));
@@ -317,7 +319,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
      await p.close();console.log(mode,trace.length,'frames',slow.length,'slow');continue
    }
    fs.writeFileSync(prefix+'.webm',Buffer.from(data,'base64'));
-   if(demo||pit){
+   if(byTime||pit){
      await p.close();
      try{await exportDemo(prefix,frames,at,duration,width,height,pit?30:60)}
      finally{if(cache!==null)fs.closeSync(cache)}

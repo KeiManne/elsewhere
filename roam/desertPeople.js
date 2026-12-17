@@ -1,3 +1,4 @@
+import {kettleGrip} from './teaHands.js';
 import {figure} from './cityHero.js';
 const {sin,cos,PI,atan2,exp,min,max}=Math;
 const colours=[
@@ -90,7 +91,7 @@ function headscarf(T,cloth,head,body,hood,wrap){
    });
    // A soft chin shadow crosses the upper folds as she turns. The
    // wound linen gathers on the side she turns towards.
-   const lean=sin(trail),chin=-.126*sin(turn),height=.595-.137*head.rotation.x;
+   const lean=sin(trail),chin=-.126*sin(turn),nod=min(0,head.rotation.x)*.171,height=.595+nod;
    const front=neck.rest;
    dye.update((p,at,base)=>{
      for(let i=0;i<base.length;i+=3){
@@ -104,7 +105,8 @@ function headscarf(T,cloth,head,body,hood,wrap){
      for(let i=0;i<base.length;i+=3){
        const w=T.MathUtils.smoothstep(base[i+1],.46,.64);
        p[at+i]=base[i]+lean*base[i+2]*.14*w;
-       p[at+i+1]=base[i+1]+lean*base[i]*.107*w;
+       const under=max(0,1-19*(base[i]-chin)**2)*T.MathUtils.smoothstep(-base[i+2],-.056,.051);
+       p[at+i+1]=base[i+1]+(lean*base[i]*.107+nod*under)*w;
        p[at+i+2]=base[i+2]-lean*base[i]*.14*w
      }
    })
@@ -342,7 +344,7 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
    }
  }
  const outer=wrapped?0xbaa378:coat;
- if(!wrapped)cut(body,skin,[[.739,.064,.08,.001],[.675,.071,.093,-.014],[.633,.083,.092],[.561,.107,.103]],.01,23);
+ if(!wrapped)cut(body,hood?new T.Color(skin).multiplyScalar(.42):skin,[[.739,.064,.08,.001],[.675,.071,.093,-.014],[.633,.083,.092],[.561,.107,.103]],.01,23);
  cut(body,suit,[[.641,.098,.09],[.571,.134,.117],[.522,.218,.128],[.396,.217,.142],[.204,.175,.122],[-.087,.176,.118]],.022,18);
  // A loose cape rolls over the shoulders and flares clear of the walking feet.
  const cape=joint(body,0,.502,.055),{p,c,index}=batches.get(cape);
@@ -431,10 +433,31 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
  const limbs=[-1,1].map(s=>{
    const leg=joint(root,s*.103,.858),arm=joint(body,s*.253,.478),elbow=joint(arm,0,-.31);
    cut(leg,suit,[[.043,.076,.087],[-.087,.107,.103],[-.32,.086,.09],[-.49,.077,.083],[-.7,.064,.066]],.017);
-   cut(leg,leather,[[-.498,.084,.092],[-.523,.094,.091],[-.572,.088,.092],[-.761,.066,.082],[-.819,.085,.145,-.042],[-.848,.09,.158,-.047,0,ink]],.01);
-   for(let j=0;j<4;j++)box(leg,ink,0,-.547-.062*j,-.072,.152,.018,.055);
-   oval(leg,ink,0,-.428,-.057,.079,.083,.047);
-   oval(leg,suit,0,-.428,-.081,.069,.067,.038);
+   if(!id&&!wrapped&&!dispatcher){
+     // Ama stands on the rug. The heel and the ball of the foot meet its pile.
+     cut(leg,leather,[[-.491,.073,.082],[-.502,.091,.097,0,0,hide],[-.527,.093,.099],
+       [-.581,.084,.095,.004],[-.654,.072,.081,.007],[-.693,.075,.086,.008,0,hide],
+       [-.709,.069,.077,.008],[-.725,.074,.083,.007],[-.751,.071,.092,-.003],
+       [-.774,.082,.119,-.03,0,hide],[-.783,.084,.14,-.049,-s*.003,hide],
+       [-.8,.087,.15,-.055,-s*.004],[-.808,.086,.151,-.055,-s*.004]],.026,20);
+     cut(leg,ink,[[-.802,.085,.149,-.055],[-.809,.092,.157,-.055,0,0x976039],
+       [-.815,.093,.157,-.055,0,hide],[-.82,.094,.159,-.055],[-.835,.091,.155,-.053],
+       [-.841,.082,.146,-.05],[-.841,0,0]],.005,20);
+     for(let i=0;i<2;i++){
+       const y=-.535-i*.113,r=.095-i*.013;
+       cut(leg,ink,[[y,r-.012,r],[y-.004,r,r+.007],[y-.021,r,r+.007],[y-.024,r-.011,r]],.012,20);
+       box(leg,buckle,s*(r-.019),y-.012,-r*.677,.034,.026,.012,0,0,-s*.76);
+       box(leg,leather,s*(r-.015),y-.012,-r*.72,.022,.015,.008,0,0,-s*.76)
+     }
+     cut(leg,hide,[[-.35,.054,.022,-.066],[-.377,.079,.038,-.065],[-.434,.082,.053,-.062],
+       [-.481,.065,.039,-.066],[-.506,.048,.019,-.07]],.014,16);
+     for(let j=-1;j<=1;j++)pipe(leg,leather,[[-.061,-.426+j*.028,-.092],[0,-.436+j*.028,-.114+.007*j*j],[.061,-.426+j*.028,-.092]],.006)
+   }else{
+     cut(leg,leather,[[-.498,.084,.092],[-.523,.094,.091],[-.572,.088,.092],[-.761,.066,.082],[-.819,.085,.145,-.042],[-.848,.09,.158,-.047,0,ink]],.01);
+     for(let j=0;j<4;j++)box(leg,ink,0,-.547-.062*j,-.072,.152,.018,.055);
+     oval(leg,ink,0,-.428,-.057,.079,.083,.047);
+     oval(leg,suit,0,-.428,-.081,.069,.067,.038);
+   }
    if(wrapped)cut(leg,outer,[[-.049,.122,.134],[-.334,.139,.132],[-.678,.137,.133]],.046,16);
    const sleeve=wrapped?0xc4ad83:suit;
    cut(arm,sleeve,[[.053,.038,.052],[.018,.103,.114],[-.15,.086,.094],[-.266,.081,.088],[-.342,.069,.068]],.042);
@@ -455,6 +478,11 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
    cut(elbow,sleeve,[[.039,.028,.04],[.006,.081,.079],[-.155,.074,.078],[-.251,.057,.067]],.023);
    cut(elbow,leather,[[-.115,.079,.086],[-.16,.084,.081],[-.21,.076,.067],[-.238,.062,.067]],.014);
    for(let j=0;j<3;j++)box(elbow,ink,s*.067,-.149-.036*j,0,.022,.014,.108);
+   if(!id&&!wrapped&&!dispatcher&&s<0){
+     const wrist=joint(elbow,0,-.239);
+     wrist.add(kettleGrip(T,cloth));wrist.name='Ama grip';
+     return {s,arm,elbow,leg,wrist}
+   }
    oval(elbow,ink,0,-.295,-.009,.048,.077,.058);
    for(let j=0;j<4;j++)oval(elbow,leather,-s*.008,-.346,-.051+.025*j,.033,.042,.018);
    oval(elbow,leather,-s*.034,-.287,-.067,.02,.038,.021);
@@ -480,7 +508,10 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
    body.rotation.y+=spoken*.12*beat;
    head.rotation.set(.027*sin(t*2.3)+.014*listen+.075*spoken*beat,.24*sin(t*.7)*(1-hello)-body.rotation.y+min(.49,max(-.49,aim))*.8,.042*sin(t*.8)+.087*listen*cos(t*.86));
    eyes.scale.y=1-.969*max(0,min(1,(sin(t*1.83)-.992)*148));
-   for(const {s,arm,leg,elbow} of limbs){
+   for(const {s,arm,leg,elbow,wrist} of limbs){
+     if(wrist){
+       wrist.rotation.set(PI/2,.11,-.16);arm.rotation.y=elbow.rotation.y=0
+     }
      const wave=walking*s*cos(stride),lead=s===(id%2?-1:1);
      const raise=lead?hello*.21+spoken*(.73+.39*beat):.13*hello+.28*spoken;
      leg.rotation.x=.347*wave;
@@ -551,23 +582,34 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
    }
    head.talk?.(speech,emphasis+.69*alarm,steady?0:-glance*1.26);
  }
- // Solve the two 31 cm segments in shoulder space. Keep the elbow
- // outside the body as the fingers follow the arc of the kettle handle.
- function hold(handle,weight){
-   const {arm,elbow}=limbs[0];
-   head.rotation.x-=.342*weight;
-   body.rotation.x+=.107*weight;
-   const down=new T.Vector3(0,-1,0);
-   const ray=body.worldToLocal(handle).sub(arm.position);
-   const reach=min(1,ray.length()/.62);
-   ray.normalize();
-   const pole=new T.Vector3(-.71,-1,.62);
-   pole.addScaledVector(ray,-pole.dot(ray)).normalize().multiplyScalar(Math.sqrt(1-reach*reach));
-   ray.multiplyScalar(reach);
-   const upper=new T.Quaternion().setFromUnitVectors(down,ray.clone().add(pole));
-   const lower=new T.Quaternion().setFromUnitVectors(down,ray.sub(pole));
+ // Bend in shoulder space, then counter-rotate the wrist around the bail.
+ // This way turning her face cannot pull the kettle out of her hand.
+ const grip=limbs[0].wrist;
+ const work=grip?{
+   reach:new T.Vector3(),pole:new T.Vector3(),down:new T.Vector3(0,-1,0),
+   upper:new T.Quaternion(),lower:new T.Quaternion(),twist:new T.Quaternion()
+ }:null;
+ function hold(bail,weight){
+   if(!work||!weight)return;
+   const {arm,elbow}=limbs[0],{reach,pole,down,upper,lower,twist}=work;
+   head.rotation.order='YXZ';
+   head.rotation.x-=.338*weight;head.rotation.y+=.742*weight;
+   body.rotation.x-=.109*weight;
+   reach.set(0,.039,-.075);
+   body.worldToLocal(bail.localToWorld(reach)).sub(arm.position);
+   const d=max(.073,min(.5489,reach.length()));
+   const length=(.31**2-.239**2+d*d)/(2*d);
+   reach.normalize();
+   pole.set(-.79,-1,.33);
+   pole.addScaledVector(reach,-pole.dot(reach)).normalize().multiplyScalar(Math.sqrt(max(0,.31**2-length**2)));
+   pole.addScaledVector(reach,length);
+   upper.setFromUnitVectors(down,pole.normalize());
+   reach.multiplyScalar(d).addScaledVector(pole,-.31);
+   lower.setFromUnitVectors(down,reach.normalize());
    arm.quaternion.slerp(upper,weight);
-   elbow.quaternion.slerp(upper.invert().multiply(lower),weight)
+   elbow.quaternion.slerp(upper.invert().multiply(lower),weight);
+   elbow.getWorldQuaternion(twist).invert().multiply(bail.getWorldQuaternion(lower));
+   grip.quaternion.slerp(twist,weight)
  }
  const drape=hood?headscarf(T,cloth,head,body,hood,collar):null;
  return {root,body,pose,hold,perform,drape}

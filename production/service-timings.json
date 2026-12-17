@@ -1,0 +1,88 @@
+{
+  "sha256": "09d0335ff4c0bd9640c952f7cb2ce9b7be14aaafab48cc80aa840de13af0324c",
+  "system": "Apple M5, macOS, Playwright Chromium 158.0.8127.18. Touch uses a simulated phone. All game timings use Auto graphics with capture off.",
+  "detail": "Frame intervals in milliseconds. The flask run starts on the skiff and ends after drinking. The reprint run starts in the street and includes both requests for a receipt. The browser also reports long animation frames separately.",
+  "frames": {
+    "flask-desk": {
+      "screen": [
+        1280,
+        720
+      ],
+      "canvas": [
+        1280,
+        720
+      ],
+      "frames": 1565,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": 0,
+      "longAnimationFrames": []
+    },
+    "flask-touch": {
+      "screen": [
+        682,
+        1477
+      ],
+      "canvas": [
+        682,
+        1477
+      ],
+      "frames": 1620,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": 0,
+      "longAnimationFrames": []
+    },
+    "reprint-desk": {
+      "screen": [
+        1280,
+        720
+      ],
+      "canvas": [
+        1280,
+        720
+      ],
+      "frames": 1037,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": 0,
+      "longAnimationFrames": []
+    },
+    "reprint-touch": {
+      "screen": [
+        682,
+        1477
+      ],
+      "canvas": [
+        682,
+        1477
+      ],
+      "frames": 1125,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.5,
+      "over50": 0,
+      "longAnimationFrames": []
+    }
+  },
+  "transfer": "Local web build. Count each requested game asset once and estimate HTML with gzip. Drive includes the desert. Playback, other routes and network overhead can add bytes.",
+  "uniqueBytes": {
+    "desk-dunes": 4662880,
+    "desk-drive": 6093234,
+    "touch-dunes": 4662880,
+    "touch-drive": 6093234
+  },
+  "allocations": "Peak MiB requested from WebGL in separate runs. Afterglow used High at the counter. The Red Steps study used Auto through the sip. Driver copies and the backbuffer are outside the count.",
+  "memoryMiB": {
+    "afterglowPortrait": 136.2,
+    "afterglowLandscape": 137.3,
+    "redStepsPortrait": 141.9
+  }
+}

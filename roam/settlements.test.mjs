@@ -177,7 +177,28 @@ test('both couriers stop for a rider at the outer edge of talking distance',()=>
  }
 });
 
-test('quiet camera mode keeps the sound of pouring and rescue releases the cup',()=>{
+test('couriers make room for an approaching skiff without jumping across the path',()=>{
+ for(const [name,origin,direction] of [['Tali',steps,1],['Nim',well,-1]]){
+   const api={has:()=>false,mouth:()=>0};
+   const site=sietches(T,new T.Scene(),api,{ground:height},new T.PerspectiveCamera());
+   const pilot=new T.Group(),player=new T.Vector3(origin.x,origin.y,origin.z);
+   site.update(1/60,0,player,true,pilot);
+   const courier=site.speaker(name),start=courier.clone(),previous=start.clone();
+   let nearest=Infinity;
+   for(let i=0;i<=63;i++){
+     player.copy(start);player.z+=direction*(9-14*i/60);
+     site.update(1/60,i/60,player,true,pilot,null,0,-14*direction);
+     nearest=Math.min(nearest,Math.hypot(player.x-courier.x,player.z-courier.z));
+     assert.ok(Math.hypot(previous.x-courier.x,previous.z-courier.z)<.05,name+' stepped too far');
+     previous.copy(courier)
+   }
+   assert.ok(nearest>.9,name+' only cleared '+nearest+' m');
+   for(let i=64;i<132;i++)site.update(1/60,i/60,player,true,pilot);
+   assert.ok(Math.abs(courier.x-start.x)<.4,name+' stayed off the footpath')
+ }
+});
+
+test('quiet camera mode keeps the sound of pouring and rescue leaves a full cup',()=>{
  for(const abort of [true,false]){
    const save=new Set(['water-errand','water-flask']),heard=[];
    const api={reduced:true,has:key=>save.has(key),discover:key=>save.add(key),foley:id=>heard.push(id),mouth:()=>0,speak:(name,text,button,run)=>run()};
@@ -188,10 +209,11 @@ test('quiet camera mode keeps the sound of pouring and rescue releases the cup',
    for(let i=1;i<=240;i++){
      if(i===21&&abort)site.leave();
      const prompt=tick(i);
-     if(i===21&&abort)assert.equal(prompt,'Talk to Ama')
+     if(i===21&&abort)assert.equal(prompt,'Take the tea')
    }
    assert.ok(save.has('water-run'));
-   assert.deepEqual(heard,abort?['tea']:['tea','mint','tea'])
+   assert.deepEqual(heard,abort?['tea']:['tea','mint','tea']);
+   assert.equal(tick(241),'Take the tea')
  }
 });
 
@@ -199,7 +221,9 @@ test('a pour can be interrupted and revisited without replaying the sounds or lo
  const save=new Set(['water-errand','water-flask']),heard=[];
  let reply;
  const camera=new T.PerspectiveCamera();camera.position.set(-97,1.9,-75);camera.updateMatrixWorld();
- const api={has:key=>save.has(key),discover:key=>save.add(key),foley:(id,k,p)=>heard.push({id,k,p}),mouth:()=>0,speak:(name,text,button,run)=>{reply=run}};
+ const items=new Map();
+ const storage={getItem:k=>items.get(k),setItem:(k,v)=>items.set(k,v)};
+ const api={storage,note(){},has:key=>save.has(key),discover:key=>save.add(key),foley:(id,k,p)=>heard.push({id,k,p}),mouth:()=>0,speak:(name,text,button,run)=>{reply=run}};
  const visit=()=>sietches(T,new T.Scene(),api,{ground:height},camera);
  const pilot=new T.Group(),pos=new T.Vector3(-99,0,-76);
  const site=visit();
@@ -213,12 +237,24 @@ test('a pour can be interrupted and revisited without replaying the sounds or lo
  assert.deepEqual(heard.map(e=>e.id),['tea','mint']);
  assert.ok(heard.every(e=>Number.isFinite(e.p)&&Math.abs(e.p)<=1));
  const again=visit();
- assert.equal(again.update(.01,0,pos,false,pilot),'Talk to Ama');
+ assert.equal(again.update(.01,0,pos,false,pilot),'Take the tea');
  assert.equal(again.pouring,0);
  assert.equal(heard.length,2);
  for(let i=116;i<316;i++)tick(i);
  assert.equal(site.pouring,0);
- assert.deepEqual(heard.map(e=>e.id),['tea','mint','tea'])
+ assert.deepEqual(heard.map(e=>e.id),['tea','mint','tea']);
+ assert.ok(again.use());
+ const step=dt=>again.update(dt,0,pos,false,pilot);
+ step(.96);again.putDown();
+ assert.equal(step(.01),'Take the tea');
+ assert.equal(items.get('km.ama.cup'),'full');
+ assert.ok(again.use());step(1.32);step(.57);again.leave();
+ assert.equal(items.get('km.ama.cup'),'empty');
+ assert.equal(heard.filter(e=>e.id==='sip').length,1);
+ assert.equal(visit().update(.01,0,pos,false,pilot),'Talk to Ama');
+ // Old profiles finished the job before the cup was interactive.
+ items.clear();
+ assert.equal(visit().update(.01,0,pos,false,pilot),'Talk to Ama')
 });
 
 test('the kettle has a local reflection with distance and a fresh copy on return',()=>{

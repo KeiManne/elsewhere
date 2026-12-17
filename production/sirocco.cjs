@@ -1,19 +1,33 @@
 // Build first, then run node production/sirocco.cjs [capture directory].
+// --returns reloads the file three times after tea. --web-returns repeats
+// that test against the local web build, intercepting every request.
 // Drive the shipped single file at a 60 Hz simulation step. The smoke
 // harness skips rasterisation between stops. Use live play for timing.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('node:fs');
 const setup=require('../roam/smoke.cjs');
-const url=pathToFileURL(process.env.EW_GAME||path.resolve(__dirname,'../roam/index.html')).href;
+const web=process.argv.includes('--web-returns'),repeat=web||process.argv.includes('--returns');
+const url=web?'https://elsewhere.test/elsewhere':pathToFileURL(process.env.EW_GAME||path.resolve(__dirname,'../roam/index.html')).href;
 const folder=process.argv[2];
 if(folder)fs.mkdirSync(folder,{recursive:true});
 async function journey(browser,touch){
- const page=await browser.newPage({offline:true,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
+ const page=await browser.newPage({offline:!web,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
    viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
  const cd=await page.context().newCDPSession(page),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,400))});
  await page.addInitScript(setup);
+ if(web){
+   const dist=path.resolve(__dirname,'../dist'),origin=new URL(url).origin;
+   await page.route('**/*',route=>{
+     const request=route.request(),resource=new URL(request.url());
+     if(resource.origin!==origin||request.method()!=='GET')return route.abort();
+     const name=resource.pathname==='/elsewhere'?'elsewhere.html':decodeURIComponent(resource.pathname.slice(1));
+     const file=path.resolve(dist,name);
+     if(!file.startsWith(dist+path.sep)||!fs.existsSync(file))return route.abort();
+     return route.fulfill({path:file})
+   })
+ }
  if(process.argv.includes('--direct'))await page.addInitScript(()=>{
    const gl=WebGL2RenderingContext.prototype,original=gl.getExtension;
    gl.getExtension=function(name){return name==='EXT_color_buffer_float'?null:original.call(this,name)}
@@ -36,9 +50,13 @@ async function journey(browser,touch){
      return write.call(this,key,transpose,m,...rest)
    }
  });
+ // Seed only the first document. Recreating a missing Guest save on
+ // reload would hide whether the browser kept the original storage.
+ const seed=await page.addInitScript(()=>{
+   localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+   localStorage.setItem('km.captions','on')
+ });
  await page.addInitScript(()=>{
-   if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
-   localStorage.setItem('km.captions','on');
    let seed=7647;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  });
  if(process.argv.includes('--people')||process.argv.includes('--mounted')||process.argv.includes('--market'))await page.addInitScript(()=>localStorage.setItem('km.mute','yes'));
@@ -83,8 +101,20 @@ async function journey(browser,touch){
    }
    assert.deepEqual(errors,[],label)
  }
+ // Check storage across a real reload before the player can change it.
+ // "Talk to Ama" is the same prompt before *and* after the errand.
+ const save=()=>page.evaluate(()=>({story:found(),cup:localStorage.getItem('km.ama.cup')}));
  async function begin(){
-   await page.goto(url);await tick(3);await press('#start');await tick(2);
+   if(page.url()===url){
+     const previous=await save();
+     await page.reload();
+     assert.deepEqual(await save(),previous,'story and tea on reload')
+   }else{
+     await page.goto(url);
+     await seed.dispose()
+   }
+   if(web)await page.locator('#world canvas').waitFor({state:'attached',timeout:6000});
+   await tick(3);await press('#start');await tick(2);
    if(await page.locator('#arrival button').isVisible())await press('#arrival button');
    await tick(44)
  }
@@ -98,7 +128,15 @@ async function journey(browser,touch){
    await move('W',n);await press('#switch');await tick(29)
  }
  const talk=async()=>{await press('#interact');await tick(3)};
- const reply=async()=>{await press('#reply');await tick(3)};
+ const reply=async()=>{
+   // The reply delay starts when a recording decodes, including after a
+   // cold load. Advance the simulation while letting Web Audio finish.
+   await page.waitForFunction(()=>{
+     if($('#reply').disabled)tick(3,1000/60);
+     return !$('#reply').hidden&&!$('#reply').disabled
+   },null,{polling:30,timeout:4800});
+   await press('#reply');await tick(3)
+ };
  const line=text=>page.evaluate(text=>test($('#subtitles span').textContent.includes(text),text+' / '+$('#subtitles').textContent),text);
  if(process.argv.includes('--people')||process.argv.includes('--market')||process.argv.includes('--interrupt')){
    // Take each route from the ridge. The two walkers stop at different
@@ -154,7 +192,15 @@ async function journey(browser,touch){
        if(cut==='flight')await roundTrip('cup');
        else{await reset();await tick(12);await stop('reset')}
        await page.evaluate(()=>test(found().includes('water-run')&&!$('#radar').hidden,'delivery and control survived'));
-       if(cut==='flight')await stop('cup-landed','Talk to Ama')
+       if(cut==='flight'){
+         await stop('cup-landed','Take the tea');
+         await talk();await tick(36);await reset();
+         await page.evaluate(()=>test(localStorage.getItem('km.ama.cup')==='full','rescue before drinking'));
+         await approach(-22,565);await stop('still-full','Take the tea');
+         await talk();await tick(119);await roundTrip('sip');
+         await stop('empty','Talk to Ama');
+         await page.evaluate(()=>test(localStorage.getItem('km.ama.cup')==='empty','flight after drinking'))
+       }
      }
      await page.close();console.log('PASS',touch?'touch':'desktop','late spoken reply, aborted flights and rescue');return
    }
@@ -283,18 +329,19 @@ async function journey(browser,touch){
    await talk();await tick(106);await stop('invitation','');await reply();await tick(82);
    await stop('mint','');
    await page.evaluate(()=>{
-     const toast=$('#toast');
-     test(toast.checkVisibility({visibilityProperty:true})&&toast.innerText.includes('mint tea'),'tea reward visible');
-     test(found().includes('water-run'),'saved the delivery')
+     test(found().includes('water-run')&&localStorage.getItem('km.ama.cup')==='full','served once');
+     test(!$('#toast').innerText.includes('mint tea'),'no early reward over the pour')
    });
-   await tick(144);await talk();await line('Pull up a seat');await tick(48);await stop('fresh','');
-   await move('S',129);await tick(46);
-   await page.evaluate(()=>test($('#conversation').hidden,'ride away'));
-   await ride(-22,565);await talk();await line('left the leaves');await tick(60);await stop('leaves','');
+   await tick(144);await stop('fresh','Take the tea');
+   await talk();await tick(57);await move('S',129);await tick(46);
+   await page.evaluate(()=>test($('#conversation').hidden&&localStorage.getItem('km.ama.cup')==='full','ride away with cup still full'));
+   await begin();await ride(-22,565);await stop('saved-cup','Take the tea');
+   await talk();await tick(143);await page.keyboard.press('e');await tick(113);await stop('finished','Talk to Ama');
+   await talk();await line('left the leaves');await tick(60);await stop('leaves','');
    await road(-22,565);
    await move('S',39);await move('D',42);await tick(21);
    await talk();await line('lecture');await tick(60);await stop('rafi','');
-   await page.close();console.log('PASS',touch?'touch':'desktop','mounted delivery, walk away and return without reload');return
+   await page.close();console.log('PASS',touch?'touch':'desktop','mounted delivery, interrupted pickup, reload and return');return
  }
  const turnAtDoor=require('./turn.cjs')({p:page,c:cd,touch,nap:async()=>{}});
  const step=async(code,frames)=>{await move(code,frames);await tick(29)};
@@ -373,8 +420,17 @@ async function journey(browser,touch){
  await begin();await road(-22,565);await stop('return','Give Ama her flask');
  await talk();await line('take your tea');await tick(48);await reply();await tick(47);
  await stop('lift','');await page.keyboard.press('e');await tick(49);
- await stop('tea','');await tick(139);await stop('rest','Talk to Ama');
- await page.evaluate(()=>test(found().includes('water-run'),'tea saved'));
+ await stop('tea','');await tick(139);await stop('rest','Take the tea');
+ await page.evaluate(()=>{
+   test(found().includes('water-run')&&localStorage.getItem('km.ama.cup')==='full','tea saved');
+   test($('#stage').classList.contains('at-table')&&$('#radar').hidden,'cup stays in view until pickup')
+ });
+ await talk();await tick(52);await stop('drink','');
+ if(!process.argv.includes('--reduce'))await page.evaluate(()=>test(localStorage.getItem('km.ama.cup')==='full','lifting the cup'));
+ await tick(64);await stop('note','');
+ await page.evaluate(()=>test(localStorage.getItem('km.ama.cup')==='empty','drank the tea'));
+ await tick(132);await stop('aside','Talk to Ama');
+ await page.evaluate(()=>test(!$('#stage').classList.contains('at-table')&&!$('#radar').hidden,'returned to walking view'));
  if(process.argv.includes('--mint')){
    const saved=()=>page.evaluate(()=>found().filter(id=>id==='mint-watered').length);
    await enterBed();await stop('irrigate','Water the mint');
@@ -408,9 +464,12 @@ async function journey(browser,touch){
    await page.close();
    console.log('PASS',touch?'touch':'desktop','Saltwell, flask, tea, mint, both turns, return after reload');return
  }
- await talk();await line('Pull up a seat');
- await begin();await road(-22,565);await stop('visit','Talk to Ama');
+ // Keith just drank the tea. Ama can comment on its strength straight away.
  await talk();await line('left the leaves in');
+ for(let i=0;i<(repeat?3:1);i++){
+   await begin();await road(-22,565);await stop(i?'visit-'+(i+1):'visit','Talk to Ama');
+   await talk();await line('left the leaves in')
+ }
  await road(-1,545);await stop('fruit','Talk to Vell');
  await talk();await line('half price');await tick(67);await stop('seller');await reply();await tick(10);
  await talk();await line('refund');
@@ -420,7 +479,7 @@ async function journey(browser,touch){
    for(const key of ['water-run','water-flask','jazz','house'])test(found().filter(s=>s===key).length===1,key)});
  const mode=touch?'390x844 touch':'1280x720 keyboard';
  console.log('PASS',mode,'pump, interrupted errand, tea, return, fruit, queue and existing save');
- if(process.argv.includes('--cast')){await page.close();return}
+ if(repeat||process.argv.includes('--cast')){await page.close();return}
  async function settle(place,shot){
    // The map curtain uses wall time. The shuttle and arrivals use game time.
    if(await page.locator('#skip-trip').isVisible())await tick(422);

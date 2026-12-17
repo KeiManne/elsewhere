@@ -5,9 +5,18 @@ const [before,after,out]=process.argv.slice(2,5).map(x=>path.resolve(x));
 const inline=process.argv.includes('--inline');
 // --counters <old dinner> <new dinner> adds a second room and two
 // synchronised recordings. Use --film --pour for the two Chiefs takes.
+// --handoffs <old mint> <new mint> uses street.cjs garage for the first
+// two folders and sirocco.cjs --mint for the last two. Both use player views.
 const at=process.argv.indexOf('--counters'),pair=at>0;
+const walk=process.argv.indexOf('--handoffs'),stops=walk>0;
+const tea=stops?[process.argv[walk+1],process.argv[walk+2]]:[];
 const rooms=pair?[process.argv[at+1],process.argv[at+2]]:[];
-const frames=pair?[
+const frames=stops?[
+ ['tea','The pour',tea],['copy','Keep the receipt'],['lift','The kettle',tea],
+ ['counter','At the till'],['ama','Ama',tea],['fridge','The clerk'],
+ ['back-to-tea','From the garden',tea],['taxes','The third copy'],
+ ['stream','Saltwell',tea],['mat','From the street']
+]:pair?[
  ['pork','Al pastor',rooms],['stream','Ren pours'],['order','Marisol',rooms],
  ['eye','Ren'],['prep','The kitchen',rooms],['lime','A squeeze of lime',rooms],
  ['land','On the rocks'],['spoon','Red salsa',rooms],['deck','On the turntable',rooms],
@@ -18,10 +27,10 @@ const frames=pair?[
  ['stream','The pour'],['band','On stage'],['booth','The window seat'],['note','The letter'],
  ['label','The turntable'],['hardware','The door'],['move820','Downstairs']
 ];
-function gallery({pairs,inline,movies}){
+function gallery({pairs,inline,movies,split}){
  const get=id=>document.getElementById(id),plate=get('plate'),thumbs=get('stills'),bar=get('bar');
  const pct=n=>String(n).padStart(2,'0');
- let i=0,split=39,drag=null;
+ let i=0,drag=null;
  function move(n){
    split=Math.max(0,Math.min(100,n));
    plate.style.setProperty('--point',split+'%');
@@ -118,11 +127,11 @@ function gallery({pairs,inline,movies}){
 }
 fs.mkdirSync(out,{recursive:true});
 const movies=pair&&!inline;
-const pairs=frames.slice(0,inline?pair?6:4:frames.length).map(([key,title,dirs=[before,after]])=>{
+const pairs=frames.slice(0,inline?pair||stops?6:4:frames.length).map(([key,title,dirs=[before,after]])=>{
  const images=dirs.map(dir=>{
-   const file=path.join(dir,'wide',key+'.jpg');
+   const file=stops?path.join(dir,'desktop-'+key+'.jpg'):path.join(dir,'wide',key+'.jpg');
    let bytes;
-   if(inline&&pair){
+   if(inline&&(pair||stops)){
      const {execFileSync}=require('node:child_process');
      const thumb=path.join(out,'thumb-'+process.pid+'.jpg');
      try{
@@ -145,7 +154,7 @@ const arrow=(back=false)=>'<svg width="25" height="16" viewBox="0 0 25 16" fill=
 const doc=`<!doctype html>
 <html lang="en-AU">
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${pair?'Two counters':'Chiefs'} · Elsewhere</title>
+<title>${stops?'Afterglow and Red Steps':pair?'Two counters':'Chiefs'} · Elsewhere</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:15px var(--font-sans,system-ui);color:var(--foreground)}
@@ -211,8 +220,8 @@ ${inline?'#stills{display:none}#plate img,#plate:after{border-radius:var(--radiu
  ${movies?'<div id="playback" hidden><button id="play">Play</button><input type="range" min="0" step="0.0166667" value="0" id="seek" aria-label="Film position"></div>':''}
  <div id="stills"></div>
 </main>
-<script>(${gallery}) (${JSON.stringify({pairs,inline,movies})})</script>
+<script>(${gallery}) (${JSON.stringify({pairs,inline,movies,split:stops?46:39})})</script>
 </html>`;
-const file=path.join(out,pair?inline?'Counters-inline.html':'Compare.html':inline?'Chiefs-inline.html':'Elsewhere-Chiefs-Comparison.html');
+const file=path.join(out,stops?(inline?'Handoffs-inline.html':'Elsewhere-Afterglow-and-Red-Steps.html'):pair?inline?'Counters-inline.html':'Compare.html':inline?'Chiefs-inline.html':'Elsewhere-Chiefs-Comparison.html');
 fs.writeFileSync(file,doc);
 console.log(file,Math.round(doc.length/1024),'KiB');

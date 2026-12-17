@@ -47,6 +47,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 .fp #reticle{display:block}
 #stage[data-place=valley] #reticle{width:17px;height:17px;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;box-shadow:none;filter:drop-shadow(0 1px 1px #221a)}
 #stage[data-place=valley] #keys{display:none}
+#stage.at-table :is(#inspired,#where,#keys){visibility:hidden}
 #toast,#interact{position:absolute;left:50%;translate:-50% 0;z-index:4;text-align:center}
 #toast{top:calc(var(--top) + 53px);max-width:min(530px,70%);width:max-content;font:italic 18px/1.26 var(--italic);background:#130e14dc;border-radius:4px;padding:11px 17px;text-wrap:balance}
 #stage[data-place=circuit] #toast{top:auto;bottom:125px}

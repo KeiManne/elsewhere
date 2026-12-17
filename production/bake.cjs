@@ -19,8 +19,9 @@ const rooms={
  volga:{origin:[-7.2,.019,-5.9],size:[14.4,5.35,11.8]}
 };
 async function extract(page,name,room){
+ if(name==='jazz')return require('./chiefs-light.cjs')(room);
  const raw=await page.evaluate(({name,origin,size})=>{
-   const {T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner,gymRoom}=window.source;
+   const {T,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner,gymRoom}=window.source;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
    const lamps=[];
    let shell=scene;
@@ -135,16 +136,7 @@ async function extract(page,name,room){
        lamps.push([...o.position.toArray(),...o.color.toArray().map(k=>k*o.intensity*.51)])
      }
      lamps.push([0,4.11,-.77,2.69,1.62,.61],[-4.1,2.52,.21,.96,.63,.25]);
-   }else{
-     create({THREE:T,scene,camera,externalGait:true});
-     // Bake the usual closed door. The moving leaf is built separately in the game.
-     const door=new T.InstancedMesh(new T.BoxGeometry(1.15,2.406,.057),new T.MeshStandardMaterial({color:0x733c29}),1);
-     door.position.set(-4.014,1.203,3.74);
-     shell.add(door);
-     lamps.push([-1.82,2.47,-.67,2.65,1.44,.54],[-2.163,2.091,-3.084,3.7,1.31,.203],[-3.88,1.47,-.82,.83,.43,.17],
-       [2.54,1.16,-.82,.85,.43,.13],[-3.41,2.35,1.48,1.8,.68,.22],
-       [2.05,2.28,-3,.39,.93,1.66],[.38,2.63,3.32,1.15,.68,.27])
-   }
+   }else throw Error('Unknown room '+name);
    scene.updateMatrixWorld(true);
    const faces=[],a=new T.Vector3(),b=a.clone(),c=b.clone(),u=a.clone(),v=b.clone();
    const m=new T.Matrix4(),albedo=new T.Color(),tint=new T.Color();
@@ -178,7 +170,6 @@ async function extract(page,name,room){
          a.fromBufferAttribute(position,k).applyMatrix4(m);
          b.fromBufferAttribute(position,index?index.getX(i+1):i+1).applyMatrix4(m);
          c.fromBufferAttribute(position,index?index.getX(i+2):i+2).applyMatrix4(m);
-         if(name==='jazz'&&(Math.max(a.z,b.z,c.z)< -3.73||Math.min(a.z,b.z,c.z)>4.04||Math.min(a.x,b.x,c.x)>4.26))continue;
          if(name==='house'&&Math.max(a.z,b.z,c.z)< -5.1)continue;
          if(name==='volga'&&Math.max(a.z,b.z,c.z)< -6)continue;
          // Filaments, bottle labels and foliage smaller than a few cm have
@@ -214,7 +205,7 @@ async function extract(page,name,room){
    const skipLight={name:'unlit',setup(b){
      b.onLoad({filter:/[/\\]roomLight\.js$/},()=>({contents:'export const glossGLSL="";export function roomLight(){} export function roomMaps(){return {bakedFloor:{},bounceVolume:{}}}'}))
    }};
-   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {create} from '../src/jazz.js';import {gymRoom} from '../roam/gymRoom.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';import {buildLiner} from '../roam/liner.js';window.source={T,create,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner,gymRoom}",resolveDir:__dirname},bundle:true,loader:{'.mp3':'dataurl','.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
+   const result=await es.build({plugins:[skipLight],stdin:{contents:"import * as T from 'three';import {gymRoom} from '../roam/gymRoom.js';import {buildHouse as house} from '../roam/house.js';import {market} from '../roam/mart.js';import {suite} from '../roam/penthouse.js';import {vault,drop} from '../roam/linerVault.js';import {sietches} from '../roam/sietch.js';import {height,steps,well} from '../roam/terrain.js';import {sunport} from '../roam/sunport.js';import {buildLiner} from '../roam/liner.js';window.source={T,house,market,suite,vault,drop,sietches,height,steps,well,sunport,buildLiner,gymRoom}",resolveDir:__dirname},bundle:true,loader:{'.mp3':'dataurl','.jpg':'dataurl','.webp':'dataurl','.png':'dataurl'},format:'iife',write:false});
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
    const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);
@@ -223,7 +214,7 @@ async function extract(page,name,room){
    for(const [name,room] of Object.entries(rooms)){
      if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
      const input=await extract(p,name,room);
-     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7',hangar:'9',hold:'10',bridge:'11',quarters:'12'})[name]||'0',process.argv[2]||'192',...(room.eye||[]).map(String)],{input,stdio:['pipe','pipe','inherit']});
+     const bake=()=>execFileSync(exe,[({house:'1',volga:'2',mart:'3',cantina:'4',steps:'5',well:'6',quay:'7',hangar:'9',hold:'10',bridge:'11',quarters:'12',jazz:'16'})[name]||'0',process.argv[2]||'192',...(room.eye||[]).map(String)],{input,stdio:['pipe','pipe','inherit']});
      if(name==='cantina'&&process.env.EW_LIGHT_STUDY){
        // Same scene, emitters and seeds. Paint just the walking face of the slab.
        const f=new Float32Array(input.buffer,input.byteOffset,input.length/4);

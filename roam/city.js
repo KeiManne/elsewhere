@@ -4,6 +4,7 @@ import {takeaway} from './takeaway.js';
 import {liftEye} from './volgaLift.js';
 import {footpath,liftDoor,shopDoor} from './footpath.js';
 import {setback} from './clubDoor.js';
+import {bookRoom} from './clubLight.js';
 import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
 import faces from './surfaces/nami.webp';
@@ -523,6 +524,7 @@ export function* buildCity(T,scene,camera,api,saved){
      else if(!out){api.note('The entrance is blocked. Try the other side of the car.',2.6);return}
    }
    if(officeDoor)studio.approach();
+   if(club&&!out)bookRoom();
    if(martDoor||officeDoor)path.pop();
    if(out)path.reverse();
    const cameraStart=camera.position.clone(),rotation=camera.quaternion.clone();

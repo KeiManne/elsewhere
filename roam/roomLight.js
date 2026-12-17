@@ -54,7 +54,7 @@ export function roomLight(T,scene,id,dusk,grain){
    const bar=m.isMeshBasicMaterial&&m.vertexColors&&['surface','polish'].includes(m.customProgramCacheKey());
    const shop=id==='mart'&&m.userData.shop;
    const finish=id==='jazz'&&m.userData.finish;
-   if(finish==='tumbler'){
+   if(finish==='tumbler'||finish==='listeningRoom'){
      m.uniforms.roomGloss=lighting.roomGloss;m.uniforms.glossEye=lighting.glossEye;
      return
    }
@@ -97,7 +97,7 @@ export function roomLight(T,scene,id,dusk,grain){
      if(finish){
        // Only the horn, glassware and bottle use the lacquer reflection.
        // The pan follows the listener, so the highlight travels down the bell.
-       const brass=finish==='brass';
+       const brass=finish==='brass'||finish==='horn';
        shader.fragmentShader=glossGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
          vec3 N=inverseTransformDirection(normal,viewMatrix);
          vec3 V=normalize(cameraPosition-roomPoint);
@@ -111,7 +111,7 @@ export function roomLight(T,scene,id,dusk,grain){
          ${brass?`
            float back=dot(R,normalize(vec3(-2.12,2.133,-3.146)-roomPoint));
            vec3 fire=vec3(1.,.356,.062)*smoothstep(.42,1.,back);
-           outgoingLight=outgoingLight*.22+(shine+fire)*vec3(1.1,.629,.26)+.094*rim;
+           outgoingLight=outgoingLight*.22+(shine+fire)*${finish==='horn'?'(diffuseColor.rgb*.722+sqrt(diffuseColor.rgb)*.49)':'vec3(1.1,.629,.26)'}+.094*rim;
          `:`
            outgoingLight=outgoingLight*.518+shine*(.43+rim)+rim*vec3(.463,.294,.131);
            diffuseColor.a=clamp(diffuseColor.a+sun*.38+rim*.45,0.,1.);
@@ -229,6 +229,20 @@ export function roomLight(T,scene,id,dusk,grain){
            #include <opaque_fragment>
          `)
        }
+     }else if(id==='jazz'){
+       shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
+         // The counter lamp rakes the regular's cheek. The blue window
+         // is a broad source over his right shoulder, above the bar.
+         vec3 nRoom=inverseTransformDirection(normal,viewMatrix);
+         float seat=smoothstep(-.57,-.113,roomPoint.z)*(1.-smoothstep(.35,.91,roomPoint.z))
+           *(1.-smoothstep(-3.14,-2.81,roomPoint.x));
+         vec3 desk=vec3(-3.922,1.47,-.92)-roomPoint;
+         float local=max(0.,dot(normalize(desk),nRoom)+.16)/(.39+dot(desk,desk));
+         float quay=max(0.,dot(nRoom,vec3(.85,.385,-.36)));
+         vec3 table=vec3(1.33,.871,.527)*local+vec3(.286,.345,.432)*quay;
+         reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.38*irradianceAt(roomPoint)+seat*table);
+         #include <aomap_fragment>
+       `);
      }else{
        shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
          reflectedLight.indirectDiffuse+=1.38*diffuseColor.rgb*irradianceAt(roomPoint);

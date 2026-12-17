@@ -2,16 +2,39 @@ import {streetView} from './streetView.js';
 import {clubDoor,pivot,swing} from './clubDoor.js';
 import {droidKit} from './linerDroids.js';
 import {streetPlate} from './streetPlate.js';
+import {glossGLSL} from './roomLight.js';
 import streets from './portGlass.webp';
 
 const {PI,cos,sin,max,min}=Math;
 const ease=x=>{x=max(0,min(1,x));return x*x*(3-2*x)};
 
+// White on this mask exposes the brass through the enamel.
+function engraving(T){
+ const plate=document.createElement('canvas');plate.width=1152;plate.height=288;
+ const g=plate.getContext('2d');
+ g.fillStyle='#000';g.fillRect(0,0,1152,288);
+ g.fillStyle=g.strokeStyle='#fff';
+ g.textAlign='center';g.textBaseline='middle';
+ g.font='bold 132px Georgia, "Times New Roman", serif';
+ g.fillText('DOWNSTAIRS',576,156,949);
+ for(const [inset,width] of [[19,4],[29,1.8]]){
+   g.lineWidth=width;g.beginPath();
+   for(const [x,y] of [[inset,63],[63,inset],[1152-63,inset],[1152-inset,63],
+     [1152-inset,225],[1152-63,288-inset],[63,288-inset],[inset,225]])g.lineTo(x,y);
+   g.closePath();g.stroke()
+ }
+ for(const y of [58,230]){
+   g.fillRect(406,y-1,141,2);g.fillRect(605,y-1,141,2);
+   g.save();g.translate(576,y);g.rotate(PI/4);g.fillRect(-7,-7,14,14);g.restore()
+ }
+ const mask=new T.CanvasTexture(plate);mask.anisotropy=4;
+ return mask
+}
+
 // In landing coordinates the +Z side of the hinge faces the band.
-// The rail, the tread lights and the door globes match portArchitecture.jazz.
 function finish(T,{plate,loaded},open){
  return new T.ShaderMaterial({
-   vertexColors:true,uniforms:{grain:{value:plate},ready:loaded,open},
+   vertexColors:true,uniforms:{grain:{value:plate},ready:loaded,open,letters:{value:engraving(T)}},
    vertexShader:`
      attribute vec4 machining;
      varying vec3 p,n,albedo,cut;
@@ -24,10 +47,10 @@ function finish(T,{plate,loaded},open){
        alloy=machining.w;
        gl_Position=projectionMatrix*viewMatrix*w;
      }`,
-   fragmentShader:`
+   fragmentShader:glossGLSL+`
      varying vec3 p,n,albedo,cut;
      varying float alloy;
-     uniform sampler2D grain;
+     uniform sampler2D grain,letters;
      uniform float ready,open;
      vec3 N,V,base;
      vec3 lamp(vec3 pos,vec3 power,float gloss){
@@ -49,7 +72,14 @@ function finish(T,{plate,loaded},open){
        vec3 dent=vec3(relief.gb-.5,0.)*(.36-alloy*.31)*ready;
        if(abs(N.z)<.69)dent=abs(N.x)>.69?dent.zyx:dent.xzy;
        N=normalize(N+dent);
-       base=albedo*(1.+grainValue*1.14);
+       base=albedo*(1.+grainValue*mix(1.18,.26,alloy));
+       // The enamel face of the plaque is the only blue piece.
+       bool enamel=albedo.b>albedo.r*3.;
+       if(enamel){
+         vec2 uv=(cut.xy+vec2(.575,-1.708))/vec2(.703,.17575)+.5;
+         float reveal=texture2D(letters,uv).r;
+         base=mix(vec3(.009,.038,.036),vec3(1.,.76,.388),reveal)*(.93+.15*grainValue);
+       }
        float gloss=mix(29.,130.,alloy);
        float flight=clamp((-p.z-1.09)*.582,0.,1.42);
        float high=max(0.,p.y+flight);
@@ -59,22 +89,49 @@ function finish(T,{plate,loaded},open){
        float jamb=smoothstep(.0,.12,abs(.575-side)+abs(p.z)*.45);
        float corner=smoothstep(.0,.15,min(abs(1.365-side),high));
        vec3 c=base*(vec3(.145,.079,.058)+vec3(.091,.118,.187)*porch)*(.59+.41*corner);
-       // The warm room reaches through the hinge. Leave deep shadows under
-       // the cap rail and in the slot between each tread and its brass lip.
+       // The warm room reaches through the hinge.
        c+=lamp(vec3(-.87,2.31,2.10),vec3(2.9,1.58,.83),gloss)*mix(1.,open,porch);
        c+=lamp(vec3(.39,2.62,-.55),vec3(2.28,1.21,.47),gloss)*lightwell;
        float glass=pow(1.-max(0.,dot(V,N)),4.);
        vec3 spill=vec3(.49,.69,.94)*(base*(.3+.7*max(0.,dot(N,vec3(.33,.49,-.8))))+.11*alloy*glass);
        c+=spill*(.25+smoothstep(.0,3.9,-p.z))*lightwell;
        c+=lamp(vec3(sign(p.x)*1.11,1.02,-3.37),vec3(1.39,.58,.24),gloss)*lightwell;
-       float slab=abs(fract((-p.z-1.09)/.244+.5)-.5);
-       c+=vec3(1.,.46,.11)*base*exp(-high*7.)*(.31+.73*exp(-slab*7.))*porch;
-       float tread=1.-smoothstep(.024,.18,high);
-       float runner=1.-smoothstep(.67,1.227,side);
        float beam=smoothstep(.2,.31,p.x+.41*p.z+1.39)*smoothstep(-.5,.17,high-p.z*.41);
        c+=vec3(.94,.63,.39)*base*beam*lightwell*max(0.,dot(N,vec3(-.27,.57,-.81)));
-       c*=1.-.61*smoothstep(.17,.97,-p.z)*tread*(1.-runner);
        c*=.62+.38*jamb;
+       if(alloy>.5){
+         vec3 R=reflect(-V,N);
+         vec3 world=vec3(-4.014-p.x,p.y,3.71-p.z);
+         vec3 ray=vec3(-R.x,R.y,-R.z);
+         // The face around the keyhole is still brushed. Years of fingers
+         // have polished the neck and the two ends of the lever.
+         float grip=1.-smoothstep(.02,.041,length(cut.yz));
+         vec2 scuff=vec2(cut.y*1.2,cut.x+cut.z);
+         float fine=(texture2D(grain,scuff*vec2(16.,2.1)).r-.5)*ready;
+         float patina=clamp(.49+.86*grainValue+.58*fine-.44*grip,.0,1.);
+         vec3 reflected=roomReflection(world,ray,.26+.27*patina);
+         // Three warm paper lanterns face the curved brass, with a narrow
+         // band of cold sky reflected from the pane behind the handle.
+         vec3 delta=vec3(-.84,2.59,3.)-p;
+         float glint=pow(max(0.,dot(R,normalize(delta))),86.)
+                    +pow(max(0.,dot(R,normalize(delta+vec3(1.2,.2,1.6)))),148.)
+                    +pow(max(0.,dot(R,normalize(vec3(.39,2.49,-.55)-p))),81.)*lightwell;
+         float sill=exp(-abs(R.y-.19)*5.)*(.2+.8*max(0.,-R.z));
+         vec3 brass=mix(base,vec3(1.,.711,.32),.39+.34*glass);
+         float exposure=smoothstep(-.01,.08,p.z)*(1.-open);
+         if(enamel)brass=mix(vec3(.015,.035,.034),base,.82);
+         c=c*(.36+.31*patina)+brass*(.041+glint*(enamel?.41:3.9))
+              +mix(base,vec3(1.),.4)*sill*vec3(.16,.265,.402)
+              +brass*reflected*(enamel?.41:2.35-1.46*patina)*exposure;
+         float boss=length(cut.xy+vec2(1.008,-1.125));
+         float rim=length(cut.xy+vec2(1.008,-1.012));
+         float hollow=exp(-abs(boss-.042)*106.)+.87*exp(-abs(rim-.024)*117.);
+         c*=1.-.543*hollow*(1.-smoothstep(.074,.094,abs(cut.z)));
+       }else if(p.z>-.16&&cut.z<0.){
+         vec2 delta=abs(cut.xy+vec2(.575,-1.701))-vec2(.372,.099);
+         vec2 knob=abs(cut.xy+vec2(1.008,-1.072))-vec2(.061,.166);
+         c*=.42+.58*smoothstep(0.,.017,min(length(max(delta,0.)),length(max(knob,0.))));
+       }
        gl_FragColor=vec4(c,1.);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
@@ -129,47 +186,10 @@ function seafront(T,frame,fromStreet){
 }
 
 function stairs(T,frame,leaf,material){
- const {box,round,part,tube,cap,disc,peg,side,strip,mount}=droidKit(T,null,material);
- const brass=0xf3ab45,bronze=0xad6836,oak=0x672e23,edge=0x361a1a,blue=0x1a4a50,wine=0x85202d;
- const rail=(x,y,z,len,tilt,r=.053)=>part(tube,brass,x,y,z,r,len,r,PI/2-tilt);
- const globe=(x,y,z,r)=>part(cap,0xffdea0,x,y,z,r,r,r,0,0,0,true);
- for(const s of [-1,1]){
-   box(edge,.638*s,1.209,0,.106,2.418,.465);
-   box(oak,.657*s,1.212,.083,.152,2.424,.064);
-   box(bronze,.589*s,1.194,.119,.008,2.388,.008);
-   if(s>0)for(const y of [.21,1.13,2.19])peg(brass,.577*s,y,-.034,.036,.144);
-   // The folded velvet on each side lies just outside the swing.
-   for(let i=0;i<7;i++){
-     const x=(.79+i*.084)*s;
-     box(i%2?0x9f2e33:0x611724,x,1.21,-.285,.117,2.461,.126,0,(i%2?1:-1)*.53)
-   }
-   box(blue,s*1.439,.58,-2.01,.15,4.134,3.85);
-   const slope=Math.atan2(.142,.244);
-   for(let j=0;j<2;j++){
-     const dip=j?.61:0,angle=j?slope:0,len=j?2.827:1.037,run=j?-2.31:-.573;
-     box(edge,s*1.331,.479-dip,run,.067,1.099,len, -angle);
-     for(const y of [.074,.798,.933])box(y<.9?oak:brass,s*1.285,y-(j?.708:0),run,.045,.037,len,-angle);
-     rail(s*1.197,1.02-(j?.708:0),run,len,angle)
-   }
-   peg(brass,s*1.197,.502,-1.091,.064,1.03);
-   part(cap,brass,s*1.197,1.015,-1.091,.112,.112,.112);
-   peg(0x321f20,s*1.197,.035,-1.091,.16,.07);
-   for(let i=1;i<10;i+=2){
-     peg(bronze,s*1.197,.449-i*.142,-1.103-i*.244,.033,1.09);
-     peg(brass,s*1.197,.056-i*.142,-1.103-i*.244,.076,.106)
-   }
-   box(edge,s*1.267,.13,-3.615,.21,3.1,.277);
-   for(let i=0;i<4;i++)box(i===2?brass:blue,s*(1.143+.067*i),.004,-3.438,.04,2.85,.135);
-   globe(s*1.104,1.007,-3.391,.255);
-   peg(bronze,s*1.104,.847,-3.391,.17,.104);
-   for(const y of [.941,1.068])peg(0x321f20,s*1.104,y,-3.391,.239,.009);
-   // The paired hollow leaves swing out towards the street. Their
-   // thresholds and panes use the measurements of the street entrance.
-   box(blue,s*1.209,.824,-3.61,.18,1.58,.19);
- }
+ material.userData.finish='listeningRoom';
+ const {box,round,disc,peg,part,mount}=droidKit(T,null,material);
+ const brass=0xf3ab45,bronze=0xad6836,oak=0x672e23,edge=0x361a1a,wine=0x85202d;
  const pair=[];
- // Keep the static rail separate from the two moving leaves.
- mount(frame);
  for(const s of [-1,1]){
    const centre=clubDoor(s,(x,y,z,w,h,d,c)=>box(c,x,y-1.42,-z,w,h,d),bronze,wine);
    const panel=mount(frame,s*pivot,-.005,-3.662);
@@ -177,46 +197,6 @@ function stairs(T,frame,leaf,material){
    pane.position.set(centre,.246,-.038);panel.add(pane);
    pair.push({panel,s})
  }
- box(edge,0,2.457,0,1.464,.117,.445);
- box(bronze,0,.008,-.03,1.174,.016,.286);
- for(let k=0;k<6;k++)box(edge,0,.018,-.146+k*.036,1.156,.005,.009);
- box(0x49332a,0,-.067,-.619,2.731,.121,.941);
- for(let i=-5;i<=5;i++)box(0x673934,i*.241,-.012,-.62,.237,.024,.939);
- box(wine,0,.005,-.63,1.57,.012,.917);
- for(let j=0;j<10;j++){
-   const y=-(j+1)*.142,z=-1.212-j*.244;
-   box(edge,0,y-.078,z,2.721,.156,.246);
-   box(0x68312a,0,y-.014,z+.009,2.697,.034,.254);
-   box(wine,0,y+.01,z,1.57,.022,.245);
-   for(const s of [-1,1]){
-     box(0xd18844,s*.741,y+.022,z,.015,.006,.242);
-     box(bronze,s*.705,y+.022,z,.005,.006,.242)
-   }
-   box(bronze,0,y+.016,z-.119,2.534,.034,.028);
-   strip(0xffbf70,0,y+.024,z-.126,2.29,.017,.008);
-   for(let i=0;i<3;i++)box(edge,0,y+.023,z-.092+i*.013,1.516,.003,.006)
- }
- box(edge,0,-1.49,-3.686,2.78,.136,.322);
- box(0x827673,0,-1.53,-5.05,8,.171,2.47);
- for(let i=-4;i<=4;i++)box(0x2b292c,i*.785,-1.444,-5.05,.007,.004,2.36);
- box(blue,0,2.616,-2.02,2.94,.216,4.08);
- box(edge,0,2.06,-3.786,2.868,1.3,.272);
- for(let j=0;j<4;j++)box(edge,0,2.583-.29*j,-1.022-j*.85,2.83,.122,.165);
- box(edge,0,1.462,-3.674,2.882,.213,.358);
- box(0x462224,0,1.319,-3.568,2.549,.082,.174);
- box(bronze,0,1.285,-3.477,2.472,.03,.026);
- for(let i=-16;i<=16;i++){
-   const a=i*PI/34;
-   box(bronze,1.238*sin(a),.725+.607*cos(a),-3.442,.135,.048,.071,0,0,-Math.atan2(.607*sin(a),1.238*cos(a)))
- }
- // Pendant lamp and cage. The sconce above the window draws an arc
- // across the rail as the player steps under the arch.
- peg(edge,.39,2.595,-.55,.17,.058);
- globe(.39,2.483,-.55,.228);
- for(let i=0;i<6;i++)peg(bronze,.39+.117*sin(i*PI/3),2.486,-.55+.117*cos(i*PI/3),.008,.217);
- peg(edge,.39,2.391,-.55,.197,.019);
- mount(frame);
-
  // Deep raised panels, a sprung lever and the strike plate catch the
  // amber light at different points in the swing.
  box(oak,-.577,1.203,0,1.15,2.406,.057);
@@ -226,15 +206,44 @@ function stairs(T,frame,leaf,material){
    box(edge,-.575,y,.06,.832,.789,.018);
    box(0x733c29,-.575,y,.068,.796,.747,.012)
  }
- for(const y of [1.558,1.846])box(brass,-.575,y,.078,.908,.011,.009);
- box(bronze,-1.008,1.083,.049,.119,.303,.024);
- for(const y of [.963,1.202])disc(edge,-1.008,y,.064,.014,.008);
- for(const y of [.178,1.17,2.186])peg(brass,0,y,0,.048,.169);
- disc(brass,-1.008,1.125,.083,.067,.092);
+ function screw(x,y,z,angle){
+   disc(edge,x,y,z,.018,.004);
+   disc(brass,x,y,z+.002,.014,.004);
+   box(0x1d1513,x,y,z+.0045,.012,.0027,.0018,0,0,angle)
+ }
+ round(bronze,-.575,1.708,.08,.741,.207,.022);
+ round(brass,-.575,1.708,.09,.722,.188,.012);
+ box(0x0a3043,-.575,1.708,.097,.703,.17575,.005);
+ for(const s of [-1,1])for(const t of [-1,1])screw(-.575+s*.334,1.708+t*.071,.1,.71*s-.21*t);
+ round(bronze,-1.008,1.075,.042,.126,.335,.035);
+ round(brass,-1.008,1.075,.059,.104,.309,.014);
+ round(bronze,-1.008,1.075,.066,.085,.287,.006);
+ for(const y of [.953,1.198])screw(-1.008,y,.069,y===.953?.71:-.36);
+ for(const y of [.178,1.17,2.186]){
+   peg(bronze,0,y,0,.042,.169);
+   for(const shift of [-.055,0,.055])peg(brass,0,y+shift,0,.048,.049);
+   peg(brass,0,y+.092,0,.035,.016)
+ }
+ // Mortise, bolt and escutcheon. The lever alone rotates.
+ box(bronze,-1.154,1.071,0,.007,.251,.043);
+ round(brass,-1.164,1.125,0,.025,.033,.029);
+ disc(brass,-1.008,1.012,.071,.049,.011);
+ disc(0x251819,-1.008,1.021,.078,.013,.005);
+ box(0x251819,-1.008,1.008,.078,.008,.026,.005);
+ for(const [z,d,h] of [[.074,.083,.012],[.085,.071,.013],[.095,.054,.008],[.112,.04,.027],[.127,.05,.009]])
+   disc(brass,-1.008,1.125,z,d,h);
  mount(leaf);
- side(brass,.095,0,0,.038,.21);
- round(bronze,.21,0,-.014,.04,.043,.061);
- return {pair,lever:mount(leaf,-1.008,1.125,.13)}
+ round(brass,.012,0,0,.056,.043,.046);
+ function turned(col,profile){
+   const rim=new T.LatheGeometry(profile.map(([x,r])=>new T.Vector2(r,x)),36);
+   part(rim,col,0,0,0,1,1,1,0,0,-PI/2)
+ }
+ turned(brass,[[.03,.014],[.043,.017],[.048,.022],[.051,.022],[.052,.018],[.055,.018],
+   [.057,.022],[.06,.022],[.062,.019],[.063,.014]]);
+ turned(0x422220,[[.059,.017],[.067,.019],[.075,.019],[.09,.018],[.142,.017],[.169,.019],[.188,.019]]);
+ turned(brass,[[.18,.019],[.182,.022],[.186,.022],[.188,.018],[.19,.018],[.192,.022],
+   [.196,.022],[.199,.019],[.203,.017],[.208,.015],[.211,.009],[.212,0]]);
+ return {pair,lever:mount(leaf,-1.008,1.125,.148)}
 }
 
 export function backstairs(T,frame,leaf,grain,fromStreet){

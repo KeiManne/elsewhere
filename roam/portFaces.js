@@ -144,7 +144,7 @@ function skin(T,cast,action,spice,iris,retouch){
        #include <roughnessmap_fragment>
        roughnessFactor=mix(.63,.29,max(0.,layer.z));
      `).replace('#include <opaque_fragment>',`
-       #ifndef STUDIO_EYES
+       #if !defined(STUDIO_EYES) || defined(INTERIOR_PORTRAIT)
        if(layer.z>0.){
          float spark=exp(-224.*dot(glint,glint));
          outgoingLight+=vec3(.94,1.02,1.09)*spark*(1.-pose.y)*smoothstep(.52,.83,layer.z)*mix(.49,1.,spice);
@@ -215,14 +215,14 @@ export function headShape(T,guest){
    const cheek=guest.portrait?exp(-(((abs(x)-.046)/.017)**2+((y-mouth-.005)/.024)**2)):0;
    // Colour at the silhouette of a source photo often belongs to the
    // background. Blend into skin before carrying the cheek behind the ear.
-   const cover=guest.portrait?cut(z,-.023,-.078):1;
+   const cover=guest.portrait||guest.articulated||guest.local==='ren'?cut(z,-.023,-.078):1;
    if(cover<1)col.lerp(dye,1-cover);
    const tip=guest.portrait?max(0,-.117-z)*.26:0;
    const chin=guest.portrait?.009*cut(y,.03,-.013)*cut(abs(x),.069,.012):0;
    at(x,y-.021*beard,z-.011*beard+tip-chin,col,i,-.015*jaw,0,brow*.0048+cheek*.007,purse,cover)
  }
 
- const hair=guest.portrait?new T.Color(guest.hair):null;
+ const hair=guest.portrait||guest.articulated||guest.local==='ren'?new T.Color(guest.hair):null;
  let ring=fit.edges;
  const bare=guest.local==='phil';
  const shape=bare?[-.22,-.54,0,.194,.388,.582,.776,.97,1.164,1.358,1.558]:

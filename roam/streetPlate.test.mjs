@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Texture} from 'three';
-import {streetPlate} from './streetPlate.js';
+import {streetPlate,fetchPlates} from './streetPlate.js';
 import {reliefMap} from './relief.js';
 
 test('the station can wait off camera and share one decode between a first sighting and takeoff',async t=>{
@@ -135,4 +135,32 @@ test('reuse only the compressed file on the next street and evict older files ab
  await see('b');
  assert.equal(files.mock.callCount(),4);
  assert.equal(closed,6)
+});
+
+test('the walk upstairs warms only bytes, shares an outstanding fetch and honours a cancelled visit',async t=>{
+ const previous=globalThis.createImageBitmap;
+ t.after(()=>{if(previous)globalThis.createImageBitmap=previous;else delete globalThis.createImageBitmap});
+ let resolve,decodes=0;
+ const file='/surfaces/room-light.webp';
+ const net=t.mock.method(globalThis,'fetch',()=>new Promise(done=>{resolve=done}));
+ globalThis.createImageBitmap=async()=>{decodes++;return {close(){}}};
+ fetchPlates([file,file,'data:image/webp;base64,AA==']);
+ assert.equal(net.mock.callCount(),1);
+ const cancelled=streetPlate({Texture},file);cancelled.dispose();
+ const room=streetPlate({Texture},file);
+ assert.equal(decodes,0);
+ resolve(new Response(new Uint8Array(512)));await new Promise(setImmediate);
+ assert.equal(decodes,1);assert.equal(cancelled.image,null);assert.ok(room.image);
+ room.dispose();fetchPlates([file]);assert.equal(net.mock.callCount(),1)
+});
+
+test('the room can still load if the door request failed',async t=>{
+ const previous=globalThis.createImageBitmap;
+ t.after(()=>{if(previous)globalThis.createImageBitmap=previous;else delete globalThis.createImageBitmap});
+ let calls=0;
+ const file='/surfaces/bar-lamp.webp';
+ t.mock.method(globalThis,'fetch',async()=>++calls===1?new Response(null,{status:503}):new Response(new Uint8Array(512)));
+ globalThis.createImageBitmap=async()=>({close(){}});
+ fetchPlates([file]);const lamp=streetPlate({Texture},file);await new Promise(setImmediate);
+ assert.equal(calls,2);assert.ok(lamp.image);lamp.dispose()
 });

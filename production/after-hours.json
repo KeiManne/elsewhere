@@ -1,0 +1,864 @@
+{
+  "device": "Apple M5, local Chromium with Metal. Desktop and emulated touch on the same Mac.",
+  "revision": {
+    "original": "5a213bf4ae447615fbf060059369e4ce6a30596f",
+    "originalGameSha256": "8954fad4a9b3fc826c6b1047e3c5ca6e10b7fb1afbb89725bb144f296ab7b9eb",
+    "gameSha256": "3039ed04286e8260c941edb8b845f49ecebd3e55b96957b17014c8095ddd45c3",
+    "standaloneSha256": "0ff01ef2dbf66dbbe26029a7861fe7c92e99763b4ac781a0d80a88e663d621e1"
+  },
+  "timing": {
+    "method": "Intervals in ms from the first frame marked jazz. Exit starts when Go downstairs clears. Screen capture disabled for timing. The recorded and otherTouchTakes rows include screen capture. The camera comparison runs at fixed time steps and is excluded.",
+    "original": {
+      "desk": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          1280,
+          720
+        ],
+        "jazzMs": 19049.3,
+        "toExitPress": {
+          "intervals": 1003,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 1141,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 50.1,
+          "over34": [
+            {
+              "atMsWithinVisit": 19016,
+              "gap": 50.1
+            }
+          ]
+        },
+        "exitPressedMs": 16716,
+        "firstStreetMs": 19065.9,
+        "longAnimationFrames": [
+          {
+            "atMsWithinVisit": 18969.6,
+            "duration": 52,
+            "blocked": 2
+          }
+        ]
+      },
+      "touch": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          682,
+          1477
+        ],
+        "jazzMs": 21732.5,
+        "toExitPress": {
+          "intervals": 1163,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 1302,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 50,
+          "over34": [
+            {
+              "atMsWithinVisit": 21699.1,
+              "gap": 50
+            }
+          ]
+        },
+        "exitPressedMs": 19382.5,
+        "firstStreetMs": 21749.1,
+        "longAnimationFrames": [
+          {
+            "atMsWithinVisit": 21642.4,
+            "duration": 57,
+            "blocked": 7
+          }
+        ]
+      }
+    },
+    "sameSingleOrder": {
+      "desk": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          1280,
+          720
+        ],
+        "jazzMs": 18999.3,
+        "toExitPress": {
+          "intervals": 1001,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 1139,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.3,
+          "over34": []
+        },
+        "exitPressedMs": 16682.7,
+        "firstStreetMs": 19015.9,
+        "longAnimationFrames": []
+      },
+      "touch": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          682,
+          1477
+        ],
+        "jazzMs": 20915.9,
+        "toExitPress": {
+          "intervals": 1114,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 1253,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 33.4,
+          "over34": []
+        },
+        "exitPressedMs": 18565.9,
+        "firstStreetMs": 20949.3,
+        "longAnimationFrames": [
+          {
+            "atMsWithinVisit": 20841.8,
+            "duration": 54,
+            "blocked": 4
+          }
+        ]
+      }
+    },
+    "twoOrdersWithInspection": {
+      "desk": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          1280,
+          720
+        ],
+        "jazzMs": 34998.7,
+        "toExitPress": {
+          "intervals": 1959,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 2097,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 50,
+          "over34": [
+            {
+              "atMsWithinVisit": 34965.3,
+              "gap": 50
+            }
+          ]
+        },
+        "exitPressedMs": 32648.7,
+        "firstStreetMs": 35015.3,
+        "longAnimationFrames": []
+      },
+      "touch": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          682,
+          1477
+        ],
+        "jazzMs": 38465.3,
+        "toExitPress": {
+          "intervals": 2166,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 2305,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 66.7,
+          "over34": [
+            {
+              "atMsWithinVisit": 38431.9,
+              "gap": 66.7
+            }
+          ]
+        },
+        "exitPressedMs": 36098.7,
+        "firstStreetMs": 38481.9,
+        "longAnimationFrames": [
+          {
+            "atMsWithinVisit": 38369,
+            "duration": 66,
+            "blocked": 15
+          }
+        ]
+      }
+    },
+    "recorded": {
+      "desk": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          1280,
+          720
+        ],
+        "jazzMs": 34915.3,
+        "toExitPress": {
+          "intervals": 1956,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 2093,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 49.9,
+          "over34": [
+            {
+              "atMsWithinVisit": 34881.9,
+              "gap": 49.9
+            }
+          ]
+        },
+        "exitPressedMs": 32598.7,
+        "firstStreetMs": 34932,
+        "longAnimationFrames": [
+          {
+            "atMsWithinVisit": 34825.8,
+            "duration": 61,
+            "blocked": 11
+          }
+        ],
+        "recording": {
+          "durationMs": 40996.76,
+          "animationFrames": 2456,
+          "savedFrames": 2451,
+          "capturedGapsOver34": [
+            {
+              "atMsWithinVisit": -0.22,
+              "gap": 83.33
+            },
+            {
+              "atMsWithinVisit": 34947.02,
+              "gap": 116.66
+            }
+          ],
+          "movieFps": 30
+        }
+      },
+      "touch": {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          682,
+          1477
+        ],
+        "jazzMs": 37298.5,
+        "toExitPress": {
+          "intervals": 2099,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 2236,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 50,
+          "over34": [
+            {
+              "atMsWithinVisit": 37265.1,
+              "gap": 50
+            }
+          ]
+        },
+        "exitPressedMs": 34981.9,
+        "firstStreetMs": 37315.2,
+        "longAnimationFrames": [
+          {
+            "atMsWithinVisit": 37209.8,
+            "duration": 56,
+            "blocked": 6
+          }
+        ],
+        "recording": {
+          "durationMs": 43563.22,
+          "animationFrames": 2610,
+          "savedFrames": 2603,
+          "capturedGapsOver34": [
+            {
+              "atMsWithinVisit": -0.26,
+              "gap": 116.66
+            },
+            {
+              "atMsWithinVisit": 37313.45,
+              "gap": 99.99
+            },
+            {
+              "atMsWithinVisit": 37813.41,
+              "gap": 49.99
+            }
+          ],
+          "movieFps": 30
+        }
+      }
+    },
+    "otherTouchTakes": [
+      {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          682,
+          1477
+        ],
+        "jazzMs": 36648.5,
+        "toExitPress": {
+          "intervals": 2059,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "throughExit": {
+          "intervals": 2199,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over34": []
+        },
+        "exitPressedMs": 34315.3,
+        "firstStreetMs": 36665.2,
+        "longAnimationFrames": [],
+        "recording": {
+          "durationMs": 42913.27,
+          "animationFrames": 2573,
+          "savedFrames": 2557,
+          "capturedGapsOver34": [
+            {
+              "atMsWithinVisit": -0.26,
+              "gap": 116.66
+            },
+            {
+              "atMsWithinVisit": 36663.51,
+              "gap": 116.66
+            },
+            {
+              "atMsWithinVisit": 37563.43,
+              "gap": 66.66
+            },
+            {
+              "atMsWithinVisit": 37680.09,
+              "gap": 83.33
+            }
+          ],
+          "movieFps": 30
+        }
+      },
+      {
+        "browser": "158.0.8127.18",
+        "graphics": "auto",
+        "render": [
+          682,
+          1477
+        ],
+        "jazzMs": 39215,
+        "toExitPress": {
+          "intervals": 2203,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 83.4,
+          "over34": [
+            {
+              "atMsWithinVisit": 9649.6,
+              "gap": 83.4
+            },
+            {
+              "atMsWithinVisit": 9732.8,
+              "gap": 49.9
+            }
+          ]
+        },
+        "throughExit": {
+          "intervals": 2342,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 83.4,
+          "over34": [
+            {
+              "atMsWithinVisit": 9649.6,
+              "gap": 83.4
+            },
+            {
+              "atMsWithinVisit": 9732.8,
+              "gap": 49.9
+            },
+            {
+              "atMsWithinVisit": 39065,
+              "gap": 49.9
+            },
+            {
+              "atMsWithinVisit": 39181.7,
+              "gap": 50
+            }
+          ]
+        },
+        "exitPressedMs": 36831.8,
+        "firstStreetMs": 39231.7,
+        "longAnimationFrames": [
+          {
+            "atMsWithinVisit": 8168.5,
+            "duration": 56,
+            "blocked": 0
+          },
+          {
+            "atMsWithinVisit": 9554.5,
+            "duration": 99,
+            "blocked": 9
+          },
+          {
+            "atMsWithinVisit": 9674.5,
+            "duration": 59,
+            "blocked": 0
+          },
+          {
+            "atMsWithinVisit": 39135.5,
+            "duration": 56,
+            "blocked": 6
+          }
+        ],
+        "recording": {
+          "durationMs": 45463.07,
+          "animationFrames": 2715,
+          "savedFrames": 2659,
+          "capturedGapsOver34": [
+            {
+              "atMsWithinVisit": -0.41,
+              "gap": 116.66
+            },
+            {
+              "atMsWithinVisit": 8232.27,
+              "gap": 66.66
+            },
+            {
+              "atMsWithinVisit": 8348.93,
+              "gap": 100
+            },
+            {
+              "atMsWithinVisit": 8482.25,
+              "gap": 116.66
+            },
+            {
+              "atMsWithinVisit": 8932.21,
+              "gap": 49.99
+            },
+            {
+              "atMsWithinVisit": 9565.5,
+              "gap": 83.33
+            },
+            {
+              "atMsWithinVisit": 9932.14,
+              "gap": 433.3
+            },
+            {
+              "atMsWithinVisit": 10715.41,
+              "gap": 233.32
+            },
+            {
+              "atMsWithinVisit": 29663.91,
+              "gap": 50
+            },
+            {
+              "atMsWithinVisit": 39079.83,
+              "gap": 83.33
+            },
+            {
+              "atMsWithinVisit": 39246.48,
+              "gap": 166.65
+            }
+          ],
+          "movieFps": 30
+        }
+      }
+    ]
+  },
+  "web": {
+    "method": "Local same-origin fixture. Gzip estimate for HTML, full bytes for media. Unique and total include cumulative requests. Shared 20 Mbit/s link and 60 ms latency. A negative delay means the texture reached WebGL before the room opened.",
+    "sheets": {
+      "last-call": 411740,
+      "press": 259238,
+      "session": 202336,
+      "oiled": 587188,
+      "marquetry": 438094,
+      "hide": 167778,
+      "landing": 126362,
+      "rain-street": 277356,
+      "cut-glass": 136548
+    },
+    "additionalTextureBytes": 2606640,
+    "visits": [
+      {
+        "mode": "desk",
+        "unique": {
+          "title": 4887390,
+          "choice": 4887390,
+          "dunes": 4887390,
+          "pavement": 6317744,
+          "chiefs": 9502759
+        },
+        "total": {
+          "title": 4887390,
+          "choice": 4887390,
+          "dunes": 4887390,
+          "pavement": 6317744,
+          "chiefs": 9875203
+        },
+        "uploadRelativeToEntryMs": {
+          "last-call": -105,
+          "press": -83,
+          "session": -103,
+          "oiled": -81,
+          "marquetry": -81,
+          "hide": -67,
+          "landing": -67,
+          "rain-street": -66,
+          "cut-glass": -46
+        }
+      },
+      {
+        "mode": "touch",
+        "unique": {
+          "title": 4887390,
+          "choice": 4887390,
+          "dunes": 4887390,
+          "pavement": 6317744,
+          "chiefs": 9502759
+        },
+        "total": {
+          "title": 4887390,
+          "choice": 4887390,
+          "dunes": 4887390,
+          "pavement": 6317744,
+          "chiefs": 9875203
+        },
+        "uploadRelativeToEntryMs": {
+          "last-call": -78,
+          "press": -75,
+          "session": -76,
+          "oiled": -51,
+          "marquetry": -50,
+          "hide": -50,
+          "landing": -1,
+          "rain-street": -49,
+          "cut-glass": 0
+        }
+      }
+    ],
+    "faults": "Eight HTTP 503 responses and one corrupt image. The game kept the fallback materials.",
+    "noBitmap": "Chromium without createImageBitmap. Nine regular image uploads."
+  },
+  "checks": {
+    "unit": {
+      "pass": 209,
+      "fail": 0
+    },
+    "hands": {
+      "frames": 446
+    },
+    "band": {
+      "frames": 1889,
+      "taps": 16,
+      "mouthpieceMaxMm": 2.7,
+      "watchFrames": 68
+    }
+  },
+  "allocations": {
+    "method": "Tracked WebGL buffers, textures and renderbuffers in bytes. Excludes browser, display and driver memory. Initial visit, then three round trips.",
+    "desk": {
+      "render": [
+        1600,
+        900
+      ],
+      "original": [
+        {
+          "place": "jazz",
+          "geometries": 133,
+          "textures": 35,
+          "programs": 33,
+          "live": 113166692,
+          "peak": 113166692
+        },
+        {
+          "place": "city",
+          "geometries": 414,
+          "textures": 51,
+          "programs": 61,
+          "live": 159117841,
+          "peak": 159117841
+        },
+        {
+          "place": "jazz",
+          "geometries": 133,
+          "textures": 35,
+          "programs": 38,
+          "live": 113166692,
+          "peak": 159117841
+        },
+        {
+          "place": "city",
+          "geometries": 425,
+          "textures": 66,
+          "programs": 61,
+          "live": 164098044,
+          "peak": 164098044
+        },
+        {
+          "place": "jazz",
+          "geometries": 133,
+          "textures": 35,
+          "programs": 38,
+          "live": 113166692,
+          "peak": 164098044
+        },
+        {
+          "place": "city",
+          "geometries": 425,
+          "textures": 66,
+          "programs": 61,
+          "live": 164098044,
+          "peak": 164098044
+        },
+        {
+          "place": "jazz",
+          "geometries": 133,
+          "textures": 35,
+          "programs": 38,
+          "live": 113166692,
+          "peak": 164098044
+        }
+      ],
+      "rebuilt": [
+        {
+          "place": "jazz",
+          "geometries": 170,
+          "textures": 39,
+          "programs": 38,
+          "live": 167201126,
+          "peak": 167201126
+        },
+        {
+          "place": "city",
+          "geometries": 414,
+          "textures": 51,
+          "programs": 61,
+          "live": 159117841,
+          "peak": 167201126
+        },
+        {
+          "place": "jazz",
+          "geometries": 170,
+          "textures": 39,
+          "programs": 43,
+          "live": 167201126,
+          "peak": 167201126
+        },
+        {
+          "place": "city",
+          "geometries": 425,
+          "textures": 66,
+          "programs": 61,
+          "live": 164098044,
+          "peak": 167201126
+        },
+        {
+          "place": "jazz",
+          "geometries": 170,
+          "textures": 39,
+          "programs": 43,
+          "live": 167201126,
+          "peak": 167201126
+        },
+        {
+          "place": "city",
+          "geometries": 425,
+          "textures": 66,
+          "programs": 61,
+          "live": 164098044,
+          "peak": 167201126
+        },
+        {
+          "place": "jazz",
+          "geometries": 170,
+          "textures": 39,
+          "programs": 43,
+          "live": 167201126,
+          "peak": 167201126
+        }
+      ]
+    },
+    "touch": {
+      "render": [
+        682,
+        1477
+      ],
+      "original": [
+        {
+          "place": "jazz",
+          "geometries": 131,
+          "textures": 35,
+          "programs": 33,
+          "live": 71380180,
+          "peak": 71380180
+        },
+        {
+          "place": "city",
+          "geometries": 389,
+          "textures": 34,
+          "programs": 61,
+          "live": 109170957,
+          "peak": 109170957
+        },
+        {
+          "place": "jazz",
+          "geometries": 131,
+          "textures": 35,
+          "programs": 38,
+          "live": 71380180,
+          "peak": 109170957
+        },
+        {
+          "place": "city",
+          "geometries": 389,
+          "textures": 43,
+          "programs": 61,
+          "live": 115817858,
+          "peak": 115817858
+        },
+        {
+          "place": "jazz",
+          "geometries": 131,
+          "textures": 35,
+          "programs": 38,
+          "live": 71380180,
+          "peak": 115817858
+        },
+        {
+          "place": "city",
+          "geometries": 389,
+          "textures": 43,
+          "programs": 61,
+          "live": 115817858,
+          "peak": 115817858
+        },
+        {
+          "place": "jazz",
+          "geometries": 131,
+          "textures": 35,
+          "programs": 38,
+          "live": 71380180,
+          "peak": 115817858
+        }
+      ],
+      "rebuilt": [
+        {
+          "place": "jazz",
+          "geometries": 168,
+          "textures": 39,
+          "programs": 38,
+          "live": 125368534,
+          "peak": 125368534
+        },
+        {
+          "place": "city",
+          "geometries": 389,
+          "textures": 34,
+          "programs": 61,
+          "live": 109170957,
+          "peak": 125368534
+        },
+        {
+          "place": "jazz",
+          "geometries": 168,
+          "textures": 39,
+          "programs": 43,
+          "live": 125368534,
+          "peak": 125368534
+        },
+        {
+          "place": "city",
+          "geometries": 389,
+          "textures": 43,
+          "programs": 61,
+          "live": 115817858,
+          "peak": 125368534
+        },
+        {
+          "place": "jazz",
+          "geometries": 168,
+          "textures": 39,
+          "programs": 43,
+          "live": 125368534,
+          "peak": 125368534
+        },
+        {
+          "place": "city",
+          "geometries": 389,
+          "textures": 43,
+          "programs": 61,
+          "live": 115817858,
+          "peak": 125368534
+        },
+        {
+          "place": "jazz",
+          "geometries": 168,
+          "textures": 39,
+          "programs": 43,
+          "live": 125368534,
+          "peak": 125368534
+        }
+      ]
+    }
+  }
+}

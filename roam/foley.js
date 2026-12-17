@@ -176,6 +176,15 @@ export function effects(master,grain){
      voice(.113,1.24,1420,213,.189*strength,.68,sidePan,.28);
      voice(.39,.89,2810,833,.075*strength,.75,sidePan*.53,.13);return
    }
+   if(kind==='carriage'){
+     // The low part of the wheels on the rail carries through the glass.
+     voice(0,.628,228,94,.146*strength,.92,sidePan,.121);
+     for(const delay of [.103,.238]){
+       voice(delay,.167,172,91,.054*strength,0,sidePan,.009);
+       voice(delay,.118,419,280,.178*strength,1.9,sidePan,.007)
+     }
+     return
+   }
    if(kind==='latch'){
      voice(0,.059,3660,1780,.205*strength,2.4,sidePan,.005);
      voice(.046,.111,1130,319,.22*strength,1.58,sidePan,.003);

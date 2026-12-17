@@ -14,6 +14,21 @@ function remember(url,blob){
  }
 }
 
+// The player has chosen the door. Use the walk to fetch compressed
+// surfaces, but do not decode them or allocate GPU textures in the street.
+const approaching=new Map();
+export function fetchPlates(urls){
+ if(typeof createImageBitmap!=='function')return;
+ for(const url of urls){
+   if(url.startsWith('data:')||recent.has(url)||approaching.has(url))continue;
+   const request=new AbortController(),limit=setTimeout(()=>request.abort(),12000);
+   const job=fetch(url,{signal:request.signal}).then(r=>r.ok?r.blob():null)
+     .then(blob=>{if(blob)remember(url,blob);return blob})
+     .catch(()=>null).finally(()=>{clearTimeout(limit);approaching.delete(url)});
+   approaching.set(url,job)
+ }
+}
+
 // JPEG decoding can stall the first WebGL upload even after image.onload.
 // Flip on the decode thread because WebGL ignores UNPACK_FLIP_Y for bitmaps.
 export function streetPlate(T,url,tex=new T.Texture(),onReady){
@@ -35,6 +50,10 @@ export function streetPlate(T,url,tex=new T.Texture(),onReady){
  async function decode(){
    const inline=url.startsWith('data:');
    let blob=inline?null:recent.get(url);
+   if(!blob&&approaching.has(url)){
+     blob=await approaching.get(url);
+     if(disposed)return
+   }
    if(inline&&Uint8Array.fromBase64){
      try{
        const bytes=Uint8Array.fromBase64(url.slice(url.indexOf(',')+1));

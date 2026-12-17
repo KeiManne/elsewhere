@@ -8,13 +8,15 @@ export function doorway(T,scene,camera,api,grain,joinery){
  frame.rotation.y=night?Math.PI:-Math.PI/2;scene.add(frame);
  leaf.position.set(.577,0,night?-.03:-.071);frame.add(leaf);
  const stairs=night?backstairs(T,frame,leaf,grain,api.fromStreet):frontSteps(T,frame,leaf,joinery);
- const label=document.createElement('canvas');label.width=384;label.height=96;
- const g=label.getContext('2d');g.fillStyle=night?'#29201d':'#2e2825';g.fillRect(0,0,384,96);
- g.textAlign='center';g.fillStyle='#ffe7b1';g.font='bold 48px monospace';
- g.fillText(night?'DOWNSTAIRS':'SIROCCO',192,65);
- const map=new T.CanvasTexture(label);map.colorSpace=T.SRGBColorSpace;
- const sign=new T.Mesh(new T.PlaneGeometry(night?.651:.88,night?.167:.22),new T.MeshBasicMaterial({map,toneMapped:false}));
- sign.position.set(-.575,1.71,.079);leaf.add(sign);
+ if(!night){
+   const label=document.createElement('canvas');label.width=384;label.height=96;
+   const g=label.getContext('2d');g.fillStyle='#2e2825';g.fillRect(0,0,384,96);
+   g.textAlign='center';g.fillStyle='#ffe7b1';g.font='bold 48px monospace';
+   g.fillText('SIROCCO',192,65);
+   const map=new T.CanvasTexture(label);map.colorSpace=T.SRGBColorSpace;
+   const sign=new T.Mesh(new T.PlaneGeometry(.88,.22),new T.MeshBasicMaterial({map,toneMapped:false}));
+   sign.position.set(-.575,1.71,.079);leaf.add(sign)
+ }
  const eye=new T.Vector3(),toward=new T.Quaternion();
  frame.updateMatrixWorld();
  let phase=0;

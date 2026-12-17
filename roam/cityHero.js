@@ -192,15 +192,6 @@ export function figure(T,guest=null,port=false){
      const u=j/10;
      oval(head,j%3?0x695449:ash,(.101+.007*u)*s,.116+u*.075,-.049+.016*u,.007,.021,.015+u*.035,.075*s,-.23,s*(.39-u*.24))
    }
- }else if(ren){
-   const rim=new T.TorusGeometry(.0356,.0025,6,31),wire=0x49362b;
-   for(const s of [-1,1]){
-     solid(head,rim,wire,.046*s,.133,-.132,1.069,.889,1,0,.061,-.15*s);
-     solid(head,rim,0xc7935b,.046*s,.133,-.134,1.064,.886,.51,0,.061,-.15*s);
-     box(head,wire,.098*s,.136,-.061,.005,.005,.141,0,-.055,-s*.185);
-     oval(head,0xbd965c,.084*s,.137,-.13,.006,.004,.003)
-   }
-   oval(head,wire,0,.137,-.141,.014,.003,.002)
  }else if(neighbour&&!orlov&&style==='wave'){
    const grey=guest.local===9?0x89796a:hair;
    for(const s of [-1,1])for(let i=0;i<10;i++){
@@ -264,7 +255,7 @@ export function figure(T,guest=null,port=false){
  if(shades)box(head,gold,0,.128,-.144,.038,.005,.006);
  for(const s of [-1,1]){
    const x=s*.047;
-   if(!guest?.portrait){
+   if(!guest?.crown&&!guest?.portrait&&!ren){
      oval(head,skin,s*.109,.098,.002,.019,.036,.026);
      oval(head,cheek,s*.121,.1,-.008,.009,.022,.013);
      if(neighbour){
@@ -348,7 +339,7 @@ export function figure(T,guest=null,port=false){
 export function cityHero(T,reduced,guest=null){
  const {sin,cos,PI,max,min,hypot,atan2,acos,exp,abs}=Math,turn=2*PI;
  const clamp=n=>max(0,min(1,n));
- const port=!guest||guest.local!=null,zia=guest?.local===0,clerk=guest?.local==='clerk';
+ const port=!guest||guest.local!=null,ren=guest?.local==='ren',zia=guest?.local===0,clerk=guest?.local==='clerk';
  const {root,pelvis,body,head,eyes,skin,cheek,gold,cream,slim,suit,batches,joint,solid,box,oval,cut,finish}=figure(T,guest,port);
  if(port){
    // Keep a little air between sleeve and body when the arms hang loose.
@@ -384,15 +375,18 @@ export function cityHero(T,reduced,guest=null){
      for(let k=1;k<count;k++)sections.push(a.map((v,i)=>v+(b[i]-v)*k/count));
      sections.push(b)
    }
-   cut(node,0xe7d5b5,sections,0,n);
+   cut(node,0xd5d0c0,sections,0,n);
    for(let j=start;j<p.length;j+=3){
      const y=p[j+1],a=turn*((j-start)/3%n)/n;
      const tucked=clamp(.52-2*y),pull=sin(3*a+1.87*s-4.6*y);
-     const crease=sin(91*y+6*pull+s*1.8)+.55*sin(173*y-3*sin(2*a+7*y));
-     const fold=.57*sin(7*a+6*y+s)+.35*sin(4*a+37*y)+tucked*crease;
-     const radius=.0027*fold*clamp((.06-y)*20);
+     const crease=sin(64*y+2.9*pull+s*1.8)+.29*sin(143*y-2*sin(2*a+5*y));
+     const fold=.58*sin(7*a+7*y+s)+.43*sin(4*a+17*y)+tucked*crease;
+     const rolled=clamp((-y-.122)*7),outer=s*sin(a);
+     const tug=sin(107*y+5.7*pull+1.3*sin(2*a));
+     const radius=(.00235*fold+.0033*rolled*tug)*clamp((.075-y)*19);
      p[j]+=sin(a)*radius;p[j+2]+=cos(a)*radius;
-     const tone=.894+.074*fold-.14*max(0,-s*sin(a));
+     p[j+1]+=.006*crease*rolled-.004*pull*outer;
+     const tone=.81+.041*fold-.13*max(0,-outer)-.16*rolled*max(0,-tug);
      for(let k=j;k<j+3;k++)c[k]*=tone
    }
  }
@@ -404,25 +398,38 @@ export function cityHero(T,reduced,guest=null){
  // Taper the neck into the base of the skull, below the jaw hinge.
  // A long cylinder here clips the cheek when the head looks back.
  const neck=new T.Color(skin).multiplyScalar(guest?.cast ? .48 : .65);
- if(guest?.portrait){
+ if(ren||guest?.portrait||guest?.crown||guest?.articulated){
    // Join the underside of the jaw behind the ears and flare towards the
    // clavicles. Keep the shadow on the throat when the head turns.
    const r=slim?.045:training?.06:.054;
-   const half=new T.Color(skin).multiplyScalar(.58);
+   const moving=ren||guest.articulated;
+   const half=new T.Color(skin).multiplyScalar(moving?.73:.58);
    const edge=new T.Color(skin).multiplyScalar(.83);
    const {p,c}=batches.get(body),base=p.length;
-   cut(body,skin,[
+   // On the club cast, carry the nape up inside the skull. The upper
+   // rings follow the head, leaving the lower ones sewn into the shirt.
+   const rings=moving?[
+     [.775,.012,.016,-.013,0,neck],[.759,.046,.044,-.009,0,neck],
+     [.746,.057,.057,-.006,0,half],[.723,.059,.061,-.003,0,half],
+     [.707,.058,.062,-.002,0,half],[.689,.056,.065,-.001,0,half],
+     [.677,.054,.066,-.002,0,edge],[.663,.055,.068,-.003,0,edge],
+     [.655,.056,.067,-.003,0,edge],[.647,.056,.067,-.004,0,half],
+     [.633,.058,.067,-.003,0,half]
+   ]:[
      [.733,r*.77,.041,.005,0,neck],[.698,r,.054,.001,0,neck],
-     [.666,r*.99,.061,0,0,neck],[.633,r,.065,-.003,0,half],
+     [.666,r*.99,.061,0,0,neck],[.633,r,.065,-.003,0,half]
+   ];
+   cut(body,skin,[...rings,
      [.613,r*1.09,.071,-.004,0,edge],[.593,r*1.32,.08,-.007,0,edge],
      [.571,.118,.098,-.003,0,half],[.537,.156,.104,0,0,half],[.48,.149,.096]
-   ],0,28);
+   ],0,moving?44:28);
    for(let k=base;k<p.length;k+=3){
      const side=abs(p[k]),h=p[k+1],front=clamp(-p[k+2]*22);
      const line=side-(r*.48+(h-.605)*.279);
-     const ridge=exp(-line*line*13200)*front;
-     p[k+2]-=.0042*ridge;
-     const light=1-.39*front*clamp((h-.583)*16)+ridge*.192-.061*front;
+     const ridge=exp(-line*line*(moving?9300:13200))*front;
+     const throat=moving?exp(-side*side*7100-(h-.663)**2*4700)*front:0;
+     p[k+2]-=.0042*ridge+.004*throat;
+     const light=1-(moving?.26:.39)*front*clamp((h-.583)*16)+ridge*.192-.061*front+.076*throat;
      c[k]*=light;c[k+1]*=light;c[k+2]*=light
    }
  }else if(guest?.cast)cut(body,skin,[
@@ -507,6 +514,8 @@ export function cityHero(T,reduced,guest=null){
          cord(body,k===6||k===7?0x864335:0xd5c9b8,.009,[[x,.168,z+.03],[x,.189,z],[x+.011,.106,z-.007*sin(k*2)],[x+.004,.012,z-.021],[x-.004,.008*k-.098,z-.017]])
        }
      }
+   }else if(guest.waistcoat){
+     guest.waistcoat(T,body,batches.get(body),{cut,cord,oval,box})
    }else if(suit){
      cut(body,cream,guest.cast?[[.633,.069,.078,-.004,0,0x93765c],[.619,.085,.096,-.005],[.59,.105,.111],[.58,.121,.112]]:[[.655,.073,.082,-.006],[.632,.087,.095],[.58,.113,.105]],.007,22);
      fold(1,cream,[[.616,-.066,.066,-.107],[.56,-.087,.087,-.136],[.5,-.081,.081,-.16],[.412,-.052,.052,-.176],[.328,0,.005,-.164]]);
@@ -666,9 +675,10 @@ export function cityHero(T,reduced,guest=null){
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
      if(guest.local==='ren')linen(arm,s,[
-       [.062,.015,.022,0,-.052*s],[.051,.056,.059,0,-.033*s],
-       [.02,.08,.08,0,-.016*s],[-.024,.085,.084,0,-.009*s],
-       [-.098,.079,.078,.002,0],[-.172,.075,.079,.004,0],
+       [.078,0,0,0,-.059*s],[.074,.036,.041,0,-.053*s],[.067,.053,.061,0,-.041*s],
+       [.053,.069,.074,0,-.032*s],[.031,.079,.082,0,-.02*s],
+       [.013,.084,.086,0,-.016*s],[-.013,.083,.087,0,-.012*s],[-.037,.08,.083,0,-.009*s],
+       [-.089,.072,.075,.002,0],[-.17,.069,.072,.004,0],
        [-.239,.069,.07,.005,0],[-.291,.064,.063,.003,0],[-.337,.029,.037,0,0]
      ]);
      else if(guest.cast&&suit)drape(arm,s,sleeve,[
@@ -676,7 +686,7 @@ export function cityHero(T,reduced,guest=null){
        [-.046,.094,.098,0,-.018,.008],[-.115,.081,.087,0,0,-.005],[-.16,.077,.08,.007,0,.014],
        [-.222,.074,.08,-.001,0,-.007],[-.257,.068,.074,.001,0,.008],[-.302,.064,.066],[-.329,.049,.046]
      ],.013);
-     else if(guest.portrait){
+     else if(guest.portrait||guest.articulated){
        // Shape the deltoid and the turn into the biceps. Under a short
        // sleeve only the lower half of the arm needs to be modelled.
        cut(arm,skin,[
@@ -712,24 +722,38 @@ export function cityHero(T,reduced,guest=null){
      }else if(!tank&&!suit){
        cut(arm,guest.top,[[.063,.009,.008],[.041,.078,.076],[.008,.087,.088],[-.128,.086,.083],[-.151,.088,.082],[-.152,.088,.082,0,0,guest.trim],[-.173,.087,.081,0,0,guest.trim]],.012)
      }
-     if(guest.portrait){
+     if(!ren&&(guest.portrait||guest.articulated&&!suit)){
        cut(elbow,skin,[[.047,.017,.021],[.028,.039,.039],[.002,.047,.047],[-.036,.054,.051],
          [-.083,.051,.049],[-.152,.043,.041],[-.209,.035,.037],[-.25,.03,.036],
          [-.272,.029,.034],[-.29,.021,.026],[-.299,.002,.002]],0,18)
-     }else cut(elbow,guest.local==='ren'?skin:sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
-     if(suit&&guest.local!=='ren')cut(elbow,cream,[[-.244,.047,.049],[-.268,.041,.046]]);
+     }else if(!ren)cut(elbow,sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
+     if(suit&&!ren)cut(elbow,cream,guest.articulated?
+       [[-.244,.047,.049],[-.266,.044,.047],[-.268,.043,.046],[-.268,.034,.039,0,0,0x7e6959],[-.264,.032,.033]]:
+       [[-.244,.047,.049],[-.268,.041,.046]]);
      if(guest.local==='ren'){
        linen(elbow,s,[[.05,.022,.033],[.008,.066,.069],[-.035,.072,.071],[-.08,.065,.067]]);
-       drape(elbow,s,0xe3cfae,[
+       drape(elbow,s,0xcfc7b2,[
          [-.04,.058,.068,0,0,.009,0x957459],[-.051,.073,.076,0,0,.009],
          [-.054,.073,.076,0,0,.009],[-.091,.07,.072,0,0,-.007],
-         [-.096,.069,.071,0,0,-.007,0xbaa787],[-.097,.055,.056,0,0,-.006,0x8c674b]
+         [-.096,.069,.071,0,0,-.007,0xbaa787],[-.097,.055,.056,0,0,-.006,0x8c674b],
+         [-.094,.052,.053,0,0,-.006,0x5e4236],[-.085,.041,.037,0,0,-.005,0x4e3328]
        ],.02);
+       cord(elbow,0xab8a72,.0011,Array.from({length:25},(_,k)=>{
+         const a=turn*k/24;
+         return [.071*sin(a),-.087-.005*s*sin(a)-.003*cos(a),.073*cos(a)]
+       }));
        if(s===-1){
-         cut(elbow,0x482820,[[-.227,.044,.046],[-.231,.047,.046],[-.251,.045,.046],[-.254,.041,.042]],0,22);
-         oval(elbow,0xc7a56a,-.047,-.239,.005,.008,.024,.024);
-         oval(elbow,0x16212a,-.053,-.239,.005,.004,.021,.021);
-         box(elbow,cream,-.057,-.234,.004,.001,.016,.001,.4)
+         cut(elbow,0x38231c,[[-.219,.034,.039],[-.221,.037,.04],[-.242,.036,.04],[-.244,.033,.037]],0,28);
+         const rim=0xcfa959;
+         oval(elbow,rim,-.038,-.231,.005,.007,.022,.022);
+         oval(elbow,0x181c1e,-.042,-.231,.005,.004,.019,.019);
+         for(let k=0;k<12;k++){
+           const angle=k*PI/6;
+           oval(elbow,0xe2cc94,-.0448,-.231+.015*cos(angle),.005+.015*sin(angle),.0009,.001,.001)
+         }
+         box(elbow,cream,-.046,-.228,.001,.001,.012,.001,0,-.87);
+         box(elbow,rim,-.046,-.234,.008,.001,.01,.001,0,-.73);
+         oval(elbow,rim,-.047,-.231,.005,.0016,.0015,.0015)
        }
      }
      if(s===1&&guest.local===1){
@@ -737,8 +761,13 @@ export function cityHero(T,reduced,guest=null){
        oval(elbow,0xbc9963,.045,-.244,0,.008,.028,.025);
        oval(elbow,0x13202b,.051,-.244,0,.006,.023,.022);
        box(elbow,cream,.057,-.239,-.003,.002,.018,.002,0,.37)
-     }else if(s===1&&!training){
-       if(guest.portrait&&slim)cut(elbow,0xc99652,[[-.233,.034,.04],[-.235,.036,.041],[-.24,.035,.041],[-.242,.033,.039]],0,24);
+     }else if(s===1&&!training&&!ren){
+       if(guest.articulated&&!suit)cut(elbow,0xc99652,[
+         [-.231,.032,.037],[-.233,.037,.04],[-.234,.038,.041,0,0,0xffdfa2],
+         [-.237,.038,.041],[-.238,.037,.04,0,0,0x784723],[-.239,.038,.041],
+         [-.244,.038,.041],[-.245,.037,.04,0,0,0xf0c084],[-.246,.031,.033]
+       ],0,32);
+       else if(guest.portrait&&slim)cut(elbow,0xc99652,[[-.233,.034,.04],[-.235,.036,.041],[-.24,.035,.041],[-.242,.033,.039]],0,24);
        else cut(elbow,gold,[[-.248,.046,.047],[-.263,.044,.045]])
      }
    }else{
@@ -770,45 +799,106 @@ export function cityHero(T,reduced,guest=null){
        oval(elbow,ink,-.051,-.288,0,.01,.021,.022)
      }
    }
-   let wrist,fingers;
+   let wrist,fingers,thumb;
    if(guest?.local==='ren'||guest?.local===12||guest?.hands){
      // The heel of the palm can lie on the counter while the forearm
      // slopes up to the elbow. Fold the fingers around the glass.
      wrist=joint(elbow,0,-.27);fingers=joint(wrist,0,-.092);
      const shade=new T.Color(skin).multiplyScalar(.78);
-     if(guest.portrait){
+     if(ren||guest.articulated||guest.portrait){
        // In the close desk shots the palm turns down over the keys. The
        // knuckles, nails and finger pads are part of the same two meshes.
        const warm=new T.Color(skin).lerp(new T.Color(0x953d2e),.17);
-       const nail=new T.Color(skin).lerp(new T.Color(0xefcaba),.32);
+       const club=ren||guest.articulated;
+       const nail=new T.Color(skin).lerp(new T.Color(0xefcaba),club?.27:.32);
+       const tip=new T.Color(nail).lerp(new T.Color(cream),.35);
+       const crease=new T.Color(warm).multiplyScalar(.88);
+       wrist.userData.sides=ren?36:16;
        cut(wrist,skin,[
-         [.039,.009,.017],[.019,.024,.031],[.003,.027,.033],[-.014,.024,.034],
+         ...(ren?[[.227,.039,.039],[.19,.051,.049],[.151,.048,.047],[.117,.043,.041],
+           [.076,.036,.038],[.052,.033,.036],[.033,.031,.034],[.021,.029,.033],[.012,.027,.033]]:
+           [[.039,.009,.017],[.019,.024,.031]]),
+         [.003,.027,.033],[-.006,.026,.033],[-.014,.024,.034],
          [-.031,.023,.042,-.002],[-.052,.022,.045],[-.075,.018,.043,.002],
          [-.087,.017,.042,0,0,warm],[-.096,.011,.036],[-.097,.001,.017]
-       ],0,16);
+       ],0,wrist.userData.sides);
        // Rotate the base of the thumb out from the palm, then tuck the
        // tip inwards to clear the handle when the fingers close.
+       if(club){
+         thumb=joint(wrist,-s*.008,-.018,-.013);
+         cut(thumb,skin,[
+           [.011,.006,.009],[-.004,.015,.017,-.009],[-.021,.015,.017,-.021,0,warm],
+           [-.032,.014,.013,-.032],[-.038,.012,.012,-.041],
+           [-.047,.011,.011,-.049,0,warm],[-.061,.01,.01,-.057],
+           [-.069,.008,.007,-.058],[-.073,.002,.003,-.058,0,warm],[-.0735,0,0,-.058,0,warm]
+         ],0,14);
+         // The last joint turns away from the glass. Camber the nail
+         // across the pad so its free edge stays on the end of the thumb.
+         const {p}=batches.get(thumb),start=p.length;
+         cut(thumb,nail,[
+           [-.051,.003,.0007,-.062,0,crease],[-.053,.0055,.0011,-.063],
+           [-.058,.0066,.0011,-.0656],[-.061,.0066,.0012,-.0669],
+           [-.065,.0063,.001,-.066],[-.066,.0058,.001,-.0659,0,tip],
+           [-.067,.004,.0009,-.0654,0,tip]
+         ],0,14);
+         for(let j=start;j<p.length;j+=3)p[j+2]+=p[j]*p[j]*42
+       }else{
        cut(wrist,skin,[
          [-.008,.006,.007,-.018,-s*.013],[-.028,.017,.023,-.03,-s*.014],
          [-.044,.016,.018,-.042,-s*.019],[-.054,.013,.015,-.052,-s*.026],
          [-.061,.012,.014,-.057,-s*.03,warm],[-.07,.011,.012,-.058,-s*.034],
          [-.082,.009,.011,-.057,-s*.039],[-.087,.003,.004,-.056,-s*.04,warm]
        ],0,12);
-       oval(wrist,nail,-s*.031,-.077,-.064,.006,.009,.0015,.35*s,-.07,-.42*s);
+       oval(wrist,nail,-s*.031,-.077,-.064,.006,.009,.0015,.35*s,-.07,-.42*s)
+       }
        for(let i=0;i<4;i++){
          const z=.031-i*.0206,h=[.056,.073,.08,.072][i],r=i===0?.0082:.0096;
          const base=s*(.003-.0013*i),off=(1.5-i)*.002;
+         const {p,c}=batches.get(fingers),start=p.length;
          cut(fingers,skin,[
            [.013,r*.7,r*.84,z,base],[.003,r*1.34,r*1.11,z,base,cheek],
            [-.119*h,r*1.12,r,z,base],[-.36*h,r*.94,r*.92,z,base],
-           [-.43*h,r*1.01,r,z,base,warm],[-.49*h,r,r*.95,z,base],
+           ...(club?[
+             [-.39*h,r*1.01,.962*r,z,base],[-.416*h,r*1.01,r,z,base,crease],
+             [-.432*h,r*1.04,r,z,base,cheek],[-.46*h,r*.996,r,z,base,warm]
+           ]:[[-.43*h,r*1.01,r,z,base,warm]]),
+           [-.49*h,r,r*.95,z,base],
            [-.66*h,r*.85,r*.81,z+off,base-s*.003],
+           ...(club?[[-.695*h,r*.894,r*.87,z+off,base-s*.004,crease]]:[]),
            [-.722*h,r*.91,r*.88,z+off,base-s*.004,warm],
            [-.851*h,r*.81,r*.838,z+off,base-s*.007],
            [-.93*h,r*.75,r*.73,z+off,base-s*.008],
-           [-h,r*.38,r*.48,z+off,base-s*.009,warm],[-h-.001,.001,.001,z+off,base-s*.009,warm]
-         ],0,9);
-         oval(fingers,nail,base+s*.0007,-.864*h,z+off,.0018,.0078,.0059,-.184*s)
+           [-h,r*.38,r*.48,z+off,base-s*.009,warm],[-h-.001,0,0,z+off,base-s*.009,warm]
+         ],0,club?14:9);
+         if(club){
+           for(let j=start;j<p.length;j+=3){
+             const back=clamp(.5+s*(p[j]-base)/r),u=-p[j+1]/h;
+             const pad=clamp((.19-u)*5);
+             if(u>.36&&u<.48)p[j+1]+=(p[j+2]-z)*.11;
+             p[j]+=s*.0041*pad*back;
+             const dark=1-.167*pad-.094*(1-back);
+             c[j]*=dark;c[j+1]*=dark;c[j+2]*=dark
+           }
+           // Follow the taper of the last phalanx, then turn the free edge
+           // over the fingertip. The whole bed bends with the last joint.
+           cut(fingers,nail,[
+             [-.758*h,.0007,.0029,z+off,base+s*(r*.91-.0055),crease],
+             [-.805*h,.0011,.0054,z+off,base+s*(r*.792-.0059)],
+             [-.88*h,.0012,.0055,z+off,base+s*(r*.762-.0075)],
+             [-.938*h,.001,.0046,z+off,base+s*(r*.68-.008)],
+             [-.955*h,.0006,.0036,z+off,base+s*(r*.59-.008),tip]
+           ],0,12)
+         }else oval(fingers,nail,base+s*.0007,-.864*h,z+off,.0018,.0078,.0059,-.184*s)
+       }
+       if(club){
+         // The two distal joints are relaxed, even when the fingers
+         // aren't clasping the glass. Keep the nail on the end joint.
+         const {p}=batches.get(fingers);
+         for(let j=0;j<p.length;j+=3){
+           const length=max(0,-p[j+1]-.026);
+           const bend=length*length*7;
+           p[j]-=s*bend;p[j+1]+=bend*.239
+         }
        }
      }else{
        cut(wrist,skin,[[.016,.029,.034],[-.008,.024,.037],[-.044,.026,.047],[-.079,.021,.043],[-.093,.018,.042],[-.102,.004,.018]],0,16);
@@ -915,7 +1005,8 @@ export function cityHero(T,reduced,guest=null){
      cord(knee,edge,.002,[[.077*s,-.024,.016],[.082*s,-.097,.024],[.077*s,-.18,.021],[.067*s,-.266,.018],[.071*s,-.313,.018],[.076*s,-.36,.015]]);
      drape(knee,s,edge,[[-.382,.073,.079,0,0,-.006],[-.386,.081,.085,0,0,-.006],[-.419,.08,.084,0,0,-.006],[-.424,.075,.08,0,0,-.006,indigo],[-.426,.059,.065,0,0,-.006,indigo]],.009)
    }
-   if(guest){
+   if(guest?.shoes)guest.shoes(shoe,{cut,cord});
+   else if(guest){
      cut(shoe,suit||guest.local==='dancer'?ink:cream,[[.096,.069,.077],[.036,.079,.097],[-.004,.081,.128,-.034],[-.031,.085,.169,-.073],[-.072,.083,.167,-.073],[-.076,.083,.167,-.073,0,0x303142],[-.092,.083,.167,-.073,0,0x303142],[-.093,.001,.002,-.073,0,0x232234]],0);
      box(shoe,guest.top??leather,s*.074,-.017,-.057,.017,.048,.138,0,-.22);
      box(shoe,guest.trim??orange,0,.005,.09,.081,.03,.015);
@@ -938,7 +1029,7 @@ export function cityHero(T,reduced,guest=null){
      }
      for(let i=0;i<8;i++)box(shoe,i===2?0x783b29:0x3b3433,0,-.092,.046-i*.034,i===0||i===7?.073:.114,.005,.017)
    }
-   return {s,arm,elbow,hip,knee,shoe,wrist,fingers}
+   return {s,arm,elbow,hip,knee,shoe,wrist,fingers,thumb}
  });
  if(zia){
    // Worn leather shoulder bag. The strap follows the front of the shirt.

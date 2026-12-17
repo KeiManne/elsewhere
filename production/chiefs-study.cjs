@@ -1,0 +1,74 @@
+// node production/chiefs-study.cjs <output directory> [--camera]
+// Build the regular game with a local, throwaway save and start in Chiefs.
+// The camera hook is for matching angles in production/chiefs-walk.cjs only.
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
+const src=path.join(__dirname,'..'),camera=process.argv.includes('--camera');
+const dest=path.resolve(process.argv[2]),dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'chiefs-'));
+const target=path.join(dir,'roam');
+function patch(file,steps){
+ const name=path.join(target,file);
+ let text=fs.readFileSync(name,'utf8');
+ for(const [key,to] of steps){
+   const changed=text.replace(key,to);
+   if(changed===text)throw Error('Missing '+key);
+   text=changed
+ }
+ fs.writeFileSync(name,text)
+}
+const hook=`
+ window.counter={
+   kit:T,
+   get eye(){return camera},get scene(){return scene},get renderer(){return renderer},
+   get player(){return level.chart()},get area(){return id},
+   render([x,y,z,a,b,c,fov=65,focus=0,blur=0]){
+     camera.position.set(x,y,z);camera.lookAt(a,b,c);
+     camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+     scene.userData.focusDepth=focus;scene.userData.focusAmount=blur;
+     renderLevel()
+   },
+   draw(){renderLevel()},visit(place){enter(place);draw(0)}
+ };`;
+try{
+ for(const name of ['assets','src','sun','node_modules'])fs.symlinkSync(path.join(src,name),path.join(dir,name),'dir');
+ fs.cpSync(path.join(src,'roam'),target,{recursive:true,mode:fs.constants.COPYFILE_FICLONE,
+   filter:f=>!['index.html','inline.html','node_modules','.git','Play report.command'].includes(path.basename(f))});
+ fs.writeFileSync(path.join(target,'sessions.js'),"export function sessions(){return {start(){},send(){},tick(){},enabled:false,blocked:'',preference(input){input.checked=false;input.disabled=true}}}");
+ if(camera)patch('jazz.js',[
+   ['const ren=bartender(T,scene,camera,api,room,cast);',`const count=scene.children.length,ren=bartender(T,scene,camera,api,room,cast);
+   for(const o of scene.children.slice(count))if(!o.isLight)o.userData.service=true;`]
+ ]);
+ patch('players.js',[
+   [/ const fallback=[\s\S]*? function list/,` const fallback=new Map([['km.captions','on'],['km.elsewhere.v1','["dunes","jazz"]']]);\n const read=k=>fallback.get(k)??null,write=(k,v)=>fallback.set(k,v);\n function list`],
+   [/action.textContent=progress.has\('dunes'\)\?[^;]+;/,"action.textContent='Go inside';"]
+ ]);
+ const controls=camera&&fs.existsSync(path.join(target,'clubLight.js'));
+ if(controls)patch('lateSet.js',[
+   [' let rest=0',' window.band={soloist,listeners,hornBody};\n let rest=0']
+ ]);
+ if(controls)patch('bartender.js',[
+   [' return {target,order,update,',' window.service={limbs,root,body,head,tumbler,bottle,last};\n return {target,order,update,']
+ ]);
+ patch('main.js',[
+   [" enter('dunes');\n new ResizeObserver"," enter('jazz');draw(0);"+(camera?hook:'')+"\n new ResizeObserver"],
+   ["if(first)guide.show(true);else opening();","api.note('');"],
+   ["mail.render();enter('dunes')","mail.render();enter('jazz');draw(0)"]
+ ]);
+ patch('view.html',[
+   ['<title>Elsewhere · Keith Menezes</title>','<title>Chiefs · Elsewhere</title>'],
+   [/<link rel="stylesheet".*?>/,''],
+   ['<h1>What’s the meaning <em>of life?</em></h1>','<h1><em>Chiefs</em></h1>'],
+   ['<span>Start playing</span>','<span>Go inside</span>'],
+   ['Explore Sirocco.','Visit Chiefs.'],
+   ['<style>@@CSS@@</style>',`<style>@@CSS@@
+ #stage.cover #signin label, #stage.cover #traveller, #stage.cover #saved, #stage.cover #dedication{display:none}
+ #stage.cover #intro h1{color:#fff2d7;margin:0 0 .2em}
+ #stage.cover #intro{padding:0 0 1vh 0}
+ #stage.cover #ui{background:linear-gradient(0deg,rgba(12,9,11,.78),rgba(16,9,11,0) 52%)}
+ #stage.cover nav>button:not(#sound),#stage.cover nav>a{display:none}
+ </style>`]
+ ]);
+ cp.execFileSync(process.execPath,['roam/build.cjs'],{cwd:dir,stdio:'inherit'});
+ fs.mkdirSync(dest,{recursive:true});
+ const file=path.join(dest,camera?'camera.html':'Elsewhere-Chiefs.html');
+ fs.copyFileSync(path.join(target,'index.html'),file);console.log(file)
+}finally{fs.rmSync(dir,{recursive:true,force:true})}

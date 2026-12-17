@@ -10,6 +10,8 @@ const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHa
 // --link shares one simulated 20 Mbit/s downlink across the files.
 // Add 60 ms latency per request, allowing concurrent requests to overlap.
 const link=process.argv.includes('--link');
+const chiefs=process.argv.includes('--chiefs');
+const lounge=chiefs?['last-call','press','session','oiled','marquetry','hide','landing','rain-street','cut-glass'].map(file=>texture(file)):[];
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft'),shell=texture('orbital');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
 const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
@@ -45,7 +47,8 @@ async function run(browser,touch){
    await button.waitFor({state:'visible'});await button.focus();await button.press('Enter')
  };
  const mode=touch?'touch':'desk';
- await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square])=>{
+ await page.addInitScript(([faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square,lounge])=>{
+   if(lounge.length)window.sheets={};
    const lines=new WeakSet(),spoken=new WeakSet(),restaurant=new WeakSet(),street=new WeakSet();
    window.broadwayVoices=0;
    const body=Response.prototype.arrayBuffer,play=AudioBufferSourceNode.prototype.start;
@@ -83,6 +86,7 @@ async function run(browser,touch){
      if(this.url.endsWith(playbill))pictures.set(data,playbill);
      if(this.url.endsWith(sky))pictures.set(data,sky);
      if(this.url.endsWith(salon))pictures.set(data,salon);
+     for(const file of lounge)if(this.url.endsWith(file))pictures.set(data,file);
      return data
    };
    if(bitmap)window.createImageBitmap=async function(src,...args){
@@ -106,6 +110,7 @@ async function run(browser,touch){
      if(reached(sky))window.cloudPlate=true;
      if(source?.width===480&&source?.height===810)window.officeStills=true;
      if(reached(salon))window.coachReady=true;
+     for(const file of lounge)if(reached(file))window.sheets[file]??=performance.now();
      if(source?.naturalWidth===2048&&source.naturalHeight===1024)window.atlas=true;
      return result
    };
@@ -118,7 +123,7 @@ async function run(browser,touch){
      if(size>300000)sound.then(b=>window.bandReady=b.duration>0,()=>window.bandFailed=true);
      return sound
    }
- },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square]);
+ },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square,lounge]);
  if(studio)await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
    HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
@@ -148,6 +153,10 @@ async function run(browser,touch){
    }
    if(visitSteps&&name.endsWith(village)||keeper&&name.includes('/voices/'))await loading;
    if(faults&&name.startsWith('assets/elsewhere/')){
+     if(lounge.some(id=>name.endsWith(id))){
+       attempts.push(name);
+       return name.endsWith(lounge[1])?r.fulfill({body:Buffer.alloc(300),contentType:'image/webp'}):r.fulfill({status:503,body:''})
+     }
      if(name.endsWith(playbill)){
        attempts.push(name);
        return r.fulfill({body:Buffer.alloc(bytes),contentType:'image/webp'})
@@ -246,6 +255,45 @@ async function run(browser,touch){
      return {mode,sizes,wire,attempts,faceRequests,files:Object.fromEntries(seen)}
    }
    await hit('#map');
+   if(chiefs){
+     await hit('[data-go=city]');
+     await page.locator('#stage[data-place=city]').waitFor();
+     if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
+     await count('pavement');
+     assert(![...seen.keys()].some(k=>lounge.some(id=>k.endsWith(id))),'Chiefs loaded before the visit');
+     const hold=async(key,ms)=>{
+       await page.keyboard.down(key);await page.waitForTimeout(ms);await page.keyboard.up(key)
+     };
+     await hold('d',1600);await hold('w',touch?960:700);
+     await page.locator('#interact span',{hasText:'Go upstairs'}).waitFor();
+     // Timestamp the change inside the game. An extra Playwright round
+     // trip can hide a late texture on the first frame in the room.
+     await page.evaluate(()=>{
+       const stage=document.querySelector('#stage');
+       const observe=new MutationObserver(()=>{
+         if(stage.dataset.place==='jazz'){
+           window.jazzEntry=performance.now();observe.disconnect()
+         }
+       });
+       observe.observe(stage,{attributes:true,attributeFilter:['data-place']})
+     });
+     await hit('#interact');
+     const entry=await (await page.waitForFunction(()=>window.jazzEntry)).jsonValue();
+     if(out)await page.screenshot({path:path.join(out,mode+'-open.jpg')});
+     await page.waitForTimeout(320);
+     if(out)await page.screenshot({path:path.join(out,mode+'-first.jpg')});
+     if(faults)assert.equal(new Set(attempts.filter(name=>lounge.some(id=>name.endsWith(id)))).size,lounge.length);
+     else await page.waitForFunction(n=>Object.keys(window.sheets).length===n,lounge.length);
+     await count('chiefs');
+     const sheets=await page.evaluate(()=>window.sheets);
+     const delays=lounge.map(id=>sheets[id]==null?null:Math.round(sheets[id]-entry));
+     if(faults)assert.deepEqual(sheets,{},'A failed texture replaced the fallback material');
+     else assert(delays.every(Number.isFinite),'Missing upload time');
+     console.error(mode,'Chiefs uploads relative to entry (ms)',delays);
+     await hit('#exit');await page.locator('#stage[data-place=city]').waitFor();
+     assert.deepEqual(errors,[]);
+     return {mode,sizes,wire,delays,files:Object.fromEntries(seen)}
+   }
    if(link)await page.locator('[data-go=garage]').evaluate(el=>el.addEventListener('click',()=>window.depart=performance.now(),{once:true}));
    await hit('[data-go=garage]');
    await page.locator('#stage[data-place=city]').waitFor();

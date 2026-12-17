@@ -76,3 +76,13 @@ In Taqueria Sin Nombre, `supper.webp` holds eight original portraits I generated
 ## Times Square
 
 `covers.webp` and `playbill.webp` contain twenty stills I generated with OpenAI’s image tool for fictional campaigns. The game adds the wording, light, changes of programme and the perspective of each billboard. The photographs used to study Times Square stay outside the game.
+
+## Chiefs
+
+The counter uses [Dark Wood](https://polyhaven.com/a/dark_wood). The cabinets use [Walnut Veneer](https://polyhaven.com/a/walnut_veneer), and the seats use [Leather Red 03](https://polyhaven.com/a/leather_red_03). All three scans come from [Poly Haven under CC0](https://polyhaven.com/license). The game supplies the colours. The red channel stores changes in brightness, green and blue store the surface slope and alpha stores roughness.
+
+Keep the original JPEG filenames together in a folder. The wood uses 2K diffuse maps, the leather uses the 1K `coll1` map and each material uses 1K `nor_gl` and `rough` maps. Run `node production/chiefs-materials.cjs /path/to/folder` with Sharp installed to make `oiled.webp`, `marquetry.webp` and `hide.webp`.
+
+I used OpenAI’s image tool for the four fictional club photographs in `session.webp` and the building fronts in `rain-street.webp`. The game draws the rain, train, street signs and reflections. Chromium draws the labels, record sleeves, coasters and notices in `press.webp` from [the print layout](../../production/chiefs-paper.cjs).
+
+[The Chiefs lighting notes](../../production/Chiefs.md) cover `last-call.webp`, `landing.webp` and the local reflection and depth in `cut-glass.webp`.

@@ -367,6 +367,17 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
      const author=again?'Douglas Adams':'Miles Davis';
      await p.waitForFunction(s=>document.querySelector('.renLine:not([hidden]) figcaption')?.textContent===s,author,{timeout:5400});
      await nap(again?4690:5910);
+     if(process.env.EW_GLASS==='1'){
+       await nap(1270);
+       await turn(-12,75);await wait('Look at the glass');await use();await nap(1050);
+       await turn(-138,40);await nap(500);await turn(231,-69);await nap(810);
+       await wait('Step back');await use();await nap(721);await turn(12,-75);await nap(490)
+     }
+     if(process.env.EW_ROUND==='1'&&!again){
+       await wait('Order another from Ren');await use();
+       await p.waitForFunction(()=>document.querySelector('.renLine:not([hidden]) figcaption')?.textContent==='Douglas Adams',null,{timeout:5400});
+       await nap(6040)
+     }
      await turn(-854);await press('w',1630);
      await wait('Go downstairs');await use();await area('city');await nap(1870)
    };

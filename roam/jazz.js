@@ -1,7 +1,10 @@
 import {reliefMap} from './relief.js';
 import cedar from './surfaces/joinery.jpg';
+import {castMap} from './portFaces.js';
+import faces from './surfaces/nami.webp';
 import {lateSet} from './lateSet.js';
 import {roomLight} from './roomLight.js';
+import {listeningRoom} from './clubLight.js';
 import {bartender} from './bartender.js';
 import {doorway} from './doorway.js';
 import {decal} from './placements.js';
@@ -36,11 +39,12 @@ function sleeve(T,scene){
 }
 
 export function* jazz(T,scene,camera,api){
- const room=yield* buildLounge({THREE:T,scene,camera,externalGait:true});
+ const room=yield* buildLounge({THREE:T,scene,camera,externalGait:true,interior:listeningRoom});
  yield;
- const gait=walking(api.foley),set=lateSet(T,scene,api.reduced);
+ const cast=castMap(T,faces);
+ const gait=walking(api.foley),set=yield* lateSet(T,scene,api.reduced,cast);
  reflection(T,scene,new T.PlaneGeometry(3.35,2.48),'glass').position.set(2.34,1.98,-3.405);
- decal(T,scene,'sleeve',.928,.928,-.43,2.085,3.699,Math.PI);
+ decal(T,scene,'sleeve',.928,.928,-.43,2.085,3.682,Math.PI);
  const pc=terminal(T,scene,api);
  room.targets.push({kind:'computer',name:'Keith’s computer',pos:pc.position});
  const grain=reliefMap(T,scene,cedar),exit=doorway(T,scene,camera,api,grain);
@@ -63,8 +67,9 @@ export function* jazz(T,scene,camera,api){
  yield;
  const delivered=api.has('liner-vinyl');
  if(delivered)sleeve(T,scene);
- const ren=bartender(T,scene,camera,api,room);
+ const ren=bartender(T,scene,camera,api,room,cast);
  room.targets.push(ren.target);
+ yield;
  const freeLight=roomLight(T,scene,'jazz',undefined,grain);
  const previous=room.player.clone();
  let near=null,vinyl=false,audible=false,needle=0,odd=delivered&&!api.has('ren-vinyl');
@@ -97,14 +102,18 @@ export function* jazz(T,scene,camera,api){
  const labels=['Put a record on','Look out the window','Read the note','Use Keith’s computer','Go downstairs','Order a drink from Ren'];
  function update(dt,t,input){
    if(needle>0&&(needle-=dt)<=0){audible=vinyl;api.foley('needle')}
-   set(dt,t,vinyl&&(audible||needle<.12),api.solo);
-   if(exit.moving){exit.walk(dt);return}
-   previous.copy(room.player);room.update(dt,t,input);
+   if(exit.moving){set(dt,t,vinyl,api.solo,ren);exit.walk(dt);return}
+   previous.copy(room.player);
+   if(room.update(dt,t,ren.walkInput(input))){
+     const {x,z}=room.player;
+     api.foley('carriage',.48/(1+.077*((x-2.62)**2+(z+3.5)**2)),.34)
+   }
    if(Math.hypot(room.player.x+3.119,room.player.z+1.686)<.43){
      room.player.copy(previous);camera.position.copy(previous)
    }
    gait.step(dt,room.player.distanceTo(previous),camera,input.aim?0:api.motion.amount);
    ren.update(dt,t,input);
+   set(dt,t,vinyl&&(audible||needle<.12),api.solo,ren);
    let best=Infinity;near=null;
    room.targets.forEach((s,i)=>{
      const d=room.player.distanceTo(s.pos);
@@ -112,12 +121,14 @@ export function* jazz(T,scene,camera,api){
    });
    labels[0]=vinyl?'Lift the needle':odd?'Play The Odd Nuts':'Put a record on';
    labels[5]=ren.busy?'':ren.served?'Order another from Ren':'Order a drink from Ren';
+   if(ren.aiming()){near=6;labels[6]=ren.inspecting?'Step back':'Look at the glass'}
    api.prompt(near===null?'':labels[near]);
    keyboard.hidden=!vinyl||!audible||near!==0;
  }
  function action(name){
    if(name.startsWith('digit')&&+name.slice(-1)<9){play(+name.slice(-1)-1);return}
    if(name!=='use'||near===null)return;
+   if(near===6){ren.examine();return}
    if(near===5){ren.order();return}
    if(near===4){exit.leave();return}
    room.focus(room.targets[near].pos);
@@ -155,7 +166,7 @@ export function* jazz(T,scene,camera,api){
    const dx=ren.target.pos.x-camera.position.x,dz=ren.target.pos.z-camera.position.z;
    return {x,z,outOfRange:room.player.distanceTo(ren.target.pos)>3.66,pan:.69*(dx*m[0]+dz*m[2])/Math.max(1,Math.hypot(dx,dz))}
  }
- return {action,update,chart,items,equip,listener,refresh:pc.refresh,
+ return {action,update,chart,items,equip,listener,refresh:pc.refresh,cancelPhoto:ren.cancel,
    get ambience(){return exit.open},
    get soundPan(){
      const x=(audible&&odd?-1.423:-1.86)-camera.position.x,z=(audible&&odd?-.76:-2.798)-camera.position.z,yaw=camera.rotation.y;

@@ -98,9 +98,13 @@ float visibleSun(V p,int id){
 }
 // Next-event estimation after the first hit only. Direct light and specular
 // highlights stay live. The day map fades as the player collects the letter.
-V direct(V p,V n,Seeds& rng){
+V direct(V p,V n,Seeds& rng,bool secondary=false){
  V sum{};
- for(const auto& light:lamps){
+ // Chiefs has a separate bulb behind every bay. On an indirect ray,
+ // take a different quarter of the lamps and compensate its weight.
+ int stride=windowLight==16&&secondary?4:1;
+ for(size_t i=stride==1?0:int(rng.unit()*stride)%stride;i<lamps.size();i+=stride){
+   const auto& light=lamps[i];
    V delta=light.p-p+rng.sphere()*.11f;
    V d=norm(delta);
    float nd=dot(n,d);
@@ -109,7 +113,7 @@ V direct(V p,V n,Seeds& rng){
    Ray shadow(p,d,sqrtf(d2)-.024f);shadow.trace(0,true);
    if(!shadow.hit)sum=sum+light.rgb*(nd/(.16f+d2));
  }
- if(windowLight==15)return sum;
+ if(windowLight==15||windowLight==16)return sum*float(stride);
  if(windowLight==14){
    // Low sun through the high windows, softer light from the ocean.
    for(auto l:{Lamp{sun,{2.43f,1.47f,.82f}},Lamp{norm({-.392f,.635f,1}),{4.1f,2.76f,1.64f}}}){
@@ -159,7 +163,7 @@ V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false
      float lat=((id/panoW+rng.unit())/panoH-.5f)*3.14159265f;
      d={cosf(lon)*cosf(lat),sinf(lat),sinf(lon)*cosf(lat)};
    }else if(floor)d=norm(d+normal);
-   for(int bounce=0;bounce<3;bounce++){
+   for(int bounce=0;bounce<(windowLight==16?5:3);bounce++){
      Ray path(p,d);path.trace();
      if(panorama&&!bounce){
        sky+=min(1.f,path.span/24.f);
@@ -187,7 +191,7 @@ V radiance(V source,bool floor,int samples,int id,float &sky,bool panorama=false
      V n=dot(hit.normal,d)<0?hit.normal:hit.normal*(-1);
      p=p+d*path.span+n*.0025f;
      weight=weight*hit.colour;
-     total=total+weight*direct(p,n,rng);
+     total=total+weight*direct(p,n,rng,true);
      if(max(weight.x,max(weight.y,weight.z))<.014f)break;
      d=norm(n+rng.sphere());
    }
@@ -261,9 +265,9 @@ int main(int argc,char** argv){
  // and inward normal of each texel instead of an axis-aligned room box.
  struct Sample{V p,n;};
  vector<Sample> surface;
- const bool mapped=windowLight==14||windowLight==15;
+ const bool mapped=windowLight==14||windowLight==15||(windowLight==16&&!panorama);
  if(windowLight==13||mapped){
-   int pixels=int(size.x)*int(size.y);if(pixels<=0||pixels>1048576||panorama)return 2;
+   int pixels=int(size.x)*int(size.y);if(pixels<=0||pixels>(windowLight==16?4194304:1048576)||panorama)return 2;
    surface.resize(pixels);sun=norm(origin);
    if(fread(surface.data(),sizeof(Sample),pixels,stdin)!=surface.size())return 2;
  }
@@ -290,7 +294,7 @@ int main(int argc,char** argv){
        if(mapped){
          Seeds rng{uint32_t(i)*0x9e3779b9u+0x4321feda};
          V local{};
-         int taps=clamp(rays/3,8,64);
+         int taps=clamp(rays/3,windowLight==16?2:8,64);
          for(int j=0;j<taps;j++)local=local+direct(sample.p,sample.n,rng);
          diffuse[i]=c;beam[i]=local*(1.f/taps);continue;
        }

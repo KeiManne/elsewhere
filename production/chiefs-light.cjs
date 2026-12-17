@@ -2,11 +2,12 @@
 const path=require('node:path'),fs=require('node:fs');
 const trace=require('./lightmap.cjs');
 
-async function mesh(steps,volume){
+async function mesh(steps,volume,checkout=false){
  const room=await import('../roam/clubParts.js');
  const {finish}=room;
  const {stairRoom,stairSize}=await import('../roam/stairRoom.js');
- const {width,height}=steps?stairSize:room;
+ const till=checkout?await import('../roam/counterRoom.js'):null;
+ const {width,height}=checkout?till.counterSize:steps?stairSize:room;
  const {soundRoom}=await import('../roam/soundRoom.js');
  const T=await import('three');
  const surface=volume?null:new Float32Array(width*height*6);
@@ -33,8 +34,8 @@ async function mesh(steps,volume){
    do{step=builder.next()}while(!step.done);
    return step.value
  }
- const {lights,pieces,rows,surfaces}=steps?stairRoom(T,cover):lounge();
- const bounds=volume?[...volume.origin,...volume.size]:[0,1,0,width,height,0];
+ const {lights,pieces,rows,surfaces}=checkout?till.counterRoom(T,cover):steps?stairRoom(T,cover):lounge();
+ const bounds=volume?[...volume.origin,...volume.size]:checkout?[-.4733,.3686,1,width,height,0]:[0,1,0,width,height,0];
  const head=new Float32Array([...bounds,0,...lights.flat()]);
  new Int32Array(head.buffer)[6]=lights.length;
  const blocks=[Buffer.from(head.buffer)];
@@ -67,8 +68,9 @@ module.exports=async volume=>(await mesh(false,volume)).input;
 
 async function bake(){
  const sharp=require('sharp'),steps=process.argv.includes('--stairs');
- const {input,width,height}=await mesh(steps);
- const pixels=trace(16,process.env.EW_RAYS||96,input);
+ const checkout=process.argv.includes('--checkout');
+ const {input,width,height}=await mesh(steps,null,checkout);
+ const pixels=trace(checkout?14:16,process.env.EW_RAYS||96,input);
  // Extend each chart into its gutter for the filtered reads along its edges.
  for(const offset of [4,4,4*width,4*width]){
    for(let k=0;k<pixels.length;k+=4)if(!pixels[k+3]){
@@ -77,6 +79,6 @@ async function bake(){
    }
    for(let i=3;i<pixels.length;i+=4)if(pixels[i]===1)pixels[i]=255
  }
- await sharp(pixels,{raw:{width,height,channels:4}}).removeAlpha().webp({quality:96,smartSubsample:true}).toFile(process.env.EW_BAKE||path.join(__dirname,'../roam/surfaces',steps?'landing.webp':'last-call.webp'))
+ await sharp(pixels,{raw:{width,height,channels:4}}).removeAlpha().webp({quality:96,smartSubsample:true}).toFile(process.env.EW_BAKE||path.join(__dirname,'../roam/surfaces',checkout?'checkout.webp':steps?'landing.webp':'last-call.webp'))
 }
 if(require.main===module)bake().catch(e=>{console.error(e.message);process.exitCode=1});

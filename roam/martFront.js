@@ -124,8 +124,6 @@ export function fittings(T,room,api,glass){
  box(0,3.34,-4.204,2.543,.758,1.22,plum);
  box(0,3,-6.391,3.57,.156,1.47,slate);
  lit.box(0,2.896,-6.31,2.61,.062,.137,0xb1feff);
- // Paperbacks face the street. The till faces the customer in the aisle.
- for(let j=0;j<8;j++)box(-3.51+.57*sin(j*2),.88,3.735,j%3?.23:.211,.29,.083,j%3?0xffc864:0x3faeb0,.08*sin(j),0);
  box(-4.31,2.96,2.87,.116,.466,1.98,red);
  for(const s of [-1,1])rod(-4.31,3.674,2.87+s*.78,-4.31,3.063,2.87+s*.78,.02,slate);
  shell.finish();lit.finish();

@@ -25,10 +25,11 @@ const staff={
  clerk:[0xa96743,0x281d22,0xa3362a,0x24202b,0xd4ab6e,'polo','cap',.965,.99],
  vendor:[0xdf9667,0x45312e,0x117477,0x552f35,0xffcc52,'polo','cap',.96,1.04]
 };
-export function human(T,id,reduced,cast){
+export function human(T,id,reduced,cast,haircut){
  const [skin,hair,top,jean,trim,fit,style,scale,width]=staff[id]||locals[id%locals.length]||locals[0];
  const face=id==='boris'?13:id==='clerk'?14:id;
- const actor=cityHero(T,reduced,{local:id,cast,face,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id===3||id===8});
+ const clerk=id==='clerk',crown=cast&&haircut?haircut(style,skin,cast.rows):null;
+ const actor=cityHero(T,reduced,{local:id,cast,face,hands:clerk,articulated:clerk,workshirt:clerk,crown,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id===3||id===8});
  actor.root.scale.set(width,scale,scale);
  return {root:actor.root,ticket:actor.ticket,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
    actor.update(dt,t,speed/scale,0,0,look,gesture,duck,fall)

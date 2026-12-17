@@ -5,7 +5,7 @@ import {nightWindows} from './nightWindows.js';
 import {droidKit} from './linerDroids.js';
 import landing from './surfaces/landing.webp';
 import {soundRoom} from './soundRoom.js';
-import {finish} from './clubParts.js';
+import {finish,varyings,vertexShader} from './clubParts.js';
 import {streetPlate,fetchPlates} from './streetPlate.js';
 import {reliefMap} from './relief.js';
 import {glossGLSL} from './roomLight.js';
@@ -26,35 +26,6 @@ export function bookRoom(){
  fetchPlates([top,hide,session,crystal,landing,twill]);
  return entrance
 }
-
-// One world-space lighting field for all the joinery and small props.
-// A curve samples it at the vertex. Large flat faces use the full lightmap.
-const varyings=`
- varying vec3 p,n,pigment,bounce;
- varying vec2 paper,chart;
- varying float mat;
- uniform sampler2D atlas;
- uniform float lit;
- vec3 irradiance(vec2 coord){
-   vec3 power=texture2D(atlas,coord).rgb;
-   return power*power*5.;
- }
-`;
-const vertexShader=varyings+`
- attribute vec2 lampUV;
- attribute vec4 ink;
- void main(){
-   p=position;
-   n=normal;
-   float index=floor(ink.a*255.+.5);
-   mat=mod(index,128.);
-   pigment=pow(ink.rgb,vec3(2.2));
-   paper=uv;
-   chart=lampUV;
-   bounce=index>=128.?irradiance(lampUV):vec3(-1.);
-   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
- }
-`;
 
 // The sheen and the wood beneath it must sample the same grain at the same
 // point, even when the reflected scene is rendered at a lower resolution.

@@ -1,5 +1,6 @@
 import {passage,blockedWalk} from './passage.js';
-import {coffee} from './encounters.js';
+import {printCopy} from './afterglow.js';
+import {coffee,receiptKey} from './encounters.js';
 import {takeaway} from './takeaway.js';
 import {liftEye} from './volgaLift.js';
 import {footpath,liftDoor,shopDoor} from './footpath.js';
@@ -360,6 +361,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const slip=api.storage.getItem('km.volga.receipt')?[{id:'invoice',name:'Garage receipt',icon:'ticket',description:'Eli’s bill for the dent in the Altima. Boris owes him $360.',action:'Read receipt'}]:[];
    const last=api.storage.getItem('km.volga.napkin');
    if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called '+(api.storage.getItem('km.volga.call')==='black'?'black':'red')+'.'});
+   if(api.storage.getItem(receiptKey))slip.push({id:'martCopy',name:'Afterglow receipt',icon:'ticket',description:'The clerk kept the original. This one’s yours.',action:'Read receipt'});
    if(studio.active){
      const actions=[{id:'landing',name:'Fastlane',icon:'city',description:'Return to the stairs at the front of the office.',action:'Find stairs'}];
      if(studio.film)actions.unshift({id:'showreel',name:'Kev’s cut',icon:'ticket',description:studio.film,action:'Play on the wall'});
@@ -394,6 +396,13 @@ export function* buildCity(T,scene,camera,api,saved){
  function equip(id){
    if(shuttle.active){if(id==='land')shuttle.command('reset');return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
+   if(id==='martCopy'&&api.storage.getItem(receiptKey)){
+     const copy=Number(api.storage.getItem(receiptKey))===3?3:2;
+     const message=copy===3?'Tax invoice. You can’t claim the dent, Keith.':'No returns. Especially this one.';
+     api.read({title:'Afterglow Mart',kicker:'Ocean Drive  /  Copy 0'+copy,
+       body:'<img style="display:block;margin:auto;width:min(100%,31vh)" alt="One pink cooler to B. Orlov. Total $0.00. '+message+'" src="'+printCopy(copy).toDataURL()+'">'});
+     return
+   }
    if(id==='invoice'&&api.storage.getItem('km.volga.receipt')){
      api.read({title:'Lucky’s Garage',kicker:'Port Nami  /  Job 0818',
        body:'<img style="display:block;margin:auto;width:min(100%,34vh)" alt="Remove dent $180. Put dent back $180. Boris owes Eli $360." src="'+printReceipt().toDataURL()+'">'});

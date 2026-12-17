@@ -83,7 +83,7 @@ export function roomLight(T,scene,id,dusk,grain){
      // The ring and the bar have their own overheads and bounced light.
      // Keep the pavement and the sky off the actors' faces in these rooms.
      shader.fragmentShader=`
-       ${id==='gym'||id==='jazz'?'#define INTERIOR_PORTRAIT':''}
+       ${id==='gym'||id==='mart'||id==='jazz'?'#define INTERIOR_PORTRAIT':''}
        varying vec3 roomPoint;
        uniform highp sampler3D bounceVolume;
        uniform sampler2D bakedFloor;

@@ -23,7 +23,7 @@ export function figure(T,guest=null,port=false){
    `)
  };
  const neighbour=!!guest?.cast;
- const close=guest?.local==='ren'||guest?.local==='phil'||guest?.local==='milo';
+ const close=guest?.local==='ren'||guest?.local==='clerk'||guest?.local==='phil'||guest?.local==='milo';
  const ball=new T.SphereGeometry(1,close?16:guest?10:13,close?11:guest?7:9),cube=new T.BoxGeometry();
  const batches=new Map(),d=new T.Object3D(),v=new T.Vector3(),colour=new T.Color();
  function joint(parent,x=0,y=0,z=0){
@@ -454,7 +454,8 @@ export function cityHero(T,reduced,guest=null){
      const ridge=exp(-line*line*(moving?9300:13200))*front;
      const throat=moving?exp(-side*side*7100-(h-.663)**2*4700)*front:0;
      p[k+2]-=.0042*ridge+.004*throat;
-     const light=1-(moving?.26:.39)*front*clamp((h-.583)*16)+ridge*.192-.061*front+.076*throat;
+     const shade=clerk?.26*clamp((h-.617)*19)*(.4+.6*front):0;
+     const light=1-(moving?.26:.39)*front*clamp((h-.583)*16)+ridge*.192-.061*front+.076*throat-shade;
      c[k]*=light;c[k+1]*=light;c[k+2]*=light
    }
  }else if(guest?.cast)cut(body,skin,[
@@ -500,11 +501,16 @@ export function cityHero(T,reduced,guest=null){
    if(clerk||fit==='apron'){
      // The shirt collar curls under a heavy canvas apron. The cross straps
      // meet the hem at the brass snaps rather than floating off the chest.
-     cut(body,clerk?0x521f21:top,[[.629,.077,.083],[.601,.102,.096],[.584,.12,.099],[.581,.098,.083]],.007,22);
+     cut(body,clerk?0x7e221b:top,[[.629,.077,.083],[.601,.102,.096],[.584,.12,.099],[.581,.098,.083]],.007,22);
      for(const s of [-1,1]){
-       cord(body,0x472926,.017,[[.086*s,.423,-.169],[.104*s,.524,-.116],[.122*s,.579,-.062],[.133*s,.571,.052],[.113*s,.51,.102]]);
-       cord(body,0xba8163,.002,[[.087*s,.433,-.186],[.106*s,.526,-.132],[.12*s,.591,-.071]]);
+       cord(body,0x472926,.017,[[.086*s,clerk?.409:.423,-.169],[.104*s,.524,-.116],[.122*s,.579,-.062],[.133*s,.571,.052],[.113*s,.51,.102]]);
+       if(!clerk)cord(body,0xba8163,.002,[[.087*s,.433,-.186],[.106*s,.526,-.132],[.12*s,.591,-.071]]);
        oval(body,0xc9a661,s*.09,.398,-.169,.01,.009,.004);
+       if(clerk){
+         fold(s,0x701913,[[.616,.007,.071,-.083],[.577,.019,.092,-.117],[.537,.031,.073,-.129],[.501,.046,.048,-.143]]);
+         fold(s,top,[[.615,.01,.071,-.086],[.577,.021,.089,-.121],[.541,.031,.073,-.132],[.506,.045,.048,-.146]]);
+         continue
+       }
        cord(body,top,.023,[[.059*s,.602,-.088],[.08*s,.567,-.113],[.041*s,.512,-.135]]);
        cord(body,0xdbac74,.002,[[.058*s,.615,-.108],[.077*s,.567,-.134],[.04*s,.51,-.157]])
      }
@@ -525,7 +531,8 @@ export function cityHero(T,reduced,guest=null){
      if(clerk){
        box(body,0x4f4644,-.048,.352,-.192,.095,.036,.009,.068);
        box(body,cream,-.048,.353,-.198,.091,.032,.004,.068);
-       for(let i=0;i<7;i++)box(body,ink,-.077+.01*i,.351,-.202,.006,i%3?.014:.008,.002)
+       for(let i=0;i<2;i++)oval(body,0xbcb9a9,-.003-i*.089,.354,-.201,.0021,.0021,.002);
+       for(const y of [.504,.557])oval(body,0xdeae7d,0,y,-.14+(y-.504)*.32,.005,.005,.004);
      }else{
        // A folded herringbone tea towel hangs over the waistband.
        const edge=new T.Color(trim).multiplyScalar(.444);
@@ -696,7 +703,7 @@ export function cityHero(T,reduced,guest=null){
  let ticket;
  const limbs=[-1,1].map(s=>{
    const arm=joint(body,(guest?.portrait?slim?.175:.191:tank?.191:suit&&guest.cast?.207:.223)*s,port?.518:.533),elbow=joint(arm,0,-.297);
-   if(port&&guest?.local!=='ren'&&!guest?.portrait)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
+   if(port&&!clerk&&guest?.local!=='ren'&&!guest?.portrait)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
      const shaped=guest.portrait||guest.articulated||guest.hands;
@@ -724,9 +731,7 @@ export function cityHero(T,reduced,guest=null){
        ],0,20)
      }else if(clerk||guest.cast&&!tank&&!suit)cut(arm,sleeve,[[-.121,.069,.069],[-.184,.068,.07],[-.238,.059,.063],[-.294,.054,.057],[-.328,.024,.021]]);
      else cut(arm,sleeve,[[.053,.006,.009],[.043,.053,.057],[.016,.078,.075],[-.043,.081,.079],[-.112,.071,.072],[-.187,.069,.07],[-.231,.059,.063],[-.29,.054,.059],[-.328,.038,.034]]);
-     if(clerk){
-       drape(arm,s,guest.top,[[.063,.02,.018,0,-.048],[.048,.073,.069,0,-.037],[.008,.098,.09,0,-.016],[-.066,.091,.097,0,0,.01],[-.105,.099,.098,0,0,-.007],[-.119,.088,.091],[-.151,.095,.096],[-.162,.099,.098,0,0,0,0x79241b],[-.17,.097,.096,0,0,0,guest.trim],[-.174,.085,.082,0,0,0,0x421a19]])
-     }else if(guest.portrait&&!tank){
+     if((clerk||guest.portrait)&&!tank){
        const hem=new T.Color(guest.top).multiplyScalar(.56);
        drape(arm,s,guest.top,[
          [.064,.016,.021,0,-.062],[.059,.039,.05,0,-.048,-.004],

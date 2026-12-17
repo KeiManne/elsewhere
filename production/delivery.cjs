@@ -123,13 +123,20 @@ async function trip(browser,phone,interrupt){
      // A sideways step off the lift must not send us upstairs again.
      act('D',480,'Afterglow');act('E');frames60(154);
      test(prompted().includes('Talk to the clerk'),'changed return');
+     const copy=()=>localStorage.getItem('km.afterglow.receipt');
+     act('E');frames60(40);renderHere();tap('Escape');frames60(20);
+     test(!copy()&&prompted().includes('Talk to the clerk'),'abandoned print');
+     act('E');frames60(70);act('S',3);frames60(26);
+     test(!copy()&&$('#subtitles').hidden&&prompted().includes('Talk to the clerk'),'walk away before pinch');
      act('E');frames60(10);test($('#subtitles').textContent.includes('copy')&&$('#interact').hidden,'clerk remembers');
-     frames60(105);act('E');frames60(108);test(prompted().includes('Talk to the clerk'),'repeat tap did not restart clerk');
+     frames60(105);renderHere();test(copy()==='2','second copy collected');act('E');frames60(108);test(prompted().includes('Talk to the clerk'),'repeat tap did not restart clerk');
    });
    await page.waitForFunction(()=>localStorage.getItem('km.talk.Clerk.Keep the receipt')==='1',null,{polling:80,timeout:8000});
    await page.evaluate(()=>{
      frames60(110);act('E');frames60(5);test($('#subtitles').textContent.includes('taxes'),'repeat receipt');
-     frames60(110);act('S',35,'Soda');act('E');click('.action');tick(730);
+     frames60(110);test(localStorage.getItem('km.afterglow.receipt')==='2','wait for player hand');
+     frames60(45);renderHere();test(localStorage.getItem('km.afterglow.receipt')==='3','tax note collected');
+     act('S',35,'Soda');act('E');click('.action');tick(730);
      test(!found().includes('soda')&&prompted().includes('Soda'),'clock reset');
      tap('KeyE');click('.action');tick(2);move('W',22);move('A',17);move('D',33);
      move('S',22);move('A',16);move('S',11);tick(30);move('W',77);
@@ -145,6 +152,10 @@ async function trip(browser,phone,interrupt){
      test($('.pick h3').textContent==='Garage receipt','Job wheel selection');
      click('.inspect .action');tick(3);
      test($('#book img[alt*="360"]'),'read keepsake after reload');
+     click('#close');tick(3);tap('KeyI');click('[data-section="1"]');click('.before');
+     test($('.pick h3').textContent==='Afterglow receipt','clerk kept the original');
+     click('.inspect .action');tick(3);
+     test($('#book img[alt*="dent, Keith"]'),'tax invoice after reload');
      console.log('PASS save reload, stamp and physical keepsakes')
    });
    assert.deepEqual(errors,[])

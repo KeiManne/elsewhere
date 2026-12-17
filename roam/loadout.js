@@ -2,7 +2,7 @@ import lunarMap from './surfaces/lroc_1k.jpg';
 
 // Only the inventory controls are common. Each location supplies its own gear.
 const cityGroups=[
- ['Garage','car',/^car/],['Job','key',/^(garage|job|parcel|mini|invoice|napkin)$/],['Sound','radio',/^radio$/],
+ ['Garage','car',/^car/],['Job','key',/^(garage|job|parcel|mini|invoice|napkin|martCopy)$/],['Sound','radio',/^radio$/],
  ['Arcades','jack',/^(arcade|orbit)$/],['Ferry','ticket',/^ticket$/],['Pier','wheel',/^wheel$/]
 ];
 function wheel(icons){

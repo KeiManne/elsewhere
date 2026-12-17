@@ -118,3 +118,32 @@ export function clubParts(T,{width,height}=roomSize){
  }
  return {batch,box,add,card,turn,cyl,disc,ring,oval,rod,finishRoom}
 }
+
+// One world-space lighting field for all the joinery and small props.
+// A curve samples it at the vertex. Large flat faces use the full lightmap.
+export const varyings=`
+ varying vec3 p,n,pigment,bounce;
+ varying vec2 paper,chart;
+ varying float mat;
+ uniform sampler2D atlas;
+ uniform float lit;
+ vec3 irradiance(vec2 coord){
+   vec3 power=texture2D(atlas,coord).rgb;
+   return power*power*5.;
+ }
+`;
+export const vertexShader=varyings+`
+ attribute vec2 lampUV;
+ attribute vec4 ink;
+ void main(){
+   p=position;
+   n=normal;
+   float index=floor(ink.a*255.+.5);
+   mat=mod(index,128.);
+   pigment=pow(ink.rgb,vec3(2.2));
+   paper=uv;
+   chart=lampUV;
+   bounce=index>=128.?irradiance(lampUV):vec3(-1.);
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+ }
+`;

@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import {enunciate} from './houseVoice.js';
 import counter from './voices/counter.json' with {type:'json'};
 import kitchen from './voices/supper.json' with {type:'json'};
+import checkout from './voices/checkout.json' with {type:'json'};
 import volume from './voices/mouth.json' with {type:'json'};
 import recordings from './voices/lines.json' with {type:'json'};
 
-test('each take at the two counters resolves from its own recording and returns to silence',()=>{
+test('each take at the three counters resolves from its own recording and returns to silence',()=>{
  const cue=enunciate();
  assert.equal(Object.keys(counter).length,8);
  assert.equal(Object.keys(kitchen).length,11);
- for(const [line,script] of [...Object.entries(counter),...Object.entries(kitchen)]){
+ assert.equal(Object.keys(checkout).length,3);
+ for(const [line,script] of [...Object.entries(counter),...Object.entries(kitchen),...Object.entries(checkout)]){
    assert.ok(recordings[line]);
    const end=volume[line].length*.05;
    let last=-1;

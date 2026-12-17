@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {replies,recall,teaReply,coffee} from './encounters.js';
+import {replies,recall,teaReply,coffee,receiptKey} from './encounters.js';
 import {stampOrder} from './post.js';
 const bank=JSON.parse(readFileSync(new URL('./voices/lines.json',import.meta.url)));
 const memory=()=>{
@@ -72,4 +72,13 @@ test('Mae gets her own cup only after she finishes correcting the Y',()=>{
  hear(coffee.thanks).heard();
  assert.equal(storage.getItem('km.mae.cup'),'1');
  assert.equal(found.size,0)
+});
+
+test('the clerk honours a handoff even if Keith left before the last word',()=>{
+ const saved=memory(),first='Keep the receipt. I’ve got a copy.';
+ const talk=()=>recall(saved,new Set(),'Clerk',first);
+ assert.equal(talk().line,first);
+ saved.setItem(receiptKey,'2');
+ assert.match(talk().line,/third receipt/);
+ assert.equal(recall(memory(),new Set(),'Clerk',first).line,first)
 });

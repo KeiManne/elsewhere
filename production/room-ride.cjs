@@ -171,6 +171,18 @@ module.exports=async({zone,p,c,hit,touch,press,nap})=>{
    if(!await p.evaluate(()=>JSON.parse(localStorage.getItem('km.elsewhere.v1')).includes('boss')))throw Error('Lost the delivery on the way down');
    return
  }
+ if(zone==='reprint'){
+   if(touch)await turn(-23);
+   await press('d',1900);await nap(240);
+   await press('w',7000,'Enter Afterglow');await nap(280);await wait('Enter Afterglow');
+   await use();await wait('Talk to the clerk');await nap(671);
+   for(const copy of ['2','3']){
+     await use();await nap(612);await wait('Talk to the clerk',6500);
+     if(await p.evaluate(()=>localStorage.getItem('km.afterglow.receipt'))!==copy)throw Error('Missing receipt '+copy);
+     await nap(723)
+   }
+   return
+ }
  if(zone==='takeaway'){
    if(touch)await turn(-23);
    await press('d',1900);await nap(240);

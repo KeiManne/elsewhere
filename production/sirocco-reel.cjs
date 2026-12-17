@@ -17,7 +17,7 @@ if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unk
 const demo=process.env.EW_DEMO==='1';
 const minutes=Number(process.env.EW_MINUTES||0);
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|lights|local|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|lights|local|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|reprint|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 if(minutes&&(!timing||modes.some(m=>!m.startsWith('morning-')))||!Number.isFinite(minutes)||minutes<0)throw Error('EW_MINUTES requires a timed morning ride');
 if(demo&&(minutes||modes.some(m=>!m.startsWith('morning-'))))throw Error('EW_DEMO requires a morning ride with no repeat laps');
 const folder=path.resolve(process.argv[2]);
@@ -65,7 +65,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    const errors=[];
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
-   const rooms=['local','lights','southbank','citytram','supper','studio','takeaway','sunjack','volga','lobby','checkout','witness','ferry','lyrebird','lastcall','nightcap','latepress','foyer','bluecorner','roundtrip','latte','rematch','gardentag','stepsout','afterpost','homestead','desk'].includes(zone);
+   const rooms=['local','lights','southbank','citytram','supper','studio','takeaway','sunjack','volga','lobby','checkout','reprint','witness','ferry','lyrebird','lastcall','nightcap','latepress','foyer','bluecorner','roundtrip','latte','rematch','gardentag','stepsout','afterpost','homestead','desk'].includes(zone);
    const space=['mail','crosswind','shelf','patrol','abort','porch','homebound'].includes(zone);
    await p.addInitScript(({zone,graphics})=>{
      if(graphics!=='auto')localStorage.setItem('km.graphics.v1',graphics);
@@ -73,6 +73,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
      if(['mail','crosswind','porch','homebound','gardentag','afterpost','homestead'].includes(zone))flags.push('altima','liner-blade','valley-block','circuit-box');
      if(zone==='afterpost'||zone==='homestead')flags.push('coordinates');
      if(zone==='flask'||zone==='mint')flags.push('water-errand','water-flask');
+     if(zone==='reprint'){flags.push('altima','holdup','parcel','boss');localStorage.setItem('km.captions','on')}
      if(zone==='lobby'){flags.push('altima','parcel');localStorage.setItem('km.captions','on')}
      if(zone==='rematch'||zone==='latte'){flags.push('phil-spar');localStorage.setItem('integr8.hits','1')}
      if(zone==='latte')flags.push('phil-coffee');
@@ -106,7 +107,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    if(await p.locator('#arrival button').isVisible())await hit('#arrival button');
    if(zone==='homestead'){await nap(390);if(touch)await hit('#switch');else await p.keyboard.press('f');await nap(490)}
    if(rooms){
-     const dest={local:'nyc',lights:'nyc',southbank:'melbourne',citytram:'melbourne',supper:'taqueria',studio:'garage',takeaway:'city',sunjack:'city',volga:'garage',lobby:'garage',checkout:'garage',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',foyer:'gym',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',stepsout:'house',afterpost:'house',homestead:'house',desk:'house'}[zone];
+     const dest={local:'nyc',lights:'nyc',southbank:'melbourne',citytram:'melbourne',supper:'taqueria',studio:'garage',takeaway:'city',sunjack:'city',volga:'garage',lobby:'garage',checkout:'garage',reprint:'city',witness:'city',ferry:'city',lyrebird:'city',lastcall:'city',nightcap:'city',latepress:'jazz',foyer:'gym',bluecorner:'gym',roundtrip:'gym',latte:'gym',rematch:'gym',gardentag:'house',stepsout:'house',afterpost:'house',homestead:'house',desk:'house'}[zone];
      await hit('#map');await hit('[data-go='+dest+']');await nap(670);
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }

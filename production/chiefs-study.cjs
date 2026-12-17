@@ -1,11 +1,12 @@
-// node production/chiefs-study.cjs <output directory> [--camera] [--supper]
-// Build the regular game with a local, throwaway save and start in Chiefs or the taqueria.
+// node production/chiefs-study.cjs <output directory> [--camera] [--supper|--checkout]
+// Build the regular game with a local, throwaway save and start by the chosen counter.
 // The camera hook is for matching angles in production/chiefs-walk.cjs only.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const src=path.join(__dirname,'..'),camera=process.argv.includes('--camera');
 const dest=path.resolve(process.argv[2]),dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'chiefs-'));
 const target=path.join(dir,'roam'),supper=process.argv.includes('--supper');
-const first=supper?'taqueria':'jazz',name=supper?'Taqueria Sin Nombre':'Chiefs';
+const checkout=process.argv.includes('--checkout');
+const first=checkout?'city':supper?'taqueria':'jazz',name=checkout?'Afterglow Mart':supper?'Taqueria Sin Nombre':'Chiefs';
 function patch(file,steps){
  const name=path.join(target,file);
  let text=fs.readFileSync(name,'utf8');
@@ -34,15 +35,19 @@ try{
  fs.cpSync(path.join(src,'roam'),target,{recursive:true,mode:fs.constants.COPYFILE_FICLONE,
    filter:f=>!['index.html','inline.html','node_modules','.git','Play report.command'].includes(path.basename(f))});
  fs.writeFileSync(path.join(target,'sessions.js'),"export function sessions(){return {start(){},send(){},tick(){},enabled:false,blocked:'',preference(input){input.checked=false;input.disabled=true}}}");
- if(camera&&!supper)patch('jazz.js',[
+ if(checkout)patch('city.js',[
+   [' }else if(api.arrival)arrive(api.arrival);',` }else if(api.arrival)arrive(api.arrival);
+   else {p.set(3.31,0,shopDoor.z+.77);heading=yaw=-1.419}`]
+ ]);
+ if(camera&&!supper&&!checkout)patch('jazz.js',[
    ['const ren=bartender(T,scene,camera,api,room,cast);',`const count=scene.children.length,ren=bartender(T,scene,camera,api,room,cast);
    for(const o of scene.children.slice(count))if(!o.isLight)o.userData.service=true;`]
  ]);
  patch('players.js',[
-   [/ const fallback=[\s\S]*? function list/,` const fallback=new Map([['km.captions','on'],['km.elsewhere.v1','["dunes","${first}"]']]);\n const read=k=>fallback.get(k)??null,write=(k,v)=>fallback.set(k,v);\n function list`],
+   [/ const fallback=[\s\S]*? function list/,` const fallback=new Map([['km.captions','on'],['km.elsewhere.v1','["dunes","${first}"${checkout?',"jazz","altima","holdup","parcel","boss"':''}]']]);\n const read=k=>fallback.get(k)??null,write=(k,v)=>fallback.set(k,v);\n function list`],
    [/action.textContent=progress.has\('dunes'\)\?[^;]+;/,"action.textContent='Go inside';"]
  ]);
- const controls=camera&&!supper&&fs.existsSync(path.join(target,'clubLight.js'));
+ const controls=camera&&!supper&&!checkout&&fs.existsSync(path.join(target,'clubLight.js'));
  if(controls)patch('lateSet.js',[
    [' let rest=0',' window.band={soloist,listeners,hornBody};\n let rest=0']
  ]);
@@ -70,6 +75,6 @@ try{
  ]);
  cp.execFileSync(process.execPath,['roam/build.cjs'],{cwd:dir,stdio:'inherit'});
  fs.mkdirSync(dest,{recursive:true});
- const file=path.join(dest,camera?'camera.html':supper?'Elsewhere-Taqueria.html':'Elsewhere-Chiefs.html');
+ const file=path.join(dest,camera?'camera.html':checkout?'Elsewhere-Afterglow.html':supper?'Elsewhere-Taqueria.html':'Elsewhere-Chiefs.html');
  fs.copyFileSync(path.join(target,'index.html'),file);console.log(file)
 }finally{fs.rmSync(dir,{recursive:true,force:true})}

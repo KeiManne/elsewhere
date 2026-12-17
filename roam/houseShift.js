@@ -269,7 +269,7 @@ export function waistcoat(T,body,{p,c,index},{cut,cord,oval,box},jacket=false){
 
 // Shade the sleeve and skin in the frame of the joint, so that the
 // pattern turns with his arm instead of sliding through the fabric.
-export function fabric(T,actor,room){
+export function fabric(T,actor,room,polo=false){
  const shirt=actor.body.children.find(o=>o.isMesh).material;
  // Attach the sheet to the material so the room owns its WebGL lifetime.
  const textile=room&&fibres(T,room);
@@ -291,6 +291,7 @@ export function fabric(T,actor,room){
  const coat=shirt.onBeforeCompile;
  shirt.defines={...shirt.defines,CLUB_LINEN:1};
  if(textile)shirt.defines.WOVEN=1;
+ if(polo)shirt.defines.POLO=1;
  shirt.onBeforeCompile=function(program){
    coat.call(this,program);
    if(textile)Object.assign(program.uniforms,textile);
@@ -335,6 +336,10 @@ export function fabric(T,actor,room){
      float yarn=thread(4237.*(a.y+.12*a.z))*thread(3820.*(a.x-.821*a.z));
      float twill=thread(2331.*(a.y+.59*a.x-.37*a.z));
      float silk=smoothstep(.02,.061,vColor.r)*(1.-smoothstep(.15,.21,vColor.g/max(vColor.r,.02)));
+     #ifdef POLO
+       cotton=max(cotton,silk);
+       silk=0.;
+     #endif
      float skin=smoothstep(.14,.31,vColor.r)*(1.-cotton)*(1.-silk);
      float veins=sin(57.*a.x+91.*a.z+1.49*sin(33.*a.y))+sin(95.*a.y+1.9*sin(34.*a.z));
      vec3 poresAt=(a+.24)*1123.;

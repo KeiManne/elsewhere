@@ -1,5 +1,6 @@
 // Only completed exchanges count. Event replies stay true after a reload.
 // Each cue distinguishes one subject, so a callback can't replace a different quest.
+export const receiptKey='km.afterglow.receipt';
 export const replies=[
  ["Idris","I’m practising","They let me back on the pier. I have to use a tennis ball."],
  ["Jude","I’ve spent","Found my cab. I was leaning on it."],
@@ -71,6 +72,6 @@ export function recall(storage,found,name,line){
    return {line:done?after:line}
  }
  const key='km.talk.'+name+'.'+cue;
- if(storage.getItem(key)==='1')return {line:after};
+ if(storage.getItem(key)==='1'||name==='Clerk'&&storage.getItem(receiptKey))return {line:after};
  return {line,heard:()=>storage.setItem(key,'1')}
 }

@@ -121,18 +121,25 @@ function track(place,master,noise,waves,answer){
    // The fans wind down when Keith steps off. The wind remains in the scene.
    volume=gain(bus,0);motor=begin(osc(51,'bass'),volume);
    pulse(motor.frequency,2.9,.51);
-   wind=gain(bus,1);
+   // Keep the opening note clear of the broadband hiss from the wind
+   // and rotor. Both still respond to shelter and distance independently.
+   const breeze=ctx.createBiquadFilter();
+   breeze.type='lowpass';breeze.frequency.value=590;breeze.Q.value=0;
+   breeze.connect(bus);
+   const airBed=gain(breeze,0);
+   airBed.gain.setTargetAtTime(1,start,.92);
+   wind=gain(airBed,1);
    // Twelve vanes pass the mast in each turn. A faint scrape from
    // the bearing is audible from the yard, falling away on the road.
    rotorPan=ctx.createStereoPanner?.();
-   if(rotorPan)rotorPan.connect(bus);
-   rotor=gain(rotorPan||bus,0);
-   const bearing=gain(rotor,.022),vanes=gain(rotor,.246);
-   pulse(vanes.gain,.48*12/(2*Math.PI),.217);
+   if(rotorPan)rotorPan.connect(airBed);
+   rotor=gain(rotorPan||airBed,0);
+   const bearing=gain(rotor,.022),vanes=gain(rotor,.06);
+   pulse(vanes.gain,.48*12/(2*Math.PI),.052);
    pulse(bearing.gain,.48/(2*Math.PI),.018);
    noiseBand(vanes,891,1.84,start);
    begin(osc(144.3,'sine'),bearing);
-   for(const [hz,level,rate,depth] of [[187,.56,.104,.48],[1060,.099,.139,.72]]){
+   for(const [hz,level,rate,depth] of [[187,.12,.104,.48],[740,.025,.139,.72]]){
      const air=gain(wind,level),band=noiseBand(air,hz,.65,start);
      pulse(air.gain,rate,level*depth);pulse(band.frequency,rate*.67,hz*.26)
    }

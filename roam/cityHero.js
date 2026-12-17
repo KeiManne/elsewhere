@@ -350,20 +350,45 @@ export function cityHero(T,reduced,guest=null){
  // Bias the cloth across each joint. Rows define height, radii, depth,
  // inward offset, slope and dye. The slant changes where the fabric bunches.
  function drape(joint,s,dye,rows,grain=.019){
-   const {p,c}=batches.get(joint),first=p.length/3,n=24;
+   const {p,c,index}=batches.get(joint),first=p.length/3,n=guest?.workshirt?42:24;
+   if(guest?.workshirt){
+     const cut=[rows[0]];
+     for(let k=1;k<rows.length;k++){
+       const a=rows[k-1],b=rows[k],steps=Math.ceil((a[0]-b[0])/.0105);
+       for(let j=1;j<steps;j++)cut.push(Array.from({length:6},(_,i)=>(a[i]||0)*(1-j/steps)+(b[i]||0)*j/steps));
+       cut.push(b)
+     }
+     rows=cut
+   }
    cut(joint,dye,rows.map(([y,w,b,z,x=0,,t])=>[y,w,b,z,s*x,t]),0,n);
    for(let i=0;i<rows.length;i++){
      const [y,w,b,,,slope=0]=rows[i];
      for(let h=0;h<n;h++){
        const k=3*(first+i*n+h),a=turn*h/n,u=sin(a)*s,v=cos(a);
        const wrinkle=sin(5*a+y*11)+.57*cos(7*a+y*28+.8*s)+.34*sin(3*a-y*39);
-       const delta=grain*wrinkle;
+       // Close indoor shots resolve the tension between the cuff and
+       // shoulder. Pleats change direction where the shirt is tucked in.
+       let gather=0;
+       if(guest?.workshirt){
+         const hem=joint===body?clamp((.46-y)*3.61):clamp((.041-y)*7.67);
+         const pull=sin(4*a+3.18*y+s)+.49*cos(3*a+s*1.57);
+         gather=hem*(.74*sin(67*y+3.4*pull+.39*s)+.26*sin(124*y+7.03*pull))+.58*sin(8*a+4.3*pull-9.74*y)
+       }
+       const delta=grain*wrinkle+.043*gather;
        p[k]+=s*u*w*delta;
        p[k+1]+=slope*(.71*u+.46*v+.15*sin(2*a));
        p[k+2]+=v*b*delta;
-       const fade=.98+.081*wrinkle+.028*cos(13*a+y*37);
+       const fade=.98+.081*wrinkle+.028*cos(13*a+y*37)+.126*gather-.112*max(0,-gather);
        for(let q=k;q<k+3;q++)c[q]*=fade
      }
+   }
+   // A raised arm rotates the sleeve cap away from the torso.
+   if(joint.parent===body){
+     const [y,,,z=0,x=0]=rows[0],centre=p.length/3;
+     p.push(s*x,y+.0018,z);
+     const tint=new T.Color(dye).multiplyScalar(.9);
+     c.push(tint.r,tint.g,tint.b);
+     for(let j=0;j<n;j++)index.push(centre,first+j,first+(j+1)%n)
    }
  }
  // The weave follows the arm. Cloth pulls along the shoulder and
@@ -674,6 +699,7 @@ export function cityHero(T,reduced,guest=null){
    if(port&&guest?.local!=='ren'&&!guest?.portrait)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
+     const shaped=guest.portrait||guest.articulated||guest.hands;
      if(guest.local==='ren')linen(arm,s,[
        [.078,0,0,0,-.059*s],[.074,.036,.041,0,-.053*s],[.067,.053,.061,0,-.041*s],
        [.053,.069,.074,0,-.032*s],[.031,.079,.082,0,-.02*s],
@@ -686,11 +712,11 @@ export function cityHero(T,reduced,guest=null){
        [-.046,.094,.098,0,-.018,.008],[-.115,.081,.087,0,0,-.005],[-.16,.077,.08,.007,0,.014],
        [-.222,.074,.08,-.001,0,-.007],[-.257,.068,.074,.001,0,.008],[-.302,.064,.066],[-.329,.049,.046]
      ],.013);
-     else if(guest.portrait||guest.articulated){
+     else if(shaped){
        // Shape the deltoid and the turn into the biceps. Under a short
        // sleeve only the lower half of the arm needs to be modelled.
-       cut(arm,skin,[
-         ...(tank?[[.054,.012,.02,0,-s*.05],[.049,.027,.037,0,-s*.039],
+       if(!guest.forearm)cut(arm,skin,[
+         ...(tank?[[.056,0,0,0,-s*.049],[.054,.012,.02,0,-s*.05],[.049,.027,.037,0,-s*.039],
            [.04,.044,.052,0,-s*.033],[.022,.055,.067,0,-s*.024],[.002,.061,.071,0,-s*.012],
            [-.035,.064,.072,-.001,-s*.002],[-.073,.062,.067]]:[]),
          [-.126,.056,.062,-.004],[-.166,.057,.064,-.004],[-.214,.054,.057],[-.261,.049,.049,.004],
@@ -709,7 +735,16 @@ export function cityHero(T,reduced,guest=null){
          [-.107,.08,.084,0,0,-.009],[-.141,.076,.081,0,.002,.006],
          [-.155,.079,.081,0,.004,.01,hem],[-.157,.08,.083,0,.004,.01],
          [-.166,.08,.083,0,.004,.01],[-.167,.065,.067,0,.004,.01,hem]
-       ],.025)
+       ],.025);
+       if(guest.forearm){
+         // A soft, close-fitting sleeve leaves room at the rolled hem.
+         const {p}=batches.get(arm);
+         for(let k=0;k<p.length;k+=3){
+           const taper=clamp((.049-p[k+1])*8.56);
+           p[k]*=1-.117*taper;
+           p[k+2]*=1-.108*taper
+         }
+       }
      }else if(guest.cast&&!tank&&!suit){
        const dark=new T.Color(guest.top).multiplyScalar(.61);
        drape(arm,s,guest.top,[
@@ -722,11 +757,11 @@ export function cityHero(T,reduced,guest=null){
      }else if(!tank&&!suit){
        cut(arm,guest.top,[[.063,.009,.008],[.041,.078,.076],[.008,.087,.088],[-.128,.086,.083],[-.151,.088,.082],[-.152,.088,.082,0,0,guest.trim],[-.173,.087,.081,0,0,guest.trim]],.012)
      }
-     if(!ren&&(guest.portrait||guest.articulated&&!suit)){
+     if(!ren&&!guest.forearm&&shaped&&(!suit||guest.portrait)){
        cut(elbow,skin,[[.047,.017,.021],[.028,.039,.039],[.002,.047,.047],[-.036,.054,.051],
          [-.083,.051,.049],[-.152,.043,.041],[-.209,.035,.037],[-.25,.03,.036],
          [-.272,.029,.034],[-.29,.021,.026],[-.299,.002,.002]],0,18)
-     }else if(!ren)cut(elbow,sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
+     }else if(!ren&&!guest.forearm)cut(elbow,sleeve,[[.049,.022,.029],[.009,.055,.055],[-.046,.062,.061],[-.097,.059,.058],[-.166,.049,.047],[-.242,.04,.04],[-.285,.036,.038]]);
      if(suit&&!ren)cut(elbow,cream,guest.articulated?
        [[-.244,.047,.049],[-.266,.044,.047],[-.268,.043,.046],[-.268,.034,.039,0,0,0x7e6959],[-.264,.032,.033]]:
        [[-.244,.047,.049],[-.268,.041,.046]]);
@@ -813,11 +848,11 @@ export function cityHero(T,reduced,guest=null){
        const nail=new T.Color(skin).lerp(new T.Color(0xefcaba),club?.27:.32);
        const tip=new T.Color(nail).lerp(new T.Color(cream),.35);
        const crease=new T.Color(warm).multiplyScalar(.88);
-       wrist.userData.sides=ren?36:16;
+       wrist.userData.sides=ren||guest.forearm?36:16;
        cut(wrist,skin,[
-         ...(ren?[[.227,.039,.039],[.19,.051,.049],[.151,.048,.047],[.117,.043,.041],
+         ...(guest.forearm??(ren?[[.227,.039,.039],[.19,.051,.049],[.151,.048,.047],[.117,.043,.041],
            [.076,.036,.038],[.052,.033,.036],[.033,.031,.034],[.021,.029,.033],[.012,.027,.033]]:
-           [[.039,.009,.017],[.019,.024,.031]]),
+           [[.039,.009,.017],[.019,.024,.031]])),
          [.003,.027,.033],[-.006,.026,.033],[-.014,.024,.034],
          [-.031,.023,.042,-.002],[-.052,.022,.045],[-.075,.018,.043,.002],
          [-.087,.017,.042,0,0,warm],[-.096,.011,.036],[-.097,.001,.017]

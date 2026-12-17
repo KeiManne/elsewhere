@@ -1,8 +1,8 @@
 // EW_RAYS=128 node production/office-light.cjs [--taqueria]
 // Use the furnished room itself, before the crew and the projected film.
 const {chromium}=require('playwright');
-const {execFileSync}=require('node:child_process');
-const path=require('node:path'),os=require('node:os'),fs=require('node:fs');
+const trace=require('./lightmap.cjs');
+const path=require('node:path'),fs=require('node:fs');
 const es=require('esbuild');
 const kitchen=process.argv.includes('--taqueria');
 const source=path.join(__dirname,'../roam');
@@ -118,16 +118,13 @@ async function capture(page){
  })
 }
 async function go(){
- const folder=fs.mkdtempSync(path.join(os.tmpdir(),'palms-')),file=path.join(folder,'light');
  const browser=await chromium.launch();
  try{
    const page=await browser.newPage({offline:true});
    const {rows,extent,blocks}=await capture(page);
    console.log('Studio lightmap',extent,'x',rows);
-   execFileSync(process.env.CXX||'c++',['-O3','-std=c++17',path.join(__dirname,'bounce.cpp'),'-o',file]);
    const input=Buffer.concat(blocks.map(s=>Buffer.from(s,'base64')));
-   const map=execFileSync(file,[kitchen?'15':'14',process.env.EW_RAYS||'128'],{input,maxBuffer:extent*extent*5,stdio:['pipe','pipe','inherit']});
-   if(map.length!==4*extent*rows)throw Error('Incomplete studio lightmap');
+   const map=trace(kitchen?15:14,process.env.EW_RAYS||128,input);
    const webp=await page.evaluate(({rows,extent,source})=>{
      const canvas=document.createElement('canvas');canvas.width=canvas.height=extent;
      const ctx=canvas.getContext('2d'),img=ctx.createImageData(extent,extent);
@@ -152,7 +149,6 @@ async function go(){
    fs.writeFileSync(process.env.EW_BAKE||path.join(source,kitchen?'surfaces/comal.webp':'surfaces/loft.webp'),Buffer.from(webp,'base64'))
  }finally{
    await browser.close();
-   fs.rmSync(folder,{force:true,recursive:true})
  }
 }
 go().catch(e=>{console.error(e);process.exitCode=1});

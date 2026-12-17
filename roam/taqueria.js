@@ -1,8 +1,27 @@
 import {furnish,seats,tables} from './taqueriaRoom.js';
 import {people} from './taqueriaPeople.js';
+import {pendantLight} from './pendant.js';
 import {supper} from './tortilla.js';
 import {kitchenSound} from './taqueriaSound.js';
 import {lens} from './graphics.js';
+
+import {fetchPlates} from './streetPlate.js';
+import kitchen from './surfaces/comal.webp';
+import clay from './surfaces/fired.webp';
+import steel from './surfaces/inox.webp';
+import ice from './surfaces/ice-tea.webp';
+import food from './surfaces/masa.webp';
+import labels from './surfaces/tranvia.webp';
+import hand from './surfaces/palm.webp';
+import filling from './surfaces/filling.webp';
+import twill from './surfaces/twill.webp';
+import portraits from './surfaces/supper.webp';
+
+export function bookRoom(){
+ const entrance=fetchPlates([kitchen,portraits,clay,steel]);
+ fetchPlates([labels,ice,twill,food,hand,filling]);
+ return entrance
+}
 
 const {min,max,hypot,cos,sin,PI,exp,atan2}=Math;
 const stool=seats[3],counter=-4.34,history='km.sin-nombre.order';
@@ -38,11 +57,12 @@ export function* taqueria(T,scene,camera,api){
  const {root,light}=yield* furnish(T);
  scene.background=new T.Color(0x2d1710);scene.add(root);
  camera.near=.032;camera.far=38;camera.updateProjectionMatrix();
+ pendantLight(T,scene,[-1.82,1.871,-5.249],[-.826,1.389,-5.818],0xffe5cb,6.2);
  light.air(root,tables);
  const shift=yield* people(T,root,light,api);
  const serve=supper(T,root,light.paint,light.served);yield;
  const room=kitchenSound(api),choose=menu(api,pick);
- const p=new T.Vector3();
+ const p=new T.Vector3(),focalPoint=new T.Vector3();
  const speak=text=>api.speak('Marisol',text);
  let yaw=0,pitch=0,walked=0,last='',seat=0,close=0,down=0,look=0,tilt=0,duck=0;
  let mode='walk',age=0,waiting=false,order='',dressing='',slide=0,season=0,bite=0;
@@ -131,8 +151,8 @@ export function* taqueria(T,scene,camera,api){
    const mix=ease(seat);
    const u=motion?1-exp(-dt*4.747):1;
    const watch=mode==='serve'||mode==='dress'||mode==='season'||mode==='ready'||mode==='bite';
-   const lean=mode==='serve'?ease(age/1.142):+watch;
-   down+=((lean*(mode==='bite'?1-ease(bite*1.594):1))-down)*u;
+   const lean=mode==='serve'?ease((age+.044)/1.059):+watch;
+   down+=((lean*(mode==='bite'?1-ease((bite-.472)*3.12):1))-down)*u;
    close+=((seated?1:0)-close)*u;
    if(seated){
      if((mode==='serve'||mode==='season'||mode==='bite')&&!input.lookX&&!input.lookY){
@@ -156,18 +176,26 @@ export function* taqueria(T,scene,camera,api){
      duck+=(min(1,step*46)-duck)*(1-exp(-dt*17))
    }
    const bob=.012*duck*motion*sin(walked*2*PI/.752)*(1-mix);
-   const h=turn(yaw,look,mix),v=blend(pitch,tilt-.061-.761*down,mix);
+   const h=turn(yaw,look,mix),v=blend(pitch,tilt-.028-.794*down,mix);
    camera.position.set(blend(p.x,stool,mix),blend(p.y,1.651-.126*down,mix)+bob-.041*motion*sin(mix*PI),blend(p.z,counter-.189-.145*down,mix));
    camera.rotation.set(v,h,0,'YXZ');
-   const f=lens(camera.aspect,65,81)-close*lens(camera.aspect,23,27)-down*4.32;
+   const f=lens(camera.aspect,65,81)-close*lens(camera.aspect,32,30)+down*lens(camera.aspect,4.68,1.68);
    if(Math.abs(camera.fov-f)>.018){camera.fov=f;camera.updateProjectionMatrix()}
+   // Pull focus from her eyes to the tortilla. Let the whole room
+   // come back into focus if the player turns away to look around.
+   const handoff=ease((slide-.167)*2.01)*(1-ease((bite-.527)*3.2));
+   const face=1.401-.448*ease(2*slide)*(1-ease(2*slide-1));
+   const dish=(camera.position.z-focalPoint.z)*cos(v)+(focalPoint.y-camera.position.y)*sin(v);
+   scene.userData.focusDepth=blend(face,max(.21,dish),handoff);
+   scene.userData.focusAmount=.974*mix*motion*(1-ease((Math.abs(look)+Math.abs(tilt)-.109)*3.45));
    room.listen(camera.position,h,t)
  }
  function update(dt,t,input){
-   service(dt,input);position(dt,input,t);
+   service(dt,input);
    const reach=mode==='serve'?ease(slide*1.681)*ease((1-slide)*4.859):0;
    const prep=mode==='prep'?ease(age/.698):mode==='serve'?1-ease(age/.918):0;
-   serve(order,slide,dressing,season,bite,bite>=1);
+   serve(order,slide,dressing,season,bite,bite>=1,focalPoint);
+   position(dt,input,t);
    shift(dt,t,camera.position,prep,reach,mode!=='walk',slide);
    const prompt=mode==='ready'?'Eat the taco':mode==='walk'&&seat===0?(atDoor()?'Step outside':atSeat()?'Sit at the counter':''):'';
    if(prompt!==last){api.prompt(prompt);last=prompt}

@@ -10,11 +10,15 @@ const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHa
 // --link shares one simulated 20 Mbit/s downlink across the files.
 // Add 60 ms latency per request, allowing concurrent requests to overlap.
 const link=process.argv.includes('--link');
+const denyRoom=process.argv.includes('--deny-room'),denyMain=process.argv.includes('--deny-main');
+const venue=/\/(jazz|gym|melbourne|taqueria|nyc)-\w+\.js$/;
 const chiefs=process.argv.includes('--chiefs');
-const lounge=chiefs?['last-call','press','session','oiled','marquetry','hide','landing','rain-street','cut-glass'].map(file=>texture(file)):[];
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft'),shell=texture('orbital');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
 const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
+const roomSheets=chiefs?['last-call','press','session','oiled','marquetry','hide','landing','rain-street','cut-glass','twill']:
+ supper?['comal','inox','fired','masa','tranvia','ice-tea','palm','filling','twill']:[];
+const lounge=roomSheets.map(file=>texture(file));
 const square=texture('square','mp3','music');
 const nyc=process.argv.includes('--nyc'),covers=texture('covers'),playbill=texture('playbill');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
@@ -26,7 +30,15 @@ async function run(browser,touch){
  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:720},
    deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch&&engine!=='firefox',serviceWorkers:'block'});
  const seen=new Map(),errors=[],sizes={},attempts=[],wire={};
- let sent=0,release,available=0;
+ let sent=0,release,available=0,closed=denyRoom;
+ const roomLoads=[];
+ async function tryAgain(place,button){
+   await page.locator('#toast',{hasText:'Couldn’t open'}).waitFor({timeout:16000});
+   assert.equal(await page.locator('#stage').getAttribute('data-place'),place);
+   assert.equal(await page.locator('#stage').evaluate(el=>el.inert),false);
+   closed=false;
+   await hit(button)
+ }
  const loading=new Promise(done=>release=done),faceRequests=[];
  if(supper)await page.addInitScript(()=>{
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','melbourne','taqueria-supper']));
@@ -139,8 +151,14 @@ async function run(browser,touch){
      if(!name.startsWith('_vercel')&&name!=='favicon.ico')errors.push('Missing '+name);
      return r.fulfill({status:404,body:''})
    }
+   const id=name.match(venue)?.[1];
+   if(id)roomLoads.push(id);
+   if(denyMain&&name.includes('/main-')||closed&&id===(chiefs?'jazz':'taqueria')){
+     attempts.push(name+url.search);return r.fulfill({status:503,body:''})
+   }
    const bytes=fs.statSync(file).size;
-   seen.set(name,name.endsWith('.html')?gzipSync(fs.readFileSync(file)).length:bytes);
+   if(process.env.EW_REPEAT&&seen.has(name))console.error(mode,'repeat',name,bytes);
+   seen.set(name,/\.(html|js)$/.test(name)?gzipSync(fs.readFileSync(file)).length:bytes);
    sent+=seen.get(name);
    if(link){
      available=Math.max(available,performance.now()+60)+seen.get(name)/2500;
@@ -181,7 +199,13 @@ async function run(browser,touch){
    console.error(mode,stage,sizes[stage],seen.size)
  }
  try{
-   await page.goto(origin+'/elsewhere');await page.locator('#world canvas').waitFor();
+   await page.goto(origin+'/elsewhere');
+   if(denyMain){
+     await page.locator('#error',{hasText:'Couldn’t load Elsewhere'}).waitFor();
+     assert.equal(attempts.length,1);assert.deepEqual(errors,[]);
+     return {mode,attempts}
+   }
+   await page.locator('#world canvas').waitFor();
    await count('title');
    await hit('#start');
    if(!supper){
@@ -193,6 +217,7 @@ async function run(browser,touch){
    await page.locator('#stage:not(.cover)[data-place=dunes]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
    await page.waitForTimeout(650);await count('dunes');
+   assert.deepEqual(roomLoads,[],'A side trip loaded in the desert');
    assert(wire.dunes<5_000_000,'First visit exceeded 5 MB');
    assert(![...seen.keys()].some(k=>k.includes('/music/')));
    assert(![...seen.keys()].some(k=>k.includes('/voices/')));
@@ -260,6 +285,7 @@ async function run(browser,touch){
      await page.locator('#stage[data-place=city]').waitFor();
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
      await count('pavement');
+     assert.deepEqual(roomLoads,[],'A side trip loaded on Ocean Drive');
      assert(![...seen.keys()].some(k=>lounge.some(id=>k.endsWith(id))),'Chiefs loaded before the visit');
      const hold=async(key,ms)=>{
        await page.keyboard.down(key);await page.waitForTimeout(ms);await page.keyboard.up(key)
@@ -278,6 +304,7 @@ async function run(browser,touch){
        observe.observe(stage,{attributes:true,attributeFilter:['data-place']})
      });
      await hit('#interact');
+     if(denyRoom)await tryAgain('city','#interact');
      const entry=await (await page.waitForFunction(()=>window.jazzEntry)).jsonValue();
      if(out)await page.screenshot({path:path.join(out,mode+'-open.jpg')});
      await page.waitForTimeout(320);
@@ -285,6 +312,7 @@ async function run(browser,touch){
      if(faults)assert.equal(new Set(attempts.filter(name=>lounge.some(id=>name.endsWith(id)))).size,lounge.length);
      else await page.waitForFunction(n=>Object.keys(window.sheets).length===n,lounge.length);
      await count('chiefs');
+     assert.deepEqual(roomLoads.slice(attempts.filter(k=>k.endsWith('.js')||k.includes('.js?')).length),['jazz']);
      const sheets=await page.evaluate(()=>window.sheets);
      const delays=lounge.map(id=>sheets[id]==null?null:Math.round(sheets[id]-entry));
      if(faults)assert.deepEqual(sheets,{},'A failed texture replaced the fallback material');
@@ -299,7 +327,7 @@ async function run(browser,touch){
    await page.locator('#stage[data-place=city]').waitFor();
    if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
    await page.locator('#switch span',{hasText:'Steal Altima'}).waitFor();
-   if(link){
+   if(link&&!supper){
      // The vehicle control disappears as Keith reaches for the
      // handle. The stamp only arrives after he has shut the door.
      await hit('#switch');
@@ -357,23 +385,54 @@ async function run(browser,touch){
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
      if(!faults)await page.waitForFunction(()=>window.roofs&&window.cloudPlate&&window.merchants&&window.lane);
      await count('southbank');
+     assert.deepEqual(roomLoads,['melbourne']);
      if(!faults)assert(wire.southbank-wire.city<1500000,'The first Melbourne walk reached 1.5 MB');
      assert(asked(banks)&&asked(sky)&&asked(shops)&&asked(lane),'Missing the sky, roofs or shops');
      assert.equal(await page.evaluate(()=>!!window.roofs&&!!window.cloudPlate&&!!window.merchants&&!!window.lane),!faults,'Missing Melbourne uploads');
      assert(!asked(host)&&!asked(kitchen)&&!asked(hum),'Kitchen requested on the river');
      if(supper){
+       assert(!lounge.some(id=>asked(id)),'Restaurant surfaces requested on the river');
+       await page.evaluate(()=>{
+         const stage=document.querySelector('#stage');
+         const watch=new MutationObserver(()=>{
+           if(stage.dataset.place==='taqueria'){
+             window.seatedAt=performance.now();watch.disconnect()
+           }
+         });
+         watch.observe(stage,{attributes:true,attributeFilter:['data-place']})
+       });
        await hit('#map');await hit('[data-go=taqueria]');
+       if(denyRoom){
+         await tryAgain('melbourne','#map');
+         await hit('[data-go=taqueria]')
+       }
        await page.locator('#stage[data-place=taqueria]').waitFor();
        if(!faults)await page.waitForFunction(()=>window.cooks&&window.roomReady&&window.heardSupper);
        await page.locator('#subtitles b',{hasText:'Marisol'}).waitFor();
        assert(asked(host)&&asked(kitchen)&&asked(hum),'Missing restaurant');
        assert.equal(await page.evaluate(()=>!!(window.cooks&&window.roomReady&&window.heardSupper)),!faults);
+       if(!faults)await page.waitForFunction(n=>Object.keys(window.sheets).length===n,lounge.length);
        await count('supper');
+       assert.deepEqual(roomLoads,denyRoom?['melbourne','taqueria','taqueria']:['melbourne','taqueria']);
+       const {t,sheets}=await page.evaluate(()=>({t:window.seatedAt,sheets:window.sheets}));
+       assert(Number.isFinite(t),'Restaurant never opened');
+       if(faults){
+         assert.equal(new Set(attempts.filter(name=>lounge.some(id=>name.endsWith(id)))).size,lounge.length);
+         assert.deepEqual(sheets,{},'Broken sheet replaced a fallback')
+       }else{
+         const uploads=Object.fromEntries(lounge.map((id,i)=>[roomSheets[i],Math.round(sheets[id]-t)]));
+         console.error(mode,'Restaurant uploads relative to entry (ms)',uploads);
+         if(link&&!noBitmap)for(const name of ['comal','inox','fired']){
+           assert(uploads[name]<=0,name+' arrived after the dining room was shown')
+         }
+       }
        await hit('#exit');await page.locator('#stage[data-place=melbourne]').waitFor();
        await page.locator('#interact',{hasText:'Join the queue'}).waitFor()
      }
      await hit('#exit');await page.locator('#stage[data-place=city]').waitFor();
      await count('return');
+     if(supper&&!faults&&!noBitmap&&!denyFetch)
+       assert.equal(wire.return,wire.supper,'The return walk downloaded the streets a second time');
      assert.deepEqual(errors,[]);
      return {mode,sizes,wire,attempts,files:Object.fromEntries(seen)}
    }

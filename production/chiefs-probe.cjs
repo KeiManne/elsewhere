@@ -3,20 +3,30 @@
 const {chromium}=require('playwright'),setup=require('../roam/smoke.cjs');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
 const sharp=require('sharp');
-function photograph(){
+const supper=process.argv.includes('--supper');
+function photograph(supper){
  const {kit:T,renderer,scene}=window.counter;
  if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('HDR required to make the reflection');
- const size=448,width=1280,height=640;
+ const size=supper?320:448,width=supper?896:1280,height=width/2;
  const light=new T.WebGLCubeRenderTarget(size,{type:T.HalfFloatType});
  const depth=new T.WebGLCubeRenderTarget(size,{type:T.HalfFloatType});
  const camera=new T.CubeCamera(.009,85,light);
- camera.position.set(-3.119,1.181,-.693);
+ if(supper)camera.position.set(-.618,1.137,-5.166);
+ else camera.position.set(-3.119,1.181,-.693);
  // No bartender or glass. Their poses are live, even on a paused record.
  for(const o of scene.children)if(o.userData.service||o.isReflector||o.name==='Last local')o.visible=false;
  const previous=renderer.getRenderTarget();
- const coloured=scene.getObjectByName('Chiefs bar').material.uniforms;
- for(const key of ['lit','printed','counterReady','hideReady','veneerReady','exposed']){
-   if(!coloured[key].value)throw Error('Texture still missing '+key)
+ if(supper){
+   scene.traverse(o=>{
+     if(o.name==='Marisol'||o.name==='Agua fresca')o.visible=false;
+     // Avoid sampling the last capture while building its replacement.
+     if(o.material?.uniforms?.barReady)o.material.uniforms.barReady.value=0
+   })
+ }else{
+   const coloured=scene.getObjectByName('Chiefs bar').material.uniforms;
+   for(const key of ['lit','printed','counterReady','hideReady','veneerReady','exposed']){
+     if(!coloured[key].value)throw Error('Texture still missing '+key)
+   }
  }
  camera.update(renderer,scene);
  const gauge=new T.ShaderMaterial({
@@ -56,11 +66,16 @@ function photograph(){
    await page.goto(pathToFileURL(path.join(path.resolve(process.argv[2]),'camera.html')).href);
    await page.waitForFunction(()=>window.counter,{polling:60});
    await page.evaluate(()=>{click('#start');tick(54)});
-   await page.waitForFunction(()=>window.counter.scene.getObjectByName('Chiefs bar').material.uniforms.exposed.value,{polling:60});
+   if(supper)await page.waitForFunction(()=>{
+     const room=counter.scene.getObjectByName('Taqueria Sin Nombre');
+     const {ready,loaded,firedReady}=room.children.find(o=>o.material?.uniforms?.studioReady).material.uniforms;
+     return ready.value&&firedReady.value&&loaded.value.lengthSq()===3
+   },{polling:50});
+   else await page.waitForFunction(()=>window.counter.scene.getObjectByName('Chiefs bar').material.uniforms.exposed.value,{polling:60});
    await page.evaluate(()=>{window.drawNow=true;tick(2)});
-   const {width,height,base64}=await page.evaluate(photograph);
+   const {width,height,base64}=await page.evaluate(photograph,supper);
    const image=sharp(Buffer.from(base64,'base64'),{raw:{width,height,channels:4}});
-   const result=await image.webp({quality:93,alphaQuality:92,smartSubsample:true}).toFile(path.join(__dirname,'../roam/surfaces/cut-glass.webp'));
-   console.log('Chiefs at the bar',width,height,result.size)
+   const result=await image.webp({quality:93,alphaQuality:92,smartSubsample:true}).toFile(process.env.EW_BAKE||path.join(__dirname,'../roam/surfaces',supper?'ice-tea.webp':'cut-glass.webp'));
+   console.log(supper?'Taqueria':'Chiefs at the bar',width,height,result.size)
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

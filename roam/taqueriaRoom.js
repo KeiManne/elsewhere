@@ -1,3 +1,5 @@
+import {grill,squeezeBottles} from './comal.js';
+import {deck} from './turntable.js';
 import {studioChart} from './officeChart.js';
 import {scenery} from './boardwalk.js';
 import {masonry} from './civic.js';
@@ -14,7 +16,7 @@ const hash=i=>{const a=sin(i*571.19+37.13)*2629.8;return a-Math.floor(a)};
 function limewash(T,root,paint,s){
  const l=129,h=69;
  const geo=new T.PlaneGeometry(7.325,2.79,l-1,h-1),{position}=geo.attributes;
- const tone=[],c=new T.Color(),indent=x=>x*x*(3-2*x);
+ const tone=[],c=new T.Color(),lime=new T.Color(0xb4a795),indent=x=>x*x*(3-2*x);
  const noise=(u,v)=>{
    const i=Math.floor(u),j=Math.floor(v),x=indent(u-i),y=indent(v-j),k=i+197*j;
    return (1-y)*((1-x)*hash(k)+x*hash(k+1))+y*((1-x)*hash(k+197)+x*hash(k+198))
@@ -22,11 +24,12 @@ function limewash(T,root,paint,s){
  for(let j=0;j<h;j++)for(let i=0;i<l;i++){
    const k=i+j*l,z=position.getX(k)*s-4.947,y=position.getY(k)+1.36;
    const p=1-s*6+z*1.007;
-   const f=noise(p,y*1.41)+.37*noise(p*2.8,y*3.5)+.173*noise(p*7,y*8)+.25*hash(k);
-   const mortar=min(1,max(0,(f-.762)*9));
-   const deep=.011+.073*mortar+noise(p*2.4,y*1.39)*.025+hash(k+7)*(.009+.031*(1-mortar));
+   const w=noise(p,y*1.21),stain=noise(p*2.71,y*3.23),grit=noise(p*7,y*8);
+   const age=.55*w+.29*stain+.09*grit+.07*hash(k);
+   const mortar=indent(min(1,max(0,(age-.212)*9.1)));
+   const deep=.075+.018*mortar+.006*stain+.004*grit+hash(k+7)*(.002+.007*(1-mortar));
    position.setXYZ(k,(s>0?5.148:-4.479)-s*deep,y,z);
-   c.set(0x695349).lerp(new T.Color(0xb6a591),mortar).multiplyScalar(.84+.314*hash(k));
+   c.set(0x816750).lerp(lime,mortar).multiplyScalar(.61+.727*age+.06*hash(k));
    tone.push(c.r,c.g,c.b)
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(tone,3));geo.computeVertexNormals();
@@ -130,30 +133,12 @@ function cookLine(T,root,paint,sources){
    fire.box(x,2.456,-6.202,.568,.016,.197,cream);
    sources.push(x,2.309,-6.195,.798,.668,.52)
  }
- // Grill, sheet pans, squeeze bottles, roasted pineapple spit.
- cook.box(.849,1.031,-7.95,1.843,.081,.754,black);
- for(let i=0;i<45;i++)box(-.001+i*.039,1.074,-7.949,.014,.015,.7,0x5b5147);
- for(let j=0;j<6;j++){
-   const x=-2.202+.263*j;
-   box(x,1.078,-7.911,.244,.18,.512,satin);
-   cook.box(x,1.174,-7.911,.208,.02,.477,[0xa94822,0x94a53b,0x993324,0xbcb879,0xe88522,0x5a713b][j])
- }
- for(let i=0;i<8;i++){
-   const x=-2.586+i*.118;
-   pots.tube(x,1.01,-6.134,x,1.165,-6.134,.085,[0xd5b880,0xe19959,0xb8511b,0xf9edcc][i%4]);
-   pots.tube(x,1.164,-6.134,x,1.184,-6.134,.073,night);
-   pots.tube(x,1.184,-6.134,x,1.23,-6.134,.023,cream)
- }
- box(2.59,1.125,-8.006,.93,.25,.713,satin);
- box(2.59,1.547,-8.234,.939,.853,.097,satin);
- for(const dx of [-1,1])fire.box(2.59+dx*.259,1.519,-8.159,.136,.56,.042,0xff6230);
- tube(2.58,1.197,-7.835,2.58,1.958,-7.835,.028,night);
- for(let i=0;i<28;i++){
-   const r=.157+.125*sin(.12+i*.093);
-   cook.oval(2.58+.011*sin(i*21),1.223+.0192*i,-7.839,r*.69,.028,r*.533,i%4?0xb64b22:0x7a2816,0,i*.341)
- }
- cook.oval(2.58,1.79,-7.839,.102,.078,.091,0xcc791c);
- sources.push(2.414,1.541,-7.691,.337,.069,.014);
+ // Keep the largest masses in the light solve. Batch the finer
+ // handles, ladles and rims into one draw.
+ const fittings=servingWare(T,root,paint(7));
+ grill(rack,cook,fire,fittings,sources);
+ squeezeBottles(fittings);
+ fittings.finish();
  // Recessed blue curtain between bottle shelves and the walled return.
  for(let j=0;j<16;j++)cook.box(-4.335+j*.078,1.313,-7.422+.034*sin(j*1.861),.103,2.608,.124,0x233445,0,.312*sin(j));
  sources.push(-3.862,2.193,-7.127,.137,.292,.515);
@@ -168,25 +153,18 @@ function cookLine(T,root,paint,sources){
  // Ticket rail below the canopy, exhaust filters, cables and well-used sauce pans.
  tube(-2.407,1.767,-8.327,2.011,1.767,-8.327,.027,night);
  for(let i=0;i<6;i++){
-   const x=.166*i-.123;
-   box(x,1.769,-8.286,.039,.049,.038,gold);
-   cook.box(x,1.671,-8.264,.132,.179,.003,0xeee3be,.049*sin(i));
-   for(let k=0;k<4;k++)cook.box(x-.013,1.692-k*.018,-8.26,.082*hash(k+i)+.028,.004,.003,iron)
+   const x=.148*i-.238+.018*sin(i*14.7);
+   const h=.111+.132*hash(756+i);
+   box(x,1.769,-8.286,.048,.032,.031,0x31302d);
+   cook.box(x,1.756-h*.5,-8.268,.107,h,.003,i%3?0xe3d6bc:0xd6c091,.047*sin(26*i),0,.03);
+   cook.box(x,1.73,-8.262,.079,.012,.003,i%3?0x5d4b3d:0x9c2110);
+   for(let k=0;k<h*49-3;k++)cook.box(x-.004,1.705-k*.016,-8.26,.057*hash(k+i)+.024,.004,.003,iron)
  }
  for(let i=0;i<5;i++){
    const x=-2.204+1.113*i;
    for(let j=0;j<17;j++)box(x+j*.045,2.022,-7.984,.021,.104,.706,0x534535,0,0,.077);
    box(x+.343,2.454,-7.291,.147,.046,.016,0x765f47);
    for(let j=-1;j<=1;j++)fire.tube(x+.34+j*.035,2.454,-7.28,x+.34+j*.035,2.454,-7.276,.012,j?0x642416:0xff9c51)
- }
- // Two little pots on the left and one pan on the grill.
- for(const [j,x] of [-1.982,-1.591,.709].entries()){
-   const y=j===2?1.08:1.188,z=j===2?-7.816:-8.067,h=j===2?.049:.172,r=j===2?.176:.113;
-   tube(x,y,z,x,y+h,z,r*2,satin);
-   tube(x,y+h,z,x,y+h+.009,z,r*2.065,0x504039);
-   cook.tube(x,y+h+.008,z,x,y+h+.011,z,r*1.914,j===1?0xc36c26:0x6b311b);
-   tube(x,y+h*.775,z+.044,x+.046,y+h+.065,z+r+.164,.019,black);
-   for(let i=0;i<9;i++)cook.oval(x+.055*cos(i*7.74),y+h+.013,z+.081*sin(i*4.783),.023,.012,.018,i%3?0xa75814:0xbc782e)
  }
  // A small stack of coloured trays on the prep shelf.
  for(let j=0;j<5;j++){
@@ -246,13 +224,6 @@ function tablesAndLights(T,root,paint,sources){
    }
    for(const s of [-1,1])stool(4.201+.124*s,z+s*.593,-.19*s,true)
  }
- function glass(x,y,z,c,w=.04){
-   stock.turn(x,y,z,[[0,w*.926], [.003,w*.962,0x8a6545],[.007,w*.987,0xf8deb5],[.008,w,0xd1c9b4],[.089,w,c],[.095,w*1.105,0xd8a359],[.13,w*1.16,0xb39974],[.132,w*1.12,cream],[.132,w,0xf9e6b6],[.118,w*.973,0x624130],[.097,w*.945,0x513720],[.095,0,c]],c,24);
-   for(let k=0;k<12;k++){
-     const u=cos(k*PI/6)*w,v=sin(k*PI/6)*w;
-     stock.bar(x+u*.994,y+.01,z+v*.994,x+u,y+.085,z+v,.0017,k%3?0xe7d3b0:0x875323,4)
-   }
- }
  function bottle(x,y,z,i,h=.289){
    const c=[0x362719,0x916432,0x172a1c,0x29180d,0xb67332,0x654119][i%6],r=.034+hash(i*14)*.011;
    stock.turn(x,y,z,[[0,r*.96],[.013,r],[h*.174,r],[h*.53,r,[0xac713d,0xd8cfb0,0x852e19,0xe4c895][i%4]],[h*.602,r],[h*.69,r*.478],[h*.922,r*.419],[h*.927,r*.496],[h,r*.496,i%2?0xc58b48:night],[h,0]],c,10)
@@ -263,7 +234,7 @@ function tablesAndLights(T,root,paint,sources){
    bottle(-4.186+j*.124,1.069,-5.548,4+j,.266+.064*hash(j))
  }
  for(let i=0;i<8;i++){
-   glass(-3.352+.077*i,1.445,-6.967,0xcf7334,.03);
+   agua(stock,-3.352+.077*i,1.445,-6.967,0xcf7334,.03);
    bottle(2.26+i*.104,1.009,-6.112,i+3,.232+hash(i)*.072)
  }
  // Three little painted skulls and stumpy wall-mounted speakers.
@@ -299,11 +270,9 @@ function tablesAndLights(T,root,paint,sources){
  for(let i=0;i<3;i++){
    const z=tables[i];
    lit(4.459,.67,z);
-   glass(3.997,.669,z+.146,i?0xc6ac74:0xa8703b);
+   agua(stock,3.997,.669,z+.146,i?0xc6ac74:0xa8703b);
    for(const s of [-1,1]){
      stock.turn(4.196,.669,z+s*.112,[[.003,.083],[.017,.108],[.02,.101],[.009,0]],red,16);
-     stock.turn(4.196,.678,z+s*.112,[[.001,.073],[.003,.072],[.004,0]],0xf3cb86);
-     stock.box(4.123,.702,z+s*.081,.037,.037,.021,0x659049)
    }
    sources.push(4.801,2.197,z,.664,.316,.128);
    room.box(4.917,2.061,z,.302,.089,.307,0x87562e);
@@ -321,22 +290,20 @@ function tablesAndLights(T,root,paint,sources){
    const z=-2.083-i*.759;
    lit(-4.214,1.071,z);
    stock.box(-3.943,1.077,z-.164,.234,.014,.144,0xe1c698,.063);
-   glass(-4.133,1.069,z-.173,0xbd9660)
+   agua(stock,-4.133,1.069,z-.173,0xbd9660)
  }
  for(let i=0;i<seats.length;i++){
    const x=seats[i];
-   if(i!==3)glass(x+.184,1.07,-5.109+.123*sin(i*5.11),0xb7904c);
-   else glass(x+.209,1.068,-5.166,0x975610,.039);
    if(i===3)continue;
+
    stock.box(x,1.07,-5.055,.307,.004,.247,0xeed39f,.037*sin(i));
    stock.turn(x,1.076,-5.067,[[0,.108],[.018,.147],[.022,.144],[.007,0]],0xd33418,24);
-   stock.turn(x,1.086,-5.05,[[.002,.086],[.004,.086],[.009,0]],0xf4cf94);
-   for(let j=0;j<22;j++)stock.box(x+.117*(hash(j)-.5),1.097+.016*hash(j+1),-5.037+.098*(hash(j+3)-.5),.019,.014,.022,j%2?0x854523:0x738336,j)
  }
  for(let j=0;j<3;j++){
+   if(j===1){deck(stock,room,warm,sources);continue}
    const x=-2.511+j*2.121;
    for(let i=0;i<2;i++)bottle(x+i*.111,1.068,-5.532,i,.221);
-   for(let i=0;i<4;i++)glass(x+i*.107,1.067,-5.382,0xc08044,.032)
+   for(let i=0;i<4;i++)agua(stock,x+i*.107,1.067,-5.382,0xc08044,.032)
  }
  room.finish();warm.finish();
  chairs.finish();ironwork.finish();stock.finish();crates.finish()
@@ -364,4 +331,12 @@ export function* furnish(T){
  tablesAndLights(T,root,light.paint,sources);yield;
  studioChart(T,root);
  return {root,light,sources,occluders}
+}
+
+export function agua(stock,x,y,z,c,w=.04){
+  stock.turn(x,y,z,[[0,w*.926], [.003,w*.962,0x8a6545],[.007,w*.987,0xf8deb5],[.008,w,0xd1c9b4],[.089,w,c],[.095,w*1.105,0xd8a359],[.13,w*1.16,0xb39974],[.132,w*1.12,cream],[.132,w,0xf9e6b6],[.118,w*.973,0x624130],[.097,w*.945,0x513720],[.095,0,c]],c,24);
+  for(let k=0;k<12;k++){
+    const u=cos(k*PI/6)*w,v=sin(k*PI/6)*w;
+    stock.bar(x+u*.994,y+.01,z+v*.994,x+u,y+.085,z+v,.0017,k%3?0xe7d3b0:0x875323,4)
+  }
 }

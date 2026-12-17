@@ -1,4 +1,4 @@
-// node production/chiefs-walk.cjs <folder with camera.html> [--touch] [--film]
+// node production/chiefs-walk.cjs <folder with camera.html> [--touch] [--film] [--supper]
 // Measured in metres, looking at a point in the room. The order itself
 // uses the game's perspective, follow camera and timing without overrides.
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -73,6 +73,12 @@ async function run(){
      test(counter.scene.userData.lowPower,'performance mode')
    });
    await page.waitForTimeout(750);
+   if(process.argv.includes('--supper')){
+     await require('./supper.cjs')(page,write,touch,reduced,out);
+     if(errors.length)throw Error(errors[0]);
+     console.log('PASS',touch?'touch':'desktop',written,'stills');
+     return
+   }
    await page.evaluate(()=>{step(15);frame();test(at()==='jazz','Chiefs')});
    if(flat)await page.evaluate(()=>test(!counter.renderer.extensions.has('EXT_color_buffer_float'),'fallback colour'));
    console.log(await page.evaluate(()=>[counter.area,counter.player.x,counter.player.z,counter.renderer.domElement.width,counter.renderer.domElement.height,counter.renderer.info.memory]));
@@ -229,6 +235,20 @@ async function run(){
          step(1);root.updateMatrixWorld(true);
          regular.root.updateMatrixWorld(true);
          const row={round,frame};
+         // Project both the rim and the foot on every tick, not just
+         // when a still happens to be taken. Test the moving drink.
+         // On a reorder the camera follows the regular until frame 146.
+         if(frame>=(round===2?146:67)&&frame<=192){
+           const {eye}=counter;
+           eye.updateMatrixWorld();
+           let extent=0;
+           for(const h of [0,.175])for(let i=0;i<12;i++){
+             const angle=i*Math.PI/6;
+             point.set(.077*Math.cos(angle),h,.077*Math.sin(angle)).add(tumbler.position).project(eye);
+             extent=Math.max(extent,Math.abs(point.x),Math.abs(point.y))
+           }
+           row.extent=extent
+         }
          test(last.visible===(round===2&&frame<=116),'second glass on frame '+frame);
          if(round===2&&frame===112){
            const {x,y,z}=last.position;
@@ -273,6 +293,11 @@ async function run(){
        const grip=hand.slice(3,6);
        if(hand[6]<0||grip.some(v=>v!=null&&v< -2||held&&(v===null||v>3)))
          throw Error('Hand contact on round '+round+', frame '+frame+' '+hand.join('/'))
+     }
+     for(const round of [1,2]){
+       const worst=frames.filter(f=>f.round===round&&f.extent).sort((a,b)=>b.extent-a.extent)[0];
+       if(worst.extent>.93)throw Error('Glass cropped on round '+round+', frame '+worst.frame);
+       console.log('Glass',round,worst.frame,worst.extent)
      }
      console.log('PASS',frames.length,'frames of hand contact');return
    }

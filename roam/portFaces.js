@@ -87,12 +87,24 @@ function skin(T,cast,action,spice,iris,retouch){
      #include <begin_vertex>
      layer=surface;
      glint=vec2(1.);
-     pupil=layer.z<0.?lid:lid-vec2(.218*pose.w,.037);
+     // The lip mesh also uses lid coordinates. Only the irises move
+     // when a speaker looks away.
+     pupil=layer.z>0.?lid-vec2(.218*pose.w,.037):lid;
      if(layer.z>0.){
        // Approximate the bright courtyard opening reflected by the cornea.
        // Work in the plane of the eye so a turn carries the glint over the iris.
        vec3 view=normalize(-(modelViewMatrix*vec4(position,1.)).xyz);
-       vec3 halfRay=normalize(view+mat3(viewMatrix)*normalize(vec3(-.67,.69,.42)));
+       #ifdef CHIEFS_PORTRAIT
+         #ifdef FRAME_SHADOW
+         vec3 lamp=vec3(-3.48,2.642,-.74);
+         #else
+         vec3 lamp=vec3(-1.82,1.823,-5.25);
+         #endif
+         vec3 source=lamp-(modelMatrix*vec4(position,1.)).xyz;
+       #else
+       vec3 source=vec3(-.67,.69,.42);
+       #endif
+       vec3 halfRay=normalize(view+mat3(viewMatrix)*normalize(source));
        vec2 offset=vec2(dot(halfRay,normalize(modelViewMatrix[0].xyz)),dot(halfRay,normalize(modelViewMatrix[1].xyz)));
        glint=pupil-.36*offset;
      }
@@ -132,6 +144,7 @@ function skin(T,cast,action,spice,iris,retouch){
          diffuseColor.rgb=mix(diffuseColor.rgb,eye,seam*mix(1.,iris.w,ready));
        }
        #endif
+       #ifndef CHIEFS_PORTRAIT
        if(layer.y>0.){
          float edge=1.-smoothstep(.42,.95,abs(pupil.x));
          float y=layer.y+.073*pupil.x*pupil.x;
@@ -140,13 +153,19 @@ function skin(T,cast,action,spice,iris,retouch){
          vec3 inside=vec3(.032,.005,.004)+vec3(.081,.014,.01)*smoothstep(.62,.95,y)*edge;
          diffuseColor.rgb=mix(inside,vec3(.57,.447,.335)*gap,teeth*edge*smoothstep(.16,.62,pose.x));
        }
+       #endif
      `).replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
        roughnessFactor=mix(.63,.29,max(0.,layer.z));
      `).replace('#include <opaque_fragment>',`
        #if !defined(STUDIO_EYES) || defined(INTERIOR_PORTRAIT)
        if(layer.z>0.){
+         #ifdef CHIEFS_PORTRAIT
+         vec2 bulb=glint*vec2(1.,1.28);
+         float spark=.742*exp(-329.*dot(bulb,bulb))+.092*exp(-31.*dot(glint,glint));
+         #else
          float spark=exp(-224.*dot(glint,glint));
+         #endif
          outgoingLight+=vec3(.94,1.02,1.09)*spark*(1.-pose.y)*smoothstep(.52,.83,layer.z)*mix(.49,1.,spice);
        }
        #endif
@@ -215,14 +234,14 @@ export function headShape(T,guest){
    const cheek=guest.portrait?exp(-(((abs(x)-.046)/.017)**2+((y-mouth-.005)/.024)**2)):0;
    // Colour at the silhouette of a source photo often belongs to the
    // background. Blend into skin before carrying the cheek behind the ear.
-   const cover=guest.portrait||guest.articulated||guest.local==='ren'?cut(z,-.023,-.078):1;
+   const cover=guest.crown||guest.portrait||guest.articulated||guest.local==='ren'?cut(z,-.023,-.078):1;
    if(cover<1)col.lerp(dye,1-cover);
    const tip=guest.portrait?max(0,-.117-z)*.26:0;
    const chin=guest.portrait?.009*cut(y,.03,-.013)*cut(abs(x),.069,.012):0;
    at(x,y-.021*beard,z-.011*beard+tip-chin,col,i,-.015*jaw,0,brow*.0048+cheek*.007,purse,cover)
  }
 
- const hair=guest.portrait||guest.articulated||guest.local==='ren'?new T.Color(guest.hair):null;
+ const hair=guest.crown||guest.portrait||guest.articulated||guest.local==='ren'?new T.Color(guest.hair):null;
  let ring=fit.edges;
  const bare=guest.local==='phil';
  const shape=bare?[-.22,-.54,0,.194,.388,.582,.776,.97,1.164,1.358,1.558]:

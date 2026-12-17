@@ -82,6 +82,10 @@ struct Seeds{
 };
 struct Lamp{V p,rgb;};
 vector<Lamp> lamps;
+struct Sample{V p,n;};
+#ifdef EW_METAL
+#include "bounce-metal.h"
+#endif
 // 8 landscape, 9 hangar, 10 hold, 11 bridge, 12 crew quarters, 13 sea road, 14 studio.
 // 1 home, 2 Volga, 3 Afterglow, 4 the vault, 5 Red Steps, 6 Saltwell, 7 Sunport.
 int windowLight;
@@ -263,7 +267,6 @@ int main(int argc,char** argv){
  if(fread(lamps.data(),sizeof(Lamp),count,stdin)!=size_t(count))return 2;
  // The sea road bends and banks. The producer supplies the surface point
  // and inward normal of each texel instead of an axis-aligned room box.
- struct Sample{V p,n;};
  vector<Sample> surface;
  const bool mapped=windowLight==14||windowLight==15||(windowLight==16&&!panorama);
  if(windowLight==13||mapped){
@@ -277,51 +280,60 @@ int main(int argc,char** argv){
    mesh.push_back({f.a,u,v,f.paint,norm(cross(u,v)),(f.a+f.b+f.c)*(1.f/3)});
  }
  if(mesh.empty())return 3;
- split(0,mesh.size());
- if(windowLight==8)return landscape(clamp(int(size.x),64,4096),rays,norm(origin),size.y>0?size.y:704.f);
  constexpr int M=96,H=8,N=16,texels=M*M,baked=texels+H*N*N;
  int total=surface.empty()?baked+(panorama?panoW*panoH:0):int(surface.size());
  vector<unsigned char> pixels(total*4);
  vector<V> diffuse(mapped?total:0),beam(diffuse.size());
- atomic<int> task{0};vector<thread> workers;
- for(int t=0;t<6;t++)workers.emplace_back([&]{
-   for(;;){
-     int i=task++;if(i>=total)break;
-     if(!surface.empty()){
-       auto sample=surface[i];float sky;
-       if(mapped&&dot(sample.n,sample.n)<.5f)continue;
-       V c=radiance(sample.p,true,rays,i,sky,false,sample.n);
-       if(mapped){
-         Seeds rng{uint32_t(i)*0x9e3779b9u+0x4321feda};
-         V local{};
-         int taps=clamp(rays/3,windowLight==16?2:8,64);
-         for(int j=0;j<taps;j++)local=local+direct(sample.p,sample.n,rng);
-         diffuse[i]=c;beam[i]=local*(1.f/taps);continue;
-       }
-       for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
-       float sunlit=i<int(size.x*size.z)?visibleSun(sample.p,i):sky;
-       pixels[i*4+3]=lroundf(255*sunlit);continue;
-     }
-     if(i>=baked){
-       float span=0;
-       V c=radiance(eye,false,clamp(rays/3,8,96),i-baked,span,true);
-       for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k)/6.f,0.f,1.f)));
-       pixels[i*4+3]=lroundf(255*sqrtf(span));
-       continue;
-     }
-     int j=i-texels;
-     bool floor=j<0;
-     V uv=floor?V{(i%M+.5f)/M,(windowLight>=5?.064f:.012f)/size.y,(i/M+.5f)/M}:V{(j%N+.5f)/N,(j/N%H+.5f)/H,(j/N/H+.5f)/N};
-     float sky=0;
-     V c=radiance(origin+size*uv,floor,floor?rays:2*rays,i,sky);
-     for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
-     // Courtyards need the fraction of visible sky under the awning.
-     // The two shopfronts instead need a shadow mask for the window.
-     float exposure=(windowLight==2||windowLight==3||windowLight==9||windowLight==11||windowLight==12)?visibleSun(origin+size*uv,i):windowLight>=5?sky:1.f;
-     pixels[i*4+3]=lroundf(255*exposure);
+#ifdef EW_METAL
+ if(mapped){
+   @autoreleasepool {
+     if(!traceSurfaces(surface,diffuse,beam,windowLight,rays,sun))return 5;
    }
- });
- for(auto& w:workers)w.join();
+ }else
+#endif
+ {
+  split(0,mesh.size());
+  if(windowLight==8)return landscape(clamp(int(size.x),64,4096),rays,norm(origin),size.y>0?size.y:704.f);
+  atomic<int> task{0};vector<thread> workers;
+  for(int t=0;t<6;t++)workers.emplace_back([&]{
+    for(;;){
+      int i=task++;if(i>=total)break;
+      if(!surface.empty()){
+        auto sample=surface[i];float sky;
+        if(mapped&&dot(sample.n,sample.n)<.5f)continue;
+        V c=radiance(sample.p,true,rays,i,sky,false,sample.n);
+        if(mapped){
+          Seeds rng{uint32_t(i)*0x9e3779b9u+0x4321feda};
+          V local{};
+          int taps=clamp(rays/3,windowLight==16?2:8,64);
+          for(int j=0;j<taps;j++)local=local+direct(sample.p,sample.n,rng);
+          diffuse[i]=c;beam[i]=local*(1.f/taps);continue;
+        }
+        for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
+        float sunlit=i<int(size.x*size.z)?visibleSun(sample.p,i):sky;
+        pixels[i*4+3]=lroundf(255*sunlit);continue;
+      }
+      if(i>=baked){
+        float span=0;
+        V c=radiance(eye,false,clamp(rays/3,8,96),i-baked,span,true);
+        for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k)/6.f,0.f,1.f)));
+        pixels[i*4+3]=lroundf(255*sqrtf(span));
+        continue;
+      }
+      int j=i-texels;
+      bool floor=j<0;
+      V uv=floor?V{(i%M+.5f)/M,(windowLight>=5?.064f:.012f)/size.y,(i/M+.5f)/M}:V{(j%N+.5f)/N,(j/N%H+.5f)/H,(j/N/H+.5f)/N};
+      float sky=0;
+      V c=radiance(origin+size*uv,floor,floor?rays:2*rays,i,sky);
+      for(int k=0;k<3;k++)pixels[i*4+k]=lroundf(255*sqrtf(clamp(c.axis(k),0.f,1.f)));
+      // Courtyards need the fraction of visible sky under the awning.
+      // The two shopfronts instead need a shadow mask for the window.
+      float exposure=(windowLight==2||windowLight==3||windowLight==9||windowLight==11||windowLight==12)?visibleSun(origin+size*uv,i):windowLight>=5?sky:1.f;
+      pixels[i*4+3]=lroundf(255*exposure);
+    }
+  });
+  for(auto& w:workers)w.join();
+ }
  // Smooth only indirect irradiance inside a patch. Preserve the slats
  // of direct light on the table and contact shadows at the wall.
  if(mapped){

@@ -25,7 +25,9 @@ const first=new Set(['surfaces/lroc_1k.jpg','ldem_3_8bit.jpg',
 ].map(file=>fs.readFileSync(path.join(__dirname,file),'base64')));
 const lines=require('./voices/lines.json');
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
-const html=src.replace(speech,(_,tag,current)=>{
+const game=/<script id="elsewhere-game">[\s\S]*?<\/script>/;
+if(!game.test(src))throw Error('Rebuild Elsewhere before packaging for the site.');
+const shell=src.replace(game,'<!-- game -->').replace(speech,(_,tag,current)=>{
  const bank=JSON.parse(current);
  for(const line of Object.keys(bank)){
    const id=lines[line];
@@ -34,14 +36,28 @@ const html=src.replace(speech,(_,tag,current)=>{
    bank[line]=store('voices/'+digest(bytes).slice(0,12)+'.mp3',bytes)
  }
  return tag+JSON.stringify(bank).replaceAll('<','\\u003c')
-}).replace(/data:(?:image|audio|video)\/(webp|jpeg|png|mpeg|mp4);base64,([A-Za-z0-9+/=]+)/g,(url,type,encoded)=>{
+});
+function media(text){return text.replace(/data:(?:image|audio|video)\/(webp|jpeg|png|mpeg|mp4);base64,([A-Za-z0-9+/=]+)/g,(url,type,encoded)=>{
  // A lower bound on the regex repeat exhausts V8's stack on a whole film.
  if(encoded.length<2048||first.has(encoded))return url;
  const bytes=Buffer.from(encoded,'base64');
  const id=digest(bytes).slice(0,16);
  if(type==='mpeg')return store('music/'+id+'.mp3',bytes);
  return store('surfaces/'+id+'.'+(type==='jpeg'?'jpg':type),bytes)
+})}
+
+// Split only destinations entered through an explicit action. The four
+// gates keep their synchronous builders so a crossing never waits on JS.
+const options=require('./build.cjs');
+const {main,rooms}=require('./trips.cjs')(options,media,(id,bytes)=>{
+ if(id==='main'){
+   const entry=Buffer.from(bytes).toString('utf8');
+   for(const print of first)if(!entry.includes(print))throw Error('Missing the opening sky or a destination print')
+ }
+ return store('code/'+id+'-'+digest(bytes).slice(0,16)+'.js',bytes)
 });
-for(const encoded of first)if(!html.includes(encoded))throw Error('Missing the opening sky or a destination print');
+const tag=`<script type="module" id="elsewhere-game" data-venues='${JSON.stringify(rooms)}' src="${main}" onerror="const e=document.getElementById('error');e.firstChild.textContent='Couldn’t load Elsewhere. Please reload the page.';e.hidden=false"></script>`;
+const html=media(shell).replace('</head>','<link rel="modulepreload" href="'+main+'"></head>').replace('<!-- game -->',tag)
+ .replace('<script>\n// Leave the in-game computer','<script type="module">\n// Leave the in-game computer');
 fs.writeFileSync(page,html);
 console.log(page, gzipSync(html).length,'bytes with gzip.',urls.size,'files written.')

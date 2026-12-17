@@ -1,0 +1,385 @@
+{
+  "bake": {
+    "source": "d12a60e scene exports on Apple M5. Times in seconds. The full build also exports geometry and encodes WebP.",
+    "chiefs96": {
+      "triangles": 162168,
+      "litTexels": 1564511,
+      "cpu": 1685.92,
+      "metal": 2.9,
+      "coverageMismatches": 0,
+      "fractionChanged": 0.00046745170429184156,
+      "meanAbsoluteCodeError": 0.0005339261490224954,
+      "worstCodeError": 12
+    },
+    "rooms": {
+      "Chiefs": {
+        "cpuAtTwoPaths": 64.97,
+        "metalAtTwoPaths": 0.34,
+        "paths": 96,
+        "metalFirstBuild": 6.51,
+        "metalRepeatBuild": 3.8
+      },
+      "Stairs": {
+        "cpuAtTwoPaths": 3.78,
+        "metalAtTwoPaths": 0.84,
+        "paths": 96,
+        "metalFirstBuild": 0.86,
+        "metalRepeatBuild": 0.84
+      },
+      "Sin Nombre": {
+        "cpuAtTwoPaths": 15.06,
+        "metalAtTwoPaths": 0.16,
+        "paths": 128,
+        "metalFirstBuild": 4.17,
+        "metalRepeatBuild": 4.02
+      },
+      "Fastlane": {
+        "cpuAtTwoPaths": 38.31,
+        "metalAtTwoPaths": 0.17,
+        "paths": 128,
+        "metalFirstBuild": 4.24,
+        "metalRepeatBuild": 3.97
+      }
+    }
+  },
+  "delivery": {
+    "method": "Estimated bytes for the first-party files in the local web fixture. Sizes count unique files. Wire includes repeats. The fixture uses gzip for text and the stored size of compressed media. No headers, analytics or unrelated traffic.",
+    "beforeDinner": [
+      {
+        "mode": "desk",
+        "sizes": {
+          "title": 4889511,
+          "dunes": 4889511,
+          "city": 6319865,
+          "southbank": 7476161,
+          "supper": 8027669,
+          "return": 8027669
+        },
+        "wire": {
+          "title": 4889511,
+          "dunes": 4889511,
+          "city": 6319865,
+          "southbank": 7476161,
+          "supper": 8383419,
+          "return": 8751527
+        }
+      }
+    ],
+    "beforeChiefs": [
+      {
+        "mode": "desk",
+        "sizes": {
+          "title": 4889511,
+          "choice": 4889511,
+          "dunes": 4889511,
+          "pavement": 6319865,
+          "chiefs": 9504880
+        },
+        "wire": {
+          "title": 4889511,
+          "choice": 4889511,
+          "dunes": 4889511,
+          "pavement": 6319865,
+          "chiefs": 9877324
+        }
+      }
+    ],
+    "dinner3MiB": [
+      {
+        "mode": "desk",
+        "sizes": {
+          "title": 4579019,
+          "dunes": 4579019,
+          "city": 6009373,
+          "southbank": 7283562,
+          "supper": 9710072,
+          "return": 9710072
+        },
+        "wire": {
+          "title": 4579019,
+          "dunes": 4579019,
+          "city": 6009373,
+          "southbank": 7283562,
+          "supper": 9710072,
+          "return": 11789214
+        }
+      },
+      {
+        "mode": "touch",
+        "sizes": {
+          "title": 4579019,
+          "dunes": 4579019,
+          "city": 6009373,
+          "southbank": 7283562,
+          "supper": 9710072,
+          "return": 9710072
+        },
+        "wire": {
+          "title": 4579019,
+          "dunes": 4579019,
+          "city": 6009373,
+          "southbank": 7283562,
+          "supper": 9710072,
+          "return": 11789214
+        }
+      }
+    ],
+    "dinner5MiB": [
+      {
+        "mode": "desk",
+        "sizes": {
+          "title": 4578981,
+          "dunes": 4578981,
+          "city": 6009335,
+          "southbank": 7283524,
+          "supper": 9710033,
+          "return": 9710033
+        },
+        "wire": {
+          "title": 4578981,
+          "dunes": 4578981,
+          "city": 6009335,
+          "southbank": 7283524,
+          "supper": 9710033,
+          "return": 9710033
+        }
+      },
+      {
+        "mode": "touch",
+        "sizes": {
+          "title": 4578981,
+          "dunes": 4578981,
+          "city": 6009335,
+          "southbank": 7283524,
+          "supper": 9710033,
+          "return": 9710033
+        },
+        "wire": {
+          "title": 4578981,
+          "dunes": 4578981,
+          "city": 6009335,
+          "southbank": 7283524,
+          "supper": 9710033,
+          "return": 9710033
+        }
+      }
+    ],
+    "chiefs": [
+      {
+        "mode": "desk",
+        "sizes": {
+          "title": 4578981,
+          "choice": 4578981,
+          "dunes": 4578981,
+          "pavement": 6009335,
+          "chiefs": 9454385
+        },
+        "wire": {
+          "title": 4578981,
+          "choice": 4578981,
+          "dunes": 4578981,
+          "pavement": 6009335,
+          "chiefs": 9454385
+        }
+      },
+      {
+        "mode": "touch",
+        "sizes": {
+          "title": 4578981,
+          "choice": 4578981,
+          "dunes": 4578981,
+          "pavement": 6009335,
+          "chiefs": 9454385
+        },
+        "wire": {
+          "title": 4578981,
+          "choice": 4578981,
+          "dunes": 4578981,
+          "pavement": 6009335,
+          "chiefs": 9454385
+        }
+      }
+    ]
+  },
+  "render": {
+    "method": "EW_TIMING=1. Intervals are milliseconds between consecutive game ticks. Touch is an emulated phone viewport on the same M5. Slow browser frames are recorded separately.",
+    "original": {
+      "supper-desk": {
+        "sha256": "3039ed04286e8260c941edb8b845f49ecebd3e55b96957b17014c8095ddd45c3",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "frames": 2191,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 83.4,
+        "over50": 2,
+        "longFramesMs": [
+          96,
+          84
+        ]
+      },
+      "supper-touch": {
+        "sha256": "3039ed04286e8260c941edb8b845f49ecebd3e55b96957b17014c8095ddd45c3",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "frames": 2316,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 99.9,
+        "over50": 1,
+        "longFramesMs": [
+          130
+        ]
+      }
+    },
+    "first": {
+      "supper-desk": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "frames": 2192,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 83.3,
+        "over50": 1,
+        "longFramesMs": [
+          97
+        ]
+      },
+      "supper-touch": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "frames": 2333,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.3,
+        "over50": 0,
+        "longFramesMs": [
+          54
+        ]
+      },
+      "lastcall-desk": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "frames": 1509,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 50,
+        "over50": 0,
+        "longFramesMs": []
+      },
+      "lastcall-touch": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "frames": 1652,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFramesMs": []
+      }
+    },
+    "repeat": {
+      "supper-desk": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "frames": 2197,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFramesMs": []
+      },
+      "supper-touch": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "frames": 2335,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0,
+        "longFramesMs": []
+      },
+      "lastcall-desk": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          1280,
+          720
+        ],
+        "frames": 1511,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 50,
+        "over50": 0,
+        "longFramesMs": []
+      },
+      "lastcall-touch": {
+        "sha256": "6f8647838b724faae8214100294d55d3801a3c9a7ab3c43044986041d4d6941d",
+        "browser": "158.0.8127.18",
+        "render": [
+          682,
+          1477
+        ],
+        "frames": 1634,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.4,
+        "over50": 0,
+        "longFramesMs": []
+      }
+    }
+  },
+  "live": {
+    "method": "WebGL allocation estimates in MiB. Direct room studies. Does not include the browser, decoded images, or the swapchain.",
+    "wide": {
+      "chiefsVisits": [
+        166.59,
+        166.59,
+        166.59,
+        166.59
+      ],
+      "mealFirst": 121.19,
+      "mealPeak": 124.5
+    },
+    "phone": {
+      "chiefsVisits": [
+        126.73,
+        126.73,
+        126.73,
+        126.73
+      ],
+      "mealFirst": 78.65,
+      "mealPeak": 82.82
+    }
+  }
+}

@@ -111,10 +111,13 @@ test('a rejected sheet keeps the vertex colours and a late decode cannot revive 
  }finally{if(previous!==undefined)globalThis.createImageBitmap=previous}
 });
 
-test('reuse only the compressed file on the next street and evict older files above 3 MiB',async t=>{
+test('reuse only the compressed file on the next street and evict older files above 5 MiB',async t=>{
  const previous=globalThis.createImageBitmap;
  t.after(()=>{if(previous)globalThis.createImageBitmap=previous;else delete globalThis.createImageBitmap});
- const files=t.mock.method(globalThis,'fetch',async()=>new Response(new Uint8Array(1100000)));
+ // The streets and dining room fit together. An extra file nudges
+ // the total over the limit, even though each image fits by itself.
+ const files=t.mock.method(globalThis,'fetch',async url=>
+   new Response(new Uint8Array(url.endsWith('c.webp')?1024:2.5*1024*1024)));
  let closed=0;
  globalThis.createImageBitmap=async()=>({close(){closed++}});
  const see=async id=>{
@@ -144,12 +147,19 @@ test('the walk upstairs warms only bytes, shares an outstanding fetch and honour
  const file='/surfaces/room-light.webp';
  const net=t.mock.method(globalThis,'fetch',()=>new Promise(done=>{resolve=done}));
  globalThis.createImageBitmap=async()=>{decodes++;return {close(){}}};
- fetchPlates([file,file,'data:image/webp;base64,AA==']);
+ const door=fetchPlates([file,file,'data:image/webp;base64,AA==']);
+ let ready=false;
+ const second=fetchPlates([file]).then(()=>{ready=true});
+ await new Promise(setImmediate);
+ assert.equal(ready,false);
  assert.equal(net.mock.callCount(),1);
  const cancelled=streetPlate({Texture},file);cancelled.dispose();
  const room=streetPlate({Texture},file);
  assert.equal(decodes,0);
- resolve(new Response(new Uint8Array(512)));await new Promise(setImmediate);
+ resolve(new Response(new Uint8Array(512)));
+ await Promise.all([door,second]);
+ assert.equal(ready,true);
+ await new Promise(setImmediate);
  assert.equal(decodes,1);assert.equal(cancelled.image,null);assert.ok(room.image);
  room.dispose();fetchPlates([file]);assert.equal(net.mock.callCount(),1)
 });

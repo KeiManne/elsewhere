@@ -5,6 +5,7 @@ import faces from './surfaces/nami.webp';
 import {lateSet} from './lateSet.js';
 import {roomLight} from './roomLight.js';
 import {listeningRoom} from './clubLight.js';
+export {bookRoom} from './clubLight.js';
 import {bartender} from './bartender.js';
 import {doorway} from './doorway.js';
 import {decal} from './placements.js';

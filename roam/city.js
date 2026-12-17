@@ -4,7 +4,6 @@ import {takeaway} from './takeaway.js';
 import {liftEye} from './volgaLift.js';
 import {footpath,liftDoor,shopDoor} from './footpath.js';
 import {setback} from './clubDoor.js';
-import {bookRoom} from './clubLight.js';
 import {lens} from './graphics.js';
 import {castMap} from './portFaces.js';
 import faces from './surfaces/nami.webp';
@@ -524,7 +523,7 @@ export function* buildCity(T,scene,camera,api,saved){
      else if(!out){api.note('The entrance is blocked. Try the other side of the car.',2.6);return}
    }
    if(officeDoor)studio.approach();
-   if(club&&!out)bookRoom();
+   if((gym||club)&&!out)api.reserve?.(gym?'gym':'jazz');
    if(martDoor||officeDoor)path.pop();
    if(out)path.reverse();
    const cameraStart=camera.position.clone(),rotation=camera.quaternion.clone();
@@ -631,7 +630,10 @@ export function* buildCity(T,scene,camera,api,saved){
        else if(lift){approach=null;den.enter()}
        else if(officeDoor){approach=null;p.copy(kerb);yaw=heading=-PI/2;studio.enter(hero)}
        else if(martDoor){approach=null;p.copy(kerb);yaw=heading=-PI/2;enterShop()}
-       else api.go(gym?'gym':'jazz')
+       else api.go(gym?'gym':'jazz',()=>{
+         approach=null;chiefs=0;p.copy(kerb);pos.copy(kerb);
+         yaw=heading=-PI/2;feet.reset(yaw)
+       })
      }
    }
  }

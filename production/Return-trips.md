@@ -21,7 +21,7 @@ The peak came on the return to Port Nami. Estimates include WebGL buffers, textu
 
 On [the local copy of the website](web-visit.cjs), the title and first view of Sirocco took 4.83 MB. Lucky’s added 1.43 MB, down from 1.96 MB. The sky uses the part of the photograph visible from the street. The band loads as you approach Chiefs or take the cooler towards the lift.
 
-Melbourne added 1.16 MB from Lucky’s. Taking the direct shortcut to Times Square instead added 1.34 MB. The trip through Times Square and back to Flinders Street used 2.48 MB less than the same trip before the streets shared images. Each district still releases its own decoded images. The page keeps up to 3 MiB of compressed files for the next visit.
+Melbourne added 1.16 MB from Lucky’s. Taking the direct shortcut to Times Square instead added 1.34 MB. The trip through Times Square and back to Flinders Street used 2.48 MB less than the same trip before the streets shared images. Each district still releases its own decoded images. This test used a 3 MiB cache for compressed files. The [dinner test](Two-counters.md) follows the walk back from Sin Nombre with a 5 MiB limit.
 
 The test uses gzip for the page and counts the full size of each media request. It excludes analytics, external fonts and network headers. A returning browser can also reuse files from its own cache.
 

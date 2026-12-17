@@ -3,7 +3,9 @@
 // The portable edition already holds every file.
 const recent=new Map();
 function remember(url,blob){
- const limit=3*1024*1024;
+ // Both streets and the counter use about 4.6 MiB including the
+ // kitchen. Dropping the paving here would fetch it again on the way out.
+ const limit=5*1024*1024;
  if(blob.size>limit)return;
  recent.delete(url);recent.set(url,blob);
  let bytes=0;
@@ -27,6 +29,7 @@ export function fetchPlates(urls){
      .catch(()=>null).finally(()=>{clearTimeout(limit);approaching.delete(url)});
    approaching.set(url,job)
  }
+ return Promise.all(urls.map(url=>approaching.get(url)))
 }
 
 // JPEG decoding can stall the first WebGL upload even after image.onload.

@@ -6,29 +6,38 @@ import shot from './surfaces/cut-glass.webp';
 // The room around the glass comes from a full-range capture at the bar.
 const crystal=glossGLSL+/* glsl */`
  varying vec3 point,roomPoint,slope;
- uniform vec3 iceCentre;
+ uniform vec3 iceCentre,probeEye,bulbAt,shadeAt,canAt,leftHand,rightHand;
  uniform mat3 iceAxes;
  uniform vec2 surface;
  uniform float clarity,pour;
  uniform sampler2D session;
 
+ // Nearby hands cross the fixed room capture. Test the reflected ray
+ // against the live palm positions, feathering the edge into the glass.
+ float palm(vec3 ray,vec3 centre){
+   vec3 v=centre-roomPoint;
+   float t=dot(ray,v);
+   vec3 d=v-ray*t;
+   return (1.-smoothstep(.00049,.0041,dot(d,d)))*smoothstep(.0,.017,t)*(1.-smoothstep(.42,.93,t));
+ }
  vec3 room(vec3 dir,float lod){
    vec3 ray=normalize(dir);
-   if(clarity<.5)return roomReflection(roomPoint,ray,.14+lod*.075);
-   float depth=textureLod(session,glossCoord(ray),2.).a;
-   vec3 offset=roomPoint-vec3(-3.119,1.181,-.693);
-   float t=max(.095,24.*depth*depth-dot(ray,offset));
-   vec3 hit=normalize(offset+ray*t);
-   vec3 radiance=textureLod(session,glossCoord(hit),lod).rgb;
-   return 4.25*radiance*radiance;
+   #ifdef DINING
+     if(clarity<.5)return mix(vec3(.14,.036,.016),vec3(.59,.484,.394),smoothstep(-.2,.9,ray.y));
+   #else
+     if(clarity<.5)return roomReflection(roomPoint,ray,.14+lod*.075);
+   #endif
+   return fromProbe(session,roomPoint-probeEye,ray,lod);
  }
  vec3 lights(vec3 ray){
-   vec3 bulb=normalize(vec3(-3.922,1.473,-.92)-roomPoint);
-   vec3 other=normalize(vec3(-2.33,2.861,-.74)-roomPoint);
-   vec3 left=normalize(vec3(-3.48,2.642,-.74)-roomPoint);
+   vec3 bulb=normalize(bulbAt-roomPoint);
+   vec3 other=normalize(shadeAt-roomPoint);
+   vec3 left=normalize(canAt-roomPoint);
    float globe=smoothstep(.975,.985,dot(bulb,ray));
    float paper=smoothstep(.987,.997,dot(other,ray))+smoothstep(.986,.998,dot(left,ray));
-   return room(ray,.73)*1.28+vec3(1.,.744,.396)*(globe*3.6+paper*2.24);
+   vec3 fixedRoom=room(ray,.73)*1.28+vec3(1.,.744,.396)*(globe*3.6+paper*2.24);
+   float reach=max(palm(ray,leftHand),palm(ray,rightHand));
+   return mix(fixedRoom,vec3(.472,.163,.071)*(.62+.44*ray.y),reach);
  }
  // Distance to the back of the bowl or the upper face of its solid foot.
  float span(vec3 p,vec3 d){
@@ -184,7 +193,21 @@ const crystal=glossGLSL+/* glsl */`
      colour+=lights(reflect(-V,up))*(.011+.42*gleam);
    }
    float rim=pow(1.-clamp(dot(N,V),0.,1.),4.);
-   float opacity=wet||frozen?1.:.118+.36*heel;
+   float opacity=1.;
+   if(!wet&&!frozen){
+     // The ray has crossed the air above the drink and reaches the dry
+     // back wall. Use the filtered refraction here too. Letting the sharp
+     // background show through would put the shelf on the focal plane.
+     vec3 through=normalize(bent-.055*wallNormal);
+     float hand=max(palm(through,leftHand),palm(through,rightHand));
+     vec3 passing=mix(room(through,2.64),vec3(.382,.144,.066),hand);
+     float ridge=exp(-abs(back.y-.173)*946.);
+     vec3 glint=lights(reflect(through,wallNormal));
+     colour=mix(passing+.029*glint,amber,.083+.46*heel);
+     colour+=ridge*(vec3(.348,.212,.113)+.42*glint);
+     // Keep the actual falling stream visible through the near wall.
+     opacity=.151+.749*smoothstep(.111,.132,surface.x);
+   }
    if(!openTop){
      float base=1.-smoothstep(.011,.023,point.y);
      float lip=smoothstep(.17,.1745,point.y);
@@ -212,25 +235,43 @@ const crystal=glossGLSL+/* glsl */`
    #include <colorspace_fragment>
  }`;
 
-export function tumblers(T,...places){
+export function tumblers(T,hands,...places){
+ return glasses(T,places,shot,hands,[-3.119,1.181,-.693],[-3.922,1.473,-.92],[-2.33,2.861,-.74],[-3.48,2.642,-.74])
+}
+
+export function icedTea(T,counter,uniforms,hand){
+ const parent=new T.Group();parent.name='Agua fresca';
+ parent.position.set(-.618,1.0702,-5.166);
+ parent.scale.setScalar(.702);counter.add(parent);
+ const [fill]=glasses(T,[parent],{session:uniforms.barMap.value,clarity:uniforms.barReady},[hand,new T.Vector3()],[-.618,1.137,-5.166],
+   [-.628,1.881,-5.248],[-1.82,1.881,-5.248],[-1.17,1.979,-7.56],true);
+ fill(.99,-.087,false)
+}
+function glasses(T,places,source,hands,origin,bulb,shade,can,dining=false){
  const profile=[[0,.001],[.067,.001],[.072,.002],[.073,.004],[.073,.011],
    [.072,.018],[.077,.169],[.077,.173],[.076,.175],[.074,.175],[.072,.174],
    [.0715,.172],[.0705,.172],[0,.172]];
  const shape=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),96);
- const clarity={value:0};
- const session=streetPlate(T,shot,new T.Texture(),()=>{clarity.value=1});
+ const clarity=dining?source.clarity:{value:0};
+ const session=dining?source.session:streetPlate(T,source,new T.Texture(),()=>{clarity.value=1});
  session.wrapS=T.RepeatWrapping;
- return places.map(parent=>glassAt(T,parent,shape,clarity,session))
+ const position=v=>({value:new T.Vector3(...v)});
+ const uniforms={session:{value:session},clarity,probeEye:position(origin),bulbAt:position(bulb),
+   shadeAt:position(shade),canAt:position(can),leftHand:{value:hands[0]},rightHand:{value:hands[1]}};
+ return places.map(parent=>glassAt(T,parent,shape,uniforms,dining))
 }
 
 // The glasses share the same cut and reflection, but the drink left on
 // the bar can have melted ice while the next one is still being poured.
-function glassAt(T,parent,shape,clarity,session){
+function glassAt(T,parent,shape,uniforms,dining){
  const surface=new T.Vector2(),iceCentre=new T.Vector3(),iceAxes=new T.Matrix3();
  const turn=new T.Euler(),matrix=new T.Matrix4(),pour={value:0};
  const vessel=new T.ShaderMaterial({
-   uniforms:{session:{value:session},clarity,pour,surface:{value:surface},iceCentre:{value:iceCentre},iceAxes:{value:iceAxes}},
-   transparent:true,depthWrite:false,
+   defines:dining?{DINING:1}:{},
+   uniforms:{...uniforms,pour,surface:{value:surface},iceCentre:{value:iceCentre},iceAxes:{value:iceAxes}},
+   // The reflection, ice and liquid have already been resolved inside
+   // the vessel. Focus on the glass itself, not the wall behind it.
+   transparent:true,depthWrite:true,
    vertexShader:`
      varying vec3 point,roomPoint,slope;
      void main(){

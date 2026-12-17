@@ -324,11 +324,6 @@ const facade=`
    #include <colorspace_fragment>
  }`;
 
-// Loading an image does not guarantee that the first texture upload will
-// find decoded pixels. Decode while the rest of the street is being built.
-function decode(tex){
- tex.image.decode?.().catch(()=>{})
-}
 // The shadow map is baked once. A whole avenue of feathery palm crowns
 // costs four instanced draws and a single lookup on the pavement.
 export function coast(T,scene,cutaway){
@@ -422,7 +417,7 @@ export function coast(T,scene,cutaway){
        wp=worldPosition.xyz;clip=projectionMatrix*viewMatrix*worldPosition;gl_Position=clip;
      }`
  }
- const clouds=new T.TextureLoader().load(cloudPlate,decode);
+ const clouds=streetPlate(T,cloudPlate);
  return {sky,clouds,tail,wake,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 

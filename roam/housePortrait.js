@@ -40,13 +40,14 @@ function roundCheeks(T,g){
 
 // The shadow belongs just below the frame and the nose pads. Evaluate in
 // head coordinates so it stays with the wire when he glances at the glass.
-function portrait(T,head){
+export function portrait(T,head,frames=false){
  const face=head.children.find(o=>o.geometry?.attributes.muscle);
  roundCheeks(T,face.geometry);
  const lips=new T.Vector4(0,0,0,0),take=enunciate();
  let open=0;
  const m=face.material,paint=m.onBeforeCompile;
  m.defines.CHIEFS_PORTRAIT=1;
+ if(frames)m.defines.FRAME_SHADOW=1;
  m.onBeforeCompile=function(shader){
    paint.call(this,shader);
    const delivery='varying vec3 cheek;uniform vec4 lips;\n';
@@ -65,35 +66,44 @@ function portrait(T,head){
      float raise=shape*corners*side*lips.w;
      transformed.x+=centre.x*shape*(-.354*lips.x+.098*lips.w);
      transformed.z-=.0076*shape*lips.x-.0024*raise;
-     transformed.y+=.0073*raise-.17*shape*centre.y*max(0.,lips.z);
+     transformed.y+=.0052*raise-.17*shape*centre.y*max(0.,lips.z);
      transformed.z+=.002*shape*max(0.,lips.z);
      // A smile raises the pad of the cheek on the same side.
      vec2 cheekbone=(vec2(abs(position.x),position.y)-vec2(.057,.082))*vec2(37.,32.);
      transformed.y+=.0031*lips.w*front*side*exp(-dot(cheekbone,cheekbone));
    `);
-   shader.fragmentShader=delivery+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-     #include <roughnessmap_fragment>
+   shader.fragmentShader=delivery+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+     #include <normal_fragment_begin>
+     float span=fwidth(pupil.x);
      if(layer.y>0.){
        // Cast a shadow from the upper lip. The teeth stay fixed in the
        // skull while the jaw opens, so reveal less of them on a wide vowel.
        float x=abs(pupil.x),y=layer.y+x*x*.20;
-       float enamel=pow(max(0.,cos(12.8*(x-.13))),.29);
-       float reach=.56-.26*pose.x+.091*lips.z-.039*x;
-       float tooth=smoothstep(.028,.18,y)*(1.-smoothstep(reach-.054,reach+.044,y));
+       // The two central incisors are wider. Recess the canines and
+       // soften the scallops at a distance so they don't shimmer.
+       float arc=x*3.41+.742*x*x;
+       float crown=4.*fract(arc)*(1.-fract(arc));
+       float blur=clamp(span*(3.41+1.484*x)*1.45,.0,1.);
+       crown=mix(crown,.63,blur);
+       float reach=.581-.148*pose.x+.085*lips.z-.109*x+.072*crown;
+       float tooth=smoothstep(.027,.128,y)*(1.-smoothstep(reach-.038,reach+.066,y));
        float under=smoothstep(.51,.84,y-.27*lips.z)*(1.-smoothstep(.86,1.1,y));
        float inside=1.-smoothstep(.29,.955,x);
        vec3 tongue=vec3(.145,.028,.032)*(.42+.39*max(0.,-lips.z))*under;
        vec3 gum=vec3(.019,.003,.002)+tongue*inside;
-       vec3 ivory=vec3(.427,.355,.298)*(.85+.15*enamel);
-       diffuseColor.rgb=mix(gum,ivory,lips.y*inside*tooth);
+       vec3 ivory=vec3(.51,.452,.388)*(.74+.26*crown)*(.52+.48*smoothstep(.061,.31,y));
+       diffuseColor.rgb=mix(gum,ivory,min(1.,1.32*lips.y)*inside*tooth);
+       roughnessFactor=.609;
      }
      float plane=smoothstep(.017,.099,-cheek.z);
      float faceMask=plane*(1.-smoothstep(.164,.22,cheek.y))*(1.-smoothstep(.01,.36,layer.z));
+     #ifdef FRAME_SHADOW
      vec2 glasses=cheek.xy+vec2(-.003,.006);
      float d=length(vec2(abs(glasses.x)-.046,1.227*(glasses.y-.133)));
      float eyeShadow=1.-smoothstep(.0,.0068,abs(d-.036));
      float pad=length(vec2(abs(cheek.x)-.015,(cheek.y-.113)*.63));
      diffuseColor.rgb*=1.-plane*(.133*eyeShadow+.24*(1.-smoothstep(.001,.009,pad)));
+     #endif
      // Fine skin breakup fades to the original photograph at walking range.
      vec2 st=(cheek.xy+vec2(.573,.231)*cheek.z)*1612.;
      float fade=1.-smoothstep(.57,1.43,length(fwidth(st)));
@@ -121,7 +131,7 @@ function portrait(T,head){
 }
 
 export function spectacles(T,head){
- const express=portrait(T,head);
+ const express=portrait(T,head,true);
  const wire=0x925832,gold=0xd6a656,tortoise=0x2d1f1a;
  const {part,peg,cap,round,mount}=droidKit(T,null,new T.MeshStandardMaterial({
    vertexColors:true,metalness:.27,roughness:.296

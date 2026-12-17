@@ -1,4 +1,5 @@
 import cues from './voices/counter.json' with {type:'json'};
+import kitchen from './voices/supper.json' with {type:'json'};
 
 // Centiseconds in each take, including the two breaths in the greeting.
 // Jaw travel, rounded lips, exposed incisors, pressure at the lower lip.
@@ -17,7 +18,7 @@ export function enunciate(){
    if(time<0)return shapes.X;
    if(line!==text){
      line=text;
-     track=Array.from((cues[text]||'').matchAll(/(\d+)([A-HX])/g),m=>[Number(m[1]),shapes[m[2]]])
+     track=Array.from((cues[text]||kitchen[text]||'').matchAll(/(\d+)([A-HX])/g),m=>[Number(m[1]),shapes[m[2]]])
    }
    for(let k=track.length-1;k>=0;k--)if(track[k][0]<=time*100+2.7)return track[k][1];
    return shapes.X

@@ -1,5 +1,6 @@
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
 import {stairRoom} from './stairRoom.js';
+import {pendant} from './pendant.js';
 import {nightWindows} from './nightWindows.js';
 import {droidKit} from './linerDroids.js';
 import landing from './surfaces/landing.webp';
@@ -17,9 +18,13 @@ import top from './surfaces/oiled.webp';
 import street from './surfaces/rain-street.webp';
 import crystal from './surfaces/cut-glass.webp';
 
+import twill from './surfaces/twill.webp';
+
 export function bookRoom(){
  // The player sees the shelf, lamps and windows as the door opens.
- fetchPlates([lighting,print,street,wood,top,hide,session,crystal,landing])
+ const entrance=fetchPlates([lighting,print,street,wood]);
+ fetchPlates([top,hide,session,crystal,landing,twill]);
+ return entrance
 }
 
 // One world-space lighting field for all the joinery and small props.
@@ -84,7 +89,7 @@ const lacquer=`
  }
 `;
 
-const fragmentShader=varyings+glossGLSL+lacquer+`
+const fragmentShader=varyings+glossGLSL+lacquer+pendant+`
  uniform sampler2D veneer,leather,press,records,photos;
  uniform float veneerReady,hideReady,printed,exposed;
  const vec3 honey=vec3(1.,.621,.294);
@@ -208,6 +213,15 @@ const fragmentShader=varyings+glossGLSL+lacquer+`
    }else if(type==${finish.print}||type==${finish.screen}){
      base*=mix(vec3(.635,.59,.49),texture2D(press,paper).rgb,printed);
      if(type==${finish.screen})glow=base*1.89;
+     if(abs(p.y-1.0788)<.0001){
+       // Compressed paper fibres and the stain from the last round.
+       vec2 st=p.xz-vec2(-3.131,-.462);
+       vec4 pulp=texture2D(veneer,st*vec2(5.8,10.17)+.5);
+       float edge=length(st)+.0015*(pulp.r-.39);
+       float ring=exp(-abs(edge-.072)*425.);
+       base*=.816+.404*pulp.r;
+       base*=1.-vec3(.097,.189,.282)*ring*(.54+.41*sin(192.*st.x));
+     }
      if(p.x< -4.09){
        base*=mix(.51,.9,smoothstep(-4.23,-4.18,p.x));
        glow+=base*.197;
@@ -279,6 +293,11 @@ const fragmentShader=varyings+glossGLSL+lacquer+`
        shade=.81*max(max(contact(p.xz-vec2(3.134,-1.061),feet),contact(p.xz-vec2(3.062,-1.26),feet)),
                      max(contact(p.xz-vec2(3.04,-.435),feet),contact(p.xz-vec2(3.108,-.633),feet)));
      }
+   }
+   if(p.y>.71&&p.y<1.14&&p.x< -2.04&&p.z<-.21&&p.z> -1.47){
+     float hand=cover(p,N);
+     surface*=1.-vec3(.59,.56,.48)*hand;
+     sheen*=1.-.387*hand;
    }
    gl_FragColor=vec4(tint((surface+sheen)*(1.-shade)+glow),1.);
    #include <tonemapping_fragment>
@@ -395,7 +414,8 @@ export function* listeningRoom(T,scene,records,arm,glow){
  const {pieces}=yield* soundRoom(T);
  scene.userData.rightHand={value:1};
  const material=new T.ShaderMaterial({
-   vertexShader,fragmentShader,uniforms:{
+   vertexShader,fragmentShader,lights:true,uniforms:{
+     ...T.UniformsUtils.clone(T.UniformsLib.lights),
      atlas:{value:atlas},lit,photos:{value:photos},exposed,press:{value:press},printed,records:{value:records},
      oiled:{value:counter.plate},counterReady:counter.loaded,rightHand:scene.userData.rightHand,
      veneer:{value:walnut.plate},veneerReady:walnut.loaded,
@@ -411,7 +431,7 @@ export function* listeningRoom(T,scene,records,arm,glow){
  const ready={value:0};
  const stairAtlas=streetPlate(T,landing,new T.Texture(),()=>{ready.value=1});
  stairAtlas.generateMipmaps=false;stairAtlas.minFilter=stairAtlas.magFilter=T.LinearFilter;
- const flight=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
+ const flight=new T.ShaderMaterial({vertexShader,fragmentShader,lights:true,uniforms:{
    ...material.uniforms,atlas:{value:stairAtlas},lit:ready
  }});
  flight.userData.finish='listeningRoom';

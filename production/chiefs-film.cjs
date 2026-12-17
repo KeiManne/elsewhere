@@ -47,10 +47,36 @@ function pose(t){
  const [x,y,z,yaw,pitch,lens,focus,blur]=[1,2,3,4,5,6,7,8].map(interp);
  return [x,y,z,x-sin(yaw)*cos(pitch),y+sin(pitch),z-cos(yaw)*cos(pitch),lens,focus,blur]
 }
-module.exports=async(page,out)=>{
+// Start and end at the counter. Use the same choices and waits in the
+// original and new builds, with no change to the player's lens.
+async function meal(page,i,draw){
+ return page.evaluate(({i,draw})=>{
+   if(!i)window.course={action:0,age:0};
+   const state=window.course,buttons=$('.supper');
+   let advance=false;
+   if(!state.action&&i===20){
+     click('#interact');advance=true
+   }else if(state.action===1||state.action===2){
+     if(!buttons.hidden&&++state.age===44){
+       buttons.children[state.action-1].click();advance=true
+     }
+   }else if(state.action===3&&prompted().includes('Eat the taco')&&++state.age===24){
+     click('#interact');advance=true
+   }
+   if(advance){state.action++;state.age=0}
+   step(1);
+   test(at()==='taqueria','left early');
+   const done=state.action===4&&++state.age>=139;
+   return {image:draw||done?frame():null,done,advance}
+ },{i,draw})
+}
+
+module.exports=async(page,out,supper=false)=>{
  const scout=process.argv.includes('--scout'),pour=process.argv.includes('--pour'),fps=60;
- const length=fps*(pour?10:15);
- const {width,height}=await page.evaluate(pour=>{
+ const length=fps*(supper?25:pour?10:15);
+ const {width,height}=await page.evaluate(([pour,supper])=>{
+   const {width,height}=counter.renderer.domElement;
+   if(supper)return {width,height};
    // Take a real order, then set the walking controls up at the door.
    const walk=(c,n)=>{key('Key'+c);step(n*3);key('Key'+c,false);step(6)};
    const use=code=>{key(code);key(code,false)};
@@ -64,11 +90,10 @@ module.exports=async(page,out)=>{
    use('KeyE');step(705);use('KeyR');step(56);
    approach();walk('L',38);walk('W',17);walk('D',23);step(9);walk('W',21);
    test(prompted()==='Go downstairs','exit '+prompted());
-   const {width,height}=counter.renderer.domElement;
    return {width,height}
- },pour);
+ },[pour,supper]);
  console.log(width,height);
- const file=path.join(out,pour?'serve.mp4':'walk.mp4');
+ const file=path.join(out,supper?'supper.mp4':pour?'serve.mp4':'walk.mp4');
  const ff=!scout&&spawn(process.env.FFMPEG||'ffmpeg',['-hide_banner','-loglevel','error','-f','image2pipe',
    '-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,format=yuv420p',
    '-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-c:v','libx264','-threads','4','-preset','fast','-crf','15','-movflags','+faststart','-y',file],
@@ -78,8 +103,10 @@ module.exports=async(page,out)=>{
    let previous=-1;
    for(let i=0;i<length;i++){
      const anchor=i%20===0||i===length-1||i===780;
-     if(scout&&!anchor)continue;
-     const row=await page.evaluate(({lens,steps,launch})=>{
+     const take=supper&&await meal(page,i,!scout||anchor);
+     if(take?.advance)console.log('Course',i);
+     if(scout&&!anchor&&!take?.done)continue;
+     const row=supper?take.image:await page.evaluate(({lens,steps,launch})=>{
        if(launch){key('KeyE');key('KeyE',false)}
        step(steps);
        test(at()==='jazz','left early');
@@ -87,8 +114,10 @@ module.exports=async(page,out)=>{
      },{lens:!pour&&i<=780?pose(i/fps):null,steps:i-previous,launch:pour?i===20:previous===780});
      previous=i;
      const bytes=Buffer.from(row.split(',')[1],'base64');
-     if(anchor)fs.writeFileSync(path.join(out,(pour?'serve':'move')+String(i).padStart(3,'0')+'.jpg'),bytes);
+     if(anchor)fs.writeFileSync(path.join(out,(supper?'meal':pour?'serve':'move')+String(i).padStart(3,'0')+'.jpg'),bytes);
      if(ff&&!ff.stdin.write(bytes))await once(ff.stdin,'drain')
+     if(take?.done)break;
+     if(supper&&i===length-1)throw Error('Meal incomplete')
    }
  }finally{if(ff)ff.stdin.end()}
  if(ff&&(await done)[0]!==0)throw Error('Encode failed');

@@ -14,16 +14,12 @@ import {journal} from './field.js';
 import {controls} from './input.js';
 import {places,firstPerson} from './places.js';
 import {buildDunes} from './dunes.js';
-import {gym} from './gym.js';
-import {taqueria} from './taqueria.js';
-import {nyc} from './nyc.js';
-import {melbourne} from './melbourne.js';
+import {venues,reserve} from './venues';
 import {buildCity} from './city.js';
 import {buildMoon} from './moon.js';
 import {post} from './post.js';
 import {tribute} from './tribute.js';
 import {buildHouse} from './house.js';
-import {jazz} from './jazz.js';
 import {buildCircuit} from './circuit.js';
 import {buildValley} from './valley.js';
 import {buildLiner} from './liner.js';
@@ -35,10 +31,10 @@ import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
 const $=s=>document.querySelector(s),root=$('#stage'),world=$('#world'),book=$('#book'),inside=$('#inside');
 const icons=ICONS,photos=PHOTOS;
-const builders={gym,jazz,taqueria,
- dunes:buildDunes,city:buildCity,melbourne,nyc,liner:buildLiner,circuit:buildCircuit,
+const builders=Object.assign(venues,{
+ dunes:buildDunes,city:buildCity,liner:buildLiner,circuit:buildCircuit,
  valley:buildValley,house:buildHouse,moon:buildMoon
-};
+});
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const local=location.protocol==='file:'&&location.pathname.includes('/boards/play/roam/');
 function address(key){
@@ -95,7 +91,7 @@ function start(){
  }
  const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,retire(root){root.removeFromParent();afterLink(()=>release(root,null))},get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
    get cover(){return cover},get audible(){return audible},get output(){return sound.output},get reduced(){return reduced.matches},
-   get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='taqueria'||id==='nyc'?'melbourne':id==='jazz'||id==='gym'||id==='melbourne'?'city':'dunes',true)},go:dest=>travel(dest,true),
+   get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='taqueria'||id==='nyc'?'melbourne':id==='jazz'||id==='gym'||id==='melbourne'?'city':'dunes',true)},go:(dest,cancel)=>travel(dest,true,null,cancel),reserve,
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
    has:key=>found.has(key),remember,mobile};
  const mail=api.post=post($,api,found,remember,page,go,close);
@@ -223,7 +219,8 @@ function start(){
    if(!warm||!light)return;
    const arrivalFlight=!next.direct&&next.dest==='liner';
    const departure=arrivalFlight?level.departure?.():null;
-   next.warming=next.direct||arrivalFlight?light.prime(renderer,next.camera,departure,next.direct):light.approach(renderer)
+   const fromCounter=id==='jazz'||id==='taqueria';
+   next.warming=next.direct||arrivalFlight?light.prime(renderer,next.camera,departure,next.direct,fromCounter):light.approach(renderer)
  }
  function advancePreparation(){
    if(next.build)buildStep();
@@ -364,7 +361,7 @@ function start(){
    bag.setAttribute('aria-label',bag.title);$('#interact kbd').textContent=inVale?'F':'E';
    $('#exit').hidden=id==='dunes';$('#exit span').textContent=id==='nyc'?'Melbourne':id==='taqueria'?'Celestial Avenue':id==='melbourne'?'South Beach':id==='jazz'||id==='gym'?'City':'Desert';
    api.hud.replaceChildren();api.markers.replaceChildren();note('');prompt('');vehicle('');inputs.buttons(id);
-   renderer.shadowMap.enabled=id!=='jazz';renderer.toneMappingExposure=1;
+   renderer.shadowMap.enabled=true;renderer.toneMappingExposure=1;
    if(!next?.direct&&(garage||beach||cantina||api.camp.jazzReturn||api.camp.gymReturn))discardNext();
    if(next?.dest===id&&(next.direct||arrival)){
      try{while(next.build)buildStep(false)}catch(error){failedPreparation(error)}
@@ -418,9 +415,21 @@ function start(){
    sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.ambience);
    draw(0)
  }
- function travel(dest,restore=false,inlet=null){
+ function travel(dest,restore=false,inlet=null,cancel){
    guide.close();
    if(busy||!places[dest])return;
+   if(!builders[dest]){
+     // Keep the current room alive until we have its replacement.
+     if(book.open)close();
+     busy=true;inputs.free();root.inert=true;
+     const waiting=setTimeout(()=>note('Opening '+places[dest].name+'…'),350);
+     reserve(dest).then(ok=>{
+       clearTimeout(waiting);busy=false;root.inert=false;inputs.free();
+       if(ok){note('');travel(dest,restore,inlet)}
+       else{cancel?.();note('Couldn’t open '+places[dest].name+'. Try again.')}
+     });
+     return
+   }
    if(dest==='nyc')paths.nyc=restore&&id==='melbourne'?{train:true}:null;
    if(dest==='melbourne')paths.melbourne=restore&&id==='nyc'?{train:true}:restore&&id==='taqueria'?{supper:true}:null;
    if(book.open)close();cover=false;busy=true;

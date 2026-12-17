@@ -1,5 +1,7 @@
+import {lens} from './graphics.js';
 import {tumblers} from './tumbler.js';
 import {combBack,waistcoat,dress,armPose,barTowel} from './houseShift.js';
+import {pendantLight} from './pendant.js';
 import {housePour} from './housePour.js';
 import {cityHero} from './cityHero.js';
 
@@ -28,8 +30,9 @@ export function bartender(T,scene,camera,api,room,cast){
  const V=(...p)=>new T.Vector3(...p);
  root.position.set(X,0,Z);root.rotation.y=PI;scene.add(root);
  const soft=new T.HemisphereLight(0xffebce,0x854e47,.55);
- const paper=new T.PointLight(0xffdfb6,2.46,3.47),fill=new T.PointLight(0x98caff,1.36,2.21);
- paper.position.set(-3.83,2.163,-.846);fill.position.set(-2.369,1.98,-2.176);scene.add(soft,paper,fill);
+ pendantLight(T,scene,[-3.83,2.163,-.846],[X,1.427,-1.294],0xffdfb6,2.63,.99,.44);
+ const fill=new T.PointLight(0x98caff,1.36,2.21);
+ fill.position.set(-2.369,1.98,-2.176);scene.add(soft,fill);
  const group=()=>{const o=new T.Group();scene.add(o);return o};
  const glass=new T.MeshPhongMaterial({color:0xf7d59c,transparent:true,opacity:.086,depthWrite:false,shininess:99,specular:0xffedce});
  const rim=new T.MeshBasicMaterial({color:0xffda92,transparent:true,opacity:.26,depthWrite:false});
@@ -44,7 +47,8 @@ export function bartender(T,scene,camera,api,room,cast){
  glass.userData.finish='glass';
  const bottle=group(),decant=housePour(T,bottle,scene);
  const tumbler=group(),last=group();
- const [fillGlass,leaveGlass]=tumblers(T,tumbler,last);
+ const reflections=[V(),V()];
+ const [fillGlass,leaveGlass]=tumblers(T,reflections,tumbler,last);
  last.visible=false;
  const contact=document.createElement('canvas');contact.width=contact.height=64;
  const ink=contact.getContext('2d'),fade=ink.createRadialGradient(32,32,0,32,32,32);
@@ -58,6 +62,28 @@ export function bartender(T,scene,camera,api,room,cast){
  }
  const pad=shadow(tumbler,0,.001,0,.245,.214);
  const ringMark=shadow(last,0,.001,0,.245,.214);
+ // Project the dark foot and the patch of refracted light onto the
+ // coaster. Both move with the glass, including on the second order.
+ for(const mark of [pad,ringMark]){
+   mark.position.y=.00136;
+   mark.material.onBeforeCompile=s=>{
+     s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+       vec2 d=(vMapUv-.5)*vec2(.245,.214);
+       float r=length(d);
+       float foot=1.-smoothstep(.072,.078,r);
+       float angle=atan(d.x,d.y+.00001);
+       vec2 spot=d-vec2(.028,-.016);
+       float wedge=cos(angle*20.+.63*sin(angle*13.));
+       float lip=length(spot)+.00187*wedge;
+       float focus=smoothstep(.047,.079,r);
+       float web=exp(-abs(lip-.066)*184.)*focus;
+       float gleam=web*(.264+.856*pow(wedge*.5+.5,4.));
+       float shade=(1.-smoothstep(.048,.104,length(spot)))*.47;
+       diffuseColor.a*=max(max(foot,shade),.591*gleam);
+       diffuseColor.rgb+=vec3(3.48,1.367,.197)*gleam;
+     `)
+   }
+ }
  const base=shadow(bottle,0,-.1508,0,.191,.179);
 
  const palms=[shadow(scene,X+.199,counter+.002,-1.133,.18,.269),shadow(scene,X-.242,counter+.002,-1.178,.18,.269)];
@@ -99,6 +125,7 @@ export function bartender(T,scene,camera,api,room,cast){
      y+=.076*arc
    }
    roll=roll*weight+side*PI/2*sit;
+   reflections[i].set(x,y,z+.04);
    palms[i].material.opacity=.66*sit*sit;
    v.set(X-x,y,Z-z).sub(body.position).applyQuaternion(q.copy(body.quaternion).invert()).divide(body.scale);
    reach(limbs[i],v,q.multiply(hand.setFromAxisAngle(axis,roll)).multiply(level),swivel);
@@ -196,16 +223,22 @@ export function bartender(T,scene,camera,api,room,cast){
    close=steer&&!api.reduced?a(0,.64)*api.motion.amount:close*Math.exp(-dt*(moving?15:5.1));
    if(close<.001)close=0;
    const meet=a(3.198,3.836),approach=a(3.317,3.949),pour=a(.63,1.19)*(1-a(2.11,2.66));
-   const follow=a(2.393,2.985)*(1-meet);
+   const slide=clamp((age-2.461)/.711),ease=(1-(1-slide)**2)*soften(slide/.242);
+   const follow=ease*(1-meet);
    const catchHim=previous?a(.049,.663)*(1-a(1.823,2.611)):0;
    const dropView=a(1.134,1.756);
    const portrait=soften((1.1-camera.aspect)/.58);
+   // Let the shoulders frame the pour. Leave enough room for the glass
+   // to reach the near edge, then settle on the eyes for the line.
+   const tighten=14+5*pour+5*follow+16*approach-6*catchHim;
+   const fov=lens(camera.aspect,65,78)-lens(camera.aspect,tighten,10+7*approach)*close;
+   if(Math.abs(camera.fov-fov)>.003){camera.fov=fov;camera.updateProjectionMatrix()}
    if(close){
      wide.copy(camera.quaternion);
      service.set(X+.159+.143*pour-.03*follow+.096*approach,1.556+.071*meet-.271*follow-.109*pour,-.069-.366*pour-.048*follow-.463*approach);
      service.lerp(seat.set(-2.468+.183*portrait,1.371+.071*portrait,.603+.155*portrait),catchHim);
      camera.position.lerp(service,close).lerp(from,1-a(0,.64));
-     focus.set(X+.029*meet-.066*pour,1.477+.088*meet-.155*pour-.312*follow,-1.258-.186*meet+.767*follow);
+     focus.set(X+.026*meet-.085*pour,1.454+.172*meet-(.155-.072*portrait)*pour-.317*follow,-1.258-.186*meet+.795*follow);
      focus.lerp(neighbour.set(-3.24-.185*portrait,1.24-.199*dropView,-.28+.268*portrait+.084*dropView),catchHim);
      camera.lookAt(focus);
      camera.quaternion.slerp(wide,1-close).slerp(sourceCamera,1-a(0,.64))
@@ -213,7 +246,7 @@ export function bartender(T,scene,camera,api,room,cast){
    // Keep the glass and the neck in the same sharp plane. Focus follows
    // Ren back to the far side of the counter while he sets the bottle down.
    scene.userData.focusAmount=close*.811;
-   scene.userData.focusDepth=1.229-.281*approach-.836*follow-.371*pour;
+   scene.userData.focusDepth=1.213-.265*approach-.833*follow-.368*pour;
    scene.userData.focusDepth+=(1.125+.239*portrait-scene.userData.focusDepth)*catchHim;
    inspect(dt);
    subtitle.classList.toggle('pouring',close>.01||zoom>.01);
@@ -230,7 +263,6 @@ export function bartender(T,scene,camera,api,room,cast){
    const lean=a(.091,.531)*(1-a(2.99,3.52));
    const tilt=a(.634,1.052)*(1-a(1.922,2.154));
    const lift=a(.366,.976)*(1-a(2.041,2.436));
-   const slide=clamp((age-2.461)/.711),ease=(1-(1-slide)**2)*soften(slide/.242);
    const look=atan2(camera.position.x-X,max(.12,camera.position.z-Z));
    const speech=api.mouth('Ren');
    jaw+=(speech-jaw)*(1-Math.exp(-dt*(speech>jaw?38:18)));

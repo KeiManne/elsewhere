@@ -6,12 +6,21 @@ import maps from './roomLight.json' with {type:'json'};
 
 // The probe stores square-root radiance and distance. The first lookup
 // places a nearby wall. The second sees it from the object's position.
-export const glossGLSL=/* glsl */`
- uniform sampler2D roomGloss;
- uniform vec3 glossEye;
+export const probeGLSL=/* glsl */`
  vec2 glossCoord(vec3 r){
    return vec2(.5+atan(r.z,r.x+.000001)*.15915494,.5+asin(clamp(r.y,-1.,1.))*.31830989);
  }
+ vec3 fromProbe(sampler2D plate,vec3 offset,vec3 ray,float lod){
+   float depth=textureLod(plate,glossCoord(ray),2.).a;
+   float t=max(.095,24.*depth*depth-dot(ray,offset));
+   vec3 hit=normalize(offset+ray*t);
+   vec3 radiance=textureLod(plate,glossCoord(hit),lod).rgb;
+   return 4.25*radiance*radiance;
+ }
+`;
+export const glossGLSL=probeGLSL+`
+ uniform sampler2D roomGloss;
+ uniform vec3 glossEye;
  vec3 roomReflection(vec3 p,vec3 r,float rough){
    float depth=textureLod(roomGloss,glossCoord(r),1.).a;
    vec3 offset=p-glossEye;

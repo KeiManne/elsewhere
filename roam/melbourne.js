@@ -110,11 +110,13 @@ export function* melbourne(T,scene,camera,api,saved){
    p.set(-27.61,elevation(-27.61,-188.48),-188.48);
    heading=-1.947;pitch=.048;feet.reset(heading)
  }
- if(saved?.supper){
+ function outside(){
+   queue=null;
    heading=PI;pitch=-.054;
    p.set(116.922,elevation(116.922,entrance.z),entrance.z);
    feet.reset(heading)
  }
+ if(saved?.supper)outside();
  function atTrain(){
    if(album.active||p.x> -23||p.z> -166)return false;
    const [u,v]=here(p.x,p.z);
@@ -129,7 +131,7 @@ export function* melbourne(T,scene,camera,api,saved){
    if(api.reduced||!api.motion.amount){api.go('taqueria');return}
    // Cut the wait, then follow the diner in front through the door.
    // Keep the kitchen unallocated until the cut on the other side.
-   queue=-1;
+   api.reserve?.('taqueria');queue=-1;
    journey.flash(()=>{
      queue=0;line.admit();api.foley('latch',.617,.127);
      heading=-PI*.5;pitch=-.048;boom=0;feet.reset(heading)
@@ -145,7 +147,7 @@ export function* melbourne(T,scene,camera,api,saved){
    p.z=entrance.z-.123-.067*sin(PI*u);
    p.y=elevation(116.922,entrance.z)+.178*lift+.023*sin(PI*7*step)*api.motion.amount;
    for(const beat of [1.122,1.454,1.823,2.149])if(age<beat&&queue>=beat)api.foley(beat>2?'wood':'bluestone',.48);
-   if(age<2.275&&queue>=2.275)api.go('taqueria')
+   if(age<2.275&&queue>=2.275)api.go('taqueria',outside)
  }
  function atPort(){return hypot(p.x-port.x,p.z-port.z)<2.75}
  function update(dt,time,input){

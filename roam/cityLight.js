@@ -121,7 +121,7 @@ const resolve=`
  uniform vec4 pane;
  #endif
  uniform vec3 finish;
- uniform vec2 focus;
+ uniform vec3 focus;
  uniform vec2 pixel,clipPlanes;
  varying vec2 uvv;
  #ifdef SURFACE_REFLECTION
@@ -153,6 +153,27 @@ const resolve=`
      previous=t;
    }
    return raw;
+ }
+ #endif
+ #ifdef LISTENING_ROOM
+ // A disc in screen pixels, gathered before tone mapping so a pin of
+ // reflected light keeps its energy. Skip anything on the near side of
+ // the focal plane when looking past it. Reuse the existing HDR pyramid.
+ vec3 iris(vec3 centre,float z,float radius){
+   float lod=clamp(log2(radius*.42),0.,2.17);
+   vec2 ring=vec2(.947,.321);
+   vec3 sum=centre;
+   float weight=1.;
+   for(int i=0;i<16;i++){
+     float t=(.5+float(i))/16.;
+     vec2 at=uvv+ring*radius*sqrt(t)*pixel;
+     float field=focus.x*mix(clipPlanes.x,clipPlanes.y,textureLod(depth,at,0.).r);
+     float w=1.-smoothstep(.071,.23,field-focus.x/z);
+     sum+=textureLod(frame,at,lod).rgb*w;
+     weight+=w;
+     ring=mat2(-.73737,.67549,-.67549,-.73737)*ring;
+   }
+   return sum/weight;
  }
  #endif
  vec3 indirect=vec3(0.);
@@ -196,8 +217,18 @@ const resolve=`
    // and the near shoulder by their distance from the focal plane.
    if(focus.y>0.){
      float coc=abs(1.-focus.x/max(.08,z));
+     #ifdef LISTENING_ROOM
+     float lens=smoothstep(.109,.394,coc)*min(focus.y,1.);
+     float radius=focus.z*max(0.,min(coc,.92)-.094)*focus.y;
+     if(radius>1.){
+       raw=mix(raw,iris(raw,z,radius),smoothstep(1.,2.5,radius));
+       occ.x*=1.-.74*lens;
+     }else if(focus.z==0.)raw=mix(raw,nearLight,lens*.85);
+     #else
      float lens=smoothstep(.096,.416,coc)*focus.y;
-     raw=mix(raw,nearLight,lens*.85);glint*=1.+.18*lens;
+     raw=mix(raw,nearLight,lens*.85);
+     #endif
+     glint*=1.+.18*lens;
    }
    #endif
    #ifdef LOCAL_LIGHT
@@ -278,7 +309,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const key=scene.children.find(x=>x.isDirectionalLight&&x.castShadow);
  const haze=area==='melbourne'?.32:area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
  const finish=new T.Vector3();
- const uniforms={finish:{value:finish},focus:{value:new T.Vector2()},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
+ const uniforms={finish:{value:finish},focus:{value:new T.Vector3()},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
  function pass(fragmentShader){
    const m=new T.ShaderMaterial({fragmentShader,uniforms,vertexShader:`
      varying vec2 uvv;
@@ -294,7 +325,8 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    display.material.defines.CLOUD_BANK=1;
    uniforms.cloudColour={value:null};uniforms.insideBank={value:-1}
  }
- if(area==='jazz')display.material.defines.LISTENING_ROOM=1;
+ const counter=area==='jazz'||area==='taqueria';
+ if(counter)display.material.defines.LISTENING_ROOM=1;
  if(!area||area==='circuit')display.material.defines.SURFACE_REFLECTION=1;
  const eyeMeter=area==='liner'?pass(meter):null;
  let history,reading,valid=false;
@@ -498,7 +530,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      yield* settle(renderer,links,[])
    }
  }
- function* prime(renderer,eye,departure,direct){
+ function* prime(renderer,eye,departure,direct,fromCounter=false){
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
    const inFlight=departure&&renderer.extensions.has('EXT_color_buffer_float');
    if(inFlight){
@@ -509,7 +541,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      }finally{renderer.setRenderTarget(target)}
      yield
    }
-   const room=direct&&area==='jazz'&&renderer.extensions.has('EXT_color_buffer_float');
+   const room=direct&&(counter||fromCounter&&area==='melbourne')&&renderer.extensions.has('EXT_color_buffer_float');
    if(room)matchSamples(renderer);
    yield* compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
@@ -523,6 +555,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      for(let n=0;n<6&&linked.some(p=>!p.isReady());n++)yield;
      yield* sendMeshes(renderer,eye,departure,true)
    }
+   // Coming downstairs links the whole street at once. Never put
+   // this wait on the South Gate drive.
+   if(direct&&fromCounter&&!area)yield* waitForGPU(renderer);
    yield* settle(renderer,linked,textures,direct);
    if(inFlight||room)yield* sendMeshes(renderer,eye,scene);
    // Some drivers defer the final pipeline until a draw with the same
@@ -647,8 +682,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      valid=false;renderer.render(scene,eye);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
-   if(!area||area==='jazz')uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0);
    const {width:w,height:h}=renderer.domElement;
+   if(!area||counter)uniforms.focus.value.set(scene.userData.focusDepth||0,scene.userData.focusAmount||0,
+     !counter||scene.userData.lowPower?0:Math.min(19,Math.min(w,h)*.019));
    const first=samples===undefined;
    matchSamples(renderer);
    if(world.width!==w||world.height!==h){

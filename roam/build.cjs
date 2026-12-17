@@ -1,6 +1,6 @@
 const fs=require('node:fs'),es=require('esbuild');
-process.chdir(__dirname);
-const read=f=>fs.readFileSync(f,'utf8'),asset=(f,mime)=>'data:'+mime+';base64,'+fs.readFileSync('../assets/'+f).toString('base64');
+const local=f=>require('node:path').join(__dirname,f);
+const read=f=>fs.readFileSync(local(f),'utf8'),asset=(f,mime)=>'data:'+mime+';base64,'+fs.readFileSync(local('../assets/'+f)).toString('base64');
 const html=read('view.html');
 const wrap=(d,n)=>'<svg class="ic '+n+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
 const paths={
@@ -35,13 +35,17 @@ const paths={
  check:'M4 12l6 6L21 6'
 }
 const icons=Object.fromEntries(Object.entries(paths).map(([n,d])=>[n,wrap('<path d="'+d+'"/>',n)]));
+const photos=[5,8,10,12,13].map(id=>asset('photos/thumb/p'+String(id).padStart(2,'0')+'.jpg','image/jpeg'));
+const options={absWorkingDir:__dirname,entryPoints:['main.js'],loader:{'.mp3':'dataurl','.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.mp4':'dataurl'},bundle:true,write:false,format:'iife',target:'es2021',minify:true,legalComments:'none',define:{TRIAL_GRAPHICS:String(process.argv.includes('--trial-graphics')),SITE_FILES:String(fs.existsSync(local('../../journey/writing.html'))),ARCHIVE:JSON.stringify(require('./archive.cjs')),ICONS:JSON.stringify(icons),PHOTOS:JSON.stringify(photos)}};
+module.exports=options;
+if(require.main!==module)return;
+
 const logo=read('../assets/brand/icon-condensed.svg').replace(/^[\s\S]*?<svg/,'<svg').replace('id="Layer_1"','aria-hidden="true" fill="currentColor"');
 const lines=JSON.parse(read('voices/lines.json'));
-const voices=Object.fromEntries(Object.entries(lines).map(([line,id])=>[line,'data:audio/mpeg;base64,'+fs.readFileSync('voices/'+id+'.mp3').toString('base64')]));
+const voices=Object.fromEntries(Object.entries(lines).map(([line,id])=>[line,'data:audio/mpeg;base64,'+fs.readFileSync(local('voices/'+id+'.mp3')).toString('base64')]));
 const styles=(read('style.css')+read('departures.css')+read('loadout.css')+read('weaponWheel.css')+read('gym.css')+read('../sun/arcade.css')).replaceAll('@@GRAIN@@',asset('paper/grain-1.webp','image/webp')).replace('@@PAPER@@',asset('paper/clouds-1.jpg','image/jpeg'));
-const photos=[5,8,10,12,13].map(id=>asset('photos/thumb/p'+String(id).padStart(2,'0')+'.jpg','image/jpeg'));
-const code=es.buildSync({absWorkingDir:__dirname,entryPoints:['main.js'],loader:{'.mp3':'dataurl','.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.mp4':'dataurl'},bundle:true,write:false,format:'iife',target:'es2021',minify:true,legalComments:'none',define:{TRIAL_GRAPHICS:String(process.argv.includes('--trial-graphics')),SITE_FILES:String(fs.existsSync('../../journey/writing.html')),ARCHIVE:JSON.stringify(require('./archive.cjs')),ICONS:JSON.stringify(icons),PHOTOS:JSON.stringify(photos)}}).outputFiles[0].text;
+const code=es.buildSync(options).outputFiles[0].text;
 for(const embed of [false,true]){
  const subst={...icons,VOICES:JSON.stringify(voices),MODE:embed?'embedded':'',LOGO:logo,FAVICON:asset('brand/icon-condensed.svg','image/svg+xml'),CSS:styles.replace('@@HEIGHT@@',embed?'552px':'100dvh'),BUNDLE:code.replace(/<\/script/gi,'<\\/script')};
- fs.writeFileSync(embed?'inline.html':'index.html',html.replace(/@@(\w+)@@/g,(_,k)=>subst[k]))
+ fs.writeFileSync(local(embed?'inline.html':'index.html'),html.replace(/@@(\w+)@@/g,(_,k)=>subst[k]))
 }

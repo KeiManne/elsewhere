@@ -71,7 +71,7 @@ The desert cast uses `sirocco.webp`, a sheet of eight portraits in two rows. I g
 
 In Taqueria Sin Nombre, `supper.webp` holds eight original portraits I generated with OpenAI ImageGen. The face meshes in `supperHeads.json` use landmarks from those portraits. The staff and diners are fictional.
 
-`comal.webp` stores the light that bounces off the kitchen, the counter and the dining room. Rebuild it with `EW_RAYS=96 node production/office-light.cjs --taqueria` from the project root.
+`comal.webp` stores the light that bounces off the kitchen, the counter and the dining room. Rebuild it with `EW_RAYS=128 node production/office-light.cjs --taqueria` from the project root.
 
 ## Times Square
 
@@ -86,3 +86,13 @@ Keep the original JPEG filenames together in a folder. The wood uses 2K diffuse 
 I used OpenAI’s image tool for the four fictional club photographs in `session.webp` and the building fronts in `rain-street.webp`. The game draws the rain, train, street signs and reflections. Chromium draws the labels, record sleeves, coasters and notices in `press.webp` from [the print layout](../../production/chiefs-paper.cjs).
 
 [The Chiefs lighting notes](../../production/Chiefs.md) cover `last-call.webp`, `landing.webp` and the local reflection and depth in `cut-glass.webp`.
+
+## Two counters
+
+The counter tiles use Rob Tuytel’s [Floor Tiles 08](https://polyhaven.com/a/floor_tiles_08). The steel over the grill uses [Metal 010](https://ambientcg.com/view?id=Metal010). [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) publish these scans under CC0. Put the 2K diffuse map and the 1K OpenGL normal and roughness maps for the tiles alongside the three matching JPEGs from Metal010_1K-JPG. Run `node production/chiefs-materials.cjs /path/to/folder fired inox` to pack them.
+
+I used OpenAI’s image tool for the food surfaces in `masa.webp`, the paper and ceramics in `tranvia.webp` and the cloth in `twill.webp`. The [art record](../../production/workshop-art.json) lists each prompt and file hash. The cook, the player’s fingers and the food all move in 3D. Run `node production/contact.cjs` after changing either filling. It calculates the shadows between pieces of food and stores both versions in `filling.webp`.
+
+[Godot XR Tools](https://github.com/GodotVR/godot-xr-tools/tree/master/addons/godot-xr-tools/hands) supplies Miodrag Sejic’s [CC0 hand model](https://github.com/GodotVR/godot-xr-tools/blob/master/addons/godot-xr-tools/hands/License.md). To rebuild `grasp.json` and `palm.webp`, put `model/Hand_Nails_R.gltf` and three files from `textures` in one directory. Use `african_realistic_baseColor.png`, `hands_normal.png` and `hands_occlusionRoughnessMetallic.png`. Run `node production/hand.cjs /path/to/folder` with Sharp and Three installed.
+
+[Two counters](../../production/Two-counters.md) explains how to capture the dining room reflection in `ice-tea.webp` and check both visits.

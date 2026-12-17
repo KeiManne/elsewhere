@@ -1,6 +1,6 @@
 // Offline only. Render exactly the surfaces the player can walk around.
-const path=require('node:path'),os=require('node:os'),fs=require('node:fs');
-const {execFileSync}=require('node:child_process');
+const path=require('node:path'),fs=require('node:fs');
+const trace=require('./lightmap.cjs');
 
 async function mesh(steps,volume){
  const room=await import('../roam/clubParts.js');
@@ -68,20 +68,15 @@ module.exports=async volume=>(await mesh(false,volume)).input;
 async function bake(){
  const sharp=require('sharp'),steps=process.argv.includes('--stairs');
  const {input,width,height}=await mesh(steps);
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'chiefs-light-')),exe=path.join(dir,'bounce');
- try{
-   execFileSync(process.env.CXX||'c++',['-O3','-std=c++17',path.join(__dirname,'bounce.cpp'),'-o',exe]);
-   const pixels=execFileSync(exe,['16',process.env.EW_RAYS||'96'],{input,maxBuffer:width*height*5,stdio:['pipe','pipe','inherit']});
-   if(pixels.length!==width*height*4)throw Error('Missing lightmap samples');
-   // Extend each chart into its gutter for the filtered reads along its edges.
-   for(const offset of [4,4,4*width,4*width]){
-     for(let k=0;k<pixels.length;k+=4)if(!pixels[k+3]){
-       const i=pixels[k+3-offset]===255?k-offset:k+offset;
-       if(pixels[i+3]===255){pixels.set(pixels.subarray(i,i+3),k);pixels[k+3]=1}
-     }
-     for(let i=3;i<pixels.length;i+=4)if(pixels[i]===1)pixels[i]=255
+ const pixels=trace(16,process.env.EW_RAYS||96,input);
+ // Extend each chart into its gutter for the filtered reads along its edges.
+ for(const offset of [4,4,4*width,4*width]){
+   for(let k=0;k<pixels.length;k+=4)if(!pixels[k+3]){
+     const i=pixels[k+3-offset]===255?k-offset:k+offset;
+     if(pixels[i+3]===255){pixels.set(pixels.subarray(i,i+3),k);pixels[k+3]=1}
    }
-   await sharp(pixels,{raw:{width,height,channels:4}}).removeAlpha().webp({quality:96,smartSubsample:true}).toFile(process.env.EW_BAKE||path.join(__dirname,'../roam/surfaces',steps?'landing.webp':'last-call.webp'))
- }finally{fs.rmSync(dir,{recursive:true,force:true})}
+   for(let i=3;i<pixels.length;i+=4)if(pixels[i]===1)pixels[i]=255
+ }
+ await sharp(pixels,{raw:{width,height,channels:4}}).removeAlpha().webp({quality:96,smartSubsample:true}).toFile(process.env.EW_BAKE||path.join(__dirname,'../roam/surfaces',steps?'landing.webp':'last-call.webp'))
 }
 if(require.main===module)bake().catch(e=>{console.error(e.message);process.exitCode=1});

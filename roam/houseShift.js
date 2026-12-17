@@ -1,12 +1,23 @@
 import {spectacles} from './housePortrait.js';
+import {fibres,weave} from './fibres.js';
 // Extend each portrait over the temples, ears and hair. Work in the
 // measured coordinates of each tile and stay inside its upper edge.
 const {abs,cos,sin,PI,min,max}=Math;
 const clamp=t=>min(1,max(0,t));
-export const combBack=hair.bind(null,'comb'),crewCut=hair.bind(null,'crop'),waves=hair.bind(null,'grey');
-function hair(style,T,at,index,uv,dye,p,edges){
- const short=style==='crop',grey=style==='grey';
- const black=new T.Color(dye),skin=new T.Color(short?0xd09978:grey?0xb17c65:0xc28f79);
+// A head may also supply a UV projection after the edge list. Keep
+// that callback separate from the optional tint of a background actor.
+const cut=(style,colour,rows)=>(T,at,index,uv,dye,p,edges)=>hair(style,T,at,index,uv,dye,p,edges,colour,rows);
+export const pinned=cut('pinned',0xc37d54);
+export const combBack=cut('comb',0xb78370),crewCut=cut('crop',0xd09978),waves=cut('grey',0xb17c65);
+// Guests share the same temple and nape shape with a coarser silhouette.
+// Their ears use the local complexion. No portrait-specific pixel offsets.
+export function guestHair(style,colour,rows){
+ const wave=style==='wave'||style==='brushed'||style==='bob';
+ return cut(wave?'grey':'crop',colour,rows)
+}
+function hair(style,T,at,index,uv,dye,p,edges,colour,tiles){
+ const pinned=style==='pinned',short=style==='crop'||pinned,grey=style==='grey';
+ const black=new T.Color(dye),skin=new T.Color(colour),shade=new T.Color();
  const x0=(uv[2*454]+uv[2*234])/2;
  const sx=(uv[2*454]-uv[2*234])/.206,sy=(uv[2*10+1]-uv[2*152+1])/.211;
  const lower=uv[2*152+1];
@@ -15,7 +26,10 @@ function hair(style,T,at,index,uv,dye,p,edges){
    uv[2*k]=x0-xMap*sx;uv[2*k+1]=lower+(yMap+.012)*sy;
    return k
  }
- const n=style==='comb'?128:80;
+ const n=tiles?48:style==='comb'?128:80;
+ // A cropped headshot can have as little as a millimetre above the
+ // measured hairline. Keep every mip sample within this person's tile.
+ const border=tiles?((Math.ceil(lower*tiles)-.035)/tiles-lower)/sy-.012:1;
  // A complete section at the hairline, then progressively swept back
  // towards the nape. Width, brow, temple, nape, front and back in mm.
  const sections=short?[
@@ -48,17 +62,24 @@ function hair(style,T,at,index,uv,dye,p,edges){
      const mx=px*(1-taper)*(1-(grey?.6:short?.42:.125)*crown)*(1-.61*side);
      const my=(py-(grey?.049:short?.003:.015)*crown**2)*(1-side)
        +((grey?.231:short?.235:.255)+.003*sin(a*13+v*3))*side;
-     const limit=grey?.223+.015*clamp((.09-abs(mx))*20):.263;
-     const k=add(px,py,pz,py>.225||side>.45?black:skin,mx,min(limit,my),1-.63*side);
+     const limit=tiles?border:pinned?.243:grey?.223+.015*clamp((.09-abs(mx))*20):.263;
+     const roots=clamp((py-(pinned?.193:.201))*38+side*(pinned?6.86:5.62));
+     shade.copy(skin).lerp(black,roots);
+     const k=add(px,py,pz,shade,mx,min(limit,my),1-(pinned?.81:.63)*side);
+     if(tiles&&roots===1){
+       const streak=.84+.21*cos(21*a-v)+.119*sin(33*a-4*v);
+       // Let the hair tint supply the back of a cropped head.
+       uv[2*k]=x0-mx*sx*streak
+     }
      if(j&&r)index.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
    }
  }
  for(const side of [-1,1]){
    // Roll the outer rim back into the temple. Stay within the narrow
    // patch of photographed skin so the white border doesn't wrap round.
-   const m=36,rim=new T.Color(),fold=new T.Color(.46,.117,.061);
-   // Top and lobe positions in the three source portraits.
-   const [hi,lo,left,right]=short?[135,199,49,267]:grey?[144,210,45,271]:[136,204,51,274];
+   const m=tiles?15:36,rim=new T.Color(),fold=new T.Color(.46,.117,.061);
+   // Extend the portrait's photographed ear into a fluted rim.
+   const [hi,lo,left,right]=pinned?[133,181,51,268]:short?[135,199,49,267]:grey?[144,210,45,271]:[136,204,51,274];
    const helix=[[0,.002,.37],[.26,.003,.54],[.42,.006,.86],[.54,.007,.91],
      [.72,.005,.7],[.79,.008,.96],[.87,.009,1.13],[.97,.006,.98],
      [1,.002,.85],[.95,-.003,.65],[.61,-.01,.51],[0,-.015,.44]];
@@ -72,10 +93,11 @@ function hair(style,T,at,index,uv,dye,p,edges){
        // from the ear canal and the lower lobe flattens into the jaw.
        const z=.008+sidewall*dx+.012*dy-.48*out+.006*clamp(-dx*2-.4)*cos(6*dy);
        rim.copy(skin).lerp(fold,.32).multiplyScalar(tone*(1-lobe)+lobe);
-       const k=at(x*side,.103+.039*dy,z,rim,10,0,0,0,0,.78-clamp((row-7)*.31)*.59);
+       const k=at(x*side,.103+.039*dy,z,rim,10,0,0,0,0,tiles?0:(pinned?.46:.78)*(1-.76*clamp((row-7)*.31)));
        const px=(side>0?left:right)+side*((grey?14:16)*u-(grey?4.6:6.7)*dx);
        uv[2*k]=(Math.floor(x0*4)+px/313.5)/4;
-       uv[2*k+1]=(Math.ceil(lower*4)-(hi+u*(lo-hi))/313.5)/4;
+       const rows=pinned?2:4;
+       uv[2*k+1]=(Math.ceil(lower*rows)-(hi+u*(lo-hi))/313.5)/rows;
        if(j&&row){
          const h=k-m-1;
          if(side>0)index.push(h-1,h,k,h-1,k,k-1);
@@ -247,8 +269,11 @@ export function waistcoat(T,body,{p,c,index},{cut,cord,oval,box},jacket=false){
 
 // Shade the sleeve and skin in the frame of the joint, so that the
 // pattern turns with his arm instead of sliding through the fabric.
-export function fabric(T,actor){
+export function fabric(T,actor,room){
  const shirt=actor.body.children.find(o=>o.isMesh).material;
+ // Attach the sheet to the material so the room owns its WebGL lifetime.
+ const textile=room&&fibres(T,room);
+ if(textile)shirt.weaveMap=textile.weaveMap.value;
  // Sew the top of the sleeve into the armhole. The underarm travels
  // with the arm. The upper seam stays on the torso when he lifts.
  const arms=actor.limbs.map(({arm,s})=>{
@@ -265,8 +290,10 @@ export function fabric(T,actor){
  shirt.defaultAttributeValues={seam:[0]};
  const coat=shirt.onBeforeCompile;
  shirt.defines={...shirt.defines,CLUB_LINEN:1};
+ if(textile)shirt.defines.WOVEN=1;
  shirt.onBeforeCompile=function(program){
    coat.call(this,program);
+   if(textile)Object.assign(program.uniforms,textile);
    program.uniforms.cuffLeft={value:arms[0]};
    program.uniforms.cuffRight={value:arms[1]};
    program.uniforms.throat={value:actor.head.quaternion};
@@ -294,6 +321,7 @@ export function fabric(T,actor){
      transformed=neck?untwist(position-pivot,unroll)+pivot:untwist(position,unroll);
    `);
    program.fragmentShader=`
+     ${textile?weave:''}
      varying vec3 localCloth;
      float thread(float phase){
        return sin(phase)*(1.-smoothstep(.62,3.2,fwidth(phase)));
@@ -332,6 +360,11 @@ export function fabric(T,actor){
      float line=smoothstep(.774,.992,vessel)*forearm;
      float grain=.224*pores+.065*veins+.054*palm*tendons+.044*wrinkle;
      diffuseColor.rgb*=1.+skin*(grain-vec3(.124,.054,.047)*line-vec3(.087,.019,.002));
+     #ifdef WOVEN
+       vec2 threads=a.xy+vec2(-.77,.51)*a.z;
+       float surface=clamp(1.74*denim(threads)*vest+linen(threads)*cotton+leatherGrain(a)*skin,-.31,.33);
+       diffuseColor.rgb*=1.+surface;
+     #endif
      // Soft shadows in the open cuff and under the spread collar.
      float cuff=exp(-abs(a.y+.089)*85.)*smoothstep(.022,.049,length(a.xz));
      float under=exp(-abs(a.y-.607)*46.)*(1.-smoothstep(.058,.145,abs(a.x)));
@@ -351,6 +384,9 @@ export function fabric(T,actor){
      float fold=(.00123*roll+.00058*wrinkle+.00062*fabric)*wool;
      fold+=.00039*wrinkle*cotton+.000039*twill*max(cotton,wool);
      fold+=skin*(.000055*pores+.00034*line+.00014*veins);
+     #ifdef WOVEN
+       fold+=.00031*surface;
+     #endif
      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
      vec3 across=cross(dy,normal),along=cross(normal,dx);
      float det=dot(dx,across);
@@ -366,7 +402,7 @@ export function fabric(T,actor){
 }
 
 export function dress(T,actor){
- fabric(T,actor);
+ fabric(T,actor,actor.root);
  for(const limb of actor.limbs)limb.flex=bareWrist(T,limb.wrist,limb.s);
  return spectacles(T,actor.head)
 }
@@ -374,7 +410,7 @@ export function dress(T,actor){
 // One continuous surface runs from the rolled sleeve to the fingers.
 // Bring the upper rings back to the elbow without twisting the skin
 // when the wrist rolls 90 degrees from the bar onto the glass.
-function bareWrist(T,wrist,side){
+export function bareWrist(T,wrist,side,elbow){
  const g=wrist.children.find(o=>o.isMesh).geometry;
  const {position,normal,color}=g.attributes;
  const n=wrist.userData.sides;
@@ -393,15 +429,26 @@ function bareWrist(T,wrist,side){
  position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
  const rest=position.array.slice(),up=new T.Vector3(0,1,0),v=new T.Vector3();
  const bend=new T.Quaternion(),arc=new T.Quaternion();
+ const joint=new T.Quaternion(),hinge=new T.Quaternion(),above=new T.Vector3(),pivot=new T.Vector3();
  return ()=>{
    v.copy(up).applyQuaternion(arc.copy(wrist.quaternion).invert());
    bend.setFromUnitVectors(up,v);
+   if(elbow){
+     // With short sleeves the same surface extends around the elbow.
+     // Pivot the upper rings in the wrist's local frame.
+     above.copy(up).applyQuaternion(joint.copy(elbow.quaternion).invert()).applyQuaternion(arc);
+     hinge.setFromUnitVectors(v,above);
+     pivot.copy(v).multiplyScalar(-wrist.position.y)
+   }
    for(let j=0;j<position.count;j+=n){
      const y=rest[j*3+1];
      if(y<-.03)break;
      arc.identity().slerp(bend,T.MathUtils.smoothstep(y,-.028,.027));
+     const lift=elbow&&T.MathUtils.smoothstep(y,.205,.334);
+     if(lift)joint.identity().slerp(hinge,lift);
      for(let i=j;i<j+n;i++){
        v.fromArray(rest,i*3).applyQuaternion(arc);
+       if(lift)v.sub(pivot).applyQuaternion(joint).add(pivot);
        position.setXYZ(i,v.x,v.y,v.z)
      }
    }
@@ -443,11 +490,12 @@ export function barTowel(T){
 export function armPose(T){
  const pole=new T.Vector3(),forearm=new T.Vector3(),down=new T.Vector3(0,-1,0);
  const turn=new T.Quaternion();
- return ({arm,elbow,wrist,s},reach,orientation,swivel=0)=>{
+ return ({arm,elbow,wrist,s},reach,orientation,swivel=0,guide=null)=>{
    reach.sub(arm.position);
    const d=min(.566,max(.04,reach.length())),along=(.297**2-.27**2+d*d)/(2*d);
    reach.normalize();
-   pole.set(s*.49,-.83,.56).addScaledVector(reach,-pole.dot(reach)).normalize();
+   if(guide)pole.copy(guide);else pole.set(s*.49,-.83,.56);
+   pole.addScaledVector(reach,-pole.dot(reach)).normalize();
    if(swivel)pole.applyAxisAngle(reach,swivel);
    pole.multiplyScalar(Math.sqrt(max(0,.297**2-along**2))).addScaledVector(reach,along);
    forearm.copy(reach).multiplyScalar(d).sub(pole).normalize();

@@ -330,9 +330,10 @@ export function coast(T,scene,cutaway){
  const {PI}=Math;
  let seed=4285;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const canvas=document.createElement('canvas');canvas.width=canvas.height=2048;
- const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,2048,2048);
- ctx.scale(2048/132,2048/156);ctx.translate(55,84);
+ const coverage=scene.userData.touchAuto?1536:2048;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=coverage;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,coverage,coverage);
+ ctx.scale(coverage/132,coverage/156);ctx.translate(55,84);
  ctx.fillStyle='#29ffff';ctx.strokeStyle='#141414';
  for(const x of [5.48,35.48])for(const z of [-53.54,-13.54,26.46]){
    ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+19.26,z);ctx.lineTo(x+23.8,z+15);
@@ -369,7 +370,7 @@ export function coast(T,scene,cutaway){
  const shade=new T.CanvasTexture(canvas);shade.format=T.RGFormat;shade.flipY=false;shade.anisotropy=4;
  // Both the sea reflection and the main view share one shadow pass. The
  // light follows the player in whole shadow texels to keep edges stable.
- const sun=new T.Vector3(-.21,.205,-1).normalize(),size=1536;
+ const sun=new T.Vector3(-.21,.205,-1).normalize(),size=scene.userData.touchAuto?1024:1536;
  const right=new T.Vector3(sun.z,0,-sun.x).normalize();
  const up=new T.Vector3().crossVectors(sun,right),anchor=new T.Vector3();
  let key;
@@ -403,18 +404,21 @@ export function coast(T,scene,cutaway){
      tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
      m.uniforms[key]={value:tex}
    }
+   m.uniforms.reflectionVP={value:new T.Matrix4()};
    m.uniforms.wake={value:wake};m.uniforms.tail={value:tail};
    Object.assign(m.uniforms,T.UniformsUtils.clone(T.UniformsLib.lights));
    m.vertexShader=`
      #include <common>
      #include <shadowmap_pars_vertex>
+     uniform mat4 reflectionVP;
      varying vec3 wp;varying vec4 clip;varying float apron;
      void main(){
        vec3 transformedNormal=normalMatrix*normal;
        vec4 worldPosition=modelMatrix*vec4(position,1.);
        #include <shadowmap_vertex>
        apron=uv.y>1.5?uv.x:-1.;
-       wp=worldPosition.xyz;clip=projectionMatrix*viewMatrix*worldPosition;gl_Position=clip;
+       wp=worldPosition.xyz;clip=reflectionVP*worldPosition;
+       gl_Position=projectionMatrix*viewMatrix*worldPosition;
      }`
  }
  const clouds=streetPlate(T,cloudPlate);
@@ -456,4 +460,3 @@ function boulevard(T,scene,cutaway){
  mesh.material.onBeforeCompile=cutaway;
  pieces.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,col.set(c))});scene.add(mesh)
 }
-

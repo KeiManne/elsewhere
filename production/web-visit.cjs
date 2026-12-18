@@ -9,7 +9,7 @@ const texture=(name,ext='webp',type='surfaces')=>require('node:crypto').createHa
  .update(fs.readFileSync(path.join(__dirname,'../roam/'+type+'/'+name+'.'+ext))).digest('hex').slice(0,16)+'.'+ext;
 // --link shares one simulated 20 Mbit/s downlink across the files.
 // Add 60 ms latency per request, allowing concurrent requests to overlap.
-const link=process.argv.includes('--link');
+const link=process.argv.includes('--link'),slowStart=process.argv.includes('--slow-start');
 const denyRoom=process.argv.includes('--deny-room'),denyMain=process.argv.includes('--deny-main');
 const venue=/\/(jazz|gym|melbourne|taqueria|nyc)-\w+\.js$/;
 const chiefs=process.argv.includes('--chiefs');
@@ -156,6 +156,7 @@ async function run(browser,touch){
    if(denyMain&&name.includes('/main-')||closed&&id===(chiefs?'jazz':'taqueria')){
      attempts.push(name+url.search);return r.fulfill({status:503,body:''})
    }
+   if(slowStart&&name.includes('/main-'))await loading;
    const bytes=fs.statSync(file).size;
    if(process.env.EW_REPEAT&&seen.has(name))console.error(mode,'repeat',name,bytes);
    seen.set(name,/\.(html|js)$/.test(name)?gzipSync(fs.readFileSync(file)).length:bytes);
@@ -199,7 +200,19 @@ async function run(browser,touch){
    console.error(mode,stage,sizes[stage],seen.size)
  }
  try{
-   await page.goto(origin+'/elsewhere');
+   if(slowStart){
+     await page.goto(origin+'/elsewhere',{waitUntil:'commit'});
+     const start=page.locator('#start');
+     await start.waitFor();
+     assert.ok(await start.isDisabled(),'an early tap must not reload the game');
+     assert.ok(await page.locator('#traveller').isDisabled());
+     assert.equal(await start.innerText(),'Loading…');
+     await start.evaluate(el=>el.click());
+     release();
+     await page.waitForFunction(()=>!document.querySelector('#start').disabled);
+     assert.ok(await page.locator('#traveller').isEnabled());
+     assert.equal(await start.innerText(),'Start playing')
+   }else await page.goto(origin+'/elsewhere');
    if(denyMain){
      await page.locator('#error',{hasText:'Couldn’t load Elsewhere'}).waitFor();
      assert.equal(attempts.length,1);assert.deepEqual(errors,[]);

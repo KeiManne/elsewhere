@@ -54,7 +54,8 @@ if(renderer)start();
 function start(){
  let audible=false;
  const sound=makeSound(),profiles=players($),found=profiles.load();
- const graphics=graphicsSettings(profiles.storage,TRIAL_GRAPHICS);
+ const touch=matchMedia('(pointer:coarse)').matches;
+ const graphics=graphicsSettings(profiles.storage,TRIAL_GRAPHICS,touch);
  const motion=motionSettings(profiles.storage,reduced),ticks=simulationClock(),poses=renderPoses(T);
  let id='dunes',cover=true,scene,camera,level,then=0,t=0,clock=0,busy=false,visible=true,arcade=null;
  const paths={},status=()=>({id,cover,auto:id==='city'&&level?.weapons?.id==='ak',modal:busy||book.open||!!arcade,arcade:!!arcade});
@@ -110,6 +111,7 @@ function start(){
  api.showWorlds=()=>guide.show(false);
  function detail(area){
    if(!area)return;
+   area.userData.touchAuto=touch&&graphics.mode==='auto';
    area.userData.lowPower=graphics.level==='performance';
    area.userData.balanced=graphics.level==='balanced'
  }
@@ -153,9 +155,9 @@ function start(){
       }
    });
    const dispose=()=>{for(const r of all)r.dispose?.()};
-   // A map jump can retire the desert between the first portrait link
-   // and its fence. Stop its update now, retire the GL objects when ready.
-   if(instance?.preparePeople)afterLink(dispose);else dispose()
+   // A jump can interrupt a village portrait or the next shop interior.
+   // Stop that level now, retire its GL objects when linking finishes.
+   if(instance?.preparePeople||instance&&instance===level&&id==='city')afterLink(dispose);else dispose()
  }
  // The neighbouring district is drawn from the explorer's camera before the
  // controls change. Its geometry and resources stay live across the boundary.
@@ -702,6 +704,8 @@ function start(){
  }
  enter('dunes');
  new ResizeObserver(fit).observe(world);
+ // The form can be visible before a slow connection delivers the module.
+ $('#traveller').disabled=$('#start').disabled=false;
  new IntersectionObserver(([e])=>{
    visible=e.isIntersecting;
    if(!visible){voices.stop();inputs.free();stats.send()}

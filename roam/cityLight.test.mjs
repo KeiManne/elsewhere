@@ -21,7 +21,7 @@ for(const lowPower of [false,true]){
 for(const [name,width,height,density,mode,expected] of [
  ['desktop',1280,720,1,'high',2],['performance',1280,720,1,'lowPower',0],
  ['balanced',1280,720,1,'balanced',0],['landscape phone',844,390,1.75,'high',0],
- ['portrait phone',390,844,1.75,'high',0]
+ ['portrait phone',390,844,1.75,'high',0],['touch tablet on Auto',1180,820,1.04,'touchAuto',0]
 ])test(name+' keeps the HDR passes and a stable sample count through a resize',()=>{
  const scene=new T.Scene(),eye=new T.PerspectiveCamera(),calls=[];
  scene.userData[mode]=true;
@@ -310,6 +310,36 @@ for(const direct of [false,true])test('a hidden room gets its own lights and kee
      assert.equal(target,previous);assert.equal(renderer.shadowMap.autoUpdate,true)
    }
    assert.deepEqual(calls,[shelf,label,sleeve])
+ }finally{light.dispose()}
+});
+
+test('the lift shares lighting across frames and never claims street programs',()=>{
+ const stage=new T.Scene(),eye=new T.PerspectiveCamera(),room=new T.Group(),actor=new T.Group();
+ const light=sceneLight(T,stage),lamp=new T.PointLight(),parent=new T.Mesh(),prior={};
+ room.visible=false;room.add(lamp,parent);stage.add(room,actor);
+ for(let i=0;i<30;i++)parent.add(new T.Mesh());
+ const parts=[parent,...parent.children],drawn=[],linked=[];
+ let target=prior;
+ const renderer={extensions:{has:()=>false},info:{programs:[]},
+   getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+   compile(batch){
+     assert.equal(target,null);
+     assert.equal(batch.children.filter(o=>o===lamp).length,1);
+     const n=drawn.length;
+     batch.traverse(o=>{if(o.isMesh)drawn.push(o)});
+     assert.ok(drawn.length-n<=12);
+     renderer.info.programs.push({isReady:()=>true,getUniforms:()=>linked.push(n)})
+   }
+ };
+ try{
+   const build=light.interior(renderer,eye,room,actor);
+   while(!build.next().done){
+     assert.equal(target,prior);
+     assert.equal(room.visible,false);
+     assert.equal(parent.children.length,30);
+     renderer.info.programs.push({isReady:()=>assert.fail('street program queried by hidden suite')})
+   }
+   assert.deepEqual(drawn,parts);assert.deepEqual(linked,[0,12,24])
  }finally{light.dispose()}
 });
 

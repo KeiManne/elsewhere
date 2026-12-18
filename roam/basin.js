@@ -1,3 +1,4 @@
+import {staticGroups} from './staticGroups.js';
 import {escarpment,outcrops} from './escarpment.js';
 import {sandstone} from './sandstone.js';
 import {reliefMap,weather} from './relief.js';
@@ -223,10 +224,9 @@ export function* buildBasin(T,scene,camera){
  for(const [geo,arr] of batches){
    const distant=geo===skyline||geo===crestLine;
    const material=distant||geo===mesa||geo===spire||geo===fin?cliffs:geo===stone?debris:plaster;
-   const set=new T.InstancedMesh(geo,geo===litCube?new T.MeshBasicMaterial({toneMapped:false}):material,arr.length);
-   arr.forEach(([m,c],i)=>{set.setMatrixAt(i,m);set.setColorAt(i,c)});
-   set.castShadow=!distant&&geo!==litCube;set.receiveShadow=!distant;
-   scene.add(set);
+   const split=scene.userData.touchAuto&&material!==plaster;
+   staticGroups(T,scene,geo,geo===litCube?new T.MeshBasicMaterial({toneMapped:false}):material,
+     arr,split?(distant?240:152):0,!distant&&geo!==litCube,!distant)
  }
  const block=(x,z)=>orchardBank(x,z)||solids.some(([u,v,a,b])=>abs(x-u)<a&&abs(z-v)<b);
  function blocked(x,z){return abs(x)>rim||abs(z)>rim||block(x,z)}

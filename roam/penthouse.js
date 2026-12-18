@@ -70,9 +70,12 @@ function panel(T,parent,x,y,z,w,h,canvas){
 }
 
 // Distant lights are painted once. Nearer rooftops are separate geometry for parallax.
-function skyline(T,room){
- const canvas=document.createElement('canvas');canvas.width=3072;canvas.height=896;
+function skyline(T,room,scale){
+ // The central photograph is 750 px wide. Even at half size the window
+ // gives it 905 px, leaving the foreground roofline at full resolution.
+ const canvas=document.createElement('canvas');canvas.width=3072*scale;canvas.height=896*scale;
  const c=canvas.getContext('2d'),sky=c.createLinearGradient(0,0,0,896);
+ c.scale(scale,scale);
  let seed=763;const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  for(const [stop,color] of [[0,'#372951'],[.29,'#a14562'],[.46,'#ff8356'],[.55,'#ffcb76'],[.9,'#672c47']])sky.addColorStop(stop,color);
  c.fillStyle=sky;c.fillRect(0,0,3072,896);
@@ -101,9 +104,9 @@ function skyline(T,room){
 
 // Two stamped fans meet at the centre of the runner. Bake the nap and
 // the window bars into the weave once, instead of drawing raised trim.
-function runner(T,room){
+function* runner(T,room){
  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=1120;
- const c=canvas.getContext('2d');
+ const c=canvas.getContext('2d',{willReadFrequently:true});
  c.fillStyle='#5e122d';c.fillRect(0,0,768,1120);
  for(const b of [14,23,38,84,94,100]){
    c.lineWidth=b===23||b===94?4:1.6;c.strokeStyle=b===38?'#9f492d':'#c27e48';
@@ -138,12 +141,16 @@ function runner(T,room){
  c.fillStyle=rays;c.fillRect(0,0,768,1120);
  c.transform(1,0,.41,1,0,0);
  for(const x of [-366,-187,140,431]){c.fillStyle='#12032532';c.fillRect(x,0,15,1120)}
- const pixels=c.getImageData(0,0,768,1120);
- for(let i=0;i<pixels.data.length;i+=4){
-   const n=((Math.imul(i,2654435761)>>>27)-16)*.72;
-   pixels.data[i]+=n;pixels.data[i+1]+=n;pixels.data[i+2]+=n
+ // The weave used to read and tint 860,160 pixels in one street frame.
+ for(let y=0;y<1120;y+=140){
+   yield;
+   const strip=c.getImageData(0,y,768,140),data=strip.data;
+   for(let i=0;i<data.length;i+=4){
+     const n=((Math.imul(i+y*768*4,2654435761)>>>27)-16)*.72;
+     data[i]+=n;data[i+1]+=n;data[i+2]+=n
+   }
+   c.putImageData(strip,0,y)
  }
- c.putImageData(pixels,0,0);
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const rug=new T.Mesh(new T.PlaneGeometry(5.6,8.19),new T.MeshStandardMaterial({map,roughness:1}));
  rug.position.set(0,.024,.58);rug.rotation.x=-PI/2;room.add(rug)
@@ -161,7 +168,7 @@ export function* suite(T,scene,reduced,cast){
    }}
  }
  const {box,dot,rod,finish}=props(room);
- skyline(T,room);
+ skyline(T,room,scene.userData.touchAuto?.5:1);
  const lamp=new T.HemisphereLight(0xb2bce3,0x993342,.47);room.add(lamp);
  const rim=new T.DirectionalLight(0xffb164,5.53);
  // Match the azimuth and altitude used to bake the light reflected off the floor.
@@ -204,7 +211,7 @@ export function* suite(T,scene,reduced,cast){
    const light=new T.PointLight(0xff913b,6.8,5);light.position.set(x,2,-3.6);room.add(light)
  }
  yield;
- runner(T,room);
+ yield* runner(T,room);
  yield;
  for(const s of [-1,1])for(let i=-36;i<=36;i++)box(i*.074,.012,.58+s*4.13,.03,.012,.084,0xb98a65);
  // A garage invoice is tucked under the near catch on the cash case.

@@ -1,6 +1,8 @@
 // Record the ordinary local build at wall speed. Use a fresh directory.
 // FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
 // EW_TIMING=1 repeats the inputs and sound without video capture.
+// With EW_TIMING=1, EW_CPU and EW_DPR set Chromium slowdown and touch density.
+// Use EW_MEMORY=1 in a separate run. Looking up GL bindings skews timing.
 // EW_TIMING=1 EW_MINUTES=20 continues the morning route in the same tab.
 // EW_DEMO=1 films the morning trip up to the paper, leaving the answer sealed.
 // EW_PIT=1 takes the studio walk past the car and TV before meeting Kev.
@@ -13,6 +15,9 @@ const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathTo
 const {chromium}=require('playwright');
 const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
+const cpu=timing?Number(process.env.EW_CPU||1):1,dpr=timing?Number(process.env.EW_DPR||2):2;
+const meter=timing&&process.env.EW_MEMORY==='1';
+if(!Number.isFinite(cpu)||cpu<1||!Number.isFinite(dpr)||dpr<=0)throw Error('Invalid EW_CPU or EW_DPR');
 if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unknown graphics setting');
 const demo=process.env.EW_DEMO==='1';
 const minutes=Number(process.env.EW_MINUTES||0);
@@ -61,7 +66,10 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    const prefix=path.join(folder,mode);
    if(['.mp4','.json','.webm'].some(ext=>fs.existsSync(prefix+ext)))throw Error('Shot already exists at '+prefix);
    const viewport=touch?{width:390,height:844}:{width:1280,height:720};
-   const p=await browser.newPage({offline:true,viewport,deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
+   const p=await browser.newPage({offline:true,viewport,deviceScaleFactor:touch?dpr:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
+   const c=await p.context().newCDPSession(p),frames=[];
+   if(cpu!==1)await c.send('Emulation.setCPUThrottlingRate',{rate:cpu});
+   if(meter)await p.addInitScript(require('./allocations.cjs'));
    const errors=[];
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
@@ -95,7 +103,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
        return link.call(this,dest,...other)
      }
    },{zone,graphics});
-   await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(6000);
+   await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(cpu>1?16000:6000);
    const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
    if(morning){
      await hit('#sound');
@@ -130,7 +138,6 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
      if(await p.locator('#arrival button').isVisible())await hit('#arrival button')
    }
    await nap(650);
-   const c=await p.context().newCDPSession(p), frames=[];
    const pit=zone==='studio'&&(process.env.EW_PIT==='1'||process.env.EW_CAST==='1'||process.env.EW_CALL==='1');
    const handoff=zone==='flask'||zone==='mint'||zone==='reprint';
    // Keep the full-resolution walk off the JS heap. The temporary file
@@ -293,6 +300,12 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
      await nap(3950);await press('w',6500);await nap(870);
    }
    const {data,trace,slow,display,duration}=await p.evaluate(()=>finish());
+   if(meter){
+     const memory=await p.evaluate(()=>window.allocation());
+     fs.writeFileSync(prefix+'.alloc',JSON.stringify(memory,null,2)+'\n');
+     if(memory.unknown.length)throw Error('Unmeasured GL formats: '+memory.unknown.join(', '));
+     console.log(mode,'peak MiB',(memory.peak/1048576).toFixed(1))
+   }
    const render=await p.evaluate(()=>{const c=document.querySelector('#world canvas');return [c.width,c.height]});
    console.log('screen',mode,browser.version(),render);
    if(!timing)await c.send('Page.stopScreencast');
@@ -301,7 +314,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    const byTime=demo||handoff;
    if(pit||byTime)frames.sort((a,b)=>a.time-b.time);
    if(errors.length)throw Error(errors.join(', '));
-   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(pit?{duration,stride}:byTime?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(timing?{cpu,dpr:touch?dpr:1,meter}:{}),...(pit?{duration,stride}:byTime?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
    if(zone==='homebound'){
      await p.reload();
      await p.waitForFunction(()=>document.querySelector('#saved').textContent.includes('You found the answer on Alba.'));

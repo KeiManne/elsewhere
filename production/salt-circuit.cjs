@@ -103,8 +103,13 @@ async function drive(browser,touch){
  async function rotate(id){
    if(!touch)return;
    for(const [width,height] of [[844,390],[568,320],[320,568],[390,844]]){
-     await page.setViewportSize({width,height});await tick(2);
-     await page.waitForTimeout(65);await photo(id+'-'+width);
+     await page.setViewportSize({width,height});
+     // Let ResizeObserver fit the lens before advancing the replay clock.
+     await page.waitForFunction(({width,height})=>{
+       const canvas=document.querySelector('#world canvas');
+       return innerWidth===width&&innerHeight===height&&Math.abs(canvas.width/canvas.height-width/height)<.006
+     },{width,height},{polling:16,timeout:4500});
+     await tick(2);await photo(id+'-'+width);
      const overlaps=await page.evaluate(()=>{
        const a=$('#interact'),b=$('#toast');
        if(!a.checkVisibility()||!b.checkVisibility())return false;

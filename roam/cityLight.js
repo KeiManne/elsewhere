@@ -503,13 +503,22 @@ export function sceneLight(T,scene,reflection,area,early=[]){
        if(o.material?.map?.image?.width>=512)textures.add(o.material.map)
      })
    }
-   const target=renderer.getRenderTarget(),programs=renderer.info.programs,first=programs.length;
-   try{
-     renderer.setRenderTarget(direct?null:world);
-     flatBatch(source,()=>renderer.compile(source,eye))
-   }finally{renderer.setRenderTarget(target)}
-   const linked=programs.slice(first);
-   yield;
+   // On the way to the lift, submit small groups with the full room
+   // lighting. Collect only programs created during our own turn.
+   const batch=new T.Scene(),linked=[],programs=renderer.info.programs;
+   batch.fog=fog;
+   const lights=source.children.filter(o=>o.isLight),objects=source.children.filter(o=>o.material);
+   const count=area?objects.length:12;
+   for(let i=0;i<objects.length;i+=count){
+     batch.children=lights.concat(objects.slice(i,i+count));
+     const target=renderer.getRenderTarget(),first=programs.length;
+     try{
+       renderer.setRenderTarget(direct?null:world);
+       flatBatch(batch,()=>renderer.compile(batch,eye))
+     }finally{renderer.setRenderTarget(target)}
+     linked.push(...programs.slice(first));
+     yield
+   }
    yield* settle(renderer,linked,textures);
    if(direct)return;
    const scratch=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
@@ -656,7 +665,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    // and pick the new sample count on the next district's first draw.
    const gl=renderer.getContext();
    const {clientWidth,clientHeight}=renderer.domElement;
-   const high=!scene.userData.lowPower&&!scene.userData.balanced&&clientWidth>=840&&clientHeight>=500;
+   const high=!scene.userData.touchAuto&&!scene.userData.lowPower&&!scene.userData.balanced&&clientWidth>=840&&clientHeight>=500;
    samples=high&&gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0;
    if(samples){world.dispose();world.samples=samples}
  }

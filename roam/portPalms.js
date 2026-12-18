@@ -1,3 +1,4 @@
+import {staticGroups} from './staticGroups.js';
 // The upper half of the atlas is a 3.25 m run of bark. Below it are three
 // cutouts of a feather palm, folded along the midrib by the geometry.
 function palmAtlas(T,rand){
@@ -159,11 +160,11 @@ export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0})
      g.setAttribute(name,new T.Float32BufferAttribute(values,name==='uv'?2:3))
    }
    g.setIndex(indices);
-   const group=trees.filter((_,j)=>j%4===type),palms=new T.InstancedMesh(g,mat,group.length);
-   group.forEach(([x,z,h],j)=>{
+   const group=trees.filter((_,j)=>j%4===type),palms=[];
+   group.forEach(([x,z,h])=>{
      const a=rand()*PI*2,l=h/13,b=cos(a),c=sin(a);
      transform.position.set(x,0,z);transform.scale.setScalar(l);transform.rotation.y=a;transform.updateMatrix();
-     palms.setMatrixAt(j,transform.matrix);
+     palms.push([transform.matrix.clone()]);
      // Project each midrib onto the baked street map along the same sunlight vector.
      const bed=ctx.createRadialGradient(x,z,.18,x,z,.84);
      bed.addColorStop(0,'#141414');bed.addColorStop(1,'#14141400');
@@ -188,6 +189,6 @@ export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0})
      }
      ctx.strokeStyle='#363636';ctx.lineWidth=.24;ctx.stroke();ctx.restore()
    });
-   scene.add(palms)
+   staticGroups(T,scene,g,mat,palms,scene.userData.touchAuto?60:0)
  }
 }

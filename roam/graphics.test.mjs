@@ -90,3 +90,66 @@ test('a near-square resize no longer jumps from 69 degrees to 58',()=>{
    assert.ok(diff>=0&&diff<.09)
  }
 });
+
+test('phone Auto cuts the pixels actually drawn on dense screens and holds at 30 Hz',()=>{
+ for(const [w,h,dpr] of [[320,568,3],[390,844,3],[932,430,3.5],[800,1280,2],[412,892,1]]){
+   const g=graphicsSettings({getItem:()=>null},false,true);
+   const pixels=()=>Math.floor(w*g.ratio(w,h,dpr))*Math.floor(h*g.ratio(w,h,dpr));
+   const high=pixels();
+   assert.ok(high<=1050000&&high>0);
+   assert.equal(g.ratio(w,h,dpr),g.ratio(h,w,dpr));
+   for(let n=0;n<900;n++)g.sample(1000/30);
+   assert.equal(pixels(),high);
+   const steps=[];
+   for(let n=0;n<550;n++)if(g.sample(50))steps.push(pixels());
+   assert.equal(steps.length,2);
+   assert.ok(steps[0]<=.8*high&&steps[1]<=.7*steps[0]);
+   for(let n=0;n<1600;n++)g.sample(1000/30);
+   assert.equal(pixels(),steps[1])
+ }
+});
+test('touch Auto handles missed refreshes without overriding manual High or changing the save',()=>{
+ let saved;
+ const g=graphicsSettings({getItem:()=>saved,setItem:(_,v)=>saved=v},false,true);
+ for(let n=0;n<420;n++)g.sample(n%3?1000/60:1000/30);
+ assert.equal(g.level,'balanced');
+ assert.equal(saved,undefined);
+ g.reset();
+ for(let n=0;n<10;n++)g.sample(70);
+ assert.equal(g.level,'balanced');
+ g.select('high');
+ assert.equal(g.ratio(430,932,3),1.75);
+ for(let n=0;n<620;n++)g.sample(50);
+ assert.equal(g.level,'high');
+ assert.equal(g.ratio(430,932,3),1.75);
+ g.select('auto');
+ assert.ok(g.ratio(430,932,3)<1.75)
+});
+test('desktop Auto scales down from the cap on a high density display',()=>{
+ const g=graphicsSettings({getItem:()=>null},false);
+ for(let n=0;n<52;n++)g.sample(50);
+ assert.equal(g.ratio(420,900,3),1.75*.88)
+});
+
+test('phone Auto responds to sustained 20 fps before the first flight',()=>{
+ for(const ms of [40,50,1000/15,100,200]){
+   const g=graphicsSettings({getItem:()=>null},false,true);
+   const changes=[];
+   for(let i=0;i<190;i++){
+     if(g.sample(ms))changes.push([(i+1)*ms,g.level])
+   }
+   assert.deepEqual(changes.map(a=>a[1]),['balanced','performance']);
+   assert.ok(changes[0][0]>=2000&&changes[0][0]<=Math.max(2100,20*ms));
+   assert.ok(changes[1][0]<=Math.max(4200,40*ms))
+ }
+});
+test('short stalls, pauses and resizes cannot add up to a phone quality cut',()=>{
+ const g=graphicsSettings({getItem:()=>null},false,true);
+ for(let k=0;k<6;k++){
+   for(let i=0;i<30;i++)g.sample(50);
+   g.reset()
+ }
+ g.sample(8000);
+ for(let i=0;i<900;i++)g.sample(i===21?66:1000/30);
+ assert.equal(g.level,'high')
+});

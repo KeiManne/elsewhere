@@ -42,20 +42,23 @@ export function daydream(T,room,camera,api,hero,parcel,position,shutter,enamel,f
  const close=new T.PerspectiveCamera(),lookAt=new T.Vector3();
  const box=cooler(T,set);box.position.set(mark.x-.685,.777,consignment.z);box.rotation.y=PI/2;
  actorsBelow(box,shutter,shoes);
- // Warm the runner's separate jacket and bag while the clerk is talking.
- // Only the first iterator step inspects the meshes. Restore their street
- // materials before the next public frame.
- let warm,ready=false;
+ // Link the jacket and the room on separate frames after the crew
+ // arrives. Only the first step needs to borrow the player's materials.
+ let jacket,warm,ready=false;
  function prime(renderer,light){
    if(ready)return;
    if(!warm){
-     if(active){ready=true;return}
+     if(active){jacket?.return();ready=true;return}
      if(!crewBelow.ready)return;
-     const sample=new T.Group();sample.children.push(hero.root,set);
-     warm=light.firstFigure(renderer,camera,sample);
-     uniform.wear(true);
-     try{warm.next()}finally{uniform.wear(false)}
-   }else if(warm.next().done){warm=null;ready=true}
+     if(!jacket){
+       jacket=light.firstFigure(renderer,camera,hero.root);
+       uniform.wear(true);
+       try{jacket.next()}finally{uniform.wear(false)}
+       return
+     }
+     warm=light.firstFigure(renderer,camera,set);
+     warm.next()
+   }else if(jacket.next().done&&warm.next().done){jacket=warm=null;ready=true}
  }
  const person={...home};
  const from=new T.Vector3(),gaze=new T.Quaternion(),lens=new T.PerspectiveCamera();
@@ -277,6 +280,6 @@ export function daydream(T,room,camera,api,hero,parcel,position,shutter,enamel,f
    }
    api.prompt(returning?'Stop walking':atStair()?'Back upstairs':carrying()?'Carry upstairs':near()&&fight.won&&!api.has('parcel')?'Take Daydream':'')
  }
- function dispose(){warm?.return();uniform.dispose();loss?.dispose()}
+ function dispose(){jacket?.return();warm?.return();uniform.dispose();loss?.dispose()}
  return {set,get ready(){return ready},begin,reset,command,update,ascend,prepare,prime,dispose,get active(){return active},get depth(){return active?smooth((d-.6)/7):0},get lost(){return !!loss}}
 }

@@ -10,28 +10,60 @@ const abs=Math.abs;
 // Only the pressure field, footprints and wind change between visits.
 // Keep the fixed grid on the CPU. Every scene owns its GPU buffers so
 // leaving a district can still dispose the entire scene normally.
-let grid;
+let grid,tiles;
+const size=370;
 function makeGrid(T){
- const geom=new T.PlaneGeometry(1,1,370,370);
- geom.rotateX(-Math.PI/2);
- const pos=geom.attributes.position;
- const warp=v=>v*264+Math.sign(v)*235*(2*abs(v))**2.6;
- for(let i=0;i<pos.count;i++){
-   // Put a column of vertices directly on the knife edge of the high dune.
-   const z=warp(pos.getZ(i));
-   const fold=T.MathUtils.smoothstep(z,48,96)*(1-T.MathUtils.smoothstep(z,216,270));
-   const x=warp(pos.getX(i))-crest(z)*fold;
-   pos.setXYZ(i,x,height(x,z),z);
+ const n=size+1,geom=new T.BufferGeometry();
+ const axis=new Float64Array(n),points=new Float32Array(n*n*3),indices=new Uint32Array(size*size*6);
+ // Keep the exact Float32 coordinates of the rotated plane without building
+ // a second, flat copy or recalculating the same warp for every vertex.
+ for(let i=0;i<n;i++){
+   const v=Math.fround(i*(1/size)-.5);
+   axis[i]=v*264+Math.sign(v)*235*(2*abs(v))**2.6
  }
- return traceSun(T,geom)
+ for(let row=0,k=0;row<n;row++){
+   const z=axis[row];
+   const fold=T.MathUtils.smoothstep(z,48,96)*(1-T.MathUtils.smoothstep(z,216,270));
+   const shift=crest(z)*fold;
+   for(let col=0;col<n;col++){
+     const x=axis[col]-shift,i=row*n+col;
+     points[3*i]=x;points[3*i+1]=height(x,z);points[3*i+2]=z;
+     if(row<size&&col<size){
+       indices[k++]=i;indices[k++]=i+n;indices[k++]=i+1;
+       indices[k++]=i+n;indices[k++]=i+n+1;indices[k++]=i+1
+     }
+   }
+ }
+ geom.setIndex(new T.BufferAttribute(indices,1));
+ geom.setAttribute('position',new T.BufferAttribute(points,3));
+ return traceSun(T,geom,n)
 }
 
-export function traceSun(T,geom){
+// The same vertices and normals meet on both sides of every tile. Only the
+// index buffer is divided, so a phone can skip the sand behind the camera.
+function divide(T){
+ const parts=[],side=size/5,stride=size*6,pos=grid.attributes.position;
+ const point=new T.Vector3();
+ for(let y=0;y<size;y+=side)for(let x=0;x<size;x+=side){
+   const index=new Uint32Array(6*side*side),box=new T.Box3();
+   for(let row=0;row<=side;row++){
+     for(let i=0;i<=side;i++)box.expandByPoint(point.fromBufferAttribute(pos,(y+row)*(size+1)+x+i));
+     if(row===side)break;
+     const start=(y+row)*stride+x*6;
+     index.set(grid.index.array.subarray(start,start+side*6),row*side*6)
+   }
+   // Leave room for the worm to lift the surface in the vertex shader.
+   box.max.y+=12;box.min.y-=12;
+   parts.push({index,bounds:box.getBoundingSphere(new T.Sphere())})
+ }
+ return parts
+}
+
+export function traceSun(T,geom,n=geom.parameters.widthSegments+1){
  const pos=geom.attributes.position;
  // Trace the low sun once across the warped grid. Each row inherits the
  // horizon from the two upstream samples straddling this ray. The stored
  // height difference lets the shader soften just the boundary of the shade.
- const n=geom.parameters.widthSegments+1;
  const lee=new Float32Array(pos.count);
  for(let row=n;row<pos.count;row+=n){
    const dz=pos.getZ(row)-pos.getZ(row-n);
@@ -52,12 +84,7 @@ export function traceSun(T,geom){
 
 export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
  grid??=makeGrid(T);
- const geom=new T.BufferGeometry();
- geom.setIndex(new T.BufferAttribute(grid.index.array,1));
- for(const [name,a] of Object.entries(grid.attributes)){
-   geom.setAttribute(name,new T.BufferAttribute(a.array,a.itemSize))
- }
- const pos=geom.attributes.position;
+ const pos=grid.attributes.position;
  const bed=sandBed(T);
  const mat=new T.ShaderMaterial({
    lights:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.lights,{
@@ -291,7 +318,16 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
 
     }`
  });
- const field=new T.Mesh(geom,mat);field.receiveShadow=true;scene.add(field);
+ const attributes={};
+ for(const [name,a] of Object.entries(grid.attributes))attributes[name]=new T.BufferAttribute(a.array,a.itemSize);
+ const parts=scene.userData.touchAuto?(tiles??=divide(T)):[{index:grid.index.array}];
+ for(const {index,bounds} of parts){
+   const geom=new T.BufferGeometry();
+   for(const [name,a] of Object.entries(attributes))geom.setAttribute(name,a);
+   geom.setIndex(new T.BufferAttribute(index,1));
+   if(bounds)geom.boundingSphere=bounds.clone();
+   const field=new T.Mesh(geom,mat);field.receiveShadow=true;scene.add(field)
+ }
  const map=reliefMap(T,scene,sundial);
  map.plate.wrapS=map.plate.wrapT=T.ClampToEdgeWrapping;
  mat.uniforms.daylight={value:map.plate};mat.uniforms.dayReady=map.loaded;

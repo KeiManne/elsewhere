@@ -23,6 +23,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const vacuumSun=V(...orbitalSun).normalize();
  const chase=new T.Quaternion(),bearing=V(),ceiling=V(),normal=V();
  const sky=area.sky.material.uniforms,fill=scene.children.find(o=>o.isHemisphereLight);
+ const landing={atlas:{albedo:sky.albedo,relief:sky.relief}};
  const sand=fill.groundColor.clone(),zenith=fill.color.clone(),strength=fill.intensity;
  const warm=area.sun.color.clone(),white=new T.Color(0xfff3db),cool=new T.Color(0x89aeef);
  const albedo=new T.Color(),ink=new T.Color(0x343758),sunset=new T.Color(0xff9c51);
@@ -274,7 +275,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      else if(selected===3)target(0);
      else if(!selected&&mode==='orbit'&&api.has('coordinates')){
        if(descent){target(0);return}
-       if(api.reduced||!api.motion.amount){api.cross('moon',{});return}
+       if(api.reduced||!api.motion.amount){api.cross('moon',landing);return}
        if(rear)reverse();
        // Reverse changes the control immediately. The last rendered eye
        // can still be over the nose when the pilot asks to land.
@@ -418,7 +419,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      const roll=bank+(lunarEntry.bank-bank)*progress;
      skiff.update(dt,t,16,0);wings(t,1,1,roll,-.35);
      orbitViewpoint();
-     if(progress===1){descent=null;view.hidden=false;api.cross('moon',{approach:true})}
+     if(progress===1){descent=null;view.hidden=false;api.cross('moon',{...landing,approach:true})}
      return
    }
    if(brake>0&&(brake+=dt/1.62)>=1)landIce();
@@ -540,7 +541,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    // metres to the landing pad.
    // Build the landing site's terrain over the final approach. The job
    // can be cancelled at any point without releasing the active sky.
-   if(!selected&&locked&&range<1260&&api.has('coordinates'))api.prepare?.('moon');
+   if(!selected&&locked&&range<1260&&api.has('coordinates'))api.prepare?.('moon',landing);
    else if(!selected&&!locked&&range>1400)api.discardNext();
    // Reduced motion cuts straight to descent. Use the inbound flight
    // only, so taking off doesn't immediately build the same shelf again.

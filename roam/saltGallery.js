@@ -15,12 +15,14 @@ export function gallery({T,scene,road,prop,length,noise}){
  const stone=new T.Color(0xe8d4a9),edge=new T.Color(0xc5c7ae),tile=new T.Color(0x138686);
  const positions=[],coords=[],colours=[],faces=[];
  const curve=[-4,-1.6,0,...Array.from({length:steps},(_,i)=>i+1),steps+1.6,steps+4];
- function corner(s,v,d,c){
-   const [x,y]=section(v,d),p=road(s,x,y).v;
+ function corner(frame,s,v,d,c){
+   const [x,y]=section(v,d),p=frame.v.clone().addScaledVector(frame.right,x).addScaledVector(frame.up,y);
    positions.push(p.x,p.y,p.z);coords.push(s-start,y,v);
    colours.push(c.r,c.g,c.b)
  }
  function strip(s0,s1,d0,d1,rib=false,skylight=false){
+   // A cross section shares its bank and heading around the entire arch.
+   const a=road(s0),b=road(s1);
    for(let i=1;i<curve.length;i++){
      const v=curve[i-1],w=curve[i];
      const wall=w<=-1.6||v>=steps+1.6;
@@ -28,8 +30,8 @@ export function gallery({T,scene,road,prop,length,noise}){
      // behind the crash rail. Some ribs carry a glazed opening overhead.
      if(!rib&&!wall&&(v<4||w>19||skylight&&v>=5&&w<=10))continue;
      const c=rib?edge:wall?tile:stone,n=positions.length/3;
-     corner(s0,v,d0,c);corner(s0,w,d0,c);
-     corner(s1,v,d1,c);corner(s1,w,d1,c);
+     corner(a,s0,v,d0,c);corner(a,s0,w,d0,c);
+     corner(b,s1,v,d1,c);corner(b,s1,w,d1,c);
      faces.push(n,n+1,n+2,n+2,n+1,n+3)
    }
  }

@@ -38,11 +38,11 @@ The counter measured 143 MiB in landscape. These [estimates](allocations.cjs) in
 
 The [six timed trips](graphics-timings.json) all held a 95th percentile of 16.8 ms or better. One touch run paused for 133 ms as the player left the cold room. The recorded repeat peaked at 16.8 ms. Keep that exit in the next street test and watch the return from Chiefs, which reached 50 ms. The separate return from Integr8 reached 50.1 ms. Two normal drives across South Gate took 307 and 292 ms from the cut to control. Both missed the 250 ms target.
 
-Auto keeps its existing controller. Replaying these timings through the proposed one never changed the setting. It passed the simulated slowdowns, but this Mac can’t tell us whether a phone under load gets the [15% improvement](Afterlight.md) we want. Check an actual phone in Low Power Mode before making the trial the default.
+[Auto on phones](Mobile.md) now adjusts resolution after applying the screen limit. Desktop still uses the original controller. A phone in Low Power Mode would let us check the [15% target](Afterlight.md) under sustained load.
 
 ## Replay
 
-Use an empty output folder for each run. Repeat the counter with `EW_BROWSER=webkit` and `EW_BROWSER=firefox` for timing. Run the trial last and restore the normal build afterwards.
+Use an empty output folder for each run. Repeat the counter with `EW_BROWSER=webkit` and `EW_BROWSER=firefox` for timing. Run the desktop trial last and restore the normal build afterwards.
 
 ```sh
 npm run build

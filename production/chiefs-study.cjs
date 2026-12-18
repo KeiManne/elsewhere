@@ -69,7 +69,7 @@ try{
    ['<title>Elsewhere · Keith Menezes</title>','<title>'+name+' · Elsewhere</title>'],
    [/<link rel="stylesheet".*?>/,''],
    ['<h1>What’s the meaning <em>of life?</em></h1>','<h1><em>'+name+'</em></h1>'],
-   ['<span>Start playing</span>','<span>Go inside</span>'],
+   ['<span>Loading…</span>','<span>Go inside</span>'],
    ['Explore Sirocco.','Visit '+name+'.'],
    ['<style>@@CSS@@</style>',`<style>@@CSS@@
  #stage.cover #signin label, #stage.cover #traveller, #stage.cover #saved, #stage.cover #dedication{display:none}

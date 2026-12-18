@@ -19,10 +19,13 @@ export function scenery(T,root,finishMaterial){
  }
  const rod=(...a)=>shaft('block',...a),tube=(...a)=>shaft('tube',...a);
  function sign(x,y,z,w,h,label,bg,fg,yaw=0,script=false){
-   const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
-   const ctx=canvas.getContext('2d');
+   let scene=root;
+   while(scene.parent)scene=scene.parent;
+   const scale=scene.userData.touchAuto?2/3:1;
+   const canvas=document.createElement('canvas');canvas.width=768*scale;canvas.height=192*scale;
+   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
    ctx.fillStyle='#000';ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.shadowColor=ctx.strokeStyle='#fff';ctx.shadowBlur=14;ctx.lineWidth=4;ctx.strokeRect(11,11,746,170);
+   ctx.shadowColor=ctx.strokeStyle='#fff';ctx.shadowBlur=14*scale;ctx.lineWidth=4;ctx.strokeRect(11,11,746,170);
    // Paint the wayfinding mark ourselves. Looking up a fallback font for
    // a single arrow stalled the first drive, and changed its weight by OS.
    const arrow=label.match(/[←→↑]/)?.[0],left=arrow==='←';

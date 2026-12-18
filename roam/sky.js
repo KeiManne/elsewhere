@@ -51,16 +51,18 @@ export function landingFrame(T){
  return {axes,origin,sun}
 }
 // Painted with directions, not screen positions. The sky follows the lens all the way around.
-export function firmament(T,scene,noise,frame){
+export function firmament(T,scene,noise,frame,atlas){
  const wind={value:0},space={value:0},twilight={value:0};
- const map=src=>{
-   const m=new T.TextureLoader().load(src);
+ // The flight stays parked while the player walks on Alba. Three shares
+ // the GPU storage of a cloned texture but tracks each owner's disposal.
+ const map=(src,shared)=>{
+   const m=shared?.value.image?.width?shared.value.clone():new T.TextureLoader().load(src);
    m.wrapS=T.RepeatWrapping;return {value:m}
  };
  // From the dunes each moon covers less than a sixth of the sky.
  // Request the full atlas at launch. Both sky layers share this uniform.
  const small=typeof colour==='string'&&!colour.startsWith('data:');
- const albedo=map(small?distant:colour);
+ const albedo=map(small?distant:colour,atlas?.albedo);
  let detail=!small,retired=false;
  const retire=()=>{retired=true};
  albedo.value.addEventListener('dispose',retire);
@@ -86,7 +88,7 @@ export function firmament(T,scene,noise,frame){
      skyAxes:{value:frame?.axes||new T.Matrix3()},skyOrigin:{value:frame?.origin||new T.Vector3()},
      lightAxis:{value:new T.Vector3(...(frame?orbitalSun:surfaceSun)).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
      aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,ascent:{value:0},aerial:{value:1},foreground:{value:false},
-     uNoise:{value:noise},albedo,relief:map(heights)},
+     uNoise:{value:noise},albedo,relief:map(heights,atlas?.relief)},
    vertexShader:`
    uniform mat3 skyAxes;
    uniform vec3 skyOrigin;

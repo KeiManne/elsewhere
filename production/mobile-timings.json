@@ -1,0 +1,761 @@
+{
+  "recorded": "2026-12-18",
+  "machine": "Apple M5, browser touch emulation only",
+  "chromium": "158.0.8127.18",
+  "mode": "Auto",
+  "web": {
+    "before": {
+      "pageSha256": "b4b8b8ab34dfe05fa91eb20031ca011d3828f01fd423c3c8e5e9f8f8b8901da5",
+      "main": "assets/elsewhere/code/main-9b49bb3526d96780.js",
+      "firstVisitCompressedEstimate": 4665031,
+      "frameSize": [752, 1631]
+    },
+    "after": {
+      "pageSha256": "a459d4f2ff2cc634f3dd4bf957142171e4419e2173a92a3d8f7e700a17059fb9",
+      "main": "assets/elsewhere/code/main-9b31da8932db3f55.js",
+      "firstVisitCompressedEstimate": 4667455,
+      "frameSize": [696, 1508]
+    },
+    "liveGzipBytes": 4676351,
+    "liveGETs": 11,
+    "estimate": "Bytes from the local game through first control. Gzip for HTML and JS, raw sizes for the rest. Excludes analytics, unrelated requests and transport overhead.",
+    "portrait": {
+      "width": 430,
+      "height": 932
+    },
+    "dpr": 3,
+    "order": ["dunes", "city", "liner", "valley", "circuit", "dunes"],
+    "draws": {
+      "before": [49, 736, 672, 273, 226, 69],
+      "after": [71, 526, 465, 272, 232, 83],
+      "trianglesBefore": [1207125, 2383596, 938358, 568384, 809878, 1469610],
+      "trianglesAfter": [561551, 1566927, 592778, 566629, 782444, 754044]
+    },
+    "measurement": "Gaps between animation frames in ms. Starts 850 ms after each arrival. CPU slowdown applies to Chromium, not the GPU. Work measures time between callbacks in the same frame. Separate runs count draws and track WebGL memory.",
+    "cpu6Before": {
+      "dwellMs": 6500,
+      "gaps": [389, 364, 389, 389, 390, 389],
+      "p95": [16.7, 33.3, 16.7, 16.7, 16.8, 16.7],
+      "max": [16.8, 33.4, 33.4, 16.8, 16.8, 16.8],
+      "msOfWorkP95": [5.3, 21.5, 17.4, 7.6, 5.4, 6.4],
+      "fromMapTapToArrivalMs": [1874, 2207, 548, 1155, 1697]
+    },
+    "cpu1": {
+      "dwellMs": 6200,
+      "gaps": [371, 371, 372, 371, 371, 371],
+      "p95": [16.7, 16.8, 16.7, 16.8, 16.7, 16.7],
+      "max": [16.8, 16.8, 16.8, 16.8, 16.8, 16.8],
+      "msOfWorkP95": [4, 4.8, 6.8, 4.6, 4, 4.5],
+      "fromMapTapToArrivalMs": [858, 858, 245, 271, 391]
+    },
+    "cpu4": {
+      "dwellMs": 6200,
+      "gaps": [371, 371, 371, 371, 371, 372],
+      "p95": [16.7, 16.8, 16.8, 16.8, 16.7, 16.7],
+      "max": [16.8, 16.8, 16.8, 16.8, 16.8, 16.8],
+      "msOfWorkP95": [2.7, 9, 8, 4, 2.8, 3.8],
+      "fromMapTapToArrivalMs": [1571, 1535, 338, 612, 961]
+    },
+    "cpu6": {
+      "dwellMs": 6200,
+      "gaps": [371, 372, 372, 371, 371, 372],
+      "p95": [16.8, 16.7, 16.8, 16.8, 16.7, 16.8],
+      "max": [16.8, 16.8, 16.8, 16.8, 16.8, 16.8],
+      "msOfWorkP95": [4.8, 11.6, 9.5, 6.6, 3.9, 7.1],
+      "fromMapTapToArrivalMs": [1840, 2095, 445, 1174, 1454]
+    },
+    "layouts": [
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [568, 320],
+        "scale": 2,
+        "render": [994, 560],
+        "stops": 6,
+        "peakMiB": 115.4
+      },
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [320, 568],
+        "scale": 2,
+        "render": [560, 994],
+        "stops": 6,
+        "peakMiB": 111.6
+      },
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [932, 430],
+        "scale": 3,
+        "render": [1508, 696],
+        "stops": 6,
+        "peakMiB": 125.4
+      },
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [430, 932],
+        "scale": 3,
+        "render": [696, 1508],
+        "stops": 6,
+        "peakMiB": 119.3
+      },
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [1180, 820],
+        "scale": 2,
+        "render": [1229, 854],
+        "stops": 6,
+        "peakMiB": 120.8
+      },
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [820, 1180],
+        "scale": 2,
+        "render": [854, 1229],
+        "stops": 6,
+        "peakMiB": 119.4
+      },
+      {
+        "engine": "webkit",
+        "browser": "27.2",
+        "size": [844, 390],
+        "scale": 3,
+        "render": [1477, 682],
+        "stops": 6,
+        "peakMiB": 124.7
+      },
+      {
+        "engine": "webkit",
+        "browser": "27.2",
+        "size": [390, 844],
+        "scale": 3,
+        "render": [682, 1477],
+        "stops": 6,
+        "peakMiB": 118.6
+      }
+    ],
+    "mapReturns": {
+      "engine": "chromium",
+      "browser": "158.0.8127.18",
+      "size": [430, 932],
+      "scale": 3,
+      "render": [696, 1508],
+      "stops": 18,
+      "peakMiB": 119.3
+    },
+    "otherRooms": {
+      "engine": "chromium",
+      "browser": "158.0.8127.18",
+      "size": [932, 430],
+      "scale": 3,
+      "render": [1508, 696],
+      "stops": 15,
+      "peakMiB": 127.4
+    },
+    "maxResizeWithReadbackMs": 12.9
+  },
+  "offline": {
+    "sha256": "68dac8f1f2146c86ad412006cc4cbbb1aa55fcc6b45eaf9be6cf9cf1b044fb31",
+    "beforeSha256": "09d0335ff4c0bd9640c952f7cb2ce9b7be14aaafab48cc80aa840de13af0324c",
+    "viewport": [390, 844],
+    "peakMiB": {
+      "beforeReprint": 177.7,
+      "reprint": 118.7,
+      "lobby": 143.8,
+      "checkout": 154.4,
+      "studio": 140.1
+    },
+    "morning": {
+      "samples": 20389,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 49.9,
+      "over50": 0,
+      "slowFrames": 6,
+      "description": "New player, four stamps, home, Alba, return to Vale, cross South Gate, edit the river bank, race, Vesper, then reload and open another profile. The largest gap is between the circuit and the desert. The Long Animation Frames observer and animation callback gaps measure different intervals."
+    },
+    "timing": {
+      "cpu3": {
+        "reprint": {
+          "samples": 1125,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "slowFrames": 0
+        },
+        "lobby": {
+          "samples": 1253,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "slowFrames": 0
+        },
+        "flask": {
+          "samples": 1607,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "slowFrames": 0
+        }
+      },
+      "cpu1": {
+        "reprint": {
+          "samples": 1130,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "slowFrames": 0
+        },
+        "flask": {
+          "samples": 1609,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over50": 0,
+          "slowFrames": 0
+        }
+      }
+    },
+    "extended": {
+      "description": "The first mobile build stayed open through every repeat. Each trip went through South Gate, edited the river bank, raced at Salt Circuit and flew to Vesper. After the last trip the second mobile build reopened the letter and checked a second profile.",
+      "seconds": 1425.9,
+      "repeatSeconds": 1292,
+      "completeRepeats": 6,
+      "peakMiB": 162.6,
+      "medianLiveMiBPerVisit": {
+        "city": [111.5, 111.5, 111.5, 111.5, 111.5, 111.5],
+        "valley": [50.6, 50.6, 50.6, 50.6, 50.6, 50.6],
+        "circuit": [89.6, 89.4, 89.4, 89.4, 89.4, 89.4]
+      },
+      "reloadOfflineSha256": "f17eb71c13716e9ebd9226e46a2cd9fb45cd59dc01e52db033b6e7f9abd3d11f",
+      "timingWithMemoryMeter": {
+        "elapsedSeconds": 1422.4,
+        "intervals": 57728,
+        "median": 16.8,
+        "p95": 33.4,
+        "p99": 33.4,
+        "max": 116.7,
+        "above50": 8,
+        "browserLongAnimationFrames": 66,
+        "renderResizes": 0
+      }
+    }
+  },
+  "final": {
+    "note": "Salt Circuit now prepares its harbour and road in smaller steps when the skiff lands near the gate. The web route and CPU settings match the earlier checks.",
+    "web": {
+      "pageSha256": "7ba02d43df1491e48917955e2fd89b35074ee7e9238a9044a4427382d95b3e60",
+      "main": "assets/elsewhere/code/main-72fe150c427ee9ad.js",
+      "firstVisitCompressedEstimate": 4667746,
+      "frameSize": [696, 1508]
+    },
+    "offlineSha256": "56d9514b4feaaab0b2913344cc75f4725058ace02f2163765f66b19f8bd75ba7",
+    "liveGzipBytes": 4676530,
+    "liveGETs": 11,
+    "cpu6At60Hz": {
+      "dwellMs": 6500,
+      "gaps": [389, 369, 390, 389, 390, 389],
+      "p95": [16.7, 16.8, 16.7, 16.7, 16.7, 16.7],
+      "max": [16.8, 83.3, 16.8, 16.8, 16.8, 16.8],
+      "msOfWorkP95": [6.2, 22.6, 16.1, 6.6, 6.7, 7.3],
+      "fromMapTapToArrivalMs": [1832, 2649, 473, 965, 1464]
+    },
+    "draws": [71, 520, 465, 272, 232, 83],
+    "triangles": [561551, 1557160, 592218, 567720, 782444, 755285],
+    "repeatedCpu6": {
+      "dwellMs": 6500,
+      "gaps": [390, 390, 390, 390, 389, 389],
+      "p95": [16.8, 16.7, 16.7, 16.8, 16.8, 16.8],
+      "max": [16.8, 16.8, 16.8, 16.8, 16.8, 16.8],
+      "msOfWorkP95": [5.1, 15.7, 14.2, 6.2, 5.1, 6.5],
+      "fromMapTapToArrivalMs": [1811, 2159, 503, 942, 1530]
+    },
+    "race": {
+      "identicalRaceLog": true,
+      "photosCompared": 116,
+      "meanAbsoluteChannelDiffMax": 0.89,
+      "scale": 255
+    },
+    "slowLink": {
+      "description": "Simulated 20 Mbit/s shared across requests, with 60 ms latency and no CPU throttle. Start at the map shortcut and tap the car door. Time includes the approach.",
+      "doorActionMs": 936,
+      "facesMs": 337,
+      "stampMs": 3225,
+      "extraEstimatedBytesThroughStamp": 1430354
+    },
+    "rotation": [
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [390, 844],
+        "scale": 3,
+        "render": [682, 1477],
+        "stops": 6,
+        "peakMiB": 124.8
+      },
+      {
+        "engine": "webkit",
+        "browser": "27.2",
+        "size": [390, 844],
+        "scale": 3,
+        "render": [682, 1477],
+        "stops": 6,
+        "peakMiB": 124.8
+      }
+    ],
+    "vesperToTrack": {
+      "input": "Enter Salt Circuit, return to the gate, fly to Vesper, read the weather log and return to the skiff. Land back at the circuit.",
+      "intervals": 4761,
+      "maxGapMs": 33.4,
+      "above50": 0,
+      "browserLongAnimationFrames": 1,
+      "maxWorkAroundLandingMs": 15.4
+    },
+    "landings": {
+      "description": "From Salt Circuit, return to the desert and reverse the launch three times. Measure from late descent to 1.1 seconds after landing. Work measures the time between callbacks in the same frame.",
+      "before": [
+        {
+          "intervals": 137,
+          "maxMs": 83.3,
+          "maxWorkMs": 73.6,
+          "over50": 1
+        },
+        {
+          "intervals": 141,
+          "maxMs": 33.4,
+          "maxWorkMs": 46.7,
+          "over50": 0
+        },
+        {
+          "intervals": 142,
+          "maxMs": 33.4,
+          "maxWorkMs": 43,
+          "over50": 0
+        }
+      ],
+      "after": [
+        {
+          "intervals": 143,
+          "maxMs": 16.8,
+          "maxWorkMs": 10.8,
+          "over50": 0
+        },
+        {
+          "intervals": 143,
+          "maxMs": 16.8,
+          "maxWorkMs": 11.7,
+          "over50": 0
+        },
+        {
+          "intervals": 143,
+          "maxMs": 16.8,
+          "maxWorkMs": 11.9,
+          "over50": 0
+        }
+      ],
+      "afterCpu3": [
+        {
+          "intervals": 142,
+          "maxMs": 16.8,
+          "maxWorkMs": 19.3,
+          "over50": 0
+        },
+        {
+          "intervals": 142,
+          "maxMs": 16.8,
+          "maxWorkMs": 18.3,
+          "over50": 0
+        },
+        {
+          "intervals": 146,
+          "maxMs": 16.8,
+          "maxWorkMs": 25.4,
+          "over50": 0
+        }
+      ]
+    },
+    "finish": {
+      "touch": {
+        "intervals": 4659,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 33.2,
+        "above50": 0
+      },
+      "desk": {
+        "intervals": 4789,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 50,
+        "above50": 0
+      }
+    },
+    "continuousPlay": {
+      "elapsedSeconds": 1394.4,
+      "intervals": 83541,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 83.3,
+      "above50": 10,
+      "browserLongAnimationFrames": 41,
+      "renderResizes": 0,
+      "completeRepeats": 6,
+      "repeatSeconds": 1262,
+      "description": "Same route and profile checks as the first extended run. Memory counters were off. The trace includes all map and district changes. Frame gaps use timestamps from requestAnimationFrame in milliseconds.",
+      "gapsAbove50ms": [
+        {
+          "gap": 83.3,
+          "s": 46.4,
+          "from": "liner",
+          "to": "liner"
+        },
+        {
+          "gap": 66.7,
+          "s": 55.8,
+          "from": "liner",
+          "to": "house"
+        },
+        {
+          "gap": 50.1,
+          "s": 134.6,
+          "from": "dunes",
+          "to": "dunes"
+        },
+        {
+          "gap": 66.7,
+          "s": 475.5,
+          "from": "circuit",
+          "to": "dunes"
+        },
+        {
+          "gap": 66.6,
+          "s": 576.8,
+          "from": "dunes",
+          "to": "city"
+        },
+        {
+          "gap": 66.6,
+          "s": 577,
+          "from": "dunes",
+          "to": "city"
+        },
+        {
+          "gap": 66.8,
+          "s": 577.1,
+          "from": "dunes",
+          "to": "city"
+        },
+        {
+          "gap": 66.7,
+          "s": 610.9,
+          "from": "circuit",
+          "to": "circuit"
+        },
+        {
+          "gap": 66.6,
+          "s": 787,
+          "from": "dunes",
+          "to": "city"
+        },
+        {
+          "gap": 66.6,
+          "s": 1107.4,
+          "from": "circuit",
+          "to": "dunes"
+        }
+      ],
+      "areas": {
+        "dunes": {
+          "intervals": 39592,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 66.6,
+          "above50": 4
+        },
+        "city": {
+          "intervals": 5066,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 66.8,
+          "above50": 1
+        },
+        "valley": {
+          "intervals": 8081,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 50,
+          "above50": 0
+        },
+        "circuit": {
+          "intervals": 28278,
+          "median": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 66.7,
+          "above50": 3
+        },
+        "liner": {
+          "intervals": 734,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 83.3,
+          "above50": 2
+        },
+        "house": {
+          "intervals": 451,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 33.4,
+          "above50": 0
+        },
+        "moon": {
+          "intervals": 1339,
+          "median": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 50,
+          "above50": 0
+        }
+      }
+    },
+    "smokeChecks": {
+      "chromium": 26,
+      "webkit": 26,
+      "firefox": 26
+    },
+    "tests": {
+      "gameUnit": 230,
+      "site": 27
+    }
+  },
+  "lunarFix": {
+    "note": "Second mobile build. This shared the lunar atlas and changed Auto during sustained overload. Its 23 minute run exposed the cost of preparing Salt Circuit on the first frames back from orbit.",
+    "web": {
+      "pageSha256": "56bdb0f1ba09211cda99282d8e98b22790a620e91344d80ce3d4abd54412f53a",
+      "main": "assets/elsewhere/code/main-361ed4c1a877695e.js",
+      "firstVisitCompressedEstimate": 4667513,
+      "frameSize": [696, 1508]
+    },
+    "liveGzipBytes": 4676319,
+    "liveGETs": 11,
+    "offlineSha256": "f17eb71c13716e9ebd9226e46a2cd9fb45cd59dc01e52db033b6e7f9abd3d11f",
+    "check30Hz": {
+      "p95": [33.4, 33.4, 33.4, 33.4, 33.4, 33.4],
+      "max": [33.4, 33.4, 33.4, 33.4, 33.5, 33.4],
+      "bufferChangesAfterStart": 0
+    },
+    "simulated20fps": {
+      "intervalMs": 50,
+      "previousChangesMs": [6900, 15600],
+      "changesMs": [2000, 4000],
+      "directTouchSamples": 13,
+      "originalScreenChangesMs": [5100, 7650],
+      "originalEffectiveSizes": [
+        [752, 1631],
+        [680, 1475],
+        [591, 1281]
+      ],
+      "phoneSizes": [
+        [696, 1508],
+        [598, 1297],
+        [459, 995]
+      ]
+    },
+    "rotationBothWays": [
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [320, 568],
+        "scale": 2,
+        "render": [560, 994],
+        "stops": 6,
+        "peakMiB": 115.4
+      },
+      {
+        "engine": "webkit",
+        "browser": "27.2",
+        "size": [390, 844],
+        "scale": 3,
+        "render": [682, 1477],
+        "stops": 6,
+        "peakMiB": 124.8
+      },
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [430, 932],
+        "scale": 3,
+        "render": [696, 1508],
+        "stops": 6,
+        "peakMiB": 125.5
+      },
+      {
+        "engine": "chromium",
+        "browser": "158.0.8127.18",
+        "size": [820, 1180],
+        "scale": 2,
+        "render": [854, 1229],
+        "stops": 6,
+        "peakMiB": 120.8
+      }
+    ],
+    "maxResizeWithReadbackMs": 14.4,
+    "alba": {
+      "beforeMiB": 162.6,
+      "afterMiB": 149.3,
+      "loops": 10,
+      "afterSecondLoop": {
+        "Texture": 22,
+        "Framebuffer": 6,
+        "Renderbuffer": 1,
+        "Buffer": 348,
+        "Program": 45,
+        "VertexArray": 153
+      },
+      "afterLastLoop": {
+        "Texture": 23,
+        "Framebuffer": 6,
+        "Renderbuffer": 1,
+        "Buffer": 348,
+        "Program": 45,
+        "VertexArray": 153
+      },
+      "afterThirdLoop": {
+        "Texture": 23,
+        "Framebuffer": 6,
+        "Renderbuffer": 1,
+        "Buffer": 348,
+        "Program": 45,
+        "VertexArray": 153
+      }
+    },
+    "laps": {
+      "engine": "chromium",
+      "browser": "158.0.8127.18",
+      "size": [430, 932],
+      "scale": 3,
+      "render": [696, 1508],
+      "stops": 18,
+      "peakMiB": 119.3
+    },
+    "extra": {
+      "engine": "chromium",
+      "browser": "158.0.8127.18",
+      "size": [932, 430],
+      "scale": 3,
+      "render": [1508, 696],
+      "stops": 15,
+      "peakMiB": 127.4
+    },
+    "fullTrip": {
+      "seconds": 354.1,
+      "peakMiB": 154.3,
+      "unknown": [],
+      "timingWithMemoryMeter": {
+        "elapsedSeconds": 351.1,
+        "intervals": 10519,
+        "median": 33.3,
+        "p95": 33.4,
+        "p99": 33.4,
+        "max": 366.7,
+        "above50": 5,
+        "browserLongAnimationFrames": 36,
+        "renderResizes": 0
+      }
+    },
+    "cpu6At60Hz": {
+      "dwellMs": 6500,
+      "gaps": [389, 387, 390, 390, 389, 389],
+      "p95": [16.7, 16.8, 16.8, 16.7, 16.8, 16.7],
+      "max": [16.8, 33.5, 16.8, 16.8, 16.8, 16.8],
+      "msOfWorkP95": [5.5, 14.4, 10.4, 5.2, 3.8, 5],
+      "fromMapTapToArrivalMs": [1875, 2109, 504, 1123, 1435]
+    },
+    "cpu6At30Hz": {
+      "dwellMs": 6200,
+      "gaps": [185, 185, 185, 186, 186, 186],
+      "p95": [33.4, 33.4, 33.4, 33.4, 33.4, 33.4],
+      "max": [33.4, 33.4, 33.4, 33.4, 33.4, 33.5],
+      "msOfWorkP95": [9.7, 27.3, 14.9, 8.5, 5.1, 9.1],
+      "fromMapTapToArrivalMs": [2079, 2171, 570, 1295, 1678]
+    },
+    "smokeChecks": {
+      "chromium": 26,
+      "webkit": 26,
+      "firefox": 26
+    },
+    "slowLink": {
+      "description": "Simulated 20 Mbit/s shared across requests, with 60 ms latency and no CPU throttle. Start at the map shortcut and tap the car door. Time includes the approach.",
+      "doorActionMs": 1071,
+      "facesMs": 434,
+      "stampMs": 3357,
+      "extraEstimatedBytesThroughStamp": 1430354
+    },
+    "continuousPlay": {
+      "elapsedSeconds": 1382.7,
+      "intervals": 82860,
+      "median": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 166.6,
+      "above50": 6,
+      "browserLongAnimationFrames": 31,
+      "renderResizes": 0,
+      "completeRepeats": 6,
+      "repeatSeconds": 1252,
+      "description": "Same route and profile checks as the first extended run. Memory counters were off. The trace includes all map and district changes. Frame gaps use timestamps from requestAnimationFrame in milliseconds.",
+      "gapsAbove50ms": [
+        {
+          "gap": 166.6,
+          "s": 402.4,
+          "from": "circuit",
+          "to": "circuit"
+        },
+        {
+          "gap": 50.1,
+          "s": 547.1,
+          "from": "dunes",
+          "to": "dunes"
+        },
+        {
+          "gap": 50.1,
+          "s": 755.5,
+          "from": "dunes",
+          "to": "dunes"
+        },
+        {
+          "gap": 50.1,
+          "s": 964.1,
+          "from": "dunes",
+          "to": "dunes"
+        },
+        {
+          "gap": 116.8,
+          "s": 1257.3,
+          "from": "circuit",
+          "to": "circuit"
+        },
+        {
+          "gap": 83.3,
+          "s": 1381.3,
+          "from": "dunes",
+          "to": "dunes"
+        }
+      ]
+    }
+  }
+}

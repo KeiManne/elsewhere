@@ -1074,6 +1074,7 @@ export function* buildLiner(T,scene,camera,api){
  showRooms();
  let waitingForRelease=false;
  function update(dt,t,input){
+   sheen.userData.seconds=t;
    // A held stick can still be down when the other thumb taps the stool.
    // Let go once before treating the next step as a request to leave.
    if(waitingForRelease){

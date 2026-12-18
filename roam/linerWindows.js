@@ -17,6 +17,18 @@ export function deckWindow(T,scene,bay){
  const port=window(0xd7edff,4.31,[92,22,59],[35,8,43],23,15,[896,640]);
  const garden=window(0xffe0a4,5.63,[24,36,93],[0,8,73],16,13,[576,512]);
  port.userData.windowX=50.29;
+ // Only the quarters and nursery receive these shadows. Include the
+ // mirrored floor below the deck, and keep the active shaft current.
+ const frustum=new T.Frustum(),vp=new T.Matrix4();
+ const quarters=new T.Box3(new T.Vector3(16,-44,28),new T.Vector3(70,44,80));
+ const nursery=new T.Box3(new T.Vector3(-34,-44,56),new T.Vector3(34,44,110));
+ scene.onBeforeRender=(renderer,area,eye)=>{
+   if(!renderer.shadowMap.autoUpdate)return;
+   const all=!area.userData.touchAuto;
+   if(!all)frustum.setFromProjectionMatrix(vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+   port.shadow.autoUpdate=all||!port.shadow.map||area.userData.shaft===port||frustum.intersectsBox(quarters);
+   garden.shadow.autoUpdate=all||!garden.shadow.map||area.userData.shaft===garden||frustum.intersectsBox(nursery)
+ };
  // Three sorts directional lights with shadows before the rim. The
  // order of the shadow casters is the order we added them to the scene.
  const lighting=T.ShaderChunk.lights_fragment_begin

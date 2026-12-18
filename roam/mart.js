@@ -516,7 +516,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
      target.set(target.z-shopDoor.z,target.y,origin-target.x)
    }
  }
- function street(dt,t,p){
+ function street(dt,t,p,entering=false){
    const d=hypot(p.x-5.55,p.z-shopDoor.z);
    room.visible=d<86;
    if(!room.visible)return;
@@ -526,6 +526,12 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    if(d>4.7)holdDoor=false;
    sliding.slide(dt,holdDoor||d<2.34);
    shutters.scale.y=1;
+   // Once the player takes the door, use the walk to the threshold.
+   // Don't put the whole cellar, first guard and till in one frame.
+   if(entering&&(robbery()||open())){
+     if(!bay)unpack();
+     else if(!bay.ready)bay.prepare(dt,t)
+   }
    if(bay)bay.set.visible=false;
    for(const c of cans)c.node.visible=c.ring.visible=false;
    for(const o of polishers)o.visible=false;

@@ -25,3 +25,23 @@ export function reflectPlane(T){
  }
  return {eye,matrix,set}
 }
+
+// Reuse the last image together with its projection. The spare border keeps
+// a pan from revealing the edge. Repaint immediately on a cut or resize.
+export function mirrorFrame(T,hz,margin){
+ const wide=new T.Camera(),position=new T.Vector3(),direction=new T.Quaternion();
+ let until=-1,revision,x=0,y=0;
+ return (eye,time,change)=>{
+   const p=eye.projectionMatrix.elements;
+   if(time<until-1e-6&&time>=until-1/hz-1e-6&&revision===change&&
+      Math.abs(p[0]-x)<.002&&Math.abs(p[5]-y)<.002&&
+      position.distanceToSquared(eye.position)<.26*.26&&
+      Math.abs(direction.dot(eye.quaternion))>.9984)return;
+   until=(time>=until-1e-6&&time-until<1/hz?until:time)+1/hz;revision=change;
+   position.copy(eye.position);direction.copy(eye.quaternion);
+   wide.far=eye.far;wide.matrixWorld.copy(eye.matrixWorld);
+   const m=wide.projectionMatrix.copy(eye.projectionMatrix).elements;
+   x=p[0];y=p[5];m[0]=x/margin;m[5]=y/margin;
+   return wide
+ }
+}

@@ -391,6 +391,8 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #traveller:focus-visible{outline:2px solid #ffedc3;outline-offset:3px}
 #saved{font-size:12px;max-width:fit-content}
 #start{flex:none}
+#start:disabled,#traveller:disabled{cursor:progress}
+#start:disabled svg{visibility:hidden}
 #dedication{margin:4px 0 0 22px}
 #arrival{position:absolute;inset:0;z-index:6;pointer-events:none;color:#fff4de;--matte:6.1%;background:linear-gradient(#0b090660,transparent 35%,transparent 45%,#0c08067a 87%,#0b080897)}
 #arrival:before,#arrival:after{content:'';position:absolute;left:0;right:0;background:#0b0909;height:var(--matte)}

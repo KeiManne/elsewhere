@@ -152,7 +152,7 @@ async function counter(browser,mode){
    await page.reload();
    await page.evaluate(()=>{step(3);click('#start');$('#arrival button')?.click();paint(6)});
    await open();assert.equal(await page.inputValue('#graphics'),'balanced');
-   if(touch&&!wide&&process.argv.includes('--pilot')){
+   if(touch&&!wide&&await page.evaluate(()=>matchMedia('(pointer:coarse)').matches)){
      await page.selectOption('#graphics','auto');
      const levels=await page.evaluate(()=>{
        click('#close');step(1);
@@ -160,13 +160,13 @@ async function counter(browser,mode){
        const run=(n,ms)=>{tick(n,ms);return canvas.width};
        return [
          run(350,1000/30),run(1,55),run(180,1000/30),
-         run(155,50),run(500,1000/30),run(190,50),run(620,1000/30),
+         run(45,50),run(500,1000/30),run(45,50),run(620,1000/30),
          run(1,8000),run(780,1000/60),run(1060,1000/60)
        ]
      });
-     const [high,mid,low]=result.map(x=>x.width);
+     const [high,mid,low]=[1,.86,.66].map(scale=>Math.floor(viewport.width*1.75*scale));
      assert.deepEqual(levels,[high,high,high,mid,mid,low,low,low,low,mid]);
-     console.log(mode,'pilot',levels)
+     console.log(mode,'auto',levels)
    }
    if(meter)for(const row of result)assert.deepEqual(row.memory.unknown,[]);
    assert.deepEqual(errors,[]);

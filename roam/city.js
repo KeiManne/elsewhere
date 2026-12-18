@@ -559,7 +559,7 @@ export function* buildCity(T,scene,camera,api,saved){
        den.portal(opening,pos)
      }
      walkResidents(residents,dt,t,pos,null,0,fare||guest.walking,pierfront,road.clear,0,null,door);
-     if(martDoor)mart?.street(dt,t,pos);
+     if(martDoor)mart?.street(dt,t,pos,true);
      let stride=dt*pace;
      if(club&&!out&&path.length===1){
        opening=api.reduced?1:min(1,opening+dt*2.86);
@@ -1100,10 +1100,12 @@ export function* buildCity(T,scene,camera,api,saved){
    firstStreet=false;
    if(!approach&&distTo(fastlaneDoor)>9.6)studio.retire();
    studio.prepare(renderer,light);
-   if(mart?.inside)mart.prime(renderer,light);
-   // The suite requires the street outfit. Wait for the upstairs landing,
-   // when the basement's lighting is off the player's jacket and cooler.
-   if(!upstairs&&!mart?.below&&api.has('parcel')&&(carrying()||distTo(liftDoor)<43))upstairs=den.prepare(renderer,light);
+   mart?.prime(renderer,light);
+   // A courier needs the suite as soon as the basement lights come off.
+   // After delivery, the old 43 m radius also covered the shop and till.
+   if(!upstairs&&!mart?.below&&api.has('parcel')&&(carrying()||distTo(liftDoor)<(car?32:21))){
+     upstairs=den.prepare(renderer,light)
+   }
    light.draw(renderer,...args)
  }
  return {lighting:light,render,portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,

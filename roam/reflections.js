@@ -1,3 +1,4 @@
+import {mirrorFrame} from './reflectPlane.js';
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
 
 // The same four splashes move the sun, foam and reflected bank.
@@ -18,26 +19,6 @@ export const riverWake=`
     }
     return result;
   }`;
-
-// Keep the texture and the projection that produced it together. The spare
-// border lets the player pan between updates without revealing a hard seam.
-function riverCamera(T,panel){
- const wide=new T.Camera(),position=new T.Vector3(),direction=new T.Quaternion();
- let until=0,revision,x=0,y=0;
- return (eye)=>{
-   const time=panel.userData.seconds,p=eye.projectionMatrix.elements;
-   if(time<until&&revision===panel.userData.revision&&
-      Math.abs(p[0]-x)<.002&&Math.abs(p[5]-y)<.002&&
-      position.distanceToSquared(eye.position)<.26*.26&&
-      Math.abs(direction.dot(eye.quaternion))>.9984)return;
-   until=(time>=until&&time-until<1/24?until:time)+1/24;revision=panel.userData.revision;
-   position.copy(eye.position);direction.copy(eye.quaternion);
-   wide.far=eye.far;wide.matrixWorld.copy(eye.matrixWorld);
-   const m=wide.projectionMatrix.copy(eye.projectionMatrix).elements;
-   x=p[0];y=p[5];m[0]=x/1.16;m[5]=y/1.16;
-   return wide
- }
-}
 
 // One small reflected view per room. Reflections get softer across brushed metal
 // and break into blocks on water. Reflected cameras never launch another pass.
@@ -91,7 +72,7 @@ export function reflection(T,scene,geometry,surface){
  };
  const panel=new Reflector(geometry,{textureWidth:water?640:metal?512:384,textureHeight:water?448:288,multisample:0,clipBias:.0001,shader});
  const pass=panel.onBeforeRender,u=panel.material.uniforms;
- const river=water&&riverCamera(T,panel);
+ const next=water?mirrorFrame(T,24,1.16):metal?mirrorFrame(T,24,1.1):null;
  panel.material.transparent=true;panel.material.depthWrite=false;panel.renderOrder=1;
  if(metal||water)panel.rotation.x=-Math.PI/2;
  panel.onBeforeRender=function(renderer,area,eye){
@@ -102,11 +83,16 @@ export function reflection(T,scene,geometry,surface){
    if(!renderer.autoClear||target&&target!==area.userData.mainView||area.userData.lowPower)return;
    if(!renderer.extensions.has('EXT_color_buffer_float'))this.getRenderTarget().texture.type=T.UnsignedByteType;
    if(water&&eye.position.y<=panel.position.y)return;
-   const view=water?river(eye):eye;
-   if(view)pass.call(this,renderer,area,view);
+   const view=water||metal&&area.userData.touchAuto?next(eye,panel.userData.seconds,panel.userData.revision):eye;
+   if(view){
+     // The main camera has already updated every world transform.
+     const update=area.matrixWorldAutoUpdate;
+     area.matrixWorldAutoUpdate=false;
+     try{pass.call(this,renderer,area,view)}
+     finally{area.matrixWorldAutoUpdate=update}
+   }
    u.strength.value=panel.userData.opacity??1
  };
  scene.add(panel);
  return panel
 }
-

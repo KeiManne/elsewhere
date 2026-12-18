@@ -424,16 +424,17 @@ try{
  await touch('#launch');
  await phone.evaluate(()=>{tick(720);test(!$('#stage').classList.contains('airborne'),'touch return')});
  assert.deepEqual(errors,[]);console.log('PASS touch flight');
- // Only Chromium exposes the DevTools protocol for the two-finger joystick sequence.
- if(engine!=='chromium'){console.log('SKIP touch gym (needs CDP)');return}
  await touch('#map');await phone.locator('[data-go=gym]').scrollIntoViewIfNeeded();await touch('[data-go=gym]');
- const stick=await phone.locator('#joystick').boundingBox();
- const client=await phone.context().newCDPSession(phone);
  async function walk(x,z,frames){
-   const point={x:stick.x+stick.width/2+x*32,y:stick.y+stick.height/2+z*32};
-   await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-   await phone.evaluate(frames=>tick(frames),frames);
-   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   const stick=await phone.locator('#joystick').boundingBox();
+   // Run the test clock after the stick takes the touch but before the
+   // browser delivers pointerup. This works with a native tap in WebKit.
+   await phone.evaluate(frames=>{
+     $('#joystick').addEventListener('pointerdown',e=>{
+       test(e.pointerType==='touch','touch joystick');tick(frames)
+     },{once:true})
+   },frames);
+   await phone.touchscreen.tap(stick.x+stick.width/2+x*32,stick.y+stick.height/2+z*32);
    await phone.evaluate(()=>tick(2))
  }
  await walk(0,-1,22);await touch('#interact');await phone.evaluate(()=>tick(32));

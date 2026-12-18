@@ -372,7 +372,7 @@ export function* lunarField(T,scene){
 
 export function* buildMoon(T,scene,camera,api){
  const {frame,noise,ground,solids,rand}=yield* lunarField(T,scene);
- const dome=firmament(T,scene,noise,frame);
+ const dome=firmament(T,scene,noise,frame,api.arrival?.atlas);
  dome.space.value=1;
  const sun=new T.DirectionalLight(0xfff0d8,4.1);
  sun.castShadow=true;sun.position.copy(frame.sun).multiplyScalar(62);

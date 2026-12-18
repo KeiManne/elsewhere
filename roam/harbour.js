@@ -3,9 +3,9 @@ import {reliefMap,weather} from './relief.js';
 import seabreeze from './surfaces/seabreeze.webp';
 import cliffFace from './surfaces/bluff.jpg';
 import renderFinish from './surfaces/clay.jpg';
-import {noiseMap} from '../src/sand.js';
+import {noiseLayers} from '../src/sand.js';
 
-export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V,red,cream,black,cylinder,pitExit,cape}){
+export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,V,red,cream,black,cylinder,pitExit,cape}){
  const {sin,cos,PI,hypot}=Math,water=-10.9;
  scene.fog=new T.FogExp2(0xffe3c6,.00375);
  scene.add(new T.HemisphereLight(0xc0e4ff,0xffbf88,1.68));
@@ -18,7 +18,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
 
  const sunlight=sun.position.clone().sub(sun.target.position).normalize();
  const clouds=new T.TextureLoader().load(seabreeze);clouds.wrapS=T.RepeatWrapping;
- const uniforms={clouds:{value:clouds},sunDirection:{value:sunlight},noise:{value:noiseMap(T,random)},time:{value:0}};
+ const uniforms={clouds:{value:clouds},sunDirection:{value:sunlight},noise:{value:yield* noiseLayers(T,random)},time:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(1,24,12),new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,vertexShader:`
    varying vec3 ray;
@@ -347,6 +347,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      for(let k=0;k<17;k++)post(steel,0,-.81-.586*k,.95,.716,.086,.097)
    }
  }
+ yield;
  const steel=0x856348;
  for(let j=0;j<9;j++){
    const z=15-j*15;
@@ -470,6 +471,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
  sails.setAttribute('color',new T.Float32BufferAttribute(sailColours,3));
  sails.computeVertexNormals();
  scene.add(new T.Mesh(sails,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+ yield;
  // The crowd ripples in the direction of travel. Arms pivot at the shoulder,
  // each pair following the passing field with a slightly different delay.
  const stand=new T.Group(),supporters=batch(stand),arm=new T.SphereGeometry(.5,7,5).translate(0,.48,0);
@@ -509,7 +511,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
      }
    }
  }
- supporters.finish();
+ supporters.finish(17);
  const standsMaterial=new T.MeshLambertMaterial();
  standsMaterial.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{crowdTime,cheer,rowZ});
@@ -592,6 +594,7 @@ export function harbour({T,scene,road,prop,terrain,batch,random,length,samples,V
    const p=road(s-.53,0,7.426);panel.position.copy(p.v);panel.quaternion.copy(p.rot);scene.add(panel)
  }
  sign(0,'Salt Circuit',9.12);sign(length*.35,'La Marina',9.12);sign(length*cape,'Cape Alto',9.12);sign(length*.803,'Port Nami',9.12);
+ yield;
  const tunnel=gallery({T,scene,road,prop,length,noise:uniforms.noise.value});
  const balloons=[],panel=new T.SphereGeometry(7.1,3,12,0,PI*.2),basket=new T.CylinderGeometry(1,.83,1,8);
  for(let i=0;i<10;i++){

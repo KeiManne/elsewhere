@@ -1,3 +1,4 @@
+import {staticGroups} from './staticGroups.js';
 import {reliefMap,weather} from './relief.js';
 import roadPlate from './surfaces/pavement.jpg';
 import {decal} from './placements.js';
@@ -68,12 +69,10 @@ export function* buildCircuit(T,scene,camera,api){
      groups.get(key).items.push([d.matrix.clone(),col.set(c).clone()])
    }
    function box(...args){part(cube,...args)}
-   function finish(){
+   function finish(cell=0){
      for(const {geometry,material,items} of groups.values()){
-       const b=new T.InstancedMesh(geometry,material,items.length);
-       items.forEach(([m,c],i)=>{b.setMatrixAt(i,m);b.setColorAt(i,c)});
-       if(material!==bulbs){b.castShadow=root===scene;b.receiveShadow=true}
-       root.add(b)
+       staticGroups(T,root,geometry,material,items,scene.userData.touchAuto?cell:0,
+         material!==bulbs&&root===scene,material!==bulbs)
      }
    }
    return {box,part,finish}
@@ -90,7 +89,7 @@ export function* buildCircuit(T,scene,camera,api){
  const cape=.646;
  const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape,parts:kartParts(T)};
  yield;
- const {animate,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise}=harbour(setup);
+ const {animate,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise}=yield* harbour(setup);
  yield;
  const spray=saltSpray(T,scene,sunlight,noise),offset=V();
  function wetUnder(heel,p,s,lane){
@@ -99,6 +98,7 @@ export function* buildCircuit(T,scene,camera,api){
    return brine(at/length,noise,lane+offset.dot(p.right),at)
  }
  const ramp=length*.58,packet=ferry(setup,ramp);
+ yield;
  const n=544,step=length/n;
  const positions=[],colours=[],uv=[],paint=new T.Color();
  let metres=0;
@@ -111,6 +111,7 @@ export function* buildCircuit(T,scene,camera,api){
    for(const p of [A,B,C,A,C,D]){positions.push(p.x,p.y,p.z);colours.push(paint.r,paint.g,paint.b)}
  }
  for(let i=0;i<n;i++){
+   if(i===n/2)yield;
    const s=i*step,a=road(s),b=road(s+step);
    metres=s;
    // Subdivide the cambered surface so its paint stays on top in banked turns.
@@ -175,14 +176,20 @@ export function* buildCircuit(T,scene,camera,api){
  const ink=grey.getContext('2d'),im=ink.createImageData(512,1024);
  // Aggregate, the two rubbered-in paths and tar seams run parallel to
  // the spline so the texture follows the bends and banks of the viaduct.
- for(let j=0;j<im.data.length;j+=4){
-   const x=j/4%512,y=floor(j/2048);
-   const edge=abs(x-256)/256;
-   const tyre=(x-256+7*sin(y*PI/256))%151;
-   const groove=max(0,1-abs(abs(tyre)-41)/21);
-   const shade=147+floor(random()*97)-22*edge**4-23*groove
-     +5*sin(x*.039+y*.021)*cos(y*.061)+3*sin(x*.13);
-   im.data[j]=im.data[j+1]=im.data[j+2]=shade;im.data[j+3]=255
+ // On landing beside the track, the preview builds during live steering.
+ // Keep the seeded grain in scan order and give the skiff a frame per band.
+ const edge=Float64Array.from({length:512},(_,x)=>22*(abs(x-256)/256)**4);
+ const grit=Float64Array.from({length:512},(_,x)=>3*sin(x*.13));
+ for(let y=0,j=0;y<1024;y++){
+   if(y%256===0)yield;
+   const shift=7*sin(y*PI/256),wave=cos(y*.061);
+   for(let x=0;x<512;x++,j+=4){
+     const tyre=(x-256+shift)%151;
+     const groove=max(0,1-abs(abs(tyre)-41)/21);
+     const shade=147+floor(random()*97)-edge[x]-23*groove
+       +5*sin(x*.039+y*.021)*wave+grit[x];
+     im.data[j]=im.data[j+1]=im.data[j+2]=shade;im.data[j+3]=255
+   }
  }
  ink.putImageData(im,0,0);
  // Saw cuts between paving bays with a pale lip along the sealed edge.

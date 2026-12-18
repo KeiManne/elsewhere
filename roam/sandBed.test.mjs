@@ -24,18 +24,19 @@ test('the same terrain survives disposal without carrying footprints or a worm i
  const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['sand.js'],
    bundle:true,write:false,format:'esm',loader:{'.jpg':'empty','.png':'empty','.webp':'empty'}});
  const {desertFloor}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
- function visit(){
+ function visit(touchAuto=false){
    const scene=new T.Scene();
+   scene.userData.touchAuto=touchAuto;
    const floor=desertFloor(T,scene,new T.Texture(),{twilight:{value:0},lightAxis:{value:new T.Vector3()}});
-   const mesh=scene.children.find(o=>o.geometry?.attributes.lee);
-   return {floor,geometry:mesh.geometry}
+   const tiles=scene.children.filter(o=>o.geometry?.attributes.lee).map(o=>o.geometry);
+   return {floor,geometry:tiles[0],tiles}
  }
  const a=visit();
  a.floor.bed.shade.z=1;a.floor.bed.set(0,3,8,2,4);
  a.floor.soleA.value.set(1,2,3,4);
  a.geometry.dispose();
  const b=visit();
- for(const name of ['position','normal','lee','uv']){
+ for(const name of ['position','normal','lee']){
    const x=a.geometry.attributes[name],y=b.geometry.attributes[name];
    assert.notEqual(x,y);
    assert.equal(x.array,y.array)
@@ -46,6 +47,29 @@ test('the same terrain survives disposal without carrying footprints or a worm i
  assert.equal(b.floor.bed.lift(3,8),0);
  assert.equal(a.floor.bed.lift(3,8),2);
  assert.equal(a.floor.surfaceY(12,47),b.floor.surfaceY(12,47));
+ // Every original cell must be drawn exactly once. Reversing its diagonal
+ // would put the rendered sand at a different height from the footsteps.
+ const mobile=visit(true),reference=b.geometry.index.array,seen=new Set();
+ assert.ok(mobile.tiles.length>1);
+ const p=new T.Vector3();
+ for(const tile of mobile.tiles){
+   for(const name of ['position','normal','lee']){
+     assert.equal(tile.attributes[name].array,b.geometry.attributes[name].array);
+     assert.equal(tile.attributes[name],mobile.geometry.attributes[name])
+   }
+   const index=tile.index.array;
+   for(let i=0;i<index.length;i+=6){
+     const cell=index[i],offset=(cell-Math.floor(cell/371))*6;
+     seen.add(cell);
+     for(let k=0;k<6;k++){
+       if(index[i+k]!==reference[offset+k])assert.fail('different cell at '+cell);
+       if(!tile.boundingSphere.containsPoint(p.fromBufferAttribute(tile.attributes.position,index[i+k])))assert.fail('bad bounds at '+cell)
+     }
+   }
+   tile.dispose()
+ }
+ assert.equal(seen.size,370*370);
+ assert.equal(mobile.tiles.reduce((count,t)=>count+t.index.count,0),reference.length);
  b.geometry.dispose()
 });
 

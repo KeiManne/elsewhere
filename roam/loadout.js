@@ -1,3 +1,4 @@
+import {places} from './places.js';
 import lunarMap from './surfaces/lroc_1k.jpg';
 
 // Only the inventory controls are common. Each location supplies its own gear.
@@ -15,7 +16,7 @@ export function loadout(id,level,api,page,inside,close,keepsakes){
  const icons=api.icons,items=level.items(),timing=level.timing;
  const city=id==='city',race=id==='circuit',ship=id==='liner',space=id==='moon'||level.airborne;
  const radial=city&&items.some(q=>q.id==='car0');
- const name=city?'Port Nami':race?'Salt Circuit':ship?'Death Star':space?'Lunar survey':'Sirocco';
+ const name=space&&!ship?'Lunar survey':places[id].name;
  const title=city?(radial?'Quick select':items[0].name):race?(timing.roaming?'Free ride':timing.watching?'Best lap':timing.finished?'Results':timing.started?'Power-ups':'Starting grid'):ship?'Flight deck':space?'Navigation':'Field kit';
  const slots=items.map((q,i)=>{
    const meta=q.locked?(race?'':'Locked'):q.count??(q.active?'Equipped':'');

@@ -42,8 +42,8 @@ const vapor=neon+`
    #include <colorspace_fragment>
  }`;
 
+export const stacks=[[9.55,132.8],[-6.88,-115.48]];
 export function broadwaySteam(T,scene,rig,street,light){
- const stacks=[[9.55,132.8],[-6.88,-115.48]];
  const fog=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:vapor,uniforms:light.shared,
    transparent:true,depthWrite:false});
  const air=new T.InstancedMesh(new T.PlaneGeometry(),fog,carts.length+stacks.length);

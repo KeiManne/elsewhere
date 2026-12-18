@@ -20,6 +20,7 @@ const roomSheets=chiefs?['last-call','press','session','oiled','marquetry','hide
  supper?['comal','inox','fired','masa','tranvia','ice-tea','palm','filling','twill']:[];
 const lounge=roomSheets.map(file=>texture(file));
 const square=texture('square','mp3','music');
+const quiet=process.argv.includes('--reduced'),reel=texture('broadway','mp4');
 const nyc=process.argv.includes('--nyc'),covers=texture('covers'),playbill=texture('playbill');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
@@ -137,9 +138,11 @@ async function run(browser,touch){
      return sound
    }
  },[visitSteps?village:faces,salon,team,banks,sky,shops,lane,kitchen,host,hum,covers,playbill,square,lounge]);
- if(studio)await page.addInitScript(()=>{
+ if(nyc&&quiet)await page.emulateMedia({reducedMotion:'reduce'});
+ if(studio||nyc)await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
-   HTMLVideoElement.prototype.play=function(){window.projector=this;return play.call(this)}
+   window.films=new Set();
+   HTMLVideoElement.prototype.play=function(){films.add(this);window.projector=this;return play.call(this)}
  });
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/WebGL:|Shader Error|GL_INVALID|INVALID_OPERATION|Context Lost/.test(m.text()))errors.push(m.text().slice(0,130))});
@@ -368,14 +371,23 @@ async function run(browser,touch){
    assert.equal(await page.evaluate(()=>!!window.castReady),!faults,'Port faces uploaded');
    const asked=suffix=>[...seen.keys()].some(k=>k.endsWith(suffix));
    assert(!asked('.mp4')&&!asked(team)&&!asked(loft),'Fastlane loaded out on the street');
-   assert(!asked(banks)&&!asked(sky)&&!asked(shops)&&!asked(lane),'Downloaded the Melbourne skyline in Port Nami');
-   assert(!asked(covers)&&!asked(playbill)&&!asked(square),'Times Square ads downloaded in Port Nami');
+   assert(!asked(banks)&&!asked(sky)&&!asked(shops)&&!asked(lane),'Downloaded the Melbourne skyline in GTA 5.5');
+   assert(!asked(covers)&&!asked(playbill)&&!asked(square),'Times Square ads downloaded in GTA 5.5');
    if(nyc){
      await hit('#map');await hit('[data-go=nyc]');
      await page.locator('#stage[data-place=nyc]').waitFor();
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
      if(!faults)await page.waitForFunction(()=>window.covers&&window.playbill&&window.broadwayVoices===2);
+     const movie=!quiet&&!!await page.evaluate(()=>document.createElement('video').canPlayType('video/mp4'));
+     if(movie&&!faults)await page.waitForFunction(()=>window.projector?.currentTime>.18,null,{timeout:6200});
      await count('broadway');
+     assert.equal(asked(reel),movie);
+     assert.equal(await page.evaluate(()=>films.size),Number(movie),'Single decoder for the avenue');
+     if(movie&&!faults){
+       assert(await page.evaluate(()=>projector.muted&&projector.playsInline&&projector.videoWidth===640&&projector.videoHeight===360));
+       await hit('#map');await page.waitForFunction(()=>projector.paused);
+       await hit('#close');await page.waitForFunction(()=>!projector.paused);
+     }
      assert(asked(square),'Missing voices above the subway');
      if(!faults)assert.equal(wire.broadway,sizes.broadway,'Second request for a shared street image');
      assert.equal(await page.evaluate(()=>window.broadwayVoices),faults?0:2);
@@ -387,6 +399,7 @@ async function run(browser,touch){
      await hit('#exit');await page.locator('#stage[data-place=melbourne]').waitFor();
      await page.locator('#interact',{hasText:'Photograph St Paul'}).waitFor();
      await count('station');
+     if(movie)assert(await page.evaluate(()=>projector.paused&&!projector.getAttribute('src')),'Leave the film in Times Square');
      // Sources stop 167 ms after the street starts to fade. A fast
      // desktop can already show Melbourne before the audio clock catches up.
      await page.waitForFunction(()=>window.broadwayVoices===0,null,{timeout:470});

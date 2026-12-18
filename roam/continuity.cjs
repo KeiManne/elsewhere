@@ -57,7 +57,7 @@ async function run(b,touch){
    test($('.answer [aria-label="42"]'),'read the paper');
    click('.turnNote');
    test(!$('.reverse').hidden,'turn it over');
-   test([...document.querySelectorAll('.postmark')].map(m=>m.textContent).join(',')==='Salt Circuit,Blossom Vale,Port Nami,Death Star','stamp order')
+   test([...document.querySelectorAll('.postmark')].map(m=>m.textContent).join(',')==='Mario Kart,Minecraft,GTA 5.5,Death Star','stamp order')
  });
  await snap('postmarks');
  await p.evaluate(()=>{

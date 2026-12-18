@@ -5,8 +5,9 @@ export function lossCard(){
  el.innerHTML='<div><strong>Wasted</strong><span></span></div>';
  return el
 }
-export function knockout(api,caption){
+export function knockout(api,caption,title='Wasted'){
  const el=lossCard(),world=api.root.querySelector('#world');
+ el.querySelector('strong').textContent=title;
  el.querySelector('span').textContent=caption;
  api.root.append(el);api.root.classList.add('caught');api.clear();api.foley('loss');
  const clamp=u=>Math.max(0,Math.min(u,1));

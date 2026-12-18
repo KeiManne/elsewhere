@@ -1,3 +1,4 @@
+import {stacks} from './broadwaySteam.js';
 import {carts} from './pushcart.js';
 import {crowdRecording} from './crowdRecording.js';
 import square from './music/square.mp3';
@@ -17,9 +18,9 @@ export function seventhSound(api){
 }
 
 function avenue(api){
- const {stream,clock,partials,dispose,ctx,start,channel}=cityAcoustics(api.output);
+ const {stream,clock,partials,enclosure,dispose,ctx,start,channel}=cityAcoustics(api.output);
  const voices=[channel(),channel()];
- let recording,vendor,called=0;
+ let recording,vendor,shout,called=0;
  // The first 19.88 s contain the crowd. The two carts and the people
  // on the steps have separate takes in the tail of the same file.
  const stopCrowd=crowdRecording(ctx,square,29.7,buffer=>{
@@ -37,11 +38,13 @@ function avenue(api){
    out.vol.gain.value=gain;
    if(out.pan)out.pan.pan.value=pan;
    source.connect(out.vol);
-   const at=clock();start(source,at,at+length,offset)
+   const at=clock();start(source,at,at+length,offset);
+   return out.vol.gain
  }
  const air=stream(227,.781,-.73),rumble=stream(138,.849,.59);
  const road=stream(724,1.273),motor=stream(87),spray=stream(2173,1.716);
  const rail=stream(189,1.355),traction=stream(186),wheel=stream(991,12.92),slide=stream(1886,1.39);
+ const vent=stream(1623,1.12);
  const left=stream(417,2.17,-.714),right=stream(696,3.16,.687);
  let next=0,foot=0,horn=0,last=-1,sleeper=0,flash=0,call=0;
  function frame(p,yaw,cars,people,train,time,show){
@@ -51,7 +54,12 @@ function avenue(api){
    const bearing=(a,b)=>((a-p.x)*x+(b-p.z)*z)/max(1.5,hypot(a-p.x,b-p.z));
    const subwayLevel=min(1,max(0,-p.y/subway.depth));
    const above=1-.833*subwayLevel,now=clock();
+   enclosure(subwayLevel);
 
+   // Both stacks are well outside one another's audible range.
+   const [sx,sz]=stacks[p.z>8?0:1],steam=max(0,1-hypot(p.x-sx,p.z-sz)/9.5);
+   const valve=.74+.16*sin(time*1.41)+.1*sin(time*4.47);
+   vent(.092*steam*steam*valve*above,bearing(sx,sz),1280+933*valve);
    air(above*(.051+.012*cos(time*.629)));
    rumble(above*(.066+.014*sin(time*.397)));
    // Speeds and bearings come from the same moving bodies that stop
@@ -111,14 +119,15 @@ function avenue(api){
      balance/=max(1,people.length);
      for(let i=0;i<2;i++){
        const {vol,pan}=voices[i];
-       vol.gain.setTargetAtTime(.127*crowd,now,.26);
+       vol.gain.setTargetAtTime((api.speaking?.052:.127)*crowd,now,api.speaking?.073:.26);
        pan?.pan.setTargetAtTime((i?.46:-.46)+.47*balance,now,.16)
      }
+     if(shout&&api.speaking){shout.setTargetAtTime(0,now,.013);shout=null}
      if(vendor&&hypot(vendor.x-p.x,vendor.z-p.z)>14)vendor=null;
-     if(!vendor&&time>called&&above>.9)for(const cart of carts){
+     if(!vendor&&!api.speaking&&time>called&&above>.9)for(const cart of carts){
        if(hypot(cart.x-p.x,cart.z-p.z)>5.9)continue;
        vendor=cart;called=time+35;
-       voice(cart===carts[0]?20.055:22.213,2.084,bearing(cart.x,cart.z),.241);break
+       shout=voice(cart===carts[0]?20.055:22.213,2.084,bearing(cart.x,cart.z),.241);break
      }
    }
    if(time>foot)for(const n of people)if(n.speed>.52&&cos(n.phase*2)>.87){

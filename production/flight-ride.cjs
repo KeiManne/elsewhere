@@ -58,7 +58,7 @@ module.exports=async({zone,p,c,hit,touch,press,nap,returning=false})=>{
  await nap(7000);await press('w',3470);await wait('Pick up the paper');await nap(650);
  await use();await nap(1320);await hit('.turnNote');await nap(1510);
  await hit('#close');await nap(540);
- await press('s',2010);await press('a',545);await wait('Fly back to Sirocco');await nap(250);
+ await press('s',2010);await press('a',545);await wait('Fly back to Arrakis');await nap(250);
  await use();
  await p.waitForFunction(()=>document.querySelector('#stage').dataset.place==='dunes');
  await p.waitForFunction(()=>!document.querySelector('#stage').classList.contains('airborne'),null,{timeout:35000});

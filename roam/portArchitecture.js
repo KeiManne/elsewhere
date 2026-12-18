@@ -4,6 +4,7 @@ import {annex} from './palms.js';
 import {clubDoor,pivot,swing} from './clubDoor.js';
 // Ocean Drive. Each of the four corners of a city block has its own address.
 // Local u runs along the shopfront, +v is out towards the pavement.
+import {kiln,firedClay} from './kiln.js';
 import {glazing} from './portGlazing.js';
 import {gymWindow,gymDoor,slidingFrame} from './gymWindow.js';
 import {gymMark} from './gymMark.js';
@@ -30,18 +31,27 @@ function patina(T){
  return map
 }
 
-function plaster(T,masonry,wear){
+function plaster(T,masonry,wear,paving){
  const mat=new T.MeshLambertMaterial();
  mat.weather=wear;
+ if(masonry)mat.bricks=kiln(T);
  mat.customProgramCacheKey=()=>masonry?'nami-brick':'nami-lime';
  mat.onBeforeCompile=shader=>{
-   shader.vertexShader='varying vec3 wallPt;varying vec3 faceNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   const coords='varying vec3 wallPt;varying vec3 faceNormal;varying float relief;\n';
+   shader.vertexShader=coords+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      wallPt=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
      faceNormal=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
+     // Keep window trim, rails and rounded poles smooth. The two wider
+     // dimensions distinguish a plaster panel from a long narrow strip.
+     vec3 span=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+     relief=smoothstep(.09,.36,max(min(span.x,span.y),min(max(span.x,span.y),span.z)));
    `);
    shader.uniforms.wear={value:wear};
-   shader.fragmentShader='uniform sampler2D wear;varying vec3 wallPt;varying vec3 faceNormal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   if(masonry)shader.uniforms.brickwork={value:mat.bricks};
+   shader.uniforms.grit=paving.concrete;
+   shader.uniforms.finishMap=paving.concreteR;
+   shader.fragmentShader=(masonry?firedClay:'')+'uniform sampler2D wear,grit,finishMap;\n'+coords+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      vec2 at=abs(faceNormal.y)>.72?wallPt.xz:vec2(abs(faceNormal.x)>.72?wallPt.z:wallPt.x,wallPt.y);
      float grain=texture2D(wear,at*.48).r;
@@ -62,16 +72,27 @@ function plaster(T,masonry,wear){
        float gleam=exp(-1.32*abs(wallPt.y-2.65))*exp(-1.13*abs(wallPt.x-5.65));
        diffuseColor.rgb+=vec3(.156,.067,.017)*gleam;
      }
+     vec2 slope;
      #ifdef MASONRY
-       vec2 cell=at*vec2(2.73,6.35);
-       cell.x+=.5*mod(floor(cell.y),2.);
-       vec2 gap=abs(fract(cell)-.5),soft=min(vec2(.46),fwidth(cell)*.72);
-       vec2 mortar=smoothstep(vec2(.482,.458)-soft,vec2(.483,.459)+soft,gap);
-       float tone=fract(72.16*dot(fract(floor(cell)*.1741),vec2(.97,1.28)));
-       diffuseColor.rgb*=.72+.48*tone;
-       float line=max(mortar.x,mortar.y)*(1.-smoothstep(.11,.74,soft.y));
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.208,.144),line*.7);
+       vec3 fired=brickFace(at,diffuseColor.rgb,slope);
+       // Retain the damp and salt darkening in recessed joints.
+       diffuseColor.rgb=fired*(.88+.12*stain)*(1.-.14*salt);
+     #else
+     // The promenade's aggregate scan has a second life in the render.
+     // Red is mineral colour, green/blue are the two slopes, not albedo.
+     vec2 gritUV=at*.82+wallPt.y*.021;
+     vec3 chip=texture2D(grit,gritUV).rgb;
+     float porous=texture2D(finishMap,gritUV).r;
+     float body=relief*step(.01,dot(chip,chip))*(1.-smoothstep(12.,33.,length(vViewPosition)));
+     slope=(chip.gb-.5)*body*1.82;
+     float speck=.54*(chip.r-.5)+.38*(porous-.78);
+     diffuseColor.rgb*=1.+body*speck;
      #endif
+   `).replace('#include <normal_fragment_maps>',`
+     #include <normal_fragment_maps>
+     vec3 localSlope=abs(faceNormal.y)>.72?vec3(slope.x,0.,slope.y):
+       (abs(faceNormal.x)>.72?vec3(0.,slope.y,slope.x):vec3(slope,0.));
+     normal=normalize(normal+mat3(viewMatrix)*(localSlope-faceNormal*dot(localSlope,faceNormal)));
    `)
  };
  if(masonry)mat.defines={MASONRY:1};
@@ -136,8 +157,8 @@ function lettering(T,scene){
  return {write,finish}
 }
 
-export function waterfront(T,scene,foley){
- const wear=patina(T),lamp=new T.MeshBasicMaterial({toneMapped:false}),stone=plaster(T,false,wear),masonry=plaster(T,true,wear);
+export function waterfront(T,scene,foley,paving){
+ const wear=patina(T),lamp=new T.MeshBasicMaterial({toneMapped:false}),stone=plaster(T,false,wear,paving),masonry=plaster(T,true,wear,paving);
  const windows=glazing(T),{clear:glass,room}=windows;
  const surfboard=new T.SphereGeometry(.5,12,12);
  // A soft rail, fuller nose and pinched tail on the boards in the surf shop.

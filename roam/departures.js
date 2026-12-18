@@ -32,7 +32,7 @@ export function departures($,api,go,focus,start){
      const q=routes.find(item=>item.id===id);
      const item=document.createElement('button');
      item.dataset.depart=id;
-     item.innerHTML='<span class="print"><img alt="" draggable="false" src="'+stills[id]+'"><span class="source">Inspired by '+inspirations[id]+'</span></span>'+
+     item.innerHTML='<span class="print"><img alt="" draggable="false" src="'+stills[id]+'"><span class="source">'+inspirations[id]+'</span></span>'+
        '<strong>'+q.title+' '+api.icons.out+'</strong><span class="errand">'+q.job+'</span>';
      item.onclick=()=>choose(id===api.root.dataset.place?null:id==='city'?'garage':id);
      row.appendChild(item)
@@ -45,7 +45,7 @@ export function departures($,api,go,focus,start){
      item.classList.toggle('earned',have);
      item.querySelector('.errand').textContent=have?'Stamp collected':routes.find(q=>q.id===item.dataset.depart).job
    }
-   resume.innerHTML=(first?'Start in the dunes':'Back to the game')+' '+api.icons.arrow;
+   resume.innerHTML=(first?'Start on Arrakis':'Back to the game')+' '+api.icons.arrow;
    $('#desert-credit').hidden=!first;
    ui.inert=true;world.inert=true;panel.hidden=false;
    api.root.classList.add('choosing');

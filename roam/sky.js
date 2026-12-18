@@ -7,7 +7,7 @@ import heights from './ldem_3_8bit.jpg';
 export const bodies=[
  {name:'Alba',key:'alba',x:-1180,y:1130,z:-5320,r:688},
  {name:'Vesper',key:'vesper',x:239,y:1735,z:-6440,r:408},
- {name:'Sirocco',key:'dunes',x:0,y:-1170,z:0,r:1170}
+ {name:'Arrakis',key:'dunes',x:0,y:-1170,z:0,r:1170}
 ];
 // The shuttle, orbital course and patrol must use the same centre and radius.
 export const stationSite={name:'Death Star',key:'station',x:268,y:305,z:-1040,r:111,airspace:195};

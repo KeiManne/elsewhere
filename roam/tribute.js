@@ -45,7 +45,7 @@ export function tribute($,api,page,close,begin,stats){
    if(!entry||seen.has(id)||id==='moon'&&!api.has('answer'))return;
    seen.add(id);
    const text=id==='liner'?'LEGO Star Wars II':id==='city'?'Grand Theft Auto V & VI':id==='moon'?'Douglas Adams':entry[1];
-   credit.textContent='Inspired by '+text;credit.hidden=false;
+   credit.textContent=id==='valley'?'A tribute to '+entry[2]:'Inspired by '+text;credit.hidden=false;
    for(const a of credit.getAnimations())a.cancel();
    if(!api.reduced)credit.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.85},{opacity:0}],{duration:5300,fill:'forwards'});
    timer=setTimeout(()=>credit.hidden=true,5300)

@@ -6,7 +6,7 @@ export const replies=[
  ["Jude","I’ve spent","Found my cab. I was leaning on it."],
  ["Pia","You got a pass","They punched my ticket today. Seven years and he finally looked."],
  ["Noor","I took a towel","Did you take a towel? Good. What did the paper say?","answer"],
- ["Sol","A bloke","You’re from the Vale too? Just leave the lemon tree alone.","valley-block"],
+ ["Sol","A bloke","You’re from Minecraft too? Just leave the lemon tree alone.","valley-block"],
  ["Mira","If you’re off","What was the answer? Hang on, let me get a pen.","answer"],
  ["Ari","I asked the pianist","He knows the first four bars of my song. I know the last four. We’re getting there."],
  ["Luka","Please tell me","I watched it back. The seagull’s in focus. I’m not."],
@@ -26,7 +26,8 @@ export const replies=[
  ["Vell","The purple","You were here tomorrow. You asked for a refund.","km.vell.fruit"],
  ["Rook","If customs","The socks have eaten through the crate.","km.rook.crate"],
  ["Nila","The ramp’s open","They signed for the ice. Funny, they’ve put it down as water.","liner-blade"],
- ["Lookout","You didn’t","Good news. They moved the gate."],
+ // Keep the old save topic when a new recording shares its first words.
+ ["Lookout","You didn’t see us","Good news. They moved the gate.",null,"You didn’t"],
  ["Pianist","We’re doing","He asked for a lullaby. We’re on the ninth verse."],
  ["Kit","I told him my flight","They’re sending a bus."],
  ["Red twin","Three swings","You got my good arm. Can we swap ends?","liner-pin"],
@@ -53,6 +54,17 @@ export const teaReply={
  empty:'Good. I made that in March.'
 };
 
+export const lunchKey='km.broadway.lunch';
+export const lunch={
+ offer:'You going up to the red steps? My brother Lou’s got the other cart. Can you take him his lunch?',
+ directions:'He’s just before the red steps. Same umbrella. Much worse pretzels.',
+ before:'You want a pretzel? Go see my sister down on Forty-second. Mine are terrible.',
+ bag:'My sister sent this? Please don’t be a hot dog. Please don’t be a hot dog.',
+ open:'Oh, thank God. Sushi. Tell her I love her.',
+ again:'You didn’t tell her I said that, did you?',
+ message:'He said that? Hang on. Say it again. I wanna get it on my phone.',
+ saved:'I play it for him every time we have a fight.'
+};
 export const coffee={
  first:'I’ve been coming here eight years. He still spells Mae with a Y.',
  thanks:'There. With an E. Thanks, love.',
@@ -60,18 +72,20 @@ export const coffee={
 };
 
 export function recall(storage,found,name,line){
+ if(name==='Lou'&&line===lunch.open)return {line,heard:()=>storage.setItem(lunchKey,'message')};
+ if(name==='Rita'&&line===lunch.message)return {line,heard:()=>storage.setItem(lunchKey,'saved')};
  if(name==='Mae'&&line===coffee.thanks)return {line,heard:()=>storage.setItem('km.mae.cup','1')};
  if(name==='Yui'&&(line===teaReply.full||line===teaReply.empty)){
    return {line,heard:()=>storage.setItem('km.yui.tea',line===teaReply.full?'full':'empty')}
  }
  const row=replies.find(([actor,cue])=>name===actor&&line.startsWith(cue));
  if(!row)return {line};
- const [,cue,after,event]=row;
+ const [,cue,after,event,topic=cue]=row;
  if(event){
    const done=event.startsWith('km.')?storage.getItem(event)==='1':found.has(event);
    return {line:done?after:line}
  }
- const key='km.talk.'+name+'.'+cue;
+ const key='km.talk.'+name+'.'+topic;
  if(storage.getItem(key)==='1'||name==='Clerk'&&storage.getItem(receiptKey))return {line:after};
  return {line,heard:()=>storage.setItem(key,'1')}
 }

@@ -56,6 +56,21 @@ const lampVertex=`
    else{
      vec2 sel=choice(show);
      vec3 rgb=shot(sel.x,vec2(.5),6.5);
+     if(floor(show.x/32.)==3.){
+       // Video textures don't carry mipmaps. Estimate emitted light here,
+       // on the same 10 Hz pass as all other signs, without a CPU readback.
+       rgb=vec3(.148,.081,.084);sel.y=1.;
+       if(filmLive>.5){
+         vec3 sum=vec3(0.);
+         for(int i=0;i<12;i++){
+           vec2 uv=vec2((mod(float(i),4.)+.5)*.25,(floor(float(i)/4.)+.5)/3.);
+           vec3 pixel=textureLod(launchFilm,uv,0.).rgb;
+           sum+=pixel*pixel;
+         }
+         rgb=mix(rgb,sum*(.794/12.),min(1.,1.778/show.w));
+       }
+       rgb*=1.-change*.313;
+     }
      if(floor(show.x/32.)==1.&&change>0.)
        rgb=mix(rgb,pow(textureLod(postcard,vec2(.5),6.).rgb,vec3(2.2)),change);
      colour=mix(rgb,vec3(.38),.24)*mix(2.22,4.41,fract(show.z*157.))*mix(.13,1.,sel.y);

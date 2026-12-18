@@ -64,7 +64,7 @@ function livery(T,parent){
  ctx.fillStyle='#0b3c4d';ctx.fillRect(0,100,2048,28);
  ctx.fillStyle='#e39542';ctx.fillRect(0,93,2048,4);
  ctx.fillStyle='#0d3545';ctx.textAlign='center';ctx.font='bold 66px Helvetica';
- ctx.fillText('P O R T    N A M I',1024,75);
+ ctx.fillText('G T A   5 . 5',1024,75);
  for(let i=0;i<2;i++){
    ctx.save();ctx.translate(i*2048,0);ctx.scale(1-2*i,1);
    for(let j=0;j<5;j++){

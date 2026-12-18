@@ -4,7 +4,7 @@ import {writeFile,mkdir} from 'node:fs/promises';
 import {dirname} from 'node:path';
 const require=createRequire(new URL('../../../mockups/package.json',import.meta.url));
 const {list,get}=require('@vercel/blob');
-const areaNames={dunes:'Sirocco',valley:'Blossom Vale',city:'Port Nami',circuit:'Salt Circuit',liner:'Peregrine',jazz:'Chiefs',gym:'Integr8',house:'House',moon:'Alba',arcade:'Arcades'};
+const areaNames={dunes:'Arrakis',valley:'Minecraft',city:'GTA 5.5',circuit:'Mario Kart',liner:'Peregrine',jazz:'Chiefs',gym:'Integr8',house:'House',moon:'Alba',arcade:'Arcades'};
 const duration=n=>Math.floor(n/60)+'m '+String(n%60).padStart(2,'0')+'s';
 const date=n=>new Date(n).toLocaleString('en-AU',{timeZone:'Australia/Sydney',dateStyle:'medium',timeStyle:'short'});
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');

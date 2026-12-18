@@ -237,7 +237,7 @@ try{
      move('W',96,'Pick up the paper');tap('KeyE');
      test(found().includes('answer')&&$('.answer [aria-label="42"]'),'paper');click('.turnNote');
      const marks=[...document.querySelectorAll('.routeMarks .postmark')].map(m=>m.textContent);
-     test(marks.length===4&&marks[2]==='Salt Circuit'&&marks[3]==='Port Nami','stamp order follows this trip');
+     test(marks.length===4&&marks[2]==='Mario Kart'&&marks[3]==='GTA 5.5','stamp order follows this trip');
      click('#close');tap('KeyQ');
      test(document.querySelectorAll('#launch').length===1&&!$('#launch').hidden,'one set of flight controls after exit');
      test(at()==='dunes','moon exit');tap('KeyP');click('[data-job=answer]');

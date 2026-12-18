@@ -1,8 +1,9 @@
 import {melbourneStops} from './melbourneStops.js';
+import {boundary} from './rolled.js';
 import {celestial,entrance,tableLine} from './celestial.js';
 import {littleBourkeStreet} from './littleBourke.js';
 import {redGate} from './redGate.js';
-import {gate,littleBourke} from './tramStreets.js';
+import {gate,littleBourke,alleyFloor} from './tramStreets.js';
 import {arcades} from './arcades.js';
 import {hallFlags} from './hallFlags.js';
 import {townHall} from './townHall.js';
@@ -89,8 +90,10 @@ export function* melbourne(T,scene,camera,api,saved){
  const landscape=riverSound(api),album=printCamera(api,prints);
  const p=new T.Vector3();
  const journey=tramRide(api,service,p);
+ const edge=boundary(T,scene,camera,api,hero,walk);
  let fp=true,heading=0,pitch=0,boom=0,last='',queue=null;
  function place(x,z,yaw,tilt){
+   edge.clear();
    p.set(x,elevation(x,z),z);
    heading=yaw;pitch=tilt;boom=0;
    queue=null;feet.reset(heading);journey.clear();album.cancel();api.clear()
@@ -151,6 +154,13 @@ export function* melbourne(T,scene,camera,api,saved){
  }
  function atPort(){return hypot(p.x-port.x,p.z-port.z)<2.75}
  function update(dt,time,input){
+   if(edge.caught){
+     tide.step(time,dt);service.step(dt,p);traffic.step(dt,time,p,service.fleet);
+     walk(dt,time,p);dusk.track(p,time,true);
+     const stop=edge.frame(dt,time);
+     if(!stop)return;
+     visit(stop);dt=0
+   }
    if(!journey.car&&queue===null){
      heading-=input.lookX*.0049;
      pitch=max(-1.134,min(1.15,pitch-input.lookY*.0036))
@@ -169,12 +179,22 @@ export function* melbourne(T,scene,camera,api,saved){
    if(!journey.car&&queue===null)p.y=high;
    entranceDoor(line.update(dt,queue!==null&&queue>=0));
    walk(dt,time,p);
+   if(!journey.car&&queue===null&&edge.check(dt,p)){
+     album.cancel();api.prompt('');last='';edge.frame(0,time);return
+   }
    const framing=album.update(dt,p,input);
    if(framing)[heading,pitch]=framing;
    hero.root.position.copy(p);hero.root.position.y+=feet.alt;
    hero.root.rotation.y=feet.yaw;
    hero.update(dt,time,feet.speed,feet.alt,feet.lift,0,0,feet.load,feet);
-   if(hero.root.userData.footfall)api.foley('bluestone',feet.land?.99:.34+feet.speed*.043);
+   if(hero.root.userData.footfall){
+     const force=feet.land?.99:.34+feet.speed*.043;
+     api.foley('bluestone',force);
+     if(alleyFloor(p.x,p.z)){
+       const pan=p.x>119.87?sin(heading):cos(heading);
+       api.foley('laneReturn',force,pan)
+     }
+   }
    let reach=0;
    const sx=sin(heading)*cos(pitch),sz=cos(heading)*cos(pitch);
    if(!fp&&!album.active&&!journey.car&&queue===null)for(let k=.33;k<4.38;k+=.18){
@@ -183,6 +203,7 @@ export function* melbourne(T,scene,camera,api,saved){
    }
    boom=reach<boom?reach:boom+(reach-boom)*(1-exp(-dt*10));
    hero.root.visible=boom>.78&&!journey.car;
+   if(hero.root.visible&&feet.alt<.42)walk.shade(p.x,high,p.z,.89,1.23,feet.yaw);
    const foot=motion*min(1,feet.speed/4.2)*sin(time*11)*.017;
    camera.position.set(p.x+boom*sx,p.y+1.636+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.126-sin(pitch)),p.z+boom*sz);
    if(ride&&!ride.done)camera.position.set(p.x,ride.y,p.z);
@@ -221,9 +242,9 @@ export function* melbourne(T,scene,camera,api,saved){
    {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. Face the clocks on the station steps to take the night train to Times Square.'},
    {name:'Swanston Street',id:'tram',icon:'ticket',action:'Mark the tram stop',description:'From the station, cross to the platform in the middle of the road. Ride to Chinatown or ring the bell for Town Hall.'}
  ]}
- return {update,action,chart,guide,recover,visit,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,
+ return {update,action,chart,guide,recover,visit,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,get caught(){return edge.caught},
    render(renderer,...args){light.draw(renderer,...args);album.expose(renderer.domElement)},
-   dispose(){journey.dispose();album.dispose();landscape.dispose()},
+   dispose(){edge.dispose();journey.dispose();album.dispose();landscape.dispose()},
    items,equip(id){
      if(id==='steps'||id==='station')api.route(id==='steps'?'River Terrace':'Flinders Street Station');
      else if(id==='tram')api.route('Tram stop');

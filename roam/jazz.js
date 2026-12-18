@@ -33,7 +33,7 @@ function sleeve(T,scene){
    }
    c.restore()
  }
- c.restore();c.fillStyle='#222425';c.font='bold 21px monospace';c.fillText('LIVE IN PORT NAMI      SIDE B   33 ⅓',27,492,455);
+ c.restore();c.fillStyle='#222425';c.font='bold 21px monospace';c.fillText('LIVE IN GTA 5.5      SIDE B   33 ⅓',27,492,455);
  const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const cover=new T.Mesh(new T.BoxGeometry(.517,.517,.019),new T.MeshStandardMaterial({map,roughness:.73}));
  cover.rotation.set(-.19,-.07,0);cover.position.set(-2.19,1.336,-1.05);scene.add(cover)
@@ -56,7 +56,7 @@ export function* jazz(T,scene,camera,api){
    const c=paper.getContext('2d');
    c.fillStyle='#ffe5aa';c.fillRect(0,0,384,174);
    c.fillStyle='#25384b';c.fillRect(0,0,384,41);c.font='bold 25px monospace';
-   c.fillStyle='#fff1b2';c.fillText('PORT NAMI  /  NORTH PIER',11,29);
+   c.fillStyle='#fff1b2';c.fillText('GTA 5.5  /  NORTH PIER',11,29);
    c.fillStyle='#212435';c.font='bold 44px Georgia';c.fillText('One way',18,100);
    c.font='bold 20px monospace';c.fillText('ZIA     06.00     EXPRESS',18,147);
    c.translate(266,101);c.rotate(-.34);c.strokeStyle=c.fillStyle='#ae3120';c.lineWidth=5;

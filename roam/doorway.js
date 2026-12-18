@@ -12,7 +12,7 @@ export function doorway(T,scene,camera,api,grain,joinery){
    const label=document.createElement('canvas');label.width=384;label.height=96;
    const g=label.getContext('2d');g.fillStyle='#2e2825';g.fillRect(0,0,384,96);
    g.textAlign='center';g.fillStyle='#ffe7b1';g.font='bold 48px monospace';
-   g.fillText('SIROCCO',192,65);
+   g.fillText('ARRAKIS',192,65);
    const map=new T.CanvasTexture(label);map.colorSpace=T.SRGBColorSpace;
    const sign=new T.Mesh(new T.PlaneGeometry(.88,.22),new T.MeshBasicMaterial({map,toneMapped:false}));
    sign.position.set(-.575,1.71,.079);leaf.add(sign)

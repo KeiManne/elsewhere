@@ -506,8 +506,8 @@ export function cityHero(T,reduced,guest=null){
        cord(body,0x472926,.017,[[.086*s,clerk?.409:.423,-.169],[.104*s,.524,-.116],[.122*s,.579,-.062],[.133*s,.571,.052],[.113*s,.51,.102]]);
        if(!clerk)cord(body,0xba8163,.002,[[.087*s,.433,-.186],[.106*s,.526,-.132],[.12*s,.591,-.071]]);
        oval(body,0xc9a661,s*.09,.398,-.169,.01,.009,.004);
-       if(clerk){
-         fold(s,0x701913,[[.616,.007,.071,-.083],[.577,.019,.092,-.117],[.537,.031,.073,-.129],[.501,.046,.048,-.143]]);
+       if(clerk||guest?.local==='counter'){
+         fold(s,clerk?0x701913:new T.Color(top).multiplyScalar(.5),[[.616,.007,.071,-.083],[.577,.019,.092,-.117],[.537,.031,.073,-.129],[.501,.046,.048,-.143]]);
          fold(s,top,[[.615,.01,.071,-.086],[.577,.021,.089,-.121],[.541,.031,.073,-.132],[.506,.045,.048,-.146]]);
          continue
        }
@@ -1115,7 +1115,7 @@ export function cityHero(T,reduced,guest=null){
      }
    }
    function disc(r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,turn);ctx.fill()}
-   arcText('NAMI',125,-.635,1.27);
+   arcText('GTA 5.5',125,-.94,1.88);
    ctx.translate(0,-3);disc(105,shadow);disc(99,white);disc(92,'#fd6125');
    ctx.save();ctx.clip();ctx.fillStyle='#ffb534';
    for(let i=0;i<5;i++)ctx.fillRect(-95,-57+14*i,190,4+i);

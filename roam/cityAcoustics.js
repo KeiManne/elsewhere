@@ -1,11 +1,12 @@
 // Near-field traffic, moving sources and their first return off the street.
 export function cityAcoustics(output){
  const ctx=output.context,bus=ctx.createGain(),sources=new Set();
- const delay=ctx.createDelay(.5),echo=ctx.createGain();
+ const delay=ctx.createDelay(.5),echo=ctx.createGain(),wall=ctx.createBiquadFilter();
  const clock=()=>ctx.currentTime;
  bus.gain.value=0;bus.gain.setTargetAtTime(.82,clock(),.12);bus.connect(output);
- delay.delayTime.value=.143;delay.connect(echo);echo.gain.value=.166;echo.connect(bus);
- const rate=16000,noise=ctx.createBuffer(1,3*rate,rate);
+ wall.type='lowpass';wall.frequency.value=3240;wall.Q.value=.48;
+ delay.delayTime.value=.143;delay.connect(wall);wall.connect(echo);echo.gain.value=.166;echo.connect(bus);
+ const rate=24000,noise=ctx.createBuffer(1,3*rate,rate);
  const v=noise.getChannelData(0);
  for(let i=0;i<v.length;i++)v[i]=Math.random()*2-1;
  function start(source,time=clock(),end,offset=0){
@@ -47,11 +48,18 @@ export function cityAcoustics(output){
      src.connect(env);env.connect(lens.vol);start(src,t,t+life)
    }
  }
+ // Long returns from the opposite footpath, short and dull in an alley.
+ function enclosure(depth){
+   const at=clock();
+   delay.delayTime.setTargetAtTime(.143-.114*depth,at,.25);
+   wall.frequency.setTargetAtTime(3240-1840*depth,at,.15);
+   echo.gain.setTargetAtTime(.166+.17*depth,at,.18)
+ }
  function dispose(){
    const t=clock();
    bus.gain.setTargetAtTime(0,t,.023);
    for(const src of sources)src.stop(t+.167);
    sources.clear()
  }
- return {clock,channel,stream,partials,dispose,start,noise,ctx}
+ return {clock,channel,stream,partials,enclosure,dispose,start,noise,ctx}
 }

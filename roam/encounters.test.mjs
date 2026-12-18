@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {replies,recall,teaReply,coffee,receiptKey} from './encounters.js';
+import {replies,recall,teaReply,coffee,receiptKey,lunch,lunchKey} from './encounters.js';
 import {stampOrder} from './post.js';
 const bank=JSON.parse(readFileSync(new URL('./voices/lines.json',import.meta.url)));
 const memory=()=>{
@@ -14,6 +14,12 @@ test('each return line has a single recorded cue and recorded response',()=>{
    assert.equal(from.length,1,name+' '+cue);
    assert.ok(bank[reply],reply)
  }
+});
+test('the lookout remembers the old topic even when Lou uses the same opening words',()=>{
+ const storage=memory(),found=new Set(),line=Object.keys(bank).find(x=>x.startsWith('You didn’t see us'));
+ storage.setItem('km.talk.Lookout.You didn’t','1');
+ assert.equal(recall(storage,found,'Lookout',line).line,'Good news. They moved the gate.');
+ assert.equal(recall(storage,found,'Lou',lunch.again).line,lunch.again)
 });
 test('a dropped conversation does not count, memory stays with the listener and topic',()=>{
  const storage=memory(),found=new Set(),line=Object.keys(bank).find(x=>x.startsWith('I’m practising'));
@@ -59,7 +65,8 @@ test('a market pitch is remembered only if the player took the offer',()=>{
 });
 test('mail keeps the first stamp from each world, in order, even for an old save',()=>{
  const flags=new Set(['jazz','podium','valley-block','circuit-box','altima','valley-letter','liner-pin','answer']);
- assert.deepEqual(stampOrder(flags).map(q=>q.id),['circuit','valley','city','liner'])
+ assert.deepEqual(stampOrder(flags).map(q=>q.id),['circuit','valley','city','liner']);
+ assert.deepEqual(stampOrder(flags).map(q=>q.title),['Mario Kart','Minecraft','GTA 5.5','Death Star'])
 });
 
 test('Mae gets her own cup only after she finishes correcting the Y',()=>{
@@ -81,4 +88,17 @@ test('the clerk honours a handoff even if Keith left before the last word',()=>{
  saved.setItem(receiptKey,'2');
  assert.match(talk().line,/third receipt/);
  assert.equal(recall(memory(),new Set(),'Clerk',first).line,first)
+});
+
+test('Lou and Rita remember a delivered message only once it has played',()=>{
+ const profile=memory(),other=memory();
+ for(const line of Object.values(lunch))assert.ok(bank[line],line);
+ profile.setItem(lunchKey,'opened');
+ for(const [actor,line,before,after] of [['Lou',lunch.open,'opened','message'],['Rita',lunch.message,'message','saved']]){
+   const hear=()=>recall(profile,new Set(),actor,line);
+   hear();assert.equal(profile.getItem(lunchKey),before);
+   hear().heard();
+   assert.equal(profile.getItem(lunchKey),after);
+   assert.equal(other.getItem(lunchKey),undefined)
+ }
 });

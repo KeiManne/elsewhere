@@ -298,7 +298,7 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
     if(!coast||x> -11) tower(coast&&z>67?x+104:x,coast&&z>67?z*.31:z,6+rand()*12,5+rand()*11,coast?h*.68:h)
   }
   if(!coast)for(let j=0;j<19;j++)tower(-67-rand()*13,j*9-81,11,8,6+rand()**1.5*40)
-  const architecture=promenade&&coast?waterfront(T,scene,foley):null;
+  const architecture=promenade&&coast?waterfront(T,scene,foley,ground.material.uniforms):null;
   const boundaries=[];
   const names=coast?['MOTEL','VINYL','TACOS','WAVES','DINER','POOL','SURF','PALMS']:['音楽喫茶','ネオン','深夜食堂','レコード','ナミ港','レモン','市場','カラオケ'];
   const labels=coast?['The Palms','Sunset Inn','Lido','Westside','Sun Club','Taco Stop','Beach Motel','Surf & Skate']:['SIDE B','NIGHT SWIM','ROKU','ORBIT','NEON TAXI','COFFEE','PAPER MOON','CASSETTES'];

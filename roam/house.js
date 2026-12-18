@@ -259,7 +259,7 @@ export function* buildHouse(T,scene,camera,api){
    const a=PI*j/30;
    orb(j%5?0xefc069:paper,centre.x-.044,centre.y+cos(a)*1.011,centre.z+sin(a)*1.011,.009,j%5?.009:.019,j%5?.009:.019,0,0,0,glow)
  }
- let orbitSpeed=1,angle=0;
+ let orbitSpeed=1,angle=0,tooth=0;
  use(5.36,.448,()=>orbitSpeed===1?'Wind the planets':'Slow the planets',()=>{
    orbitSpeed=orbitSpeed===1?28:1;api.foley(orbitSpeed===1?'windClock':'switch');
    if(orbitSpeed>1)api.discover('orrery','A year goes by in a second here.')
@@ -327,7 +327,7 @@ export function* buildHouse(T,scene,camera,api){
    box(0xffedd3,3.178,.475,-4.431,1.158,.878,.015,-.236,-.09);
    image(print,3.175,.505,-4.425,1.044,.767,-.09,-.236);
    use(3.18,-4.23,()=>'Pick up the print',()=>{
-     api.foley('paper',.65);api.read({title:'Blossom Vale',image:valePrint,kicker:'On the back of the print',body:'I went back for the flowers. He was still waiting on the bridge.'})
+     api.foley('paper',.65);api.read({title:'Minecraft',image:valePrint,kicker:'On the back of the print',body:'I went back for the flowers. He was still waiting on the bridge.'})
    },1.67)
  }
  // The stand stays put between visits. The four postmarks are the ones
@@ -337,7 +337,7 @@ export function* buildHouse(T,scene,camera,api){
    c.fillStyle='#fff0c7';c.fillRect(0,0,w,h);
    c.strokeStyle='#a97c50';c.lineWidth=2;c.strokeRect(13,13,w-26,h-26);
    c.textAlign='center';c.fillStyle='#462724';
-   c.font='bold 23px monospace';c.fillText('S I R O C C O   P O S T',w/2,58);
+   c.font='bold 23px monospace';c.fillText('A R R A K I S   P O S T',w/2,58);
    if(api.has('coordinates')){
      c.fillStyle='#203743';c.fillRect(21,80,w-42,161);
      c.strokeStyle='#f0c579';c.lineWidth=3;c.setLineDash([8,9]);
@@ -417,7 +417,15 @@ export function* buildHouse(T,scene,camera,api){
    }
    camera.position.copy(position);camera.rotation.set(pitch,yaw,0,'YXZ');
    gait.step(dt,hypot(position.x-x,position.z-z),camera,input.aim?0:api.motion.amount*.59);
-   if(!api.reduced||orbitSpeed>1)angle+=dt*orbitSpeed;
+   if(!api.reduced||orbitSpeed>1){
+     angle+=dt*orbitSpeed;
+     tooth+=dt*(orbitSpeed===1?1:7);
+     if(tooth>=1){
+       tooth%=1;
+       const u=centre.x-position.x,v=centre.z-position.z,r=hypot(u,v);
+       if(r<4.2)api.foley('escapement',(orbitSpeed===1?.88:.61)*(1-r/4.2)**2,(cos(yaw)*u-sin(yaw)*v)/max(1,r))
+     }
+   }
    for(let i=0;i<4;i++)planets[i].rotation.z=2.443*i+angle*(2*PI/28)/(1+i*.94);
    let best=Infinity;near=null;
    for(const o of objects){

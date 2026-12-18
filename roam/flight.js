@@ -41,7 +41,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const stream=particles(T,scene);
  const where=api.root.querySelector('#where');
  const launch=document.createElement('button'),hud=document.createElement('div');
- launch.id='launch';launch.title=api.mobile()?'Take off or return to Sirocco':'Take off or return to Sirocco (T)';
+ launch.id='launch';launch.title=api.mobile()?'Take off or return to Arrakis':'Take off or return to Arrakis (T)';
  launch.innerHTML=api.icons.rocket+'<span>Fly to the moons</span><kbd>T</kbd>';
  hud.className='flight';hud.hidden=true;api.hud.appendChild(hud);
  hud.innerHTML='<div class="readings"><small></small><strong></strong><output></output></div><div class="aim"></div><button class="reverse">Look back <kbd>V</kbd></button>';
@@ -74,7 +74,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      for(const object of hidden)object.visible=true;
      hidden.length=0
    }
-   if(mode)where.textContent=high?'Space':'Sirocco'
+   if(mode)where.textContent=high?'Space':'Arrakis'
  }
  function light(space,h){
    // The same altitude drives the colour of the sky, the reflected light
@@ -174,7 +174,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    launch.querySelector('span').textContent=mode?'Return home':'Fly to the moons';
    launch.hidden=back&&!!mode;
    if(!mode)return;
-   where.textContent=mode==='orbit'?'Low orbit':high?'Space':'Sirocco';
+   where.textContent=mode==='orbit'?'Low orbit':high?'Space':'Arrakis';
    title.textContent=planets[selected].name;
    api.vehicle('Fly to '+planets[nextMoon()].name,'W boost  ·  S brake  ·  A D steer  ·  Drag to turn');
    api.prompt(selected===3?'Fly to Alba':!locked?'Resume course':mode==='orbit'&&selected===1?'Land on Vesper':mode==='orbit'&&!selected&&api.has('coordinates')?'Land on Alba':'');
@@ -206,7 +206,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    wings(0,0,0);hud.hidden=true;launch.hidden=false;
    api.markers.hidden=false;api.root.classList.remove('airborne');
    mode='';speed=emerge=0;
-   api.prompt('');where.textContent='Sirocco';label();onLand()
+   api.prompt('');where.textContent='Arrakis';label();onLand()
  }
  function park(){
    if(rear)reverse();

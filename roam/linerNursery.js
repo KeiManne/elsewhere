@@ -299,7 +299,7 @@ function envelope(T){
  c.fillStyle='#f4e4bd';c.fillRect(0,0,360,466);
  c.fillStyle='#452617';c.textAlign='center';
  c.font='italic 55px Georgia';c.fillText('Sunflowers',180,99,304);
- c.font='18px monospace';c.fillText('SIROCCO    /    04',180,415);
+ c.font='18px monospace';c.fillText('ARRAKIS    /    04',180,415);
  c.fillRect(20,123,320,2);
  c.strokeStyle='#a88356';c.lineWidth=3;c.strokeRect(8,9,344,447);
  c.fillStyle='#a53b15';c.fillRect(0,6,360,24);
@@ -373,7 +373,7 @@ export function seedLibrary({T,api,garden,box,neon,block,sign,use,saved}){
      api.discover('liner-seeds','')
    }
    api.foley('paper',.75);
-   api.read?.({title:'Sunflowers',kicker:'Seed library  /  Sirocco',body:'“I planted the first one upside down. It found the sun anyway. There’s a spare pot at my place, behind the ridge.”',link:'letters',linkText:'Read Keith’s letters'})
+   api.read?.({title:'Sunflowers',kicker:'Seed library  /  Arrakis',body:'“I planted the first one upside down. It found the sun anyway. There’s a spare pot at my place, behind the ridge.”',link:'letters',linkText:'Read Keith’s letters'})
  }
  return {
    read,get saved(){return saved},

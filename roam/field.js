@@ -210,7 +210,7 @@ export function journal($,api,found,icons){
    openAtlas({$,api,found,icons,id,level,page,inside,go,recover,local,target,render,mark})
  }
  function pack(id,level,page,inside,close){
-   if(level.inventory){page('Blossom Vale','','valleyPack');level.inventory(inside,close);return}
+   if(level.inventory){page(places[id].name,'','valleyPack');level.inventory(inside,close);return}
    const list=level.items?.()||[];
    const relics=[['water-run','Ama’s tea'],['liner-storm','Night shift'],['phil-spar','Phil’s scorecard'],['phil-chase','Gym ban'],['coordinates','Alba coordinates'],['answer','Folded paper'],['alba','Alba rock'],['vesper','Vesper basalt'],['ice-log','Vesper weather log'],['liner-pin','Sparring pin'],['sand-song','Song of the dunes'],['grove-fox','Fox friend'],['soda','Pacific pass'],['valley-letter','Pressed blossom'],['pier','Ferry ticket'],['record','Jazz record'],['coffee','Coffee ring'],['orrery','Pocket planet'],['sunflower','Sunflower'],['port-orbit','Orbit token'],['port-jack','Mox’s token']].filter(([k])=>found.has(k));
    if(['city','liner','circuit','dunes','moon'].includes(id)){loadout(id,level,api,page,inside,close,relics);return}

@@ -333,7 +333,7 @@ export function promenade(T,scene,blocked,trunk){
  box(0,5.988,63.41,10.298,1.647,1.08,ink);
  box(0,5.109,63.41,10.298,.115,1.12,peach);
  sign(0,5.99,62.841,8.91,1.465,'D U N E S   ↑','#432333','#ffce7b',PI);
- sign(0,5.99,63.987,8.91,1.465,'P O R T   N A M I','#482742','#8af7da');
+ sign(0,5.99,63.987,8.91,1.465,'G T A   5 . 5','#482742','#8af7da');
  finish();
  const blimp=coastalBlimp(T,scene);
  let angleNow=0,seat=0,clock=0;

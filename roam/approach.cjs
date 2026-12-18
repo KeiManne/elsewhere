@@ -160,7 +160,7 @@ try{
  await frame('pickup',()=>{click('#close');tick(36)});
  if(!quick){
    await frame('tracks',()=>{tap('KeyV');tick(24)});
-   await p.evaluate(()=>{tap('KeyV');tap('KeyR');tick(5);key('KeyA');key('KeyW');for(let i=0;i<105&&!prompted().includes('Sirocco');i++)tick();key('KeyA',false);key('KeyW',false);tick(5);test(prompted().includes('Sirocco'),'return pad')});
+   await p.evaluate(()=>{tap('KeyV');tap('KeyR');tick(5);key('KeyA');key('KeyW');for(let i=0;i<105&&!prompted().includes('Arrakis');i++)tick();key('KeyA',false);key('KeyW',false);tick(5);test(prompted().includes('Arrakis'),'return pad')});
    await frame('pad',2);await p.evaluate(()=>tap('KeyE'));
    if(!reduced){await frame('depart',47);await frame('takeoff',32);await frame('climbOut',81);await p.evaluate(()=>tick(60))}
    await p.waitForTimeout(520);

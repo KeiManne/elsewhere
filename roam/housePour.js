@@ -29,7 +29,7 @@ function houseLabel(T){
    c.strokeStyle=gold;c.lineWidth=2;
    c.strokeRect(x-9,43,18,265);
    for(let j=49;j<310;j+=13)ring(x,j,3,1.7,gold);
-   text(side<0?'K O B E':'N A M I',512+side*102,95,'bold 17px Georgia',ink,87);
+   text(side<0?'K O B E':'G T A  5.5',512+side*102,95,'bold 17px Georgia',ink,87);
    c.fillStyle=gold;c.fillRect(512+side*105-40,75,80,1.5);c.fillRect(512+side*105-40,102,80,1.5)
  }
  ring(512,83,44,3,gold);ring(512,83,39,1.5,ink);
@@ -44,7 +44,7 @@ function houseLabel(T){
    const x=j?870:154;
    text(j?'AFTER HOURS':'THE FIRST SET',x,102,'bold 23px Georgia',ink);
    text(j?'NO.  047':'1963',x,209,'italic 58px Georgia',oxblood);
-   text(j?'CASK  3   /   BOTTLE  7':'PORT NAMI',x,276,'bold 14px Georgia');
+   text(j?'CASK  3   /   BOTTLE  7':'GTA 5.5',x,276,'bold 14px Georgia');
    c.fillStyle=gold;for(const y of [135,239])c.fillRect(x-108,y,216,1.5)
  }
  const map=new T.CanvasTexture(page);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;

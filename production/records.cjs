@@ -1,0 +1,135 @@
+// Uses a spoken line from the game to test the local jukebox, never a song.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const engine=process.env.EW_BROWSER||'chromium',out=process.argv[2];
+const site=path.resolve(process.env.EW_SITE||__dirname+'/../dist');
+const bytes=fs.readFileSync(__dirname+'/../roam/voices/660fa88408a7.mp3');
+const origin='https://elsewhere.test',unavailable=process.argv.includes('--private');
+function monitor(){
+ if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1','["dunes","house","jazz","coordinates"]');
+ const media=[],open=AudioContext.prototype.createMediaElementSource;
+ AudioContext.prototype.createMediaElementSource=function(player){
+   const source=open.call(this,player);
+   if(player.tagName==='AUDIO'){
+     const meter=this.createAnalyser(),signal=new Float32Array(meter.fftSize);
+     source.connect(meter);media.push({meter,player,signal})
+   }
+   return source
+ };
+ window.notes=()=>media.filter(m=>m.player.getAttribute('src')).map(({player,meter,signal})=>{
+   meter.getFloatTimeDomainData(signal);
+   return {time:player.currentTime,samples:signal.some(v=>Math.abs(v)>.001),local:player.src.startsWith('blob:'),loop:player.loop}
+ })
+}
+async function test(b,touch){
+ const side=touch?'touch':'desk';
+ const p=await b.newPage({hasTouch:touch,isMobile:touch&&engine!=='firefox',viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:'reduce'});
+ const errors=[],outside=[];
+ const hit=async s=>{
+   const el=p.locator(s);
+   if(touch)return el.tap();
+   if(engine==='webkit'){await el.focus();return p.keyboard.press('Enter')}
+   return el.click()
+ };
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+ p.setDefaultTimeout(11000);
+ await p.addInitScript(monitor);
+ if(unavailable)await p.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:null}));
+ await p.route('**/*',r=>{
+   const url=new URL(r.request().url());
+   if(url.protocol==='blob:')return r.continue();
+   if(url.origin!==origin||r.request().method()!=='GET'){
+     if(!url.hostname.includes('typekit')&&!url.hostname.includes('vercel')&&!url.hostname.includes('fonts.'))outside.push(url.host);
+     return r.abort()
+   }
+   const file=path.resolve(site,url.pathname==='/elsewhere'?'elsewhere.html':url.pathname.slice(1));
+   return file.startsWith(site+path.sep)&&fs.existsSync(file)?r.fulfill({path:file}):r.abort()
+ });
+ const photo=async name=>{
+   if(out)await p.screenshot({path:path.join(out,side+'-'+name+'.jpg'),type:'jpeg',quality:91})
+ };
+ async function begin(){
+   await hit('#start');
+   if(await p.isVisible('#stay'))await hit('#stay');
+   if(await p.isVisible('#arrival button'))await hit('#arrival button');
+   await p.locator('#stage:not([inert]) #map').waitFor()
+ }
+ async function records(){
+   await hit('#map');await hit('#records');await p.locator('#book.soundtrack[open]').waitFor();
+   assert.equal(await p.locator('.records a[target=_blank]').count(),5)
+ }
+ const go=async id=>{
+   await hit('#map');
+   if(await p.isVisible('#leaf-nav'))await hit('[aria-controls=directory]');
+   await hit('[data-go='+id+']');await p.locator('#book').waitFor({state:'hidden'});
+   await p.locator('#stage[data-place='+(id==='cantina'?'liner':id)+']:not([inert])').waitFor()
+ };
+ const playing=()=>p.waitForFunction(()=>{
+   const m=notes();
+   return m.length===1&&m[0].time>.08&&m[0].samples&&m[0].local&&m[0].loop
+ },null,{polling:41});
+ const silent=()=>p.waitForFunction(()=>!notes().length,null,{polling:39});
+ const row=id=>p.locator('[data-record='+id+']');
+ const choose=async(id,bad=false)=>{
+   await row(id).locator('input').setInputFiles({name:bad?'corrupt.mp3':id+' <live>.mp3',mimeType:'audio/mpeg',buffer:bad?Buffer.from('not audio'):bytes});
+   await row(id).locator('output').filter({hasText:bad?'Can’t play':id+' <live>.mp3'}).waitFor()
+ };
+ try{
+   await p.goto(origin+'/elsewhere',{waitUntil:'domcontentloaded'});
+   await begin();await records();await photo('empty');
+   await choose('valley');await choose('valley',true);
+   assert.equal(await row('valley').locator('.choose').textContent(),'Replace');
+   for(const id of ['circuit','liner','cantina','lounge'])await choose(id);
+   await silent();await photo('full');
+   const volume=p.locator('.sleeve input');await volume.fill('47');
+   if(touch){
+     for(const [width,height] of [[320,568],[568,320],[390,844]]){
+       await p.setViewportSize({width,height});
+       await p.waitForFunction(w=>innerWidth===w,width);
+       assert(await p.locator('#book').evaluate(b=>b.scrollWidth<=b.clientWidth+1));
+       await photo('full-'+width)
+     }
+   }
+   await hit('#book .back');await hit('#close');
+   if(!unavailable){
+     await p.reload({waitUntil:'domcontentloaded'});await begin();await records();
+     assert.equal(await p.locator('.sleeve input').inputValue(),'47');
+     assert.equal(await p.locator('.records .remove:visible').count(),5);
+     assert.equal(await p.locator('live').count(),0);
+     await hit('#close')
+   }
+   for(const id of ['valley','circuit','liner','cantina','jazz']){
+     await go(id);await playing();console.log(side,id,'decoded in the game mix')
+   }
+   await p.waitForFunction(()=>notes()[0]?.time>.85);
+   await hit('#sound');await silent();await hit('#sound');await playing();
+   assert(await p.evaluate(()=>notes()[0].time>.77),'Unmute restarted the record');
+   await records();await volume.fill('0');await silent();await volume.fill('100');await playing();
+   await hit('[data-record=lounge] .remove');await silent();
+   await hit('#close');await go('dunes');await silent();
+   if(!unavailable){
+     // Start from the title with another local traveller. Their record
+     // collection and volume must be independent of the previous save.
+     await p.reload({waitUntil:'domcontentloaded'});
+     await p.fill('#traveller','Lena');
+     await begin();await records();
+     assert.equal(await p.locator('.sleeve input').inputValue(),'100');
+     assert.equal(await p.locator('.records .remove:visible').count(),0);
+     await hit('#close');await go('valley');await silent();
+     await p.reload({waitUntil:'domcontentloaded'});
+     await p.fill('#traveller','Guest');
+     await begin();await records();
+     assert.equal(await p.locator('.records .remove:visible').count(),4);
+     await hit('#close');await go('valley');await playing()
+   }
+   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+   console.log('PASS',engine,side,unavailable?'no database':'reload','bad file, volume, mute, removal, exit, no uploads')
+ }catch(e){
+   console.error(await p.evaluate(()=>[document.querySelector('#stage').dataset.place,notes(),document.querySelector('#book').className]));
+   await photo('error');throw e
+ }finally{await p.close()}
+}
+(async()=>{
+ if(out)fs.mkdirSync(out,{recursive:true});
+ const browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:engine==='firefox'?{firefoxUserPrefs:{'webgl.force-enabled':true}}:{});
+ try{for(const touch of [false,true])await test(browser,touch)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

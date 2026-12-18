@@ -1316,5 +1316,5 @@ export function* buildLiner(T,scene,camera,api){
    const m=camera.matrixWorld.elements,dx=source[0]-camera.position.x,dz=source[1]-camera.position.z;
    return {x,z,deck,pan:clamp((dx*m[0]+dz*m[2])/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':tune?'radio':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

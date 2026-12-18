@@ -38,5 +38,5 @@ export function players($){
    return changed
  }
  status();
- return {storage,select,get name(){return names[active]||'Guest'},load:()=>history(active),save:items=>storage.setItem(story,JSON.stringify([...new Set([...history(active),...items])])),status}
+ return {storage,select,key,get name(){return names[active]||'Guest'},load:()=>history(active),save:items=>storage.setItem(story,JSON.stringify([...new Set([...history(active),...items])])),status}
 }

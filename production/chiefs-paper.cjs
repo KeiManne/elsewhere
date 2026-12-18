@@ -28,7 +28,7 @@ function press(){
  range.forEach(([name,mark,bg,ink],i)=>tile(i%6*256,Math.floor(i/6)*192,256,192,bg,()=>{
    rule(9,9,238,174,ink,2);rule(14,14,228,164,ink,.9);
    if(i%3===0){
-     title('P O R T   N A M I',128,35,13,ink,type);
+     title('G T A   5 . 5',128,35,13,ink,type);
      for(let k=0;k<15;k++){
        const a=k*Math.PI/7.5;
        line(128+Math.cos(a)*22,69+Math.sin(a)*22,128+Math.cos(a)*36,69+Math.sin(a)*32,ink,1.6)
@@ -71,7 +71,7 @@ function press(){
  });
  tile(704,384,564,411,'#fff5d8',()=>{
    rule(15,15,534,381,'#c69462',1.5);
-   title('P O R T   N A M I    /    2 F',282,52,16,burgundy,type);
+   title('G T A   5 . 5    /    2 F',282,52,16,burgundy,type);
    title('Dear you,',156,135,57,black,serif,242,'italic');
    title('The Lived Experiment',190,186,26,black,serif,310,'italic');
    for(let i=0;i<5;i++)line(40,199+i*34,524,199+i*34,'#56452944');
@@ -81,7 +81,7 @@ function press(){
  tile(1280,409,256,146,red,()=>{
    rule(11,10,234,126,ivory,2);
    title('CHIEFS',128,71,45,ivory,serif);
-   title('PORT NAMI  /  2F',128,101,17,ivory,type)
+   title('GTA 5.5  /  2F',128,101,17,ivory,type)
  });
  tile(1280,562,255,151,ivory,()=>{
    rect(10,10,235,131,teal);
@@ -103,7 +103,7 @@ function press(){
    }
    title('2 F',192,102,24,red,type);
    title('Chiefs',192,227,93,red,serif,253,'italic bold');
-   title('PORT NAMI',192,269,21,red,type)
+   title('GTA 5.5',192,269,21,red,type)
  });
  tile(1024,938,320,86,black,()=>{
    rule(4,4,312,78,gold,2);title('N A M I    A U D I O',160,38,21,gold,block);
@@ -114,7 +114,7 @@ function press(){
    title(['OFF SALE','P O R T','K O B E','H O U S E','R E S E R V E','I S L A Y','O S A K A','K Y O T O'][i],90,31,23,black,type,155)
  });
  tile(1386,936,612,87,ivory,()=>{
-   title('FIRST SET   /   PORT NAMI   /   1963',306,49,23,black,type,568);
+   title('FIRST SET   /   GTA 5.5   /   1963',306,49,23,black,type,568);
    line(92,67,516,67,red,2)
  });
  for(let i=0;i<4;i++)tile(i*236,799,236,164,i%2?teal:ivory,()=>{

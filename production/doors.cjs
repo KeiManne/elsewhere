@@ -57,7 +57,7 @@ async function visit(browser,game,touch){
      route.push({from,to,elapsed,frames:times.length,peak:Math.max(...times),over34:times.filter(t=>t>34)});
      await skip();
      if(exits&&to==='dunes'){
-       const entry=route.at(-1),names={circuit:'Salt Circuit',valley:'Blossom Vale',city:'Port Nami',liner:'Death Star',house:'Keith’s House'};
+       const entry=route.at(-1),names={circuit:'Mario Kart',valley:'Minecraft',city:'GTA 5.5',liner:'Death Star',house:'Keith’s House'};
        entry.ride=await p.locator('#switch span').textContent();
        assert.equal(entry.ride,riding?'Dismount':'Ride skiff','The desert keeps the last ride on exit from '+from);
        if(names[from]){

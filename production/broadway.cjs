@@ -40,10 +40,27 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
    await use('#interact');await arrive('melbourne');await tick(33);await view('home');
    return
  }
+ const lunch=process.argv.includes('--lunch');
+ const state=expected=>page.evaluate(k=>test(localStorage.getItem('km.broadway.lunch')===k,'Lunch '+k),expected);
+ const walkUp=async prompt=>{await move('A',25);await move('W',387,prompt)};
+ if(lunch){
+   await walkUp('Talk to Rita');
+   await useIt();await page.evaluate(()=>{tap('KeyE');test(!$('#reply').hidden,'No accidental double tap')});
+   await tick(35);await view('rita');await use('#later');await tick(24);await state(null);
+   await useIt();await tick(30);await use('#reply');await tick(19);await state('carrying');
+   await use('#bag');await use('[data-item=lunch]');await view('packed');
+   await use('.inspect .action');await tick(26);
+   await page.reload();
+   await page.evaluate(()=>{
+     frames60(2);click('#start');$('#arrival button')?.click();frames60(4);click('#map');click('[data-go=nyc]')
+   });
+   await arrive('nyc');await tick(61);await state('carrying')
+ }
  await view('arrival');
  await turn(-50,12);await move('W',437);await view('block');
- await turn(88,-10);await move('W',301);await view('crossing');
- await move('W',331);await view('plaza');
+ // Take the crosswalk ahead of the line of cabs on 43rd.
+ await turn(88,-10);await move('A',43);await move('W',206);await view('crossing');
+ await move('D',38);await move('W',236);await view('plaza');
  await move('W',312);await view('fortyfour');
  await turn(-81);await move('W',201);await view('choir');
  await turn(81);await move('W',374);await view('north');
@@ -55,6 +72,20 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
  await move('W',156);await move('A',15);await move('W',209);await view('cross');
  await move('D',54);
  await move('W',356);await view('drums');
+ if(lunch){
+   await move('W',34);await move('D',28,'Give Lou his lunch');await view('lou-cart','Give Lou his lunch');
+   await useIt();await tick(73);await view('lou');await use('#reply');await tick(40);await view('sushi');
+   await move('A',55);await state('opened');
+   await move('D',77,'Talk to Lou');await useIt();await tick(323);await state('message');
+   await use('#bag');await use('[data-item=lunch]');await view('love');await use('.inspect .action');await tick(15);
+   await page.evaluate(()=>tap('KeyR'));await tick(15);
+   await walkUp('Tell Rita he loves her');await useIt();await tick(119);await view('phone');
+   await use('#map');await use('#close');await tick(22);await state('message');
+   await useIt();await tick(385);await state('saved');
+   await useIt();await tick(65);await view('recording');
+   await use('#bag');await page.evaluate(()=>test(!$('[data-item=lunch]'),'Lunch delivered'));
+   return
+ }
  await move('W',218);await view('stairs');
  await move('A',63);await move('W',214);await turn(-623,58);await tick(20);
  await shoot();

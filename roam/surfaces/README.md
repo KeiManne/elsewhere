@@ -4,13 +4,15 @@
 
 The 1,024 pixel atlas, `lroc_1k.jpg`, is the first mip level of the [NASA Scientific Visualization Studio lunar colour map](https://svs.gsfc.nasa.gov/4720/). The web game swaps in the full atlas at launch.
 
-## Port Nami
+## GTA 5.5
 
 The road uses Rob Tuytel’s [Asphalt 02](https://polyhaven.com/a/asphalt_02). The pavement uses [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) by Dimitrios Savva and Dario Barresi. Poly Haven publishes both scans under [CC0](https://polyhaven.com/license).
 
 In `pavement.jpg` and `footpath.jpg`, red stores variations in brightness. Green and blue store the horizontal and vertical components of the OpenGL normal map. The smaller files ending in `R.jpg` control how sharply each surface reflects light. The road paint, seams, tyre wear and drain covers come from [coast.js](../coast.js).
 
-## Sirocco
+GTA 5.5 and Melbourne share Rob Tuytel’s [Red Brick](https://polyhaven.com/a/red_brick) scan from Poly Haven under [CC0](https://polyhaven.com/en/license). Each repeat spans 1.4 metres. To rebuild `kiln.jpg`, put the 1K JPG files for diffuse colour, OpenGL normals, ambient occlusion and displacement in one folder. With Sharp 0.35.5 available, run `node production/kiln.cjs /path/to/folder`. Green holds the brick and mortar detail. Red and blue hold the horizontal and vertical slopes. [The shader](../kiln.js) uses those slopes to catch light at street level.
+
+## Arrakis
 
 The two offline light bakes use Sharp 0.35.5. To regenerate them, install it locally with `npm install --no-save sharp@0.35.5`. Run `node production/sunshade.cjs 48 1536` for `sundial.webp`. This file stores the exact values for the shadow, occlusion and bounce at each point on the dunes.
 
@@ -41,13 +43,13 @@ Build `alba.webp` with `node production/sunshade.cjs 24 1280 --alba`. This trace
 
 The postcard shows the courier passing Vesper from the crew window. After building the game, run `node production/night-watch.cjs /tmp/elsewhere-print --section=scope --desk --print`. Check the frame at the window before replacing `roam/surfaces/night-mail.webp` with the print in that folder.
 
-## Clouds over Port Nami
+## Clouds over GTA 5.5
 
 `breakwater.jpg` keeps the top 500 rows of Keith’s 800 × 1000 photograph in `assets/photos/mid/p10.jpg`. The sky never reaches the islands. The extra rows below the clouds give the texture filter room at the horizon.
 
 To rebuild, run `jpegtran -copy all -optimize -progressive -crop 800x500+0+0 assets/photos/mid/p10.jpg > roam/surfaces/breakwater.jpg` from the game folder. This retains the Display P3 profile and the original JPEG coefficients. I used the same lossless transform in libjpeg-turbo through Python’s turbojpeg 0.0.2.
 
-## People in Port Nami
+## People in GTA 5.5
 
 The sixteen adults in `nami.webp` are original characters. I generated a single sheet of neutral head studies with OpenAI’s image tool and packed it as WebP. Each row has four faces. Keep their order when changing a costume or matching a voice.
 
@@ -76,6 +78,8 @@ In Taqueria Sin Nombre, `supper.webp` holds eight original portraits I generated
 ## Times Square
 
 `covers.webp` and `playbill.webp` contain twenty stills I generated with OpenAI’s image tool for fictional campaigns. The game adds the wording, light, changes of programme and the perspective of each billboard. The photographs used to study Times Square stay outside the game.
+
+Five screens share one silent film, `broadway.mp4`. [The edit](../../production/times-reel.cjs) uses Fastlane’s [Claude for Ads](https://x.com/UseFastlane/status/2114554988374720913), [Jev for Marketing](https://x.com/UseFastlane/status/2101504381682340332) and [self-learning ads](https://x.com/UseFastlane/status/2117766670790099424) launches. The first master is `launch.mp4` in this directory. Save the other two exports as `2101504381682340332.mp4` and `2117766670790099424.mp4` in one folder. With FFmpeg available, run `node production/times-reel.cjs /path/to/folder`. The edit leaves out the founder introductions. With reduced motion on, the screens show the [Fastlane logo](../fastlaneMark.json).
 
 ## Chiefs
 

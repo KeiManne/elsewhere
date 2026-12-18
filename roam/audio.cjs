@@ -73,7 +73,7 @@ function monitor(){
    await p.addInitScript(setup);await p.addInitScript(monitor);
    await p.goto(pathToFileURL(__dirname+'/index.html').href,{waitUntil:'domcontentloaded'});
    const bands={
-     dunes:[891,187,1060],street:[224,162,478,984,242,663],shop:[287,1783],gym:[214,1130],
+     dunes:[891,187,740],street:[224,162,478,984,242,663],shop:[287,1783],gym:[214,1130],
      race:[350,'GainNode'],cabin:[415,109],shelf:[510,415,109],ice:[510],noLoops:[],muted:[]
    };
    const check=async(place,route,mix='noLoops')=>{

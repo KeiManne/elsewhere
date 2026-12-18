@@ -93,7 +93,7 @@
 #match-count:not(:empty){display:block;margin:21px 0 9px}
 .atlas .mapfoot summary{min-width:44px}
 .atlas .mapfoot{display:flex;flex:none;min-height:54px;align-items:center;flex-wrap:wrap;gap:0 27px;border-top:1px solid var(--ink)}
-.atlas .mapfoot,.atlas #cc,.atlas #jobs,.atlas #rescue,.atlas summary{font:15px/1.2 var(--mono);color:var(--ink)}
+.atlas .mapfoot,.atlas #cc,.atlas #records,.atlas #jobs,.atlas #rescue,.atlas summary{font:15px/1.2 var(--mono);color:var(--ink)}
 .atlas summary{cursor:pointer;line-height:44px;min-height:44px}
 .atlas summary::marker{color:var(--red)}
 .atlas #jobs,.atlas #rescue{gap:6px}
@@ -146,7 +146,7 @@
  .atlas .chartnote{font-size:16px}
  .atlas .mapfoot{gap:0 9px;justify-content:space-between}
  .atlas .mapfoot .ic{display:none}
- .atlas :is(#jobs,#cc,#rescue,#travel-help summary,#camera-settings summary){font-size:13px}
+ .atlas :is(#jobs,#cc,#records,#rescue,#travel-help summary,#camera-settings summary){font-size:13px}
  .atlas #travel-help{margin-left:0}
  .atlas #camera-settings{flex-basis:100%;border-top:1px solid var(--rule)}
 }
@@ -207,9 +207,10 @@
 @container(max-width:535px){
  .atlas .chartnote{min-height:50px;padding:5px 0;display:grid;place-content:center}
 }
-@container(max-width:535px) and (max-height:745px), (min-width:536px) and (max-width:735px) and (min-height:621px) and (max-height:680px){
+@container(max-width:735px) and (max-height:745px), (max-height:620px){
  #book.atlas{--gutter:11px}
  .atlas .mapfoot{min-height:44px;gap:0}
+ .atlas #records{min-width:44px}
  .atlas .mapfoot #jobs,.atlas .mapfoot #rescue{font-size:0;width:44px;gap:0}
  .atlas .mapfoot .ic{display:block;width:21px;height:21px}
  .atlas #camera-settings:not([open]){flex-basis:auto;border:none}
@@ -219,7 +220,7 @@
  #leaf-nav button{margin:0}
 
 }
-@container(max-width:369px){
+@container(max-width:405px){
  .atlas .mapfoot #cc{font-size:0;min-width:44px}
  .atlas .mapfoot #cc::before{content:"CC";font:14px/1 var(--mono);border:1px solid currentColor;padding:2px 4px;border-radius:3px}
  .atlas .mapfoot #cc[aria-pressed=true]::before{background:var(--red);color:var(--paper)}

@@ -10,6 +10,22 @@ export const blocks=[
   {st:42,z:246,sign:1}
 ];
 
+// A shallow crown and staggered repairs under the two axles. Distance
+// drives this profile, so the suspension settles at a red light.
+function bed(s){
+ const a=s/23.41;
+ const d=23.41*(a-Math.round(a));
+ return .004*Math.sin(s*.82)-.022*max(0,1-d*d*3.52)
+}
+function suspension(car,dt,acceleration){
+ const front=bed(car.s+1.22),rear=bed(car.s-1.22);
+ const pitch=.0085*acceleration+(front-rear)/2.44;
+ const heave=.5*(front+rear);
+ car.dive+=((pitch-car.pitch)*121-14.3*car.dive)*dt;
+ car.pitch+=car.dive*dt;
+ car.bounce+=((heave-car.height)*196-16*car.bounce)*dt;
+ car.height+=car.bounce*dt
+}
 export function traffic(){
  const lights=blocks.map((b,i)=>({...b,offset:36-7*i}));
  const fleet=[],lanes=[];
@@ -18,7 +34,13 @@ export function traffic(){
    const span=end-start;
    const dx=cross?dir:0,dz=cross?0:1;
    function put(car){
-     car.z=cross?at:car.s;car.x=cross?car.s*dir:at
+     // Offset, heading and front-wheel steer are the value, tangent and
+     // curvature of the same path. Stay within ten cm of lane centre.
+     const u=.293*car.s+car.id*1.44;
+     const side=.095*Math.sin(u);
+     car.z=(cross?at:car.s)-dx*side;car.x=(cross?car.s*dir:at)+dz*side;
+     car.yaw=(cross?-dir*PI/2:PI)+.095*.293*Math.cos(u);
+     car.steer=-2.44*.293*.293*side
    }
    for(let j=0;j<n;j++){
      const id=fleet.length;
@@ -27,7 +49,7 @@ export function traffic(){
      if(cross&&abs(s)<19)s=s<0?-19:19;
      const cruise=8.14+(id*3%7)*.427;
      const car={id,x:0,z:0,yaw:cross?-dir*PI/2:PI,s,dx,dz,travel:s,speed:cruise,cruise,
-       brake:0,width:.994,length:2.128,cab:(j*7+id)%11<5};
+       brake:0,pitch:0,dive:0,height:0,bounce:0,width:.994,length:2.128,cab:(j*7+id)%11<5};
      put(car);list.push(car);fleet.push(car)
    }
    lanes.push({list,put,span,end,dx,dz,route,cross})
@@ -82,12 +104,15 @@ export function traffic(){
      }
      const aim=min(car.cruise,sqrt(5.73*free));
      const step=min(1.976*dt,max(-4.931*dt,aim-car.speed));
+     const previous=car.speed;
      car.speed+=step;
      const move=min(free,dt*car.speed);
      if(free<=move)car.speed=0;
-     car.brake+=((step<-.018||car.speed<.32?1:0)-car.brake)*min(1,dt*14);
+     const acceleration=dt?max(-5,(car.speed-previous)/dt):0;
+     car.brake+=((acceleration<-.55||car.speed<.32?1:0)-car.brake)*min(1,dt*14);
      car.s+=move;car.travel+=move;
      if(car.s>end)car.s-=span;
+     suspension(car,dt,acceleration);
      put(car)
    }
  }

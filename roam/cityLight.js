@@ -328,7 +328,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const counter=area==='jazz'||area==='taqueria';
  const canFocus=counter||area==='dunes';
  if(canFocus)display.material.defines.LISTENING_ROOM=1;
- if(!area||area==='circuit')display.material.defines.SURFACE_REFLECTION=1;
+ if(!area||area==='circuit'||area==='melbourne')display.material.defines.SURFACE_REFLECTION=1;
  const eyeMeter=area==='liner'?pass(meter):null;
  let history,reading,valid=false;
  if(eyeMeter||!area){

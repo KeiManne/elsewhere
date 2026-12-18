@@ -1,3 +1,4 @@
+import {kiln,firedClay} from './kiln.js';
 import {streetPlate} from './streetPlate.js';
 import slabs from './surfaces/footpath.jpg';
 import grit from './surfaces/pavement.jpg';
@@ -12,12 +13,12 @@ export const sunlight=`
  const vec3 west=vec3(-1.,.254,.286);
  uniform sampler2D roofs;
  uniform float surveyed;
- vec3 cover(vec3 p){
+ vec2 cover(vec3 p){
    vec2 coords=vec2(p.x+1440.,576.-(p.z+.286*p.x))/2304.;
-   return texture2D(roofs,clamp(coords,0.,1.)).rgb*(318.75*surveyed);
+   return texture2D(roofs,clamp(coords,0.,1.)).rg*(318.75*surveyed);
  }
  float clears(vec3 p){
-   vec3 wall=cover(p+west*3.2);
+   vec2 wall=cover(p+west*3.2);
    return smoothstep(-2.8,2.8,p.y+.82-wall.r);
  }
  vec3 air(vec3 d){
@@ -49,6 +50,9 @@ export const sunlight=`
 `;
 export function evening(T,scene){
  const surveyed={value:0},roofs=streetPlate(T,horizon,new T.Texture(),()=>surveyed.value=1);
+ // The survey stores height in red and skyline occlusion in green.
+ // Discard blue and alpha at upload, including their full mip chain.
+ roofs.format=T.RGFormat;
  const cloudReady={value:0},clouds=streetPlate(T,cloud,new T.Texture(),()=>cloudReady.value=1);
  clouds.wrapS=T.RepeatWrapping;
  const shared={roofs:{value:roofs},surveyed,clouds:{value:clouds},cloudReady,time:{value:0}};
@@ -78,6 +82,10 @@ export function evening(T,scene){
  dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome);
  const key=new T.DirectionalLight(0xffd3a1,3.84);
  const fill=new T.HemisphereLight(0xb4d2fd,0xc1967f,1.41);
+ // The security lamp over the roller door lights moving actors as well
+ // as the masonry. It stays in the light list when the alley is empty.
+ const flood=new T.PointLight(0xffcf95,18,8);
+ flood.position.set(117.009,14.29,-857.28);scene.add(flood);
  const sun=new T.Vector3(-1,.254,.286).normalize();
  const right=new T.Vector3(sun.z,0,-sun.x).normalize();
  const vertical=new T.Vector3().crossVectors(sun,right);
@@ -118,15 +126,16 @@ export function stone(T,uniforms){
  sheet.colorSpace=T.SRGBColorSpace;sheet.anisotropy=4;
  const pasted={value:0},paper=streetPlate(T,lane,new T.Texture(),()=>pasted.value=1);
  paper.colorSpace=T.SRGBColorSpace;paper.anisotropy=4;
- const streets={paper:{value:paper},pasted,tileMap:texture(slabs),roadMap:texture(grit),merchants:{value:sheet},merchantsReady};
+ const streets={brickwork:{value:kiln(T)},paper:{value:paper},pasted,tileMap:texture(slabs),roadMap:texture(grit),merchants:{value:sheet},merchantsReady};
  mat.uniforms=streets;
  mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms,streets);
    shader.vertexShader='attribute vec4 dye; varying vec4 tint; varying vec3 point; varying vec3 N;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      tint=dye;point=(modelMatrix*vec4(transformed,1.)).xyz;N=mat3(modelMatrix)*objectNormal;
      #include <project_vertex>`);
-   shader.fragmentShader=sunlight+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+firedClay+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(N),d=normalize(point-cameraPosition);
+     float puddle=0.;
      float direct=clears(point);
      vec3 surface=reflectedLight.indirectDiffuse+.019;
      surface+=direct*reflectedLight.directDiffuse;
@@ -154,57 +163,71 @@ export function stone(T,uniforms){
        bool road=tint.w>3.5;
        vec3 photo=road?texture2D(roadMap,coord*.167).rgb:texture2D(tileMap,coord*.28).rgb;
        float scratch=photo.r;
+       vec2 relief=(photo.gb-.5)*(road?1.47:2.15)*(1.-smoothstep(13.,48.,len));
+       vec3 facet=normalize(n+vec3(relief.x,0.,relief.y));
+       vec3 glint=reflect(d,facet);
+       float fresnel=pow(1.-clamp(dot(-d,facet),0.,1.),4.);
        vec2 sep=.5-abs(fract(uv+vec2(.5*mod(floor(uv.y),2.),.0))-.5);
        vec2 grout=1.-smoothstep(vec2(.003),vec2(.007)+dd*.61,sep);
        float joint=road?1.:1.-.41*max(grout.x,grout.y)*(1.-smoothstep(6.,29.,len));
        vec3 halfEye=normalize(normalize(west)-d);
-       float light=max(dot(n,halfEye),0.);
+       float light=max(dot(facet,halfEye),0.);
        float gloss=pow(light,19.)*.17+pow(light,249.)*.47;
        float paving=fract(dot(floor(uv),vec2(.4132,.7233)));
        vec3 base=outgoingLight*(.51+scratch*(road?1.56:1.18))*(road?1.:.916+.158*paving);
        float shadow=clamp(dot(reflectedLight.directDiffuse,vec3(.33))*1.95,0.,1.);
        vec3 streak=gloss*direct*shadow*vec3(1.,.686,.32)*(.51+scratch);
-       outgoingLight=(base+streak+air(r)*.117*edge)*joint;
+       float pit=max(0.,dot(facet,normalize(west)))-max(0.,dot(n,normalize(west)));
+       outgoingLight=(base*(1.+pit*(.42+.89*direct))+streak+air(glint)*.117*fresnel)*joint;
      }
      if(tint.w>31.5&&tint.w<33.5){
        bool lane=tint.w>32.5;
-       // Use the same aggregate sample from the footpath, but resolve
-       // the old running bond in metres and lose the joints at distance.
+       // Bluestone in the lane. Brick courses follow the street around each corner.
        vec2 wall=abs(n.x)>.56?point.zy:point.xy;
        vec2 uv=lane?point.zx:wall;
-       float chips=texture2D(roadMap,uv*.47).r;
-       float rough=texture2D(tileMap,uv*vec2(.113,.251)).r;
-       vec2 index=uv/(lane?vec2(.335,.182):vec2(.235,.0835));
-       float row=floor(index.y);
-       index.x+=mod(row,2.)*.5;
-       float a=fract(sin(dot(floor(index),vec2(51.11,17.178)))*482.31);
-       float nick=(chips-.464)*.081;
-       vec2 edgeDistance=.5-abs(fract(index)-.5)+vec2(nick*.73,nick);
-       vec2 bevel=fwidth(index);
-       vec2 span=lane?vec2(.042,.079):vec2(.021,.059);
-       vec2 seam=1.-smoothstep(span*.369,span+bevel*.453,edgeDistance);
-       float dist=1.-smoothstep(.47,1.226,bevel.y);
-       float line=max(seam.x,seam.y)*dist;
-       vec3 dust=vec3(1.063,.931,.825);
-       float scale=.935+.186*a;
-       if(!lane)scale*=.644+.613*chips;
-       vec3 mixed=outgoingLight*scale*(.571+rough*.849);
+       vec3 aggregate=texture2D(roadMap,uv*.47).rgb;
+       vec3 patina=texture2D(tileMap,uv*vec2(.113,.251)).rgb;
+       float chips=aggregate.r,rough=patina.r;
        float low=point.y-10.483;
        if(lane){
+         vec2 index=uv/vec2(.335,.182);
+         vec2 bevel=fwidth(index);
+         index.x+=mod(floor(index.y),2.)*.5;
+         float a=fract(sin(dot(floor(index),vec2(51.11,17.178)))*482.31);
+         float nick=(chips-.464)*.081;
+         vec2 edgeDistance=.5-abs(fract(index)-.5)+vec2(nick*.73,nick);
+         vec2 span=vec2(.042,.079);
+         vec2 seam=1.-smoothstep(span*.369,span+bevel*.453,edgeDistance);
+         float dist=1.-smoothstep(.47,1.226,bevel.y);
+         float line=max(seam.x,seam.y)*dist;
+         vec2 bevelSlope=(1.-smoothstep(span,span*2.+bevel,edgeDistance))*sign(fract(index)-.5);
+         vec2 chipslope=(aggregate.gb-.5)*1.17+(patina.gb-.5)*1.58;
+         vec2 slope=(chipslope+.32*bevelSlope)*dist;
+         vec3 bump=vec3(slope.y,0.,slope.x);
+         n=normalize(n+bump);
+         vec3 specular=reflect(d,n);
+         float scale=.935+.186*a;
+         vec3 mixed=outgoingLight*scale*(.571+rough*.849)*(1.+dot(bump,vec3(-.41,.72,.27)));
          mixed*=.67+chips*.663;
          float wet=clamp((rough-.421)*5.+.391,0.,1.);
-         mixed+=vec3(.094,.113,.158)*wet*(.283+edge)*(.832+chips*.3);
-         mixed*=1.-.53*line;
+         float glaze=pow(1.-clamp(dot(-d,n),0.,1.),4.);
+         puddle=wet*(.19+.61*glaze)*(1.-.89*line)*dist;
+         mixed+=vec3(.064,.088,.132)*wet*(.22+glaze)*(.832+chips*.3);
+         vec3 lamp=vec3(117.009,14.29,-857.28)-point;
+         mixed+=vec3(1.,.62,.32)*wet*pow(max(0.,dot(specular,normalize(lamp))),53.)*17./dot(lamp,lamp);
+         outgoingLight=mixed*(1.-.53*line);
        }else{
-         mixed=mix(mixed,.073*dust+mixed*.627,line);
+         vec2 slope;
+         vec3 clay=brickFace(wall,tint.rgb,slope);
+         vec3 bump=abs(n.x)>.56?vec3(0.,slope.y,slope.x):vec3(slope,0.);
+         float sidelight=dot(normalize(n+bump)-n,normalize(west));
+         vec3 mixed=clay*surface*max(.3,1.+sidelight*(.63+direct*.56));
          float streaks=texture2D(roadMap,uv*vec2(.56,.061)).r;
          float grime=clamp(.42+.76*rough+.597*(streaks-.394),.27,1.253);
          mixed*=grime*(.49+.51*smoothstep(.11,.96,(rough+.534)*low));
          mixed*=1.-.196*max(0.,sin(10.74*uv.x-1.3)*rough)*smoothstep(.75,3.,low);
-         float head=1.-smoothstep(.113,.26,fract(index.y));
-         mixed+=vec3(.014)*head*dist;
+         outgoingLight=mixed;
        }
-       outgoingLight=mixed;
      }
      if(tint.w>33.5){
        bool shutter=tint.w<34.5;
@@ -232,6 +255,10 @@ export function stone(T,uniforms){
        vec3 kitchen=point-vec3(119.385,13.004,-827.35);
        vec3 diner=point-vec3(115.67,13.373,-833.431);
        vec3 service=point-vec3(125.35,13.331,-822.633);
+       vec3 flood=point-vec3(117.009,14.29,-857.28);
+       vec3 windowBay=point-vec3(119.7,12.77,-841.101);
+       light+=vec3(.94,.58,.283)*10.8*max(.04,dot(n,normalize(-flood)))/(1.+dot(flood,flood));
+       light+=vec3(1.,.548,.221)*6.3*max(.04,dot(n,normalize(-windowBay)))/(1.+dot(windowBay,windowBay));
        light+=vec3(.82,.45,.193)*5.13*max(.14,dot(n,normalize(-kitchen)))/(1.+dot(kitchen,kitchen));
        light+=vec3(.85,.499,.154)*6.63*max(.16,dot(n,normalize(-diner)))/(1.+dot(diner,diner));
        light+=vec3(.425,.573,.862)*(4./(2.+dot(lamps,lamps))+5./(2.+dot(service,service)));
@@ -291,7 +318,8 @@ export function stone(T,uniforms){
        outgoingLight+=tint.rgb*vec3(1.,.575,.241)*spill*(.146+.695*window);
      }
      outgoingLight=mist(outgoingLight,point-cameraPosition);
-     #include <opaque_fragment>`)
+     #include <opaque_fragment>
+     gl_FragColor.a+=puddle;`)
  };
  return mat
 }

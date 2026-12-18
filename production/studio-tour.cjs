@@ -27,7 +27,7 @@ module.exports=async({page,phone,tick,act,turn,use,stop,resize})=>{
  }
  async function leave(){
    await use('#exit');await tick(336);await prompt('Go upstairs to Fastlane');
-   assert.equal(await page.locator('#exit span').textContent(),'Desert')
+   assert.equal(await page.locator('#exit span').textContent(),'Arrakis')
  }
  async function windows(){
    await turn(-123);await tick(2);await act('W',82);

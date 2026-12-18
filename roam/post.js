@@ -1,9 +1,10 @@
+import {places} from './places.js';
 // A stamp records a first interaction. The longer jobs are for anyone who stays.
 export const routes=[
- {id:'liner',keys:['liner-blade','liner-pin','liner-swing','liner-amber'],title:'Death Star',ink:'#194f66',art:'blade',job:'Pick up the blue saber on the ramp.',after:'Gale called off the storm.',extra:'Visit the cantina and ask about the night shift.',done:'liner-storm',destination:'cantina'},
- {id:'valley',keys:['valley-block','valley-letter'],title:'Blossom Vale',ink:'#526348',art:'blocks',job:'Break a block on the garden path.',after:'You found Keith’s letter and kept the flower.',extra:'Find the letter beneath the cherry trees.',done:'valley-letter'},
- {id:'circuit',keys:['circuit-box','podium'],title:'Salt Circuit',ink:'#a03d25',art:'race',job:'Drive through an item box on the first straight.',after:'Your time is in the record book.',extra:'Finish both laps. Sixth still counts.',done:'podium'},
- {id:'city',keys:['altima'],title:'Port Nami',ink:'#80415e',art:'key',job:'Steal the battered Altima from Lucky’s Garage.',after:'Boris has his cooler. You still have his car.',done:'boss',destination:'garage'}
+ {id:'liner',keys:['liner-blade','liner-pin','liner-swing','liner-amber'],title:places.liner.name,ink:'#194f66',art:'blade',job:'Pick up the blue saber on the ramp.',after:'Gale called off the storm.',extra:'Visit the cantina and ask about the night shift.',done:'liner-storm',destination:'cantina'},
+ {id:'valley',keys:['valley-block','valley-letter'],title:places.valley.name,ink:'#526348',art:'blocks',job:'Break a block on the garden path.',after:'You found Keith’s letter and kept the flower.',extra:'Find the letter beneath the cherry trees.',done:'valley-letter'},
+ {id:'circuit',keys:['circuit-box','podium'],title:places.circuit.name,ink:'#a03d25',art:'race',job:'Drive through an item box on the first straight.',after:'Your time is in the record book.',extra:'Finish both laps. Sixth still counts.',done:'podium'},
+ {id:'city',keys:['altima'],title:places.city.name,ink:'#80415e',art:'key',job:'Steal the battered Altima from Lucky’s Garage.',after:'Boris has his cooler. You still have his car.',done:'boss',destination:'garage'}
 ];
 const coords='8°19′ S &nbsp; 31°12′ E';
 // The existing profile already keeps its discoveries in insertion order.
@@ -75,7 +76,7 @@ export function post($,api,found,remember,page,go,close){
        '<span class="stamp">'+api.icons[q.art]+'</span><span><strong>'+q.title+'</strong><small>'+(extra?'Optional · ':'')+task+'</small></span>'+
        (got?'<i aria-label="Stamp collected">'+api.icons.check+'</i>':api.icons.out)+'</button>'
    }).join('');
-   page('Sirocco Post  /  '+count+' of 4 stamps',
+   page('Arrakis Post  /  '+count+' of 4 stamps',
      '<h2 id="heading">What’s the meaning of <em>life?</em></h2>'+
      (ready?'<section class="parcel">'+landing()+'<p>'+message+'</p><button class="action" data-job="'+dest+'">'+label+' '+api.icons.arrow+'</button></section>':'<p>'+message+'</p>')+
      '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="destinations-link">Worlds '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button></div>','postbook');
@@ -92,7 +93,7 @@ export function post($,api,found,remember,page,go,close){
  function delivery(){
    if(total()!==4||api.root.dataset.place!=='house')return;
    remember('coordinates');render();api.foley('paper');
-   page('Sirocco Post  /  Delivery',
+   page('Arrakis Post  /  Delivery',
     '<div class="letterhead">'+api.icons.rocket+' ALBA</div><h2 id="heading">Sorry we missed you.</h2>'+
     '<p>We knocked once. You can pick up your answer at the nearest post office.</p>'+
     '<div class="address">Alba, the larger moon<br><small>'+coords+'</small></div>'+
@@ -108,7 +109,7 @@ export function post($,api,found,remember,page,go,close){
    const trip=stampOrder(found);
    if(trip.length===4){
      const marks=trip.map(q=>'<span class="postmark" style="--ink:'+q.ink+'"><i>'+api.icons[q.art]+'</i>'+q.title+'</span>').join('');
-     paper.insertAdjacentHTML('beforeend','<span class="reverse" hidden><small>SIROCCO &nbsp; / &nbsp; POST</small><span class="routeMarks">'+marks+'</span><small>ALBA &nbsp; · &nbsp; '+coords+'</small></span>');
+     paper.insertAdjacentHTML('beforeend','<span class="reverse" hidden><small>ARRAKIS &nbsp; / &nbsp; POST</small><span class="routeMarks">'+marks+'</span><small>ALBA &nbsp; · &nbsp; '+coords+'</small></span>');
      const button=document.createElement('button'),face=paper.firstChild,back=paper.lastChild;
      button.className='turnNote';button.textContent='Turn over';button.setAttribute('aria-pressed','false');
      scrap.after(button);

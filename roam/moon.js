@@ -398,9 +398,9 @@ export function* buildMoon(T,scene,camera,api){
  const runIn=info=>api.reduced||!(info?.from==='dunes'?info.approach:api.motion.amount)?0:entry.seconds-1.86;
  let approach=runIn(api.arrival);
  let age=api.reduced?3:-approach,x=0,z=-6.2,y=ground(x,z),vy=0,air=false,yaw=PI,pitch=level;
- let stride=0,dip=0,compression=0;
+ let stride=0,dip=0,compression=0,effort=0,breath=0;
  let vx=0,vz=0,walk=0,landed=false,looked=false,prompt='',nearPaper=false,nearPad=false,departure=0;
- const start=()=>{age=3;landed=true;stride=dip=compression=x=vx=vz=vy=walk=departure=0;z=-6.2;y=ground(x,z);yaw=PI;pitch=level;air=looked=nearPaper=nearPad=false;api.prompt('');prompt=''};
+ const start=()=>{age=3;landed=true;effort=breath=stride=dip=compression=x=vx=vz=vy=walk=departure=0;z=-6.2;y=ground(x,z);yaw=PI;pitch=level;air=looked=nearPaper=nearPad=false;api.prompt('');prompt=''};
  function leave(){
    if(departure)return;
    if(!nearPad){api.exit();return}
@@ -506,6 +506,12 @@ export function* buildMoon(T,scene,camera,api){
    }
    // Only the view settles after a jump. Short strides fade out when blocked.
    stride+=(step-stride)*(1-exp(-dt*16));
+   effort+=(stride-effort)*(1-exp(-dt*(stride>effort?.76:.37)));
+   breath-=dt;
+   if(effort>.32&&breath<=0){
+     api.foley('suitAir',effort*(follow?.29:1));
+     breath=4.47-effort*1.84
+   }
    compression-=(210*dip+21*compression)*dt;dip+=compression*dt;
    const bob=.037*stride*sin(walk*PI/.93)*api.motion.amount+dip*api.motion.impacts;
    camera.position.set(x+1.1*drift,y+1.66+bob+drift*drift*9.2,z-23*drift*drift);
@@ -543,11 +549,11 @@ export function* buildMoon(T,scene,camera,api){
    feet.update(dt);
    nearPaper=!air&&age>=2.55&&d<2.47;
    nearPad=!air&&age>=2.55&&hypot(x-pad.x,z-pad.z)<3.18;
-   const label=nearPaper?(!api.has('answer')?'Pick up the paper':'Read the note in your pocket'):nearPad?'Fly back to Sirocco':'';
+   const label=nearPaper?(!api.has('answer')?'Pick up the paper':'Read the note in your pocket'):nearPad?'Fly back to Arrakis':'';
    if(label!==prompt){api.prompt(label);prompt=label}
  }
  function items(){
-   const list=[{id:'home',name:'Skiff',icon:'rocket',description:'You can fly straight back to the dunes from here.',action:'Return home'}];
+   const list=[{id:'home',name:'Skiff',icon:'rocket',description:'You can fly straight back to Arrakis from here.',action:'Return home'}];
    if(api.has('answer'))list.unshift({id:'paper',name:'Folded note',icon:'mail',description:'You flew all the way to Alba for a two-digit answer.',action:'Read again'});
    return list
  }

@@ -3,10 +3,10 @@ import {scenery} from './boardwalk.js';
 
 // Fronts are traced left to right from the footpath. Heights in metres.
 // The overhanging cabinets need backing, especially in the view looking up.
-export function bowtie(T,scene,light){
+export function bowtie(T,scene,light,film){
  const metal=scenery(T,scene,light.paint),lit=scenery(T,scene,light.bright);
  const {box,tube,rod}=metal;
- const {face,wrap,arc,build}=campaignsOn(T,scene,{...light,cabinet});
+ const {face,wrap,arc,build}=campaignsOn(T,scene,{...light,cabinet,film});
  function cabinet(x,z,u,v,y,h,[nx,,nz]){
    const yaw=Math.atan2(nx,nz),a=(x+u)/2,b=(z+v)/2,w=Math.hypot(x-u,z-v);
    const depth=Math.min(1.18,.38+.032*h);
@@ -49,14 +49,14 @@ export function bowtie(T,scene,light){
  wrap([[29.242,95.62],[36.317,137.43],[39.777,154.79]],6.76,11.279,15,8,2);
  face(30.44,104.647,35.457,135.52,18.479,17.81,12,14);
  face(29.331,94.62,30.729,103.793,18.479,26.871,6,2);
- face(39.47,155.982,62.737,155.982,8.87,10.5,20,28);
- face(-16.29,154.69,-16.51,114.173,6.361,17.654,8,15);
+ face(39.47,155.982,62.737,155.982,8.87,10.5,20,20,3);
+ face(-16.29,154.69,-16.51,114.173,6.361,17.654,20,20,3);
  face(-16.25,113.71,-16.35,94.14,6.31,17.71,14,28);
  face(-16.18,132.19,-16.32,113.91,24.82,32.23,1,7);
  face(-16.18,113.48,-16.31,94.13,24.82,18.49,21,2);
  // Seven between 44th and 45th. The cashier's corner wraps into a
  // news ribbon. Leave the sightline open over the road.
- face(-15.79,67.97,-16.14,20.29,6.82,11.35,10,17);
+ face(-15.79,67.97,-16.14,20.29,6.82,11.35,20,20,3);
  for(const [z,i,j] of [[67.682,21,6],[52.33,5,0],[37.03,19,27]]){
    face(-15.659,z,-15.824,z-14.91,18.77,12.39,i,j)
  }
@@ -99,13 +99,13 @@ export function bowtie(T,scene,light){
  face(12.04,-114.513,11.931,-95.92,8.9,23.568,7,4,1);
  face(11.802,-114.623,11.734,-95.782,33.02,10.735,30,30,1);
  wrap(arc(20.894,-90.183,10.21,-95,4),5.19,17.123,6,18);
- face(11.94,-83.606,35.49,-83.606,22.872,12.107,1,15);
+ face(11.94,-83.606,35.49,-83.606,22.872,12.107,20,20,3);
  face(-30.121,-162.42,-18.46,-162.42,6.38,16,16,17);
  face(-30.121,-162.42,-18.46,-162.42,22.897,23.131,6,1);
  face(-30.121,-162.42,-18.46,-162.42,46.61,22.24,26,3);
  face(-17.726,-163.047,-17.59,-187.01,8.84,16.1,15,12);
  face(-42.11,-210.93,-30.27,-164.154,8.5,11.725,22,11);
- face(11.622,-161.134,45.951,-161.134,6.85,14.77,19,11);
+ face(11.622,-161.134,45.951,-161.134,6.85,14.77,20,20,3);
  face(-103.51,-162.907,-65.986,-162.907,5.181,9.84,17,10);
  face(-62.874,-165.563,-62.77,-182.51,6.1,20.56,6,13);
  metal.finish();lit.finish();

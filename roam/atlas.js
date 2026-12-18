@@ -19,7 +19,7 @@ const words=s=>s.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').
 function destinations(api,found){
  const garage=found.has('boss')||!found.has('altima')?'Lucky’s Garage':found.has('parcel')?'Volga Tower':'Afterglow Mart';
  const shortcuts={garage:[garage,'key'],ridge:['High Dunes','sun'],beach:['Ocean Drive','car'],cantina:['Cantina','vinyl']};
- const extra={dunes:'desert arrakis',city:'driving gta',valley:'minecraft blocks',circuit:'racing karts',liner:'space station',nyc:'New York NYC',gym:'boxing gym Phil',jazz:'jazz bar Ren',melbourne:'Southbank',beach:'South Beach',taqueria:'tacos dinner counter Melbourne',garage:'garage mission'};
+ const extra={dunes:'desert high dunes',city:'driving grand theft auto port',valley:'blocks crafting',circuit:'racing karts harbour run',liner:'space station',nyc:'New York NYC',gym:'boxing gym Phil',jazz:'jazz bar Ren',melbourne:'Southbank',beach:'South Beach',taqueria:'tacos dinner counter Melbourne',garage:'garage mission'};
  function ticket(k){
    const [name,icon]=shortcuts[k]||[places[k].name,places[k].icon||'sun'];
    return {k,name,icon,find:extra[k]||''}
@@ -27,8 +27,8 @@ function destinations(api,found){
  return [
    ['Worlds',main.map(ticket)],
    ['Cities',['melbourne','nyc',...(found.has('taqueria-supper')?['taqueria']:[])].map(ticket)],
-   ['Port Nami',['beach','garage','gym',...(found.has('jazz')?['jazz']:[])].map(ticket)],
-   ['Sirocco',['dunes','ridge',...(found.has('house')||api.post.ready?['house']:[])].map(ticket)],
+   [places.city.name,['beach','garage','gym',...(found.has('jazz')?['jazz']:[])].map(ticket)],
+   [places.dunes.name,['dunes','ridge',...(found.has('house')||api.post.ready?['house']:[])].map(ticket)],
    ['Station',[ticket('cantina')]]
  ]
 }
@@ -140,7 +140,7 @@ export function openAtlas(options){
  const s=level.chart?.()||{x:0,z:2,yaw:0,points:[]};
  const melbourne=id==='melbourne',current=places[id].name+(id==='liner'?(s.deck?' · Bridge':' · Lower deck'):'');
  const guide=level.guide?.()||(level.airborne?'Drag to steer. The map shows where you took off.':api.mobile()?places[id].touch:places[id].guide);
- const clue=api.post.ready&&!found.has('coordinates')?'Your letter is waiting at Keith’s house.':!found.has('jazz')?'Look for the amber lanterns in Port Nami.':!found.has('house')?'Check the window table in the jazz bar.':'Keith’s house is southwest, beyond the high dunes.';
+ const clue=api.post.ready&&!found.has('coordinates')?'Your letter is waiting at Keith’s house.':!found.has('jazz')?'Look for the amber lanterns in GTA 5.5.':!found.has('house')?'Check the window table in the jazz bar.':'Keith’s house is southwest, beyond the high dunes.';
  page('Quick travel',`<div class="spread">
    <section id="local-map" class="leaf" aria-labelledby="district">
     <div class="charthead"><h2 id="district" tabindex="-1"></h2><div id="map-mode"></div></div>
@@ -152,7 +152,7 @@ export function openAtlas(options){
    </section>
   </div>
   <div class="mapfoot"><button id="jobs" title="Missions">${icons.mail} Missions</button>
-   <button id="cc">Subtitles</button><button id="rescue" title="${level.recover?'Recover':'Restart'}">${icons.reset}${level.recover?'Recover':'Restart'}</button>
+   <button id="cc">Subtitles</button><button id="records">Music</button><button id="rescue" title="${level.recover?'Recover':'Restart'}">${icons.reset}${level.recover?'Recover':'Restart'}</button>
    <details id="travel-help"><summary>Tips</summary><p></p><p>${clue}</p></details>
   </div>`,'atlas');
  $('#booktop').innerHTML=compass+'<span id="heading">Quick <i>travel</i></span><span class="location">'+pointer+current+'</span>'+

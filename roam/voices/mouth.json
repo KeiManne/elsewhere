@@ -3,7 +3,7 @@
  "I’m practising for the harbour league. They’ve asked me to practise further from the harbour.": "02468bdd200003ff60acabffe33f9fa6fff59fdadcb54310000000000000002797ddd8318fec417ff50397511fff6d932cffd89ffd38a93100000000",
  "Keith lives in the southwest corner of the desert. Go past the high dunes and you’ll see his house.": "02dff01dff84fff74cffc02fff72222ffffff91d1bed47c9042000000000000006d32cf94186bfe73ffffff33310004888643aef837aa95334100000000",
  "I took a towel on my first trip to Alba. Turns out the guide was right about that.": "06ff534f1b3367ffffffffffd104fd68143d11a7bffe1f975100000000000056affb9ffb0848fffd4cd88fff5c7ff10ffff83000000000",
- "A bloke from Blossom Vale offered to fix my roof. He started by punching a tree.": "0064fff44bff5dff97dc74ffff9df33833b2226e1738aa9a6fff721100000000000003748ffff7af902ce68aac1355ffe841000000000",
+ "A bloke from Minecraft offered to fix my roof. He started by punching a tree.": "00543fff225fddffed44cd8315f629382177226b897ad931100000000005542ffff89f706fb59cf334fffb4000000",
  "I’ve spent an hour looking for my cab. You’d think a yellow car would be easier to spot.": "012457cfffffa9b822ffffffffffffff62ea36defd438fffc93101111000000000000027ba42223dc3ad9cffefc345fffffbd53ddffe78fe6966418fffc6310000000",
  "Win the soda run at Afterglow Mart and they’ll let you ride the Pacific Wheel for free.": "0effff74efffdbffffbeff51937fffffff813000bffcdf716c8bef8321654a1904efd619315db83000000000",
  "Get the three gold cans at Afterglow Mart, then run straight to the wheel. Watch out for the floor polishers.": "0f76c0bff5ff922afff7f39fc0152cff9fffb008fbffb7727f6035fb6cefc3100000000005fd18ff11b8213ff904dfc43452331000000",
@@ -102,7 +102,7 @@
  "Found my cab. I was leaning on it.": "00027ffffe34dfffa3100000000003bbfa8fffffffda7521100000000",
  "They punched my ticket today. Seven years and he finally looked.": "00da0dff81ffc1ad1f25b8ffb60000000000045ff8fffffffe64310000cff6118ffffffbad60111000000",
  "Did you take a towel? Good. What did the paper say?": "009f35fff054f5bb246afffff5000000000000000cfff7310000000000002dfffaa65ff1af968c971000",
- "You’re from the Vale too? Just leave the lemon tree alone.": "00bff38fff54fedd5034dd83000000000000000009fb47fff6dfdeffcfb347ffebcda76310000",
+ "You’re from Minecraft too? Just leave the lemon tree alone.": "03ff43fdeffd639ff61026ffd61000000000001ff51bfff4fbab997226a8565433100",
  "What was the answer? Hang on, let me get a pen.": "005dba3fffff24ffa1000000000000001bffffedb40000000000eff6fff139fffa100000000",
  "He knows the first four bars of my song. I know the last four. We’re getting there.": "00afffc1c41bf7115ff66fff9678da43afffd7300003cafbfffff83113aa84100000000007c24fa178653100000",
  "I watched it back. The seagull’s in focus. I’m not.": "0039ffa42b41ffe5110000000001b88ff6fff7e711ff916355520000000000fffffef70220000000",
@@ -252,5 +252,14 @@
  "Pork again? Or do you want to try the mushrooms?": "0002fc1d2dfd92000003ffb36869f8617fc76f823aa741000000",
  "You had the mushrooms last time, didn’t you?": "00037a54691779d6325651ade72115786658463259aa500000",
  "Go easy on the red one.": "00cffcdb48db785ac337432000000",
- "See you tomorrow?": "0001258b7bbffffff60000"
+ "See you tomorrow?": "0001258b7bbffffff60000",
+ "Oi. What size are those?": "00dffe510017e133dffb4d7ffff8222100",
+ "You going up to the red steps? My brother Lou’s got the other cart. Can you take him his lunch?": "0e9fffff62a8fdf7236fb0341000000003fd6facebfff72fb0ffa922795201000000000001eff4af49ffc5dedf330000",
+ "He’s just before the red steps. Same umbrella. Much worse pretzels.": "00f71cf50a41ff8fcff4343f94033000000000016fffffeefea741000dfb31cd4219a035322310000",
+ "He said that? Hang on. Say it again. I wanna get it on my phone.": "005746a3aba60000000008fffffd600239ffae5bdfda00000001cefff6af8c7ffffa13ffff800",
+ "I play it for him every time we have a fight.": "01ff01fff904def907f6af34cdbcff5711ab740100",
+ "You want a pretzel? Go see my sister down on Forty-second. Mine are terrible.": "02bffd609fc13ff92000000007fb35f8ff45f42d5ffeef518fba47fa16100000018ffdbd2037fff4441000",
+ "My sister sent this? Please don’t be a hot dog. Please don’t be a hot dog.": "00df55ff25e54ff613da3321000000001efd92ff73eed6dc5139875210001ff9a53fdb42dfff9ffe21675200",
+ "Oh, thank God. Sushi. Tell her I love her.": "01de921cb8106efec5233894336530000002fffffffffff23b510000",
+ "You didn’t tell her I said that, did you?": "00a9fb775ffffffc737fa3aa8217625521000"
 }

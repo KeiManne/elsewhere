@@ -1,0 +1,182 @@
+import {places} from './places.js';
+
+// These are links to the artist or label's player. The only media the
+// mixer opens is a File the player selected on this device.
+const youtube='https://www.youtube.com/watch?v=';
+const records=[
+ ['valley','Sweden · C418',youtube+'5w3rRFWzjcM',.21],
+ ['circuit','Mario Kart 8 Deluxe · Nintendo Music','https://share.music.nintendo.com/en-US/US/officialPlaylists/7d8fb81d-6bab-43a0-87d4-fed64772f75d',.25],
+ ['liner','The Princess Appears · John Williams',youtube+'r6Qbbyc1eLc',.115],
+ ['cantina','Cantina Band · John Williams',youtube+'EsvfptdFXf4',.24],
+ ['lounge','Tenderly · Ben Webster',youtube+'rFK4wpShs5g',.23]
+];
+const title=id=>id==='cantina'?'Cantina':places[id==='lounge'?'jazz':id].name;
+const volumeKey='km.music.volume';
+const label=id=>'km.record.'+id;
+
+function record(key,file){
+ return new Promise((resolve,reject)=>{
+   const req=indexedDB.open('elsewhere-records',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('files');
+   req.onerror=req.onblocked=reject;
+   req.onsuccess=()=>{
+     const db=req.result;
+     try{
+       const tx=db.transaction('files',file===undefined?'readonly':'readwrite');
+       const files=tx.objectStore('files');
+       const op=file===undefined?files.get(key):file?files.put(file,key):files.delete(key);
+       tx.onabort=()=>reject(tx.error);tx.oncomplete=()=>resolve(op.result)
+     }catch(err){reject(err)}finally{db.close()}
+   }
+ })
+}
+async function store(key,file){
+ try{await record(key,file)}
+ catch(err){
+   // Private WebKit databases can store bytes but reject Blob and File.
+   if(!file||!['UnknownError','DataCloneError'].includes(err?.name))throw err;
+   await record(key,{type:file.type,data:await file.arrayBuffer()})
+ }
+}
+function playable(file){
+ return new Promise(resolve=>{
+   const audio=new Audio(),url=URL.createObjectURL(file);
+   const timer=setTimeout(()=>done(false),8000);
+   function done(ok){
+     clearTimeout(timer);audio.onloadedmetadata=audio.onerror=null;
+     audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url);resolve(ok)
+   }
+   audio.onerror=()=>done(false);
+   audio.onloadedmetadata=()=>done(audio.duration>0&&Number.isFinite(audio.duration));
+   audio.preload='metadata';audio.src=url
+ })
+}
+
+export function recordPlayer(profiles,setScore){
+ const {storage}=profiles,temporary=new Map(),positions=new Map();
+ let area,bed,active,generation=0,playing=false,pending=false,distance=1,level,error;
+ const key=id=>profiles.key(label(id));
+ const name=id=>temporary.has(key(id))?temporary.get(key(id))?.name:storage.getItem(label(id));
+ function reload(){
+   const n=Number(storage.getItem(volumeKey)??1);
+   level=n>=0&&n<=1?n:1;
+   mix()
+ }
+ const score=()=>playing||pending?0:level;
+ function mix(){
+   setScore(score());
+   if(active){
+     const {vol,depth}=active;
+     vol.gain.setTargetAtTime(playing?depth*distance*level:0,vol.context.currentTime,.06)
+   }
+ }
+ function stop(){
+   generation++;pending=playing=false;
+   if(!active)return;
+   const {audio,url,src,vol,slot}=active;
+   if(audio.currentTime>0)positions.set(slot,audio.currentTime);
+   audio.onerror=audio.onloadedmetadata=null;active=null;
+   vol.gain.setTargetAtTime(0,vol.context.currentTime,.024);
+   setTimeout(()=>{
+     audio.pause();src.disconnect();vol.disconnect();
+     audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)
+   },145)
+ }
+ async function enter(id,out){
+   stop();area=id;bed=out;distance=1;error=null;
+   const row=records.find(r=>r[0]===area);
+   pending=!!(bed&&row&&name(id)&&level);
+   mix();
+   if(!pending)return;
+   const token=generation;
+   const fail=()=>{
+     if(token!==generation)return;
+     stop();mix();error=id
+   };
+   try{
+     const k=key(id),saved=temporary.has(k)?temporary.get(k):await record(k);
+     const file=saved?.data?new Blob([saved.data],{type:saved.type}):saved;
+     if(token!==generation)return;
+     if(!file){storage.setItem(label(id),'');pending=false;mix();return}
+     // Stream long records into the same speech-ducked mix as the band.
+     // Decoding a whole album into an AudioBuffer can exhaust a phone.
+     const audio=new Audio(),ctx=bed.context,vol=ctx.createGain();
+     vol.gain.value=0;
+     const src=ctx.createMediaElementSource(audio),url=URL.createObjectURL(file);
+     active={audio,src,vol,url,depth:row[3],slot:k};
+     src.connect(vol);vol.connect(bed);audio.loop=true;audio.onerror=fail;
+     const resume=positions.get(k);
+     if(resume)audio.onloadedmetadata=()=>{if(resume<audio.duration)audio.currentTime=resume};
+     audio.src=url;
+     await audio.play();
+     if(token===generation){pending=false;playing=true;mix()}
+   }catch{fail()}
+ }
+ function volume(v){
+   level=v;storage.setItem(volumeKey,v);
+   if(!level||(!active&&!pending&&name(area)))enter(area,bed);
+   else mix()
+ }
+ function stairs(amount){
+   if(!active||area!=='lounge')return;
+   const value=1-.76*Math.min(1,amount*1.28);
+   if(Math.abs(distance-value)>.009){distance=value;mix()}
+ }
+ function settings(page,back){
+   const $=s=>document.querySelector('#inside '+s);
+   page('Quick travel',`<div class="sleeve">
+      <h2 id="heading">Music</h2>
+      <label>Volume <input type="range" min="0" max="100" value="${Math.round(level*100)}"><output></output></label>
+     </div>
+     <p>Pick an audio file for each stop. It stays in this browser and plays when you visit. Song links open separately.</p>
+     <div class="records"></div>
+     <button class="back">← Quick travel</button>`,'soundtrack');
+   const slider=$('input'),readout=$('output');
+   const reflect=()=>{readout.textContent=slider.value+'%';slider.setAttribute('aria-valuetext',readout.textContent)};
+   slider.oninput=()=>{volume(slider.value/100);reflect()};reflect();
+   $('.back').onclick=back;
+   for(const [id,track,href] of records){
+     const row=document.createElement('section');
+     row.dataset.record=id;
+     row.innerHTML=`<div><h3>${title(id)}</h3><a href="${href}" target="_blank" rel="noopener noreferrer">${track} ↗</a></div>
+       <input type="file" accept="audio/*" hidden>
+       <button class="choose"></button><button class="remove" aria-label="Remove music from ${title(id)}">Remove</button>
+       <output aria-live="polite"></output>`;
+     $('.records').append(row);
+     const [input,choose,remove,status]=row.querySelectorAll('input,button,output');
+     function draw(){
+       const file=name(id);
+       choose.textContent=file?'Replace':'Add file';
+       choose.setAttribute('aria-label',choose.textContent+' for '+title(id));
+       remove.hidden=!file;
+       status.textContent=(file||'')+(temporary.get(key(id))?' · This visit only':'')+
+         (error===id?' · Playback failed. Try another file.':'')
+     }
+     async function save(file){
+       choose.disabled=remove.disabled=true;
+       try{
+         if(file&&!await playable(file)){
+           status.textContent=(name(id)?'Kept '+name(id)+'. ':'')+'Can’t play this file. Try an MP3.';return
+         }
+         const k=key(id);
+         try{
+           await store(k,file);
+           temporary.delete(k);storage.setItem(label(id),file?.name||'')
+         }catch{
+           if(!file&&storage.getItem(label(id))){status.textContent='Couldn’t remove the saved file. Try again.';return}
+           temporary.set(k,file)
+         }
+         if(id===area)stop();
+         positions.delete(k);
+         if(id===area)await enter(area,bed);
+         draw()
+       }finally{choose.disabled=remove.disabled=false}
+     }
+     choose.onclick=()=>input.click();
+     input.onchange=()=>{const file=input.files[0];input.value='';if(file)save(file)};
+     remove.onclick=async()=>{await save(null);choose.focus()};
+     draw()
+   }
+ }
+ return {enter,stairs,settings,reload,get band(){return score()}}
+}

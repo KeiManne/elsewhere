@@ -155,7 +155,7 @@ export function* buildCity(T,scene,camera,api,saved){
    [-4,-12,'Idris','I’m practising for the harbour league. They’ve asked me to practise further from the harbour.'],
    [-4,-36,'Mira','Keith lives in the southwest corner of the desert. Go past the high dunes and you’ll see his house.'],
    [4,-52,'Noor','I took a towel on my first trip to Alba. Turns out the guide was right about that.'],
-   [26,-30,'Sol','A bloke from Blossom Vale offered to fix my roof. He started by punching a tree.'],
+   [26,-30,'Sol','A bloke from Minecraft offered to fix my roof. He started by punching a tree.'],
    [34,11,'Jude','I’ve spent an hour looking for my cab. You’d think a yellow car would be easier to spot.'],
    [-20.63,6.9,'Pia','Win the soda run at Afterglow Mart and they’ll let you ride the Pacific Wheel for free.'],
    [-13.96,-3.6,'Luka','Get the three gold cans at Afterglow Mart, then run straight to the wheel. Watch out for the floor polishers.'],
@@ -404,7 +404,7 @@ export function* buildCity(T,scene,camera,api,saved){
      return
    }
    if(id==='invoice'&&api.storage.getItem('km.volga.receipt')){
-     api.read({title:'Lucky’s Garage',kicker:'Port Nami  /  Job 0818',
+     api.read({title:'Lucky’s Garage',kicker:'GTA 5.5  /  Job 0818',
        body:'<img style="display:block;margin:auto;width:min(100%,34vh)" alt="Remove dent $180. Put dent back $180. Boris owes Eli $360." src="'+printReceipt().toDataURL()+'">'});
      return
    }

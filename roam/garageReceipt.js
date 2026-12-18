@@ -14,7 +14,7 @@ export function printReceipt(){
  const mono='bold 31px monospace';
  const rule=y=>{for(let i=0;i<36;i++)c.fillRect(52+i*15,y,10,3)};
  line(320,126,'Lucky’s Garage','italic bold 70px Georgia','center');
- line(320,172,'SOUTH BEACH   /   PORT NAMI','bold 26px monospace','center');
+ line(320,172,'SOUTH BEACH   /   GTA 5.5','bold 26px monospace','center');
  rule(201);
  line(52,262,'JOB  0818',mono);line(588,262,'B. ORLOV',mono,'right');
  line(52,319,'Nissan Altima',mono);line(588,319,'KM',mono,'right');

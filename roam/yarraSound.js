@@ -1,10 +1,11 @@
+import {alleyFloor} from './tramStreets.js';
 import {cityAcoustics} from './cityAcoustics.js';
 const {max,min,hypot,sin,cos,abs}=Math;
 
 // Keep public transport in the world mix. The same strike reaches both
 // banks, but the return from the opposite bank is quieter and later.
 function soundscape(output){
- const {clock,channel,stream,partials,dispose,start,noise,ctx}=cityAcoustics(output);
+ const {clock,channel,stream,partials,enclosure,dispose,start,noise,ctx}=cityAcoustics(output);
  function doors(car,pan,level){
    const t=clock(),slide=car.open<.5,life=slide?.438:.345;
    const air=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
@@ -56,7 +57,9 @@ function soundscape(output){
    wind[0](.027+.033*river+.009*sin(time*1.247));wind[1](.017+.017*river);
    swash(.034*wash,0,638+wash*721);
    const city=min(1,max(0,(16-p.z)/134));
-   const cabin=carriage?1-.68*(1-carriage.open):1;
+   const lane=alleyFloor(p.x,p.z)?min(1,max(0,(-799-p.z)/7)):0;
+   enclosure(lane);
+   const cabin=carriage?1-.68*(1-carriage.open):1-.67*lane;
    street((.029+.059*city)*cabin);
    let car=null,distance=132;
    for(const c of cars){

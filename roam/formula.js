@@ -30,7 +30,7 @@ function transfers(T){
  copy(number,'31','italic 1000 140px');
  copy(crest,'Fastlane','italic 800 73px');
  copy(lettering,'F A S T L A N E','italic 800 45px');
- copy(wheel,'PORT   NAMI','italic 900 53px');
+ copy(wheel,'GTA   5.5','italic 900 53px');
  upload();
  const logo=new Image();
  logo.onload=()=>{

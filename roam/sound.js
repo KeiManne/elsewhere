@@ -3,6 +3,7 @@ import {session,reflections} from './music/session.js';
 import {revue,tempo} from './music/volga.js';
 import {score,oddNuts,regatta} from './scores.js';
 import {effects} from './foley.js';
+import {recordPlayer} from './records.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
 // An area owns its instruments, schedule and delay line, including pending notes.
@@ -21,12 +22,12 @@ const partials={
 function gain(to,value){
  const g=to.context.createGain();g.gain.value=value;g.connect(to);return g
 }
-function track(place,master,noise,waves,answer){
+function track(place,master,noise,waves,answer,level){
  const ctx=master.context,start=ctx.currentTime,beat=60/bpm[place],bus=gain(master,0);
- const sources=new Set(),echo=ctx.createDelay(1);
+ const sources=new Set(),echo=ctx.createDelay(1),instruments=gain(bus,level);
  bus.gain.setTargetAtTime(1,start,.09);
  echo.delayTime.value=({dunes:.48,jazz:.156,pressing:.124,orbit:.54,moon:.65,valley:.36})[place]||.183;
- echo.connect(gain(bus,.13));
+ echo.connect(gain(instruments,.13));
  echo.connect(gain(echo,.24));
  function begin(src,to,at=start,duration){
    src.connect(to);sources.add(src);src.onended=()=>sources.delete(src);
@@ -45,7 +46,7 @@ function track(place,master,noise,waves,answer){
    begin(src,band,at,length);return band
  }
  function envelope(at,length,level,attack){
-   const out=gain(bus,0),v=out.gain;
+   const out=gain(instruments,0),v=out.gain;
    v.setValueAtTime(0,at);v.linearRampToValueAtTime(level,at+attack);
    v.exponentialRampToValueAtTime(.00004,at+length);
    return out
@@ -66,15 +67,15 @@ function track(place,master,noise,waves,answer){
  const club=place==='lounge'||place==='pressing'||place==='jazz';
  const doorway=(club||place==='penthouse')&&ctx.createBiquadFilter();
  if(doorway){
-   doorway.type='lowpass';doorway.frequency.value=20000;doorway.Q.value=.13;doorway.connect(bus)
+   doorway.type='lowpass';doorway.frequency.value=20000;doorway.Q.value=.13;doorway.connect(instruments)
  }
  if(stage)stage.connect(doorway||bus);
  const band=(club||place==='penthouse'||place==='circuit'||place==='valley')&&session(ctx);
- const pit=band&&gain(stage||doorway||bus,club?.74:.88);
- if(pit&&place!=='circuit'&&place!=='valley'&&ctx.createConvolver)reflections(pit,bus);
+ const pit=band&&gain(stage||doorway||instruments,club?.74:.88);
+ if(pit&&place!=='circuit'&&place!=='valley'&&ctx.createConvolver)reflections(pit,instruments);
  function tenor(key,at,len){
    if(band.ready){band.play(pit,'tenor',key,at,len,.144,.008);return}
-   const hz=440*2**((key-69)/12),out=gain(stage||bus,0),v=out.gain;
+   const hz=440*2**((key-69)/12),out=gain(stage||instruments,0),v=out.gain;
    out.connect(echo);
    const reed=begin(osc(hz,'reed'),out,at,len);
    reed.detune.setValueAtTime(-42,at);reed.detune.setTargetAtTime(0,at,.038);
@@ -251,7 +252,7 @@ function track(place,master,noise,waves,answer){
    const now=ctx.currentTime;
    // Skip elapsed beats after a slow frame. Never replay a backlog.
    while(next<now+.34){
-     if(next>=now-.04)play(step,next);
+     if(level&&next>=now-.04)play(step,next);
      step++;next+=beat
    }
  }
@@ -281,6 +282,7 @@ function track(place,master,noise,waves,answer){
  }
  if(place!=='city'&&place!=='gym'){schedule();timer=setInterval(schedule,125)}
  return {
+   volume(value){level=value;instruments.gain.setTargetAtTime(value,ctx.currentTime,.044)},
    get solo(){return horn((ctx.currentTime-start-.047)/beat,answer)},
    dune({lee,rotor:power,pan}){
      if(!wind)return;
@@ -364,9 +366,11 @@ function track(place,master,noise,waves,answer){
 }
 
 
-export function makeSound(){
+export function makeSound(profiles){
  let ctx,output,bed,underlay,noise,channel,foley,music,timer,area='dunes',enabled=false,speed=-1;
  const waves={},keys=[];
+ const records=recordPlayer(profiles,v=>music?.volume(v));
+ records.reload();
  function init(){
    const Audio=window.AudioContext||window.webkitAudioContext;
    if(!Audio)return;
@@ -389,17 +393,21 @@ export function makeSound(){
      setTimeout(()=>old.disconnect(),150);channel=foley=null
    }
    if(!enabled||document.hidden){
+     records.enter(area,null);
      output.gain.setTargetAtTime(0,ctx.currentTime,.009);
      timer=setTimeout(()=>ctx.suspend().catch(()=>{}),310);return
    }
    ctx.resume().catch(()=>{});output.gain.setTargetAtTime(1,ctx.currentTime,.012);
    channel=gain(output,1);foley=effects(channel,noise);
+   // Check the player's record before the scheduler queues the first note.
+   records.enter(area,bed);
    if(bpm[area]){
-     music=track(area,gain(bed,.56),noise,waves,answer);music.drive(speed)
+     music=track(area,gain(bed,.56),noise,waves,answer,records.band);music.drive(speed)
    }
  }
  document.addEventListener('visibilitychange',sync);
  return {
+   records,
    get output(){return output},
    get solo(){return area==='lounge'?music?.solo:undefined},
    duck(on){if(bed)bed.gain.setTargetAtTime(on?.29:1,ctx.currentTime,on?.041:.21)},
@@ -423,6 +431,7 @@ export function makeSound(){
      else music?.drive(speed);
      if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
      if((id==='jazz'||id==='lounge'||id==='pressing'||id==='penthouse'||id==='shop')&&ambience!=null)music?.stairs(ambience);
+     if(id==='lounge')records.stairs(ambience||0);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)
    },

@@ -39,7 +39,7 @@ export function printCopy(copy){
  c.fillStyle='#fff6da';c.fillRect(0,0,384,800);
  c.fillStyle='#34252a';c.textAlign='center';
  c.font='italic bold 55px Georgia';c.fillText('Afterglow',192,79);
- c.font='bold 16px monospace';c.fillText('M A R T    •    P O R T   N A M I',192,113);
+ c.font='bold 16px monospace';c.fillText('M A R T    •    G T A   5 . 5',192,113);
  c.font='18px monospace';c.fillText('18 Ocean Drive',192,146);
  const line=y=>c.fillRect(23,y,338,2);
  function pair(x,y,pos){

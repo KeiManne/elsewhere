@@ -182,7 +182,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    }));
    moons.push({id:'station',name:stationSite.name,icon:'orbit',description:'TIE fighters patrol this airspace. Take the shuttle from Sunport if you want to get aboard.',
      active:orbital.active&&orbital.targetIndex===3,action:'Approach'});
-   if(orbital.active)return [...moons,{id:'dunes',name:'Sirocco',icon:'sun',description:'Fly back to where you took off.',action:'Return home'}];
+   if(orbital.active)return [...moons,{id:'dunes',name:places.dunes.name,icon:'sun',description:'Fly back to where you took off.',action:'Return home'}];
    return [
     ...(api.has('sand-song')?[{id:'song',name:'Sand song',icon:'orbit',description:'Three notes from deep beneath the Singing Flats.',action:'Listen'}]:[]),
     {id:'ride',name:'Sand skiff',model:skiff.root,icon:'ride',active:ride,description:'The couriers use these to cross the dunes. You can take yours to the moon.',action:ride?'Dismount':'Ride'},
@@ -619,7 +619,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  function impact(dt,space){
    if(!loss){
      film.hidden=false;api.foley('loss');
-     film.querySelector('span').textContent=space?'Orbital patrol · Sirocco':'Deep sand · Sirocco'
+     film.querySelector('span').textContent=space?'Orbital patrol · Arrakis':'Deep sand · Arrakis'
    }
    loss+=dt;
    const dim=clamp(loss/.39,0,1),show=clamp((loss-.32)*6.4,0,1);

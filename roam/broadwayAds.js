@@ -1,3 +1,4 @@
+import letters from './fastlaneMark.json' with {type:'json'};
 import {ferryAd} from './ferryAd.js';
 import covers from './surfaces/covers.webp';
 import playbill from './surfaces/playbill.webp';
@@ -10,11 +11,11 @@ const {hypot,sin,cos,PI}=Math;
 const campaigns=[
  ['WALLACE','NEW YORK     PARIS'],['AMBRE','EAU DE PARFUM'],['JACK RAY','ONE NIGHT ONLY'],['AIR CLUB','THE HIGH DESERT'],
  ['BYRNE','SPRING'],['IRIS','Nº 09'],['STRIDE','RUN CLUB'],['Good day','THE WEEKEND EDITION'],
- ['ARCADIA','THE MUSICAL'],['Cherry','ICE COLD'],['SIROCCO','BEFORE THE WIND'],['South Beach','PORT NAMI'],
+ ['ARCADIA','THE MUSICAL'],['Cherry','ICE COLD'],['ARRAKIS','BEFORE THE WIND'],['South Beach','GTA 5.5'],
  ['OAKLEY ST.','STUDIO COLLECTION'],['GTR 09','ALL ELECTRIC'],['SLICE','OPEN LATE'],['NIGHT MAIL','FROM HERE TO ALBA'],
  ['YOKO','OUTERWEAR'],['HIGH KICKS','ON BROADWAY'],['HUSH','STEREO'],['CHIEFS','LIVE FROM THE PIER'],
- ['FASTLANE','SYDNEY   •   NEW YORK'],['SALT','RACING   /   CIRCUIT'],['Elsewhere','AFTER MIDNIGHT'],['VOLGA','HOTEL     •     PORT NAMI'],
- ['MIDTOWN','44TH STREET'],['TICKETS','BROADWAY'],['POST','SIROCCO POST'],['LUCKY’S','AUTO SERVICE'],
+ ['FASTLANE','SYDNEY   •   NEW YORK'],['MARIO KART','HARBOUR RUN'],['Elsewhere','AFTER MIDNIGHT'],['VOLGA','HOTEL     •     GTA 5.5'],
+ ['MIDTOWN','44TH STREET'],['TICKETS','BROADWAY'],['POST','ARRAKIS POST'],['LUCKY’S','AUTO SERVICE'],
  ['Afterglow','LATE NIGHT SHOPPING'],['TONIGHT','THEATRE DISTRICT'],['SEVENTH','AVENUE'],['LATE EDITION','WEEKDAYS AT 11']
 ];
 function type(T){
@@ -24,6 +25,19 @@ function type(T){
  ctx.textBaseline='middle';ctx.textAlign='center';
  for(const [i,[name,detail]] of campaigns.entries()){
    ctx.save();ctx.translate((i%4+.5)*384,Math.floor(i/4)*88);
+   if(i===20){
+     ctx.translate(0,44);ctx.scale(.23,.23);ctx.translate(-820.5,-323);
+     for(const paths of letters){
+       ctx.beginPath();
+       for(const loop of paths){
+         ctx.moveTo(loop[0],loop[1]);
+         for(let p=2;p<loop.length;p+=2)ctx.lineTo(loop[p],loop[p+1]);
+         ctx.closePath()
+       }
+       ctx.fill('evenodd')
+     }
+     ctx.restore();continue
+   }
    const serif=[0,1,5,8,10,12,19,22,23,29].includes(i);
    ctx.font=serif?'56px Georgia, serif':[7,9,11,28].includes(i)?'italic bold 56px Georgia,serif':'950 59px Helvetica Neue,Arial,sans-serif';
    const w=ctx.measureText(name).width;
@@ -39,7 +53,8 @@ function type(T){
 }
 
 export const panelSource=`
- uniform sampler2D covers,playbill,letter;
+ uniform sampler2D covers,playbill,letter,launchFilm;
+ uniform float filmLive;
  uniform vec2 loaded;
  uniform float clock,change,take;
  uniform sampler2D postcard;
@@ -123,6 +138,25 @@ const artwork=panelSource+ferryAd+`
    vec3 dye=(id==28.)?vec3(.015):id==20.?vec3(.84,1.,.296):vec3(.978,.965,.938);
    rgb=mix(rgb,dye,mark);
    float slot=floor(info.x/32.);
+   if(slot==3.){
+     // A continuous 16:9 picture, with the spare frontage given to
+     // the wordmark. The narrowest installation has a vertical return.
+     float spare=aspect-16./9.;
+     bool wide=spare>.93;
+     vec2 uv=vec2(v.x*aspect*.5625,v.y);
+     vec2 paper=vec2((v.x-.5)*aspect,v.y-.5);
+     vec3 stock=vec3(.013,.007,.014)+vec3(.47,.049,.013)*exp(-length(paper-vec2(.43*aspect,-.68))*1.86);
+     vec2 title=paper/vec2(.84*aspect,.193*aspect)+.5;
+     if(filmLive>.5){
+       float centre=8./9.;
+       float scale=wide?.854*spare:min(.84,3.9*spare);
+       vec2 pos=vec2(paper.x-centre,paper.y);
+       title=(wide?pos:vec2(pos.y,-pos.x))/vec2(scale,.229*scale)+.5;
+     }
+     rgb=mix(stock,vec3(.982,.961,.913),ink(20.,title));
+     if(filmLive>.5&&uv.x<=1.)rgb=pow(texture2D(launchFilm,uv).rgb,vec3(2.2))*.794;
+     run.y=1.;
+   }
    if(slot==1.&&change>0.){
      // Four adjacent signs have different proportions. A single metre
      // in the photograph spans the same distance across every cabinet.
@@ -193,6 +227,7 @@ export function campaignsOn(T,scene,light){
      const [x,z]=points[i-1],[u,v]=points[i],w=span(points[i-1],points[i]);
      const n=[(z-v)/w,0,(u-x)/w];
      atlas.quad([[x,y,z],[u,y,v],[u,y+h,v],[x,y+h,z]],n,info,1,1,offset/total,(offset+w)/total);
+     if(slot===3)light.film.screen(x,z,u,v,y,h);
      light.cabinet(x,z,u,v,y,h,n);
      light.source((x+u)*.5,y+.5*h,(z+v)*.5,w,h,n,info);
      offset+=w

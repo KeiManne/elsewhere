@@ -103,7 +103,7 @@ async function run(browser,phone){
    await press('#thumbs [data-control=swing]');assert.equal(await uses(),1)
  }
  assert.deepEqual(errors,[]);await page.close();
- console.log('PASS Port Nami weapon wheel, Inventory and travel',phone?'375x720 touch':'desktop')
+ console.log('PASS GTA 5.5 weapon wheel, Inventory and travel',phone?'375x720 touch':'desktop')
 }
 (async()=>{
  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});

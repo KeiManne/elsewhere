@@ -153,6 +153,22 @@ export function effects(master,grain){
      voice(.019,.41,880,687,.037,0,sidePan);
      return
    }
+   if(kind==='laneReturn'){
+     // The heel reaches the near wall before it carries down the lane.
+     voice(.012,.083,962,481,.081*strength,1.1,.68*sidePan,.004);
+     voice(.027,.147,611,264,.054*strength,1,-.54*sidePan,.005);
+     voice(.079,.17,399,163,.036*strength,.8,.48*sidePan,.007);
+     return
+   }
+   if(kind==='suitAir'){
+     // Air moving through the regulator after a few strides. No
+     // outdoor wind on the moon and no steady noise floor at rest.
+     voice(0,.82,417,793,.051*strength,.88,-.09,.251,.135);
+     voice(.074,.596,1190,1587,.018*strength,.81,.06,.237);
+     voice(.93,1.38,698,236,.062*strength,.92,.086,.195,.18);
+     voice(.96,.084,1384,533,.022*strength,1.39,-.084,.002);
+     return
+   }
    if(kind==='moonBoot'){
      // Through the suit, a low double footfall and the buckle settling.
      voice(0,.24,133,48,.12*strength,0,-.14);
@@ -498,6 +514,12 @@ export function effects(master,grain){
      voice(0,.049,1580,270,.12,1.18);
      for(const d of [.029,.083,.22,.294,.46])voice(d,.023,3600,768,.067,.69);
      voice(0,.72,1920,777,.041,.64);return
+   }
+   if(kind==='escapement'){
+     voice(0,.048,3730,1120,.064*strength,1.72,sidePan,.001);
+     voice(.017,.047,1783,884,.047*strength,2.33,sidePan,.002);
+     voice(.006,.036,607,521,.009*strength,0,sidePan,.001);
+     return
    }
    if(kind==='windClock'){
      for(let i=0;i<6;i++){

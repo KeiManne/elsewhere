@@ -149,7 +149,7 @@ export function* joints(T,scene,ink,count){
       gl_FragColor=vec4(.012,.008,.006,.59*exp(-d*23.));
     }`,
    depthWrite:false,transparent:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
- }),count);
+ }),count+6);
  contact.frustumCulled=false;contact.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(contact);
  const cup=part(({turn})=>{
    turn(0,0,0,[[-.036,.031],[.079,.041],[.084,.044,0x1d191c],[.093,.043,0x161315],[.096,0,0x181919]],0xf8eedc,7)
@@ -237,7 +237,11 @@ export function* joints(T,scene,ink,count){
      m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true
    }
  }
- return {add,begin,finish,cast}
+ function shade(x,y,z,width,length,yaw){
+   matrix.makeScale(width,1,length).premultiply(pivot.makeRotationY(yaw)).setPosition(x,y+.013,z);
+   contact.setMatrixAt(contact.count++,matrix)
+ }
+ return {add,begin,finish,cast,shade}
 }
 
 export function* commuters(T,scene,shared,trams,guests){
@@ -389,5 +393,7 @@ export function* commuters(T,scene,shared,trams,guests){
    }
    bones.finish()
  }
+ update.cast=bones.cast;
+ update.shade=bones.shade;
  return update
 }

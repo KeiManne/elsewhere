@@ -2,7 +2,7 @@ import {cityHero} from './cityHero.js';
 import {lamp,glass} from './civic.js';
 
 const {sin,cos,PI}=Math,steel=glass+0xb4b8b7,dark=0x191d20;
-export const carts=[{x:30.52,z:190.496},{x:-12.3,z:-106.61}];
+export const carts=[{x:30.52,z:190.496,name:'Rita'},{x:-12.3,z:-106.61,name:'Lou'}];
 
 // A row of painted menu plates and a strip of bulbs around the counter.
 function menu(ctx,w,h){
@@ -103,6 +103,10 @@ export function pushcarts(street,rig,signs,light){
      light.source(x-.655*j,1.847,z,1.783,.634,[0,0,0],null,j>0?[5.283,4.157,3.061]:[1.27,1.536,1.773])
    }
    box(.024,.986,.519,1.104,.044,.564,0x282824);
+   // Individual strips of the end-grain board under the takeaway box.
+   box(-.687,.984,.425,.287,.02,.375,0x713b21);
+   for(let i=0;i<7;i++)box(-.81+i*.041,.996,.425,.0407,.006,.375,[0xc28653,0xae6e3b,0xd08d56][i%3]);
+   for(const z of [.309,.325])bar(-.816,1.002,z,-.567,1.002,z+.022,.0055,0xffdfa2,6);
    for(let k=0;k<3;k++){
      const x=.379*(k-1);
      bake(rig,x,1.136,.775);bake(rig,x,1.041,.5)
@@ -123,39 +127,48 @@ export function pushcarts(street,rig,signs,light){
 
 // At counter distance the vendors need independent hands and eyes. Share
 // the commuters' portrait sheet and only pose a cook within the block.
-export function* keepers(T,scene,cast,reduced){
+export function* keepers(T,scene,cast,api){
+ const reduced=api.reduced;
  const cooks=[];
  const bulb=new T.PointLight(0xffebd2,0,3.47,2);
  scene.add(bulb);
  for(const [i,{x,z}] of carts.entries()){
-   const cook=cityHero(T,reduced,{local:'counter',face:i?2:4,cast,
+   const cook=cityHero(T,reduced,{local:'counter',face:i?2:4,cast,hands:true,articulated:true,
      skin:i?0x724333:0xb77458,hair:i?0x1a1010:0x38201b,
      top:i?0x9d472d:0x24547b,trim:0x847760,jean:0x31313e,fit:'apron',
-     style:i?'crop':'cap',slim:!i});
+     style:i?'brushed':'cap',slim:!i});
    cook.root.position.set(x+.235,.031,z+.084);cook.root.rotation.y=PI/2;
    scene.add(cook.root);cooks.push(cook);yield
  }
- return (dt,time,p)=>{
+ const attention=[0,0];
+ function step(dt,time,p,facing){
    let range=20*20;
    for(const [i,cook] of cooks.entries()){
      const {x,z}=cook.root.position,dx=x-p.x,dz=z-p.z,r=dx*dx+dz*dz;
      cook.root.visible=r<58*58;if(!cook.root.visible)continue;
      if(r<range){range=r;bulb.position.set(x-.862,1.942,z-.227)}
-     const greet=Math.max(0,1-r*.043);
+     const {name}=carts[i],speaking=api.speaker===name;
+     attention[i]+=((speaking?1:0)-attention[i])*(1-Math.exp(-dt*9));
+     const greet=Math.max(attention[i],1-r*.043);
      const t=reduced?0:time+6.72*i;
      const lift=(.5+.5*sin(t*1.729))*(1-greet);
-     const across=Math.max(-.93,Math.min(.93,Math.atan2(dz,Math.max(.218,dx))));
+     const offAxis=Math.max(-.93,Math.min(.93,Math.atan2(dz,Math.max(.218,dx))));
+     const across=offAxis+(.137-offAxis)*facing*attention[i];
      cook.update(dt,t,0,0,0,-greet*across);
      cook.head.rotation.y+=.127*sin(t*.974)*(1-greet);
      cook.head.rotation.x+=-.388*(1-greet)+.059*cos(3.42*t);
-     cook.head.talk(0,greet*.38,-across);
+     cook.head.talk(api.mouth(name),greet*.38+.36*attention[i],-across);
+     const beat=reduced?0:Math.max(0,api.spokenTime(name));
+     const gesture=attention[i]*Math.sin(beat*4.33)*Math.sin(beat*2.13);
+     cook.head.rotation.x+=gesture*.089;
      for(const {s,arm,elbow} of cook.limbs){
        const carry=s===1?lift:.42+.211*sin(t*1.72);
-       arm.rotation.x=.548+.331*carry;
+       arm.rotation.x=.548+.331*carry+.198*gesture;
        arm.rotation.y=s*(.143+.316*carry);
-       elbow.rotation.x=.669+.569*carry
+       elbow.rotation.x=.669+.569*carry+.21*attention[i]+.173*gesture
      }
    }
    bulb.intensity=2.85*Math.min(1,(400-range)/213)
  }
+ return {step,cooks}
 }

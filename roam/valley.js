@@ -479,7 +479,7 @@ export function* buildValley(T,scene,camera,api){
  }
  let third=false;
  function chart(){
-   return {x:p.x,z:p.z,yaw,tile,revision,points:[carpenter,keeperMark,{x:.5,z:31,name:'Desert',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
+   return {x:p.x,z:p.z,yaw,tile,revision,points:[carpenter,keeperMark,{x:.5,z:31,name:'Arrakis',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
  }
  const p=new T.Vector3(),direction=new T.Vector3(),probe=new T.Vector3(),sight=new T.Vector3();
  let yaw=0,pitch=-.28,vx=0,vy=0,vz=0,grounded=false,jumpBuffer=0,coyote=0,bob=0,eye=1.62,prompt='',target=null;
@@ -679,7 +679,7 @@ export function* buildValley(T,scene,camera,api){
    if(name==='prev'||name==='next'){pack.choose(pack.active+(name==='next'?1:-1));return}
    if(name==='use'){
      if(prompt==='Read the letter')read();
-     else if(prompt==='Back to the dunes')api.exit();
+     else if(prompt==='Back to Arrakis')api.exit();
      else if(prompt==='Pour tea'||prompt==='Drink tea')details.pour();
      else if(prompt&&!api.speaking){
        if(prompt==='Talk to Yui'||prompt==='Talk to Moss'){
@@ -746,7 +746,7 @@ export function* buildValley(T,scene,camera,api){
       drop&&pitch<-.32&&hypot(drop.x-p.x,drop.z-p.z)<3&&animal!=='Take the bell')animal='';
    const tea=details.table(p);
    const atGate=p.z>29&&abs(p.x)<10;
-   const text=details.serving||api.speaking?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to the dunes':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
+   const text=details.serving||api.speaking?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
    if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
    conversation(dt,input,amount);
    if(belt.classList.contains('listening')!==watching)belt.classList.toggle('listening',watching);

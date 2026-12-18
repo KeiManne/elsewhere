@@ -2,7 +2,7 @@
 // starts on the name screen. Never seed the save or reposition the player.
 const assert=require('node:assert/strict');
 const route=['city','valley','circuit','liner'];
-const names=['Port Nami','Blossom Vale','Salt Circuit','Death Star'];
+const names=['GTA 5.5','Minecraft','Mario Kart','Death Star'];
 const stamps=(p,n)=>p.locator('#post[aria-label*="'+n+' of 4"]').waitFor({timeout:13000});
 async function arrive(p,id){
  await p.locator('#stage:not(.cover)[data-place='+id+']').waitFor({timeout:8500});
@@ -82,13 +82,13 @@ exports.play=async input=>{
  await use();await checkNote(p);await nap(1910);await hit('.turnNote');await nap(1950);
  assert.deepEqual(await p.locator('.routeMarks .postmark').allTextContents(),names);
  await hit('#close');await nap(640);
- await press('s',2010);await press('a',545);await prompt('Fly back to Sirocco');await nap(250);
+ await press('s',2010);await press('a',545);await prompt('Fly back to Arrakis');await nap(250);
  await use();
  await p.waitForFunction(()=>document.querySelector('#stage').dataset.place==='dunes'&&!document.querySelector('#stage').classList.contains('airborne'),null,{timeout:38000});
  await nap(1350);await post(4);await hit('[data-job=valley]');
  await arrive(p,'valley');await stamps(p,4);await nap(1490);
  assert.equal(await p.locator('.valley-belt canvas').count()>0,true,'block inventory survived');
- console.log('PASS delivery in visit order, flight home and return to the Vale')
+ console.log('PASS delivery in visit order, flight home and return to Minecraft')
 };
 exports.resume=async({p,hit})=>{
  await p.reload();assert.equal(await p.inputValue('#traveller'),'Gus');

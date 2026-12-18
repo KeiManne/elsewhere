@@ -2,6 +2,7 @@ import {neon} from './timesLight.js';
 import {panels} from './timesStreet.js';
 import {scenery} from './boardwalk.js';
 import {streetPlate} from './streetPlate.js';
+import asphalt from './surfaces/pavement.jpg';
 import shops from './surfaces/shopfronts.webp';
 
 const {min,max,hypot}=Math;
@@ -10,13 +11,13 @@ const walls=neon+`
  varying vec3 p,n;
  varying vec4 b;
  varying vec2 tex;
- uniform sampler2D rooms;
- uniform float opened;
+ uniform sampler2D rooms,street;
+ uniform float opened,grit;
  float edge(float u,float edgeWidth,float du){
    float a=abs(fract(u+.5)-.5);
    return mix(1.-smoothstep(edgeWidth-du*.36,edgeWidth+du*.36,a),min(1.,edgeWidth*2.),smoothstep(.34,1.,du));
  }
- vec3 retail(vec2 t,vec3 dir,vec3 normal,float trim,float k){
+ vec3 retail(vec2 t,vec3 dir,vec3 normal,float trim,float k,vec3 stone,vec3 reflection){
    float s=5.2+4.37*k;
    vec2 face=vec2(t.x/s,t.y/4.4);
    float i=floor(face.x);
@@ -41,7 +42,15 @@ const walls=neon+`
    vec3 store=mix(vec3(.38,.26,.18),pow(texture2D(rooms,pos).rgb,vec3(2.2)),opened);
    vec3 label=mix(vec3(.047,.032,.031),vec3(.25,.218,.145),step(.5,seed));
    vec3 roomLight=store*mix(.844,2.43,step(.23,seed))*(1.-.27*atSide);
-   vec3 shopfront=mix(label*(.3+.7*col),mix(vec3(.068,.065,.06),roomLight,pane),mask);
+   // A thin enamel rim, a shadow under the lintel, and proper
+   // grazing reflections on the recessed pane behind the masonry.
+   float fresnel=pow(1.-clamp(local.z,0.,1.),3.);
+   float reveal=smoothstep(.05,.096,min(f.x,1.-f.x))*smoothstep(.066,.124,.925-f.y);
+   float edgeLight=edge(face.x*4.+.021,.006,leather.x*4.);
+   roomLight*=.57+.43*reveal;
+   roomLight=mix(roomLight,reflection*2.47,.14+.59*fresnel);
+   vec3 frame=vec3(.042,.046,.053)+reflection*(.26+1.3*edgeLight);
+   vec3 shopfront=mix(stone*mix(vec3(1.),.38+2.26*label,.63)*(.39+.61*col),mix(frame,roomLight,pane),mask);
    shopfront+=vec3(1.95,1.28,.62)*smoothstep(.44,.45,seed)*step(abs(f.y-.935),.008)*col;
    return shopfront;
  }
@@ -87,6 +96,26 @@ const walls=neon+`
      curtain+=mirror*(.45+pow(1.-abs(dot(n,v)),2.)*1.9);
      vec3 wall=beam*(l+.027)*(.87+.136*rib);
      wall+=vec3(.154,.151,.149)*edge(cell.y+.133,.011,halfCell.y)*l;
+     vec3 stone=wall;
+     if(p.y<19.&&d<96.){
+       vec2 uv=vec2(tex.x,p.y);
+       vec3 grainMap=texture2D(street,uv*.365).rgb;
+       vec2 slope=(grainMap.gb-.5)*.61;
+       vec3 normal=normalize(n+vec3(n.z*slope.x,slope.y,-n.x*slope.x));
+       vec2 course=uv/vec2(1.858,.751);
+       course.x+=floor(course.y)*.5;
+       vec2 width=fwidth(uv)/vec2(1.858,.751);
+       float seam=max(edge(course.x,.0029,width.x),edge(course.y,.008,width.y));
+       float fleck=grain(floor(course)+b.x);
+       float shadow=smoothstep(.01,.34,p.y);
+       vec3 blocks=(beam+.104)*(.76+.51*fleck)*(.36+1.29*grainMap.r);
+       blocks*=1.-.53*seam;
+       blocks*=splash(p,normal)*(.42+.58*shadow);
+       vec3 glint=splash(p+vec3(r.x,0.,r.z)*13.,reflect(v,normal));
+       blocks+=.115*glint*(1.-seam)*pow(1.-clamp(-dot(normal,v),0.,1.),2.);
+       stone=mix(wall,blocks,grit*(1.-smoothstep(46.,96.,d)));
+       wall=mix(wall,stone,(1.-smoothstep(11.,19.,p.y))*(.26+.6*marble));
+     }
      float structure=max(mullion,max(horizontal,arch));
      vec3 c=mix(curtain,wall,clamp(max(.77*blind,structure),0.,1.));
      if(hero==1.){
@@ -96,7 +125,7 @@ const walls=neon+`
      }
      if(p.y<5.48){
        c=wall;
-       if(p.y>.3&&p.y<4.76&&d<195.)c=retail(vec2(tex.x,p.y-.32),v,n,b.y,id)+mirror;
+       if(p.y>.3&&p.y<4.76&&d<195.)c=retail(vec2(tex.x,p.y-.32),v,n,b.y,id,stone,mirror);
        if(p.y>4.67&&p.y<5.27)c*=.17;
      }
      if(p.y>h-.37&&hero>0.)c+=vec3(.093,.082,.069);
@@ -108,6 +137,11 @@ const walls=neon+`
 
 export function* theatreDistrict(T,scene,street,light){
  const mass=panels(T),detail=scenery(T,scene,light.paint),top=scenery(T,scene,light.bright);
+ // One packed albedo and slope map serves the plaza and the stone bases.
+ const grit=light.shared.grit={value:0};
+ const tile=streetPlate(T,asphalt,undefined,()=>grit.value=1);
+ tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.anisotropy=4;
+ light.shared.street={value:tile};
  const open={value:0},windows=streetPlate(T,shops,undefined,()=>open.value=1);
  let i=0;
  for(const {x0,x1,z0,z1,points:v,h,bin:id} of street.towers){

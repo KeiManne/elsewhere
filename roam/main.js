@@ -53,7 +53,7 @@ try{
 if(renderer)start();
 function start(){
  let audible=false;
- const sound=makeSound(),profiles=players($),found=profiles.load();
+ const profiles=players($),sound=makeSound(profiles),found=profiles.load();
  const touch=matchMedia('(pointer:coarse)').matches;
  const graphics=graphicsSettings(profiles.storage,TRIAL_GRAPHICS,touch);
  const motion=motionSettings(profiles.storage,reduced),ticks=simulationClock(),poses=renderPoses(T);
@@ -91,7 +91,7 @@ function start(){
    if(keys!=null)$('#keys').textContent=keys
  }
  const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,retire(root){root.removeFromParent();afterLink(()=>release(root,null))},get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
-   get cover(){return cover},get audible(){return audible},get output(){return sound.output},get reduced(){return reduced.matches},
+   get cover(){return cover},get audible(){return audible},get output(){return sound.output},get musicGain(){return sound.records.band},get reduced(){return reduced.matches},
    get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='taqueria'||id==='nyc'?'melbourne':id==='jazz'||id==='gym'||id==='melbourne'?'city':'dunes',true)},go:(dest,cancel)=>travel(dest,true,null,cancel),reserve,
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
    has:key=>found.has(key),remember,mobile};
@@ -361,7 +361,7 @@ function start(){
    weaponButton.hidden=true;
    bag.title=inVale?'Inventory and crafting (E or I)':'Inventory (I)';
    bag.setAttribute('aria-label',bag.title);$('#interact kbd').textContent=inVale?'F':'E';
-   $('#exit').hidden=id==='dunes';$('#exit span').textContent=id==='nyc'?'Melbourne':id==='taqueria'?'Celestial Avenue':id==='melbourne'?'South Beach':id==='jazz'||id==='gym'?'City':'Desert';
+   $('#exit').hidden=id==='dunes';$('#exit span').textContent=id==='nyc'?'Melbourne':id==='taqueria'?'Celestial Avenue':id==='melbourne'?'South Beach':id==='jazz'||id==='gym'?places.city.name:places.dunes.name;
    api.hud.replaceChildren();api.markers.replaceChildren();note('');prompt('');vehicle('');inputs.buttons(id);
    renderer.shadowMap.enabled=true;renderer.toneMappingExposure=1;
    if(!next?.direct&&(garage||beach||cantina||api.camp.jazzReturn||api.camp.gymReturn))discardNext();
@@ -495,7 +495,7 @@ function start(){
  function begin(){
    if(!cover)return;
    if(profiles.select()){
-     motion.reload();graphics.load();
+     motion.reload();graphics.load();sound.records.reload();
      found.clear();for(const item of profiles.load())found.add(item);
      discardNext();
      mail.render();enter('dunes')
@@ -529,7 +529,7 @@ function start(){
    book.onkeydown=book.onkeyup=null;book.close();inside.replaceChildren();$('#booktop').replaceChildren();inputs.clear();then=0;focus()
  }
  function page(title,html,kind){
-   voices.stop();inputs.free();book.onkeydown=book.onkeyup=null;book.className=kind==='story'?'reading':kind;
+   level?.pauseFilm?.();voices.stop();inputs.free();book.onkeydown=book.onkeyup=null;book.className=kind==='story'?'reading':kind;
    note('');$('#booktop').textContent=title;inside.innerHTML=html;
    if(!book.open)book.showModal();book.scrollTop=0;$('#close').focus({preventScroll:true})
  }
@@ -583,6 +583,7 @@ function start(){
  }
  function atlas(local){
    gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()},local);voices.settings();motion.settings();
+   $('#records').onclick=()=>sound.records.settings(page,()=>atlas(local));
    const option=$('#graphics');
    option.value=graphics.mode;readout();
    option.onchange=()=>{
@@ -667,7 +668,7 @@ function start(){
    if(level!==current)return;
    if(id==='city'){
      weaponHud(weaponButton,current.wheel,!current.weapons);
-     const back=current.upstairs?'Street':'Desert';
+     const back=current.upstairs?'Street':places.dunes.name;
      if($('#exit span').textContent!==back)$('#exit span').textContent=back
    }
    voices.tick(dt);gear.tick(level,t,cover);
@@ -714,7 +715,7 @@ function start(){
  $('#traveller').disabled=$('#start').disabled=false;
  new IntersectionObserver(([e])=>{
    visible=e.isIntersecting;
-   if(!visible){voices.stop();inputs.free();stats.send()}
+   if(!visible){level?.pauseFilm?.();voices.stop();inputs.free();stats.send()}
    // Scrolling an embedded game offscreen leaves the document visible.
    // Pause the mixer without changing the player's saved sound setting.
    sound.enable(visible&&audible)

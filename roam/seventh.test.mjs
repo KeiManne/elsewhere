@@ -42,3 +42,25 @@ test('A pedestrian staying in the intersection holds traffic until the lane clea
   }
   assert.ok(stopped&&stopped.a.travel-stopped.travel>12)
 });
+
+test('Braking dips the nose and the parked suspension goes still at each frame rate',()=>{
+ for(const hz of [30,60,120]){
+   const {step,fleet}=traffic(),stop=new Map();
+   let dip=0,rise=0,rest=false;
+   for(let f=0;f<12*hz;f++){
+     step(1/hz,f/hz,{x:24,z:21});
+     for(const car of fleet){
+       if(car.brake>.5)dip=Math.min(dip,car.pitch);
+       rise=Math.max(rise,car.pitch);
+       assert.ok(Math.abs(car.steer)<.021&&Math.abs(car.height)<.03);
+       if(car.speed)stop.delete(car);
+       else if(!stop.has(car))stop.set(car,f);
+       else if(f-stop.get(car)>hz*1.6){
+         assert.ok(Math.abs(car.dive)+Math.abs(car.bounce)<.0001);
+         rest=true
+       }
+     }
+   }
+   assert.ok(rest&&dip<-.03&&dip>-.054&&rise>.013&&rise<.03)
+ }
+});

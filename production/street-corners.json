@@ -1,0 +1,133 @@
+{
+  "environment": "Apple M5 with Metal. Desktop and emulated touch used the same Mac. These figures exclude physical phone behaviour, battery use and thermal load.",
+  "webHtmlSha256": "e945fab15809c696d03296a8a87c3b22a2a3d82e4c67ee5c1ad48ce9b8198e7e",
+  "offlineHtmlSha256": "5a2dd5556e6b2cfb2a43090fe12569d66f23b11b1b7bf6fe66812604acd7b921",
+  "tests": {
+    "units": 238,
+    "voices": 263,
+    "exits": 15,
+    "ambush": [
+      "1280-720",
+      "390-844",
+      "568-320-still"
+    ],
+    "records": [
+      "chromium desk reload",
+      "chromium touch reload",
+      "webkit desk reload",
+      "webkit touch reload",
+      "firefox desk reload",
+      "firefox touch reload",
+      "chromium desk no database",
+      "chromium touch no database"
+    ],
+    "travel": [
+      "desktop chromium",
+      "touch chromium",
+      "desktop webkit",
+      "touch webkit",
+      "desktop firefox",
+      "touch firefox"
+    ]
+  },
+  "transfer": {
+    "method": "Distinct local game requests on a fresh visit, gzip estimates for JS and HTML. Page markup includes the site wrapper. Third-party files, protocol overhead and profile uploads are excluded.",
+    "startBytes": 4680565,
+    "firstStreetAddedBytes": 1489841,
+    "timesSquareAddedBytes": 3237964,
+    "filmBytes": 1823918
+  },
+  "playback": {
+    "method": "Played the silent loop once per view on the approach to Times Square at normal speed. Sampled four screenshots during playback. Measurements start after the first visible frame.",
+    "desktop": {
+      "durationS": 34.583,
+      "videoFrames": 830,
+      "droppedVideoFrames": 0,
+      "frames": 2064,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "over50Ms": 0
+    },
+    "touch": {
+      "durationS": 34.583,
+      "videoFrames": 834,
+      "droppedVideoFrames": 0,
+      "frames": 2065,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "over50Ms": 0
+    }
+  },
+  "memory": {
+    "method": "Peak tracked WebGL allocations in MiB. Excludes the browser, the decoder and the swap chain. Samples come from separate visits.",
+    "timesSquareLunch": {
+      "desktop": 120.01,
+      "touch": 96.53
+    },
+    "melbourneTramAndSupperTouch": 153.82,
+    "rotation": {
+      "width": 430,
+      "height": 932,
+      "peak": 125.48
+    }
+  },
+  "street": {
+    "method": "Local files, live clock. Measured after the scene settled. Arrival is a separate loading interval.",
+    "chromium": "158.0.8127.18",
+    "viewport": {
+      "width": 430,
+      "height": 932
+    },
+    "dpr": 3,
+    "dwellMs": 7800,
+    "visits": [
+      {
+        "id": "dunes",
+        "arrivalMs": 783,
+        "frames": 467,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      {
+        "id": "nyc",
+        "arrivalMs": 299,
+        "frames": 468,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      {
+        "id": "melbourne",
+        "arrivalMs": 378,
+        "frames": 467,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      {
+        "id": "city",
+        "arrivalMs": 387,
+        "frames": 467,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      },
+      {
+        "id": "dunes",
+        "arrivalMs": 364,
+        "frames": 468,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "over50": 0
+      }
+    ]
+  }
+}

@@ -62,6 +62,9 @@ export function northWalk(x,z){
  if(x>10.817&&x<165.371&&abs(z-littleBourke)<4.157)return true;
  if(x>116.078&&x<119.867&&z<littleBourke&&z> -798.31)return true;
  if(u>11.05){
+   // Follow the actual cross street past the corner. Keep the long east
+   // arm of Little Bourke above separate, including its narrower footpath.
+   if(x> -24&&x<29&&junctions.some(([a,h])=>(a!==littleBourke||x<0)&&abs(z-a)<h-.58))return true;
    let west=12.029,east=17.72;
    for(const row of fronts)if(z<=row[0]&&z>=row[1]){
      west=row[2];east=row[3]||(z< -460?13.079:18.322);break

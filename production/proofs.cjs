@@ -10,11 +10,11 @@ const logo=read(assets,'brand/icon-condensed.svg').toString().replace(/^[\s\S]*?
 const font=file=>read(assets,'fonts',file+'.woff2').toString('base64');
 const jpeg=(dir,file)=>'data:image/jpeg;base64,'+read(root,dir,file).toString('base64');
 const captions={
- sirocco:'The dunes of Sirocco', street:'Zia in Port Nami', shop:'Afterglow Mart',
+ sirocco:'The dunes of Arrakis', street:'Zia in GTA 5.5', shop:'Afterglow Mart',
  stockroom:'The stockroom', parcel:'The Daydream cooler', suite:'Volga Tower',
  desk:'Boris at his desk', handoff:'The delivery', gym:'Integr8 MMA', chiefs:'Chiefs',
- ren:'Ren at the bar', record:'The turntable', valley:'Blossom Vale',
- grid:'The starting grid', race:'Salt Circuit', hangar:'The hangar', bridge:'The star chart',
+ ren:'Ren at the bar', record:'The turntable', valley:'Minecraft',
+ grid:'The starting grid', race:'Mario Kart', hangar:'The hangar', bridge:'The star chart',
  band:'The cantina band', house:'Keith’s house', garden:'The sunflower',
  flight:'The flight to Alba', alba:'Landing on Alba', paper:'The paper under the rock'
 };

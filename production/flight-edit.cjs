@@ -21,7 +21,7 @@ for(const device of ['desk','touch']){
  cut('patrol',5.21,event(4,'Back in range.',2.38));
  cut('shelf',event(3,'Land on Vesper',-1.52),rows=>rows.findLast(row=>row[3]==='Land on Vesper')[0]/1000-.2);
  cut('mail',event(3,'Land on Alba',-1.83),event(3,'Pick up the paper',.48));
- cut('mail',event(3,'Read the note in your pocket',-.88),event(6,'Sirocco',2.32));
+ cut('mail',event(3,'Read the note in your pocket',-.88),event(6,'Arrakis',2.32));
  cut('mail',event(7,'Descending',-1.86),event(4,'Back on the sand.',.96));
  const args=[],filters=[],join=[];
  for(const [i,{shot,from,to}] of cuts.entries()){

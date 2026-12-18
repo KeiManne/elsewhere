@@ -46,7 +46,7 @@ async function visit(browser,phone,id){
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(album?['dunes','house','jazz']:lift?['dunes','jazz','altima','parcel']:witness?['dunes','house','jazz']:['dunes','jazz']));
    localStorage.setItem('km.captions','on');
    window.frames60=n=>tick(n,1000/60)
- },{witness,lift,album:process.argv.includes('--photos'),locals:locals||id==='garage',steady:process.argv.includes('--steady')});
+ },{witness,lift,album:process.argv.includes('--photos'),locals:locals||id==='garage'||process.argv.includes('--lunch'),steady:process.argv.includes('--steady')});
  if(process.argv.includes('--slow-print'))await page.addInitScript(()=>{
    const method=HTMLCanvasElement.prototype.toBlob;
    HTMLCanvasElement.prototype.toBlob=function(done,...args){return method.call(this,b=>setTimeout(()=>done(b),900),...args)};

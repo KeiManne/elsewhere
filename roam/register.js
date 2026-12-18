@@ -24,7 +24,7 @@ function stationery(T){
    for(let j=1;j<h;j+=3)c.fillRect(x,y+j,w,1)
  }
  label('name','#761511','#fff1bd','italic 900 64px Georgia','Afterglow');
- label('badge','#262023','#dfcfb7','bold 25px sans-serif','NAMI    420');
+ label('badge','#262023','#dfcfb7','bold 25px sans-serif','GTA 5.5    420');
  label('price','#fce994','#881c12','900 59px sans-serif','2 for $3',13);
  c.font='bold 19px sans-serif';c.fillText('PEPPERMINTS',378,377);
  label('tin','#2d584c','#ffe5a6','italic bold 45px Georgia','Mint',-6);

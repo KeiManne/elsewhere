@@ -35,7 +35,12 @@ async function trip(browser,touch){
    if(venue)rooms.push(venue[1]);
    return r.fulfill({path:file})
  });
- const hit=s=>touch?p.locator(s).tap():p.locator(s).click();
+ const hit=async s=>{
+   const button=p.locator(s);
+   if(touch)return button.tap();
+   if(process.env.EW_KEYBOARD!=='1')return button.click();
+   await button.waitFor({state:'visible'});await button.focus();await button.press('Enter')
+ };
  const shot=async name=>{if(folder)await p.screenshot({path:path.join(folder,label+'-'+name+'.jpg'),quality:91})};
  const place=id=>p.locator('#stage[data-place="'+id+'"]:not([inert])').waitFor();
  const map=async()=>{

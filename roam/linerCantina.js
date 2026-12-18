@@ -457,7 +457,7 @@ function jumpTune(api){
        step=0;next=now+.028;
      }
      if(now-last>.057){
-       last=now;bus.gain.setTargetAtTime(volume,now,.071);
+       last=now;bus.gain.setTargetAtTime(volume*api.musicGain,now,.071);
        filter.frequency.setTargetAtTime(480+10300*openness,now,.094);
        pan?.pan.setTargetAtTime(side,now,.091)
      }

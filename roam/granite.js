@@ -1,11 +1,12 @@
-import asphalt from './surfaces/pavement.jpg';
+import finish from './surfaces/pavementR.jpg';
 import {streetPlate} from './streetPlate.js';
 import {reflectPlane} from './reflectPlane.js';
 import {panels,subway} from './timesStreet.js';
 import {neon} from './timesLight.js';
 
 const rain=neon+`
- uniform sampler2D street,puddle;
+ uniform sampler2D street,puddle,finish;
+ uniform float finishReady;
  uniform mat4 mirror;
  uniform float grit,reflecting;
  uniform vec2 blur;
@@ -28,6 +29,7 @@ const rain=neon+`
    float fp=max(.00054,max(pixel.x,pixel.y)*.53);
    vec3 bump=mix(vec3(.5),texture2D(street,q*(road?.281:.454)).rgb,grit);
    vec2 coarse=texture2D(street,q.yx*.092).gb-.5;
+   float wear=finishReady*(texture2D(finish,q*(road?.281:.454)).r-.77);
    float rain=noise(q*.47+.17)+.28*noise(q*2.94);
    float wet=smoothstep(.417,.828,rain);
    vec3 albedo;
@@ -71,16 +73,20 @@ const rain=neon+`
      bump.gb+=vec2(.121,-.15)*(fract0-.5)*bevel;
      if(N.y<.3){albedo=vec3(.22);wet=0.;}
    }
-   vec2 distort=(bump.gb-.5)*.14+coarse*grit*.088;
+   // Pooled water fills the deepest pores first. The honed edge
+   // of a slab still catches light beside the recessed grout.
+   rough=clamp(rough+wear*.74+.084*seam,.055,.89);
+   vec2 distort=((bump.gb-.5)*.24+coarse*grit*.092)*mix(1.,.46,wet);
    vec3 normal=normalize(N+rough*vec3(distort.x,0.,distort.y));
    float grazing=pow(clamp(1.-dot(normal,view),0.,1.),3.3);
    vec3 ambient=splash(p,normal);
    vec3 base=ambient*albedo*mix(1.,.423,wet);
    vec3 reflected=ambient*.25;
-   vec4 h=mirror*vec4(q.x,-.054,q.y,1.);
+   // Project the contact point itself, on either side of the kerb.
+   vec4 h=mirror*vec4(p,1.);
    vec2 at=h.xy/max(h.w,.0001)*.5+.5;
    if(reflecting>.5&&min(at.x,at.y)>.008&&max(at.x,at.y)<.992){
-     vec2 uv=at+distort*rough*vec2(.5,.722);
+     vec2 uv=at+distort*rough*vec2(.321,.638);
      vec2 dd=blur*(.585+6.49*rough);
      reflected=texture2D(puddle,uv).rgb*.343;
      reflected+=.16425*(texture2D(puddle,uv+vec2(dd.x,dd.y)).rgb+texture2D(puddle,uv+vec2(-dd.x,-dd.y)).rgb
@@ -88,6 +94,7 @@ const rain=neon+`
    }
    float a=(.051+.594*grazing)*(.066+.646*wet)*(1.-.746*rough)*max(0.,N.y);
    vec3 c=mix(base,reflected,a);
+   c+=max(vec3(0.),reflected-ambient)*(.16*wet*(1.-rough)*grazing);
    c*=1.-seam*.746;
    gl_FragColor=vec4(mist(p,c),1.);
    #include <tonemapping_fragment>
@@ -96,12 +103,12 @@ const rain=neon+`
 
 export function granite(T,scene,street,light){
  const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
- const r=reflectPlane(T),reflecting={value:0},grit={value:0},blur=new T.Vector2();
- const tile=streetPlate(T,asphalt,undefined,()=>grit.value=1);
- tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.anisotropy=4;
+ const r=reflectPlane(T),reflecting={value:0},finishReady={value:0},blur=new T.Vector2();
+ const polish=streetPlate(T,finish,undefined,()=>finishReady.value=1);
+ polish.wrapS=polish.wrapT=T.RepeatWrapping;
  const material=new T.ShaderMaterial({uniforms:{...light.shared,
    opening:{value:new T.Vector4(subway.x,subway.z+.5*subway.length,.5*subway.width,.5*subway.length)},
-   grit,street:{value:tile},mirror:{value:r.matrix},reflecting,puddle:{value:buffer.texture},blur:{value:blur}},
+   finishReady,finish:{value:polish},mirror:{value:r.matrix},reflecting,puddle:{value:buffer.texture},blur:{value:blur}},
    vertexShader:`attribute vec4 tag;
      varying vec3 p,N;varying vec4 code;
      void main(){p=position;N=normal;code=tag;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
@@ -117,11 +124,12 @@ export function granite(T,scene,street,light){
  function draw(renderer,camera){
    light.irradiate(renderer,camera);
    if(camera.position.y<.081){reflecting.value=0;return}
-   const low=scene.userData.lowPower;
+   const {lowPower:low,touchAuto:touch}=scene.userData;
    const t=1000*light.frame;
-   if(reflecting.value&&t-since<(low?74:29)&&Math.abs(last.dot(camera.quaternion))>.99927&&at.distanceToSquared(camera.position)<.092)return;
-   if(!r.set(camera,-.054)){reflecting.value=0;return}
-   const {width,height}=renderer.domElement,scale=Math.min(low?.27:.525,(low?358:737)/Math.max(width,height));
+   const {width,height}=renderer.domElement,scale=Math.min(low?.27:touch?.413:.525,(low?358:touch?554:737)/Math.max(width,height));
+   if(reflecting.value&&t-since<(low?74:touch?48:29)&&Math.abs(last.dot(camera.quaternion))>.99927&&
+      at.distanceToSquared(camera.position)<.092&&buffer.width===Math.round(width*scale)&&buffer.height===Math.round(height*scale))return;
+   if(!r.set(camera,-.131)){reflecting.value=0;return}
    buffer.setSize(Math.max(2,Math.round(width*scale)),Math.max(2,Math.round(height*scale)));
    blur.set(1/buffer.width,1/buffer.height);
    const old=renderer.getRenderTarget();

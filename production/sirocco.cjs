@@ -499,7 +499,7 @@ async function journey(browser,touch){
    await stop(dest+'-road');
    await move('W',280,dest);await settle(dest,dest+'-in');
    if(dest==='valley')await page.evaluate(()=>{
-     test(prompted()!=='Back to the dunes','exit hidden while looking into the Vale');
+     test(prompted()!=='Back to Arrakis','exit hidden while looking into Minecraft');
      if(!found().includes('valley-block'))test($('.v-hint').textContent.includes('Yui'),'arrival directions')
    });
    if(dest==='valley'||dest==='city')await move('S',440,'dunes');

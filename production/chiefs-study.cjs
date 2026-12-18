@@ -70,7 +70,7 @@ try{
    [/<link rel="stylesheet".*?>/,''],
    ['<h1>What’s the meaning <em>of life?</em></h1>','<h1><em>'+name+'</em></h1>'],
    ['<span>Loading…</span>','<span>Go inside</span>'],
-   ['Explore Sirocco.','Visit '+name+'.'],
+   ['Explore Arrakis.','Visit '+name+'.'],
    ['<style>@@CSS@@</style>',`<style>@@CSS@@
  #stage.cover #signin label, #stage.cover #traveller, #stage.cover #saved, #stage.cover #dedication{display:none}
  #stage.cover #intro h1{color:#fff2d7;margin:0 0 .2em;${supper?'font-size:clamp(30px,7.2cqw,94px)':''}}

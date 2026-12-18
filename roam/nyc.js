@@ -1,4 +1,6 @@
+import {broadwayFilm} from './broadwayFilm.js';
 import {broadwaySteam} from './broadwaySteam.js';
+import {lunchRun} from './lunch.js';
 import {pushcarts,keepers} from './pushcart.js';
 import {seventhSound} from './seventhSound.js';
 import {train} from './express.js';
@@ -32,7 +34,8 @@ export function* nyc(T,scene,camera,api,saved){
  scene.background=new T.Color(0x060914);
  const street=timesStreet(),light=night(T,scene,street,api);
  yield* theatreDistrict(T,scene,street,light);
- bowtie(T,scene,light);yield;
+ const film=broadwayFilm(T,light.shared,api);
+ bowtie(T,scene,light,film);yield;
  const rig=fixtures(T,scene,light),signs=lettering(T,scene,light);
  stairs(T,scene,rig,signs,light);yield;
  const traffic=yellowCabs(T,scene,light);yield;
@@ -43,7 +46,9 @@ export function* nyc(T,scene,camera,api,saved){
  yield* broadwayPlaza(rig,street,light,signs);yield;
  rig.finish(false);signs.finish();yield;
  const crowd=yield* midnightCrowd(T,scene,light,street,traffic);
- const kitchen=yield* keepers(T,scene,crowd.cast,api.reduced);
+ const kitchen=yield* keepers(T,scene,crowd.cast,api);
+ const lunch=lunchRun(T,scene,api,kitchen.cooks);
+ const points=[...stops,...lunch.points];
  const carriage=train(T,scene),sounds=seventhSound(api);
  const floor=granite(T,scene,street,light);
  const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(street.blocked,[],traffic.fleet);
@@ -56,7 +61,7 @@ export function* nyc(T,scene,camera,api,saved){
  const p=new T.Vector3();
  let heading,pitch,fp=true,boom=0,last='';
  function recover(){
-   heading=.186;pitch=.157;boom=0;
+   lunch.cancel();api.stopVoice();heading=.186;pitch=.157;boom=0;
    p.set(34,0,209.78);feet.reset(heading);api.clear();cancel()
  }
  recover();
@@ -67,7 +72,7 @@ export function* nyc(T,scene,camera,api,saved){
  function atTrain(){return Math.abs(p.x-subway.x)<subway.width/2&&p.z>subway.z+2.67&&p.z<subway.z+subway.length&&cos(heading)<.09}
  function update(dt,time,input){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
-   crowd.update(dt,time,p,feet);kitchen(dt,time,p);
+   crowd.update(dt,time,p,feet);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
    traffic.step(dt,time,p,crowd.crossers);crossings();
    feet.step(dt,input,heading,p,road);
    p.y=street.ground(p.x,p.z);
@@ -90,26 +95,30 @@ export function* nyc(T,scene,camera,api,saved){
    camera.position.set(p.x+boom*sx,p.y+1.638+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.145-sin(pitch)),p.z+boom*sz);
    camera.rotation.set(pitch,heading,0,'YXZ');
    const eye=fp||album.active||display.watching;
-   const f=lens(camera.aspect,eye?69-12*display.zoom:61,eye?86-3*display.zoom:76);
+   const f=lunch.frame(dt,input,camera,lens(camera.aspect,eye?69-12*display.zoom:61,eye?86-3*display.zoom:76));
+   if(lunch.close)hero.root.visible=false;
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
    sounds.listen(p,heading,traffic.fleet,crowd.close,carriage(time,p),time,light.shared.change.value);
    light.tick(time);
-   const prompt=atTrain()?'Return to Flinders Street':display.running?display.stop:display.offer(p)||album.prompt;
+   const choice=lunch.prompt(p);
+   const prompt=atTrain()?'Return to Flinders Street':display.running?display.stop:display.offer(p)||album.prompt||choice;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
-   if(name==='view'){cancel();fp=!fp}
+   if(name==='view'){lunch.cancel();cancel();fp=!fp}
    if(name==='jump')feet.jump();
    if(name==='use'&&atTrain())api.exit();
    else if(name==='use'&&display.running){if(display.stop)display.cancel()}
    else if(name==='use'&&display.offer(p))display.play(p,heading,pitch);
+   else if(name==='use'&&!album.active&&lunch.use())feet.reset(heading);
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
- function chart(){return {x:p.x,z:p.z,yaw:heading,points:stops,street}}
- function items(){return [...album.items(),{name:'Duffy Square',id:'red',icon:'ticket',action:'Mark the red steps',
+ function chart(){return {x:p.x,z:p.z,yaw:heading,points,street,hide:lunch.close}}
+ function items(){return [...lunch.items(),...album.items(),{name:'Duffy Square',id:'red',icon:'ticket',action:'Mark the red steps',
    description:'Walk north to 47th Street. Climb the red steps for a view over the square.'}]}
- return {update,action,chart,recover,portrait:hero.root,lighting:grade,cancelPhoto:cancel,
-   render(renderer,...args){grade.draw(renderer,...args);display.fresh(album.expose(renderer.domElement))},
-   dispose(){sounds.dispose();display.cancel();album.dispose()},items,
-   equip(id){if(id==='red')api.route('Red steps');else album.show(id)}}
+ return {update,action,chart,recover,listener:name=>lunch.listener(name,p,camera),portrait:hero.root,lighting:grade,cancelPhoto:cancel,
+   pauseFilm:film.pause,
+   render(renderer,...args){film.show(camera);grade.draw(renderer,...args);display.fresh(album.expose(renderer.domElement))},
+   dispose(){film.dispose();sounds.dispose();display.cancel();album.dispose()},items,
+   equip(id){if(id==='lunch')lunch.mark();else if(id==='red')api.route('Red steps');else album.show(id)}}
 }

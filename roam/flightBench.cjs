@@ -172,7 +172,7 @@ try{
        tap('KeyE');elapsed(.22);tap('KeyE');wait('Take off');draw();
        tap('KeyF');wait('Land on Alba');draw();tap('KeyE');tick(6);
        test(at()==='moon','approach to Alba');tap('KeyV');draw();tap('KeyV');
-       key('KeyA');key('KeyW');wait('Fly back to Sirocco');key('KeyA',false);key('KeyW',false);
+       key('KeyA');key('KeyW');wait('Fly back to Arrakis');key('KeyA',false);key('KeyW',false);
        tap('KeyE');tick(5);draw();
        test(at()==='dunes'&&$('#stage').classList.contains('airborne'),'homeward');
        test(document.querySelectorAll('.flight').length===1&&document.querySelectorAll('#launch').length===1,'duplicate controls');

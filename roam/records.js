@@ -1,7 +1,7 @@
 import {places} from './places.js';
 
-// These are links to the artist or label's player. The only media the
-// mixer opens is a File the player selected on this device.
+// Links open the artist or label's player. The mixer uses the room's
+// recording from the build unless this profile has its own file.
 const youtube='https://www.youtube.com/watch?v=';
 const records=[
  ['valley','Sweden · C418',youtube+'5w3rRFWzjcM',.21],
@@ -75,17 +75,18 @@ export function recordPlayer(profiles,setScore){
    if(!active)return;
    const {audio,url,src,vol,slot}=active;
    if(audio.currentTime>0)positions.set(slot,audio.currentTime);
-   audio.onerror=audio.onloadedmetadata=null;active=null;
+   clearTimeout(active.timer);audio.onerror=audio.onloadedmetadata=null;active=null;
    vol.gain.setTargetAtTime(0,vol.context.currentTime,.024);
    setTimeout(()=>{
      audio.pause();src.disconnect();vol.disconnect();
-     audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)
+     audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url)
    },145)
  }
  async function enter(id,out){
    stop();area=id;bed=out;distance=1;error=null;
    const row=records.find(r=>r[0]===area);
-   pending=!!(bed&&row&&name(id)&&level);
+   const custom=bed&&row&&name(id),track=SOUNDTRACK[id];
+   pending=!!(bed&&row&&(custom||track)&&level);
    mix();
    if(!pending)return;
    const token=generation;
@@ -94,27 +95,35 @@ export function recordPlayer(profiles,setScore){
      stop();mix();error=id
    };
    try{
-     const k=key(id),saved=temporary.has(k)?temporary.get(k):await record(k);
-     const file=saved?.data?new Blob([saved.data],{type:saved.type}):saved;
-     if(token!==generation)return;
-     if(!file){storage.setItem(label(id),'');pending=false;mix();return}
+     const k=key(id);
+     let file;
+     if(custom){
+       const saved=temporary.has(k)?temporary.get(k):await record(k).catch(err=>{
+         if(!track)throw err;
+         return null
+       });
+       if(token!==generation)return;
+       file=saved?.data?new Blob([saved.data],{type:saved.type}):saved;
+       if(saved===undefined)storage.setItem(label(id),'')
+     }
+     if(!file&&!track){pending=false;mix();return}
      // Stream long records into the same speech-ducked mix as the band.
      // Decoding a whole album into an AudioBuffer can exhaust a phone.
      const audio=new Audio(),ctx=bed.context,vol=ctx.createGain();
      vol.gain.value=0;
-     const src=ctx.createMediaElementSource(audio),url=URL.createObjectURL(file);
-     active={audio,src,vol,url,depth:row[3],slot:k};
+     const src=ctx.createMediaElementSource(audio),url=file&&URL.createObjectURL(file);
+     active={audio,src,vol,url,depth:row[3],slot:k,timer:setTimeout(fail,8000)};
      src.connect(vol);vol.connect(bed);audio.loop=true;audio.onerror=fail;
      const resume=positions.get(k);
      if(resume)audio.onloadedmetadata=()=>{if(resume<audio.duration)audio.currentTime=resume};
-     audio.src=url;
+     audio.src=url||track;
      await audio.play();
-     if(token===generation){pending=false;playing=true;mix()}
+     if(token===generation){clearTimeout(active.timer);pending=false;playing=true;mix()}
    }catch{fail()}
  }
  function volume(v){
    level=v;storage.setItem(volumeKey,v);
-   if(!level||(!active&&!pending&&name(area)))enter(area,bed);
+   if(!level||(!active&&!pending&&(name(area)||SOUNDTRACK[area])))enter(area,bed);
    else mix()
  }
  function stairs(amount){

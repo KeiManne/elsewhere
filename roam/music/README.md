@@ -11,3 +11,19 @@ To rebuild, run `node production/players.cjs` from the project root with FFmpeg 
 In Taqueria Sin Nombre, the people on the stools talk over one another. I mixed four original voices generated locally with Qwen into `supper.mp3`. The game positions the conversations behind you at the counter. The hiss on the grill and the clatter of plates move separately as you walk across the room.
 
 For Times Square, I mixed five locally generated Qwen voices in English and Spanish into `square.mp3`. The first part loops across the square. As you walk past a cart, the vendor calls out from that side of the street. A separate pair of takes plays when the photo goes up on the screens. The street and restaurant both drop late recordings if you leave during the download.
+
+## Music for every player
+
+Set `EW_SOUNDTRACK` to a folder of MP3s cleared for the game when running `npm run web`. The web game loads each recording on arrival. Both offline builds include the files.
+
+| Location | Filename |
+| --- | --- |
+| Minecraft | `valley.mp3` |
+| Mario Kart | `circuit.mp3` |
+| Death Star | `liner.mp3` |
+| Cantina | `cantina.mp3` |
+| Chiefs | `lounge.mp3` |
+
+You can supply any subset. Other areas keep their existing sound. A player’s own file takes priority in their browser. Removing it restores the room’s recording.
+
+Run `node production/records.cjs --shared` after building to test all five locations. The test uses voice clips in a temporary copy.

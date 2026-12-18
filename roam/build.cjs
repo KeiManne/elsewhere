@@ -37,6 +37,20 @@ const paths={
 const icons=Object.fromEntries(Object.entries(paths).map(([n,d])=>[n,wrap('<path d="'+d+'"/>',n)]));
 const photos=[5,8,10,12,13].map(id=>asset('photos/thumb/p'+String(id).padStart(2,'0')+'.jpg','image/jpeg'));
 const options={absWorkingDir:__dirname,entryPoints:['main.js'],loader:{'.mp3':'dataurl','.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.mp4':'dataurl'},bundle:true,write:false,format:'iife',target:'es2021',minify:true,legalComments:'none',define:{TRIAL_GRAPHICS:String(process.argv.includes('--trial-graphics')),SITE_FILES:String(fs.existsSync(local('../../journey/writing.html'))),ARCHIVE:JSON.stringify(require('./archive.cjs')),ICONS:JSON.stringify(icons),PHOTOS:JSON.stringify(photos)}};
+// Only include recordings explicitly supplied for this release. The web
+// packager moves the data URLs to hashed files alongside the other audio.
+const soundtrack={};
+if(process.env.EW_SOUNDTRACK){
+ for(const id of ['valley','circuit','liner','cantina','lounge']){
+   const file=require('node:path').resolve(process.env.EW_SOUNDTRACK,id+'.mp3');
+   if(!fs.existsSync(file))continue;
+   const bytes=fs.readFileSync(file);
+   if(!bytes.length)throw Error('Empty recording: '+file);
+   soundtrack[id]='data:audio/mpeg;base64,'+bytes.toString('base64')
+ }
+ if(!Object.keys(soundtrack).length)throw Error('No room recordings found in EW_SOUNDTRACK')
+}
+options.define.SOUNDTRACK=JSON.stringify(soundtrack);
 module.exports=options;
 if(require.main!==module)return;
 

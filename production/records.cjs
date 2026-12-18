@@ -1,9 +1,25 @@
-// Uses a spoken line from the game to test the local jukebox, never a song.
+// Use existing voice lines for both private files and a temporary soundtrack.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const engine=process.env.EW_BROWSER||'chromium',out=process.argv[2];
-const site=path.resolve(process.env.EW_SITE||__dirname+'/../dist');
+const engine=process.env.EW_BROWSER||'chromium',out=process.argv.slice(2).find(a=>!a.startsWith('--'));
+const shared=process.argv.includes('--shared'),tracks=new Map();
+let site=path.resolve(process.env.EW_SITE||__dirname+'/../dist');
 const bytes=fs.readFileSync(__dirname+'/../roam/voices/660fa88408a7.mp3');
 const origin='https://elsewhere.test',unavailable=process.argv.includes('--private');
+const stops=['valley','circuit','liner','cantina','jazz'];
+function pack(dir){
+ const base=path.resolve(__dirname,'../roam'),page=path.join(dir,'elsewhere.html');
+ fs.copyFileSync(path.join(base,'index.html'),page);
+ const clips=[...new Set(Object.values(require('../roam/voices/lines.json')))];
+ for(const id of stops){
+   const clip=fs.readFileSync(path.join(base,'voices',clips.shift()+'.mp3'));
+   const hash=require('node:crypto').createHash('sha256').update(clip).digest('hex').slice(0,16);
+   tracks.set(id,'/assets/elsewhere/music/'+hash+'.mp3');
+   fs.writeFileSync(path.join(dir,(id==='jazz'?'lounge':id)+'.mp3'),clip)
+ }
+ require('node:child_process').execFileSync(process.execPath,[path.join(base,'web.cjs'),page],
+   {env:{...process.env,EW_SOUNDTRACK:dir}});
+ for(const name of tracks.values())assert(fs.existsSync(path.join(dir,name)),'Missing soundtrack file '+name)
+}
 function monitor(){
  if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1','["dunes","house","jazz","coordinates"]');
  const media=[],open=AudioContext.prototype.createMediaElementSource;
@@ -17,13 +33,13 @@ function monitor(){
  };
  window.notes=()=>media.filter(m=>m.player.getAttribute('src')).map(({player,meter,signal})=>{
    meter.getFloatTimeDomainData(signal);
-   return {time:player.currentTime,samples:signal.some(v=>Math.abs(v)>.001),local:player.src.startsWith('blob:'),loop:player.loop}
+   return {time:player.currentTime,samples:signal.some(v=>Math.abs(v)>.001),path:new URL(player.src).pathname,local:player.src.startsWith('blob:'),loop:player.loop}
  })
 }
 async function test(b,touch){
  const side=touch?'touch':'desk';
  const p=await b.newPage({hasTouch:touch,isMobile:touch&&engine!=='firefox',viewport:touch?{width:390,height:844}:{width:1280,height:720},reducedMotion:'reduce'});
- const errors=[],outside=[];
+ const errors=[],outside=[],requests=new Set(),songs=new Set(tracks.values());
  const hit=async s=>{
    const el=p.locator(s);
    if(touch)return el.tap();
@@ -37,6 +53,7 @@ async function test(b,touch){
  await p.route('**/*',r=>{
    const url=new URL(r.request().url());
    if(url.protocol==='blob:')return r.continue();
+   if(songs.has(url.pathname))requests.add(url.pathname);
    if(url.origin!==origin||r.request().method()!=='GET'){
      if(!url.hostname.includes('typekit')&&!url.hostname.includes('vercel')&&!url.hostname.includes('fonts.'))outside.push(url.host);
      return r.abort()
@@ -63,10 +80,10 @@ async function test(b,touch){
    await hit('[data-go='+id+']');await p.locator('#book').waitFor({state:'hidden'});
    await p.locator('#stage[data-place='+(id==='cantina'?'liner':id)+']:not([inert])').waitFor()
  };
- const playing=()=>p.waitForFunction(()=>{
+ const playing=(track=null)=>p.waitForFunction(track=>{
    const m=notes();
-   return m.length===1&&m[0].time>.08&&m[0].samples&&m[0].local&&m[0].loop
- },null,{polling:41});
+   return m.length===1&&m[0].time>.08&&m[0].samples&&m[0].loop&&(track?m[0].path===track:m[0].local)
+ },track,{polling:41});
  const silent=()=>p.waitForFunction(()=>!notes().length,null,{polling:39});
  const row=id=>p.locator('[data-record='+id+']');
  const choose=async(id,bad=false)=>{
@@ -75,7 +92,35 @@ async function test(b,touch){
  };
  try{
    await p.goto(origin+'/elsewhere',{waitUntil:'domcontentloaded'});
-   await begin();await records();await photo('empty');
+   await begin();
+   if(shared){
+     assert.equal(requests.size,0,'Music loaded on Arrakis');
+     const expected=new Set();
+     for(const [id,track] of tracks){
+       await go(id);await playing(track);
+       expected.add(track);assert.deepEqual(requests,expected)
+     }
+     await records();await choose('lounge');await playing();
+     await hit('[data-record=lounge] .remove');await playing(tracks.get('jazz'));
+     const volume=p.locator('.sleeve input');
+     await volume.fill('0');await silent();await volume.fill('70');await playing(tracks.get('jazz'));
+     await hit('#close');await go('dunes');await silent();
+     // A failed song must release the player. An old request that finishes
+     // after travelling must never replace the new room's song.
+     const bad=origin+tracks.get('valley'),late=origin+tracks.get('circuit');
+     await p.route(bad,r=>r.fulfill({status:503,body:''}));
+     await Promise.all([p.waitForResponse(bad),go('valley')]);await silent();
+     let resume;
+     const stalled=new Promise(resolve=>resume=resolve);
+     await p.route(late,async r=>{await stalled;await r.fulfill({path:path.join(site,tracks.get('circuit'))})});
+     await Promise.all([p.waitForRequest(late),go('circuit')]);
+     await go('liner');resume();await playing(tracks.get('liner'));
+     await go('dunes');await silent();
+     assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+     console.log('PASS',engine,side,'room tracks, lazy fetch, private override, restore, mute, failed and late requests');
+     return
+   }
+   await records();await photo('empty');
    await choose('valley');await choose('valley',true);
    assert.equal(await row('valley').locator('.choose').textContent(),'Replace');
    for(const id of ['circuit','liner','cantina','lounge'])await choose(id);
@@ -97,7 +142,7 @@ async function test(b,touch){
      assert.equal(await p.locator('live').count(),0);
      await hit('#close')
    }
-   for(const id of ['valley','circuit','liner','cantina','jazz']){
+   for(const id of stops){
      await go(id);await playing();console.log(side,id,'decoded in the game mix')
    }
    await p.waitForFunction(()=>notes()[0]?.time>.85);
@@ -131,5 +176,12 @@ async function test(b,touch){
 (async()=>{
  if(out)fs.mkdirSync(out,{recursive:true});
  const browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:engine==='firefox'?{firefoxUserPrefs:{'webgl.force-enabled':true}}:{});
- try{for(const touch of [false,true])await test(browser,touch)}finally{await browser.close()}
+ const temp=shared&&fs.mkdtempSync(path.join(require('node:os').tmpdir(),'elsewhere-music-'));
+ try{
+   if(shared){pack(temp);site=temp}
+   for(const touch of [false,true])await test(browser,touch)
+ }finally{
+   await browser.close();
+   if(temp)fs.rmSync(temp,{recursive:true,force:true})
+ }
 })().catch(e=>{console.error(e);process.exitCode=1});

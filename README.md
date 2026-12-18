@@ -1,6 +1,6 @@
 # Elsewhere
 
-[![Elsewhere: fly across the dunes in your browser](assets/elsewhere-cover.jpg)](https://keithjmenezes.com/elsewhere)
+https://github.com/user-attachments/assets/06075e04-b712-458c-a056-65e150d87b20
 
 Fly across the dunes, earn a stamp in four different places and find the answer to the meaning of life on Alba. The weather station on Vesper makes a good first detour. You can land there without a stamp. Play it live at [keithjmenezes.com/elsewhere](https://keithjmenezes.com/elsewhere).
 

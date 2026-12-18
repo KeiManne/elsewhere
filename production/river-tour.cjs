@@ -108,7 +108,9 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
    if(await remembered()!=='mushroom')throw Error('Second order');
    await use('#bag');await use('[data-item=bill]');await view('order-slip');await use('#close');
    await use('#exit');await arrive('melbourne');await tick(17);
-   await use('#map');await view('saved-seat');await use('[data-go=taqueria]');await arrive('taqueria');await tick(26);
+   await use('#map');
+   if(await page.locator('#directory[inert]').count())await use('#leaf-nav [aria-controls=directory]');
+   await view('saved-seat');await use('[data-go=taqueria]');await arrive('taqueria');await tick(26);
    await use('#exit');await arrive('melbourne');await tick(17);
    await view('out','Join the queue');
    await act('W',311);await tick(12);await view('after-supper')

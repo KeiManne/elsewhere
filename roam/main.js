@@ -433,7 +433,7 @@ function start(){
      return
    }
    if(dest==='nyc')paths.nyc=restore&&id==='melbourne'?{train:true}:null;
-   if(dest==='melbourne')paths.melbourne=restore&&id==='nyc'?{train:true}:restore&&id==='taqueria'?{supper:true}:null;
+   if(dest==='melbourne')paths.melbourne=inlet?.stop?inlet:restore&&id==='nyc'?{train:true}:restore&&id==='taqueria'?{supper:true}:null;
    if(book.open)close();cover=false;busy=true;
    const driving=inlet&&dest==='city';
    if(driving)inputs.unlock();else inputs.free();
@@ -526,7 +526,7 @@ function start(){
        remember('ren-call');api.speak('Ren','Did you find what you went up there for? Your ice has melted.',null,null,true)
      }
    }
-   book.onkeydown=book.onkeyup=null;book.close();inside.replaceChildren();inputs.clear();then=0;focus()
+   book.onkeydown=book.onkeyup=null;book.close();inside.replaceChildren();$('#booktop').replaceChildren();inputs.clear();then=0;focus()
  }
  function page(title,html,kind){
    voices.stop();inputs.free();book.onkeydown=book.onkeyup=null;book.className=kind==='story'?'reading':kind;
@@ -561,8 +561,14 @@ function start(){
    begin();inputs.free();
    if(level.recover)level.recover();else travel(id)
  }
- function go(k){
+ function go(k,stop){
    if(busy)return;
+   if(k==='melbourne'&&stop){
+     if(id!=='melbourne'){travel(k,true,{stop});return}
+     // Keep the street, its trams and the camera mode alive between stops.
+     close();gear.clearRoute();level.visit(stop);draw(0);
+     return
+   }
    if(k==='launch'){
      if(!found.has('coordinates'))return;
      if(id==='dunes'){close();begin();level.equip('alba')}
@@ -575,8 +581,8 @@ function start(){
    }
    if(k===id){close();begin()}else travel(k)
  }
- function atlas(){
-   gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()});voices.settings();motion.settings();
+ function atlas(local){
+   gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()},local);voices.settings();motion.settings();
    const option=$('#graphics');
    option.value=graphics.mode;readout();
    option.onchange=()=>{
@@ -584,7 +590,7 @@ function start(){
      renderLevel()
    }
  }
- function send(cmd){
+ function send(cmd,local=false){
    if(busy||crossing||level?.caught)return;
    if(guide.active())return;
    if(level?.entering&&!(level.wheel&&(cmd==='wheel'||cmd==='wheelTap'))){
@@ -604,7 +610,7 @@ function start(){
      if(level.cancelPhoto()&&cmd==='escape')return
    }
    if(cmd==='post'){mail.open();return}
-   if(cmd==='map'||cmd==='escape'){atlas();return}
+   if(cmd==='map'||cmd==='escape'){atlas(local);return}
    if(cmd==='exit'&&!level.airborne){if(level.leaveOffice?.())return;if(id!=='dunes')api.exit();else atlas();return}
    if(cmd==='wheel'||cmd==='wheelTap'){
      if(level.wheel){openWheel(level.wheel,page,inside,close,api,cmd==='wheel',!level.weapons);return}
@@ -625,7 +631,7 @@ function start(){
  $('#post').onclick=()=>send('post');
  $('#dedication').onclick=credits.show;
  weaponButton.onclick=()=>send('wheelTap');
- $('#bag').onclick=()=>send('bag');$('#map').onclick=$('#radar').onclick=()=>send('map');$('#close').onclick=close;
+ $('#bag').onclick=()=>send('bag');$('#map').onclick=()=>send('map');$('#radar').onclick=()=>send('map',true);$('#close').onclick=close;
  $('#sound').onclick=()=>{audio(!audible);if(!cover)profiles.storage.setItem('km.mute',audible?'no':'yes');focus()};
  $('#signin').onsubmit=e=>{e.preventDefault();begin()};
  for(const [selector,key] of [['#exit','exit'],['#interact','use'],['#switch','switch']])$(selector).onclick=()=>{focus();send(key)};

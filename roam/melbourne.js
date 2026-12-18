@@ -1,3 +1,4 @@
+import {melbourneStops} from './melbourneStops.js';
 import {celestial,entrance,tableLine} from './celestial.js';
 import {littleBourkeStreet} from './littleBourke.js';
 import {redGate} from './redGate.js';
@@ -53,16 +54,6 @@ const prints=[
    near:p=>p.x>=14.669&&p.x<29&&p.z< -149&&p.z> -181,
    caption:'The shards of sandstone, zinc and glass at Federation Square.'}
 ];
-const knots=[
- port,{x:-89,z:41.36,name:'River Terrace',icon:'city'},
- {x:-12.9,z:-8,name:'Princes Bridge',icon:'city'},
- {x:-23,z:-193,name:'Flinders Street Station',icon:'ticket'},
- {x:-4.34,z:-137,name:'Northbound tram',icon:'ticket'},
- {x:13.25,z:-487,name:'Town Hall',icon:'city'},
- {x:19,z:-794,name:'Chinatown',icon:'city'},
- {x:117.3,z:-799.29,name:'Celestial Avenue',icon:'city'},
- {...entrance,name:'Taqueria Sin Nombre',icon:'shop'}
-];
 export function* melbourne(T,scene,camera,api,saved){
  camera.far=2900;camera.near=.063;camera.updateProjectionMatrix();
  const dusk=evening(T,scene),mat=stone(T,dusk.shared);
@@ -99,17 +90,19 @@ export function* melbourne(T,scene,camera,api,saved){
  const p=new T.Vector3();
  const journey=tramRide(api,service,p);
  let fp=true,heading=0,pitch=0,boom=0,last='',queue=null;
- function recover(){
-   p.set(-123.5,0,south(-123.5)+14.13);
-   p.y=elevation(p.x,p.z);
-   heading=-PI/2-.205;pitch=.012;boom=0;
+ function place(x,z,yaw,tilt){
+   p.set(x,elevation(x,z),z);
+   heading=yaw;pitch=tilt;boom=0;
    queue=null;feet.reset(heading);journey.clear();album.cancel();api.clear()
  }
- recover();
- if(saved?.train){
-   p.set(-27.61,elevation(-27.61,-188.48),-188.48);
-   heading=-1.947;pitch=.048;feet.reset(heading)
+ function recover(){place(-123.5,south(-123.5)+14.13,-PI/2-.205,.012)}
+ function visit({x,z,yaw,pitch:tilt,name}){
+   place(x,z,yaw,tilt);
+   api.note(name,1.75)
  }
+ if(saved?.stop)visit(saved.stop);
+ else if(saved?.train)place(-27.61,-188.48,-1.947,.048);
+ else recover();
  function outside(){
    queue=null;
    heading=PI;pitch=-.054;
@@ -117,6 +110,13 @@ export function* melbourne(T,scene,camera,api,saved){
    feet.reset(heading)
  }
  if(saved?.supper)outside();
+ // Give the return from Sin Nombre its real view before GPU preparation.
+ function aim(roll=0){
+   camera.rotation.set(pitch,heading,roll,'YXZ');
+   const f=lens(camera.aspect,fp||album.active?68:62,fp||album.active?82:76);
+   if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
+ }
+ camera.position.set(p.x,p.y+1.636,p.z);aim();
  function atTrain(){
    if(album.active||p.x> -23||p.z> -166)return false;
    const [u,v]=here(p.x,p.z);
@@ -186,9 +186,7 @@ export function* melbourne(T,scene,camera,api,saved){
    const foot=motion*min(1,feet.speed/4.2)*sin(time*11)*.017;
    camera.position.set(p.x+boom*sx,p.y+1.636+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.126-sin(pitch)),p.z+boom*sz);
    if(ride&&!ride.done)camera.position.set(p.x,ride.y,p.z);
-   camera.rotation.set(pitch,heading,ride?.roll||0,'YXZ');
-   const f=lens(camera.aspect,fp||album.active?68:62,fp||album.active?82:76);
-   if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
+   aim(ride?.roll)
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
    const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':journey.prompt()||album.prompt;
@@ -209,7 +207,7 @@ export function* melbourne(T,scene,camera,api,saved){
    else if(name==='use'&&atPort())api.exit();
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
- function chart(){return {x:p.x,z:p.z,yaw:heading,hide:!!journey.car,points:knots}}
+ function chart(){return {x:p.x,z:p.z,yaw:heading,hide:!!journey.car,points:melbourneStops}}
  function guide(){
    if(journey.car)return journey.prompt()?'Ring the bell for Town Hall, or stay on for the last stop.':'Get off at the next stop or skip ahead.';
    if(p.x>112&&p.z< -796)return 'Taqueria Sin Nombre is at number 12-14. Look for the queue by the side lane.';
@@ -223,12 +221,12 @@ export function* melbourne(T,scene,camera,api,saved){
    {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. Face the clocks on the station steps to take the night train to Times Square.'},
    {name:'Swanston Street',id:'tram',icon:'ticket',action:'Mark the tram stop',description:'From the station, cross to the platform in the middle of the road. Ride to Chinatown or ring the bell for Town Hall.'}
  ]}
- return {update,action,chart,guide,recover,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,
+ return {update,action,chart,guide,recover,visit,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,
    render(renderer,...args){light.draw(renderer,...args);album.expose(renderer.domElement)},
    dispose(){journey.dispose();album.dispose();landscape.dispose()},
    items,equip(id){
      if(id==='steps'||id==='station')api.route(id==='steps'?'River Terrace':'Flinders Street Station');
-     else if(id==='tram')api.route('Northbound tram');
+     else if(id==='tram')api.route('Tram stop');
      else album.show(id)
    }}
 }

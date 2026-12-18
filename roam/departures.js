@@ -5,7 +5,7 @@ import circuit from './departures/circuit.webp';
 import {inspirations} from './arrival.js';
 import {routes} from './post.js';
 
-const stills={city,liner,valley,circuit};
+export const stills={city,liner,valley,circuit};
 const order=['city','valley','circuit','liner'];
 
 // The first choice sends the same player to the same job as the stamp book.

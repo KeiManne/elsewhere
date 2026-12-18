@@ -1,11 +1,11 @@
 import {loadout} from './loadout.js';
-import {places,main} from './places.js';
+import {places} from './places.js';
+import {openAtlas} from './atlas.js';
 import {waterline} from './waterline.js';
 import {height,rim,border} from './terrain.js';
 
 const {hypot,min,max,round,PI,cos,sin}=Math;
 const tau=PI*2,dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
-const symbols={gym:'8',person:'Z',car:'C',vinyl:'♫',ticket:'F',wheel:'✧',shop:'$',arcade:'A',rocket:'↑',house:'⌂',blocks:'B',city:'P',race:'S',relay:'✧',mail:'✉',blade:'✦',home:'⌂'};
 const extents={nyc:[0,37,473],taqueria:[.31,-4.925,11.1],melbourne:[-1,-389,1112],gym:[0,-12,28],moon:[0,0,52],dunes:[0,0,rim*2+36],city:[17,0,144],liner:[0,21,142],valley:[0,0,84],jazz:[0,0,13],house:[0,0,13]};
 function surface(size){
  const el=document.createElement('canvas');el.width=el.height=size;
@@ -154,7 +154,8 @@ function player(c,x,y,yaw,size){
 export function journal($,api,found,icons){
  let target,chart,zone,last,version,desert;
  const radar=$('#radar'),dial=radar.querySelector('canvas').getContext('2d'),out=radar.querySelector('output');
- function reset(id){zone=id;target=chart=null;last=-1;radar.hidden=true}
+ function clearRoute(){target=null;last=-1}
+ function reset(id){zone=id;chart=null;clearRoute();radar.hidden=true}
  function render(c,data,small){
    const rev=data.deck??data.revision??0;
    if(!chart||version!==rev){chart=zone==='dunes'?(desert??=drawBase(zone,data)):drawBase(zone,data);version=rev}
@@ -200,48 +201,13 @@ export function journal($,api,found,icons){
    out.textContent=target?target.name+' · '+round(dist(s,target))+' m':s.speed!=null&&zone!=='city'?s.speed+' km/h':'';
    out.hidden=!out.textContent
  }
- function atlas(id,level,page,inside,go,recover,close){
-   const s=level.chart?.()||{x:0,z:2,yaw:0,points:[]};
-   const list=['dunes',...main,...['jazz','house'].filter(k=>found.has(k)||k==='house'&&api.post.ready)];
-   const guide=level.guide?.()||(level.airborne?'Drag to steer. The map shows where you took off.':api.mobile()?places[id].touch:places[id].guide);
-   const stop=places[id].name+(id==='liner'?(s.deck?' · Bridge':' · Lower deck'):'');
-   const shortcuts={garage:[found.has('boss')||!found.has('altima')?'Lucky’s Garage':found.has('parcel')?'Volga Tower':'Afterglow Mart','key'],ridge:['High Dunes','sun'],beach:['Ocean Drive','car'],cantina:['Cantina','vinyl']};
-   list.splice(1,0,'ridge');list.splice(list.indexOf('city')+1,0,'garage','beach','gym','melbourne','nyc');list.splice(list.indexOf('liner')+1,0,'cantina');
-   if(found.has('taqueria-supper'))list.splice(list.indexOf('melbourne')+1,0,'taqueria');
-   const all=list.map(k=>shortcuts[k]?'<button class="along" data-go="'+k+'">'+icons[shortcuts[k][1]]+shortcuts[k][0]+icons.out+'</button>':'<button data-go="'+k+'" class="'+(k===id?'here':'')+'">'+icons[places[k].icon||'sun']+places[k].name+(k===id?'<small>Here</small>':icons.out)+'</button>').join('');
-   const clue=api.post.ready&&!found.has('coordinates')?'Your letter is waiting at Keith’s house.':!found.has('jazz')?'Look for the amber lanterns in Port Nami.':!found.has('house')?'Check the window table in the jazz bar.':'Keith’s house is southwest, beyond the high dunes.';
-   page('Sirocco  /  Atlas','<div class="spread"><div><div id="atlas"><canvas width="820" height="820"></canvas><b>N</b></div><output class="chartnote" aria-live="polite"></output></div><div><h2 id="heading">'+stop+'</h2><p>'+guide+'</p><div id="places">'+all+'</div></div></div><div class="mapfoot"><button type="button" id="cc">Subtitles</button><button id="jobs">'+icons.mail+' Missions</button><p class="hint">'+clue+'</p><button id="rescue">'+icons.reset+(level.recover?'Recover':'Restart')+'</button></div>','atlas');
-   inside.insertAdjacentHTML('beforeend','<details id="camera-settings"><summary>Camera and graphics</summary><small>Applies across the game</small><div>'+
-     '<label>Camera motion<select name="amount"><option value="1">Full</option><option value="0.4">Gentle</option><option value="0">Off</option></select></label>'+
-     '<label>Impact camera<input type="checkbox" name="impacts"></label>'+
-     '<label>Speed effects<input type="checkbox" name="speed"></label></div>'+
-     '<div><label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="performance">Performance</option></select></label>'+
-     '<output id="resolution"></output></div></details>');
-   for(const b of inside.querySelectorAll('[data-go]'))b.onclick=()=>go(b.dataset.go);
-   $('#rescue').onclick=recover;$('#jobs').onclick=api.post.open;
-   const pos=render($('#atlas canvas').getContext('2d'),s,false);
-   const msg=$('.chartnote'),dots=$('#atlas');
-   const text=()=>target?'Clear route to '+target.name:s.points.length?'Choose a marker to set a waypoint.':'The red arrow shows your position.';
-   msg.textContent=text();
-   const used=[pos(s)];
-   for(const [i,p] of s.points.entries()){
-     let [x,z]=pos(p),px=x,pz=z;
-     const near=()=>id==='melbourne'&&(x<6||x>94||z<6||z>94)||used.some(([u,v])=>hypot(x-u,z-v)<(id==='melbourne'?12.5:10));
-     for(let j=0;j<75&&near();j++){
-       x=px+cos(j*2.4)*Math.sqrt(j)*3.7;z=pz+sin(j*2.4)*Math.sqrt(j)*3.7
-     }
-     if(hypot(x-px,z-pz)>2){const c=$('#atlas canvas').getContext('2d');brush(c).line([[x*8.2,z*8.2],[px*8.2,pz*8.2]],'#321d1f',2)}
-     x=min(95,max(5,x));z=min(95,max(5,z));used.push([x,z]);
-     const b=document.createElement('button');
-     b.style.left=x+'%';b.style.top=z+'%';
-     b.title=p.name;b.setAttribute('aria-label',p.name);
-     b.classList.toggle('here',target?.name===p.name);
-     b.innerHTML=icons[p.icon]||symbols[p.icon]||p.name.charAt(0);
-     const show=()=>msg.textContent=p.name+' · '+round(dist(s,p))+' m'+(target?.name===p.name?' · Clear':'');
-     b.onmouseover=b.onfocus=show;b.onmouseleave=b.onblur=()=>msg.textContent=text();
-     b.onclick=()=>{target=target?.name===p.name?null:p;level.waypoint?.(target);close();api.note(target?'Follow the yellow dot to '+target.name+'.':'Waypoint cleared.',2.7)};
-     dots.append(b)
+ function atlas(id,level,page,inside,go,recover,close,local){
+   function mark(p){
+     target=target?.name===p.name?null:p;
+     level.waypoint?.(target);close();
+     api.note(target?'Follow the yellow dot to '+target.name+'.':'Waypoint cleared.',2.7)
    }
+   openAtlas({$,api,found,icons,id,level,page,inside,go,recover,local,target,render,mark})
  }
  function pack(id,level,page,inside,close){
    if(level.inventory){page('Blossom Vale','','valleyPack');level.inventory(inside,close);return}
@@ -265,5 +231,5 @@ export function journal($,api,found,icons){
    target=level.chart().points.find(q=>q.name===name);
    if(target)api.note('Follow the yellow dot to '+name+'.',3)
  }
- return {tick,atlas,reset,pack,route}
+ return {tick,atlas,reset,clearRoute,pack,route}
 }

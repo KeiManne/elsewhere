@@ -22,7 +22,8 @@ button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offs
 .km{width:clamp(43px,5.5cqw,78px)}.km svg{display:block;width:100%}
 nav{margin-left:auto;display:flex;align-items:center;gap:clamp(14px,2.6cqw,40px)}
 nav button{min-width:37px}
-#bag{gap:5px;white-space:nowrap}
+#bag{gap:5px}
+#bag,#map{white-space:nowrap}
 @container(max-width:480px){
  #stage:not(.cover) #where{display:none}
  #stage:not(.cover) #inspired{left:0;top:31px;font-size:11px;min-height:14px}
@@ -70,31 +71,19 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #close{width:44px;margin-right:-11px}
 #book h2{font:400 clamp(34px,4.4vw,52px)/1 var(--serif);letter-spacing:-.046em;margin:20px 0 6px}
 #book p{font:400 18px/1.24 var(--serif);text-wrap:pretty;margin:0 0 12px}
-#book .spread{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:25px}
-#atlas{position:relative;aspect-ratio:1;margin:13px 0 0}
-#atlas>svg{width:100%;height:100%}
-#atlas button{min-height:0;position:absolute;width:36px;height:36px;translate:-50% -50%;border-radius:50%;background:var(--ink);color:var(--paper)}
-#atlas button.here{background:var(--red)}
-#atlas button span{font:12px var(--mono);color:var(--ink);position:absolute;top:39px}
-#places button{display:flex;justify-content:flex-start;border-top:1px solid #402c162a;width:100%;text-align:left;font:19px var(--serif);gap:13px}
-#places button .ic{width:19px;height:19px}
-#places button .out{width:14px;height:14px;margin-left:auto}
-#places small{font:12px var(--mono);margin-left:auto}
 #book .hint{border-top:1px solid #48332235;padding-top:13px;margin:14px 0 0;font:italic 17px/1.3 var(--italic)}
 #book.reading{width:min(465px,calc(100% - 36px))}
 #book .print{display:block;margin:20px auto 10px;max-height:min(280px,38cqh);width:100%;object-fit:contain}
 #book .story{color:var(--red);font:15px var(--mono)}
 #book .action{background:var(--ink);color:var(--paper);padding:0 17px;border-radius:3px;font:14px var(--mono);margin-top:6px}
 #error{position:absolute;inset:0;background:#22191c;display:grid;place-content:center;text-align:center;padding:26px;gap:20px;font:22px var(--serif)}
-@media(hover:hover){.paper:hover svg{transform:translateX(4px)}#places button:hover{color:var(--red)}.pin:hover span{background:#170f12}#atlas button:hover{background:var(--red)}}
+@media(hover:hover){.paper:hover svg{transform:translateX(4px)}.pin:hover span{background:#170f12}}
 @container(max-width:860px){#ui>header,#footer{font-size:13px;gap:15px}#keys{font-size:11px}#where{max-width:140px}#stage[data-place=circuit] #keys{display:none}}
 @container(max-width:660px){
  #ui>header,#footer{font-size:12px;gap:12px}.km{width:37px}nav{gap:6px}nav a{gap:4px;padding-left:5px}#map span{display:none}#where{font-size:11px;max-width:83px}
  #keys{display:none}
  h1{font-size:clamp(36px,min(11cqw,8cqh),59px)}
- #book .spread{display:block}#atlas{max-width:196px;margin:8px auto}
- #book h2{font-size:31px;margin-top:9px}#book p{font-size:17px}#places button{min-height:40px}
- #atlas button{width:29px;height:29px}#atlas button span{font-size:12px;top:29px;background:#f7efdfdd;padding:0 3px;border-radius:2px}
+ #book h2{font-size:31px;margin-top:9px}#book p{font-size:17px}
  #toast{font-size:16px;max-width:84%}.pin{font-size:11px}.pin span{padding:5px 7px;gap:4px}
 }
 @media(pointer:coarse),(max-width:650px){
@@ -118,7 +107,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
  #thumbs:has([data-control=brake]) [data-control=drive]{grid-column:2;grid-row:1/3}
  #thumbs:has([data-control=brake]) button:active{background:var(--red);color:var(--paper)}
 }
-@container(max-height:465px){#stage h1{font-size:36px}#stage #intro{bottom:13px}#toast{max-width:50%;top:55px;font-size:15px}#interact{bottom:25px;max-width:38%}#stage #keys{display:none}#book .spread{display:grid}}
+@container(max-height:465px){#stage h1{font-size:36px}#stage #intro{bottom:13px}#toast{max-width:50%;top:55px;font-size:15px}#interact{bottom:25px;max-width:38%}#stage #keys{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 #arcade{position:absolute;inset:0;z-index:7}
@@ -127,17 +116,8 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 .cover #bag{display:none}
 #radar{--size:clamp(102px,min(14cqw,19cqh),166px);position:absolute;left:var(--pad);bottom:calc(var(--low) + 65px);width:var(--size);height:var(--size);border-radius:50%;isolation:isolate;background:#121824b0;box-shadow:0 3px 21px #14061659,0 0 0 3px #21151c66;border:1.6px solid #fff2cded;z-index:1}
 #radar canvas{width:100%;height:100%;border-radius:100%;opacity:.94}
-#radar b,#atlas b{position:absolute;top:-7px;left:50%;translate:-50% 0;width:18px;height:18px;background:#201523;color:#fff5de;border-radius:100%;font:12px/18px var(--mono);text-align:center}
+#radar b{position:absolute;top:-7px;left:50%;translate:-50% 0;width:18px;height:18px;background:#201523;color:#fff5de;border-radius:100%;font:12px/18px var(--mono);text-align:center}
 #radar output{position:absolute;width:max-content;max-width:165px;font:12px var(--mono);bottom:-10px;color:var(--paper);background:#17101bea;padding:4px 8px;border-radius:2px}
-#book.atlas{width:min(825px,calc(100% - 22px));padding-bottom:11px}
-#atlas canvas{display:block;width:100%;border-radius:4px}
-#atlas b{left:auto;top:7px;right:0}
-#atlas button{width:clamp(23px,3vw,31px);height:auto;aspect-ratio:1;box-shadow:0 0 0 1px #fff9df8c;font:14px Georgia,serif}
-#atlas .ic{width:64%;height:64%}
-#places button{min-height:38px;font-size:18px}
-.chartnote{display:block;padding-top:9px;font:12px/1.3 var(--mono);min-height:2em}
-.mapfoot{display:flex;align-items:center;justify-content:space-between;gap:19px;margin-top:9px;border-top:1px solid #48332235}
-#book .mapfoot p{border:0;padding:0;margin:0;font-size:16px}
 #camera-settings{border-top:1px solid #48332235;font:16px/1.25 var(--serif)}
 #camera-settings summary{font:14px/44px var(--mono);cursor:pointer}
 #camera-settings summary::marker{color:var(--red)}
@@ -149,7 +129,6 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #camera-settings :focus-visible{outline:2px solid var(--red);outline-offset:2px}
 @container(max-width:690px){
  #camera-settings label{width:100%}
- #book .mapfoot{gap:0 10px}
 }
 #rescue{font:13px var(--mono);color:var(--red)}
 #book.inventory,#book.valleyPack{width:min(632px,calc(100% - 20px))}
@@ -176,14 +155,6 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
  #stage[data-place=circuit] #toast{font-size:14px;padding:7px}
  #book .gear{grid-template-columns:repeat(2,1fr);margin:12px 0}.gear button{font-size:16px;min-height:89px}.gear button span{height:32px}
  #book .inspect{flex-wrap:wrap;gap:7px}#book .inspect p{font-size:17px}
- #atlas{max-width:250px}#atlas button{width:24px}
- #atlas .ic{width:15px;height:15px}
- .chartnote{text-align:center}
- #book .spread h2{font-size:28px}
- #places{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
- #places button{font-size:16px;gap:5px;min-height:42px}
- #places button .ic{width:15px}#places button small{display:none}
- #places button.here{color:var(--red)}
 }
 @media(max-width:385px){#stage:not(.cover) nav a{font-size:0}#stage:not(.cover) nav a .ic{width:17px;height:17px}}
 /* Leave the two moons clear above the horizon. Keep the stick, action
@@ -191,7 +162,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 @container (max-width:660px) and (min-height:530px){
  #stage[data-place=dunes] #radar{top:min(calc(65cqh - var(--size) / 2),calc(100cqh - var(--low) - var(--size) - 183px))}
 }
-@media(max-height:490px){#radar{--size:71px}#book.atlas .spread{display:grid;grid-template-columns:1fr 1fr}#atlas{max-width:258px}}
+@media(max-height:490px){#radar{--size:71px}}
 .valleyPack .materials{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:13px 0}
 .valleyPack .materials button{display:flex;flex-direction:column;gap:4px;font:15px/1 var(--serif);padding:7px 3px;background:#64452c18;border:1px solid #845b3136}
 .valleyPack .materials button[aria-pressed=true]{background:#33232a;color:var(--paper)}
@@ -263,7 +234,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
  #stage[data-place=dunes]:not(.airborne) #toast{bottom:calc(var(--low) + 118px);max-width:80%;left:50%;right:auto;translate:-50% 0}
 }
 #footer #launch:not([hidden])+#switch{margin-left:0}
-#places .along{padding-left:24px;color:#7a3521;font:italic 17px var(--italic);min-height:35px}
+
 .flight .readings{position:absolute;bottom:calc(var(--low) + 76px);left:var(--pad);text-shadow:0 2px 5px #080b18,0 0 16px #080b18}
 .flight small,.flight output,.airborne #keys{text-shadow:0 1px 2px #080716,0 0 4px #080716,0 0 9px #080716}
 .flight strong{display:block;font:normal clamp(34px,4.1cqw,68px)/1.13 var(--serif);letter-spacing:-.035em}
@@ -349,7 +320,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
  #stage:not(.cover) nav{gap:4px}#bag,#map,#sound{min-width:32px}
  .postlist button{gap:10px;padding:10px 0}.postlist .stamp{width:34px;height:42px}.stamp .ic{width:22px;height:22px}
  .postlist strong{font-size:19px}.postlist small,.credits small{font-size:15px}
- .postlist i .ic{width:16px}.mapfoot .hint{display:none}
+ .postlist i .ic{width:16px}
  #book.answer{padding:0 8px 40px}
  #book.answer #close{margin-right:0}
 }
@@ -419,7 +390,6 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 .portrait footer,.postlinks{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--red);font:13px var(--mono)}
 .portrait .back svg{rotate:180deg}
 
-
 #signin button{white-space:nowrap}
 .tribute .stats{margin:15px 0;font:16px/1.25 var(--serif)}
 .tribute .stats summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -442,7 +412,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #reply:disabled{opacity:.64;cursor:default}
 #stage[data-place=dunes] #conversation:not([hidden])~#toast{visibility:hidden}
 #cc{white-space:nowrap}
-@media (max-width:750px),(pointer:coarse){#playing:has(#conversation:not([hidden]) #subtitles:not([hidden])) #radar{visibility:hidden}#playing #conversation{top:calc(var(--top) + 109px);bottom:auto!important}#reply kbd{display:none}#conversation:not([hidden])~#toast{visibility:hidden}#subtitles{font-size:17px}#book .mapfoot{flex-wrap:wrap}}
+@media (max-width:750px),(pointer:coarse){#playing:has(#conversation:not([hidden]) #subtitles:not([hidden])) #radar{visibility:hidden}#playing #conversation{top:calc(var(--top) + 109px);bottom:auto!important}#reply kbd{display:none}#conversation:not([hidden])~#toast{visibility:hidden}#subtitles{font-size:17px}}
 @container(max-height:500px){#playing #conversation{top:calc(var(--top) + 58px);bottom:auto;width:min(62%,580px)}#subtitles{font-size:15px}}
 .nightwatch #playing #conversation{top:auto;bottom:calc(var(--low) + 38px);pointer-events:none}
 @media (max-width:750px),(pointer:coarse){.nightwatch #playing #conversation{top:calc(var(--top) + 167px)}}

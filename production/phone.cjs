@@ -132,7 +132,9 @@ async function drive(browser){
      const stop=route[i],id=({garage:'city',beach:'city',cantina:'liner',ridge:'dunes'})[stop]||stop;
      let from;
      if(i){
-       await hit('#map');from=await time();await hit('[data-go="'+stop+'"]')
+       await hit('#map');
+       if(await page.locator('#directory[inert]').count())await hit('#leaf-nav [aria-controls=directory]');
+       from=await time();await hit('[data-go="'+stop+'"]')
      }
      await page.waitForSelector('#stage[data-place="'+id+'"]:not([inert])');
      const arrival=await time();

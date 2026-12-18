@@ -62,6 +62,7 @@ async function visit(browser,game,touch){
        assert.equal(entry.ride,riding?'Dismount':'Ride skiff','The desert keeps the last ride on exit from '+from);
        if(names[from]){
          await hit('#map');
+         if(await p.locator('#local-map[inert]').count())await hit('#leaf-nav [aria-controls=local-map]');
          await p.locator('#atlas button[aria-label="'+names[from]+'"]').focus();
          entry.gate=await p.locator('.chartnote').textContent();
          assert.match(entry.gate,/\b[0-9] m\b/,'Wrong gate on return from '+from+' '+entry.gate);

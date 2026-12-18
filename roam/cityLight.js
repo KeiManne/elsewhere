@@ -458,9 +458,16 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  function* sendMeshes(renderer,eye,source,all=false,destination=world){
    const batch=new T.Scene(),queue=[];
    batch.matrixWorldAutoUpdate=false;batch.fog=source.fog;
+   // Leaving the restaurant only needs the street in front of the door.
+   // Priming the whole city uploads both ends of the tram line at once.
+   let view;
+   if(area==='melbourne'&&source===scene){
+     eye.updateMatrixWorld();
+     view=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+   }
    function enqueue(o){
      if(o.isLight)batch.children.push(o);
-     if(o.material&&!o.isReflector&&o.visible)queue.push(o)
+     if(o.material&&!o.isReflector&&o.visible&&(!view||!o.frustumCulled||view.intersectsObject(o)))queue.push(o)
    }
    // Departure is already a flat list. A walk through it would count
    // the shuttle's children twice, and include its hidden landing gear.

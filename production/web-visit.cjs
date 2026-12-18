@@ -53,6 +53,7 @@ async function run(browser,touch){
  });
  page.setDefaultTimeout(18000);
  const hit=async selector=>{
+   if(selector.startsWith('[data-go')&&await page.locator('#directory[inert]').count())await hit('#leaf-nav [aria-controls=directory]');
    const button=page.locator(selector).first();
    if(touch)return button.tap();
    if(!keys)return button.click();

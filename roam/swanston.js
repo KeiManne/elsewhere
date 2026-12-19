@@ -1,4 +1,5 @@
-import {masonry,lamp,sign,glass} from './civic.js';
+import {masonry,lamp,sign} from './civic.js';
+import {arrival} from './tramLine.js';
 import {floor} from './riverWalk.js';
 const {PI,cos,sin}=Math;
 const asphalt=0x4000000+0x534e49,path=0x3000000+0x958e89;
@@ -130,12 +131,51 @@ export function* roads(T,scene,mat){
  wires.finish();yield
 }
 
-export function stop(T,scene,mat){
+// Each direction has one departures board, repeated along the canopy.
+// Keep the artwork and glass still. Only repaint when the car changes state.
+function departures(T,scene,m,s){
+ const north=s<0;
+ function paint(c,w,h,status=''){
+   c.fillStyle='#122e29';c.fillRect(0,0,w,h);
+   c.fillStyle='#fbf4d4';c.fillRect(8,8,79,h-16);
+   c.fillStyle='#163a2c';c.textAlign='center';c.font='bold 49px Arial';
+   c.fillText('20',47,h*.5+17);
+   c.textAlign='left';c.fillStyle='#fffae3';c.font='bold 43px Arial';c.fillText('Flinders Street',106,49,309);
+   c.font='23px Arial';c.fillStyle='#d3e7c8';
+   c.fillText(north?'To Chinatown via Town Hall':'Last stop on Swanston St',107,83,293);
+   c.fillStyle='#120e09';c.fillRect(425,9,w-434,h-18);
+   c.textAlign='center';c.fillStyle='#ffb949';c.font='bold 30px Arial';
+   c.fillText(status||(north?'Northbound':'Southbound'),528,h*.5+10,186);
+   c.fillStyle='#0a100a44';
+   for(let y=12;y<h-9;y+=3)c.fillRect(425,y,w-434,1)
+ }
+ let panel,current='';
+ for(const z of [-136.53,-117.39,-98.25]){
+   m.box(5.143*s,13.079,z,.186,.821,4.671,iron);
+   for(const k of [-1,1]){
+     m.box(5.107*s,13.506,z+k*1.37,.123,.272,.086,steel);
+     m.box(5.033*s,13.079+k*.385,z,.047,.032,4.59,steel)
+   }
+   if(!panel)panel=sign(T,scene,s*5.041,13.079,z,4.53,.741,-s*PI*.5,paint,640);
+   else{const repeat=panel.clone();repeat.position.z=z;scene.add(repeat)}
+ }
+ const map=panel.material.map,{width,height}=map.image;
+ return car=>{
+   const state=arrival(car,0);
+   if(state===current)return;
+   current=state;
+   paint(map.image.getContext('2d'),width,height,state);map.needsUpdate=true
+ }
+}
+
+export function stop(T,scene,mat,glass){
  const m=masonry(T,scene,mat),{box,bar,turn,at}=m;
+ const clear=masonry(T,scene,glass),boards=[];
  for(const s of [-1,1]){
+   boards.push(departures(T,scene,m,s));
    const X=4.57*s;
    // Taper the concrete island down to the level crossing at each end.
-   box(X,road+.128,-114.508,2.371,.276,71.385,tile);
+   box(X,road+.128,-114.508,2.371,.276,71.385,path);
    for(const d of [-1,1]){
      const b=-114.508+d*35.326;
      for(let i=0;i<12;i++){
@@ -162,7 +202,16 @@ export function stop(T,scene,mat){
        box(4.546*s,13.728,z+3.19,2.62,.128,6.392,0x678078);
        box(5.828*s,13.78,z+3.19,.228,.434,6.394,green);
        box(4.023*s,13.626,z+3.19,.213,.127,4.159,lamp+0xfff7d8);
-       box(5.318*s,12.23,z+3.19,.096,2.51,6.158,glass+0x365963);
+       clear.face([5.318*s,10.975,z+.06],[5.318*s,10.975,z+6.32],[5.318*s,13.485,z+6.32],[5.318*s,13.485,z+.06],0);
+       for(let k=0;k<=4;k++){
+         const key=z+k*1.595;
+         box(5.318*s,12.23,key,.111,2.598,.048,iron);
+         for(const y of [11.05,13.284])box(5.31*s,y,key,.147,.053,.158,steel)
+       }
+       for(const y of [10.962,13.49])box(5.318*s,y,z+3.19,.121,.062,6.38,iron);
+       for(let k=0;k<12;k++)box(5.318*s,11.877,z+.265+k*.531,.016,.032,.34,0xfff5de);
+       bar(5.138*s,11.65,z+.089,5.138*s,11.65,z+6.291,.034,steel,8);
+       for(const k of [.113,3.19,6.267])bar(5.135*s,11.65,z+k,5.335*s,11.65,z+k,.028,iron,6);
        box(5.416*s,12.577,z+3.19,.127,.087,6.375,iron);
        box(5.412*s,12.374,z+3.19,.119,.041,6.375,green)
      }
@@ -188,5 +237,6 @@ export function stop(T,scene,mat){
      }
    }
  }
- m.finish()
+ m.finish();clear.finish(false);
+ return fleet=>{for(const car of fleet)boards[car.s<0?0:1](car)}
 }

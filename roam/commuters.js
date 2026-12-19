@@ -202,17 +202,17 @@ export function* joints(T,scene,ink,count,operators=0){
    const {pace,phase,body,skin,pants,hairCut,yaw}=n;
    const focus=n.attention||0,brace=n.brace||0,watch=focus*(n.glance||0);
    const swing=cos(phase)*pace;
-   const idle=n.guest?1-pace:0;
+   const idle=n.guest||n.platform?1-pace:0,listen=n.listening||0;
    const busy=idle&&n.phone,idlePhase=time*.736+n.key*2.176;
    const picture=(n.picture||0)*(1-brace*.89);
-   const scroll=busy?(.785+.17*sin(1.432*idlePhase))*(1-focus*.93):0;
+   const scroll=busy?(.785+.17*sin(1.432*idlePhase))*(1-focus*.93)*(1-listen):0;
    const wait=idle*(sin(idlePhase)*.033+.025*cos(n.key*2.351));
    const chat=(n.talking||0)*(1-focus);
    const height=(n.seat||(n.car?.548:1.017))-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key)-.039*brace;
    trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
    matrix.copy(trunk);matrix.elements[13]+=.011;
    contact.setMatrixAt(contact.count++,matrix);
-   pivot.makeRotationY(.11*swing+.083*scroll+.079*chat+watch*(.29+.24*brace));
+   pivot.makeRotationY(.11*swing+.083*scroll+.079*chat+watch*(.29+.24*brace)+.28*listen*n.look);
    if(brace) pivot.multiply(bendArm.makeRotationX(.129*brace)).multiply(bendArm.makeRotationZ(-.106*watch*brace));
    pivot.setPosition(.019*swing+wait,height,.012*idle+.026*brace).premultiply(trunk);
    shirt(pivot,body);
@@ -235,7 +235,7 @@ export function* joints(T,scene,ink,count,operators=0){
    if(n.driver)cap(upper,0xffffff);
    for(let s=-1;s<=1;s+=2){
      const sipping=s===1&&n.cup;
-     const sip=sipping?max(0,cos(time*.93+n.key))**5*(1-focus):0;
+     const sip=sipping?max(0,cos(time*.93+n.key))**5*(1-focus)*(1-listen):0;
      const usePhone=(busy||n.picture)&&s<0,shade=n.canopy&&s>0;
      const speak=chat*(s<0?.183:.36+.195*sin(time*3.376+n.key));
      const fold=idle*(.329+.274*sin(n.key*6.564+idlePhase*.457));
@@ -244,7 +244,7 @@ export function* joints(T,scene,ink,count,operators=0){
      // Draw a hot cup or phone in close. A free forearm comes up on
      // the passing side while the other swings back for balance.
      const guard=shade?0:brace*(sipping||usePhone?.35:max(.19,min(1,.59-.91*s*watch)));
-     upper.makeRotationX(-.113+t+.35*bend+speak+.48*guard).multiply(bendArm.makeRotationZ(s*(idle*(.103+.023*sin(idlePhase))+.137*guard)));
+     upper.makeRotationX(-.113+t+.35*bend+speak+.48*guard-(usePhone?.43*listen:0)).multiply(bendArm.makeRotationZ(s*(idle*(.103+.023*sin(idlePhase))+.137*guard)));
      const palm=n.driver&&s>0?n.car.palm:0;
      if(n.driver)upper.makeRotationX(.154+.46*palm).multiply(bendArm.makeRotationZ((.362+.129*sin(6*n.car.wave))*palm));
      upper.setPosition(s*.221,.483-.012*idle,0).premultiply(pivot);
@@ -332,7 +332,10 @@ export function* commuters(T,scene,shared,trams,guests,street){
  }
  for(let i=0;i<16;i++){
    const side=i%2?1:-1;
-   journey(1,side*(3.786+hash(i)*.927),10.71,-81-i*4.311,-side,-.14+i%3*.251)
+   journey(1,side*(3.786+hash(i)*.927),10.71,-81-i*4.311,-side,-.14+i%3*.251);
+   const n=group.at(-1);
+   n.platform=trams.find(t=>t.s===side);n.listening=n.bearing=0;
+   n.phone=!n.cup&&i%3!==1
  }
  for(let i=0;i<14;i++)journey(1,-154+i*6.593,floor,-197.229-i%3*.788,1,0,28+hash(i)*12);
  for(let i=0;i<10;i++)journey(0,17.5+i*2.92,floor,-226.17+(i%3)*1.5,1,0,37);
@@ -413,6 +416,13 @@ export function* commuters(T,scene,shared,trams,guests,street){
        n.x=n.originX+n.dx*step;n.z=n.originZ+n.dz*step;
        if(n.shop)n.z+=n.shop*(.406*sin(n.yaw)-.229)
      }else{n.x=n.originX;n.z=n.originZ}
+     if(n.platform){
+       const car=n.platform,along=car.s*(car.z-n.z);
+       const listen=max(0,min(1,(42+along)/19,(22-along)/11));
+       n.listening+=(listen-n.listening)*(1-Math.exp(-dt*(3+n.key%4)));
+       const turn=max(-1.04,min(1.04,atan2(along+5,3)));
+       n.bearing+=(turn-n.bearing)*(1-Math.exp(-dt*4.5))
+     }
      if(n.guest){
        const q=n.guest;
        if(q.hide)continue;
@@ -448,6 +458,7 @@ export function* commuters(T,scene,shared,trams,guests,street){
        bones.add(n,time,r<65*65);continue
      }
      n.look=.387*sin(.827*time+42.281*n.key);
+     if(n.platform)n.look+=(n.bearing-n.look)*n.listening;
      if(feet&&abs(p.y-n.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
      else n.attention=n.brace=n.surprise=0;
      if(n.guest){

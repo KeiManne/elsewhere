@@ -1,4 +1,4 @@
-import {saloon,tramGlass,coachPaint} from './tramCabin.js';
+import {saloon,coachPaint} from './tramCabin.js';
 import {departing,advance} from './tramLine.js';
 import {masonry,glass,lamp} from './civic.js';
 import {plate,wire,road} from './swanston.js';
@@ -186,8 +186,8 @@ function carriage(T,mat,side,panes){
  return {rig,doors,sway}
 }
 
-export function trams(T,scene,mat,shared){
- const panes=tramGlass(T,shared),paint=coachPaint(T,shared,mat.uniforms.roadMap);
+export function trams(T,scene,mat,shared,panes){
+ const paint=coachPaint(T,shared,mat.uniforms.roadMap);
  const fleet=[-1,1].map((s,i)=>{
    const car=carriage(T,paint,i,panes);
    car.rig.rotation.y=s<0?0:PI;scene.add(car.rig);

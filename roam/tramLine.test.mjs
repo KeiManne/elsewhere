@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {advance,alongLine,departing,platform} from './tramLine.js';
+import {advance,alongLine,arrival,departing,platform} from './tramLine.js';
 import {blocksFoot,elevation} from './riverWalk.js';
 import {lanes} from './lanes.js';
 import {gate,littleBourke,northMast,interval} from './tramStreets.js';
 
 const street=lanes(blocksFoot);
+test('both boards follow the car, its doors and the actual direction of travel',()=>{
+ for(const s of [-1,1]){
+   const car={...departing(s),at:0,z:platform(0,s)-31*s};
+   const phases=new Set(),p={x:4.31*s,z:platform(0,s)};
+   assert.equal(arrival({...car,speed:0},0),'Waiting');
+   for(let n=0;n<1400;n++){
+     advance(car,1/60,p,false);
+     phases.add(arrival(car,0))
+   }
+   assert.deepEqual([...phases],['Arriving','Doors open','Closing','Departing',''])
+ }
+});
 const walk=(x,z,u,v)=>{
  const count=Math.ceil(Math.hypot(u-x,v-z)*10);
  for(let i=0;i<=count;i++){

@@ -7,7 +7,6 @@ const {PI,abs}=Math;
 const stone=0x3000000+0x968e87,kerb=0x9f9485,stripe=0xe3d6bd;
 const pavement=0x4000000+0x534e49,yellow=0xf3b637;
 const gum=0x14392e,lime=0x74b941,metal=0x4a4d48,skin=0xa19c88,night=0x203932;
-const glazed=0x2000000+0x1e333b;
 const edge=3.33;
 function raised(m,z,side){
  // Match streetLevel's sloping shoulders and the two ramps at each end.
@@ -37,18 +36,19 @@ function raised(m,z,side){
  box(3.98*side,.016,2.42,.409,.014,.134,stripe)
 }
 
-function shelter(T,scene,m,s,j){
+function shelter(T,scene,m,panes,s,j){
  const {z,name}=stops[j];
  raised(m,z,s);
  const {at,box,bar}=m;
  at(5.58*s,10.706,z,-s*PI*.5);
+ panes.at(5.58*s,10.706,z,-s*PI*.5);
  for(let i=-3;i<=3;i++){
    const x=i*2.499;
    box(x,1.504,0,.086,3.03,.119,metal);
    box(x,2.992,.863,.106,.122,2.745,metal);
    bar(x,2.361,.011,x,2.969,1.481,.038,metal,5);
    if(i===3)continue;
-   box(x+1.249,1.247,.01,2.417,2.281,.057,glazed);
+   panes.face([x+.04,.107,0],[x+2.459,.107,0],[x+2.459,2.39,0],[x+.04,2.39,0],0);
    box(x+1.249,.946,.039,2.421,.051,.033,skin);
    box(x+1.249,3.062,.864,2.503,.089,2.784,0x38635b);
    box(x+1.249,2.981,.787,1.896,.047,.172,lamp+0xffedc7);
@@ -75,6 +75,7 @@ function shelter(T,scene,m,s,j){
    plate(T,scene,name,5.58*s-s*.863,13.797,z+d*7.571,d===1?0:PI,2.727,.328,'#173c35')
  }
  plate(T,scene,name,3.302*s,13.81,z,-s*PI*.5,4.16,.336,'#173c35');
+ box(0,1.924,.045,3.23,.56,.103,night);
  plate(T,scene,s<0?'Chinatown':'Flinders Street',5.475*s,12.63,z,-s*PI*.5,3.121,.456,'#191e1c','#ffd794');
  at(0,0,0)
 }
@@ -110,7 +111,7 @@ function cross(T,scene,m,z,h,name){
  }
 }
 
-export function* cityTram(T,scene,mat){
+export function* cityTram(T,scene,mat,glass){
  const m=masonry(T,scene,mat);
  track(m,-1056,-218,0);
  for(const s of [-1,1]){
@@ -132,8 +133,8 @@ export function* cityTram(T,scene,mat){
    yield
  }
  for(const j of [1,2]){
-   const pair=masonry(T,scene,mat);
-   for(const s of [-1,1])shelter(T,scene,pair,s,j);
-   pair.finish();yield
+   const pair=masonry(T,scene,mat),panes=masonry(T,scene,glass);
+   for(const s of [-1,1])shelter(T,scene,pair,panes,s,j);
+   pair.finish();panes.finish(false);yield
  }
 }

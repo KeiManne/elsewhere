@@ -12,6 +12,16 @@ export function platform(j,s){
  const stop=stops[j];
  return s>0&&stop.back?stop.back:stop.z
 }
+// The boards, passengers and bell follow the same car, including when a
+// pedestrian has held it up or a ride has skipped ahead to the next stop.
+export function arrival(car,j){
+ const gap=(platform(j,car.s)-car.z)*car.s;
+ if(car.at===j){
+   if(car.wait)return car.wait<.77?'Closing':car.open>.8?'Doors open':'Arriving';
+   if(gap<40)return gap>11&&car.speed<.2?'Waiting':'Arriving'
+ }
+ return gap<=0&&gap> -16?'Departing':''
+}
 export function alongLine(p){
  for(const s of [-1,1])for(let j=s>0?1:0;j<stops.length-(s>0?0:1);j++){
    const z=platform(j,s);

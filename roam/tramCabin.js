@@ -28,13 +28,14 @@ export function tramGlass(T,shared){
        float view=streetReady*(1.-smoothstep(24.,49.,distance(p,cameraPosition)));
        if(view>0.)sky=mix(sky,streetView(p,r,.42),view);
        // The old rubber blade leaves a clean arc on the driver's glass.
-       float cab=smoothstep(7.31,7.33,abs(frame.z));
+       float shelter=step(10.,abs(frame.z));
+       float cab=smoothstep(7.31,7.33,abs(frame.z))*(1.-shelter);
        vec2 q=vec2(frame.x*sign(frame.z)+.419,frame.y-1.721);
        float radius=length(q);
        float wipe=smoothstep(.16,.21,radius)*(1.-smoothstep(.94,.967,radius))*smoothstep(-.096,-.067,q.x);
        float streak=.5+.5*sin(321.*radius);
        float veil=cab*(1.-wipe)*(.009+.018*streak);
-       float film=mix(.133,.056,cab*(.7+.3*wipe));
+       float film=mix(.133,.056,cab*(.7+.3*wipe))+.082*shelter;
        gl_FragColor=vec4(.018+sky*.78+vec3(2.5,1.7,.82)*glint,film+veil+.47*edge*edge+.28*glint);
        #include <colorspace_fragment>
      }`})

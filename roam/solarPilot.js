@@ -33,7 +33,7 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
  const V=()=>new T.Vector3(),up=V().set(0,1,0),radial=V(),wanted=V(),side=V(),normal=V();
  const turn=new T.Quaternion(),zero=new T.Quaternion();
  const ship={course,mode:'flight',locked:true,bank:0,speed:620,heat:0,warning:'',loss:'',entry:false,range:0,nearest:0,sight:null};
- let touch=0,charging=false,ring=0;
+ let touch=0,charging=false,ring=0,climb;
  const before=V();
  function startPass(){
    if(ship.mode!=='orbit'||ship.course<7||ship.course>10)return;
@@ -42,8 +42,45 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
  }
  function target(i){
    if(i===ship.course&&ship.mode==='orbit')return;
+   // Resuming from below the safety radius used to snap the skiff
+   // thousands of kilometres out in a single tick.
+   climb=(!ship.locked||climb)?pullOut(i):null;
    ship.sight=null;ship.pass=null;ship.course=i;ship.mode='flight';ship.locked=true;ship.speed=min(ship.speed,900);
-   ship.warning='';ship.entry=false
+   ship.warning='';ship.entry=false;
+   if(climb)ship.mode='climb'
+ }
+ function pullOut(i){
+   for(const body of bodies){
+     const radius=p.distanceTo(body.centre);
+     const end=body.index===i?inOrbit(body):body.r*(body.index===sun?1.48:1.09);
+     if(radius>=end)continue;
+     const outward=V().subVectors(p,body.centre).normalize();
+     const along=forward.clone().projectOnPlane(outward);
+     if(along.lengthSq()<.001)along.copy(lift).projectOnPlane(outward);
+     if(along.lengthSq()<.001)along.crossVectors(abs(outward.y)>.99?side.set(1,0,0):up,outward);
+     const rise=end-radius;
+     return {body,radius,rise,outward,along:along.normalize(),time:0,duration:.85+3*rise/body.r}
+   }
+   return null
+ }
+ function climbOut(dt){
+   const {body,outward,along,duration,rise}=climb;
+   const u=min(1,(climb.time+=dt)/duration),angle=.134*u*duration;
+   const radius=climb.radius+rise*smooth(u);
+   radial.copy(outward).multiplyScalar(cos(angle)).addScaledVector(along,sin(angle));
+   side.copy(along).multiplyScalar(cos(angle)).addScaledVector(outward,-sin(angle));
+   p.copy(body.centre).addScaledVector(radial,radius);
+   // Match both the tangent and speed of a circular orbit at the top.
+   const vertical=6*rise*u*(1-u)/duration,horizontal=.134*radius;
+   forward.copy(side).multiplyScalar(horizontal).addScaledVector(radial,vertical).normalize();
+   lift.copy(radial).multiplyScalar(horizontal).addScaledVector(side,-vertical).normalize();
+   ship.speed=Math.hypot(horizontal,vertical);
+   ship.bank+=(-.1-.32*sin(Math.PI*u)-ship.bank)*rate(dt,5);
+   if(u===1){
+     climb=null;
+     if(ship.course===body.index)capture(body.index);
+     else ship.mode='flight'
+   }
  }
  function capture(i){
    const b=bodies[i-earth];
@@ -69,12 +106,13 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
    const tilt=(+input.jump- +input.crouch)*dt*1.1-input.lookY*.0035;
    before.copy(p);
    if(!ship.pass&&(abs(bank)>.0004||abs(tilt)>.0004)){
-     ship.mode='flight';ship.locked=false
+     climb=null;ship.mode='flight';ship.locked=false
    }
    ship.entry=false;ship.warning='';touch-=dt;ring-=dt;
    const boost=input.boost||input.z>.25,braking=input.z<-.24;
    const d=p.distanceTo(b.centre),orbitRadius=inOrbit(b);
-   if(ship.pass){
+   if(climb)climbOut(dt);
+   else if(ship.pass){
      const done=ship.pass.step(dt,input);
      ship.speed=ship.pass.speed;
      ship.bank+=(ship.pass.bank-ship.bank)*rate(dt,4.3);
@@ -175,7 +213,7 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
    }
    const star=p.length()-sunBody.r;
    ship.heat=smooth(1-star/(sunBody.r*.586));
-   if(star<sunBody.r*.419)ship.warning='Solar heat  ·  Turn away';
+   if(!ship.locked&&star<sunBody.r*.419)ship.warning='Solar heat  ·  Turn away';
    if(star<=sunBody.r*.055){ship.loss='Burned up in the Sun';return}
    ship.nearest=nearest.index;ship.range=max(0,p.distanceTo(b.centre)-b.r);
    if(!ship.locked&&nearest.index!==sun){

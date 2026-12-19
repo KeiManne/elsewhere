@@ -74,6 +74,41 @@ test('a controlled solar approach lets you brake and pull away before the fatal 
  const dive=approach(sun,2900,3300);
  dive.tick(360);assert.equal(dive.pilot.loss,'Burned up in the Sun')
 });
+test('a late pull-out climbs continuously to orbit and releases the warning',()=>{
+ for(const body of bodies){
+   const start=body.index===sun?.056*body.r:13.2;
+   const {pilot,p,f,up,tick}=approach(body.index,start,875);
+   pilot.target(body.index);
+   assert.equal(pilot.mode,'climb');
+   const previous=p.clone();
+   let steps=0;
+   while(pilot.mode!=='orbit'&&steps++<240){
+     tick();assert.equal(pilot.loss,'');assert.equal(pilot.warning,'');
+     assert.ok(p.distanceTo(body.centre)>=previous.distanceTo(body.centre)-1e-7);
+     assert.ok(p.distanceTo(previous)<.008*body.r,body.name+' skipped part of the climb');
+     assert.ok(Math.abs(f.dot(up))<1e-7);
+     assert.ok(Math.abs(f.length()-1)<1e-7);
+     previous.copy(p)
+   }
+   assert.equal(pilot.mode,'orbit');
+   assert.ok(Math.abs(p.distanceTo(body.centre)-inOrbit(body))<1e-6);
+   assert.ok(Math.abs(pilot.speed-.134*inOrbit(body))<.01)
+ }
+});
+
+test('you can take control during a rescue and change your destination',()=>{
+ const {pilot,p,tick}=approach(sun,800,1000);
+ pilot.target(sun);tick(18);
+ assert.equal(pilot.mode,'climb');
+ tick(1,{...idle,x:.7});
+ assert.equal(pilot.locked,false);assert.equal(pilot.mode,'flight');
+ assert.match(pilot.warning,/Solar heat/);
+ const here=p.clone();pilot.target(earth);tick();
+ assert.ok(p.distanceTo(here)<60);
+ tick(1260);assert.equal(pilot.mode,'orbit');assert.equal(pilot.course,earth);
+ assert.equal(pilot.loss,'')
+});
+
 test('return launch, manual steering and braking are reversible',()=>{
  const {pilot,p,up,f,tick}=fly(earth,true);
  assert.equal(pilot.mode,'orbit');tick(60,{...idle,x:1,z:1});

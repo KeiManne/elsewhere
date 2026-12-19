@@ -54,7 +54,11 @@ async function counter(browser,mode){
    });
    await page.waitForTimeout(295);
    const open=async()=>{
-     await page.evaluate(()=>{click('#map');click('#camera-settings summary')});
+     await page.evaluate(()=>{
+       click('#map');
+       if(document.querySelector('#leaf-nav').clientWidth)click('[aria-controls=map-tools]');
+       click('#camera-settings summary')
+     });
      await page.locator('#graphics').waitFor({state:'visible',timeout:2100})
    };
    await open();

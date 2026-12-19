@@ -448,7 +448,7 @@ export function* buildCity(T,scene,camera,api,saved){
    const points=pool.cars.filter(c=>c!==car&&(c!==altima||api.has('altima'))).map(c=>({x:c.root.position.x,z:c.root.position.z,name:c.name,icon:'car'}));
    if(!api.has('altima'))points.push({...bay,name:'Lucky’s Garage',icon:'key'});
    if(api.has('parcel'))points.push({...liftDoor,name:'The Volga',icon:'city'});
-   points.push(passage,{...fastlaneDoor,name:'Fastlane',icon:'city'},{...gymDoor,name:'Integr8 MMA',icon:'gym'},{x:0,z:63,name:'Dunes',icon:'sun'},{...shopDoor,name:'Afterglow Mart',icon:'shop'},{...queue,name:'Pacific Wheel',icon:'wheel'});
+   points.push(passage,{...fastlaneDoor,name:'Fastlane',icon:'city'},{...gymDoor,name:'Integr8 MMA',icon:'gym'},{x:0,z:63,name:'Arrakis',icon:'sun'},{...shopDoor,name:'Afterglow Mart',icon:'shop'},{...queue,name:'Pacific Wheel',icon:'wheel'});
    if(fare||api.has('pier'))points.push({x:pier.x,z:pier.z,name:'North ferry',icon:'ticket'});
    if(api.has('pier'))points.push({x:-30,z:19,name:'Pier 8 ferry',icon:'ticket'});
    if(!fare&&!residents[0].down)points.push({x:residents[0].root.position.x,z:residents[0].root.position.z,name:'Zia',icon:'person'});

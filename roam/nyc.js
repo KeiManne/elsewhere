@@ -113,7 +113,7 @@ export function* nyc(T,scene,camera,api,saved){
    else if(name==='use'&&!album.active&&lunch.use())feet.reset(heading);
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
- function chart(){return {x:p.x,z:p.z,yaw:heading,points,street,hide:lunch.close}}
+ function chart(){return {x:p.x,z:p.z,yaw:heading,points,street,crossings:traffic.lights,hide:lunch.close}}
  function items(){return [...lunch.items(),...album.items(),{name:'Duffy Square',id:'red',icon:'ticket',action:'Mark the red steps',
    description:'Walk north to 47th Street. Climb the red steps for a view over the square.'}]}
  return {update,action,chart,recover,listener:name=>lunch.listener(name,p,camera),portrait:hero.root,lighting:grade,cancelPhoto:cancel,

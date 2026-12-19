@@ -14,6 +14,8 @@ const glass='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColo
 const tram='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><rect x="5" y="6" width="14" height="13" rx="2.5"/><path d="M5 13h14M12 6V3M7 3h10M8 19l-3 3m11-3 3 3M8 16h2m4 0h2"/></svg>';
 const pin='<svg class="ic pin-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z" fill="#ffda5f" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>';
 const pointer='<svg class="you" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 2 2 13l7-.7L12 19Z" fill="currentColor"/></svg>';
+const listIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h2m5 0h11M3 12h2m5 0h11M3 19h2m5 0h11"/></svg>';
+const optionsIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>';
 const words=s=>s.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 
 function destinations(api,found){
@@ -51,7 +53,8 @@ function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
      entries.push({...entry,find:entry.find+' '+title,action:b.onclick});
      if(k==='melbourne'){
        const stops=document.createElement('button');
-       stops.id='see-stops';stops.innerHTML=tram+'<span>Melbourne stops</span>'+icons.arrow;
+       stops.id='see-stops';stops.setAttribute('aria-label','Melbourne stops');
+       stops.innerHTML=tram+'<span><span>Melbourne </span>stops</span>'+icons.arrow;
        stops.onclick=showStops;section.append(stops)
      }
    }
@@ -94,43 +97,69 @@ function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
  }
 }
 
-// Reserve the player arrow and the entire hit area of every map pin. A fine
-// leader line preserves the exact position of crowded points on a small map.
-function groundPlan(map,s,render,icons,add){
+// Put the marker at its true position where possible. Reserve a 44px square
+// for each stop before sliding pins off the grid towards a crowded doorway.
+function groundPlan(map,s,points,render,add){
  map.innerHTML='<canvas width="820" height="820"></canvas><b aria-hidden="true">N</b>';
  const c=map.querySelector('canvas').getContext('2d');
- const buttons=s.points.map(p=>{
-   const b=add(p),face=document.createElement('span');
-   if(icons[p.icon])face.innerHTML=icons[p.icon];else face.textContent=p.name.charAt(0);
-   b.append(face);
+ const buttons=points.map((p,i)=>{
+   const b=add(p),label=document.createElement('small');
+   b.innerHTML='<span>'+(i+1)+'</span>';
+   label.textContent=p.name;b.append(label);
    return b
  });
+ map.style.setProperty('--minimum',44*Math.ceil(Math.sqrt(points.length+2))+'px');
  let width;
  return ()=>{
    if(!map.clientWidth||map.clientWidth===width)return;
    width=map.clientWidth;
-   const pos=render(c,s,false),[youX,youZ]=pos(s);
-   const count=Math.floor(width/44),cell=100/count;
+   const {xy,water}=render(c,s,false,width);
+   const [youX,youY]=xy(s),count=Math.floor(width/44),cell=width/count;
    const spots=[];
    for(let j=0;j<count;j++)for(let i=0;i<count;i++){
      if(j===0&&i===count-1)continue;
-     const x=(i+.5)*cell,z=(j+.5)*cell;
-     spots.push({x,z,clear:Math.hypot(x-youX,z-youZ)>cell*.7})
+     const x=(i+.5)*cell,y=(j+.5)*cell;
+     spots.push({x,y,clear:Math.hypot(x-youX,y-youY)>cell*.7,sea:water?.(x,y)})
    }
-   // Keep doors and landmarks closest to their actual coordinates.
-   // Cars fill any remaining gaps on the Port Nami map.
-   const order=s.points.map((_,i)=>i).sort((a,b)=>(s.points[a].icon==='car')-(s.points[b].icon==='car'));
-   for(const i of order){
-     const [px,pz]=pos(s.points[i]);
-     function cost(q){return (q.clear?0:20000)+(q.x-px)**2+(q.z-pz)**2}
+   const pins=points.map((p,i)=>{
+     const [px,py]=xy(p),b=buttons[i],label=b.lastChild;
+     const cost=q=>(q.clear?0:2e6)+(q.sea?1e6:0)+(q.x-px)**2+(q.y-py)**2;
      const near=spots.reduce((a,b)=>cost(a)<cost(b)?a:b);
      spots.splice(spots.indexOf(near),1);
-     const x=near.x,z=near.z;
-     if(Math.hypot(x-px,z-pz)>2){
-       c.beginPath();c.moveTo(x*8.2,z*8.2);c.lineTo(px*8.2,pz*8.2);
-       c.lineWidth=4;c.strokeStyle='#fff2d7';c.stroke();c.lineWidth=2;c.strokeStyle='#321d1f';c.stroke()
+     return {...near,px,py,b,label,w:label.offsetWidth,h:label.offsetHeight}
+   });
+   const north={x:width-19,y:19};
+   const clamp=x=>Math.max(22,Math.min(width-22,x));
+   const blocked=[north,...pins];
+   c.save();c.scale(820/width,820/width);
+   for(const p of pins){
+     const {px,py,b}=p;
+     for(let step=0;step<12;step++){
+       const x=clamp(px+(p.x-px)*step/12),y=clamp(py+(p.y-py)*step/12);
+       if(water?.(x,y)||Math.hypot(x-youX,y-youY)<34||blocked.some(q=>q!==p&&Math.abs(q.x-x)<44&&Math.abs(q.y-y)<44))continue;
+       p.x=x;p.y=y;break
      }
-     buttons[i].style.left=x+'%';buttons[i].style.top=z+'%'
+     if(Math.hypot(p.x-px,p.y-py)>13&&Math.hypot(youX-px,youY-py)>12){
+       c.beginPath();c.moveTo(p.x,p.y);c.lineTo(px,py);
+       c.lineWidth=2.5;c.strokeStyle='#fff2d7';c.stroke();c.lineWidth=1;c.strokeStyle='#39251d';c.stroke();
+       c.beginPath();c.arc(px,py,2.3,0,Math.PI*2);c.fillStyle='#39251d';c.fill();c.strokeStyle='#fff2d7';c.stroke()
+     }
+     b.style.left=p.x+'px';b.style.top=p.y+'px'
+   }
+   c.restore();
+   // The key always has every name. Print names directly on the map only
+   // where they can be tapped without covering another stop or the player.
+   const boxes=[...blocked,{x:youX,y:youY}].map(p=>({x:p.x-22,y:p.y-22,w:44,h:44,p}));
+   for(const p of pins){
+     const {w,h,x,y,label}=p;
+     const choices=[[x+17,y-h/2],[x-17-w,y-h/2],[x-w/2,y+16],[x-w/2,y-16-h]];
+     const spot=choices.find(([a,b])=>a>=4&&b>=4&&a+w<=width-4&&b+h<=width-4&&
+       boxes.every(q=>q.p===p||a+w+2<=q.x||q.x+q.w+2<=a||b+h+2<=q.y||q.y+q.h+2<=b));
+     label.style.visibility=spot?'visible':'hidden';
+     if(!spot)continue;
+     const [a,b]=spot;
+     label.style.left=(22+a-x)+'px';label.style.top=(22+b-y)+'px';
+     boxes.push({x:a,y:b,w,h})
    }
  }
 }
@@ -138,7 +167,7 @@ function groundPlan(map,s,render,icons,add){
 export function openAtlas(options){
  const {$,api,found,icons,id,level,page,inside,go,recover,local,target,render,mark}=options;
  const s=level.chart?.()||{x:0,z:2,yaw:0,points:[]};
- const melbourne=id==='melbourne',current=places[id].name+(id==='liner'?(s.deck?' · Bridge':' · Lower deck'):'');
+ const melbourne=id==='melbourne';
  const guide=level.guide?.()||(level.airborne?'Drag to steer. The map shows where you took off.':api.mobile()?places[id].touch:places[id].guide);
  const clue=api.post.ready&&!found.has('coordinates')?'Your letter is waiting at Keith’s house.':!found.has('jazz')?'Look for the amber lanterns in GTA 5.5.':!found.has('house')?'Check the window table in the jazz bar.':'Keith’s house is southwest, beyond the high dunes.';
  page('Quick travel',`<div class="spread">
@@ -152,63 +181,82 @@ export function openAtlas(options){
     <div class="return-mail"><span>Elsewhere beta</span><button data-feedback>Give feedback ${icons.arrow}</button></div>
    </section>
   </div>
-  <div class="mapfoot"><button id="jobs" title="Missions">${icons.mail} Missions</button>
-   <button id="cc">Subtitles</button><button id="records">Music</button><button id="rescue" title="${level.recover?'Recover':'Restart'}">${icons.reset}${level.recover?'Recover':'Restart'}</button>
-   <details id="travel-help"><summary>Tips</summary><p></p><p>${clue}</p></details>
+  <div class="mapfoot">
+   <div id="map-tools">
+    <button id="jobs" title="Missions">${icons.mail} Missions</button>
+    <button id="cc">Subtitles</button><button id="records">${icons.vinyl} Music</button>
+    <details id="travel-help"><summary>Tips</summary><p></p><p>${clue}</p></details>
+   </div>
+   <div id="leaf-nav" role="navigation" aria-label="Quick travel">
+    <button aria-controls="local-map">${icons.map}Map</button>
+    <button aria-controls="directory">${listIcon}Places</button>
+    <button aria-controls="map-tools">${optionsIcon}More</button>
+   </div>
+   <button id="rescue" title="${level.recover?'Recover':'Restart'}">${icons.reset}${level.recover?'Recover':'Restart'}</button>
   </div>`,'atlas');
- $('#booktop').innerHTML=compass+'<span id="heading">Quick <i>travel</i></span><span class="location">'+pointer+current+'</span>'+
-   '<span id="leaf-nav"><button aria-controls="local-map">Map</button><button aria-controls="directory">Places</button></span>';
+ $('#booktop').innerHTML=compass+'<span id="heading">Quick <i>travel</i></span><span class="location">'+pointer+places[id].name+'</span><button id="map-search" aria-label="Find a place">'+glass+'</button>';
  $('#travel-help p').textContent=guide||'';
- $('.mapfoot').insertAdjacentHTML('beforeend','<details id="camera-settings"><summary><span>Camera and graphics</span><span>Settings</span></summary><small>Applies across the game</small><div>'+
+ $('#map-tools').insertAdjacentHTML('beforeend','<details id="camera-settings"><summary>Camera and graphics</summary><small>Applies across the game</small><div>'+
      '<label>Camera motion<select name="amount"><option value="1">Full</option><option value="0.4">Gentle</option><option value="0">Off</option></select></label>'+
      '<label>Impact camera<input type="checkbox" name="impacts"></label>'+
      '<label>Speed effects<input type="checkbox" name="speed"></label></div>'+
      '<div><label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="performance">Performance</option></select></label>'+
      '<output id="resolution"></output></div></details>');
  $('#rescue').onclick=recover;$('#jobs').onclick=api.post.open;
- const spread=inside.querySelector('.spread'),tabs=$('#leaf-nav').children,map=$('#atlas'),note=$('.chartnote'),mode=$('#map-mode');
- let leftPage=melbourne||!!local,layout;
+ const spread=inside.querySelector('.spread'),tabs=$('#leaf-nav').children,map=$('#atlas'),note=$('.chartnote'),mode=$('#map-mode'),index=$('#map-names');
+ let leftPage=melbourne||!!local,more=false,layout;
  function selected(){
    const single=spread.scrollWidth>spread.clientWidth+1;
    if(single)leftPage=spread.scrollLeft<spread.clientWidth/2;
-   for(const [i,b] of Array.from(tabs).entries()){
-     const selected=leftPage===(i===0);
-     b.setAttribute('aria-pressed',String(selected));
-     spread.children[i].inert=single&&!selected
-   }
+   else more=false;
+   spread.inert=more;
+   const active=more?2:leftPage?0:1;
+   for(const [i,b] of Array.from(tabs).entries())b.setAttribute('aria-pressed',String(i===active));
+   for(const [i,leaf] of Array.from(spread.children).entries())leaf.inert=single&&active!==i
  }
  function turn(left){
    for(const section of inside.querySelectorAll('details[open]'))section.open=false;
+   more=false;
    leftPage=left;
    spread.scrollLeft=left?0:spread.scrollWidth-spread.clientWidth;
    selected()
  }
  tabs[0].onclick=()=>turn(true);tabs[1].onclick=()=>turn(false);
+ tabs[2].onclick=()=>{more=true;selected()};
+ $('#map-search').onclick=()=>{turn(false);$('#find-place').focus()};
  spread.onscroll=selected;
  const resize=new ResizeObserver(()=>{
    if(!map.isConnected){resize.disconnect();return}
-   selected();layout?.()
+   selected();layout?.();
+   // Fit complete rows between the chart and the thumb controls.
+   if(tabs[0].clientWidth&&index.clientHeight){
+     const h=index.clientHeight;
+     index.style.setProperty('--row',h/Math.max(1,Math.floor(h/44))+'px')
+   }else index.style.removeProperty('--row')
  });
- resize.observe(spread);resize.observe(map);
+ resize.observe(spread);resize.observe(map);resize.observe(index);
  function chart(rail){
    const preview=rail&&!melbourne;
    layout=null;
    let travel=rail;
    const nearest=melbourne&&s.points.reduce((a,b)=>distance(s,a)<distance(s,b)?a:b);
-   $('#district').textContent=rail?'Melbourne':current;
+   const district=$('#district');
+   district.textContent=rail?'Melbourne':places[id].name;
+   if(!rail&&id==='liner')district.insertAdjacentHTML('beforeend',' <small>'+(s.deck?'Bridge':'Lower deck')+'</small>');
    map.className=rail?'rail':'terrain';
-   const index=$('#map-names');
    index.replaceChildren();
    mode.innerHTML=preview?'<button>'+icons.arrow+' Local map</button>':rail?
      '<button aria-pressed="true">Travel</button><button aria-pressed="false">Waypoint</button>':
-     s.points.length?'<button aria-pressed="false">Show names</button>':pointer+' You';
+     s.points.length?'<button aria-pressed="false"></button>':pointer+' You';
    function caption(){
      if(travel){
        const cue=api.mobile()?'Tap a stop to travel.':'Choose a stop to travel.';
        if(!nearest){note.textContent=cue;return}
-       const at=distance(s,nearest)<5?'You’re at '+nearest.name+'.':nearest.name+' is '+metres(nearest,s)+' away.';
+       const name=api.mobile()&&nearest.id==='station'?'Flinders St':nearest.name;
+       const at=distance(s,nearest)<5?'You’re at '+name+'.':name+' · '+metres(nearest,s)+'.';
        note.textContent=at+' '+cue
-     }else note.textContent=target?'Waypoint · '+target.name+' · '+metres(s,target):s.points.length?'Choose a place to set a waypoint.':'The red arrow shows your position.'
+     }else note.textContent=target?'Waypoint · '+target.name+' · '+metres(s,target):s.points.length?
+       (api.mobile()?'Tap a pin or name to set a waypoint.':'Choose a place to set a waypoint.'):'The red arrow shows your position.'
    }
    function add(p,parent=map){
      const b=document.createElement('button');
@@ -223,23 +271,38 @@ export function openAtlas(options){
    }
    if(rail)melbournePlan(map,add);
    else{
-     map.style.setProperty('--minimum',44*Math.ceil(Math.sqrt(s.points.length+2))+'px');
-     layout=groundPlan(map,s,render,icons,add);layout()
+     const cars=id==='city'&&s.points.some(p=>p.icon==='car');
+     const names=mode.firstChild;
+     let vehicles=cars&&target?.icon==='car';
+     if(cars){
+       mode.insertAdjacentHTML('afterbegin','<button>Landmarks</button><button>Cars</button>');
+       for(const [i,b] of Array.from(mode.children).slice(0,2).entries())b.onclick=()=>{
+         vehicles=i===1;drawKey();caption()
+       }
+     }
+     function drawKey(){
+       const points=s.points.filter(p=>!cars||(p.icon==='car')===vehicles).sort((a,b)=>distance(a,s)-distance(b,s));
+       if(cars)for(const [i,b] of Array.from(mode.children).slice(0,2).entries())b.setAttribute('aria-pressed',String((i===1)===vehicles));
+       index.replaceChildren();index.scrollTop=0;
+       for(const [i,p] of points.entries()){
+         const b=add(p,index);
+         b.innerHTML='<b>'+(i+1)+'</b><span></span><small>'+(distance(s,p)<.5?'Here':metres(s,p))+'</small>'+pin;
+         b.querySelector('span').textContent=p.name
+       }
+       layout=groundPlan(map,s,points,render,add);layout()
+     }
+     drawKey();
+     if(s.points.length){
+       names.className='full-list';
+       names.innerHTML=listIcon+'List';
+       names.onclick=()=>{
+         const listing=map.classList.toggle('listing');
+         names.innerHTML=listing?icons.map+'Map':listIcon+'List';
+         names.setAttribute('aria-pressed',String(listing));index.scrollTop=0;caption()
+       }
+     }
    }
    if(preview)mode.firstChild.onclick=()=>{chart(false);mode.querySelector('button')?.focus()};
-   else if(!rail&&s.points.length){
-     const names=mode.firstChild;
-     for(const p of [...s.points].sort((a,b)=>distance(a,s)-distance(b,s))){
-       const b=add(p,index);
-       b.innerHTML=(icons[p.icon]||icons.map)+'<span></span><small>'+metres(s,p)+'</small>'+pin;
-       b.querySelector('span').textContent=p.name
-     }
-     names.onclick=()=>{
-       const listing=map.classList.toggle('listing');
-       names.textContent=listing?'Show map':'Show names';names.setAttribute('aria-pressed',String(listing));
-       caption()
-     }
-   }
    else if(rail)for(const [i,b] of Array.from(mode.children).entries())b.onclick=()=>{
      travel=i===0;
      map.classList.toggle('marking',!travel);

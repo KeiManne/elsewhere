@@ -82,6 +82,54 @@ async function trip(browser,touch){
    const within=await p.locator('#local-map').evaluate(el=>el.scrollHeight<=el.clientHeight+1);
    await shot(name);assert.deepEqual(failed,[],name);assert.ok(within,'Scroll required for '+name)
  }
+ async function streetGuide(){
+   await map();await hit('[data-go=city]');await place('city');
+   await hit('#radar');
+   const list='#map-mode .full-list',cars='#map-mode button:nth-child(2)';
+   const items=p.locator('#map-names button'),pins=p.locator('#atlas button');
+   const titles=loc=>loc.evaluateAll(buttons=>buttons.map(b=>b.title));
+   const landmarks=await titles(items);
+   assert(landmarks.includes('Fastlane')&&!landmarks.includes('Night Cab'));
+   assert.deepEqual(await titles(pins),landmarks);
+   await shot('landmarks');
+   await hit('[aria-controls=map-tools]');await hit('#cc');
+   assert(await p.locator('.spread').evaluate(el=>el.inert));
+   await hit('#camera-settings summary');await shot('tools');
+   await hit('[aria-controls=local-map]');await hit(cars);
+   const fleet=await titles(items);
+   assert(fleet.includes('Night Cab')&&!fleet.some(n=>landmarks.includes(n)));
+   assert.deepEqual(await titles(pins),fleet);
+   const far=fleet.at(-1);
+   for(const [width,height] of [[320,568],[568,320],[844,390],[390,844]]){
+     await p.setViewportSize({width,height});
+     await p.waitForFunction(w=>innerWidth===w,width);
+     await p.evaluate(()=>new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))));
+     const errors=await p.locator('#atlas button,#map-mode button,#leaf-nav button,#rescue').evaluateAll(bs=>{
+       const buttons=bs.filter(b=>b.clientWidth);
+       return buttons.filter(b=>{
+         const r=b.getBoundingClientRect();
+         return r.width<43.99||r.height<43.99||
+           document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==b||
+           buttons.some(e=>{
+             if(e===b)return false;
+             const q=e.getBoundingClientRect();
+             return q.x+.5<r.right&&r.x+.5<q.right&&q.y+.5<r.bottom&&r.y+.5<q.bottom
+           })
+       }).map(b=>b.title||b.textContent)
+     });
+     await shot('cars-'+width);assert.deepEqual(errors,[],String(width))
+   }
+   await hit(list);await items.last().tap();
+   await p.locator('#radar output',{hasText:far}).waitFor();await hit('#radar');
+   assert.equal(await p.getAttribute(cars,'aria-pressed'),'true');
+   assert.equal(await p.getAttribute('#atlas .here','title'),far);
+   await hit('#atlas .here');await p.locator('#radar output',{hasText:far}).waitFor({state:'hidden'});
+   await hit('#radar');await hit('#map-search');
+   assert(await p.locator('#find-place').evaluate(e=>e===document.activeElement));
+   await p.fill('#find-place','Fastlane');await hit('#matches button:first-child');
+   await p.locator('#radar output',{hasText:'Fastlane'}).waitFor();
+   console.log('PASS touch',engine,'landmarks, vehicle filter, full list, rotation, clearing and search')
+ }
  try{
    await p.goto(web?origin+'/elsewhere':pathToFileURL(path.join(base,'roam/index.html')).href,{waitUntil:'domcontentloaded'});
    await hit('#start');if(await p.isVisible('#arrival button'))await hit('#arrival button');
@@ -155,6 +203,10 @@ async function trip(browser,touch){
    }
    await hit('#map-names button[aria-label="The Singing Flats"]');
    await p.locator('#radar output',{hasText:'Flats'}).waitFor();
+   if(touch){
+     await p.setViewportSize(viewport);
+     await streetGuide()
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS',label,engine,web?'web':'offline','10 stops, search, waypoints, tram, photo, train return and locked supper')
  }catch(error){

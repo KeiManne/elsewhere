@@ -71,7 +71,9 @@ async function test(b,touch){
    await p.locator('#stage:not([inert]) #map').waitFor()
  }
  async function records(){
-   await hit('#map');await hit('#records');await p.locator('#book.soundtrack[open]').waitFor();
+   await hit('#map');
+   if(await p.isVisible('#leaf-nav'))await hit('[aria-controls=map-tools]');
+   await hit('#records');await p.locator('#book.soundtrack[open]').waitFor();
    assert.equal(await p.locator('.records a[target=_blank]').count(),5)
  }
  const go=async id=>{

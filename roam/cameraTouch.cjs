@@ -30,7 +30,11 @@ async function run(browser,phone){
    await page.evaluate(()=>{tick(2);if(!$('#arrival').hidden)$('#arrival button').click();tick(2)})
  }
  const prefs=()=>page.evaluate(()=>[$('[name=amount]').value,$('[name=impacts]').checked,$('[name=speed]').checked]);
- const open=async()=>{await press('#map');await press('#camera-settings summary')};
+ const open=async()=>{
+   await press('#map');
+   if(await page.isVisible('#leaf-nav'))await press('[aria-controls=map-tools]');
+   await press('#camera-settings summary')
+ };
  const defaults=phone?['0',false,false]:['1',true,true],saved=['0.4',phone,phone];
  await start('Pia');
  if(phone){

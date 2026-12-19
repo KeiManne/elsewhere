@@ -1,10 +1,32 @@
+import {streetLamps,streetGloss} from './streetGloss.js';
+import lights from './surfaces/nyc-lights.webp';
 import {neon} from './timesLight.js';
-import {flank,shell,lenses,alloyWheel,vehicleParts} from './trafficSkin.js';
+import {shell,lenses,alloyWheel,vehicleParts} from './trafficSkin.js';
 import {cabins} from './cabins.js';
 import {traffic} from './seventh.js';
 
 const {PI,abs}=Math;
 const colours=[0xc1c5ce,0x1f2531,0xf5f2e2,0x783734,0x424343,0x173350,0xa5a19f,0x272733];
+
+// The door vinyl sits below the clear coat. Each side reads from the
+// pavement. Keep a single greyscale mip chain for the fleet.
+function livery(T){
+ const c=document.createElement('canvas');c.width=512;c.height=128;
+ const ctx=c.getContext('2d');
+ ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.beginPath();ctx.arc(158,59,43,0,Math.PI*2);ctx.fill();
+ ctx.font='900 43px Arial';ctx.fillText('NYC',60,63);
+ ctx.font='bold 13px Arial';ctx.fillText('METERED FARE',355,76);
+ ctx.font='900 17px Arial';ctx.fillText('T A X I',355,54);
+ ctx.fillRect(299,35,112,2);ctx.fillRect(299,90,112,2);
+ ctx.globalCompositeOperation='destination-out';
+ ctx.fillRect(130,36,56,14);ctx.fillRect(150,45,16,40);
+ const data=ctx.getImageData(0,0,512,128).data,mask=new Uint8Array(512*128);
+ for(let i=0;i<mask.length;i++)mask[i]=data[4*i+3];
+ const ink=new T.DataTexture(mask,512,128,T.RedFormat);
+ ink.generateMipmaps=true;ink.minFilter=T.LinearMipmapLinearFilter;ink.magFilter=T.LinearFilter;
+ ink.anisotropy=4;ink.needsUpdate=true;return ink
+}
 
 // The roof meter and the door stripe give the cabs their silhouette.
 // Lamps and glass read the same patch of sky as the street underneath.
@@ -12,19 +34,19 @@ function body(T,light,windows=false){
  return new T.ShaderMaterial({uniforms:light.shared,vertexColors:true,side:windows?T.FrontSide:T.DoubleSide,transparent:windows,depthWrite:!windows,
    defines:{LAUNCH_WALLS:light.shared.walls.value.length},
    vertexShader:`
-     varying vec3 p,N,base;
+     varying vec3 p,N,base,local;
      varying float coat;
      void main(){
        coat=step(.999,min(color.r,min(color.g,color.b)));
        p=(instanceMatrix*vec4(position,1.)).xyz;
-       N=mat3(instanceMatrix)*normal;
+       N=mat3(instanceMatrix)*normal;local=position;
        base=mix(color,instanceColor,coat);
        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
      }`,
-   fragmentShader:neon+`
-     varying vec3 p,N,base;
+   fragmentShader:neon+streetGloss+`
+     varying vec3 p,N,base,local;
      varying float coat;
-     uniform sampler2D launchFilm;
+     uniform sampler2D launchFilm,cabInk;
      uniform float filmLive;
      uniform vec4 walls[LAUNCH_WALLS];
      uniform vec3 edges[LAUNCH_WALLS];
@@ -57,12 +79,28 @@ function body(T,light,windows=false){
        // Window tint is 0x1c3043 in sRGB, a .0445 blue-red difference
        // after conversion to linear. Keep seals and chrome out of the mask.
        float glass=(1.-coat)*step(.04,base.b-base.r)*(1.-step(.022,base.r));
+       // The waist crease and rolled metal at the wheel opening curve
+       // vertically compressed reflections across the door panels.
+       float shoulder=local.y-.687-.047*local.z;
+       float facet=exp(-440.*shoulder*shoulder)*.078-exp(-233.*(shoulder+.083)*(shoulder+.083))*.029;
+       float closeUp=1.-smoothstep(9.,32.,distance(cameraPosition,p));
+       n=normalize(n+vec3(0.,facet*coat*closeUp*abs(n.x),0.));
        vec3 r=reflect(-v,n);
        float fade=clamp(dot(n,v),0.,1.),fresnel=1.-fade;
        float edge=fresnel*fresnel*(.32+.68*fresnel);
        float finish=coat+glass;
        float trim=smoothstep(.038,.25,max(max(base.r,base.g),base.b));
-       vec3 c=base*(splash(p,n)*(.85+.15*fade)+.113)+.002;
+       vec3 pigment=base;
+       if(closeUp>0.&&coat>.5&&base.r>.99&&base.b<.01&&abs(local.x)>.787&&local.z>-.791&&local.z<.91){
+         float at=local.z<.168?.211-(local.z+.312)*sign(local.x)*.566:.699-(local.z-.539)*sign(local.x)*.628;
+         vec2 uv=vec2(at,(.711-local.y)*(local.z<.168?2.264:2.51));
+         if(min(uv.x,uv.y)>0.&&max(uv.x,uv.y)<1.){
+           float ink=textureLod(cabInk,uv,max(0.,log2(distance(cameraPosition,p)*.482))).r;
+           pigment=mix(pigment,vec3(.008,.008,.009),ink*closeUp);
+         }
+       }
+       vec3 c=pigment*(splash(p,n)*(.69+.128*fade)+.082)+.002;
+       c*=.57+.43*smoothstep(.21,.72,local.y+.15*n.y)*coat+.43*(1.-coat);
        // The line of shop fronts follows the street's horizon. Dark
        // road, lit windows and sky merge more softly in satin trim.
        vec3 image=splash(p+1.8*r,r);
@@ -74,8 +112,16 @@ function body(T,light,windows=false){
        c+=image*(.051+.43*skyline+fluorescent*.49)*(.338*coat+.51*glass+.092*trim+.71*edge*shine);
        c+=strip*fluorescent*shine*(.044+.31*edge);
        float nearBody=1.-smoothstep(21.,35.,distance(cameraPosition,p));
+       if(streetReady>.5&&nearBody>0.&&shine>.08){
+         float scuff=coat*(1.-smoothstep(.31,.57,local.y))*(.47+.53*noise(local.zy*vec2(29.,10.)));
+         float blur=.36+1.07*coat+scuff*1.7+1.68*(1.-closeUp);
+         vec3 shop=streetView(p,r,blur);
+         float reflection=.19*coat+.346*glass+.43*trim*(1.-finish);
+         c+=shop*(reflection+.48*edge*shine)*nearBody;
+         c=mix(c,vec3(.096,.072,.046),scuff*.39*closeUp);
+       }
        if(filmLive>.5&&r.y>.04&&glass+coat>.5&&nearBody>0.){
-         c+=passing(r,coat)*nearBody*(.13*coat+.465*glass+.41*fresnel);
+         c+=passing(r,coat)*nearBody*(.066*coat+.162*glass+.26*fresnel);
        }
        c*=.38+.62*smoothstep(-.1,.54,p.y);
        float pane=mix(.285+.57*edge,1.,smoothstep(19.,32.,distance(p,cameraPosition)));
@@ -119,17 +165,6 @@ function meter(part,sign,estate){
    glyph(-.089,.024,0,.119,-.304);glyph(-.051,.024,0,.119,.304);glyph(-.07,.065,-.021,.019);
    glyph(.053,.027,0,.133,.609);glyph(.053,.027,0,.133,-.609);
    glyph(.164,.03,0,.108);glyph(.164,.081,.045,.023);glyph(.164,.081,-.045,.023);
-   part.patch(0x191b1c,28,1,(u,v)=>{
-     const z=-.79+1.584*u,y=.575+.025*v+.027*z;
-     return [s*(flank(y,z)+.007),y,z]
-   });
-   part.disc(0x141313,.932*s,.532,-.297,.126,.023);
-   part.box(0xfba912,.949*s,.569,-.297,.01,.036,.142);
-   part.box(0xfba912,.949*s,.509,-.297,.01,.101,.041);
-   for(let j=0;j<17;j++)part.patch(0x18181b,1,1,(u,v)=>{
-     const z=-.75+.087*j+.044*u,y=.343+.028*(v+j%2);
-     return [s*(flank(y,z)+.006),y,z]
-   })
  }
 }
 function distant(batch,estate){
@@ -169,6 +204,8 @@ function spill(T){
 }
 
 export function yellowCabs(T,scene,light){
+ streetLamps(T,light.shared,lights,3.8,44,-8,-88,1.38);
+ light.shared.cabInk={value:livery(T)};
  const engine=traffic(),{fleet}=engine;
  const {batch,dispose}=vehicleParts(T);
  const coat=body(T,light),tint=body(T,light,true),bulbs=marker(T),all=[],matrix=new T.Object3D(),hub=new T.Object3D(),colour=new T.Color();

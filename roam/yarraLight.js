@@ -1,3 +1,5 @@
+import {streetLamps,streetGloss} from './streetGloss.js';
+import lamps from './surfaces/melbourne-lights.webp';
 import {kiln,firedClay} from './kiln.js';
 import {streetPlate} from './streetPlate.js';
 import slabs from './surfaces/footpath.jpg';
@@ -56,6 +58,7 @@ export function evening(T,scene){
  const cloudReady={value:0},clouds=streetPlate(T,cloud,new T.Texture(),()=>cloudReady.value=1);
  clouds.wrapS=T.RepeatWrapping;
  const shared={roofs:{value:roofs},surveyed,clouds:{value:clouds},cloudReady,time:{value:0}};
+ streetLamps(T,shared,lamps,0,-205,0,-339,12);
  const mat=new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,
    uniforms:shared,
@@ -133,7 +136,7 @@ export function stone(T,uniforms){
    shader.vertexShader='attribute vec4 dye; varying vec4 tint; varying vec3 point; varying vec3 N;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      tint=dye;point=(modelMatrix*vec4(transformed,1.)).xyz;N=mat3(modelMatrix)*objectNormal;
      #include <project_vertex>`);
-   shader.fragmentShader=sunlight+firedClay+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+streetGloss+firedClay+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(N),d=normalize(point-cameraPosition);
      float puddle=0.;
      float direct=clears(point);
@@ -153,6 +156,8 @@ export function stone(T,uniforms){
        float sky=smoothstep(.065,.192,r.y+dent-.043*sin(12.4*r.x)-.112*abs(cos(21.*r.z)));
        float blinds=1.-.28*step(.86,fract(point.y*3.65))*(1.-smoothstep(8.,47.,length(point-cameraPosition)));
        vec3 light=min(vec3(3.),atmosphere(normalize(r+vec3(.0,dent,0.))))*mix(.057,.416,sky)*blinds;
+       float view=streetReady*(1.-smoothstep(21.,47.,length(point-cameraPosition)))*(1.-smoothstep(16.,31.,point.y));
+       if(view>.001)light=mix(light,streetView(point,normalize(r+vec3(.0,dent,0.)),1.62)*blinds,view*.87);
        outgoingLight=outgoingLight*.48+light*(.337+.528*edge)+sparkle*direct*vec3(3.,2.2,1.1);
      }
      if(tint.w>2.5&&tint.w<4.5){

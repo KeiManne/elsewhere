@@ -1,11 +1,11 @@
-import {saloon,tramGlass} from './tramCabin.js';
+import {saloon,tramGlass,coachPaint} from './tramCabin.js';
 import {departing,advance} from './tramLine.js';
 import {masonry,glass,lamp} from './civic.js';
 import {plate,wire,road} from './swanston.js';
 
 const {PI,abs}=Math;
-const oak=0x80573c,green=0x15563d,edge=0x398453,black=0x242525,rubber=0x282625;
-const butter=0xf1c660,cream=0xf6db95,roof=0xb6ab8e,brass=0xe2a94d,steel=0x757572;
+const oak=0x480573c,green=0x315563d,edge=0x3398453,black=0x242525,rubber=0x282625;
+const butter=0x3f1c660,cream=0x3f6db95,roof=0xb6ab8e,brass=0x5e2a94d,steel=0x5757572;
 const title=['20   Chinatown','20   Flinders St'];
 
 function cab(m,panes,end){
@@ -106,7 +106,7 @@ function carriage(T,mat,side,panes){
  for(const s of [-1,1]){
    cab(m,window,s);
    at(1.196*s,0,0,PI*s*.5);
-   for(const [y,h,k] of [[.582,.411,green],[.889,.208,edge],[1.255,.596,green],[1.443,.056,butter],[1.681,.211,butter],[2.866,.334,cream]]){
+   for(const [y,h,k] of [[.581,.408,green],[.886,.202,edge],[1.1925,.411,green],[1.4345,.073,butter],[1.5165,.091,green],[1.6705,.217,butter],[2.866,.334,cream]]){
      if(y>2.7)box(0,y,0,12.94,h,.042,k);
      else for(const v of [-1,1])box(4.277*v,y,0,4.393,h,.042,k)
    }
@@ -116,7 +116,15 @@ function carriage(T,mat,side,panes){
      box(t,2.684,.006,.953,.061,.044,oak);
      box(t,2.487,.034,.917,.039,.073,black);
      box(t+.52,2.202,.013,.09,1.229,.081,butter);
-     box(t,1.801,.049,.775,.043,.073,0x2b3427)
+     box(t,1.801,.049,.775,.043,.073,0x2b3427);
+     // Rebated enamel panels under each opening. Rivets fasten the
+     // brass trim to the timber frame, set clear of the sliding doors.
+     box(t,1.566,.023,1.039,.025,.021,brass);
+     box(t+.516,1.26,.023,.016,.581,.018,edge);
+     for(const v of [-1,1])for(const h of [1.031,1.506]){
+       const x=t+.444*v;
+       bar(x,h,.021,x,h,.031,.013,brass,6,.009)
+     }
    }
    for(const v of [-1,1]){
      box(2.109*v,2.197,.037,.167,1.239,.086,butter);
@@ -179,9 +187,9 @@ function carriage(T,mat,side,panes){
 }
 
 export function trams(T,scene,mat,shared){
- const panes=tramGlass(T,shared);
+ const panes=tramGlass(T,shared),paint=coachPaint(T,shared,mat.uniforms.roadMap);
  const fleet=[-1,1].map((s,i)=>{
-   const car=carriage(T,mat,i,panes);
+   const car=carriage(T,paint,i,panes);
    car.rig.rotation.y=s<0?0:PI;scene.add(car.rig);
    return {...car,...departing(s),z:i===0?233:-300,at:0}
  });

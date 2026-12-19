@@ -50,7 +50,7 @@ try{
    for(const o of scene.children.slice(count))if(!o.isLight)o.userData.service=true;`]
  ]);
  patch('players.js',[
-   [/ const fallback=[\s\S]*? function list/,` const fallback=new Map([['km.captions','on'],['km.elsewhere.v1','["dunes"${tea?',"water-errand","water-flask"':',"' + first + '"'}${checkout?',"jazz","altima","holdup","parcel","boss"':''}]']]);\n const read=k=>fallback.get(k)??null,write=(k,v)=>fallback.set(k,v);\n function list`],
+   [/ const disk=[\s\S]*? function list/,` const scratch=new Map([['km.captions','on'],['km.elsewhere.v1','["dunes"${tea?',"water-errand","water-flask"':',"' + first + '"'}${checkout?',"jazz","altima","holdup","parcel","boss"':''}]']]);\n const disk=k=>scratch.get(k)??null,read=disk,write=(k,v)=>scratch.set(k,v),saved=()=>true;\n function list`],
    [/action.textContent=progress.has\('dunes'\)\?[^;]+;/,"action.textContent='"+(tea?'Visit Ama':'Go inside')+"';"]
  ]);
  const controls=camera&&!supper&&!checkout&&!tea&&fs.existsSync(path.join(target,'clubLight.js'));

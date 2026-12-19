@@ -1,3 +1,4 @@
+import {streetGloss} from './streetGloss.js';
 import {streetFleet,vehicleParts} from './trafficSkin.js';
 import {masonry,lamp} from './civic.js';
 import {sunlight} from './yarraLight.js';
@@ -58,7 +59,7 @@ function lacquer(T,shared){
    Object.assign(shader.uniforms,shared);
    shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',
      T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.),instanceColor.xyz,step(.999,min(vColor.r,min(vColor.g,vColor.b))));'));
-   shader.fragmentShader=sunlight+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+streetGloss+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=inverseTransformDirection(normal,viewMatrix);
      vec3 v=-(vec4(vViewPosition,0.)*viewMatrix).xyz;
      vec3 r=reflect(normalize(v),n);
@@ -67,7 +68,14 @@ function lacquer(T,shared){
      float f=pow(1.-abs(dot(normalize(v),n)),3.);
      outgoingLight=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse*sun;
      vec3 street=mix(vec3(.066,.059,.061),min(vec3(2.),atmosphere(r)),smoothstep(.09,.274,r.y+.054*sin(r.x*12.)));
-     outgoingLight+=street*(.14+.59*f)*glaze;
+     float nearCar=streetReady*(1.-smoothstep(20.,41.,length(v)));
+     if(nearCar>0.){
+       vec3 reflected=streetView(v+cameraPosition,r,.82+1.19*glaze);
+       street=mix(street,reflected,nearCar);
+     }
+     float pane=step(.04,diffuseColor.b-diffuseColor.r)*step(diffuseColor.r,.019);
+     outgoingLight*=.69+.31*smoothstep(10.61,11.11,cameraPosition.y+v.y);
+     outgoingLight+=street*(.21+.68*f)*(glaze+.93*pane);
      outgoingLight+=vec3(1.75,.93,.44)*sun*glaze*pow(max(.0,dot(normalize(west),r)),162.);
      outgoingLight=mist(outgoingLight,v);
      #include <opaque_fragment>`)

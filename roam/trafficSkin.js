@@ -6,7 +6,7 @@ const {sin,cos,sqrt,PI,abs,max}=Math;
 const mix=(a,b,t)=>a+(b-a)*t;
 const paint=0xffffff,seal=0x15161c,steel=0x8b9196,glass=0x1c3043;
 
-const radius=z=>.913+.023*sin(PI*z/2.44)**2-.132*max(0,(abs(z)-1.57)/.32)**2;
+const radius=z=>.913+.023*sin(PI*z/2.44)**2-.132*max(0,(abs(z)-1.45)/.44)**2.41;
 export const flank=(y,z)=>radius(z)-.41*(y-.565)**2-.052*max(0,(y-.674)/.31)**2;
 
 export function shell(body,estate,windows){
@@ -14,14 +14,15 @@ export function shell(body,estate,windows){
  const sill=z=>.231+sqrt(max(0,.466**2-((abs(z)-1.22)*1.15)**2));
  const belt=z=>.831+.051*z-.097*max(0,(-z-1.36)/.56)**1.4;
  const x=z=>flank(belt(z),z);
- const deck=(q,z)=>belt(z)+.064*(1-q**6);
+ const deck=(q,z)=>belt(z)+.064*(1-abs(q)**7)+.012*sin(PI*q)**2;
+ const hem=q=>.018*max(0,(abs(q)-.78)/.22)**2;
  const edge=(s,q)=>s*(1.932-.061*q**4);
  const top=estate?1.432:1.338,tail=estate?1.204:.61,end=estate?1.671:1.388;
  const roof=(q,v)=>top+.037*(1-q**4)+.025*sin(v*PI);
  box(seal,0,.309,0,1.50,.184,3.65);
  for(const s of [-1,1]){
    // Continuous shoulder, wheel openings and front/rear valances.
-   patch(paint,62,7,(u,v)=>{
+   patch(paint,64,8,(u,v)=>{
      const z=(2*u-1)*1.871,y=mix(sill(z),belt(z),v);
      return [s*flank(y,z),y,z]
    });
@@ -36,13 +37,13 @@ export function shell(body,estate,windows){
      })
    }
    const from=s>0?end:-1.058;
-   patch(paint,12,4,(u,v)=>{
+   patch(paint,24,5,(u,v)=>{
      const q=u*2-1,z=mix(from,s*1.871,v);
-     return [q*x(z),deck(q,z),mix(from,edge(s,q),v)]
+     return [q*x(z),deck(q,z)-.012*v**6*(1-q**4),mix(from,edge(s,q),v)]
    });
-   patch(paint,12,6,(u,v)=>{
-     const q=u*2-1,z=s*1.871,y=mix(.246,deck(q,z),v);
-     return [q*mix(flank(y,z),x(z),v**8),y,edge(s,q)+s*.024*sin(PI*v)*(1.-q**6)]
+   patch(paint,24,7,(u,v)=>{
+     const q=u*2-1,z=s*1.871,y=mix(.246,deck(q,z)-.012*(1-q**4),v);
+     return [q*mix(flank(y,z),x(z),v**8),y,edge(s,q)+s*(.024*sin(PI*v)*(1.-q**6)-hem(q)*sin(PI*v))]
    });
    patch(paint,2,12,(u,v)=>{
      const z=mix(-1.058,end,v);
@@ -79,12 +80,12 @@ export function shell(body,estate,windows){
      box(seal,s*flank(y,z),y-.006,z,.026,.034,.18);
      box(steel,s*(flank(y,z)+.014),y,z,.028,.021,.164)
    }
-   patch(0x24242b,62,1,(u,v)=>{
-     const z=mix(-1.69,1.739,u),y=belt(z)-.034+.007*v;
-     return [s*(flank(y,z)+.004),y,z]
+   patch(0x505052,62,1,(u,v)=>{
+     const z=mix(-1.69,1.739,u),y=belt(z)-.034+.008*v;
+     return [s*(flank(y,z)+.006),y,z]
    });
-   for(const z of [-.792,.168,.911])patch(seal,1,4,(u,v)=>{
-     const y=mix(sill(z),belt(z),v);return [s*(flank(y,z)+.003),y,z+u*.012]
+   for(const z of [-.792,.168,.911])patch(0x49433c,1,7,(u,v)=>{
+     const y=mix(sill(z),belt(z),v);return [s*(flank(y,z)+.003),y,z+u*.006]
    });
    box(seal,s*.892,.279,0,.081,.085,1.593);
    box(seal,s*.864,.894,-.735,.152,.049,.079,0,0,s*.17);
@@ -188,12 +189,16 @@ export function alloyWheel(batch,sport){
    const [r,x]=profile[i-1+v],a=u*2*PI;
    return [x,r*cos(a),r*sin(a)]
  });
+ // Interior brake rotor, bright lip and raised moulding on the tyre.
+ for(const [tint,x,a,b] of [[0x615c58,.252,.233,.489],[0x2c2c2d,.364,.817,.838],[0xbcc0c5,.391,.664,.683]]){
+   patch(tint,24,1,(u,v)=>[x,(a+(b-a)*v)*cos(2*PI*u),(a+(b-a)*v)*sin(2*PI*u)])
+ }
  const spokes=sport?5:10;
  for(let k=0;k<spokes;k++){
    const a=2*PI*k/spokes;
-   patch(sport?0xbeb9ab:steel,2,sport?3:2,(u,v)=>{
-     const b=a+(u-.5)*(.61-v*.449)+v*(sport?.29:.132),r=.121+.515*v;
-     return [.309+.052*sin(v*PI/2)+.018*sin(PI*u),r*cos(b),r*sin(b)]
+   patch(sport?0xbeb9ab:0xa8adb2,3,3,(u,v)=>{
+     const b=a+(u-.5)*(.487-v*.376)+v*(sport?.29:.191),r=.121+.515*v;
+     return [.27+.083*sin(v*PI/2)+.047*sin(PI*u),r*cos(b),r*sin(b)]
    });
    if(sport){
      box(0x60656c,.32,.427*cos(a),.427*sin(a),.085,.493,.057,a+.065);

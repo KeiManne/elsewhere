@@ -1,3 +1,4 @@
+import {streetGloss} from './streetGloss.js';
 import {masonry,lamp} from './civic.js';
 import {sunlight} from './yarraLight.js';
 
@@ -5,28 +6,85 @@ const cream=0xf2d699,oak=0xb1784c,teak=0x754328,walnut=0x512c20;
 const brass=0xe1af61,dark=0x261f18,stitch=0xb79769,vinyl=0x2a5947;
 
 // The sun can clear the roof of a building and then run down the aisle.
-// Only the sky is reflected here. The city behind the panes is real geometry.
+// Keep the cab visible behind the passing buildings.
 export function tramGlass(T,shared){
  return new T.ShaderMaterial({
    uniforms:shared,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
    vertexShader:`
-     varying vec3 p,N;
+     varying vec3 p,N,frame;
      void main(){
-       p=(modelMatrix*vec4(position,1.)).xyz;
+       frame=position;p=(modelMatrix*vec4(position,1.)).xyz;
        N=mat3(modelMatrix)*normal;
        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
      }`,
-   fragmentShader:sunlight+`
-     varying vec3 p,N;
+   fragmentShader:sunlight+streetGloss+`
+     varying vec3 p,N,frame;
      void main(){
        vec3 d=normalize(p-cameraPosition),n=normalize(N);
        float edge=1.-abs(dot(n,d));
        vec3 r=reflect(d,n);
        float glint=pow(max(dot(r,normalize(west)),0.),196.)*clears(p);
        vec3 sky=min(vec3(2.),atmosphere(r));
-       gl_FragColor=vec4(.022+sky*.38+vec3(2.5,1.7,.82)*glint,.117+.51*edge*edge+.28*glint);
+       float view=streetReady*(1.-smoothstep(24.,49.,distance(p,cameraPosition)));
+       if(view>0.)sky=mix(sky,streetView(p,r,.42),view);
+       // The old rubber blade leaves a clean arc on the driver's glass.
+       float cab=smoothstep(7.31,7.33,abs(frame.z));
+       vec2 q=vec2(frame.x*sign(frame.z)+.419,frame.y-1.721);
+       float radius=length(q);
+       float wipe=smoothstep(.16,.21,radius)*(1.-smoothstep(.94,.967,radius))*smoothstep(-.096,-.067,q.x);
+       float streak=.5+.5*sin(321.*radius);
+       float veil=cab*(1.-wipe)*(.009+.018*streak);
+       float film=mix(.133,.056,cab*(.7+.3*wipe));
+       gl_FragColor=vec4(.018+sky*.78+vec3(2.5,1.7,.82)*glint,film+veil+.47*edge*edge+.28*glint);
        #include <colorspace_fragment>
      }`})
+}
+
+// Keep the wear fixed to the car, including the sliding doors, while the
+// lamps and reflected building fronts stay fixed to the street.
+export function coachPaint(T,shared,roadMap){
+ const mat=new T.MeshLambertMaterial();
+ mat.uniforms={...shared,roadMap};
+ mat.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,mat.uniforms);
+   const pass='varying vec4 tint;varying vec3 coach,point;\n';
+   shader.vertexShader=pass+'attribute vec4 dye;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     tint=dye;coach=position;point=(modelMatrix*vec4(position,1.)).xyz;
+     #include <project_vertex>`);
+   shader.fragmentShader=sunlight+streetGloss+pass+'uniform sampler2D roadMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 d=point-cameraPosition;
+     vec3 N=inverseTransformDirection(normal,viewMatrix);
+     float sun=clears(point),h=point.y-10.44;
+     vec3 lit=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse*sun+.012;
+     vec3 base=tint.rgb*lit;
+     float nearCar=1.-smoothstep(19.,47.,length(d));
+     if(tint.w>.5&&tint.w<1.5)base=tint.rgb*2.36;
+     else if(tint.w>1.5&&nearCar>0.){
+       vec2 q=vec2(abs(N.z)>.6?coach.x:coach.z,coach.y);
+       bool timber=tint.w>3.5&&tint.w<4.5;
+       bool metal=tint.w>4.5;
+       vec2 st=timber?q*vec2(.122,2.34):q*vec2(.72,.54);
+       vec3 patina=texture2D(roadMap,st).rgb;
+       float fine=texture2D(roadMap,q*vec2(2.9,.477)).r;
+       float drip=texture2D(roadMap,q*vec2(1.81,.126)).r;
+       float grime=(1.-smoothstep(.36,1.03,h))*.59;
+       float gloss=metal?.56:timber?.035:.142;
+       float depth=patina.r-.49;
+       vec3 enameled=base*(.96+.45*depth+.14*(drip-.53)+.16*(fine-.5));
+       enameled*=1.-.77*grime;
+       vec3 r=reflect(normalize(d),normalize(N+vec3((fine-.5)*.027,depth*.047,(fine-.5)*.016)));
+       float rim=pow(1.-clamp(dot(-normalize(d),N),0.,1.),4.);
+       vec3 shops=streetReady*streetView(point,r,(metal?.64:2.34)+grime+depth);
+       vec3 polish=shops*(gloss+.287*rim)*(1.-grime);
+       float spark=pow(max(0.,dot(r,normalize(west))),metal?154.:79.)*sun;
+       enameled+=(polish+vec3(1.,.694,.326)*spark*(metal?2.6:.27))*(metal?tint.rgb*1.28+.22:vec3(1.));
+       base=mix(base,enameled,nearCar);
+     }
+     outgoingLight=mist(base,d);
+     #include <opaque_fragment>`)
+ };
+ mat.customProgramCacheKey=()=>'swanston-coach';
+ return mat
 }
 
 // The centre floor is two steps below the saloons over the bogies.

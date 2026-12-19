@@ -35,6 +35,17 @@ npm test
 
 The flight test flies to both moons from 81 starting positions at two speeds. The browser checks cover the four stamps, the optional landing on Vesper, the final delivery and saved progress.
 
+Run these checks from the repository root for the mine and the Solar System. Add `--reduce` to repeat either journey with reduced motion. The web test checks that the planet maps load when the player flies out. After a release, set `EW_SITE` to the directory you deployed and run the solar test with `--live`. It checks that the public game loads the same script. It blocks analytics and only reads game files.
+
+```sh
+npm run web
+node production/vale.cjs /tmp/elsewhere/expedition --expedition
+node production/vale.cjs /tmp/elsewhere/mine --survival
+node production/solar-tour.cjs /tmp/elsewhere/solar --fields --web
+```
+
+To record a flight at normal speed, install FFmpeg and run `node production/sirocco-reel.cjs /tmp/elsewhere/flight oval-desk slingshot-touch`. Choose a fresh output folder for each run. Set `EW_SITE=dist` to test the packaged site. The default is the offline game. Use `EW_TIMING=1` to measure frame times without recording video. Run again with `EW_TIMING=1 EW_MEMORY=1` for WebGL memory. Tracking allocations affects frame times.
+
 Run the focused checks from the game folder. They use disposable browser profiles.
 
 ```sh

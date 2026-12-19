@@ -6,6 +6,7 @@ import {masonry} from './civic.js';
 import {sunlight} from './yarraLight.js';
 import {makeRoom,notice} from './sidestep.js';
 import {boarding,stepHeight} from './boarding.js';
+import {garment,seams} from './wardrobe.js';
 
 const {PI,sin,cos,hypot,abs,min,max,atan2}=Math;
 const tau=PI*2;
@@ -25,7 +26,7 @@ export function pedestrian(id){
 // distance. Hair, neck and ears share the face draw and its shadow.
 function streetHead(T,cast,id){
  const shade=complexions[id],style=styles[id];
- const geo=headShape(T,{cast,face:id,skin:shade,style,hair:hair[id%hair.length]});
+ const geo=headShape(T,{cast,face:id,skin:shade,style,hair:hair[id%hair.length],articulated:true});
  const {position,color,uv,surface}=geo.attributes;
  const form={p:[...position.array],c:[...color.array],index:[...geo.index.array]};
  hairline(T,form,hair[id%hair.length],style,true);
@@ -56,18 +57,33 @@ function streetHead(T,cast,id){
 
 // A shared set of joints for the people beyond talking distance. A
 // passing group costs the same draw count as one walker.
-function daylight(T,uniforms){
+function daylight(T,uniforms,saloons){
  const ink=new T.MeshLambertMaterial({vertexColors:true});
  ink.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms);
+   shader.uniforms.saloons=saloons;
    shader.vertexShader='varying vec3 street;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      street=(instanceMatrix*vec4(transformed,1.)).xyz;
      #include <project_vertex>`);
-   shader.fragmentShader=sunlight+'varying vec3 street;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+'uniform vec2 saloons;varying vec3 street;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 v=street-cameraPosition;
      float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
      outgoingLight=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse*clears(street);
      outgoingLight+=vec3(.086,.064,.042)*rim;
+     float along=street.z-(street.x<0.?saloons.x:saloons.y);
+     float side=abs(street.x)-1.654;
+     if(abs(along)<7.41&&abs(side)<1.49){
+       vec3 N=inverseTransformDirection(normal,viewMatrix);
+       float cabin=(1.-smoothstep(1.08,1.49,abs(side)))*(1.-smoothstep(7.,7.41,abs(along)));
+       vec3 bulb=vec3(-side*sign(street.x),13.24-street.y,.523-mod(along,1.046));
+       float lamp=max(0.,dot(normalize(bulb),N));
+       float fill=.47+.38*abs(N.x)+.14*N.y;
+       vec3 warm=vec3(1.,.692,.415)*(.236+.607*lamp)/(.49+dot(bulb,bulb));
+       vec3 cool=fill*vec3(.289,.315,.422);
+       float ground=.36+.64*smoothstep(11.21,11.81,street.y);
+       vec3 lit=(diffuseColor.rgb*(warm+cool)+rim*(.018+.055*warm))*ground;
+       outgoingLight=mix(outgoingLight,lit+outgoingLight*.28,cabin);
+     }
      if(street.z< -817.&&street.x>115.&&street.z> -837.){
        vec3 light=vec3(119.63,13.016,-827.33)-street;
        vec3 strip=vec3(125.67,13.31,-822.35)-street;
@@ -86,7 +102,7 @@ function daylight(T,uniforms){
 export function* joints(T,scene,ink,count,operators=0){
  const space=new T.Group(),parts=[];
  const colour=new T.Color(),matrix=new T.Matrix4();
- function part(build,capacity=count*2){
+ function part(build,capacity=count){
    const geo=masonry(T,space,ink);
    build(geo);
    const form=geo.finish().geometry,attr=form.getAttribute('dye');
@@ -111,9 +127,11 @@ export function* joints(T,scene,ink,count,operators=0){
    }
  }
  const cast=castMap(T,faces),heads=[];
- const facesInk=new T.MeshLambertMaterial({map:cast.map,vertexColors:true});
+ const facesInk=new T.MeshLambertMaterial({map:cast.map,vertexColors:true,side:T.DoubleSide});
+ const light=ink.onBeforeCompile;
+ seams(ink);
  facesInk.onBeforeCompile=shader=>{
-   ink.onBeforeCompile(shader);
+   light(shader);
    shader.uniforms.resolved=cast.ready;
    // Head instances already have an RGB triplet. Use two channels for
    // lid and jaw weights, keeping the individual vertex colours intact.
@@ -128,10 +146,10 @@ export function* joints(T,scene,ink,count,operators=0){
      diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vMapUv).rgb,mask*resolved);`)
  };
  for(let i=0;i<styles.length;i++){
-   heads.push(mount(streetHead(T,cast,i),facesInk,Math.ceil(count/styles.length)));
+   heads.push(mount(streetHead(T,cast,i),facesInk,Math.ceil(count/styles.length)+operators));
    if(i%3===2)yield
  }
- const shirt=part(({turn})=>turn(0,0,0,[[-.143,0],[-.131,.188],[-.025,.195,0xd5d0c7],[-.013,.184],[.014,.189],[.169,.169],[.335,.205],[.416,.213],[.498,.228],[.545,.186],[.584,.101,0xd7d5c9],[.604,.081],[.586,0]],0xffffff,9,.712));
+ const shirt=mount(garment(T,'jacket'),ink,count);
  const face=part(({turn,box})=>{
    turn(0,0,0,[[-.176,.064],[-.062,.064],[-.045,.079],[.022,.092],[.103,.091],[.163,.062],[.178,0]],0xffffff,9,1.236);
    box(0,.039,-.109,.029,.056,.041,0xe9cdac);
@@ -144,11 +162,34 @@ export function* joints(T,scene,ink,count,operators=0){
  const cut=part(({turn})=>{
    turn(0,.064,.012,[[.018,.084],[.056,.109],[.109,.09],[.132,.049],[.137,0]],0xffffff,9,1.223);
    turn(0,0,.064,[[-.039,.067],[.053,.093],[.112,.091],[.161,.043]],0xffffff,8,.839)
+ },2*count);
+ const arm=mount(garment(T,'sleeve'),ink,count*6);
+ const leg=mount(garment(T,'leg'),ink,4*count);
+ const shoe=mount(garment(T,'shoe'),ink,2*count);
+ const glove=part(({turn,bar})=>{
+   turn(0,-.086,0,[[-.016,.018],[-.002,.026],[.059,.028],[.096,.022]],0xffffff,7,1.36);
+   for(let j=0;j<4;j++){
+     const z=.019*j-.029;
+     bar(0,-.071,z,-.004,-.145+.007*(j-1)**2,z-.005,.012,0xefe2d6,5,.0085)
+   }
+   bar(0,-.013,-.019,.007,-.086,-.055,.016,0xffffff,6,.011)
+ },2*count);
+ const bag=part(({turn,face,box})=>{
+   turn(0,0,.192,[[.068,0],[.079,.132],[.123,.158],[.389,.15],[.503,.122],
+     [.506,.122,0x766864],[.549,.087],[.564,0]],0xffffff,10,.64);
+   turn(0,0,.259,[[.12,0],[.127,.111],[.241,.113],[.247,.108,0x534844],[.272,.08],[.279,0]],0xd2cac2,8,.457);
+   box(0,.403,.289,.074,.041,.012,0xffc372);
+   for(const s of [-1,1]){
+     let l,r;
+     for(const [x,y,z] of [[.108,.46,.16],[.129,.528,.077],[.142,.541,.012],[.138,.521,-.073],
+        [.134,.453,-.124],[.146,.307,-.123],[.179,.169,-.049],[.174,.139,.034],[.102,.129,.168]]){
+       const a=[s*x-.023,y,z],b=[s*x+.023,y,z];
+       if(l)face(a,l,r,b,0x766861);
+       l=a;r=b
+     }
+     box(s*.142,.322,-.123,.057,.041,.022,0xaca59e)
+   }
  });
- const arm=part(({turn})=>turn(0,0,0,[[0,0],[.007,.039],[.172,.055],[.326,.063],[.37,.034],[.371,0]],0xffffff,6,1.17));
- const leg=part(({turn})=>turn(0,0,0,[[0,.057],[.229,.071],[.399,.091],[.486,.081],[.492,.0]],0xffffff,7,1.162));
- const shoe=part(({turn})=>turn(0,-.085,-.05,[[0,0],[0,.065],[.023,.068,0xb1afad],[.073,.061],[.119,.041],[.126,.0]],0xffffff,7,2.196));
- const bag=part(({turn})=>turn(0,0,.17,[[.109,0],[.122,.152],[.432,.149],[.53,.094],[.541,0]],0xffffff,7,.742));
  // Overcast patches below the feet persist in the shade of the station.
  const contact=new T.InstancedMesh(new T.PlaneGeometry(1.636,1.13).rotateX(-PI/2),new T.ShaderMaterial({
    vertexShader:`varying vec2 point;
@@ -224,7 +265,7 @@ export function* joints(T,scene,ink,count,operators=0){
    if(n.pack)bag(pivot,n.pack);
    const look=n.look*(1-focus)+watch*(.71-.24*brace);
    const nod=(n.gaze||0)*(1-focus)-scroll*.574+idle*.043*sin(time*3.34+n.key)-.24*brace;
-   upper.makeRotationY(look).multiply(bendArm.makeRotationX(nod)).setPosition(0,.658,-.019-.041*scroll).premultiply(pivot);
+   upper.makeRotationY(look).multiply(bendArm.makeRotationX(nod)).setPosition(0,.678,-.019-.041*scroll).premultiply(pivot);
    if(near){
      const t=(time*(1+.1*sin(n.key*2))+n.key*2.59)%3.617;
      const blink=max(0,min(1,(t-1.28)*16,(1.5-t)*8));
@@ -252,7 +293,7 @@ export function* joints(T,scene,ink,count,operators=0){
      upper.makeRotationX(shoulder+reach*(.955-shoulder)).multiply(bendArm.makeRotationZ(s*(idle*(.103+.023*sin(idlePhase))+.137*guard)));
      const palm=n.driver&&s>0?n.car.palm:0;
      if(n.driver)upper.makeRotationX(.154+.46*palm).multiply(bendArm.makeRotationZ((.362+.129*sin(6*n.car.wave))*palm));
-     upper.setPosition(s*.221,.483-.012*idle+(reach?n.lift:0),0).premultiply(pivot);
+     upper.setPosition(s*(.202+reach*(.221/n.scale.x-.202)),.453-.012*idle+(reach?n.lift+.03*reach:0),0).premultiply(pivot);
      arm(upper,body,0,-.309,0);
      const elbow=shade?1.248:picture&&usePhone?1.633-.549*picture:sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
      lower.makeRotationY(s*(usePhone?.665:sipping?.411:shade?.38:.42*idle+.59*guard)).multiply(bendArm.makeRotationX(elbow+guard*(usePhone?-.79:sipping?-.48:1.403)+reach*(2.213-elbow)));
@@ -260,6 +301,7 @@ export function* joints(T,scene,ink,count,operators=0){
      lower.setPosition(0,-.31,0).premultiply(upper);
      arm(lower,body,0,-.31,0,.809,.947,.883);
      if(n.driver&&s>0)palmUp(lower,skin);
+     else if(near)glove(lower,skin,0,-.291,0,1,reach?.78:1,1);
      else arm(lower,skin,0,-.406,0,.703,.345,.716);
      if(usePhone){
        toe.makeRotationX((-2.72+.54*picture)+.028*sin(time*4.63)).setPosition(0,-.394,-.062).premultiply(lower);
@@ -286,7 +328,7 @@ export function* joints(T,scene,ink,count,operators=0){
      upper.setPosition(width,height,0).premultiply(trunk);
      leg(upper,pants,0,-.474,0);
      lower.makeRotationX(-2*k).setPosition(0,-.475,0).premultiply(upper);
-     leg(lower,pants,0,-.474,0,.837,1,.849);
+     leg(lower,pants,0,-.449,0,.857,.966,.864);
      toe.makeRotationY(-idle*s*.174).multiply(bendArm.makeRotationX(-.321*raised*pace)).setPosition(width+dx,height-dy,dz).premultiply(trunk);
      shoe(toe,n.shoes)
    }
@@ -409,14 +451,16 @@ export function* commuters(T,scene,shared,trams,guests,street){
    function passenger(){
      journey(1,0,10.706,0);
      const n=group.at(-1);
-     n.scale.set(1,1,1);n.cup=false;
+     n.scale.set(.854+.163*hash(n.key),1,1);n.cup=false;
      return n
    }
    return boarding(car,passenger(),[passenger(),passenger(),passenger()])
  });
- const bones=yield* joints(T,scene,daylight(T,shared),group.length*3,trams.length);
+ const saloons={value:new T.Vector2()};
+ const bones=yield* joints(T,scene,daylight(T,shared,saloons),group.length,trams.length);
  function update(dt,time,p,feet){
    bones.begin();
+   saloons.value.set(trams[0].z,trams[1].z);
    for(const exchange of board)exchange(dt);
    for(const n of group){
      const span=n.length+n.wait;

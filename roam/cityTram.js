@@ -65,7 +65,7 @@ function shelter(T,scene,m,panes,s,j){
          c.beginPath();c.moveTo(x,h-36);
          c.lineTo(x,h-183-99*Math.cos(.515*k));c.stroke()
        }
-     },256)
+     },256,'Swanston poster '+j)
    }
  }
  box(0,3.085,2.216,15.093,.348,.099,gum);

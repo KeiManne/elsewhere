@@ -94,7 +94,18 @@ export function masonry(T,parent,mat){
 
 // Signs have real space behind them. The alpha cutout keeps the lettering
 // sharp at oblique angles without a transparent bounding rectangle.
-export function sign(T,room,x,y,z,w,h,yaw,paint,width=512){
+const editions=new WeakMap();
+export function sign(T,room,x,y,z,w,h,yaw,paint,width=512,key){
+ // Share matching prints only inside this visit. Releasing the district
+ // can dispose its material without invalidating a later crossing.
+ function place(mesh){
+   mesh.position.set(x,y,z);mesh.rotation.y=yaw;room.add(mesh);return mesh
+ }
+ if(key){
+   if(!editions.has(room))editions.set(room,new Map());
+   const print=editions.get(room).get(key);
+   if(print)return place(print.clone())
+ }
  const canvas=document.createElement('canvas');canvas.width=width;
  canvas.height=Math.max(16,Math.round(width*h/w));
  const ctx=canvas.getContext('2d');
@@ -103,5 +114,6 @@ export function sign(T,room,x,y,z,w,h,yaw,paint,width=512){
  map.anisotropy=4;
  const mat=new T.MeshBasicMaterial({map,alphaTest:.4});
  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);
- mesh.position.set(x,y,z);mesh.rotation.y=yaw;room.add(mesh);return mesh
+ if(key)editions.get(room).set(key,mesh);
+ return place(mesh)
 }

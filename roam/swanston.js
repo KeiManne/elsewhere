@@ -10,7 +10,7 @@ export function plate(T,scene,text,x,y,z,yaw,w=2.31,h=.421,bg='#1f493c',colour='
  return sign(T,scene,x,y,z,w,h,yaw,(ctx,n,r)=>{
    ctx.fillStyle=bg;ctx.fillRect(0,0,n,r);ctx.fillStyle=colour;
    ctx.font='bold '+r*.592+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,n*.5,r*.522,n*.91)
- },256)
+ },256,[text,w,h,bg,colour].join('|'))
 }
 function linework(m,x,start,end,ink){
  // The two suspension wires meet at a low point between masts.
@@ -228,7 +228,7 @@ export function stop(T,scene,mat,glass){
            c.lineWidth=6;c.strokeStyle=cream;c.beginPath();
            c.arc(.5*w,.54*h,19+j*13,Math.PI*j*.36,Math.PI*(1.37+j*.36));c.stroke()
          }
-       },256)
+       },256,'Flinders poster '+i)
      }
      if(i%3===1)plate(T,scene,'Flinders Street Station',s*5.974,13.822,z+3.17,PI*s*.5,4.712,.396);
      if(i===1||i===4){

@@ -201,7 +201,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      }
    }
  }
- const figures=yield* joints(T,scene,ink,crowd.length*3);
+ const figures=yield* joints(T,scene,ink,crowd.length);
  const close=[];
  function update(dt,time,p,feet){
    gear.begin();figures.begin();crossers.length=0;close.length=0;

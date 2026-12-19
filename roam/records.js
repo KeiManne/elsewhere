@@ -148,9 +148,9 @@ export function recordPlayer(profiles,setScore){
       <h2 id="heading">Music</h2>
       <label>Volume <input type="range" min="0" max="100" value="${Math.round(level*100)}"><output></output></label>
      </div>
-     <p>You can play your own files at each stop. They stay in this browser.</p>
+     <p>You can choose your own music for each stop. Your files stay in this browser.</p>
      <div class="records"></div>
-     ${Object.keys(SOUNDTRACK).length?'<p>The included recordings are licensed for Elsewhere. Please don’t reuse them.</p>':''}
+     ${Object.keys(SOUNDTRACK).length?'<p>The included recordings are licensed for Elsewhere. Players may not reuse them.</p>':''}
      <button class="back">← Quick travel</button>`,'soundtrack');
    const slider=$('input'),readout=$('output');
    const reflect=()=>{readout.textContent=slider.value+'%';slider.setAttribute('aria-valuetext',readout.textContent)};
@@ -160,19 +160,22 @@ export function recordPlayer(profiles,setScore){
      const row=document.createElement('section');
      row.dataset.record=id;
      const song=href?`<a href="${href}" target="_blank" rel="noopener noreferrer">${track} ↗</a>`:`<i>${track}</i>`;
-     row.innerHTML=`<div><h3>${title(id)}</h3>${song}</div>
+     const included=!!SOUNDTRACK[id];
+     row.innerHTML=`<div><h3>${title(id)}</h3>
+       <span>${included?'':'<i>Suggestion · </i>'}${song}</span></div>
        <input type="file" accept="audio/*" hidden>
-       <button class="choose"></button><button class="remove" aria-label="Remove music from ${title(id)}">Remove</button>
+       <button class="choose"></button><button class="remove" aria-label="${included?'Restore the included music for':'Remove my file from'} ${title(id)}">${included?'Restore':'Remove'}</button>
        <output aria-live="polite"></output>`;
      $('.records').append(row);
      const [input,choose,remove,status]=row.querySelectorAll('input,button,output');
      function draw(){
        const file=name(id);
-       choose.textContent=file?'Replace':'Add file';
-       choose.setAttribute('aria-label',choose.textContent+' for '+title(id));
+       row.querySelector('span').hidden=!!file;
+       choose.textContent=file?'Replace':included?'Change':'Add file';
+       choose.setAttribute('aria-label',choose.textContent+(file||included?' music for ':' for ')+title(id));
        remove.hidden=!file;
-       status.textContent=(file||'')+(temporary.get(key(id))?' · This visit only':'')+
-         (error===id?' · Playback failed. Try another file.':'')
+       const label=(file||'')+(temporary.get(key(id))?' · This visit only':'');
+       status.textContent=[label,error===id?'Playback failed. Try another file.':''].filter(Boolean).join(' · ')
      }
      async function save(file){
        choose.disabled=remove.disabled=true;

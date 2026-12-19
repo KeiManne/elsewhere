@@ -33,3 +33,5 @@ Set `EW_SOUNDTRACK=off` to omit the recordings. To use a different set cleared f
 You can supply any subset. Other areas keep their existing sound. A player’s own file takes priority in their browser. Removing it restores the room’s recording.
 
 Run `node production/records.cjs --release` and `node production/records.cjs --offline` to check the six tracks in both builds. Use `--shared` to check local overrides, missing files and late responses with temporary voice clips.
+
+After publishing, run `node production/records.cjs --live` against Keith’s site. It checks that the browser can request just part of a track and that another site cannot read or embed it. It then plays the six tracks with player reporting disabled. Anyone who can hear the music can still record it.

@@ -2,10 +2,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const engine=process.env.EW_BROWSER||'chromium',out=process.argv.slice(2).find(a=>!a.startsWith('--'));
 const shared=process.argv.includes('--shared'),tracks=new Map();
-const offline=process.argv.includes('--offline'),release=offline||process.argv.includes('--release');
+const live=process.argv.includes('--live'),offline=process.argv.includes('--offline'),release=live||offline||process.argv.includes('--release');
+assert(!live||!offline&&!shared,'Use --live by itself');
 let site=path.resolve(process.env.EW_SITE||__dirname+'/../dist');
 const bytes=fs.readFileSync(__dirname+'/../roam/voices/660fa88408a7.mp3');
-const origin='https://elsewhere.test',unavailable=process.argv.includes('--private');
+const origin=live?'https://keithjmenezes.com':'https://elsewhere.test',unavailable=process.argv.includes('--private');
 const stops=['valley','circuit','liner','cantina','jazz'];
 if(release){
  const {recordings}=require('../roam/build.cjs');
@@ -13,6 +14,21 @@ if(release){
  for(const id of ['dunes','orbit',...stops.slice(0,-1)]){
    assert(all[id],'Missing release track for '+id);tracks.set(id,all[id])
  }
+}
+async function streaming(request){
+ // The CDN can enable CORS on an audio file even with an embedding restriction.
+ for(const [id,src] of tracks){
+   const res=await request.get(origin+src,{headers:{Range:'bytes=0-127',Origin:'https://different-site.invalid'},maxRedirects:0});
+   const h=res.headers();
+   assert.equal(res.status(),206,id);
+   assert.match(h['content-type'],/^audio\/mpeg/,id);
+   assert.match(h['content-range'],/^bytes 0-127\//,id);
+   assert.equal((await res.body()).length,128,id);
+   assert.equal(h['cross-origin-resource-policy'],'same-origin',id);
+   assert.ok(!h['access-control-allow-origin']||h['access-control-allow-origin']===origin,id+' open to other sites');
+   await res.dispose()
+ }
+ console.log('PASS partial playback and cross-origin rules on all six recordings')
 }
 function pack(dir){
  const base=path.resolve(__dirname,'../roam'),page=path.join(dir,'elsewhere.html');
@@ -57,7 +73,8 @@ async function test(b,touch){
    return el.click()
  };
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
- p.setDefaultTimeout(11000);
+ p.setDefaultTimeout(live?32000:11000);
+ if(live)await p.addInitScript(()=>localStorage.setItem('km.elsewhere.stats.off','1'));
  await p.addInitScript(monitor);
  if(unavailable)await p.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:null}));
  await p.route('**/*',r=>{
@@ -68,6 +85,7 @@ async function test(b,touch){
      if(!url.hostname.includes('typekit')&&!url.hostname.includes('vercel')&&!url.hostname.includes('fonts.'))outside.push(url.host);
      return r.abort()
    }
+   if(live)return url.pathname.startsWith('/api/')?r.abort():r.continue();
    const file=path.resolve(site,url.pathname==='/elsewhere'?'elsewhere.html':url.pathname.slice(1));
    return file.startsWith(site+path.sep)&&fs.existsSync(file)?r.fulfill({path:file}):r.abort()
  });
@@ -125,9 +143,13 @@ async function test(b,touch){
      await hit('#launch');await check('dunes');
      for(const id of stops.slice(0,-1)){await go(id);await check(id)}
      await go('city');await silent();
-     await records();await photo('included');await hit('#close');
+     await records();
+     for(const id of tracks.keys())assert.equal(await row(id).locator('.choose').textContent(),'Change');
+     assert.equal(await row('lounge').locator('.choose').textContent(),'Add file');
+     assert.match(await row('lounge').textContent(),/Suggestion/);
+     await photo('included');await hit('#close');
      assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
-     console.log('PASS',engine,offline?'portable':'web',side,'soundtrack, takeoff, mute, landing and city');
+     console.log('PASS',engine,offline?'portable':live?'live':'web',side,'soundtrack, takeoff, mute, landing and city');
      return
    }
    if(shared){
@@ -138,7 +160,10 @@ async function test(b,touch){
        expected.add(track);assert.deepEqual(requests,expected)
      }
      await records();await choose('lounge');await playing();
+     assert.equal(await row('lounge').locator('a').isVisible(),false);
+     assert.equal(await row('lounge').locator('.remove').textContent(),'Restore');
      await hit('[data-record=lounge] .remove');await playing(tracks.get('jazz'));
+     assert.equal(await row('lounge').locator('a').isVisible(),true);
      const volume=p.locator('.sleeve input');
      await volume.fill('0');await silent();await volume.fill('70');await playing(tracks.get('jazz'));
      await hit('#close');await go('dunes');await silent();
@@ -215,6 +240,10 @@ async function test(b,touch){
  const browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:'chromium',args:['--enable-gpu','--use-angle=metal']}:engine==='firefox'?{firefoxUserPrefs:{'webgl.force-enabled':true}}:{});
  const temp=shared&&fs.mkdtempSync(path.join(require('node:os').tmpdir(),'elsewhere-music-'));
  try{
+   if(live){
+     const ctx=await browser.newContext();
+     try{await streaming(ctx.request)}finally{await ctx.close()}
+   }
    if(shared){pack(temp);site=temp}
    for(const touch of [false,true])await test(browser,touch)
  }finally{

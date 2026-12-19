@@ -1,3 +1,4 @@
+import {shoal} from './pond.js';
 import {floodplain} from './valeWater.js';
 import {reflection,riverWake} from './reflections.js';
 
@@ -116,26 +117,18 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
  const koi=new T.InstancedMesh(new T.BoxGeometry(),scales,18*13);
  koi.castShadow=koi.receiveShadow=true;koi.frustumCulled=false;scene.add(koi);
  const tint=new T.Color();
- function school(t,p){
+ const swim=shoal(river,get,liquid,level);
+ function school(dt,t,p,revision){
    let count=0;
-   for(let i=0;i<18;i++){
-     const arch=i>=14;
-     const a=t*(.37+i%3*.044)+i*3.79;
-     const x=arch?.5+3.93*cos(a):[-8,7,-22][i%3]+3.21*cos(a);
-     const z=arch?6.91+.41*sin(a):river(x)+.66*sin(a*2+i);
-     const near=Math.hypot(x-p.x,z-p.z);
-     const dx=-(arch?3.93:3.21)*sin(a);
-     const dz=arch?.41*cos(a):1.32*cos(a*2+i)+dx*(.4074*cos(x*.194)+.3808*cos(x*.34));
-     const heading=Math.atan2(dx,dz);
-     const y=(arch?3.67:level-.48-.105*(i%3))+.084*sin(t*1.7+i);
-     const h=floor(y-.15),l=sin(heading),k=cos(heading);
-     if(!liquid(x,z)||get(floor(x),h,floor(z))||get(floor(x-.4*l),h,floor(z-.4*k))||
-       get(floor(x+.3*l),h,floor(z+.3*k)))continue;
+   for(const fish of swim(dt,t,p,rings,revision)){
+     if(!fish.valid)continue;
+     const {x,y,z,heading,i,tilt,burst}=fish;
+     const l=sin(heading),k=cos(heading);
      const tone=i%3===1?0xffa026:0xfff4d4,patch=i%3===2?0x30242b:0xed4a13;
-     const wag=.44*sin(t*(near<1.7?9:5.8)+i);
+     const wag=(.44+.24*burst)*sin(fish.tail);
      function part(side,d,up,w,high,len,c,turn=0){
        dummy.position.set(x+l*d+k*side,y+up,z+k*d-l*side);
-       dummy.rotation.set(0,heading+turn,0);dummy.scale.set(w,high,len);
+       dummy.rotation.set(.087*burst,heading+turn,tilt,'YXZ');dummy.scale.set(w,high,len);
        dummy.updateMatrix();koi.setMatrixAt(count,dummy.matrix);koi.setColorAt(count++,tint.set(c))
      }
      part(0,0,0,.182,.184,.421,tone);
@@ -203,7 +196,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    listen(dt,p,yaw);
    for(const r of rings)r.z=api.reduced?5:r.z+dt;
    if(last===t)return;
-   last=time.value=t;school(t,p)
+   last=time.value=t;school(api.reduced?0:dt,t,p,revision)
  }
- return {flood,splash,update,dispose}
+ return {flood,splash,rings,update,dispose}
 }

@@ -739,7 +739,7 @@ export function* buildValley(T,scene,camera,api){
      (target&&get(target.x,target.y,target.z)===14||canReach(.5,7.42,-10.9));
    let animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
    const ambient=api.reduced?0:t;
-   details.update(dt,ambient);
+   details.update(dt,ambient,p,brook.rings);
    // Aiming down at the practice stump is an edit, even if the fox is nearby.
    const drop=dig.nearest;
    if(target?.x===bench.x&&target.z===bench.z&&target.y===bench.y||

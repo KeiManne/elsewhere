@@ -1,4 +1,5 @@
 import {sunSpill} from './valeBounce.js';
+import {cutFaces} from './valeGrain.js';
 
 // Two channels at each cell centre. Daylight enters an open column from
 // above. Sky and lamplight can then travel round a corner, losing intensity
@@ -68,7 +69,11 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
  const water=new T.DataTexture(flooded,width,width,T.RedFormat);
  water.needsUpdate=true;
  const clock={value:0};
- const surface=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.36,toneMapped:false});
+ const paint=map.image.getContext('2d').getImageData(0,0,256,16).data;
+ const grain=new T.DataTexture(cutFaces(paint),1024,64);
+ grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;
+ grain.generateMipmaps=grain.needsUpdate=true;
+ const surface=new T.MeshLambertMaterial({map,normalMap:grain,vertexColors:true,alphaTest:.36,toneMapped:false});
  surface.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{valeLight:{value:light},spill:{value:colour},wetMap:{value:water},tide:clock,waterline:{value:waterLevel}});
    s.vertexShader=`
@@ -87,7 +92,12 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      uniform highp sampler3D spill;
      uniform sampler2D wetMap;
      uniform float tide,waterline;
-   `+s.fragmentShader.replace('#include <opaque_fragment>',`
+   `+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+     vec4 fibre=texture2D(normalMap,vNormalMapUv);
+     vec2 slope=(fibre.rg-vec2(128./255.))*1.73;
+     normal=normalize(tbn*vec3(slope,1.));
+     diffuseColor.rgb*=fibre.b*(255./128.);
+   `).replace('#include <opaque_fragment>',`
      float tile=floor(vMapUv.x*16.);
      vec3 N=inverseTransformDirection(normal,viewMatrix);
      vec3 eye=normalize(cameraPosition-vStone);
@@ -130,9 +140,26 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      // A broken strip of reflected sky on the lacquered rail, planks and slate.
      if(tile==2.||tile==4.||tile==8.||tile==11.){
        float fresnel=pow(1.-max(0.,dot(N,eye)),4.);
-       float shine=pow(max(0.,dot(reflect(-eye,N),sun)),27.);
+       float shine=pow(max(0.,dot(reflect(-eye,N),sun)),mix(74.,16.,fibre.a));
        outgoingLight+=(.22+hue)*(.32*fresnel*vec3(.33,.54,.72)*ambient+
-          1.74*shine*direct);
+          (2.56-1.6*fibre.a)*shine*direct);
+       // Trace a short reflection into the editable lamp volume. A lantern
+       // behind the eye still shows up in the varnish. A solid wall ends it.
+       if(vAir.g>.09&&dot(vViewPosition,vViewPosition)<144.){
+         vec3 ray=reflect(-eye,N);
+         vec3 stepUV=.44*ray.xzy/dims;
+         vec3 p=(vStone+.09*N).xzy/dims+bias;
+         float amber=0.;
+         for(int i=0;i<8;i++){
+           p+=stepUV;
+           vec2 lamp=textureLod(valeLight,p,0.).rg;
+           if(lamp.r+lamp.g<.018)break;
+           amber=max(amber,smoothstep(.52,.96,lamp.g)/(1.+.17*float(i)));
+         }
+         float distanceFade=1.-smoothstep(6.,12.,length(vViewPosition));
+         outgoingLight+=vec3(1.,.475,.158)*amber*amber*(.49+.81*fresnel)*
+            (1.-fibre.a)*smoothstep(.09,.37,vAir.g)*distanceFade;
+       }
      }
      // The same occupancy texture that fills a channel also tints its bed.
      if(vStone.y<waterline+1.24&&N.y<.5){

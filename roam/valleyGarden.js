@@ -1,5 +1,6 @@
 // Fine timber work, planted borders and the tea service share the voxel grid.
 // Rebuild only after an edit. No trim survives the loss of its support.
+import {padDepth} from './pond.js';
 export function garden(T,scene,api,get,liquid,camera){
  const {floor,sin,cos,PI,min,max,hypot}=Math;
  const cube=new T.BoxGeometry(),paint=new T.MeshLambertMaterial(),dummy=new T.Object3D(),tint=new T.Color();
@@ -199,12 +200,46 @@ export function garden(T,scene,api,get,liquid,camera){
  // The bow wave pushes the nearest leaves under. Keep the flowers attached
  // and only upload this small batch while a swimmer disturbs the surface.
  const debris=[],pads=[],floating=batch(480);
- function floatPads(force=false){
+ const stems=[],bent=beds.instanceMatrix;
+ bent.setUsage(T.DynamicDrawUsage);
+ let upright;
+ function stem(x,y,z,pieces){
+   stems.push({x,y,z,first:(group.count-pieces)*16,last:group.count*16,bx:0,bz:0})
+ }
+ // Bend the whole flower about the soil, including its shadow. Touch only
+ // the nearby ranges of the existing instance buffer, never rebuild a bed.
+ function partGrass(p,dt){
+   if(!dt)return;
+   let changed=false;
+   for(const s of stems){
+     const x=s.x-p.x,z=s.z-p.z;
+     const close=!api.reduced&&p.y<s.y+.34&&p.y>s.y-1.38&&x*x+z*z<.38;
+     if(!close&&!s.bx&&!s.bz)continue;
+     const r=close?max(.07,hypot(x,z)):1;
+     const push=close?.86*(1-r/.62)**2*(1+2*r/.62)/r:0;
+     const ease=1-Math.exp(-dt*(close?19:5.6));
+     let bx=s.bx+(x*push-s.bx)*ease,bz=s.bz+(z*push-s.bz)*ease;
+     if(!close&&bx*bx+bz*bz<.000024)bx=bz=0;
+     if(close&&Math.abs(s.bx-bx)+Math.abs(s.bz-bz)<.0001)continue;
+     s.bx=bx;s.bz=bz;
+     const sink=1-Math.sqrt(max(0,1-bx*bx-bz*bz));
+     for(let j=s.first;j<s.last;j+=4){
+       const dy=upright[j+1]-(j%16===12?s.y:0);
+       bent.array[j]=upright[j]+bx*dy;
+       bent.array[j+1]=upright[j+1]-sink*dy;
+       bent.array[j+2]=upright[j+2]+bz*dy
+     }
+     if(bent.updateRanges.length===64){
+       bent.clearUpdateRanges();bent.addUpdateRange(0,beds.count*16)
+     }else if(bent.updateRanges[0]?.count!==beds.count*16)bent.addUpdateRange(s.first,s.last-s.first);
+     changed=true
+   }
+   if(changed)bent.needsUpdate=true
+ }
+ function floatPads(force=false,p,rings){
    let changed=force;
-   const eye=camera.position;
-   for(const pad of pads){
-     const near=max(0,1-hypot(pad.x-eye.x,pad.z-eye.z,eye.y-5.74)/.94);
-     const dip=near*near*(3-2*near)*.42;
+   if(p)for(const pad of pads){
+     const dip=api.reduced?0:padDepth(pad.x,pad.z,p,rings,5.74);
      if(Math.abs(dip-pad.dip)>.001){pad.dip=dip;changed=true}
    }
    if(!changed)return;
@@ -222,7 +257,7 @@ export function garden(T,scene,api,get,liquid,camera){
    if(force&&group.count)group.instanceColor.needsUpdate=true
  }
  function plants(){
-   group=beds;group.count=0;debris.length=pads.length=0;
+   group=beds;group.count=0;debris.length=pads.length=stems.length=0;
    let m=143;
    const next=()=>((m=Math.imul(1664525,m)+1013904223>>>0)/4294967296);
    const colours=[0xff8137,0xffca34,0xfff8d6,0xe64931,0xcd9bea];
@@ -241,7 +276,8 @@ export function garden(T,scene,api,get,liquid,camera){
        box(x-.056,y+size*.32,z,.14,.04,.08,0x497832,0,-.62);
        box(x,y+size,z,.214,.09,.112,hue,a);
        box(x,y+size,z,.115,.1,.2,hue,a);
-       box(x,y+size+.05,z,.068,.042,.068,brass,a)
+       box(x,y+size+.05,z,.068,.042,.068,brass,a);
+       stem(x,y,z,6)
      }
    }
    for(let x=-24;x<=24;x++)for(let z=-21;z<=26;z++){
@@ -270,7 +306,9 @@ export function garden(T,scene,api,get,liquid,camera){
      if((b===1||b===3)&&(liquid(x-1,z)||liquid(x+1,z)||liquid(x,z-1)||liquid(x,z+1))){
        for(let j=0;j<5;j++){
          const h=(.22+next()*.46)*(b===1?.51:1);
-         box(x+next(),y+h*.45,z+next(),.057,h,.071,j%2?0x91b52e:0x538536,0,(next()-.5)*.49)
+         const a=x+next(),d=z+next();
+         box(a,y+h*.45,d,.057,h,.071,j%2?0x91b52e:0x538536,0,(next()-.5)*.49);
+         stem(a,y,d,1)
        }
      }
      if(y>10)continue;
@@ -278,7 +316,8 @@ export function garden(T,scene,api,get,liquid,camera){
        const a=x+.12+next()*.76,d=z+.12+next()*.76,h=.09+next()*.19;
        box(a,y+h*.45,d,.038,h,.051,0x6f9f35,0,.46);
        box(a+.085,y+h*.57,d,.046,h*1.17,.053,0x9bb63e,0,-.36);
-       box(a+.013,y+h*.374,d-.063,.061,h*.78,.036,0x456e2e,.61,.15)
+       box(a+.013,y+h*.374,d-.063,.061,h*.78,.036,0x456e2e,.61,.15);
+       stem(a,y,d,3)
      }
      m=(x*19349663^z*73856093^191)>>>0;
      let canopy=y+1;while(canopy<y+10&&!get(x,canopy,z))canopy++;
@@ -287,6 +326,8 @@ export function garden(T,scene,api,get,liquid,camera){
      if(debris.length<blossoms.instanceMatrix.count&&next()<.55)debris.push([x+next(),y,z+next(),canopy-y,next()])
    }
    group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true;
+   upright=bent.array.slice(0,beds.count*16);
+   bent.clearUpdateRanges();bent.addUpdateRange(0,beds.count*16);
    floatPads(true)
  }
  function rebuild(x,y,z,previous,value){
@@ -374,8 +415,9 @@ export function garden(T,scene,api,get,liquid,camera){
    camera.quaternion.slerp(frame.setFromEuler(pourAngle),amount*u*u*(3-2*u))
  }
  function letter(){if(!mail)fall=1.2;mail=true}
- function update(dt,t){
-   floatPads();
+ function update(dt,t,p,rings){
+   partGrass(p,dt);
+   floatPads(false,p,rings);
    wind.value=t;
    fall=max(0,fall-dt);
    flower.visible=fall>0&&!api.reduced;

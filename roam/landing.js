@@ -12,9 +12,11 @@ export function gravel(T,ground,beds,gravity=1.62){
        const k=16*i,dx=data[k+12]-x,dz=data[k+14]-z,d2=dx*dx+dz*dz;
        if(d2>reach*reach)continue;
        const d=Math.sqrt(d2),id=bed.id*65536+i;
+       if(data[k]===0&&data[k+1]===0&&data[k+2]===0)continue;
        if(active.has(id))continue;
        const pos=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3();
        m.fromArray(data,k).decompose(pos,rot,scale);
+       if(scale.x>.21)continue;
        const speed=(1-d/reach)*(.98+.28*power)/(1+scale.z*15);
        if(speed<.08)continue;
        const u=d?dx/d:1,v=d?dz/d:0;
@@ -42,7 +44,9 @@ export function gravel(T,ground,beds,gravity=1.62){
      buffer.needsUpdate=true
    }
  }
- return {kick,update}
+ return {kick,update,recycle(bed,start,count){
+   for(const [id,a] of active)if(a.bed===bed&&a.i>=start&&a.i<start+count)active.delete(id)
+ }}
 }
 
 // Each print conforms to the terrain under its heel, instep and toe.

@@ -396,7 +396,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
    groundRun=basin.enter(scene,camera,area,fill,skiff,wings,stars,readout,status);
    where.textContent=b.name;title.textContent=groundRun.site.name;
-   launch.querySelector('span').textContent='Return to orbit';launch.hidden=false;
+   launch.querySelector('span').textContent=api.mobile()?'Orbit':'Return to orbit';launch.hidden=false;
    chase.copy(leg.frame);transfer=null;api.prompt(api.reduced?'':'Pull up')
  }
  function solarCommand(cmd){

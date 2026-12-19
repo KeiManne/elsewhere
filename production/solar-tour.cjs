@@ -3,6 +3,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
+const fields=process.argv.includes('--fields');
 const folder=process.argv[2],reduced=process.argv.includes('--reduce');
 if(folder)fs.mkdirSync(folder,{recursive:true});
 async function flight(browser,touch){
@@ -72,6 +73,41 @@ async function flight(browser,touch){
      await page.keyboard.down('w');await until(label,650);await page.keyboard.up('w')
    }
  }
+ async function visit(name){
+   const marker='sol-field-'+name;
+   await until('Fly to',48);await use();await shot(name+'-air',211);
+   assert.equal(await page.locator('.flight small').innerText(),'Following signal');
+   if(name==='luna'){
+     await use();await tick(24);
+     assert.equal(await page.locator('.flight small').innerText(),'Low flight');
+     await until('Follow signal',7);await use()
+   }
+   await shot(name+'-over',163);
+   const command={luna:'Face a ball',mars:'Release the balloon',mercury:'Turn the mirrors',venus:'Open the vent'}[name];
+   await until(command);await shot(name+'-second',31);
+   await use();
+   if(name==='luna'){
+     await shot('bowled',132);await tick(85);
+     assert.equal(await page.evaluate(key=>found().includes(key),marker),false);
+     await until(command);await use();await shot('delivery',116);await use();await shot('lofted',56);
+     await shot('crater',128);await shot('innings',202);
+     assert.ok(await page.evaluate(()=>Number(localStorage.getItem('km.sol.oval.v1'))>480))
+   }else if(name==='mercury'){
+     await shot('furnace',reduced?46:139);await shot('pour',reduced?26:81);
+     await until('Take the ingot');await use();await shot('cast',31)
+   }else if(name==='venus'){
+     await shot('sampler',50);await shot('well',119);await tick(179)
+   }else{
+     await shot('released',117);await until('Chase balloon');await use();
+     await shot('catch',126);
+     await until('Follow signal',1800);await shot('collected',8)
+   }
+   assert.ok(await page.evaluate(key=>found().includes(key),marker),name+' find missing');
+   await hit('#bag','i');await tick(4);
+   await hit('[data-item="'+marker+'"]');
+   await shot(name+'-bag');
+   await hit('#close','Escape');await tick(8)
+ }
  await open();await shot('chart');
  if(touch){
    for(const [width,height] of [[320,568],[568,320],[844,390],[390,844]]){
@@ -108,6 +144,7 @@ async function flight(browser,touch){
      assert.equal(await page.locator('.flight small').innerText(),'On foot');
      await walkTo(item);await shot(name+'-instrument',32);
      await use();await shot(name+'-reply',128);
+     if(fields)await visit(name);
      await launch();await shot(name+'-return',257)
    }else await shot(name+'-scan',141);
    assert.ok(await page.evaluate(name=>found().includes('sol-'+name),name),name+' was not recorded');
@@ -118,6 +155,12 @@ async function flight(browser,touch){
  assert.equal(await page.locator('#stage').evaluate(e=>e.classList.contains('airborne')),false);
  await open();await shot('log');
  assert.match(await page.locator('.solar-head span').textContent(),/10 \/ 10/);
+ if(fields){
+   for(const [id,part] of [[5,'best shot'],[6,'wind'],[11,'mirrors'],[12,'cloud']]){
+     await hit('[data-orbit="'+id+'"]');assert.ok((await page.locator('.solar-leg p').textContent()).includes(part),part+' missing on reload')
+   }
+   await shot('field-log')
+ }
  assert.deepEqual(errors,[]);
  if(folder)fs.writeFileSync(path.join(folder,side+'.json'),JSON.stringify(samples,null,2));
  console.log('PASS',side,reduced?'reduced':'full','all ten surveys, both cities, solar loss, reload. Peak WebGL MiB',Math.max(...samples.map(m=>m.peak)).toFixed(2));

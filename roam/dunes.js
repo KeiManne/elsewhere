@@ -10,6 +10,7 @@ import {keithHead} from './keith.js';
 import {patrol} from './patrol.js';
 import {stationSite} from './sky.js';
 import {interceptors} from './interceptors.js';
+import {fieldItems} from './fieldLog.js';
 import {flight} from './flight.js';
 import {buildSunport} from './sunport.js';
 import {transfer} from './transfer.js';
@@ -200,6 +201,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    moons.push({id:'station',name:stationSite.name,icon:'orbit',description:'TIE fighters patrol this airspace. Take the shuttle from Sunport if you want to get aboard.',
      active:orbital.active&&orbital.targetIndex===3,action:'Approach'});
    moons.push({id:'earth',name:'Solar system',icon:'orbit',description:'Jump to Earth. Open the star chart in flight to visit the other planets.',action:'Fly to Earth'});
+   moons.push(...fieldItems(api));
    if(orbital.active)return [...moons,{id:'dunes',name:places.dunes.name,icon:'sun',description:'Fly back to where you took off.',action:'Return home'}];
    return [
     ...(api.has('sand-song')?[{id:'song',name:'Sand song',icon:'orbit',description:'Three notes from deep beneath the Singing Flats.',action:'Listen'}]:[]),
@@ -718,7 +720,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(orbital.active){
      orbital.update(dt,t,input);
      if(orbital.active){
-       if(orbital.distant||orbital.lost){squadron?.hide();danger=0;alert.hidden=true;return}
+       if(orbital.distant||orbital.lost){transit.orbit(t,stationSite,false);squadron?.hide();danger=0;alert.hidden=true;return}
        transit.orbit(t,stationSite,area.space.value>=.995);
        edge(dt,true);return
      }

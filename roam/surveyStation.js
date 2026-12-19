@@ -5,9 +5,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const {sin,cos,PI,min,max}=Math;
 // One stationary assembly and one moving part per landing site. Bolt heads,
 // cells and tread are coloured in the geometry, including the undersides.
-export function surveyStation(T,root,key,z){
+export function instruments(T,root,x,y,z){
  const gold=0xce8735,white=0xece5cc,black=0x1b202b,alloy=0x9da3a8,blue=0x27365b;
- const rig=new T.Group();root.add(rig);rig.position.z=z;
+ const rig=new T.Group();root.add(rig);rig.position.set(x,y,z);
  let parts=[];
  const put=(geometry,color,x,y,z,a=0,b=0,c=0)=>{
    const g=geometry.index?geometry.toNonIndexed():geometry;
@@ -27,6 +27,11 @@ export function surveyStation(T,root,key,z){
    const mesh=new T.Mesh(shape,skin);mesh.castShadow=mesh.receiveShadow=true;rig.add(mesh);
    return mesh
  }
+ return {put,box,tube,weld,rig,gold,white,black,alloy,blue}
+}
+
+export function surveyStation(T,root,key,z){
+ const {put,box,tube,weld,rig,gold,white,black,alloy,blue}=instruments(T,root,0,0,z);
  const rover=key==='mars',mirror=key==='luna',valve=key==='venus';
  if(rover){
    box(1.36,.55,1.16,alloy,0,.822,0);

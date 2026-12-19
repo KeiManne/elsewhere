@@ -1,3 +1,5 @@
+import {fieldRecord} from './fieldLog.js';
+
 // Flight space is compressed. Keep the collision radii, star chart and
 // ray intersections in a single frame. Axial tilts are in degrees.
 export const earth=4,sun=13;
@@ -29,5 +31,5 @@ export function rangeText(km){
  return km>=10000?(km/1000).toFixed(1)+'k km':Math.round(Math.max(0,km)).toLocaleString('en-US')+' km'
 }
 export function courseNote(b,api){
- return api.has('sol-'+b.key)?b.log:b.hint
+ return api.has('sol-'+b.key)?fieldRecord(b.key,api)||b.log:b.hint
 }

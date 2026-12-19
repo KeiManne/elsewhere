@@ -43,6 +43,9 @@
 .flight .chart-key{position:absolute;right:var(--pad);bottom:calc(var(--low) + 100px);color:#ffdf9b;text-shadow:0 1px 4px #110f1b}
 .flight .warning{position:absolute;top:26%;left:50%;translate:-50%;font:16px var(--mono);color:#fff1cb;background:#732615d9;padding:7px 14px;text-align:center}
 .flight .exposure{position:absolute;inset:0;pointer-events:none}
+@container(max-height:420px){
+ .airborne .flight .readings{bottom:max(33%,calc(var(--low) + 106px))}
+}
 .flight .readings{filter:drop-shadow(1px 1px 3px #03030c)}
 #stage.airborne .flight .chart-key{background:#151e30c7;padding:0 13px;border-radius:3px;border:1px solid #fcd6956b}
 #stage .orbit-return{position:absolute;top:calc(var(--top) + 64px);right:var(--pad);padding:0 10px;background:#151e30bf;border:1px solid #fff6;color:#ffe6ae;border-radius:4px}

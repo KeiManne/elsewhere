@@ -40,6 +40,11 @@ try{
    [' return {shared,track}',` scene.userData.streetEye=p=>track(p,shared.time.value,false);
  return {shared,track}`]
  ]);
+ if(camera&&checkout)patch('melbourne.js',[
+   [' const tide=yield* ferries',` const follow=scene.userData.streetEye;
+ scene.userData.streetEye=eye=>{follow(eye);walk(0,dusk.shared.time.value,eye);gallery.nearby(eye,0)};
+ const tide=yield* ferries`]
+ ]);
  if(camera&&checkout)patch('nyc.js',[
    [' function atTrain(){',` scene.userData.streetEye=eye=>{
    const t=light.shared.clock.value;

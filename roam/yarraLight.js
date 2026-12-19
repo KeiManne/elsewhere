@@ -242,7 +242,11 @@ export function stone(T,uniforms,lowPower=false){
        }
      }
      ${trackFinish}
-     else if(tint.w>37.5){
+     else if(tint.w>38.5){
+       vec3 finish=streetView(point,r,1.122);
+       float strip=smoothstep(.877,.992,r.y);
+       outgoingLight+=tint.rgb*(finish*(.284+edge)+vec3(.913,.705,.501)*strip);
+     }else if(tint.w>37.5){
        // Zinc folded to meet the stone. Keep the seams at physical scale.
        vec2 wall=vec2(point.x*n.z-point.z*n.x,point.y);
        vec3 fine=texture2D(tileMap,wall*.281).rgb;
@@ -317,12 +321,14 @@ export function stone(T,uniforms,lowPower=false){
        vec2 start=vec2(tint.x,point.y-10.505);
        vec2 farWall=(vec2(ray.x>=0.?w:-w,ray.y>=0.?3.699:0.)-start);
        vec2 stopAt=abs(farWall)/max(abs(ray),.001);
-       float deep=min(2.582,min(stopAt.x,stopAt.y));
+       bool kiosk=point.x< -14.45&&point.x> -14.7&&point.z> -170.&&point.z< -65.;
+       float recess=kiosk?.755:2.582;
+       float deep=min(recess,min(stopAt.x,stopAt.y));
        vec2 q=start+ray*deep;
        vec2 bit=vec2(.5+.5*q.x/w,q.y/3.699);
-       float side=1.-smoothstep(2.48,2.582,deep);
+       float side=1.-smoothstep(recess-.096,recess,deep);
        float up=step(stopAt.y,stopAt.x)*side;
-       float breadth=1.-deep/2.582;
+       float breadth=1.-deep/recess;
        bit.x-=sign(q.x)*breadth*.319*(side-up);
        bit.y+=sign(1.8-q.y)*breadth*.286*up;
        vec2 tile=vec2(mod(id,3.),3.-floor(id/3.));
@@ -340,6 +346,7 @@ export function stone(T,uniforms,lowPower=false){
        float sun=pow(max(0.,dot(normalize(west),r)),180.)*direct;
        vec3 across=mix(vec3(.061,.042,.032),vec3(.128,.188,.216),posts);
        vec3 sky=mix(across,air(r),smoothstep(.036,.277,r.y));
+       if(kiosk&&streetReady>0.&&length(point-cameraPosition)<30.)sky=streetView(point,r,1.04);
        outgoingLight=mix(display,sky,fresnel)+vec3(.013,.017,.019)+sun*vec3(1.,.68,.37);
      }
      // Southgate. The gallery spotlights repeat over each framed bay.
@@ -370,10 +377,39 @@ export function stone(T,uniforms,lowPower=false){
        float weave=.742+.258*cos(point.x*.697);
        outgoingLight+=vec3(.553,.207,.045)*(leak*weave+.271*lit)*(.168+tint.rgb)*.778;
      }
-     if(point.z< -65.&&point.z> -165.&&point.x< -10.&&point.x> -14.69&&point.y>10.38&&point.y<15.385){
+     if((tint.w<4.5||tint.w>38.5)&&point.z< -65.&&point.z> -165.&&point.x< -10.&&point.x> -14.69&&point.y>10.38&&point.y<15.385){
        float window=1.-smoothstep(.91,2.64,abs(mod(point.z+70.557,5.34)-2.67));
        float spill=1.-smoothstep(.24,3.33,point.x+14.39);
        outgoingLight+=tint.rgb*vec3(1.,.575,.241)*spill*(.146+.695*window);
+       if(point.x< -14.03&&tint.w!=1.&&length(point-cameraPosition)<28.){
+         // A dark edge under the counter and a polished band on the glazed tiles.
+         float h=point.y-10.5;
+         if(h<.839&&h>.219&&n.x>.85&&point.x> -14.207&&point.x< -14.161){
+           vec2 tile=point.zy*vec2(6.25,8.);
+           vec2 edgeLine=(.5-abs(fract(tile)-.5))/max(fwidth(tile),.012);
+           float rim=min(edgeLine.x,edgeLine.y);
+           vec3 wall=streetView(point,r,1.25);
+           outgoingLight+=wall*(.13+.47*edge)*smoothstep(.26,1.74,rim);
+           outgoingLight*=mix(.56,.76+.19*grain,smoothstep(.23,.8,rim))*(1.-.49*smoothstep(.704,.85,h));
+         }else if(h>=.91&&h<1.004){
+           vec3 quartz=texture2D(tileMap,(n.y>.0?point.xz:point.zy)*.632).rgb;
+           outgoingLight*=.624+.68*quartz.r;
+           float bay=floor((-point.z-65.217)/5.34);
+           float u=point.z+67.887+5.34*bay;
+           float transverse=abs(u);
+           float contact=abs(point.x+14.373);
+           float shade=0.;
+           if(bay==7.)shade=length(vec2(mod(u+.211,.422)-.211,contact))+.65*max(0.,transverse-1.356);
+           else if(bay==1.)shade=min(length(vec2(max(abs(u-.39)-.37,0.),contact)),min(length(vec2(max(abs(u+1.09)-.134,0.),contact)),length(vec2(max(abs(u+.6)-.16,0.),abs(point.x+14.303)))+.066));
+           else if(mod(bay,3.)==1.)shade=length(vec2(max(transverse-1.516,0.),contact*.7));
+           else shade=length(vec2(max(abs((mod(bay,2.)==1.?-u:u)-.88)-.426,0.),contact))+.084;
+           outgoingLight*=mix(.409,1.,smoothstep(.087,.202,shade));
+         }else if(h>1.004&&h<2.03){
+           float spec=pow(max(0.,dot(r,vec3(.28,.949,.14))),26.);
+           outgoingLight*=.59+.41*max(.0,dot(n,normalize(vec3(.623,.756,.242))));
+           outgoingLight+=mix(tint.rgb,vec3(.771,.585,.34),.452)*(.061+.24*spec);
+         }
+       }
      }
      outgoingLight=mist(outgoingLight,point-cameraPosition);
      #include <opaque_fragment>

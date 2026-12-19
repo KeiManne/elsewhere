@@ -126,19 +126,50 @@ export function* fedSquare(T,scene,mat,stand,panes,api,prints){
    box(0,4.134,.811,34.314,.364,2.674,frame);
    box(0,4.037,2.15,32.743,.067,.098,lamp+0xffde99)
  }
+ // Flinders Street looks straight into the back of the exhibition.
+ // Break the upper surface into folded triangular sheets, with clerestory
+ // glass in the gaps. Keep their tips above the full width of the pavement.
+ at(33.781,floor,-194.81,PI);
+ const grid=[];
+ for(let j=0;j<4;j++){
+   const row=[];
+   for(let k=0;k<=9;k++){
+     const x=(k-4.5)*3.734+(!k||k===9?0:.73*(j%2?1:-1)+.45*(seed(k*7+j)-.5));
+     const y=4.31+j*3.466+(j&&j<3?(seed(j*17+k)-.5)*2.457:0);
+     row.push([x,y,.479+seed(k*17+j*13)*1.369])
+   }
+   grid.push(row)
+ }
+ const palette=[panel,0x80756c,0x998374,0xc8bcaa,0x7b8588,0xb39c85,0x73655c];
+ function fold(a,b,c,j){
+   if(j%7!==1&&j%11!==3){
+     const tint=zinc+palette[Math.floor(seed(j+73)*7)];
+     const u=a.map((q,i)=>(q+b[i]+c[i])/3+(i===2?.129:0));
+     for(const [v,w] of [[a,b],[b,c],[c,a]]){
+       plaza.face(v,w,u,null,tint);
+       bar(...v,...u,.024,steel,4)
+     }
+   }
+   bar(...a,...b,.046,frame,5);
+   bar(...b,...c,.046,steel,5)
+ }
+ for(let j=0;j<3;j++)for(let k=0;k<9;k++){
+   const a=grid[j][k],b=grid[j][k+1],c=grid[j+1][k+1],d=grid[j+1][k],seed=k*6+j*2;
+   if((k+j)%2){fold(a,b,c,seed);fold(c,d,a,seed+1)}
+   else{fold(b,c,d,seed);fold(d,a,b,seed+1)}
+ }
+ for(let k=0;k<7;k++){
+   const x=(k-3)*4.65;
+   at(33.781-x,floor,-194.811,PI);
+   plaza.window(-2.308,2.308,.192,3.731,.031,4.616,[8,1,3,11,6,2,9][k]);
+   box(0,.122,.044,4.658,.244,.11,plinth);
+   box(0,3.67,.09,4.65,.162,.153,frame);
+   box(0,3.555,.084,4.519,.05,.089,lamp+0xffda8b);
+ }
  const gallery=exhibition(T,scene,plaza,panes,api,prints);
  at(16.87,floor,-188.644,-PI/2);
  for(let k=-3;k<=3;k++)box(k*1.674,6.967,.21,1.551,13.814,.514,0x9c8c7c);
  box(0,7.134,.51,10.611,9.374,.249,frame);
- sign(T,scene,16.187,floor+7.134,-188.644,10.353,9.163,-PI/2,(ctx,w,h)=>{
-   ctx.fillStyle='#181e23';ctx.fillRect(0,0,w,h);
-   ctx.fillStyle='#fff1d3';ctx.font='bold 87px Arial';ctx.fillText('Fed',36,106);ctx.fillText('Square',36,186);
-   ctx.fillStyle='#f2a740';
-   for(let i=0;i<5;i++)for(let j=0;j<3;j++){
-     const x=i*119-j*61,y=250+68*j;
-     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+111,y);ctx.lineTo(x+55,y+62);ctx.closePath();ctx.fill()
-   }
- });
  plaza.finish();yield;
  stand(garden.map(([x,z],i)=>[x,floor+.57,z,5.468+seed(i)*2.9,2.88,.241]),98);
  const museum=masonry(T,scene,mat);

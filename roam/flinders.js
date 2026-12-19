@@ -1,3 +1,4 @@
+import {kiosks} from './kiosk.js';
 import {masonry,lamp,glass,sign} from './civic.js';
 import {floor,clocks} from './riverWalk.js';
 const {PI,cos,sin,sqrt}=Math;
@@ -245,7 +246,7 @@ function board(ctx,w,h){
    ctx.fillStyle='#131915';ctx.fillText(departures[i],(i+.5)*cell,h*.908,cell*.955)
  }
 }
-export function* station(T,scene,mat){
+export function* station(T,scene,mat,panes){
  const a=masonry(T,scene,mat);
  corner(T,scene,a);
  a.finish();yield;
@@ -318,65 +319,7 @@ export function* station(T,scene,mat){
  b(-25.16,17.787,-117.36,21.603,.578,101.497,slate);
  b(-22.271,9.359,-118,18.34,1.993,101.7,0x765d4b);
  b(-14.128,15.571,-115.677,3.111,.273,103.142,slate);
- // Kiosks set back behind the tiled posts. The cases face out across
- // the tram islands. Leave a few of the old shutters closed.
- for(let i=0;i<19;i++){
-   const z=-67.887-i*5.34,lit=i>0&&i<18&&i%5!==2;
-   b(-14.734,12.905,z,.182,5.589,4.867,lit?0x39251f:pane);
-   b(-14.444,14.783,z,.302,1.248,.131,iron);
-   b(-14.52,13.488,z+2.67,.662,6.067,.64,0x6a8071);
-   b(-13.037,15.165,z,.33,.86,5.341,0x395149);
-   b(-13.012,15.621,z,.36,.113,5.341,brass);
-   b(-14.426,14.398,z,.151,.139,5.34,0xa69e71);
-   b(-13.47,15.386,z,.23,.139,3.772,iron);
-   b(-13.47,15.308,z,.187,.036,3.545,lamp+0xffe9bd);
-   if(!lit){b(-14.444,12.42,z,.163,3.976,.112,iron);continue}
-   b(-14.54,10.977,z,.643,1.012,4.792,0x33544e);
-   b(-14.53,11.5,z,.731,.07,4.72,salt);
-   b(-14.493,13.564,z,.48,.269,4.76,iron);
-   for(const k of [-1,0,1]){
-     const u=z+k*1.515;
-     b(-14.501,12.471,u,.083,1.792,1.49,k?glass+0x483025:0x271b1a);
-     b(-14.36,12.475,u+.757,.129,1.941,.054,brass);
-     if(!k)continue;
-     b(-14.431,13.343,u,.119,.034,1.448,lamp+0xffc576);
-     for(let j=0;j<3;j++){
-       const h=11.823+j*.433;
-       b(-14.345,h,u,.257,.049,1.415,0x733f20);
-       for(let l=0;l<6;l++){
-         const t=u-.567+.226*l,code=(j*5+l+i*3)%7;
-         const top=h+.191+.016*code;
-         const packet=[0xd79948,0x873e34,0xb74f2e,0xba8c6c,0xd69e59,0x365b56,0xd49046][code];
-         if(i<10&&(l+j)%3===0){
-           platform.turn(-14.337,h+.025,t,[[0,.076],[.132,.076],[.156,.042],[.215,.042,brass],[.238,.038]],packet,7);
-           b(-14.262,h+.123,t,.019,.083,.061,0xeee1bb)
-         }else{
-           b(-14.351,(h+.025+top)*.5,t,.145,top-h-.025,.152,packet);
-           b(-14.271,top-.056,t,.017,.057,.121,0xe3cfac);
-           b(-14.26,top-.049,t,.01,.019,.069,0x603f2e);
-           b(-14.37,top,t,.117,.016,.141,0x52342b)
-         }
-       }
-       b(-14.21,h-.051,u,.036,.067,1.4,lamp+0xac6c3c)
-     }
-   }
-   b(-14.394,12.945,z,.116,.619,1.319,0x272321);
-   for(let j=0;j<5;j++){
-     const y=13.14-.099*j;
-     b(-14.332,y,z+.126,.014,.021,j%2?.57:.78,lamp+0xa89580);
-     b(-14.332,y,z-.49,.014,.021,.124,lamp+0xcf985a)
-   }
-   if(i%3===1){
-     const word=['COFFEE','HOT PIES','FLOWERS','RECORDS','BAKERY','BOOKS'][(i-1)/3];
-     b(-13.965,14.509,z+.344,1.49,.064,.081,brass);
-     b(-13.538,14.016,z+.35,1.24,.648,.142,0x423423);
-     for(const s of [-1,1])sign(T,scene,-13.538,14.016,z+.35+s*.076,1.188,.598,s===1?0:PI,(c,w,h)=>{
-       c.fillStyle='#ffdf9c';c.fillRect(0,0,w,h);
-       c.fillStyle='#412e20';c.font='bold '+.316*h+'px Georgia';
-       c.textAlign='center';c.fillText(word,.5*w,.623*h,.853*w)
-     },128)
-   }
- }
+ kiosks(T,scene,platform,panes);yield;
  // Canopies and the railway viaduct visible from the riverside.
  for(let j=0;j<6;j++){
    const z=-161+j*12.13;

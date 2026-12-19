@@ -109,7 +109,7 @@ export function sign(T,room,x,y,z,w,h,yaw,paint,width=512,key){
  // Share matching prints only inside this visit. Releasing the district
  // can dispose its material without invalidating a later crossing.
  function place(mesh){
-   mesh.position.set(x,y,z);mesh.rotation.y=yaw;room.add(mesh);return mesh
+   mesh.position.set(x,y,z);mesh.rotation.set(0,yaw,0);room.add(mesh);return mesh
  }
  if(key){
    if(!editions.has(room))editions.set(room,new Map());

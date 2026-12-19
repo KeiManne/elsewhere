@@ -21,13 +21,87 @@ function hang(c,w,h,name,i,img,own){
  if(img){
    if(own){
      const k=Math.min(width/img.width,height/img.height);
-     c.drawImage(img,(w-img.width*k)/2,12+(height-img.height*k)/2,img.width*k,img.height*k)
+     const gap=(width-img.width*k)/2;
+     if(gap>42){
+       // A tall phone exposure gets a three-panel contact print. Keep the
+       // whole negative in the middle and enlarge the two end details.
+       const side=gap-5,cut=Math.min(img.height,img.width*height/side),slice=cut*side/height;
+       for(const end of [0,1]){
+         const x=end?w-12-side:12;
+         c.drawImage(img,end*(img.width-slice),end*(img.height-cut),slice,cut,x,12,side,height);
+         c.fillStyle='rgba(26,45,47,.4)';c.fillRect(x,12,side,height)
+       }
+     }
+     c.drawImage(img,12+gap,12+(height-img.height*k)/2,img.width*k,img.height*k)
    }else c.drawImage(img,i%4*384,(i>>2)*216,384,216,12,12,width,height)
  }
  c.fillStyle='#30291e';c.font='bold 14px Georgia';c.fillText(name,14,h-10);
  c.fillStyle=own?'#993019':'#5b5042';c.textAlign='right';c.font='bold 11px Arial';
  c.fillText(own?'YOUR PRINT':'0'+(i+1)+' / 07',w-14,h-10);
  c.textAlign='left'
+}
+
+// The street screen reads the gallery canvases directly. A player photo
+// can replace a print without another copy of the image on the GPU.
+function projection(T,scene,frames,reduced){
+ const board=sign(T,scene,16.187,floor+7.134,-188.644,10.353,9.163,-Math.PI/2,(c,w,h)=>{
+   c.fillStyle='#111b23';c.fillRect(0,0,w,h);
+   c.fillStyle='#fff2d3';c.font='bold 58px Arial';c.fillText('Fed Square',24,73);
+   c.fillStyle='#eaad4b';
+   for(let i=0;i<9;i++)for(let j=0;j<6;j++){
+     if(i<6&&!j)continue;
+     const x=i*62-j%2*31,y=25+70*j;
+     c.beginPath();c.moveTo(x,y);c.lineTo(x+58,y);c.lineTo(x+29,y+56);c.closePath();c.fill()
+   }
+ });
+ const older={value:frames[0].map},current={value:frames[0].map},fade={value:1},ready={value:0};
+ board.material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{older,current,fade,ready});
+   shader.fragmentShader='uniform sampler2D older,current; uniform float fade,ready;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+     vec2 st=vMapUv;
+     vec3 screen=texture2D(map,st).rgb;
+     if(ready>.5&&st.y<.78){
+       vec2 uv=vec2(st.x,st.y/.78);
+       // A wave of hinged tiles, following the triangles above the windows.
+       vec2 grid=uv*vec2(9.,5.);
+       grid.x+=.5*grid.y;
+       vec2 cell=floor(grid);
+       float beat=.06*(cell.x+.7*cell.y)+.034*step(1.,fract(grid.x)+fract(grid.y));
+       float a=smoothstep(beat*.8,beat*.8+.174,fade);
+       vec3 slide=mix(texture2D(older,uv).rgb,texture2D(current,uv).rgb,a);
+       screen=mix(slide,vec3(1.,.575,.12),a*(1.-a)*2.1);
+     }
+     float bands=1.-smoothstep(.007,.036,fwidth(st.y));
+     float led=1.-.068*bands*(1.+cos(st.y*1193.));
+     diffuseColor.rgb*=screen*led*1.157;
+   `)
+ };
+ let index=-1,elapsed=0;
+ function show(frame){
+   older.value=current.value;current.value=frame.map;
+   fade.value=index<0||reduced||index===frame.i?1:0;
+   ready.value=1;index=frame.i;elapsed=0
+ }
+ return {
+   developed(frame,latest){
+     if(index===-1||latest)show(frame)
+   },
+   tick(dt,p,heading){
+     if(index<0||reduced)return;
+     const range=Math.hypot(p.x-16.19,p.z+188.644);
+     // Keep the latest print waiting for the walk back to the square.
+     if(p.x>16.19||range>89)return;
+     if((p.x-16.19)*Math.sin(heading)+(p.z+188.644)*Math.cos(heading)<range*.41)return;
+     fade.value=Math.min(1,fade.value+dt*1.14);
+     elapsed+=dt;
+     if(elapsed>6.4){
+       for(let j=1;j<frames.length;j++){
+         const f=frames[(index+j)%frames.length];
+         if(f.exposed){show(f);break}
+       }
+     }
+   }
+ }
 }
 
 // Every display has a physical recess. The frosted backing, the shadow
@@ -75,11 +149,13 @@ export function exhibition(T,scene,wall,glass,api,prints){
    return {view,x,i,map:print.material.map,own:false,version:0}
  });
  panes.finish(false);
+ const screen=projection(T,scene,frames,api.reduced);
  function paint(frame,img,own){
    const {map,view,i}=frame,c=map.image;
    if(closed||frame.own&&!own)return;
    hang(c.getContext('2d'),c.width,c.height,view.name,i,img,own);
-   frame.own=own;map.needsUpdate=true
+   frame.own=own;map.needsUpdate=true;frame.exposed=true;
+   screen.developed(frame,own&&api.storage.getItem('km.print.last')===api.storage.getItem('km.print.'+view.id))
  }
  async function develop(frame,source){
    const version=++frame.version;
@@ -103,6 +179,7 @@ export function exhibition(T,scene,wall,glass,api,prints){
    }
  }
  return {
+   tick:screen.tick,
    replace(view,file){
      if(started&&!closed)develop(frames[order.indexOf(view.id)],file)
    },

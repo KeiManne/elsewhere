@@ -76,7 +76,7 @@ export function* melbourne(T,scene,camera,api,saved){
  hallFlags(T,scene,mat,dusk.shared);yield;
  const departures=stop(T,scene,mat,panes);yield;
  lamps(T,scene,mat);yield;
- yield* station(T,scene,mat);
+ yield* station(T,scene,mat,panes);
  yield* hamerHall(T,scene,mat,dusk.shared);
  terrace(T,scene,mat);yield;
  const stand=planeTrees(T,scene,mat,dusk.shared);
@@ -238,6 +238,7 @@ export function* melbourne(T,scene,camera,api,saved){
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
    const frame=gallery.nearby(p,heading);
+   gallery.tick(dt,p,heading);
    const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':
      frame&&!album.active?(frame.own?'View your photo · '+frame.view.name:'Travel to '+(frame.view.id==='clocks'?'the station clocks':frame.view.name)):journey.prompt(heading)||album.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}

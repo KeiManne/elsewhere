@@ -42,6 +42,12 @@ export function effects(master,grain){
  let last=0,crowd=0,side=1,mint,take=0;
  function play(kind,strength=1,sidePan=0){
    const now=ctx.currentTime;
+   if(kind==='hoist'){
+     voice(0,.098,867,217,.3*strength,1.6,0,.003);
+     voice(.043,.413,66,159,.1*strength,.34,0,.053,.163);
+     voice(.373,.22,319,77,.19*strength,1.31,.13,.013);
+     voice(.361,.76,1351,1339,.047*strength,15,-.18,.003);return
+   }
    function voice(delay,length,start,end,volume,q,pan=0,attack=.009,hold=0){
      const at=now+delay,env=ctx.createGain(),tone=!q;
      const src=tone?ctx.createOscillator():ctx.createBufferSource();
@@ -55,6 +61,15 @@ export function effects(master,grain){
      if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;env.connect(p);p.connect(master)}else env.connect(master);
      if(tone)src.start(at);else src.start(at,Math.random()*.26);
      src.stop(at+length+.012)
+   }
+   if(kind==='fuse'){
+     for(let n=0;n<5;n++)voice(n*.29,.419,1301+n*455,4200+n*619,(.114+n*.028)*strength,1.9,sidePan,.063,.148);
+     voice(0,.117,2201,572,.32*strength,2,sidePan);return
+   }
+   if(kind==='bowstring'){
+     voice(0,.19,263,99,.13*strength,0,sidePan,.003);
+     voice(.007,.24,1196,571,.12*strength,11,sidePan,.003);
+     voice(.021,.23,4130,563,.28*strength,.7,sidePan);return
    }
    if(kind==='shutter'){
      // First curtain, release and mirror return.

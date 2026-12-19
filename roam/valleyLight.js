@@ -4,7 +4,7 @@ import {cutFaces} from './valeGrain.js';
 // Two channels at each cell centre. Daylight enters an open column from
 // above. Sky and lamplight can then travel round a corner, losing intensity
 // at each step. The queue also propagates darkness when a roof goes back.
-export function lightGrid(blocks,width){
+export function lightGrid(blocks,width,bounce){
  const area=width*width,length=blocks.length;
  const field=new Uint8Array(length*2),direct=new Uint8Array(length);
  const queue=new Uint32Array(length),waiting=new Uint8Array(length);
@@ -18,11 +18,11 @@ export function lightGrid(blocks,width){
    let sky=255;
    for(let i=length-area+xz;i>=0;i-=area){
      const b=blocks[i];
-     if(b)sky=b===5||b===7?Math.max(0,sky-68):0;
+     if(b)sky=b===5||b===7||b===25?Math.max(0,sky-68):0;
      if(first){
        direct[i]=sky;
        if(!b)field[2*i]=sky;
-       if(b===6||!b&&sky<255)push(i)
+       if(b===6||b===21||b===22||!b&&sky<255)push(i)
      }else if(direct[i]!==sky){
        direct[i]=sky;
        if(!b)push(i)
@@ -30,6 +30,9 @@ export function lightGrid(blocks,width){
    }
  }
  function spread(){
+   // The alpha channel alongside colour bleed carries blue light from
+   // crystals. It uses the same blocked faces and update queue as amber.
+   const coldAt=j=>j<0?0:bounce[2*j+3]||0;
    while(start<end){
      const i=queue[start++%length],j=i*2,b=blocks[i];
      waiting[i]=0;
@@ -38,9 +41,11 @@ export function lightGrid(blocks,width){
        e=row<area-width?j+2*width:-1,f=j-2*area,h=j+2*area;
      const sky=b?0:Math.max(direct[i],Math.max(field[a]||0,field[c]||0,field[d]||0,field[e]||0,
        field[f]||0,field[h]||0)-29);
-     const amber=b?(b===6?255:0):Math.max(0,Math.max(a<0?0:field[a+1],c<0?0:field[c+1],
+     const amber=b?(b===6?255:b===21?186:0):Math.max(0,Math.max(a<0?0:field[a+1],c<0?0:field[c+1],
        d<0?0:field[d+1],e<0?0:field[e+1],field[f+1]||0,field[h+1]||0)-39);
-     if(field[j]===sky&&field[j+1]===amber)continue;
+     const cold=bounce?(b?b===22?221:0:Math.max(0,Math.max(coldAt(a),coldAt(c),coldAt(d),coldAt(e),coldAt(f),coldAt(h))-32)):0;
+     if(field[j]===sky&&field[j+1]===amber&&(!bounce||bounce[2*j+3]===cold))continue;
+     if(bounce)bounce[2*j+3]=cold;
      field[j]=sky;field[j+1]=amber;
      if(x&&!blocks[i-1])push(i-1);
      if(x<width-1&&!blocks[i+1])push(i+1);
@@ -59,23 +64,24 @@ export function lightGrid(blocks,width){
 
 // The surface samples the air in front of each corner. A lamp or roof can
 // therefore change a neighbouring chunk's light without remeshing it.
-export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
- const grid=lightGrid(blocks,width);
+export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette,depth=0){
  const bounce=sunSpill(blocks,width,palette);
+ const grid=lightGrid(blocks,width,bounce.field);
+ const lamp={value:new T.Vector4(0,0,0,0)};
  const colour=new T.Data3DTexture(bounce.field,width,width,height);
  colour.magFilter=colour.minFilter=T.LinearFilter;colour.needsUpdate=true;
  const light=new T.Data3DTexture(grid.field,width,width,height);
  light.format=T.RGFormat;light.magFilter=light.minFilter=T.LinearFilter;light.needsUpdate=true;
  const water=new T.DataTexture(flooded,width,width,T.RedFormat);
  water.needsUpdate=true;
- const clock={value:0};
- const paint=map.image.getContext('2d').getImageData(0,0,256,16).data;
- const grain=new T.DataTexture(cutFaces(paint),1024,64);
+ const clock={value:0},torch={value:0},day={value:1};
+ const paint=map.image.getContext('2d').getImageData(0,0,map.image.width,16).data;
+ const grain=new T.DataTexture(cutFaces(paint),map.image.width*4,64);
  grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;
  grain.generateMipmaps=grain.needsUpdate=true;
  const surface=new T.MeshLambertMaterial({map,normalMap:grain,vertexColors:true,alphaTest:.36,toneMapped:false});
  surface.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,{valeLight:{value:light},spill:{value:colour},wetMap:{value:water},tide:clock,waterline:{value:waterLevel}});
+   Object.assign(s.uniforms,{valeLight:{value:light},spill:{value:colour},wetMap:{value:water},tide:clock,torch,day,minerLight:lamp,waterline:{value:waterLevel}});
    s.vertexShader=`
      uniform highp sampler3D valeLight;
      varying vec2 vAir;
@@ -83,7 +89,7 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
    `+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      vStone=position;
-     vec3 uvw=(position+normal*.51).xzy/vec3(${width}.,${width}.,${height}.)+vec3(.5,.5,0.);
+     vec3 uvw=(position+normal*.51).xzy/vec3(${width}.,${width}.,${height}.)+vec3(.5,.5,${depth}./${height}.);
      vAir=texture(valeLight,uvw).rg;`);
    s.fragmentShader=`
      varying vec3 vStone;
@@ -91,14 +97,15 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      uniform highp sampler3D valeLight;
      uniform highp sampler3D spill;
      uniform sampler2D wetMap;
-     uniform float tide,waterline;
+     uniform float tide,waterline,torch,day;
+     uniform vec4 minerLight;
    `+s.fragmentShader.replace('#include <normal_fragment_maps>',`
      vec4 fibre=texture2D(normalMap,vNormalMapUv);
      vec2 slope=(fibre.rg-vec2(128./255.))*1.73;
      normal=normalize(tbn*vec3(slope,1.));
      diffuseColor.rgb*=fibre.b*(255./128.);
    `).replace('#include <opaque_fragment>',`
-     float tile=floor(vMapUv.x*16.);
+     float tile=floor(vMapUv.x*32.);
      vec3 N=inverseTransformDirection(normal,viewMatrix);
      vec3 eye=normalize(cameraPosition-vStone);
      float hue=dot(diffuseColor.rgb,vec3(.3,.57,.13));
@@ -107,7 +114,7 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      vec3 sun=normalize(vec3(-39.,38.,-28.));
      // Sample across the face, one texel inside the atlas border. Warm
      // bevels follow the plank seams and the pixel cuts in the stone.
-     vec2 cell=fract(vMapUv*vec2(16.,1.));
+     vec2 cell=fract(vMapUv*vec2(32.,1.));
      vec2 edge=min(cell,1.-cell);
      float width=max(fwidth(cell.x),fwidth(cell.y));
      if(tile==2.||tile==3.||tile==8.||tile==11.||tile==12.){
@@ -119,50 +126,63 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      // Sample the air just outside each block. Occlusion updates with
      // the flood fill, so new roofs and removed walls affect the same frame.
      vec3 dims=vec3(${width}.,${width}.,${height}.);
-     vec3 bias=vec3(.5,.5,0.);
+     vec3 bias=vec3(.5,.5,${depth}./${height}.);
      vec2 access=texture(valeLight,(vStone+.48*N).xzy/dims+bias).rg;
+     direct*=smoothstep(.04,.57,access.r);
+
      sky*=.59+.41*smoothstep(.07,.94,access.r+.81*access.g);
      // Bleed from the neighbouring floor or wall. Keep the reflected
      // colour off the face that sent it and under the direct light.
-     vec3 indirect=texture(spill,(vStone+.52*N).xzy/dims+bias).rgb;
+     vec4 spillLight=texture(spill,(vStone+.52*N).xzy/dims+bias);
+     vec3 indirect=spillLight.rgb;
      float receiver=1.-smoothstep(.05,.69,dot(N,sun));
-     sky+=indirect*diffuseColor.rgb*vec3(.92,.78,.65)*receiver;
+     sky+=day*indirect*diffuseColor.rgb*vec3(.92,.78,.65)*receiver;
      // Cool skylight and warm light that has come through timber and paper.
      float glow=vAir.g*vAir.g;
      outgoingLight=direct+sky+glow*(diffuseColor.rgb+.065)*vec3(2.1,.864,.198);
+     float blue=spillLight.a*spillLight.a;
+     outgoingLight+=blue*(diffuseColor.rgb+.078)*vec3(.12,1.56,3.21);
      if(tile==6.)outgoingLight+=diffuseColor.rgb*vec3(2.69,1.41,.52);
-     if(tile==5.||tile==7.){
+     if(tile==21.)outgoingLight+=vec3(.86,.21,.055)*(.52+hue);
+     if(tile==22.)outgoingLight+=vec3(.055,.51,1.24)*(hue+.08)*(.87+.13*sin(1.3*tide+vStone.y));
+     if(tile==16.)outgoingLight+=diffuseColor.rgb*vec3(.76,.47,.17)*hue;
+     if(tile==5.||tile==7.||tile==25.){
        float rim=pow(1.-max(.0,dot(eye,N)),3.);
        vec3 inner=tile==5.?vec3(.27,.11,.097):vec3(.073,.24,.022);
        float transmit=pow(max(0.,dot(-eye,sun)),4.)*vAir.r;
-       outgoingLight+=inner*(.33+.67*vAir.r)*(.19+hue+.84*rim+1.13*transmit);
+       outgoingLight+=(.2+.8*day)*inner*(.33+.67*vAir.r)*(.19+hue+.84*rim+1.13*transmit);
      }
      // A broken strip of reflected sky on the lacquered rail, planks and slate.
-     if(tile==2.||tile==4.||tile==8.||tile==11.){
+     if(tile==2.||tile==4.||tile==8.||tile==11.||tile==19.||tile==22.){
        float fresnel=pow(1.-max(0.,dot(N,eye)),4.);
        float shine=pow(max(0.,dot(reflect(-eye,N),sun)),mix(74.,16.,fibre.a));
        outgoingLight+=(.22+hue)*(.32*fresnel*vec3(.33,.54,.72)*ambient+
           (2.56-1.6*fibre.a)*shine*direct);
        // Trace a short reflection into the editable lamp volume. A lantern
        // behind the eye still shows up in the varnish. A solid wall ends it.
-       if(vAir.g>.09&&dot(vViewPosition,vViewPosition)<144.){
+       bool icy=tile==19.||tile==22.;
+       if(icy)outgoingLight+=vec3(.065,.17,.29)*fresnel*day*vAir.r;
+       if((vAir.g>.09||icy)&&dot(vViewPosition,vViewPosition)<144.){
          vec3 ray=reflect(-eye,N);
          vec3 stepUV=.44*ray.xzy/dims;
          vec3 p=(vStone+.09*N).xzy/dims+bias;
-         float amber=0.;
+         float amber=0.,cold=0.;
          for(int i=0;i<8;i++){
            p+=stepUV;
            vec2 lamp=textureLod(valeLight,p,0.).rg;
-           if(lamp.r+lamp.g<.018)break;
+           float ice=icy?textureLod(spill,p,0.).a:0.;
+           if(lamp.r+lamp.g+ice<.018)break;
+           cold=max(cold,smoothstep(.21,.78,ice)/(1.+.19*float(i)));
            amber=max(amber,smoothstep(.52,.96,lamp.g)/(1.+.17*float(i)));
          }
          float distanceFade=1.-smoothstep(6.,12.,length(vViewPosition));
+         if(icy)outgoingLight+=vec3(.06,.42,.87)*cold*cold*(.23+.58*fresnel)*distanceFade;
          outgoingLight+=vec3(1.,.475,.158)*amber*amber*(.49+.81*fresnel)*
             (1.-fibre.a)*smoothstep(.09,.37,vAir.g)*distanceFade;
        }
      }
      // The same occupancy texture that fills a channel also tints its bed.
-     if(vStone.y<waterline+1.24&&N.y<.5){
+     if(vStone.y>.0&&vStone.y<waterline+1.24&&N.y<.5){
        // A vertical bank gets reflected skylight from the adjacent wet
        // cell. Diverting the water removes it on the same edit.
        float adjacent=texture2D(wetMap,(vStone.xz+.45*N.xz)/${width}.+.5).r;
@@ -173,7 +193,8 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      }
      if(vStone.y<waterline+.12){
        vec2 uv=(vStone.xz+.04*N.xz)/${width}.+.5;
-       if(texture2D(wetMap,uv).r>.001){
+       float bed=texture2D(wetMap,uv).r*255.;
+       if(bed>.5&&vStone.y+.004>=bed-${depth}.){
          float depth=max(0.,waterline-vStone.y);
          vec2 p=vStone.xz+.23*vStone.y;
          float a=sin(6.3*p.x+sin(4.*p.y+tide)+.74*tide);
@@ -189,6 +210,26 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      // Integrate the skylight between the eye and a shaded grove. Stop
      // at the visible face, including a block that was just placed.
      float span=min(23.,distance(cameraPosition,vStone));
+     float shade=1.-smoothstep(.07,.84,access.r);
+     if(shade>0.&&vStone.y<9.){
+       float beam=1.-smoothstep(.2,6.9+7.2*torch,span);
+       float lamp=beam*beam*shade*(.35+.65*max(.0,dot(N,eye)));
+       outgoingLight+=(vec3(.94,.58,.37)+torch*vec3(1.14,.91,.71))*(diffuseColor.rgb+.013)*lamp;
+       if(tile==19.||tile==22.||tile==17.||tile==20.){
+         float edgeLight=pow(1.-max(.0,dot(N,eye)),2.);
+         float gleam=pow(max(.0,dot(N,normalize(eye+vec3(.13,.24,.11)))),mix(92.,34.,fibre.a));
+         vec3 tint=tile==19.?vec3(.42,.91,1.38):tile==22.?vec3(.12,.84,1.32):diffuseColor.rgb*1.47;
+         outgoingLight+=tint*(.39*edgeLight+(.15+torch*.59)*beam*gleam+.08*blue);
+       }
+       if(abs(minerLight.w)>.001){
+         vec3 delta=minerLight.xyz-vStone;
+         float d2=max(dot(delta,delta),.02);
+         vec3 L=delta*inversesqrt(d2);
+         float energy=max(0.,dot(N,L))*(1.-smoothstep(.5,16.,d2))/(.72+d2);
+         vec3 tint=minerLight.w>0.?vec3(3.9,2.11,.69):vec3(5.,2.4,.28);
+         outgoingLight+=energy*(diffuseColor.rgb+.021)*tint*abs(minerLight.w);
+       }
+     }
      if(span>2.&&vStone.y<17.){
        vec3 uv=(cameraPosition-.069*span*eye).xzy/dims+bias;
        vec3 stepUV=eye.xzy*span/(7.*dims);
@@ -201,7 +242,10 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
        float beam=pow(max(0.,-dot(eye,sun)),5.);
        vec3 scattering=vec3(1.,.742,.557)*(.00128+.0049*beam)*fog.r+vec3(1.,.352,.092)*.0042*fog.g;
        float density=span*smoothstep(2.,6.,span)/7.;
-       outgoingLight=outgoingLight*exp(-.021*density)+density*scattering;
+       float deep=1.-smoothstep(-3.,4.,vStone.y);
+       float ice=1.-smoothstep(2.2,11.,abs(vStone.y+52.));
+       vec3 dust=mix(vec3(.0043,.0024,.0031),vec3(.003,.009,.016),max(ice,smoothstep(.0,.51,blue)));
+       outgoingLight=outgoingLight*exp(-.021*density)+density*(scattering*(.13+.87*day)+deep*dust);
      }
      #include <opaque_fragment>`)
  };
@@ -209,23 +253,24 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
  // Read at the corners so the extra work scales with the little box rigs,
  // not the number of pixels in a close conversation.
  function cloth(s){
-   Object.assign(s.uniforms,{valeAir:{value:light},valeSpill:{value:colour}});
+   Object.assign(s.uniforms,{valeAir:{value:light},valeSpill:{value:colour},torch,day});
    s.vertexShader=`
      uniform highp sampler3D valeAir,valeSpill;
-     varying vec3 vWeave,vBounce;
+     varying vec3 vWeave;varying vec4 vBounce;
      varying vec2 vLight;
    `+s.vertexShader.replace('#include <project_vertex>',`
      #include <project_vertex>
      vec3 world=cameraPosition+(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;
      vec3 N=inverseTransformDirection(transformedNormal,viewMatrix);
-     vec3 uvw=(world+N*.15).xzy/vec3(${width}.,${width}.,${height}.)+vec3(.5,.5,0.);
+     vec3 uvw=(world+N*.15).xzy/vec3(${width}.,${width}.,${height}.)+vec3(.5,.5,${depth}./${height}.);
      vLight=texture(valeAir,uvw).rg;
-     vBounce=texture(valeSpill,uvw).rgb;
+     vBounce=texture(valeSpill,uvw);
      vWeave=position+.5;
    `);
    s.fragmentShader=`
      varying vec2 vLight;
-     varying vec3 vWeave,vBounce;
+     varying vec3 vWeave;varying vec4 vBounce;
+     uniform float torch,day;
    `+s.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 N=inverseTransformDirection(normal,viewMatrix);
      vec3 eye=normalize(vViewPosition);
@@ -235,14 +280,18 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette){
      vec3 sky=reflectedLight.indirectDiffuse*mix(.51,1.38,vLight.r);
      vec3 warm=(dye+.032)*vec3(1.44,.694,.264)*vLight.g*vLight.g;
      vec3 ground=(.29-.16*N.y)*vLight.r*vec3(1.,.76,.58);
-     vec3 bounce=(vBounce*.84+ground)*dye*(1.-smoothstep(.09,.81,dot(N,normalize(vec3(-39.,38.,-28.)))));
-     outgoingLight=(reflectedLight.directDiffuse+sky+bounce+warm)*(.94+.12*grain);
+     warm+=vBounce.a*vBounce.a*(dye+.052)*vec3(.16,1.33,2.34);
+     vec3 bounce=(vBounce.rgb*.84+ground)*dye*(1.-smoothstep(.09,.81,dot(N,normalize(vec3(-39.,38.,-28.)))));
+     float dark=1.-smoothstep(.08,.72,vLight.r);
+     float beam=1.-smoothstep(.2,7.8+7.*torch,length(vViewPosition));
+     warm+=(dye+.035)*dark*(.56+torch)*vec3(.98,.67,.49)*beam;
+     outgoingLight=(reflectedLight.directDiffuse*(1.-dark)+sky+bounce*day+warm)*(.94+.12*grain);
      outgoingLight+=grazing*vec3(.103,.077,.067)*vLight.r;
      #include <opaque_fragment>`)
  }
- return {surface,clock,cloth,change(i){
+ return {surface,clock,torch,lamp,day,cloth,change(i){
    grid.change(i);light.needsUpdate=true;
    bounce.change(i);colour.needsUpdate=true;
-   if(Math.floor(i/(width*width))<=Math.floor(waterLevel))water.needsUpdate=true
+   if(Math.floor(i/(width*width))<=depth+Math.floor(waterLevel))water.needsUpdate=true
  },dispose(){light.dispose();water.dispose();colour.dispose()}}
 }

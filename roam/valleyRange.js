@@ -67,7 +67,7 @@ export function range(T,scene,clock,level,map){
      if(ledge.x>=39.99&&ledge.x<61.){
        vec2 plane=abs(face.x)>.5?ledge.zy:abs(face.y)>.5?ledge.xz:ledge.xy;
        float tile=vColor.g>vColor.b*1.26?1.:8.;
-       vec3 tex=texture2D(atlas,vec2((tile+fract(plane.x))/16.,fract(plane.y))).rgb;
+       vec3 tex=texture2D(atlas,vec2((tile+fract(plane.x))/32.,fract(plane.y))).rgb;
        float grain=clamp(tex.g*(tile==1.?2.42:10.),.43,1.42);
        float moss=smoothstep(-.55,1.32,sin(floor(ledge.y*6.)*.17+1.75*sin(floor(plane.x*6.)*.23))+.47*face.y);
        float damp=1.-smoothstep(6.,11.,ledge.y);

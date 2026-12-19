@@ -1,14 +1,18 @@
+import {B} from './seams.js';
+import {worn,equipment,icon,instruction,recipes,categories,owns,ready as canMake,match,validBag,validSupply} from './provisions.js';
+
 // A stack lives in exactly one slot. The first nine slots are the hotbar.
 const inventoryKey='km.valley.inventory.v2';
 function restore(api){
- const stock=Array(16).fill(0),slots=Array(18).fill(0),pack={stock,slots,active:0};
- const counts=a=>Array.isArray(a)&&a.length===16&&a.every(i=>Number.isSafeInteger(i)&&i>=0);
+ const stock=Array(B.bat+1).fill(0),slots=Array(36).fill(0),pack={stock,slots,active:0,bags:[]};
+ const counts=a=>Array.isArray(a)&&(a.length===16||a.length===stock.length)&&a.every(i=>Number.isSafeInteger(i)&&i>=0);
  try{
    const data=JSON.parse(api.storage.getItem(inventoryKey));
-   if(data&&counts(data.stock)&&Array.isArray(data.slots)&&data.slots.length===18){
-     Object.assign(stock,data.stock);
+   if(data&&counts(data.stock)&&Array.isArray(data.slots)&&(data.slots.length===18||data.slots.length===slots.length)){
+     data.stock.forEach((n,b)=>{if(validSupply(b))stock[b]=n});
+     if(Array.isArray(data.bags))pack.bags=data.bags.filter(validBag);
      if(Number.isInteger(data.active)&&data.active>=0&&data.active<9)pack.active=data.active;
-     data.slots.forEach((b,i)=>{if(Number.isInteger(b)&&stock[b]&&b!==13&&!slots.includes(b))slots[i]=b});
+     data.slots.forEach((b,i)=>{if(Number.isInteger(b)&&stock[b]&&!worn.includes(b)&&!slots.includes(b))slots[i]=b});
      if(counts(data.reserve))pack.reserve=data.reserve
    }else{
      // The previous save mixed gathered items and free supplies. Keep that
@@ -21,7 +25,7 @@ function restore(api){
      }
    }
  }catch{}
- for(let b=1;b<stock.length;b++)if(stock[b]&&b!==13&&!slots.includes(b))slots[slots.indexOf(0)]=b;
+ for(let b=1;b<stock.length;b++)if(stock[b]&&!worn.includes(b)&&!slots.includes(b))slots[slots.indexOf(0)]=b;
  return pack
 }
 export function workshop(api,atlas,name,hold){
@@ -30,17 +34,10 @@ export function workshop(api,atlas,name,hold){
  belt.className='valley-belt';
  belt.innerHTML='<style>'+style+'</style><output></output><div class="v-hint"></div>';
  api.hud.appendChild(belt);
- const recipes=[
-   {product:3,cost:[[12,1]],count:2,tip:'Dig up the pale sandstone path.'},
-   {product:2,cost:[[11,1]],count:4,tip:'Chop a log from a tree.'},
-   {product:6,cost:[[2,2],[3,1]],count:2,tip:'Make planks and limestone first.'},
-   {product:4,cost:[[5,1],[3,1]],count:4,tip:'Look for pink leaves on the cherry trees.'},
-   {product:15,cost:[[2,2],[7,2],[6,1]],count:1,tip:'Find jade in the green treetops.'},
-   {product:tool,cost:[[2,3],[8,2],[6,1]],count:1,tip:'Dig through the soil to reach slate.'}
- ];
  function swatch(b){
    const tile=document.createElement('canvas');tile.width=tile.height=40;
    const g=tile.getContext('2d');g.imageSmoothingEnabled=false;
+   if(b>=28){icon(g,b);return tile}
    if(b===tool){
      g.translate(19,20);g.rotate(.72);
      const box=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
@@ -98,8 +95,8 @@ export function workshop(api,atlas,name,hold){
    if(j<9)state.active=j
  }
  function add(b,count,equip){
+   if(worn.includes(b)){stock[b]=1;return}
    stock[b]+=count;
-   if(b===tool)return;
    let pos=slots.indexOf(b);
    if(pos<0){
      pos=!slots[state.active]?state.active:slots.indexOf(0);
@@ -110,23 +107,83 @@ export function workshop(api,atlas,name,hold){
  }
  function take(b,count){
    stock[b]-=count;
-   if(!stock[b])slots[slots.indexOf(b)]=0
+   if(!stock[b]&&slots.includes(b))slots[slots.indexOf(b)]=0
  }
- function earn(b,equip=false){add(b,1,equip);save()}
+ function earn(b,equip=false,n=1){add(b,n,equip);save()}
  function spend(){take(slots[state.active],1);save()}
+ function consume(b){
+   if(!stock[b])return false;
+   take(b,1);save();return true
+ }
+ function drop(p){
+   const loot=[];
+   for(let b=1;b<stock.length;b++)if(stock[b]&&!worn.includes(b)){
+     loot.push([b,stock[b]]);take(b,stock[b])
+   }
+   if(!loot.length)return;
+   const bag={x:p.x,y:p.y,z:p.z,loot};
+   state.bags.push(bag);save();return bag
+ }
+ function retrieve(bag){
+   const i=state.bags.indexOf(bag);
+   if(i<0)return;
+   for(const [b,n] of bag.loot)add(b,n,false);
+   state.bags.splice(i,1);save()
+ }
+ function trade(b,product,flag){
+   if(!stock[b]||api.storage.getItem(flag))return false;
+   take(b,1);
+   if(product)add(product,1,false);
+   save();api.storage.setItem(flag,'1');
+   return true
+ }
  function inventory(host,close){
    const touch=api.mobile();
-   host.innerHTML='<div class="worktop"><div class="v-portrait"><canvas width="78" height="78"></canvas></div>'+
+   host.innerHTML='<section class="v-pack"><div class="worktop"><div class="v-portrait"><canvas width="78" height="78"></canvas></div>'+
      '<div><h2 id="heading">Inventory</h2><output aria-live="polite"></output></div></div>'+
-     '<div class="v-store"></div><h3>Hotbar <small>'+(touch?'Tap a block to select it':'Scroll or press 1 to 9')+'</small></h3><div class="v-quick"></div>'+
-     '<div class="v-crafthead"><h3>Crafting</h3><small></small></div><div class="recipes"></div>'+
-     '<div class="v-plan"><div><strong></strong><div class="v-cost"></div><small></small></div><button class="v-make">Craft</button></div>'+
+     '<div class="v-store"></div><h3>Hotbar <small>'+(touch?'Tap a stack to move it':'Scroll or press 1 to 9')+'</small></h3><div class="v-quick"></div>'+
+     '<div class="v-worn"></div></section>'+
+     '<section class="v-work"><div class="v-crafthead"><h3>Crafting</h3><small></small></div><nav class="v-kinds"></nav><div class="recipes"></div>'+
+     '<div class="v-plan"><div class="v-form"><div class="v-grid"></div><button type="button">Clear</button></div>'+
+     '<div class="v-parts"><strong></strong><div class="v-cost"></div><small></small><button class="v-make">Craft</button></div></div></section>'+
      '<div class="v-foot"><span></span><button>Resume</button></div>';
    const find=s=>host.querySelector(s),preview=find('.v-portrait canvas'),output=find('output');
-   const make=find('.v-make'),plan=find('.v-plan'),recipeList=find('.recipes');
-   const owns=r=>r.product===tool&&stock[tool];
-   const ready=r=>!owns(r)&&r.cost.every(([b,n])=>stock[b]>=n);
-   let chosen=recipes.find(ready)||recipes[0],moving=-1;
+   const make=find('.v-make'),recipeList=find('.recipes');
+   const ready=r=>canMake(stock,r);
+   let chosen=recipes.find(ready)||recipes[0],moving=-1,group=chosen.category;
+   const grid=Array(9).fill(0);
+   function fill(r){
+     grid.fill(0);chosen=r;
+     if(r)r.pattern.forEach((b,i)=>grid[i]=b)
+   }
+   fill(chosen);
+   function place(i){
+     const id=slots[moving];
+     if(id&&grid.filter(b=>b===id).length-(grid[i]===id?1:0)<stock[id]){
+       grid[i]=id;
+       if(grid.filter(b=>b===id).length===stock[id])moving=-1
+     }else if(!id)grid[i]=0;
+     else return refresh('You need another '+name(id).toLowerCase()+'.');
+     chosen=match(grid);
+     if(chosen)group=chosen.category;
+     refresh();api.foley('wood',.26)
+   }
+   const matrix=grid.map((_,i)=>{
+     const el=document.createElement('button');
+     el.onclick=()=>place(i);
+     el.ondragover=e=>{if(moving>=0)e.preventDefault()};
+     el.ondrop=e=>{e.preventDefault();place(i);moving=-1};
+     find('.v-grid').append(el);return el
+   });
+   find('.v-form>button').onclick=()=>{moving=-1;fill(null);refresh('Select an item and put it on the grid, or choose a recipe.')};
+   const tabs=categories.map((title,i)=>{
+     const tab=document.createElement('button');tab.textContent=title;
+     tab.onclick=()=>{
+       group=i;moving=-1;
+       fill(recipes.find(r=>r.category===i&&ready(r))||recipes.find(r=>r.category===i));refresh()
+     };
+     find('.v-kinds').append(tab);return tab
+   });
    const buttons=slots.map((_,i)=>{
      const el=document.createElement('button');
      if(i<9)el.dataset.slot=i+1;
@@ -144,7 +201,7 @@ export function workshop(api,atlas,name,hold){
        moving=-1;save();refresh()
      }else if(b){
        if(i<9)choose(i);
-       moving=i;refresh(name(b)+' × '+stock[b]+'. Choose another slot to move it.')
+       moving=i;refresh(name(b)+' × '+stock[b]+'. Choose a slot or add it to the grid.')
      }else if(i<9){choose(i);refresh()}
    }
    host.closest('dialog').onkeydown=e=>{
@@ -157,30 +214,56 @@ export function workshop(api,atlas,name,hold){
      button.dataset.product=r.product;
      button.setAttribute('aria-label',name(r.product)+' × '+r.count);
      button.innerHTML='<span>'+name(r.product)+'</span>';button.prepend(swatch(r.product));
-     button.onclick=()=>{if(chosen!==r)api.foley('switch');moving=-1;chosen=r;refresh()};
+     button.onclick=()=>{
+       if(chosen!==r)api.foley('switch');
+       moving=-1;fill(r);refresh();
+       find('.v-plan').scrollIntoView({block:'nearest'})
+     };
      recipeList.append(button);return button
    });
    function refresh(message){
      const b=slots[state.active],empty=!slots.some(Boolean);
-     output.textContent=message||(empty?(touch?'Aim at the path and hold Break. Walk up to collect the block.':'Aim at the path and hold X. Walk up to collect the block.'):b?name(b)+' × '+stock[b]+(touch?'. Tap Place to build.':'. Press G to build.'):'Pick a stack and choose a hotbar slot.');
-     portrait(preview,stock[tool]);
+     output.textContent=message||(empty?(touch?'Aim at the path and hold Break. Walk up to collect the block.':'Aim at the path and hold X. Walk up to collect the block.'):b?name(b)+' × '+stock[b]+'. '+instruction(b,touch):'Pick a stack and choose a hotbar slot.');
+     portrait(preview,stock[tool]||stock[B.drill]);
+     const kit=find('.v-worn');
+     kit.replaceChildren();
+     for(const id of worn){
+       if(!stock[id]||id===13&&stock[B.drill])continue;
+       const label=document.createElement('span');label.textContent=name(id);label.title=equipment[id];
+       label.prepend(swatch(id));kit.append(label)
+     }
+     tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',i===group));
+     matrix.forEach((el,i)=>{
+       const id=grid[i];
+       el.replaceChildren();
+       el.classList.toggle('missing',stock[id]<grid.slice(0,i+1).filter(b=>b===id).length&&!!id);
+       if(id)el.append(swatch(id));
+       el.setAttribute('aria-label','Bench '+(i+1)+', '+(id?name(id):'empty'))
+     });
      buttons.forEach((el,i)=>{tile(el,i,i===(moving>=0?moving:state.active));el.draggable=!!slots[i]});
      cards.forEach((el,i)=>{
+       el.hidden=group!==recipes[i].category;
        el.setAttribute('aria-pressed',chosen===recipes[i]);
        el.classList.toggle('ready',ready(recipes[i]))
      });
      find('.v-crafthead small').textContent=recipes.filter(ready).length+' ready';
-     find('.v-plan strong').textContent=name(chosen.product)+(chosen.count>1?' × '+chosen.count:'');
+     find('.v-foot span').textContent=touch?'Select a recipe or add items to the grid.':'Choose a recipe or drag items onto the grid. E to return.';
+     make.disabled=!ready(chosen);
+     const have=chosen&&owns(stock,chosen.product);
+     make.textContent=have?'Equipped':'Craft';
      const cost=find('.v-cost');cost.replaceChildren();
+     if(!chosen){
+       find('.v-plan strong').textContent=grid.some(Boolean)?'No match yet':'Craft by hand';
+       find('.v-plan small').textContent='The order is up to you. Tap an ingredient to remove it.';
+       return
+     }
+     find('.v-plan strong').textContent=name(chosen.product)+(chosen.count>1?' × '+chosen.count:'');
      for(const [id,n] of chosen.cost){
        const item=document.createElement('span');item.classList.toggle('missing',stock[id]<n);
        item.textContent=name(id)+' '+stock[id]+'/'+n;
-       item.prepend(swatch(id));cost.append(item)
+       cost.append(item)
      }
-     find('.v-plan small').textContent=owns(chosen)?'You use the pick whenever you dig.':ready(chosen)?chosen.product===tool?'Dig twice as fast.':chosen.product===15?'Step on it to bounce.':'Crafting puts the blocks on your hotbar.':chosen.tip;
-     make.disabled=!ready(chosen);
-     make.textContent=owns(chosen)?'Equipped':'Craft';
-     find('.v-foot span').textContent=touch?'Select a recipe to see what it needs.':'Press E to return, then G to build.'
+     find('.v-plan small').textContent=have||ready(chosen)?instruction(chosen.product,touch):chosen.needsBench&&!stock[B.bench]?'First make a workbench under Smith.':chosen.tip;
    }
    make.onclick=()=>{
      if(!ready(chosen))return;
@@ -189,7 +272,8 @@ export function workshop(api,atlas,name,hold){
      if(chosen.product===2)api.storage.setItem('km.vale.planks','1');
      api.foley(chosen.product===tool||chosen.product===15?'metal':chosen.product===6?'glass':chosen.product===3?'stone':'wood',.66);
      api.beep(678,.13);
-     refresh(chosen.product===tool?'Brass pick equipped.':name(chosen.product)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+(touch?'Tap Resume, then Place.':'Press E, then G to build.'))
+     const b=chosen.product;
+     refresh(worn.includes(b)?name(b)+' equipped. '+instruction(b,touch):name(b)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+instruction(b,touch))
    };
    if(state.reserve?.some(Boolean)){
      const claim=document.createElement('button');
@@ -201,7 +285,7 @@ export function workshop(api,atlas,name,hold){
    }
    find('.v-foot button').onclick=close;refresh()
  }
- return {belt,label,hint,inventory,draw,earn,spend,choose,get active(){return state.active},get pick(){return !!stock[tool]},get empty(){return !slots.some(Boolean)},get canCraft(){return recipes.some(r=>!(r.product===tool&&stock[tool])&&r.cost.every(([b,n])=>stock[b]>=n))}}
+ return {belt,label,hint,inventory,get selected(){return slots[state.active]},draw,earn,spend,choose,has:b=>stock[b]>0,amount:b=>stock[b],trade,consume,drop,retrieve,bags:state.bags,swatch,get active(){return state.active},get pick(){return stock[B.drill]?4:stock[tool]?2:1},get empty(){return !slots.some(Boolean)},get canCraft(){return recipes.some(r=>canMake(stock,r))}}
 }
 
 // Small embroidered portrait of the courier on the inside cover.
@@ -257,9 +341,13 @@ const style=`
 }
 #stage[data-place=valley] #conversation .answers{position:absolute;bottom:0}
 #stage[data-place=valley] #bag:after{content:"E";border:1px solid #fff9;padding:1px 4px;font-size:12px}
-#book.valleyPack{width:min(624px,calc(100% - 20px));border:4px solid var(--cut);background:#e6c18e;box-shadow:inset 0 0 0 3px #ffe2a9,inset 0 0 0 6px #a76739,0 7px 28px #1a11156b;padding:5px 23px 16px;color:#331f1d}
+#book.valleyPack{width:min(974px,calc(100% - 20px));border:4px solid var(--cut);background:#e6c18e;box-shadow:inset 0 0 0 3px #ffe2a9,inset 0 0 0 6px #a76739,0 7px 28px #1a11156b;padding:5px 23px 16px;color:#331f1d}
 #book.valleyPack .bar{border:0;background:#613827;color:#ffefd0;margin:5px -13px 13px;padding:0 13px;font-size:13px}
 #book.valleyPack .bar button{min-height:34px}
+#book.valleyPack #inside{display:grid;gap:0 24px;grid-template-columns:1.12fr 1fr}
+#book.valleyPack section{min-width:0}
+#book.valleyPack .v-work{border-left:2px solid #ba824d;padding-left:20px}
+#book.valleyPack .v-claim,#book.valleyPack .v-foot{grid-column:1/-1}
 #book.valleyPack .worktop{display:flex;gap:14px;align-items:center;margin-bottom:10px}
 #book.valleyPack .v-portrait{padding:4px;background:#774a32;box-shadow:inset 2px 2px #432718,inset -2px -2px #ffd89a}
 #book.valleyPack .v-portrait canvas{display:block;width:69px;height:auto}
@@ -269,17 +357,35 @@ const style=`
 #book.valleyPack .v-store+h3,#book.valleyPack .v-crafthead,#book.valleyPack .v-foot,#book.valleyPack .v-plan{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
 #book.valleyPack .v-crafthead small,#book.valleyPack h3 small,#book.valleyPack .v-plan small,#book.valleyPack .v-foot span{font:13px/1.25 var(--mono);color:#553125}
 #book.valleyPack .worktop output{font:14px/1.25 var(--mono);margin-top:3px}
-#book.valleyPack .recipes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#book.valleyPack .v-kinds{display:flex;align-items:stretch;gap:3px;margin:6px 0}
+#book.valleyPack .v-kinds button,#book.valleyPack .v-form>button{font:bold 13px var(--mono);background:#c3925b;color:#422716;min-height:34px;flex:1;padding-inline:4px}
+#book.valleyPack .v-kinds [aria-pressed=true]{background:#643a23;color:#ffeed4;box-shadow:inset 0 -3px #3c261f}
+#book.valleyPack .v-worn{display:flex;flex-wrap:wrap;gap:0 10px;font:13px var(--mono);margin-top:6px}
+#book.valleyPack .v-worn span{display:flex;gap:4px;align-items:center}
+#book.valleyPack .v-worn canvas{width:24px;height:24px}
+#book.valleyPack .v-crafthead{margin-top:0}
+#book.valleyPack .recipes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#book.valleyPack .recipes [hidden]{display:none}
 #book.valleyPack .recipes button{position:relative;background:#efcf9f;box-shadow:inset 2px 2px #bc9169,inset -2px -2px #fff0b5;padding:4px 7px;gap:6px;font:13px/1.1 var(--mono);border:0}
 #book.valleyPack .recipes button[aria-pressed=true]{background:#ffe6a3;box-shadow:inset 0 0 0 2px #633826}
 #book.valleyPack .recipes button.ready:after{content:'';position:absolute;right:5px;top:5px;width:7px;height:7px;background:#37612d}
 #book.valleyPack .recipes canvas{width:31px;height:31px;flex:none}
-#book.valleyPack .v-plan{margin-top:6px;background:#ffdfa9;box-shadow:inset 2px 2px #bc9169;padding:10px;min-height:90px}
+#book.valleyPack .v-plan{margin:8px 0 0;align-items:start;background:#ffdfa9;box-shadow:inset 2px 2px #bc9169;padding:11px;gap:15px}
+#book.valleyPack .v-form{flex:0 0 min(39%,132px)}
+#book.valleyPack .v-parts{flex:1}
+#book.valleyPack .v-parts small{display:block}
+#book.valleyPack .v-make{margin-top:6px;width:100%}
+#book.valleyPack .v-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+#book.valleyPack .v-grid button{background:#4d3831;padding:1px;min-width:0;aspect-ratio:1;box-shadow:inset 2px 2px #251919,inset -1px -1px #b89162}
+#book.valleyPack .v-grid .missing{background:#87513b}
+#book.valleyPack .v-grid .missing canvas{opacity:.63}
+#book.valleyPack .v-grid canvas{width:100%;height:auto;image-rendering:pixelated}
+#book.valleyPack .v-form>button{width:100%;margin-top:4px;min-height:31px}
 #book.valleyPack .v-plan strong{font:bold 15px var(--mono)}
 #book.valleyPack .v-cost,#book.valleyPack .v-cost span{display:flex;align-items:center;gap:4px;font:13px/1.25 var(--mono);color:#205830}
 #book.valleyPack .v-cost{flex-wrap:wrap;gap:0 9px;margin:3px 0}
 #book.valleyPack .v-cost .missing{color:#8f2817}
-#book.valleyPack .v-cost canvas{width:21px;height:21px}
+#book.valleyPack .v-cost span{flex-basis:100%}
 #book.valleyPack .v-make,#book.valleyPack .v-foot button{background:#31583f;color:#fff4d5;box-shadow:inset 0 2px #698f5c,inset 0 -3px #153a2c;padding:8px 14px;font:bold 14px/1.3 var(--mono);min-height:39px}
 #book.valleyPack .v-make:disabled{opacity:1;color:#faeacd;background:#846351;box-shadow:inset 0 2px #b08c64,inset 0 -3px #624333}
 #book.valleyPack .v-foot{margin:9px 0 0}
@@ -298,16 +404,36 @@ const style=`
  #stage[data-place=valley] #playing.choosing #radar{visibility:hidden}
  #stage[data-place=valley] #bag:after,#stage[data-place=valley] #where,.valley-belt button:before,#book.valleyPack [data-slot]:before{display:none}
 }
-@container(max-width:530px){
+@container(max-width:858px) and (min-width:681px){
+ #book.valleyPack #inside{gap:0 12px;grid-template-columns:1fr 1fr}
+ #book.valleyPack .v-work{padding-left:12px}
+ #book.valleyPack .v-plan{gap:8px}
+ #book.valleyPack .recipes button{font-size:12px}
+ #book.valleyPack .recipes canvas{width:24px;height:24px}
+}
+@container(max-width:680px){
+ #book.valleyPack #inside{display:block;max-width:470px;margin:auto}
+ #book.valleyPack .v-work{margin-top:9px;border:0;padding:0}
+ #book.valleyPack .v-work .v-plan{gap:10px}
+ #book.valleyPack .v-portrait{flex:none}
+ #book.valleyPack .v-grid button{min-height:0}
+ #book.valleyPack .v-parts .v-make{min-height:36px}
+ #book.valleyPack .v-foot{margin-top:6px}
+ #book.valleyPack .v-cost span{font-size:11px}
+ #book.valleyPack .v-worn{font-size:11px}
+ #book.valleyPack .v-store+h3{margin-top:8px}
+ #book.valleyPack .v-crafthead h3{font-size:16px}
+ #book.valleyPack .v-form{flex-basis:35%}
+ #book.valleyPack .v-kinds{margin-top:4px}
  #book.valleyPack{width:calc(100% - 12px);padding:5px 13px 13px;max-height:calc(100% - 8px)}
  #book.valleyPack .bar{margin:5px -3px 9px;padding-inline:9px}
  #book.valleyPack .worktop{gap:10px;margin-bottom:8px}
- #book.valleyPack .v-portrait canvas{width:55px}
+ #book.valleyPack .v-portrait canvas{width:49px}
  #book.valleyPack #heading{font-size:17px}
  #book.valleyPack .worktop output,#book.valleyPack .v-cost span{font-size:12px}
  #book.valleyPack .recipes{grid-template-columns:1fr 1fr;gap:4px}
  #book.valleyPack .v-store,#book.valleyPack .v-quick{gap:2px}
- #book.valleyPack .recipes button{font-size:12px;min-height:40px;padding:4px}
+ #book.valleyPack .recipes button{font-size:12px;min-height:40px;padding:4px;gap:4px}
  #book.valleyPack .recipes canvas{width:25px;height:25px}
  #book.valleyPack .v-plan{padding:7px}
  #book.valleyPack .v-plan small,#book.valleyPack .v-foot span,#book.valleyPack h3 small{font-size:11px}
@@ -322,9 +448,30 @@ const style=`
  #stage[data-place=valley] #subtitles{font-size:16px;padding-inline:7px}
 }
 @container(max-height:500px){
+ #book.valleyPack .bar{position:sticky;top:-5px;z-index:4}
  #stage[data-place=valley] #playing #conversation{top:calc(var(--top) + 48px);bottom:var(--low)!important}
  #stage[data-place=valley] #subtitles b{display:none}
  #stage[data-place=valley] #playing.choosing .valley-belt{visibility:hidden}
+}
+@container(min-width:548px) and (max-height:500px){
+ #book.valleyPack{padding:4px 12px 10px;max-height:calc(100% - 6px)}
+ #book.valleyPack #inside{max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:0 11px}
+ #book.valleyPack #inside>*{min-width:0}
+ #book.valleyPack .v-pack{align-self:start}
+ #book.valleyPack .v-work{padding:0 0 0 10px;margin:0;border-left:1px solid #956944}
+ #book.valleyPack .bar{margin:5px -3px 8px;top:-4px}
+ #book.valleyPack .v-plan{padding:6px;gap:7px}
+ #book.valleyPack .v-form{min-width:0;flex:0 0 36%}
+ #book.valleyPack .worktop{gap:7px;margin-bottom:7px}
+ #book.valleyPack .v-portrait canvas{width:45px}
+ #book.valleyPack .v-kinds button{min-width:0;padding:3px 4px;font-size:12px}
+ #book.valleyPack .v-kinds{gap:3px}
+ #book.valleyPack .v-plan strong,#book.valleyPack .worktop output{font-size:12px}
+ #book.valleyPack .recipes button{padding:3px 4px;gap:4px;font-size:12px;min-height:35px}
+ #book.valleyPack .recipes canvas{width:22px;height:22px}
+ #book.valleyPack .v-foot{margin-top:5px}
+ #book.valleyPack .v-foot span{font-size:11px}
+ #book.valleyPack .v-foot button{white-space:nowrap}
 }
 @media(max-height:450px){.valley-belt{bottom:17px;width:45%}.valley-belt button{width:10.5%}.v-hint{font-size:11px}.valley-belt output{display:none}}
 `;

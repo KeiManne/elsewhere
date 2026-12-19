@@ -256,6 +256,8 @@ export function garden(T,scene,api,get,liquid,camera){
    group.instanceMatrix.needsUpdate=true;
    if(force&&group.count)group.instanceColor.needsUpdate=true
  }
+ // Leave the cart sleepers and both halves of the village lift clear.
+ const reserved=(x,z)=>x>-11&&x<-4&&Math.abs(z-17.5)<.65||Math.abs(x+3)<1.14&&Math.abs(z-20)<1.14;
  function plants(){
    group=beds;group.count=0;debris.length=pads.length=stems.length=0;
    let m=143;
@@ -268,7 +270,7 @@ export function garden(T,scene,api,get,liquid,camera){
      for(let j=0;j<7;j++){
        const x=u+next()*2-1,z=v+next()*2-1,ix=floor(x),iz=floor(z),bud=.17+next()*.28,a=next()*PI;
        let y=5;while(get(ix,y,iz))y++;
-       if(get(ix,y-1,iz)!==1||get(ix,y,iz))continue;
+       if(get(ix,y-1,iz)!==1||get(ix,y,iz)||reserved(x,z))continue;
        // Keep the waterline and floating pickups visible between the flowers.
        const size=liquid(ix-1,iz)||liquid(ix+1,iz)||liquid(ix,iz-1)||liquid(ix,iz+1)?bud*.51:bud;
        box(x,y+size/2,z,.034,size,.034,0x497832);
@@ -301,7 +303,7 @@ export function garden(T,scene,api,get,liquid,camera){
        }
      }
      let y=5;while(get(x,y,z))y++;
-     if(y<6||x===2&&z===12)continue;
+     if(y<6||x===2&&z===12||reserved(x+.5,z+.5))continue;
      const b=get(x,y-1,z);
      if((b===1||b===3)&&(liquid(x-1,z)||liquid(x+1,z)||liquid(x,z-1)||liquid(x,z+1))){
        for(let j=0;j<5;j++){

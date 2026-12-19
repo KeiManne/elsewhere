@@ -257,7 +257,7 @@ export function journal($,api,found,icons){
    if(radar.hidden)return;
    if(target){
      target=s.points.find(q=>q.name===target.name);
-     if(target&&dist(s,target)<(room?1.25:zone==='valley'?2:3)){
+     if(target&&(zone!=='valley'||target.y==null||Math.abs(target.y-s.y)<3)&&dist(s,target)<(room?1.25:zone==='valley'?2:3)){
        api.beep(682,.12);api.note(target.name,1.8);target=null
      }
    }

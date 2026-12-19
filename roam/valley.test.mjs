@@ -36,6 +36,27 @@ test('incremental light survives edges, including the corners where chunks meet'
  assert.deepEqual(field,lightGrid(blocks,n).field)
 });
 
+test('cold light reaches around corners, stops at walls and disappears when the last crystal is mined',()=>{
+ const w=13,blocks=new Uint8Array(w**3),at=(x,y,z)=>x+w*(z+w*y);
+ const palette=Array.from({length:24},()=>({r:1,g:.7,b:.3}));
+ const bleed=sunSpill(blocks,w,palette),grid=lightGrid(blocks,w,bleed.field);
+ function place(i,b){blocks[i]=b;grid.change(i);bleed.change(i)}
+ function check(){
+   const fresh=sunSpill(blocks,w,palette),reset=lightGrid(blocks,w,fresh.field);
+   assert.deepEqual(bleed.field,fresh.field);assert.deepEqual(grid.field,reset.field)
+ }
+ const left=at(5,4,6),right=at(7,4,6),value=()=>bleed.field[right*4+3];
+ place(left,22);
+ assert.equal(value(),157);
+ place(at(6,4,6),1);assert.equal(value(),93);check();
+ for(let z=0;z<w;z++)for(let y=0;y<w;y++)place(at(6,y,z),8);
+ assert.equal(value(),0);check();
+ place(at(6,4,6),6);assert.ok(grid.field[right*2+1]>0);assert.equal(value(),0);
+ place(0,22);place(blocks.length-1,22);check();
+ for(const i of [left,0,blocks.length-1])place(i,0);
+ check();assert.ok(!bleed.field.some((v,i)=>i%4===3&&v))
+});
+
 test('a restored dam drains only the cut channel and keeps the stacked deck dry',()=>{
  const area=13*13,blocks=new Uint8Array(6*area),wet=new Uint8Array(area);
  const inside=(x,y,z)=>x>=-6&&x<=6&&z>=-2&&z<=10;

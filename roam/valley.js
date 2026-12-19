@@ -1,3 +1,9 @@
+import {hunt} from './hunt.js';
+import {equipment} from './valleyTools.js';
+import {trail,trauma} from './valleyLife.js';
+import {meals,weapons,instruction} from './provisions.js';
+import {pitHead} from './mine.js';
+import {B,depth,block as placeable,pigments,minerals,decorateTiles,digSeams,landings,stopAt} from './seams.js';
 import {decal} from './placements.js';
 import {workshop} from './valleyPack.js';
 import {quarry} from './valleyDig.js';
@@ -18,7 +24,7 @@ export function* buildValley(T,scene,camera,api){
  const names=['Meadow','Cedar planks','Limestone','Vermilion','Cherry blossom','Glowing amber','Jade','Slate','Snow','Earth','Cedar log','Sandstone','Brass pick'];
  const colours=[0x000000,0x83ab45,0xb67946,0xeac187,0xbd3824,0xfb93a6,0xffdf69,0x377f62,0x51546c,0xfff1dc,0x805234,0x77422f,0xb68c62,0x739842,0xde6246,0x4ecfa6];
  const palette=colours.map(hex=>new T.Color(hex));
- const atlas=document.createElement('canvas');atlas.width=256;atlas.height=16;
+ const atlas=document.createElement('canvas');atlas.width=512;atlas.height=16;
  const ctx=atlas.getContext('2d');
  for(let n=0;n<colours.length;n++){
    const paint=(x,y,w,h,k=1,u=n)=>{
@@ -76,13 +82,16 @@ export function* buildValley(T,scene,camera,api){
  for(const [u,v,w,h] of [[0,2,2,2],[7,0,3,1],[14,12,2,3],[4,7,2,1],[10,4,1,2],[8,10,1,1],[1,14,2,1],[13,1,1,2],[5,12,1,2],[12,8,1,1]]){
    ctx.clearRect(80+u,v,w,h)
  }
+ colours.push(...pigments);
+ palette.push(...pigments.map(c=>new T.Color(c)));
+ decorateTiles(texel);
  const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;
  map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapLinearFilter;
- const R=40,W=2*R,H=44,A=W*W,waterLevel=5.74,blocks=new Uint8Array(A*H);
- const inside=(x,y,z)=>x>=-R&&x<R&&z>=-R&&z<R&&y>=0&&y<H;
+ const R=40,W=2*R,H=44,A=W*W,waterLevel=5.74,base=A*depth,blocks=new Uint8Array(A*(H+depth));
+ const inside=(x,y,z)=>x>=-R&&x<R&&z>=-R&&z<R&&y>=-depth&&y<H;
  const at=(x,y,z)=>x+R+(z+R)*W+y*A;
- const get=(x,y,z)=>inside(x,y,z)?blocks[at(x,y,z)]:0;
- function set(x,y,z,b){if(inside(x,y,z))blocks[at(x,y,z)]=b}
+ const get=(x,y,z)=>inside(x,y,z)?blocks[base+at(x,y,z)]:0;
+ function set(x,y,z,b){if(inside(x,y,z))blocks[base+at(x,y,z)]=b}
  function fill(x,y,z,w,h,d,b){
    for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)for(let k=z;k<z+d;k++)set(i,j,k,b)
  }
@@ -104,7 +113,7 @@ export function* buildValley(T,scene,camera,api){
      set(x,y,z,b)
    }
  }
- function height(x,z){let y=H;while(y>0&&!get(x,y-1,z))y--;return y}
+ function height(x,z){let y=H;while(y>-depth&&!get(x,y-1,z))y--;return y}
  // Vary the silhouette as well as the blossom colours.
  function tree(x,z,pink){
    const y=height(x,z),t=4+floor(rand()*3);
@@ -259,19 +268,24 @@ export function* buildValley(T,scene,camera,api){
    fill(x,top,z,1,H-top,1,0);
    if(get(x,top-1,z))set(x,top-1,z,step?1:z>31?3:12)
  }
+ yield* digSeams(get,set);
  // Only columns connected to the original stream can flood. A cut through
  // the bank fills nearby channels. Rebuilding a dam drains the dry side.
- const sources=[],flooded=new Uint8Array(A);
+ const sources=[],flooded=new Uint8Array(A),bed=new Uint8Array(A);
  for(let z=-R;z<R;z++)for(let x=-R;x<R;x++){
    if(!get(x,5,z)&&abs(z-river(x))<3)sources.push([x,z])
  }
- const liquid=(x,z)=>x>=-R&&x<R&&z>=-R&&z<R&&!!flooded[floor(x)+R+(floor(z)+R)*W];
+ function liquid(x,z,y=waterLevel){
+   if(x< -R||x>=R||z< -R||z>=R)return false;
+   const cell=at(floor(x),0,floor(z));
+   return !!flooded[cell]&&y>=bed[cell]-depth-.001
+ }
  const key='km.valley.v1';
  const edits=new Map();
  try{
    for(const [idx,val] of JSON.parse(api.storage.getItem(key)||'[]')){
-     if(Number.isInteger(idx)&&idx>=A&&idx<blocks.length&&Number.isInteger(val)&&val>=0&&(val<=12||val===15)&&blocks[idx]!==14){
-       blocks[idx]=val;edits.set(idx,val)
+     if(Number.isInteger(idx)&&idx>=A-base&&idx<A*H&&Number.isInteger(val)&&(!val||placeable(val))&&blocks[base+idx]!==14){
+       blocks[base+idx]=val;edits.set(idx,val)
      }
    }
  }catch{}
@@ -287,7 +301,7 @@ export function* buildValley(T,scene,camera,api){
    for(let x=-2;x<=2;x++)if(get(x,11,-6)!==4)plaque.visible=false
  }
  beam();
- const light=daylight(T,blocks,W,H,map,flooded,waterLevel,palette);
+ const light=daylight(T,blocks,W,H+depth,map,bed,waterLevel,palette,depth);
  const {surface}=light;
  const chunks=new Map();
  // For each face, orient the two in-plane axes and bake a little contact shade at each corner.
@@ -296,18 +310,18 @@ export function* buildValley(T,scene,camera,api){
    [0,0,1,1,0,0,0,1,0,1.02],[0,0,-1,-1,0,0,0,1,0,.93],
    [0,1,0,1,0,0,0,0,-1,1],[0,-1,0,1,0,0,0,0,1,.62]
  ];
- const flipTiles=new Set([1,5,7,9,10,11,12,13]);
- function chunk(cx,cz){
-   const id=cx+':'+cz,coords=[],uv=[],col=[],indices=[],normals=[];
-   for(let z=cz;z<cz+16;z++)for(let x=cx;x<cx+16;x++)for(let y=0;y<H;y++){
-     const cell=at(x,y,z),b=blocks[cell];if(!b)continue;
+ const flipTiles=new Set([1,5,7,9,10,11,12,13,B.iron,B.coal,B.glass,B.core,B.copper,B.cap]);
+ function chunk(cx,cz,cy=0){
+   const id=cx+':'+cz+':'+cy,coords=[],uv=[],col=[],indices=[],normals=[];
+   for(let z=cz;z<cz+16;z++)for(let x=cx;x<cx+16;x++)for(let y=cy,top=cy?cy+16:H;y<top;y++){
+     const cell=base+at(x,y,z),b=blocks[cell];if(!b)continue;
      // Interior cells have no faces. Edges of the field still need their outside walls.
-     if(x>-R&&x<R-1&&z>-R&&z<R-1&&blocks[cell+A]&&(!y||blocks[cell-A])&&
+     if(x>-R&&x<R-1&&z>-R&&z<R-1&&blocks[cell+A]&&(y===-depth||blocks[cell-A])&&
        blocks[cell-1]&&blocks[cell+1]&&blocks[cell-W]&&blocks[cell+W])continue;
      for(let side=0;side<6;side++){
        const face=faces[side],i=face[0],j=face[1],k=face[2];
        const xx=x+i,yy=y+j,zz=z+k;
-       if(get(xx,yy,zz)||yy<0)continue;
+       if(get(xx,yy,zz)||yy<0&&!inside(xx,yy,zz))continue;
        const slot=b===1?(j===0?13:j<0?10:1):b;
        const index=coords.length/3;
        const hue=((x*139+z*61+y*19)&31)/31-.5;
@@ -317,7 +331,7 @@ export function* buildValley(T,scene,camera,api){
          const a=face[3]*du,d=face[4]*du,c=face[5]*du,e=face[6]*dv,f=face[7]*dv,g=face[8]*dv;
          const X=x+.5+.5*(i+a+e),Y=y+.5+.5*(j+d+f),Z=z+.5+.5*(k+c+g);
          coords.push(X,Y,Z);normals.push(i,j,k);
-         uv.push((slot+.5+(flip?-.451:.451)*du)/16,.5+.451*dv);
+         uv.push((slot+.5+(flip?-.451:.451)*du)/32,.5+.451*dv);
          const ao=!!get(xx+a,yy+d,zz+c)+!!get(xx+e,yy+f,zz+g)+!!get(xx+a+e,yy+d+f,zz+c+g);
          const sh=b===6?1:face[9]*(1-.17*ao)*(1+hue*(b===5||b===7?.36:.13));
          col.push(sh,sh*(b===5?1+hue*.46:1),sh*(b===5?1+hue*.28:1))
@@ -332,35 +346,62 @@ export function* buildValley(T,scene,camera,api){
    geo.setAttribute('normal',new T.Int8BufferAttribute(normals,3));
    let m=chunks.get(id);
    if(m){m.geometry.dispose();m.geometry=geo}
-   else{m=new T.Mesh(geo,surface);m.castShadow=m.receiveShadow=true;chunks.set(id,m);scene.add(m)}
+   else{m=new T.Mesh(geo,surface);m.castShadow=cy===0;m.receiveShadow=true;chunks.set(id,m);scene.add(m)}
+   m.visible=indices.length>0;
  }
  for(let z=-R;z<R;z+=16){
    for(let x=-R;x<R;x+=16)chunk(x,z);
    yield
  }
- function edit(x,y,z,v){
+ // Keep underground buffers local to the camera. Empty volumes cost no draws.
+ let lastChunk='';
+ function caverns(){
+   const key=[floor(p.x/4),floor(p.y/4),floor(p.z/4)].join();
+   if(key===lastChunk)return;
+   lastChunk=key;
+   for(let y=-16;y>=-depth;y-=16)for(let z=-R;z<R;z+=16)for(let x=-R;x<R;x+=16){
+     const dx=max(0,abs(p.x-x-8)-8),dz=max(0,abs(p.z-z-8)-8),dy=max(0,abs(p.y-y-8)-8);
+     const id=x+':'+z+':'+y,m=chunks.get(id);
+     if(dx*dx+dz*dz+dy*dy<23*23&&p.y-y<39){
+       if(!m)chunk(x,z,y)
+     }else if(m){m.geometry.dispose();scene.remove(m);chunks.delete(id)}
+   }
+ }
+ const dirty=new Map();
+ function edit(x,y,z,v,batch=false){
+   if(!inside(x,y,z)||y===-depth||get(x,y,z)===14)return;
    const previous=get(x,y,z);
-   set(x,y,z,v);revision++;if(y===11&&z===-6)beam();if(y<=5)brook.flood();
-   light.change(at(x,y,z));
-   details.rebuild(x,y,z,previous,v);
+   set(x,y,z,v);revision++;if(y===11&&z===-6)beam();if(y<=5&&(y>=4||liquid(x,z)))brook.flood();
+   light.change(base+at(x,y,z));
+   if(y>=0)details.rebuild(x,y,z,previous,v);
    edits.set(at(x,y,z),v);
-   try{api.storage.setItem(key,JSON.stringify([...edits]))}catch{}
    const start=u=>floor((u+R)/16)*16-R;
-   const reach=1;
-   for(let i=start(x-reach);i<=start(x+reach);i+=16)
-     for(let k=start(z-reach);k<=start(z+reach);k+=16)if(inside(i,0,k))chunk(i,k)
+   for(let i=start(x-1);i<=start(x+1);i+=16)
+     for(let k=start(z-1);k<=start(z+1);k+=16)
+       for(let j=min(0,floor((y-1)/16)*16);j<=min(0,y+1);j+=16){
+         const id=i+':'+k+':'+j;
+         if(chunks.has(id))dirty.set(id,[i,k,j])
+       }
+   if(!batch)flush()
+ }
+ function flush(){
+   if(!dirty.size)return;
+   for(const loc of dirty.values())chunk(...loc);
+   dirty.clear();
+   try{api.storage.setItem(key,JSON.stringify([...edits]))}catch{}
  }
  const approachFog=new T.FogExp2(0xb4957b,.0081);
+ const dusk=new T.Color(0x191326),cave=new T.FogExp2(0x191326,.072);
  const air=new T.FogExp2(0xc9d9e9,.0144),submerged=new T.FogExp2(0x247b86,.139);
  scene.fog=air;
  const vapour=new T.TextureLoader().load(alpine);vapour.wrapS=T.RepeatWrapping;
  const sky=new T.Mesh(new T.SphereGeometry(128,32,20),new T.ShaderMaterial({
-   side:T.BackSide,depthWrite:false,uniforms:{seconds:light.clock,vapour:{value:vapour}},vertexShader:`
+   side:T.BackSide,depthWrite:false,uniforms:{day:light.day,seconds:light.clock,vapour:{value:vapour}},vertexShader:`
     varying vec3 v;
     void main(){v=position;gl_Position=(projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.)).xyww;}
    `,fragmentShader:`
     varying vec3 v;
-    uniform float seconds;
+    uniform float seconds,day;
     uniform sampler2D vapour;
     void main(){
       vec3 d=normalize(v);
@@ -390,13 +431,19 @@ export function* buildValley(T,scene,camera,api){
       color+=veil*(wool-color*air.r);
       float light=1.-.78*air.r*veil;
       color+=vec3(1.,.80,.53)*light*(.65*exp(-5.*sun)+.29*exp(-16.*sun)+1.06*(1.-smoothstep(.041,.044,sun)));
+      vec3 stars=floor(d*245.);
+      float seed=fract(sin(dot(stars,vec3(27.1,373.72,44.5)))*7942.2);
+      vec3 night=mix(vec3(.087,.155,.27),vec3(.025,.047,.13),h)+
+       (1.-sphere)*smoothstep(.9977,.9996,seed)*.63*smoothstep(.03,.43,h)+moon*sphere*vec3(.56,.77,.98);
+      color=mix(night,color,day)+vec3(.42,.106,.025)*(4.*day*(1.-day))*(1.-smoothstep(0.,.6,h));
+      color=mix(vec3(.098,.074,.149),color,smoothstep(-11.,1.,cameraPosition.y));
       gl_FragColor=sRGBTransferEOTF(vec4(color,1.));
       #include <colorspace_fragment>
     }`
  }));
  sky.frustumCulled=false;sky.renderOrder=-10;scene.add(sky);
  range(T,scene,light.clock,waterLevel,map);
- const brook=stream(T,scene,api,get,inside,at,flooded,sources,liquid,waterLevel,river);
+ const brook=stream(T,scene,api,get,inside,at,flooded,sources,liquid,waterLevel,river,bed,depth);
  const details=garden(T,scene,api,get,liquid,camera);
  const border=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.012,1.012,1.012)),new T.LineBasicMaterial({color:0xfff2b7,toneMapped:false}));
  scene.add(border);
@@ -434,8 +481,8 @@ export function* buildValley(T,scene,camera,api){
  }
  block.geometry.setAttribute('color',new T.Float32BufferAttribute(shades,3));
  block.position.set(0,.085,-.223);block.rotation.y=.34;block.renderOrder=14;held.add(block);
- let current=0,swipe=0,revision=0;
- function name(b){return b===15?'Springboard':names[b-1]}
+ let current=0,swipe=0,revision=0,fending=0;
+ function name(b){return b>=16?minerals[b-16]:b===15?'Springboard':b===14?'Letter':names[b-1]}
  yield;
  const pack=workshop(api,atlas,name,hold);
  const {belt,label,hint,inventory}=pack;
@@ -466,27 +513,40 @@ export function* buildValley(T,scene,camera,api){
  let pickupAge=0;
  function hold(n){
    current=n;pickupAge=0;
+   if(!placeable(n))return;
    for(let i=0;i<24;i++){
      const face=floor(i/4),side=n===1&&face!==2?face===3?10:13:n;
-     uv0.setXY(i,(side+.05+.9*baseUV[i*2])/16,.05+.9*baseUV[i*2+1])
+     uv0.setXY(i,(side+.05+.9*baseUV[i*2])/32,.05+.9*baseUV[i*2+1])
    }
    uv0.needsUpdate=true
  }
  pack.draw();
  function tile(x,z){
+   if(p.y<2){
+     const floorY=floor(p.y/4)*4;
+     for(let h=floorY+6;h>=max(-depth+1,floorY-5);h--)if(get(x,h-1,z)&&!get(x,h,z)&&!get(x,h+1,z)){
+       if(liquid(x,z,h))return '#5287aa';
+       if(mine.onRoad(x,h,z))return '#f8ca6d';
+       return h<floorY?'#604a50':'#966e61'
+     }
+     return '#2c202a'
+   }
    const y=height(x,z),b=get(x,y-1,z);
    return y<waterLevel&&liquid(x,z)?'#4996ac':'#'+colours[b].toString(16).padStart(6,'0')
  }
  let third=false;
  function chart(){
-   return {x:p.x,z:p.z,yaw,tile,revision,points:[carpenter,keeperMark,{x:.5,z:31,name:'Arrakis',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}]}
+   const deep=p.y<2,k=stopAt(p.y);
+   const view=deep?landings.slice(max(0,k-1),k+3).map(([x,y,z,name])=>({x:x+.5,y,z:z+.5,name:name+' · '+(6-y)+' down',icon:'ride'})):[carpenter,keeperMark,...mine.marks(),{x:.5,z:31,name:'Arrakis',icon:'sun'},{x:.5,z:5,name:'Bridge'},{x:-18.5,z:6,name:'Cedar bridge'},{x:.5,z:-11.5,name:'Letter',icon:'ticket'},{x:15,z:-11,name:'Tea house',icon:'house'}];
+   return {x:p.x,y:p.y,z:p.z,yaw,tile,revision:revision*100+(deep?floor(p.y/4)-1:0),points:life.marks().concat(view)}
  }
  const p=new T.Vector3(),direction=new T.Vector3(),probe=new T.Vector3(),sight=new T.Vector3();
  let yaw=0,pitch=-.28,vx=0,vy=0,vz=0,grounded=false,jumpBuffer=0,coyote=0,bob=0,eye=1.62,prompt='',target=null;
  const radius=.297;
  function blocked(x,y,z,crouch=false){
    const yTop=floor(y+(crouch?1.49:1.79));
-   if(y<0||x<-R+radius||x>R-radius||z<-R+radius||z>R-radius)return true;
+   if(y<-depth||x<-R+radius||x>R-radius||z<-R+radius||z>R-radius)return true;
+   if(y<-90.3&&yTop>=-93&&abs(x-16.5)<.72+radius&&abs(z+11.5)<.23+radius)return true;
    for(let i=floor(x-radius);i<=x+radius;i++)for(let k=floor(z-radius);k<=z+radius;k++)
      for(let j=floor(y);j<=yTop;j++)if(get(i,j,k))return true;
    return false
@@ -496,15 +556,25 @@ export function* buildValley(T,scene,camera,api){
  function spawn(){
    host=null;frame=0;watching=false;
    p.set(.5,6,20.5);
-   while(blocked(p.x,p.y,p.z))p.y++;
+   if(!get(0,5,20)||blocked(.5,6,20.5)){
+     // Select the closest dry spot with headroom if the old spawn is a
+     // mineshaft or a tower. Never destroy a build to revive the player.
+     scan:for(let r=1;r<16;r++)for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+       if(abs(i)!==r&&abs(j)!==r)continue;
+       const y=height(i,20+j);
+       if(y<6||y>8||blocked(i+.5,y,20.5+j)||!get(i,y-1,20+j))continue;
+       p.set(i+.5,y,20.5+j);break scan
+     }
+     while(blocked(p.x,p.y,p.z))p.y++
+   }
    vx=vy=vz=yaw=0;pitch=-.28;grounded=true
  }
  spawn();
  // Test the segment from the eye to the character, including player-built
  // walls. In portrait a character must be closer to the centre of the view.
- function canReach(x,y,z){
+ function canReach(x,y,z,minFacing=0){
    const dx=x-p.x,dy=y-p.y-eye,dz=z-p.z,len=hypot(dx,dy,dz);
-   if((dx*direction.x+dy*direction.y+dz*direction.z)<len*(camera.aspect<.86?.75:.54))return false;
+   if((dx*direction.x+dy*direction.y+dz*direction.z)<len*max(minFacing,camera.aspect<.86?.75:.54))return false;
    const steps=Math.ceil(len*7);
    for(let i=1;i<steps;i++){
      const f=i/steps;
@@ -513,11 +583,48 @@ export function* buildValley(T,scene,camera,api){
    return true
  }
  function listener(name){
-   const friend=name==='Moss'?crowd.moss:crowd.yui;
+   const friend=name==='Moss'?crowd.moss:name==='Bea'?mine.position:crowd.yui;
    const dx=friend.x-p.x,dz=friend.z-p.z;
    return {x:p.x,z:p.z,outOfRange:hypot(dx,dz)>4.7||abs(friend.y-p.y)>3,pan:.71*(cos(yaw)*dx-sin(yaw)*dz)/max(1,hypot(dx,dz))}
  }
- const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true)}}),get,liquid,canReach,light.cloth);
+ const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true)}}),get,liquid,canReach,light.cloth,pack);
+ const mine=pitHead(T,scene,api,crowd.kit,get,canReach,pack);
+ const life=trail(T,scene,api,pack,crowd.kit,get,p,revived=>{
+   mine.cancel();wild.cancel();stop();host=null;frame=0;watching=false;prompt='';api.prompt('');
+   vx=vy=vz=stepHeight=rideEye=jumpBuffer=0;
+   if(revived){spawn();inWater=false;landing=0;third=false}
+ });
+ yield;
+ function blast(cx,cy,cz){
+   // A hollow in the mine persists like any other dig. Keep the village,
+   // the entrance line and the signed letter out of the damage radius.
+   stop();
+   for(let x=floor(cx)-2;x<=floor(cx)+2;x++)
+    for(let y=floor(cy)-2;y<=floor(cy)+2;y++)
+     for(let z=floor(cz)-2;z<=floor(cz)+2;z++){
+       if(hypot(x+.5-cx,y+.5-cy,z+.5-cz)>2.21||y>=0&&hypot(x,z-16)<12)continue;
+       const b=get(x,y,z);
+       if(!placeable(b)||y>=0&&z===17&&x>=-29&&x<-5)continue;
+       edit(x,y,z,0,true);dig.burst(b,x+.5,y+.5,z+.5,3,.61)
+     }
+   flush();target=aim()
+ }
+ function hurt(dx,dz,power){
+   if(life.lost)return;
+   vx+=power*dx;vz+=power*dz;
+   if(grounded){vy=power*.71;grounded=false}
+ }
+ const wild=hunt(T,scene,api,crowd.kit,get,liquid,p,life,pack,dig,blast,hurt);
+ const tools=equipment(T,crowd.kit,held,pack);
+ const dayColour=air.color.clone(),blueHour=new T.Color(0x182440);
+ function warp(x,y,z){
+   for(let r=0;r<=3;r++)for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+     if(!get(floor(x)+i,y-1,floor(z)+j)||blocked(x+i,y,z+j))continue;
+     stop();p.set(x+i,y,z+j);vx=vy=vz=stepHeight=jumpBuffer=0;grounded=true;
+     yaw=y<0?-2.36:-.28;pitch=y<0?-.38:-.68;return true
+   }
+   return false
+ }
  // Keep the faces and the work in the same view without changing aim.
  // Check every step back for walls, including blocks the player has placed.
  function conversation(dt,input,amount){
@@ -548,17 +655,19 @@ export function* buildValley(T,scene,camera,api){
  }
  if(api.arrival)arrive(api.arrival);
 
- let stride=0,landing=0,obstacle=0,inWater=false;
+ let stepHeight=0,rideEye=0;
+ let stride=0,landing=0,obstacle=0,inWater=false,sprung=false;
  function physics(dt,input){
    let crouch=input.crouch||blocked(p.x,p.y,p.z);
-   const wet=p.y<waterLevel-.19&&liquid(p.x,p.z);
+   const wet=p.y<waterLevel-.19&&liquid(p.x,p.z,p.y+.16);
    if(wet&&!inWater&&dt)dig.step(p,.85,true);
    inWater=wet;
    coyote=grounded?.095:max(0,coyote-dt);
    jumpBuffer=max(0,jumpBuffer-dt);
    const moving=hypot(input.x,input.z);
    const speed=(wet?3.65:crouch?1.84:input.boost?7.16:4.89)/max(1,moving);
-   const factor=1-exp(-dt*(grounded?22:wet?14:6.2));
+   const sliding=grounded&&!wet&&!crouch&&get(floor(p.x),floor(p.y-.01),floor(p.z))===B.glass&&!mine.onRoad(p.x,p.y,p.z);
+   const factor=1-exp(-dt*(sliding?moving?5.2:2.7:grounded?22:wet?14:6.2));
    vx+=(speed*(cos(yaw)*input.x-sin(yaw)*input.z)-vx)*factor;
    vz+=(speed*(-sin(yaw)*input.x-cos(yaw)*input.z)-vz)*factor;
    if((input.jump||jumpBuffer>0)&&(coyote>0||wet)){
@@ -571,19 +680,26 @@ export function* buildValley(T,scene,camera,api){
    const dx=vx*dt,dz=vz*dt,dy=vy*dt;
    const edge=(x,z)=>crouch&&!wet&&grounded&&!blocked(x,p.y-.09,z,true);
    const bump=grounded&&!crouch&&moving>.2&&blocked(p.x+dx,p.y,p.z+dz)&&!blocked(p.x+dx,p.y+1.01,p.z+dz);
+   if(bump&&mine.onRoad(p.x,p.y,p.z)&&mine.onRoad(p.x+dx+Math.sign(dx)*radius,p.y+1,p.z+dz+Math.sign(dz)*radius)){
+     p.y++;stepHeight=min(1.27,stepHeight+.98)
+   }
    obstacle=bump?obstacle+dt:0;
    if(obstacle>.11&&input.touch&&input.z>0)jumpBuffer=.13;
    if(!blocked(p.x+dx,p.y,p.z,crouch)&&!edge(p.x+dx,p.z)&&!crowd.obstructs(p,dx,0,radius))p.x+=dx;else vx=0;
    if(!blocked(p.x,p.y,p.z+dz,crouch)&&!edge(p.x,p.z+dz)&&!crowd.obstructs(p,0,dz,radius))p.z+=dz;else vz=0;
    if(blocked(p.x,p.y+dy,p.z,crouch)){
      if(dy< -dt*3&&!grounded){
-       landing=min(1,-vy/10);if(!wet)dig.step(p,.56+landing*.33,false)
+       landing=min(1,-vy/10);if(!wet)dig.step(p,.56+landing*.33,false);
+       const drop=trauma(-vy);
+       if(drop&&!wet&&!sprung&&!onSpringboard())life.damage(drop,'That was a long way down.',true)
      }
      grounded=dy<0;
      if(grounded)p.y=floor(p.y+.0001);
      vy=0
    }else{p.y+=dy;grounded=false}
+   if(wet||grounded)sprung=false;
    if(grounded&&!crouch&&onSpringboard()){
+     sprung=true;
      // A tap drops into the skylight. Holding through contact clears the ridge.
      vy=input.jump?21:14.8;grounded=false;coyote=0;api.foley('wood',.68);api.beep(531,.125)
    }
@@ -626,7 +742,9 @@ export function* buildValley(T,scene,camera,api){
    return null
  }
  function fits({px,py,pz}){
-   if(!inside(px,py,pz)||get(px,py,pz)||crowd.occupied(px,py,pz))return false;
+   if(!inside(px,py,pz)||get(px,py,pz)||crowd.occupied(px,py,pz)||wild.occupied(px,py,pz))return false;
+   const bea=mine.position;
+   if(abs(px+.5-bea.x)<.83&&abs(pz+.5-bea.z)<.83&&py>=bea.y&&py<bea.y+2)return false;
    return !(px+1>p.x-radius&&px<p.x+radius&&py+1>p.y&&py<p.y+1.8&&pz+1>p.z-radius&&pz<p.z+radius)
  }
  function read(){
@@ -649,16 +767,16 @@ export function* buildValley(T,scene,camera,api){
  function begin(){
    if(!target||mining)return;
    const {x,y,z}=target,b=get(x,y,z);
-   if(y===0){api.note('The bedrock holds up the valley.',2);return}
+   if(y===-depth){api.note('The bedrock holds up the valley.',2);return}
    if(!b||b===14)return;
    const duration=[0,.37,.59,.73,.58,.23,.32,.27,.92,.22,.36,.68,.56][b]||.48;
-   mining={...target,b,progress:0,duration:duration*(pack.pick?.5:1)};
+   mining={...target,b,progress:0,duration:duration/pack.pick};
    swing()
  }
  function extract(dt,heldDown){
    gap=max(0,gap-dt);swingAge=max(0,swingAge-dt);
    if(mining&&(!heldDown||!target||target.x!==mining.x||target.y!==mining.y||target.z!==mining.z))stop();
-   if(!mining&&!gap&&heldDown&&target?.y>0)begin();
+   if(!mining&&!gap&&heldDown&&target?.y>-depth)begin();
    if(!mining)return;
    const {x,y,z,b}=mining;
    mining.progress+=dt/mining.duration;
@@ -668,16 +786,22 @@ export function* buildValley(T,scene,camera,api){
      return
    }
    dig.hit(mining,b,true);edit(x,y,z,0);
-   dig.add(b,x+.5,y+.51,z+.5);gap=.13;stop();changed()
+   dig.add(b,x+.5,y+.51,z+.5);
+   if((b===5||b===7)&&(Math.imul(x,31)+y*7+z*3)%5===0)pack.earn(B.fruit);
+   gap=.13;stop();changed()
  }
  function action(name){
    if(name==='view'){third=!third;host=null;watching=false;frame=0;return}
-   if(name==='reset'){api.stopVoice();spawn();return}
+   if(name==='reset'){api.stopVoice();mine.cancel();wild.cancel();stop();spawn();return}
+   if(mine.riding){if(name==='use'||name==='jump')mine.cancel();return}
    if(name==='primary'||name==='secondary')watching=false;
    if(name==='jump'){jumpBuffer=.15;return}
    if(/^digit[1-9]$/.test(name)){pack.choose(+name.slice(-1)-1);return}
    if(name==='prev'||name==='next'){pack.choose(pack.active+(name==='next'?1:-1));return}
    if(name==='use'){
+     if(wild.pet(prompt))return;
+     if(prompt==='Talk to Bea'){host=mine.position;watching=!third;frame=0}
+     if(mine.use(prompt,p,warp))return;
      if(prompt==='Read the letter')read();
      else if(prompt==='Back to Arrakis')api.exit();
      else if(prompt==='Pour tea'||prompt==='Drink tea')details.pour();
@@ -695,6 +819,9 @@ export function* buildValley(T,scene,camera,api){
      return
    }
    if(name!=='primary'&&name!=='secondary'||details.serving)return;
+   if(name==='primary'&&wild.attack(current,yaw,pitch,eye,api.mobile())){stop();return}
+   if(name==='secondary'&&meals[current]){life.eat(current);return}
+   if(name==='secondary'&&current&&!placeable(current)){api.note(instruction(current,api.mobile()),1.6);return}
    if(!target){api.note('Aim at the face of a nearby block.',1.5);return}
    const {x,y,z,px,py,pz}=target;
    if(get(x,y,z)===14){read();return}
@@ -709,11 +836,24 @@ export function* buildValley(T,scene,camera,api){
    swipe=1;changed()
  }
  function update(dt,t,input){
+   if(life.revive(dt))return;
    yaw-=input.lookX*.0035;
    pitch=clamp(pitch-input.lookY*.0033,-1.548,1.548);
    input.touch=api.mobile();
    const steps=max(1,Math.ceil(dt*110));
-   for(let n=0;n<steps;n++)physics(dt/steps,input);
+   const ride=mine.advance(dt,p,(dir,y)=>{
+     vx=vy=vz=0;grounded=true;stop();
+     rideEye=y-p.y-.208;
+     yaw+=Math.atan2(sin(-dir*PI/2-yaw),cos(-dir*PI/2-yaw))*(1-exp(-10*dt));
+     pitch+=(dir*.246-pitch)*(1-exp(-dt*9))
+   });
+   if(!ride){
+     for(let n=0;n<steps&&!life.lost;n++)physics(dt/steps,input);
+     rideEye*=exp(-dt*15)
+   }
+   stepHeight*=exp(-dt*14);
+   if(life.lost)return;
+   caverns();
    landing*=exp(-dt*10);
    const {amount,impacts,speed}=api.motion;
    const lens=(camera.aspect<.85?80:76)+(input.boost&&input.z>0?4*speed:0);
@@ -722,15 +862,31 @@ export function* buildValley(T,scene,camera,api){
      camera.near=.04;camera.far=200;camera.fov=fov;camera.updateProjectionMatrix()
    }
    const motion=amount*min(1,hypot(vx,vz)/4.89);
-   camera.position.copy(p);camera.position.y+=eye+sin(bob)*.033*motion-landing*.109*impacts;
+   camera.position.copy(p);camera.position.y+=eye-stepHeight+rideEye+sin(bob)*.033*motion-landing*.109*impacts;
    camera.rotation.set(pitch,yaw,0,'YXZ');
    details.followPour(input,third,amount);
    camera.updateMatrixWorld();target=aim();
    if(pickupAge>0&&(pickupAge-=dt)<=0)pack.draw();
-   extract(dt,input.mine&&!details.serving);dig.update(dt,t,p,third?null:camera);
-   border.visible=!!target&&!details.serving;
+   const busy=!!(details.serving||ride||belt.closest('.choosing'));
+   const fighting=wild.control(dt,input,current,yaw,pitch,eye,busy);
+   fending=max(0,fending-dt);
+   if(wild.swing()){swipe=1;fending=.26}
+   extract(dt,input.mine&&!busy&&!fighting);dig.update(dt,t,p,third?null:camera);
+   life.update(dt,t,hypot(vx,vz),p.y+eye<waterLevel&&liquid(p.x,p.z,p.y+eye),!!mining);
+   if(life.lost)return;
+   const canine=wild.update(dt,yaw,canReach,ride||details.serving);
+   light.lamp.value.copy(wild.lamp);
+   const threat=wild.threat;
+   life.threat(threat,p,yaw);
+   if(life.lost)return;
+   light.day.value=life.sun;
+   crowd.kit.sun.intensity=.21+4.56*life.sun;
+   crowd.kit.dome.intensity=.53+.98*life.sun;
+   crowd.kit.sun.color.setRGB(.26+.74*life.sun,.43+.33*life.sun,.97-.47*life.sun);
+   air.color.lerpColors(blueHour,dayColour,life.sun);
+   border.visible=!!target&&!busy&&!weapons.includes(current)&&!fending;
    if(target)border.position.set(target.x+.5,target.y+.5,target.z+.5);
-   ghost.visible=outline.visible=!!(current&&target&&!details.serving&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
+   ghost.visible=outline.visible=!!(placeable(current)&&target&&!details.serving&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
    if(ghost.visible){
      ghost.position.set(target.px+.5,target.py+.5,target.pz+.5);
      outline.position.copy(ghost.position)
@@ -739,15 +895,20 @@ export function* buildValley(T,scene,camera,api){
      (target&&get(target.x,target.y,target.z)===14||canReach(.5,7.42,-10.9));
    let animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
    const ambient=api.reduced?0:t;
+   // A wolf behind the cart should not take a tap aimed at the track.
+   const atCart=p.distanceTo(mine.seat.position)<1.14;
+   const station=mine.update(dt,ambient,p,revision,!atCart&&(!!canine||!!animal&&crowd.facingPet()));
+   if(canine)animal=canine;
+   if(station&&(!canine||station!=='Talk to Bea'))animal=station;
    details.update(dt,ambient,p,brook.rings);
    // Aiming down at the practice stump is an edit, even if the fox is nearby.
    const drop=dig.nearest;
    if(target?.x===bench.x&&target.z===bench.z&&target.y===bench.y||
       drop&&pitch<-.32&&hypot(drop.x-p.x,drop.z-p.z)<3&&animal!=='Take the bell')animal='';
    const tea=details.table(p);
-   const atGate=p.z>29&&abs(p.x)<10;
-   const text=details.serving||api.speaking?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
-   if(dt&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
+   const atGate=p.y>4&&p.z>29&&abs(p.x)<10;
+   const text=ride?'Get out':details.serving||api.speaking?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
+   if(dt&&p.y>4&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
    conversation(dt,input,amount);
    if(belt.classList.contains('listening')!==watching)belt.classList.toggle('listening',watching);
    // Keep the bridge in view while crossing. The edit still takes effect
@@ -760,7 +921,7 @@ export function* buildValley(T,scene,camera,api){
    // A choice blocks editing. Moss's next line invites the player
    // to break a log and should leave the pickup hint visible.
    const talking=details.serving||watching||api.speaking&&!!belt.closest('.choosing');
-   if((animal||talking||walking===1)&&!mining)border.visible=ghost.visible=outline.visible=false;
+   if((animal||talking||walking===1||ride)&&!mining)border.visible=ghost.visible=outline.visible=false;
    held.visible=!third;
    if(third){
      camera.getWorldDirection(direction);
@@ -774,11 +935,26 @@ export function* buildValley(T,scene,camera,api){
    if(text!==prompt){prompt=text;api.prompt(text)}
    label.hidden=!!text||talking||walking>.15;
    const touch=input.touch;
+   const bow=current===B.bow,armed=weapons.includes(current);
+   const close=threat&&hypot(threat.x-p.x,threat.z-p.z)<3.4;
+   if(touch){
+     const primary=api.root.querySelector('#thumbs [data-control=primary]'),secondary=api.root.querySelector('#thumbs [data-control=secondary]');
+     const strike=bow?'Draw':armed||close?'Strike':'Break',place=current===B.tonic?'Drink':meals[current]?'Eat':'Place';
+     if(primary&&primary.textContent!==strike)primary.textContent=strike;
+     if(secondary){
+       if(secondary.textContent!==place)secondary.textContent=place;
+       const hide=!!current&&!meals[current]&&!placeable(current);
+       if(secondary.hidden!==hide)secondary.hidden=hide
+     }
+   }
    const help=text||talking?'':mining?'Breaking '+name(mining.b)+'  '+floor(100*mining.progress)+'%':
      inWater?(touch?'Hold Crouch to dive. Jump to climb out.':'Hold C to dive. Space to climb out.'):
      obstacle>.15?(touch?'Tap Jump to climb the step.':'Press Space to jump.'):
      p.z>22&&abs(p.x)<10&&cos(yaw)>.6&&!api.has('valley-block')?'Moss is on the left. Yui’s by the bridge.':
      drop&&hypot(p.x-drop.x,p.z-drop.z)<10?'Walk up to the '+name(drop.b).toLowerCase()+' to pick it up.':
+     threat?.fuse?'Get clear of the seedpod!':
+     close&&!armed&&!mining?(touch?'Face it and hold Strike.':'Face it and hold X to strike.'):
+     bow?(pack.has(B.arrow)?instruction(current,touch)+'  ·  '+pack.amount(B.arrow)+' left':'Make arrows from slate and cedar planks.'):
      walking>.15?'':
      target&&get(target.x,target.y,target.z)===15?(touch?'Run forward. Tap Jump for the skylight or hold for the roof.':'Run forward. Tap Space for the skylight or hold for the roof.'):
      target?.x===7&&target.y===5&&target.z===-10&&current===15?(touch?'Tap Place, then jump onto the springboard.':'Press G, then jump onto the springboard.'):
@@ -787,6 +963,9 @@ export function* buildValley(T,scene,camera,api){
      target&&get(target.x,target.y,target.z)===14?(touch?'Tap Break to read the letter.':'Click to read the letter.'):
      current===11&&abs(p.x-carpenter.x)<3&&abs(p.z-carpenter.z)<4?
        (touch?'Open Inventory and choose Cedar planks.':'Press E and choose Cedar planks.'):
+     life.food<=5?'Eat an apple or make stew in your inventory.':
+     current&&!placeable(current)?instruction(current,touch):
+     mine.goal(p)?mine.goal(p):
      !target?'':
      !current&&pack.empty?(touch?'Hold Break to dig ':'Hold X or the left mouse button to dig ')+name(get(target.x,target.y,target.z)).toLowerCase():
      !current?'':
@@ -795,24 +974,34 @@ export function* buildValley(T,scene,camera,api){
      'G to place  ·  Hold G to build'+(pack.canCraft?'  ·  E to craft':'');
    if(help!==hint.textContent)hint.textContent=help;
    swipe=max(0,swipe-5*dt);
-   const digging=!!mining||swingAge>0;
-   pick.visible=pack.pick&&digging;
-   block.visible=!!current&&!digging&&!details.sipping&&!crowd.petting;
+   const digging=!!mining||swingAge>0||!armed&&!!fending;
+   pick.visible=pack.pick>1&&digging;
+   block.visible=placeable(current)&&!digging&&!details.sipping&&!crowd.petting;
    const swing=api.reduced?0:sin(PI*swipe),ratio=min(1,camera.aspect/1.24);
    const bounce=sin(bob)*.021*motion+clamp(-vy*.006,-.056,.054)*amount-landing*.047*impacts;
    held.position.set((.517-(digging?.227:.095)*swing)*ratio,-.385+(digging?.18:.084)*swing+bounce-.41*frame,-.52-.12*swing);
+   if(armed){
+     held.position.x=bow?.057+ratio*(.33-.122*wild.drawn):(.08+.376*ratio)*(1-.7*swing);
+     held.position.y+=bow?.141+.09*wild.drawn:.005;
+     held.position.z-=bow?.25:.137
+   }
    if(details.sipping)held.position.lerp(probe.set(.171,-.201,-.323),details.sipping);
    held.position.applyQuaternion(camera.quaternion).add(camera.position);
-   held.quaternion.copy(camera.quaternion);held.rotateY(.27+swing*.46);held.rotateX(-.22+swing*(pick.visible?-1.25:.25));
+   held.quaternion.copy(camera.quaternion);
+   held.rotateY(bow?.54:.27+swing*.46);
+   held.rotateX(bow?-.61:-.22+swing*(pick.visible?-1.25:.25));
    held.scale.setScalar(.77+.23*ratio);
+   tools.update(digging||details.sipping||crowd.petting||ride?0:current,third,swing,wild.drawn,ratio);
    elbow.visible=pat.visible=false;
    if(!third&&crowd.petting&&!digging)crowd.petHand(camera,held,elbow,pat,tips,thumb);
-   light.clock.value=ambient;
-   scene.fog=camera.position.y<waterLevel&&liquid(camera.position.x,camera.position.z)?submerged:air;
+   light.clock.value=ambient;light.torch.value=pack.has(B.lamp)?1:0;
+   const h=camera.position.y,k=clamp((5-h)/8,0,1);
+   cave.color.lerpColors(air.color,dusk,Math.sqrt(k));cave.density=.0144+.058*k;
+   scene.fog=h<waterLevel&&liquid(camera.position.x,camera.position.z,h)?submerged:k?cave:air;
    brook.update(dt,ambient,p,yaw,revision)
  }
- return {get gateDistance(){return 31.4-p.z},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,preview(on,fromSand){
+ return {get gateDistance(){return p.y>4?31.4-p.z:Infinity},get caught(){return life.lost},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,pauseFilm(){wild.lower();stop()},preview(on,fromSand){
    if(fromSand)scene.fog=on?approachFog:air;
    crowd.preview(on);held.visible=elbow.visible=false;border.visible=ghost.visible=outline.visible=false
- },recover(){api.stopVoice();stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){dig.dispose();brook.dispose();light.dispose();belt.remove()}}
+ },recover(){api.stopVoice();life.recover();mine.cancel();wild.cancel();stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){tools.dispose();life.dispose();dig.dispose();brook.dispose();light.dispose();belt.remove()}}
 }

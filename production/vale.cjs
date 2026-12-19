@@ -139,6 +139,7 @@ async function play(browser,touch){
  const progress=label=>console.log(mode,label);
  try{
    await arrive();
+   if(process.argv.includes('--survival'))return await require('./survival.cjs')({page,arrive,tick,drive,look,photo,use,saved,progress,tap});
    if(process.argv.includes('--brook')){
      // Cut the east handrail, walk to the gap, then put the very same block back.
      await drive('primary',39);await drive('up',166);await look(451,119);await photo('aim');

@@ -1,4 +1,5 @@
 // Chips are transient. Dropped blocks remain physical until they reach the courier.
+import {block,depth,B} from './seams.js';
 export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,collect){
  const {sin,cos,max,min,floor,hypot,exp}=Math;
  let seed=982;
@@ -74,7 +75,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
      for(let i=0;i<24;i++){
        const side=floor(i/4),sh=[.84,.57,1.13,.39,.98,.66][side];
        const tile=b===1&&side!==2?side===3?10:13:b;
-       uv.setXY(i,(tile+.05+.9*uv.getX(i))/16,.05+.9*uv.getY(i));
+       uv.setXY(i,(tile+.05+.9*uv.getX(i))/32,.05+.9*uv.getY(i));
        col.push(sh,sh,sh)
      }
      geometry.setAttribute('color',new T.Float32BufferAttribute(col,3));models.set(b,geometry)
@@ -94,7 +95,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
  }
  try{
    for(const [b,x,y,z] of JSON.parse(api.storage.getItem(key)||'[]')){
-     if(Number.isInteger(b)&&(b>0&&b<=12||b===15)&&[x,y,z].every(Number.isFinite)&&Math.abs(x)<41&&Math.abs(z)<41&&y>0&&y<48)add(b,x,y,z,false)
+     if(Number.isInteger(b)&&block(b)&&[x,y,z].every(Number.isFinite)&&Math.abs(x)<41&&Math.abs(z)<41&&y>-depth&&y<48)add(b,x,y,z,false)
    }
  }catch{}
  let stroke=0;
@@ -112,7 +113,9 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
    const b=get(floor(p.x),floor(p.y-.045),floor(p.z));
    if(!b)return;
    burst(b,p.x,p.y+.03,p.z,force>.64?14:5,force);
-   sound(b,force)
+   if(b===B.glass)api.foley('iceStep',force);
+   else if(b===B.core)api.foley('glass',force*.61);
+   else sound(b,force)
  }
  const palm=new T.Vector3();
  function unobstructed(p,q){
@@ -162,7 +165,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
          scene.remove(mesh);loose.splice(i,1);collect(q.b);changed=true;continue
        }
      }else{
-       const wet=q.y<waterLevel&&liquid(q.x,q.z);
+       const wet=q.y<waterLevel&&liquid(q.x,q.z,q.y);
        const drag=exp(-dt*(wet?4:1.7));
        q.dx*=drag;q.dz*=drag;
        const dx=q.x+q.dx*dt,dz=q.z+q.dz*dt;
@@ -171,7 +174,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
        q.dy+=dt*(wet?10:-16);
        if(wet)q.dy*=exp(-dt*4);
        const y=q.y+q.dy*dt;
-       if(!wet&&y<waterLevel&&q.dy< -1&&liquid(q.x,q.z)){
+       if(!wet&&y<waterLevel&&q.dy< -1&&liquid(q.x,q.z,y)){
          splash(q.x,q.z);
          burst(0,q.x,waterLevel,q.z,6,.5)
        }
@@ -184,7 +187,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
        // Keep the collectible above the lip of a freshly dug hole, even on a riverbank.
        const iy=floor(q.y);
        const pocket=!get(ix,iy+1,iz)&&((get(ix-1,iy,iz)&&get(ix+1,iy,iz))||(get(ix,iy,iz-1)&&get(ix,iy,iz+1)));
-       const surface=liquid(ix,iz)&&!get(ix,floor(waterLevel),iz);
+       const surface=liquid(ix,iz,q.y)&&!get(ix,floor(waterLevel),iz);
        const lift=surface?max(0,min(.36,waterLevel+.34-q.y)):pocket?iy+1.24-q.y:0;
        q.lift+=(lift-q.lift)*(1-exp(-dt*14));
        mesh.position.set(q.x,q.y+q.lift+(api.reduced?.08:.12+.065*sin(q.turn+4*t)),q.z);
@@ -213,7 +216,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
    for(const geo of models.values())geo.dispose();
    material.dispose()
  }
- return {fracture,hit,add,step,update,dispose,place,get nearest(){
+ return {burst,fracture,hit,add,step,update,dispose,place,get nearest(){
    if(!nearest)return null;
    const {x,y,z}=nearest.mesh.position;
    return {x,y,z,b:nearest.b}

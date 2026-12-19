@@ -3,7 +3,7 @@ import {floodplain} from './valeWater.js';
 import {reflection,riverWake} from './reflections.js';
 
 // The river, reflection, foam and fish read the same flood fill as the player.
-export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,river){
+export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,river,bed,depth){
  const {floor,min,sin,cos,PI}=Math;
  const time={value:0},dummy=new T.Object3D();
  const rings=Array.from({length:4},()=>new T.Vector3(0,0,5));
@@ -86,6 +86,13 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    last=undefined;
    const previous=started?flooded.slice():null;
    const queue=floodplain(get,inside,at,flooded,sources);
+   // The same shaft can cross the river twice, with a dry tunnel below it.
+   bed.fill(0);
+   for(const [x,z] of queue){
+     let y=4;
+     while(y>-depth&&!get(x,y,z))y--;
+     bed[at(x,0,z)]=depth+y+1
+   }
    water.count=0;
    const cells=[];
    for(const [x,z] of queue){
@@ -93,7 +100,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
      if(flooded[i]===2)continue;
      const opened=previous&&!previous[i]&&!api.reduced;
      if(opened)splash(x+.5,z+.5);
-     let top=4;while(top>0&&!get(x,top,z))top--;
+     const top=bed[i]-depth-1;
      flow.setXY(water.count,level-top-1,opened?time.value:-10);
      bank.setXYZW(water.count,+liquid(x-1,z),+liquid(x+1,z),+liquid(x,z-1),+liquid(x,z+1));
      water.setMatrixAt(water.count++,dummy.matrix.makeTranslation(x+.5,level,z+.5));
@@ -193,6 +200,8 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
  }
  function update(dt,t,p,yaw,revision){
    mirror.userData.seconds+=dt;mirror.userData.revision=revision;
+   water.visible=p.y> -4;
+   mirror.visible=water.count>0&&p.y>level-.4;
    listen(dt,p,yaw);
    for(const r of rings)r.z=api.reduced?5:r.z+dt;
    if(last===t)return;

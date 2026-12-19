@@ -1,8 +1,10 @@
 import {masonry,sign,lamp,glass} from './civic.js';
 import {parasol} from './hamer.js';
 import {floor,tables,garden} from './riverWalk.js';
+import {exhibition} from './exhibition.js';
 
 const {PI,sin,cos}=Math;
+const zinc=0x26000000;
 const steel=0x748085,frame=0x464947,panel=0xafa399,glassWall=glass+0x2c3b47;
 const deck=0x3000000+0xbba898,plinth=0xa48a70,cream=0xe8d9bf;
 const seed=i=>{const x=sin(i*541.218+741)*5471.39;return x-Math.floor(x)};
@@ -33,7 +35,7 @@ function cladding(m,start,span,top,n){
    const light=seed(index+533);
    const t=a.map((v,i)=>(v+b[i]+c[i])/3);
    if(light>.29){
-     face(a,b,c,null,palette[Math.floor(light*6.982)]);
+     face(a,b,c,null,zinc+palette[Math.floor(light*6.982)]);
      if(seed(index+11)>.383){
        for(const v of [a,b,c])bar(...t,...v,.026,steel,4)
      }else{
@@ -54,7 +56,7 @@ function cladding(m,start,span,top,n){
  box(start+span*.5,4,.701,span,.212,1.947,panel)
 }
 
-export function* fedSquare(T,scene,mat,stand){
+export function* fedSquare(T,scene,mat,stand,panes,api,prints){
  const plaza=masonry(T,scene,mat),{box,bar,turn,at}=plaza;
  // A shallow bronze ramp over the tracks, rising to the big screen.
  box(89.88,9.869,-143.275,149.024,1.27,102.85,deck);
@@ -84,27 +86,47 @@ export function* fedSquare(T,scene,mat,stand){
    turn(x,floor,-195,[[0,.164],[.837,.159],[.851,.133],[.966,.121],[1.001,.159],[1.096,.152],[1.14,0]],steel,6)
  }
  // Flinders St shard. Pull the rail entrance back beneath the blades.
- box(68.22,19.511,-178.462,9.434,19.813,20.419,steel);
- box(68.209,28.132,-179.671,10.37,7.665,14.318,panel);
+ box(68.22,19.511,-178.462,9.434,19.813,20.419,glassWall);
+ at(63.47,floor,-178.462,-PI/2);
+ // Eleven folded zinc fins. Some stop short to reveal a slot of glazing.
  for(let i=0;i<11;i++){
-   const z=-187.557+i*1.839;
-   box(63.441,21.822,z,.392,19.833,1.78,i%4===2?0x889799:0xafb6b6)
+   const x=(i-5)*1.839,h=17.723+.312*i+seed(17*i)*.714;
+   const depth=.162+.438*seed(i+14),s=i%4;
+   const tint=zinc+[0x817f78,0xb6a291,0x6c7778,0xafb6b6][s];
+   const gap=i>2&&i<6?4.17:i>6&&i<10?10.73:0;
+   box(x,.298,.118,1.831,.594,.252,plinth);
+   box(x,h-.782,depth*.46,1.797,1.578,depth,frame);
+   for(const [y,t] of gap?[[.593,gap],[gap+2.691,h]]:[[.593,h]]){
+     box(x,(t+y)*.5,depth*.5,1.794,t-y,depth,tint);
+     box(x-.824,(t+y)*.5,depth+.043,.064,t-y,.09,steel);
+     box(x,t-.064,depth+.056,1.811,.112,.128,frame)
+   }
+   if(gap){
+     box(x,gap+.083,depth*.41,1.87,.166,depth+.38,frame);
+     box(x,gap+2.496,.46,1.866,.284,.989,frame);
+     box(x,gap+2.338,.851,1.772,.032,.083,lamp+0xffcd85);
+     box(x-.89,gap+1.24,.056,.086,2.247,.14,steel)
+   }
  }
- for(let i=0;i<4;i++)box(63.034,15.334+i*4.413,-176.31-seed(i)*8,.493,1.812,4.592,glassWall,.122);
- box(33.781,15.482,-188.644,33.341,9.961,11.826,glassWall);
+ at(0,0,0);
+ box(33.781,17.419,-188.644,33.341,6.087,11.826,glassWall);
+ box(33.781,12.501,-190.04,33.341,4,9.034,glassWall);
+ box(17.932,12.501,-183.662,1.988,4,2.351,glassWall);
  box(33.781,22.564,-188.644,33.764,5.279,12.321,0x968676);
  box(33.781,25.344,-188.644,33.805,.447,12.542,0x533d32);
  for(let s of [-1,1]){
    at(33.781,floor,-188.64+6.154*s,s<0?PI:0);
    for(let i=0;i<23;i++){
      const x=-16.343+i*1.485;
-     box(x,4.682,.152,.154,9.35,.147,frame);
-     box(x,12.203,.166,1.431,5.148,.182,i%4===2?0xb19c85:panel)
+     const high=s>0&&i>1&&(i-1)%3!==0;
+     box(x,high?6.648:4.682,.152,.154,high?5.418:9.35,.147,frame);
+     box(x,12.203,.166,1.431,5.148,.182,zinc+(i%4===2?0xb19c85:panel))
    }
-   for(const y of [3.27,6.6,9.271])box(0,y,.218,33.6,.134,.214,frame);
+   for(const y of [s>0?3.644:3.27,6.6,9.271])box(0,y,.218,33.6,.134,.214,frame);
    box(0,4.134,.811,34.314,.364,2.674,frame);
    box(0,4.037,2.15,32.743,.067,.098,lamp+0xffde99)
  }
+ const gallery=exhibition(T,scene,plaza,panes,api,prints);
  at(16.87,floor,-188.644,-PI/2);
  for(let k=-3;k<=3;k++)box(k*1.674,6.967,.21,1.551,13.814,.514,0x9c8c7c);
  box(0,7.134,.51,10.611,9.374,.249,frame);
@@ -128,5 +150,6 @@ export function* fedSquare(T,scene,mat,stand){
  cladding(museum,-27.66,56.372,17.341,9);
  museum.at(123.177,floor,-101.615,-PI*.52);
  cladding(museum,-34,71.198,20.741,9);
- museum.finish();yield
+ museum.finish();yield;
+ return gallery
 }

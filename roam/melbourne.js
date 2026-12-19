@@ -81,7 +81,7 @@ export function* melbourne(T,scene,camera,api,saved){
  const stand=planeTrees(T,scene,mat,dusk.shared);
  yield* riverside(stand);
  yield* cathedral(T,scene,mat);
- yield* fedSquare(T,scene,mat,stand);
+ const gallery=yield* fedSquare(T,scene,mat,stand,panes,api,prints);
  const tide=yield* ferries(T,scene,mat,water);
  const service=trams(T,scene,mat,dusk.shared,panes);yield;
  const traffic=avenue(T,scene,mat,dusk.shared);yield;
@@ -90,7 +90,7 @@ export function* melbourne(T,scene,camera,api,saved){
  const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(occupied,[],traffic.cars);
  scene.add(hero.root);
  const light=sceneLight(T,scene,water,'melbourne');
- const landscape=riverSound(api),album=printCamera(api,prints);
+ const landscape=riverSound(api),album=printCamera(api,prints,gallery.replace);
  const p=new T.Vector3();
  const journey=tramRide(api,service,p);
  const edge=boundary(T,scene,camera,api,hero,walk);
@@ -218,7 +218,9 @@ export function* melbourne(T,scene,camera,api,saved){
    aim(ride?.roll)
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
-   const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':journey.prompt(heading)||album.prompt;
+   const frame=gallery.nearby(p,heading);
+   const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':
+     frame&&!album.active?(frame.own?'View your photo · '+frame.view.name:'Travel to '+(frame.view.id==='clocks'?'the station clocks':frame.view.name)):journey.prompt(heading)||album.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
@@ -227,6 +229,10 @@ export function* melbourne(T,scene,camera,api,saved){
      if(name==='use')journey.use();
      if(name==='jump')journey.express();
      return
+   }
+   if(name==='use'&&!album.active){
+     const frame=gallery.nearby(p,heading);
+     if(frame){gallery.use(frame,album,visit);return}
    }
    if(name==='use'&&atTrain()){api.clear();api.go('nyc');return}
    if(name==='use'&&journey.prompt(heading)){feet.reset(heading);album.cancel();journey.use(heading);return}
@@ -241,6 +247,7 @@ export function* melbourne(T,scene,camera,api,saved){
    if(journey.car)return journey.prompt()?'Ring the bell for Town Hall, or stay on for the last stop.':'Get off at the next stop or skip ahead.';
    if(p.x>112&&p.z< -796)return 'Taqueria Sin Nombre is at number 12-14. Look for the queue by the side lane.';
    if(p.z< -704)return 'Walk through the red gate. Follow the lanterns for 100 metres and turn left at Celestial Avenue.';
+   if(p.x>14&&p.z< -151&&p.z> -196)return 'The windows at Fed Square show your photos in colour. Pick a black and white print to go there.';
    if(p.z< -156)return 'The northbound tram stops on the west side of the tracks. It stops at Town Hall and Chinatown.';
    return 'Cross Princes Bridge. Board the tram to Chinatown by Flinders Street Station.'
  }
@@ -252,7 +259,7 @@ export function* melbourne(T,scene,camera,api,saved){
  ]}
  return {update,action,chart,guide,recover,visit,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,get caught(){return edge.caught},
    render(renderer,...args){light.draw(renderer,...args);album.expose(renderer.domElement)},
-   dispose(){edge.dispose();journey.dispose();album.dispose();landscape.dispose()},
+   dispose(){edge.dispose();journey.dispose();album.dispose();gallery.dispose();landscape.dispose()},
    items,equip(id){
      if(id==='steps'||id==='station')api.route(id==='steps'?'River Terrace':'Flinders Street Station');
      else if(id==='tram')api.route('Tram stop');

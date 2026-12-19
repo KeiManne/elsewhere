@@ -234,7 +234,21 @@ export function stone(T,uniforms){
          outgoingLight=mixed;
        }
      }
-     if(tint.w>35.5){
+     if(tint.w>37.5){
+       // Zinc folded to meet the stone. Keep the seams at physical scale.
+       vec2 wall=vec2(point.x*n.z-point.z*n.x,point.y);
+       vec3 fine=texture2D(tileMap,wall*.281).rgb;
+       vec2 cell=wall*vec2(.89,.421);
+       vec2 seam=smoothstep(vec2(.946),vec2(.999),2.*abs(fract(cell)-.5));
+       seam*=1.-smoothstep(.004,.083,fwidth(cell));
+       float joint=max(seam.x,seam.y);
+       outgoingLight=outgoingLight*(.52+fine.r-.44*joint)+tint.rgb*.081*edge*(1.-joint);
+     }else if(tint.w>36.5){
+       // The track lamps pick up the linen wall behind each print.
+       vec2 b=vec2(mod(point.x-18.923,4.455)-2.2275,point.y-12.42);
+       float beam=1.-smoothstep(1.58,2.67,length(b*vec2(1.,1.31)));
+       outgoingLight=tint.rgb*vec3(.88,.71,.55)*(.22+beam)*grain;
+     }else if(tint.w>35.5){
        // Thin flakes and pale patches on the two plane trees by Southgate.
        vec2 uv=vec2(point.x+point.z*.577,point.y);
        vec3 fine=texture2D(roadMap,uv*vec2(.773,.315)).rgb;

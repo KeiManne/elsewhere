@@ -64,7 +64,7 @@ export function homePrint(T,api,scene){
  }}
 }
 
-export function printCamera(api,views){
+export function printCamera(api,views,develop){
  const frame=document.createElement('div');
  frame.className='finder';frame.hidden=true;
  frame.innerHTML='<i></i><i></i><i></i><i></i><small></small>';
@@ -133,6 +133,7 @@ export function printCamera(api,views){
        return
      }
      prints.set(id,file);
+     develop?.(view,file);
      try{
        await photograph(id,file);
        if(ticket===serial)api.note('Photo saved to Inventory.',2.7)

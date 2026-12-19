@@ -65,6 +65,15 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
    if(!process.argv.includes('--slow-print'))await page.waitForFunction(()=>/Photo saved|this session/.test($('#toast').textContent),null,{timeout:3600,polling:37});
    await use('#bag');await use('[data-item='+id+']');await use('#book .inspect .action');
    await page.waitForFunction(()=>$('#book .print')?.naturalWidth>0,null,{timeout:3800,polling:33});
+   if(process.argv.includes('--negatives')){
+     const shot=await page.evaluate(async()=>{
+       const data=await (await fetch($('#book .print').src)).arrayBuffer();
+       const bytes=new Uint8Array(data);let s='';
+       for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));
+       return btoa(s)
+     });
+     require('node:fs').writeFileSync(require('node:path').join(process.argv[2],id+'.jpg'),Buffer.from(shot,'base64'))
+   }
    await view('print-'+id);
    await page.evaluate(()=>{
      const image=$('#book .print'),c=document.createElement('canvas');
@@ -75,6 +84,50 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
      test($('#book .action').textContent.includes('Download'),'Print action')
    });
    await use('#close');await tick(3)
+ }
+ if(process.argv.includes('--gallery')){
+   const list=[['yarra','Princes Bridge'],['clocks','the station clocks'],['cathedral','St Paul’s'],['square','Fed Square'],['town','Town Hall'],['gate','Chinatown'],['avenue','Celestial Avenue']];
+   const walk=async i=>{
+     await page.evaluate(()=>{click('#map');click('[data-stop=square]');frames60(12)});
+     await turn(-340,40);await tick(3);await act('D',30+51*i);await tick(14);
+     await act('W',phone?190:230);await tick(20)
+   };
+   const read=async()=>{
+     await use('#interact');
+     await page.waitForFunction(()=>$('#book .print')?.naturalWidth>0,null,{timeout:3500,polling:20});
+     const data=await page.evaluate(async()=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await (await fetch($('#book .print').src)).arrayBuffer()))).join('.'));
+     await use('#close');await tick(4);
+     return data
+   };
+   const fingerprints=[];
+   for(const [i,[id,name]] of list.entries()){
+     await walk(i);await view('frame-'+id,'Travel to '+name);
+     await use('#interact');await tick(18);await view('spot-'+id,'Photograph');
+     await shutter(id);
+     await walk(i);await view('owned-'+id,'View your photo');
+     fingerprints.push(await read())
+   }
+   async function reopen(name){
+     await page.reload();
+     await page.evaluate(n=>{
+       if(n)$('#traveller').value=n;
+       frames60(2);click('#start');if(!$('#departures').hidden)click('#stay');
+       $('#arrival button')?.click();frames60(5);click('#map');click('[data-go=melbourne]')
+     },name);
+     await page.waitForFunction(()=>{frames60(1);return at()==='melbourne'&&!$('#stage').inert},null,{polling:24,timeout:8000});
+     await page.evaluate(()=>{$('#arrival button')?.click();frames60(18)})
+   }
+   await reopen();
+   for(const i of [0,6]){
+     await walk(i);
+     await page.waitForFunction(()=>{frames60(1);return prompted().includes('View your photo')},null,{timeout:4200,polling:33});
+     await view('reload-'+i,'View your photo');
+     if(await read()!==fingerprints[i])throw Error('Different photograph on reload')
+   }
+   await reopen('Another visitor');
+   await walk(0);await view('separate-album','Travel to Princes Bridge');
+   await page.evaluate(()=>test(!localStorage.getItem('km.player.1.km.print.yarra'),'Shared print key'));
+   return
  }
  async function dinner(){
    const arrive=place=>page.waitForFunction(k=>{frames60(1);return at()===k&&!$('#stage').inert},place,{polling:21,timeout:12000});

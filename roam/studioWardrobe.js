@@ -23,7 +23,7 @@ export function wardrobe(T,parts,i,hair,top,skin){
      point.copy(v0);
      if(!j)normal.set(0,0,1);
      side.crossVectors(normal,along).normalize();normal.crossVectors(along,side);
-     const width=(.19+.81*(1-t*t))*(.76+.24*sin(t*PI));
+     const width=(.029+.971*(1-t*t))*(.76+.24*sin(t*PI));
      for(let q=0;q<5;q++){
        const a=q*tau/5,u=width*r*cos(a),v=width*d*sin(a);
        p.push(point.x+side.x*u+normal.x*v,point.y+side.y*u+normal.y*v,point.z+side.z*u+normal.z*v);
@@ -38,43 +38,11 @@ export function wardrobe(T,parts,i,hair,top,skin){
  // lower rim turns inward just behind the jaw and supports the buds.
  const ear=new T.Color(skin);
  for(const s of [-1,1]){
-   helix({p,c,index},s,ear,i===9?.116:.105,i===9?.036:.031);
-   const centre=i===9?.114:.103;
-   oval(head,skin,.116*s,centre-.008,-.013,.006,.01,.005);
-   cord(head,ear.clone().multiplyScalar(.76),.0021,[[s*.116,centre-.008,.004],[s*.119,centre,.005],[s*.119,centre+.009,.004],[s*.117,centre+.013,-.003]])
+   helix({p,c,index},s,ear,i===9?.116:.105,i===9?.036:.031,i);
  }
- // Let a few fine locks break the silhouette of the measured hairline.
- // Across the top the part and the roots are from the actual portrait.
- if(i===1||i===3){
-   const loose=i===3,w=loose?.165:.142,h=loose?.302:.294;
-   for(let k=0;k<41;k++){
-     const a=2.4*k,r=.676+.324*square(sin(4*k));
-     const size=(loose?.017:.011)*(1+.31*cos(k));
-     strand(t=>{
-       const u=a+t*(loose?6.2:8.3);
-       return [(w+.006)*r*sin(a)+size*sin(u),h-.09*r**4+size*cos(u)-(.026+.026*r)*t*t,
-         .133*r*cos(a)+.014*sin(u+1.15)]
-     },.006,.004,.003+.024*square(sin(a)),11)
-   }
-   if(loose)for(let j=0;j<2;j++){
-     const x=.023*sin(13*j)-.004;
-     strand(t=>[x+.016*sin(t*6.1+j*.91),.212-.044*t+.006*sin(j),
-       -.134-.012*sin(2.8*t)+.003*cos(t*7+j)],.003,.003,.011+.014*square(sin(j)),11)
-   }
- }
- if(i===4||i===5||i===7||i===8){
-   const long=i===7||i===4;
-   if(i!==8)for(const s of [-1,1]){
-     for(let j=0;j<(long?13:6);j++){
-       const f=j/13,a=.07+1.624*f;
-       const w=.124;
-       strand(t=>[s*((w+.008*sin(t*PI))*cos(a)+.007*sin(6*t+j)),
-         .211+.029*sin(f*PI)-(long?.104+.093*f:.08)*t+.009*cos(j*5),
-         .136*sin(a)+.038*t+.018*cos(t*5+j)*t],long?.014:.006,.009,.008+.019*square(cos(j*1.68)))
-     }
-   }
-   // Flyaways and the fine edge of Kev's cropped fringe.
-   if(i===8)for(let j=0;j<54;j++){
+ // Short loose ends break up the lip of the fringe.
+ if(i===8){
+   for(let j=0;j<54;j++){
      const f=j/53,a=-1.127+2.23*f,h=.005*sin(2.23*j)+.003*cos(1.15*j);
      strand(t=>{
        const u=a-.157*sin(2.67*t+.51*f)+.026*sin(t*6+j*1.9);
@@ -83,64 +51,48 @@ export function wardrobe(T,parts,i,hair,top,skin){
      },.00064+.00076*square(cos(6.93*j)),.00088,.006+.018*square(sin(j)),7)
    }
  }
- if(i===7){
-   // Keep the part slightly off centre. Several short waves fall over
-   // the hairline, with more of the fringe gathered near one temple.
-   for(let k=0;k<23;k++){
-     const f=k/22,a=-.862+1.86*f;
-     const length=.025+.026*square(sin(1.73*k))+.008*f;
-     strand(t=>{
-       const u=a+.126*sin(5*t+f*2)-.238*t+.05*sin(k*1.3);
-       return [.122*sin(u),.244-.025*square(a)-t*length+.004*sin(7*t+k),
-         -(.099+.022*sin(t*2.4)+.005*sin(5*t+k))*cos(u)]
-     },.005+.006*square(sin(2.32*k)),.006,.006+.025*square(sin(k*.726)),9)
-   }
- }
- if(i===9){
-   // A short sweep from the part towards the temple.
-   for(let j=0;j<15;j++){
-     const h=.005*sin(j*.73),f=j/14;
-     strand(t=>{
-       const a=.014+.54*f+.169*t;
-       return [-.115*sin(a),.244-.033*t-.024*f*f+h,-(.113+.008*sin(t*PI))*cos(a)]
-     },.0011,.0009,.008+.052*square(sin(j*1.71)),7)
-   }
- }
  if(i===6){
-   // Sweep the front locks out of the face. The lower waves move with
-   // the shoulders so the ends stay on the blouse as Bahar turns.
-   for(const s of [-1,1]){
-     // Follow the part over the temple, past the ear and down the back.
-     for(let j=0;j<19;j++){
-       const f=j/18,a=.976+2.16*f,w=.006*sin(j*3.8);
-       strand(t=>{
-         const arc=.38+1.208*sin(t*2.18),u=a+.11*sin(4.6*t)+.11*t+.055*s;
-         const x=(.129+.011*sin(t*9+.73*j)+w)*sin(u)*sin(arc);
-         return [s*(x+.014*(1-f)*t),.123+.141*cos(arc)-(.256+.116*f+.028*sin(3*j))*t*t,
-           -.143*cos(u)*sin(arc)+.029*t+.006*sin(7*t+j*.43)]
-       },.02,.015,.002+.011*square(sin(j*1.76)),14)
-     }
-     for(let j=0;j<15;j++){
-       const q=j/14;
-       strand(t=>{
-         const curl=.013*sin(t*11+q*5)+.004*sin(j*2.45+12*t);
-         return [s*(.04+.09*sin(2.55*t)+curl+.047*q*t),
-           .665-(.31+.066*q)*t+.011*cos(j*2.19),
-           .008-.2*sin(t*2.04)+.055*q+.019*sin(12*t+j*.41)]
-       },.016,.012,.006+.026*square(cos(j)),14,body)
+   // Roll the collar back from two open shirt fronts. A single shaped
+   // inset under the placket carries the clavicles, slip and pendant.
+   const gold=0xc4a168,lining=0x681f28;
+   const chest=batches.get(body);
+   const rows=[
+     [.624,.046,-.04],[.607,.061,-.073],[.592,.067,-.091],[.573,.076,-.107],
+     [.553,.073,-.12],[.534,.069,-.128],[.506,.063,-.141],
+     [.482,.057,-.154],[.449,.051,-.169],[.417,.044,-.178],
+     [.391,.04,-.178],[.39,.04,-.178],[.353,.03,-.174],[.319,.016,-.158],[.301,0,-.15]
+   ];
+   for(const [k,[y,w,z]] of rows.entries()){
+     dye.set(y>.39?skin:lining);
+     for(let j=-8;j<=8;j++){
+       const f=j/8,x=w*f,u=chest.p.length/3;
+       const bone=Math.exp(-((y-.559-.192*Math.abs(x))**2)*12862);
+       const relief=.0034*bone-.0025*Math.exp(-x*x*4100);
+       chest.p.push(x,y,z+1.27*x*x-relief);
+       const light=(.92+.074*bone-.083*Math.exp(-x*x*4200))*(1.-.38*f**6);
+       chest.c.push(dye.r*light,dye.g*light,dye.b*light);
+       if(k&&j>-8)chest.index.push(u-18,u-17,u,u-18,u,u-1)
      }
    }
-   // Lay the white collar around the necklace over a wine-coloured top.
-   const gold=0xd1ad69;
    for(const s of [-1,1]){
-     cut(body,top,[[.625,.024,.021,-.041,.071*s],[.585,.044,.034,-.062,.086*s],
-       [.544,.058,.04,-.091,.092*s],[.514,.049,.028,-.118,.101*s],
-       [.468,.003,.005,-.146,.127*s]],.004,16);
-     cord(body,gold,.0016,[[s*.058,.598,-.048],[s*.056,.536,-.127],[s*.04,.478,-.16],[0,.433,-.18]]);
-     oval(body,gold,.006*s,.427,-.185,.009,.014,.004,-.48*s)
+     // The lapels cast a fine dark line on the fabric beneath the fold.
+     const points=rows.map(([y,w,z])=>[s*w,y,z+1.27*w*w-.004]);
+     const edge=new T.Color(top).multiplyScalar(.58);
+     cord(body,edge,.0062,points);
+     cord(body,top,.0053,points.map(([x,y,z])=>[x+s*.001,y,z-.003]));
+     cut(body,top,[[.634,.016,.031,-.032,.065*s],[.605,.022,.042,-.058,.074*s],
+       [.567,.031,.035,-.092,.089*s],[.545,.034,.029,-.11,.099*s],
+       [.512,.024,.021,-.128,.115*s],[.476,.002,.002,-.148,.123*s]],.0014,24);
+     cord(body,gold,.0016,[[s*.037,.61,.046],[s*.05,.61,-.044],[s*.056,.593,-.093],
+       [s*.051,.55,-.124],[s*.045,.519,-.14],[s*.034,.474,-.161],[s*.019,.441,-.178],[0,.426,-.186]]);
+     oval(body,gold,.005*s,.417,-.187,.008,.012,.003,-.48*s)
    }
-   cut(body,0x60232a,[[.391,.001,.003,-.18],[.391,.078,.008,-.173],[.364,.091,.012,-.17],
-     [.291,.072,.01,-.149],[.218,.069,.012,-.133]],.004,22)
+   for(const {s,arm,elbow} of limbs){
+     drape(arm,s,top,[[-.13,.066,.073,0,.004],[-.162,.079,.076],[-.169,.079,.082],[-.198,.081,.092],
+       [-.269,.08,.083,0,0,-.01],[-.292,.073,.076],[-.316,.058,.065]],.024);
+     drape(elbow,s,top,[[.04,.054,.064],[-.008,.076,.084],[-.084,.081,.078,0,0,.01],
+       [-.142,.069,.073],[-.154,.072,.067],[-.158,.07,.065],[-.181,.07,.067],[-.189,.054,.055]],.019)
+   }
  }
  if(i===0){
    // Ease the sleeve opening round the upper arm. Keep the rig lengths
@@ -160,18 +112,20 @@ export function wardrobe(T,parts,i,hair,top,skin){
      }
      wrist.scale.set(.87,.916,.862)
    }
-   oval(head,hair,.009,.154,.159,.067,.07,.059);
-   for(let k=0;k<43;k++){
-     const a=tau*k/43;
-     strand(t=>[.101*cos(a)*(1-.68*t),.174+.075*sin(PI*t)-.101*t*t+.009*cos(a),
-       .023+.156*t+.052*sin(a)],.011,.009,.032*sin(3*a)**2)
+   oval(head,hair,.004,.163,.153,.058,.062,.059);
+   for(let k=0;k<27;k++){
+     const a=tau*k/27;
+     strand(t=>{
+       const v=a+2.25*t,r=.055*sin(PI*t)**.68;
+       return [.004+r*cos(v),.166+r*sin(v),.12+.096*t+.008*cos(v)]
+     },.0038,.006,.008+.022*sin(3*a)**2)
    }
    for(const s of [-1,1]){
      oval(head,0xf1dab8,.113*s,.081,-.007,.0054,.0054,.0054);
-     for(let j=0;j<18;j++){
-       const f=j/17;
-       strand(t=>[s*(.082+.027*sin(1.83*t)+.003*f),.187-.082*t+.007*f,
-         -.072+.045*t+.052*f-.004*sin(6*t)],.004,.003,.005+.021*f,9)
+     for(let j=0;j<7;j++){
+       const f=.5+.5*sin(7.32*j);
+       strand(t=>[s*(.084+.022*sin(1.59*t)+.004*f),.184-t*(.059+.009*f)+.001*sin(t*8+j),
+         -.067+.045*t+.023*f-.003*sin(4*t+j)],.001,.001,.01+.03*f,9)
      }
    }
  }

@@ -221,7 +221,7 @@ export function* keepers(T,scene,cast,api){
      cook.update(dt,t,0,0,0,-greet*across);
      cook.head.rotation.y+=.127*sin(t*.974)*(1-greet);
      cook.head.rotation.x+=-.388*(1-greet)+.059*cos(3.42*t);
-     cook.head.talk(api.mouth(name),greet*.38+.36*attention[i],-across);
+     cook.head.express(dt,api.spokenLine,api.spokenTime(name),api.mouth(name),greet*.38+.36*attention[i],-across);
      const beat=reduced?0:Math.max(0,api.spokenTime(name));
      const gesture=attention[i]*Math.sin(beat*4.33)*Math.sin(beat*2.13);
      cook.head.rotation.x+=gesture*.089;

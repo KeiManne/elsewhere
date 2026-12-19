@@ -4,7 +4,7 @@ const {sin,cos,PI}=Math;
 const ink=0x191920,edge=0x34323b,plum=0x753ed7,lemon=0xfad681;
 
 export function shoulderRig(T,kev){
- const camera=new T.Group();kev.root.add(camera);
+ const camera=new T.Group();camera.name='Viewfinder';kev.root.add(camera);
  const metal=scenery(T,camera),{box,tube:rod}=metal;
  box(0,0,0,.202,.121,.093,ink);
  box(-.086,-.008,-.028,.044,.124,.099,edge);
@@ -41,24 +41,35 @@ export function shoulderRig(T,kev){
  band.frustumCulled=false;kev.root.add(band);
  const tape=geometry.attributes.position,grip=new T.Vector3(),turn=new T.Quaternion();
  const handle=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,0));
- const cradle=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,.527,'ZXY'));
- return (time,lift,pan,pitch,recording)=>{
-   camera.position.set(-.294+.263*lift,1.027+.538*lift,-.064-.237*lift);
-   camera.rotation.set(pitch*lift-.384*(1-lift),pan,.079*sin(time*2.3)*(1-lift),'YXZ');
+ // The elbow supporting the lens has to clear the front of his ribs.
+ const support=new T.Vector3(.83,-.7,-.27),right=new T.Vector3(-.72,-.84,-.04);
+ const cradle=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,-1.09,'ZXY'));
+ return (time,lift,pan,pitch,recording,yaw)=>{
+   const carry=sin(PI*lift);
+   const dx=-.294+.263*lift+.109*carry,dz=-.064-.237*lift-.115*carry;
+   camera.position.set(dx*cos(yaw)+dz*sin(yaw),1.059+.506*lift,dz*cos(yaw)-dx*sin(yaw));
+   camera.rotation.set(pitch*lift-.384*(1-lift),pan+yaw,.079*sin(time*2.3)*(1-lift),'YXZ');
    lamp.visible=recording;
    // Both contact points are on the rig, so the wrists follow its pitch.
    const q=camera.quaternion;
    grip.set(-.124,-.004,-.002).applyQuaternion(q).add(camera.position);
-   kev.hold(-1,grip.x,grip.y,grip.z,1,turn.multiplyQuaternions(q,handle));
-   grip.set(.068,-.04,-.054).applyQuaternion(q).add(camera.position);
-   kev.hold(1,grip.x,grip.y,grip.z,Math.min(1,lift*1.729),turn.multiplyQuaternions(q,cradle));
+   kev.hold(-1,grip.x,grip.y,grip.z,1,turn.multiplyQuaternions(q,handle),right);
+   const catchUp=T.MathUtils.smoothstep(lift,.098,.51);
+   kev.limbs[1].wrist.userData.close(catchUp);
+   grip.set(.017,-.064,-.07).applyQuaternion(q).add(camera.position);
+   // Reach around the ribs before bringing the hand across to the lens.
+   const arc=1-catchUp;
+   grip.x+=arc*(.27*cos(yaw)-.29*sin(yaw)-grip.x);
+   grip.y+=arc*(1.144-grip.y);
+   grip.z+=arc*(-.27*sin(yaw)-.29*cos(yaw)-grip.z);
+   kev.hold(1,grip.x,grip.y,grip.z,Math.min(1,5*lift),turn.multiplyQuaternions(q,cradle),support);
    for(let j=0;j<=32;j++){
      const a=j/32,d=sin(a*PI);
-     const w=.277*d*(1-.43*lift);
+     const w=.073*d*(1-.43*lift);
      for(let b=0;b<2;b++){
        const edge=.012*(2*b-1);
-       grip.set(-.094+.188*a+edge*cos(PI*a),.033,.009).applyQuaternion(q).add(camera.position);
-       tape.setXYZ(2*j+b,grip.x+w*.315*sin(time*2.591),grip.y-d*.406-edge*d,grip.z-w-.131*d*lift)
+       grip.set(-.096+.192*a+edge*cos(PI*a)+.104*sin(2*a*PI),.033,.025).applyQuaternion(q).add(camera.position);
+       tape.setXYZ(2*j+b,grip.x+w*.315*sin(time*2.591),grip.y-d*.423-edge*d,grip.z-w-.05*d*lift)
      }
    }
    tape.needsUpdate=true;geometry.computeVertexNormals()
@@ -112,6 +123,7 @@ export function lunchFork(T,grace){
  metal.finish();
  const grip=new T.Quaternion(),pose=new T.Euler();
  return (raise,t)=>{
+   grace.limbs[1].wrist.userData.close(Math.min(1,raise*1.8));
    mount.visible=raise>.035;
    if(!mount.visible)return;
    const point=.5-.5*cos(PI*Math.min(1,Math.max(0,(t-.57)/.43)));

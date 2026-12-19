@@ -5,6 +5,7 @@ import {buildSync} from 'esbuild';
 import {headShape} from './portFaces.js';
 import {cityHero} from './cityHero.js';
 import {grip} from './cityGags.js';
+import {propHand} from './studioHands.js';
 import cast from './pierHeads.json' with {type:'json'};
 import {hairCut} from './studioHair.js';
 import layout from './namiHeads.json' with {type:'json'};
@@ -42,6 +43,33 @@ test('Each portrait keeps its own face and hair in the atlas, even with closed l
      assert.ok(Math.abs(r-1)<.001,'Missing normal on face '+face+' vertex '+i)
    }
    geo.dispose()
+ }
+});
+
+test('Kev brings his supporting arm around his ribs and holds the camera as he turns',async()=>{
+ const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['studioCamera.js'],
+   bundle:true,write:false,format:'esm',loader:{'.webp':'empty','.jpg':'empty','.png':'empty','.mp4':'empty'}});
+ const {shoulderRig}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+ const skin=0xb58669;
+ const actor=cityHero(T,false,{local:26,portrait:true,cast:{...cast,map:null},face:8,crown:hairCut(8),hands:true,
+   skin,hair:0x0e0d12,style:'tucked',fit:'tee',top:0x14131c,jean:0x272633,palm:(wrist,s)=>propHand(T,8,s,skin,wrist)});
+ actor.hold=grip(T,actor);
+ const {body,root,limbs}=actor,shoot=shoulderRig(T,actor);
+ const camera=root.children.find(o=>o.name==='Viewfinder');
+ const at=node=>node.getWorldPosition(new T.Vector3());
+ for(const yaw of [0,.549,-.63])for(let i=0;i<=20;i++){
+   const f=i/20;
+   actor.update(1/60,1+f,0);body.rotation.y+=yaw;
+   shoot(1+f,f,-.069,-.315*f,false,yaw);root.updateMatrixWorld(true);
+   for(const {s,wrist,elbow} of limbs){
+     const e=body.worldToLocal(at(elbow)),hand=body.worldToLocal(at(wrist));
+     for(let j=0;j<=10;j++){
+       const p=new T.Vector3().lerpVectors(e,hand,j/10);
+       assert.ok(Math.hypot(p.x/.219,p.z/.154)>1.11,'Forearm inside the shirt at '+f)
+     }
+     const target=s===-1?new T.Vector3(-.124,-.004,-.002):new T.Vector3(.017,-.064,-.07);
+     if(s===-1||f>=.55)assert.ok(camera.worldToLocal(at(wrist)).distanceTo(target)<.001)
+   }
  }
 });
 

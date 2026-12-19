@@ -6,7 +6,7 @@ import rig from './grasp.json' with {type:'json'};
 function bytes(s){
  return Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 }
-export function grasp(T,origin,yaw,roll,targets,side=1){
+export function grasp(T,origin,yaw,roll,targets,side=1,slope=.401){
  const {max,min,sqrt}=Math;
  const V=(...p)=>new T.Vector3(...p),Q=()=>new T.Quaternion();
  const rotation=Q().setFromEuler(new T.Euler(0,yaw,roll,'YXZ'));
@@ -56,7 +56,7 @@ export function grasp(T,origin,yaw,roll,targets,side=1){
      const bone=joints>>(5*i)&31,w=i===0?a:i===1?c:255-a-c;
      if(w)skin.addScaledVector(part.copy(point).sub(rest[bone]).applyQuaternion(turns[bone]).add(pivot[bone]),w/255)
    }
-   skin.y-=cuff*.401*Math.max(0,point.z);
+   skin.y-=cuff*slope*Math.max(0,point.z);
    p.push(side*skin.x*.001,skin.y*.001,skin.z*.001);
    uv.push(read(6)/8192,1-read(8)/8192,12);
    weld.push(read(14));rgb.push(1,1,1)

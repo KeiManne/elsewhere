@@ -56,6 +56,7 @@ export function office(T,scene,camera,api,doors){
      const start=performance.now();
      do{furnish()}while(building&&performance.now()-start<4);
      if(room){
+       room.light.prepare(renderer);
        interior=light.firstFigure(renderer,camera,room.root);
        interior.next()
      }
@@ -79,6 +80,7 @@ export function office(T,scene,camera,api,doors){
    if(linking&&linking.next().done){
      linking=null;crew.company.visible=true
    }
+   if(active&&crew?.company.visible)room.light.shadow(renderer,camera,crew.members)
  }
  // Keep the landing in memory while someone turns back on the kerb.
  // Further down the street the next interior needs those texture slots.
@@ -90,7 +92,7 @@ export function office(T,scene,camera,api,doors){
  }
  function dispose(){
    building?.return();hiring?.return();linking?.return();interior?.return();interior=null;
-   room?.projector.stop();doors.open(0)
+   room?.light.dispose();room?.projector.stop();doors.open(0)
  }
  function join(){
    elapsed=0;from.copy(camera.position);rotation.copy(camera.quaternion);fov=camera.fov

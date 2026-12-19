@@ -274,20 +274,6 @@ export function fabric(T,actor,room,polo=false){
  // Attach the sheet to the material so the room owns its WebGL lifetime.
  const textile=room&&fibres(T,room);
  if(textile)shirt.weaveMap=textile.weaveMap.value;
- // Sew the top of the sleeve into the armhole. The underarm travels
- // with the arm. The upper seam stays on the torso when he lifts.
- const arms=actor.limbs.map(({arm,s})=>{
-   const g=arm.children.find(o=>o.isMesh).geometry,p=g.attributes.position;
-   const seam=new Int8Array(p.count);
-   for(let i=0;i<p.count;i++){
-     const x=p.getX(i)*s,y=p.getY(i);
-     const t=clamp((y+.12-.64*x)/.214);
-     seam[i]=s*Math.round(t*t*(3-2*t)*127)
-   }
-   g.setAttribute('seam',new T.Int8BufferAttribute(seam,1,true));
-   return arm.quaternion
- });
- shirt.defaultAttributeValues={seam:[0]};
  const coat=shirt.onBeforeCompile;
  shirt.defines={...shirt.defines,CLUB_LINEN:1};
  if(textile)shirt.defines.WOVEN=1;
@@ -295,32 +281,7 @@ export function fabric(T,actor,room,polo=false){
  shirt.onBeforeCompile=function(program){
    coat.call(this,program);
    if(textile)Object.assign(program.uniforms,textile);
-   program.uniforms.cuffLeft={value:arms[0]};
-   program.uniforms.cuffRight={value:arms[1]};
-   program.uniforms.throat={value:actor.head.quaternion};
-   program.uniforms.pivot={value:actor.head.position};
-   program.vertexShader=`
-     attribute float seam;
-     uniform vec4 cuffLeft, cuffRight, throat;
-     uniform vec3 pivot;
-     varying vec3 localCloth;
-     vec3 untwist(vec3 p,vec4 q){
-       return p+2.*cross(q.xyz,cross(q.xyz,p)-q.w*p);
-     }
-   `+program.vertexShader.replace('#include <beginnormal_vertex>',`
-     #include <beginnormal_vertex>
-     vec4 swing=seam<0.?cuffLeft:cuffRight;
-     vec4 unroll=normalize(mix(vec4(0.,0.,0.,1.),swing,abs(seam)));
-     // The wrist, legs and head all have local origins. Only the
-     // neck reaches above 64 cm in its own (torso) coordinates.
-     bool neck=position.y>.643;
-     if(neck)unroll=normalize(mix(vec4(0.,0.,0.,1.),vec4(-throat.xyz,throat.w),smoothstep(.643,.763,position.y)));
-     objectNormal=untwist(objectNormal,unroll);
-   `).replace('#include <begin_vertex>',`
-     #include <begin_vertex>
-     localCloth=position;
-     transformed=neck?untwist(position-pivot,unroll)+pivot:untwist(position,unroll);
-   `);
+   program.vertexShader='varying vec3 localCloth;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n     localCloth=position;');
    program.fragmentShader=`
      ${textile?weave:''}
      varying vec3 localCloth;

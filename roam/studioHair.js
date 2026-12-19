@@ -1,3 +1,5 @@
+import {comb} from './hair.js';
+
 // Cross sections from the ears to the crown. Each row follows the fringe,
 // temples and nape separately, with an offset for the part in the hair.
 // Dimensions are in millimetres in the head's local coordinates.
@@ -23,7 +25,7 @@ const cuts={
  3:cut(185,129,302,162,-5,144),
  4:cut(193,122,289,131,6,132),
  5:cut(186,117,286,126,-4,131),
- 6:cut(187,121,295,134,2,132),
+ 6:cut(187,121,281,125,2,121),
  7:cut(178,129,279,133,-8,136),
  8:[
    [159,110,43,95,98,87,-3],
@@ -54,9 +56,9 @@ const cuts={
 export function hairCut(i){
  const sections=cuts[i];
  if(!sections)return;
- return (T,at,index,uv,hair,p,edges,skin)=>{
+ return (T,at,index,uv,hair,p,edges,skin,scalp)=>{
    const {sin,cos,min,max,PI}=Math;
-   const n=84,colour=new T.Color(hair),curly=i===1||i===3;
+   const first=p.length/3,n=112,colour=new T.Color(hair),fade=colour.clone(),curly=i===1||i===3;
    for(const [r,[front,side,back,w,d,b,dx]] of sections.entries()){
      const v=r/(sections.length-1);
      for(let j=0;j<=n;j++){
@@ -79,36 +81,134 @@ export function hairCut(i){
        const u=min(1,max(0,frontUV+(backUV-frontUV)*beyond));
        const lifted=v+(i===9?.083:i===8?0:.036)*sin(v*PI);
        const t=lifted+beyond*(.52-.619*lifted+.037*sin(a*9+2*v));
-       const blend=1-beyond*(.48+.36*(1-v)**1.5);
-       // Three segments per interval from temple to temple. Grow the hair
+       const temple=min(1,max(0,(.7-c)*2.63));
+       const blend=(1-beyond*(.48+.36*(1-v)**1.5))*(1-.66*temple*(1-v));
+       // Four segments per interval from temple to temple. Grow the hair
        // directly out of the forehead for styles with an exposed hairline.
        const open=i!==8&&!curly&&i!==7;
-       const join=open&&r<3?min(1,max(0,(c-.51)*3.7))*[1,.58,.136][r]:0;
+       const join=open&&r<3?min(1,max(0,(c-.291)*4.08))*[1,.57,.093][r]:0;
        if(open&&c>0&&r<5){
-         const t=(j-n/2)/3+edges.length;
+         const t=(j-n/2)/4+edges.length;
          const left=Math.floor(t),q=t-left;
          const edge=k=>(1-q)*p[3*edges[left%edges.length]+k]+q*p[3*edges[(left+1)%edges.length]+k];
          const w=min(1,c*2.5)*[1,.928,.755,.511,.22][r];
          x+=(-edge(0)*1000-x)*w;
-         y+=(edge(1)*1000+r*(i===6?10:6)-y)*w;
+         y+=(edge(1)*1000+r*(i===6?6:4)-y)*w;
          z+=(edge(2)*1000-r*3-z)*w
        }
+       // The undercut rises over the ear. Keep a strip in front of the
+       // temple and a softer patch behind, where the short hair ends.
+       if(!curly&&i!==6){
+         const hollow=max(0,1-11*(c+.045)**2)*max(0,1-v*2.51);
+         x*=1-.127*hollow;
+         y+=(i===9?34:i===8?5:22)*hollow
+       }
+       // Clip the short back and sides to the skull. Vary the width of
+       // the fade as it curves round the ear and under the occipital bone.
+       const crop=i===0||i===4||i===5||i===8||i===9;
+       const close=crop?min(1,max(0,(.74-c)*2.48)):0;
+       const taper=close*max(0,1-v*(i===8?3.43:2.26));
+       if(taper){
+         x*=1.-.146*taper;
+         z*=1.-.12*taper;
+         y+=taper*(3*sin(a*6)+1.1*sin(25*a)-6*s**4);
+         if(i===8)y-=taper*11
+       }
        if(i===9){
+         // The swept front stands away from the head above the temple.
+         const lift=max(0,c)**2*sin(v*PI);
+         y+=lift*(16-7.5*s+3*sin(9*a+3*v));
+         x-=17*lift;
+         z-=lift*(8.+4.*sin(12*a+1.43*v));
          y+=v*v*6+c*(1.6*sin(4*a+2*v)-3*c)*sin(v*PI);
-         x*=1+.043*v
+         x*=1+.024*v;
+         x+=11*c*sin(v*PI)*sin(2*a+.56)
+       }
+       if(i===6){
+         // The part disappears between the two front sections.
+         z+=max(0,c)*sin(PI*v)*8
        }
        if(i===8){
          // The gold arm sits above the ear and below the short fade.
          y+=(38*max(0,1-c*c*1.97)-3*c**4+4*sin(a*3.6)*max(0,c))*max(0,1-r/4)-.139*fringe;
          // Sweep the part towards one temple and soften the edge above the frames.
          y+=sin(a*3.32+.42)*c*5*sin(v*PI)+sin(v*PI)*4.2*s;
+         const fall=max(0,c)**3;
+         y+=fall*(sin(12.2*a+.22)*3.44+sin(15.36*a-.84)*2.95-3.2)*(1.-v)**2;
+         z-=fall*(2.9*sin(13*a-v*4)+2.33*cos(27*a+6*v))*sin(PI*v);
          x+=7*sin(v*PI)*c
        }
        const [u1,v1]=skin(-x*.001,y*.001);
-       const k=at(-x*.001,y*.001,z*.001,colour,10,0,0,0,0,blend,-join,-1,u1,v1);
+       fade.copy(colour);
+       if(taper>0)fade.lerp(scalp,taper**2*.51*(.718+.22*sin(a*55)+.17*sin(a*127)));
+       const k=at(-x*.001,y*.001,z*.001,fade,10,0,0,0,0,blend*(1.-taper),-join,-1,u1,v1,j/n,v);
        uv[uv.length-2]=(i%5+.01+.98*u)/5;
-       uv[uv.length-1]=(i<5?1/6:0)+(.02+.96*t)/6;
+       const root=i===6?.168+.146*temple:i===0?.021+.28*temple:i===9?.16*temple:0;
+       uv[uv.length-1]=(i<5?1/6:0)+(.02+.96*(t+root*(1-t)))/6;
        if(j&&r)index.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
+     }
+   }
+   comb({p,at,uv,index},first,n,sections.length-1,colour,curly?'curl':i===0?'bun':i===6?'long':i===8?'crop':'wave');
+   if(i===6)waves(T,at,index,uv,hair)
+ }
+}
+
+// One continuous section down each side of the part, and another behind
+// the ear. The bends clear the collar before the tips settle on the shirt.
+function waves(T,at,index,uv,hair){
+ const {cos,sin,PI}=Math,n=48,rows=23,dye=new T.Color(hair);
+ const point=new T.Vector3();
+ const smooth=t=>(t=Math.max(0,Math.min(1,t)),t*t*(3-2*t));
+ for(const s of [-1,1])for(const front of [true,false]){
+   // These guides radiate out of the part. Adjacent locks cross the
+   // temple and the side of the head at different heights.
+   const curves=[];
+   if(front)for(let j=0;j<=n;j++){
+     const u=.5-.5*cos(2*PI*j/n),depth=u*u;
+     const rail=[
+       [-3,201+91*Math.sqrt(u),-109+103*depth],
+       [44,220+68*Math.sqrt(u),-116+135*depth],
+       [86,205+63*u,-98+147*u],
+       [104+26*u,161+72*u,-85+156*u],
+       [112+36*u,96+58*u,-67+158*u],
+       [129+35*u,32+36*u,-52+122*u],
+       [125+35*u,-42+19*u,-98+106*u],
+       [122+49*u,-115,-146+49*u],
+       [111+56*u,-176,-171+52*u],
+       [114+72*u,-251,-186+46*u],
+       [78+85*u,-364-66*u,-202+61*u]
+     ];
+     curves.push(new T.CatmullRomCurve3(rail.map(a=>new T.Vector3(...a).multiplyScalar(.001))))
+   }
+   for(let r=0;r<=rows;r++)for(let j=0;j<=n;j++){
+     const t=r/rows,phi=2*PI*j/n,u=.5-.5*cos(phi);
+     const down=smooth((t-.334)/.416),brow=smooth(t/.284);
+     const ripple=cos(34*u+1.3*sin(7*t)+s)*.0029+sin(u*59-2*t)*.0016;
+     const tip=smooth((t-.682)/.318);
+     const weight=(1.03-.24*cos(8.51*u+s))*(1.-.896*tip);
+     const face=(.021*sin(phi)+ripple)*weight;
+     const sweep=Math.sin(t*10.3+.92*s+.87*u);
+     const length=(front?.613:.632)+.017*s+.043*sin(5.7*u+s)+.021*sin(16*u)+.021*ripple*280;
+     let x,y=.242-(front?.009:.047)*u-length*t,z;
+     if(front){
+       curves[j].getPoint(t,point);
+       const cap=smooth(t/.27),loose=sin(PI*t);
+       const offset=face*smooth(t/.079)+.0061*sweep*loose;
+       x=point.x+offset*(.11+cap)+.007*sweep*loose;
+       x+=.009*sin(t*14+4*u+s)*cap+s*(.003-.006*t);
+       y=point.y+offset*(1-cap)-tip*(length-.583);
+       z=point.z-.81*offset+.012*sin(t*9.3+s+.73*u)*loose
+     }else{
+       const a=1.278+1.902*u+.165*sweep;
+       x=(.087+.061*brow+face+.006*sweep)*sin(a);
+       z=.011-(.105+.055*brow+face)*cos(a)+down*(.136-.086*u)
+     }
+     const k=at(s*x,y,z,dye,10,0,0,0,0,.39,0,-2,0,0,(front?.02:.418)+u*.392,1-t*.935);
+     uv[2*k]=(1.5+s*(.09+.24*u+.034*sweep))/5;
+     uv[2*k+1]=(.731+.137*cos(4.29*t+u*3.51))/6;
+     if(r&&j){
+       if(s>0)index.push(k-n-2,k-n-1,k,k-n-2,k,k-1);
+       else index.push(k-n-2,k,k-n-1,k-n-2,k-1,k)
      }
    }
  }

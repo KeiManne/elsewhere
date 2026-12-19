@@ -1,3 +1,5 @@
+import {portraitShadow,shadowVertex,shadowFragment} from './portraitShadow.js';
+import {fibres,weave} from './fibres.js';
 import diffuse from './surfaces/loft.webp';
 import {wallVertex,loftVolume} from './officeChart.js';
 import timber from './surfaces/joinery.jpg';
@@ -200,9 +202,11 @@ export function studioLight(T){
    for(const attr of ['chart0','chart1','chart2'])material.defaultAttributeValues[attr]=[0,0,0,0];
    return paints[kind]=material
  }
+ const shadow=portraitShadow(T);
  const seen=new WeakSet();
  const props=new T.MeshStandardMaterial({roughness:.79});
  function cast(root){
+   let textile;
    root.traverse(o=>{
      if(o.isInstancedMesh&&o.material.isMeshBasicMaterial&&!o.material.map){
        o.material.dispose();o.material=props
@@ -211,12 +215,74 @@ export function studioLight(T){
      if(!m?.isMeshStandardMaterial||seen.has(m))return;
      seen.add(m);
      const prior=m.onBeforeCompile,key=m.customProgramCacheKey();
+     if(m.defines?.STUDIO_CAST){
+       textile??=fibres(T,root);
+       m.weaveMap=textile.weaveMap.value
+     }
      m.defines={...m.defines,INTERIOR_PORTRAIT:1};
      m.customProgramCacheKey=()=>key+'-studio';
      m.onBeforeCompile=(s,renderer)=>{
        prior.call(m,s,renderer);
+       Object.assign(s.uniforms,shadow.uniforms);
        s.uniforms.studioReady=ready;s.uniforms.studioVolume=atlas;s.uniforms.lampLight=wash;
-       s.vertexShader='varying vec3 cutPoint;\n'+loftVolume+s.vertexShader.replace('#include <project_vertex>',`
+       if(m.defines.STUDIO_CAST){
+         Object.assign(s.uniforms,textile);
+         // Use local coordinates. A sleeve carries its grain with the
+         // wrist as it turns, even under the live key shadow.
+         s.fragmentShader=weave+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+           #include <normal_fragment_maps>
+           vec2 st=cutPoint.xy+cutPoint.z*vec2(.603,.398);
+           float fabric=weftUV.z*(1.-flesh);
+           float weaveDetail=mix(linen(st),denim(st),smoothstep(.26,.71,vColor.r));
+           float pores=leatherGrain(cutPoint);
+           float fibre=weaveDetail*fabric;
+           float grain=fibre*.83+pores*flesh*.39;
+           float closeUp=1.-smoothstep(.0013,.0048,length(fwidth(st)));
+           vec2 slope=vec2(dFdx(grain),dFdy(grain));
+           normal=normalize(normal-vec3(slope,0.)*closeUp*1.32);
+           diffuseColor.rgb*=1.+(.46+.52*closeUp)*grain;
+         `)
+       }
+       if(m.defines.STUDIO_EYES){
+         // The same short clipped hair covers both the ear line on
+         // the fitted head and the bottom rows of the swept crown.
+         s.fragmentShader='uniform vec4 stubble;uniform vec3 temple;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+           if(stubble.w>0.&&portraitPoint.z>-.091){
+             vec3 p=portraitPoint;
+             float depth=p.z+.0016*sin(115.*p.y+19.*p.x);
+             float scalp=smoothstep(-.087,-.037,depth)*smoothstep(.057,.088,abs(p.x)+.7*max(0.,p.z));
+             float crop=.101+.011*exp(-2285.*depth*depth)
+               +.048*smoothstep(.033,.089,-depth)-.069*smoothstep(.009,.102,depth);
+             float sideburn=exp(-7400.*(depth+.019)*(depth+.019))*.016;
+             float grain=2136.*(depth-.33*p.y+.002*sin(55.*p.y+178.*depth));
+             float hair=sin(grain)*sin(915.*p.y+2.*sin(grain*.416));
+             float salt=(1.-smoothstep(.0007,.0036,length(fwidth(p))))*hair;
+             float height=p.y-crop+sideburn+.002*salt;
+             float amount=smoothstep(-.019,.032,height);
+             vec3 tone=mix(temple*vec3(.70,.61,.58),stubble.rgb*.897,1.-pow(1.-amount,3.));
+             vec3 cut=tone*(1.+salt*(.39-.37*abs(amount-.5)));
+             float blend=smoothstep(-.048,-.006,height)*(1.-smoothstep(.044,.092,height));
+             diffuseColor.rgb=mix(diffuseColor.rgb,cut,blend*scalp*stubble.w);
+           }
+           #include <roughnessmap_fragment>`)
+         // Long hair follows the skull at the roots but stays on the
+         // shoulders at the ends. Undo the turn in the fitted head frame.
+         const head=o.parent,rest=new T.Matrix3(),q=new T.Matrix4(),size=new T.Matrix3();
+         const {x,y,z}=head.scale;
+         size.set(x,0,0,0,y,0,0,0,z);
+         const inverse=size.clone().invert();
+         s.uniforms.nape={value:rest};
+         m.onBeforeRender=()=>rest.setFromMatrix4(q.makeRotationFromQuaternion(head.quaternion)).transpose().multiply(size).premultiply(inverse);
+         s.vertexShader='uniform mat3 nape;\n'+s.vertexShader.replace('#include <defaultnormal_vertex>',`
+           float drape=surface.z<-1.5?1.-smoothstep(-.142,.096,position.y):0.;
+           objectNormal=mix(objectNormal,nape*objectNormal,drape);
+           #include <defaultnormal_vertex>
+         `).replace('#include <project_vertex>',`
+           transformed=mix(transformed,nape*transformed,drape);
+           #include <project_vertex>
+         `)
+       }
+       s.vertexShader=shadowVertex+'varying vec3 cutPoint;\n'+loftVolume+s.vertexShader.replace('#include <project_vertex>',`
          #include <project_vertex>
          cutPoint=transformed;
          vec4 qStudio=vec4(transformed,1.);
@@ -226,10 +292,11 @@ export function studioLight(T){
          vec3 v=(modelMatrix*qStudio).xyz;
          vec3 n=inverseTransformDirection(transformedNormal,viewMatrix);
          vec3 p=vec3(v.z-${fastlaneDoor.z},v.y-${storey},${frontage}-v.x);
+         underWindow=(paneProjection*vec4(v+n*.0027,1.)).xyz;
          vec3 normalRoom=vec3(n.z,n.y,-n.x);
          roomIrradiance=studioReady>.5?sampleLoft(p,normalRoom):vec3(.65,.59,.526)+max(normalRoom.z,0.)*.37;
        `);
-       s.fragmentShader='varying vec3 cutPoint,roomIrradiance;uniform vec3 lampLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+       s.fragmentShader=shadowFragment+'varying vec3 cutPoint,roomIrradiance;uniform vec3 lampLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
          vec3 nStudio=inverseTransformDirection(normal,viewMatrix);
          float velvet=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
          vec3 wrap=mix(vec3(.493,.428,.393),vec3(.82,.88,1.),.5-.5*nStudio.x);
@@ -245,51 +312,42 @@ export function studioLight(T){
            // Broad daylight from the arched window, with cooler bounce
            // on the far cheek. Keep the white of the eye under the lid.
            float cheek=.53+.573*smoothstep(-.36,1.,dot(normal,strip));
-           float hair=1.-max(step(0.,layer.z),-layer.y);
+           float hair=layer.z<0.?1.+min(0.,layer.y):0.;
            vec3 keyLight=mix(mix(vec3(.48,.47,.506),vec3(1.154,1.037,.95),cheek*1.56-.722),vec3(1.),hair);
-           outgoingLight=room*keyLight+.068*outgoingLight+soft+spec*vec3(.045,.033,.022)*(1.-hair);
+           outgoingLight=room*keyLight+.068*outgoingLight+diffuseColor.rgb*(.146-.135*hair)+soft+spec*vec3(.045,.033,.022)*(1.-hair);
            if(layer.z<0.){
              // A broad highlight runs across the hair below the crown.
              float band=dot(key,normal);
-             float seam=uv.x+.011*sin(32.*uv.y+61.*uv.x)+.0021*sin(203.*uv.x);
-             float streak=sin(1830.*seam)*sin(712.*seam+31.*uv.y);
-             float silk=max(0.,1.-6.*abs(band-.893));
-             outgoingLight+=vec3(.034,.035,.038)*hair*silk*silk*(.667+.333*streak);
+             float streak=.31*thread+.29*sin(31.*glint.x+29.*glint.y);
+             float silkBand=max(0.,1.-7.*abs(band-.893));
+             outgoingLight+=vec3(.042,.04,.039)*hair*silkBand*silkBand*silk*(.778+.516*streak);
            }else if(layer.z>0.){
-             vec2 q=glint-vec2(.12,.084);
-             float reflection=exp(-182.*dot(q,q));
-             // The lashes occlude daylight at the upper lid, including
-             // when a sideways glance moves the pupil under the lid.
-             float shade=smoothstep(.014,.258,pupil.y);
-             outgoingLight*=.82-.51*shade;
-             outgoingLight+=vec3(.57,.65,.75)*reflection*(1.-pose.y)*smoothstep(.55,.87,layer.z);
+             vec2 q=glint*vec2(.93,1.24);
+             float reflection=exp(-276.*dot(q,q));
+             outgoingLight+=vec3(.386,.449,.522)*reflection*cornea;
            }
          #elif defined(STUDIO_CAST)
            // Give skin and fabric the same window direction as the face.
            float windowSide=dot(nStudio,normalize(vec3(-.82,.61,.344)));
            float edge=max(0.,dot(nStudio,normalize(vec3(.34,.45,-.91))));
-           float fabric=1.-smoothstep(.024,.164,diffuseColor.r);
            float facing=max(0.,windowSide);
            vec3 key=normalize(normalize(vViewPosition)+mat3(viewMatrix)*normalize(vec3(-.82,.61,.344)));
            float glancing=pow(max(0.,dot(normal,key)),22.);
-           // The two thread directions stay with the joint. Filter them
-           // out beyond arm's reach and keep the softer folds of the knit.
-           vec2 st=cutPoint.xy+cutPoint.z*vec2(.603,.398);
-           float weave=1.-smoothstep(.00059,.00241,length(fwidth(st)));
-           float fold=sin(61.*st.y+9.*sin(11.*st.x)+2.1*sin(18.*st.y-23.*st.x));
-           float lint=sin(st.x*2398.)*cos(st.y*2355.);
-           float cloth=1.+.108*fold+.166*weave*lint;
-           outgoingLight=room*(.618+.372*windowSide+.12*nStudio.y)*mix(1.,cloth,fabric)+.094*outgoingLight
-             +velvet*wrap*(.015+.086*edge)+fabric*vec3(.019,.022,.031)*facing*facing*cloth
+           float crease=sin(85.*st.y+2.4*sin(21.*st.x)+2.1*sin(18.*st.y-23.*st.x));
+           float cloth=1.+.042*crease-.122*pow(.5-.5*crease,5.)+.124*fibre;
+           outgoingLight=room*(.707+.395*windowSide+.10*nStudio.y)*mix(1.,cloth,fabric)+.094*outgoingLight
+             +velvet*wrap*(.015+.086*edge)+fabric*vec3(.009,.012,.016)*facing*facing*cloth
              +glancing*mix(vec3(.009,.011,.016),vec3(.048,.034,.025),flesh);
            outgoingLight+=flesh*vec3(.056,.018,.008)*max(0.,-windowSide)*velvet;
          #else
            outgoingLight=room+.108*outgoingLight+.046*velvet*wrap;
          #endif
+         float cover=contact();
+         outgoingLight*=vec3(1.)-vec3(.47,.51,.506)*cover;
          #include <opaque_fragment>
        `)
      }
    })
  }
- return {paint,wash,cast,atlas,ready}
+ return {paint,wash,cast,atlas,ready,prepare:shadow.prepare,shadow:shadow.shadow,dispose:shadow.dispose}
 }

@@ -36,7 +36,7 @@ export function philChase(T,scene,camera,api,road,p,trees){
  // Running through the same gaps as the player keeps Phil on the right side
  // of buildings. Close the distance along the whole route before the grab.
  function follow(dt,t,car,busy){
-   phil.head.talk(api.mouth('Phil'));
+   phil.head.express(dt,api.spokenLine,api.spokenTime('Phil'),api.mouth('Phil'));
    age+=dt;
    if(dist(p,trail.at(-1))>.33)trail.push(p.clone());
    let left=dist(q,trail[0]);

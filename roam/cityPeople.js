@@ -321,7 +321,7 @@ export function kerbTalk(T,camera,p,road,api){
    const pitch=show*smooth((4.85-t)*2.74);
    const eyebrows=offer?smooth((1.6-t)*3)+.8*smooth((t-4.18)*3)*smooth((5.8-t)*3):.47*voice;
    const look=actor.reduced?0:.105*sin(t*4.3)-1.26*turn+.5*pitch;
-   actor.head.talk(voice,eyebrows,look);
+   actor.head.express(dt,api.spokenLine,spoken,voice,eyebrows,look,offer?.37*signal(3.72,5.55):0);
    if(!actor.reduced){
      const h=actor.head.rotation;
      const toward=wrap(from+PI-actor.root.rotation.y-actor.body.rotation.y);

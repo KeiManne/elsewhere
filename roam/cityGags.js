@@ -10,7 +10,7 @@ export function grip(T,{limbs,body}){
  const level=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),PI/2);
  // Place the palm at a prop using the original arm lengths. The elbow
  // follows a pole vector behind the shoulder to keep its bend consistent.
- return function hold(side,x,y,z,weight=1,grasp=null){
+ return function hold(side,x,y,z,weight=1,grasp=null,pole=null){
    const {arm,elbow,wrist,fingers}=limbs[side>0?1:0];
    const length=wrist?.27:.327;
    // For a curling hand, solve to the wrist then lay the palm along -Z.
@@ -20,7 +20,9 @@ export function grip(T,{limbs,body}){
    v.sub(arm.position);
    const d=max(.064,min(.296+length,v.length())),along=(.297**2-length**2+d*d)/(2*d);
    v.normalize();
-   guide.set(side*.41,-.84,.65).addScaledVector(v,-guide.dot(v)).normalize();
+   if(pole)guide.copy(pole);
+   else guide.set(side*.41,-.84,.65);
+   guide.addScaledVector(v,-guide.dot(v)).normalize();
    guide.multiplyScalar(sqrt(max(0,.297**2-along**2))).addScaledVector(v,along);
    forearm.copy(v).multiplyScalar(d).sub(guide).normalize();
    q.setFromUnitVectors(down,guide.normalize());

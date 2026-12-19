@@ -277,16 +277,14 @@ export function figure(T,guest=null,port=false){
    const x=s*.047;
    if(!guest?.crown&&!guest?.portrait&&!ren){
      if(neighbour){
-       helix(batches.get(head),s,new T.Color(skin));
-       oval(head,skin,s*.111,.092,-.013,.005,.008,.005);
-       oval(head,skin,s*.11,.077,-.003,.008,.011,.008)
+       helix(batches.get(head),s,new T.Color(skin),.1,.035,guest.face)
      }else{
        oval(head,skin,s*.109,.098,.002,.019,.036,.026);
        oval(head,cheek,s*.121,.1,-.008,.009,.022,.013)
      }
    }
    if(slim&&port&&!guest?.portrait){
-     solid(head,new T.TorusGeometry(.021,.00155,6,24),0xdbab64,.111*s,.047,-.007,1,1,1,0,0,s*.93)
+     solid(head,new T.TorusGeometry(.021,.00155,6,24),0xdbab64,.113*s,.05,-.005,1,1,1,0,0,s*.93)
    }else if(slim&&!guest?.portrait)oval(head,gold,s*.119,.062,-.01,.009,.013,.01);
    if(!neighbour&&(guest?.local===1||guest?.local===6)){
      oval(head,hair,s*.017,.062,-.126,.022,.005,.008,-s*.145);
@@ -356,13 +354,62 @@ export function figure(T,guest=null,port=false){
    }
    batches.clear();ball.dispose();cube.dispose();
  }
- return {root,pelvis,body,head,eyes,skin,cheek,gold,cream,slim,suit,batches,joint,solid,box,oval,cut,finish}
+ return {root,pelvis,body,head,eyes,skin,cloth,cheek,gold,cream,slim,suit,batches,joint,solid,box,oval,cut,finish}
+}
+// Shoulders and throat share a material with the arms and head.
+// Pin the sleeve up at the shoulder and the neck down at the collar.
+function sew(T,body,head,limbs){
+ const clamp=t=>Math.max(0,Math.min(1,t));
+ const shirt=body.children.find(o=>o.isMesh).material;
+ // Sew the top of the sleeve into the armhole. The underarm travels
+ // with the arm. The upper seam stays on the torso when he lifts.
+ const arms=limbs.map(({arm,s})=>{
+   const g=arm.children.find(o=>o.isMesh).geometry,p=g.attributes.position;
+   const seam=new Int8Array(p.count);
+   for(let i=0;i<p.count;i++){
+     const x=p.getX(i)*s,y=p.getY(i);
+     const t=clamp((y+.12-.64*x)/.214);
+     seam[i]=s*Math.round(t*t*(3-2*t)*127)
+   }
+   g.setAttribute('seam',new T.Int8BufferAttribute(seam,1,true));
+   return arm.quaternion
+ });
+ shirt.defaultAttributeValues={seam:[0]};
+ shirt.defines={...shirt.defines,SEWN:1};
+ const layer=shirt.onBeforeCompile;
+ shirt.onBeforeCompile=function(program){
+   layer.call(this,program);
+   program.uniforms.cuffLeft={value:arms[0]};
+   program.uniforms.cuffRight={value:arms[1]};
+   program.uniforms.throat={value:head.quaternion};
+   program.uniforms.pivot={value:head.position};
+   program.vertexShader=`
+     attribute float seam;
+     uniform vec4 cuffLeft, cuffRight, throat;
+     uniform vec3 pivot;
+     vec3 untwist(vec3 p,vec4 q){
+       return p+2.*cross(q.xyz,cross(q.xyz,p)-q.w*p);
+     }
+   `+program.vertexShader.replace('#include <beginnormal_vertex>',`
+     #include <beginnormal_vertex>
+     vec4 swing=seam<0.?cuffLeft:cuffRight;
+     vec4 unroll=normalize(mix(vec4(0.,0.,0.,1.),swing.w<0.?-swing:swing,abs(seam)));
+     // The wrist, legs and head all have local origins. Only the
+     // neck reaches above 64 cm in its own (torso) coordinates.
+     bool neck=position.y>.643;
+     if(neck)unroll=normalize(mix(vec4(0.,0.,0.,1.),vec4(-throat.xyz,throat.w),smoothstep(.643,.763,position.y)));
+     objectNormal=untwist(objectNormal,unroll);
+   `).replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     transformed=neck?untwist(position-pivot,unroll)+pivot:untwist(position,unroll);
+   `);
+ }
 }
 export function cityHero(T,reduced,guest=null){
  const {sin,cos,PI,max,min,hypot,atan2,acos,exp,abs}=Math,turn=2*PI;
  const clamp=n=>max(0,min(1,n));
  const port=!guest||guest.local!=null,ren=guest?.local==='ren',zia=guest?.local===0,clerk=guest?.local==='clerk';
- const {root,pelvis,body,head,eyes,skin,cheek,gold,cream,slim,suit,batches,joint,solid,box,oval,cut,finish}=figure(T,guest,port);
+ const {root,pelvis,body,head,eyes,skin,cloth,cheek,gold,cream,slim,suit,batches,joint,solid,box,oval,cut,finish}=figure(T,guest,port);
  if(port){
    // Keep a little air between sleeve and body when the arms hang loose.
    body.scale.x=guest?.956:.932;
@@ -372,7 +419,8 @@ export function cityHero(T,reduced,guest=null){
  // Bias the cloth across each joint. Rows define height, radii, depth,
  // inward offset, slope and dye. The slant changes where the fabric bunches.
  function drape(joint,s,dye,rows,grain=.019){
-   const pressed=guest?.workshirt,folds=pressed||joint===body&&guest?.cast&&!guest.portrait&&!suit&&!ren;
+   const pressed=guest?.workshirt;
+   const folds=pressed||guest?.cast&&!suit&&!ren&&(joint===body||guest.portrait&&joint.parent===body);
    const {p,c,index}=batches.get(joint),first=p.length/3,n=pressed?42:folds?32:24;
    if(folds){
      const cut=[rows[0]];
@@ -402,6 +450,10 @@ export function cityHero(T,reduced,guest=null){
        p[k]+=s*u*w*delta;
        p[k+1]+=slope*(.71*u+.46*v+.15*sin(2*a));
        p[k+2]+=v*b*delta;
+       // Leave the top of the open shirt behind the base of the neck.
+       if(joint===body&&guest?.fit==='blouse'&&v<0){
+         p[k+2]+=.041*clamp((y-.526)/.084)*clamp((.103-abs(p[k]))/.046)
+       }
        const fade=.98+.081*wrinkle+.028*cos(13*a+y*37)+.126*gather-.112*max(0,-gather);
        for(let q=k;q<k+3;q++)c[q]*=fade
      }
@@ -452,10 +504,10 @@ export function cityHero(T,reduced,guest=null){
    // clavicles. Keep the shadow on the throat when the head turns.
    const r=slim?.045:training?.06:.054;
    const moving=ren||guest.articulated;
-   const half=new T.Color(skin).multiplyScalar(moving?.73:.58);
-   const edge=new T.Color(skin).multiplyScalar(.83);
+   const half=new T.Color(skin).multiplyScalar(moving?.73:guest.portrait?.828:.58);
+   const edge=new T.Color(skin).multiplyScalar(guest.portrait?.918:.83);
    const {p,c}=batches.get(body),base=p.length;
-   // On the club cast, carry the nape up inside the skull. The upper
+   // Carry the nape up inside the skull. The upper
    // rings follow the head, leaving the lower ones sewn into the shirt.
    const rings=moving?[
      [.775,.012,.016,-.013,0,neck],[.759,.046,.044,-.009,0,neck],
@@ -465,8 +517,10 @@ export function cityHero(T,reduced,guest=null){
      [.655,.056,.067,-.003,0,edge],[.647,.056,.067,-.004,0,half],
      [.633,.058,.067,-.003,0,half]
    ]:[
-     [.733,r*.77,.041,.005,0,neck],[.698,r,.054,.001,0,neck],
-     [.666,r*.99,.061,0,0,neck],[.633,r,.065,-.003,0,half]
+     [.766,r*.29,.016,-.018,0,neck],[.753,r*.68,.034,-.015,0,half],
+     [.731,r*.94,.049,-.01,0,half],[.711,r,.055,-.006,0,half],
+     [.693,r*.99,.06,-.003,0,half],[.669,r*.957,.062,-.001,0,half],
+     [.652,r*.953,.061,-.002,0,half],[.633,r,.065,-.003,0,edge]
    ];
    cut(body,skin,[...rings,
      [.613,r*1.09,.071,-.004,0,edge],[.593,r*1.32,.08,-.007,0,edge],
@@ -476,10 +530,10 @@ export function cityHero(T,reduced,guest=null){
      const side=abs(p[k]),h=p[k+1],front=clamp(-p[k+2]*22);
      const line=side-(r*.48+(h-.605)*.279);
      const ridge=exp(-line*line*(moving?9300:13200))*front;
-     const throat=moving?exp(-side*side*7100-(h-.663)**2*4700)*front:0;
+     const throat=exp(-side*side*7100-(h-.663)**2*4700)*front*(slim?.38:1);
      p[k+2]-=.0042*ridge+.004*throat;
      const shade=clerk?.26*clamp((h-.617)*19)*(.4+.6*front):0;
-     const light=1-(moving?.26:.39)*front*clamp((h-.583)*16)+ridge*.192-.061*front+.076*throat-shade;
+     const light=1-(guest.portrait?.125:moving?.26:.307)*front*clamp((h-.583)*16)+ridge*.192-.061*front+.076*throat-shade;
      c[k]*=light;c[k+1]*=light;c[k+2]*=light
    }
  }else cut(body,skin,port?[[.752,.071,.072,-.009,0,neck],[.669,.061,.071,-.005,0,neck],[.603,.068,.07],[.565,.128,.096],[.523,.184,.114]]:[[.75,.075,.069],[.676,.067,.072],[.615,.074,.082],[.554,.154,.112]]);
@@ -651,7 +705,11 @@ export function cityHero(T,reduced,guest=null){
            p[j+1]-=.036*dip;p[j+2]-=.017*dip
          }
        }
-       if(!guest.portrait)cord(body,0xdaa464,.0019,[[-.041,.627,.024],[-.058,.622,-.031],[-.062,.594,-.08],[-.069,.581,-.095],[-.068,.551,-.115],[-.064,.511,-.138],[-.047,.463,-.162],[0,.427,-.177],[.047,.463,-.162],[.064,.511,-.138],[.068,.551,-.115],[.069,.581,-.095],[.062,.594,-.08],[.058,.622,-.031],[.041,.627,.024]]);
+       if(!guest.portrait){
+         const chain=[[0,.627,.081],[.046,.621,.063],[.057,.612,.027],[.059,.606,-.025],
+           [.068,.59,-.065],[.077,.577,-.096],[.075,.551,-.121],[.067,.511,-.137],[.047,.463,-.159]];
+         cord(body,0xdaa464,.0019,[...chain,[0,.427,-.174],...chain.reverse().map(([x,y,z])=>[-x,y,z])])
+       }
        if(!guest.portrait)oval(body,0xdca660,0,.421,-.177,.012,.016,.003);
        if(!guest.portrait)for(const s of [-1,1])cord(body,new T.Color(top).multiplyScalar(1.18),.0035,[[.125*s,.58,-.061],[.128*s,.543,-.079],[.132*s,.478,-.106],[.15*s,.433,-.107],[.177*s,.39,-.076]])
      }else if(guest.portrait){
@@ -871,7 +929,12 @@ export function cityHero(T,reduced,guest=null){
      // slopes up to the elbow. Fold the fingers around the glass.
      wrist=joint(elbow,0,-.27);fingers=joint(wrist,0,-.092);
      const shade=new T.Color(skin).multiplyScalar(.78);
-     if(ren||guest.articulated||guest.portrait){
+     const palm=guest.palm?.(wrist,s);
+     if(palm){
+       const mesh=new T.Mesh(palm,cloth);
+       mesh.castShadow=mesh.receiveShadow=true;
+       wrist.add(mesh)
+     }else if(ren||guest.articulated||guest.portrait){
        // In the close desk shots the palm turns down over the keys. The
        // knuckles, nails and finger pads are part of the same two meshes.
        const warm=new T.Color(skin).lerp(new T.Color(0x953d2e),.17);
@@ -1127,6 +1190,7 @@ export function cityHero(T,reduced,guest=null){
  }
  guest?.tailor?.({head,body,limbs,batches,oval,box,cut,cord,drape});
  finish(parent=>coatMaterial&&(parent===body||limbs.some(l=>parent===l.arm||parent===l.elbow))&&coatMaterial);
+ if(guest?.cast)sew(T,body,head,limbs);
  if(!guest){
    // A curved chenille badge, hand-drawn on canvas once. A sunset over
    // the Nami breakwater doubles as the tyre of the club's winged wheel.

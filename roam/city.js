@@ -1041,7 +1041,10 @@ export function* buildCity(T,scene,camera,api,saved){
    if(abs(fov-camera.fov)>.03){camera.fov=fov;camera.updateProjectionMatrix()}
    town.update(dt,t,p);camera.updateMatrixWorld();
    for(const n of residents){
-     if(n!==talk.speaker)n.head.talk(n.down?0:api.mouth(n.name));
+     if(n!==talk.speaker){
+       if(n.down)n.head.talk(0);
+       else n.head.express(dt,api.spokenLine,api.spokenTime(n.name),api.mouth(n.name))
+     }
      const thud=n.down&&n.down.time>=.409&&n.down.time-dt<.409;
      if(!n.root.visible||!thud&&!(n.fright&&n.root.userData.footfall))continue;
      const a=n.root.position,dx=a.x-p.x,dz=a.z-p.z,r=hypot(dx,dz);

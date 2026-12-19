@@ -454,7 +454,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const faceDealer=watch&&atTable()&&dealTime>.35;
    dealer=steady?Number(faceDealer):clamp(dealer+dt*(faceDealer?1.74:-3.1));
    dance+=dt;den.city(dance);
-   den.play(dt,dance,clock,api.mouth('Croupier'),dealTime,api.reduced?0:applause/2.08,repeat,last,called!==-1||paid?call:choice(),atTable(),reaction);
+   den.play(dt,dance,clock,api.mouth('Croupier'),dealTime,api.reduced?0:applause/2.08,repeat,last,called!==-1||paid?call:choice(),atTable(),reaction,api.spokenLine);
    if(applause>0){
      const beat=Math.floor(applause*3.2);
      applause=atStage()?max(0,applause-dt):0;
@@ -473,7 +473,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const look=atan2(player.x-.18,3.64+player.z);
    den.boris.update(dt,t,0,look*.74);
    const voice=api.mouth('Boris Orlov');
-   den.boris.head.talk(voice);
+   if(api.reduced)den.boris.head.express(dt,api.spokenLine,api.spokenTime('Boris Orlov'),voice);
    den.parcel.visible=api.has('boss');
    if(den.parcel.visible){
      // Keith sets it on the near edge. Only after contact can Boris slide
@@ -524,7 +524,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
      // A look over his shoulder at the lift when Mum comes up.
      const liftLook=returnVisit?r*smooth((spoken-2.79)/.53)*(1-smooth((spoken-4.31)/.46)):
        r*smooth((spoken-5.19)/.58)*(1-smooth((spoken-6.85)/.67));
-     b.head.talk(voice,.91*shrug+.39*liftLook,-.91*liftLook+.65*glance);
+     b.head.express(dt,api.spokenLine,time,voice,.91*shrug+.39*liftLook,-.91*liftLook+.65*glance,.47*shrug);
      b.head.rotation.y=look*.81+.042*sin(2.4*dance)+.28*glance-.34*liftLook+.139*shoulder*r;
      b.head.rotation.x+=-.269*glance-.043+.052*sin(3.7*dance)*r;
      b.head.rotation.z+=.116*shrug;

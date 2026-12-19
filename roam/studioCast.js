@@ -2,6 +2,7 @@ import {atSea,boatTravel} from './deskFan.js';
 import {cueCard,laptop,lunchFork,shoulderRig,wallpaper,sprintClock} from './studioCamera.js';
 import {cityHero} from './cityHero.js';
 import {grip} from './cityGags.js';
+import {propHand} from './studioHands.js';
 import {castMap} from './portFaces.js';
 import {seat} from './sunroom.js';
 import {deskSeats,bench} from './studioBench.js';
@@ -26,7 +27,7 @@ const clothing=[
  [0xcd957d,0x101016,0xeee9e3,0x241f25,'field','tee',.998,1.033],
  [0xc99577,0x141318,0xe8e8e3,0x4a413b,'tucked','tee',1.014,.997],
  [0xbe815d,0x171519,0x14161c,0x31323a,'tucked','tee',.974,.96],
- [0xb67a65,0x1f161a,0xf9f6ef,0x472d2b,'tucked','tank',.942,.9],
+ [0xb67a65,0x1f161a,0xf9f6ef,0x472d2b,'tucked','blouse',.942,.9],
  [0xc1855f,0x171514,0x1a1b20,0x675c55,'tucked','tee',.988,1.035],
  [0xb58669,0x0e0d12,0x14131c,0x272633,'tucked','tee',.965,.998],
  [0xb07356,0x2b1b17,0x17161a,0xb9ac9b,'tucked','training',1.021,1.057]
@@ -81,8 +82,8 @@ export function* studioCast(T,root,api,light){
  const members=[],eye=new T.Vector3();
  for(const [i,p] of team.entries()){
    const [skin,hair,top,jean,style,fit,height,width]=clothing[i];
-   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,crown:hairCut(i),portrait:true,width:i===9?1.087:i===8?1.025:1,iris:irises[i],retouch:retouch[i],skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
-     tailor:parts=>wardrobe(T,parts,i,hair,top,skin)});
+   const actor=cityHero(T,api.reduced,{cast,local:18+i,face:i,crown:hairCut(i),crop:[0,4,5,8,9].includes(i)?i===0?.38:1:0,portrait:true,width:i===9?1.087:i===8?1.025:1,iris:irises[i],retouch:retouch[i],skin,hair,top,jean,style,fit,trim:top,slim:width<.92,hands:true,
+     palm:(wrist,s)=>propHand(T,i,s,skin,wrist),tailor:parts=>wardrobe(T,parts,i,hair,top,skin)});
    const node=actor.root;node.name=p.name;
    if(p.side)for(const arm of actor.limbs){
      arm.flat=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,arm.s*1.524,'ZXY'))
@@ -253,8 +254,14 @@ export function* studioCast(T,root,api,light){
        gaze=sharing?.81*moment(cue,.607,1.631,.135)-.162:.187*moment(cue,2.133,3.486,.207);
        blink=moment(cue,sharing?1.684:.53,sharing?1.846:.68,.07)
      }
-     head.talk((showing?.71:.86)*a.mouth,expression,gaze,blink);
-     if(i===8)rig(t,max(filming,rehearsal,prank)*(1-.39*a.listen),-.069,-.315*filming,filming>.37||rehearsal>.72||prank>.23);
+     head.express(dt,api.spokenLine,reading,(showing?.83:1)*a.mouth,expression,gaze,i===9?.58*moment(reading,2.69,4.21,.61):0,blink);
+     if(i===8){
+       // Cradle the camera between takes and turn it with his chest.
+       // He checks the viewfinder, then lowers it enough for eye contact.
+       const rolling=max(filming,rehearsal,prank);
+       const lift=rolling*(1-a.listen)+(.554+.112*a.check)*a.listen;
+       rig(t,lift,-.069,-.315*filming,filming>.37||rehearsal>.72||prank>.23,turn)
+     }
      if(i===9){
        const flip=reading<0?moment(clock,8.24,11.11,.654):ease((reading-2.71)/.681);
        rightSide+=(flip-rightSide)*change;

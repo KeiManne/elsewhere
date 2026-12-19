@@ -452,7 +452,7 @@ export function* gym(T,scene,camera,api){
    }
    const at=api.spokenTime('Phil');
    const offer=state==='climb'?sin(PI*ease((at-.14)/.65)):0;
-   phil.head.talk(jaw,.66*jaw+.63*offer,api.reduced?0:look*.84-.32*offer);
+   phil.head.express(dt,api.spokenLine,at,speech,.66*jaw+.63*offer,api.reduced?0:look*.84-.32*offer,offer*.49);
    room.update(dt,t,p,inRing||state==='climb'&&p.y>=ring.y&&p.z< -8.11,inRing?Math.ceil(max(0,30-round)):null,onRopes())
  }
  function dispose(){freeLight();loss?.dispose();api.root.classList.remove('phil','latte');room.dispose?.()}

@@ -65,7 +65,7 @@ function castScene(T,scene,hero,{cast,shade},reduced){
    hero.root.visible=true;
    hero.root.position.copy(stage.position);hero.root.rotation.y=yaw
  }
- function pose(dt,time,t,camera,motion,voice){
+ function pose(dt,time,t,camera,motion,api){
    const shove=ease(.72,1.02,t),drop=ease(.97,1.41,t),bend=ease(1.14,1.72,t)-ease(2.14,2.66,t);
    const pull=ease(1.83,2.29,t),tuck=ease(2.21,2.67,t);
    const lunge=ease(2.74,3.04,t),strike=ease(2.962,3.134,t)-ease(3.19,3.51,t),down=ease(3.13,3.66,t);
@@ -94,7 +94,7 @@ function castScene(T,scene,hero,{cast,shade},reduced){
    body.position.set(0,height,0);pelvis.position.copy(body.position);
    body.rotation.set(-.092-.251*reach-.94*bend-.628*lunge-.149*strike,.117*coil-.21*strike,0);
    head.rotation.set(-.28+.19*reach+.04*bend+.128*lunge,.091*cos(4*t),-.044);
-   head.talk(voice,.28*(1-shove),.26*reach);
+   head.express(dt,api.spokenLine,api.spokenTime('Stranger'),api.mouth('Stranger'),.28*(1-shove),.26*reach);
    for(const {s,hip,knee,shoe} of limbs){
      const step=s<0?.196:-.12,toe=step*(.57+.43*max(bend,lunge)),dy=height-.1;
      const angle=acos(clamp(hypot(dy,toe)/.914));
@@ -193,7 +193,7 @@ export function boundary(T,scene,camera,api,hero,walk){
    const last=age;
    age+=dt;
    const t=min(age,3.13)+min(.62,max(0,age-3.13)*.43);
-   actors.pose(dt,time,t,camera,api.reduced?0:api.motion.amount,api.mouth('Stranger'));
+   actors.pose(dt,time,t,camera,api.reduced?0:api.motion.amount,api);
    for(const [at,sound,level,pan] of [[.76,'bluestone',.74,-.22],[.94,'glove',.8,0],[1.29,'bagThud',.87,0],[1.89,'sleeve',1,.22],[2.16,'leather',.59,-.16],[2.65,'metal',.78,.21],[3.021,'sleeve',.9,.15],[3.134,'bagThud',1,0]]){
      if(last<at&&age>=at)api.foley(sound,level,pan)
    }

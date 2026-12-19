@@ -240,10 +240,10 @@ export function officeTake(T,room,crew,camera,api,view){
        const range=camera.position.distanceTo(focus),narrow=camera.aspect<.83;
        // The card is closer to the lens than Jock. Leave both hands
        // clear of the sides when the player holds their phone upright.
-       const half=a.i===9?max(.504,min(.91,.309*range/(camera.aspect*max(.47,range-.213)))):narrow?.512:.335;
+       const half=a.i===9?max(.504,min(.91,.309*range/(camera.aspect*max(.47,range-.213)))):narrow?.512:a.i===8?.384:.335;
        // Pull focus with the lens, keeping the screen behind the face soft.
        view.focusDepth=range;view.focusAmount=1.12*frame;
-       focus.y-=half*(narrow?.068:a.i===9?.403:.23);
+       focus.y-=half*(narrow?.068:a.i===9?.403:a.i===8?.348:.23);
        camera.lookAt(focus);
        const fov=2*Math.atan(half/range)*180/PI;
        camera.fov+=(min(camera.fov,max(narrow?32:23,fov))-camera.fov)*frame;

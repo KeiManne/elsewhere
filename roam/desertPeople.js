@@ -598,7 +598,8 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
      arm.rotation.x+=hand*.64;arm.rotation.z+=(id%2?1:-1)*hand*.52;
      elbow.rotation.x+=hand*.61
    }
-   head.talk?.(speech,emphasis+.69*alarm,steady?0:-glance*1.26);
+   if(head.express)head.express(dt,line,seconds,speech,emphasis+.69*alarm,steady?0:-glance*1.26);
+   else head.talk?.(speech)
  }
  // Bend in shoulder space, then counter-rotate the wrist around the bail.
  // This way turning her face cannot pull the kettle out of her hand.

@@ -370,7 +370,7 @@ export function* salon(T,room,reduced,shadeAt,cast){
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(c))});room.add(mesh)
  }
  staticProps.finish();warm.finish();
- return (dt,t,wheelTime,voice,spoken,encore,repeat,last,call,show,reaction)=>{
+ return (dt,t,wheelTime,voice,spoken,encore,repeat,last,call,show,reaction,line)=>{
    if(reduced)t=0;
    if(last&&last!==written){
      stamp.fillStyle='#ffeec4';stamp.fillRect(0,0,384,288);
@@ -423,7 +423,7 @@ export function* salon(T,room,reduced,shadeAt,cast){
          const aside=greet*smooth((at-1.07)/.36)*(1-smooth((at-1.95)/.39));
          const glance=aside*(reaction==='zero'?-1.54:reaction==='again'?0:1);
          const ask=reaction==='again'?aside:0,down=reaction==='loss'?aside:0;
-         a.head.talk(voice,nod+.88*ask,.54*nod-.76*glance);
+         a.head.express(dt,line,spoken,voice,nod+.88*ask,.54*nod-.76*glance,.39*ask);
          a.head.rotation.y+=.21*greet-.314*glance;
          a.body.rotation.y+=.071*greet;
          a.head.rotation.x-=.204*(1-greet)+.052*nod+.038*voice+.156*down-.066*ask;

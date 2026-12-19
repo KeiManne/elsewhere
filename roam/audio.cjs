@@ -22,9 +22,11 @@ function monitor(){
    return start.apply(this,args)
  };
  window.audioState=()=>outputs[0]?.context.state;
- window.measure=async()=>{
+ window.measure=async waitForNote=>{
    const samples=new Float32Array(4096),meter=outputs[0];let peak=0;
-   for(let i=0;i<14;i++){
+   // The first piano note on Sweden lands just over a second in. Listen
+   // through the lead-in on a quiet arrival without relaxing the mute test.
+   for(let i=0;i<14||waitForNote&&peak<=.001&&i<65;i++){
      await new Promise(done=>setTimeout(done,37));tick();
      meter?.getFloatTimeDomainData(samples);
      for(const v of samples)peak=Math.max(peak,Math.abs(v))
@@ -79,7 +81,7 @@ function monitor(){
    const check=async(place,route,mix='noLoops')=>{
      const muted=mix==='muted';
      await p.evaluate(route,place);await p.waitForTimeout(420);
-     const m=await p.evaluate(()=>measure());
+     const m=await p.evaluate(wait=>measure(wait),mix==='noLoops');
      assert.equal(m.place,place,JSON.stringify(m));assert.deepEqual(errors,[]);
      assert.equal(m.outputs,1,'All game sound should pass through one output');
      assert.deepEqual(m.bands,[...bands[mix]].sort(),'Unexpected ambience '+JSON.stringify(m));

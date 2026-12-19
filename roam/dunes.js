@@ -19,6 +19,7 @@ import {makeTraveller} from './rover.js';
 import {lossCard} from './knockout.js';
 import {wildlife} from './worm.js';
 import {makeSkiff} from '../sun/skiff.js';
+import {plateHull} from './airframe.js';
 import {buildSietches} from './sietch.js';
 import {places,main} from './places.js';
 const {sin,cos,min,max,PI,exp,abs,hypot}=Math;
@@ -71,7 +72,23 @@ export function* buildDunes(T,scene,camera,api,saved){
  if(api.has('sunflower'))area.bloom(api.cover||api.reduced);
  const V=(...a)=>new T.Vector3(...a);
  yield;
- const skiff=makeSkiff(T,scene,keithHead);
+ const skiff=makeSkiff(T,scene,keithHead,{dust:false});
+ plateHull(T,scene,skiff.fairing,'skiff');
+ // Sample the moving fairing after the main draw, including suspension
+ // and bank. Keep the effect off the pilot's view and out of vacuum.
+ let heatTime=0;
+ scene.userData.exhaust=(eye,jets,u)=>{
+   if(!ride||!skiff.root.visible||orbital.active||transit.active||api.cover||api.reduced||!api.motion.amount||caught)return;
+   const power=min(1,abs(pace)/24);
+   if(power<.12)return;
+   const body=skiff.root.children[0].matrixWorld;
+   for(let i=0;i<4;i++){
+     const p=jets[i].set(i<2?-.684:.684,.716,i%2?2.02+1.19*power:1.54).applyMatrix4(body).applyMatrix4(eye.matrixWorldInverse);
+     if(p.z>-.7||p.z< -21)return;
+     p.set(-p.x/p.z,-p.y/p.z,-p.z)
+   }
+   u.set(power*api.motion.amount,heatTime)
+ };
  const pilot=makeTraveller(T,(x,z)=>max(villages.rockTop(x,z),bootHeight(x,z,surfaceY(x,z))));
  function sing(){
    api.audio(true);api.beep(55,1.84);api.beep(109.4,2.24);api.beep(166,.91)
@@ -693,6 +710,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    api.note(space?'The patrol sent you back to the dunes with all your stamps.':'The worm spat your bag back out. Your stamps are safe.',4)
  }
  function update(dt,t,input){
+   heatTime=t;
    if(transit.active){transit.update(dt);return}
    if(caught){capture(dt,t);if(caught)return;dt=0}
    if(orbital.active){
@@ -712,7 +730,10 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(dt>0&&step.impact)api.foley?.(step.rock?'stone':underfoot(step.x,step.z),step.weight)
    }
    area.update(dt,t,player,ride,api.reduced,ride?null:pilot.contacts);
-   port.update(dt,t,player,ride);patrols.update(dt,t,player,ride);const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor,dx,dz);
+   const low=ride&&alt<2.1&&!api.reduced&&!api.cover;
+   port.update(dt,t,player,ride,low?dx:0,low?dz:0);
+   patrols.update(dt,t,player,ride);
+   const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor,low?dx:0,low?dz:0);
    const sec=api.reduced?0:t;
    ship.scale.setScalar(.46);ship.position.set(sx-21+3.2*sin(sec*.14),18+.56*sin(sec*.48),sz-15+2.3*cos(sec*.14));
    ship.rotation.z=.042+.024*cos(sec*.14);

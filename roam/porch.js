@@ -82,7 +82,7 @@ export function vista(T,scene,part,sky,parked){
  escarpment(ridge,sandstone(T,2.413,13,2),sandstone(T,4.96,14,2,.49));
  outcrops(ridge,sandstone(T,.7,24,5),sandstone(T,3.2,23,5,.69),sandstone(T,5.12,23,5,.34));
  if(parked){
-   const skiff=makeSkiff(T,scene,null,true).root;
+   const skiff=makeSkiff(T,scene,null,{parked:true}).root;
    skiff.position.set(7.5,-.675,-2.6-sill);skiff.rotation.y=.19
  }
 }

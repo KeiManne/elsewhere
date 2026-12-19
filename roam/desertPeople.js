@@ -497,8 +497,9 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
  });
  tube.dispose();finish(node=>node===eyes?lens:node===fittings?metal:cloth);
  root.scale.setScalar([.975,1.085,1.02,.945,.998][id]);root.rotation.y=PI;
- let stride=0,walking=0,hello=0,spoken=0;
- function pose(dt,t,pace,turn,attention,speech=0){
+ let stride=0,walking=0,hello=0,spoken=0,shield=0;
+ function pose(dt,t,pace,turn,attention,speech=0,dust=0){
+   shield+=(dust-shield)*(1-exp(-dt*(dust>shield?12:3.6)));
    const delta=turn-root.rotation.y;
    const aim=atan2(sin(delta),cos(delta));
    root.rotation.y+=aim*(1-exp(-dt*4.7));
@@ -527,6 +528,16 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
      arm.rotation.z=s*(.13+.022*sin(t*1.58)+.39*raise);
      elbow.rotation.x=.342+.055*cos(t*2.17)+.94*raise;
      elbow.rotation.z=-s*(.104+.148*raise*sin(t*3.48))
+   }
+   if(shield>.004){
+     // Keep the kettle hand free. Bring the other sleeve across the eyes
+     // before the wave hits, then lower it after the last grit has passed.
+     const {s,arm,elbow}=limbs[id%2?0:1],f=ease(shield*1.25);
+     arm.rotation.x+=f*(1.42-arm.rotation.x);arm.rotation.z+=f*(s*.035-arm.rotation.z);
+     elbow.rotation.x+=f*(1.93-elbow.rotation.x);elbow.rotation.z+=f*(-s*.68-elbow.rotation.z);
+     body.rotation.x-=.18*f;body.position.y-=.067*f;
+     head.rotation.x-=.13*f;head.rotation.y+=s*.29*f;
+     cape.rotation.x-=shield*(.32+.065*sin(14*t));cape.rotation.z+=s*.16*f
    }
  }
  // Time the thought, then let the body carry the last gesture out

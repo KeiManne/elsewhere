@@ -37,7 +37,6 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  canopy.frustumCulled=false;canopy.renderOrder=-90;canopy.visible=false;area.sky.add(canopy);
  const clouds=cloudDeck(T,scene,sky.lightAxis),fleet=mailFleet(T,scene,sky.lightAxis);
  const wings=glider(T,skiff,camera);
- const tailDust=skiff.root.getObjectByProperty('isPoints',true);
  const stream=particles(T,scene);
  const where=api.root.querySelector('#where');
  const launch=document.createElement('button'),hud=document.createElement('div');
@@ -485,7 +484,6 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    skiff.root.quaternion.copy(chase);skiff.root.rotateZ(bank*.84);
    const power=clamp(speed/530,0,1);
    skiff.update(dt,t,4+power*22,-bank);
-   if(tailDust)tailDust.visible=false;
    stream.visible=!!api.motion.speed&&space>.9&&speed>92;
    if(stream.visible){
      stream.position.copy(p);stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(speed)

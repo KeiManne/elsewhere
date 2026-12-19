@@ -1,3 +1,4 @@
+import {wash} from './skiffWake.js';
 import {buildNow} from './construct.js';
 import {plateHull} from './airframe.js';
 import {reliefMap,weather} from './relief.js';
@@ -700,7 +701,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    }
    return level
  }
- function update(dt,t,player,ride){
+ function update(dt,t,player,ride,vx=0,vz=0){
    const x=player.x-sx,z=player.z-sz,distance=hypot(x,z);
    near=null;port.visible=distance<210;
    if(!port.visible){curious=0;return}
@@ -725,7 +726,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      const phase=walker.phase,u=lane+(j?4.53:2.384)*sin(phase);
      walker.root.position.set(u,ground(u,w),w);
      const gaze=stop?atan2(u-x,w-z):cos(phase)<0?half:-half;
-     walker.pose(dt,time+j,api.reduced||stop?0:abs(cos(phase))*(j?1.04:.55),gaze,stop?1:0);
+     walker.pose(dt,time+j,api.reduced||stop?0:abs(cos(phase))*(j?1.04:.55),gaze,stop?1:0,0,wash(u-x,w-z,vx,vz,true));
      const d=hypot(u-x,w-z);
      if(d<limit){near=walker;limit=d}
    }
@@ -735,7 +736,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      p.root.visible=d<48;
      if(p.root.visible){
        const voice=api.mouth(p.name);
-       p.pose(dt,api.reduced?0:t+p.x,0,d<6?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),d<5.3?1:0,voice);
+       p.pose(dt,api.reduced?0:t+p.x,0,d<6?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),d<5.3?1:0,voice,wash(dx,dz,vx,vz,true));
        if(d<13)p.perform?.(dt,api.spokenTime(p.name),api.spokenLine,voice,0,api.reduced)
      }
      if(d<limit){limit=d;near=p}

@@ -1,6 +1,6 @@
 // Twin ducted lift engines and a saddle built around the rider's contact points.
 // Forward is -Z. All suspension, wind and banking are local to the chassis.
-export function makeSkiff(T,scene,makeHead,parked=false){
+export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
   const {sin,cos,PI,abs,exp,min,max}=Math, V=(...a)=>new T.Vector3(...a);
   const still=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   function group(p,x=0,y=0,z=0){
@@ -12,14 +12,31 @@ export function makeSkiff(T,scene,makeHead,parked=false){
   const smooth=new T.MeshStandardMaterial({vertexColors:true,roughness:.54,metalness:.14});
   const lit=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   const fabric=new T.MeshStandardMaterial({vertexColors:true,roughness:.94});
+  fabric.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 yarn;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nyarn=position;');
+    s.fragmentShader='varying vec3 yarn;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 w=yarn*vec3(305.,261.,347.);
+      vec2 crossgrain=vec2(w.x+w.z+w.y*.8,w.x*.6-w.y);
+      float weave=sin(crossgrain.x)*sin(crossgrain.y);
+      float thread=1.-smoothstep(1.,3.2,length(fwidth(crossgrain)));
+      float grazing=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),2.);
+      vec3 upLight=inverseTransformDirection(normal,viewMatrix);
+      vec3 dye=sqrt(max(diffuseColor.rgb,vec3(0.)));
+      outgoingLight+=dye*(vec3(.079,.072,.069)+vec3(.08,.104,.14)*max(0.,upLight.y)+.14*grazing);
+      outgoingLight*=1.+.19*thread*weave;
+      #include <opaque_fragment>
+    `)
+  };
   // Fine abrasions and dusty enamel in local coordinates, independent of speed.
   smooth.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 localPoint;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalPoint=position;');
     s.fragmentShader='varying vec3 localPoint;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      vec3 tile=fract(floor(localPoint*vec3(310.,245.,62.))*.1031);
+      vec3 scaled=localPoint*vec3(310.,245.,62.);
+      float footprint=length(fwidth(scaled));
+      vec3 tile=fract(floor(scaled)*.1031);
       tile+=dot(tile,tile.yzx+33.33);
       float erosion=fract((tile.x+tile.y)*tile.z);
-      diffuseColor.rgb*=.95+.09*erosion-.29*step(.971,erosion);
+      diffuseColor.rgb*=mix(.95+.09*erosion-.29*step(.971,erosion),.983,smoothstep(.61,2.4,footprint));
     `)
   };
   function mesh(p,g,m,shadows=false){
@@ -162,22 +179,52 @@ export function makeSkiff(T,scene,makeHead,parked=false){
     rod(body,fabric,dark,hip,knee,.122,.09);
     add(body,fabric,ball,gunmetal,...knee,.1,.102,.111);
     rod(body,fabric,dark,knee,ankle,.095,.066);
-    tube(boots,[s*.291,.764,-.005],ankle,.089,.078);
-    tube(brass,[s*.29,.747,.012],[s*.295,.724,.037],.093);
-    add(body,smooth,ball,boots,s*.329,.601,.09,.078,.08,.148);
-    box(night,s*.329,.548,.084,.137,.039,.233);
+    rod(body,fabric,boots,[s*.291,.764,-.005],ankle,.089,.078);
+    rod(body,fabric,brass,[s*.29,.747,.012],[s*.295,.724,.037],.093);
+    add(body,fabric,ball,boots,s*.329,.601,.09,.078,.08,.148);
+    add(body,fabric,cube,night,s*.329,.548,.084,.137,.039,.233);
   }
   add(pilot,fabric,ball,dark,0,.045,.008,.183,.141,.172);
-  rod(pilot,fabric,0x33292b,[0,.04,0],[0,.44,-.196],.149,.176);
-  add(pilot,fabric,ball,0x3c3132,0,.414,-.181,.261,.139,.148);
+  const soot=0x493a35,twill=0x675245,tape=0x9c7950;
+  rod(pilot,fabric,soot,[0,.04,0],[0,.44,-.196],.149,.176);
+  add(pilot,fabric,ball,twill,0,.414,-.181,.261,.139,.148);
+  // Shoulders ride the saddle. The grips are bolted to the handlebars.
+  const arms=[],bicep=.303,reach=.346;
   for(const s of [-1,1]){
-    const shoulder=[s*.203,.421,-.179],elbow=[s*.35,.197,-.234],hand=[s*.32,.147,-.62];
-    rod(pilot,fabric,0x3c3132,shoulder,elbow,.098,.073);
-    add(pilot,fabric,ball,0x53403c,...shoulder,.091,.086,.108);
-    add(pilot,fabric,ball,dark,...elbow,.078,.087,.087);
-    rod(pilot,fabric,dark,elbow,hand,.079,.046);
-    rod(pilot,fabric,boots,[s*.329,.163,-.453],hand,.071,.054);
-    add(pilot,fabric,ball,boots,...hand,.064,.057,.073)
+    const shoulder=[s*.198,.422,-.175];
+    const upper=group(pilot,...shoulder),lower=group(pilot);
+    upper.name='sleeve';lower.name='bracer';
+    const grip=V(s*.324,1.253,-.378);
+    arms.push({s,upper,lower,grip});
+    add(pilot,fabric,ball,twill,...shoulder,.092,.087,.109);
+    rod(upper,fabric,soot,[0,0,0],[0,-bicep,0],.097,.076);
+    add(upper,fabric,ball,twill,0,-.04,0,.094,.104,.1);
+    for(const h of [.077,.112])rod(upper,fabric,h<.1?tape:boots,[0,-h,0],[0,-h-.017,0],.096);
+    add(upper,fabric,ball,dark,0,-bicep,0,.083,.081,.088);
+    rod(lower,fabric,soot,[0,0,0],[0,-reach,0],.078,.048);
+    rod(lower,fabric,boots,[0,-.155,0],[0,-.314,0],.074,.056);
+    for(const h of [.143,.192,.284])rod(lower,fabric,h<.16?tape:leather,[0,-h,0],[0,-h-.017,0],h<.2?.076:.064);
+    add(body,fabric,ball,boots,...grip.toArray(),.07,.061,.069);
+    for(let i=-1;i<=1;i++)add(body,fabric,ball,leather,grip.x+i*.036,1.246,-.429,.018,.039,.026);
+    // Padded jacket yoke and the two seams along the spine.
+    rod(pilot,fabric,boots,[s*.067,.065,.135],[s*.096,.437,-.042],.023);
+    rod(pilot,fabric,tape,[s*.09,.351,-.002],[s*.218,.394,-.091],.01);
+    for(let i=0;i<4;i++)rod(pilot,fabric,twill,[s*.086,.207+i*.034,.07-.016*i],[s*.14,.19+i*.034,.048-.016*i],.012)
+  }
+  const down=V(0,-1,0),inv=new T.Quaternion(),axis=V(),joint=V(),end=V(),bend=V();
+  function steerArms(){
+    inv.copy(pilot.quaternion).invert();
+    for(const {s,upper,lower,grip} of arms){
+      end.copy(grip).sub(pilot.position).applyQuaternion(inv);
+      axis.subVectors(end,upper.position);
+      const d=axis.length(),along=(d*d+bicep**2-reach**2)/(2*d);
+      axis.normalize();
+      bend.set(.43*s,-1,.61).projectOnPlane(axis).normalize();
+      joint.copy(upper.position).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(max(0,bicep**2-along**2)));
+      upper.quaternion.setFromUnitVectors(down,axis.subVectors(joint,upper.position).normalize());
+      lower.position.copy(joint);
+      lower.quaternion.setFromUnitVectors(down,axis.subVectors(end,joint).normalize())
+    }
   }
   // Diagonal tool strap and canvas pouch.
   rod(pilot,fabric,leather,[-.179,.445,-.071],[.137,.12,.107],.029);
@@ -214,19 +261,75 @@ export function makeSkiff(T,scene,makeHead,parked=false){
     return mesh(pilot,cloth,scarf,true)
   });
   const glow=new T.ShaderMaterial({
-    uniforms:{force:{value:0}},
+    uniforms:{force:{value:0},clock:{value:0}},
     vertexShader:`varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 p;uniform float force;
-      void main(){float r=dot(p,p);vec3 col=mix(vec3(1.,.49,.1),vec3(1.,.86,.55),exp(-15.*r));
-      gl_FragColor=vec4(col,(.66+force*.32)*exp(-5.1*r)*(1.-smoothstep(.78,1.,r)));}`,
+    fragmentShader:`varying vec2 p;uniform float force,clock;
+      void main(){
+        float r=length(p);
+        float a=atan(p.y,p.x+.00001);
+        float vanes=.5+.5*cos(12.*a+2.*sin(r*4.-3.*clock));
+        float halo=exp(-5.1*r*r);
+        float burn=exp(-170.*pow(abs(r-.295),2.))*(.27+.73*vanes);
+        vec3 heat=mix(vec3(1.,.26,.049),vec3(1.,.82,.4),exp(-12.*r*r));
+        vec3 flux=heat*(.37+.43*force)*halo+vec3(1.,.49,.121)*burn*(.55+.42*force);
+        gl_FragColor=vec4(flux,1.-smoothstep(.78,1.,r));
+      }`,
     blending:T.AdditiveBlending,depthWrite:false,transparent:true
   });
   const flareGeom=new T.PlaneGeometry(1,1);
   const flares=[];
   for(const s of [-1,1]){
-    const m=mesh(body,flareGeom,glow);m.position.set(s*.684,.716,1.58);flares.push(m)
+    const m=mesh(body,flareGeom,glow);m.position.set(s*.684,.716,1.52);flares.push(m)
   }
 
+  const spray=dust?slipstream(T,body,still):null;
+  let bank=0,pace=0,rotor=0,flutter=0;
+  function update(dt,time,speed=0,steer=0,trim=0,travel=0){
+    if(!root.visible)return;
+    const t=still?0:time;
+    const moving=min(1,abs(speed)/26);
+    bank+=(max(-1,min(1,steer))*(.17+.83*moving)-bank)*(1-exp(-8*dt));
+    pace+=(moving-pace)*(1-exp(-9*dt));
+    body.position.y=.042*sin(2.2*t)+.009*sin(6.8*t)+pace*.053;
+    body.rotation.set(-.034*pace+.011*sin(2.07*t),0,-bank*(still?.055:.193));
+    pilot.rotation.z=-.11*bank;
+    // The rider braces over the saddle and takes up the landing in his knees.
+    pilot.rotation.x=still?0:.53*trim+.28*travel;
+    pilot.position.y=1.105+(still?0:.28*min(0,travel));
+    steerArms();
+    head.rotation.set(.052*pace-.042+.014*sin(t*2)-.64*pilot.rotation.x,-.32*bank+.061*sin(.76*t),.066*bank);
+    glow.uniforms.clock.value=t;
+    glow.uniforms.force.value=pace+max(0,trim*3-travel)+.043*sin(29*t);
+    // Integrate angular velocity. Multiplying the clock by throttle made
+    // the fans and scarf reverse when braking late in a long ride.
+    if(!still){
+      rotor=(rotor+dt*(1.5+pace*6.5))%(2*PI);
+      flutter=(flutter+dt*(4.2+pace*2.4))%(2*PI)
+    }
+    fans[0].rotation.z=-rotor;fans[1].rotation.z=rotor;
+    for(const m of flares)m.scale.setScalar(.96+.29*pace+.024*sin(17*t));
+    for(let i=0;i<2;i++){
+      const g=tails[i].geometry,p=g.attributes.position;
+      for(let j=0;j<p.count;j++){
+        const v=(Math.floor(j/35)-3)/6,u=(j%35)/34*(1+.068*v),u2=u*u;
+        const wave=sin(flutter-u*7.7+i*.86+v*.44);
+        const x=-.094-u*(1-pace*.66)*(i?.9:1.34)-u2*(.35*bank+.21*wave+.056*sin(9*v));
+        const y=.56+v*(i?.071:.117)+.103*u*wave-(i?.204:.054)*u2+.074*u*sin(2.9*t-u*5.3);
+        const z=-.17+u*((i?.85:1.08)+pace*.72)+.092*v*sin(7*u+t*3+2*v);
+        p.setXYZ(j,x,y,z)
+      }
+      p.needsUpdate=true;g.computeVertexNormals()
+    }
+    spray?.(dt,pace,bank)
+  }
+  const rider=[pilot,body.children.find(o=>o.material===fabric)];
+  update(0,0);return {root,fairing:smooth,update,rider,plumes:flares}
+}
+
+// The original Sun ride has no terrain emitter. Elsewhere leaves its
+// plume on the ground in spindrift, so this never follows it into orbit.
+function slipstream(T,body,still){
+  const {sin}=Math;let phase=0;
   // Analytic slipstream. A particle always starts just behind a duct and drifts away on turns.
   const pCount=78;
   const dustGeo=new T.BufferGeometry();
@@ -241,35 +344,7 @@ export function makeSkiff(T,scene,makeHead,parked=false){
   const fade=new T.BufferAttribute(new Float32Array(pCount),1).setUsage(T.DynamicDrawUsage);
   dustGeo.setAttribute('fade',fade);
   const dust=new T.Points(dustGeo,dustMat);dust.frustumCulled=false;body.add(dust);
-  let bank=0,pace=0,phase=0;
-  function update(dt,time,speed=0,steer=0,trim=0,travel=0){
-    if(!root.visible)return;
-    const t=still?0:time;
-    const moving=min(1,abs(speed)/26);
-    bank+=(max(-1,min(1,steer))*(.17+.83*moving)-bank)*(1-exp(-8*dt));
-    pace+=(moving-pace)*(1-exp(-9*dt));
-    body.position.y=.042*sin(2.2*t)+.009*sin(6.8*t)+pace*.053;
-    body.rotation.set(-.034*pace+.011*sin(2.07*t),0,-bank*(still?.055:.193));
-    pilot.rotation.z=-.11*bank;
-    // The rider braces over the saddle and takes up the landing in his knees.
-    pilot.rotation.x=still?0:.53*trim+.28*travel;
-    pilot.position.y=1.105+(still?0:.28*min(0,travel));
-    head.rotation.set(.052*pace-.042+.014*sin(t*2)-.64*pilot.rotation.x,-.32*bank+.061*sin(.76*t),.066*bank);
-    glow.uniforms.force.value=pace+max(0,trim*3-travel)+.043*sin(29*t);
-    for(const [i,fan] of fans.entries())fan.rotation.z=(i-.5)*t*(3+pace*13);
-    for(const m of flares)m.scale.setScalar(.96+.29*pace+.024*sin(17*t));
-    for(let i=0;i<2;i++){
-      const g=tails[i].geometry,p=g.attributes.position;
-      for(let j=0;j<p.count;j++){
-        const v=(Math.floor(j/35)-3)/6,u=(j%35)/34*(1+.068*v),u2=u*u;
-        const wave=sin(t*(4.2+pace*2.4)-u*7.7+i*.86+v*.44);
-        const x=-.094-u*(1-pace*.66)*(i?.9:1.34)-u2*(.35*bank+.21*wave+.056*sin(9*v));
-        const y=.56+v*(i?.071:.117)+.103*u*wave-(i?.204:.054)*u2+.074*u*sin(2.9*t-u*5.3);
-        const z=-.17+u*((i?.85:1.08)+pace*.72)+.092*v*sin(7*u+t*3+2*v);
-        p.setXYZ(j,x,y,z)
-      }
-      p.needsUpdate=true;g.computeVertexNormals()
-    }
+  return (dt,pace,bank)=>{
     dust.visible=pace>.025&&!still;
     if(dust.visible){
       phase=(phase+dt*(1.4+pace*.7))%1;
@@ -283,5 +358,4 @@ export function makeSkiff(T,scene,makeHead,parked=false){
       particles.needsUpdate=fade.needsUpdate=true
     }
   }
-  update(0,0);return {root,update}
 }

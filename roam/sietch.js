@@ -1,3 +1,4 @@
+import {wash,flutter} from './skiffWake.js';
 import {teaLight} from './teaLight.js';
 import {flaskBody} from './teaVessels.js';
 import {teaStand} from './teaStand.js';
@@ -624,15 +625,17 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    let limit=reach;
    if(!held&&hypot(player.x-bottle.x,player.z-bottle.z)<limit){near=bottle;limit=0}
    for(const fan of turbines)fan.rotation.z=-.48*time;
-   if(!api.reduced)for(const {origin,u,w,roof,side,width,length,g,rest} of canopies){
+   if(!api.reduced)for(const sail of canopies){
+     const {origin,u,w,roof,side,width,length,g,rest}=sail;
      if(hypot(player.x-origin.x,player.z-origin.z)>31)continue;
+     const lift=flutter(sail,dt,wash(origin.x+side*u-player.x,origin.z+side*w-player.z,vx,vz));
      const pos=g.attributes.position;
      for(let i=0,j=0;i<pos.count;i++,j+=3){
        const x=rest[j],y=rest[j+1],z=rest[j+2];
        const slack=max(0,1-4*((x-u)/width)**2)*(1-(w-z)/length);
        const flap=max(0,roof-y-.17);
        const wave=time*3.51+side*(1.42*x-3.1*z);
-       const gust=sin(wave)*.081+.039*cos(2.37*wave)+.021*cos(4*x-3*time);
+       const gust=sin(wave)*.081+.039*cos(2.37*wave)+.021*cos(4*x-3*time)+lift*(.29+.085*sin(wave+8*time));
        pos.setXYZ(i,x,y+gust*slack,z+flap*slack*(.213+gust*1.16)*side)
      }
      pos.needsUpdate=true;g.computeVertexNormals()
@@ -640,10 +643,11 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    for(const {mesh,original,side,origin} of banners){
      if((api.reduced&&mesh.userData.ready)||hypot(player.x-origin.x,player.z-origin.z)>128)continue;
      mesh.userData.ready=true;
+     const lift=flutter(mesh.userData,dt,wash(origin.x+side*mesh.position.x-player.x,origin.z+side*mesh.position.z-player.z,vx,vz));
      const pos=mesh.geometry.attributes.position;
      for(let i=0;i<pos.count;i++){
        const u=original[i*3],v=original[i*3+1],a=u*2.11+time*3.4+v*.57;
-       pos.setXYZ(i,u*side,v+u*(.091+.048*sin(a)),u*(.128*sin(a+.5)+.041*sin(a*2.53)))
+       pos.setXYZ(i,u*side,v+u*(.091+.048*sin(a)-.186*lift),u*(.128*sin(a+.5)+.041*sin(a*2.53)+.18*lift*cos(a-time*11)))
      }
      pos.needsUpdate=true;mesh.geometry.computeVertexNormals()
    }
@@ -673,7 +677,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      const home=walk?(stepping??atan2(-cos(u),-.66*cos(2*u))):id===2&&visiting?-1.85:side>0?PI:0;
      const direction=!id&&serving?PI-.184:range<6.46&&!speed?atan2(dx,dz):home;
      const voice=api.mouth(n.name);
-     n.pose(dt,time+id,speed,direction,range<5?.67:0,voice);
+     n.pose(dt,time+id,speed,direction,range<5?.67:0,voice,wash(dx,dz,vx,vz,true));
      if(range<13){
        const quake=tremor?max(0,1-hypot(tx-tremor.x,tz-tremor.z)/89)*tremor.power:0;
        n.perform(dt,api.spokenTime?.(n.name)??-1,api.spokenLine,voice,quake,api.reduced)

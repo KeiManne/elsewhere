@@ -4,6 +4,7 @@ import {reliefMap} from './relief.js';
 // This metal travels with the airframe. On the curved cowls the joints
 // run round the engine instead of switching projection across the crown.
 export function plateHull(T,scene,material,cowls=false){
+ const skiff=cowls==='skiff';
  const {plate,loaded}=reliefMap(T,scene,alloy);
  const apply=material.onBeforeCompile,code=material.customProgramCacheKey();
  material.reliefMap=plate;
@@ -23,10 +24,10 @@ export function plateHull(T,scene,material,cowls=false){
      vec3 detail=vec3(0.);
      float face=0.;
      ${cowls?`
-     vec2 rad=vec2(abs(skinPos.x)-7.271,skinPos.y-4.258);
-     if(abs(skinPos.x)>5.38&&dot(rad,rad)<3.79&&abs(hullN.z)<.75){
+     vec2 rad=vec2(abs(skinPos.x),skinPos.y)-${skiff?'vec2(.684,.716)':'vec2(7.271,4.258)'};
+     if(abs(skinPos.x)>${skiff?'.32':'5.38'}&&dot(rad,rad)<${skiff?'.159':'3.79'}&&abs(hullN.z)<.75){
        float spin=atan(rad.y,rad.x+.00001)*.15915494;
-       vec2 uv=vec2(skinPos.z*.104+.252,spin);
+       vec2 uv=vec2(skinPos.z*${skiff?'.49':'.104'}+.252,spin);
        vec2 dx=dFdx(uv),dy=dFdy(uv);
        vec3 samplePlate=textureGrad(alloy,uv,dx-round(dx),dy-round(dy)).rgb-.5;
        detail=vec3(normalize(vec2(-rad.y*sign(skinPos.x),rad.x)+.00001)*samplePlate.b,samplePlate.g);
@@ -34,7 +35,7 @@ export function plateHull(T,scene,material,cowls=false){
      }else`:''}
      {
        vec3 weight=hullN*hullN;weight*=weight*weight;weight/=max(.001,dot(weight,vec3(1.)));
-       vec3 uv=skinPos*.122;
+       vec3 uv=skinPos*${skiff?'.58':'.122'};
        vec3 side=texture2D(alloy,uv.zy).rgb-.5;
        vec3 top=texture2D(alloy,uv.zx+.26).rgb-.5;
        vec3 nose=texture2D(alloy,uv.xy-.41).rgb-.5;
@@ -43,6 +44,8 @@ export function plateHull(T,scene,material,cowls=false){
      }
      float windowPane=step(.037,vColor.b)*step(vColor.r*2.61,vColor.b);
      float influence=alloyLoaded*(1.-windowPane);
+     ${skiff?`// The saddle and boots share the moving batch with the cowls.
+     influence*=.86*smoothstep(.23,.42,abs(skinPos.x)+.4*abs(skinPos.z))*smoothstep(.026,.154,vColor.r);`:''}
      normal=normalize(normal+rotation*(detail-hullN*dot(hullN,detail))*1.62*influence);
      diffuseColor.rgb*=mix(1.,clamp(.9+2.28*face,.13,1.45),influence);
      ${material.isMeshStandardMaterial?`roughnessFactor=mix(roughnessFactor,clamp(.49-.74*face,.31,.85),influence);
@@ -50,10 +53,14 @@ export function plateHull(T,scene,material,cowls=false){
    `).replace('#include <opaque_fragment>',`
      // Pale reflections from the overhead ribs break at each pressed seam.
      vec3 axis=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-     float spec=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+     float spec=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),3.);
      float strip=1.-smoothstep(.028,.061+fwidth(axis.y),abs(axis.y-.52+.116*axis.z));
      float strip2=1.-smoothstep(.009,.049+fwidth(axis.y),abs(axis.y-.61+.116*axis.z));
-     outgoingLight+=vec3(.66,.804,1.)*(.031+.44*spec+.31*windowPane)*(.084+.57*strip+.88*strip2)*max(0.,.81+face);
+     ${skiff?`// A cool sky and a warm return off the flats, rather than strip lights.
+     vec3 env=mix(vec3(.93,.48,.26),vec3(.69,.82,1.),smoothstep(-.18,.12,axis.y));
+     float horizon=1.-smoothstep(0.,.14+fwidth(axis.y),abs(axis.y));
+     outgoingLight+=env*(.016+.24*spec+.061*horizon)*max(.2,.73+face)*influence;`:`
+     outgoingLight+=vec3(.66,.804,1.)*(.031+.44*spec+.31*windowPane)*(.084+.57*strip+.88*strip2)*max(0.,.81+face);`}
      #include <opaque_fragment>`)
  }
  return material

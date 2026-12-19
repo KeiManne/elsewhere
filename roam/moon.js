@@ -10,6 +10,7 @@ import {keithHead} from './keith.js';
 import {landingFlag} from './placements.js';
 import {bodies,firmament,landingFrame} from './sky.js';
 import {noiseLayers} from '../src/sand.js';
+import {plateHull} from './airframe.js';
 import {makeSkiff} from '../sun/skiff.js';
 import {glider} from './wings.js';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -381,18 +382,16 @@ export function* buildMoon(T,scene,camera,api){
  scene.add(sun,sun.target,new T.HemisphereLight(0x899cc2,0x776156,.38));
  yield;
  const page=delivery(T,scene,ground,noise,api),feet=tracks(T,scene,ground,rand);
- const ship=makeSkiff(T,scene,keithHead),wings=glider(T,ship),body=ship.root.children[0];
+ const ship=makeSkiff(T,scene,keithHead,{dust:false}),wings=glider(T,ship);
  const gear=landingGear(T,scene,ground,feet);
- const plumes=body.children.filter(o=>o.material?.uniforms?.force);
- const sand=body.children.find(o=>o.isPoints);
+ plateHull(T,scene,ship.fairing,'skiff');
+ const {rider,plumes}=ship;
  landingFlag(T,scene,ground);
  yield;
  const explorer=makeTraveller(T,ground);scene.add(explorer.root);
  let follow=false,bearing=PI;
  const level=.022;
  const padY=ground(pad.x,pad.z)-.112;
- // Hide the rider after touchdown, including the trouser mesh on the saddle.
- const rider=body.children.filter(o=>o.isGroup&&o.position.y>1||o.isMesh&&o.material.roughness===.94);
  // Keep touchdown, compression and the walk on the same clock. A new
  // approach starts 3.2 seconds earlier without changing the handoff.
  const runIn=info=>api.reduced||!(info?.from==='dunes'?info.approach:api.motion.amount)?0:entry.seconds-1.86;
@@ -441,7 +440,6 @@ export function* buildMoon(T,scene,camera,api){
    const power=max(min(1,travel*1.46),lift);
    if(age<3.6||departure){
      ship.update(dt,api.reduced?0:departure?t:min(t,1.86),power*16,0,0,spring*2);
-     sand.visible=false;
      wings(t,smooth(.08,8.2,altitude),power,ship.root.rotation.z,departure?.6:-.35*power);
      for(const glow of plumes)glow.scale.multiplyScalar(1.-smooth(1.72,2.34,age)+smooth(0,.47,departure));
      gear(ship.root,1-smooth(1.15,6.8,altitude),touch&&!api.reduced)

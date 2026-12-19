@@ -91,7 +91,7 @@ export function ferry({T,scene,road,batch,red,cream,black,brass,cylinder,V},ramp
    }
  }
  flap.finish();
- const skiff=makeSkiff(T,scene);
+ const skiff=makeSkiff(T,scene,null,{dust:false});
  skiff.root.scale.setScalar(1.63);
  skiff.root.traverse(o=>o.castShadow=false);
  const cross=road(ramp+34);

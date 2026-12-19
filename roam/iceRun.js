@@ -13,9 +13,7 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
  offset.multiply(camera.quaternion);
  const lens=new T.Quaternion();
  const footpath=[[0,1.98,0],[-26,2.56,.72]];
- const body=skiff.root.children[0],dust=body.children.find(o=>o.isPoints);
- const rider=body.children.filter(o=>o.isGroup&&o.position.y>1||o.isMesh&&o.material.roughness===.94);
- const plumes=body.children.filter(o=>o.material?.uniforms?.force);
+ const {rider,plumes}=skiff;
  const saved=[...rider,...plumes].map(o=>[o,o.visible]);
  const ground=basin.ground;
  const touch=4.32,park=5.33;
@@ -134,7 +132,6 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
    const power=min(1,h/32);
    if(!walk){
      skiff.update(dt,api.reduced?0:t,18*power,-bank,0,rock*2);
-     if(dust)dust.visible=false;
      wings(api.reduced?0:t,smooth(h/8),power,bank,0,h,true);
      basin.gear(skiff.root,1-smooth((h-1.1)/5.6),hit&&!api.reduced);
      for(const o of rider)o.visible=age<4.65;

@@ -115,6 +115,8 @@ const resolve=`
  #ifdef CLOUD_BANK
  uniform sampler2D cloudColour;
  uniform float insideBank;
+ uniform vec3 exhaust[4];
+ uniform vec2 throttle;
  #endif
  #ifdef ADAPT
  uniform sampler2D adapted;
@@ -122,10 +124,32 @@ const resolve=`
  #endif
  uniform vec3 finish;
  uniform vec3 focus;
- uniform vec2 pixel,clipPlanes;
+ uniform vec2 pixel,clipPlanes,scale;
  varying vec2 uvv;
+ #ifdef CLOUD_BANK
+ // Bound the refraction to a pair of projected, tapered jets. Compare
+ // linear depth before bending a ray through the hot air behind a duct.
+ float jet(vec3 a,vec3 b,vec2 p){
+   vec2 axis=b.xy-a.xy;
+   float f=clamp(dot(p-a.xy,axis)/max(1e-6,dot(axis,axis)),0.,1.);
+   vec3 q=mix(a,b,f);
+   float d=length(p-q.xy)*q.z;
+   return (1.-smoothstep(.07,.19+.24*f,d))*(1.-.74*f);
+ }
+ vec3 heat(vec3 raw,float z){
+   vec2 p=(uvv-.5)*scale;
+   float weight=max(jet(exhaust[0],exhaust[1],p),jet(exhaust[2],exhaust[3],p));
+   if(weight<.005)return raw;
+   float t=throttle.y;
+   vec2 w=sin(p.xy*vec2(163.,102.)+vec2(5.,-13.)*t);
+   vec2 bend=sin(173.*p.yx+2.6*w+vec2(-16.,6.)*t)+.56*w;
+   vec2 uv=uvv+bend*(.00156*weight*throttle.x)/scale;
+   float other=1./mix(clipPlanes.x,clipPlanes.y,textureLod(depth,uv,0.).r);
+   float nearJet=min(exhaust[1].z,exhaust[3].z);
+   return mix(raw,textureLod(frame,uv,0.).rgb,smoothstep(nearJet-.25,nearJet,min(z,other)));
+ }
+ #endif
  #ifdef SURFACE_REFLECTION
- uniform vec2 scale;
  // Project along the reflected ray from the banking. At the screen edge
  // or an unconfirmed crossing, keep the sky highlight from the road shader.
  vec3 reflectionAt(vec3 raw,float z,float wet){
@@ -189,6 +213,9 @@ const resolve=`
    vec4 surface=texture2D(frame,uvv);
    vec3 raw=max(surface.rgb,vec3(0.));
    float z=1./mix(clipPlanes.x,clipPlanes.y,texture2D(depth,uvv).r);
+   #ifdef CLOUD_BANK
+     if(throttle.x>0.)raw=heat(raw,z);
+   #endif
    #ifdef SURFACE_REFLECTION
      raw=reflectionAt(raw,z,surface.a-1.);
    #endif
@@ -323,7 +350,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  let skyLayer;
  if(area==='dunes'){
    display.material.defines.CLOUD_BANK=1;
-   uniforms.cloudColour={value:null};uniforms.insideBank={value:-1}
+   uniforms.cloudColour={value:null};uniforms.insideBank={value:-1};
+   uniforms.exhaust={value:Array.from({length:4},()=>new T.Vector3())};
+   uniforms.throttle={value:new T.Vector2()}
  }
  const counter=area==='jazz'||area==='taqueria';
  const canFocus=counter||area==='dunes';
@@ -722,6 +751,11 @@ export function sceneLight(T,scene,reflection,area,early=[]){
        try{renderer.render(scene,eye);border?.()}finally{bank.visible=true}
        drawBank(renderer,eye,bank)
      }else{renderer.render(scene,eye);border?.()}
+     if(uniforms.throttle){
+       const u=uniforms.throttle.value;
+       u.x=0;
+       if(!airborne&&!scene.userData.lowPower)scene.userData.exhaust?.(eye,uniforms.exhaust.value,u)
+     }
      const room=scene.userData.salonSun,sun=room||scene.userData.shaft||key;
      uniforms.sunMap.value=!airborne&&sun?.visible&&sun.castShadow&&haze?sun.shadow.map?.texture||null:null;
      uniforms.scatter.value=uniforms.sunMap.value?(area==='house'?T.MathUtils.smoothstep(key.intensity,.93,3.2):haze+1.48*(scene.userData.seaAir||0)):0;

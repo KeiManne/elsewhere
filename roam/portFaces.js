@@ -24,11 +24,11 @@ export function castMap(T,sheet,heads=fit.heads,columns=4,rows=heads.length/colu
 
 // Sweep locks back from the forehead and temples. The undercut turns
 // into the skull so the hairline stays closed when seen in profile.
-export function hairline(T,{p,c,index},hair,style){
+export function hairline(T,{p,c,index},hair,style,fitted=false){
  const {sin,cos,pow}=Math;
  const tucked=style==='tucked',ridge=style==='ridge',field=style==='field'||ridge||tucked,parted=style==='parted',brushed=style==='brushed'||parted,n=brushed?232:field||style==='bun'?112:64,colour=new T.Color(hair);
  const highlight=new T.Color(brushed?0xc5beb7:0xbd8757),shade=new T.Color();
- for(const [row,[f,r,w,light]] of [
+ if(!fitted)for(const [row,[f,r,w,light]] of [
    [0,.86,-.002,.32],[.016,1,.001,.58],[.06,1.038,.006,.77],
    [.23,1.077,.011,1],[.44,1.04,.016,.94],[.62,.916,.023,1],
    [.79,.697,.033,.94],[.91,.47,.042,.74],[1,.003,.055,.41]
@@ -74,6 +74,97 @@ export function hairline(T,{p,c,index},hair,style){
  }
 }
 
+// Cupped outer ear with a second ridge inside the rim.
+export function helix({p,c,index},s,ear,centre=.1,size=.035){
+ const {cos,sin}=Math,steps=20;
+ for(const [r,x,value] of [[.01,106,.25],[.32,112,.31],[.534,118,.79],[.674,116,.48],
+   [.766,116,.41],[.845,122,.79],[.93,123,1],[1,118,.78],[1.01,111,.55],[.812,98,.43]]){
+   for(let j=0;j<steps;j++){
+     const a=s*2*Math.PI*j/steps,h=cos(a),depth=sin(a);
+     const y=centre+size*h*r,z=.001+.009*h*r+(.018+.003*h)*depth*r;
+     const k=p.length/3,l=j+1===steps?k+1-steps:k+1;
+     p.push(s*(x+(7.3*h+6.3*depth)*r-6.3)*.001,y,z);
+     const shade=value*(.97+.05*h);
+     c.push(ear.r*shade,ear.g*shade*.83,ear.b*shade*.821);
+     if(r>.01)index.push(k-steps,k,l,k-steps,l,l-steps)
+   }
+ }
+}
+
+// The port portraits include the roots, part and temples above the
+// landmark mesh. Carry those texels over the skull in the same draw.
+export const hasRoots=g=>(g.cast?.heads===fit.heads&&g.face<13||g.cast&&g.swept)&&!g.crown&&g.style!=='cap'&&g.style!=='bald';
+function roots(T,guest,p,at,index,uv,mid,width,height,base){
+ const {sin,cos,PI}=Math,id=guest.face,style=guest.style;
+ const dye=new T.Color(guest.hair),shade=dye.clone();
+ const rows=guest.cast.rows??guest.cast.heads.length/4;
+ const waves=style==='curl'||style==='wave'||style==='ridge',short=style==='crop'||style==='tucked',bun=style==='bun'&&!guest.spice;
+ const heightScale=short?.047:waves?.084:bun?.069:.079;
+ const n=84,edges=fit.edges;
+ // Front to nape. Pin the lower ring exactly to the measured hairline.
+ for(const [r,[lift,radius,drift]] of [
+   [0,1,0],[.096,1.025,.001],[.25,1.04,.005],[.45,1.02,.009],
+   [.65,.939,.014],[.81,.767,.022],[.928,.535,.029],[.98,.278,.034],[1,.002,.036]
+ ].entries()){
+   for(let j=0;j<=n;j++){
+     const a=(2*j/n-1)*PI,s=sin(a),f=cos(a),front=max(0,f);
+     const join=min(1,front*3)*max(0,1-lift*2.76);
+     const t=(j-n/2)/3+edges.length,k=Math.floor(t),blend=t-k;
+     const edge=i=>p[edges[k%edges.length]*3+i]*(1-blend)+p[edges[(k+1)%edges.length]*3+i]*blend;
+     const wave=sin(13*a+lift*1.71)+.42*cos(23*a-4.3*lift)+.33*sin(36*a+lift);
+     const tuft=(waves?.005:short?.0009:.00195)*wave*radius;
+     const shaft=radius*(short?.109:waves?.123:.116)+tuft;
+     const pivot=a+.119*sin(PI*lift)*(id%2?-.89:.57);
+     const side=.126+.073*front*front-.076*max(0,-f);
+     let x=-sin(pivot)*shaft,y=side+(.199+heightScale-side)*lift+tuft,z=drift-cos(pivot)*(.112*radius+tuft);
+     if(f<=0)z+=.026*f*f*radius;
+     x+=join*(edge(0)-x);y+=join*(edge(1)-y);z+=join*(edge(2)-z);
+     const back=min(1,max(0,(.56-f)*2.24));
+     const u=mid-x/width,v=base-(y+.012)/height-.054*sin(PI*lift)*front;
+     const sampleU=u+back*(mid+.196*s+.039*sin(a*7+lift)-u);
+     const sampleV=v+back*(.105-.048*lift+.023*sin(a*5+lift)-v);
+     shade.copy(dye).multiplyScalar(.89+.156*wave+.079*cos(6*a));
+     const m=at(x,y,z,shade,10,0,0,0,0,1-back*(.48+.32*(1-lift)),0,-1);
+     const frame=.33-.18*max(0,1-sampleV*5.4);
+     uv[uv.length-2]=(id%4+min(.5+frame,max(.5-frame,sampleU)))/4;
+     uv[uv.length-1]=1-(Math.floor(id/4)+min(.492,max(.031,sampleV)))/rows;
+     if(j&&r)index.push(m-n-2,m-n-1,m,m-n-2,m,m-1)
+   }
+ }
+ if(!bun)return;
+ // A twisted knot draws colour from the same roots. The tied end is
+ // tucked behind the crown, with finer ridges around the outside.
+ const count=92;
+ for(let r=0;r<=14;r++)for(let j=0;j<=count;j++){
+   const t=r*PI/14,a=2*PI*j/count;
+   const twist=a+.42*t+.086*cos(a*3-t);
+   const wave=.18*sin(5*a+t)+.38*sin(13*a+.74*t)+.36*sin(31*a);
+   const radius=(.074+.008*wave+.004*sin(a*3)+.004*cos(a*7-5*t))*sin(t)**.78;
+   const x=radius*sin(twist),z=radius*cos(twist);
+   const y=.279-.056*cos(t)+x*.12+.28*z+.0047*wave;
+   const k=at(x,y,.076-z,dye,10,0,0,0,0,.79,0,-1);
+   uv[uv.length-2]=(id%4+.49+.173*sin(a+sin(t)*.47)+.018*wave)/4;
+   uv[uv.length-1]=1-(Math.floor(id/4)+.031+.081*r/14+.012*wave)/rows;
+   if(j&&r)index.push(k-count-2,k,k-count-1,k-count-2,k-1,k)
+ }
+ // Looser strands around the tie catch the sun individually.
+ for(let j=0;j<34;j++){
+   const a=j*2.39996;
+   shade.copy(dye).multiplyScalar(.71+.33*sin(j*13));
+   for(let i=0;i<=8;i++){
+     const f=i/8,t=f*PI,v=a+.94*f+.118*cos(3*a+t),loose=sin(t);
+     const radius=(.077+.012*cos(5*a))*loose**.66;
+     const x=radius*sin(v),z=radius*cos(v);
+     const y=.274-.063*cos(t)+x*.12+.28*z+.004*cos(j+4*t);
+     for(const side of [-1,1]){
+       const d=side*(.00018+.00093*loose);
+       const k=at(x+d*cos(v),y,.076-z+d*sin(v),shade,10,0,0,0,0,0,0,-1);
+       if(i&&side===1)index.push(k-3,k,k-2,k-3,k-1,k)
+     }
+   }
+ }
+}
+
 function skin(T,cast,action,spice,iris,retouch){
  const material=new T.MeshStandardMaterial({map:cast.map,vertexColors:true,roughness:.72});
  if(iris)material.defines={...material.defines,STUDIO_EYES:1};
@@ -83,9 +174,10 @@ function skin(T,cast,action,spice,iris,retouch){
      s.uniforms.iris={value:new T.Vector4(tint.r,tint.g,tint.b,retouch)}
    }
    s.uniforms.spice={value:spice?1:0};s.uniforms.pose=action;s.uniforms.ready=cast.ready;
-   s.vertexShader='uniform vec4 pose;uniform float spice;attribute vec4 muscle;attribute vec2 lid;attribute vec3 surface;varying vec3 layer;varying vec2 glint,pupil;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   s.vertexShader='uniform vec4 pose;uniform float spice;attribute vec4 muscle;attribute vec2 lid;attribute vec3 surface;varying vec3 layer,portraitPoint;varying vec2 glint,pupil;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      layer=surface;
+     portraitPoint=position;
      glint=vec2(1.);
      // The lip mesh also uses lid coordinates. Only the irises move
      // when a speaker looks away.
@@ -113,7 +205,7 @@ function skin(T,cast,action,spice,iris,retouch){
      transformed.z-=muscle.x*pose.x*.28;
      transformed.x+=muscle.w*pose.x;
    `);
-   s.fragmentShader='varying vec3 layer;varying vec2 glint,pupil;uniform vec4 iris;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
+   s.fragmentShader='varying vec3 layer,portraitPoint;varying vec2 glint,pupil;uniform vec4 iris;uniform float ready,spice;uniform vec4 pose;\n'+s.fragmentShader.replace('#include <map_fragment>','')
      .replace('#include <color_fragment>',`
        vec2 uv=vMapUv;
        #ifdef STUDIO_EYES
@@ -128,6 +220,10 @@ function skin(T,cast,action,spice,iris,retouch){
          tint=mix(tint,blue,smoothstep(.01,.31,layer.z)*(1.-smoothstep(.42,.81,value)));
        }
        diffuseColor.rgb=mix(vColor.rgb,tint,layer.x*ready);
+       // Occlusion from the upper lash line and the wet lower lid.
+       float cornea=smoothstep(.02,.5,layer.z)*(1.-pose.y);
+       float wetLine=cornea*exp(-132.*abs(pupil.y+.155));
+       diffuseColor.rgb*=1.-.32*cornea*smoothstep(.019,.208,pupil.y);
        #ifdef STUDIO_EYES
        if(layer.y<0.)diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,pupil).rgb,-layer.y*ready);
        // A photograph can look off to one side. The lids and lashes stay
@@ -156,8 +252,22 @@ function skin(T,cast,action,spice,iris,retouch){
        #endif
      `).replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor=mix(.63,.29,max(0.,layer.z));
+       float faceFront=1.-smoothstep(-.077,-.021,portraitPoint.z);
+       float ridge=1.-smoothstep(.008,.037,abs(portraitPoint.x));
+       float lipFinish=1.-smoothstep(.006,.021,abs(portraitPoint.y-.046)+.27*abs(portraitPoint.x));
+       float oil=faceFront*(.078*ridge+.065*smoothstep(.127,.17,portraitPoint.y)+.162*lipFinish);
+       roughnessFactor=mix(.653-oil,.218,cornea);
+       if(layer.z<0.)roughnessFactor=.5;
+     `).replace('#include <normal_fragment_maps>',`
+       #include <normal_fragment_maps>
+       // Relief follows the photographed features. Suppress it beyond a
+       // conversation's length and around the lips, lids and UV borders.
+       float grain=dot(tint,vec3(.27,.63,.1));
+       vec2 slope=clamp(vec2(dFdx(grain),dFdy(grain)),vec2(-.068),vec2(.068));
+       float mask=faceFront*ready*layer.x*(1.-smoothstep(.94,2.23,length(vViewPosition)));
+       if(layer.y==0.&&layer.z<=0.)normal=normalize(normal-vec3(slope,0.)*mask*(layer.z<0.?2.71:.73));
      `).replace('#include <opaque_fragment>',`
+       outgoingLight+=vec3(.022,.021,.019)*wetLine;
        #if !defined(STUDIO_EYES) || defined(INTERIOR_PORTRAIT)
        if(layer.z>0.){
          #ifdef CHIEFS_PORTRAIT
@@ -176,6 +286,7 @@ function skin(T,cast,action,spice,iris,retouch){
        float rim=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
        outgoingLight+=diffuseColor.rgb*(vec3(.19,.147,.108)*side+vec3(.06,.08,.124)*max(n.y,0.));
        outgoingLight+=vec3(.147,.056,.031)*pow(rim,3.)*layer.x;
+       if(layer.z==0.)outgoingLight+=vec3(.051,.015,.007)*sqrt(max(diffuseColor.rgb,vec3(0.)))*rim*faceFront;
        #endif
        #include <opaque_fragment>
      `)
@@ -234,7 +345,7 @@ export function headShape(T,guest){
    const cheek=guest.portrait?exp(-(((abs(x)-.046)/.017)**2+((y-mouth-.005)/.024)**2)):0;
    // Colour at the silhouette of a source photo often belongs to the
    // background. Blend into skin before carrying the cheek behind the ear.
-   const cover=guest.crown||guest.portrait||guest.articulated||guest.local==='ren'?cut(z,-.023,-.078):1;
+   const cover=guest.crown||guest.portrait||guest.articulated||guest.local==='ren'?cut(z,-.023,-.078):cut(z,-.002,-.036);
    if(cover<1)col.lerp(dye,1-cover);
    const tip=guest.portrait?max(0,-.117-z)*.26:0;
    const chin=guest.portrait?.009*cut(y,.03,-.013)*cut(abs(x),.069,.012):0;
@@ -279,7 +390,7 @@ export function headShape(T,guest){
        const line=.157-.83*depth;
        col.lerp(hair,cut(top,line-.057,line+.009)*cut(depth,-.024,.032))
      }
-     return at(x*scale,top,depth,col,i,muscles[4*i]*scale,0,0,0,hair?0:mix)
+     return at(x*scale,top,depth,col,i,muscles[4*i]*scale,0,0,0,hair?0:mix*surface[i*3])
    });
    for(let j=0;j<ring.length;j++){
      const k=(j+1)%ring.length;
@@ -330,17 +441,18 @@ export function headShape(T,guest){
    (id%columns+mid-x/width)/columns,
    1-(Math.floor(id/columns)+base-(min(.199,y)+.012)/height)/rows
  ]);
+ if(hasRoots(guest))roots(T,guest,p,at,index,uv,mid,width,height,base);
  const geo=new T.BufferGeometry();
  for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3],['lid',lids,2]])
    geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
  geo.setIndex(index);faceNormals(geo);
- if(guest.crown){
+ if(guest.crown||hasRoots(guest)){
    // Avoid a lighting crease where the upper forehead meets the scalp.
    const normal=geo.attributes.normal,n=new T.Vector3(),curve=new T.Vector3();
    for(let j=0;j<normal.count;j++){
      const [x,y,z]=[p[3*j],p[3*j+1],p[3*j+2]];
      if(y<.153||z>-.026)continue;
-     const w=cut(y,.153,.177)*cut(y,.245,.205)*cut(z,-.026,-.07);
+     const w=cut(y,.153,.177)*cut(y,.246,.207)*cut(z,-.026,-.07);
      n.fromBufferAttribute(normal,j);
      curve.set(x*1.19,y-.153,z).normalize();
      n.lerp(curve,w).normalize();
@@ -373,5 +485,8 @@ export function streetFace(T,guest,head,eyes){
  const face=new T.Mesh(geo,skin(T,guest.cast,action,guest.spice,guest.iris,guest.retouch));
  face.castShadow=face.receiveShadow=true;
  head.add(face);
- head.talk=(level,lift=0,look=0,blink=eyes?1-eyes.scale.y:0)=>action.value.set(level,blink,lift,max(-1,min(1,look)))
+ head.talk=(level,lift=0,look=0,blink=eyes?1-eyes.scale.y:0)=>{
+   const rest=guest.portrait||guest.iris?0:.106+.047*level-.049*min(1,lift);
+   action.value.set(level,blink+(1-blink)*rest,lift,max(-1,min(1,look)))
+ }
 }

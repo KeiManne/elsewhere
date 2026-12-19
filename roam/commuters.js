@@ -23,14 +23,13 @@ export function pedestrian(id){
 // distance. Hair, neck and ears share the face draw and its shadow.
 function streetHead(T,cast,id){
  const shade=complexions[id],style=styles[id];
- const geo=headShape(T,{cast,face:id,skin:shade});
+ const geo=headShape(T,{cast,face:id,skin:shade,style,hair:hair[id%hair.length]});
  const {position,color,uv,surface}=geo.attributes;
  const form={p:[...position.array],c:[...color.array],index:[...geo.index.array]};
- hairline(T,form,hair[id%hair.length],style);
+ hairline(T,form,hair[id%hair.length],style,true);
  const piece=masonry(T,new T.Group(),null);
  piece.turn(0,-.018,.034,[[-.123,.077],[-.009,.06],[.055,.067]],shade,8,1.191);
  for(const s of [-1,1])piece.turn(s*.103,.088,.017,[[-.027,.009],[.003,.019],[.04,.015],[.049,0]],shade,6,1.15);
- if(style==='bun')piece.turn(0,.164,.146,[[0,.05],[.066,.068],[.106,.04],[.117,0]],hair[id%hair.length],8,1.144);
  const geom=piece.finish().geometry,offset=form.p.length/3;
  form.p.push(...geom.attributes.position.array);
  const dye=geom.attributes.dye;

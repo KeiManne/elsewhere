@@ -125,6 +125,38 @@ export function pushcarts(street,rig,signs,light){
  at(0,0,0)
 }
 
+// The same little mustard pretzel on both uniforms. Stitch the names
+// directly into the mesh so the letters turn in the light with the cook.
+function uniform({body,head,cord,box,oval},name){
+ const brass=0xf1a844,ivory=0xffefcf,navy=0x18202b;
+ const knot=[[0,-6],[16,-7],[19,5],[12,11],[0,0],[-9,-7],[-17,-7],[-19,5],[-12,11],[0,0],[9,-7]];
+ const patch=(node,x,y,z)=>{
+   oval(node,navy,x,y,z,.033,.025,.005);
+   cord(node,brass,.0029,knot.map(([u,v])=>[x+u*.001,y+v*.001,z-.006]));
+   for(const s of [-1,1])oval(node,ivory,x+s*.015,y+.003,z-.009,.0014,.001,.0009)
+ };
+ if(name==='Rita')patch(head,0,.219,-.132);
+ patch(body,.056,.343,-.19);
+ box(body,navy,-.045,.344,-.186,.091,.039,.008);
+ box(body,ivory,-.045,.344,-.191,.086,.034,.002);
+ const letters={
+   R:[[0,2,0,0,1,0,1,1,0,1],[0,1,1,2]],I:[[.5,0,.5,2]],
+   T:[[0,0,1,0],[.5,0,.5,2]],A:[[0,2,0,0,1,0,1,2],[0,1,1,1]],
+   L:[[0,0,0,2,1,2]],O:[[0,0,0,2,1,2,1,0,0,0]],U:[[0,0,0,2,1,2,1,0]]
+ };
+ for(let i=0;i<name.length;i++){
+   const x=-.045+((name.length-1)*.5-i)*.018+.005;
+   for(const stroke of letters[name[i].toUpperCase()]){
+     for(let j=2;j<stroke.length;j+=2){
+       const a=stroke[j-2],b=stroke[j-1],dx=.01*(a-stroke[j]),dy=.0095*(b-stroke[j+1]);
+       box(body,navy,x-.01*a+dx*.5,.353-b*.0095+dy*.5,-.193,Math.hypot(dx,dy)+.0032,.0032,.002,Math.atan2(dy,dx))
+     }
+   }
+ }
+ oval(body,ivory,0,.553,-.125,.005,.005,.0035);
+ for(const s of [-1,1])cord(body,ivory,.00125,[[s*.116,.415,-.162],[s*.115,.318,-.168],[s*.164,.229,-.15]])
+}
+
 // At counter distance the vendors need independent hands and eyes. Share
 // the commuters' portrait sheet and only pose a cook within the block.
 export function* keepers(T,scene,cast,api){
@@ -133,7 +165,8 @@ export function* keepers(T,scene,cast,api){
  const bulb=new T.PointLight(0xffebd2,0,3.47,2);
  scene.add(bulb);
  for(const [i,{x,z}] of carts.entries()){
-   const cook=cityHero(T,reduced,{local:'counter',face:i?2:4,cast,hands:true,articulated:true,
+   const cook=cityHero(T,reduced,{local:'counter',face:i?2:4,cast,hands:true,articulated:true,workshirt:true,
+     tailor:parts=>uniform(parts,carts[i].name),
      skin:i?0x724333:0xb77458,hair:i?0x1a1010:0x38201b,
      top:i?0x9d472d:0x24547b,trim:0x847760,jean:0x31313e,fit:'apron',
      style:i?'brushed':'cap',slim:!i});

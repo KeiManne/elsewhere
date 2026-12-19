@@ -1,4 +1,4 @@
-import {streetFace,hairline} from './portFaces.js';
+import {streetFace,hairline,hasRoots,helix} from './portFaces.js';
 import {print} from './placements.js';
 // The port's night driver faces -Z. Each joint owns one vertex-coloured
 // mesh so the shoe panels, embroidery and hair move without extra draws.
@@ -11,13 +11,29 @@ export function figure(T,guest=null,port=false){
  // highlight narrow on hair, broader on cloth and soft on the cheeks.
  if(guest?.portrait)cloth.defines={STUDIO_CAST:1};
  cloth.onBeforeCompile=s=>{
-   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   // Keep the weave glued to each limb. The dye test runs per vertex,
+   // leaving the hands, eyes, hardware and jewellery smooth.
+   s.uniforms.fibreDye={value:new T.Color(guest?.top??guest?.trim??0x222223)};
+   s.vertexShader='uniform vec3 fibreDye;varying vec3 weftUV;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 dyeDelta=normalize(color.rgb+.0001)-normalize(fibreDye+.0001);
+     weftUV=vec3(position.x+.67*position.z,position.y-.23*position.z,
+       1.-smoothstep(.011,.06,dot(dyeDelta,dyeDelta)));
+   `);
+   s.fragmentShader='varying vec3 weftUV;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     vec2 weftGrid=vec2(weftUV.x+.27*weftUV.y,weftUV.y-.19*weftUV.x)*vec2(271.,384.);
+     vec2 weftFade=1.-smoothstep(vec2(.24),vec2(.71),fwidth(weftGrid));
+     vec2 weftRibs=cos(6.2831853*weftGrid)*weftFade;
+     float weftGrain=(weftRibs.x+.62*weftRibs.y)*weftUV.z;
+     diffuseColor.rgb*=1.+.082*weftGrain;
+   `).replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
      float flesh=smoothstep(.059,.204,vColor.r)*smoothstep(.038,.15,vColor.g-vColor.b)*smoothstep(.041,.15,vColor.r-vColor.g);
-     roughnessFactor=mix(roughnessFactor,.633,flesh);
+     roughnessFactor=mix(roughnessFactor,.633,flesh)-.052*weftGrain;
    `).replace('#include <opaque_fragment>',`
-     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
-     outgoingLight+=pow(grazing,3.)*(vec3(.016,.022,.031)+flesh*vec3(.19,.048,.017));
+     float grazing=max(0.,1.-abs(dot(normal,normalize(vViewPosition))));
+     outgoingLight+=pow(grazing,3.)*(vec3(.016,.022,.031)+flesh*vec3(.19,.048,.017)+weftUV.z*sqrt(max(diffuseColor.rgb,vec3(0.)))*.126);
      outgoingLight+=diffuseColor.rgb*vec3(.114,.049,.032)*flesh;
      #include <opaque_fragment>
    `)
@@ -111,7 +127,7 @@ export function figure(T,guest=null,port=false){
      }
    }
  }
- if(neighbour&&style!=='bald'&&!guest.crown)hairline(T,batches.get(head),hair,ren?'parted':orlov?'brushed':style);
+ if(neighbour&&style!=='bald'&&!guest.crown)hairline(T,batches.get(head),hair,ren?'parted':orlov?'brushed':style,hasRoots(guest));
  else if(style!=='bald'&&!guest?.crown)cut(head,hair,[[.274,.001,.001,.018],[.263,.078,.084,.015],[.236,.104,.11,.01],[.19,.114,.127,.007],[.167,.116,.112,.029],[.129,.113,.092,.049],[.073,.099,.077,.056],[.035,.071,.042,.067],[.025,.049,.025,.064]],.012);
  const hilite=new T.Color(hair).lerp(new T.Color(0x966754),.058);
  if(!guest){
@@ -134,40 +150,44 @@ export function figure(T,guest=null,port=false){
      const a=i*2.4,r=Math.sqrt((i+.35)/count),vol=.056;
      oval(head,i%4?hair:hilite,.096*r*sin(a),.268-.083*r*r,.106*r*cos(a)+.012,vol,.038,vol)
    }
- }else if(guest?.local==='clerk'){
+ }else if(guest?.local==='clerk'||style==='cap'){
    // The short cap sits above the ears. Give the bill a dark underside,
    // stitched edge and a seam through the six worn panels.
-   cut(head,0x6e2722,[[.286,.003,.004],[.281,.053,.064],[.263,.091,.098],[.235,.111,.121],[.181,.121,.139],[.172,.122,.14,0,0,0x471b19],[.167,.117,.131]],.008,32);
+   const shop=guest.local==='clerk',dye=shop?0x6e2722:guest.top,dark=shop?0x471b19:new T.Color(dye).multiplyScalar(.47);
+   const panels=[[.286,.003,.004],[.281,.053,.064],[.263,.091,.098],[.235,.111,.121],[.181,.121,.139],[.172,.122,.14,0,0,dark],[.167,.117,.131]];
+   cut(head,dye,panels,.008,36);
    const arc=[];
    for(let j=0;j<=14;j++){
      const x=(j-7)/7;
      arc.push([x*.113,.18-.021*x*x,-.128-.097*Math.sqrt(1-x*x)])
    }
    solid(head,new T.TubeGeometry(new T.CatmullRomCurve3(arc.map(p=>new T.Vector3(...p))),18,.0024,5),guest.trim,0,0,0,1,1,1);
-   oval(head,0x3c1a18,0,.171,-.137,.112,.01,.09);
-   oval(head,0x842920,0,.176,-.137,.113,.012,.091);
-   oval(head,0x61211a,0,.286,0,.015,.009,.015);
+   oval(head,dark,0,.171,-.137,.112,.01,.09);
+   oval(head,shop?0x842920:dye,0,.176,-.137,.113,.012,.091);
+   oval(head,dark,0,.286,0,.012,.007,.012);
+   if(!shop)for(let j=0;j<6;j++){
+     const a=j*turn/6;
+     const points=panels.slice(0,5).map(([y,w,b])=>new T.Vector3((w+.001)*sin(a),y,(b+.001)*cos(a)));
+     solid(head,new T.TubeGeometry(new T.CatmullRomCurve3(points),9,.00135,4),dark,0,0,0,1,1,1)
+   }
    for(const s of [-1,1]){
      if(!neighbour)for(let i=0;i<9;i++){
        const n=i/8;
        oval(head,hair,s*(.002+n*.033),.065-.006*n,-.132+n*.009,.006,.004+.002*sin(n*6),.004,-s*n*.42);
        oval(head,hair,s*(.098+n*.012),.11+.039*n,-.034+n*.014,.013,.022,.013)
      }
-     box(head,guest.trim,.009*s,.218,-.128,.009,.045,.007,-s*.46,-.36)
+     if(shop)box(head,guest.trim,.009*s,.218,-.128,.009,.045,.007,-s*.46,-.36)
    }
- }else if(style==='cap'){
-   cut(head,guest.trim,[[.291,.001,.001],[.282,.065,.073],[.25,.116,.121],[.19,.128,.141],[.178,.124,.139]]);
-   oval(head,guest.top,0,.187,-.137,.118,.013,.113,0,-.08);
-   box(head,cream,0,.232,-.127,.046,.041,.007,.24)
+   if(!shop&&guest.local!=='counter')box(head,cream,0,.232,-.127,.046,.041,.007,.24)
  }else if(style==='bun'||style==='bob'){
-   if(style==='bun'&&port){
+   if(style==='bun'&&port&&!hasRoots(guest)){
      const coil=new T.Color(hair).lerp(new T.Color(0xb66a38),.09);
      for(let i=0;i<16;i++){
        const u=turn*i/16;
        oval(head,i%4?hair:coil,.055*cos(u),.273+.026*sin(u),.086+.053*sin(u),.029,.055,.034,-.65*cos(u),.66*sin(u))
      }
      oval(head,0x392126,0,.239,.072,.077,.012,.085)
-   }else if(style==='bun'){
+   }else if(style==='bun'&&!port){
      oval(head,hair,0,.293,.09,.085,.075,.088);
      oval(head,guest.trim,0,.259,.078,.076,.017,.084)
    }
@@ -256,15 +276,17 @@ export function figure(T,guest=null,port=false){
  for(const s of [-1,1]){
    const x=s*.047;
    if(!guest?.crown&&!guest?.portrait&&!ren){
-     oval(head,skin,s*.109,.098,.002,.019,.036,.026);
-     oval(head,cheek,s*.121,.1,-.008,.009,.022,.013);
      if(neighbour){
-       oval(head,new T.Color(skin).multiplyScalar(.34),s*.119,.095,-.017,.006,.012,.009);
-       oval(head,skin,s*.113,.081,-.023,.006,.015,.006,-s*.22)
+       helix(batches.get(head),s,new T.Color(skin));
+       oval(head,skin,s*.111,.092,-.013,.005,.008,.005);
+       oval(head,skin,s*.11,.077,-.003,.008,.011,.008)
+     }else{
+       oval(head,skin,s*.109,.098,.002,.019,.036,.026);
+       oval(head,cheek,s*.121,.1,-.008,.009,.022,.013)
      }
    }
    if(slim&&port&&!guest?.portrait){
-     solid(head,new T.TorusGeometry(.022,.0025,4,14),0xdbab64,.119*s,.044,-.011,1,1,1,0,0,s*.93)
+     solid(head,new T.TorusGeometry(.021,.00155,6,24),0xdbab64,.111*s,.047,-.007,1,1,1,0,0,s*.93)
    }else if(slim&&!guest?.portrait)oval(head,gold,s*.119,.062,-.01,.009,.013,.01);
    if(!neighbour&&(guest?.local===1||guest?.local===6)){
      oval(head,hair,s*.017,.062,-.126,.022,.005,.008,-s*.145);
@@ -350,11 +372,12 @@ export function cityHero(T,reduced,guest=null){
  // Bias the cloth across each joint. Rows define height, radii, depth,
  // inward offset, slope and dye. The slant changes where the fabric bunches.
  function drape(joint,s,dye,rows,grain=.019){
-   const {p,c,index}=batches.get(joint),first=p.length/3,n=guest?.workshirt?42:24;
-   if(guest?.workshirt){
+   const pressed=guest?.workshirt,folds=pressed||joint===body&&guest?.cast&&!guest.portrait&&!suit&&!ren;
+   const {p,c,index}=batches.get(joint),first=p.length/3,n=pressed?42:folds?32:24;
+   if(folds){
      const cut=[rows[0]];
      for(let k=1;k<rows.length;k++){
-       const a=rows[k-1],b=rows[k],steps=Math.ceil((a[0]-b[0])/.0105);
+       const a=rows[k-1],b=rows[k],steps=Math.ceil((a[0]-b[0])/(pressed?.0105:.016));
        for(let j=1;j<steps;j++)cut.push(Array.from({length:6},(_,i)=>(a[i]||0)*(1-j/steps)+(b[i]||0)*j/steps));
        cut.push(b)
      }
@@ -369,10 +392,11 @@ export function cityHero(T,reduced,guest=null){
        // Close indoor shots resolve the tension between the cuff and
        // shoulder. Pleats change direction where the shirt is tucked in.
        let gather=0;
-       if(guest?.workshirt){
+       if(folds){
          const hem=joint===body?clamp((.46-y)*3.61):clamp((.041-y)*7.67);
          const pull=sin(4*a+3.18*y+s)+.49*cos(3*a+s*1.57);
          gather=hem*(.74*sin(67*y+3.4*pull+.39*s)+.26*sin(124*y+7.03*pull))+.58*sin(8*a+4.3*pull-9.74*y)
+         if(!pressed)gather*=.52+.329*hem
        }
        const delta=grain*wrinkle+.043*gather;
        p[k]+=s*u*w*delta;
@@ -391,7 +415,7 @@ export function cityHero(T,reduced,guest=null){
      for(let j=0;j<n;j++)index.push(centre,first+j,first+(j+1)%n)
    }
  }
- // The weave follows the arm. Cloth pulls along the shoulder and
+ // The weftUV follows the arm. Cloth pulls along the shoulder and
  // bunches diagonally where the sleeve meets the rolled cuff.
  function linen(node,s,rows){
    const {p,c}=batches.get(node),start=p.length,n=32,sections=[rows[0]];
@@ -423,7 +447,7 @@ export function cityHero(T,reduced,guest=null){
  // Taper the neck into the base of the skull, below the jaw hinge.
  // A long cylinder here clips the cheek when the head looks back.
  const neck=new T.Color(skin).multiplyScalar(guest?.cast ? .48 : .65);
- if(ren||guest?.portrait||guest?.crown||guest?.articulated){
+ if(ren||guest?.cast){
    // Join the underside of the jaw behind the ears and flare towards the
    // clavicles. Keep the shadow on the throat when the head turns.
    const r=slim?.045:training?.06:.054;
@@ -458,12 +482,7 @@ export function cityHero(T,reduced,guest=null){
      const light=1-(moving?.26:.39)*front*clamp((h-.583)*16)+ridge*.192-.061*front+.076*throat-shade;
      c[k]*=light;c[k+1]*=light;c[k+2]*=light
    }
- }else if(guest?.cast)cut(body,skin,[
-   [.704,.033,.033,-.012,0,neck],[.665,.045,.048,-.008,0,neck],
-   [.633,.051,.055,-.003,0,new T.Color(skin).multiplyScalar(.73)],
-   [.603,.064,.066],[.565,.128,.096],[.523,.184,.114]
- ],0,20);
- else cut(body,skin,port?[[.752,.071,.072,-.009,0,neck],[.669,.061,.071,-.005,0,neck],[.603,.068,.07],[.565,.128,.096],[.523,.184,.114]]:[[.75,.075,.069],[.676,.067,.072],[.615,.074,.082],[.554,.154,.112]]);
+ }else cut(body,skin,port?[[.752,.071,.072,-.009,0,neck],[.669,.061,.071,-.005,0,neck],[.603,.068,.07],[.565,.128,.096],[.523,.184,.114]]:[[.75,.075,.069],[.676,.067,.072],[.615,.074,.082],[.554,.154,.112]]);
  if(guest)cut(pelvis,denim,[[.035,.182,.134],[-.038,.209,.145],[-.095,.2,.131],[-.132,.173,.106],[-.141,.113,.044],[-.146,.001,.001]]);
  if(guest){
    const {top,fit,trim}=guest;
@@ -471,8 +490,8 @@ export function cityHero(T,reduced,guest=null){
      const seam=new T.Color(top).multiplyScalar(.5),fold=new T.Color(top).multiplyScalar(1.25);
      drape(body,1,top,[
        [tank?.562:.607,tank?.143:.109,tank?.101:.084,0,0,0,seam],[.56,tank?.168:.196,.112],
-       [.512,tank?.189:.229,.119,-.004],[.467,.218,.142,-.011],
-       [.405,.217,.154,-.011],[.36,.209,.148,-.009],[.324,.193,.138,0,0,.012],
+       [.512,tank?.172:.229,.119,-.004],[.467,tank?.181:.218,.142,-.011],
+       [.405,tank?.196:.217,.154,-.011],[.36,tank?.197:.209,.148,-.009],[.324,.193,.138,0,0,.012],
        [.287,slim?.169:.196,.127,0,0,.012],[.205,slim?.157:.19,.124,0,0,.008],
        [.169,slim?.162:.199,.129,.005,0,.019],[.14,slim?.164:.196,.126,.004,0,.014,seam],
        [.121,slim?.178:.208,.135,.002,0,.011,fold],[.098,slim?.175:.197,.132,0,0,-.006],
@@ -622,12 +641,19 @@ export function cityHero(T,reduced,guest=null){
            [.595,.094,.096],[.591,.103,.098],[.583,.128,.104],[.574,.148,.108],
            [.567,.166,.112],[.557,.171,.112],[.54,.169,.107]],.003,32)
        }else{
-         cut(body,top,[[.59,.096,.096],[.577,.142,.102],[.552,.168,.113]]);
-         cut(body,trim,[[.592,.097,.097],[.587,.121,.103]],.004)
+         const hem=new T.Color(top).multiplyScalar(.65),start=batches.get(body).p.length;
+         cut(body,top,[[.572,.068,.071,0,0,hem],[.596,.089,.089,0,0,hem],[.597,.095,.094,0,0,trim],
+           [.595,.103,.096,0,0,trim],[.591,.112,.096,0,0,hem],[.587,.129,.101],
+           [.58,.149,.109],[.569,.156,.11],[.556,.161,.106],[.545,.162,.106]],.003,40);
+         const {p}=batches.get(body);
+         for(let j=start;j<p.length;j+=3){
+           const front=clamp(-p[j+2]*10),dip=front*front*clamp((p[j+1]-.546)/.05);
+           p[j+1]-=.036*dip;p[j+2]-=.017*dip
+         }
        }
-       if(!guest.portrait)cord(body,0xdaa464,.0027,[[-.091,.586,-.071],[-.081,.511,-.131],[-.047,.463,-.16],[0,.427,-.177],[.047,.463,-.16],[.081,.511,-.131],[.091,.586,-.071]]);
+       if(!guest.portrait)cord(body,0xdaa464,.0019,[[-.041,.627,.024],[-.058,.622,-.031],[-.062,.594,-.08],[-.069,.581,-.095],[-.068,.551,-.115],[-.064,.511,-.138],[-.047,.463,-.162],[0,.427,-.177],[.047,.463,-.162],[.064,.511,-.138],[.068,.551,-.115],[.069,.581,-.095],[.062,.594,-.08],[.058,.622,-.031],[.041,.627,.024]]);
        if(!guest.portrait)oval(body,0xdca660,0,.421,-.177,.012,.016,.003);
-       if(!guest.portrait)for(const s of [-1,1])cord(body,new T.Color(top).multiplyScalar(1.29),.006,[[.119*s,.543,-.085],[.149*s,.478,-.118],[.189*s,.433,-.089],[.209*s,.39,-.054]])
+       if(!guest.portrait)for(const s of [-1,1])cord(body,new T.Color(top).multiplyScalar(1.18),.0035,[[.125*s,.58,-.061],[.128*s,.543,-.079],[.132*s,.478,-.106],[.15*s,.433,-.107],[.177*s,.39,-.076]])
      }else if(guest.portrait){
        const rim=new T.Color(top).multiplyScalar(.72);
        cut(body,trim,[[.602,.06,.06,0,0,rim],[.614,.072,.08,-.006],[.612,.085,.086,-.006],
@@ -706,7 +732,7 @@ export function cityHero(T,reduced,guest=null){
    if(port&&!clerk&&guest?.local!=='ren'&&!guest?.portrait)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
-     const shaped=guest.portrait||guest.articulated||guest.hands;
+     const shaped=guest.portrait||guest.articulated||guest.hands||guest.cast&&tank;
      if(guest.local==='ren')linen(arm,s,[
        [.078,0,0,0,-.059*s],[.074,.036,.041,0,-.053*s],[.067,.053,.061,0,-.041*s],
        [.053,.069,.074,0,-.032*s],[.031,.079,.082,0,-.02*s],
@@ -723,8 +749,8 @@ export function cityHero(T,reduced,guest=null){
        // Shape the deltoid and the turn into the biceps. Under a short
        // sleeve only the lower half of the arm needs to be modelled.
        if(!guest.forearm)cut(arm,skin,[
-         ...(tank?[[.056,0,0,0,-s*.049],[.054,.012,.02,0,-s*.05],[.049,.027,.037,0,-s*.039],
-           [.04,.044,.052,0,-s*.033],[.022,.055,.067,0,-s*.024],[.002,.061,.071,0,-s*.012],
+         ...(tank?[[.06,0,0,0,-s*.072],[.058,.019,.029,0,-s*.058],[.052,.038,.047,0,-s*.047],
+           [.039,.053,.064,0,-s*.036],[.022,.062,.072,0,-s*.024],[.002,.066,.075,0,-s*.012],
            [-.035,.064,.072,-.001,-s*.002],[-.073,.062,.067]]:[]),
          [-.126,.056,.062,-.004],[-.166,.057,.064,-.004],[-.214,.054,.057],[-.261,.049,.049,.004],
          [-.298,.043,.046,.005],[-.326,.027,.031],[-.337,.001,.001]
@@ -1212,7 +1238,15 @@ export function cityHero(T,reduced,guest=null){
      head.rotation.x-=.118*braking;
      pelvis.rotation.y+=.11*turnIn
    }
-   if(eyes&&!reduced)eyes.scale.y=1-.973*clamp((sin(t*1.67-1.59)-.99)*130);
+   if(eyes&&!reduced){
+     // Brief closure, slower reopening. People walking together have
+     // different intervals and don't all blink with the breathing cycle.
+     const beat=Number(guest?.face)||0;
+     const cycle=t*(1+.081*sin(beat*2.8))+beat*1.473+.247*sin(.735*t+beat);
+     const blink=cycle%3.92;
+     eyes.scale.y=1-.98*clamp((blink-2.14)*17)*clamp((2.34-blink)*8.5);
+     if(guest?.cast)head.talk(0,0,.064*Math.tanh(8*sin(2.26*cycle)))
+   }
    for(const {s,arm,elbow,hip,knee,shoe} of limbs){
      const q=(phase+(s===1?0:.5))%1;
      const travel=clamp((q-stance)/(1-stance)),swing=sin(PI*travel);

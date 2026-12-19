@@ -72,15 +72,15 @@ async function visit(browser,phone,id){
      drawNow=true;frames60(1);drawNow=false;
      const gl=$('#world canvas').getContext('webgl2');
      test(!gl.getError()&&!gl.isContextLost(),'WebGL');
-     if((label==='clerk'||label==='counter')&&gl.getExtension('EXT_color_buffer_float')){
+     if(['clerk','counter','question','rita','lou'].includes(label)&&gl.getExtension('EXT_color_buffer_float')){
        // The HDR curve leaves a little light in every shadow. A cluster of
        // zeroes on the tiles means non-finite bounce light reached the display.
        const w=gl.drawingBufferWidth,h=Math.floor(gl.drawingBufferHeight*.45);
        const pixels=new Uint8Array(w*h*4);
-       gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+       gl.readPixels(0,label==='clerk'||label==='counter'?0:Math.floor(h*.58),w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
        let black=0;
        for(let i=0;i<pixels.length;i+=4)if(!(pixels[i]|pixels[i+1]|pixels[i+2]))black++;
-       test(black<12,black+' dead pixels under the checkout')
+       test(black<12,black+' dead pixels at '+label)
      }
      return [prompted(),$('#switch span')?.textContent].join(' / ')
    },label);

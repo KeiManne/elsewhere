@@ -14,7 +14,7 @@ const ink=0x1e181c,leather=0x543426,buckle=0xb18759,steel=0x807879;
 // Taper each lock separately, with finer hairs breaking the outline.
 // These strips live in the head batch, including the flyaways.
 function windblown(T,{p,c,index},id){
- const elder=id===4,short=elder||id===2,n=short?164:316;
+ const elder=id===4,short=elder||id===2,n=short?106:240;
  const black=new T.Color(elder?0x463b37:id===2?0x130e10:0x201713);
  const gold=new T.Color(elder?0xada79a:id===2?0x533b30:0x796052),tint=new T.Color();
  for(let i=0;i<n;i++){
@@ -23,17 +23,17 @@ function windblown(T,{p,c,index},id){
    const wiggle=sin(i*12.376),part=cos(i*4.781);
    const crown=short?0:f*f,temple=short?0:side*side;
    const flyaway=!short&&i%5===1;
-   const low=.129+.058*front+.016*cos(2*a-.5)+.01*wiggle+.008*side+.012*crown-.024*temple;
+   const low=.129+.058*front+.016*cos(2*a-.5)+.006*wiggle+.008*side+.012*crown-.024*temple+.032*f;
    const high=(elder?.254:short?.268:.283)+.009*part+.008*wiggle+(.014+.012*part+.015*wiggle)*crown+(flyaway?.023:0);
    const grey=elder?.38+.2*part:short?.039+.17*side*side*(1+wiggle):.17+.14*part+temple*(.22+.19*wiggle);
    const tilt=id===2?.48:-.34;
    for(let j=0;j<=8;j++){
-     const u=j/8,fade=sin(u*PI),width=(flyaway?.0023:thick?.011:.003)*(.024+fade**.61);
+     const u=j/8,fade=sin(u*PI),width=(flyaway?.001:thick?.0024:.0013)*(.024+fade**.61);
      const push=(.94+.11*sin(PI*u)-.091*u+wiggle*.057+temple*.074)*(1.-u*u*(short?.815:.32));
      const sway=a+tilt*u+.086*sin(6*u+sin(9*a))+.13*part*u;
      const x=.114*sin(sway)*push+.014*wiggle*fade+.028*crown*u*u+(flyaway?.023*side*u:0);
      const y=low+(high-low)*u+(.002+.004*fade)*sin(i*7.83+u*5.1);
-     const z=.016-.137*cos(sway)*push+.068*u*u*f-.011*crown*fade+(flyaway?.022*part*u:0);
+     const z=.016-.132*cos(sway)*push+.069*u*u*f-.011*crown*fade+(flyaway?.022*part*u:0);
      for(let l=-1;l<=1;l++){
        const k=p.length/3;
        p.push(x+l*width*cos(sway),y+(l?-.003:.001)*fade,z+l*width*sin(sway));
@@ -119,7 +119,7 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
  const style=wrapped?'bald':dispatcher?'bun':cast?['tucked','ridge','field','bun','crop'][id]:['bald','curl','bun','bun','wave'][id];
  const {root,body,head,eyes,cut,oval,box,joint,solid,finish,batches}=figure(T,{
    skin,hair:cast&&id===4?0x645b52:hair,style,slim,trim:hide,
-   cast:wrapped?null:cast,face:dispatcher?5:id,spice:!dispatcher,beard:id===1
+   cast:wrapped?null:cast,face:dispatcher?5:id,spice:!dispatcher,beard:id===1,swept:!dispatcher
  },!wrapped);
  const fittings=joint(head);
  let hood,collar;
@@ -344,7 +344,14 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
    }
  }
  const outer=wrapped?0xbaa378:coat;
- if(!wrapped)cut(body,hood?new T.Color(skin).multiplyScalar(.42):skin,[[.739,.064,.08,.001],[.675,.071,.093,-.014],[.633,.083,.092],[.561,.107,.103]],.01,23);
+ if(!wrapped){
+   // Keep the jaw's shadow on the throat as the head turns under the sun.
+   const throat=new T.Color(skin).multiplyScalar(hood?.39:.63);
+   const shade=throat.clone().multiplyScalar(.45);
+   cut(body,throat,[[.743,.046,.043,0,0,shade],[.714,.057,.051,0,0,shade],
+     [.679,.056,.063,-.003,0,shade],[.649,.06,.067,-.005],[.623,.068,.074,0,0,shade],
+     [.601,.081,.08,0,0,shade],[.567,.097,.097]],.003,28)
+ }
  cut(body,suit,[[.641,.098,.09],[.571,.134,.117],[.522,.218,.128],[.396,.217,.142],[.204,.175,.122],[-.087,.176,.118]],.022,18);
  // A loose cape rolls over the shoulders and flares clear of the walking feet.
  const cape=joint(body,0,.502,.055),{p,c,index}=batches.get(cape);

@@ -1,3 +1,4 @@
+import {helix} from './portFaces.js';
 const {PI,cos,sin,sqrt,max,min}=Math;
 const tau=PI*2;
 const ramp=x=>max(0,min(1,x));
@@ -35,20 +36,9 @@ export function wardrobe(T,parts,i,hair,top,skin){
  }
  // The curl at the edge of the ear catches the window light. The
  // lower rim turns inward just behind the jaw and supports the buds.
- const ear=new T.Color(skin),steps=24;
+ const ear=new T.Color(skin);
  for(const s of [-1,1]){
-   for(const [r,x,value] of [[.01,106,.25],[.32,112,.31],[.534,118,.79],[.674,116,.48],
-     [.766,116,.41],[.845,122,.79],[.93,123,1],[1,118,.78],[1.01,111,.55],[.812,98,.43]]){
-     for(let j=0;j<steps;j++){
-       const a=s*tau*j/steps,h=cos(a),depth=sin(a);
-       const y=(i===9?.116:.105)+(i===9?.036:.031)*h*r,z=.001+.009*h*r+(.018+.003*h)*depth*r;
-       const k=p.length/3,l=j+1===steps?k+1-steps:k+1;
-       p.push(s*(x+(7.3*h+6.3*depth)*r-6.3)*.001,y,z);
-       const shade=value*(.97+.05*h);
-       c.push(ear.r*shade,ear.g*shade*.83,ear.b*shade*.821);
-       if(r>.01)index.push(k-steps,k,l,k-steps,l,l-steps)
-     }
-   }
+   helix({p,c,index},s,ear,i===9?.116:.105,i===9?.036:.031);
    const centre=i===9?.114:.103;
    oval(head,skin,.116*s,centre-.008,-.013,.006,.01,.005);
    cord(head,ear.clone().multiplyScalar(.76),.0021,[[s*.116,centre-.008,.004],[s*.119,centre,.005],[s*.119,centre+.009,.004],[s*.117,centre+.013,-.003]])

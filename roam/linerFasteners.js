@@ -1,3 +1,4 @@
+import {rattle} from './deckMotion.js';
 import {floorAtBar} from './linerVault.js';
 // Loose hex nuts lead down the ramp. The same five parts can rebuild the little delivery flyer.
 export function fasteners(T,scene,api,tex,use,has,camera){
@@ -57,7 +58,7 @@ export function fasteners(T,scene,api,tex,use,has,camera){
    pull(){magnetic=.37},
    item(){return {id:'nuts',icon:'stash',name:'Fasteners',count:String(count)+' / '+route.length,description:building===1?'The mail plane is ready to fly.':count>=5?'Fix the mail plane on the round pad at the foot of the ramp.':'Find five nuts to fix the mail plane at the foot of the ramp.',action:building===1?'Launch':'',locked:false}},
    launch:()=>{if(building===1)build()},
-   update(dt,t,x,y,z,deck,pip,magnet,floorShot=0){
+   update(dt,t,x,y,z,deck,pip,magnet,floorShot=0,impact){
      magnetic=max(0,magnetic-dt);
      if(!padHint&&!building&&count>=5&&deck===0&&z>5.7&&z<15&&Math.abs(x)<3.1&&!api.speaker){
        padHint=true;api.note('You can fix the mail plane on the round pad.',2.8)
@@ -78,7 +79,9 @@ export function fasteners(T,scene,api,tex,use,has,camera){
        let scale=min(1,max(0,(camera.position.distanceTo(d.position)-1.67)*.529));
        if(floorShot&&a>x&&c>39)scale*=1-floorShot;
        if(!scale)continue;
-       d.rotation.set(.13,2.57*t+i*.43,.17*u);d.scale.setScalar((1-u*u)*scale);d.updateMatrix();
+       const kick=k||!impact?0:rattle(impact,a,c)*(1-u);
+       d.position.y+=.27*kick;
+       d.rotation.set(.13-.68*kick,2.57*t+i*.43,.17*u+.48*kick);d.scale.setScalar((1-u*u)*scale);d.updateMatrix();
        batch.setMatrixAt(n,d.matrix);shine.setMatrixAt(n,d.matrix);
        batch.setColorAt(n,color.set(i%5===4?0xffecbf:0xf2a01b));
        d.scale.setScalar((1-u)*1.17*scale);d.updateMatrix();cross.setMatrixAt(n,d.matrix);n++

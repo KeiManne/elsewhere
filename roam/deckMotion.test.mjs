@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {bend,footfall,jolt,rattle} from './deckMotion.js';
+import {bend,footfall,jolt,rattle,deckContacts,shavings} from './deckMotion.js';
 import {spool,packet} from './linerParcels.js';
 
 test('regular steps, landings and hard drops transmit different forces along the floor',()=>{
@@ -58,4 +58,37 @@ test('the printed packet fits between the tray and lid and clears the other two 
    assert.ok(min.y+1.219>1.033&&max.y+1.219<1.42);
    assert.ok(min.z>-.384&&max.z<.384)
  }
+});
+
+test('a sprint follows the planted side and never erases a heavier landing',()=>{
+ const waves=new Float32Array(12),scar=new Float32Array([0,0,0,5]);
+ const hits=deckContacts({bumps:{value:waves},scar:{value:scar}});
+ hits.sprint(0,0,6.85,0,1);assert.equal(hits.impact,null);
+ hits.sprint(0,0,0,-12,1);assert.equal(hits.impact.x,.18);
+ assert.ok(hits.impact.force<.2);
+ hits.land(1,2,-16,true,Math.PI/2,true);
+ assert.ok(Math.abs(scar[0]-.264)<.001&&Math.abs(scar[1]-1.887)<.001);
+ hits.tick(.12);hits.sprint(1,1,0,-12,-1);
+ assert.equal(hits.impact.force,1);assert.equal(hits.impact.age,.12);
+ assert.ok(waves[8]<1&&waves[11]>.1);
+ assert.equal(waves[3],1);
+ hits.tick(2);assert.equal(hits.impact,null);
+ assert.equal(waves[3]+waves[7]+waves[11],0);
+ hits.land(1,2,-10,true,0,false);assert.ok(scar[3]>2)
+});
+
+test('shavings skim the plate, stop at contact and disappear',()=>{
+ const room=new T.Group(),scar=[1,-11,.3,0];
+ const draw=shavings(T,room,scar);
+ const streaks=room.children[0],p=streaks.geometry.attributes.position;
+ draw(false);assert.ok(!streaks.visible);
+ for(let i=0;i<29;i++){
+   scar[3]=i/60;draw(true);
+   assert.ok(streaks.visible);
+   for(let j=0;j<p.count;j+=2){
+     assert.ok(p.getY(j)>=0&&p.getY(j)<.36);
+     assert.ok(Math.hypot(p.getX(j)-p.getX(j+1),p.getZ(j)-p.getZ(j+1))<.135)
+   }
+ }
+ scar[3]=.49;draw(true);assert.ok(!streaks.visible)
 });

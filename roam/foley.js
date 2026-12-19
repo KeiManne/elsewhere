@@ -373,6 +373,16 @@ export function effects(master,grain){
      for(const hz of [391,493,782,1173])voice(0,.37,hz,hz*.988,(hz<700?.052:.021)*strength,0,sidePan,.024);
      voice(.073,.51,652,498,.12*strength,1.4,sidePan,.085);return
    }
+   if(kind==='deckHit'){
+     voice(0,.257,131,48,.233*strength,0,sidePan,.004);
+     voice(.002,.109,3760,581,.29*strength,.8,sidePan,.001);
+     // A second, quieter thump comes back from the fastening rails.
+     for(const [hz,pan] of [[239,-.27],[359,.26],[526,.18],[902,-.13]]){
+       voice(.006,.481,hz,hz*.979,.048*strength,0,pan,.003);
+     }
+     voice(.096,.25,137,73,.096*strength,.2,sidePan,.007);
+     return
+   }
    if(kind==='tumble'){
      voice(0,.22,126,44,.125*strength,0,sidePan);
      voice(.014,.19,1060,260,.45*strength,.63,sidePan);

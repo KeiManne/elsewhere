@@ -23,6 +23,33 @@ export function deckPaint(material,texture,room){
      float film=clamp(.59+.95*(grain.x-.5)+.44*(smear.g-.5),.18,.92);
      roughnessFactor=mix(.74,.27,film);
      diffuseColor.rgb*=.54+.41*grain.r+.2*smear.g+.2*smear.b;
+     // Panel coordinates are shared by the metal edge, the reflection
+     // and the recessed D-ring near each corner of the flight deck.
+     vec2 slope=vec2(0.);
+     vec2 cell=mod(p.xz+vec2(2.,0.),vec2(4.,6.))-vec2(2.,3.);
+     float width=max(.001,length(fwidth(p.xz)));
+     if(abs(p.y)<.012&&p.z<30.&&p.z> -42.&&width<.133){
+       vec2 edge=vec2(2.,3.)-abs(cell);
+       float fade=1.-smoothstep(.024,.13,width);
+       vec2 chamfer=1.-smoothstep(vec2(.018),vec2(.044+width),edge);
+       float scrape=(1.-smoothstep(.027,.142,min(edge.x,edge.y)+.068*(grain.b-.5)))*fade;
+       vec2 recess=edge-vec2(.298,.421);
+       float d=length(recess);
+       float lip=1.-smoothstep(.008,.015+width,abs(d-.118));
+       float well=1.-smoothstep(.093,.112+width,d);
+       float loop=1.-smoothstep(.008,.016+width,abs(d-.076));
+       float stem=1.-smoothstep(.013,.024+width,abs(recess.y-.044));
+       float ring=max(stem,loop*smoothstep(-.071,-.025,-recess.y))*well;
+       float trim=(lip+ring)*fade;
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.009,.015,.021),well*fade);
+       diffuseColor.rgb+=vec3(.053,.056,.059)*scrape+vec3(.115,.108,.089)*trim;
+       roughnessFactor=mix(roughnessFactor,.255,clamp(.51*scrape+.82*trim,0.,1.));
+       vec2 rim=recess/max(d,.01)*(.81*lip*clamp(66.*(d-.12),-1.,1.)+.55*loop*clamp(79.*(d-.076),-1.,1.));
+       slope=sign(cell)*fade*(.44*chamfer-rim);
+     }
+   `).replace('#include <normal_fragment_maps>',`
+     #include <normal_fragment_maps>
+     if(dot(slope,slope)>0.)normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
    `).replace('#include <opaque_fragment>',`
      vec3 face=inverseTransformDirection(normal,viewMatrix);
      vec3 rayDir=reflect(normalize(p-cameraPosition),face);

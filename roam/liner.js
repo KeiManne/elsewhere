@@ -1,5 +1,5 @@
 import {officers,consoles} from './linerBridge.js';
-import {footfall} from './deckMotion.js';
+import {deckContacts,shavings} from './deckMotion.js';
 import {nursery,seedLibrary} from './linerNursery.js';
 import {outgoing} from './linerPress.js';
 import {sceneLight} from './cityLight.js';
@@ -1074,9 +1074,10 @@ export function* buildLiner(T,scene,camera,api){
  }
  showRooms();
  let waitingForRelease=false;
- let impact=null;
+ const contacts=deckContacts(sheen.material.uniforms);
+ const sparks=shavings(T,hangar,sheen.material.uniforms.scar.value);
  function update(dt,t,input){
-   if(impact&&(impact.age+=dt)>1.5)impact=null;
+   contacts.tick(dt);
    sheen.userData.seconds=t;
    // A held stick can still be down when the other thumb taps the stool.
    // Let go once before treating the next step as a request to leave.
@@ -1161,17 +1162,23 @@ export function* buildLiner(T,scene,camera,api){
      elapsed+=hypot(x-fromX,z-fromZ);
      const threshold=!deck&&(abs(z-57.84)<.8||abs(x-21.17)<.8&&abs(z-42)<2.2);
      const surface=threshold?'grate':z>=63.9?'wood':bar.inside?'stone':'metal';
-     if(!alt&&!bar.playing&&Math.floor(elapsed*2.63/PI)!==beat)api.foley?.(surface,input.crouch?.26:input.boost?.86:.61);
+     if(!alt&&!bar.playing&&Math.floor(elapsed*2.63/PI)!==beat){
+       api.foley?.(surface,input.crouch?.26:input.boost?.86:.61);
+       if(!reduced&&!deck&&input.boost&&dt>0)contacts.sprint(x,z,(x-fromX)/dt,(z-fromZ)/dt,beat%2?1:-1)
+     }
      gliding=!drop&&!bar.playing&&jumps===2&&!!input.jump&&vy<=0;
      vy-=(bar.playing&&vy<0?8:23.4)*dt;
      if(gliding){vy=max(-2.12,vy);nuts.pull()}
      if(bar.playing)vy=max(-3.7,vy);
      alt+=vy*dt;
      if(alt<=0){
-       if(vy< -6&&!deck&&!bar.playing&&!reduced)impact=footfall(x,z,vy,drop);
+       if(vy< -6&&!deck&&!bar.playing&&!reduced){
+         const plate=equipped&&z<29.7&&(z<6.55||abs(x)>4.44);
+         contacts.land(x,z,vy,drop,yaw,plate)
+       }
        if(vy< -5&&!bar.playing&&!drop)api.foley?.(surface,min(1.3,-vy*.1));
        alt=vy=jumps=0;
-       if(drop){look=contact(3,true)??null;drop=false;api.beep(112,.19)}
+       if(drop){look=contact(3,true)??null;drop=false;api.foley(surface==='metal'?'deckHit':surface,1.34)}
      }
      if((z>56&&z<63||z>28&&z<31)&&alt>1.48){alt=1.48;vy=min(0,vy)}
      base=deck?up:z>=30?floorAtBar(x,z):abs(x)<4.44?clamp((z-6.55)*.38,0,6.45):0;
@@ -1208,6 +1215,8 @@ export function* buildLiner(T,scene,camera,api){
      if(door===1)api.foley?.('metal',.92)
    }
    spill.material.opacity=.54*door;
+   const impact=contacts.impact;
+   sparks(!reduced&&!scene.userData.lowPower&&!deck&&!travel);
    if(garden.visible){grow(time,dt,z,x,vx,vz,impact);library.update(dt,x,z)}
    motes.position.y=.31*sin(time*.65);
    const still=(bar.seated||!input.lookX&&!input.lookY)&&!input.x&&!input.z&&!input.jump&&!recovery;
@@ -1227,7 +1236,7 @@ export function* buildLiner(T,scene,camera,api){
    const looking=atDesk||freight.frame(dt,moving,impact)||printing||exchange(dt,moving);
    if(rec.screen||looking||bar.close){actor.hide();if(!bar.waking)bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
-   nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic,bar.floorShot);
+   nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic,bar.floorShot,impact);
    aimDeck(camera,!deck&&!travel&&!flotilla.active&&!sorter.active);
    crewHUD?.update(first,equipped,selected==='amber',blade||amber)
  }

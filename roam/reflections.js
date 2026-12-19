@@ -20,6 +20,29 @@ export const riverWake=`
     return result;
   }`;
 
+// The apron's finish follows the flex of each four-by-six metre plate.
+// Opposing edges of a bolted plate stay fixed when the centre deflects.
+const brushedSteel=`
+ uniform vec4 bumps[3],scar;
+ vec2 panelSlope(vec2 p){
+   vec2 bend=vec2(0.);
+   for(int i=0;i<3;i++){
+     vec4 hit=bumps[i];
+     if(hit.w==0.)continue;
+     vec2 v=p-hit.xy;
+     float r2=dot(v,v);
+     if(r2>=49.)continue;
+     float d=sqrt(r2+.001),lag=hit.z-d/23.;
+     if(lag<=0.)continue;
+     float edge=1.-d/7.;
+     float response=min(1.,lag*14.)*exp(-max(0.,lag-.13)*6.);
+     bend+=hit.w*edge*edge*response*sin(31.*lag)*v/d;
+   }
+   vec2 seam=abs(fract(p/vec2(4.,6.)+vec2(0.,.5))-.5);
+   return bend*smoothstep(vec2(.009),vec2(.19),seam);
+ }
+`;
+
 // One small reflected view per room. Reflections get softer across brushed metal
 // and break into blocks on water. Reflected cameras never launch another pass.
 export function reflection(T,scene,geometry,surface){
@@ -36,7 +59,7 @@ export function reflection(T,scene,geometry,surface){
      }`,
    fragmentShader:`uniform sampler2D tDiffuse;uniform float strength,clock;
      varying vec4 tap;varying vec3 world;
-     ${water?riverWake:''}
+     ${water?riverWake:metal?brushedSteel:''}
      void main(){
        if(tap.w<=0.||strength==0.)discard;
        vec2 uv=tap.xy/tap.w;
@@ -54,6 +77,8 @@ export function reflection(T,scene,geometry,surface){
        `:metal?`
          float grain=fract(sin(dot(floor(world.xz*vec2(13.,121.)),vec2(13.4,7.9)))*392.);
          uv.y+=.003*(grain-.5);
+         vec2 bend=panelSlope(world.xz);
+         uv+=.023*(mat3(viewMatrix)*vec3(bend.x,0.,bend.y)).xy;
          float opacity=(.095+.28*grazing)*(.75+.35*grain);
        `:`float opacity=.12+.34*grazing;`}
        if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))discard;
@@ -64,12 +89,28 @@ export function reflection(T,scene,geometry,surface){
          vec2 blur=vec2(.001,.006+.012*(1.-grazing));
          col=(col*2.+texture2D(tDiffuse,uv-blur).rgb+texture2D(tDiffuse,uv+blur).rgb
               +texture2D(tDiffuse,uv-2.*blur).rgb+texture2D(tDiffuse,uv+2.*blur).rgb)/6.;
+         // A strike leaves a short bright abrasion which cools through
+         // copper. Its ground position is independent of the camera.
+         if(scar.w<4.7){
+           vec2 delta=world.xz-scar.xy;
+           vec2 arc=mat2(cos(scar.z),sin(scar.z),-sin(scar.z),cos(scar.z))*delta;
+           float line=abs(arc.y-.53*arc.x*arc.x+.024*(grain-.5));
+           float fade=(1.-smoothstep(.348,.688,abs(arc.x)))*(1.-smoothstep(.28,4.7,scar.w));
+           float mark=exp(-23.*line)*fade;
+           float heat=exp(-scar.w*5.7);
+           col=mix(col,vec3(.092,.038,.013)+vec3(4.,1.44,.23)*heat,mark);
+           opacity=max(opacity,mark);
+         }
        `:''}
        gl_FragColor=vec4(col,opacity*strength);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
  };
+ if(metal){
+   shader.uniforms.bumps={value:new Float32Array(12)};
+   shader.uniforms.scar={value:new Float32Array([0,0,0,5])}
+ }
  const panel=new Reflector(geometry,{textureWidth:water?640:metal?512:384,textureHeight:water?448:288,multisample:0,clipBias:.0001,shader});
  const pass=panel.onBeforeRender,u=panel.material.uniforms;
  const next=water?mirrorFrame(T,24,1.16):metal?mirrorFrame(T,24,1.1):null;

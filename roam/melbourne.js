@@ -116,7 +116,8 @@ export function* melbourne(T,scene,camera,api,saved){
  // Give the return from Sin Nombre its real view before GPU preparation.
  function aim(roll=0){
    camera.rotation.set(pitch,heading,roll,'YXZ');
-   const f=lens(camera.aspect,fp||album.active?68:62,fp||album.active?82:76);
+   const close=journey.frame(camera,fp);
+   const f=lens(camera.aspect,fp||album.active?68-close*38:62,fp||album.active?82-close*32:76);
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
  }
  camera.position.set(p.x,p.y+1.636,p.z);aim();
@@ -186,7 +187,7 @@ export function* melbourne(T,scene,camera,api,saved){
    if(framing)[heading,pitch]=framing;
    hero.root.position.copy(p);hero.root.position.y+=feet.alt;
    hero.root.rotation.y=feet.yaw;
-   hero.update(dt,time,feet.speed,feet.alt,feet.lift,0,0,feet.load,feet);
+   hero.update(dt,time,feet.speed,feet.alt,feet.lift,0,journey.gesture,feet.load,feet);
    if(hero.root.userData.footfall){
      const force=feet.land?.99:.34+feet.speed*.043;
      api.foley('bluestone',force);
@@ -210,7 +211,7 @@ export function* melbourne(T,scene,camera,api,saved){
    aim(ride?.roll)
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
-   const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':journey.prompt()||album.prompt;
+   const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':journey.prompt(heading)||album.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
@@ -221,7 +222,7 @@ export function* melbourne(T,scene,camera,api,saved){
      return
    }
    if(name==='use'&&atTrain()){api.clear();api.go('nyc');return}
-   if(name==='use'&&journey.prompt()){feet.reset(heading);album.cancel();journey.use();return}
+   if(name==='use'&&journey.prompt(heading)){feet.reset(heading);album.cancel();journey.use(heading);return}
    if(name==='view'){album.cancel();fp=!fp}
    if(name==='jump')feet.jump();
    if(name==='use'&&inLine())join();

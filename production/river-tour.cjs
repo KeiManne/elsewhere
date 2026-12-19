@@ -11,6 +11,31 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
    if(sample)console.log(label,sample)
  };
  const photos=process.argv.includes('--photos');
+ if(process.argv.includes('--wave')){
+   const platform=async()=>{
+     await page.evaluate(()=>{click('#map');click('[data-stop=tram]');frames60(12)})
+   };
+   await platform();await view('stop','Ride to Chinatown');
+   // Walk to the end of the island. There is no shortcut across the railings.
+   await turn(-237);await act('W',318);await tick(20);
+   await turn(320);await act('W',37);await tick(20);await turn(321,-35);
+   await tick(3390);await view('tracks','Wave the tram around');
+   await use('#interact');await tick(62);await view('wave');
+   await page.evaluate(()=>{
+     test(!prompted(),'One response per stop');
+     test($('#subtitles').textContent.includes('chuck a left'),'Driver read the wave')
+   });
+   await tick(206);await platform();await tick(36);await view('again','Ride to Chinatown');
+   await use('#interact');
+   await page.evaluate(()=>{
+     for(let i=0;i<600&&$('.express').hidden;i++)frames60(1);
+     test(!$('.express').hidden&&$('#subtitles').textContent.includes('windscreen'),'Same driver remembers');
+     frames60(48)
+   });
+   await view('onboard');await tick(196);
+   await page.evaluate(()=>test(localStorage.getItem('km.tram.wave.-1')==='aboard','Heard the return'));
+   await use('.express');await tick(212);await view('got-off');return
+ }
  async function shutter(id){
    await page.evaluate(()=>test(prompted().includes('Photograph'),'Find photo spot'));
    await use('#interact');await tick(64);await view('focus-'+id,'Take photo');

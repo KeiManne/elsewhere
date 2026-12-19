@@ -19,7 +19,7 @@ export function alongLine(p){
 }
 export function departing(s){
  return {s,x:s*1.654,cruise:10.436,speed:10.436,z:s<0?233:-1085,
-   wait:0,open:0,called:false,ringing:false,at:s<0?0:2}
+   wait:0,open:0,called:false,ringing:false,palm:0,wave:0,waved:false,at:s<0?0:2}
 }
 // Limit braking by distance, including the pedestrian crossing. Never
 // move backwards to accommodate someone who stepped out in front.
@@ -29,7 +29,7 @@ export function advance(car,dt,p,passenger){
  const ahead=(p.z-car.z)*s;
  // Once the nose has entered the crossing, finish clearing it. A
  // walker waiting beside the cab cannot step through its collision hull.
- const brake=!passenger&&abs(p.x-x)<1.842&&ahead>8.347&&ahead<44;
+ const brake=!passenger&&abs(p.x-x)<1.842&&ahead>7.96&&ahead<44;
  const speed=min(car.cruise,sqrt(2.716*max(0,gap)),brake?sqrt(5.4*max(0,ahead-10.42)):Infinity);
  if(gap<.026){
    if(!car.wait)car.wait=6.4;
@@ -45,5 +45,9 @@ export function advance(car,dt,p,passenger){
    car.ringing=true;car.called=true
  }
  if(s<0?car.z< -1096:car.z>288)Object.assign(car,departing(s));
+ if(car.speed>1.2)car.waved=false;
+ car.wave=max(0,car.wave-dt);
+ const answer=car.wave<1.81?min(1,car.wave*4):0;
+ car.palm+=(answer-car.palm)*(1-Math.exp(-dt*7.5));
  car.open=car.wait?max(0,min(1,(6.4-car.wait)*1.84,(car.wait-.287)*2.084)):0
 }

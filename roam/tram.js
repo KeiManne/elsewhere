@@ -6,37 +6,75 @@ import {plate,wire,road} from './swanston.js';
 const {PI,abs}=Math;
 const oak=0x80573c,green=0x15563d,edge=0x398453,black=0x242525,rubber=0x282625;
 const butter=0xf1c660,cream=0xf6db95,roof=0xb6ab8e,brass=0xe2a94d,steel=0x757572;
-const windowInk=glass+0x17272a;
 const title=['20   Chinatown','20   Flinders St'];
 
-function cab(m,end){
+function cab(m,panes,end){
  const {at,box,bar,face}=m;
  at(0,0,6.591*end,end<0?PI:0);
+ panes.at(0,0,6.591*end,end<0?PI:0);
  // Fold the sides of the driver's cab back from the windscreen. Paint
  // continues around the corner and onto the end of the drop centre.
  const shape=[[-1.208,-.242],[-1.181,.202],[-.603,.74],[.603,.74],[1.181,.202],[1.208,-.242]];
  const panel=(a,b,y,z,ink,d=0)=>{
    const [x,f]=a,[u,v]=b;
-   face([x,y,f+d],[u,y,v+d],[u,z,v+d],[x,z,f+d],ink)
+   const build=ink===glass?panes.face:face;
+   build([x,y,f+d],[u,y,v+d],[u,z,v+d],[x,z,f+d],ink)
  };
  for(let i=1;i<shape.length;i++){
    const p=shape[i-1],q=shape[i];
    for(const [a,b,k] of [[.248,.387,black],[.387,1.398,green],[1.398,1.471,butter],[1.471,1.562,green],
-       [1.562,1.708,butter],[1.708,2.631,windowInk],[2.631,2.71,cream],[2.71,3.03,black],[3.03,3.298,roof]]){
+       [1.562,1.708,butter],[1.708,1.779,oak],[1.779,2.578,glass],[2.578,2.631,black],[2.631,2.71,cream],[2.71,3.03,black],[3.03,3.298,roof]]){
      panel(p,q,a,b,k)
    }
-   bar(p[0],1.624,p[1],p[0],2.795,p[1],.056,butter,5);
+   const rim=(y,r,ink,d=0)=>bar(p[0],y,p[1]+d,q[0],y,q[1]+d,r,ink,6);
+   rim(.391,.028,edge,.011);
+   rim(1.362,.011,brass,.006);
+   rim(1.699,.041,cream,.019);
+   rim(1.776,.017,rubber,.012);
+   rim(2.555,.017,oak,.012);
+   bar(p[0],1.624,p[1],p[0],2.795,p[1],.063,butter,8);
+   bar(p[0],1.766,p[1]+.06,p[0],2.625,p[1]+.06,.012,cream,6);
+   for(const y of [.48,.92,1.294])bar(p[0],y,p[1],p[0],y,p[1]+.034,.013,brass,6);
    bar(p[0],2.701,p[1],q[0],2.701,q[1],.053,black,4);
    bar(p[0],3.096,p[1],q[0],3.096,q[1],.059,cream,5)
  }
+ // The driver's bulkhead closes off the space under the destination roll.
+ box(0,2.818,.094,2.264,.342,.682,0x50392a);
+ box(0,2.632,.32,1.64,.056,.66,0x393432);
+ box(0,2.459,-.211,2.218,.059,.064,0x664328);
+ box(0,2.239,-.174,1.32,.851,.061,0x6c432a);
+ for(const x of [-.52,-.29,.29,.52])box(x,2.233,-.131,.024,.79,.022,oak);
+ box(0,1.429,-.026,.551,.224,.507,black);
+ box(0,1.562,.531,1.383,.372,.355,oak);
+ box(0,1.753,.491,1.353,.049,.418,0x352720);
+ for(const x of [-.229,.229]){
+   bar(x,1.754,.42,x,1.875,.42,.079,0x342720,12);
+   bar(x,1.875,.42,x,1.884,.42,.071,brass,12);
+   bar(x,1.888,.42,x,1.894,.42,.06,black,12);
+   bar(x,1.899,.42,x,1.899,.523,.021,brass,8);
+   bar(x,1.899,.523,x,1.945,.523,.024,oak,8)
+ }
+ box(.464,1.862,.528,.275,.191,.053,black);
+ box(.464,1.868,.559,.23,.141,.016,0xefe0b5);
+ for(let k=0;k<3;k++)box(.46,1.892-.025*k,.57,.119+.034*(k%2),.01,.005,0x75322a);
  box(0,2.922,.657,1.528,.424,.349,black);
  box(0,3.185,.099,2.048,.264,.853,roof);
  box(0,.543,.731,1.76,.188,.223,black);
+ box(0,.649,.78,1.745,.031,.131,steel);
+ box(0,.414,.785,1.742,.064,.087,0x363437);
+ for(const y of [.226,.324])bar(-.774,y,.883,.774,y,.883,.019,steel);
+ for(let i=-7;i<=7;i++)if(Math.abs(i)>1)bar(i*.109,.46,.806,i*.109,.224,.881,.014,black,5);
+ bar(-.553,1.525,.833,.553,1.525,.833,.019,brass,8);
  for(const s of [-1,1]){
    const lit=end===-1;
    const x=.48*s;
-   bar(x,.898,.673,x,.898,.813,.193,black,12);
-   bar(x,.898,.816,x,.898,.825,.137,lit?lamp+0xffeca4:0x512322,12);
+   bar(x,1.525,.741,x,1.525,.84,.026,brass,8);
+   bar(x,.918,.673,x,.918,.802,.19,black,22);
+   bar(x,.918,.794,x,.918,.838,.169,brass,24);
+   bar(x,.918,.838,x,.918,.85,.153,steel,24);
+   bar(x,.918,.85,x,.918,.861,.138,black,24);
+   bar(x,.918,.862,x,.918,.878,.127,lit?lamp+0xc49750:0x512322,24,.118);
+   bar(x,.918,.879,x,.918,.892,.089,lit?lamp+0xfff2b6:0x641715,18);
    const a=.86*s;
    bar(a,1.22,.384,a,1.22,.609,.097,steel,8);
    bar(a,1.22,.614,a,1.22,.62,.076,lit?0xea8812:lamp+0xff290d,8);
@@ -44,17 +82,21 @@ function cab(m,end){
    box(1.414*s,2.339,.342,.169,.401,.081,black);
    box(1.417*s,2.324,.37,.144,.334,.057,glass+0x968579)
  }
- box(0,1.261,.76,.447,.183,.043,0xe8d6b4);
+ for(let j=0;j<7;j++)box(0,1.042-j*.044,.753,.364-.007*Math.abs(3-j),.024,.024,0x102a1e);
+ box(0,1.24,.758,.469,.188,.049,brass);
+ box(0,1.24,.786,.429,.158,.014,0x132a22);
  box(0,.441,1.027,.344,.222,.483,rubber);
  box(0,.434,1.26,.589,.17,.139,steel);
- bar(-.396,1.721,.78,.268,2.347,.78,.016,rubber,4);
- bar(.102,2.186,.791,.482,2.545,.791,.022,black,4)
+ bar(-.419,1.72,.738,-.419,1.72,.804,.046,black,10);
+ bar(-.419,1.721,.805,.282,2.067,.805,.011,steel,5);
+ bar(.201,1.836,.811,.401,2.451,.811,.015,black,4);
+
 }
 
 function carriage(T,mat,side,panes){
  const rig=new T.Group(),m=masonry(T,rig,mat),{at,box,bar}=m;
  box(0,.54,0,2.157,.218,12.83,black);
- const sway=saloon(T,rig,mat,panes);
+ const sway=saloon(T,rig,mat,panes),window=masonry(T,rig,panes);
  box(0,3.043,0,2.522,.167,13.291,black);
  box(0,3.186,0,2.387,.269,13.321,roof);
  box(0,3.32,0,1.879,.174,12.994,roof);
@@ -62,7 +104,7 @@ function carriage(T,mat,side,panes){
  box(0,3.474,2.71,1.814,.216,3.078,steel);
  for(let i=-5;i<=5;i++)box(0,3.664,-2.636+i*.221,1.274,.075,.124,black);
  for(const s of [-1,1]){
-   cab(m,s);
+   cab(m,window,s);
    at(1.196*s,0,0,PI*s*.5);
    for(const [y,h,k] of [[.582,.411,green],[.889,.208,edge],[1.255,.596,green],[1.443,.056,butter],[1.681,.211,butter],[2.866,.334,cream]]){
      if(y>2.7)box(0,y,0,12.94,h,.042,k);
@@ -80,10 +122,16 @@ function carriage(T,mat,side,panes){
      box(2.109*v,2.197,.037,.167,1.239,.086,butter);
      bar(2.069*v,.772,.134,2.069*v,2.638,.134,.032,brass);
      for(let i=0;i<3;i++)box(2.114*v,.587+i*.132,.131,.267,.04,.139,steel);
+     // Wheel tread is over the near rail, not outside the bodywork.
+     box(3.99*v,.39,-.209,2.91,.213,.248,black);
+     box(3.99*v,.346,-.083,2.453,.097,.062,0x504943);
      for(const x of [2.83,5.16]){
-       bar(x*v,.474,-.442,x*v,.474,.012,.368,rubber,12);
-       bar(x*v,.474,.014,x*v,.474,.045,.207,steel,9);
-       bar(x*v,.474,.046,x*v,.474,.063,.087,black,8)
+       bar(x*v,.421,-.54,x*v,.421,-.365,.368,steel,24);
+       bar(x*v,.421,-.364,x*v,.421,-.316,.327,0x292725,18);
+       bar(x*v,.421,-.34,x*v,.421,-.036,.126,black,12);
+       box(x*v,.39,-.068,.336,.238,.155,0x393631);
+       bar(x*v,.399,-.006,x*v,.399,.023,.077,steel,10);
+       for(const k of [-1,1])bar(x*v+k*.117,.381,.013,x*v+k*.117,.381,.033,.021,brass,6)
      }
    }
    box(0,.491,.072,4.157,.087,.186,black);
@@ -91,6 +139,7 @@ function carriage(T,mat,side,panes){
    box(0,2.733,.032,4.163,.224,.088,cream);
    for(let i=-1;i<2;i++)box(i*3.247,3.008,.004,2.52,.163,.074,0xffe9b2);
    plate(T,rig,'SOUTHBANK    •    CITY',s*1.246,3.022,0,s*PI/2,4.382,.322,'#ffefdc','#173225');
+   plate(T,rig,side?'1041':'1040',0,1.24,7.386*s,s<0?PI:0,.404,.146,'#102d25','#ffdfa2');
    plate(T,rig,title[side],0,2.918,7.445*s,s<0?PI:0,1.446,.337,'#161714','#fff4c9');
    at(0,0,0);
    for(const z of [-2.224,1.17]){
@@ -105,7 +154,7 @@ function carriage(T,mat,side,panes){
  box(1.208,1.341,0,.137,.079,4.172,butter);
  box(1.205,2.672,0,.144,.129,4.198,cream);
  for(const z of [-2.052,-.867,.752,2.052])box(1.206,2.074,z,.113,1.119,.081,butter);
- const window=masonry(T,rig,panes);
+ window.at(0,0,0);
  window.face([1.21,1.501,-2.051],[1.21,1.501,2.051],[1.21,2.615,2.051],[1.21,2.615,-2.051],0);
  window.finish(false);
  // The live roof wire is a constant height above the rail head.

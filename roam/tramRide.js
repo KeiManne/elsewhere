@@ -11,10 +11,27 @@ export function tramRide(api,service,p){
  skip.type='button';skip.className='express';skip.hidden=cut.hidden=true;cut.className='passing-tram';
  api.hud.append(skip,cut);
  let car,phase,stop,boarding,alight,change,age,calling=false,look=0,tilt=0,bob=0,speed=0;
- let request=null,clock=0;
+ let request=null,clock=0,wave=0,heard=null,driver=null,close=0;
+ const key=t=>'km.tram.wave.'+t.s;
+ // Only a driver who actually stopped for you can answer. Someone
+ // standing beside a platform can still board with their usual button.
+ function heldUp(yaw){
+   if(car||request||api.speaking||wave||yaw==null)return;
+   return service.fleet.find(t=>{
+     const gap=(p.z-t.z)*t.s;
+     return !t.waved&&!t.wait&&t.speed<.1&&Math.abs(p.x-t.x)<1.842&&gap>7.96&&gap<11.64&&cos(yaw)*t.s>.45
+   })
+ }
+ function wavePast(t){
+   t.waved=true;t.ringing=true;
+   if(!api.reduced){wave=1.16;t.wave=2.21;driver=t}
+   const again=api.storage.getItem(key(t));
+   api.storage.setItem(key(t),'waved');
+   api.speak('Driver',again?'Still on rails, mate.':'Yeah, righto. I’ll just chuck a left.')
+ }
  function clear(){
    if(api.speaker==='Driver')api.stopVoice();
-   car=phase=change=null;request=null;
+   car=phase=change=null;request=heard=driver=null;wave=close=0;
    skip.hidden=cut.hidden=true;api.hud.classList.remove('riding')
  }
  function flash(run){
@@ -31,7 +48,8 @@ export function tramRide(api,service,p){
  const speak=line=>api.speak('Driver',line,null,null,true);
  function aboard(){
    phase='ride';age=0;calling=false;
-   if(!api.reduced)speak(car.s<0?'Righto. Hold tight, please.':'Hold tight, please.');
+   if(api.storage.getItem(key(car))==='waved')heard=speak('Much prefer you on this side of the windscreen.');
+   else if(!api.reduced)speak(car.s<0?'Righto. Hold tight, please.':'Hold tight, please.');
    skip.hidden=false;
    skip.textContent='Skip to '+stops[alight].name
  }
@@ -79,6 +97,16 @@ export function tramRide(api,service,p){
    }
  }
  function update(dt,time,input){
+   wave=max(0,wave-dt);
+   if(driver){
+     if(input.x||input.z||input.jump||input.lookX||input.lookY||api.speaker!=='Driver'||driver.wave===0)
+       driver=null
+     else close=min(1,close+dt*1.56)
+   }
+   if(!driver)close=max(0,close-dt*2.51);
+   if(heard?.()){
+     api.storage.setItem(key(car),'aboard');heard=null
+   }
    if(!cut.hidden){
      clock+=dt;
      cut.style.opacity=min(1,min(clock,.496-clock)/.184);
@@ -135,11 +163,33 @@ export function tramRide(api,service,p){
    }
    return {yaw:gaze,pitch:mix(out?-.057:-.087,tilt-.026,t),y:p.y+1.589-t*.172+motion*(step+.016*roll*sin(time*12)),roll:lean*.32}
  }
- function prompt(){
+ function prompt(yaw){
    if(car)return phase==='ride'&&available()&&!request?'Pull cord for Town Hall':'';
+   if(heldUp(yaw))return 'Wave the tram around';
    const stop=alongLine(p);
    return stop?'Ride to '+(stop.s<0?'Chinatown':'Flinders Street'):''
  }
- return {flash,express:skip.onclick,use(){if(car)next();else ride()},prompt,clear,update,get car(){return car},
+ function use(yaw){
+   if(car)return next();
+   const stopped=heldUp(yaw);
+   if(stopped)wavePast(stopped);else ride()
+ }
+ // Keep the original view underneath the close-up. The first input
+ // releases it and subsequent movement is never steered back to the tram.
+ let azimuth=0,tiltUp=0;
+ function frame(camera,fp){
+   const blend=ease(close)*api.motion.amount;
+   if(!blend||!fp||api.reduced)return 0;
+   if(driver){
+     const x=p.x-driver.x,z=p.z-driver.z-driver.s*6.62;
+     azimuth=Math.atan2(x,z);
+     tiltUp=Math.atan2(road+2.15-camera.position.y,Math.hypot(x,z))
+   }
+   camera.rotation.y=aim(camera.rotation.y,azimuth,blend);
+   camera.rotation.x=mix(camera.rotation.x,tiltUp,blend);
+   return blend
+ }
+ return {flash,express:skip.onclick,use,prompt,clear,update,frame,get car(){return car},
+   get gesture(){return ease((1.16-wave)*3.8)*ease(wave*2.8)},
    dispose(){clear();skip.remove();cut.remove()}}
 }

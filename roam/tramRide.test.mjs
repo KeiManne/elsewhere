@@ -7,7 +7,7 @@ function boarding(start,side,amount=1,reduced=false){
  const view=[],spoken=[],flags=new Set();
  flags.remove=name=>flags.delete(name);
  const hud={append:(...args)=>view.push(...args),classList:flags};
- const api={reduced,motion:{amount},hud,clear(){},note(){},speak(_,text){spoken.push(text)}};
+ const api={reduced,motion:{amount},hud,storage:{getItem(){}},clear(){},note(){},speak(_,text){spoken.push(text)}};
  const p={x:4.29*side,z:platform(start,side),set(x,y,z){Object.assign(this,{x,y,z})}};
  const fleet=[departing(-1),departing(1)];
  const old=globalThis.document;
@@ -75,4 +75,61 @@ test('Express works with a moving camera, motion off, or reduced motion, and can
    abort.ride.express();abort.ride.clear();
    assert.ok(abort.skip.hidden&&!abort.ride.car&&!abort.flags.size)
  }
+});
+
+test('A wave belongs to the stopped driver, survives a skipped trip and gets one reply on board',()=>{
+ const old=globalThis.document;
+ globalThis.document={createElement:()=>({style:{},remove(){}})};
+ try{
+   for(const reduced of [false,true])for(const s of [-1,1]){
+     const store=new Map(),calls=[],hud={append(){},classList:{add(){},remove(){}}};
+     const api={hud,reduced,motion:{amount:1},clear(){},note(){},storage:{
+       setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)
+     },speak(name,line){
+       const call={line};calls.push(call);this.speaker=name;
+       return ()=>call.done
+     },stopVoice(){this.speaker=null}};
+     const p={set(x,y,z){Object.assign(this,{x,y,z})}};
+     const t=departing(s),other=departing(-s),fleet=[t,other];
+     const trip=tramRide(api,{fleet},p);
+     const yaw=s>0?0:Math.PI;
+     t.z=-333;t.at=1;p.set(t.x,10.45,t.z+s*10.4);
+     assert.equal(trip.prompt(yaw),'');
+     t.speed=0;
+     assert.equal(trip.prompt(yaw+Math.PI),'');
+     assert.match(trip.prompt(yaw),/Wave/);
+     trip.use(yaw);trip.use(yaw);
+     assert.equal(calls.length,1);
+     assert.ok(t.ringing);
+     const advanceTime=n=>{
+       for(let i=0;i<n;i++){
+         for(const car of fleet)advance(car,1/60,p,trip.car===car);
+         trip.update(1/60,i/60,{lookX:0,lookY:0})
+       }
+     };
+     advanceTime(48);
+     const cam={position:{y:12},rotation:{y:yaw,x:0}};
+     assert.equal(trip.frame(cam,true)>0,!reduced);
+     assert.equal(trip.gesture>0,!reduced);
+     assert.equal(t.palm>.5,!reduced);
+     trip.update(.01,1,{x:1});advanceTime(42);
+     assert.equal(trip.frame(cam,true),0);
+     function board(direction){
+       trip.clear();
+       p.set(4.29*direction,10.706,platform(direction<0?0:2,direction));
+       trip.use();
+       for(let i=0;i<600&&!api.speaker;i++)advanceTime(1)
+     }
+     board(-s);
+     assert.doesNotMatch(calls.at(-1).line,/windscreen/);
+     board(s);assert.match(calls.at(-1).line,/windscreen/);
+     trip.express();advanceTime(190);board(s);
+     assert.match(calls.at(-1).line,/windscreen/);
+     calls.at(-1).done=true;advanceTime(1);
+     const seen=calls.length;
+     board(s);
+     assert.ok(!calls.slice(seen).some(c=>c.line.includes('windscreen')));
+     trip.dispose()
+   }
+ }finally{if(old)globalThis.document=old;else delete globalThis.document}
 });

@@ -487,6 +487,13 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #playing:has(#special.riding) :is(#thumbs,#joystick,#keys,#switch){display:none}
 #playing:has(#special.riding) #interact{bottom:calc(var(--low) + 65px)}
 #playing:has(#special.riding) #conversation{pointer-events:none}
+#stage[data-place=melbourne]:has(#conversation:not([hidden])) #reticle{display:none}
+#stage[data-place=melbourne] #subtitles{background:#111612cf;border-radius:3px;padding:7px 15px 9px}
+@media (max-width:750px),(pointer:coarse){
+ @container (min-height:600px) and (orientation:portrait){
+   #stage[data-place=melbourne] #playing:not(:has(#special.riding)) #conversation{top:auto;bottom:calc(var(--low) + 177px)!important;pointer-events:none}
+ }
+}
 .express::before{content:"Space";font-size:.85em;padding:1px 4px;border:1px solid #fffb;margin-right:10px}
 @media(pointer:coarse),(max-width:650px){
  .express{padding:0 10px;font-size:13px}

@@ -40,6 +40,11 @@ test('Give way before the crossing and clear it when someone reaches a cab alrea
    for(let i=0;i<600;i++)advance(car,1/60,p,false);
    assert.ok((p.z-car.z)*s>9);
    assert.equal(car.speed,0);
+   // A pedestrian can take another step towards the bumper after the
+   // tram stops. Keep the brakes on all the way to the collision hull.
+   p.z=car.z+s*8.342;
+   advance(car,1/60,p,false);
+   assert.equal(car.speed,0);
    p.x=s*3.26;
    car.z=p.z-7.7*s;car.speed=9;
    for(let i=0;i<180;i++)advance(car,1/60,p,false);

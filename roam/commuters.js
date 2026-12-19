@@ -78,10 +78,10 @@ function daylight(T,uniforms){
  return ink
 }
 
-export function* joints(T,scene,ink,count){
+export function* joints(T,scene,ink,count,operators=0){
  const space=new T.Group(),parts=[];
  const colour=new T.Color(),matrix=new T.Matrix4();
- function part(build){
+ function part(build,capacity=count*2){
    const geo=masonry(T,space,ink);
    build(geo);
    const form=geo.finish().geometry,attr=form.getAttribute('dye');
@@ -91,7 +91,7 @@ export function* joints(T,scene,ink,count){
    }
    form.deleteAttribute('dye');
    form.setAttribute('color',new T.BufferAttribute(rgb,3));
-   return mount(form,ink,count*2)
+   return mount(form,ink,capacity)
  }
  function mount(form,material,capacity){
    const mesh=new T.InstancedMesh(form,material,capacity);
@@ -159,6 +159,32 @@ export function* joints(T,scene,ink,count){
    box(0,0,.011,.079,.147,.006,0x95bfce);
    for(let j=0;j<3;j++)box(.003,.03-.022*j,.015,.058,.008,.004,0xe5edef)
  });
+ const cap=operators&&part(({turn,box})=>{
+   turn(0,0,0,[[.095,0],[.095,.112],[.126,.113],[.134,.115,0xd6a858],[.141,.126],[.177,.137],[.201,.092],[.213,0]],0x18312f,16,1.13);
+   turn(0,.096,-.099,[[0,0],[.004,.103],[.014,.102],[.024,0]],0x171b1a,14,.945);
+   box(0,.159,-.151,.048,.034,.012,0xf8c569)
+ },operators);
+ const uniform=operators&&part(({box,bar,face})=>{
+   for(const s of [-1,1]){
+     const edge=[s*.073,.546,-.093],lapel=[s*.141,.512,-.122];
+     face(edge,lapel,[0,.316,-.156],null,0x2e574c);
+     face([0,.577,-.081],edge,[0,.399,-.161],null,0xf2e4cd);
+     box(.194*s,.536,.003,.079,.023,.085,0x141d1f);
+     box(.178*s,.548,.002,.013,.006,.082,0xd3a25d);
+     box(.104*s,.386,-.134,.088,.017,.012,0x31574c,-s*.31)
+   }
+   bar(0,.524,-.151,0,.367,-.17,.016,0x132128,6,.024);
+   for(let i=0;i<3;i++)bar(0,.309-.07*i,-.143,0,.309-.07*i,-.153,.01,0xffcf72,8);
+   box(-.105,.429,-.144,.083,.029,.011,0xd7ac6e,.25)
+ },operators);
+ const palmUp=operators&&part(({turn,bar})=>{
+   turn(0,0,0,[[-.387,.039],[-.358,.046],[-.329,.033],[-.3,.028]],0xffffff,9,.49);
+   for(let i=0;i<4;i++){
+     const x=(i-1.5)*.021;
+     bar(x,-.378,0,x*1.38,-[.441,.454,.45,.434][i],-.01,.012,0xffffff,6,.009)
+   }
+   bar(-.024,-.344,0,-.073,-.383,-.014,.017,0xffffff,6,.012)
+ },operators);
  const bendArm=new T.Matrix4();
  const trunk=new T.Matrix4(),upper=new T.Matrix4(),lower=new T.Matrix4(),pivot=new T.Matrix4(),toe=new T.Matrix4();
  function add(n,time,near){
@@ -176,6 +202,7 @@ export function* joints(T,scene,ink,count){
    contact.setMatrixAt(contact.count++,matrix);
    pivot.makeRotationY(.11*swing+.083*scroll+.079*chat).setPosition(.019*swing+wait,height,.012*idle).premultiply(trunk);
    shirt(pivot,body);
+   if(n.driver)uniform(pivot,0xffffff);
    if(n.jacket)n.jacket(n,pivot);
    if(n.pack)bag(pivot,n.pack);
    upper.makeRotationY(n.look).multiply(bendArm.makeRotationX((n.gaze||0)-scroll*.574+idle*.043*sin(time*3.34+n.key))).setPosition(0,.658,-.019-.041*scroll).premultiply(pivot);
@@ -184,6 +211,7 @@ export function* joints(T,scene,ink,count){
      face(upper,skin);cut(upper,hairCut,0,0,0,1,n.long?1.096:1,n.long?1.13:1);
      if(n.long)cut(upper,hairCut,0,-.087,.092,.96,1.227,.772)
    }
+   if(n.driver)cap(upper,0xffffff);
    for(let s=-1;s<=1;s+=2){
      const sipping=s===1&&n.cup;
      const sip=sipping?max(0,cos(time*.93+n.key))**5:0;
@@ -193,12 +221,17 @@ export function* joints(T,scene,ink,count){
      const t=shade?.287:picture&&usePhone?.482+.606*picture:sipping?.131+.59*sip:usePhone?.482:n.car?.343:.367*s*swing;
      const bend=.129+pace*.404*max(0,-s*cos(phase));
      upper.makeRotationX(-.113+t+.35*bend+speak).multiply(bendArm.makeRotationZ(idle*s*(.103+.023*sin(idlePhase))));
+     const palm=n.driver&&s>0?n.car.palm:0;
+     if(n.driver)upper.makeRotationX(.154+.46*palm).multiply(bendArm.makeRotationZ((.362+.129*sin(6*n.car.wave))*palm));
      upper.setPosition(s*.221,.483-.012*idle,0).premultiply(pivot);
      arm(upper,body,0,-.309,0);
      const elbow=shade?1.248:picture&&usePhone?1.633-.549*picture:sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
      lower.makeRotationY(s*(usePhone?.665:sipping?.411:shade?.38:.42*idle)).multiply(bendArm.makeRotationX(elbow));
+     if(n.driver)lower.makeRotationX(1.563+.548*palm);
      lower.setPosition(0,-.31,0).premultiply(upper);
-     arm(lower,body,0,-.31,0,.809,.947,.883);arm(lower,skin,0,-.406,0,.703,.345,.716);
+     arm(lower,body,0,-.31,0,.809,.947,.883);
+     if(n.driver&&s>0)palmUp(lower,skin);
+     else arm(lower,skin,0,-.406,0,.703,.345,.716);
      if(usePhone){
        toe.makeRotationX((-2.72+.54*picture)+.028*sin(time*4.63)).setPosition(0,-.394,-.062).premultiply(lower);
        phone(toe,0xffffff)
@@ -330,7 +363,15 @@ export function* commuters(T,scene,shared,trams,guests){
    n.pack=i===2||i===5?0x593529:0;
    n.body=coats[(i*5+4)%coats.length]
  }
- const bones=yield* joints(T,scene,daylight(T,shared),group.length*3);
+ // Add the operators last so the regulars keep their faces and routes.
+ for(const car of trams){
+   journey(0,0,11.492,6.62*car.s,0,car.s);
+   const n=group.at(-1),style=car.s<0?11:5;
+   n.driver=true;n.car=car;n.scale.set(1,1,1);
+   n.style=style;n.skin=complexions[style];n.hairCut=hair[style%hair.length];
+   n.body=0x1e443d;n.pants=0x2c332f;n.long=false;n.cup=false;n.pack=0
+ }
+ const bones=yield* joints(T,scene,daylight(T,shared),group.length*3,trams.length);
  function update(dt,time,p){
    bones.begin();
    for(const n of group){
@@ -376,6 +417,13 @@ export function* commuters(T,scene,shared,trams,guests){
        n.avoid+=(shift-n.avoid)*(1-Math.exp(-10*dt));
        if(abs(n.avoid)<.001)n.avoid=0;
        n.x+=n.dz*n.avoid;n.z-=n.dx*n.avoid
+     }
+     if(n.driver){
+       const ahead=-n.car.s*z,near=ahead>.3&&r<9*9;
+       const look=near?max(-.826,min(.826,atan2(-n.car.s*x,ahead))):.134*sin(.95*time+n.key);
+       n.look+=(look-n.look)*(1-Math.exp(-dt*6.6));
+       n.gaze=(n.gaze||0)+((near?-.174:-.047)-(n.gaze||0))*(1-Math.exp(-dt*4.2));
+       bones.add(n,time,r<65*65);continue
      }
      n.look=.387*sin(.827*time+42.281*n.key);
      if(r<3.36)n.look+=.411*(x*cos(n.yaw)-z*sin(n.yaw));

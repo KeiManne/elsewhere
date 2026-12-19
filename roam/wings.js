@@ -1,4 +1,5 @@
 import {condensation} from './condensation.js';
+import {wingFailure} from './wingFailure.js';
 
 // Telescoping ceramic outriggers. The hinges, jets and lamps all share
 // the turbine suspension, including the last few centimetres of touchdown.
@@ -98,7 +99,7 @@ export function glider(T,skiff,eye){
    const jet=new T.Mesh(cone,glow);jet.position.set(s*.684,.716,1.532);mount.add(jet);exhaust.push(jet)
  }
  const wake=eye&&condensation(T,mount,tips);
- return (t,fan,power,bank=0,load=0,height=0,ice=false)=>{
+ function fly(t,fan,power,bank=0,load=0,height=0,ice=false){
    mount.visible=fan>.001;
    if(!mount.visible){wake?.(0);return}
    for(let i=0;i<2;i++){
@@ -112,4 +113,5 @@ export function glider(T,skiff,eye){
    glow.uniforms.clock.value=t;glow.uniforms.force.value=power;
    wake?.(t,eye,height,ice)
  }
+ return eye?Object.assign(fly,wingFailure(T,skiff,mount,wings,[...tips,...exhaust],paint)):fly
 }

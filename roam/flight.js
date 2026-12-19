@@ -143,7 +143,8 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  // Cross the cloud in orbit. Only switch the fog, lights and reflection
  // once the camera is inside it. A pull-up can happen between any steps.
- function prepareIce(renderer,light){
+ function prepareLanding(renderer,light){
+   if(transfer&&basin)return basin.prepare(renderer,camera,light);
    if(!site||iceUpload===null)return;
    try{
      iceUpload??=site.prepare(renderer,camera,light);
@@ -191,7 +192,19 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const chart=hud.querySelector('.chart-key'),warning=hud.querySelector('.warning'),flareScreen=hud.querySelector('.exposure');
  chart.onclick=()=>command('chart');
  const selectedBody=()=>planetsFar[deep.course-earth];
- function caution(text){
+ let nextAlarm=0;
+ function caution(text,exposure=0){
+   if(!text)nextAlarm=0;
+   else if(!(deep?deep.locked:locked)&&travel>=nextAlarm){
+     // A double caution comes through the panel. The hull contracts
+     // between warnings, faster as the shield approaches its limit.
+     if(exposure>0){
+       api.foley('shield',exposure);
+       nextAlarm=travel+1.52-1.02*exposure
+     }else{
+       api.foley('pullUp');nextAlarm=travel+.58
+     }
+   }
    if(warning.textContent!==text)warning.textContent=text;
    warning.hidden=!text
  }
@@ -285,14 +298,17 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(480+flash*5400)
    }
  }
+ function showImpact(){return !api.reduced&&api.motion.amount>0&&!!api.motion.impacts}
  function crash(reason){
    if(loss)return;
-   stream.visible=false;warning.hidden=true;heat(0);
+   stream.visible=false;warning.hidden=true;flareScreen.style.opacity='0';
    api.foley('bodywork',1);api.prompt('');api.note('');
    loss=knockout(api,reason);
-   loss.reason=reason;skiff.root.visible=false
+   loss.reason=reason;loss.age=0;loss.moving=showImpact();
+   wings.hit(0,loss.moving);loss.update(0)
  }
  function heat(intensity){
+   wings.heat(travel,intensity,showImpact());
    flareScreen.style.background=intensity>.001?'radial-gradient(ellipse,transparent 12%,#f65a16a1 62%,#fc791b 96%)':'';
    flareScreen.style.opacity=String(intensity)
  }
@@ -368,10 +384,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      const sighted=!rear&&deep.sight&&deep.sight!==b;
      const value=sighted?rangeText(p.distanceTo(deep.sight.centre)-deep.sight.r)+'  ·  '+rangeText(speed)+'/s':deep.detail;
      if(value!==readout.textContent)readout.textContent=value;
-     const state=deep.mode==='orbit'?'In orbit':!deep.locked?'Free flight':input.z<-.24?'Braking':speed>2320?'Cruising':'Approaching';
+     const state=deep.mode==='orbit'?'In orbit':deep.mode==='climb'?'Pulling up':!deep.locked?'Free flight':input.z<-.24?'Braking':speed>2320?'Cruising':'Approaching';
      if(status.textContent!==state)status.textContent=state
    }
-   caution(deep.warning);heat(deep.heat);deepLight()
+   caution(deep.warning,deep.heat);heat(deep.heat);deepLight()
  }
  let basin=null,clearing=0;
  function beginLanding(site){
@@ -561,7 +577,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(rear)reverse();
    stream.visible=false;above(false);area.station.visible=true;
    p.copy(origin);light(0,0);clouds(0,0,origin,0,p);fleet.hide();
-   wings(0,0,0);hud.hidden=true;launch.hidden=false;
+   wings.reset();wings(0,0,0);hud.hidden=true;launch.hidden=false;
    api.markers.hidden=false;api.root.classList.remove('airborne');
    mode='';speed=emerge=0;
    api.prompt('');where.textContent='Arrakis';label();onLand()
@@ -757,8 +773,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    // A low, controlled approach catches the edge of the atmosphere.
    // A grazing hit costs speed. A fast, head-on approach is terminal.
    const solarDistance=p.distanceTo(localStar);
-   let warningText=solarDistance<1620?'Solar heat  ·  Turn away':'';
-   heat(smooth((1480-solarDistance)/1140));
+   let warningText=!locked&&solarDistance<1620?'Solar heat  ·  Turn away':'';
+   const exposure=smooth((1620-solarDistance)/1280);
+   heat(exposure);
    for(const body of planets){
      const dist=p.distanceTo(body.centre);
      const floor=body===station?(locked&&b!==station?max(hold,min(before,station.airspace+10)):hold)
@@ -786,7 +803,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        }
      }
    }
-   caution(warningText)
+   caution(warningText,exposure)
  }
  function orbitViewpoint(){
    // The planets are painted on the sky and don't write to the depth buffer.
@@ -808,7 +825,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function update(dt,t,input){
    if(loss){
-     if(loss.update(dt)){
+     loss.age+=dt;
+     if(loss.moving)wings.hit(loss.age,true);
+     if((!loss.moving||loss.age>.28)&&loss.update(dt)){
        loss=null;finish();api.note('The skiff is back on Arrakis. Your discoveries are safe.',3.35)
      }
      return
@@ -971,11 +990,12 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  return {begin,update,command,target,finish,park,departAlba,button:launch,
    departEarth(){mode='flight';crossSky(earth,true)},
+   get distress(){return !warning.hidden&&!(deep?deep.locked:locked)},
    get distant(){return !!(deep||jump)},get lost(){return !!loss},
    get onIce(){return !!ice?.outside},get walking(){return groundRun?.outside?(groundRun.site.air?'sulphur':'survey'):null},get motorSpeed(){return ice?ice.thrust:groundRun?groundRun.thrust:jump?30:transfer?21:deep?min(30,3+Math.sqrt(speed)*.34):min(30,speed*.055)},get active(){return !!mode},get outside(){return !deep&&!locked&&p.length()>8180&&p.distanceTo(localStar)>4100},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
    get speed(){return speed},get targetIndex(){return departFor??deep?.course??(pending>=earth?pending:selected)},
-   prepareIce,dispose(){clearSurvey();ice?.dispose();loss?.dispose();groundRun?.dispose();basin?.dispose();stars?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
+   prepareLanding,dispose(){clearSurvey();ice?.dispose();loss?.dispose();groundRun?.dispose();basin?.dispose();stars?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
 }
 
 // A repeating volume of ice grains in fixed world coordinates. Each mark spans

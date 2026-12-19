@@ -698,7 +698,7 @@ function start(){
    poses.draw(camera,current,mix);
    camera.updateMatrixWorld();renderLevel(dt);
    poses.restore();
-   if(dt&&level.airborne)level.prepareIce?.(renderer,level.lighting);
+   if(dt&&level.airborne)level.prepareLanding?.(renderer,level.lighting);
    else if(dt&&!busy)level.preparePeople?.(renderer,level.lighting);
    if(crossing)passage();
    else if(dt&&!busy)prepareNeighbour()

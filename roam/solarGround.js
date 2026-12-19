@@ -24,16 +24,34 @@ export function landingSite(T,api,b,radial,forward){
    area.sun.intensity+=(power-area.sun.intensity)*v*v;area.sun.color.lerp(sunlight,v*v)
  }
  const root=new T.Group(),steps=surveyBasin(T,root,b.key,frame.sun);
- let basin=null;
- function build(){if(!basin)basin=steps.next().value}
- return {build,path,light,dispose(){steps.return();api.retire(root)},enter(scene,camera,area,fill,skiff,wings,stars,readout,status){
+ // Build the landing gear and dust with the terrain. They share the
+ // flight scene's lights, so we can link their materials before entry.
+ let basin=null,feet,gear,wash,linking;
+ function build(){
+   if(basin)return;
+   const next=steps.next();
+   if(!next.done)return;
+   basin=next.value;
+   const {ground,stones,site}=basin;
+   feet=tracks(T,root,ground,Math.random,frame.sun,false,stones,site.gravity,site.tint);
+   gear=landingGear(T,root,ground,feet);
+   if(!api.reduced)wash=downwash(T,root,basin,frame.sun,api.foley)
+ }
+ function prepare(renderer,eye,lighting){
+   if(!basin||linking===null)return;
+   try{
+     linking??=lighting.firstFigure(renderer,eye,root);
+     if(linking.next().done)linking=null
+   }catch(error){
+     linking=null;console.warn('Surface preparation skipped',error)
+   }
+ }
+ return {build,path,light,prepare,dispose(){linking?.return();steps.return();api.retire(root)},enter(scene,camera,area,fill,skiff,wings,stars,readout,status){
+   linking?.return();linking=null;
    while(!basin)build();
    const {station,site,goal,obstacles,ground}=basin;
    const {axes,origin,sun,ray}=frame;
    scene.add(root);
-   const feet=tracks(T,root,ground,Math.random,sun,false,basin.stones,site.gravity,site.tint);
-   const gear=landingGear(T,root,ground,feet);
-   const wash=api.reduced?null:downwash(T,root,basin,sun,api.foley);
    const u=stars.uniforms;
    u.grounded.value=1;u.exclude.value=b.index-earth;u.origin.value.copy(origin);u.axes.value.copy(axes);
    u.haze.value=site.air;u.skyTint.value.set(site.haze).convertLinearToSRGB();

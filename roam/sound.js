@@ -421,8 +421,11 @@ export function makeSound(profiles){
    keys.length=0;
    clearTimeout(timer);music?.stop(linger===true);music=null;
    if(channel){
-     const old=channel;old.gain.setTargetAtTime(0,ctx.currentTime,.018);
-     setTimeout(()=>old.disconnect(),150);channel=foley=null
+     // An impact cuts the engine and record. Let the hit itself ring
+     // through the loss card, still behind the master mute.
+     const tail=area==='silence'&&enabled&&!document.hidden;
+     const old=channel;old.gain.setTargetAtTime(0,ctx.currentTime,tail?.37:.018);
+     setTimeout(()=>old.disconnect(),tail?1680:150);channel=foley=null
    }
    if(!enabled||document.hidden){
      records.enter(area,null);
@@ -465,7 +468,7 @@ export function makeSound(profiles){
      else music?.drive(speed);
      if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
      if((id==='jazz'||id==='lounge'||id==='pressing'||id==='penthouse'||id==='shop')&&ambience!=null)music?.stairs(ambience);
-     if(id==='orbit')records.thrust(speed);
+     if(id==='orbit')records.thrust(speed,ambience);
      if(id==='lounge')records.stairs(ambience||0);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)

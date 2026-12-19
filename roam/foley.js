@@ -66,6 +66,23 @@ export function effects(master,grain){
      for(let n=0;n<5;n++)voice(n*.29,.419,1301+n*455,4200+n*619,(.114+n*.028)*strength,1.9,sidePan,.063,.148);
      voice(0,.117,2201,572,.32*strength,2,sidePan);return
    }
+   if(kind==='pullUp'||kind==='shield'){
+     const heat=kind==='shield',hz=heat?734:1024;
+     for(const t of [0,.155]){
+       voice(t,.119,hz,hz,.065,0,0,.005,.052);
+       voice(t,.078,hz*2,hz*2,.018,0,0,.002,.024)
+     }
+     if(heat){
+       // Heat shields buckle close to the star. The vibration travels
+       // from one engine mount to the other through the cabin.
+       const side=Math.sin(now*7)>0?.69:-.69;
+       voice(.071,.52,177,66,.53*strength,1.04,side,.063,.083);
+       voice(.164,.49,486,288,.239*strength,8.71,-side,.117,.084);
+       voice(.27,.16,2941,841,.23*strength,2.48,side,.002);
+       voice(.29,.42,105,36,.32*strength,.74,0,.023)
+     }
+     return
+   }
    if(kind==='buffet'){
      voice(0,.39,144,45,.39*strength,1.8,sidePan,.047,.064);
      voice(.068,.32,689,211,.21*strength,1.7,-sidePan,.058);

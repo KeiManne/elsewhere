@@ -168,7 +168,8 @@ export function recordPlayer(profiles,setScore){
            status.textContent=(name(id)?'Kept '+name(id)+'. ':'')+'Can’t play this file. Try an MP3.';return
          }
          const k=key(id);
-         try{
+         if(profiles.transient)temporary.set(k,file);
+         else try{
            await store(k,file);
            temporary.delete(k);storage.setItem(label(id),file?.name||'')
          }catch{

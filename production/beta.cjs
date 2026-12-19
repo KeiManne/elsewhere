@@ -89,8 +89,22 @@ async function play(browser,touch){
    assert.equal(await p.inputValue('#card-text'),'');
    await hit('#letter .return');await hit('#close');assert(await p.isVisible('#world:focus'));
    assert.deepEqual(await state(),saved);
+   // A profile list can be too long for the remaining disk space even
+   // while a stamp fits. Don't leave an unclaimed save in slot two.
+   await p.reload();await p.waitForSelector('#start:enabled');
+   await p.evaluate(key=>{
+     const put=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(k,v){
+       if(k===key)throw new DOMException('full','QuotaExceededError');
+       return put.call(this,k,v)
+     }
+   },directory);
+   await start(p,'Kite');await hit('#map');await p.waitForSelector('.unsaved');
+   assert.deepEqual(await state(),saved);
+   assert.deepEqual(await p.evaluate(key=>[localStorage.getItem(key+'.active'),
+     Object.keys(localStorage).filter(k=>k.startsWith('km.player.2.'))],directory),['1',[]]);
    assert.deepEqual(stats,[]);assert.deepEqual(errors,[]);
-   console.log('PASS',engine,name,'two tabs, profile reload, travel search, private postcard, failure, copy, retry, focus and opt-out')
+   console.log('PASS',engine,name,'two tabs, profile reload, partial quota, travel search, private postcard, failure, copy, retry, focus and opt-out')
  }catch(e){await shot('error').catch(()=>{});console.error(errors);throw e}
  finally{await ctx.close()}
 }

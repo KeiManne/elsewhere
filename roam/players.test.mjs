@@ -63,6 +63,42 @@ test('a quota failure in one key cannot hide a later stamp from another tab',t=>
  assert.deepEqual([...tab().p.load()],['dunes','water-run','sand-song','mint-watered'])
 });
 
+test('a failed stamp write merges with the other tab once space is available',t=>{
+ const {tab,store}=device(t,{[story]:'["dunes"]'});
+ const a=tab(),b=tab();a.start();b.start();
+ const write=store.setItem;
+ store.setItem=()=>{throw Error('full')};
+ a.p.save(['mint-watered']);assert.equal(a.p.saved(),false);
+ store.setItem=write;
+ b.p.save(['sand-song']);a.p.save(['jazz']);
+ assert.equal(a.p.saved(),true);
+ assert.deepEqual([...tab().p.load()].sort(),['dunes','jazz','mint-watered','sand-song'])
+});
+
+test('when a new name cannot be saved its unclaimed slot stays private to the tab',t=>{
+ const {tab,store,data}=device(t);
+ const first=tab();first.start('Sky');first.p.save(['dunes','sand-song']);
+ const write=store.setItem;
+ store.setItem=(k,v)=>{if(k===directory)throw Error('full');write(k,v)};
+ const lost=tab();lost.start('Kite');lost.p.save(['dunes','mint-watered']);
+ lost.p.storage.setItem('km.ama.cup','empty');
+ assert.equal(lost.p.saved(),false);
+ assert.equal(lost.p.transient,true);
+ assert.equal(data.get(directory+'.active'),'0');
+ store.setItem=write;
+ const next=tab();next.start('Ferry');
+ assert.equal(next.p.transient,false);
+ assert.deepEqual([...next.p.load()],[]);
+ assert.equal(next.p.storage.getItem('km.ama.cup'),null);
+ next.p.save(['dunes','jazz']);next.p.storage.setItem('km.ama.cup','full');
+ next.p.storage.setItem('km.elsewhere.stats','ferry');
+ assert.deepEqual([...lost.p.load()],['dunes','mint-watered']);
+ assert.equal(lost.p.storage.getItem('km.ama.cup'),'empty');
+ assert.equal(lost.p.storage.getItem('km.elsewhere.stats'),null);
+ lost.p.save(['dunes','answer']);
+ assert.deepEqual([...tab().p.load()],['dunes','jazz'])
+});
+
 test('old saves stay with Guest and blocked storage still permits play',t=>{
  const {tab,store}=device(t,{[story]:'["dunes","jazz","answer"]'});
  const guest=tab();guest.start('  ');assert.equal(guest.p.name,'Guest');

@@ -229,8 +229,8 @@ export function yellowCabs(T,scene,light){
  function place(mesh,paint,m=matrix.matrix){
    mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,paint)
  }
- function step(dt,time,p,walkers){
-   engine.step(dt,time,p,walkers);
+ function step(dt,time,p,walkers,feet){
+   engine.step(dt,time,p,walkers,feet);
    for(const m of all)m.count=0;
    for(const car of fleet){
      const range=(car.x-p.x)**2+(car.z-p.z)**2;

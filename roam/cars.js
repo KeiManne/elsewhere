@@ -1,4 +1,5 @@
 import {avenueLight} from './night.js';
+import {crossing as pedestrian} from './rightOfWay.js';
 import {streetFleet,alloyWheel,vehicleParts} from './trafficSkin.js';
 import {coupeSkin,coupeDoor} from './coupeSkin.js';
 import {sedanSkin} from './sedanSkin.js';
@@ -515,7 +516,7 @@ export function motorPool(T,scene){
      other.pace=0
    }
  }
- function update(dt,road,p,car,residents=[],reserve,t=0,crossing=null){
+ function update(dt,road,p,car,residents=[],reserve,t=0,crossing=null,feet){
    for(const b of cars){
      if(!b.push)continue;
      if(b===car){b.push=null;continue}
@@ -550,7 +551,8 @@ export function motorPool(T,scene){
      }
      // Local distance, rather than elapsed world time, drives each vehicle.
      // Look ahead to brake for traffic and check the next pose before committing.
-     let target=min(signalLimit(b,t),b.pass?7.2:b.cruise);
+     const walk=pedestrian(b,p,feet,-sin(b.yaw),-cos(b.yaw),b.length+.97,b.width+.48);
+     let target=min(signalLimit(b,t),b.pass?7.2:b.cruise,Math.sqrt(12*walk));
      // Drivers nearest a commotion brake once. Keep the separation and
      // signal checks active when they pull away again.
      if(b.alarm>0){

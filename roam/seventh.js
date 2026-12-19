@@ -1,3 +1,5 @@
+import {crossing} from './rightOfWay.js';
+
 // North is -Z. Distances increase in the direction of travel, including
 // westbound cabs. The lights, walk signals and the drivers share one clock.
 const {abs,min,max,sqrt,PI}=Math;
@@ -60,7 +62,7 @@ export function traffic(){
  for(const b of lights)lane(b.z,-182,174,7,b.sign,b);
  lane(252.7,-181,175,6,-1,lights[5]);
 
- function step(dt,time,walker,walking=[]){
+ function step(dt,time,walker,walking=[],feet){
    for(const b of lights){
      const t=(time+b.offset+36)%36;
      b.ns=t<17?2:t<19?1:0;
@@ -94,6 +96,7 @@ export function traffic(){
        if(gap<0)gap+=span;
        free=min(free,max(0,gap-car.length-next.length-1.373))
      }
+     free=min(free,crossing(car,walker,feet,dx,dz,car.length+1.061,1.457));
      const x=walker.x-car.x,z=walker.z-car.z,lead=x*dx+z*dz;
      if(lead>0&&abs(x*dz-z*dx)<1.457)free=min(free,max(0,lead-car.length-1.061));
      for(const a of walking){

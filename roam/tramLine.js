@@ -1,3 +1,5 @@
+import {crossing} from './rightOfWay.js';
+
 const {min,max,abs,sqrt}=Math;
 // Stops are measured along Swanston Street. The southbound shelter on
 // Princes Bridge is set back from the northbound one.
@@ -23,14 +25,16 @@ export function departing(s){
 }
 // Limit braking by distance, including the pedestrian crossing. Never
 // move backwards to accommodate someone who stepped out in front.
-export function advance(car,dt,p,passenger){
+export function advance(car,dt,p,passenger,feet){
  const {s,x,at}=car,stop=stops[at]?platform(at,s):null;
  const gap=stop===null?Infinity:(stop-car.z)*s;
  const ahead=(p.z-car.z)*s;
  // Once the nose has entered the crossing, finish clearing it. A
  // walker waiting beside the cab cannot step through its collision hull.
  const brake=!passenger&&abs(p.x-x)<1.842&&ahead>7.96&&ahead<44;
- const speed=min(car.cruise,sqrt(2.716*max(0,gap)),brake?sqrt(5.4*max(0,ahead-10.42)):Infinity);
+ const approach=crossing(car,p,passenger?null:feet,0,s,10.42,1.842);
+ const room=brake?min(approach,max(0,ahead-10.42)):approach;
+ const speed=min(car.cruise,sqrt(2.716*max(0,gap)),sqrt(5.4*room));
  if(gap<.026){
    if(!car.wait)car.wait=6.4;
    car.z=stop;car.speed=0;car.wait-=dt;
@@ -38,8 +42,10 @@ export function advance(car,dt,p,passenger){
      car.wait=0;car.at-=s;car.ringing=true;car.called=false
    }
  }else{
-   car.speed+=max(-(brake?3.69:1.46)*dt,min(1.165*dt,speed-car.speed));
-   car.z+=s*min(brake?max(0,ahead-8.848):1e4,car.speed*dt)
+   car.speed+=max(-(brake||car.yielding?3.69:1.46)*dt,min(1.165*dt,speed-car.speed));
+   const step=brake?min(max(0,ahead-8.848),car.speed*dt):car.speed*dt;
+   if(dt)car.speed=step/dt;
+   car.z+=s*step
  }
  if(ahead>9&&ahead<39&&abs(p.x-x)<28&&!car.called&&!passenger){
    car.ringing=true;car.called=true

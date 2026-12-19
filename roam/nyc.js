@@ -1,3 +1,4 @@
+import {warnings} from './rightOfWay.js';
 import {broadwayFilm} from './broadwayFilm.js';
 import {broadwaySteam} from './broadwaySteam.js';
 import {lunchRun} from './lunch.js';
@@ -38,7 +39,7 @@ export function* nyc(T,scene,camera,api,saved){
  bowtie(T,scene,light,film);yield;
  const rig=fixtures(T,scene,light),signs=lettering(T,scene,light);
  stairs(T,scene,rig,signs,light);yield;
- const traffic=yellowCabs(T,scene,light);yield;
+ const traffic=yellowCabs(T,scene,light),warn=warnings(api);yield;
  const crossings=walkSignals(T,scene,street,light,rig,signs,traffic.lights);
  fortySecond(street,light,rig,signs);
  pushcarts(street,rig,signs,light);
@@ -73,7 +74,8 @@ export function* nyc(T,scene,camera,api,saved){
  function update(dt,time,input){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
    crowd.update(dt,time,p,feet);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
-   traffic.step(dt,time,p,crowd.crossers);crossings();
+   traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
+   warn(traffic.fleet,p,heading,time);
    feet.step(dt,input,heading,p,road);
    p.y=street.ground(p.x,p.z);
    const framed=display.update(dt,p,input)||album.update(dt,p,input);

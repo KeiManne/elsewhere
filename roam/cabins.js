@@ -127,7 +127,7 @@ export function cabins(T,batch,count,side,night=false){
    const dx=observer.x-b.x,dz=observer.z-b.z;
    const lead=-dx*sin(b.yaw)-dz*cos(b.yaw),across=dx*cos(b.yaw)-dz*sin(b.yaw);
    const stopped=(b.speed??b.pace)<1.2;
-   const attention=stopped&&lead>-.4&&lead<6&&Math.abs(across)<4;
+   const attention=b.yielding||stopped&&lead>-.4&&lead<6&&Math.abs(across)<4;
    const look=attention?-max(-.85,min(.85,Math.atan2(across-.39*side,max(.26,lead)))):0;
    b.glance=(b.glance||0)+(look-(b.glance||0))*(1-Math.exp(-dt*5));
    mesh.setColorAt(index,motion.setRGB(b.glance,((id*13+7)%31)/31,Number(b.cab?id%3!==0:id%4===2)));

@@ -1,3 +1,4 @@
+import {warnings} from './rightOfWay.js';
 import {melbourneStops} from './melbourneStops.js';
 import {boundary} from './rolled.js';
 import {celestial,entrance,tableLine} from './celestial.js';
@@ -154,6 +155,7 @@ export function* melbourne(T,scene,camera,api,saved){
    if(age<2.275&&queue>=2.275)api.go('taqueria',outside)
  }
  function atPort(){return hypot(p.x-port.x,p.z-port.z)<2.75}
+ const warn=warnings(api);
  function update(dt,time,input){
    if(edge.caught){
      tide.step(time,dt);service.step(dt,p);traffic.step(dt,time,p,service.fleet);
@@ -167,8 +169,10 @@ export function* melbourne(T,scene,camera,api,saved){
      pitch=max(-1.134,min(1.15,pitch-input.lookY*.0036))
    }
    tide.step(time,dt);
-   service.step(dt,p,journey.car);
-   traffic.step(dt,time,p,service.fleet);
+   const walking=journey.car||queue!==null||p.y<9?null:feet;
+   service.step(dt,p,journey.car,walking);
+   traffic.step(dt,time,p,service.fleet,walking);
+   warn(traffic.cars,p,heading,time);
    const ride=journey.update(dt,time,input);
    if(ride){
      heading=ride.yaw;pitch=ride.pitch;

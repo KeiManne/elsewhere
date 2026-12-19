@@ -46,7 +46,7 @@ function avenue(api){
  const rail=stream(189,1.355),traction=stream(186),wheel=stream(991,12.92),slide=stream(1886,1.39);
  const vent=stream(1623,1.12);
  const left=stream(417,2.17,-.714),right=stream(696,3.16,.687);
- let next=0,foot=0,horn=0,last=-1,sleeper=0,flash=0,call=0;
+ let next=0,foot=0,last=-1,sleeper=0,flash=0,call=0;
  function frame(p,yaw,cars,people,train,time,show){
    if(time<next)return;
    next=time+.039;
@@ -69,9 +69,6 @@ function avenue(api){
      const u=car.x-p.x,v=car.z-p.z;
      if(abs(u)>40||abs(v)>40)continue;
      const d=hypot(u,v);
-     if(car.cab&&car.brake>.71&&car.speed>1.7&&d<16&&time>horn&&above>.85){
-       api.foley('horn',.65/(1+.099*d),bearing(car.x,car.z));horn=time+8+car.id%9
-     }
      const g=min(1,car.speed/7)/(1+.169*d);
      if(g<=power)continue;
      power=g;pan=bearing(car.x,car.z);

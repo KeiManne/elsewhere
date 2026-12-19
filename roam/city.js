@@ -26,6 +26,7 @@ import {promenade,queue} from './boardwalk.js';
 import {market} from './mart.js';
 import {lanes} from './lanes.js';
 import {carDoor,seated,approach as pathToCar} from './carDoor.js';
+import {warnings} from './rightOfWay.js';
 import {resident,walkResidents,alarmStreet,witnessLine,kerbTalk} from './cityPeople.js';
 import {nightShift} from './night.js';
 import {create} from '../sun/port.js';
@@ -97,6 +98,7 @@ export function* buildCity(T,scene,camera,api,saved){
  let follow=0,cameraSpeed=0,braking=false,bodyRoll=0,crossing=false,wheel=0;
  const feet=cityFoot();
  let runCam=0,reverseCam=0,lookDelay=0,shoulderView=0;
+ const warn=warnings(api);
  let shoulderStep=0,heelStep=0,lastPass=-1;
  yield;
  const parcel=carryCooler(T,hero);
@@ -931,7 +933,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    // The shop accepts a stop up to seven metres away. The same car must be reachable on the way out.
    if(!car&&((carrying()&&atShop())||atLift())&&distTo(altima.root.position)<8.7)close=altima;
-   pool.update(dt,road,p,car,residents,guest.busy?b=>gesture?.reserve(b)||guest.reserve(b):gesture?.reserve,t,getaway&&!car&&p.x> -1.5?shopDoor:null);legend();
+   pool.update(dt,road,p,car,residents,guest.busy?b=>gesture?.reserve(b)||guest.reserve(b):gesture?.reserve,t,getaway&&!car&&p.x> -1.5?shopDoor:null,car||gesture?null:feet);legend();
    shore.tail.set(sin(heading),cos(heading),car?(braking?1:.115):0,car===altima?0:1);
    dash.update(dt,p,car,velocity,braking,boost);
    cameraSpeed+=(abs(velocity)-cameraSpeed)*(1-exp(-dt*4.2));
@@ -942,6 +944,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(!car||!motion.amount)follow=heading;
    else follow+=atan2(sin(delta),cos(delta))*(1-exp(-dt*(13-6.5*moving)));
    const angle=gesture?.angle??(follow+look);
+   warn(pool.traffic,p,angle,t);
    // Trigger one pass at the shoulder, including an overtake in either direction.
    for(const b of pool.traffic){
      const x=b.x-p.x,z=b.z-p.z,along=x*sin(b.yaw)+z*cos(b.yaw);

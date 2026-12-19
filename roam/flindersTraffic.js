@@ -1,3 +1,4 @@
+import {crossing} from './rightOfWay.js';
 import {streetGloss} from './streetGloss.js';
 import {streetFleet,vehicleParts} from './trafficSkin.js';
 import {masonry,lamp} from './civic.js';
@@ -102,7 +103,7 @@ export function avenue(T,scene,mat,shared){
    lanes.push(group)
  }
  const stopLines=[-9.512,6.97,-18.53],run=[732,691,688],end=[314,466,344];
- function step(dt,time,p,trams){
+ function step(dt,time,p,trams,feet){
    const clock=time%34;
    const turn=clock<14?2:clock<16?1:0;
    let hold=false;
@@ -119,12 +120,14 @@ export function avenue(T,scene,mat,shared){
        if(ahead>0)space=min(space,ahead-5.917)
      }
      const x=p.x-b.x,z=p.z-b.z,c=cos(b.yaw),s=sin(b.yaw);
+     space=min(space,crossing(b,p,feet,-s,-c,3.941,1.51));
      const gap=-s*x-c*z;
      if(gap>0&&abs(c*x-s*z)<1.51)space=min(space,gap-3.941);
      const rate=min(cruise,sqrt(5.436*max(0,space)));
      b.brake=rate+.192<b.speed||rate<.274;
      b.speed+=min(1.842*dt,max(-4.623*dt,rate-b.speed));
      const step=min(b.speed*dt,max(0,space));
+     if(step>=space)b.speed=0;
      b.distance+=step;b.travel+=step;
      if(b.distance>end[lane])b.distance-=run[lane];
      path(b,b.distance)

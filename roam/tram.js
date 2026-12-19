@@ -193,9 +193,9 @@ export function trams(T,scene,mat,shared){
    car.rig.rotation.y=s<0?0:PI;scene.add(car.rig);
    return {...car,...departing(s),z:i===0?233:-300,at:0}
  });
- function step(dt,p,riding){
+ function step(dt,p,riding,feet){
    for(const car of fleet){
-     advance(car,dt,p,car===riding);
+     advance(car,dt,p,car===riding,feet);
      car.sway(car,dt);
      car.rig.position.set(car.x,road,car.z);
      car.doors.forEach((door,k)=>{door.position.z=(k?1:-1)*1.99*car.open})

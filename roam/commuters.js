@@ -5,6 +5,7 @@ import {south,north,floor,quay} from './riverWalk.js';
 import {masonry} from './civic.js';
 import {sunlight} from './yarraLight.js';
 import {makeRoom,notice} from './sidestep.js';
+import {boarding,stepHeight} from './boarding.js';
 
 const {PI,sin,cos,hypot,abs,min,max,atan2}=Math;
 const tau=PI*2;
@@ -202,19 +203,21 @@ export function* joints(T,scene,ink,count,operators=0){
    const {pace,phase,body,skin,pants,hairCut,yaw}=n;
    const focus=n.attention||0,brace=n.brace||0,watch=focus*(n.glance||0);
    const swing=cos(phase)*pace;
-   const idle=n.guest||n.platform?1-pace:0,listen=n.listening||0;
+   const grip=n.grip||0;
+   const idle=n.guest||n.platform||n.transfer?(1-pace)*(1-grip):0,listen=n.listening||0;
    const busy=idle&&n.phone,idlePhase=time*.736+n.key*2.176;
    const picture=(n.picture||0)*(1-brace*.89);
    const scroll=busy?(.785+.17*sin(1.432*idlePhase))*(1-focus*.93)*(1-listen):0;
    const wait=idle*(sin(idlePhase)*.033+.025*cos(n.key*2.351));
    const chat=(n.talking||0)*(1-focus);
-   const height=(n.seat||(n.car?.548:1.017))-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key)-.039*brace;
+   const step=n.transfer?.144*max(0,1-abs(abs(n.x)-3.108)/.54):0;
+   const height=(n.seat||(n.car?.548:1.017))-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key)-.039*brace-step;
    trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
    matrix.copy(trunk);matrix.elements[13]+=.011;
    contact.setMatrixAt(contact.count++,matrix);
    pivot.makeRotationY(.11*swing+.083*scroll+.079*chat+watch*(.29+.24*brace)+.28*listen*n.look);
    if(brace) pivot.multiply(bendArm.makeRotationX(.129*brace)).multiply(bendArm.makeRotationZ(-.106*watch*brace));
-   pivot.setPosition(.019*swing+wait,height,.012*idle+.026*brace).premultiply(trunk);
+   pivot.setPosition(.019*swing+wait+(n.sway||0),height,.012*idle+.026*brace).premultiply(trunk);
    shirt(pivot,body);
    if(n.driver)uniform(pivot,0xffffff);
    if(n.jacket)n.jacket(n,pivot);
@@ -244,13 +247,15 @@ export function* joints(T,scene,ink,count,operators=0){
      // Draw a hot cup or phone in close. A free forearm comes up on
      // the passing side while the other swings back for balance.
      const guard=shade?0:brace*(sipping||usePhone?.35:max(.19,min(1,.59-.91*s*watch)));
-     upper.makeRotationX(-.113+t+.35*bend+speak+.48*guard-(usePhone?.43*listen:0)).multiply(bendArm.makeRotationZ(s*(idle*(.103+.023*sin(idlePhase))+.137*guard)));
+     const reach=s>0?grip:0;
+     const shoulder=-.113+t+.35*bend+speak+.48*guard-(usePhone?.43*listen:0);
+     upper.makeRotationX(shoulder+reach*(.955-shoulder)).multiply(bendArm.makeRotationZ(s*(idle*(.103+.023*sin(idlePhase))+.137*guard)));
      const palm=n.driver&&s>0?n.car.palm:0;
      if(n.driver)upper.makeRotationX(.154+.46*palm).multiply(bendArm.makeRotationZ((.362+.129*sin(6*n.car.wave))*palm));
-     upper.setPosition(s*.221,.483-.012*idle,0).premultiply(pivot);
+     upper.setPosition(s*.221,.483-.012*idle+(reach?n.lift:0),0).premultiply(pivot);
      arm(upper,body,0,-.309,0);
      const elbow=shade?1.248:picture&&usePhone?1.633-.549*picture:sipping?1.471+.536*sip:usePhone?1.633+scroll*.118:n.car?.976:.263+.097*swing+fold+speak;
-     lower.makeRotationY(s*(usePhone?.665:sipping?.411:shade?.38:.42*idle+.59*guard)).multiply(bendArm.makeRotationX(elbow+guard*(usePhone?-.79:sipping?-.48:1.403)));
+     lower.makeRotationY(s*(usePhone?.665:sipping?.411:shade?.38:.42*idle+.59*guard)).multiply(bendArm.makeRotationX(elbow+guard*(usePhone?-.79:sipping?-.48:1.403)+reach*(2.213-elbow)));
      if(n.driver)lower.makeRotationX(1.563+.548*palm);
      lower.setPosition(0,-.31,0).premultiply(upper);
      arm(lower,body,0,-.31,0,.809,.947,.883);
@@ -268,11 +273,12 @@ export function* joints(T,scene,ink,count,operators=0){
      // Solve the knee against a planted sole on the support half-cycle.
      const travel=((phase/PI+(s>0?1:0))%2);
      const raised=travel>1?sin((travel-1)*PI):0;
-     const dy=height-.086-.123*raised*pace;
      const stride=.327*(travel<1?2*travel-1:cos((travel-1)*PI))*pace;
      const dx=-stride*(n.sideStep||0);
      const dz=n.seat?-.513+.05*s:n.car?-.453:stride*(n.stride??1)+idle*s*.116*sin(n.key*.738);
      const width=s*(.096+idle*.027);
+     const rise=n.transfer?stepHeight(n.x+cos(yaw)*width+sin(yaw)*dz)-n.y:0;
+     const dy=height-.086-.123*raised*pace-rise;
      const length=dx?hypot(dy,dx):dy;
      const angle=atan2(-dz,length),k=Math.acos(min(1,hypot(length,dz)/.95));
      upper.makeRotationX(angle+k);
@@ -332,10 +338,11 @@ export function* commuters(T,scene,shared,trams,guests,street){
  }
  for(let i=0;i<16;i++){
    const side=i%2?1:-1;
-   journey(1,side*(3.786+hash(i)*.927),10.71,-81-i*4.311,-side,-.14+i%3*.251);
+   // Leave both sides of the door free before people trade places.
+   journey(1,side*(3.786+hash(i)*.927),10.71,i===3?-88.64:-81-i*4.311,-side,-.14+i%3*.251);
    const n=group.at(-1);
    n.platform=trams.find(t=>t.s===side);n.listening=n.bearing=0;
-   n.phone=!n.cup&&i%3!==1
+   n.phone=!n.cup&&(i%3!==1||i===13)
  }
  for(let i=0;i<14;i++)journey(1,-154+i*6.593,floor,-197.229-i%3*.788,1,0,28+hash(i)*12);
  for(let i=0;i<10;i++)journey(0,17.5+i*2.92,floor,-226.17+(i%3)*1.5,1,0,37);
@@ -398,9 +405,19 @@ export function* commuters(T,scene,shared,trams,guests,street){
    n.style=style;n.skin=complexions[style];n.hairCut=hair[style%hair.length];
    n.body=0x1e443d;n.pants=0x2c332f;n.long=false;n.cup=false;n.pack=0
  }
+ const board=trams.map(car=>{
+   function passenger(){
+     journey(1,0,10.706,0);
+     const n=group.at(-1);
+     n.scale.set(1,1,1);n.cup=false;
+     return n
+   }
+   return boarding(car,passenger(),[passenger(),passenger(),passenger()])
+ });
  const bones=yield* joints(T,scene,daylight(T,shared),group.length*3,trams.length);
  function update(dt,time,p,feet){
    bones.begin();
+   for(const exchange of board)exchange(dt);
    for(const n of group){
      const span=n.length+n.wait;
      if(n.length){
@@ -415,7 +432,7 @@ export function* commuters(T,scene,shared,trams,guests,street){
        n.pace=min(1,v*.78);
        n.x=n.originX+n.dx*step;n.z=n.originZ+n.dz*step;
        if(n.shop)n.z+=n.shop*(.406*sin(n.yaw)-.229)
-     }else{n.x=n.originX;n.z=n.originZ}
+     }else if(!n.transfer){n.x=n.originX;n.z=n.originZ}
      if(n.platform){
        const car=n.platform,along=car.s*(car.z-n.z);
        const listen=max(0,min(1,(42+along)/19,(22-along)/11));
@@ -443,7 +460,7 @@ export function* commuters(T,scene,shared,trams,guests,street){
      const r=x*x+z*z;
      if(r>210*210)continue;
      if(!n.car&&!n.guest){
-       const near=feet&&abs(p.y-n.y)<1.6;
+       const near=feet&&(!n.transfer||abs(n.x)>3.53)&&abs(p.y-n.y)<1.6;
        let pace=n.speed;
        if(near&&(r<96||n.spaceX||n.spaceZ))pace=makeRoom(n,p,feet,dt,street);
        else{n.sideStep=n.spaceX=n.spaceZ=0;n.stride=1}
@@ -459,7 +476,7 @@ export function* commuters(T,scene,shared,trams,guests,street){
      }
      n.look=.387*sin(.827*time+42.281*n.key);
      if(n.platform)n.look+=(n.bearing-n.look)*n.listening;
-     if(feet&&abs(p.y-n.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
+     if(feet&&(!n.transfer||abs(n.x)>3.53)&&abs(p.y-n.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
      else n.attention=n.brace=n.surprise=0;
      if(n.guest){
        n.look-=.491*n.talking;

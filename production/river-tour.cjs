@@ -11,11 +11,21 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
    if(sample)console.log(label,sample)
  };
  const photos=process.argv.includes('--photos');
- if(process.argv.includes('--wave')){
+ if(process.argv.includes('--wave')||process.argv.includes('--boarding')){
    const platform=async()=>{
      await page.evaluate(()=>{click('#map');click('[data-stop=tram]');frames60(12)})
    };
    await platform();await view('stop','Ride to Chinatown');
+   if(process.argv.includes('--boarding')){
+     await use('#interact');await tick(153);await view('pull-in');
+     let prior=153;
+     for(const frame of [220,264,301,332,376,424,485,575,648]){
+       await tick(frame-prior-5);prior=frame;await view('ride-'+frame)
+     }
+     await turn(-183,13);await tick(6);await view('handle');
+     await use('.express');await tick(156);await view('step-off');
+     await tick(203);await view('clear');return
+   }
    // Walk to the end of the island. There is no shortcut across the railings.
    await turn(-237);await act('W',318);await tick(20);
    await turn(320);await act('W',37);await tick(20);await turn(321,-35);

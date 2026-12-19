@@ -92,7 +92,7 @@ export function coachPaint(T,shared,roadMap){
 export function saloon(T,parent,mat,glass){
  const m=masonry(T,parent,mat),{box,bar,at}=m;
  const panes=masonry(T,parent,glass);
- const straps=masonry(T,parent,mat),cord=masonry(T,parent,mat);
+ const cord=masonry(T,parent,mat);
  box(0,.691,0,2.371,.157,4.175,walnut);
  box(0,2.979,0,2.374,.072,12.627,cream);
  for(let i=-7;i<=7;i++)box(i*.148,.776,0,.134,.018,4.029,i%3?teak:oak);
@@ -144,23 +144,32 @@ export function saloon(T,parent,mat,glass){
      bar(.947,1.131,z,1.24,1.131,z,.031,brass,8);
      bar(.947,2.637,z,.517,2.803,z,.027,brass,8)
    }
-   for(let j=-3;j<=3;j++){
-     const z=.141+j*.53;
-     for(const v of [-1,1])straps.bar(.513*s,0,z,.513*s,-.295,z+.072*v,.011,teak,4);
-     straps.bar(.513*s,-.296,z-.079,.513*s,-.296,z+.079,.021,cream,6)
-   }
    box(.94,1.738,1.917,.127,.169,.074,brass);
    box(.902,1.738,1.911,.088,.092,.083,0xbc3517)
  }
  m.finish(false);panes.finish(false);
- const loop=straps.finish(false),pull=cord.finish(false);
- loop.position.y=2.796;
+ const pull=cord.finish(false),strap=masonry(T,new T.Group(),mat);
+ for(const v of [-1,1])strap.bar(0,0,0,0,-.295,.072*v,.011,teak,4);
+ strap.bar(0,-.296,-.079,0,-.296,.079,.021,cream,6);
+ const loop=new T.InstancedMesh(strap.finish(false).geometry,mat,14),hinge=new T.Matrix4();
+ loop.receiveShadow=true;parent.add(loop);
+ function handles(pitch){
+   let i=0;
+   hinge.makeRotationX(-pitch);
+   for(let s=-1;s<=1;s+=2)for(let j=-3;j<=3;j++)
+     loop.setMatrixAt(i++,hinge.setPosition(.513*s,2.796,.141+j*.53));
+   loop.instanceMatrix.needsUpdate=true
+ }
+ handles(0);
  let last=0,pitch=0,swing=0;
  return (car,dt)=>{
    const acceleration=dt?(car.speed-last)/dt:0;last=car.speed;
    // A damped pendulum under the tram's longitudinal acceleration.
    swing+=dt*(Math.max(-3,Math.min(3,acceleration))/.295-33.25*pitch-2.49*swing);
-   pitch+=dt*swing;loop.rotation.x=-pitch;
+   const angle=pitch+dt*swing;
+   if(Math.abs(angle-pitch)>.00001)handles(angle);
+   pitch=angle;car.swayZ=-.296*Math.sin(pitch);
+   car.swayY=.296*(1-Math.cos(pitch));
    car.pull=Math.max(0,(car.pull||0)-dt);
    const tension=Math.sin(Math.PI*Math.min(1,car.pull/.421))**2;
    pull.scale.y=1+tension*2.375;

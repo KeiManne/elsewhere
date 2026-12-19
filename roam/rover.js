@@ -1,8 +1,9 @@
 import {keithHead} from './keith.js';
 import {height} from './terrain.js';
+import {lunarSilk} from './lunarSilk.js';
 // The traveller looks down local -Z, just like the skiff. The world owns
 // the root. All cloth, walking and landing motion stays inside this rig.
-export function makeTraveller(T,surfaceY=height){
+export function makeTraveller(T,surfaceY=height,{lunar=false}={}){
  const {PI,sin,cos,exp,hypot,atan2,abs,min,max,acos}=Math,tau=PI*2;
  const clamp=(v,l=0,h=1)=>min(h,max(l,v));
  const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -175,6 +176,7 @@ export function makeTraveller(T,surfaceY=height){
    c.multiplyScalar((.94+.18*sin(12*v+4*u))*(j===0||j===8?.6:1))
  }));
  const contacts=legs.map(({s})=>({side:s,plant:false,impact:false,weight:0,x:0,z:0,ux:0,uz:-1}));
+ const ribbons=lunar&&[lunarSilk(T,false),lunarSilk(T,true)];
  let settle=0;
  const previous=new T.Vector3();
  let cycle=0,speed=0,air=0,touch=0,drift=0,previousYaw=null,wasUp=false;
@@ -253,8 +255,8 @@ export function makeTraveller(T,surfaceY=height){
      elbow.rotation.x=.296+.944*run+.29*air+.029*breath;
      hand.rotation.x=.08+.127*run
    }
-   const gust=still?0:t*3.73;
-   const wind=still?.08:.092*sin(t*1.12)+.061*cos(t*2.48);
+   const gust=lunar?2*sway+air:still?0:t*3.73;
+   const wind=lunar?0:still?.08:.092*sin(t*1.12)+.061*cos(t*2.48);
    cape((p,i,u,v)=>{
      const arc=(u-.5)*(4.54-v*1.52),flare=v*v;
      const wave=sin(u*9.4-4.3*v+gust);
@@ -280,6 +282,13 @@ export function makeTraveller(T,surfaceY=height){
      const z=.035+.184*sin(min(1,v*2.82)*PI/2)+(pack.position.z-.207)*v*v;
      p.setXYZ(i,-.179+.257*v+(u-.5)*.057,.554-.345*v,z)
    });
+   if(lunar){
+     for(let i=0;i<2;i++){
+       ribbons[i].step(dt,speed,v,atan2(sin(delta),cos(delta)),.31*run+.19*air,still||gap>1);
+       tails[i](ribbons[i].vertex)
+     }
+     return
+   }
    // Both tails start at the knot. The wind swings behind the runner as
    // speed rises. A small phase offset lets the two ends uncurl separately.
    for(let n=0;n<2;n++)tails[n]((p,i,u,v)=>{

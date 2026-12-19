@@ -1,4 +1,4 @@
-// node approach.cjs /tmp/landings [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet] [--turns] [--retune] [--icing]
+// node approach.cjs /tmp/landings [--boots] [--ice] [--touch] [--low] [--quick] [--reel] [--motion] [--fleet] [--turns] [--retune] [--icing]
 // Fixed 60 Hz reference cameras, using the real controls with a seeded save.
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.env.HOME+'/.claude/skills/gstack']}));
@@ -154,6 +154,18 @@ try{
  }
  await p.waitForTimeout(650);
  if(!reduced){await frame('handoff',0);await frame('highBasin',43);await frame('shelf',76);await frame('landing',98);await frame('settle',66);await frame('touchdown',32);await frame('basin',84)}else await frame('basin',4);
+ if(process.argv.includes('--boots')){
+   await frame('idle',()=>{tap('KeyV');tick(70)});
+   await frame('push',()=>{key('KeyW');tick(13)});
+   await frame('stride',19);
+   await frame('jump',()=>{tap('Space');tick(17)});
+   await frame('float',58);
+   await frame('fall',65);
+   await frame('land',23);
+   await frame('gravel',()=>{key('KeyW',false);tick(15)});
+   await frame('rest',210);
+   await p.evaluate(()=>{tap('KeyV');tap('KeyR');tick(5);test(at()==='moon','back at landing site')})
+ }
  await frame('paper',()=>{move('W',280,'Pick up the paper');tick(32)});
  await frame('letter',()=>{tap('KeyE');test(found().includes('answer'),'note')});
  await frame('stamps',()=>{click('.turnNote');test(document.querySelectorAll('.routeMarks .postmark').length===4,'all stamps')});

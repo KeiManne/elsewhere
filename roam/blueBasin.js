@@ -546,7 +546,7 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
  lake(T,root,grid,{...uniforms,iceImage:mirror.iceImage,amount:mirror.amount,craft:{value:ship.position}});
  seracs(T,root,ground,random,uniforms);
  const recorder=instruments(T,equipment,metal),drift=spindrift(T,root,random);
- const feet=tracks(T,root,ground,random,true),gear=landingGear(T,equipment,ground,feet);
+ const feet=tracks(T,root,ground,random,direction,true),gear=landingGear(T,equipment,ground,feet);
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
  return {
    ground,gear,feet,sun:direction,print:recorder.print,

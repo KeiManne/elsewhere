@@ -1,45 +1,143 @@
-const {cos,sin,min,max,PI}=Math;
+const {cos,sin,min,max,hypot,PI}=Math;
 
-// A ring of sole impressions. Ejected dust follows ballistic arcs in low gravity.
-export function tracks(T,scene,ground,rand,ice=false){
- const c=document.createElement('canvas');c.width=64;c.height=128;
- const brush=c.getContext('2d');brush.fillStyle=ice?'#224969':'#171720';brush.beginPath();
- brush.roundRect(8,7,48,114,19);brush.fill();brush.fillStyle=ice?'#8fc5dd':'#53525b';
- for(let i=0;i<9;i++)brush.fillRect(12,16+i*11,40,5);
- const printMap=new T.CanvasTexture(c);printMap.colorSpace=T.SRGBColorSpace;
- const tread=new T.InstancedMesh(new T.PlaneGeometry(.177,.343).rotateX(-PI/2),
-   new T.MeshBasicMaterial({map:printMap,transparent:true,depthWrite:false,opacity:ice?.46:.61,polygonOffset:true,polygonOffsetFactor:-1}),128);
- tread.count=0;tread.frustumCulled=false;
- const geo=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(480*3),3);
- geo.setAttribute('position',p);
- const motes=new T.Points(geo,new T.PointsMaterial({color:ice?0xdaf4ff:0xfff4db,size:ice?.029:.012,opacity:.54,transparent:true,depthWrite:false}));
- motes.frustumCulled=false;geo.setDrawRange(0,0);scene.add(tread,motes);
- const dummy=new T.Object3D(),normal=new T.Vector3(),dust=[];let step=0;
+// Hit the loose stones that are actually under the boot. Move those same
+// instances until they come to rest on the rendered surface.
+export function gravel(T,ground,beds){
+ const active=new Map(),m=new T.Matrix4(),spin=new T.Quaternion();
  function kick(x,z,power){
-   for(let i=0;i<power*17&&dust.length<480;i++){
-     const a=rand()*6.28;
-     const speed=(.11+rand()**2*.66)*(power>2?3:1);
-     dust.push({x,y:ground(x,z)+.06,z,dx:cos(a)*speed,dz:sin(a)*speed,dy:.3+rand()*.96})
+   const reach=.29+.24*power;
+   for(const bed of beds){
+     const data=bed.instanceMatrix.array;
+     for(let i=0;i<bed.count;i++){
+       const k=16*i,dx=data[k+12]-x,dz=data[k+14]-z,d2=dx*dx+dz*dz;
+       if(d2>reach*reach)continue;
+       const d=Math.sqrt(d2),id=bed.id*65536+i;
+       if(active.has(id))continue;
+       const pos=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3();
+       m.fromArray(data,k).decompose(pos,rot,scale);
+       const speed=(1-d/reach)*(.98+.28*power)/(1+scale.z*15);
+       if(speed<.08)continue;
+       const u=d?dx/d:1,v=d?dz/d:0;
+       active.set(id,{i,bed,pos,rot,scale,dx:u*speed,dz:v*speed,vy:min(1.36,.61*speed),
+         axis:new T.Vector3(v,0,-u),rate:speed/max(.05,scale.z)})
+     }
    }
- }
- function print({x,z,ux,uz,side},reduced){
-   const dx=(ground(x+.058,z)-ground(x-.058,z))/.116;
-   const dz=(ground(x,z+.092)-ground(x,z-.092))/.184;
-   dummy.position.set(x,ground(x,z)+.009,z);
-   dummy.quaternion.setFromUnitVectors(dummy.up,normal.set(-dx,1,-dz).normalize());
-   dummy.rotateY(Math.atan2(-ux,-uz)-side*.08);dummy.updateMatrix();
-   tread.setMatrixAt(step++%128,dummy.matrix);tread.count=min(128,step);tread.instanceMatrix.needsUpdate=true;
-   if(!reduced)kick(x,z,1)
  }
  function update(dt){
+   for(const [id,a] of active){
+     const {pos,rot,scale,bed}=a;
+     pos.x+=a.dx*dt;pos.z+=a.dz*dt;pos.y+=dt*(a.vy-.81*dt);a.vy-=1.62*dt;
+     rot.premultiply(spin.setFromAxisAngle(a.axis,a.rate*dt));
+     const floor=ground(pos.x,pos.z)-scale.z*.14;
+     if(pos.y<floor&&a.vy<0){
+       pos.y=floor;
+       a.vy*=-.28;a.dx*=.42;a.dz*=.42;a.rate*=.42;
+       if(a.vy<.091)active.delete(id)
+     }
+     bed.setMatrixAt(a.i,m.compose(pos,rot,scale));
+     const buffer=bed.instanceMatrix;
+     if(buffer.updateRanges.length===48){
+       buffer.clearUpdateRanges();buffer.addUpdateRange(0,buffer.array.length)
+     }else if(buffer.updateRanges[0]?.count!==buffer.array.length)buffer.addUpdateRange(16*a.i,16);
+     buffer.needsUpdate=true
+   }
+ }
+ return {kick,update}
+}
+
+// Each print conforms to the terrain under its heel, instep and toe.
+// Multiply the light already there, including the shadow of the traveller.
+function impressions(T,scene,ground,sun,ice){
+ const g=new T.BufferGeometry(),stamps=128,cols=3,rows=5,N=cols*rows;
+ const xyz=new T.BufferAttribute(new Float32Array(stamps*N*3),3).setUsage(T.DynamicDrawUsage);
+ const rowsUV=new T.BufferAttribute(new Float32Array(stamps*N*4),4).setUsage(T.DynamicDrawUsage);
+ const index=[];
+ for(let j=0;j<stamps;j++)for(let r=0;r<rows-1;r++)for(let c=0;c<cols-1;c++){
+   const a=j*N+r*cols+c;
+   index.push(a,a+1,a+cols,a+1,a+cols+1,a+cols)
+ }
+ g.setIndex(index);g.setAttribute('position',xyz);g.setAttribute('sole',rowsUV);g.setDrawRange(0,0);
+ const m=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+   blending:T.CustomBlending,blendSrc:T.DstColorFactor,blendDst:T.SrcAlphaFactor,
+   blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,uniforms:{ice:{value:+ice}},
+   vertexShader:`attribute vec4 sole;varying vec4 mark;
+     void main(){mark=sole;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec4 mark;uniform float ice;
+     void main(){
+       vec2 p=mark.xy;vec2 light=mark.zw;
+       float grit=fract(52.982*fract(dot(floor(p*vec2(20.,47.)),vec2(.06711,.00584))))-.5;
+       float waist=.16*exp(-24.*(p.y+.22)*(p.y+.22));
+       vec2 q=vec2(p.x*(1.+waist),p.y*1.95);
+       vec2 corner=vec2(q.x,q.y-clamp(q.y,-.94,.91));
+       float d=length(corner)+.095*grit;
+       float trough=1.-smoothstep(.64,.83,d);
+       float lip=smoothstep(.66,.82,d)*(1.-smoothstep(.82,.98,d));
+       float ray=dot(corner,light);
+       float rib=p.y*29.+abs(p.x)*2.5;
+       float focus=1.-smoothstep(.04,.14,fwidth(p.y));
+       float grooves=(.127*cos(rib)+.19*light.y*sin(rib))*focus;
+       float shade=.56+grooves+grit*.12-ray*.19+.16*ice;
+       float gain=mix(1.,shade,trough)+lip*(.16+.79*ray);
+       gl_FragColor=vec4(gain*mix(vec3(1.),vec3(.73,.9,.99),ice*trough),1.);
+       #include <colorspace_fragment>
+       float extra=max(0.,gl_FragColor.b-1.);
+       gl_FragColor=vec4(gl_FragColor.rgb-extra,extra);
+     }`
+ });
+ const tread=new T.Mesh(g,m);
+ tread.frustumCulled=false;scene.add(tread);
+ let step=0;
+ const light=hypot(sun.x,sun.z)||1;
+ return ({x,z,ux,uz,side})=>{
+   const angle=Math.atan2(ux,uz)-side*.084,u=sin(angle),v=cos(angle);
+   const start=(step++%stamps)*N;
+   for(let j=0;j<N;j++){
+     const a=j%cols-1,b=Math.floor(j/cols)*.5-1;
+     const px=x+.19*b*u-.095*a*v,pz=z+.19*b*v+.095*a*u;
+     xyz.setXYZ(start+j,px,ground(px,pz)+.003,pz);
+     rowsUV.setXYZW(start+j,a,b,(sun.z*u-sun.x*v)/light,(sun.x*u+sun.z*v)/light)
+   }
+   xyz.needsUpdate=rowsUV.needsUpdate=true;g.setDrawRange(0,min(stamps,step)*(cols-1)*(rows-1)*6)
+ }
+}
+
+export function tracks(T,scene,ground,rand,sun,ice=false,stones){
+ const stamp=impressions(T,scene,ground,sun,ice);
+ const grains=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
+   new T.MeshLambertMaterial({color:ice?0xdaf4ff:0xbab7ae}),480);
+ grains.receiveShadow=true;grains.count=0;grains.frustumCulled=false;
+ grains.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(grains);
+ const m=new T.Matrix4(),dust=[];
+ function kick(x,z,power,ux=0,uz=0){
+   stones?.kick(x,z,power);
+   const y=ground(x,z)+.035;
+   for(let i=0;i<power*17&&dust.length<480;i++){
+     const a=rand()*2*PI;
+     const speed=(.11+rand()**2*.66)*(power>2?3:1);
+     const r=(ice?.003:.0025)+rand()**3*(ice?.015:.009);
+     dust.push({x,y,z,r,dx:(cos(a)-ux*.54)*speed,dz:(sin(a)-uz*.54)*speed,dy:.2+rand()*(power>2?1:.6)})
+   }
+ }
+ function print(foot,reduced){
+   stamp(foot);
+   if(!reduced)kick(foot.x,foot.z,1,foot.ux,foot.uz)
+ }
+ function update(dt){
+   stones?.update(dt);
    if(!dust.length)return;
+   const gravity=ice?3.7:1.62;
    for(let i=dust.length-1;i>=0;i--){
      const a=dust[i];a.x+=dt*a.dx;a.z+=dt*a.dz;if(ice)a.dx+=(2.2-a.dx)*dt*1.6;
-     a.dy-=dt*(ice?3.7:1.62);a.y+=a.dy*dt;
-     if(a.dy<0&&a.y<ground(a.x,a.z))dust.splice(i,1)
+     a.y+=dt*(a.dy-gravity*dt*.5);a.dy-=dt*gravity;
+     if(a.dy<0&&a.y<ground(a.x,a.z)){dust[i]=dust[dust.length-1];dust.pop()}
    }
-   for(let i=0;i<dust.length;i++){const a=dust[i];p.setXYZ(i,a.x,a.y,a.z)}
-   p.needsUpdate=true;geo.setDrawRange(0,dust.length)
+   grains.count=dust.length;
+   for(let i=0;i<dust.length;i++){
+     const a=dust[i];
+     grains.setMatrixAt(i,m.makeScale(a.r,a.r*.63,a.r).setPosition(a.x,a.y,a.z))
+   }
+   grains.instanceMatrix.needsUpdate=true
  }
  return {kick,print,update}
 }

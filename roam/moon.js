@@ -4,7 +4,7 @@ import daylight from './surfaces/alba.webp';
 import breccia from './surfaces/shale.jpg';
 import {routes} from './post.js';
 import {entry,lens as arrivalLens,setback} from './lunarTurn.js';
-import {tracks,landingGear} from './landing.js';
+import {tracks,landingGear,gravel} from './landing.js';
 import {makeTraveller} from './rover.js';
 import {keithHead} from './keith.js';
 import {landingFlag} from './placements.js';
@@ -220,6 +220,7 @@ function mineral(T,scene,noise,color){
 
 // Basalt chips, scree and fractured blocks in a handful of instanced draws.
 function basalt(T,scene,ground,rand,solids,noise){
+ const loose=[];
  const m=mineral(T,scene,noise,0xffffff);
  const d=new T.Object3D(),c=new T.Color();
  for(let k=0;k<5;k++){
@@ -233,6 +234,7 @@ function basalt(T,scene,ground,rand,solids,noise){
    }
    g.computeVertexNormals();
    const rocks=new T.InstancedMesh(g,m,k<2?1510:310);
+   if(k<2){rocks.instanceMatrix.setUsage(T.DynamicDrawUsage);loose.push(rocks)}
    rocks.castShadow=rocks.receiveShadow=true;
    let n=0;
    for(let i=0;i<rocks.count;i++){
@@ -273,7 +275,8 @@ function basalt(T,scene,ground,rand,solids,noise){
    faces.setColorAt(i,c.set(0xbab8b4).multiplyScalar(.6+.17*sin(theta)));
    if(hypot(x,z)<27)solids.push([x,z,max(w,l)+.12])
  }
- scene.add(faces)
+ scene.add(faces);
+ return gravel(T,ground,loose)
 }
 
 function delivery(T,scene,ground,noise,api){
@@ -367,12 +370,12 @@ export function* lunarField(T,scene){
  const ground=yield* regolith(T,scene,relief,noise,frame.sun);
  yield;
  const solids=[[0,paper.z,1.36],[pad.x,pad.z,1.67]];
- basalt(T,scene,ground,rand,solids,noise);
- return {frame,noise,ground,solids,rand}
+ const stones=basalt(T,scene,ground,rand,solids,noise);
+ return {frame,noise,ground,solids,rand,stones}
 }
 
 export function* buildMoon(T,scene,camera,api){
- const {frame,noise,ground,solids,rand}=yield* lunarField(T,scene);
+ const {frame,noise,ground,solids,rand,stones}=yield* lunarField(T,scene);
  const dome=firmament(T,scene,noise,frame,api.arrival?.atlas);
  dome.space.value=1;
  const sun=new T.DirectionalLight(0xfff0d8,4.1);
@@ -381,14 +384,14 @@ export function* buildMoon(T,scene,camera,api){
  sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00009;sun.shadow.normalBias=.015;
  scene.add(sun,sun.target,new T.HemisphereLight(0x899cc2,0x776156,.38));
  yield;
- const page=delivery(T,scene,ground,noise,api),feet=tracks(T,scene,ground,rand);
+ const page=delivery(T,scene,ground,noise,api),feet=tracks(T,scene,ground,rand,frame.sun,false,stones);
  const ship=makeSkiff(T,scene,keithHead,{dust:false}),wings=glider(T,ship);
  const gear=landingGear(T,scene,ground,feet);
  plateHull(T,scene,ship.fairing,'skiff');
  const {rider,plumes}=ship;
  landingFlag(T,scene,ground);
  yield;
- const explorer=makeTraveller(T,ground);scene.add(explorer.root);
+ const explorer=makeTraveller(T,ground,{lunar:true});scene.add(explorer.root);
  let follow=false,bearing=PI;
  const level=.022;
  const padY=ground(pad.x,pad.z)-.112;

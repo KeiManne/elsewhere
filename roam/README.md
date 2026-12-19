@@ -69,6 +69,8 @@ At Chiefs, order a drink from Ren. He’ll quote something from [Keith’s Cosmo
 
 On Keith’s Mac, double-click [Play report.command](./Play%20report.command) to refresh the local report. It uses the signed-in Vercel account. The report groups repeat visits by browser profile. Two people who use the same name on different devices stay separate.
 
+Players can choose **Give feedback** in Quick travel under Places. The report shows their postcards newest first, including the location, controls and graphics setting. The game sends no player name or session ID with a postcard. The offline version lets players copy a note.
+
 Play data starts when someone starts the game on keithjmenezes.com. It includes the player name, random profile and session IDs, time by place, stamps, coordinates and whether the player found the answer. If someone closes the tab abruptly, the last minute of play can be missing. The game updates the session every minute, at milestones and on exit.
 
 Open Credits and choose **Play data**. Sharing starts checked on the live site. Turn it off and the game remembers your choice on this device. Turn it back on mid-game and a new session starts from that point. Offline games skip reporting. If Global Privacy Control, Do Not Track or blocked storage prevents sharing, the game explains why. [Private storage](https://vercel.com/docs/vercel-blob/private-storage) keeps records for 60 days. Refreshing the report replaces the local snapshot.

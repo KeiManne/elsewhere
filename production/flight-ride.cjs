@@ -1,4 +1,4 @@
-// Normal-speed runs from the Sirocco start. Wait for the player's prompts
+// Normal-speed runs from the Arrakis start. Wait for the player's prompts
 // instead of assuming a particular display rate or changing the simulation.
 module.exports=async({zone,p,c,hit,touch,press,nap,returning=false})=>{
  const wait=async (text,timeout=5400)=>{
@@ -6,6 +6,36 @@ module.exports=async({zone,p,c,hit,touch,press,nap,returning=false})=>{
    catch(e){throw Error('Expected '+text+' on '+await p.locator('#stage').innerText(),{cause:e})}
  };
  const use=()=>touch?hit('#interact'):p.keyboard.press('e');
+ if(zone==='oval'||zone==='slingshot'){
+   const launch=()=>touch?hit('#launch'):p.keyboard.press('t');
+   async function chart(i,prompt){
+     if(touch)await hit('.chart-key');else await p.keyboard.press('Tab');
+     await nap(720);await hit('[data-orbit="'+i+'"]');await nap(967);await hit('.plot');
+     await wait(prompt,26000);await nap(1440)
+   }
+   await launch();await nap(3466);
+   if(zone==='oval'){
+     await chart(5,'Land on Moon');await use();
+     await p.waitForFunction(()=>document.querySelector('.flight small').textContent==='On foot',null,{timeout:15400});
+     await nap(914);await press('w',11200,'Aim the mirrors');
+     await nap(680);await use();await wait('Fly to the oval');await nap(1680);await use();
+     await wait('Face a ball',28000);await nap(1160);await use();
+     await nap(touch?1880:1943);await use();await nap(7210);
+     if(!await p.evaluate(()=>Number(localStorage.getItem('km.sol.oval.v1'))>0))throw Error('Missed the ball');
+     await launch();await wait('Land on Moon',8500);await nap(1420)
+   }else{
+     await chart(8,'Skim the rings');await use();
+     await wait('Pull out');await wait('Skim the rings',13500);await nap(880);
+     await chart(13,'Scan Sun');await use();await wait('Dive into Sun',6500);await nap(806);await use();
+     await p.waitForSelector('.flight .warning:not([hidden])',{timeout:12000});
+     await nap(2460);await use();await wait('Dive into Sun',5000);
+     if(await p.isVisible('.flight .warning'))throw Error('Warning stayed on in orbit');
+     await nap(1400);await use();
+     await p.waitForSelector('#stage.caught',{timeout:13500});await nap(4360);
+     await p.waitForSelector('#stage:not(.caught):not(.airborne)')
+   }
+   return
+ }
  const fromHouse=zone==='porch'||zone==='homebound'||zone==='crosswind';
  if(fromHouse){
    await wait('Read the forwarding notice');

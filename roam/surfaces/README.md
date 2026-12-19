@@ -35,6 +35,10 @@ Rob Tuytel’s [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) su
 
 ## Flight
 
+The Solar System uses [Solar System Scope maps by INOVE](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game resizes and combines the planet, cloud and Milky Way images in `sol.webp`. As the skiff approaches Earth, `earth.webp` adds finer detail. Its red channel holds daylight brightness, green carries the clouds and blue carries the city lights.
+
+To rebuild both files, download the 2K JPGs listed in [planet-maps.cjs](../../production/planet-maps.cjs). From the game root, run `node production/planet-maps.cjs /path/to/maps` with FFmpeg on your path.
+
 Vesper uses Rob Tuytel’s [Snow 02](https://polyhaven.com/a/snow_02) for the crust on the lake and glacier. The recorder housing and the mail fleet use Metal Plate 02. For Alba’s dust, `fines.jpg` combines the fine grit and crevices from Dario Barresi’s [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) in red. Green and blue hold the first two components of the OpenGL normal map. Rock Face 03 supplies the grain for the broken basalt.
 
 Build `alba.webp` with `node production/sunshade.cjs 24 1280 --alba`. This traces light over the landing site using the same hills and rocks the player walks past. The map covers 384 metres. Rebuild it after changing the terrain, the seed, rock placement or the direction of the sun.

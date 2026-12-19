@@ -1,5 +1,6 @@
 // Record the ordinary local build at wall speed. Use a fresh directory.
 // FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
+// EW_SITE=/path/to/dist runs the packaged website under interception instead of the standalone file.
 // EW_TIMING=1 repeats the inputs and sound without video capture.
 // With EW_TIMING=1, EW_CPU and EW_DPR set Chromium slowdown and touch density.
 // Use EW_MEMORY=1 in a separate run. Looking up GL bindings skews timing.
@@ -13,7 +14,8 @@
 const path=require('node:path'),{createHash}=require('node:crypto');
 const fs=require('node:fs'),{execFileSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
-const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
+const site=process.env.EW_SITE&&path.resolve(process.env.EW_SITE);
+const game=site?path.join(site,'elsewhere.html'):path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')),ff=process.env.FFMPEG||'ffmpeg';
 const timing=process.env.EW_TIMING==='1',graphics=process.env.EW_GRAPHICS||'auto';
 const cpu=timing?Number(process.env.EW_CPU||1):1,dpr=timing?Number(process.env.EW_DPR||2):2;
 const meter=timing&&process.env.EW_MEMORY==='1';
@@ -22,7 +24,7 @@ if(!['auto','high','balanced','performance'].includes(graphics))throw Error('Unk
 const demo=process.env.EW_DEMO==='1';
 const minutes=Number(process.env.EW_MINUTES||0);
 const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-desk','edge-desk','summon-touch','skiff-touch','edge-touch'];
-if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|mail|crosswind|shelf|patrol|abort|porch|homebound|lights|local|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|reprint|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
+if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|oval|slingshot|mail|crosswind|shelf|patrol|abort|porch|homebound|lights|local|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|reprint|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 if(minutes&&(!timing||modes.some(m=>!m.startsWith('morning-')))||!Number.isFinite(minutes)||minutes<0)throw Error('EW_MINUTES requires a timed morning ride');
 if(demo&&(minutes||modes.some(m=>!m.startsWith('morning-'))))throw Error('EW_DEMO requires a morning ride with no repeat laps');
 const folder=path.resolve(process.argv[2]);
@@ -66,7 +68,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    const prefix=path.join(folder,mode);
    if(['.mp4','.json','.webm'].some(ext=>fs.existsSync(prefix+ext)))throw Error('Shot already exists at '+prefix);
    const viewport=touch?{width:390,height:844}:{width:1280,height:720};
-   const p=await browser.newPage({offline:true,viewport,deviceScaleFactor:touch?dpr:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
+   const p=await browser.newPage({offline:!site,viewport,deviceScaleFactor:touch?dpr:1,hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
    const c=await p.context().newCDPSession(p),frames=[];
    if(cpu!==1)await c.send('Emulation.setCPUThrottlingRate',{rate:cpu});
    if(meter)await p.addInitScript(require('./allocations.cjs'));
@@ -74,7 +76,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    p.on('pageerror',e=>{if(!errors.length)errors.push(e.stack||e.message)});p.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,210))});
    const morning=zone==='morning';
    const rooms=['local','lights','southbank','citytram','supper','studio','takeaway','sunjack','volga','lobby','checkout','reprint','witness','ferry','lyrebird','lastcall','nightcap','latepress','foyer','bluecorner','roundtrip','latte','rematch','gardentag','stepsout','afterpost','homestead','desk'].includes(zone);
-   const space=['mail','crosswind','shelf','patrol','abort','porch','homebound'].includes(zone);
+   const space=['oval','slingshot','mail','crosswind','shelf','patrol','abort','porch','homebound'].includes(zone);
    await p.addInitScript(({zone,graphics})=>{
      if(graphics!=='auto')localStorage.setItem('km.graphics.v1',graphics);
      const flags=['dunes','house','jazz'];
@@ -103,7 +105,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
        return link.call(this,dest,...other)
      }
    },{zone,graphics});
-   await p.goto(pathToFileURL(game).href);p.setDefaultTimeout(cpu>1?16000:6000);
+   await p.goto(site?await require('./flight-site.cjs')(p,site,errors):pathToFileURL(game).href);p.setDefaultTimeout(cpu>1?16000:6000);
    const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
    if(morning){
      await hit('#sound');
@@ -139,7 +141,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    }
    await nap(650);
    const pit=zone==='studio'&&(process.env.EW_PIT==='1'||process.env.EW_CAST==='1'||process.env.EW_CALL==='1');
-   const handoff=zone==='flask'||zone==='mint'||zone==='reprint';
+   const handoff=zone==='oval'||zone==='slingshot'||zone==='flask'||zone==='mint'||zone==='reprint';
    // Keep the full-resolution walk off the JS heap. The temporary file
    // only has an open descriptor, so even an interrupted take releases it.
    const cache=(pit||handoff&&!touch)&&!timing?fs.openSync(prefix+'.jpgs','wx+'):null;

@@ -6,14 +6,18 @@ export function lossCard(){
  return el
 }
 export function knockout(api,caption,title='Wasted'){
- const el=lossCard(),world=api.root.querySelector('#world');
+ // Arrakis keeps a card mounted for the worm and orbital patrol.
+ const saved=api.root.querySelector('#loss[hidden]');
+ const el=saved||lossCard(),world=api.root.querySelector('#world');
  el.querySelector('strong').textContent=title;
  el.querySelector('span').textContent=caption;
- api.root.append(el);api.root.classList.add('caught');api.clear();api.foley('loss');
+ if(saved)el.hidden=false;else api.root.append(el);
+ api.root.classList.add('caught');api.clear();api.foley('loss');
  const clamp=u=>Math.max(0,Math.min(u,1));
  let age=0;
  function dispose(){
-   el.remove();world.style.filter='';api.root.classList.remove('caught')
+   if(saved)el.hidden=true;else el.remove();
+   world.style.filter='';api.root.classList.remove('caught')
  }
  function update(dt){
    age+=dt;

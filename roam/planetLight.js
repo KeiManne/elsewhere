@@ -61,9 +61,33 @@ vec3 home(vec2 uv,vec3 n,vec3 eye,vec3 sun,float d){
   // Retain connected lights along small towns and coast roads. The
   // pinpricks become a glow when they go behind the first cloud layer.
   float lamps=pow(max(0.,city-.042),1.46);
-  float windows=1.+close*.86*(hash(floor(texel*1.95))-.5);
+  float windows=1.+close*.47*(noise(texel*1.95)-.5);
   float night=1.-smoothstep(-.146,.038,light);
   vec3 lights=vec3(1.89,1.119,.454)*night*lamps;
+  // From orbit the night plate is a single glow. Low down, resolve it
+  // into neighbourhoods, curved arterial roads and rows of street lamps.
+  float lowPass=1.-smoothstep(.015,.139,(d-1.)/max(.1,view));
+  if(lowPass>0.&&night*lamps>.0004){
+    vec2 p=mat2(.934,.357,-.357,.934)*texel;
+    float blocks=noise(p*.41);
+    vec2 district=mat2(.817,-.576,.576,.817)*p;
+    vec2 plan=mix(p,district,step(.48,blocks));
+    plan+=vec2(noise(p*.73),noise(p*.53+16.1))*.095;
+    vec2 grid=plan*vec2(5.4,7.9);
+    vec2 lane=abs(fract(grid)-.5);
+    float streets=1.-smoothstep(.017,.13,min(lane.x,lane.y));
+    vec2 route=p*vec2(.178,.304)+vec2(.32,.48)*noise(p*.31)+.075*noise(p*.811+8.1);
+    vec2 road=abs(fract(route)-.5);
+    float litRoad=1.-smoothstep(.001,.008,min(road.x,road.y));
+    float ring=abs(noise(p*.237+9.3)-.516);
+    float junction=1.-smoothstep(.0009,.005,ring);
+    float suburb=smoothstep(.21,.77,noise(p*.91)+.51*noise(district*1.87)-.107);
+    float glimmer=hash(floor(grid*3.));
+    float lampsAlong=streets*suburb*(.31+2.34*glimmer);
+    float traffic=(litRoad+.96*junction)*(.43+suburb*1.79)*(1.3+glimmer);
+    vec3 windowsBelow=vec3(.098+.66*suburb+glimmer*.39)+vec3(1.,.9,.7)*lampsAlong+vec3(.9,1.18,1.69)*traffic;
+    lights*=mix(vec3(1.),windowsBelow,lowPass);
+  }
   land+=lights*windows;
   vec3 col=mix(land,vapour+.26*lights,density);
   float limb=pow(1.-view,2.81);

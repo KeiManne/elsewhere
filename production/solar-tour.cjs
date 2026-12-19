@@ -2,15 +2,34 @@
 // fixed. Measurements cover live WebGL resources, not a device's OS.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
+// --web uses the packaged website (EW_SITE or dist) with all network requests intercepted.
+const live=process.argv.includes('--live');
+if(live)assert.ok(process.env.EW_SITE,'Set EW_SITE to the folder containing the exact web release before running --live');
+const web=live||process.argv.includes('--web'),site=path.resolve(process.env.EW_SITE||path.join(__dirname,'../dist'));
+const game=path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'));
 const fields=process.argv.includes('--fields');
-const folder=process.argv[2],reduced=process.argv.includes('--reduce');
+const folder=process.argv.slice(2).find(x=>!x.startsWith('--')),reduced=process.argv.includes('--reduce');
 if(folder)fs.mkdirSync(folder,{recursive:true});
 async function flight(browser,touch){
  const side=touch?'touch':'desk',errors=[],samples=[];
  const size=touch?{width:390,height:844}:{width:1280,height:720};
  const page=await browser.newPage({viewport:size,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
-   reducedMotion:reduced?'reduce':'no-preference',offline:true});
+   reducedMotion:reduced?'reduce':'no-preference',offline:!web});
+ const url=web?await require('./flight-site.cjs')(page,site,errors,live):pathToFileURL(game).href;
+ if(web){
+   // Verify actual image decodes in the game, not just successful requests.
+   const sizes=['sol','earth'].map(key=>fs.statSync(path.join(__dirname,'../roam/surfaces/'+key+'.webp')).size);
+   await page.addInitScript(sizes=>{
+     const decode=window.createImageBitmap.bind(window);
+     window.decoded=[];
+     window.createImageBitmap=async(...args)=>{
+       const bitmap=await decode(...args);
+       const i=sizes.indexOf(args[0]?.size);
+       if(i>=0)decoded[i]=[bitmap.width,bitmap.height];
+       return bitmap
+     }
+   },sizes)
+ }
  const device=await page.context().newCDPSession(page);
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,460))});
@@ -60,6 +79,14 @@ async function flight(browser,touch){
  }
  async function open(){
    await page.goto(url);
+   if(live){
+     const main=fs.readFileSync(path.join(site,'elsewhere.html'),'utf8').match(/main-[0-9a-f]+\.js/);
+     assert.ok(main&&(await page.content()).includes(main[0]),'The live build differs from the local release')
+   }
+   if(web){
+     await page.waitForSelector('#start:enabled');
+     assert.deepEqual(await page.evaluate(()=>decoded),[])
+   }
    await page.evaluate(()=>{advance(2);click('#start');$('#arrival button')?.click();advance(54)});
    await launch();await tick(90);await chart()
  }
@@ -108,7 +135,15 @@ async function flight(browser,touch){
    await shot(name+'-bag');
    await hit('#close','Escape');await tick(8)
  }
- await open();await shot('chart');
+ await open();
+ const icons=await page.evaluate(async()=>Promise.all([4,5].map(async i=>{
+   const el=document.querySelector('[data-orbit="'+i+'"] i'),image=new Image();
+   image.src=getComputedStyle(el).backgroundImage.slice(5,-2);
+   await image.decode();
+   return [image.naturalWidth,image.naturalHeight]
+ })));
+ assert.deepEqual(icons,[[2048,1536],[1024,512]]);
+ await shot('chart');
  if(touch){
    for(const [width,height] of [[320,568],[568,320],[844,390],[390,844]]){
      await page.setViewportSize({width,height});await tick(3);
@@ -127,6 +162,10 @@ async function flight(browser,touch){
    assert.equal(await page.locator('.flight small').innerText(),'In orbit');
    await use();
    if(i===4){
+     if(web){
+       await page.waitForFunction(()=>decoded[0]&&decoded[1],null,{polling:25,timeout:6500});
+       assert.deepEqual(await page.evaluate(()=>decoded),[[2048,1536],[2048,1024]])
+     }
      await hit('[data-site="'+item+'"]');await tick(240);
      await wait('at()==="'+item+'"&&!$("#stage").inert');
      await shot(item,30);
@@ -162,8 +201,14 @@ async function flight(browser,touch){
    assert.ok(await page.evaluate(name=>found().includes('sol-'+name),name),name+' was not recorded');
    if(i!==13)await chart()
  }
+ // Pull out once the shield gets hot, then commit to a second dive.
+ await use();await wait('!!$(".flight .warning:not([hidden])")');
+ await shot('heat',14);
+ assert.match(await page.locator('.flight .warning').textContent(),/Solar heat/);
+ await use();await until('Dive into Sun',900);
+ assert.equal(await page.locator('.flight .warning').isVisible(),false);
  await use();await wait('!!$("#stage.caught")');
- await shot('sun',57);await tick(184);
+ await shot('wings',12);await shot('sun',45);await tick(184);
  assert.equal(await page.locator('#stage').evaluate(e=>e.classList.contains('airborne')),false);
  await open();await shot('log');
  assert.match(await page.locator('.solar-head span').textContent(),/10 \/ 10/);
@@ -173,9 +218,28 @@ async function flight(browser,touch){
    }
    await shot('field-log')
  }
+ // With the course released, fly straight into Earth. A controlled
+ // descent uses Land on Earth. A head-on dive must never pass through it.
+ await hit('[data-orbit="4"]');await hit('.plot');await until('Land on Earth');
+ await tick(30);
+ if(touch){
+   const drag=(type,y)=>device.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{id:7,x:191,y}]:[]});
+   await drag('touchStart',286);await drag('touchMove',542);await drag('touchEnd')
+ }else await page.keyboard.down('c');
+ await wait('!!$(".flight .warning:not([hidden])")');
+ await shot('earth-warning',8);
+ assert.match(await page.locator('.flight .warning').textContent(),/Impact/);
+ await wait('!!$("#stage.caught")');
+ if(!touch)await page.keyboard.up('c');
+ await shot('earth-strike',11);await shot('earth-impact',51);
+ assert.equal(await page.locator('#loss').count(),1);
+ assert.equal(await page.locator('#loss span').textContent(),'Impact on Earth');
+ await tick(174);
+ assert.equal(await page.locator('#stage').evaluate(e=>e.classList.contains('airborne')),false);
+ assert.equal(await page.locator('#loss').isVisible(),false);
  assert.deepEqual(errors,[]);
  if(folder)fs.writeFileSync(path.join(folder,side+'.json'),JSON.stringify(samples,null,2));
- console.log('PASS',side,reduced?'reduced':'full','all ten surveys, both cities, solar loss, reload. Peak WebGL MiB',Math.max(...samples.map(m=>m.peak)).toFixed(2));
+ console.log('PASS',side,reduced?'reduced':'full','all ten surveys, both cities, solar loss, reload, Earth impact. Peak WebGL MiB',Math.max(...samples.map(m=>m.peak)).toFixed(2));
  await page.close()
 }
 (async()=>{

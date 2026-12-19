@@ -18,6 +18,10 @@ export function wingFailure(T,skiff,mount,wings,lights,paint){
  chips.frustumCulled=chips.visible=false;mount.add(chips);
  const motors=lights.concat(skiff.plumes||[]);
  const {root}=skiff;
+ function seed(i){
+   const a=Math.sin(i*67.358+11.425)*43758.545;
+   return a-Math.floor(a)
+ }
  let exposure=0,broken;
  // One batch of cooling slivers. In flight the slipstream peels them off
  // the leading edges. On impact they radiate from the two hinges instead.
@@ -27,18 +31,20 @@ export function wingFailure(T,skiff,mount,wings,lights,paint){
    const n=Math.ceil(count*q);
    geometry.setDrawRange(0,n*3);
    for(let i=0;i<n;i++){
-     const s=i%2?1:-1,a=i*2.4,b=i*.41421356%1,spread=.46+1.19*(i*.73205%1);
+     const s=i%2?1:-1,a=i*2.4,b=seed(i),spread=.45+1.32*seed(i+100);
      const u=burst?t:(t*(1.64+.9*b)+i*.677)%1;
      const span=burst?.33*b:2.39*b;
-     const x=s*(.89+span+u*(burst?.21+3.44*b:.23+.41*b));
-     const y=.81+.136*span+u*Math.sin(a)*spread*(burst?2.29:.58);
+     const dx=s*(burst?.29+3.71*b:.23+.41*b),dy=Math.sin(a)*spread*(burst?2.42:.58);
+     const x=s*(.89+span)+u*dx,y=.81+.136*span+u*dy;
      const z=.67*span-.45+u*(burst?3.69*Math.cos(a)*spread:4.75);
-     const r=(burst?.046:.031)*(.39+spread)*(1-u*.69),j=i*3;
-     pos.setXYZ(j,x-r,y-r,z);
-     pos.setXYZ(j+1,x+r,y-r*.51,z);
-     pos.setXYZ(j+2,x+r*s*(burst?4.4*b:1.9),y+r*(1.9+2.2*Math.sin(a)),z+r*(burst?3:12));
+     const r=(burst?.015:.026)*(.29+spread)*(1-u*.69),w=r*(burst?.207:.48),j=i*3;
+     pos.setXYZ(j,x-w*dy,y+w*dx,z);
+     pos.setXYZ(j+1,x+w*dy,y-w*dx,z);
+     pos.setXYZ(j+2,x+r*dx*2.51,y+r*dy*2.51,z+r*(burst?2:16));
      const hot=3.9*(1-u)**3*(.17+1.29*(i*.2361%1));
-     for(let k=j;k<j+3;k++)rgb.setXYZ(k,.025+hot,.012+hot*.22,.009+hot*.033)
+     rgb.setXYZ(j,.05*hot,.015*hot,.005*hot);
+     rgb.setXYZ(j+1,.13*hot,.026*hot,.014*hot);
+     rgb.setXYZ(j+2,.023+hot*2.7,.012+hot*.92,.008+hot*.36)
    }
    pos.needsUpdate=rgb.needsUpdate=true
  }

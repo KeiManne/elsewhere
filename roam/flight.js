@@ -1,5 +1,6 @@
 import {landingSite} from './solarGround.js';
 import {solarSky} from './solarSky.js';
+import {routes} from './flyby.js';
 import {solarPilot} from './solarPilot.js';
 import {earth,sun,neighbours,impactSpeed,courseNote} from './ephemeris.js';
 import {starChart,earthPorts} from './starChart.js';
@@ -34,6 +35,8 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const landing={atlas:{albedo:sky.albedo,relief:sky.relief}};
  const sand=fill.groundColor.clone(),zenith=fill.color.clone(),strength=fill.intensity;
  const warm=area.sun.color.clone(),white=new T.Color(0xfff3db),cool=new T.Color(0x89aeef);
+ const skyward=fill.position.clone();
+ const radiance=[0x5ba7f8,0xb9aeae,0xd17e50,0xe79761,0xfde2b1,0x53ebbc,0x4a8dfb,0x847672,0xe5b65e].map(v=>new T.Color(v));
  const albedo=new T.Color(),ink=new T.Color(0x343758),sunset=new T.Color(0xff9c51);
  const thickness=scene.fog.density,air=scene.fog.color.clone();
  // Draw a second copy of the same sky between the vehicle and the terrain
@@ -119,6 +122,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      inShadow=true;api.foley('postRun',.83,rear?.32:-.32)
    }else if(shadow<.04)inShadow=false;
    light*=1-shadow;
+   fill.position.copy(skyward);
    fill.color.copy(zenith).lerp(cool,space);
    fill.groundColor.copy(sand).lerp(albedo,space);
    fill.intensity=strength*(1-space)+.87*space;
@@ -196,8 +200,13 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    launch.querySelector('span').textContent='Return home';
    where.textContent='Solar system';title.textContent=b.name;aim.hidden=true;
    api.vehicle('Fly to '+(index===earth||index===12?'the ':'')+neighbours[(index-earth+1)%neighbours.length].name,'W cruise  ·  S brake  ·  A D turn  ·  Drag to steer');
+   if(deep.pass){
+     status.textContent=deep.pass.label;
+     api.vehicle('Fly to '+neighbours[index-earth+1].name,'A D bank  ·  W speed up  ·  S slow down');
+     api.prompt('Pull out');return
+   }
    api.prompt(!deep.locked?'Resume course':!orbit?'':surveying?'Stop scan':index===earth?'Land on Earth':
-     b.ground?'Land on '+b.name:index===sun&&done?'Dive into Sun':!done?'Scan '+b.name:'Star chart');
+     b.ground?'Land on '+b.name:routes[b.key]?routes[b.key][0]:index===sun&&done?'Dive into Sun':!done?'Scan '+b.name:'Star chart');
    status.textContent=surveying?'Scanning':orbit?'In orbit':deep.locked?'Autopilot':'Free flight'
  }
  function openChart(){
@@ -289,26 +298,55 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        direct=min(direct,smooth(.5+gap/(body.r*.116)))
      }
    }
+   // Orient the bounce towards the actual limb. A cloud deck fills the
+   // underside of the wings on the day side, then goes dark in eclipse.
+   const body=planetsFar[deep.nearest-earth];
+   let bounce=0;
    fill.color.copy(cool);fill.groundColor.copy(ink);
-   fill.intensity=1.12;
+   fill.position.copy(skyward);
+   if(body&&body.index!==sun){
+     normal.subVectors(p,body.centre);
+     const size=body.r/normal.length();
+     normal.normalize();
+     bounce=smooth((size-.24)/.72)*smooth((axis.dot(normal)+.28)/1.11);
+     if(size>.24){
+       fill.position.copy(normal);
+       fill.groundColor.lerp(radiance[body.index-earth],.82*bounce);
+       if(body.key==='uranus'&&deep.pass)fill.color.lerp(radiance[5],.5*bounce)
+     }
+   }
+   fill.intensity=1.12+bounce*.9;
    area.sun.intensity=.29+direct*clamp(5.38*Math.sqrt(36000/p.length()),2.3,9.4);
    area.sun.target.position.copy(p);area.sun.position.copy(p).addScaledVector(axis,76);
    area.sun.color.copy(white).lerp(sunset,deep.heat);
-   stars.tick(travel,forward,clamp((speed-1000)/6000,0,1))
+   stars.tick(travel,forward,clamp((speed-1000)/6000,0,1),p)
  }
  function steerDeep(dt,input){
-   const before=deep.locked;deep.update(dt,input);
+   const before=deep.locked,pass=deep.pass;deep.update(dt,input);
    if(deep.loss){crash(deep.loss);return}
    const b=selectedBody();
    if(before!==deep.locked||deep.entry){
      surveying=0;deepLabel();
      if(deep.entry){
-       api.remember('orbit-'+b.key);api.note(courseNote(b,api),3.8)
+       api.remember('orbit-'+b.key);if(!pass)api.note(courseNote(b,api),3.8)
      }
    }
    speed=deep.speed;bank=deep.bank;
    if(deep.ring)recoil=max(recoil,.11);
-   if(surveying){
+   if(deep.pass){
+     if(pass.gust>0){
+       api.foley('buffet',pass.gust,pass.bank);recoil=max(recoil,.29*pass.gust)
+     }
+     if(!pass.reached){
+       readout.textContent=round(pass.distance).toLocaleString('en-US')+' km to signal'
+     }else{
+       if(!pass.reported){
+         pass.reported=true;api.remember('sol-'+b.key);
+         api.foley('switch',.95);api.beep(647,.17);api.note(b.key==='jupiter'?'The whole sky turned red. Still '+round(deep.range)+' km above the storm.':b.log,3.4)
+       }
+       readout.textContent=deep.detail
+     }
+   }else if(surveying){
      surveying+=dt;readout.textContent=Math.round(min(1,surveying/2)*100)+'%  ·  Receiving signal';
      if(surveying>=2){
        surveying=0;api.remember('sol-'+b.key);api.foley('switch',.95);api.beep(647,.17);
@@ -351,7 +389,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    travel+=dt;
    if(groundRun){
      const away=groundRun.update(dt,t,input);
-     stars.tick(travel,forward,0);
+     stars.tick(travel,forward,0,p);
      cover(groundRun.cover);
      if(away){
        const next=departFor;departFor=null;
@@ -394,6 +432,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      api.go(leg.site,()=>{delete api.camp.earthVisit;restoreOrbit()});
      return
    }
+   fill.position.copy(skyward);
    groundRun=basin.enter(scene,camera,area,fill,skiff,wings,stars,readout,status);
    where.textContent=b.name;title.textContent=groundRun.site.name;
    launch.querySelector('span').textContent=api.mobile()?'Orbit':'Return to orbit';launch.hidden=false;
@@ -404,12 +443,17 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(cmd==='switch')target(earth+(deep.course-earth+1)%neighbours.length);
    if(cmd==='launch'||cmd==='exit')target(2);
    if(cmd!=='use'&&cmd!=='primary')return;
-   if(!deep.locked){target(deep.course);return}
+   if(deep.pass||!deep.locked){target(deep.course);return}
    if(deep.mode!=='orbit')return;
    const b=selectedBody();
    if(surveying){surveying=0;deepLabel();return}
    if(deep.course===earth){earthPorts(api,site=>beginLanding(site));return}
    if(b.ground){beginLanding(b.key);return}
+   if(routes[b.key]){
+     if(rear)reverse();
+     api.clear();api.note('');api.foley('latch',.54);
+     deep.startPass();deepLabel();return
+   }
    if(api.has('sol-'+b.key)){
      if(deep.course!==sun){openChart();return}
      if(cmd==='primary')return;
@@ -783,7 +827,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      api.foley('sand',downwash?.96:1.37)
    }
    skiff.root.position.copy(p);skiff.root.visible=true;
-   const arc=deep?(deep.mode==='orbit'?1:0):mode==='orbit'?1:locked&&selected<2?smooth((1.45-p.distanceTo(planets[selected].centre)/planets[selected].r)/.28):0;
+   const arc=deep?(deep.pass?.camera??(deep.mode==='orbit'?1:0)):mode==='orbit'?1:locked&&selected<2?smooth((1.45-p.distanceTo(planets[selected].centre)/planets[selected].r)/.28):0;
    cruise+=(arc-cruise)*approach(dt,2.8);
    right.crossVectors(forward,lift).normalize();
    const localUp=away.crossVectors(right,forward).normalize();

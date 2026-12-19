@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {ringCrossing} from './flyby.js';
 import {solarPilot} from './solarPilot.js';
 import {neighbours,earth,sun,inOrbit} from './ephemeris.js';
 import {sites,surveyTerrain} from './surveyTerrain.js';
@@ -93,3 +94,50 @@ test('all four flight pads and survey paths are continuous, with different gravi
    assert.notEqual(height(10,4),height(-10,4))
  }
 })
+
+test('flybys stay clear of the clouds, bank into the signal and level out on both sides',()=>{
+ for(const id of [7,8,9,10])for(const hold of [0,620,1490,2303])for(const steer of [-1,0,1]){
+   const {pilot,p,f,up,tick,sounds}=fly(id);
+   tick(1270);assert.equal(pilot.mode,'orbit');
+   tick(hold);sounds.length=0;pilot.startPass();
+   const pass=pilot.pass,prev=f.clone(),sky=up.clone();
+   let range=Infinity;
+   const stick={...idle,x:steer,boost:steer>0,jump:steer<0};
+   for(let i=0;i<1100&&pilot.pass;i++){
+     tick(1,stick);
+     assert.ok(p.distanceTo(bodies[id-earth].centre)>bodies[id-earth].r+13);
+     assert.ok(Math.abs(f.dot(up))<.0001,'pilot axes');
+     if(pilot.pass){
+       assert.ok(f.angleTo(prev)<.036&&up.angleTo(sky)<.036,'turn limit');
+       range=Math.min(range,pass.distance)
+     }
+     prev.copy(f);sky.copy(up)
+   }
+   assert.ok(pass.reached,id+' missed by '+range);
+   assert.equal(pilot.loss,'');
+   assert.equal(pilot.mode,'orbit');
+   if(id===8)assert.ok(sounds.includes('ringIce'))
+ }
+});
+
+test('an early pull-out cannot log a pass or strand the next course',()=>{
+ for(const id of [7,8,9,10]){
+   const {pilot,tick}=fly(id);
+   tick(1270);pilot.startPass();
+   const pass=pilot.pass;
+   tick(90);pilot.target(id);tick(320);
+   assert.equal(pilot.pass,null);
+   assert.equal(pilot.mode,'orbit');assert.equal(pass.reached,false);
+   pilot.startPass();tick(70);pilot.target(earth);tick(1270);
+   assert.equal(pilot.mode,'orbit');assert.equal(pilot.course,earth)
+ }
+});
+
+test('a single long step cannot skip the rings or hit the gaps',()=>{
+ const b=bodies[8-earth],theta=b.tilt*Math.PI/180;
+ const point=(r,h)=>b.centre.clone().add(new T.Vector3(Math.sin(theta)*h,Math.cos(theta)*h,r*b.r));
+ for(const r of [1.5,1.79,1.95,2,2.19,2.7]){
+   assert.equal(ringCrossing(b,point(r,380),point(r,-152)),[1.5,1.79,2].includes(r));
+   assert.equal(ringCrossing(b,point(r,-254),point(r,-152)),false)
+ }
+});

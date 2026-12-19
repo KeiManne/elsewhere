@@ -66,6 +66,21 @@ export function effects(master,grain){
      for(let n=0;n<5;n++)voice(n*.29,.419,1301+n*455,4200+n*619,(.114+n*.028)*strength,1.9,sidePan,.063,.148);
      voice(0,.117,2201,572,.32*strength,2,sidePan);return
    }
+   if(kind==='buffet'){
+     voice(0,.39,144,45,.39*strength,1.8,sidePan,.047,.064);
+     voice(.068,.32,689,211,.21*strength,1.7,-sidePan,.058);
+     voice(.12,.37,1830,467,.14*strength,1.37,sidePan,.083);return
+   }
+   if(kind==='ringIce'){
+     // Ice spatter transmitted through the fuselage, crossing ear to ear.
+     for(let n=0;n<14;n++){
+       const hit=n*.037+.021*Math.sin(n*1.3),pan=.82*Math.sin(n*5.56);
+       const f=3600+2100*Math.sin(n*.85);
+       voice(hit,.047,f,471,.22*strength,3.6,pan,.001);
+       voice(hit+.006,.115,.091*f,.054*f,.058*strength,6,pan,.002)
+     }
+     voice(.036,.76,119,46,.32*strength,1.07,-.07,.027);return
+   }
    if(kind==='bowstring'){
      voice(0,.19,263,99,.13*strength,0,sidePan,.003);
      voice(.007,.24,1196,571,.12*strength,11,sidePan,.003);

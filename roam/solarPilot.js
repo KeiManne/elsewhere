@@ -1,3 +1,4 @@
+import {flyby,ringCrossing} from './flyby.js';
 import {earth,sun,inOrbit,cruiseSpeed,impactSpeed,rangeText} from './ephemeris.js';
 
 const {min,max,sqrt,cos,sin,exp,abs}=Math;
@@ -13,14 +14,20 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
  const turn=new T.Quaternion(),zero=new T.Quaternion();
  const ship={course,mode:'flight',locked:true,bank:0,speed:620,heat:0,warning:'',loss:'',entry:false,range:0,nearest:0};
  let touch=0,charging=false,ring=0;
+ const before=V();
+ function startPass(){
+   if(ship.mode!=='orbit'||ship.course<7||ship.course>10)return;
+   ship.pass=flyby(T,bodies[ship.course-earth],p,forward,lift);
+   ship.mode='pass'
+ }
  function target(i){
    if(i===ship.course&&ship.mode==='orbit')return;
-   ship.course=i;ship.mode='flight';ship.locked=true;ship.speed=min(ship.speed,900);
+   ship.pass=null;ship.course=i;ship.mode='flight';ship.locked=true;ship.speed=min(ship.speed,900);
    ship.warning='';ship.entry=false
  }
  function capture(i){
    const b=bodies[i-earth];
-   ship.course=i;ship.mode='orbit';ship.locked=true;
+   ship.pass=null;ship.course=i;ship.mode='orbit';ship.locked=true;
    lift.subVectors(p,b.centre).normalize();
    forward.projectOnPlane(lift);
    if(forward.lengthSq()<.001)forward.crossVectors(abs(lift.y)>.99?side.set(1,0,0):up,lift);
@@ -40,13 +47,19 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
    const b=bodies[ship.course-earth],sunBody=bodies[sun-earth];
    const bank=input.x*dt*1.64+input.lookX*.0036;
    const tilt=(+input.jump- +input.crouch)*dt*1.1-input.lookY*.0035;
-   if(abs(bank)>.0004||abs(tilt)>.0004){
+   before.copy(p);
+   if(!ship.pass&&(abs(bank)>.0004||abs(tilt)>.0004)){
      ship.mode='flight';ship.locked=false
    }
    ship.entry=false;ship.warning='';touch-=dt;ring-=dt;
    const boost=input.boost||input.z>.25,braking=input.z<-.24;
    const d=p.distanceTo(b.centre),orbitRadius=inOrbit(b);
-   if(ship.mode==='orbit'){
+   if(ship.pass){
+     const done=ship.pass.step(dt,input);
+     ship.speed=ship.pass.speed;
+     ship.bank+=(ship.pass.bank-ship.bank)*rate(dt,4.3);
+     if(done)capture(ship.course)
+   }else if(ship.mode==='orbit'){
      const radius=orbitRadius+(d-orbitRadius)*exp(-dt*2.72);
      ship.speed+=(b.r*(braking?0:boost?.314:.134)-ship.speed)*rate(dt,2.38);
      radial.subVectors(p,b.centre).normalize();
@@ -166,14 +179,12 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
    const fast=ship.speed>2320;
    if(fast!==charging){charging=fast;api.foley(fast?'windup':'pressure',.6)}
    // Cross Saturn's ring plane, including on an inclined orbit.
-   const saturn=bodies[8-earth],lean=saturn.tilt*Math.PI/180;
-   radial.subVectors(p,saturn.centre);const r=radial.length()/saturn.r;
-   if(r>1.22&&r<2.29&&abs(radial.x*sin(lean)+radial.y*cos(lean))<53&&ring<=0){
-     api.foley('stone',.77);ring=1.44
+   if(ring<=0&&ringCrossing(bodies[8-earth],before,p)){
+     api.foley('ringIce',.84);ring=1.44
    }
    ship.ring=ring>1.12;
    ship.near=nearest.name;
    ship.detail=(ship.mode==='orbit'?'Altitude ':'')+rangeText(ship.range)+'  ·  '+rangeText(ship.speed)+'/s'
  }
- return Object.assign(ship,{target,update})
+ return Object.assign(ship,{target,update,startPass})
 }

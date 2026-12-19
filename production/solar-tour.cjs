@@ -146,7 +146,19 @@ async function flight(browser,touch){
      await use();await shot(name+'-reply',128);
      if(fields)await visit(name);
      await launch();await shot(name+'-return',257)
-   }else await shot(name+'-scan',141);
+   }else if(i===13)await shot(name+'-scan',141);
+   else{
+     await until('Pull out',6);await tick(44);await use();await tick(15);
+     assert.ok(!await page.evaluate(name=>found().includes('sol-'+name),name),name+' saved on abort');
+     await until({7:'Chase',8:'Skim',9:'Follow',10:'Ride'}[i]);await use();
+     await shot(name+'-turn',81);
+     await page.evaluate(name=>{
+       for(let i=0;i<1150&&!found().includes('sol-'+name);i++)advance(1)
+     },name);
+     await shot(name+'-signal',4);await shot(name+'-pass',42);
+     await wait('$(".flight small").textContent==="In orbit"');
+     await shot(name+'-return')
+   }
    assert.ok(await page.evaluate(name=>found().includes('sol-'+name),name),name+' was not recorded');
    if(i!==13)await chart()
  }

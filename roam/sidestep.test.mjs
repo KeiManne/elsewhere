@@ -1,6 +1,35 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {makeRoom} from './sidestep.js';
+import {makeRoom,notice} from './sidestep.js';
+
+test('A passerby watches a pedestrian, shields a cup from a runner, then relaxes',()=>{
+ for(const hz of [30,60,120]){
+   const dt=1/hz,n={x:0,z:0,yaw:0,cup:true},p={x:.35,z:-1.62},feet={dx:0,dz:0};
+   for(let i=0;i<hz;i++)notice(n,p,feet,dt);
+   assert.ok(n.attention>.67&&n.glance<0);assert.equal(n.brace,0);
+   feet.dz=9;p.z=-5;
+   for(let i=0;i<Math.round(.52*hz);i++){notice(n,p,feet,dt);p.z+=feet.dz*dt}
+   assert.ok(n.brace>.9);assert.ok(n.glance<-.25);
+   for(let i=0;i<Math.round(.32*hz);i++){notice(n,p,feet,dt);p.z+=feet.dz*dt}
+   assert.ok(n.brace>.39&&n.attention>.39);
+   for(let i=0;i<4*hz;i++){notice(n,p,feet,dt);p.z+=feet.dz*dt}
+   assert.equal(n.brace,0);assert.equal(n.attention,0)
+ }
+});
+
+test('A run in the other direction has no effect, but a heavy landing draws a look',()=>{
+ const n={x:1,z:1,yaw:0},feet={dx:0,dz:-8},p={x:0,z:0};
+ for(let i=0;i<30;i++)notice(n,p,feet,1/60);
+ assert.equal(n.brace,0);
+ feet.land=1;notice(n,p,feet,1/60);
+ assert.ok(n.brace>0&&n.glance>0)
+});
+
+test('When a stop puts you exactly on a walker, they move to the clear side',()=>{
+ const n={x:0,z:0,yaw:0,speed:0,spaceX:0,spaceZ:0};
+ makeRoom(n,{x:0,z:0},{dx:0,dz:0},1/60,{blocked:x=>x>0});
+ assert.ok(n.x<-.66)
+});
 
 function pass(yaw,speed,walk=0,offset=0,blocked=()=>false,angle=0){
  const dx=Math.sin(angle),dz=Math.cos(angle),dt=1/60;

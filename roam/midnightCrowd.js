@@ -1,4 +1,4 @@
-import {makeRoom} from './sidestep.js';
+import {makeRoom,notice} from './sidestep.js';
 import {joints,pedestrian} from './commuters.js';
 import {masonry} from './civic.js';
 import {neon} from './timesLight.js';
@@ -243,8 +243,8 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        pace=makeRoom(n,p,feet,dt,street);
        n.y=street.ground(n.x,n.z)
      }
-     n.phase=(n.phase+dt*tau*pace/(1.307*n.scale.y))%tau;
      n.pace=min(1,pace*.811);
+     n.phase=(n.phase+dt*tau*pace/(1.307*n.scale.y*max(.41,n.pace)))%tau;
      n.look=.286*sin(k);
      // A few people notice the picture before the rest. On the steps
      // their feet stay planted while eyes and shoulders follow the light.
@@ -264,7 +264,8 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        n.picture=.58+.412*sin(k*.68);n.gaze=.287-.467*(1-n.picture)
      }
      if(n.peer)n.talking=max(0,sin(time*1.438+(n.key<n.peer.key?0:PI)+min(n.key,n.peer.key)));
-     if(!n.step&&r<4.762)n.look+=.412*(1-r*.21)*(x*cos(n.yaw)-z*sin(n.yaw));
+     if(!n.step&&Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
+     else n.attention=n.brace=n.surprise=0;
      if(r<3.72*3.72)close.push(n);
      n.jacket=n.coat&&r<32*32?gear.jacket:null;
      figures.add(n,time,r<21*21)

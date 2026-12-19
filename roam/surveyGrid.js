@@ -52,6 +52,8 @@ export function* surveyGrid(T,height){
  east.align(0);south.align(0);
  const cells=side*side,geometry=new T.BufferGeometry();
  const pos=new T.BufferAttribute(new Float32Array(cells*3),3);
+ const curvature=new T.BufferAttribute(new Int8Array(cells),1,true);
+ geometry.setAttribute('curvature',curvature.setUsage(T.DynamicDrawUsage));
  const normal=new T.BufferAttribute(new Float32Array(cells*3),3);
  geometry.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
  geometry.setAttribute('normal',normal.setUsage(T.DynamicDrawUsage));
@@ -96,7 +98,14 @@ export function* surveyGrid(T,height){
        n[k]=dx*v;n[k+1]=v;n[k+2]=dz*v
      }
    }
-   pos.needsUpdate=normal.needsUpdate=true
+   // Change in gradient across the cell measures how much of the sky
+   // is lost against opposing slopes, independent of the current spacing.
+   for(let j=1,i=side+1;j<side-1;j++,i+=2)for(let x=1;x<side-1;x++,i++){
+     const k=i*3,r=side*3;
+     const slope=n[k-3]-n[k+3]+n[k-r+2]-n[k+r+2];
+     curvature.array[i]=Math.max(-127,Math.min(127,126*slope*n[k+1]))
+   }
+   pos.needsUpdate=normal.needsUpdate=curvature.needsUpdate=true
  }
  shape();
  function move(x,z){

@@ -226,6 +226,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      area.sky.visible=area.station.visible=canopy.visible=false;
      fleet.hide();
      stars=solarSky(T,scene,area);
+     if(index===earth||index===earth+1)stars.refine();
      deep=solarPilot(T,planetsFar,p,forward,lift,index,api,fromEarth);
      speed=previous=deep.speed;mode='flight';sky.ascent.value=0;area.space.value=1;
      deepLabel()
@@ -247,7 +248,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      return
    }
    if(descent||brake)target(selected);
-   if(deep&&i>=earth){api.note('');deep.target(i);deepLabel();api.foley('switch');return}
+   if(deep&&i>=earth){if(i===earth||i===earth+1)stars.refine();api.note('');deep.target(i);deepLabel();api.foley('switch');return}
    if(i>=earth)fetchPlates([solarMap]);
    jump={i,t:0,crossed:false};
    api.clear();api.discardNext();api.note('');api.prompt('');

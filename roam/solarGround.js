@@ -41,7 +41,7 @@ export function landingSite(T,api,b){
    u.grounded.value=1;u.exclude.value=b.index-earth;u.origin.value.copy(origin);u.axes.value.copy(axes);
    u.haze.value=site.air;u.skyTint.value.set(site.haze).convertLinearToSRGB();
    const tint=scene.fog.color.clone();
-   scene.fog.color.set(site.haze);scene.fog.density=site.air*(b.key==='venus'?.009:.006);
+   scene.fog.color.set(site.haze);scene.fog.density=site.air*(b.key==='venus'?.0074:.0051);
    fill.color.set(site.air?site.haze:0x91afe9);
    fill.groundColor.set(site.shade);fill.intensity=site.air?1.74:.59;
    area.space.value=0;area.sky.material.uniforms.lightAxis.value.copy(sun);
@@ -71,8 +71,8 @@ export function landingSite(T,api,b){
    const home={x:0,z:0,yaw:0,name:'Landing site'};
    function signal(){return activity.tracking||(!done?base:fieldDone&&hypot(x-field.x,z-field.z)<46?home:other)}
    const low=surveyFlight(T,api,basin,skiff,wings,camera,gear,saved,readout,status,blocks,signal,disembark);
-   function disembark(u,v,a){
-     x=u;z=v;y=ground(x,z);yaw=a;pitch=hypot(x-field.x,z-field.z)<10?(field.look??-.105):-.105;
+   function disembark(u,v,a,tilt=-.105){
+     x=u;z=v;y=ground(x,z);yaw=a;pitch=hypot(x-field.x,z-field.z)<10?(field.look??-.105):tilt;
      [solids[0][0],solids[0][1]]=[skiff.root.position.x,skiff.root.position.z];
      flying=held=recognised=false;vx=vz=vy=0;near='';focus=0;walk=true;touchdown=.27;
      api.clear();api.buttons('city');api.vehicle('Fly low','W A S D walk  ·  Shift run  ·  Space jump');
@@ -217,7 +217,7 @@ export function landingSite(T,api,b){
      if(!leaving&&prev<3.42&&age>=3.42){api.foley('gear',.91);api.prompt('');status.textContent='Landed'}
      if(!leaving&&!walk&&!low.active&&age>=4.46){
        api.root.classList.add('surveying');
-       disembark(x,z,0);
+       disembark(x,z,0,b.key==='luna'?.09:-.105);
        api.note(done?site.report:site.use+'.',3.4);status.textContent='On foot'
      }
      const playing=activity.playing;

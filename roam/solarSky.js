@@ -1,4 +1,6 @@
 import {ringIce} from './ringIce.js';
+import {planetLight} from './planetLight.js';
+import earthMap from './surfaces/earth.webp';
 import sheet from './surfaces/sol.webp';
 import {neighbours} from './ephemeris.js';
 import {streetPlate} from './streetPlate.js';
@@ -10,10 +12,18 @@ export function solarSky(T,scene,area){
  const ready={value:0},atlas=new T.Texture();
  atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;
  if(sheet)streetPlate(T,sheet,atlas,()=>{ready.value=1});
+ const weather=new T.Texture(),detail={value:0};
+ weather.generateMipmaps=false;weather.minFilter=T.LinearFilter;weather.wrapS=T.RepeatWrapping;
+ let requested=false,loaded=false,fade;
+ function refine(){
+   if(requested||!earthMap)return;
+   requested=true;
+   streetPlate(T,earthMap,weather,()=>{loaded=true})
+ }
  const positions=neighbours.map(b=>new T.Vector4(b.x,b.y,b.z,b.r));
  const spin=neighbours.map(b=>new T.Vector2(Math.sin(b.tilt*Math.PI/180),Math.cos(b.tilt*Math.PI/180)));
  const origin=new T.Vector3(),axes=new T.Matrix3();
- const uniforms={ready,atlas:{value:atlas},moon:area.sky.material.uniforms.albedo||{value:null},
+ const uniforms={ready,weather:{value:weather},detail,altimeter:area.sky.material.uniforms.relief,atlas:{value:atlas},moon:area.sky.material.uniforms.albedo||{value:null},
    bodies:{value:positions},tilts:{value:spin},clock:{value:0},exclude:{value:-1},grounded:{value:0},
    skyTint:{value:new T.Color()},haze:{value:0},
    origin:{value:origin},axes:{value:axes},speed:{value:0},axis:{value:new T.Vector3()}};
@@ -36,7 +46,8 @@ export function solarSky(T,scene,area){
      uniform vec3 origin,axis,skyTint;
      uniform mat3 axes;
      uniform float haze;
-     uniform sampler2D atlas,moon;
+     uniform sampler2D atlas,moon,altimeter,weather;
+     uniform float detail;
      const float pi=3.14159265359;
      float hash(vec2 p){
        vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -55,6 +66,7 @@ export function solarSky(T,scene,area){
      }
      vec3 largeMap(vec2 uv,float x,float y){return plate(uv,vec2(x,y),vec2(1024.,512.));}
      vec3 smallMap(vec2 uv,float x,float y){return plate(uv,vec2(x,y),vec2(512.,256.));}
+     ${planetLight}
      vec3 field(vec3 d){
        vec2 p=polar(d)*vec2(1060.,530.);
        vec2 id=floor(p);
@@ -204,23 +216,12 @@ export function solarSky(T,scene,area){
        if(i==9)return hot(n,view);
        vec3 base,air=vec3(.09,.145,.23),lit=vec3(0.);
        if(i==0){
-         // Independently advected cloud cover with a sunward shadow offset.
-         base=largeMap(uv,0.,0.);
-         vec2 v=uv+vec2(.00031*clock,0.);
-         vec3 radar=largeMap(v,1024.,0.);
-         float cover=smoothstep(.078,.93,radar.r);
-         float shadow=largeMap(v+sun.xz*.0034,1024.,0.).r;
-         float ocean=smoothstep(.022,.16,base.b-base.r);
-         float water=pow(max(0.,dot(reflect(-sun,n),eye)),92.)*ocean;
-         base=mix(base,vec3(.117,.21,.264),ocean*.35);
-         base*=mix(.95,.77,ocean)*(1.-.31*shadow);
-         base=mix(base+water*vec3(.93,.83,.65),vec3(1.,1.,1.04),cover*.89);
-         float lights=largeMap(uv,1024.,0.).g;
-         lit+=vec3(1.74,.98,.4)*lights*(1.-.72*cover)*(1.-smoothstep(-.24,.01,light));
-         lit+=vec3(.63,.135,.02)*exp(-abs(light+.147)*16.)*(.26+edge);
+         if(ready>.5)return home(uv,n,eye,sun,d);
          air=vec3(.162,.537,1.12);
-       }else if(i==1){base=pow(max(vec3(0.),texture2D(moon,vec2(uv.x,1.-uv.y)).rgb),vec3(.54));air=vec3(0.);}
-       else if(i==2){base=largeMap(uv,1024.,512.);air=vec3(.97,.35,.12);}
+       }else if(i==1||i==7){
+         if(ready>.5||i==1)return vacuum(uv,n,eye,sun,d,i==1);
+         air=vec3(.0);
+       }else if(i==2){base=largeMap(uv,1024.,512.);air=vec3(.97,.35,.12);}
        else if(i==3){
          uv.x+=sin(uv.y*98.+clock*.051)*.0015;
          base=largeMap(uv,0.,512.);air=vec3(.88,.63,.44);
@@ -233,7 +234,6 @@ export function solarSky(T,scene,area){
          air=vec3(1.,.77,.53);
        }else if(i==5){base=smallMap(uv,1536.,1024.);air=vec3(.15,.83,1.);}
        else if(i==6){base=smallMap(uv,0.,1280.);air=vec3(.18,.41,1.);}
-       else if(i==7){base=smallMap(uv,0.,1024.);air=vec3(.0);}
        else{base=smallMap(uv,512.,1024.);air=vec3(1.,.64,.28);}
        float grain=noise(uv*vec2(2135.,1067.))-.5;
        if(ready<.5)base=mix(vec3(.18,.26,.38),air*.7+.24,.59+.19*sin(row*36.));
@@ -245,7 +245,6 @@ export function solarSky(T,scene,area){
        float dusk=smoothstep(-.25,.12,light);
        vec3 color=base*(vec3(.095,.126,.208)+noon*vec3(1.06,.99,.92));
        color+=air*(gas?.22*edge+.04*near:.54*edge+.114*near)*dusk;
-       if(i==1||i==7)color+=vec3(.132,.149,.204)*edge*(.5+near);
        return color+lit*ready;
      }
      void main(){
@@ -281,7 +280,7 @@ export function solarSky(T,scene,area){
        }
        if(hit>=0){
          vec3 n=normalize((eye-bodies[hit].xyz)+dir*dist);
-         col=rock(hit,n,-dir,sun,limb);
+         col=rock(hit,n,-dir,hit==9?sun:normalize(-bodies[hit].xyz),limb);
        }
        if(air<dist*1.11)col+=halo;
        // A real, tilted annulus. The far side can pass behind Saturn and
@@ -309,10 +308,24 @@ export function solarSky(T,scene,area){
        if(haze>.01){
          float h=clamp(dot(dir,axes[1]),0.,1.);
          float glow=max(0.,dot(dir,sun));
-         vec3 dusk=mix(skyTint,skyTint*vec3(.47,.534,.67),pow(h,.45));
-         float striation=noise(dir.xz/(h+.29)*3.8+vec2(clock*.005,0.))-.5;
-         dusk+=pow(glow,6.)*vec3(.39,.23,.15)+striation*.092;
-         col=mix(dusk,col,(1.-haze)*(.37+.6*h));
+         // Match the haze at the horizon to the fog on the terrain.
+         // Sample a wind-sheared layer in the tangent plane of the site.
+         vec2 high=vec2(dot(dir,axes[0]),dot(dir,axes[2]))/(h+.097);
+         high.x+=clock*.008;
+         vec2 jet=high*vec2(.83,4.2)+airMass(high*1.4)*.87;
+         float cloud=airMass(jet)+.19*airMass(jet*6.+clock*.013)-.59;
+         float depth=smoothstep(.018,.465,h);
+         vec3 dusk;
+         if(haze<.8){
+           dusk=mix(skyTint,vec3(.644,.364,.272),.81*sqrt(h));
+           dusk+=.44*cloud*vec3(1.,.86,.8)*smoothstep(-.21,.1,cloud);
+           dusk+=pow(glow,19.)*vec3(.075,.32,.52);
+           dusk=mix(dusk,col,.23*pow(glow,47.));
+         }else{
+           dusk=mix(skyTint,vec3(.45,.224,.118),sqrt(h));
+           dusk+=.51*cloud+pow(glow,5.)*vec3(.47,.35,.13);
+         }
+         col=mix(skyTint,dusk,depth);
        }
        if(speed>.01)col+=vec3(.083,.112,.19)*smoothstep(.34,1.,dot(axis,dir))*speed;
        gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
@@ -320,10 +333,14 @@ export function solarSky(T,scene,area){
      }`
  }));
  sky.renderOrder=-100;sky.frustumCulled=false;scene.add(sky);
- return {sky,uniforms,tick(t,dir,speed,position){
+ return {sky,uniforms,refine,tick(t,dir,speed,position){
    ice.tick(position,uniforms.grounded.value);
+   if(loaded&&detail.value<1){
+     fade??=t;
+     detail.value=Math.min(1,Math.max(0,t-fade)*1.85)
+   }
    uniforms.clock.value=t;uniforms.axis.value.copy(dir);uniforms.speed.value=speed
  },dispose(){
-   ice.dispose();sky.removeFromParent();sky.material.dispose();atlas.dispose()
+   ice.dispose();sky.removeFromParent();sky.material.dispose();atlas.dispose();weather.dispose()
  }}
 }

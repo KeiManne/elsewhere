@@ -1,3 +1,4 @@
+import {downwash} from './downwash.js';
 import {launchFrom} from './launchArc.js';
 import {horizon,entryPath,entryEye,entryHeight,entryPitch} from './entryPath.js';
 import {sites,suitStep} from './surveyTerrain.js';
@@ -32,6 +33,7 @@ export function landingSite(T,api,b,radial,forward){
    scene.add(root);
    const feet=tracks(T,root,ground,Math.random,sun,false,basin.stones,site.gravity,site.tint);
    const gear=landingGear(T,root,ground,feet);
+   const wash=api.reduced?null:downwash(T,root,basin,sun,api.foley);
    const u=stars.uniforms;
    u.grounded.value=1;u.exclude.value=b.index-earth;u.origin.value.copy(origin);u.axes.value.copy(axes);
    u.haze.value=site.air;u.skyTint.value.set(site.haze).convertLinearToSRGB();
@@ -213,6 +215,7 @@ export function landingSite(T,api,b,radial,forward){
        if(seconds<1.41&&seconds+dt>=1.41)api.foley(site.air?'cloud':'pressure',.74);
        write('Altitude '+(arc.metres<1000?arc.metres+' m':round(arc.metres/1000)+' km'));
        lamp.target.position.copy(rig.position);lamp.position.copy(rig.position).addScaledVector(sun,76);
+       wash?.(dt,rig,.72+power*.4,low.craft?.speed);
        feet.update(dt);
        return reached?arc:false
      }
@@ -280,6 +283,8 @@ export function landingSite(T,api,b,radial,forward){
      }
      const target=walk?camera.position:skiff.root.position;
      lamp.target.position.copy(target);lamp.position.copy(target).addScaledVector(sun,76);
+     const lift=walk?0:low.active?min(1,low.thrust*.17):smooth((3.49-age)/.46);
+     wash?.(dt,skiff.root,lift,low.craft?.speed);
      feet.update(dt);
      return false
    }

@@ -3,13 +3,19 @@
 export function regolith(T,site,key,grit,sun){
  const material=new T.MeshLambertMaterial({color:site.tint,blending:T.CustomBlending});
  material.grit=grit.plate;
+ material.jets=[{value:new T.Vector4(0,0,0,0)},{value:new T.Vector4(0,0,0,0)}];
  material.onBeforeCompile=s=>{
    s.uniforms.rockLight={value:sun};
+   [s.uniforms.jetL,s.uniforms.jetR]=material.jets;
    s.uniforms.soil={value:grit.plate};s.uniforms.soilReady=grit.loaded;
    s.uniforms.layer={value:{luna:0,mercury:1,mars:2,venus:3}[key]};
    s.vertexShader='attribute float curvature; varying float cup; varying vec3 ridge;\n'+s.vertexShader.replace(
      '#include <begin_vertex>','#include <begin_vertex>\nridge=position;cup=curvature;');
-   s.fragmentShader=soil+s.fragmentShader.replace('#include <normal_fragment_maps>',surface);
+   s.fragmentShader=soil+s.fragmentShader.replace('#include <normal_fragment_maps>',surface)
+     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+       vec3 left=ridge-jetL.xyz,right=ridge-jetR.xyz;
+       float jet=jetL.w/(1.+4.1*dot(left,left))+jetR.w/(1.+4.1*dot(right,right));
+       totalEmissiveRadiance+=vec3(.16,.28,.68)*jet*max(0.,micro.y);`);
  };
  return material
 }
@@ -20,6 +26,7 @@ const soil=`
  uniform sampler2D soil;
  uniform float soilReady,layer;
  uniform vec3 rockLight;
+ uniform vec4 jetL,jetR;
 
  // A scatter of overlapping small, eroded bowls. Fade them out before
  // either side of the lip can shrink below a pixel at a grazing angle.

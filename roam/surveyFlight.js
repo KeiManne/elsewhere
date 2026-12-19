@@ -132,5 +132,5 @@ export function surveyFlight(T,api,basin,skiff,wings,camera,gear,saved,readout,s
  return {start,command,update,clear,get craft(){return course?.p},
    get active(){return !!course},
    get cover(){return remote&&course?1-smooth((course.p.travel-.06)/.41):0},
-   get thrust(){return (course?.p.power||0)*29}}
+   get thrust(){return join?0:(course?.p.power||0)*29}}
 }

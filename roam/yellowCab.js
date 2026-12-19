@@ -1,5 +1,6 @@
 import {neon} from './timesLight.js';
-import {shell,lenses,alloyWheel,vehicleParts} from './trafficSkin.js';
+import {flank,shell,lenses,alloyWheel,vehicleParts} from './trafficSkin.js';
+import {cabins} from './cabins.js';
 import {traffic} from './seventh.js';
 
 const {PI,abs}=Math;
@@ -7,8 +8,8 @@ const colours=[0xc1c5ce,0x1f2531,0xf5f2e2,0x783734,0x424343,0x173350,0xa5a19f,0x
 
 // The roof meter and the door stripe give the cabs their silhouette.
 // Lamps and glass read the same patch of sky as the street underneath.
-function body(T,light){
- return new T.ShaderMaterial({uniforms:light.shared,vertexColors:true,side:T.DoubleSide,
+function body(T,light,windows=false){
+ return new T.ShaderMaterial({uniforms:light.shared,vertexColors:true,side:windows?T.FrontSide:T.DoubleSide,transparent:windows,depthWrite:!windows,
    defines:{LAUNCH_WALLS:light.shared.walls.value.length},
    vertexShader:`
      varying vec3 p,N,base;
@@ -57,18 +58,28 @@ function body(T,light){
        // after conversion to linear. Keep seals and chrome out of the mask.
        float glass=(1.-coat)*step(.04,base.b-base.r)*(1.-step(.022,base.r));
        vec3 r=reflect(-v,n);
-       vec3 c=base*(splash(p,n)+.172)+.003;
-       vec3 image=splash(p+r*1.3,r);
-       float fresnel=1.-clamp(dot(n,v),0.,1.);
-       vec2 q=(r.xz*.885-p.xz*.0137)/(abs(r.y)+.248);
-       float signFace=(1.-smoothstep(.343,.39,abs(fract(q.x)-.5)))*(1.-smoothstep(.35,.43,abs(fract(q.y)-.5)));
-       c+=image*(.054+.289*glass+.145*coat+.415*fresnel*fresnel)*(.354+.76*signFace);
+       float fade=clamp(dot(n,v),0.,1.),fresnel=1.-fade;
+       float edge=fresnel*fresnel*(.32+.68*fresnel);
+       float finish=coat+glass;
+       float trim=smoothstep(.038,.25,max(max(base.r,base.g),base.b));
+       vec3 c=base*(splash(p,n)*(.85+.15*fade)+.113)+.002;
+       // The line of shop fronts follows the street's horizon. Dark
+       // road, lit windows and sky merge more softly in satin trim.
+       vec3 image=splash(p+1.8*r,r);
+       float level=r.y+.077*r.x-.018*sin(p.z*.69);
+       float skyline=smoothstep(.035,.28,level)*(1.-smoothstep(.37,.83,level));
+       float fluorescent=1.-smoothstep(.0,.032+.055*(1.-finish),abs(level-.251));
+       float shine=finish+.61*trim*(1.-finish);
+       vec3 strip=mix(vec3(.82,.863,1.),vec3(1.,.611,.34),smoothstep(-.28,.73,r.z));
+       c+=image*(.051+.43*skyline+fluorescent*.49)*(.338*coat+.51*glass+.092*trim+.71*edge*shine);
+       c+=strip*fluorescent*shine*(.044+.31*edge);
        float nearBody=1.-smoothstep(21.,35.,distance(cameraPosition,p));
        if(filmLive>.5&&r.y>.04&&glass+coat>.5&&nearBody>0.){
          c+=passing(r,coat)*nearBody*(.13*coat+.465*glass+.41*fresnel);
        }
-       c*=.64+.36*smoothstep(-.126,.51,p.y);
-       gl_FragColor=vec4(mist(p,c),1.);
+       c*=.38+.62*smoothstep(-.1,.54,p.y);
+       float pane=mix(.285+.57*edge,1.,smoothstep(19.,32.,distance(p,cameraPosition)));
+       gl_FragColor=vec4(mist(p,c),mix(1.,pane,glass));
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
@@ -81,7 +92,7 @@ function marker(T){
      varying vec3 col;
      void main(){
        vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
-       float beam=position.z<0.?7.43:mix(1.42,7.21,instanceColor.r);
+       float beam=position.z<0.?mix(1.24,6.38,step(.73,color.b)):mix(1.31,6.33,instanceColor.r);
        col=color*(position.y>1.?2.67:beam)*exp(-.0029*distance(cameraPosition,p));
        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
      }`,
@@ -102,11 +113,23 @@ function meter(part,sign,estate){
  sign.box(0xffcb76,0,y+.157,.186,.597,.177,.315);
  for(const s of [-1,1]){
    part.box(0x100e14,.302*s,y+.119,.186,.042,.209,.315);
-   const a=estate?.822:.769;
-   for(const z of [-.531,.478])part.box(0x191b1c,.939*s,.613,z,.009,.032,a);
-   part.disc(0x141313,.938*s,.543,-.275,.127,.027);
-   for(const j of [-1,0,1])part.box(0xec9b23,.953*s,.547,-.276+.05*j,.008,.11-.026*abs(j),.024);
-   for(let j=0;j<3;j++)part.box(0x201820,.119*s+j*.024*s,y+.157,.186-.161*s,.012,.073,.016)
+   // Readable from either approach. The ink sits on the light box.
+   const glyph=(x,w,b,h,angle=0)=>part.box(0x171418,s*x,y+.157+b,.186+.163*s,w,h,.009,0,0,angle*s);
+   glyph(-.183,.101,.045,.026);glyph(-.183,.028,0,.111);
+   glyph(-.089,.024,0,.119,-.304);glyph(-.051,.024,0,.119,.304);glyph(-.07,.065,-.021,.019);
+   glyph(.053,.027,0,.133,.609);glyph(.053,.027,0,.133,-.609);
+   glyph(.164,.03,0,.108);glyph(.164,.081,.045,.023);glyph(.164,.081,-.045,.023);
+   part.patch(0x191b1c,28,1,(u,v)=>{
+     const z=-.79+1.584*u,y=.575+.025*v+.027*z;
+     return [s*(flank(y,z)+.007),y,z]
+   });
+   part.disc(0x141313,.932*s,.532,-.297,.126,.023);
+   part.box(0xfba912,.949*s,.569,-.297,.01,.036,.142);
+   part.box(0xfba912,.949*s,.509,-.297,.01,.101,.041);
+   for(let j=0;j<17;j++)part.patch(0x18181b,1,1,(u,v)=>{
+     const z=-.75+.087*j+.044*u,y=.343+.028*(v+j%2);
+     return [s*(flank(y,z)+.006),y,z]
+   })
  }
 }
 function distant(batch,estate){
@@ -136,10 +159,10 @@ function spill(T){
      varying vec2 q;varying float brake;
      void main(){
        float x=abs(q.x),z=q.y,g=max(0.,-z-1.862);
-       float cone=(1.-smoothstep(.09,.64+.221*g,abs(x-.56)))*smoothstep(1.78,2.6,-z)*(1.-smoothstep(.52,7.24,g));
+       float cone=exp(-2.61*pow(abs(x-.61)/(.5+.282*g),2.))*smoothstep(.18,1.54,g)*(1.-smoothstep(.8,6.28,g));
        float red=(1.-smoothstep(.0,.823,abs(x-.586)))*smoothstep(1.864,2.14,z)*(1.-smoothstep(2.19,4.13,z));
        float shade=(1.-smoothstep(.647,1.332,x))*(1.-smoothstep(1.562,2.264,abs(z)));
-       gl_FragColor=vec4(vec3(.197,.204,.222)*cone+vec3(.22,.005,.001)*red*(.49+brake),shade*.91);
+       gl_FragColor=vec4(vec3(.079,.082,.093)*cone+vec3(.146,.005,.001)*red*(.49+brake),shade*.91);
      }`
  });
  return [g,mat]
@@ -148,7 +171,9 @@ function spill(T){
 export function yellowCabs(T,scene,light){
  const engine=traffic(),{fleet}=engine;
  const {batch,dispose}=vehicleParts(T);
- const coat=body(T,light),bulbs=marker(T),all=[],matrix=new T.Object3D(),hub=new T.Object3D(),colour=new T.Color();
+ const coat=body(T,light),tint=body(T,light,true),bulbs=marker(T),all=[],matrix=new T.Object3D(),hub=new T.Object3D(),colour=new T.Color();
+ const inside=cabins(T,batch,fleet.length,-1,true);
+ all.push(inside.mesh);scene.add(inside.mesh);
  function set(geo,mat,n=fleet.length){
    const m=new T.InstancedMesh(geo,mat,n);m.frustumCulled=false;
    m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0;
@@ -157,9 +182,9 @@ export function yellowCabs(T,scene,light){
  const trim=batch();lenses(trim);
  const fronts=set(trim.geometry(),bulbs),shadows=set(...spill(T)),wheels=set(alloyWheel(batch,false),coat,fleet.length*4);
  const models=[false,true].map(estate=>{
-   const part=batch(),roof=batch(),sign=batch();shell(part,estate);meter(roof,sign,estate);
+   const part=batch(),glass=batch(),roof=batch(),sign=batch();shell(part,estate,glass);meter(roof,sign,estate);
    return {near:set(part.geometry(),coat),far:set(distant(batch,estate).geometry(),coat),
-     cab:set(roof.geometry(),coat),meter:set(sign.geometry(),bulbs)}
+     glass:set(glass.geometry(),tint),cab:set(roof.geometry(),coat),meter:set(sign.geometry(),bulbs)}
  });
  dispose();
  // The wheel and meter meshes use white for their fixed, unpainted trim.
@@ -177,6 +202,8 @@ export function yellowCabs(T,scene,light){
      matrix.position.set(car.x,-.129+car.height,car.z);
      matrix.rotation.set(car.pitch,car.yaw,0,'YXZ');matrix.updateMatrix();
      place(near?model.near:model.far,colour.set(car.cab?0xffaf13:colours[car.id%8]));
+     if(near)place(model.glass,colour);
+     if(range<36*36)inside.place(inside.mesh.count,matrix.matrix,car.id,car,dt,p);
      colour.setRGB(car.brake,0,0);
      place(fronts,colour);
      if(car.cab){

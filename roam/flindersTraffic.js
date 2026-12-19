@@ -79,7 +79,7 @@ const routes=[[-366,-303,-226,-157,-98,-52],[211,142,97,29,-33],[-254,-172,-86,-
 export function avenue(T,scene,mat,shared){
  const {batch,dispose}=vehicleParts(T);
  const bulbs=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
- const {convoy,beacons,pose}=streetFleet(T,batch,lacquer(T,shared),bulbs,16);
+ const {convoy,beacons,pose}=streetFleet(T,batch,lacquer(T,shared),bulbs,16,1);
  dispose();scene.add(convoy,beacons);
  const phases=[2,2,0],signals=intersection(T,scene,mat);
  const cars=[],lanes=[],model=new T.Object3D();
@@ -123,7 +123,7 @@ export function avenue(T,scene,mat,shared){
    }
    for(const b of cars){
      model.position.set(b.x,asphalt,b.z);model.rotation.y=b.yaw;model.updateMatrix();
-     pose(b.id,model.matrix,b,b.brake)
+     pose(b.id,model.matrix,b,b.brake,dt,p)
    }
  }
  return {cars,step}

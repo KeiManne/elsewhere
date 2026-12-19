@@ -583,7 +583,7 @@ export function motorPool(T,scene){
        }
      }
      d.position.set(b.x,0,b.z);d.scale.set(1,1,1);d.rotation.set(0,b.yaw,0);d.updateMatrix();
-     pose(i,d.matrix,b,braking||b.pace<.25);shadows.setMatrixAt(i,d.matrix.multiply(imprint))
+     pose(i,d.matrix,b,braking||b.pace<.25,dt,p);shadows.setMatrixAt(i,d.matrix.multiply(imprint))
    }
    shadows.instanceMatrix.needsUpdate=true
  }

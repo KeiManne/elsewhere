@@ -5,7 +5,7 @@ import {places} from './places.js';
 const youtube='https://www.youtube.com/watch?v=';
 const records=[
  ['dunes','Welcome to Arrakis',null,.17],
- ['orbit','Calm Open World Mix',null,.16],
+ ['orbit','Calm Open World Mix',null,.55],
  ['valley','Sweden · C418',youtube+'5w3rRFWzjcM',.21],
  ['circuit','Mario Kart Stadium · Nintendo Music','https://share.music.nintendo.com/en-US/US/officialPlaylists/7d8fb81d-6bab-43a0-87d4-fed64772f75d',.25],
  ['liner','The Death Star and the Stormtroopers · John Williams',null,.115],
@@ -77,7 +77,7 @@ export function recordPlayer(profiles,setScore){
    setScore(score());
    if(active){
      const {vol,depth}=active;
-     vol.gain.setTargetAtTime(playing?depth*distance*level:0,vol.context.currentTime,.06)
+     vol.gain.setTargetAtTime(playing?depth*distance*level:0,vol.context.currentTime,area==='orbit'?.31:.06)
    }
  }
  function stop(){
@@ -124,7 +124,15 @@ export function recordPlayer(profiles,setScore){
      vol.gain.value=0;
      const src=ctx.createMediaElementSource(audio),url=file&&URL.createObjectURL(file);
      active={audio,src,vol,url,depth:row[3],slot:k,timer:setTimeout(fail,8000)};
-     src.connect(vol);vol.connect(bed);audio.loop=true;audio.onerror=fail;
+     if(id==='orbit'&&!file){
+       // The first piano notes sit well below the louder passages. Lift the
+       // recording and protect the loud sections before mixing in the hull.
+       const range=ctx.createDynamicsCompressor();
+       range.threshold.value=-19;range.knee.value=12;range.ratio.value=2.13;
+       range.attack.value=.007;range.release.value=.48;
+       src.connect(range);range.connect(vol)
+     }else src.connect(vol);
+     vol.connect(bed);audio.loop=true;audio.onerror=fail;
      const resume=positions.get(k);
      if(resume)audio.onloadedmetadata=()=>{if(resume<audio.duration)audio.currentTime=resume};
      audio.src=url||track;
@@ -141,6 +149,11 @@ export function recordPlayer(profiles,setScore){
    if(!active||area!=='lounge')return;
    const value=1-.76*Math.min(1,amount*1.28);
    if(Math.abs(distance-value)>.009){distance=value;mix()}
+ }
+ function thrust(speed){
+   if(!active||area!=='orbit')return;
+   const k=1-.33*Math.min(1,Math.max(0,speed-9)/21);
+   if(Math.abs(k-distance)>.022){distance=k;mix()}
  }
  function settings(page,back){
    const $=s=>document.querySelector('#inside '+s);
@@ -204,5 +217,5 @@ export function recordPlayer(profiles,setScore){
      draw()
    }
  }
- return {enter,setOut,stairs,settings,reload,get band(){return score()}}
+ return {enter,setOut,stairs,thrust,settings,reload,get band(){return score()}}
 }

@@ -1,0 +1,96 @@
+#stage.airborne.surveying #thumbs [data-control=jump]{display:flex}
+#stage.airborne #inspired{display:none}
+#book.orrery{
+ --gold:#ffda92;--rule:#f2e2c640;
+ color:#fff4d9;background:var(--grain) center / 235px,#101724;background-blend-mode:soft-light;
+ width:min(786px,100% - 24px);border:1px solid var(--rule);padding:6px clamp(14px,3cqw,35px) 12px
+}
+#book.orrery .bar{border-color:var(--rule);color:var(--gold)}
+#book.orrery .solar-head{display:flex;align-items:baseline;justify-content:space-between;font:12px var(--mono);gap:5px}
+#book.orrery h2{margin:16px 0 12px}
+.planet-grid{
+ position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(5,1fr);
+ padding:10px 0;gap:6px 0;border-block:1px solid var(--rule);
+ background:radial-gradient(ellipse at 14% 22%,#e5863012,transparent 47%),radial-gradient(ellipse at 79% 67%,#156fc230,transparent 57%),
+   radial-gradient(1px 1px at 33% 35%,#fff9,transparent) 0 0/43px 39px,radial-gradient(1px 1px at 57% 81%,#fff7,transparent) 0 0/67px 101px
+}
+.planet-grid:before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:repeating-radial-gradient(ellipse 97% 166% at -12% 0%,transparent 0 calc(16.666% - 1px),#d9eeff18 calc(16.666% - .6px) 16.666%)
+}
+.planet-grid button{position:relative;flex-direction:column;justify-content:flex-end;min-height:105px;padding:0 2px 6px;gap:0;font:20px/1 var(--serif)}
+.planet-grid i{
+ position:absolute;top:36%;left:50%;translate:-50% -50%;height:var(--diameter);aspect-ratio:1;
+ border-radius:50%;background:#896345 var(--surface) var(--u) var(--v) / var(--sheet) no-repeat;
+ box-shadow:inset -6px -3px 9px 1px #040409ec,inset 1px 1px 2px #fffbd476,0 0 12px #8fadd123
+}
+.planet-grid [data-orbit="13"] i{box-shadow:inset 3px 1px 18px #fff0ad,0 0 24px #ff932670,0 0 76px #e77d264d}
+.planet-grid [data-orbit="5"] i{background-position:center;background-size:200% 100%}
+.planet-grid [data-orbit="8"] i:after{content:"";position:absolute;inset:37% -41%;border:3px solid #e2c9a9;rotate:-24deg;border-top-color:transparent;border-radius:50%;box-shadow:0 1px 0 1px #857460}
+.planet-grid em,.planet-grid button:is(:hover,[aria-pressed=true]){color:var(--gold)}
+.planet-grid em{position:absolute;font:12px var(--mono);padding-left:5px}
+.planet-grid [aria-pressed=true] i:before{content:"";position:absolute;inset:-6px;border:1px solid var(--gold);border-radius:50%}
+.planet-grid [aria-pressed=true] span{border-bottom:1px solid currentColor}
+.solar-leg{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:94px;padding:12px 0}
+.solar-leg small,.home-leg span,.earth-ports small{color:var(--gold);font:12px/1.45 var(--mono)}
+#book .solar-leg p{margin:3px 0 0;text-wrap:balance}
+.solar-leg .plot{color:#171724;background:var(--gold);padding:0 16px;border-radius:3px;font:15px var(--mono);flex:none}
+.home-leg{display:flex;align-items:center;border-top:1px solid var(--rule);justify-content:space-between;padding-top:4px}
+.home-leg button{font:18px var(--serif)}
+:is(.home-leg,.earth-ports) button:hover{color:var(--gold)}
+.earth-ports button{width:100%;min-height:66px;border-top:1px solid var(--rule);font:26px var(--serif);justify-content:flex-start}
+.earth-ports small{margin-left:auto}.earth-ports svg{width:24px}
+.flight .chart-key{position:absolute;right:var(--pad);bottom:calc(var(--low) + 100px);color:#ffdf9b;text-shadow:0 1px 4px #110f1b}
+.flight .warning{position:absolute;top:26%;left:50%;translate:-50%;font:16px var(--mono);color:#fff1cb;background:#732615d9;padding:7px 14px;text-align:center}
+.flight .exposure{position:absolute;inset:0;pointer-events:none}
+.flight .readings{filter:drop-shadow(1px 1px 3px #03030c)}
+#stage.airborne .flight .chart-key{background:#151e30c7;padding:0 13px;border-radius:3px;border:1px solid #fcd6956b}
+#stage .orbit-return{position:absolute;top:calc(var(--top) + 64px);right:var(--pad);padding:0 10px;background:#151e30bf;border:1px solid #fff6;color:#ffe6ae;border-radius:4px}
+@container(max-width:580px){
+ #book.orrery{padding-bottom:6px}
+ #book.orrery .solar-head{font-size:10px}
+ #book.orrery .solar-head h2{font-size:29px}
+ .planet-grid{grid-template-columns:repeat(4,1fr);padding:6px 0}
+  .planet-grid [data-orbit="8"],.planet-grid [data-orbit="7"]{grid-column:span 2}
+ .planet-grid button{min-height:80px;font-size:16px;padding-bottom:3px}
+ .planet-grid i{height:calc(.78 * var(--diameter))}
+ .planet-grid em{font-size:10px;padding-left:2px}
+ .solar-leg{flex-direction:column;align-items:stretch;gap:8px;padding:8px 0}
+ #book .solar-leg p{font-size:16px}
+ .home-leg span{display:none}
+ .home-leg button{font-size:16px}
+ .earth-ports button{font-size:20px}.earth-ports small{font-size:10px}
+ .flight .warning{font-size:13px;width:max-content;max-width:79%}
+}
+@media(pointer:coarse),(max-width:650px){
+ .flight .chart-key{bottom:calc(var(--low) + 62px);font-size:12px}
+ .airborne #inspired{display:none}
+ .flight .warning{top:calc(var(--top) + 92px)}
+ .airborne:has(.warning:not([hidden])) #toast{display:none}
+ #stage .orbit-return{font-size:12px}
+}
+@container(max-height:500px){
+ #book.orrery{max-height:calc(100% - 12px);padding-bottom:4px}
+ #book.orrery .solar-head{display:none}
+ .planet-grid{grid-template-columns:repeat(5,1fr);padding:4px 0}
+  .planet-grid [data-orbit="8"],.planet-grid [data-orbit="7"]{grid-column:auto}
+ .planet-grid button{min-height:62px;font-size:15px;padding:0}
+ .planet-grid i{height:calc(.55 * var(--diameter))}
+ .solar-leg{flex-direction:row;gap:7px;min-height:57px;padding:4px 0}
+ #book .solar-leg p{font-size:14px;margin:0}
+ .solar-leg small{font-size:10px}
+ .home-leg{padding:0}.home-leg button{font-size:15px}
+ .flight .chart-key{bottom:calc(var(--low) + 56px)}
+}
+@container(max-width:500px) and (max-height:675px){
+ #book.orrery{padding-inline:10px;max-height:calc(100% - 12px);padding-bottom:5px}
+ #book.orrery .solar-head h2{font-size:23px;margin-block:8px}
+ #book.orrery .solar-head span{font-size:10px}
+ .planet-grid{gap:3px 0;padding:4px 0}
+ .planet-grid i{height:calc(.62 * var(--diameter))}
+ .planet-grid button{min-height:68px;font-size:15px}
+ .planet-grid em{top:5px;right:3px}
+ .home-leg button{font-size:15px}
+ .solar-leg{gap:5px;padding:6px 0}
+ #book .solar-leg p{font-size:15px;line-height:1.12}
+}

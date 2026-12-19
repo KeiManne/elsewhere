@@ -199,6 +199,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    }));
    moons.push({id:'station',name:stationSite.name,icon:'orbit',description:'TIE fighters patrol this airspace. Take the shuttle from Sunport if you want to get aboard.',
      active:orbital.active&&orbital.targetIndex===3,action:'Approach'});
+   moons.push({id:'earth',name:'Solar system',icon:'orbit',description:'Jump to Earth. Open the star chart in flight to visit the other planets.',action:'Fly to Earth'});
    if(orbital.active)return [...moons,{id:'dunes',name:places.dunes.name,icon:'sun',description:'Fly back to where you took off.',action:'Return home'}];
    return [
     ...(api.has('sand-song')?[{id:'song',name:'Sand song',icon:'orbit',description:'Three notes from deep beneath the Singing Flats.',action:'Listen'}]:[]),
@@ -209,6 +210,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    ]
  }
  function equip(id){
+   if(id==='earth'){launch(4);return}
    if(id==='station'){launch(3);return}
    if(id==='alba'||id==='vesper'||id==='dunes'){launch(['alba','vesper','dunes'].indexOf(id));return}
    if(id==='song')sing();
@@ -593,7 +595,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  if(beacon){stake.visible=true;stake.position.set(beacon.x,h(beacon.x,beacon.z),beacon.z)}
  const ndc=V();
  let crossed,guard=saved?api.arrival?.from||saved.crossed||stops.find(s=>hypot(s.x-player.x,s.z-player.z)<6.5)?.key:null;
- if((api.arrival||saved?.crossed)&&border[guard])arrive(api.arrival);
+ if(!api.arrival?.earthReturn&&(api.arrival||saved?.crossed)&&border[guard])arrive(api.arrival);
  function arrive(info){
    const g=border[guard],out=turnout(guard,info?.lane??saved?.lane);
    player.x=out.x;player.z=out.z;
@@ -716,6 +718,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    if(orbital.active){
      orbital.update(dt,t,input);
      if(orbital.active){
+       if(orbital.distant||orbital.lost){squadron?.hide();danger=0;alert.hidden=true;return}
        transit.orbit(t,stationSite,area.space.value>=.995);
        edge(dt,true);return
      }
@@ -792,5 +795,5 @@ export function* buildDunes(T,scene,camera,api,saved){
    const footer=api.root.querySelector('#footer');
    footer.insertBefore(orbital.button,footer.querySelector('#switch'))
  }
- return {mount,arrive,preparePeople,departure:transit.departure,park:orbital.park,prepareIce:orbital.prepareIce,departAlba:orbital.departAlba,portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){api.root.classList.remove('at-table');stopLinking();transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes'},get motorSpeed(){return orbital.active?orbital.motorSpeed:ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {mount,arrive,preparePeople,departure:transit.departure,park:orbital.park,prepareIce:orbital.prepareIce,departAlba:orbital.departAlba,departEarth(){launch(0);orbital.departEarth()},portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){api.root.classList.remove('at-table');stopLinking();transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught||orbital.lost},get ambience(){return orbital.active||transit.active?null:listen()},get soundArea(){return orbital.lost?'silence':orbital.walking||(orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes')},get motorSpeed(){return orbital.active?orbital.motorSpeed:ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

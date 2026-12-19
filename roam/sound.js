@@ -7,7 +7,7 @@ import {recordPlayer} from './records.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
 // An area owns its instruments, schedule and delay line, including pending notes.
-const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:tempo,arcade:120,jazz:72,pressing:103,lounge:clubTempo,liner:64,orbit:56,ice:44,moon:48,dunes:60/5.4};
+const bpm={city:90,circuit:144,gym:112,valley:68,house:74,shop:98,penthouse:tempo,arcade:120,jazz:72,pressing:103,lounge:clubTempo,liner:64,orbit:56,sulphur:44,ice:44,moon:48,dunes:60/5.4};
 const chords=[
  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,52,55,60,71],
  [38,53,60,64,67],[31,53,59,62,69],[36,52,57,62,67],[33,52,55,60,64]
@@ -100,7 +100,7 @@ function track(place,master,noise,waves,answer,level){
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
- let motor,volume,tyres,shore,road,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,previous=-1;
+ let motor,volume,tyres,shore,road,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,shafts,previous=-1;
  // The freezer motors are audible through the staircase. Keep the same
  // shop channel so the tape and metal footfalls retain their tails.
  let chill;
@@ -112,6 +112,10 @@ function track(place,master,noise,waves,answer,level){
    pulse(bearings.frequency,2.026,32);
    for(const hz of [49.9,99.8,101.1,150.3])begin(osc(hz),gain(chill,hz<100?.019:.008));
    noiseBand(gain(chill,.042),1783,1.14,start)
+ }else if(place==='sulphur'){
+   const dust=gain(bus,.047),filter=noiseBand(dust,341,1.52,start);
+   pulse(filter.frequency,.097,131);pulse(dust.gain,.13,.034);
+   noiseBand(gain(dust,.57),1063,.95,start)
  }else if(place==='ice'){
    const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
    pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
@@ -161,11 +165,19 @@ function track(place,master,noise,waves,answer,level){
    if(place==='orbit'){
      // Inside the cabin the engine load reaches the listener through
      // the hull. The pair of intake fans beat just out of phase.
-     const cabin=gain(volume,3.6);
+     const cabin=gain(volume,1.45);
+     // The turbines have independently lagged bearings. Keep their upper
+     // harmonics in the small speaker band without another noise loop.
+     shafts=[-1,1].map(side=>{
+       const pan=ctx.createStereoPanner?.();
+       if(pan){pan.pan.value=side*.56;pan.connect(volume)}
+       const rotor=begin(osc(112,'motor'),gain(pan||volume,.328));
+       pulse(rotor.frequency,1.37+side*.24,.734);
+       return rotor.frequency
+     });
+
      turbine=noiseBand(cabin,415,.74,start);
-     noiseBand(gain(cabin,2.73),109,.53,start);
-     const pair=begin(osc(165,'bass'),gain(volume,.163));
-     pulse(pair.frequency,2.25,.84)
+     noiseBand(gain(cabin,1.88),109,1.17,start)
    }
    if(place==='city'){
      // No musical loop on the streets. The sea stays on the promenade.
@@ -231,10 +243,6 @@ function track(place,master,noise,waves,answer,level){
      if(!n)note([45,41,38,40][bar%4],time,4.8,.036,'bass',.46);
      if(step%8===1){note(81,time,.61,.017,'sine');note(76,time+.235,.9,.012,'sine')}
      if(n===2)hit('rim',time,.009)
-   }else if(place==='orbit'){
-     const k=[50,57,62,64,69,66,62,57][step%8];
-     note(k,time,5.36,.039,'keys',.37);
-     if(!n)note(k-12,time,6.7,.03,'sine',.56)
    }else if(place==='ice'){
      if(n===0)note([73,76,83,71][bar%4],time,4.25,.023,'sine',.74)
    }else if(place==='moon'){
@@ -280,7 +288,7 @@ function track(place,master,noise,waves,answer,level){
    }
    if(power&&ferry.bearing&&Math.abs(pan-ferry.bearing.pan.value)>.02)ferry.bearing.pan.setTargetAtTime(pan,now,.09)
  }
- if(place!=='city'&&place!=='gym'){schedule();timer=setInterval(schedule,125)}
+ if(!['city','gym','orbit','sulphur'].includes(place)){schedule();timer=setInterval(schedule,125)}
  return {
    volume(value){level=value;instruments.gain.setTargetAtTime(value,ctx.currentTime,.044)},
    get solo(){return horn((ctx.currentTime-start-.047)/beat,answer)},
@@ -332,8 +340,16 @@ function track(place,master,noise,waves,answer,level){
        volume.gain.setTargetAtTime(speed<0?0:.012+.034*load,ctx.currentTime,.123);
        return
      }
-     const idle=place==='circuit'?71:place==='orbit'?43:35,v=Math.min(42,Math.abs(speed));
-     if(turbine)turbine.frequency.setTargetAtTime(175+v*16.9,ctx.currentTime,.13);
+     if(turbine){
+       const now=ctx.currentTime,p=Math.min(1,Math.max(0,speed/30));
+       turbine.frequency.setTargetAtTime(267+728*p,now,.16);
+       motor.frequency.setTargetAtTime(46+p*36,now,.19);
+       shafts[0].setTargetAtTime(105+139*p,now,.15);
+       shafts[1].setTargetAtTime(107+143*p,now,.26);
+       volume.gain.setTargetAtTime(speed<0?0:.025+.041*p,now,.143);
+       return
+     }
+     const idle=place==='circuit'?71:35,v=Math.min(42,Math.abs(speed));
      if(road){
        const now=ctx.currentTime;
        if(speed<0){
@@ -350,7 +366,7 @@ function track(place,master,noise,waves,answer,level){
        volume.gain.setTargetAtTime(load*(.034+hz*.00041),now,.057);
        road.gain.setTargetAtTime(.103*v/42,now,.153);return
      }
-     motor.frequency.setTargetAtTime(idle+v*(place==='orbit'?.42:place==='circuit'?3.06:2.32),ctx.currentTime,.098);
+     motor.frequency.setTargetAtTime(idle+v*(place==='circuit'?3.06:2.32),ctx.currentTime,.098);
      volume.gain.setTargetAtTime(speed<0?0:.019+v*.0009,ctx.currentTime,.09)
    },
    stop(linger){
@@ -421,9 +437,11 @@ export function makeSound(profiles){
      if(id!==area){
        const stairs=id==='city'&&(area==='jazz'||area==='lounge'||area==='pressing');
        const flare=area==='orbit'&&id==='moon'&&v!=null;
+       const lift=area==='dunes'&&id==='orbit';
        const porch=area==='house'&&id==='dunes';
        const shelf=area==='orbit'&&id==='ice'||area==='ice'&&id==='orbit';
        area=id;sync(stairs||flare||porch||shelf);
+       if(lift)foley?.('ignition');
        // The lift motor belongs to the new channel. Closing the street
        // channel used to silence it before the cable took the load.
        if(id==='penthouse'&&ambience===1)foley?.('liftRide',.94)
@@ -431,6 +449,7 @@ export function makeSound(profiles){
      else music?.drive(speed);
      if(id==='lounge'||id==='pressing'||id==='penthouse')music?.bearing(pan);
      if((id==='jazz'||id==='lounge'||id==='pressing'||id==='penthouse'||id==='shop')&&ambience!=null)music?.stairs(ambience);
+     if(id==='orbit')records.thrust(speed);
      if(id==='lounge')records.stairs(ambience||0);
      if(id==='city'&&ambience)music?.street(ambience);
      if(id==='dunes'&&ambience)music?.dune(ambience)

@@ -53,7 +53,7 @@ for(const x of rows)for(const z of rows)for(const boost of [true,false])for(cons
 assert.equal(routes,324);
 assert.ok(gap>0,'autopilot entered the patrol radius');
 assert.ok(spin<3,'camera swung at '+JSON.stringify(worst));
-assert.ok(jump<11,'one step travelled more than 11 metres');
+assert.ok(jump<=1580/60+.001,'one step travelled further than full boost');
 // Walkers launch from the same lunar pad, but their home positions differ.
 // Switching from the tangent plane to world space is not a simulation step.
 let launches=0,transfer=false,call='',longest=0;
@@ -105,7 +105,7 @@ for(const x of rows)for(const z of rows)for(const boost of [true,false]){
  launches++
 }
 assert.equal(launches,162);
-assert.ok(gap>0&&jump<11&&spin<3,'unsafe departure '+[gap,jump,spin]);
+assert.ok(gap>0&&jump<=1580/60+.001&&spin<3,'unsafe departure '+[gap,jump,spin]);
 console.log({routes,launches,longest,minimumClearance:gap,maxTurn:spin,maxTravel:jump});
 
 // The automatic route from Sirocco enters on the bright side. Set up a

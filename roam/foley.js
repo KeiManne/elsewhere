@@ -293,8 +293,18 @@ export function effects(master,grain){
      voice(.029,.26,742,160,.18*strength,1.6,sidePan);
      return
    }
+   if(kind==='ignition'){
+     for(const side of [-1,1]){
+       const d=side<0?.016:.185;
+       voice(d,.174,1210,307,.17,1.25,.55*side,.005);
+       voice(d+.09,1.42,133,484,.132,2.17,.46*side,.241,.24);
+       voice(d+.28,1.66,57,120,.056,0,.34*side,.214,.065)
+     }
+     voice(.54,.91,159,37,.126,0,0,.026);
+     return
+   }
    if(kind==='windup'){
-     voice(0,1.14,127,51,.11);voice(.42,.64,255,1711,.41,.86);return
+     voice(0,1.14,127,51,.11*strength);voice(.42,.64,255,1711,.29*strength,.86);return
    }
    if(kind==='smack'){
      voice(0,.28,242,37,.27);voice(.014,.36,2206,123,.62,.86);

@@ -1,3 +1,11 @@
+import {landingSite} from './solarGround.js';
+import {solarSky} from './solarSky.js';
+import {solarPilot} from './solarPilot.js';
+import {earth,sun,neighbours,impactSpeed,courseNote} from './ephemeris.js';
+import {starChart,earthPorts} from './starChart.js';
+import {knockout} from './knockout.js';
+import {fetchPlates} from './streetPlate.js';
+import solarMap from './surfaces/sol.webp';
 import {lens} from './graphics.js';
 import {blueBasin,surveyIce} from './blueBasin.js';
 import {lunarTurn,entry as lunarEntry} from './lunarTurn.js';
@@ -41,9 +49,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const where=api.root.querySelector('#where');
  const launch=document.createElement('button'),hud=document.createElement('div');
  launch.id='launch';launch.title=api.mobile()?'Take off or return to Arrakis':'Take off or return to Arrakis (T)';
- launch.innerHTML=api.icons.rocket+'<span>Fly to the moons</span><kbd>T</kbd>';
+ launch.innerHTML=api.icons.rocket+'<span>Take off</span><kbd>T</kbd>';
  hud.className='flight';hud.hidden=true;api.hud.appendChild(hud);
- hud.innerHTML='<div class="readings"><small></small><strong></strong><output></output></div><div class="aim"></div><button class="reverse">Look back <kbd>V</kbd></button>';
+ hud.innerHTML='<div class="exposure"></div><button class="chart-key">'+api.icons.orbit+' Star chart <kbd>Tab</kbd></button><div class="warning" hidden></div><div class="readings"><small></small><strong></strong><output></output></div><div class="aim"></div><button class="reverse">Look back <kbd>V</kbd></button>';
  const title=hud.querySelector('strong'),status=hud.querySelector('small'),readout=hud.querySelector('output'),aim=hud.querySelector('.aim');
  const view=hud.querySelector('.reverse');
  let descent=null,pullout=0,rear=false,stern=false,cut=false,recoil=0,inShadow=false;
@@ -86,6 +94,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const axis=sky.lightAxis.value.set(...surfaceSun).normalize();
    axis.y-=(axis.y+.315)*twilight*smooth(h/35);
    axis.normalize().lerp(vacuumSun,space).normalize();
+   const approachStar=space===1?smooth((8400-p.distanceTo(localStar))/2100):0;
+   if(approachStar)axis.lerp(normal.subVectors(localStar,p).normalize(),approachStar).normalize();
+   if(sky.starSize)sky.starSize.value=.027+approachStar*(min(.99,300/p.distanceTo(localStar))-.027);
    canopy.visible=space<1&&h>16;
    canopy.material.uniforms.aerial.value=smooth((h-16)/53);
    scene.fog.density=thickness*(1-space);
@@ -152,7 +163,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      orbitView.push(child);child.visible=false
    }
    area.space.value=0;
-   view.hidden=true;aim.hidden=true;where.textContent='Ice shelf';
+   chart.hidden=view.hidden=true;aim.hidden=true;where.textContent='Ice shelf';
    while(!site)mapIce();
    site.mount();speed=0;ice=iceRun(T,camera,api,skiff,wings,clouds,readout,status,site);
    site=null;clearSurvey()
@@ -167,10 +178,262 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(dest!==null)target(dest);
    label();cut=true
  }
+ let deep=null,stars=null,jump=null,pending=-1,loss=null,surveying=0,groundRun=null,transfer=null;
+ const haven=V(),arrivalView=V(),arrivalUp=V();
+ const planetsFar=neighbours.map(b=>({...b,centre:V(b.x,b.y,b.z)}));
+ const localStar=vacuumSun.clone().multiplyScalar(10500);
+ const chart=hud.querySelector('.chart-key'),warning=hud.querySelector('.warning'),flareScreen=hud.querySelector('.exposure');
+ chart.onclick=()=>command('chart');
+ const selectedBody=()=>planetsFar[deep.course-earth];
+ function caution(text){
+   if(warning.textContent!==text)warning.textContent=text;
+   warning.hidden=!text
+ }
+ function deepLabel(){
+   const b=selectedBody(),index=deep.course;
+   const orbit=deep.mode==='orbit',done=api.has('sol-'+b.key);
+   launch.hidden=false;view.hidden=false;chart.hidden=false;
+   launch.querySelector('span').textContent='Return home';
+   where.textContent='Solar system';title.textContent=b.name;aim.hidden=true;
+   api.vehicle('Fly to '+(index===earth||index===12?'the ':'')+neighbours[(index-earth+1)%neighbours.length].name,'W cruise  ·  S brake  ·  A D turn  ·  Drag to steer');
+   api.prompt(!deep.locked?'Resume course':!orbit?'':surveying?'Stop scan':index===earth?'Land on Earth':
+     b.ground?'Land on '+b.name:index===sun&&done?'Dive into Sun':!done?'Scan '+b.name:'Star chart');
+   status.textContent=surveying?'Scanning':orbit?'In orbit':deep.locked?'Autopilot':'Free flight'
+ }
+ function openChart(){
+   if(ice||descent||brake||jump||transfer||loss||groundRun)return;
+   starChart(api,deep?.course??(pending>=0?pending:selected),target)
+ }
+ function crossSky(index,fromEarth=false){
+   if(rear)reverse();
+   api.discardNext();clearSurvey();
+   if(index>=earth){
+     haven.copy(p);arrivalView.copy(forward);arrivalUp.copy(lift);
+     if(fromEarth){
+       haven.copy(entry).addScaledVector(up,185);
+       above(true);clouds(0,0,origin,0,p);wings(0,1,1);scene.fog.density=0;
+       arrivalView.subVectors(origin,haven).normalize();arrivalUp.set(0,0,-1)
+     }
+     area.sky.visible=area.station.visible=canopy.visible=false;
+     fleet.hide();
+     stars=solarSky(T,scene,area);
+     deep=solarPilot(T,planetsFar,p,forward,lift,index,api,fromEarth);
+     speed=previous=deep.speed;mode='flight';sky.ascent.value=0;area.space.value=1;
+     deepLabel()
+   }else{
+     stars.dispose();stars=deep=null;
+     area.sky.visible=area.station.visible=true;
+     p.copy(haven);forward.copy(arrivalView);lift.copy(arrivalUp);
+     speed=previous=176;mode='flight';
+     const crossing=jump;jump=null;target(index);jump=crossing
+   }
+   chase.setFromRotationMatrix(matrix.lookAt(zero,forward,lift));
+   cut=true;chaseDistance=pullout=0;bank=cruise=0;
+   travel=max(travel,.8);api.foley('cloud',.91)
+ }
+ function enterSystem(i){
+   if(mode==='up'||mode==='down'){
+     if(mode==='down')target(0);
+     pending=i;title.textContent=neighbours[i-earth].name;
+     return
+   }
+   if(descent||brake)target(selected);
+   if(deep&&i>=earth){api.note('');deep.target(i);deepLabel();api.foley('switch');return}
+   if(i>=earth)fetchPlates([solarMap]);
+   jump={i,t:0,crossed:false};
+   api.clear();api.discardNext();api.note('');api.prompt('');
+   api.foley('windup',.9);chart.hidden=view.hidden=true;caution('');
+   status.textContent='Jumping to';title.textContent=i>=earth?neighbours[i-earth].name:planets[i].name;
+   readout.textContent='';aim.hidden=true
+ }
+ function transit(dt){
+   jump.t+=dt/(api.reduced?.47:1.76);
+   const fraction=jump.t;
+   const flash=smooth((fraction-.11)/.38)*(1-smooth((fraction-.57)/.43));
+   if(fraction>=.51&&!jump.crossed){
+     jump.crossed=true;crossSky(jump.i)
+   }
+   if(fraction>=1){
+     jump=null;flareScreen.style.background='';chart.hidden=view.hidden=false;label();return
+   }
+   const color=api.reduced?'#101322':'#eef6ff';
+   flareScreen.style.background=api.reduced?color:'radial-gradient(ellipse,#ffffff 1%,#d6e8fe 19%,#8db2ff 46%,#4866c1 74%,#1c265c)';
+   flareScreen.style.opacity=String(flash);
+   if(!api.reduced&&api.motion.speed){
+     camera.fov=lens(camera.aspect)+flash*24;camera.updateProjectionMatrix();
+     stream.visible=true;stream.position.copy(p);
+     stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(480+flash*5400)
+   }
+ }
+ function crash(reason){
+   if(loss)return;
+   stream.visible=false;warning.hidden=true;heat(0);
+   api.foley('bodywork',1);api.prompt('');api.note('');
+   loss=knockout(api,reason);
+   loss.reason=reason;skiff.root.visible=false
+ }
+ function heat(intensity){
+   flareScreen.style.background=intensity>.001?'radial-gradient(ellipse,transparent 12%,#f65a16a1 62%,#fc791b 96%)':'';
+   flareScreen.style.opacity=String(intensity)
+ }
+ function deepLight(){
+   sky.lightAxis.value.copy(p).normalize().negate();
+   let direct=1;
+   const axis=sky.lightAxis.value;
+   for(const body of planetsFar){
+     if(body.index===sun)continue;
+     normal.subVectors(body.centre,p);
+     const along=normal.dot(axis);
+     if(along>0&&along<p.length()){
+       const gap=Math.sqrt(max(0,normal.lengthSq()-along*along))-body.r;
+       direct=min(direct,smooth(.5+gap/(body.r*.116)))
+     }
+   }
+   fill.color.copy(cool);fill.groundColor.copy(ink);
+   fill.intensity=1.12;
+   area.sun.intensity=.29+direct*clamp(5.38*Math.sqrt(36000/p.length()),2.3,9.4);
+   area.sun.target.position.copy(p);area.sun.position.copy(p).addScaledVector(axis,76);
+   area.sun.color.copy(white).lerp(sunset,deep.heat);
+   stars.tick(travel,forward,clamp((speed-1000)/6000,0,1))
+ }
+ function steerDeep(dt,input){
+   const before=deep.locked;deep.update(dt,input);
+   if(deep.loss){crash(deep.loss);return}
+   const b=selectedBody();
+   if(before!==deep.locked||deep.entry){
+     surveying=0;deepLabel();
+     if(deep.entry){
+       api.remember('orbit-'+b.key);api.note(courseNote(b,api),3.8)
+     }
+   }
+   speed=deep.speed;bank=deep.bank;
+   if(deep.ring)recoil=max(recoil,.11);
+   if(surveying){
+     surveying+=dt;readout.textContent=Math.round(min(1,surveying/2)*100)+'%  ·  Receiving signal';
+     if(surveying>=2){
+       surveying=0;api.remember('sol-'+b.key);api.foley('switch',.95);api.beep(647,.17);
+       api.note(b.log,4);deepLabel()
+     }
+   }else{
+     if(deep.detail!==readout.textContent)readout.textContent=deep.detail;
+     const state=deep.mode==='orbit'?'In orbit':!deep.locked?'Free flight':input.z<-.24?'Braking':speed>2320?'Cruising':'Approaching';
+     if(status.textContent!==state)status.textContent=state
+   }
+   caution(deep.warning);heat(deep.heat);deepLight()
+ }
+ let basin=null,clearing=0;
+ function beginLanding(site){
+   if(rear)reverse();
+   const b=selectedBody();
+   const radial=V().subVectors(p,b.centre),start=radial.length();
+   radial.normalize();
+   const axis=V().crossVectors(radial,forward).normalize();
+   transfer={site,age:0,radial,axis,start,from:camera.position.clone(),view:camera.quaternion.clone(),frame:chase.clone()};
+   if(b.ground)basin=landingSite(T,api,b);
+   else api.reserve(site);
+   api.clear();api.foley('windup',.6);api.note('');api.prompt('Pull up');
+   api.buttons('boarding');api.vehicle('','');status.textContent='Descending';
+   aim.hidden=chart.hidden=view.hidden=launch.hidden=true;
+   stream.visible=false;caution('');heat(0)
+ }
+ function cover(alpha){
+   flareScreen.style.background=alpha>0?(api.reduced?'#111824':'#d9e0dd'):'';
+   flareScreen.style.opacity=String(alpha)
+ }
+ function restoreOrbit(){
+   if(transfer)chase.copy(transfer.frame);
+   transfer=null;groundRun?.dispose();basin?.dispose();groundRun=basin=null;
+   api.buttons('dunes');api.clear();api.note('');
+   cut=true;cruise=1;bank=0;speed=previous=deep.speed;
+   deepLabel();deepLight();cover(0)
+ }
+ function surfaceStep(dt,t,input){
+   travel+=dt;
+   if(groundRun){
+     const away=groundRun.update(dt,t,input);
+     stars.tick(travel,forward,0);
+     cover(groundRun.cover);
+     if(away){
+       const next=departFor;departFor=null;
+       restoreOrbit();clearing=.52;cover(1);
+       if(next!=null)target(next)
+     }
+     return
+   }
+   const leg=transfer;
+   if(leg.opening)return;
+   const b=selectedBody();
+   leg.age+=dt;
+   basin?.build();
+   const u=min(1,leg.age/(api.reduced?.36:b.ground?2.56:3.4));
+   const v=smooth(u),d=leg.start-(leg.start-b.r-4)*v;
+   const dir=normal.copy(leg.radial).applyAxisAngle(leg.axis,.86*u);
+   const tangent=bearing.crossVectors(leg.axis,dir);
+   const angle=.625*v;
+   look.copy(tangent).multiplyScalar(cos(angle)).addScaledVector(dir,-sin(angle));
+   chase.setFromRotationMatrix(matrix.lookAt(zero,look,dir));
+   const ship=skiff.root;
+   ship.position.copy(b.centre).addScaledVector(dir,d);
+   ship.quaternion.copy(leg.frame).slerp(chase,smooth(u/.46));
+   ship.rotateZ(.21*sin(2*PI*u)*api.motion.amount);
+   skiff.update(dt,t,19,.21*sin(2*PI*u));wings(t,1,.71);
+   area.sun.target.position.copy(ship.position);area.sun.position.copy(ship.position).addScaledVector(sky.lightAxis.value,76);
+   eye.position.copy(ship.position).addScaledVector(look,-lens(camera.aspect,9.3,14.3)).addScaledVector(dir,3.8);
+   eye.up.copy(dir);eye.lookAt(wanted.copy(ship.position).addScaledVector(dir,1.57));
+   const blend=smooth(u/.37);
+   camera.position.copy(ship.position).add(away.subVectors(leg.from,p)).lerp(eye.position,blend);
+   camera.quaternion.copy(leg.view).slerp(eye.quaternion,blend);
+   readout.textContent='Altitude '+round(d-b.r)+' km';
+   const atmosphere=b.index===earth||b.key==='mars'||b.key==='venus';
+   if(!leg.crossed&&u>.51){leg.crossed=true;api.foley(atmosphere?'cloud':'pressure',.68)}
+   if(api.reduced||u>.77)cover(smooth((u-(api.reduced?0:.77))/(api.reduced?1:.23)));
+   else if(atmosphere)heat(sin(PI*v)*.73);
+   if(u<1)return;
+   if(!basin){
+     leg.opening=true;api.prompt('');api.camp.earthVisit=true;
+     api.go(leg.site,()=>{delete api.camp.earthVisit;restoreOrbit()});
+     return
+   }
+   groundRun=basin.enter(scene,camera,area,fill,skiff,wings,stars,readout,status);
+   where.textContent=b.name;title.textContent=groundRun.site.name;
+   launch.querySelector('span').textContent='Return to orbit';launch.hidden=false;
+   chase.copy(leg.frame);transfer=null;api.prompt(api.reduced?'':'Pull up')
+ }
+ function solarCommand(cmd){
+   if(cmd==='view')reverse();
+   if(cmd==='switch')target(earth+(deep.course-earth+1)%neighbours.length);
+   if(cmd==='launch'||cmd==='exit')target(2);
+   if(cmd!=='use'&&cmd!=='primary')return;
+   if(!deep.locked){target(deep.course);return}
+   if(deep.mode!=='orbit')return;
+   const b=selectedBody();
+   if(surveying){surveying=0;deepLabel();return}
+   if(deep.course===earth){earthPorts(api,site=>beginLanding(site));return}
+   if(b.ground){beginLanding(b.key);return}
+   if(api.has('sol-'+b.key)){
+     if(deep.course!==sun){openChart();return}
+     if(cmd==='primary')return;
+     forward.copy(p).normalize().negate();
+     lift.copy(up);if(abs(forward.y)>.96)lift.set(0,0,1);
+     deep.locked=false;deep.mode='flight';deep.speed=2892;deepLabel();api.note('Steer away or resume course to pull out.',3);return
+   }
+   surveying=.001;api.foley('latch',.42);deepLabel()
+ }
+ function pointer(here,manual){
+   aim.hidden=!manual||rear;
+   if(!aim.hidden){
+     camera.updateMatrixWorld();
+     const point=wanted.copy(here).project(camera);
+     aim.style.left=50+clamp(50*point.x*(point.z>1?-1:1),-42,42)+'%';
+     aim.style.top=50-clamp(50*point.y*(point.z>1?-1:1),-31,31)+'%'
+   }
+ }
  const nextMoon=()=>selected===0||selected===3?1:0;
  function label(){
+   if(deep){deepLabel();return}
+   chart.hidden=!!ice||!!brake||!!descent;
    const back=selected===2;
-   launch.querySelector('span').textContent=mode?'Return home':'Fly to the moons';
+   launch.querySelector('span').textContent=mode?'Return home':'Take off';
    launch.hidden=back&&!!mode;
    if(!mode)return;
    where.textContent=mode==='orbit'?'Low orbit':high?'Space':'Arrakis';
@@ -187,16 +450,20 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    api.discardNext();api.markers.hidden=true;
    origin.copy(player);origin.y=area.ground(origin.x,origin.z);
    entry.copy(origin);entry.y+=181;
-   p.copy(player);selected=index;phase=travel=speed=bank=cruise=recoil=load=previous=contact=0;
+   pending=index>=earth?index:-1;
+   p.copy(player);selected=index>=earth?0:index;phase=travel=speed=bank=cruise=recoil=load=previous=contact=0;
    twilight=sky.twilight.value;air.copy(scene.fog.color);downwash=false;
    forward.set(-sin(yaw),0,-cos(yaw));lift.copy(up);
    chase.setFromRotationMatrix(matrix.lookAt(zero,forward,lift));
    locked=true;mode='up';hud.hidden=false;
-   api.root.classList.add('airborne');api.beep(83,.95);api.beep(131,1.2);
+   api.root.classList.add('airborne');
    api.note('');
-   label()
+   label();if(pending>=earth)title.textContent=neighbours[pending-earth].name
  }
  function finish(){
+   stars?.dispose();stars=deep=null;
+   area.sky.visible=true;heat(0);caution('');jump=transfer=null;surveying=0;pending=-1;
+   groundRun?.dispose();basin?.dispose();groundRun=basin=null;clearing=0;
    descent=null;view.hidden=false;
    leaveIce();brake=emerge=0;clearSurvey();api.discardNext();
    if(rear)reverse();
@@ -226,6 +493,16 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    target(2)
  }
  function target(i){
+   if(loss||transfer?.opening)return;
+   if(transfer)restoreOrbit();
+   if(groundRun){departFor=i;groundRun.leave();return}
+   if(jump){
+     const swapped=jump.crossed;jump=null;chart.hidden=view.hidden=false;heat(0);
+     if(!swapped){api.foley('switch');label()}
+   }
+   pending=-1;surveying=0;
+   if(i>=earth&&ice){departFor=i;ice.leave();return}
+   if(i>=earth||deep){enterSystem(i);return}
    if(descent){
      descent=null;view.hidden=false;
      pullOffset.copy(camera.position).sub(p);pullView.copy(camera.quaternion);pullout=1;
@@ -252,6 +529,15 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    locked=true;selected=i;api.beep(350+i*90,.26);label()
  }
  function command(cmd){
+   if(loss)return;
+   if(transfer){
+     if(!transfer.opening&&['use','launch','exit'].includes(cmd)){restoreOrbit();api.foley('switch')}
+     return
+   }
+   if(cmd==='chart'){openChart();return}
+   if(jump){if(cmd==='exit'||cmd==='launch')target(2);return}
+   if(groundRun){groundRun.command(cmd);return}
+   if(deep){solarCommand(cmd);return}
    if(ice){
      if(cmd==='switch')target(0);
      if(cmd==='exit'||cmd==='launch')target(2);
@@ -269,7 +555,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        if(brake){target(1);return}
        if(api.reduced){landIce();return}
        if(rear)reverse();
-       brake=.001;view.hidden=true;api.prompt('Pull up');api.note('');status.textContent='Descending';api.foley('cloud')
+       brake=.001;chart.hidden=view.hidden=true;api.prompt('Pull up');api.note('');status.textContent='Descending';api.foley('cloud')
      }
      else if(selected===3)target(0);
      else if(!selected&&mode==='orbit'&&api.has('coordinates')){
@@ -285,7 +571,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        }
        pullout=0;
        descent=lunarTurn(T,planets[0],skiff.root,camera,speed,forward);
-       view.hidden=true;stream.visible=false;aim.hidden=true;
+       chart.hidden=view.hidden=true;stream.visible=false;aim.hidden=true;
        api.prompt('Pull up');api.note('');api.foley('windup');status.textContent='Approaching';
        readout.textContent='8°19′ S  31°12′ E'
      }
@@ -364,33 +650,51 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const approachMoon=locked&&selected<2?smooth((.42-gap/b.r)/.246):0;
    normal.copy(p).sub(goal).normalize();
    lift.lerp(away.copy(up).lerp(normal,approachMoon).normalize(),approach(dt,5)).normalize();
-   const gas=input.z<0?0:input.boost||input.z>0?634:359;
+   const boost=input.boost||input.z>.24;
+   const gas=input.z<-.24?0:boost?1580:locked?587:369;
    // Ease to a stand-off outside the hull. Boost cannot skip the patrol warning.
    const limit=b===station?.7*max(0,d-hold)+1.2*max(0,d-station.airspace)
      :selected===2?max(45,d*1.69):max(87,(gap-b.r*.17)*1.2);
    const top=locked?min(gas,limit):gas;
    speed+=(top-speed)*approach(dt,speed>top?4.2:1.64);
-   if(locked&&b===station)speed=min(speed,limit);
+   if(locked)speed=min(speed,b===station?limit:limit*1.36);
+   if(!locked&&p.distanceTo(localStar)<333){crash('Burned up in the local sun');return}
    const before=p.distanceTo(station.centre);
    const align=locked?clamp(forward.dot(wanted),.12,1):1;
    p.addScaledVector(forward,dt*speed*align);
-   // The free flight envelope stops just above each sphere.
+   // A low, controlled approach catches the edge of the atmosphere.
+   // A grazing hit costs speed. A fast, head-on approach is terminal.
+   const solarDistance=p.distanceTo(localStar);
+   let warningText=solarDistance<1620?'Solar heat  ·  Turn away':'';
+   heat(smooth((1480-solarDistance)/1140));
    for(const body of planets){
      const dist=p.distanceTo(body.centre);
-     // A course change from inside the patrol should steer out without teleporting.
      const floor=body===station?(locked&&b!==station?max(hold,min(before,station.airspace+10)):hold)
-       :body.r+(body===home?140:35);
+       :body.r+(locked?body===home?140:35:13);
+     if(!locked&&body!==station){
+       away.copy(p).sub(body.centre).normalize();
+       const closing=max(0,-forward.dot(away));
+       if(speed*closing>69&&dist-floor<max(103,speed*closing*1.45))warningText='Impact  ·  Brake or pull up';
+       if(dist>=floor)continue;
+       p.copy(body.centre).addScaledVector(away,floor+.1);
+       const effect=impactSpeed(speed,closing,false);
+       if(effect==='crash'){crash('Impact on '+body.name);return}
+       if(effect==='capture'){
+         if(body===home){target(2);api.note('Returning to the launch pad.');return}
+         target(planets.indexOf(body));return
+       }
+       if(contact<=0)api.foley('bodywork',.82);
+       contact=.72;recoil=1;speed*=.51;forward.reflect(away)
+       continue
+     }
      if(dist<floor){
        p.sub(body.centre).normalize().multiplyScalar(floor).add(body.centre);
        if(!locked){
-         const closing=max(0,-forward.dot(away.copy(p).sub(body.centre).normalize()));
-         const shock=closing*speed/634;
-         if(shock>.11&&contact<=0){api.foley('bodywork',shock*.84);contact=.72}
-         recoil=max(recoil,shock);
-         speed*=Math.sqrt(max(0,1-closing*closing))
+         speed*=.18;recoil=.72
        }
      }
    }
+   caution(warningText)
  }
  function orbitViewpoint(){
    // The planets are painted on the sky and don't write to the depth buffer.
@@ -411,6 +715,17 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
  }
  function update(dt,t,input){
+   if(loss){
+     if(loss.update(dt)){
+       loss=null;finish();api.note('The skiff is back on Arrakis. Your discoveries are safe.',3.35)
+     }
+     return
+   }
+   if(jump){transit(dt);return}
+   if(transfer||groundRun){surfaceStep(dt,t,input);return}
+   if(pending>=earth&&mode==='flight'){
+     const i=pending;pending=-1;enterSystem(i);return
+   }
    if(descent){
      travel+=dt;
      const progress=descent(dt,p,api.motion.speed*api.motion.amount);
@@ -447,12 +762,14 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      if(phase===1&&rising){
        mode='flight';label()
      }
-   }else{move(dt,input);fleet.clear(p,travel)}
+   }else if(deep)steerDeep(dt,input);
+   else{move(dt,input);fleet.clear(p,travel)}
+   if(loss)return;
    const h=p.y-origin.y;
    const space=stage?smooth((h-38)/126):1;
    above(space>=.995);
    if(!high)area.update(dt,t,p,true,api.reduced);
-   light(space,h);
+   if(!deep)light(space,h);
    emerge=max(0,emerge-dt*1.34);
    const vapour=Math.max(emerge,smooth((brake-.37)/.62));
    const shade=vapour?clouds(dt,t,p,0,p,1,0,vapour):clouds(dt,travel,origin,stage?h:0,p,0,twilight);
@@ -466,14 +783,14 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      api.foley('sand',downwash?.96:1.37)
    }
    skiff.root.position.copy(p);skiff.root.visible=true;
-   const arc=mode==='orbit'?1:locked&&selected<2?smooth((1.45-p.distanceTo(planets[selected].centre)/planets[selected].r)/.28):0;
+   const arc=deep?(deep.mode==='orbit'?1:0):mode==='orbit'?1:locked&&selected<2?smooth((1.45-p.distanceTo(planets[selected].centre)/planets[selected].r)/.28):0;
    cruise+=(arc-cruise)*approach(dt,2.8);
    right.crossVectors(forward,lift).normalize();
    const localUp=away.crossVectors(right,forward).normalize();
    // Turn the engines into the approach before settling over the pad.
    // A reversal can be nearly 180 degrees. Limit the rate even when the
    // desired orientation flips in a single tick at orbital capture.
-   if(!stage&&locked&&selected===2&&p.distanceTo(entry)<215)
+   if(!deep&&!stage&&locked&&selected===2&&p.distanceTo(entry)<215)
      matrix.lookAt(zero,bearing.copy(planets[0].centre).sub(p).normalize(),up);
    else matrix.lookAt(zero,forward,localUp);
    q.setFromRotationMatrix(matrix);
@@ -482,11 +799,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    load+=(clamp((speed-previous)/max(.001,dt*520),-1,1)-load)*approach(dt,7);
    previous=speed;
    skiff.root.quaternion.copy(chase);skiff.root.rotateZ(bank*.84);
-   const power=clamp(speed/530,0,1);
+   const power=clamp(deep?Math.sqrt(speed/3700):speed/870,0,1);
    skiff.update(dt,t,4+power*22,-bank);
    stream.visible=!!api.motion.speed&&space>.9&&speed>92;
    if(stream.visible){
-     stream.position.copy(p);stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(speed)
+     stream.position.copy(p);stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(deep?min(1990,speed*.4):min(1180,speed))
    }
    wings(api.reduced?0:t,stage?smooth(h/21):1,power,bank,load,stage?h:0);
    // A visual chase spring is independent of steering. During orbit the radial
@@ -512,7 +829,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      bearing.applyAxisAngle(ceiling,.19*entryBank);
      ceiling.applyAxisAngle(bearing,-.052*entryBank)
    }
-   const height=2.86+entryBank*4.6+1.8*flare+3.7*cruise+climb*1.81+load*.28*amount;
+   const height=2.86+entryBank*4.6+1.8*flare+(deep?(deep.course===sun?10.7:7.08):3.7)*cruise+climb*1.81+load*.28*amount;
    look.copy(bearing).multiplyScalar(rear?-distance:distance).addScaledVector(ceiling,-height);
    eye.position.copy(p).sub(look);
    eye.up.copy(ceiling);eye.lookAt(wanted.copy(p).addScaledVector(ceiling,2.46));
@@ -532,6 +849,10 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    stern=rear;cut=false;
    const fov=lens(camera.aspect)+stretch*power*8;
    if(abs(camera.fov-fov)>.03){camera.fov+=(fov-camera.fov)*approach(dt,4);camera.updateProjectionMatrix()}
+   if(deep){
+     if(clearing){clearing=max(0,clearing-dt);cover(smooth(clearing/.52))}
+     pointer(selectedBody().centre,!deep.locked);return
+   }
    orbitViewpoint();
    const b=planets[selected];
    const range=selected===2?p.distanceTo(origin):p.distanceTo(b.centre)-b.r;
@@ -549,19 +870,15 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const detail=brake||emerge?'Crossing the cloud deck':mode==='orbit'?round(speed)+' m/s':
      (stage?'Altitude '+round(h):round(max(0,range)))+' m   ·   '+round(speed)+' m/s';
    if(readout.textContent!==detail)readout.textContent=detail;
-   aim.hidden=locked||rear;
-   if(!locked&&!rear){
-     camera.updateMatrixWorld();
-     const point=wanted.copy(selected===2?entry:b.centre).project(camera);
-     aim.style.left=50+clamp(50*point.x*(point.z>1?-1:1),-42,42)+'%';
-     aim.style.top=50-clamp(50*point.y*(point.z>1?-1:1),-31,31)+'%'
-   }
+   pointer(selected===2?entry:b.centre,!locked)
  }
  return {begin,update,command,target,finish,park,departAlba,button:launch,
-   get onIce(){return !!ice?.outside},get motorSpeed(){return ice?ice.thrust:min(30,speed*.08)},get active(){return !!mode},get outside(){return !locked&&p.length()>8180},
+   departEarth(){mode='flight';crossSky(earth,true)},
+   get distant(){return !!(deep||jump)},get lost(){return !!loss},
+   get onIce(){return !!ice?.outside},get walking(){return groundRun?.outside?(groundRun.site.air?'sulphur':'survey'):null},get motorSpeed(){return ice?ice.thrust:groundRun?groundRun.thrust:jump?30:transfer?21:deep?min(30,3+Math.sqrt(speed)*.34):min(30,speed*.055)},get active(){return !!mode},get outside(){return !deep&&!locked&&p.length()>8180&&p.distanceTo(localStar)>4100},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
-   get speed(){return speed},get targetIndex(){return departFor??selected},
-   prepareIce,dispose(){clearSurvey();ice?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
+   get speed(){return speed},get targetIndex(){return departFor??deep?.course??(pending>=earth?pending:selected)},
+   prepareIce,dispose(){clearSurvey();ice?.dispose();loss?.dispose();groundRun?.dispose();basin?.dispose();stars?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
 }
 
 // A repeating volume of ice grains in fixed world coordinates. Each mark spans

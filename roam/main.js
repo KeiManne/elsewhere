@@ -91,7 +91,7 @@ function start(){
    $('#switch').setAttribute('aria-label',label||'Vehicle');
    if(keys!=null)$('#keys').textContent=keys
  }
- const api={motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,retire(root){root.removeFromParent();afterLink(()=>release(root,null))},get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
+ const api={openPanel(title,content,kind){page(title,content,kind);return inside},closePanel:close,motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,retire(root){root.removeFromParent();afterLink(()=>release(root,null))},get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
    get cover(){return cover},get audible(){return audible},get output(){return sound.output},get musicGain(){return sound.records.band},get reduced(){return reduced.matches},
    get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='taqueria'||id==='nyc'?'melbourne':id==='jazz'||id==='gym'||id==='melbourne'?'city':'dunes',true)},go:(dest,cancel)=>travel(dest,true,null,cancel),reserve,
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
@@ -393,12 +393,19 @@ function start(){
      if(pending.buttons)inputs.buttons(...pending.buttons);
      if(pending.vehicle)vehicle(...pending.vehicle);
      if(pending.prompt)prompt(...pending.prompt);
-     if(arrival&&arrival!==pending.info)level.arrive?.(arrival);fit()
+     if(arrival&&!arrival.earthReturn&&arrival!==pending.info)level.arrive?.(arrival);fit()
    }else{
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
      level=buildNow(builders[id](T,scene,camera,api,restore?paths[id]:undefined));fit()
    }
    if(!takeoff)level.mount?.();
+   if(api.camp.earthVisit&&(id==='melbourne'||id==='nyc')){
+     remember('sol-earth');
+     const ship=document.createElement('button');
+     ship.className='orbit-return';ship.innerHTML=icons.rocket+'Orbit';
+     ship.title='Take off from Earth (T)';ship.onclick=()=>send('launch');
+     api.hud.appendChild(ship)
+   }else if(!['taqueria','nyc','melbourne'].includes(id))delete api.camp.earthVisit;
    lightScene(id,scene,level);
    if(!cover){
     const backAtGym=id==='gym'&&found.has('gym');
@@ -414,7 +421,8 @@ function start(){
     }
    }
    focus();
-   if(id==='dunes'&&api.camp.launch){delete api.camp.launch;level.action('launch')}
+   if(id==='dunes'&&arrival?.earthReturn){level.departEarth();note('')}
+   else if(id==='dunes'&&api.camp.launch){delete api.camp.launch;level.action('launch')}
    else if(!cover&&!takeoff&&id!=='melbourne'&&id!=='taqueria'&&id!=='nyc')film.begin(id,camera,level,arrival?.from==='dunes');
    sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.ambience);
    draw(0)
@@ -621,6 +629,7 @@ function start(){
    if(cmd==='map'||cmd==='escape'){atlas(local);return}
    if(cmd==='exit'&&!level.airborne){if(level.leaveOffice?.())return;if(id!=='dunes')api.exit();else atlas();return}
    if(cmd==='wheel'||cmd==='wheelTap'){
+     if(id==='dunes'&&level.airborne){level.action('chart');return}
      if(level.wheel){openWheel(level.wheel,page,inside,close,api,cmd==='wheel',!level.weapons,id);return}
      cmd='bag'
    }
@@ -631,6 +640,10 @@ function start(){
        quick.textContent='Weapons';quick.onclick=()=>openWheel(level.wheel,page,inside,close,api,false,!level.weapons,id);
        $('#booktop').append(quick)
      }
+     return
+   }
+   if(cmd==='launch'&&api.camp.earthVisit&&(id==='nyc'||id==='melbourne')){
+     if(!level.locked&&!level.entering)travel('dunes',true,{earthReturn:true});
      return
    }
    if(cmd==='reset'){rescue();return}

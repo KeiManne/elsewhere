@@ -2,7 +2,7 @@ const {cos,sin,min,max,hypot,PI}=Math;
 
 // Hit the loose stones that are actually under the boot. Move those same
 // instances until they come to rest on the rendered surface.
-export function gravel(T,ground,beds){
+export function gravel(T,ground,beds,gravity=1.62){
  const active=new Map(),m=new T.Matrix4(),spin=new T.Quaternion();
  function kick(x,z,power){
    const reach=.29+.24*power;
@@ -26,7 +26,7 @@ export function gravel(T,ground,beds){
  function update(dt){
    for(const [id,a] of active){
      const {pos,rot,scale,bed}=a;
-     pos.x+=a.dx*dt;pos.z+=a.dz*dt;pos.y+=dt*(a.vy-.81*dt);a.vy-=1.62*dt;
+     pos.x+=a.dx*dt;pos.z+=a.dz*dt;pos.y+=dt*(a.vy-.5*gravity*dt);a.vy-=gravity*dt;
      rot.premultiply(spin.setFromAxisAngle(a.axis,a.rate*dt));
      const floor=ground(pos.x,pos.z)-scale.z*.14;
      if(pos.y<floor&&a.vy<0){
@@ -102,10 +102,10 @@ function impressions(T,scene,ground,sun,ice){
  }
 }
 
-export function tracks(T,scene,ground,rand,sun,ice=false,stones){
+export function tracks(T,scene,ground,rand,sun,ice=false,stones,gravity=ice?3.7:1.62,tint=ice?0xdaf4ff:0xbab7ae){
  const stamp=impressions(T,scene,ground,sun,ice);
  const grains=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
-   new T.MeshLambertMaterial({color:ice?0xdaf4ff:0xbab7ae}),480);
+   new T.MeshLambertMaterial({color:tint}),480);
  grains.receiveShadow=true;grains.count=0;grains.frustumCulled=false;
  grains.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(grains);
  const m=new T.Matrix4(),dust=[];
@@ -126,7 +126,6 @@ export function tracks(T,scene,ground,rand,sun,ice=false,stones){
  function update(dt){
    stones?.update(dt);
    if(!dust.length)return;
-   const gravity=ice?3.7:1.62;
    for(let i=dust.length-1;i>=0;i--){
      const a=dust[i];a.x+=dt*a.dx;a.z+=dt*a.dz;if(ice)a.dx+=(2.2-a.dx)*dt*1.6;
      a.y+=dt*(a.dy-gravity*dt*.5);a.dy-=dt*gravity;

@@ -86,7 +86,7 @@ export function firmament(T,scene,noise,frame,atlas){
    // share one linked program with the translucent layer during takeoff.
    depthWrite:false,side:T.BackSide,blending:T.NoBlending,uniforms:{
      skyAxes:{value:frame?.axes||new T.Matrix3()},skyOrigin:{value:frame?.origin||new T.Vector3()},
-     lightAxis:{value:new T.Vector3(...(frame?orbitalSun:surfaceSun)).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
+     starSize:{value:.027},lightAxis:{value:new T.Vector3(...(frame?orbitalSun:surfaceSun)).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
      aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,ascent:{value:0},aerial:{value:1},foreground:{value:false},
      uNoise:{value:noise},albedo,relief:map(heights,atlas?.relief)},
    vertexShader:`
@@ -103,6 +103,7 @@ export function firmament(T,scene,noise,frame,atlas){
    uniform bool foreground;
    uniform float wind,space,shuttle,twilight,ascent,aerial;uniform sampler2D uNoise,albedo,relief;
    uniform vec4 aMoon,bMoon,home,station;
+   uniform float starSize;
    uniform vec3 lightAxis;
    ${airColumn}
    varying vec3 ray,observer;
@@ -283,7 +284,7 @@ export function firmament(T,scene,noise,frame,atlas){
 
      c+=(1.-space)*(1.-twilight)*(vec3(.68,.437,.20)*exp(-ds*9.)+vec3(.28,.27,.26)*exp(-ds*22.));
      c+=space*vec3(1.,.68,.31)*exp(-ds*46.);
-     float radius=mix(.038,.027,space);
+     float radius=mix(.038,starSize,space);
      c=mix(c,max(c,vec3(3.7,2.73,1.79)),(1.-twilight*(1.-space))*(1.-smoothstep(radius-.001,radius+.001,ds)));
      bool nearHome=distance(observer,home.xyz)<distance(observer,aMoon.xyz);
      if(!nearHome&&space>.0)c=body(c,d,home,2.);

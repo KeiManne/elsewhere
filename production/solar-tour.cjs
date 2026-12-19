@@ -1,0 +1,129 @@
+// A blind flight on the public controls. Keep the seed and 60 Hz clock
+// fixed. Measurements cover live WebGL resources, not a device's OS.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
+const folder=process.argv[2],reduced=process.argv.includes('--reduce');
+if(folder)fs.mkdirSync(folder,{recursive:true});
+async function flight(browser,touch){
+ const side=touch?'touch':'desk',errors=[],samples=[];
+ const size=touch?{width:390,height:844}:{width:1280,height:720};
+ const page=await browser.newPage({viewport:size,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
+   reducedMotion:reduced?'reduce':'no-preference',offline:true});
+ const device=await page.context().newCDPSession(page);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,460))});
+ await page.addInitScript(require('../roam/smoke.cjs'));
+ await page.addInitScript(require('./allocations.cjs'));
+ await page.addInitScript(()=>{
+   if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+   localStorage.setItem('km.mute','yes');
+   let seed=5143;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   window.advance=n=>tick(n,1000/60)
+ });
+ const tick=n=>page.evaluate(n=>advance(n),n);
+ async function wait(test){
+   await page.waitForFunction('(()=>{advance(4);return '+test+'})()',null,{polling:15,timeout:15000})
+ }
+ async function until(part,limit=1590){
+   const value=await page.evaluate(([part,limit])=>{
+     for(let i=0;i<limit&&!prompted().includes(part);i++)advance(1);
+     return prompted()
+   },[part,limit]);
+   assert.ok(value.includes(part),part+' missing, found '+value)
+ }
+ async function shot(id,n=3){
+   const m=await page.evaluate(n=>{
+     advance(Math.max(0,n-3));drawNow=true;advance(3);drawNow=false;
+     const {peak,live}=allocation();
+     return {peak:peak/1048576,live:live/1048576}
+   },n);
+   assert.deepEqual(errors,[]);
+   samples.push({id,...m});
+   if(folder)await page.screenshot({path:path.join(folder,side+'-'+id+'.jpg'),quality:92})
+ }
+ async function hit(selector,key){
+   if(!touch&&key)return page.keyboard.press(key);
+   const button=page.locator(selector).first();
+   await button.scrollIntoViewIfNeeded({timeout:1800});
+   const box=await button.boundingBox();
+   assert.ok(box&&box.y>=0&&box.height>=30,selector+' is unreachable');
+   const x=box.x+box.width*.5,y=box.y+box.height*.5;
+   assert.equal(await button.evaluate((el,{x,y})=>el.contains(document.elementFromPoint(x,y)),{x,y}),true,selector+' is blocked');
+   if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y)
+ }
+ const use=()=>hit('#interact','e'),launch=()=>hit('#launch','t');
+ async function chart(){
+   await hit('.chart-key','Tab');await tick(3);
+   assert.equal(await page.locator('[data-orbit]').count(),10)
+ }
+ async function open(){
+   await page.goto(url);
+   await page.evaluate(()=>{advance(2);click('#start');$('#arrival button')?.click();advance(54)});
+   await launch();await tick(90);await chart()
+ }
+ async function walkTo(label){
+   if(touch){
+     const box=await page.locator('#joystick').boundingBox();
+     const push=(type,dy)=>device.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{id:1,x:box.x+box.width/2,y:box.y+box.height/2-dy}]});
+     await push('touchStart',0);await push('touchMove',31);
+     await until(label,650);await push('touchEnd')
+   }else{
+     await page.keyboard.down('w');await until(label,650);await page.keyboard.up('w')
+   }
+ }
+ await open();await shot('chart');
+ if(touch){
+   for(const [width,height] of [[320,568],[568,320],[844,390],[390,844]]){
+     await page.setViewportSize({width,height});await tick(3);
+     await shot('chart-'+width);
+     await hit('[data-orbit="6"]')
+   }
+ }
+ const legs=[[4,'earth','melbourne'],[4,'earth','nyc'],[5,'luna','mirrors'],[6,'mars','rover'],[11,'mercury','sunshade'],[12,'venus','valve'],
+   [7,'jupiter'],[8,'saturn'],[9,'uranus'],[10,'neptune'],[13,'sol']];
+ for(const [i,name,item] of legs){
+   await hit('[data-orbit="'+i+'"]');await hit('.plot');await tick(125);
+   await page.evaluate(()=>{
+     for(let i=0;i<1400&&$('.flight small').textContent!=='In orbit';i++)advance(1)
+   });
+   await shot(name+'-orbit',36);
+   assert.equal(await page.locator('.flight small').innerText(),'In orbit');
+   await use();
+   if(i===4){
+     await hit('[data-site="'+item+'"]');await tick(240);
+     await wait('at()==="'+item+'"&&!$("#stage").inert');
+     await shot(item,30);
+     await hit('.orbit-return','t');
+     await wait('at()==="dunes"&&!$("#stage").inert');
+     await shot(item+'-return',47);
+     assert.equal(await page.locator('.flight strong').innerText(),'Earth')
+   }else if(item){
+     if(!reduced){
+       await tick(53);await use();await tick(23);
+       await until('Land on',30);await use();
+       await shot(name+'-entry',203)
+     }
+     await shot(name+'-walk',reduced?56:263);
+     assert.equal(await page.locator('.flight small').innerText(),'On foot');
+     await walkTo(item);await shot(name+'-instrument',32);
+     await use();await shot(name+'-reply',128);
+     await launch();await shot(name+'-return',257)
+   }else await shot(name+'-scan',141);
+   assert.ok(await page.evaluate(name=>found().includes('sol-'+name),name),name+' was not recorded');
+   if(i!==13)await chart()
+ }
+ await use();await wait('!!$("#stage.caught")');
+ await shot('sun',57);await tick(184);
+ assert.equal(await page.locator('#stage').evaluate(e=>e.classList.contains('airborne')),false);
+ await open();await shot('log');
+ assert.match(await page.locator('.solar-head span').textContent(),/10 \/ 10/);
+ assert.deepEqual(errors,[]);
+ if(folder)fs.writeFileSync(path.join(folder,side+'.json'),JSON.stringify(samples,null,2));
+ console.log('PASS',side,reduced?'reduced':'full','all ten surveys, both cities, solar loss, reload. Peak WebGL MiB',Math.max(...samples.map(m=>m.peak)).toFixed(2));
+ await page.close()
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
+ try{for(const touch of [false,true])await flight(browser,touch)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

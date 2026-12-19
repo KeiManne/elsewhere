@@ -1,3 +1,6 @@
+import {shopLight,shopWindow} from './shopWindow.js';
+import {streetLamps,streetGloss} from './streetGloss.js';
+import lights from './surfaces/nyc-lights.webp';
 import {neon} from './timesLight.js';
 import {panels} from './timesStreet.js';
 import {scenery} from './boardwalk.js';
@@ -7,7 +10,7 @@ import shops from './surfaces/shopfronts.webp';
 
 const {min,max,hypot}=Math;
 
-const walls=neon+`
+const walls=neon+streetGloss+shopLight+`
  varying vec3 p,n;
  varying vec4 b;
  varying vec2 tex;
@@ -31,24 +34,43 @@ const walls=neon+`
    float seed=grain(vec2(i+trim,b.x)),which=floor(12.*seed);
    vec3 T=vec3(normal.z,0.,-normal.x);
    vec3 local=vec3(dot(dir,T),dir.y,max(.0001,-dot(dir,normal)));
-   vec3 ray=local/vec3(s,4.4,2.7);
-   vec3 inv=sign(ray)/max(abs(ray),.00001);
+   float depth=1.41+seed*.536;
+   vec3 ray=local/vec3(s,4.4,depth);
+   vec3 inv=(2.*step(vec3(0.),ray)-1.)/max(abs(ray),.00001);
    vec3 len=(step(vec3(0.),ray)-vec3(f,0.))*inv;
    float z=min(min(len.x,len.y),len.z);
-   vec2 room=clamp(f+ray.xy*z,.006,.994);
+   vec2 hit=f+ray.xy*z;
+   vec2 room=clamp(hit,.006,.994);
    float atSide=1.-step(len.z,z+.001);
-   room=mix(room,f,.414*atSide);
+   vec2 wall=step(len.xy,vec2(z+.001))*atSide;
+   // z is travel along the view ray in metres. Only its normal component
+   // measures distance back into the shop. Never read across atlas cells.
+   float distanceIn=clamp(z*local.z/depth,0.,1.);
+   room+=wall*sign(.5-hit)*(1.-distanceIn)*vec2(depth/s,.316);
+   room=clamp(room,.006,.994);
    vec2 pos=(vec2(mod(which,3.),3.-floor(which/3.))+.024+.952*room)/vec2(3.,4.);
    vec3 store=mix(vec3(.38,.26,.18),pow(texture2D(rooms,pos).rgb,vec3(2.2)),opened);
    vec3 label=mix(vec3(.047,.032,.031),vec3(.25,.218,.145),step(.5,seed));
-   vec3 roomLight=store*mix(.844,2.43,step(.23,seed))*(1.-.27*atSide);
+   vec3 roomLight=store*mix(1.02,1.84,step(.23,seed))*(1.-.26*atSide);
+   if(atSide>.5){
+     vec2 board=vec2(wall.x>.5?hit.y*4.4:hit.x*s,distanceIn*depth);
+     vec2 joint=fwidth(board);
+     float seam=max(edge(board.x*1.46,.008,joint.x*1.46),edge(board.y*1.46,.008,joint.y*1.46));
+     vec3 floorColour=mix(vec3(.058,.043,.033),vec3(.141,.113,.094),step(.63,seed));
+     float cap=smoothstep(.01,.105,distanceIn)*(1.-smoothstep(.89,1.,distanceIn));
+     float rail=edge(board.y*2.91,.08,joint.y*2.91);
+     vec3 side=mix(vec3(.048,.031,.021),floorColour,wall.y);
+     roomLight=mix(side,roomLight,.241+.391*wall.x);
+     roomLight*=mix(1.-.53*seam,1.-.49*rail,wall.x)*(.45+.55*cap);
+   }
    // A thin enamel rim, a shadow under the lintel, and proper
    // grazing reflections on the recessed pane behind the masonry.
    float fresnel=pow(1.-clamp(local.z,0.,1.),3.);
    float reveal=smoothstep(.05,.096,min(f.x,1.-f.x))*smoothstep(.066,.124,.925-f.y);
    float edgeLight=edge(face.x*4.+.021,.006,leather.x*4.);
    roomLight*=.57+.43*reveal;
-   roomLight=mix(roomLight,reflection*2.47,.14+.59*fresnel);
+   reflection=onGlass(p,dir,normal,reflection,t);
+   roomLight=mix(roomLight,reflection*1.41,.312+.513*fresnel);
    vec3 frame=vec3(.042,.046,.053)+reflection*(.26+1.3*edgeLight);
    vec3 shopfront=mix(stone*mix(vec3(1.),.38+2.26*label,.63)*(.39+.61*col),mix(frame,roomLight,pane),mask);
    shopfront+=vec3(1.95,1.28,.62)*smoothstep(.44,.45,seed)*step(abs(f.y-.935),.008)*col;
@@ -136,11 +158,13 @@ const walls=neon+`
  }`;
 
 export function* theatreDistrict(T,scene,street,light){
+ const windowside=shopWindow(T,scene,light);
+ streetLamps(T,light.shared,lights,3.8,44,-8,-88,1.38);
  const mass=panels(T),detail=scenery(T,scene,light.paint),top=scenery(T,scene,light.bright);
  // One packed albedo and slope map serves the plaza and the stone bases.
  const grit=light.shared.grit={value:0};
  const tile=streetPlate(T,asphalt,undefined,()=>grit.value=1);
- tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.anisotropy=4;
+ tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.anisotropy=scene.userData.lowPower?4:8;
  light.shared.street={value:tile};
  const open={value:0},windows=streetPlate(T,shops,undefined,()=>open.value=1);
  let i=0;
@@ -188,21 +212,28 @@ export function* theatreDistrict(T,scene,street,light){
      }
    }
    if(x1< -76||x0>83)continue;
+   const ccw=v.reduce((sum,[x,z],j)=>sum+x*v[(j+1)%v.length][1]-z*v[(j+1)%v.length][0],0)>0?1:-1;
    for(let j=0;j<v.length;j++){
      const [a,b]=v[j],[e,f]=v[(j+1)%v.length];
      const w=hypot(e-a,f-b);if(w<4.31)continue;
      const nx=(f-b)/w,nz=(a-e)/w,yaw=Math.atan2(nx,nz);
+     const mix=glass?.32:hero?.814:seed,span=5.2+4.37*mix;
+     windowside.register(a,b,e,f,w,nx*ccw,nz*ccw,mix,span);
      for(const y of [.22,4.637,5.31])box((a+e)*.5,y,(b+f)*.5,w,y<1?.4:.148,y<1?.31:.573,y<1?0x3d3934:0x27272b,0,yaw);
-     const count=Math.max(1,Math.round(w/7.24));
+     for(const y of [.429,3.463])box((a+e)*.5,y,(b+f)*.5,w,.032,.168,0x9c8066,0,yaw);
+     const count=Math.ceil(w/span);
      for(let n=0;n<count;n++){
-       const p=a+(e-a)*n/count,q=b+(f-b)*n/count;
-       box(p,2.42,q,.348,4.714,.354,0x48454b,0,yaw)
+       const t=ccw>0?1-n*span/w:n*span/w;
+       const p=a+(e-a)*t,q=b+(f-b)*t;
+       box(p,2.42,q,.238,4.714,.305,0x48454b,0,yaw)
      }
    }
  }
- mass.draw(scene,new T.ShaderMaterial({uniforms:{...light.shared,rooms:{value:windows},opened:open},
+ mass.draw(scene,new T.ShaderMaterial({uniforms:{...light.shared,...windowside.uniforms,rooms:{value:windows},opened:open},
    vertexShader:`
    attribute vec4 tag;varying vec3 p,n;varying vec4 b;varying vec2 tex;
    void main(){p=position;n=normal;b=tag;tex=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,fragmentShader:walls}));
- detail.finish();top.finish()
+ detail.finish();top.finish();
+ windowside.spill(windows,open);
+ return windowside
 }

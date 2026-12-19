@@ -1,5 +1,5 @@
 import {saloon,coachPaint} from './tramCabin.js';
-import {departing,advance} from './tramLine.js';
+import {departing,advance,carriageRide,axles} from './tramLine.js';
 import {masonry,glass,lamp} from './civic.js';
 import {plate,wire,road} from './swanston.js';
 
@@ -94,7 +94,8 @@ function cab(m,panes,end){
 }
 
 function carriage(T,mat,side,panes){
- const rig=new T.Group(),m=masonry(T,rig,mat),{at,box,bar}=m;
+ const frame=new T.Group(),rig=new T.Group(),trucks=masonry(T,frame,mat);frame.add(rig);
+ const m=masonry(T,rig,mat),{at,box,bar}=m;
  box(0,.54,0,2.157,.218,12.83,black);
  const sway=saloon(T,rig,mat,panes),window=masonry(T,rig,panes);
  box(0,3.043,0,2.522,.167,13.291,black);
@@ -131,9 +132,11 @@ function carriage(T,mat,side,panes){
      bar(2.069*v,.772,.134,2.069*v,2.638,.134,.032,brass);
      for(let i=0;i<3;i++)box(2.114*v,.587+i*.132,.131,.267,.04,.139,steel);
      // Wheel tread is over the near rail, not outside the bodywork.
-     box(3.99*v,.39,-.209,2.91,.213,.248,black);
-     box(3.99*v,.346,-.083,2.453,.097,.062,0x504943);
-     for(const x of [2.83,5.16]){
+     trucks.at(1.196*s,0,0,PI*s*.5);
+     trucks.box(3.99*v,.39,-.209,2.91,.213,.248,black);
+     trucks.box(3.99*v,.346,-.083,2.453,.097,.062,0x504943);
+     for(const x of [axles[1],axles[0]]){
+       const {bar,box}=trucks;
        bar(x*v,.421,-.54,x*v,.421,-.365,.368,steel,24);
        bar(x*v,.421,-.364,x*v,.421,-.316,.327,0x292725,18);
        bar(x*v,.421,-.34,x*v,.421,-.036,.126,black,12);
@@ -155,6 +158,13 @@ function carriage(T,mat,side,panes){
      bar(.619*s,4.814,-2.815,.604*s,wire-road-.168,-.982,.05,black)
    }
  }
+ // A dark red lens just below the pull. Only a passenger's request
+ // lights it. The driver's warning gong still works independently.
+ at(0,0,0);
+ box(1.098,1.667,.263,.093,.168,.781,brass);
+ box(1.045,1.667,.263,.029,.139,.747,black);
+ const signal=plate(T,rig,'S T O P P I N G',1.027,1.667,.263,-PI/2,.684,.108,'#bd1c0f','#ffefb4');
+ signal.material.color.setScalar(.083);
  // Only the kerb side opens. The offside windows share a deep sill.
  at(0,0,0);
  box(1.206,.971,0,.119,1.026,4.183,green);
@@ -183,21 +193,25 @@ function carriage(T,mat,side,panes){
    }
    const door=leaf.finish();door.add(pane.finish(false));doors.push(door)
  }
- return {rig,doors,sway}
+ trucks.finish();
+ return {frame,rig,doors,sway,signal,springs:carriageRide()}
 }
 
 export function trams(T,scene,mat,shared,panes){
  const paint=coachPaint(T,shared,mat.uniforms.roadMap);
  const fleet=[-1,1].map((s,i)=>{
    const car=carriage(T,paint,i,panes);
-   car.rig.rotation.y=s<0?0:PI;scene.add(car.rig);
+   car.frame.rotation.y=s<0?0:PI;scene.add(car.frame);
    return {...car,...departing(s),z:i===0?233:-300,at:0}
  });
  function step(dt,p,riding,feet){
    for(const car of fleet){
      advance(car,dt,p,car===riding,feet);
-     car.sway(car,dt);
-     car.rig.position.set(car.x,road,car.z);
+     car.springs(car,dt);car.sway(car,dt);
+     car.frame.position.set(car.x,road,car.z);
+     car.rig.position.y=car.heave;
+     car.rig.rotation.x=car.trim;
+     car.signal.material.color.setScalar(car.requestStop?2.42:.083);
      car.doors.forEach((door,k)=>{door.position.z=(k?1:-1)*1.99*car.open})
    }
  }

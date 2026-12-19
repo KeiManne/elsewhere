@@ -1,5 +1,5 @@
 // EW_SOUNDTRACK=off node production/chiefs-study.cjs /tmp/probes --camera --checkout
-// node production/street-probes.cjs /tmp/probes
+// node production/street-probes.cjs /tmp/probes [city|nyc|melbourne]
 // Capture the lamp colours before the display pass. The game reads the
 // two street views in each district without a runtime cube render.
 const {chromium}=require('playwright'),setup=require('../roam/smoke.cjs');
@@ -8,11 +8,11 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
 function photograph(eyes){
  const {kit:T,renderer,scene}=window.counter;
  if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('HDR required to record the lamps');
- const w=counter.area==='melbourne'?608:768,h=w/2;
+ const w=counter.area==='city'?512:counter.area==='melbourne'?608:768,h=w/2;
  const light=new T.WebGLCubeRenderTarget(384,{type:T.HalfFloatType});
  const eye=new T.CubeCamera(.12,2400,light);
  scene.traverse(o=>{
-   if(o.isInstancedMesh&&o.instanceMatrix.usage===T.DynamicDrawUsage)o.visible=false;
+   if(o.isInstancedMesh&&o.instanceMatrix.usage===T.DynamicDrawUsage||'footfall' in o.userData)o.visible=false;
    if(o.material?.uniforms?.streetReady)o.material.uniforms.streetReady.value=0
  });
  const previous=renderer.getRenderTarget(),flat=new T.WebGLRenderTarget(w,h,{depthBuffer:false});
@@ -53,12 +53,14 @@ function photograph(eyes){
   await page.goto(pathToFileURL(path.join(dest,'camera.html')).href);
   await page.waitForFunction(()=>!!window.counter,null,{polling:60,timeout:5200});
   await page.evaluate(()=>{click('#start');tick(54);window.drawNow=true});
-  for(const [id,eyes] of Object.entries({nyc:[[3.8,1.38,44],[-8,1.38,-88]],melbourne:[[0,12,-205],[0,12,-339]]})){
+  for(const [id,eyes] of Object.entries({city:[[.4,2.56,26.25],[1.28,2.56,-8.6]],nyc:[[3.8,1.38,44],[-8,1.38,-88]],melbourne:[[0,12,-205],[0,12,-339]]})){
+    if(process.argv[3]&&process.argv[3]!==id)continue;
     await page.evaluate(id=>{counter.visit(id);tick(4,1000/60)},id);
     await page.waitForFunction(()=>{
       let drawing=false,opening=false;
       counter.scene.traverse(o=>{
        const u=o.material?.uniforms;
+       if(counter.area==='city'&&u?.pavement?.value?.image?.width&&u?.concrete?.value?.image?.width)opening=drawing=true;
        if(u?.merchantsReady?.value&&u?.pasted?.value)opening=true;
        if(u?.opened?.value)opening=true;
        if(u?.surveyed?.value&&u?.cloudReady?.value||u?.liveLight?.value&&u?.loaded?.value.lengthSq()===2)drawing=true

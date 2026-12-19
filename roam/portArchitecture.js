@@ -4,6 +4,7 @@ import {annex} from './palms.js';
 import {clubDoor,pivot,swing} from './clubDoor.js';
 // Ocean Drive. Each of the four corners of a city block has its own address.
 // Local u runs along the shopfront, +v is out towards the pavement.
+import {coastalFinish} from './streetGloss.js';
 import {kiln,firedClay} from './kiln.js';
 import {glazing} from './portGlazing.js';
 import {gymWindow,gymDoor,slidingFrame} from './gymWindow.js';
@@ -37,21 +38,31 @@ function plaster(T,masonry,wear,paving){
  if(masonry)mat.bricks=kiln(T);
  mat.customProgramCacheKey=()=>masonry?'nami-brick':'nami-lime';
  mat.onBeforeCompile=shader=>{
-   const coords='varying vec3 wallPt;varying vec3 faceNormal;varying float relief;\n';
-   shader.vertexShader=coords+shader.vertexShader.replace('#include <begin_vertex>',`
+   const coords='varying vec3 wallPt;varying vec3 faceNormal;varying float relief;flat varying float finish;flat varying vec3 edgeAxis;varying vec4 mill;\n';
+   shader.vertexShader=coords+'attribute float facing;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
+     finish=mod(facing,8.);
      wallPt=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
      faceNormal=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
      // Keep window trim, rails and rounded poles smooth. The two wider
      // dimensions distinguish a plaster panel from a long narrow strip.
      vec3 span=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+     // Orthogonal coordinates in metres across just this face. Round
+     // exposed corners analytically, leaving rods and boards alone.
+     vec3 u=abs(normal.x)>.9?vec3(0.,1.,0.):vec3(1.,0.,0.);
+     vec3 v=cross(normal,u);
+     vec3 a=mat3(modelMatrix)*mat3(instanceMatrix)*u;
+     edgeAxis=normalize(a);
+     vec2 extent=vec2(length(a),length(mat3(instanceMatrix)*v));
+     mill=vec4(vec2(dot(position,u),dot(position,v))*extent,.5*extent+step(7.,facing)*3.);
      relief=smoothstep(.09,.36,max(min(span.x,span.y),min(max(span.x,span.y),span.z)));
    `);
    shader.uniforms.wear={value:wear};
    if(masonry)shader.uniforms.brickwork={value:mat.bricks};
    shader.uniforms.grit=paving.concrete;
    shader.uniforms.finishMap=paving.concreteR;
-   shader.fragmentShader=(masonry?firedClay:'')+'uniform sampler2D wear,grit,finishMap;\n'+coords+shader.fragmentShader.replace('#include <color_fragment>',`
+   for(const k of ['streetLights','streetEyes','streetHeight','streetReady'])shader.uniforms[k]=paving[k];
+   shader.fragmentShader=coastalFinish+(masonry?firedClay:'')+'uniform sampler2D wear,grit,finishMap;\n'+coords+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      vec2 at=abs(faceNormal.y)>.72?wallPt.xz:vec2(abs(faceNormal.x)>.72?wallPt.z:wallPt.x,wallPt.y);
      float grain=texture2D(wear,at*.48).r;
@@ -84,7 +95,32 @@ function plaster(T,masonry,wear,paving){
      vec3 chip=texture2D(grit,gritUV).rgb;
      float porous=texture2D(finishMap,gritUV).r;
      float body=relief*step(.01,dot(chip,chip))*(1.-smoothstep(12.,33.,length(vViewPosition)));
-     slope=(chip.gb-.5)*body*1.82;
+     // The fine water streaks follow the facade, the glaze follows the tile.
+     if(finish>0.){
+       body*=.136;
+       if(finish==2.){
+         vec2 q=at/vec2(.264,.132);
+         q.x+=.5*mod(floor(q.y),2.);
+         vec2 g=fract(q)-.5;
+         vec2 aa=max(fwidth(q),vec2(.001));
+         vec2 m=1.-smoothstep(.465-aa*.55,.484+aa*.55,abs(g));
+         float grout=1.-m.x*m.y;
+         float vis=1.-smoothstep(.36,1.35,max(aa.x,aa.y));
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.212,.177,.131),grout*vis*.64);
+         diffuseColor.rgb*=.965+.086*texture2D(wear,(floor(q)+.5)/256.).r;
+         slope=sign(g)*smoothstep(.39,.485,abs(g))*vis*m.x*m.y*.23;
+       }else slope=vec2(0.);
+       if(finish==4.){
+         float thread=1.-smoothstep(.002,.012,fwidth(at.x));
+         diffuseColor.rgb*=.939+.061*grain+.043*thread*sin(568.*at.x);
+       }
+       if(finish==5.){
+         vec2 ring=at*vec2(.38,.039)+.012*surface;
+         float cut=texture2D(wear,ring).r;
+         diffuseColor.rgb*=.83+cut*.29+.031*water;
+       }
+     }else slope=vec2(0.);
+     slope+=(chip.gb-.5)*body*1.82;
      float speck=.54*(chip.r-.5)+.38*(porous-.78);
      diffuseColor.rgb*=1.+body*speck;
      #endif
@@ -92,8 +128,27 @@ function plaster(T,masonry,wear,paving){
      #include <normal_fragment_maps>
      vec3 localSlope=abs(faceNormal.y)>.72?vec3(slope.x,0.,slope.y):
        (abs(faceNormal.x)>.72?vec3(0.,slope.y,slope.x):vec3(slope,0.));
-     normal=normalize(normal+mat3(viewMatrix)*(localSlope-faceNormal*dot(localSlope,faceNormal)));
-   `)
+     vec2 edge=mill.zw-abs(mill.xy);
+     vec2 pixel=max(fwidth(mill.xy),vec2(.00031));
+     float bevel=finish==1.?.0058:finish==3.?.0038:finish==5.?.006:.0125;
+     vec2 roll=(1.-smoothstep(vec2(0.),bevel+.46*pixel,edge))*min(vec2(1.),bevel*1.62/pixel);
+     roll*=sign(mill.xy)*(1.-smoothstep(9.,29.,length(vViewPosition)));
+     vec3 lip=edgeAxis*roll.x+cross(faceNormal,edgeAxis)*roll.y;
+     normal=normalize(normal+mat3(viewMatrix)*(localSlope-faceNormal*dot(localSlope,faceNormal)+lip*.886));
+     diffuseColor.rgb*=1.+.084*length(roll)*grain;
+   `).replace('#include <opaque_fragment>',`
+     float close=1.-smoothstep(16.,38.,length(vViewPosition));
+     if(close>.001){
+       vec3 n=inverseTransformDirection(normal,viewMatrix);
+       float alloy=finish==1.?.73:finish==3.?.176:0.;
+       float rough=finish==1.?.274:finish==2.?.311:finish==3.?.427:finish==5.?.55:.854;
+       rough=clamp(rough+.134*(grain-.45)+.11*salt,.14,.98);
+       vec3 lobe=coastLobe(wallPt,n,diffuseColor.rgb,reflectedLight.directDiffuse,rough,alloy);
+       float openness=mix(.29,1.,smoothstep(.08,1.27,wallPt.y));
+       outgoingLight*=1.-close*alloy*.265;
+       outgoingLight+=lobe*close*openness*(finish==4.?.24:finish==0.?.69:1.);
+     }
+     #include <opaque_fragment>`)
  };
  if(masonry)mat.defines={MASONRY:1};
  return mat
@@ -174,14 +229,20 @@ export function waterfront(T,scene,foley,paving){
  const set=new Map();
  let frame=new T.Matrix4();
  function aim(x,z,a){frame.makeRotationY(a);frame.setPosition(x,0,z)}
- function add(kind,x,y,z,w,h,d,color,yaw=0,roll=0,pitch=0){
+ function add(kind,x,y,z,w,h,d,color,yaw=0,roll=0,pitch=0,canvas=false){
    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(pitch,yaw,roll,'YXZ');dummy.updateMatrix();
    if(!set.has(kind))set.set(kind,[]);
-   set.get(kind).push([dummy.matrix.clone().premultiply(frame),color])
+   const finish=kind==='brick'?0:canvas?4:color===bronze?1:color===oak||color===wine?5:
+     kind==='pole'||kind==='surfboard'?3:color===teal&&y<3.8&&h>.134&&w>.16?2:
+     (color===ink||color===teal||color===blue||min(w,h)<.098)?3:0;
+   set.get(kind).push([dummy.matrix.clone().premultiply(frame),color,finish])
  }
  function flush(parent=scene){
    for(const [kind,items] of set){
-     const o=new T.InstancedMesh(parts[kind],mats[kind],items.length);
+     const shape=parts[kind],coat=mats[kind]===stone||mats[kind]===masonry;
+     const geo=coat&&shape.hasAttribute('facing')?shape.clone():shape;
+     if(coat)geo.setAttribute('facing',new T.InstancedBufferAttribute(new Uint8Array(items.map(q=>q[2]+(kind==='pole'||kind==='surfboard'?8:0))),1));
+     const o=new T.InstancedMesh(geo,mats[kind],items.length);
      items.forEach(([m,c],i)=>{o.setMatrixAt(i,m);o.setColorAt(i,tint.setHex(c))});
      o.castShadow=o.receiveShadow=mats[kind]===stone||mats[kind]===masonry;
      parent.add(o)
@@ -236,8 +297,8 @@ export function waterfront(T,scene,foley,paving){
  function awning(x,y,z,w,n,c){
    for(let i=0;i<n;i++){
      const a=x+((i+.5)/n-.5)*w;
-     box(a,y,z,w/n+.003,.085,1.49,i%2?c:cream,0,0,.326);
-     box(a,y-.356,z+.698,w/n+.003,.222,.085,i%2?c:cream)
+     box(a,y,z,w/n+.003,.085,1.49,i%2?c:cream,0,0,.326,true);
+     box(a,y-.356,z+.698,w/n+.003,.222,.085,i%2?c:cream,0,0,0,true)
    }
  }
  // Each shop window has a real 1.7 metre display case behind its glass.

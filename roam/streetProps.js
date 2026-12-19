@@ -1,3 +1,6 @@
+import {model,streetEnamel} from './streetMetal.js';
+import {footpath} from './footpath.js';
+
 // Ocean Drive. The last two colliders belong to existing cable poles in coast.js.
 // The kerb objects use a single draw per shape, including the reflective stripes.
 const {sin,cos,abs,min,max,hypot,PI,exp}=Math;
@@ -10,72 +13,87 @@ const fixtures=[
  ['bin',-5.02,26.8],['bin',4.18,14.5],
  ['post',-3.82,14.88],['post',-3.82,13.16],
  ['pole',-5.31,34],['pole',-5.31,16],
- ['bin',-4.76,6.42],['cone',-4.14,4.97],['cone',-4.1,3.28]
+ ['bin',-5.123,6.42],['cone',-4.14,4.97],['cone',-4.1,3.28]
 ];
 const radii={cone:.24,bin:.35,post:.127,pole:.09};
 
-function models(T,scene,items){
- const batches=new Map(),paint=new T.MeshStandardMaterial({roughness:.61});
- const dark=0x262935,white=0xf9ecc7,orange=0xef641d;
- const dummy=new T.Object3D(),colour=new T.Color(),body=new T.Object3D(),world=new T.Matrix4();
- for(const prop of items){
-   prop.parts=[];
-   function add(kind,tint,x,y,z,w,h,l){
-     if(!batches.has(kind))batches.set(kind,[]);
-     const list=batches.get(kind);
-     dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.updateMatrix();
-     const part={id:list.length,local:dummy.matrix.clone(),tint};
-     list.push(part);prop.parts.push(part)
-   }
-   function round(y,r,h,tint){add('round',tint,0,y,0,r,h,r)}
-   if(prop.kind==='cone'){
-     add('box',dark,0,.036,0,.47,.072,.47);
-     add('cone',orange,0,.388,0,.168,.65,.168);
-     round(.388,.115,.106,white);round(.582,.078,.061,white);
-     round(.712,.054,.018,dark)
-   }else if(prop.kind==='bin'){
-     const paint=prop.x<0?0x275259:0x3e635e;
-     add('box',paint,0,.53,0,.555,.888,.496);
-     add('box',dark,0,.976,0,.61,.05,.545);
-     add('box',paint,0,1.01,0,.63,.046,.578);
-     add('box',white,0,.77,.251,.293,.1,.009);
-     add('box',dark,0,.77,.257,.215,.023,.006);
-     for(const s of [-1,1]){
-       add('box',dark,.26*s,.116,-.152,.066,.202,.165);
-       add('box',paint,.213*s,.47,.248,.028,.543,.023);
-       add('box',dark,.17*s,.934,.256,.152,.046,.051)
-     }
-   }else if(prop.kind==='post'){
-     round(.049,.126,.098,dark);round(.438,.087,.825,0x274050);
-     round(.654,.089,.06,white);round(.784,.09,.103,0xffb13b);
-     round(.864,.099,.057,dark)
-   }
- }
- for(const [kind,list] of batches){
-   const geometry=kind==='box'?new T.BoxGeometry():new T.CylinderGeometry(kind==='cone'?.3:1,1,1,12);
-   const mesh=new T.InstancedMesh(geometry,paint,list.length);
-   mesh.castShadow=mesh.receiveShadow=true;
-   // The original batch bounds don't cover props thrown towards the street.
-   mesh.frustumCulled=false;
-   for(const part of list){part.mesh=mesh;mesh.setColorAt(part.id,colour.set(part.tint))}
-   scene.add(mesh)
- }
- return function pose(item){
-   body.rotation.set(item.tilt,item.yaw,0,'YXZ');
-   body.position.set(item.x,.014+item.height+sin(item.tilt)*item.r,item.z);
-   body.updateMatrix();
-   for(const {mesh,id,local} of item.parts){
-     mesh.setMatrixAt(id,world.multiplyMatrices(body.matrix,local));mesh.instanceMatrix.needsUpdate=true
-   }
+// Soft occlusion at the contact patch complements the hard sun shadow,
+// including under awnings and on the far side of the shadow cascade.
+function contacts(T,scene,count){
+ const plane=new T.PlaneGeometry(2,2).rotateX(-PI/2);
+ const strength=new T.InstancedBufferAttribute(new Float32Array(count),1);
+ plane.setAttribute('weight',strength);
+ const shade=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,
+   vertexShader:`
+     attribute float weight;
+     varying vec2 q;varying float press;
+     void main(){
+       q=position.xz;press=weight;
+       gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+     }`,
+   fragmentShader:`
+     varying vec2 q;varying float press;
+     void main(){
+       vec2 edge=max(abs(q)-.31,0.);
+       float r=length(edge);
+       float a=.41*(1.-smoothstep(.04,.32,r))+.32*(1.-smoothstep(.05,.69,r));
+       gl_FragColor=vec4(.007,.004,.016,a*press);
+     }`
+ });
+ const mesh=new T.InstancedMesh(plane,shade,count),m=new T.Object3D();
+ mesh.frustumCulled=false;scene.add(mesh);
+ return (slot,x,z,ground,yaw,half,depth,offset,h)=>{
+   m.position.set(x+offset*sin(yaw),ground+.003,z+offset*cos(yaw));
+   m.rotation.y=yaw;m.scale.set(half,1,depth);m.updateMatrix();
+   mesh.setMatrixAt(slot,m.matrix);mesh.instanceMatrix.needsUpdate=true;
+   strength.setX(slot,exp(-h*5.1));strength.needsUpdate=true
  }
 }
 
-export function streetProps(T,scene,saved,road){
+function models(T,scene,items,lamps){
+ const batches=new Map(),paint=streetEnamel(T,lamps),body=new T.Object3D();
+ for(const prop of items){
+   if(prop.kind==='pole')continue;
+   if(!batches.has(prop.kind))batches.set(prop.kind,[]);
+   batches.get(prop.kind).push(prop)
+ }
+ const contact=contacts(T,scene,items.filter(o=>o.kind!=='pole').length);
+ let slot=0;
+ for(const [kind,list] of batches){
+   const geometry=model(T,kind),mesh=new T.InstancedMesh(geometry,paint,list.length);
+   mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
+   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   list.forEach((prop,id)=>prop.parts={mesh,id,slot:slot++});
+   scene.add(mesh)
+ }
+ return function pose(item){
+   if(!item.parts)return;
+   const {mesh,id,slot}=item.parts;
+   const cone=item.kind==='cone',bin=item.kind==='bin';
+   // Fallen cones rest on both the rubber base and the rim. The saved
+   // angle still counts progress to a quarter turn for all three props.
+   const tilt=item.tilt*(cone?1.144:bin?.922:1.033),s=sin(tilt),c=cos(tilt);
+   // Lowest point on the actual rim, handle or wheel as the model rotates.
+   const pos=mesh.geometry.attributes.position.array;
+   let lift=0;
+   for(let j=1;j<pos.length;j+=3)lift=max(lift,pos[j+1]*s-pos[j]*c);
+   const ground=footpath(item.x,item.z),stretch=bin?1:cone?.74:.9;
+   const wing=bin?.497:cone?.402:.237;
+   contact(slot,item.x,item.z,ground,item.yaw,wing,wing+stretch*s*.461,
+     stretch*s*.4,item.height+.105*abs(s*c));
+   body.rotation.set(tilt,item.yaw,0,'YXZ');
+   body.position.set(item.x,ground+item.height+lift+.0006,item.z);
+   body.updateMatrix();mesh.setMatrixAt(id,body.matrix);mesh.instanceMatrix.needsUpdate=true
+ }
+}
+
+export function streetProps(T,scene,saved,road,lamps){
  const items=fixtures.map(([kind,x,z],i)=>({
    kind,x,z,r:radii[kind],yaw:x>0?-1.2:.32,tilt:0,height:0,vx:0,vz:0,vy:0,spin:0,
    fallen:false,...saved?.[i]
  }));
- const pose=models(T,scene,items);
+ const pose=models(T,scene,items,lamps);
  for(const item of items)pose(item);
  const footprint={width:.21,length:.21};
  function fly(o,dt){

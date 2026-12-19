@@ -16,7 +16,7 @@ export function reliefMap(T,scene,url,defer=false){
    streetPlate(T,url,plate,()=>{loaded.value=1})
  }
  if(!defer)load();
- plate.wrapS=plate.wrapT=T.RepeatWrapping;plate.anisotropy=4;
+ plate.wrapS=plate.wrapT=T.RepeatWrapping;plate.anisotropy=scene.userData?.lowPower===false?8:4;
  const data={plate,loaded,load};library.set(url,data);return data
 }
 

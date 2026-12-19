@@ -24,7 +24,7 @@ test('each handhold stays on its own pivot under braking and the standing rider 
    for(let j=0;j<14;j++){
      row.getMatrixAt(j,hinge);
      assert.ok(Math.abs(hinge.elements[13]-2.796)<.00001);
-     assert.ok(Math.abs(hinge.elements[14]-(.141+(j%7-3)*.53))<.00001)
+     assert.ok(Math.abs(hinge.elements[14]-[-1.449,-.466,-.021,.431,.88,1.329,1.778][j%7])<.00001)
    }
    row.getMatrixAt(7,hinge);
    grip.set(0,-.296,0).applyMatrix4(hinge);

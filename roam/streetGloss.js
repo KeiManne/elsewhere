@@ -29,3 +29,21 @@ export const streetGloss=`
    return c;
  }
 `;
+
+// The panorama is the soft lobe. Use the existing shadowed light at the
+// fragment to gate the sun glint, including under the shop awnings.
+export const coastalFinish=streetGloss+`
+ vec3 coastLobe(vec3 p,vec3 n,vec3 tint,vec3 lit,float rough,float alloy){
+   vec3 eye=normalize(cameraPosition-p);
+   vec3 ray=reflect(-eye,n);
+   float facing=clamp(dot(eye,n),0.,1.);
+   vec3 base=mix(vec3(.044),.19+.81*tint,alloy);
+   vec3 edge=mix(base,max(base,vec3(1.-.62*rough)),pow(1.-facing,5.));
+   vec3 env=streetView(p,ray,1.1+rough*5.6);
+   float exponent=exp2(10.7-8.1*rough);
+   float shine=pow(max(0.,dot(ray,normalize(vec3(-.21,.205,-1.)))),exponent);
+   float direct=clamp(dot(lit,vec3(.41,.47,.12))/(.025+dot(tint,vec3(.41,.47,.12))),0.,1.);
+   vec3 solar=vec3(1.,.69,.31)*(exponent*.095+1.)*shine*direct;
+   return edge*(solar+env*streetReady*1.37)*(1.-.56*rough);
+ }
+`;

@@ -31,6 +31,7 @@ export function tramRide(api,service,p){
  }
  function clear(){
    if(api.speaker==='Driver')api.stopVoice();
+   if(car)car.requestStop=false;
    car=phase=change=null;request=heard=driver=null;wave=close=0;
    skip.hidden=cut.hidden=true;api.hud.classList.remove('riding')
  }
@@ -74,7 +75,7 @@ export function tramRide(api,service,p){
  function next(){
    if(!car||request||phase!=='ride')return;
    if(available()){
-     alight=1;car.pull=.421;car.ringing=true;skip.textContent='Skip to Town Hall';
+     alight=1;car.requestStop=true;car.pull=.421;car.ringing=true;skip.textContent='Skip to Town Hall';
      api.note('Stopping at Town Hall.',1.85);
      return
    }
@@ -131,7 +132,7 @@ export function tramRide(api,service,p){
        }
      }
      if(end&&car.open>.91){
-       skip.hidden=true;phase='out';age=0;
+       car.requestStop=false;skip.hidden=true;phase='out';age=0;
        look=Math.atan2(sin(look),cos(look))
      }
    }
@@ -145,7 +146,8 @@ export function tramRide(api,service,p){
    const step=sin(t*PI*5)*sin(t*PI)*.052;
    const kick=dt?max(-1,min(1,(car.speed-speed)/dt*.52)):0;
    bob+=(kick-bob)*(1-Math.exp(-dt*3.36));speed=car.speed;
-   const lean=motion*t*(.018*sin(time*3.28)*roll+.032*bob);
+   const travel=motion*t,trim=car.trim||0;
+   const lean=travel*(.009*sin(car.z*.371)*roll+.032*bob);
    const pan=approach?.762*ease((Math.abs(car.z-ground)-2.21)/12):0;
    const target=alight===2?0:PI;
    const inside=across+look;
@@ -161,7 +163,7 @@ export function tramRide(api,service,p){
      p.set(dir*4.289,road+.266,platform(next,dir));
      return {done:true,yaw:target,pitch:-.057}
    }
-   return {yaw:gaze,pitch:mix(out?-.057:-.087,tilt-.026,t),y:p.y+1.589-t*.172+motion*(step+.016*roll*sin(time*12)),roll:lean*.32}
+   return {yaw:gaze,pitch:mix(out?-.057:-.087,tilt-.026,t)+travel*trim,y:p.y+1.589-t*.172+motion*step+travel*((car.heave||0)-.804*trim),roll:lean*.32}
  }
  function prompt(yaw){
    if(car)return phase==='ride'&&available()&&!request?'Pull cord for Town Hall':'';

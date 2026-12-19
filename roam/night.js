@@ -1,3 +1,5 @@
+import {model,poleFinish} from './streetMetal.js';
+
 // Each mast serves the two lanes travelling along its avenue.
 export function avenueLight(junction,t){
  const step=(Math.floor(t*.66)+junction*3)%9;
@@ -5,7 +7,7 @@ export function avenueLight(junction,t){
 }
 
 // Small details at pavement height give the seafront a readable scale.
-export function nightShift(T,scene,reduced){
+export function nightShift(T,scene,reduced,gloss,cutaway){
  const {sin,cos,abs,min,PI}=Math;
  const d=new T.Object3D(),c=new T.Color();
  let seed=27;
@@ -21,15 +23,12 @@ export function nightShift(T,scene,reduced){
    if(mat.isMeshStandardMaterial)m.castShadow=m.receiveShadow=true;
    scene.add(m);return m
  }
- const signals=[];
+ const signals=[],masts=[];
  for(const x of [0,30,60])for(const z of [-60,-20,20,60]){
    for(const side of [-1,1]){
      const a=x+side*5.13,b=z-side*5.84;
      const steel=0x323a42,head=x+side*2.07;
-     pillar(a,3.02,b,.127,6.04,.127,steel);
-     pillar(a,.28,b,.24,.56,.24,0x515458);
-     pillar(a,.63,b,.177,.14,.177,steel);
-     pillar(a,1.41,b+side*.114,.215,.301,.154,0xf3ab36);
+     d.rotation.y=side>0?0:PI;pillar(a,0,b,1,1,1,0xffffff,masts);d.rotation.y=0;
      // The mast carries the lights over their lane and leaves the pavement clear.
      pillar(a-side*1.61,5.96,b,3.51,.109,.112,steel);
      d.rotation.z=-side*.54;
@@ -45,6 +44,8 @@ export function nightShift(T,scene,reduced){
      }
    }
  }
+ const mast=pack(masts,model(T,'signal'),poleFinish(T,gloss,cutaway));
+ mast.castShadow=mast.receiveShadow=true;
  pack(posts,new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.68}));
  const bulbs=pack(signals,new T.SphereGeometry(.5,12,8),colour);
  let phase=-1;

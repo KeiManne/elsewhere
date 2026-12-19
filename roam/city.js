@@ -70,7 +70,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const town=create(T,scene,camera,{promenade:true,coast:shore,foley:api.foley});
  const renderer=yield town;
  const staged=api.arrival?.from==='dunes'||!!api.camp.gymReturn;
- const night=nightShift(T,scene,api.reduced);
+ const night=nightShift(T,scene,api.reduced,shore.gloss,cutaway);
  const early=staged&&renderer?linkStreet(T,renderer,scene,camera):[];
  if(staged)yield;
  const pool=motorPool(T,scene);
@@ -93,7 +93,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const shuttle=waterBus(T,scene,camera,api,shore,streetHero,p,saved?.berth);
  yield;
  const road=lanes((x,z,vehicle)=>pierfront.collision(x,z,vehicle)||shop.blocked(x,z)||blockedWalk(x,z,vehicle),pool.cars,pool.traffic);
- const props=streetProps(T,scene,saved?.props,road),motion=api.motion,view=driveView(camera,motion);
+ const props=streetProps(T,scene,saved?.props,road,shore.gloss),motion=api.motion,view=driveView(camera,motion);
  const motor=gearbox(),dash=cityHUD(api);
  let follow=0,cameraSpeed=0,braking=false,bodyRoll=0,crossing=false,wheel=0;
  const feet=cityFoot();

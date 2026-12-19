@@ -45,10 +45,11 @@ test('Board either way, ask for Town Hall once, alight, board again or ride thro
    const stop=boarding(start,side);
    stop.until(()=>!!stop.ride.prompt(),18);
    stop.ride.use();stop.ride.use();
-   assert.ok(stop.ride.car.pull>0);
+   const tram=stop.ride.car;
+   assert.ok(tram.pull>0&&tram.requestStop);
    assert.equal(stop.skip.textContent,'Skip to Town Hall');
    assert.equal(stop.ride.prompt(),'');
-   stop.arrive(1);
+   stop.arrive(1);assert.equal(tram.requestStop,false);
    const onward=boarding(1,side);
    onward.until(()=>!onward.skip.hidden,18);
    assert.equal(onward.ride.prompt(),'');

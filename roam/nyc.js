@@ -35,7 +35,7 @@ export function* nyc(T,scene,camera,api,saved){
  camera.near=.064;camera.far=1650;camera.updateProjectionMatrix();
  scene.background=new T.Color(0x060914);
  const street=timesStreet(),light=night(T,scene,street,api);
- yield* theatreDistrict(T,scene,street,light);
+ const shops=yield* theatreDistrict(T,scene,street,light);
  const film=broadwayFilm(T,light.shared,api);
  bowtie(T,scene,light,film);yield;
  const rig=fixtures(T,scene,light),signs=lettering(T,scene,light);
@@ -45,20 +45,21 @@ export function* nyc(T,scene,camera,api,saved){
  fortySecond(street,light,rig,signs);
  pushcarts(street,rig,signs,light);
  broadwaySteam(T,scene,rig,street,light);
- yield* broadwayPlaza(rig,street,light,signs);yield;
+ yield* broadwayPlaza(T,scene,rig,street,light,signs);yield;
  rig.finish(false);signs.finish();yield;
  const crowd=yield* midnightCrowd(T,scene,light,street,traffic);
  const kitchen=yield* keepers(T,scene,crowd.cast,api);
  const lunch=lunchRun(T,scene,api,kitchen.cooks);
  const points=[...stops,...lunch.points];
  const carriage=train(T,scene),sounds=seventhSound(api);
- const floor=granite(T,scene,street,light);
  const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(street.blocked,[],traffic.fleet);
  const fill=new T.HemisphereLight(0xe6e3fc,0x765366,1.21);
  const key=new T.DirectionalLight(0xffcc94,1.55);key.position.set(-7,11,9);
  scene.add(fill,key,hero.root);
  const album=printCamera(api,[stairsPhoto]),display=yourLights(api,light,stairsPhoto);
  function cancel(){return album.cancel()||display.cancel()}
+ const passing=shops.cast(hero.root,[...traffic.actors,...crowd.actors]);
+ const floor=granite(T,scene,street,light,passing);
  const grade=sceneLight(T,scene,floor,'nyc');
  const p=new T.Vector3();
  let heading,pitch,fp=true,boom=0,last='';

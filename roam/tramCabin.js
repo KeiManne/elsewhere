@@ -2,8 +2,8 @@ import {streetGloss} from './streetGloss.js';
 import {masonry,lamp} from './civic.js';
 import {sunlight} from './yarraLight.js';
 
-const cream=0xf2d699,oak=0xb1784c,teak=0x754328,walnut=0x512c20;
-const brass=0xe1af61,dark=0x261f18,stitch=0xb79769,vinyl=0x2a5947;
+const cream=0x9f2d699,oak=0x7b1784c,teak=0x7754328,walnut=0x7512c20;
+const brass=0xae1af61,dark=0x9261f18,stitch=0x8b79769,vinyl=0x82a5947;
 
 // The sun can clear the roof of a building and then run down the aisle.
 // Keep the cab visible behind the passing buildings.
@@ -50,7 +50,11 @@ export function coachPaint(T,shared,roadMap){
    Object.assign(shader.uniforms,mat.uniforms);
    const pass='varying vec4 tint;varying vec3 coach,point;\n';
    shader.vertexShader=pass+'attribute vec4 dye;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-     tint=dye;coach=position;point=(modelMatrix*vec4(position,1.)).xyz;
+     tint=dye;coach=position;
+     #ifdef USE_INSTANCING
+       coach=(instanceMatrix*vec4(position,1.)).xyz;
+     #endif
+     point=(modelMatrix*vec4(coach,1.)).xyz;
      #include <project_vertex>`);
    shader.fragmentShader=sunlight+streetGloss+pass+'uniform sampler2D roadMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 d=point-cameraPosition;
@@ -60,6 +64,61 @@ export function coachPaint(T,shared,roadMap){
      vec3 base=tint.rgb*lit;
      float nearCar=1.-smoothstep(19.,47.,length(d));
      if(tint.w>.5&&tint.w<1.5)base=tint.rgb*2.36;
+     else if(tint.w>5.5&&nearCar>0.){
+       // A row of opal fittings over the centre aisle. Use coach
+       // coordinates so the warm pools move with the ceiling.
+       vec3 eye=normalize(d);
+       vec3 fixture=vec3(0.,2.781,sign(coach.z)*(.522+2.09*min(2.,floor((abs(coach.z)+.523)/2.09))));
+       vec3 delta=fixture-coach;
+       vec3 beam=normalize(delta);
+       float spread=.64+dot(delta,delta);
+       float lamp=max(dot(beam,N),0.)/spread;
+       vec3 ray=reflect(eye,N);
+       float rim=pow(1.-clamp(dot(N,-eye),0.,1.),4.);
+       bool metal=tint.w>9.5&&tint.w<10.5;
+       bool leather=tint.w>10.5;
+       bool timber=tint.w<7.5;
+       bool board=tint.w<6.5;
+       bool seat=tint.w>7.5&&tint.w<8.5;
+       vec2 q=abs(N.y)>.65?coach.xz:(abs(N.x)>.56?coach.yz:coach.xy);
+       float grain=texture2D(roadMap,q*vec2(2.12,.18)).r;
+       float curl=texture2D(roadMap,q*vec2(.777,.287)).r;
+       vec3 fine=texture2D(roadMap,q*2.861).rgb;
+       float finish=metal?.47:seat?.082:timber?.063:.031;
+       float shade=.469+.531*smoothstep(.725,1.57,coach.y);
+       float aisle=1.-smoothstep(.724,1.213,abs(coach.x));
+       vec3 dye=tint.rgb;
+       if(timber){
+         float knot=sin(q.x*271.+grain*5.+2.*sin(12.*q.y)+curl*3.);
+         dye*=.422+.807*grain+.321*curl+.078*knot*(1.-smoothstep(.009,.043,fwidth(q.x)));
+         if(board){
+           float period=abs(coach.z)<2.12?.148:.146;
+           float seam=abs(fract(coach.x/period)-.5)*period;
+           vec2 pin=vec2(abs(seam-.036),abs(fract(coach.z/1.431+.5)-.5)*1.431);
+           float stud=1.-smoothstep(.003,.005+fwidth(q.x),length(pin));
+           dye=mix(dye,vec3(.29,.141,.054),stud*(1.-smoothstep(.003,.018,fwidth(q.x))));
+           shade*=.54+.77*aisle;
+           dye*=.74+.48*smoothstep(0.,.011,seam);
+           finish+=aisle*.088;
+         }
+       }
+       if(seat||leather){
+         float weave=sin(q.x*764.)*cos(q.y*719.)*(1.-smoothstep(.002,.008,fwidth(q.x)));
+         dye*=.753+.49*fine.r+.11*weave;
+         float piped=abs(fract((abs(coach.z)-2.727)/.566+.5)-.5);
+         if(seat)dye*=.71+.29*smoothstep(.014,.058,piped);
+       }
+       vec3 honey=vec3(1.,.628,.316);
+       vec3 spill=vec3(.235,.147,.086)+honey*(lamp*2.19+.26/spread);
+       vec3 inside=dye*(lit*.715+spill)*shade;
+       if(metal)inside*=vec3(.361,.274,.167);
+       float hot=pow(max(dot(ray,beam),0.),metal?49.:31.)/spread;
+       vec3 windowLight=mix(air(ray),streetView(point,ray,metal?1.05:2.65),.74*streetReady);
+       float sideWindow=smoothstep(.071,.492,abs(ray.x));
+       vec3 varnish=mix(vec3(.16,.116,.071),windowLight,sideWindow)+honey*hot*3.7;
+       inside+=varnish*(finish+.13*rim)*(metal?vec3(.92,.537,.186):vec3(.53))*(.71+.61*fine.r);
+       base=mix(base,inside,nearCar);
+     }
      else if(tint.w>1.5&&nearCar>0.){
        vec2 q=vec2(abs(N.z)>.6?coach.x:coach.z,coach.y);
        bool timber=tint.w>3.5&&tint.w<4.5;
@@ -92,16 +151,20 @@ export function coachPaint(T,shared,roadMap){
 export function saloon(T,parent,mat,glass){
  const m=masonry(T,parent,mat),{box,bar,at}=m;
  const panes=masonry(T,parent,glass);
- const cord=masonry(T,parent,mat);
- box(0,.691,0,2.371,.157,4.175,walnut);
+ const cord=masonry(T,parent,mat),knob=masonry(T,parent,mat);
+ box(0,.691,0,2.371,.157,4.175,0x741281c);
  box(0,2.979,0,2.374,.072,12.627,cream);
- for(let i=-7;i<=7;i++)box(i*.148,.776,0,.134,.018,4.029,i%3?teak:oak);
+ for(let i=-7;i<=7;i++)box(i*.148,.776,0,.134,.018,4.029,i%3?0x6815034:0x68a583b);
  for(const s of [-1,1]){
    const t=s<0?Math.PI:0;
    at(0,0,0,t);
    box(0,.854,4.214,2.344,.422,4.214,teak);
-   for(let i=-7;i<=7;i++)box(i*.146,1.078,4.237,.136,.021,4.166,i%2?walnut:teak);
+   for(let i=-7;i<=7;i++)box(i*.146,1.078,4.237,.136,.021,4.166,i%2?0x6623420:0x678492d);
    box(0,.853,1.976,2.307,.146,.27,oak);
+   for(const k of [-1,1]){
+     box(.944*k,.79,0,.027,.012,3.828,brass);
+     for(let j=0;j<4;j++)box(.336*k,.929,1.919+j*.041,.615,.009,.017,dark)
+   }
    box(0,.929,1.868,2.311,.026,.061,brass);
    box(0,1.084,2.14,2.311,.041,.07,brass);
    box(0,1.984,6.306,2.311,1.933,.096,oak);
@@ -135,8 +198,8 @@ export function saloon(T,parent,mat,glass){
    // Keep the outer end fixed to the roof as the grip travels.
    if(s>0){
      for(const sign of [-1,1])cord.bar(.837,0,.251,.837,.055,sign*1.921,.012,0xae482a);
-     cord.bar(.837,-.106,.251,.837,.025,.251,.027,brass,8);
-     cord.bar(.837,-.108,.179,.837,-.108,.325,.033,0xb83313,8);
+     knob.bar(.837,-.106,.251,.837,.025,.251,.027,brass,8);
+     knob.bar(.837,-.108,.179,.837,-.108,.325,.033,0xb83313,8);
      for(const sign of [-1,1])bar(.837,2.674,1.921*sign,.837,2.674,6.071*sign,.012,0xae482a)
    }else bar(.837,2.619,-6.071,.837,2.619,6.071,.012,0xae482a);
    for(const z of [-1.922,1.922]){
@@ -147,17 +210,27 @@ export function saloon(T,parent,mat,glass){
    box(.94,1.738,1.917,.127,.169,.074,brass);
    box(.902,1.738,1.911,.088,.092,.083,0xbc3517)
  }
+ // Leave room for a passenger to turn below the first pair of grips.
+ const stations=[-1.449,-.466,-.021,.431,.88,1.329,1.778];
+ at(0,0,0);
+ for(const s of [-1,1]){
+   const x=.513*s;
+   bar(x,2.796,-1.965,x,2.796,1.985,.019,brass,8);
+   for(const z of [-1.921,.221,1.923])bar(x,2.795,z,x,2.965,z,.024,brass,8);
+   for(const z of stations)bar(x,2.796,z-.032,x,2.796,z+.032,.032,brass,8)
+ }
  m.finish(false);panes.finish(false);
- const pull=cord.finish(false),strap=masonry(T,new T.Group(),mat);
- for(const v of [-1,1])strap.bar(0,0,0,0,-.295,.072*v,.011,teak,4);
- strap.bar(0,-.296,-.079,0,-.296,.079,.021,cream,6);
+ const pull=cord.finish(false),grip=knob.finish(false),strap=masonry(T,new T.Group(),mat);
+ for(const v of [-1,1])strap.bar(0,0,0,0,-.295,.072*v,.013,0xb553324,6);
+ strap.bar(0,-.296,-.079,0,-.296,.079,.022,cream,10);
+ for(const v of [-1,1])strap.bar(0,-.296,.073*v,0,-.296,.083*v,.024,brass,8);
  const loop=new T.InstancedMesh(strap.finish(false).geometry,mat,14),hinge=new T.Matrix4();
  loop.receiveShadow=true;parent.add(loop);
  function handles(pitch){
    let i=0;
    hinge.makeRotationX(-pitch);
-   for(let s=-1;s<=1;s+=2)for(let j=-3;j<=3;j++)
-     loop.setMatrixAt(i++,hinge.setPosition(.513*s,2.796,.141+j*.53));
+   for(let s=-1;s<=1;s+=2)for(const z of stations)
+     loop.setMatrixAt(i++,hinge.setPosition(.513*s,2.796,z));
    loop.instanceMatrix.needsUpdate=true
  }
  handles(0);
@@ -173,6 +246,6 @@ export function saloon(T,parent,mat,glass){
    car.pull=Math.max(0,(car.pull||0)-dt);
    const tension=Math.sin(Math.PI*Math.min(1,car.pull/.421))**2;
    pull.scale.y=1+tension*2.375;
-   pull.position.y=2.674-.055*pull.scale.y
+   grip.position.y=pull.position.y=2.674-.055*pull.scale.y
  }
 }

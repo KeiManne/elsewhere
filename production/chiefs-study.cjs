@@ -1,6 +1,6 @@
 // node production/chiefs-study.cjs <output directory> [--camera] [--supper|--checkout|--tea]
 // Build the regular game with a local, throwaway save and start by the chosen counter.
-// The camera hook is for matching angles in production/chiefs-walk.cjs only.
+// The camera hook is for matching angles on production walks and street studies only.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const src=path.join(__dirname,'..'),camera=process.argv.includes('--camera');
 const dest=path.resolve(process.argv[2]),dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'chiefs-'));
@@ -25,6 +25,7 @@ const hook=`
    render([x,y,z,a,b,c,fov=65,focus=0,blur=0]){
      camera.position.set(x,y,z);camera.lookAt(a,b,c);
      camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+     scene.userData.streetEye?.(camera.position);
      scene.userData.focusDepth=focus;scene.userData.focusAmount=blur;
      renderLevel()
    },
@@ -35,6 +36,21 @@ try{
  fs.cpSync(path.join(src,'roam'),target,{recursive:true,mode:fs.constants.COPYFILE_FICLONE,
    filter:f=>!['index.html','inline.html','node_modules','.git','Play report.command'].includes(path.basename(f))});
  fs.writeFileSync(path.join(target,'sessions.js'),"export function sessions(){return {start(){},send(){},tick(){},enabled:false,blocked:'',preference(input){input.checked=false;input.disabled=true}}}");
+ if(camera&&checkout)patch('yarraLight.js',[
+   [' return {shared,track}',` scene.userData.streetEye=p=>track(p,shared.time.value,false);
+ return {shared,track}`]
+ ]);
+ if(camera&&checkout)patch('nyc.js',[
+   [' function atTrain(){',` scene.userData.streetEye=eye=>{
+   const t=light.shared.clock.value;
+   crowd.update(0,t,eye,feet);traffic.step(0,t,eye,crowd.crossers,null)
+ };
+ function atTrain(){`]
+ ]);
+ if(camera&&checkout)patch('coast.js',[
+   ['   track({x:0,z:12});',`   track({x:0,z:12});
+   scene.userData.streetEye=p=>{track(p);ground.material.uniforms.visitor.value.set(p.x,p.z)};`]
+ ]);
  if(checkout)patch('city.js',[
    [' }else if(api.arrival)arrive(api.arrival);',` }else if(api.arrival)arrive(api.arrival);
    else {p.set(3.31,0,shopDoor.z+.77);heading=yaw=-1.419}`]

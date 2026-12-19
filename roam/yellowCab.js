@@ -1,5 +1,5 @@
-import {streetLamps,streetGloss} from './streetGloss.js';
-import lights from './surfaces/nyc-lights.webp';
+import {ledReflection} from './broadwayFilm.js';
+import {streetGloss} from './streetGloss.js';
 import {neon} from './timesLight.js';
 import {shell,lenses,alloyWheel,vehicleParts} from './trafficSkin.js';
 import {cabins} from './cabins.js';
@@ -43,36 +43,10 @@ function body(T,light,windows=false){
        base=mix(color,instanceColor,coat);
        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
      }`,
-   fragmentShader:neon+streetGloss+`
+   fragmentShader:neon+streetGloss+ledReflection+`
      varying vec3 p,N,base,local;
      varying float coat;
-     uniform sampler2D launchFilm,cabInk;
-     uniform float filmLive;
-     uniform vec4 walls[LAUNCH_WALLS];
-     uniform vec3 edges[LAUNCH_WALLS];
-     // Project an actual LED cabinet into the curved side glass. No
-     // environment capture and no extra texture uploads per car.
-     vec3 passing(vec3 r,float wet){
-       vec3 light=vec3(0.);
-       for(int i=0;i<LAUNCH_WALLS;i++){
-         vec3 edge=edges[i];
-         vec2 face=vec2(-edge.y,edge.x);
-         vec3 d=p-walls[i].xyz;
-         float side=dot(d.xz,face),den=-dot(r.xz,face);
-         if(den<.085||side<0.||side>den*65.)continue;
-         float travel=side/den;
-         vec3 hit=d+travel*r;
-         vec2 uv=vec2(dot(hit.xz,edge.xy),hit.y)/vec2(edge.z,walls[i].w);
-         vec2 border=min(uv,1.-uv);
-         if(min(border.x,border.y)<=0.)continue;
-         float fade=smoothstep(0.,.024+wet*.042,min(border.x,border.y));
-         uv.x*=edge.z*.5625/walls[i].w;
-         vec3 image=vec3(.36,.037,.011);
-         if(uv.x<1.)image=textureLod(launchFilm,uv,0.).rgb;
-         light+=image*image*fade*(1.-smoothstep(32.,65.,travel));
-       }
-       return light;
-     }
+     uniform sampler2D cabInk;
      void main(){
        vec3 v=normalize(cameraPosition-p),n=normalize(N);
        n*=dot(n,v)<0.?-1.:1.;
@@ -121,7 +95,7 @@ function body(T,light,windows=false){
          c=mix(c,vec3(.096,.072,.046),scuff*.39*closeUp);
        }
        if(filmLive>.5&&r.y>.04&&glass+coat>.5&&nearBody>0.){
-         c+=passing(r,coat)*nearBody*(.066*coat+.162*glass+.26*fresnel);
+         c+=passing(p,r,coat)*nearBody*(.066*coat+.162*glass+.26*fresnel);
        }
        c*=.38+.62*smoothstep(-.1,.54,p.y);
        float pane=mix(.285+.57*edge,1.,smoothstep(19.,32.,distance(p,cameraPosition)));
@@ -204,7 +178,6 @@ function spill(T){
 }
 
 export function yellowCabs(T,scene,light){
- streetLamps(T,light.shared,lights,3.8,44,-8,-88,1.38);
  light.shared.cabInk={value:livery(T)};
  const engine=traffic(),{fleet}=engine;
  const {batch,dispose}=vehicleParts(T);
@@ -264,5 +237,5 @@ export function yellowCabs(T,scene,light){
      mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
    }
  }
- return {...engine,step}
+ return {...engine,step,actors:all}
 }

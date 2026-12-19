@@ -1,3 +1,4 @@
+import {plazaMetal} from './plazaMetal.js';
 import {lamp} from './civic.js';
 
 const {PI,sin,cos}=Math;
@@ -72,7 +73,7 @@ function bench(rig,street,x,z,l,a,ink=0x625f5a){
 }
 
 // Surveyed plazas have different widths on the two sides of 45th.
-function furniture(rig,street,signs){
+function furniture(rig,street,signs,metal){
  const {at,box,bar,turn}=rig;
  for(const pos of [[-9.682,-119,10.15,0],[-24.92,-104,8.36,-.253],[-41.54,-103.6,9.68,.255],
    [-12.13,-48.167,10.6,-.114],[-25.62,-30.73,7.82,.227],[-17.56,-14.03,9.317,.021],
@@ -85,11 +86,7 @@ function furniture(rig,street,signs){
    at(x,0,z,a);street.box(x,z,.912,1.68);rig.pad(x,z,1.466,.597,a);
    for(const s of [-1,1]){
      const u=s*.372;
-     box(u,.524,0,.704,1.036,.62,0x343639);
-     box(u,1.037,0,.71,.038,.657,steel);
-     box(u,.344,.327,.642,.526,.045,s<0?0x24282c:0x224562);
-     box(u,.847,.34,.56,.221,.054,black);
-     box(u,.776,.348,.491,.064,.052,0x7f7c73);
+     metal.bin(x,z-sin(a)*u,a,s);
      signs.word(s>0?'CANS  +  BOTTLES':'LITTER',x+sin(a)*.361,.607,z-sin(a)*u,a,.52,.085,
        {bg:s<0?'#24282c':'#224562',glow:0,scale:.666})
    }
@@ -127,14 +124,13 @@ function furniture(rig,street,signs){
  at(0,0,0)
 }
 
-function safety(rig,street,light){
+function safety(rig,street,light,metal){
  const {at,box,bar,turn}=rig;
  // A metal sleeve and a reflected band at knee height on the kerb edge.
  function pin(x,z){
    if(street.blocked(x,z)||!street.under(x,z))return;
    at(x,0,z);street.post(x,z,.106);
-   turn(0,0,0,[[0,.141],[.05,.135],[.076,.104],[.681,.099],[.688,.101],[.769,.101,0x9b8c77],
-     [.784,.099],[.973,.103],[.984,.091],[.994,0]],steel,7)
+   metal.post(x,z);rig.pad(x,z,.216,.216,0,.564)
  }
  for(const [x,z,u,v] of [[-6.624,-139,-6.25,-88],[-7,-62,-7,-52],[-11.685,-37,-12.278,-9],
     [8.512,21,7.65,67],[8.736,102,9.008,149],[10.131,179,9.383,201],[-8.196,178,-8.193,225]]){
@@ -165,8 +161,10 @@ function safety(rig,street,light){
  at(0,0,0)
 }
 
-export function* broadwayPlaza(rig,street,light,signs){
+export function* broadwayPlaza(T,scene,rig,street,light,signs){
+ const metal=plazaMetal(T,scene,light);
  monuments(rig,street,signs,light);yield;
- furniture(rig,street,signs);
- safety(rig,street,light)
+ furniture(rig,street,signs,metal);
+ safety(rig,street,light,metal);
+ metal.build()
 }

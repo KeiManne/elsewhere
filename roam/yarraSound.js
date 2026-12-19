@@ -26,7 +26,7 @@ function soundscape(output){
  const street=stream(136,.913),road=stream(731,1.222),motor=stream(94),screw=stream(61);
  const rail=stream(344,4.88),hum=stream(156),current=stream(1047,9.46);
  const wake=stream(325,1.27),counter=stream(361,1.047),step=stream(118,1.889);
- const at=new Map(),leaves=new Map();
+ const leaves=new Map();
  let next=0,reader=0;
  function frame(p,yaw,cars,trams,boat,time,carriage){
    const rightX=cos(yaw),rightZ=-sin(yaw);
@@ -78,12 +78,14 @@ function soundscape(output){
    hum(tone*(.006+(inside?.0037:.0057)*s),bearing,78+6.81*s);
    rail(tone*(inside?.014:.031)*s,bearing,inside?124+8*s:205+13*s);
    current(tone*(inside?.0034:.0097)*s,bearing,696+23*s);
-   const span=Math.floor(nearest.z/13.44);
-   if(at.get(nearest)!==span&&tone>.225&&s>.16){
-     const beat=1.423/max(1,s),g=tone*min(.053,s*.0072);
-     partials(bearing,clock(),[[143,g,.158,0,75],[228,g*.72,.118,beat,106],[547,g*.24,.088,beat],[74,g*.63,.245,.043,58]])
+   for(const tram of trams){
+     if(tram.strike==null)continue;
+     const axle={x:tram.x,z:tram.strike};
+     const weight=min(1,tram.speed*.141)/(1+.176*max(0,dist(axle)-3));
+     if(weight<.098)continue;
+     const g=weight*(carriage===tram?.029:.039);
+     partials(position(axle),clock(),[[136,g,.154,0,71],[339,g*.41,.093,.008,187],[747,g*.176,.053,.014],[69,g*.59,.186,.031,52]])
    }
-   at.set(nearest,span);
    const c=max(0,1-hypot(p.x+32,p.z+189)/38);
    counter(.091*c);
    step(.104*c,position({x:-38,z:-185}));

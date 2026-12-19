@@ -1,3 +1,4 @@
+import {actorPass} from './reflectPlane.js';
 import {streetPlate} from './streetPlate.js';
 import streets from './portGlass.webp';
 
@@ -175,13 +176,11 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
      walls.push({x:m[12],normal:m[8],bounds:new T.Sphere(new T.Vector3(m[12],m[13],m[14]),Math.hypot(m[2],m[5])*.5)})
    }
  }
- const mirror=new T.PerspectiveCamera(),forward=new T.Vector3(),colour=new T.Color();
+ const mirror=new T.PerspectiveCamera(),forward=new T.Vector3();
  const target=new T.WebGLRenderTarget(1,1);
  glass.passing.value=target.texture;
  mirror.layers.set(2);
- for(const actor of actors)actor.traverse(node=>{if(node.isMesh)node.layers.enable(2)});
- for(const node of scene.children)if(node.isLight)node.layers.enable(2);
- const ignore=()=>{};
+ const renderActors=actorPass(T,scene,actors);
  function draw(renderer,eye){
    const line=glass.windowPlane.value;
    line.set(1000,0);
@@ -203,16 +202,7 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
    glass.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
    const {width,height}=renderer.domElement,k=Math.min(.55,768/Math.max(width,height));
    target.setSize(Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));
-   const {background,onBeforeRender}=scene,old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),shadows=renderer.shadowMap.autoUpdate;
-   renderer.getClearColor(colour);
-   try{
-     // Do not invoke the water reflection or consume the sun's shadow update.
-     scene.background=null;scene.onBeforeRender=ignore;renderer.shadowMap.autoUpdate=false;
-     renderer.setClearColor(0,0);renderer.setRenderTarget(target);renderer.render(scene,mirror)
-   }finally{
-     renderer.setRenderTarget(old);renderer.setClearColor(colour,alpha);renderer.shadowMap.autoUpdate=shadows;
-     scene.onBeforeRender=onBeforeRender;scene.background=background
-   }
+   renderActors(renderer,target,mirror)
  }
  return {draw,dispose(){glass.passing.value=null;target.dispose()}}
 }

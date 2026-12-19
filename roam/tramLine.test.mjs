@@ -1,11 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {advance,alongLine,arrival,departing,platform} from './tramLine.js';
+import {advance,alongLine,arrival,departing,platform,carriageRide,railLength} from './tramLine.js';
 import {blocksFoot,elevation} from './riverWalk.js';
 import {lanes} from './lanes.js';
 import {gate,littleBourke,northMast,interval} from './tramStreets.js';
 
 const street=lanes(blocksFoot);
+
+test('each wheelset crosses the same joint once, with no impacts on a skip or while stopped',()=>{
+ for(const rate of [30,60,120])for(const s of [-1,1]){
+   const car=departing(s),spring=carriageRide(),hits=[];
+   const seam=-15*railLength;
+   car.z=seam-s*6;
+   spring(car,0);
+   let peak=0;
+   while((car.z-seam)*s<6){
+     car.z+=s*car.speed/rate;spring(car,1/rate);
+     if(car.strike!==null)hits.push(car.strike);
+     peak=Math.max(peak,Math.abs(car.heave))
+   }
+   assert.equal(hits.length,4);
+   for(const z of hits)assert.ok((z-seam)*s>=-1e-7&&(z-seam)*s<car.speed/rate+1e-6);
+   assert.ok(peak>.001&&peak<.02);
+   car.speed=0;spring(car,1/rate);
+   assert.ok(car.trim<0);
+   for(let i=0;i<rate*2;i++){
+     spring(car,1/rate);assert.equal(car.strike,null)
+   }
+   assert.ok(Math.abs(car.trim)+Math.abs(car.heave)<1e-5);
+   car.z=platform(1,s);car.speed=3.1;spring(car,1/rate);
+   assert.deepEqual([car.strike,car.heave,car.trim],[null,0,0])
+ }
+});
 test('both boards follow the car, its doors and the actual direction of travel',()=>{
  for(const s of [-1,1]){
    const car={...departing(s),at:0,z:platform(0,s)-31*s};

@@ -1,6 +1,41 @@
 import {crossing} from './rightOfWay.js';
 
 const {min,max,abs,sqrt}=Math;
+export const railLength=13.44,axles=[5.16,2.83,-2.83,-5.16];
+
+// Each wheelset hits a fixed joint in the street. Front and rear trucks
+// have independent dampers. A skip to the next stop bypasses the joints.
+export function carriageRide(){
+ let lastZ,lastSpeed;
+ const front={y:0,v:0},rear={y:0,v:0};
+ function spring(end,target,dt){
+   end.v+=(182*(target-end.y)-11.8*end.v)*dt;
+   end.y+=end.v*dt
+ }
+ return (car,dt)=>{
+   car.strike=null;
+   if(lastZ===undefined||abs(car.z-lastZ)>1||dt>.12){
+     front.v=front.y=rear.v=rear.y=0
+   }else if(dt>0){
+     for(const axle of axles){
+       const at=car.s*axle;
+       if(Math.floor((lastZ+at)/railLength)===Math.floor((car.z+at)/railLength))continue;
+       const speed=min(1,car.speed/10.436);
+       (axle>0?front:rear).v+=.113*speed;
+       if(speed>.015)car.strike=car.z+at
+     }
+     const load=max(-1,min(1,(car.speed-lastSpeed)/dt*.42))*.025;
+     const steps=Math.ceil(dt*60);
+     for(let i=0;i<steps;i++){
+       spring(front,load,dt/steps);
+       spring(rear,-load,dt/steps)
+     }
+   }
+   car.heave=(front.y+rear.y)*.5;
+   car.trim=(front.y-rear.y)/7.99;
+   lastZ=car.z;lastSpeed=car.speed
+ }
+}
 // Stops are measured along Swanston Street. The southbound shelter on
 // Princes Bridge is set back from the northbound one.
 export const stops=[

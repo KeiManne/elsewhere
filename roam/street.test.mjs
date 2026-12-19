@@ -59,6 +59,31 @@ test('kerb props have different weights, settle and survive a return trip',()=>{
  }
 });
 
+test('a flying fixture rests on its lowest contact through the whole fall and after a reload',()=>{
+ for(const kind of ['cone','bin','post']){
+   const scene=new T.Scene(),props=streetProps(T,scene);
+   const item=props.snapshot().find(q=>q.kind===kind),p={x:item.x,z:item.z+body.length+item.r-.04};
+   props.step(p,body,0,14,dt);
+   for(let j=0;j<86;j++){
+     props.step(p,null,0,0,dt);
+     const state=props.snapshot().find(q=>q.kind===kind);
+     const batch=scene.children.filter(q=>q.geometry.attributes.finishID)[['cone','bin','post'].indexOf(kind)];
+     const pos=batch.geometry.attributes.position.array,m=new T.Matrix4();
+     batch.getMatrixAt(0,m);
+     let base=Infinity;
+     const v=new T.Vector3();
+     for(let i=0;i<pos.length;i+=3)base=Math.min(base,v.fromArray(pos,i).applyMatrix4(m).y);
+     assert.ok(Math.abs(base-state.height)<.001,kind+' clearance '+(base-state.height));
+     if(j===85){
+       const next=new T.Scene();
+       streetProps(T,next,props.snapshot());
+       const restored=next.children.filter(q=>q.geometry.attributes.finishID)[['cone','bin','post'].indexOf(kind)];
+       assert.deepEqual(restored.instanceMatrix.array,batch.instanceMatrix.array)
+     }
+   }
+ }
+});
+
 test('the suspension carries driver weight, responds on the struck side and settles',()=>{
  const car=cars().cars.at(-1),{chassis}=car;
  car.door(-1,1);car.door(-1,0);

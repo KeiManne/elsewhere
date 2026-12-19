@@ -4,6 +4,15 @@ import {Texture} from 'three';
 import {streetPlate,fetchPlates} from './streetPlate.js';
 import {reliefMap} from './relief.js';
 
+test('district surfaces use a sharper grazing filter with budget, while preview models stay light',()=>{
+ const T={Texture};
+ for(const [scene,n] of [[{},4],[{userData:{lowPower:true}},4],[{userData:{lowPower:false}},8]]){
+   const map=reliefMap(T,scene,'road.jpg',true);
+   assert.equal(map.plate.anisotropy,n);
+   assert.equal(reliefMap(T,scene,'road.jpg'),map)
+ }
+});
+
 test('the station can wait off camera and share one decode between a first sighting and takeoff',async t=>{
  const previous=globalThis.document;
  globalThis.document={};

@@ -101,7 +101,7 @@ const rain=neon+`
    #include <colorspace_fragment>
  }`;
 
-export function granite(T,scene,street,light){
+export function granite(T,scene,street,light,passing){
  const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
  const r=reflectPlane(T),reflecting={value:0},finishReady={value:0},blur=new T.Vector2();
  const polish=streetPlate(T,finish,undefined,()=>finishReady.value=1);
@@ -123,6 +123,7 @@ export function granite(T,scene,street,light){
  const last=new T.Quaternion(),at=new T.Vector3();
  function draw(renderer,camera){
    light.irradiate(renderer,camera);
+   passing.draw(renderer,camera);
    if(camera.position.y<.081){reflecting.value=0;return}
    const {lowPower:low,touchAuto:touch}=scene.userData;
    const t=1000*light.frame;
@@ -139,5 +140,5 @@ export function granite(T,scene,street,light){
      since=t;last.copy(camera.quaternion);at.copy(camera.position);reflecting.value=1
    }finally{renderer.setRenderTarget(old);surface.visible=true}
  }
- return {draw,dispose(){buffer.dispose();light.dispose()}}
+ return {draw,dispose(){buffer.dispose();light.dispose();passing.dispose()}}
 }

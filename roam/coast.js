@@ -1,3 +1,6 @@
+import {streetLamps} from './streetGloss.js';
+import oceanLight from './surfaces/city-lights.webp';
+import {model,poleFinish} from './streetMetal.js';
 import {pave} from './footpath.js';
 import {streetPlate} from './streetPlate.js';
 import {avenuePalms} from './portPalms.js';
@@ -330,6 +333,7 @@ export function coast(T,scene,cutaway){
  const {PI}=Math;
  let seed=4285;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const gloss={};
  const coverage=scene.userData.touchAuto?1536:2048;
  const canvas=document.createElement('canvas');canvas.width=canvas.height=coverage;
  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,coverage,coverage);
@@ -392,7 +396,7 @@ export function coast(T,scene,cutaway){
    fill.color.setHex(0x82abf9);fill.position.set(31,34,18);fill.intensity=.48;
    const skyLight=scene.children.find(o=>o.isHemisphereLight);
    skyLight.color.setHex(0xb8cff5);skyLight.groundColor.setHex(0xb57759);skyLight.intensity=1.23;
-   scene.fog.color.setHex(0xb6a698);scene.fog.density=.0054;boulevard(T,scene,cutaway);
+   scene.fog.color.setHex(0xb6a698);scene.fog.density=.0054;boulevard(T,scene,cutaway,gloss);
    const shadow=key.shadow;shadow.autoUpdate=false;shadow.mapSize.set(size,size);
    Object.assign(shadow.camera,{left:-26,right:26,top:16,bottom:-16,near:1,far:177});
    shadow.camera.updateProjectionMatrix();shadow.bias=-.000134;shadow.normalBias=.022;
@@ -401,9 +405,11 @@ export function coast(T,scene,cutaway){
    ground.receiveShadow=true;const m=ground.material;m.lights=true;
    for(const [key,src] of Object.entries({pavement:asphaltMap,pavementR:asphaltFinish,concrete:concreteMap,concreteR:concreteFinish})){
      const tex=streetPlate(T,src);
-     tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
+     tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=scene.userData.lowPower?4:8;
      m.uniforms[key]={value:tex}
    }
+   streetLamps(T,gloss,oceanLight,.4,26.25,1.28,-8.6,2.56);
+   Object.assign(m.uniforms,gloss);
    m.uniforms.reflectionVP={value:new T.Matrix4()};
    m.uniforms.wake={value:wake};m.uniforms.tail={value:tail};
    Object.assign(m.uniforms,T.UniformsUtils.clone(T.UniformsLib.lights));
@@ -422,11 +428,11 @@ export function coast(T,scene,cutaway){
      }`
  }
  const clouds=streetPlate(T,cloudPlate);
- return {sky,clouds,tail,wake,motionTime,asphalt,facade,shade,setup,track,trees}
+ return {sky,clouds,tail,wake,gloss,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 
-// Poles and sagging spans share one draw along all three avenues.
-function boulevard(T,scene,cutaway){
+// Crossarms and sagging spans share one draw along all three avenues.
+function boulevard(T,scene,cutaway,gloss){
  const pieces=[],o=new T.Object3D(),col=new T.Color();
  const add=(x,y,z,w,h,d,c,az=0,roll=0)=>{
    o.position.set(x,y,z);o.rotation.set(0,az,roll,'YXZ');o.scale.set(w,h,d);o.updateMatrix();
@@ -434,6 +440,9 @@ function boulevard(T,scene,cutaway){
  };
  headland(T,scene);
  const steel=0x333335;
+ const poles=new T.InstancedMesh(model(T,'pole'),poleFinish(T,gloss,cutaway),21),matrix=new T.Matrix4();
+ poles.castShadow=poles.receiveShadow=true;scene.add(poles);
+ let count=0;
  const cable=(ax,ay,az,bx,by,bz,sag,width)=>{
    const n=11,dx=(bx-ax)/n,dz=(bz-az)/n;
    let y=ay;
@@ -446,7 +455,7 @@ function boulevard(T,scene,cutaway){
  for(const x of [-5.31,24.83,54.66]){
    for(let i=0;i<=6;i++){
      const z=52-i*18;
-     add(x,4.16,z,.147,8.32,.147,0x3b2e27);
+     poles.setMatrixAt(count++,matrix.makeTranslation(x,0,z));
      add(x,7.94,z,1.36,.11,.103,steel);
      for(const s of [-1,1]){
        const u=x+s*.52;

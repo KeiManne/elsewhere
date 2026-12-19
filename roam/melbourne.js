@@ -60,7 +60,7 @@ const prints=[
 ];
 export function* melbourne(T,scene,camera,api,saved){
  camera.far=2900;camera.near=.063;camera.updateProjectionMatrix();
- const dusk=evening(T,scene),mat=stone(T,dusk.shared);
+ const dusk=evening(T,scene),mat=stone(T,dusk.shared,scene.userData.lowPower);
  const water=river(T,scene,dusk.shared);
  yield* skyline(T,scene,dusk.shared);
  banks(T,scene,mat);yield;

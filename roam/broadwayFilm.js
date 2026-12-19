@@ -58,3 +58,32 @@ export function broadwayFilm(T,shared,api){
  }
  return {screen,show,pause,dispose:release}
 }
+
+// Ray from a mirror point on a cab or street fitting into the live LED walls.
+export const ledReflection=`
+ uniform sampler2D launchFilm;
+ uniform float filmLive;
+ uniform vec4 walls[LAUNCH_WALLS];
+ uniform vec3 edges[LAUNCH_WALLS];
+ vec3 passing(vec3 p,vec3 r,float wet){
+   vec3 light=vec3(0.);
+   for(int i=0;i<LAUNCH_WALLS;i++){
+     vec3 edge=edges[i];
+     vec2 face=vec2(-edge.y,edge.x);
+     vec3 d=p-walls[i].xyz;
+     float side=dot(d.xz,face),den=-dot(r.xz,face);
+     if(den<.085||side<0.||side>den*65.)continue;
+     float travel=side/den;
+     vec3 hit=d+travel*r;
+     vec2 uv=vec2(dot(hit.xz,edge.xy),hit.y)/vec2(edge.z,walls[i].w);
+     vec2 border=min(uv,1.-uv);
+     if(min(border.x,border.y)<=0.)continue;
+     float fade=smoothstep(0.,.024+wet*.042,min(border.x,border.y));
+     uv.x*=edge.z*.5625/walls[i].w;
+     vec3 image=vec3(.36,.037,.011);
+     if(uv.x<1.)image=textureLod(launchFilm,uv,0.).rgb;
+     light+=image*image*fade*(1.-smoothstep(32.,65.,travel));
+   }
+   return light;
+ }
+`;

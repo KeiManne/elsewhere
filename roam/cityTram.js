@@ -1,12 +1,13 @@
+import {head,edgeStone,paint,post,handrail} from './trackBed.js';
 import {masonry,lamp,sign} from './civic.js';
 import {track,traction,plate,road} from './swanston.js';
 import {junctions,northMast,interval} from './tramStreets.js';
 import {stops} from './tramLine.js';
 
 const {PI,abs}=Math;
-const stone=0x3000000+0x968e87,kerb=0x9f9485,stripe=0xe3d6bd;
+const stone=0x3000000+0x968e87,kerb=edgeStone+0x9f9485,stripe=paint+0xe3d6bd;
 const pavement=0x4000000+0x534e49,yellow=0xf3b637;
-const gum=0x14392e,lime=0x74b941,metal=0x4a4d48,skin=0xa19c88,night=0x203932;
+const gum=post+0x14392e,lime=0x74b941,metal=handrail+0x4a4d48,skin=head+0xc1c1bc,night=0x203932;
 const edge=3.33;
 function raised(m,z,side){
  // Match streetLevel's sloping shoulders and the two ramps at each end.

@@ -1,3 +1,4 @@
+import {trackFinish} from './trackBed.js';
 import {streetLamps,streetGloss} from './streetGloss.js';
 import lamps from './surfaces/melbourne-lights.webp';
 import {kiln,firedClay} from './kiln.js';
@@ -117,11 +118,11 @@ export function evening(T,scene){
  return {shared,track}
 }
 
-export function stone(T,uniforms){
+export function stone(T,uniforms,lowPower=false){
  const mat=new T.MeshLambertMaterial();
  function texture(source){
    const map=streetPlate(T,source);
-   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
+   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=lowPower?4:8;
    return {value:map}
  }
  const merchantsReady={value:0};
@@ -234,7 +235,8 @@ export function stone(T,uniforms){
          outgoingLight=mixed;
        }
      }
-     if(tint.w>37.5){
+     ${trackFinish}
+     else if(tint.w>37.5){
        // Zinc folded to meet the stone. Keep the seams at physical scale.
        vec2 wall=vec2(point.x*n.z-point.z*n.x,point.y);
        vec3 fine=texture2D(tileMap,wall*.281).rgb;
@@ -249,15 +251,16 @@ export function stone(T,uniforms){
        float beam=1.-smoothstep(1.58,2.67,length(b*vec2(1.,1.31)));
        outgoingLight=tint.rgb*vec3(.88,.71,.55)*(.22+beam)*grain;
      }else if(tint.w>35.5){
-       // Thin flakes and pale patches on the two plane trees by Southgate.
+       // The same exfoliating bark, measured from the appropriate street level.
        vec2 uv=vec2(point.x+point.z*.577,point.y);
        vec3 fine=texture2D(roadMap,uv*vec2(.773,.315)).rgb;
        float bark=texture2D(tileMap,vec2(point.x-point.z*1.214,point.y)*vec2(.168,.13)).r;
        float flake=smoothstep(.436,.616,bark+.32*(fine.r-.467));
        float worn=.58+.73*fine.r+.21*(fine.g-fine.b);
-       float fork=smoothstep(4.39,6.26,point.y);
+       float height=point.y-(point.z< -224.?10.5:2.56);
+       float fork=smoothstep(1.83,3.7,height);
        outgoingLight*=mix(vec3(.45,.51,.432),vec3(1.38,1.41,1.273),flake)*worn*(1.-.57*fork);
-       outgoingLight*=.46+.54*smoothstep(2.56,3.02,point.y);
+       outgoingLight*=.46+.54*smoothstep(.0,.46,height);
      }else if(tint.w>33.5){
        bool shutter=tint.w<34.5;
        vec2 origin=shutter?vec2(-808.668,12.005):vec2(-830.764,12.283);

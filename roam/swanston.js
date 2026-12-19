@@ -1,10 +1,11 @@
+import {head,bed,edgeStone,paint,handrail,tactile,post,rail} from './trackBed.js';
 import {masonry,lamp,sign} from './civic.js';
 import {arrival} from './tramLine.js';
 import {floor} from './riverWalk.js';
 const {PI,cos,sin}=Math;
 const asphalt=0x4000000+0x534e49,path=0x3000000+0x958e89;
-const line=0xd6c9ae,iron=0x273a33,steel=0x928f85,black=0x242424,contact=0x544941;
-const yellow=0xf4b940,tile=0x978d82,green=0x466856;
+const line=paint+0xd6c9ae,iron=post+0x273a33,steel=handrail+0x928f85,black=0x242424,contact=0x544941;
+const yellow=0xf4b940,tile=edgeStone+0x978d82,green=0x466856;
 export const road=10.44,wire=16.36;
 export function plate(T,scene,text,x,y,z,yaw,w=2.31,h=.421,bg='#1f493c',colour='#fff4da'){
  return sign(T,scene,x,y,z,w,h,yaw,(ctx,n,r)=>{
@@ -45,12 +46,11 @@ export function track(m,a,b,lane=1){
  const {box}=m;
  const len=b-a,z=(a+b)*.5;
  for(const s of [-1,1]){
-   box(s*1.654,road-.024,z,3.308,.079,len,0x4000000+0x726c62);
+   box(s*1.654,road-.024,z,3.308,.079,len,bed+0x726c62);
    for(const d of [-1,1]){
      const x=s*1.654+d*.7175;
-     box(x,road+.015,z,.238,.035,len,0x2a2827);
-     box(x+d*.046,road+.037,z,.084,.032,len,steel);
-     box(x-d*.078,road+.037,z,.057,.029,len,0x585756)
+     box(x,road+.014,z,.223,.009,len,0x2b2421);
+     rail(m,x,d,a,b,road)
    }
    if(lane){
      box(s*3.32,road+.017,z,.127,.017,len,line);
@@ -79,7 +79,7 @@ export function* roads(T,scene,mat){
    for(const v of [-1,1]){
      const z=-211+s*1.67+v*.718;
      box(0,road+.036,z,641,.017,.17,black);
-     box(0,road+.048,z+.031,641,.012,.069,steel);
+     box(0,road+.048,z+.031,641,.012,.069,head+0xc1c1bc);
      bar(-318,wire+.06,z,236,wire+.06,z,.021,black,4)
    }
    // Pedestrian crossings behind the stop lines on all four arms.
@@ -183,7 +183,7 @@ export function stop(T,scene,mat,glass){
        box(X,road+.5*h,b+d*i*.284,2.358,h,.297,tile)
      }
    }
-   box(3.511*s,road+.258,-114.508,.234,.034,71.431,yellow);
+   box(3.511*s,road+.258,-114.508,.234,.034,71.431,tactile+yellow);
    for(let j=0;j<33;j++){
      const z=-148.77+j*2.157,x=5.653*s;
      box(x,11.243,z,.05,1.105,.055,iron);

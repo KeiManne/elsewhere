@@ -28,6 +28,16 @@ export function masonry(T,parent,mat){
  }
  // Store a shop-local coordinate on each pane. Independent panes in a
  // row then reveal the same room, including the two side walls.
+ // A square casting, with the local coordinates packed into the same
+ // attribute as the shop window recesses. No extra vertex buffer.
+ function grate(x,y,z,r){
+   face([x-r,y,z+r],[x+r,y,z+r],[x+r,y,z-r],[x-r,y,z-r],0x2e000000);
+   for(let i=0;i<4;i++){
+     const k=rgb.length-16+i*4;
+     rgb[k]=T.DataUtils.toHalfFloat(i===0||i===3?-1:1);
+     rgb[k+1]=T.DataUtils.toHalfFloat(i<2?1:-1)
+   }
+ }
  function window(a,b,bottom,top,z,width,cell){
    face([a,bottom,z],[b,bottom,z],[b,top,z],[a,top,z],0);
    const half=T.DataUtils.toHalfFloat;
@@ -89,7 +99,7 @@ export function masonry(T,parent,mat){
    const root=new T.Mesh(geo,mat);root.receiveShadow=true;root.castShadow=cast;
    parent.add(root);return root
  }
- return {at,face,box,bar,turn,window,finish}
+ return {at,face,box,bar,turn,grate,window,finish}
 }
 
 // Signs have real space behind them. The alpha cutout keeps the lettering

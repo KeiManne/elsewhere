@@ -84,6 +84,7 @@ function rainGear(T,scene,ink,capacity){
    }
  });
  return {
+   parts,
    jacket(n,root){coat(root,n.body)},
    canopy(n,hand){
      point.set(0,-.368,0).applyMatrix4(hand);
@@ -285,5 +286,5 @@ export function* midnightCrowd(T,scene,light,street,traffic){
    }
    gear.finish();figures.finish()
  }
- return {update,close,crossers,cast:figures.cast,people:pedestrians(crowd)}
+ return {update,close,crossers,actors:[...gear.parts,...figures.parts],cast:figures.cast,people:pedestrians(crowd)}
 }

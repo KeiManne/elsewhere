@@ -276,7 +276,8 @@ export function* joints(T,scene,ink,count,operators=0){
    const chat=(n.talking||0)*(1-focus);
    const step=n.transfer?.144*max(0,1-abs(abs(n.x)-3.108)/.54):0;
    const height=(n.seat||(n.car?.548:1.017))-pace*(.031+.032*cos(2*phase))+.004*sin(time*2.176+n.key)-.039*brace-step;
-   trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
+   const deck=n.car?(n.car.heave||0)+n.car.s*n.originZ*(n.car.trim||0):n.deck||0;
+   trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y+deck,n.z);
    matrix.copy(trunk);matrix.elements[13]+=.011;
    contact.setMatrixAt(contact.count++,matrix);
    pivot.makeRotationY(.11*swing+.083*scroll+.079*chat+watch*(.29+.24*brace)+.28*listen*n.look);
@@ -369,7 +370,7 @@ export function* joints(T,scene,ink,count,operators=0){
    matrix.makeScale(width,1,length).premultiply(pivot.makeRotationY(yaw)).setPosition(x,y+.013,z);
    contact.setMatrixAt(contact.count++,matrix)
  }
- return {add,begin,finish,cast,shade}
+ return {add,begin,finish,cast,shade,parts}
 }
 
 export function* commuters(T,scene,shared,trams,guests,street){

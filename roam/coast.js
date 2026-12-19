@@ -1,6 +1,9 @@
+import {cabanas} from './beachCanvas.js';
+import {streetWater,surfaceWake} from './streetWater.js';
 import {streetLamps} from './streetGloss.js';
 import oceanLight from './surfaces/city-lights.webp';
 import {model,poleFinish} from './streetMetal.js';
+import {repairs} from './roadBed.js';
 import {pave} from './footpath.js';
 import {streetPlate} from './streetPlate.js';
 import {avenuePalms} from './portPalms.js';
@@ -49,7 +52,7 @@ const sky=`
    #include <colorspace_fragment>
  }`;
 
-const asphalt=`
+const asphalt=repairs+surfaceWake+`
  #include <common>
  #include <packing>
  #include <shadowmap_pars_fragment>
@@ -104,9 +107,27 @@ const asphalt=`
    vec3 c;
    if((edge>0.||pier)&&p.x<71.&&p.y>-81.){
      if(p.x< -8.5){
-       float rib=n(p*vec2(1.2,14.4));
-       c=mix(vec3(.825,.625,.415),vec3(.996,.866,.659),.56*aggregate+.17*salt+.19*dust+.08*rib);
-       c*=.67+.33*smoothstep(.25,3.2,edge+.5*aggregate);
+       // Wind drives little hooked ridges along the dry beach. At the
+       // tideline the pores fill with water and the crests wash away.
+       float dry=smoothstep(.38,4.5,edge+.67*aggregate);
+       vec2 streak=vec2(.851*p.x+.524*p.y,.851*p.y-.524*p.x);
+       float comb=streak.y*21.+3.2*sin(.82*streak.x)+4.6*n(streak*.67);
+       float hook=sin(comb)+.54*sin(comb*1.12+.62*streak.x)+.27*sin(2.*comb-.5);
+       float relief=(1.-smoothstep(.043,.129,pixel))*(.64+.36*n(p*.45));
+       vec3 quartz=mineral(concrete,streak*.433);
+       float mottling=.34*aggregate+.17*salt+.21*dust+.28*quartz.r;
+       c=mix(vec3(.567,.393,.238),vec3(.989,.831,.618),.04+.97*mottling);
+       c*=1.+dry*relief*(.074*hook-.051*smoothstep(.88,1.43,hook));
+       c*=.64+.36*dry;
+       vec2 slope=.52*(quartz.gb-.5)+.081*hook*vec2(-.524,.851)*relief;
+       float shimmer=highlight(v,slope,.28+.24*dry);
+       c+=light*min(.72,shimmer*(.053-.034*dry))*vec3(1.,.81,.55);
+       if(d<12.){
+         float grit=hash(floor(p*318.));
+         float flake=smoothstep(.951,.991,grit)*(1.-smoothstep(.002,.015,pixel));
+         c+=light*flake*(.031+.28*dust)*vec3(1.,.921,.835);
+         c*=1.-.31*(1.-smoothstep(.022,.055,grit))*(1.-smoothstep(.004,.018,pixel));
+       }
        if(p.x> -22.&&p.y>=32.&&p.y<53.){
          c=vec3(.34,.319,.30)+.064*salt+.096*aggregate;
          c+=vec3(.55,.375,.079)*stripe(mod(p.y-32.,2.96),.075)*step(2.45,abs(p.x+15.25));
@@ -124,9 +145,9 @@ const asphalt=`
        float seam=abs(fract(road.x*.421+.069*n(.33*p)+.021*aggregate)-.5);
        c*=1.-.21*stripe(seam,.005)*smoothstep(.32,.51,scars)*smoothstep(4.,6.,crossing);
        vec2 cell=road/vec2(2.28,6.7),id=floor(cell);
-       float cut=hash(id);
+       float cut=repairCell(id);
        vec2 local=abs(fract(cell)-.5)*vec2(2.28,6.7);
-       vec2 sides=local-vec2(.34+.61*hash(id+.63),.64+2.19*hash(id+.94));
+       vec2 sides=local-vec2(.34+.61*repairCell(id+vec2(3.,-2.)),.64+2.19*repairCell(id+vec2(-5.,4.)));
        float border=max(sides.x,sides.y)+.139*(salt-.5)+.081*(aggregate-.5);
        float repair=step(.748,cut)*smoothstep(4.7,5.6,crossing)*(1.-smoothstep(.17,.57,pixel));
        float joint=1.-smoothstep(.014,.043+pixel,abs(border));
@@ -141,19 +162,23 @@ const asphalt=`
        // Water pools in short runs below the kerb. Keep the crossing and
        // its paint dry. The low water surface reflects a sharper shopfront.
        float lip=4.58-curb;
-       float basin=.62*scars+.38*aggregate+.068*(grit.r-.5)-.34;
+       float basin=poolDepth(road)+.079*(aggregate-.5)+.022*(grit.r-.5);
        float pool=smoothstep(.0,.044,lip)*(1.-smoothstep(basin-.034,basin+.028,lip*.47));
        pool*=smoothstep(5.8,8.6,crossing);
        polish=mix(polish,1.,pool);
        vec2 wobble=vec2(n(p*vec2(8.,2.)),n(p*vec2(2.,9.)))-.5;
        vec2 smear=(wobble+(grit.gb-.5)*1.44)*vec2(.037,.118)*(1.-.65*polish)*(1.-.84*pool);
+       vec2 ripple=vec2(0.);
+       if(tapCount>0&&pool>.15&&d<16.)ripple=wakeSlope(p)*pool*(1.-smoothstep(.02,.065,pixel));
+       smear+=ripple*vec2(.036,.067);
        vec3 reflected=texture2D(reflections,clamp(uv+smear,.006,.994)).rgb;
        reflected+=texture2D(reflections,clamp(uv-.57*smear,.006,.994)).rgb;
        vec3 reflection=pow(max(vec3(0.),reflected*.5),vec3(.4545));
        float fresnel=pow(max(0.,1.-v.y),2.2);
        c=mix(c*(1.-.29*pool),reflection,(.058+.47*polish)*fresnel+pool*(.161+.195*fresnel));
-       float gloss=highlight(v,(grit.gb-.5)*1.34+.04*wobble,clamp(.63-.19*polish+.56*wear,.39,.72));
+       float gloss=highlight(v,(grit.gb-.5)*1.34+.04*wobble+.31*ripple,clamp(.63-.19*polish+.56*wear,.39,.72));
        c+=vec3(1.,.711,.429)*light*min(.92,gloss*(.022+.074*polish));
+       c+=light*vec3(.094,.075,.046)*abs(dot(ripple,vec2(.47,.88)));
        // Reflect the working brake lamps in the polished wheel tracks.
        // The Altima has only one. Break the streaks up at aggregate scale.
        if(tail.z>0.){
@@ -271,7 +296,9 @@ const asphalt=`
        float breaking=exp(-.32*abs(crest))*smoothstep(-16.,-11.,trail)*(1.-smoothstep(12.,45.,trail));
        float turbulence=n(vec2(side*2.1,trail*.748-time*2.36)+swell*1.88);
        float plume=exp(-abs(side-3.066)/(1.265+.094*aback))*smoothstep(11.,16.,trail)*(1.-smoothstep(15.,41.,trail));
-       float wash=(.41+.55*flow)*(1.-smoothstep(.1,1.68,hull))+.51*breaking*pressure+1.27*plume;
+       float chine=smoothstep(-16.17,-14.29,trail)*(1.-smoothstep(-13.1,-5.2,trail));
+       float froth=chine*exp(-.74*abs(side-4.21-.34*(trail+14.)))*flow;
+       float wash=1.79*froth+(.41+.55*flow)*(1.-smoothstep(.1,1.68,hull))+.51*breaking*pressure+1.27*plume;
        float lace=smoothstep(.19,.836,turbulence+.27*chop.y+.53*(salt-.5));
        c=mix(c,vec3(.892,.913,.886),clamp(wash*(.129+.813*lace)*(.22+.78*flow),0.,.96));
      }
@@ -349,8 +376,8 @@ export function coast(T,scene,cutaway){
    ctx.beginPath();ctx.moveTo(x-2,z);ctx.lineTo(x+2,z);
    ctx.lineTo(x+4.33,z+10);ctx.lineTo(x+.6,z+10);ctx.fill()
  }
- for(const [x,z] of [[-34,-44],[-24,-35],[-34,34],[-29,54]]){
-   for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(x+1.15+i*2.35,z+4.8+(i%2)*2.61,1.06,1.43,0,0,2*PI);ctx.fill()}
+ for(const [,x,z] of cabanas){
+   ctx.beginPath();ctx.ellipse(x+1.15,z+4.8,1.06,1.43,0,0,2*PI);ctx.fill()
  }
  const trees=[];
  for(const x of [-6.36,5.09,24.89,35.11,54.87,65.16]){
@@ -367,6 +394,7 @@ export function coast(T,scene,cutaway){
  for(const z of [-42,-33,34,43,51])trees.push([z<0?-14:-22.3,z,8+rand()*5]);
  for(const side of [-1,1])for(const x of [7,12.5,18,23,36,43,49,54,66])trees.push([x,side*72.2,10+rand()*8]);
  for(const x of [-38,-30,-23,-19,-14,-7,4,16,19,26,29,42,55,60,76])trees.push([x,-112-rand()*5,8+rand()*7]);
+ const pools=streetWater();
  const wake=new T.Vector4(-41.57,-62.5,0,0);
  const motionTime={value:0},tail=new T.Vector4(0,1,0,0);
  avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime);
@@ -409,7 +437,7 @@ export function coast(T,scene,cutaway){
      m.uniforms[key]={value:tex}
    }
    streetLamps(T,gloss,oceanLight,.4,26.25,1.28,-8.6,2.56);
-   Object.assign(m.uniforms,gloss);
+   Object.assign(m.uniforms,gloss,pools.uniforms);
    m.uniforms.reflectionVP={value:new T.Matrix4()};
    m.uniforms.wake={value:wake};m.uniforms.tail={value:tail};
    Object.assign(m.uniforms,T.UniformsUtils.clone(T.UniformsLib.lights));
@@ -428,7 +456,7 @@ export function coast(T,scene,cutaway){
      }`
  }
  const clouds=streetPlate(T,cloudPlate);
- return {sky,clouds,tail,wake,gloss,motionTime,asphalt,facade,shade,setup,track,trees}
+ return {sky,clouds,tail,wake,pools,gloss,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 
 // Crossarms and sagging spans share one draw along all three avenues.

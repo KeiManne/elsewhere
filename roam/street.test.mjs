@@ -2,6 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {streetWater} from './streetWater.js';
 import {streetProps} from './streetProps.js';
 import {human,walkResidents} from './cityPeople.js';
 import {trunkMap} from './portPalms.js';
@@ -11,6 +12,7 @@ import {bay,garage} from './garage.js';
 import {lanes,overlap} from './lanes.js';
 import {motorPool,signalLimit} from './cars.js';
 import {avenueLight} from './night.js';
+import {runningGear,sampleRoad} from './roadBed.js';
 import {driveView} from './driveView.js';
 
 const dt=1/60;
@@ -43,7 +45,7 @@ test('the view from the Volga clears an Altima parked outside, even across its r
 });
 
 test('kerb props have different weights, settle and survive a return trip',()=>{
- for(const [kind,speed,min,max] of [['cone',19,.9,1],['bin',19,.9,1],['post',3,0,0],['post',12,.45,.6],['pole',22,0,0]]){
+ for(const [kind,speed,min,max] of [['cone',19,.9,1],['bin',19,.9,1],['post',3,0,0],['post',12,.45,.6],['pole',22,0,0],['parasol',17,.92,1]]){
    const props=streetProps(T,new T.Scene());
    const item=props.snapshot().find(p=>p.kind===kind);
    const p={x:item.x,z:item.z+body.length+item.r-.04};
@@ -60,14 +62,14 @@ test('kerb props have different weights, settle and survive a return trip',()=>{
 });
 
 test('a flying fixture rests on its lowest contact through the whole fall and after a reload',()=>{
- for(const kind of ['cone','bin','post']){
+ for(const kind of ['cone','bin','post','parasol']){
    const scene=new T.Scene(),props=streetProps(T,scene);
    const item=props.snapshot().find(q=>q.kind===kind),p={x:item.x,z:item.z+body.length+item.r-.04};
    props.step(p,body,0,14,dt);
    for(let j=0;j<86;j++){
      props.step(p,null,0,0,dt);
      const state=props.snapshot().find(q=>q.kind===kind);
-     const batch=scene.children.filter(q=>q.geometry.attributes.finishID)[['cone','bin','post'].indexOf(kind)];
+     const batch=scene.children.filter(q=>q.castShadow&&q.geometry.attributes.finishID)[['cone','bin','post','parasol'].indexOf(kind)];
      const pos=batch.geometry.attributes.position.array,m=new T.Matrix4();
      batch.getMatrixAt(0,m);
      let base=Infinity;
@@ -77,7 +79,7 @@ test('a flying fixture rests on its lowest contact through the whole fall and af
      if(j===85){
        const next=new T.Scene();
        streetProps(T,next,props.snapshot());
-       const restored=next.children.filter(q=>q.geometry.attributes.finishID)[['cone','bin','post'].indexOf(kind)];
+       const restored=next.children.filter(q=>q.castShadow&&q.geometry.attributes.finishID)[['cone','bin','post','parasol'].indexOf(kind)];
        assert.deepEqual(restored.instanceMatrix.array,batch.instanceMatrix.array)
      }
    }
@@ -86,6 +88,8 @@ test('a flying fixture rests on its lowest contact through the whole fall and af
 
 test('the suspension carries driver weight, responds on the struck side and settles',()=>{
  const car=cars().cars.at(-1),{chassis}=car;
+ // Level asphalt, away from the gutter beside the garage.
+ car.root.position.set(0,0,20);car.root.rotation.y=0;
  car.door(-1,1);car.door(-1,0);
  const update=()=>car.update(dt,0,0,0,true,false);
  update();assert.ok(chassis.position.y<0&&chassis.rotation.z>0);
@@ -95,6 +99,34 @@ test('the suspension carries driver weight, responds on the struck side and sett
  for(let n=0;n<60;n++)update();
  assert.ok(Math.abs(chassis.position.y+.016)<.0003&&Math.abs(chassis.rotation.x)<.0003);
  assert.ok(Math.abs(chassis.rotation.z-.005)<.0003)
+});
+
+test('the parked Altima settles towards the wet gutter with both nearside tyres lower',()=>{
+ const car=cars().cars.at(-1),{tyres:t,chassis}=car;
+ for(let i=0;i<90;i++)car.update(dt,0,0,0,false,false);
+ assert.deepEqual(t.wheels.map(w=>w.wet>0),[false,false,true,true]);
+ assert.ok(t.wet>.3&&t.wet<.5&&t.grip<.93&&t.grip>.8);
+ assert.ok(chassis.rotation.z<-.004&&chassis.position.y<-.003);
+ assert.ok(Math.abs(chassis.position.y-t.heave)<.0001&&Math.abs(chassis.rotation.x-t.pitch)<.0001);
+ assert.equal(t.jolt,0)
+});
+
+test('a drain loads front and rear separately. Teleporting to sand cannot kick the car',()=>{
+ const tyres=runningGear();
+ assert.equal(tyres.probe(.334,8.2,0,10).jolt,0);
+ tyres.probe(.334,7.683,0,10);
+ assert.equal(tyres.wheels[2].cover,1);assert.equal(tyres.cover,.25);
+ assert.ok(tyres.pitch<0&&tyres.roll<0&&tyres.jolt<-.016&&tyres.bleed>0);
+ tyres.probe(.334,6.4,0,10);
+ assert.equal(tyres.cover,0);assert.ok(tyres.jolt>.016);
+ tyres.probe(.334,5.117,0,10);
+ assert.equal(tyres.wheels[3].cover,1);assert.ok(tyres.pitch>0&&tyres.roll<0);
+ tyres.probe(-16,-36,0);
+ assert.equal(tyres.jolt,0);assert.ok(tyres.grip<.7&&tyres.sand===1);
+ assert.equal(sampleRoad(-15,41).sand,0);
+ assert.ok(sampleRoad(-12,11).y>.024);
+ assert.ok(Math.abs(sampleRoad(4.36,-4).y-.116)<.00001);
+ assert.equal(sampleRoad(4.37,20).wet,0)
 });
 
 test('a nudge moves a parked car under a metre, and a rear shunt clears',()=>{
@@ -315,4 +347,20 @@ test('a glancing step past a skewed Altima slides along the body and clears its 
    road.move(q,0,4,null);
    assert.ok(q.z<car.z-car.length-.31,'walked through the bonnet')
  }
+});
+
+
+test('tyres and walkers leave world-space rings without displacing the last three steps',()=>{
+ const {tap,tick,uniforms:{waterTaps,tapCount}}=streetWater();
+ tick(0,true);
+ for(let i=0;i<3;i++)tap(2*i,-3,1);
+ for(let i=0;i<27;i++)tap(i,2,.46,true);
+ assert.equal(tapCount.value,8);
+ assert.deepEqual(Array.from(waterTaps.value.slice(0,12)),[0,-3,0,1,2,-3,0,1,4,-3,0,1]);
+ tick(.61,true);tap(11,13,.5);tick(.25,true);
+ assert.equal(tapCount.value,1);
+ tick(0,false);tap(1,1,1);assert.equal(tapCount.value,0);
+ tick(.1,true);tap(1,2,1,true);
+ assert.equal(waterTaps.value[3],0);
+ tick(.86,true);assert.equal(tapCount.value,0)
 });

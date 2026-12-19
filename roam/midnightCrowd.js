@@ -210,7 +210,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
  }
  const figures=yield* joints(T,scene,ink,crowd.length);
  const close=[];
- function update(dt,time,p,feet){
+ function update(dt,time,p,feet,water){
    gear.begin();figures.begin();crossers.length=0;close.length=0;
    for(const n of crowd){
      if(respond(n,dt,street)){
@@ -258,7 +258,12 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        n.y=street.ground(n.x,n.z)
      }
      n.pace=min(1,pace*.811);
+     const left=n.phase<PI;
      n.phase=(n.phase+dt*tau*pace/(1.307*n.scale.y*max(.41,n.pace)))%tau;
+     if(water&&r<34&&!n.step&&pace>.57&&left!==(n.phase<PI)){
+       const side=left?.106:-.106;
+       water.tap(n.x+side*cos(n.yaw)-.265*sin(n.yaw),n.z-side*sin(n.yaw)-.265*cos(n.yaw),.51,true)
+     }
      n.look=.286*sin(k);
      // A few people notice the picture before the rest. On the steps
      // their feet stay planted while eyes and shoulders follow the light.

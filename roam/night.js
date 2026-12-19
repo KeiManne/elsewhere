@@ -1,3 +1,4 @@
+import {tyreMarks} from './tyreMarks.js';
 import {model,poleFinish} from './streetMetal.js';
 
 // Each mast serves the two lanes travelling along its avenue.
@@ -7,8 +8,8 @@ export function avenueLight(junction,t){
 }
 
 // Small details at pavement height give the seafront a readable scale.
-export function nightShift(T,scene,reduced,gloss,cutaway){
- const {sin,cos,abs,min,PI}=Math;
+export function nightShift(T,scene,reduced,gloss,cutaway,shadeMap,pools){
+ const {sin,cos,min,PI}=Math;
  const d=new T.Object3D(),c=new T.Color();
  let seed=27;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -51,11 +52,7 @@ export function nightShift(T,scene,reduced,gloss,cutaway){
  let phase=-1;
  const lamp=new T.PointLight(0xff6425,8,7,1.96),blue=new T.PointLight(0x38ceff,8,6,2);
  lamp.position.set(3.72,2.35,7.1);blue.position.set(32.8,2.6,-31);scene.add(lamp,blue);
- const count=165,motif=[];
- for(let i=0;i<count;i++)motif.push([rand()*44,rand()*17,rand()*44,.06+.26*rand()]);
- const motes=new T.BufferGeometry(),sparks=new Float32Array(3*165);
- const spray=new T.Points(motes,new T.PointsMaterial({color:0xffdca6,size:.036,blending:T.AdditiveBlending,transparent:true,opacity:.57,depthWrite:false}));
- motes.setAttribute('position',new T.BufferAttribute(sparks,3));spray.frustumCulled=false;scene.add(spray);
+ const tracks=tyreMarks(T,scene,shadeMap,pools);
  // Soft contact under each shoe. All the pedestrians share a single draw.
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
  const ctx=canvas.getContext('2d'),fade=ctx.createRadialGradient(32,32,0,32,32,32);
@@ -121,17 +118,7 @@ export function nightShift(T,scene,reduced,gloss,cutaway){
    shadow.count=k;shadow.instanceMatrix.needsUpdate=true;
    stains.visible=!!marks;stains.count=marks;
    if(marks)stains.instanceMatrix.needsUpdate=true;
-   if(reduced){spray.visible=false;return}
-   const speed=abs(velocity);
-   spray.visible=!!car&&speed>5&&p.x< -8.5&&Math.abs(p.z)>24;
-   if(spray.visible){
-     spray.position.copy(p);spray.rotation.y=car.root.rotation.y;
-     for(let i=0;i<165;i++){
-       const u=(motif[i][1]+t*3.3)%1,spread=(motif[i][0]-22)/44;
-       sparks.set([(i%2?-1:1)*(.87+u*spread*1.6)+turn*u*.86,.09+sin(u*PI)*motif[i][3]*min(2,speed*.085),1.38+u*velocity*.16],i*3)
-     }
-     motes.attributes.position.needsUpdate=true
-   }
+   tracks.update(dt,car,velocity,reduced)
  }
- return {update}
+ return {update,print:tracks.print}
 }

@@ -1,3 +1,4 @@
+import {runningGear} from './roadBed.js';
 import {avenueLight} from './night.js';
 import {crossing as pedestrian} from './rightOfWay.js';
 import {streetFleet,alloyWheel,vehicleParts} from './trafficSkin.js';
@@ -18,6 +19,7 @@ export function gearbox(){
    const {x,z,boost,jump}=input,specs=car.handling;
    const fast=abs(speed),throttle=min(1,abs(z)),ratio=min(1,fast/30);
    const brake=speed*z<0&&throttle>.025;
+   const tyres=car.tyres,loose=tyres?.sand??(sand?1:0),wet=tyres?.wet||0;
    const target=limit(x,1)*(.58+.42*min(1,abs(x)));
    // Ease into lock at speed. Centre the rack faster on release or countersteer.
    const winding=steer*target>=0&&abs(target)>abs(steer);
@@ -29,7 +31,7 @@ export function gearbox(){
    if(jump||brake||throttle<.025||reverseDelay>0){
      const drag=1.86+fast*.083+fast*fast*.0045;
      const stopping=jump?26-14*abs(steer):brake?specs.brake*(.4+.6*throttle):drag;
-     velocity=sign(speed)*max(0,fast-stopping*dt*(sand?.83:1));
+     velocity=sign(speed)*max(0,fast-stopping*dt*(1-.17*loose-.246*wet));
      // A held brake selects reverse only after the car has actually stopped.
      if(brake&&speed>0&&!velocity)reverseDelay=.105
    }else{
@@ -40,7 +42,7 @@ export function gearbox(){
      const pace=fast<top?min(top,fast+dt*(power-drag)):fast-dt*drag;
      velocity=sign(z)*max(0,pace)
    }
-   if(sand)velocity*=exp(-dt*.45);
+   if(loose||wet)velocity*=exp(-dt*(loose*.45+wet*.062));
    const pace=abs(velocity),wheel=steer*specs.lock/(1+.052*pace+.0026*pace*pace);
    const curvature=-tan(wheel)/2.566;
    const drift=jump?min(1,pace/6):0;
@@ -51,10 +53,14 @@ export function gearbox(){
    // The centre of the chassis moves a half wheelbase ahead of the rear axle.
    // Blend to momentum through a handbrake turn and progressively catch it.
    const track=atan(curvature*1.283)*(1-drift)/(1+.011*pace*pace);
-   const grip=specs.grip*(1-.22*ratio)*(sand?.67:1)*(1-.86*drift);
+   const grip=specs.grip*(1-.22*ratio)*(tyres?.grip??(sand?.67:1))*(1-.86*drift);
    const retain=exp(-dt*grip);
    slip=limit(track+(slip-track)*retain-yawRate*(1-retain)/grip,min(.84,pace*.19));
    velocity*=exp(-dt*(abs(slip-track)*.39+abs(yawRate)*ratio*.083));
+   if(tyres){
+     tyres.scrub=min(1,pace/7)*min(1,max(drift*.77,(abs(slip-track)-.063)*3.43,(brake?.34:0)*ratio));
+     tyres.locked=!!jump
+   }
    return {velocity,turn:steer,wheel,slip,yaw,braking:jump||brake||reverseDelay>0,roll:limit(-velocity*yawRate/21,1)}
  }
  return {step,reset}
@@ -353,15 +359,19 @@ export function motorPool(T,scene){
      const spill=new T.Mesh(flat,tail);spill.rotation.x=-PI/2;spill.scale.set(1.16,3.47,1);spill.position.set(s*.60,.022,2.87);root.add(spill)
    }
    const handling=coupe?{lock:.688,grip:10.8,force:15.5,brake:30}:sedan?{lock:.787,grip:13.5,force:12.2,brake:27}:{lock:.648,grip:9.7,force:10.7,brake:23};
-   // Move the sprung body around the wheel axles. The collision hull and
-   // tyre contact points stay fixed, even at full suspension travel.
-   let spin=0,last=0,seated,loaded=false,guest=0,driver=-1,heave=0,pitchRate=0,rollRate=0;
+   const tyres=runningGear();
+   // The knuckles follow the road. The suspension moves the body
+   // without changing the collision hull or contact patches.
+   let rearSpin=0,spin=0,last=0,seated,loaded=false,guest=0,driver=-1,heave=0,pitchRate=0,rollRate=0;
    function impact(side,forward,strength){
      const kick=min(1,max(0,strength));
      heave-=.65*kick;pitchRate-=1.48*kick*forward;rollRate-=1.64*kick*side
    }
    function update(dt,t,pace,turn,occupied,brake,roll=0,wheel=turn*.37){
-     spin-=(pace+last)*.5*dt/radius;
+     const rotation=(pace+last)*.5*dt/radius;
+     spin-=rotation;
+     if(!occupied||!tyres.locked)rearSpin-=rotation;
+     tyres.probe(root.position.x,root.position.z,root.rotation.y,pace);
      const weight=dt?max(-1,min(1,(pace-last)/(dt*32))):0;
      const carrying=seated===undefined?occupied:seated>.68;
      if(loaded!==carrying){
@@ -369,9 +379,9 @@ export function motorPool(T,scene){
        if(abs(pace)<.3){heave+=loaded?-.205:.16;rollRate+=(loaded?-.25:.16)*driver}
      }
      last=pace;
-     const lean=roll*(off?.079:taxi?.059:.043)-(loaded?driver*.005:0)-guest*.004;
-     const pitch=occupied?weight*(off?.058:.043):0;
-     const height=(loaded?-.016:0)-(guest?.012:0);
+     const lean=tyres.roll+roll*(off?.079:taxi?.059:.043)-(loaded?driver*.005:0)-guest*.004;
+     const pitch=tyres.pitch+(occupied?weight*(off?.058:.043):0);
+     const height=tyres.heave+(loaded?-.016:0)-(guest?.012:0);
      // The short substeps also hold for low-power devices and menu returns.
      const steps=max(1,Math.ceil(dt*120)),h=dt/steps;
      for(let k=0;k<steps;k++){
@@ -381,7 +391,7 @@ export function motorPool(T,scene){
        heave+=((height-pos.y)*300-heave*18)*h;
        rot.x=max(-.079,min(.079,rot.x+h*pitchRate));
        rot.z=max(-.117,min(.117,rot.z+h*rollRate));
-       pos.y=max(-.066,min(.039,pos.y+h*heave))
+       pos.y=max(-.085,min(.124,pos.y+h*heave))
      }
      lens.color.setScalar(occupied?(brake?1.65:.544):.306);
      bloom.opacity=occupied?(brake?.63:.136):.02;
@@ -389,16 +399,17 @@ export function motorPool(T,scene){
      beam.visible=occupied;
      let i=0;
      for(const side of [-1,1])for(const end of [-1,1]){
-       d.position.set(side*.886,radius,end*1.283);d.scale.setScalar(radius);
+       const angle=end<0?spin:rearSpin;
+       d.position.set(side*.886,radius+tyres.wheels[i].y,end*1.283);d.scale.setScalar(radius);
        // The inside tyre describes the smaller circle on a tight bend.
        const tangent=Math.tan(wheel);
        const lock=end<0?Math.atan(tangent/(1-side*.886*tangent/2.566)):0;
-       d.rotation.set(altima||side>0?spin:-spin,-lock+(!altima&&side<0?PI:0),0,'YXZ');d.updateMatrix();wheels.setMatrixAt(i++,d.matrix)
+       d.rotation.set(altima||side>0?angle:-angle,-lock+(!altima&&side<0?PI:0),0,'YXZ');d.updateMatrix();wheels.setMatrixAt(i++,d.matrix)
      }
      wheels.instanceMatrix.needsUpdate=true
    }
    update(0,0,0,0,false);
-   return {root,chassis,name,speed,update,handling,door,lowerGlass,impact,width:1.04,length:off?2.18:2.145,seatHeight,roof,side:-1}
+   return {root,chassis,name,speed,update,handling,tyres,door,lowerGlass,impact,width:1.04,length:off?2.18:2.145,seatHeight,roof,side:-1}
  }
  const cars=[car(0,'Solstice',-1.68,10,29,0xf33719),car(1,'Night Cab',9.5,-22,23,0xf9b329,PI/2),car(2,'Rambler',30,-10,19,0x388987),
    car(2,'Surf wagon',-19.5,39.42,20,0x286980,-PI/2),

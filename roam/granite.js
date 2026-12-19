@@ -1,10 +1,11 @@
+import {streetWater,surfaceWake} from './streetWater.js';
 import finish from './surfaces/pavementR.jpg';
 import {streetPlate} from './streetPlate.js';
 import {reflectPlane} from './reflectPlane.js';
 import {panels,subway} from './timesStreet.js';
 import {neon} from './timesLight.js';
 
-const rain=neon+`
+const rain=neon+surfaceWake+`
  uniform sampler2D street,puddle,finish;
  uniform float finishReady;
  uniform mat4 mirror;
@@ -77,7 +78,12 @@ const rain=neon+`
    // of a slab still catches light beside the recessed grout.
    rough=clamp(rough+wear*.74+.084*seam,.055,.89);
    vec2 distort=((bump.gb-.5)*.24+coarse*grit*.092)*mix(1.,.46,wet);
-   vec3 normal=normalize(N+rough*vec3(distort.x,0.,distort.y));
+   vec2 waves=vec2(0.);
+   if(tapCount>0&&d<15.&&wet>.24){
+     waves=wakeSlope(q)*smoothstep(.24,.69,wet)*(1.-smoothstep(.019,.067,fp));
+   }
+   vec2 slope=rough*distort+waves*.058;
+   vec3 normal=normalize(N+vec3(slope.x,0.,slope.y));
    float grazing=pow(clamp(1.-dot(normal,view),0.,1.),3.3);
    vec3 ambient=splash(p,normal);
    vec3 base=ambient*albedo*mix(1.,.423,wet);
@@ -86,7 +92,7 @@ const rain=neon+`
    vec4 h=mirror*vec4(p,1.);
    vec2 at=h.xy/max(h.w,.0001)*.5+.5;
    if(reflecting>.5&&min(at.x,at.y)>.008&&max(at.x,at.y)<.992){
-     vec2 uv=at+distort*rough*vec2(.321,.638);
+     vec2 uv=at+slope*vec2(.321,.638);
      vec2 dd=blur*(.585+6.49*rough);
      reflected=texture2D(puddle,uv).rgb*.343;
      reflected+=.16425*(texture2D(puddle,uv+vec2(dd.x,dd.y)).rgb+texture2D(puddle,uv+vec2(-dd.x,-dd.y)).rgb
@@ -95,6 +101,7 @@ const rain=neon+`
    float a=(.051+.594*grazing)*(.066+.646*wet)*(1.-.746*rough)*max(0.,N.y);
    vec3 c=mix(base,reflected,a);
    c+=max(vec3(0.),reflected-ambient)*(.16*wet*(1.-rough)*grazing);
+   c+=abs(dot(waves,vec2(.57,-.86)))*(.04*ambient+.066*reflected);
    c*=1.-seam*.746;
    gl_FragColor=vec4(mist(p,c),1.);
    #include <tonemapping_fragment>
@@ -106,7 +113,8 @@ export function granite(T,scene,street,light,passing){
  const r=reflectPlane(T),reflecting={value:0},finishReady={value:0},blur=new T.Vector2();
  const polish=streetPlate(T,finish,undefined,()=>finishReady.value=1);
  polish.wrapS=polish.wrapT=T.RepeatWrapping;
- const material=new T.ShaderMaterial({uniforms:{...light.shared,
+ const water=streetWater();
+ const material=new T.ShaderMaterial({uniforms:{...light.shared,...water.uniforms,
    opening:{value:new T.Vector4(subway.x,subway.z+.5*subway.length,.5*subway.width,.5*subway.length)},
    finishReady,finish:{value:polish},mirror:{value:r.matrix},reflecting,puddle:{value:buffer.texture},blur:{value:blur}},
    vertexShader:`attribute vec4 tag;
@@ -140,5 +148,5 @@ export function granite(T,scene,street,light,passing){
      since=t;last.copy(camera.quaternion);at.copy(camera.position);reflecting.value=1
    }finally{renderer.setRenderTarget(old);surface.visible=true}
  }
- return {draw,dispose(){buffer.dispose();light.dispose();passing.dispose()}}
+ return {draw,water,dispose(){buffer.dispose();light.dispose();passing.dispose()}}
 }

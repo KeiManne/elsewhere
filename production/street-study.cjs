@@ -5,6 +5,11 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
 const {chromium}=require('playwright'),setup=require('../roam/smoke.cjs');
 const views={
  city:{
+   canvas:[-16.38,1.18,-31.78,-21.93,1.31,-35.61,53],
+   hems:[-20.11,.405,-33.698,-19.317,.179,-34.874,51],
+   lifesavers:[-24.512,1.56,-42.81,-30,2.521,-39,60],
+   under:[-22.376,1.399,-34.217,-21.69,2.039,-32.391,63],
+   wash:[-38.32,.622,-38.74,-43.87,.08,-38.164,59],
    crossing:[-4.37,1.58,17.42,-1.86,1.53,8.31,55],
    quay:[-4.47,.91,16.49,-3.81,.69,14.75,53],
    wheelie:[-5.09,1.16,8.36,-4.67,.65,6.43,49],

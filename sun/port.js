@@ -494,12 +494,14 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
     rod(x,y,19.32,3.08,dy,0,.039,night);
     ball(x,y-.32,19.32,.199,.303,.199,i%3===0?neonRed:amber)
   }
-  // A miniature lighthouse at the mouth of the estuary.
+  // The street district has its own masonry tower and turning lens.
+  if(!coast){
   pole(-27,1,-29,3.36,1.95,frame);
   pole(-27,5,-29,1.35,7,0x4d3348);
   for(let i=0;i<3;i++)pole(-27,3.4+i*2,-29,1.41,.69,0xc75544);
   pole(-27,8.2,-29,2.37,.63,night);pole(-27,9.15,-29,1.51,1.42,amber);
   pole(-27,10,-29,1.95,.41,night);pole(-27,11,-29,.085,2.25,night);glow(-27,9.25,-27.7,7.8,tangerine);
+  }
   // Motor traffic at two heights.
   const trains=[];
   if(!coast)for(let k=0;k<3;k++){

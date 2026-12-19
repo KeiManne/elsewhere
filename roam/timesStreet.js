@@ -51,6 +51,13 @@ export function timesStreet(){
    if(under(x,z))return 0;
    return under(x,z,.117)?-.061:-.131
  }
+ // Movement uses a ramp to avoid snapping the view. Each boot resolves
+ // to the flat top of the same tread that duffy.js draws.
+ function sole(x,z){
+   if(z<stair.toe&&z>=stair.back&&x>=bottom(z)&&x<=stair.right)
+     return min(stair.count,1+Math.floor(climb(z)*stair.count))*stair.height/stair.count;
+   return ground(x,z)
+ }
  function blocked(x,z,rayHeight){
    if(z< -178||z>252||x< -87||x>103)return true;
    if(z<stair.toe-.42&&z>stair.back-.34&&x>=bottom(z)-.38&&x<stair.right+.38&&
@@ -60,7 +67,7 @@ export function timesStreet(){
  }
  function box(x,z,w,d,height=Infinity){fixed.push({x,z,w:w/2+.292,d:d/2+.292,height})}
  function post(x,z,r,person){r+=.28;fixed.push({x,z,w:r,d:r,r,person,height:Infinity})}
- return {towers,islands,squares,walls,ground,blocked,under,post,box}
+ return {towers,islands,squares,walls,ground,sole,blocked,under,post,box}
 }
 
 // Static panels from the survey share a single draw per material. 'tag'

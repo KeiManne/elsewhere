@@ -1,8 +1,8 @@
+import {cabanas,canopy,beachCloth,towels} from './beachCanvas.js';
 import {model,streetEnamel} from './streetMetal.js';
 import {footpath} from './footpath.js';
 
-// Ocean Drive. The last two colliders belong to existing cable poles in coast.js.
-// The kerb objects use a single draw per shape, including the reflective stripes.
+// Preserve the order of existing snapshots. Cable poles are drawn by the coast.
 const {sin,cos,abs,min,max,hypot,PI,exp}=Math;
 const fixtures=[
  ['cone',-2.85,39.7],['cone',-2.68,38.2],['cone',-2.48,36.7],
@@ -13,9 +13,10 @@ const fixtures=[
  ['bin',-5.02,26.8],['bin',4.18,14.5],
  ['post',-3.82,14.88],['post',-3.82,13.16],
  ['pole',-5.31,34],['pole',-5.31,16],
- ['bin',-5.123,6.42],['cone',-4.14,4.97],['cone',-4.1,3.28]
+ ['bin',-5.123,6.42],['cone',-4.14,4.97],['cone',-4.1,3.28],
+ ...cabanas
 ];
-const radii={cone:.24,bin:.35,post:.127,pole:.09};
+const radii={cone:.24,bin:.35,post:.127,pole:.09,parasol:.059};
 
 // Soft occlusion at the contact patch complements the hard sun shadow,
 // including under awnings and on the far side of the shadow cascade.
@@ -51,7 +52,7 @@ function contacts(T,scene,count){
  }
 }
 
-function models(T,scene,items,lamps){
+function models(T,scene,items,lamps,cutaway){
  const batches=new Map(),paint=streetEnamel(T,lamps),body=new T.Object3D();
  for(const prop of items){
    if(prop.kind==='pole')continue;
@@ -61,7 +62,12 @@ function models(T,scene,items,lamps){
  const contact=contacts(T,scene,items.filter(o=>o.kind!=='pole').length);
  let slot=0;
  for(const [kind,list] of batches){
-   const geometry=model(T,kind),mesh=new T.InstancedMesh(geometry,paint,list.length);
+   const shade=kind==='parasol',geometry=shade?canopy(T):model(T,kind);
+   const mesh=new T.InstancedMesh(geometry,shade?beachCloth(T,cutaway):paint,list.length);
+   if(shade){
+     list.forEach((p,id)=>mesh.setColorAt(id,new T.Color(cabanas[id][3])));
+     towels(T,scene,mesh.material)
+   }
    mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
    list.forEach((prop,id)=>prop.parts={mesh,id,slot:slot++});
@@ -72,14 +78,15 @@ function models(T,scene,items,lamps){
    const {mesh,id,slot}=item.parts;
    const cone=item.kind==='cone',bin=item.kind==='bin';
    // Fallen cones rest on both the rubber base and the rim. The saved
-   // angle still counts progress to a quarter turn for all three props.
-   const tilt=item.tilt*(cone?1.144:bin?.922:1.033),s=sin(tilt),c=cos(tilt);
+   // angle still counts progress to a quarter turn for all props.
+   const shade=item.kind==='parasol';
+   const tilt=item.tilt*(shade?.664:cone?1.144:bin?.922:1.033),s=sin(tilt),c=cos(tilt);
    // Lowest point on the actual rim, handle or wheel as the model rotates.
    const pos=mesh.geometry.attributes.position.array;
    let lift=0;
    for(let j=1;j<pos.length;j+=3)lift=max(lift,pos[j+1]*s-pos[j]*c);
-   const ground=footpath(item.x,item.z),stretch=bin?1:cone?.74:.9;
-   const wing=bin?.497:cone?.402:.237;
+   const ground=footpath(item.x,item.z),stretch=shade?2.44:bin?1:cone?.74:.9;
+   const wing=shade?.148+.678*s:bin?.497:cone?.402:.237;
    contact(slot,item.x,item.z,ground,item.yaw,wing,wing+stretch*s*.461,
      stretch*s*.4,item.height+.105*abs(s*c));
    body.rotation.set(tilt,item.yaw,0,'YXZ');
@@ -88,12 +95,12 @@ function models(T,scene,items,lamps){
  }
 }
 
-export function streetProps(T,scene,saved,road,lamps){
+export function streetProps(T,scene,saved,road,lamps,cutaway){
  const items=fixtures.map(([kind,x,z],i)=>({
    kind,x,z,r:radii[kind],yaw:x>0?-1.2:.32,tilt:0,height:0,vx:0,vz:0,vy:0,spin:0,
    fallen:false,...saved?.[i]
  }));
- const pose=models(T,scene,items,lamps);
+ const pose=models(T,scene,items,lamps,cutaway);
  for(const item of items)pose(item);
  const footprint={width:.21,length:.21};
  function fly(o,dt){
@@ -158,7 +165,7 @@ export function streetProps(T,scene,saved,road,lamps){
  function knock(x,y,z,dx,dz,radius){
    for(const o of items){
      if(o.kind==='pole'||o.fallen||Math.hypot(o.x-x,o.z-z)>radius+o.r)continue;
-     if(y>(o.kind==='bin'?1.08:.88)+radius)continue;
+     if(y>(o.kind==='parasol'?2.49:o.kind==='bin'?1.08:.88)+radius)continue;
      o.fallen=true;o.vx=dx*5;o.vz=dz*5;o.vy=2.16;o.spin=6.4;
      o.yaw=Math.atan2(dx,dz);
      return o.kind

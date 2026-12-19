@@ -52,7 +52,7 @@ export function* nyc(T,scene,camera,api,saved){
  const lunch=lunchRun(T,scene,api,kitchen.cooks);
  const points=[...stops,...lunch.points];
  const carriage=train(T,scene),sounds=seventhSound(api);
- const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(street.blocked,[],traffic.fleet);
+ const hero=cityHero(T,api.reduced),feet=cityFoot(street.sole),road=lanes(street.blocked,[],traffic.fleet);
  const fill=new T.HemisphereLight(0xe6e3fc,0x765366,1.21);
  const key=new T.DirectionalLight(0xffcc94,1.55);key.position.set(-7,11,9);
  scene.add(fill,key,hero.root);
@@ -79,16 +79,32 @@ export function* nyc(T,scene,camera,api,saved){
  function atTrain(){return Math.abs(p.x-subway.x)<subway.width/2&&p.z>subway.z+2.67&&p.z<subway.z+subway.length&&cos(heading)<.09}
  function update(dt,time,input){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
-   crowd.update(dt,time,p,feet);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
+   const wet=!api.reduced&&!scene.userData.lowPower&&p.y<.15&&p.y>-.39;
+   floor.water.tick(dt,wet);
+   crowd.update(dt,time,p,feet,wet?floor.water:null);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
    traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
+   if(wet)for(const taxi of traffic.fleet){
+     if(taxi.speed<1.5||(taxi.x-p.x)**2+(taxi.z-p.z)**2>9*9)continue;
+     const axle=Math.floor(taxi.travel*.638);
+     if(axle===taxi.lastSplash)continue;
+     taxi.lastSplash=axle;
+     const side=axle%2?.82:-.82;
+     floor.water.tap(taxi.x-taxi.dx*1.34+taxi.dz*side,taxi.z-taxi.dz*1.34-taxi.dx*side,min(1,taxi.speed*.133),true)
+   }
    warn(traffic.fleet,p,heading,time);
+   feet.traction=p.y<-.1&&p.y>-.14?.81:1;
    feet.step(dt,input,heading,p,road);
    p.y=street.ground(p.x,p.z);
    const framed=display.update(dt,p,input)||album.update(dt,p,input);
    if(framed)[heading,pitch]=framed;
    hero.root.position.copy(p);hero.root.position.y+=feet.alt;
    hero.root.rotation.y=feet.yaw;hero.update(dt,time,feet.speed,feet.alt,feet.lift,0,0,feet.load,feet);
-   if(hero.root.userData.footfall)api.foley('bluestone',feet.land?.99:.364+feet.speed*.04);
+   if(hero.root.userData.footfall){
+     const force=feet.land?.99:.364+feet.speed*.04;
+     const paving=p.y>=-.14&&p.y<=.01;
+     if(paving)floor.water.tap(feet.stepX,feet.stepZ,force*1.37);
+     api.foley(paving?'wetStone':'bluestone',force)
+   }
    const motion=api.reduced?0:api.motion.amount;
    const sx=sin(heading)*cos(pitch),sz=cos(heading)*cos(pitch);
    let reach=0;
@@ -99,8 +115,8 @@ export function* nyc(T,scene,camera,api,saved){
    }
    boom=reach<boom?reach:boom+(reach-boom)*(1-exp(-12.85*dt));
    hero.root.visible=boom>.78;
-   const foot=motion*min(1,feet.speed/4.2)*sin(time*11)*.017;
-   camera.position.set(p.x+boom*sx,p.y+1.638+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.145-sin(pitch)),p.z+boom*sz);
+   const level=feet.eye(dt,p.y,motion,boom>.78);
+   camera.position.set(p.x+boom*sx+cos(heading)*feet.shoulder,level+1.638+feet.alt*(.63+.37*motion)-feet.drop*motion+boom*(.145-sin(pitch)),p.z+boom*sz-sin(heading)*feet.shoulder);
    if(arms.armed&&hero.root.visible){
      const side=min(.635,boom*.217,camera.aspect*.865);
      const x=camera.position.x+cos(heading)*side,z=camera.position.z-sin(heading)*side;

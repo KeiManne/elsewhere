@@ -36,7 +36,7 @@ export function teaStream(rate){
 export function effects(master,grain){
  const ctx=master.context;
  const surfaces={
-   bluestone:[91,937,.153,.22],sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
+   wetStone:[83,743,.149,.227],bluestone:[91,937,.153,.22],sand:[114,1080,.24,.67],shore:[94,685,.14,.32],grass:[141,2440,.16,.42],stone:[108,1570,.11,.32],
    metal:[161,2360,.08,.29],grate:[208,3010,.073,.34],wood:[123,580,.15,.37],salt:[145,2060,.16,.57]
  };
  let last=0,crowd=0,side=1,mint,take=0;
@@ -713,6 +713,14 @@ export function effects(master,grain){
    if(!surfaces[kind]||now-last<.102||strength<.03)return;
    last=now;side*=-1;
    const [heel,hz,duration,amount]=surfaces[kind],v=Math.min(1.5,strength),k=.84+Math.random()*.31;
+   if(kind==='wetStone'){
+     // A sole displaces a thin film, then breaks suction as it lifts.
+     voice(0,.139,heel*k,43,.071*v,0,side*.15,.014);
+     voice(.005,.105,hz*k,246,.156*v,.93,side*.175);
+     voice(.011,.086,3114*k,937,.081*v,.72,side*.21,.004);
+     voice(.074+.02*Math.random(),.089,794*k,2553,.044*v,2.1,side*.21,.017);
+     return
+   }
    if(kind==='bluestone'){
      const load=v*(side>0?.91:1.05);
      voice(0,.152,heel*k,47,.074*load,0,side*.14,.016);

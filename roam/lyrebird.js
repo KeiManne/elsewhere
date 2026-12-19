@@ -1,3 +1,4 @@
+import {coastalFinish} from './streetGloss.js';
 import {human} from './cityPeople.js';
 import {scenery} from './boardwalk.js';
 
@@ -6,7 +7,7 @@ const white=0xe9e4d4,paint=0xefece2,alloy=0x8f9596,ink=0x14293a,teal=0x175858,or
 
 // Each station describes the width, height and chine of a transverse
 // section. Join the stations into one shell, including the two floats.
-function shell(T,parent){
+function shell(T,parent,gloss){
  const p=[],c=[],colour=new T.Color();
  function face(a,b,d){
    p.push(...a,...b,...d);
@@ -35,18 +36,36 @@ function shell(T,parent){
    // The glass runs through both cabins. Reflections move with the eye,
    // leaving just a narrow band of warm light above the seat backs.
    material.onBeforeCompile=shader=>{
-     shader.vertexShader='varying vec3 ferryLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n ferryLocal=position;');
-     shader.fragmentShader='varying vec3 ferryLocal;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     const position='varying vec3 ferryLocal,hullPos;\n';
+     Object.assign(shader.uniforms,gloss);
+     shader.vertexShader=position+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n ferryLocal=position;hullPos=(modelMatrix*vec4(position,1.)).xyz;');
+     shader.fragmentShader=position+coastalFinish+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       vec3 view=normalize(hullPos-cameraPosition);
+       vec3 n=inverseTransformDirection(normal,viewMatrix);
+       vec3 r=reflect(view,n);
+       float shear=length(fwidth(ferryLocal));
+       float grout=abs(fract(ferryLocal.z*.344+.5)-.5);
+       float spray=sin(7.11*ferryLocal.z+1.18*sin(39.*ferryLocal.z));
        if(vColor.r<.02 && vColor.b>.031 && ferryLocal.y>2.04){
+         // The long parallax of a shifting skyline breaks at each pane.
          vec3 eye=normalize(vViewPosition);
          float side=abs(dot(normal,eye));
          float glass=1.-.76*side;
-         vec3 sky=mix(vec3(.076,.145,.176),vec3(.62,.413,.28),clamp(.41+eye.y*.82,0.,1.));
          float height=ferryLocal.y>4.?ferryLocal.y-4.08:ferryLocal.y-2.09;
          float band=smoothstep(.755,.797,height)*(1.-smoothstep(.824,.86,height));
          float cabin=step(.14,fract(ferryLocal.z*.38-eye.x*.3));
-         outgoingLight=outgoingLight*.45+sky*glass*mix(.19,.68,smoothstep(.02,.51,height))
-                      +vec3(.45,.23,.061)*band*cabin*side;
+         r.y+=.004*spray;
+         vec3 env=streetView(hullPos,normalize(r),.64)*streetReady;
+         vec3 sky=mix(vec3(.037,.091,.103),vec3(.47,.31,.24),smoothstep(-.08,.24,r.y));
+         outgoingLight=outgoingLight*.31+(sky*.43+.51*env)*glass*mix(.5,1.,smoothstep(.02,.51,height))
+                      +vec3(.62,.32,.087)*band*cabin*side;
+       }else{
+         // Salt crystals gather just above the break in the antifouling.
+         float salt=1.-smoothstep(.19,.4,ferryLocal.y-.046*spray);
+         float seam=(1.-smoothstep(.002,.006+.25*shear,grout))*(1.-smoothstep(.019,.066,shear));
+         outgoingLight*=1.-.17*seam-.12*salt;
+         outgoingLight+=coastLobe(hullPos,n,vColor,reflectedLight.directDiffuse,.28+salt*.38,.019);
+         outgoingLight+=vec3(.051,.103,.114)*max(0.,-n.y)*smoothstep(.21,1.4,ferryLocal.y);
        }
        #include <opaque_fragment>`)
    };
@@ -83,11 +102,11 @@ function livery(T,parent){
  }
 }
 
-export function lyrebird(T,scene){
+export function lyrebird(T,scene,shore){
  const boat=new T.Group();scene.add(boat);
  const metal=new T.MeshStandardMaterial({roughness:.37,metalness:.32});
  const {box,oval,rod,sign,finish}=scenery(T,boat,metal);
- const {loft,finish:seal}=shell(T,boat);
+ const {loft,finish:seal}=shell(T,boat,shore.gloss);
  const plan=(l,w,end=.16)=>[[-l,end,.2],[-l+.83,w*.69,.116],[-l+2,w*.9,.03],[-l*.72,w],[l*.72,w],[l-2,w*.9,.03],[l-.83,w*.69,.116],[l,end,.2]];
  for(const s of [-1,1]){
    const x=s*3.27;
@@ -201,7 +220,21 @@ export function lyrebird(T,scene){
      rod(x*3.89,4.5,s*10.85,x*3.89,4.5,s*8.92,.058,alloy);
      rod(x*3.89,3.51,s*10.83,x*3.89,4.53,s*10.83,.05,alloy);
      box(x*3.79,3.89,s*10.56,.35,.39,.39,orange);
-     box(x*3.17,2.27,s*13.78,.139,.961,.13,alloy);
+     // The end rails turn in along the chine and join the boarding gates.
+     for(const [u,z] of [[3.11,13.64],[1.12,13.64]]){
+       rod(x*u,1.475,s*z,x*u,2.416,s*z,.057,alloy);
+       box(x*u,1.585,s*z,.107,.16,.107,ink)
+     }
+     for(const h of [1.855,2.127,2.39]){
+       const w=h>2.2?.048:.028;
+       rod(x*4.02,h,11.52*s,x*3.11,h,13.64*s,w,alloy);
+       rod(x*3.11,h,13.64*s,0,h,13.64*s,w,alloy);
+       if(s<0)rod(x*4.02,h,-11.52,x*4.02,h,-2.49,w,alloy)
+     }
+     if(s<0)for(const z of [-11.52,-9.28,-7.02,-4.749])rod(x*4.02,1.478,z,x*4.02,2.399,z,.046,alloy);
+     box(x*3.17,1.537,s*14.13,.331,.078,.284,ink);
+     box(x*3.17,1.653,s*14.13,.081,.234,.081,alloy);
+     box(x*3.17,1.744,s*14.13,.311,.074,.094,alloy);
      for(let k=0;k<5;k++)box(x*3.04,.716+.132*k,s*(15.37-k*.085),.154,.039,.117,ink)
    }
    sign(s*3.29,3.794,-3.36,3.77,.443,'LYREBIRD','#e5e3d5','#112634',s*PI/2)
@@ -229,5 +262,51 @@ export function lyrebird(T,scene){
    }
    passengers.push(guest);boat.add(guest.root)
  }
- return {boat,passengers}
+ return {boat,passengers,foam:bowWash(T,boat,shore)}
+}
+
+// Each float parts the water to both sides. Fragments leave the knuckle at
+// the boat's speed and fall behind the bow on a short ballistic path.
+function bowWash(T,boat,shore){
+ const count=2240,particles=new Float32Array(count*3);
+ for(let i=0;i<count;i++){
+   particles[3*i]=i%2?1:-1;
+   particles[3*i+1]=i%4<2?1:-1;
+   particles[3*i+2]=i*.61803398875%1
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.BufferAttribute(particles,3));
+ g.boundingSphere=new T.Sphere(new T.Vector3(),18);
+ const foam=new T.Points(g,new T.ShaderMaterial({
+   uniforms:{clock:shore.motionTime,wake:{value:shore.wake}},transparent:true,depthWrite:false,
+   vertexShader:`
+     uniform float clock;
+     uniform vec4 wake;
+     varying float cover;
+     void main(){
+       float seed=position.z,side=position.x,edge=position.y;
+       float noise=fract(seed*237.1);
+       float pace=abs(wake.w);
+       float up=pace*(1.07+2.94*noise*noise);
+       float age=fract(clock*(1.868+noise*.441)+seed);
+       float t=age*2.*up/9.81;
+       float height=max(0.,t*(up-4.905*t));
+       float drift=fract(seed*19.214);
+       vec3 p=vec3(3.27*side+edge*(.108+t*(1.719+drift*3.23)),.09+height,
+           sign(wake.w)*(15.78-pace*t*(8.75+5.75*drift)-drift*.64));
+       vec4 eye=modelViewMatrix*vec4(p,1.);
+       gl_Position=projectionMatrix*eye;
+       gl_PointSize=clamp((18.+43.*drift)*(1.-.69*noise)*projectionMatrix[1][1]/max(1.,-eye.z),1.,11.);
+       cover=(.173+.4*drift)*pace*(1.-smoothstep(.32,1.,age));
+     }`,
+   fragmentShader:`
+     varying float cover;
+     void main(){
+       vec2 r=gl_PointCoord*2.-1.;
+       gl_FragColor=vec4(.612,.835,.86,cover*exp(-2.7*dot(r,r)));
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ }));
+ boat.add(foam);return foam
 }

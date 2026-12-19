@@ -1274,13 +1274,66 @@ export function cityHero(T,reduced,guest=null){
    const braking=street?.plant||0,turnIn=street?.turn||0;
    const crouch=land*.169+load*.167+abs(drive)*.058+.097*braking;
    const bob=cos(2*turn*(phase-stance*.5))*walk;
-   const rise=min(.092+Math.sqrt(.913**2-plant*plant),
+   let rise=min(.092+Math.sqrt(.913**2-plant*plant),
       .983-.071*run+.004*breath*(1-walk)-(.018+.024*run)*bob)-crouch;
    const lateral=.031*walk*sin(turn*phase)+.012*idle+.044*weight;
    if(street){
      street.sway=(1-air)*.034*walk*sin(turn*phase);
      street.dip=-(1-air)*(.012+.012*run)*bob-.048*land-.024*braking
    }
+   // Probe heel and ball before solving the knees. A stair can support
+   // one foot a full riser above the other. Share the load at the hips.
+   const floor=street?.surface;
+   if(floor&&!street.fall&&!airborne){
+     const a=cos(root.rotation.y),b=sin(root.rotation.y),p=root.position;
+     const ahead=floor(p.x-b*.38,p.z-a*.38),behind=floor(p.x+b*.38,p.z+a*.38);
+     // Keep the pelvis travelling on the grade, well within the vertical
+     // reach of the trailing leg. Sudden differences belong at the ankle.
+     const grade=abs(ahead-behind);
+     const offset=max(-.132,min(.123,(ahead+behind)*.5-p.y-grade*.32*walk));
+     if(street.groundLift==null||!dt)street.groundLift=offset;
+     street.groundLift+=(offset-street.groundLift)*(1-exp(-dt*15));
+     rise+=street.groundLift;
+     for(const leg of limbs){
+       const s=leg.s,q=(phase+(s===1?0:.5))%1;
+       const travel=clamp((q-stance)/(1-stance));
+       // The ankle stays still in world space during stance. During the
+       // swing sample the next foothold, a stride from the last one.
+       const depth=(q<stance?reach*(2*q/stance-1):-reach-(1-q)*stride*walk)+(1-walk)*s*.067+.064*s*weight;
+       const side=.094*s+.012*idle+.044*weight;
+       const x=p.x+side*a+depth*b,z=p.z-side*b+depth*a;
+       const heel=floor(x+.09*b,z+.09*a),toe=floor(x-.242*b,z-.242*a);
+       let height=max(heel,toe),shift=0;
+       if(abs(toe-heel)>.076){
+         // When only the tip overlaps the next riser, put the entire
+         // sole on the near tread. Otherwise plant into the upper step.
+         if(toe>heel){
+           if(floor(x-.159*b,z-.159*a)<toe){shift=.096;height=heel}
+           else shift=-.026
+         }else{
+           shift=.062
+         }
+       }
+       leg.incline=abs(toe-heel)<.072?(toe-heel)*2.26:0;
+       if(travel>0&&leg.from!=null&&walk>.6){
+         // Never reach for the floor behind the barrier at the top.
+         if(abs(height-p.y)>.44+.61*(1-q)*stride)height=p.y;
+         const climb=height-leg.from;
+         const arc=sin(PI*travel);
+         const bias=climb>0?.35:-.35;
+         const t=travel+min(1,.57/max(.01,abs(climb)))*bias*arc*(1-.7*run);
+         height=blend(leg.from,height,t)+min(.086,abs(climb)*.24)*arc*(1-.68*run);
+         shift=blend(leg.planted,shift,travel)
+       }else{
+         leg.from=height;leg.planted=shift
+       }
+       leg.tread=max(-.31,min(.47,height-p.y));
+       leg.shift=shift;
+       if(root.userData.footfall&&q<.5){
+         street.stepX=x+(shift-.064)*b;street.stepZ=z+(shift-.064)*a;street.leading=s
+       }
+     }
+   }else if(street)street.groundLift=null;
    pelvis.position.set(lateral,rise,0);
    pelvis.rotation.set(0,.117*sway+.131*flight*lead+.088*weight,-.031*sway+.017*idle+.051*lean+.062*weight);
    body.position.copy(pelvis.position);
@@ -1312,7 +1365,7 @@ export function cityHero(T,reduced,guest=null){
      eyes.scale.y=1-.98*clamp((blink-2.14)*17)*clamp((2.34-blink)*8.5);
      if(guest?.cast)head.talk(0,0,.064*Math.tanh(8*sin(2.26*cycle)))
    }
-   for(const {s,arm,elbow,hip,knee,shoe} of limbs){
+   for(const {s,arm,elbow,hip,knee,shoe,tread,incline,shift} of limbs){
      const q=(phase+(s===1?0:.5))%1;
      const travel=clamp((q-stance)/(1-stance)),swing=sin(PI*travel);
      const heel=max(0,1-q/stance*4),toe=max(0,1-(stance-q)/stance*5);
@@ -1320,12 +1373,25 @@ export function cityHero(T,reduced,guest=null){
      // Blend ankle targets before solving. Interpolating the joint angles
      // themselves lets the extended leg sink through the road on landing.
      const leading=s===lead;
-     const roll=blend(walk*(q<stance?.16*heel-.39*toe:blend(-.39,.16,travel)-swing*(.25+.88*run)),leading?-.085-.256*tuck:-.33-.49*tuck,flight);
+     const supported=floor&&!street.fall&&!airborne;
+     const tilt=supported?incline*(1.-swing*walk):0;
+     const roll=tilt+blend(walk*(q<stance?.16*heel-.39*toe:blend(-.39,.16,travel)-swing*(.25+.88*run)),leading?-.085-.256*tuck:-.33-.49*tuck,flight);
      const groundZ=reach*(q<stance?2*q/stance-1:cos(PI*travel))+(1-walk)*s*.067;
-     const z=blend(groundZ+.064*s*weight,leading?-.084-.346*tuck:.255+.121*tuck,flight);
+     const z=blend(groundZ+.064*s*weight+(supported?shift:0),leading?-.084-.346*tuck:.255+.121*tuck,flight);
      const ankle=.093*cos(roll)+sin(roll)*(roll>0?.095:-.24);
      const hipY=rise+weight*s*.012;
-     const groundY=hipY-ankle-walk*swing*(.067+.188*run+(street?.144:.074)*sprint)*(1+.44*cos(PI*travel));
+     const contactY=supported?tread-abs(tilt)*.159:0;
+     let height=ankle+contactY+walk*swing*(.067+.188*run+(street?.144:.074)*sprint)*(1+.44*cos(PI*travel));
+     if(supported&&swing>0&&walk>0&&abs(tread)>.0001){
+       // Check the *rolled* outsole at the nosing. The sole can already
+       // be well above a step, and need none of the original riser height.
+       const a=cos(root.rotation.y),b=sin(root.rotation.y),p=root.position;
+       const x=p.x+(.094*s+lateral)*a+z*b,v=p.z-(.094*s+lateral)*b+z*a;
+       const heel=.11*cos(roll)-.092*sin(roll),toe=-.25*cos(roll)-.092*sin(roll);
+       const h=floor(x+heel*b,v+heel*a),t=floor(x+toe*b,v+toe*a);
+       height=max(height,max(h+.092*sin(roll),t-.231*sin(roll))+.092*cos(roll)-p.y)
+     }
+     const groundY=hipY-height;
      const dy=blend(groundY,leading?.859-(street?.56:.423)*tuck:.831-.249*tuck,flight);
      const bend=acos(clamp(hypot(z,dy)/.914));
      hip.position.set(s*(port?.094:.102)+lateral,hipY,0);

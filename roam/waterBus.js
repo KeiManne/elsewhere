@@ -88,7 +88,7 @@ function jetty(T,scene){
 }
 
 export function waterBus(T,scene,camera,api,shore,hero,p,station=0){
- const {boat,passengers}=lyrebird(T,scene),gates=jetty(T,scene),track={};
+ const {boat,passengers,foam}=lyrebird(T,scene,shore),gates=jetty(T,scene),track={};
  const eye=new T.Vector3(),look=new T.Vector3(),ramp=new T.Vector3(),at=new T.Vector3();
  const start=eye.clone(),lens=eye.clone(),forward=camera.quaternion.clone();
  let moored=station?1:0,age=0,from=0,to=0,travel=moored,call=0,aboard=false;
@@ -103,13 +103,17 @@ export function waterBus(T,scene,camera,api,shore,hero,p,station=0){
    if(!api.has('pier'))return 'Check tickets';
    return call?'Skip wait':moored===here?'Ferry to '+names[1-here]:'Call the ferry'
  }
+ function hail(){
+   if(aboard||call)return false;
+   call=.001;return true
+ }
  function board(tickets){
    const here=gate();
    if(here<0)return false;
    if(!api.has('pier')){tickets();return true}
    if(call){call=1;return true}
    if(moored!==here){
-     call=.001;api.note('The ferry’s on its way.',2.5);return true
+     hail();api.note('The ferry’s on its way.',2.5);return true
    }
    from=here;to=1-here;age=pan=tilt=step=0;aboard=true;deck=skip=false;
    start.copy(p);heading=hero.root.rotation.y;lens.copy(camera.position);forward.copy(camera.quaternion);
@@ -125,16 +129,18 @@ export function waterBus(T,scene,camera,api,shore,hero,p,station=0){
    ferryPath(travel,track);
    const time=api.reduced?0:t;
    const speed=smooth(0,.23,travel)-smooth(.77,1,travel);
+   const direction=call?1-2*moored:to-from;
    const roll=.026+.084*speed;
    boat.position.set(track.x,roll*sin(time*1.33),track.z);
    boat.rotation.set(.057*roll*sin(time*.903),track.yaw,.084*roll*sin(time*1.077),'YXZ');
+   if(!api.reduced)boat.rotation.x-=direction*.016*speed;
+   foam.visible=!api.reduced&&!scene.userData.lowPower&&speed>.05;
    for(const [i,guest] of passengers.entries()){
      const look=sin(time*.63+i*2);
      guest.head.rotation.y=.56*look+.26;
      guest.head.rotation.x=-.137+.053*cos(2.4*time+i);
      guest.body.rotation.x=.078+.012*sin(time*2+i)
    }
-   const direction=call?1-2*moored:to-from;
    shore.wake.set(track.x,track.z,track.yaw,speed*direction);
    for(let i=0;i<2;i++){
      const g=gates[i],home=abs(travel-i);
@@ -145,6 +151,7 @@ export function waterBus(T,scene,camera,api,shore,hero,p,station=0){
  function operate(dt,t,input){
    if(!aboard){
      if(call){
+       if(call<.047&&call+dt/13>=.047&&p.x< -22)api.foley('ferry',.44);
        call=min(1,call+dt/13);travel=mix(moored,1-moored,call);
        if(call===1){
          moored=1-moored;call=0;
@@ -216,6 +223,6 @@ export function waterBus(T,scene,camera,api,shore,hero,p,station=0){
    p.copy(ramp);p.y=0;aboard=false;hero.root.visible=true;hero.root.rotation.y=-PI/2;
    return true
  }
- return {board,operate,prompt,command,get active(){return aboard},get pier(){return moored},
+ return {board,operate,prompt,command,hail,get crossing(){return !!call},get remaining(){return call?13*(1-call):0},get active(){return aboard},get pier(){return moored},
    get position(){return at},get destination(){return names[to]}}
 }

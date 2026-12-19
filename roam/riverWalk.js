@@ -28,6 +28,9 @@ export function elevation(x,z){
  }
  return floor
 }
+export function tread(x,z){
+ return x>=stair&&x<=landing&&z>=south(x)+9.65&&z<=south(x)+19.77?paving(x):elevation(x,z)
+}
 export function paving(x){
  return x<=stair?quay:x>=landing?floor:quay+(floor-quay)*
    Math.ceil((x-stair)*steps/(landing-stair))/steps

@@ -10,7 +10,7 @@ import {arcades} from './arcades.js';
 import {hallFlags} from './hallFlags.js';
 import {townHall} from './townHall.js';
 import {cityTram} from './cityTram.js';
-import {south,blocksFoot,port,elevation,here,clocks} from './riverWalk.js';
+import {south,blocksFoot,port,elevation,tread,here,clocks} from './riverWalk.js';
 import {printCamera} from './prints.js';
 import {commuters} from './commuters.js';
 import {ferries} from './riverTraffic.js';
@@ -89,7 +89,7 @@ export function* melbourne(T,scene,camera,api,saved){
  const tramsAt=(x,z)=>service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
  const occupied=(x,z)=>blocksFoot(x,z)||x>117.8&&z< -818&&line.guests.some(q=>!q.fallen&&!q.hide&&(q.x-x)**2+(q.z-z)**2<.073)||tramsAt(x,z);
  const walk=yield* commuters(T,scene,dusk.shared,service.fleet,line.guests,{blocked:occupied,ground:elevation});yield;
- const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(occupied,[],traffic.cars);
+ const hero=cityHero(T,api.reduced),feet=cityFoot(tread),road=lanes(occupied,[],traffic.cars);
  scene.add(hero.root);
  const light=sceneLight(T,scene,water,'melbourne');
  const landscape=riverSound(api),album=printCamera(api,prints,gallery.replace);
@@ -166,6 +166,7 @@ export function* melbourne(T,scene,camera,api,saved){
  function atPort(){return hypot(p.x-port.x,p.z-port.z)<2.75}
  const warn=warnings(api);
  function update(dt,time,input){
+   mat.water.tick(dt,!api.reduced&&!scene.userData.lowPower);
    if(edge.caught){
      tide.step(time,dt);service.step(dt,p);traffic.step(dt,time,p,service.fleet);
      walk(dt,time,p);dusk.track(p,time,true);
@@ -189,7 +190,10 @@ export function* melbourne(T,scene,camera,api,saved){
      if(ride.done)feet.reset(heading)
    }
    if(queue!==null){if(queue>=0)enter(dt)}
-   else if(!journey.car)feet.step(dt,input,heading,p,road);
+   else if(!journey.car){
+     feet.traction=alleyFloor(p.x,p.z)?.83:1;
+     feet.step(dt,input,heading,p,road)
+   }
    const high=elevation(p.x,p.z),motion=api.reduced?0:api.motion.amount;
    if(!journey.car&&queue===null)p.y=high;
    entranceDoor(line.update(dt,queue!==null&&queue>=0));
@@ -201,11 +205,14 @@ export function* melbourne(T,scene,camera,api,saved){
    if(framing)[heading,pitch]=framing;
    hero.root.position.copy(p);hero.root.position.y+=feet.alt;
    hero.root.rotation.y=feet.yaw;
+   feet.surface=journey.car||queue!==null?null:tread;
    hero.update(dt,time,feet.speed,feet.alt,feet.lift,0,journey.gesture,feet.load,feet);
    if(hero.root.userData.footfall){
      const force=feet.land?.99:.34+feet.speed*.043;
-     api.foley('bluestone',force);
-     if(alleyFloor(p.x,p.z)){
+     const lane=alleyFloor(feet.stepX,feet.stepZ);
+     api.foley(lane?'wetStone':'bluestone',force);
+     if(lane){
+       mat.water.tap(feet.stepX,feet.stepZ,1.43*force);
        const pan=p.x>119.87?sin(heading):cos(heading);
        api.foley('laneReturn',force,pan)
      }
@@ -219,8 +226,8 @@ export function* melbourne(T,scene,camera,api,saved){
    boom=reach<boom?reach:boom+(reach-boom)*(1-exp(-dt*10));
    hero.root.visible=boom>.78&&!journey.car;
    if(hero.root.visible&&feet.alt<.42)walk.shade(p.x,high,p.z,.89,1.23,feet.yaw);
-   const foot=motion*min(1,feet.speed/4.2)*sin(time*11)*.017;
-   camera.position.set(p.x+boom*sx,p.y+1.636+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.126-sin(pitch)),p.z+boom*sz);
+   const level=feet.eye(dt,p.y,motion,boom>.78);
+   camera.position.set(p.x+boom*sx+cos(heading)*feet.shoulder,level+1.636+feet.alt*(.63+.37*motion)-feet.drop*motion+boom*(.126-sin(pitch)),p.z+boom*sz-sin(heading)*feet.shoulder);
    if(ride&&!ride.done)camera.position.set(p.x,ride.y,p.z);
    if(arms.armed&&hero.root.visible){
      const side=min(.635,boom*.217,camera.aspect*.865);

@@ -1,3 +1,4 @@
+import {lifeguards,rail} from './lifeguard.js';
 import {kerbEdge} from './footpath.js';
 import {coastalBlimp} from './placements.js';
 import {human} from './cityPeople.js';
@@ -106,7 +107,7 @@ function pierWood(T){
 }
 
 export const queue={x:-17,z:-9};
-export function promenade(T,scene,blocked,trunk){
+export function promenade(T,scene,blocked,trunk,shore,cutaway){
  const {box,rod,dot,sign,finish,oval}=scenery(T,scene);
  const ink=0x271530,peach=0xff9c59,lemon=0xffdf8d,red=0xff5651,ice=0x73f4eb,brass=0x84464b;
  const palette=[lemon,red,ice,0xff8cc9];
@@ -117,7 +118,7 @@ export function promenade(T,scene,blocked,trunk){
    if(vehicle&&x>4.16&&x<5.62&&x>kerbEdge(z))return true;
    if(trunk?.(x,z))return true;
    if(x< -8&&((z>=24&&z<69)||(z<=-22&&z>=-54))){
-     return x<waterline(z)+.76||obstacles.some(([a,b,w,d])=>abs(x-a)<w&&abs(z-b)<d)
+     return x<waterline(z)+.76||rail(x,z,vehicle)||obstacles.some(([a,b,w,d])=>abs(x-a)<w&&abs(z-b)<d)
    }
    // Gate posts, the windbreak and both rows of seats are solid.
    if(x< -22&&x> -33)for(const centre of [-59,19]){
@@ -184,35 +185,7 @@ export function promenade(T,scene,blocked,trunk){
      }
    }
  }
- // Lifeguard towers have shadowed louvres, railings, a ramp and flags.
- for(const [x,z,id] of [[-29,45,'07'],[-30,-39,'12']]){
-   solid(x,z,4.48,3.77);
-   for(const s of [-1,1])for(const k of [-1,1]){
-     box(x+s*1.662,.856,z+k*1.39,.207,1.72,.207,0x937459);
-     rod(x+s*1.66,.11,z+k*1.39,x-s*1.66,1.68,z+k*1.39,.104,0x9b7759)
-   }
-   box(x,1.72,z,4.48,.183,3.77,0xeac592);
-   box(x-.42,2.471,z,2.91,1.4,3.11,0x54858b);
-   box(x-.42,3.402,z,2.987,.716,3.166,0x273a43);
-   box(x-.42,3.803,z,3.761,.254,3.73,0xffe1b9,.086);
-   for(let i=0;i<14;i++)box(x+1.039,2.421,z-1.5+i*.233,.069,1.24,.054,0x679ea5);
-   for(let i=-1;i<2;i++)box(x+1.113,3.453,z+1.373*i,.062,.832,.079,0xffdbad);
-   sign(x+1.118,2.561,z,1.921,.476,'LIFEGUARD  '+id,'#23545b','#ffeecb',PI/2);
-   box(x+.701,4.93,z-1,.062,2.554,.062,ink);
-   box(x+1.29,5.76,z-1,1.23,.672,.044,red,-.096);
-   box(x+2.769,.872,z,3.302,.146,1.4,0xb88c67,-.555);
-   for(const s of [-1,1])rod(x+1.494,2.46,z+s*.697,x+4.214,.72,z+s*.697,.071,0x875741)
- }
- for(const [x,z] of [[-34,-44],[-24,-35],[-34,34],[-29,54]]){
-   for(const [j,c] of [0xf85930,0x498791,0xe2a34b].entries()){
-     const a=x+j*2.35,b=z+(j%2)*2.61;
-     box(a,1.056,b,.046,2.11,.046,0xcfb78b);
-     for(let k=0;k<8;k++){
-       const u=k*PI/8;box(a,1.922,b,2.1,.076,.259,k%2?0xffefd2:c,0,u)
-     }
-     dot(a,2.011,b,.219,c);box(a+.15,.049,b+.276,1.09,.045,1.823,c,0,j*.61)
-   }
- }
+ lifeguards(T,scene,shore,sign,cutaway);
  solid(-32,-30.0,8.05,.12);
  solid(-27,-29,6.72,6.72);
  for(const x of [-36,-28])box(x,1.13,-30,.081,2.26,.081,ink);

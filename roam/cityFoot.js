@@ -1,13 +1,24 @@
-// Port Nami only. Distances in metres. Camera yaw never sets Keith's facing directly.
+// Street movement. Distances in metres. Camera yaw never sets Keith's facing directly.
 const {sin,cos,hypot,atan2,min,max,abs,exp}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
 const wrap=x=>atan2(sin(x),cos(x));
-export function cityFoot(){
+export function cityFoot(surface){
  let x,z,wind,airtime,cooldown,grace,fallAge,impactAt;
- const s={reset,jump,step};
+ const s={reset,jump,step,surface,eye};
+ let level,sway=0,dip=0;
+ function eye(dt,height,motion,following){
+   if(level==null||abs(height-level)>.36||!dt)level=height;
+   level+=(height-level)*(1-exp(-dt*18));
+   const amount=motion*(following?.48:1);
+   sway+=((s.sway||0)*amount-sway)*(1-exp(-dt*16));
+   dip+=((s.dip||0)*amount-dip)*(1-exp(-dt*19));
+   s.shoulder=motion?sway:0;
+   return level+(motion?dip:0)
+ }
  function reset(yaw){
    x=z=wind=airtime=cooldown=grace=fallAge=impactAt=0;
-   Object.assign(s,{yaw,alt:0,lift:0,load:0,turn:0,plant:0,speed:0,dx:0,dz:0,
+   s.groundLift=null;level=null;dip=sway=s.sway=s.dip=s.shoulder=0;
+   Object.assign(s,{yaw,pace:1,traction:1,alt:0,lift:0,load:0,turn:0,plant:0,speed:0,dx:0,dz:0,
      fall:0,side:1,hit:false,land:0,thump:false,drop:0,sideLoad:0})
  }
  reset(0);
@@ -36,7 +47,7 @@ export function cityFoot(){
    s.thump=s.hit=false;s.land=0;
    cooldown=max(0,cooldown-dt);grace=max(0,grace-dt);
    const speed=hypot(x,z),stick=hypot(input.x,input.z),moving=stick>.02;
-   const target=(boost?9:input.crouch&&!chase?1.62:5.25)*min(1,stick);
+   const target=(boost?9:input.crouch&&!chase?1.62:5.25)*min(1,stick)*(chase?1:s.pace);
    const desired=moving?heading+atan2(-input.x,input.z):s.yaw;
    const delta=wrap(desired-s.yaw);
    const cutting=moving&&abs(delta)>1.78&&speed>2.3;
@@ -57,7 +68,7 @@ export function cityFoot(){
      const dir=chase?desired:s.yaw;
      const dx=-sin(dir)*run-x,dz=-cos(dir)*run-z;
      const accel=s.alt?3.6:cutting?36:run<speed?29:speed<3?24:boost?12:19;
-     const share=chase?1:min(1,dt*accel/(hypot(dx,dz)||1));
+     const share=chase?1:min(1,dt*accel*(grounded?s.traction:1)/(hypot(dx,dz)||1));
      x+=dx*share;z+=dz*share
    }
    let flight=dt;

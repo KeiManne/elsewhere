@@ -100,7 +100,7 @@ function track(place,master,noise,waves,answer,level){
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
- let motor,volume,tyres,shore,road,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,shafts,previous=-1;
+ let motor,volume,tyres,shore,road,tread,scrape,rubber,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,shafts,previous=-1;
  // The freezer motors are audible through the staircase. Keep the same
  // shop channel so the tape and metal footfalls retain their tails.
  let chill;
@@ -196,7 +196,9 @@ function track(place,master,noise,waves,answer,level){
      tyres=gain(stage||bus,0);
      noiseBand(tyres,984,.54,start);
      noiseBand(gain(tyres,1.8),242,.88,start);
-     road=gain(bus,0);noiseBand(road,663,.65,start)
+     road=gain(bus,0);tread=noiseBand(road,663,.65,start);
+     scrape=gain(bus,0);rubber=noiseBand(scrape,871,8.6,start);
+     noiseBand(gain(scrape,.51),1287,5.7,start)
    }
  }
  function play(step,time){
@@ -264,7 +266,7 @@ function track(place,master,noise,waves,answer,level){
      step++;next+=beat
    }
  }
- let timer,lastTraffic=-1,lastSurf=-1,lastLee=-1,lastRotor=-1,lastDoor=-1;
+ let timer,lastTone=-1,lastScrub=0,lastTraffic=-1,lastSurf=-1,lastLee=-1,lastRotor=-1,lastDoor=-1;
  // Both diesels and the aerated water have the same source out in the
  // bay. They follow the ship when called from the other landing.
  let ferry,lastWake=0;
@@ -306,11 +308,25 @@ function track(place,master,noise,waves,answer,level){
      }
      if(rotorPan&&power>.01&&Math.abs(pan-rotorPan.pan.value)>.015)rotorPan.pan.setTargetAtTime(pan,now,.069)
    },
-   street({traffic,pan,surf,propulsion:power=0,ferryPan=0,nearBand}){
+   street({traffic,pan,surf,propulsion:power=0,ferryPan=0,nearBand,contact}){
      if(!tyres)return;
      // Both venues share one recording. Start decoding on approach.
      if(nearBand)session(ctx);
      const now=ctx.currentTime;
+     // The rolling noise follows what is under the four tyres. The separate
+     // narrow band opens only when the tyres are sliding across the road.
+     const speed=Math.max(0,previous),wet=contact?.wet||0,sand=contact?.sand||0;
+     const tone=492+speed*10.4+1449*wet-281*sand;
+     if(Math.abs(tone-lastTone)>8){
+       tread.frequency.setTargetAtTime(tone,now,.049);
+       lastTone=tone
+     }
+     const scrub=speed>0?(contact?.scrub||0)*(1-.91*sand-.59*wet):0;
+     if(Math.abs(scrub-lastScrub)>.009||!scrub&&lastScrub){
+       scrape.gain.setTargetAtTime(.547*scrub,now,scrub>lastScrub?.038:.084);
+       rubber.frequency.setTargetAtTime(611+377*scrub+speed*8.5,now,.057);
+       lastScrub=scrub
+     }
      if(Math.abs(traffic-lastTraffic)>.006){
        tyres.gain.setTargetAtTime(.18*traffic,now,.079);lastTraffic=traffic
      }

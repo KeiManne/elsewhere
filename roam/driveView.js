@@ -14,6 +14,12 @@ export function driveView(camera,motion){
    yRate-=2.9*force;
    xRate+=side*force*4.1
  }
+ function surface({jolt,bleed},speed){
+   if(!motion.impacts||abs(jolt)<.006)return;
+   const load=min(1,abs(speed)/11);
+   yRate+=min(.44,max(-.44,jolt*11))*load;
+   xRate+=min(.21,max(-.21,bleed*5))*load
+ }
  function update(dt,speed,roll){
    const weight=motion.amount;
    if(!motion.impacts)longitudinal=vertical=lateral=zRate=yRate=xRate=0;
@@ -45,5 +51,5 @@ export function driveView(camera,motion){
    camera.rotation.y-=x*.118;
    camera.rotation.z-=x*.105
  }
- return {kick,update,apply,reset}
+ return {kick,surface,update,apply,reset}
 }

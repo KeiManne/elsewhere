@@ -1,3 +1,4 @@
+import {streetWater,surfaceWake} from './streetWater.js';
 import {trackFinish} from './trackBed.js';
 import {streetLamps,streetGloss} from './streetGloss.js';
 import lamps from './surfaces/melbourne-lights.webp';
@@ -130,14 +131,16 @@ export function stone(T,uniforms,lowPower=false){
  sheet.colorSpace=T.SRGBColorSpace;sheet.anisotropy=4;
  const pasted={value:0},paper=streetPlate(T,lane,new T.Texture(),()=>pasted.value=1);
  paper.colorSpace=T.SRGBColorSpace;paper.anisotropy=4;
- const streets={brickwork:{value:kiln(T)},paper:{value:paper},pasted,tileMap:texture(slabs),roadMap:texture(grit),merchants:{value:sheet},merchantsReady};
+ const water=streetWater();
+ mat.water=water;
+ const streets={...water.uniforms,brickwork:{value:kiln(T)},paper:{value:paper},pasted,tileMap:texture(slabs),roadMap:texture(grit),merchants:{value:sheet},merchantsReady};
  mat.uniforms=streets;
  mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms,streets);
    shader.vertexShader='attribute vec4 dye; varying vec4 tint; varying vec3 point; varying vec3 N;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      tint=dye;point=(modelMatrix*vec4(transformed,1.)).xyz;N=mat3(modelMatrix)*objectNormal;
      #include <project_vertex>`);
-   shader.fragmentShader=sunlight+streetGloss+firedClay+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+streetGloss+surfaceWake+firedClay+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(N),d=normalize(point-cameraPosition);
      float puddle=0.;
      float direct=clears(point);
@@ -208,14 +211,17 @@ export function stone(T,uniforms,lowPower=false){
          float line=max(seam.x,seam.y)*dist;
          vec2 bevelSlope=(1.-smoothstep(span,span*2.+bevel,edgeDistance))*sign(fract(index)-.5);
          vec2 chipslope=(aggregate.gb-.5)*1.17+(patina.gb-.5)*1.58;
-         vec2 slope=(chipslope+.32*bevelSlope)*dist;
+         float wet=clamp((rough-.421)*5.+.391,0.,1.);
+         vec2 roll=vec2(0.);
+         if(tapCount>0&&wet>.2&&dist>.1)roll=wakeSlope(point.xz)*wet*(1.-.89*line)*dist;
+         vec2 slope=(chipslope+.32*bevelSlope)*dist+.198*roll.yx;
          vec3 bump=vec3(slope.y,0.,slope.x);
          n=normalize(n+bump);
          vec3 specular=reflect(d,n);
          float scale=.935+.186*a;
          vec3 mixed=outgoingLight*scale*(.571+rough*.849)*(1.+dot(bump,vec3(-.41,.72,.27)));
          mixed*=.67+chips*.663;
-         float wet=clamp((rough-.421)*5.+.391,0.,1.);
+         mixed+=abs(dot(roll,vec2(.86,.51)))*vec3(.081,.087,.11);
          float glaze=pow(1.-clamp(dot(-d,n),0.,1.),4.);
          puddle=wet*(.19+.61*glaze)*(1.-.89*line)*dist;
          mixed+=vec3(.064,.088,.132)*wet*(.22+glaze)*(.832+chips*.3);

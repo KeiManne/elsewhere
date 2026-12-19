@@ -634,6 +634,7 @@ function start(){
      return
    }
    if(cmd==='reset'){rescue();return}
+   if(id==='dunes'&&(cmd==='switch'||cmd==='jump'))sound.records.setOut();
    level.action?.(cmd)
  }
  $('#post').onclick=()=>send('post');
@@ -661,6 +662,7 @@ function start(){
    const covered=voices.speaking&&(id==='dunes'||id==='valley'||captionsOnTop.matches);
    if(clock>0&&!covered&&(clock-=dt)<=0)$('#toast').hidden=true;
    if(!cover)stats.tick(id,wall,data);
+   if(!cover&&id==='dunes'&&(data.x||data.z))sound.records.setOut();
    const current=level;
    let mix=1;
    if(dt){

@@ -57,6 +57,14 @@ function playable(file){
 export function recordPlayer(profiles,setScore){
  const {storage}=profiles,temporary=new Map(),positions=new Map();
  let area,bed,active,generation=0,playing=false,pending=false,distance=1,level,error;
+ // The trip picker sits on top of the desert. Leave the wind and engine
+ // running, but don't fetch a song for a place the player may skip.
+ let waiting=true;
+ function setOut(){
+   if(!waiting)return;
+   waiting=false;
+   if(pending)enter(area,bed)
+ }
  const key=id=>profiles.key(label(id));
  const name=id=>temporary.has(key(id))?temporary.get(key(id))?.name:storage.getItem(label(id));
  function reload(){
@@ -88,9 +96,10 @@ export function recordPlayer(profiles,setScore){
    stop();area=id;bed=out;distance=1;error=null;
    const row=records.find(r=>r[0]===area);
    const custom=bed&&row&&name(id),track=SOUNDTRACK[id];
+   if(id!=='dunes'||custom)waiting=false;
    pending=!!(bed&&row&&(custom||track)&&level);
    mix();
-   if(!pending)return;
+   if(!pending||waiting)return;
    const token=generation;
    const fail=()=>{
      if(token!==generation)return;
@@ -192,5 +201,5 @@ export function recordPlayer(profiles,setScore){
      draw()
    }
  }
- return {enter,stairs,settings,reload,get band(){return score()}}
+ return {enter,setOut,stairs,settings,reload,get band(){return score()}}
 }

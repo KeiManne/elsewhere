@@ -115,7 +115,12 @@ async function test(b,touch){
        expected.add(track);if(!offline)assert.deepEqual(requests,expected);
        console.log(side,id,'playing')
      }
-     await check('dunes');await hit('#launch');await check('orbit');
+     await p.waitForTimeout(360);
+     assert.equal(requests.size,0,'Desert music requested before setting out');
+     if(touch)await hit('#switch');else await p.keyboard.down('w');
+     await check('dunes');
+     if(touch)await hit('#switch');else await p.keyboard.up('w');
+     await hit('#launch');await check('orbit');
      await hit('#sound');await silent();await hit('#sound');await check('orbit');
      await hit('#launch');await check('dunes');
      for(const id of stops.slice(0,-1)){await go(id);await check(id)}

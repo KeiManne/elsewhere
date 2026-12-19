@@ -36,7 +36,7 @@ export function lunchRun(T,scene,api,cooks){
    return {x:p.x,z:p.z,outOfRange:d>4.7,pan:.71*(axis[0]*dx+axis[2]*dz)/max(1,d)}
  }
  function prompt(p){
-   near=api.speaking?-1:carts.findIndex(({x,z})=>x-p.x>.86&&hypot(x-p.x,z-p.z)<3.3);
+   near=api.speaking?-1:carts.findIndex(({x,z},i)=>!cooks[i].down&&!(cooks[i].fright>0)&&x-p.x>.86&&hypot(x-p.x,z-p.z)<3.3);
    if(near<0)return '';
    const key=state();
    if(near===1&&key==='carrying')return 'Give Lou his lunch';
@@ -44,7 +44,7 @@ export function lunchRun(T,scene,api,cooks){
    return 'Talk to '+names[near]
  }
  function use(){
-   if(near<0||api.speaking)return false;
+   if(near<0||cooks[near].down||cooks[near].fright>0||api.speaking)return false;
    actor=near;hold=true;
    if(actor===1&&state()==='carrying')pass=0;
    api.note('');
@@ -81,7 +81,7 @@ export function lunchRun(T,scene,api,cooks){
    box.position.set(x-.391-slide,.999,z-.688);
    const angle=smooth(open)*1.987;
    lid.rotation.x=angle;
-   if(cooks[1].root.visible){
+   if(cooks[1].root.visible&&!cooks[1].down&&!(cooks[1].fright>0)){
      // Reach only for the real parcel. The fingers follow the moving lip
      // from its outer edge, then release before the lid settles upright.
      const cook=cooks[1];
@@ -103,7 +103,7 @@ export function lunchRun(T,scene,api,cooks){
        -.291-(.189+slide+.155*Math.cos(angle))*grasp,1,hook);
      reach[1](-1,-.19,1.166,-.407,bend,steady)
    }
-   cell.visible=raise>.08&&cooks[0].root.visible;
+   cell.visible=raise>.08&&cooks[0].root.visible&&!cooks[0].down;
    if(cell.visible)reach[0](1,.373,1.09+.48*raise,-.397,raise,tilt)
  }
  function frame(dt,input,camera,fov){

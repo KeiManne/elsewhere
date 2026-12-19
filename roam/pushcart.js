@@ -1,3 +1,4 @@
+import {settle} from './cityPeople.js';
 import {cityHero} from './cityHero.js';
 import {lamp,glass} from './civic.js';
 
@@ -73,7 +74,7 @@ function bake(rig,x,z,j){
 export function pushcarts(street,rig,signs,light){
  const {at,box,turn,bar}=rig;
  for(const [index,{x,z}] of carts.entries()){
-   at(x,0,z,-PI/2);street.box(x,z,1.686,2.726);rig.pad(x,z,1.586,2.614);
+   at(x,0,z,-PI/2);street.box(x,z,1.686,2.726,1.02);rig.pad(x,z,1.586,2.614);
    box(0,.316,0,2.566,.171,1.363,dark);
    box(0,.627,.535,2.626,.556,.416,steel);
    box(0,.415,-.204,2.613,.043,1.016,dark);
@@ -202,6 +203,7 @@ export function* keepers(T,scene,cast,api){
      top:i?0x9d472d:0x24547b,trim:0x847760,jean:0x31313e,fit:'apron',
      style:'cap',slim:!i});
    cook.root.position.set(x+.235,.031,z+.084);cook.root.rotation.y=PI/2;
+   cook.index=i;cook.name=carts[i].name;
    scene.add(cook.root);cooks.push(cook);yield
  }
  const attention=[0,0];
@@ -210,6 +212,14 @@ export function* keepers(T,scene,cast,api){
    for(const [i,cook] of cooks.entries()){
      const {x,z}=cook.root.position,dx=x-p.x,dz=z-p.z,r=dx*dx+dz*dz;
      cook.root.visible=r<58*58;if(!cook.root.visible)continue;
+     if(cook.down){
+       if(settle(cook,dt,()=>false,()=>.031)){
+         cook.update(dt,cook.down.fall,0,0,0,0,0,0,cook.down);
+         continue
+       }
+       cook.down=null
+     }
+     if(cook.fright>0){cook.fright-=dt;cook.flight=null}
      if(r<range){range=r;bulb.position.set(x-.862,1.942,z-.227)}
      const {name}=carts[i],speaking=api.speaker===name;
      attention[i]+=((speaking?1:0)-attention[i])*(1-Math.exp(-dt*9));
@@ -219,6 +229,12 @@ export function* keepers(T,scene,cast,api){
      const offAxis=Math.max(-.93,Math.min(.93,Math.atan2(dz,Math.max(.218,dx))));
      const across=offAxis+(.137-offAxis)*facing*attention[i];
      cook.update(dt,t,0,0,0,-greet*across);
+     if(cook.fright>0){
+       const duck=Math.min(1,cook.fright*3);
+       cook.body.rotation.x-=.91*duck;cook.body.position.y-=.21*duck;
+       for(const l of cook.limbs){l.arm.rotation.x+=.7*duck;l.elbow.rotation.x+=1.98*duck}
+       continue
+     }
      cook.head.rotation.y+=.127*sin(t*.974)*(1-greet);
      cook.head.rotation.x+=-.388*(1-greet)+.059*cos(3.42*t);
      cook.head.express(dt,api.spokenLine,api.spokenTime(name),api.mouth(name),greet*.38+.36*attention[i],-across);

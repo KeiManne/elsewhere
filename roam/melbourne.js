@@ -1,3 +1,4 @@
+import {streetKit} from './streetKit.js';
 import {warnings} from './rightOfWay.js';
 import {melbourneStops} from './melbourneStops.js';
 import {boundary} from './rolled.js';
@@ -85,8 +86,9 @@ export function* melbourne(T,scene,camera,api,saved){
  const tide=yield* ferries(T,scene,mat,water);
  const service=trams(T,scene,mat,dusk.shared,panes);yield;
  const traffic=avenue(T,scene,mat,dusk.shared);yield;
- const occupied=(x,z)=>blocksFoot(x,z)||x>117.8&&z< -818&&line.guests.some(q=>!q.hide&&(q.x-x)**2+(q.z-z)**2<.073)||service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
- const walk=yield* commuters(T,scene,dusk.shared,service.fleet,line.guests,{blocked:occupied});yield;
+ const tramsAt=(x,z)=>service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
+ const occupied=(x,z)=>blocksFoot(x,z)||x>117.8&&z< -818&&line.guests.some(q=>!q.fallen&&!q.hide&&(q.x-x)**2+(q.z-z)**2<.073)||tramsAt(x,z);
+ const walk=yield* commuters(T,scene,dusk.shared,service.fleet,line.guests,{blocked:occupied,ground:elevation});yield;
  const hero=cityHero(T,api.reduced),feet=cityFoot(),road=lanes(occupied,[],traffic.cars);
  scene.add(hero.root);
  const light=sceneLight(T,scene,water,'melbourne');
@@ -95,7 +97,12 @@ export function* melbourne(T,scene,camera,api,saved){
  const journey=tramRide(api,service,p);
  const edge=boundary(T,scene,camera,api,hero,walk);
  let fp=true,heading=0,pitch=0,boom=0,last='',queue=null;
+ road.ground=elevation;
+ road.solid=(x,z,h)=>blocksFoot(x,z)||h<3.65&&tramsAt(x,z);
+ const arms=streetKit(T,scene,camera,api,'melbourne',hero,p,road,walk.people,traffic.cars,
+   ()=>!edge.caught&&!journey.car&&queue===null&&!album.active);
  function place(x,z,yaw,tilt){
+   arms.kit.suspend();
    edge.clear();
    p.set(x,elevation(x,z),z);
    heading=yaw;pitch=tilt;boom=0;
@@ -188,7 +195,7 @@ export function* melbourne(T,scene,camera,api,saved){
    entranceDoor(line.update(dt,queue!==null&&queue>=0));
    walk(dt,time,p,journey.car||queue!==null?null:feet);
    if(!journey.car&&queue===null&&edge.check(dt,p)){
-     album.cancel();api.prompt('');last='';edge.frame(0,time);return
+     arms.kit.suspend();album.cancel();api.prompt('');last='';edge.frame(0,time);return
    }
    const framing=album.update(dt,p,input);
    if(framing)[heading,pitch]=framing;
@@ -215,7 +222,12 @@ export function* melbourne(T,scene,camera,api,saved){
    const foot=motion*min(1,feet.speed/4.2)*sin(time*11)*.017;
    camera.position.set(p.x+boom*sx,p.y+1.636+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.126-sin(pitch)),p.z+boom*sz);
    if(ride&&!ride.done)camera.position.set(p.x,ride.y,p.z);
-   aim(ride?.roll)
+   if(arms.armed&&hero.root.visible){
+     const side=min(.635,boom*.217,camera.aspect*.865);
+     const x=p.x+boom*sx+cos(heading)*side,z=p.z+boom*sz-sin(heading)*side;
+     if(!occupied(x,z)){camera.position.x=x;camera.position.z=z}
+   }
+   aim(ride?.roll);arms.update(dt,input);
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
    const frame=gallery.nearby(p,heading);
@@ -224,7 +236,7 @@ export function* melbourne(T,scene,camera,api,saved){
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
-   if(queue!==null)return;
+   if(queue!==null||edge.caught||arms.action(name))return;
    if(journey.car){
      if(name==='use')journey.use();
      if(name==='jump')journey.express();
@@ -258,7 +270,8 @@ export function* melbourne(T,scene,camera,api,saved){
    {name:'Swanston Street',id:'tram',icon:'ticket',action:'Mark the tram stop',description:'From the station, cross to the platform in the middle of the road. Ride to Chinatown or ring the bell for Town Hall.'}
  ]}
  return {update,action,chart,guide,recover,visit,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,get caught(){return edge.caught},
-   render(renderer,...args){light.draw(renderer,...args);album.expose(renderer.domElement)},
+   get wheel(){return edge.caught||queue!==null||journey.car||album.active?null:arms.kit},get weapons(){return arms.available},
+   render(renderer,...args){arms.kit.align(camera);light.draw(renderer,...args);album.expose(renderer.domElement)},
    dispose(){edge.dispose();journey.dispose();album.dispose();gallery.dispose();landscape.dispose()},
    items,equip(id){
      if(id==='steps'||id==='station')api.route(id==='steps'?'River Terrace':'Flinders Street Station');

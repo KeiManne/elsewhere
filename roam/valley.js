@@ -781,7 +781,7 @@ export function* buildValley(T,scene,camera,api){
      drop&&hypot(p.x-drop.x,p.z-drop.z)<10?'Walk up to the '+name(drop.b).toLowerCase()+' to pick it up.':
      walking>.15?'':
      target&&get(target.x,target.y,target.z)===15?(touch?'Run forward. Tap Jump for the skylight or hold for the roof.':'Run forward. Tap Space for the skylight or hold for the roof.'):
-     target?.x===7&&target.y===5&&target.z===-10&&current===15?(touch?'Tap Place, then jump onto the springboard.':'Right-click, then jump onto the springboard.'):
+     target?.x===7&&target.y===5&&target.z===-10&&current===15?(touch?'Tap Place, then jump onto the springboard.':'Press G, then jump onto the springboard.'):
      current===15&&p.z>=0&&p.z<17?'Turn right at the letterbox across the bridge.':
      current===15&&p.z<0&&p.x<9?'Place the springboard on the green tile by the tea house.':
      target&&get(target.x,target.y,target.z)===14?(touch?'Tap Break to read the letter.':'Click to read the letter.'):
@@ -792,7 +792,7 @@ export function* buildValley(T,scene,camera,api){
      !current?'':
      !fits(target)?'Step back to make room.':
      touch?'Tap Place to build'+(pack.canCraft?'  ·  Inventory to craft':''):
-     'Right-click to build'+(pack.canCraft?'  ·  E to craft':'');
+     'G to place  ·  Hold G to build'+(pack.canCraft?'  ·  E to craft':'');
    if(help!==hint.textContent)hint.textContent=help;
    swipe=max(0,swipe-5*dt);
    const digging=!!mining||swingAge>0;

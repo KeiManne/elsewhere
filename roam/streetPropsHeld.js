@@ -1,9 +1,10 @@
+import {grasp} from './grasp.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Original arcade silhouettes. Bake the enamel, trim and wraps into one
 // vertex-coloured mesh per prop. Only the selected one enters the draw list.
-function props(T){
+function props(T,firstPerson){
  const paint=new T.MeshPhongMaterial({vertexColors:true,specular:0x726855,shininess:31});
  const box=new RoundedBoxGeometry(1,1,1,1,.135),tube=new T.CylinderGeometry(1,1,1,12).toNonIndexed();
  const parts=[],models={},colour=new T.Color();
@@ -27,6 +28,16 @@ function props(T){
  add(box,night,0,.046,-.106,.062,.046,.239);
  add(box,0x68bfd1,0,.08,.026,.076,.054,.019);
  add(box,night,0,-.089,.023,.071,.031,.091);
+ add(box,0x313c49,0,.098,.071,.063,.061,.011);
+ for(const s of [-1,1]){
+   add(box,night,.018*s,.136,.049,.018,.014,.018);
+   add(box,ivory,.018*s,.137,.059,.005,.004,.001);
+   for(let i=0;i<7;i++)add(box,0x222935,s*.037,.091,.011-i*.007,.002,.05,.003,.19)
+ }
+ add(box,0x19212e,0,.136,-.221,.009,.016,.018);
+ add(box,0xe58e55,0,.139,-.211,.005,.005,.001);
+ add(box,0x253142,0,.131,-.076,.047,.003,.094);
+ add(tube,0x5c6973,0,.108,-.076,.017,.088,.017,Math.PI/2);
  finish('glock');
  // Two different silhouettes at the scale of the chase camera. The long
  // props share the same wrist anchors so swapping doesn't pop the sleeves.
@@ -51,6 +62,13 @@ function props(T){
      add(box,red,0,.075,.003,.096,.107,.049)
    }
    add(box,trim,0,.085,-.438,.091,.091,.021);
+   for(const s of [-1,1]){
+     add(box,steel,s*.017,.175,-.121,.011,.032,.021);
+     for(let i=0;i<6;i++)add(box,0x384454,s*.042,.124,-.152-i*.014,.011,.033,.008,.05)
+   }
+   add(box,night,0,.153,-.62,.009,.058,.014);
+   add(box,trim,0,.18,-.612,.006,.006,.002);
+   for(let j=0;j<7;j++)add(box,0x394353,0,.161,-.094+j*.017,.074,.009,.011);
    finish(rifle?'ak':'shotgun')
  }
  // Turned ash, red end bands and a dark wrap, drawn in the same frame
@@ -62,12 +80,42 @@ function props(T){
    [.568,.054,.031,red],[.602,.055,.012,night],[.806,.056,.032,red]])
    add(tube,tint,0,0,-z,r,h,r,-Math.PI/2);
  finish('bat');
+ if(firstPerson){
+   // A cuff and curled fingers sit on the existing palm anchor. Both the
+   // hand and the front sight move in camera space through a recoil.
+   const fingers=grasp(T,[49,-22,64],0,0,[
+     [[-36,12,-12],[-.18,.07,-.98],[-27,51,12]],
+     [[14,20,-91],[-.43,.17,-.89],[64,17,-49]],
+     [[-18,-10,-53],[-.98,-.08,.17],[54,-7,-67]],
+     [[-14,-33,-47],[-.93,-.09,.34],[54,-30,-58]],
+     [[-8,-54,-43],[-.91,-.1,.39],[47,-50,-60]]
+   ],1,.32).toNonIndexed();
+   fingers.deleteAttribute('finish');
+   const {position:p,color:c,normal:n}=fingers.attributes;
+   fingers.setAttribute('uv',new T.BufferAttribute(new Float32Array(p.count*2),2));
+   colour.setHex(0xb67656);
+   for(let i=0;i<p.count;i++){
+     const v=.8+.14*n.getY(i)+.08*n.getX(i);
+     c.setXYZ(i,colour.r*v,colour.g*v,colour.b*v)
+   }
+   parts.push(fingers);
+   add(tube,0x262736,.063,-.109,.247,.084,.324,.078,1.917);
+   add(tube,0x161820,.049,-.042,.109,.062,.078,.067,1.917);
+   for(let j=0;j<4;j++)add(tube,0x333743,.049,-.029-j*.004,.077+j*.011,.063,.005,.068,1.917);
+   finish('hand')
+ }
  return models
 }
 
-export function heldProps(T,hero){
- const models=props(T),{body,limbs}=hero;
- for(const m of Object.values(models))body.add(m);
+export function heldProps(T,hero,scene){
+ const models=props(T,!!scene),{body,limbs}=hero;
+ const eye=scene&&new T.Group(),hand=scene&&new T.Group();
+ if(eye){
+   scene.add(eye);eye.add(hand);hand.add(models.hand);eye.visible=false;
+   models.hand.visible=true;models.hand.castShadow=false;
+   hand.scale.setScalar(.64)
+ }
+ for(const [key,m] of Object.entries(models))if(key!=='hand')body.add(m);
  const right=limbs.find(l=>l.s===1),left=limbs.find(l=>l.s===-1);
  const v=()=>new T.Vector3(),axis=v(),side=v(),up=v(),back=v(),palm=v(),basis=new T.Matrix4();
  const {smoothstep,clamp,lerp}=T.MathUtils;
@@ -85,12 +133,37 @@ export function heldProps(T,hero){
    elbow.rotation.set(Math.acos((d*d-a*a-b*b)/(2*a*b)),0,0)
  }
  let active=null;
- function hide(){if(active)active.visible=false;active=null}
- function update(id,camera,pulse=0){
+ function align(camera){
+   if(!eye?.visible)return;
+   eye.quaternion.copy(camera.quaternion);eye.position.copy(camera.position)
+ }
+ function hide(){
+   if(active){active.visible=false;if(active.parent!==body)body.add(active)}
+   active=null;if(eye)eye.visible=false
+ }
+ function update(id,camera,pulse=0,first=false){
    const item=models[id];
    if(item!==active){hide();if(!item)return;active=item;item.visible=true}
    if(!item)return;
    const t=1-clamp(pulse,0,1),p=item.position;
+   if(eye)eye.visible=first;
+   item.castShadow=!first;
+   if(first){
+     align(camera);
+     if(item.parent!==hand)hand.add(item);
+     p.set(0,0,0);item.rotation.set(0,0,0);
+     const side=Math.min(1,camera.aspect/.91),compact=id==='glock',bat=id==='bat';
+     if(bat){
+       const cut=smoothstep(t,.09,.51)*(1-smoothstep(t,.53,.99));
+       hand.position.set(side*(.246-.31*cut),-.236-.057*cut,-.441);
+       hand.rotation.set(.801-1.05*cut,-.208+1.269*cut,.126,'YXZ')
+     }else{
+       hand.position.set(side*(compact?.147:.204),-.185+pulse*.023,(compact?-.354:-.394)+pulse*.046);
+       hand.rotation.set(.075+pulse*(compact?.241:.105),side*(compact?.16:.195),-.062,'YXZ')
+     }
+     return
+   }
+   if(item.parent!==body)body.add(item);
    if(id==='bat'){
      const through=smoothstep(t,.05,.59),sweep=through*(1-smoothstep(t,.68,1));
      const load=Math.sin(Math.PI*smoothstep(t,0,.34));
@@ -115,8 +188,8 @@ export function heldProps(T,hero){
  function tip(point){
    if(!active)return;
    if(!active.geometry.boundingBox)active.geometry.computeBoundingBox();
-   point.set(0,.068,active.geometry.boundingBox.min.z);
+   point.set(0,.102,active.geometry.boundingBox.min.z);
    active.localToWorld(point)
  }
- return {update,hide,tip}
+ return {update,hide,tip,align}
 }

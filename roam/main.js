@@ -59,7 +59,7 @@ function start(){
  const graphics=graphicsSettings(profiles.storage,TRIAL_GRAPHICS,touch);
  const motion=motionSettings(profiles.storage,reduced),ticks=simulationClock(),poses=renderPoses(T);
  let id='dunes',cover=true,scene,camera,level,then=0,t=0,clock=0,busy=false,visible=true,arcade=null;
- const paths={},status=()=>({id,cover,auto:id==='city'&&level?.weapons?.id==='ak',modal:busy||book.open||!!arcade,arcade:!!arcade});
+ const paths={},status=()=>({id,cover,auto:level?.weapons?.id==='ak',modal:busy||book.open||!!arcade,arcade:!!arcade});
  const inputs=controls($,send,status),weaponButton=$('#weapons');
  const captionsOnTop=matchMedia('(max-width:750px),(pointer:coarse)');
  const mobile=()=>getComputedStyle($('#touch')).display!=='none';
@@ -621,14 +621,14 @@ function start(){
    if(cmd==='map'||cmd==='escape'){atlas(local);return}
    if(cmd==='exit'&&!level.airborne){if(level.leaveOffice?.())return;if(id!=='dunes')api.exit();else atlas();return}
    if(cmd==='wheel'||cmd==='wheelTap'){
-     if(level.wheel){openWheel(level.wheel,page,inside,close,api,cmd==='wheel',!level.weapons);return}
+     if(level.wheel){openWheel(level.wheel,page,inside,close,api,cmd==='wheel',!level.weapons,id);return}
      cmd='bag'
    }
    if(cmd==='bag'){
      gear.pack(id,level,page,inside,close);
      if(level.wheel){
        const quick=document.createElement('button');quick.className='weapon-link';
-       quick.textContent='Weapons';quick.onclick=()=>openWheel(level.wheel,page,inside,close,api,false,!level.weapons);
+       quick.textContent='Weapons';quick.onclick=()=>openWheel(level.wheel,page,inside,close,api,false,!level.weapons,id);
        $('#booktop').append(quick)
      }
      return
@@ -675,8 +675,8 @@ function start(){
      ticks.reset();poses.capture(null,{});current.update(0,t,data)
    }
    if(level!==current)return;
+   if('wheel' in current)weaponHud(weaponButton,current.wheel,!current.weapons);
    if(id==='city'){
-     weaponHud(weaponButton,current.wheel,!current.weapons);
      const back=current.upstairs?'Street':places.dunes.name;
      if($('#exit span').textContent!==back)$('#exit span').textContent=back
    }

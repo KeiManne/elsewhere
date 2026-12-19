@@ -1,3 +1,4 @@
+import {streetKit} from './streetKit.js';
 import {warnings} from './rightOfWay.js';
 import {broadwayFilm} from './broadwayFilm.js';
 import {broadwaySteam} from './broadwaySteam.js';
@@ -61,7 +62,11 @@ export function* nyc(T,scene,camera,api,saved){
  const grade=sceneLight(T,scene,floor,'nyc');
  const p=new T.Vector3();
  let heading,pitch,fp=true,boom=0,last='';
+ road.ground=street.ground;road.solid=street.blocked;
+ const arms=streetKit(T,scene,camera,api,'nyc',hero,p,road,[...crowd.people,...kitchen.cooks],traffic.fleet,
+   ()=>!album.active&&!display.running&&!lunch.close&&!api.speaking);
  function recover(){
+   arms.kit.suspend();
    lunch.cancel();api.stopVoice();heading=.186;pitch=.157;boom=0;
    p.set(34,0,209.78);feet.reset(heading);api.clear();cancel()
  }
@@ -95,11 +100,17 @@ export function* nyc(T,scene,camera,api,saved){
    hero.root.visible=boom>.78;
    const foot=motion*min(1,feet.speed/4.2)*sin(time*11)*.017;
    camera.position.set(p.x+boom*sx,p.y+1.638+feet.alt*(.63+.37*motion)-feet.drop*motion+foot+boom*(.145-sin(pitch)),p.z+boom*sz);
+   if(arms.armed&&hero.root.visible){
+     const side=min(.635,boom*.217,camera.aspect*.865);
+     const x=camera.position.x+cos(heading)*side,z=camera.position.z-sin(heading)*side;
+     if(!street.blocked(x,z)){camera.position.x=x;camera.position.z=z}
+   }
    camera.rotation.set(pitch,heading,0,'YXZ');
    const eye=fp||album.active||display.watching;
    const f=lunch.frame(dt,input,camera,lens(camera.aspect,eye?69-12*display.zoom:61,eye?86-3*display.zoom:76));
    if(lunch.close)hero.root.visible=false;
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
+   arms.update(dt,input);
    sounds.listen(p,heading,traffic.fleet,crowd.close,carriage(time,p),time,light.shared.change.value);
    light.tick(time);
    const choice=lunch.prompt(p);
@@ -107,6 +118,7 @@ export function* nyc(T,scene,camera,api,saved){
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
+   if(arms.action(name))return;
    if(name==='view'){lunch.cancel();cancel();fp=!fp}
    if(name==='jump')feet.jump();
    if(name==='use'&&atTrain())api.exit();
@@ -119,8 +131,9 @@ export function* nyc(T,scene,camera,api,saved){
  function items(){return [...lunch.items(),...album.items(),{name:'Duffy Square',id:'red',icon:'ticket',action:'Mark the red steps',
    description:'Walk north to 47th Street. Climb the red steps for a view over the square.'}]}
  return {update,action,chart,recover,listener:name=>lunch.listener(name,p,camera),portrait:hero.root,lighting:grade,cancelPhoto:cancel,
+   get wheel(){return arms.available},get weapons(){return arms.available},
    pauseFilm:film.pause,
-   render(renderer,...args){film.show(camera);grade.draw(renderer,...args);display.fresh(album.expose(renderer.domElement))},
+   render(renderer,...args){arms.kit.align(camera);film.show(camera);grade.draw(renderer,...args);display.fresh(album.expose(renderer.domElement))},
    dispose(){film.dispose();sounds.dispose();display.cancel();album.dispose()},items,
    equip(id){if(id==='lunch')lunch.mark();else if(id==='red')api.route('Red steps');else album.show(id)}}
 }

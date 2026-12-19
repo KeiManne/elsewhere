@@ -22,6 +22,7 @@ export function boarding(car,rider,queue){
  const s=car.s;
  let exchange=-1;
  function place(n,x,z,yaw,hold,dt){
+   if(n.down||n.retreat)return;
    const px=x*s;
    const dist=hypot(px-n.originX,z-n.originZ);
    const reset=dist>1||!n.transfer;

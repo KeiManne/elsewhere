@@ -1,3 +1,4 @@
+import {pedestrians,respond} from './streetCrowd.js';
 import {makeRoom,notice} from './sidestep.js';
 import {joints,pedestrian} from './commuters.js';
 import {masonry} from './civic.js';
@@ -121,7 +122,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      n.y=rise*(i-(n.seat?1:0));n.step=true;n.facing=n.yaw;
      if(n.seat){n.phone=n.key%3===1;n.gaze=n.phone?0:.069+.13*random(n.key);n.cup=n.key%4===2&&!n.phone}
      else{n.homeZ-=.291;n.picture=1;n.phone=false;n.cup=false;n.gaze=.204}
-     street.post(x,z+(n.seat?.243:0),.211)
+     street.post(x,z+(n.seat?.243:0),.211,n)
    }
  }
  function free(x,z){
@@ -211,6 +212,13 @@ export function* midnightCrowd(T,scene,light,street,traffic){
  function update(dt,time,p,feet){
    gear.begin();figures.begin();crossers.length=0;close.length=0;
    for(const n of crowd){
+     if(respond(n,dt,street)){
+       const d=(n.x-p.x)**2+(n.z-p.z)**2;
+       n.jacket=n.coat&&d<32*32?gear.jacket:null;
+       if(d<206*206)figures.add(n,time,d<21*21);
+       if(!n.down&&d<3.72*3.72)close.push(n);
+       continue
+     }
      if(n.cross){
        n.x=n.lane;n.z=n.homeZ;
        const b=n.cross;
@@ -277,5 +285,5 @@ export function* midnightCrowd(T,scene,light,street,traffic){
    }
    gear.finish();figures.finish()
  }
- return {update,close,crossers,cast:figures.cast}
+ return {update,close,crossers,cast:figures.cast,people:pedestrians(crowd)}
 }

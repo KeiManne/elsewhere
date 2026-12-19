@@ -67,7 +67,8 @@ export function alarmStreet(residents,point,radius,api,loud=false){
      // A few people freeze before following the others. Hold the source
      // still so the entire street doesn't turn when the player turns.
      n.flight={x:point.x,z:point.z,delay:.07+.008*d+(n.index%4)*.09,run:2.6+.42*(n.index%5)};
-     n.startled=true;n.wait=0;n.alarm=0;n.saw=true;
+     n.startled=true;if(!n.root.userData.commuter)n.wait=0;
+     n.alarm=0;n.saw=true;
      if(d<16&&n.family&&!n.family.down)reply=n
    }
    n.fright=max(n.fright||0,(loud?7.2:3.8)+.37*(n.index%6))
@@ -91,12 +92,11 @@ export function knockDown(n,side,impact){
  n.flight=null;n.fright=6;n.hello=2;
  n.act?.play(0,0,true,0)
 }
-function settle(n,dt,pier,clear){
+export function settle(n,dt,safe,ground){
  const b=n.down,root=n.root,a=root.position;
  if(b.time<1){
    // Test the last few centimetres at a kerb at the same interval on a
    // 30 Hz display and a 120 Hz one, including the change in friction.
-   const safe=(x,z)=>!pier.collision(x,z)&&(!clear||clear(x,z));
    for(let u=0;u<dt-1e-8;u+=1/120){
      const drag=b.time+u<.4-1e-8?3.6:12;
      const damp=exp(-min(dt-u,1/120)*drag),step=(1-damp)/drag;
@@ -105,7 +105,7 @@ function settle(n,dt,pier,clear){
      if(safe(a.x,a.z+dz))a.z+=dz;else b.vz*=-.16;
      b.vx*=damp;b.vz*=damp
    }
-   a.y=pier.deck(a.x,a.z)?.033:footpath(a.x,a.z);
+   a.y=ground(a.x,a.z);
    root.rotation.y+=wrap(b.yaw-root.rotation.y)*(1-exp(-dt*8.5))
  }
  b.time+=dt;
@@ -113,10 +113,6 @@ function settle(n,dt,pier,clear){
  // the entire visit. Neither outcome writes a permanent quest flag.
  b.fall=min(.495,b.time)+(b.fatal?0:max(0,b.time-2.6));
  if(b.fall>=1.36)return false;
- if(!b.resting){
-   n.update(dt,b.fall,0,0,0,0,b);
-   b.resting=b.fatal&&b.time>=1.1
- }
  return true
 }
 export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear,view=0,api,door){
@@ -129,7 +125,11 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    root.visible=d<51;
    n.fright=max(0,(n.fright||0)-dt);
    if(n.down){
-     if(settle(n,dt,pierfront,clear)){n.cup?.pose(dt,t);continue}
+     if(settle(n,dt,(x,z)=>!pierfront.collision(x,z)&&(!clear||clear(x,z)),(x,z)=>pierfront.deck(x,z)?.033:footpath(x,z))){
+       const b=n.down;
+       if(!b.resting){n.update(dt,b.fall,0,0,0,0,b);b.resting=b.fatal&&b.time>=1.1}
+       n.cup?.pose(dt,t);continue
+     }
      n.down=null;n.startled=true;n.alarm=0
    }
    // One retreat per burst. A constant commotion mustn't herd people off the map.

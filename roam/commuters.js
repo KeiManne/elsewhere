@@ -1,3 +1,4 @@
+import {pedestrians,respond,fallenJoints} from './streetCrowd.js';
 import {littleBourke,streetLevel} from './tramStreets.js';
 import faces from './surfaces/nami.webp';
 import {castMap,hairline,headShape,helix} from './portFaces.js';
@@ -240,7 +241,29 @@ export function* joints(T,scene,ink,count,operators=0){
  },operators);
  const bendArm=new T.Matrix4();
  const trunk=new T.Matrix4(),upper=new T.Matrix4(),lower=new T.Matrix4(),pivot=new T.Matrix4(),toe=new T.Matrix4();
+ const pose=fallenJoints(T);
+ function fallen(n,near){
+   const rig=pose(n);
+   trunk.makeRotationY(n.yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
+   shade(n.x,n.y,n.z,n.scale.x*1.23,n.scale.z*(1+Math.min(1,n.down.fall*2)),n.yaw);
+   pivot.multiplyMatrices(trunk,rig.body.matrix);
+   shirt(pivot,n.body);if(n.jacket)n.jacket(n,pivot);
+   if(n.pack)bag(pivot,n.pack);
+   upper.multiplyMatrices(pivot,rig.head.matrix);
+   if(near)heads[n.style](upper,colour.setRGB(1,0,1),0,-.059,-.005,.95,.97,.946);
+   else{face(upper,n.skin);cut(upper,n.hairCut)}
+   for(const limb of rig.limbs){
+     upper.multiplyMatrices(pivot,limb.arm.matrix);arm(upper,n.body,0,-.31,0);
+     lower.multiplyMatrices(upper,limb.elbow.matrix);arm(lower,n.body,0,-.31,0,.809,.947,.883);
+     glove(lower,n.skin,0,-.291,0);
+     upper.multiplyMatrices(trunk,limb.hip.matrix);leg(upper,n.pants,0,-.457,0,1,.961,1);
+     lower.multiplyMatrices(upper,limb.knee.matrix);leg(lower,n.pants,0,-.436,0,.857,.93,.864);
+     toe.multiplyMatrices(lower,limb.shoe.matrix);shoe(toe,n.shoes)
+   }
+ }
  function add(n,time,near){
+   if(n.down)return fallen(n,near);
+
    const {pace,phase,body,skin,pants,hairCut,yaw}=n;
    const focus=n.attention||0,brace=n.brace||0,watch=focus*(n.glance||0);
    const swing=cos(phase)*pace;
@@ -463,6 +486,11 @@ export function* commuters(T,scene,shared,trams,guests,street){
    saloons.value.set(trams[0].z,trams[1].z);
    for(const exchange of board)exchange(dt);
    for(const n of group){
+     if(respond(n,dt,street)){
+       const d=(n.x-p.x)**2+(n.z-p.z)**2;
+       if(d<210*210)bones.add(n,time,d<35*35);
+       continue
+     }
      const span=n.length+n.wait;
      if(n.length){
        const side=n.progress<span?1:-1;
@@ -536,6 +564,7 @@ export function* commuters(T,scene,shared,trams,guests,street){
    }
    bones.finish()
  }
+ update.people=pedestrians(group);
  update.cast=bones.cast;
  update.shade=bones.shade;
  return update

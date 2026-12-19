@@ -2,12 +2,13 @@ export function controls($,send,status){
   const held=new Set(),view=$('#world'),guide=$('#departures'),stick=$('#joystick'),knob=stick.firstElementChild;
   let drag=null,dx=0,dy=0,x=0,z=0,joy=null,lastForward=-1,sprint=false,repeat=0,driving=false;
   const match={KeyP:'post',KeyT:'launch',KeyV:'view',KeyX:'swing',KeyI:'bag',KeyB:'bag',KeyG:'tool',KeyM:'map',KeyQ:'exit',Escape:'escape',KeyE:'use',KeyF:'switch',Space:'jump',Enter:'use',KeyR:'reset'};
+  const street=()=>['city','melbourne','nyc'].includes(status().id);
   const key=k=>Number(held.has(k));
   function center(){joy=null;x=z=0;knob.style.transform=''}
   function clear(){releaseSlide();held.clear();lastForward=-1;sprint=false;repeat=0;drag=null;dx=dy=0;center()}
   function unlock(){
     if(document.pointerLockElement===view)document.exitPointerLock?.();
-    held.delete('primary');held.delete('secondary');repeat=dx=dy=0;drag=null
+    held.delete('primary');held.delete('secondary');held.delete('controlClick');held.delete('KeyG');repeat=dx=dy=0;drag=null
   }
   function free(){unlock();clear()}
   addEventListener('blur',clear);
@@ -22,7 +23,7 @@ export function controls($,send,status){
       if(k==='KeyP'||k==='KeyM'||k==='KeyI'||k==='KeyB'||k==='KeyE'&&status().id==='valley'||k==='Escape'&&status().arcade)send('close');
       return
     }
-    if(k==='Tab'&&!status().cover&&!e.shiftKey&&(e.target===view||e.target===document.body||status().id==='city'&&e.target.closest?.('#ui'))){
+    if(k==='Tab'&&!status().cover&&!e.shiftKey&&(e.target===view||e.target===document.body||street()&&e.target.closest?.('#ui'))){
       e.preventDefault();send('wheel');return
     }
     if((k==='Space'||k==='Enter')&&e.target.closest?.('button,a'))return;
@@ -34,18 +35,27 @@ export function controls($,send,status){
     held.add(k);
     if(status().id==='circuit'&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(k))send(k==='KeyA'||k==='ArrowLeft'?'prevDriver':'nextDriver');
     const valleyKey=status().id==='valley'&&({KeyE:'bag',KeyF:'use',KeyX:'primary',KeyG:'secondary'})[k];
-    const cmd=valleyKey||match[k]||(/^Digit[1-9]$/.test(k)||k==='Digit0'&&status().id==='city'?k.toLowerCase():'');
+    const cmd=valleyKey||match[k]||(/^Digit[1-9]$/.test(k)||k==='Digit0'&&street()?k.toLowerCase():'');
+    if(valleyKey==='secondary')repeat=.32;
     if(cmd)send(cmd)
   });
   view.addEventListener('contextmenu',e=>e.preventDefault());
   view.addEventListener('wheel',e=>{
     if(status().id==='valley'&&!status().modal){e.preventDefault();send(e.deltaY>0?'next':'prev')}
   },{passive:false});
+  // macOS can report a Control-click as either button. Remember the
+  // physical button until release, even if Control comes up first.
+  function place(e){
+    const ctrl=e.button===0&&e.ctrlKey&&status().id==='valley';
+    if(!ctrl&&e.button!==2)return false;
+    if(status().id==='valley'){held.add(ctrl?'controlClick':'secondary');repeat=.32}
+    send('secondary');return true
+  }
   view.onpointerdown=e=>{
     if(drag||e.button===1||$('#playing').classList.contains('choosing'))return;
     view.focus({preventScroll:true});
     if(document.pointerLockElement===view)return;
-    if(e.button===2){if(status().id==='valley'){held.add('secondary');repeat=.32}send('secondary');return}
+    if(place(e))return
     view.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0};
     if(e.pointerType==='mouse'&&status().auto)drag.auto=0;
     // An unlocked drag turns the view. Only a deliberate hold breaks a block.
@@ -54,11 +64,14 @@ export function controls($,send,status){
   // Mouse events keep the first click (to capture the pointer) separate from mining.
   view.addEventListener('mousedown',e=>{
     if(document.pointerLockElement!==view||e.button===1||$('#playing').classList.contains('choosing'))return;
-    const cmd=e.button===2?'secondary':'primary';
-    if(status().id==='valley'){held.add(cmd);repeat=.32}
-    send(cmd)
+    if(place(e))return;
+    if(status().id==='valley')held.add('primary');
+    send('primary')
   });
-  addEventListener('mouseup',e=>held.delete(e.button===2?'secondary':'primary'));
+  addEventListener('mouseup',e=>{
+    if(e.button===0){held.delete('controlClick');held.delete('primary')}
+    if(e.button===2)held.delete('secondary')
+  });
   document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)unlock()});
   document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view){dx+=e.movementX;dy+=e.movementY}});
   view.onpointermove=e=>{
@@ -90,7 +103,7 @@ export function controls($,send,status){
     if(drag.mine!=null)held.delete('primary');
     drag=null
   };
-  view.onpointercancel=e=>{if(e.pointerType==='mouse')held.delete('secondary')};
+  view.onpointercancel=e=>{if(e.pointerType==='mouse'){held.delete('secondary');held.delete('controlClick')}};
   stick.onpointerdown=e=>{if(joy!==null)return;joy=e.pointerId;stick.setPointerCapture(joy);stick.onpointermove(e)};
   stick.onpointermove=e=>{
     if(joy!==e.pointerId)return;
@@ -127,6 +140,7 @@ export function controls($,send,status){
     list.taqueria=[];list.nyc=list.melbourne=['jump Jump','boost Run','view View'];list.stairs=[];list.fan=['view Spin'];list.packing=['jump Guard','swing Strike'];
     list.ice=['boost Run'];list.boarding=[];list.ferry=['view View'];
     list.bat=['jump Jump','boost Sprint','swing Swing'];
+    list.streetFire=['view View',...list.armed];list.streetBat=['view View',...list.bat];
     list.driving=['boost Boost','brake Brake / Reverse','drive Go'];
     for(const b of $('#thumbs').children)held.delete(b.dataset.control);
     $('#thumbs').replaceChildren();
@@ -158,15 +172,15 @@ export function controls($,send,status){
     const data={x:x||key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft'),z:throttle,
       lookX:dx+dt*520*(key('KeyL')-key('KeyJ')),lookY:dy+dt*340*(key('KeyK')-key('KeyU')),
       boost:!!(key('ShiftLeft')||key('ShiftRight')||key('boost')),jump:!!(key('Space')||key('jump')||key('slide')),crouch:!!(key('KeyC')||key('crouch'))};
-    if(status().id==='city'){
+    if(street()){
       // Dragging still turns the camera. A stationary mouse hold repeats
       // the arcade action, without adding a second click on release.
       if(drag?.auto!=null&&drag.d<5&&(drag.auto+=dt)>.16)drag.repeated=true;
-      data.firing=held.has('swing')||held.has('KeyX')||!!drag?.repeated
+      data.firing=!$('#playing').classList.contains('choosing')&&(held.has('swing')||held.has('KeyX')||!!drag?.repeated)
     }
     if(status().id==='valley'){
       if($('#playing').classList.contains('choosing')){
-        held.delete('primary');held.delete('secondary');held.delete('KeyX');drag=null
+        held.delete('primary');held.delete('secondary');held.delete('controlClick');held.delete('KeyG');held.delete('KeyX');drag=null
       }
       if(drag?.mine!=null&&drag.d<5&&!drag.repeated&&(drag.mine+=dt)>.095){
         drag.repeated=true;held.add('primary');send('primary')
@@ -174,7 +188,7 @@ export function controls($,send,status){
       data.crouch=data.crouch||data.boost;
       data.boost=!!(sprint||key('ControlLeft')||key('ControlRight'));
       data.mine=held.has('primary')||held.has('KeyX');
-      if(held.has('secondary')&&(repeat-=dt)<=0){
+      if((held.has('secondary')||held.has('controlClick')||held.has('KeyG'))&&(repeat-=dt)<=0){
         repeat=.21;send('secondary')
       }
     }

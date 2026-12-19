@@ -162,7 +162,7 @@ export function workshop(api,atlas,name,hold){
    });
    function refresh(message){
      const b=slots[state.active],empty=!slots.some(Boolean);
-     output.textContent=message||(empty?(touch?'Aim at the path and hold Break. Walk up to collect the block.':'Aim at the path and hold X. Walk up to collect the block.'):b?name(b)+' × '+stock[b]+(touch?'. Tap Place to build.':'. Right-click to build.'):'Pick a stack and choose a hotbar slot.');
+     output.textContent=message||(empty?(touch?'Aim at the path and hold Break. Walk up to collect the block.':'Aim at the path and hold X. Walk up to collect the block.'):b?name(b)+' × '+stock[b]+(touch?'. Tap Place to build.':'. Press G to build.'):'Pick a stack and choose a hotbar slot.');
      portrait(preview,stock[tool]);
      buttons.forEach((el,i)=>{tile(el,i,i===(moving>=0?moving:state.active));el.draggable=!!slots[i]});
      cards.forEach((el,i)=>{
@@ -180,7 +180,7 @@ export function workshop(api,atlas,name,hold){
      find('.v-plan small').textContent=owns(chosen)?'You use the pick whenever you dig.':ready(chosen)?chosen.product===tool?'Dig twice as fast.':chosen.product===15?'Step on it to bounce.':'Crafting puts the blocks on your hotbar.':chosen.tip;
      make.disabled=!ready(chosen);
      make.textContent=owns(chosen)?'Equipped':'Craft';
-     find('.v-foot span').textContent=touch?'Select a recipe to see what it needs.':'Press E to return, then right-click to build.'
+     find('.v-foot span').textContent=touch?'Select a recipe to see what it needs.':'Press E to return, then G to build.'
    }
    make.onclick=()=>{
      if(!ready(chosen))return;
@@ -189,7 +189,7 @@ export function workshop(api,atlas,name,hold){
      if(chosen.product===2)api.storage.setItem('km.vale.planks','1');
      api.foley(chosen.product===tool||chosen.product===15?'metal':chosen.product===6?'glass':chosen.product===3?'stone':'wood',.66);
      api.beep(678,.13);
-     refresh(chosen.product===tool?'Brass pick equipped.':name(chosen.product)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+(touch?'Tap Resume, then Place.':'Press E, then right-click to build.'))
+     refresh(chosen.product===tool?'Brass pick equipped.':name(chosen.product)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+(touch?'Tap Resume, then Place.':'Press E, then G to build.'))
    };
    if(state.reserve?.some(Boolean)){
      const claim=document.createElement('button');

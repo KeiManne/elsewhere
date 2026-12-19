@@ -1,5 +1,5 @@
 import {places} from './places.js';
-// Port Nami has one wheel for quick swaps. The travel pack stays on I and B.
+// All three streets share one wheel for quick swaps. The travel pack stays on I and B.
 export const slots=['none','glock','ak','shotgun','bat'];
 const names=['Unarmed','Glock','AK-47','Shotgun','Baseball bat'];
 
@@ -27,9 +27,9 @@ export function weaponHud(button,kit,stowed=false){
  }
 }
 
-export function openWheel(kit,page,inside,close,api,held,stowed=false){
+export function openWheel(kit,page,inside,close,api,held,stowed=false,place='city'){
  const current=slots.indexOf(kit.id);
- page(places.city.name,'<h2 id="heading">Weapons</h2><div class="dial">'+slots.map((id,i)=>
+ page(places[place].name,'<h2 id="heading">Weapons</h2><div class="dial">'+slots.map((id,i)=>
    '<button data-weapon="'+id+'" aria-pressed="'+(i===current)+'" aria-label="'+names[i]+'" style="--turn:'+((i-1)*90)+'deg">'+
    '<span>'+icon(i)+'<b>'+names[i]+'</b><kbd>'+i+'</kbd></span></button>'
  ).join('')+'</div><p>'+(stowed?'Your choice is ready on the street.':'Pick one or press a number. Esc to cancel.')+'</p>','armory');

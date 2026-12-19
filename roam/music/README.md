@@ -14,10 +14,16 @@ For Times Square, I mixed five locally generated Qwen voices in English and Span
 
 ## Music for every player
 
-Set `EW_SOUNDTRACK` to a folder of MP3s cleared for the game when running `npm run web`. The web game loads each recording on arrival. Both offline builds include the files.
+Keith’s permission covers the supplied music in his creations, including the Elsewhere public beta, portable copies, trailers and review clips. It grants no reuse rights to others.
+
+Run `node production/soundtrack.cjs "/path/to/Music"` with FFmpeg on your path to prepare the six recordings for Elsewhere. The script matches levels and leaves the originals untouched. Git ignores the local recordings folder. Running `npm run web` uses that folder for the site and both portable copies. The site streams each song when the player arrives. The long mix plays only in flight.
+
+Set `EW_SOUNDTRACK=off` to omit the recordings. To use a different set cleared for your game, set `EW_SOUNDTRACK` to a folder containing any of these files.
 
 | Location | Filename |
 | --- | --- |
+| Arrakis | `dunes.mp3` |
+| Space flight | `orbit.mp3` |
 | Minecraft | `valley.mp3` |
 | Mario Kart | `circuit.mp3` |
 | Death Star | `liner.mp3` |
@@ -26,4 +32,4 @@ Set `EW_SOUNDTRACK` to a folder of MP3s cleared for the game when running `npm r
 
 You can supply any subset. Other areas keep their existing sound. A player’s own file takes priority in their browser. Removing it restores the room’s recording.
 
-Run `node production/records.cjs --shared` after building to test all five locations. The test uses voice clips in a temporary copy.
+Run `node production/records.cjs --release` and `node production/records.cjs --offline` to check the six tracks in both builds. Use `--shared` to check local overrides, missing files and late responses with temporary voice clips.

@@ -83,6 +83,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 .records section>div{position:relative;flex:1;min-width:min(138px,100%)}
 .records a:after{position:absolute;inset:0;content:''}
 .records h3{margin:0;font:24px/1 var(--serif);letter-spacing:-.022em}
+.records i{font:italic 17px/1.24 var(--italic)}
 .records a{display:inline;min-height:0;font:italic 17px/1.24 var(--italic);color:#88331f;text-decoration:underline;text-decoration-thickness:.06em;text-underline-offset:3px}
 .records output{width:100%;overflow-wrap:anywhere;font:14px/1.2 var(--mono);padding-top:5px}
 .records output:empty{display:none}

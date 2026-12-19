@@ -6,6 +6,8 @@ node_modules/
 # Output from the two standalone game builds
 /roam/index.html
 /roam/inline.html
+# Local masters for Keith's Elsewhere builds. Keep the recordings out of shared code.
+/roam/music/recordings/
 /production/*.html
 /production/*.mp4
 /production/*.png

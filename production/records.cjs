@@ -2,10 +2,18 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const engine=process.env.EW_BROWSER||'chromium',out=process.argv.slice(2).find(a=>!a.startsWith('--'));
 const shared=process.argv.includes('--shared'),tracks=new Map();
+const offline=process.argv.includes('--offline'),release=offline||process.argv.includes('--release');
 let site=path.resolve(process.env.EW_SITE||__dirname+'/../dist');
 const bytes=fs.readFileSync(__dirname+'/../roam/voices/660fa88408a7.mp3');
 const origin='https://elsewhere.test',unavailable=process.argv.includes('--private');
 const stops=['valley','circuit','liner','cantina','jazz'];
+if(release){
+ const {recordings}=require('../roam/build.cjs');
+ const all=recordings(b=>offline?'data:'+b.length:'/assets/elsewhere/music/'+require('node:crypto').createHash('sha256').update(b).digest('hex').slice(0,16)+'.mp3');
+ for(const id of ['dunes','orbit',...stops.slice(0,-1)]){
+   assert(all[id],'Missing release track for '+id);tracks.set(id,all[id])
+ }
+}
 function pack(dir){
  const base=path.resolve(__dirname,'../roam'),page=path.join(dir,'elsewhere.html');
  fs.copyFileSync(path.join(base,'index.html'),page);
@@ -33,7 +41,9 @@ function monitor(){
  };
  window.notes=()=>media.filter(m=>m.player.getAttribute('src')).map(({player,meter,signal})=>{
    meter.getFloatTimeDomainData(signal);
-   return {time:player.currentTime,samples:signal.some(v=>Math.abs(v)>.001),path:new URL(player.src).pathname,local:player.src.startsWith('blob:'),loop:player.loop}
+   const src=player.src;
+   const path=src.startsWith('data:')?'data:'+((src.length-src.indexOf(',')-1)*.75-(src.endsWith('==')?2:src.endsWith('=')?1:0)):new URL(src).pathname;
+   return {time:player.currentTime,samples:signal.some(v=>Math.abs(v)>.001),path,local:src.startsWith('blob:'),loop:player.loop}
  })
 }
 async function test(b,touch){
@@ -52,7 +62,7 @@ async function test(b,touch){
  if(unavailable)await p.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:null}));
  await p.route('**/*',r=>{
    const url=new URL(r.request().url());
-   if(url.protocol==='blob:')return r.continue();
+   if(url.protocol==='blob:'||offline&&url.protocol==='file:')return r.continue();
    if(songs.has(url.pathname))requests.add(url.pathname);
    if(url.origin!==origin||r.request().method()!=='GET'){
      if(!url.hostname.includes('typekit')&&!url.hostname.includes('vercel')&&!url.hostname.includes('fonts.'))outside.push(url.host);
@@ -74,7 +84,8 @@ async function test(b,touch){
    await hit('#map');
    if(await p.isVisible('#leaf-nav'))await hit('[aria-controls=map-tools]');
    await hit('#records');await p.locator('#book.soundtrack[open]').waitFor();
-   assert.equal(await p.locator('.records a[target=_blank]').count(),5)
+   assert.equal(await p.locator('.records a[target=_blank]').count(),4);
+   assert.equal(await p.locator('.records section').count(),7)
  }
  const go=async id=>{
    await hit('#map');
@@ -93,8 +104,27 @@ async function test(b,touch){
    await row(id).locator('output').filter({hasText:bad?'Can’t play':id+' <live>.mp3'}).waitFor()
  };
  try{
-   await p.goto(origin+'/elsewhere',{waitUntil:'domcontentloaded'});
+   await p.goto(offline?require('node:url').pathToFileURL(process.env.EW_GAME||path.join(__dirname,'../roam/index.html')).href:origin+'/elsewhere',{waitUntil:'domcontentloaded'});
+   assert.equal(requests.size,0,'Recording downloaded before play');
    await begin();
+   if(release){
+     const expected=new Set();
+     async function check(id){
+       const track=tracks.get(id);
+       await playing(track);
+       expected.add(track);if(!offline)assert.deepEqual(requests,expected);
+       console.log(side,id,'playing')
+     }
+     await check('dunes');await hit('#launch');await check('orbit');
+     await hit('#sound');await silent();await hit('#sound');await check('orbit');
+     await hit('#launch');await check('dunes');
+     for(const id of stops.slice(0,-1)){await go(id);await check(id)}
+     await go('city');await silent();
+     await records();await photo('included');await hit('#close');
+     assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+     console.log('PASS',engine,offline?'portable':'web',side,'soundtrack, takeoff, mute, landing and city');
+     return
+   }
    if(shared){
      assert.equal(requests.size,0,'Music loaded on Arrakis');
      const expected=new Set();

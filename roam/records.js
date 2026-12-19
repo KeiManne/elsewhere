@@ -4,13 +4,15 @@ import {places} from './places.js';
 // recording from the build unless this profile has its own file.
 const youtube='https://www.youtube.com/watch?v=';
 const records=[
+ ['dunes','Welcome to Arrakis',null,.17],
+ ['orbit','Calm Open World Mix',null,.16],
  ['valley','Sweden · C418',youtube+'5w3rRFWzjcM',.21],
- ['circuit','Mario Kart 8 Deluxe · Nintendo Music','https://share.music.nintendo.com/en-US/US/officialPlaylists/7d8fb81d-6bab-43a0-87d4-fed64772f75d',.25],
- ['liner','The Princess Appears · John Williams',youtube+'r6Qbbyc1eLc',.115],
+ ['circuit','Mario Kart Stadium · Nintendo Music','https://share.music.nintendo.com/en-US/US/officialPlaylists/7d8fb81d-6bab-43a0-87d4-fed64772f75d',.25],
+ ['liner','The Death Star and the Stormtroopers · John Williams',null,.115],
  ['cantina','Cantina Band · John Williams',youtube+'EsvfptdFXf4',.24],
  ['lounge','Tenderly · Ben Webster',youtube+'rFK4wpShs5g',.23]
 ];
-const title=id=>id==='cantina'?'Cantina':places[id==='lounge'?'jazz':id].name;
+const title=id=>id==='orbit'?'Space flight':id==='cantina'?'Cantina':places[id==='lounge'?'jazz':id].name;
 const volumeKey='km.music.volume';
 const label=id=>'km.record.'+id;
 
@@ -137,8 +139,9 @@ export function recordPlayer(profiles,setScore){
       <h2 id="heading">Music</h2>
       <label>Volume <input type="range" min="0" max="100" value="${Math.round(level*100)}"><output></output></label>
      </div>
-     <p>Pick an audio file for each stop. It stays in this browser and plays when you visit. Song links open separately.</p>
+     <p>You can play your own files at each stop. They stay in this browser.</p>
      <div class="records"></div>
+     ${Object.keys(SOUNDTRACK).length?'<p>The included recordings are licensed for Elsewhere. Please don’t reuse them.</p>':''}
      <button class="back">← Quick travel</button>`,'soundtrack');
    const slider=$('input'),readout=$('output');
    const reflect=()=>{readout.textContent=slider.value+'%';slider.setAttribute('aria-valuetext',readout.textContent)};
@@ -147,7 +150,8 @@ export function recordPlayer(profiles,setScore){
    for(const [id,track,href] of records){
      const row=document.createElement('section');
      row.dataset.record=id;
-     row.innerHTML=`<div><h3>${title(id)}</h3><a href="${href}" target="_blank" rel="noopener noreferrer">${track} ↗</a></div>
+     const song=href?`<a href="${href}" target="_blank" rel="noopener noreferrer">${track} ↗</a>`:`<i>${track}</i>`;
+     row.innerHTML=`<div><h3>${title(id)}</h3>${song}</div>
        <input type="file" accept="audio/*" hidden>
        <button class="choose"></button><button class="remove" aria-label="Remove music from ${title(id)}">Remove</button>
        <output aria-live="polite"></output>`;

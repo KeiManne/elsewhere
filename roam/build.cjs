@@ -37,28 +37,31 @@ const paths={
 const icons=Object.fromEntries(Object.entries(paths).map(([n,d])=>[n,wrap('<path d="'+d+'"/>',n)]));
 const photos=[5,8,10,12,13].map(id=>asset('photos/thumb/p'+String(id).padStart(2,'0')+'.jpg','image/jpeg'));
 const options={absWorkingDir:__dirname,entryPoints:['main.js'],loader:{'.mp3':'dataurl','.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.mp4':'dataurl'},bundle:true,write:false,format:'iife',target:'es2021',minify:true,legalComments:'none',define:{TRIAL_GRAPHICS:String(process.argv.includes('--trial-graphics')),SITE_FILES:String(fs.existsSync(local('../../journey/writing.html'))),ARCHIVE:JSON.stringify(require('./archive.cjs')),ICONS:JSON.stringify(icons),PHOTOS:JSON.stringify(photos)}};
-// Only include recordings explicitly supplied for this release. The web
-// packager moves the data URLs to hashed files alongside the other audio.
-const soundtrack={};
-if(process.env.EW_SOUNDTRACK){
- for(const id of ['valley','circuit','liner','cantina','lounge']){
-   const file=require('node:path').resolve(process.env.EW_SOUNDTRACK,id+'.mp3');
+// Keep long recordings out of the bundler. The site passes a writer for
+// streaming files and the portable copy keeps them in its own closure.
+function recordings(encode){
+ const choice=process.env.EW_SOUNDTRACK,dir=choice||local('music/recordings');
+ if(choice==='off'||(!choice&&!fs.existsSync(dir)))return {};
+ const result={};
+ for(const id of ['dunes','orbit','valley','circuit','liner','cantina','lounge']){
+   const file=require('node:path').resolve(dir,id+'.mp3');
    if(!fs.existsSync(file))continue;
    const bytes=fs.readFileSync(file);
    if(!bytes.length)throw Error('Empty recording: '+file);
-   soundtrack[id]='data:audio/mpeg;base64,'+bytes.toString('base64')
+   result[id]=encode(bytes)
  }
- if(!Object.keys(soundtrack).length)throw Error('No room recordings found in EW_SOUNDTRACK')
+ if(!Object.keys(result).length)throw Error('No room recordings found in '+dir);
+ return result
 }
-options.define.SOUNDTRACK=JSON.stringify(soundtrack);
-module.exports=options;
+module.exports={options,recordings};
 if(require.main!==module)return;
 
 const logo=read('../assets/brand/icon-condensed.svg').replace(/^[\s\S]*?<svg/,'<svg').replace('id="Layer_1"','aria-hidden="true" fill="currentColor"');
 const lines=JSON.parse(read('voices/lines.json'));
 const voices=Object.fromEntries(Object.entries(lines).map(([line,id])=>[line,'data:audio/mpeg;base64,'+fs.readFileSync(local('voices/'+id+'.mp3')).toString('base64')]));
 const styles=(read('style.css')+read('atlas.css')+read('departures.css')+read('loadout.css')+read('weaponWheel.css')+read('gym.css')+read('../sun/arcade.css')).replaceAll('@@GRAIN@@',asset('paper/grain-1.webp','image/webp')).replace('@@PAPER@@',asset('paper/clouds-1.jpg','image/jpeg'));
-const code=es.buildSync(options).outputFiles[0].text;
+const music=recordings(bytes=>'data:audio/mpeg;base64,'+bytes.toString('base64'));
+const code='(()=>{const SOUNDTRACK='+JSON.stringify(music)+';'+es.buildSync(options).outputFiles[0].text+'})();';
 for(const embed of [false,true]){
  const subst={...icons,VOICES:JSON.stringify(voices),MODE:embed?'embedded':'',LOGO:logo,FAVICON:asset('brand/icon-condensed.svg','image/svg+xml'),CSS:styles.replace('@@HEIGHT@@',embed?'552px':'100dvh'),BUNDLE:code.replace(/<\/script/gi,'<\\/script')};
  fs.writeFileSync(local(embed?'inline.html':'index.html'),html.replace(/@@(\w+)@@/g,(_,k)=>subst[k]))

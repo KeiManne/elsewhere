@@ -48,7 +48,8 @@ function media(text){return text.replace(/data:(?:image|audio|video)\/(webp|jpeg
 
 // Split only destinations entered through an explicit action. The four
 // gates keep their synchronous builders so a crossing never waits on JS.
-const options=require('./build.cjs');
+const {options,recordings}=require('./build.cjs');
+options.define.SOUNDTRACK=JSON.stringify(recordings(bytes=>store('music/'+digest(bytes).slice(0,16)+'.mp3',bytes)));
 const {main,rooms}=require('./trips.cjs')(options,media,(id,bytes)=>{
  if(id==='main'){
    const entry=Buffer.from(bytes).toString('utf8');

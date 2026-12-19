@@ -791,7 +791,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      count=position??max(0,t/beat);
      return !deck&&!(rival>=0&&glance)?count:null
    },
-   update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins,free){
+   update(dt,t,x,z,base,yaw,taken,first,alt,vx,vz,blocked,twins,free,impact){
      const here=x< -4.5&&z>35.75&&z<54.38;
      if(glance){
        age+=dt;
@@ -858,7 +858,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        camera.position.lerp(eye.position,mix);camera.quaternion.slerp(eye.quaternion,mix)
      }
      if(club.visible)room.update(x,base+1+alt,z,twins);
-     if(club.visible)patrons(dt,t,x,z,encore>=0&&encore<2.6,fill);
+     if(club.visible)patrons(dt,t,x,z,encore>=0&&encore<2.6,fill,impact);
      if(fill>0&&fill<1){
        fill=min(1,fill+dt*.91);
        if(fill===1){tap.label='Refill your glass';if(here)api.foley('glass',.74)}

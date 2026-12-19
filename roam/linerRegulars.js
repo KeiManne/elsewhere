@@ -1,3 +1,5 @@
+import {jolt} from './deckMotion.js';
+import {mandarin} from './linerParcels.js';
 import {glossGLSL} from './roomLight.js';
 import {droidKit} from './linerDroids.js';
 const {atan2,abs,sin,cos,exp,min,max,PI}=Math;
@@ -187,10 +189,15 @@ export function regulars(T,club,api,use,focus,light){
    const shoulder=new T.Vector3(),elbow=new T.Vector3(),wrist=new T.Vector3(),edge=new T.Vector3();
    const rest=new T.Vector3(.112,top+.2055,.963);
    const phase=x*1.8;
-   let gaze=0,lift=0,say=0,voice=0,shrug=0,brassEnd=0,check=0,onTable=true;
-   return (dt,t,px,pz,cheering,fill)=>{
+   let gaze=0,lift=0,say=0,voice=0,shrug=0,brassEnd=0,check=0,onTable=true,startle=0;
+   return (dt,t,px,pz,cheering,fill,impact)=>{
      const facing=atan2(px-x,pz-z)-yaw;
      const spoken=api.spokenTime(name),talking=spoken>=0;
+     // The pilots pull their cups clear of the table. Roz stops wiping
+     // to look at whoever made the racket, then resumes at the same beat.
+     const kick=api.reduced?0:jolt(impact,x,z);
+     startle=Math.max(kick,startle*exp(-dt*4.3));
+     if(startle<.001)startle=0;
      const near=Math.hypot(px-x,pz-z)<4.15;
      const k=api.reduced?1:1-exp(-dt*8);
      say+=(Number(talking)-say)*k;
@@ -200,18 +207,18 @@ export function regulars(T,club,api,use,focus,light){
      // checks the player on the end of the stage as he mentions him.
      shrug+=((pilot?sat((spoken-2.2)*2.7)*sat((4.3-spoken)*1.7):0)-shrug)*k;
      brassEnd+=((!server&&!pilot?sat((spoken-.48)*3)*sat((1.96-spoken)*2.3):0)-brassEnd)*k;
-     const look=near||talking||cheering?max(-.94,min(.94,atan2(sin(facing),cos(facing)))):.27*sin(t*.85+phase);
+     const look=near||talking||cheering||startle>.04?max(-.94,min(.94,atan2(sin(facing),cos(facing)))):.27*sin(t*.85+phase);
      gaze+=(look*(1-.67*say)+brassEnd*.71-check*.29-gaze)*k;
      const sip=api.reduced||talking||!seat?0:sat(1.71-abs((t+26+phase)%8.7-4.1)*1.31);
      lift+=((cheering&&!api.reduced&&seat?.73:sip)-lift)*k;
      const wipe=api.reduced?0:.5+.5*sin(t*3.31);
-     const blink=sat(1-abs((t+phase+45)%3.84-.24)*12);
+     const blink=max(sat(1-abs((t+phase+45)%3.84-.24)*12),sat(kick*1.69));
      eyes.scale.y=1-.94*blink;
      body.rotation.y=gaze*.21;
-     body.rotation.x=.043+.017*sin(t*1.3+phase)+say*.024+.091*shrug;
+     body.rotation.x=.043+.017*sin(t*1.3+phase)+say*.024+.091*shrug-.21*startle;
      body.position.y=.011*sin(t*2.23+phase);
      head.rotation.y=gaze*.79;
-     head.rotation.x=.035*cos(t*2.41+phase)-.156*lift-.092*say+.117*voice+.214*check;
+     head.rotation.x=.035*cos(t*2.41+phase)-.156*lift-.092*say+.117*voice+.214*check+.24*startle;
      head.rotation.z=.032*sin(t*1.59)+.143*shrug-.09*brassEnd+.085*check;
      jaw.position.y=-.071*voice;
      jaw.rotation.x=.097*voice;
@@ -223,7 +230,7 @@ export function regulars(T,club,api,use,focus,light){
        edge.y+=.089*sin(tilt)-.187*cos(tilt);
        edge.z+=.089*cos(tilt)+.187*sin(tilt);
        grip.position.lerpVectors(rest,edge,lift);
-       grip.position.y+=sin(PI*lift)*.091+.102*shrug+.104*brassEnd;
+       grip.position.y+=sin(PI*lift)*.091+.102*shrug+.104*brassEnd+.26*startle*(1-lift);
        grip.rotation.x=-tilt;
        const gap=grip.position.y-rest.y;
        if(gap>.03)onTable=false;
@@ -234,7 +241,7 @@ export function regulars(T,club,api,use,focus,light){
        wrist.set(.131,.018,-.063).applyQuaternion(grip.quaternion).add(grip.position);
      }else{
        const reach=Number(fill>0&&fill<1);
-       grip.position.set(.42-.527*wipe*(1-say)-.34*reach,top,.714+.147*wipe);
+       grip.position.set(.42-.527*wipe*(1-say)*(1-startle)-.34*reach,top,.714+.147*wipe-.09*startle);
        wrist.copy(grip.position);wrist.y+=.151;wrist.z-=.04
      }
      shoulder.set(.444,.619,.058).applyQuaternion(body.quaternion).add(body.position);
@@ -253,15 +260,7 @@ export function regulars(T,club,api,use,focus,light){
  peg(ink,sx,.229,sz,.454,.044);
  peg(brass,sx,.253,sz,.47,.027);
  mount(club,0,6.45,0);
- const fruit=new T.SphereGeometry(.5,36,24);
- // Dimple both poles and leave a few longitudinal ridges under the peel.
- const p=fruit.attributes.position;
- for(let i=0;i<p.count;i++){
-   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=Math.hypot(x,z);
-   const ribs=1+.018*cos(10*atan2(z,x))*Math.min(1,4*r);
-   p.setXYZ(i,x*ribs,y*(1-.101*exp(-132*r*r)),z*ribs)
- }
- fruit.computeVertexNormals();
+ const fruit=mandarin(T);
  const crockery=new T.CylinderGeometry(.5,.5,1,40);
  const disk=(c,x,y,z,d,h)=>part(crockery,c,x,y,z,d,h,d);
  disk(ink,0,.009,0,.479,.018);
@@ -298,7 +297,7 @@ export function regulars(T,club,api,use,focus,light){
  use(-14.66,50.53,'Talk to Kit',()=>greet('Kit','I told him my flight was delayed. He took the engines off to have a look.'),0,2.37,'Kit');
  use(-6.63,50.45,'Talk to Ollo',()=>greet('Ollo',api.has('liner-pin')||api.has('liner-dance')?'I’ve watched him give out sixes for twelve years.':'Watch the horn player when he holds up your score.'),0,2.14,'Ollo');
  use(-12.87,38.39,'Talk to Roz',()=>greet('Roz',api.has('liner-tab')?'You’re all square. Same again?':api.has('liner-pip')?'Quick, ring the bell on the next table before he nods off again.':'That blue droid ordered a round, then fell asleep when I brought the bill.'),0,2.67,'Roz');
- return (dt,t,x,z,cheer,fill)=>{
-   kit(dt,t,x,z,cheer,fill);ollo(dt,t,x,z,cheer,fill);roz(dt,t,x,z,cheer,fill)
+ return (dt,t,x,z,cheer,fill,impact)=>{
+   kit(dt,t,x,z,cheer,fill,impact);ollo(dt,t,x,z,cheer,fill,impact);roz(dt,t,x,z,cheer,fill,impact)
  }
 }

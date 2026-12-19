@@ -1,4 +1,5 @@
 import {officers,consoles} from './linerBridge.js';
+import {footfall} from './deckMotion.js';
 import {nursery,seedLibrary} from './linerNursery.js';
 import {outgoing} from './linerPress.js';
 import {sceneLight} from './cityLight.js';
@@ -471,7 +472,7 @@ export function* buildLiner(T,scene,camera,api){
  const flotilla=fleet(T,scene,camera,api,fleck,tex,reduced,screen,light);
  flotilla.lock.enter(api.arrival);
  yield;
- const freight=cargo(T,hangar,api,camera,tex);
+ const freight=cargo(T,hangar,api,camera,tex,fleck);
  yield;
  for(let s of [-1,1])for(let j=0;j<3;j++){
    const x=13.6*s,z=14-17*j,i=(s<0?1:4)+j;
@@ -1073,7 +1074,9 @@ export function* buildLiner(T,scene,camera,api){
  }
  showRooms();
  let waitingForRelease=false;
+ let impact=null;
  function update(dt,t,input){
+   if(impact&&(impact.age+=dt)>1.5)impact=null;
    sheen.userData.seconds=t;
    // A held stick can still be down when the other thumb taps the stool.
    // Let go once before treating the next step as a request to leave.
@@ -1165,6 +1168,7 @@ export function* buildLiner(T,scene,camera,api){
      if(bar.playing)vy=max(-3.7,vy);
      alt+=vy*dt;
      if(alt<=0){
+       if(vy< -6&&!deck&&!bar.playing&&!reduced)impact=footfall(x,z,vy,drop);
        if(vy< -5&&!bar.playing&&!drop)api.foley?.(surface,min(1.3,-vy*.1));
        alt=vy=jumps=0;
        if(drop){look=contact(3,true)??null;drop=false;api.beep(112,.19)}
@@ -1204,10 +1208,10 @@ export function* buildLiner(T,scene,camera,api){
      if(door===1)api.foley?.('metal',.92)
    }
    spill.material.opacity=.54*door;
-   if(garden.visible){grow(time,dt,z);library.update(dt,x,z)}
+   if(garden.visible){grow(time,dt,z,x,vx,vz,impact);library.update(dt,x,z)}
    motes.position.y=.31*sin(time*.65);
    const still=(bar.seated||!input.lookX&&!input.lookY)&&!input.x&&!input.z&&!input.jump&&!recovery;
-   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,still&&!spar.active);
+   bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,still&&!spar.active,impact);
    rec.update(dt,time,x,z,deck,still,first,alt);
    // Keep the glowing prop out of the sightline between the two dancers.
    const watching=bar.inside&&!first&&!spar.active&&!recovery&&!watch.active&&hypot(x+9.67,z-45.68)<3.4;
@@ -1220,7 +1224,7 @@ export function* buildLiner(T,scene,camera,api){
    const printing=press.step(dt,!moving&&current===press.post);
    const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first,tune?bar:null);
    sorter.update(dt,time,x,z,deck);
-   const looking=atDesk||freight.frame(dt,moving)||printing||exchange(dt,moving);
+   const looking=atDesk||freight.frame(dt,moving,impact)||printing||exchange(dt,moving);
    if(rec.screen||looking||bar.close){actor.hide();if(!bar.waking)bar.model.visible=false}
    prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic,bar.floorShot);

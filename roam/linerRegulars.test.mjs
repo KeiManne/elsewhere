@@ -49,3 +49,25 @@ test('Interrupting the pilots mid-gesture releases the arm without dropping the 
  assert.equal(steady.at('Ollo','cup').position.y,.3105);
  assert.deepEqual(steady.clinks,[])
 });
+
+test('Kit lifts her cup on a landing by her seat. Ollo keeps his down. Only one clink follows.',()=>{
+ for(const reduced of [false,true]){
+   const club=new T.Group(),clinks=[];
+   const api={reduced,spokenTime:()=>-1,mouth:()=>0,foley:name=>clinks.push(name)};
+   const update=regulars(T,club,api,()=>{},()=>{},{});
+   const cup=name=>club.getObjectByName(name).getObjectByName('cup').position.y;
+   const impact={x:-14,z:51.2,age:0,force:1};
+   // Hold the performance clock between sips so the impulse is isolated.
+   update(1/60,1.5,-14,51.2,false,0);
+   const kit=cup('Kit'),ollo=cup('Ollo');
+   for(let i=1;i<=14;i++){
+     impact.age=i/60;update(1/60,1.5,-14,51.2,false,0,impact)
+   }
+   if(!reduced)assert.ok(cup('Kit')>kit+.055);
+   else assert.equal(cup('Kit'),kit);
+   assert.equal(cup('Ollo'),ollo);
+   for(let i=0;i<160;i++)update(1/60,1.5,-14,51.2,false,0);
+   assert.equal(cup('Kit'),kit);
+   assert.deepEqual(clinks,reduced?[]:['glass'])
+ }
+});

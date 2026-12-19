@@ -1,3 +1,5 @@
+import {rattle} from './deckMotion.js';
+import {mandarin,packet,spool,waybill,seals} from './linerParcels.js';
 import {droidKit} from './linerDroids.js';
 
 const brass=0xb88a4e,cream=0xe8dab6,ink=0x181d28,rubber=0x0b101b,steel=0x67707d;
@@ -11,12 +13,12 @@ const ease=v=>(v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
 
 // Keep the cases on the aisle side, clear of both wings when the lid opens.
 // The player can leave an inspection by walking or turning.
-export function cargo(T,hangar,api,camera,tex){
+export function cargo(T,hangar,api,camera,tex,fleck){
  const {box,round,peg,cap,part,mount,strip,side}=droidKit(T,tex);
- const peel=new T.SphereGeometry(.5,24,16);
+ const peel=mandarin(T,28),bag=packet(T);
  const line=new T.TorusGeometry(1,.041,5,36);
  const dot=new T.CircleGeometry(.5,19);
- const liftLight={value:0};
+ const liftLight={value:0},bay={value:0};
  const reel=new T.CylinderGeometry(.5,.5,1,40),rim=new T.TorusGeometry(1,.011,5,50);
  const label=document.createElement('canvas');label.width=1024;label.height=1024;
  const ctx=label.getContext('2d');
@@ -44,7 +46,22 @@ export function cargo(T,hangar,api,camera,tex){
    box(rubber,0,1.024,0,1.346,.017,.857);
    box(ink,0,1.032,.444,1.274,.177,.058);
    box(steel,0,1.118,.45,1.295,.019,.081);
+   box(finish,0,1.234,-.438,1.374,.41,.071);
+   box(rubber,0,1.255,-.393,1.286,.348,.019);
    strip(0xffbc62,0,.89,.467,.251,.03,.019);
+   // The handle stands clear of the catches at both ends of the rail.
+   for(const s of [-1,1]){
+     box(steel,s*.642,1.136,0,.045,.024,.85);
+     box(ink,s*.649,1.155,0,.032,.017,.85);
+     box(rubber,s*.494,1.046,.492,.074,.085,.018);
+     for(const end of [-1,1])peg(brass,s*.642,1.17,end*.35,.023,.023);
+     side(brass,s*.443,1.45,-.445,.079,.19);
+     box(steel,s*.443,1.366,-.377,.184,.153,.023);
+     for(const d of [-1,1])part(reel,ink,s*.443+d*.056,1.331,-.363,.029,.016,.029,Math.PI/2);
+     for(const d of [-1,1])side(steel,s*.443+d*.114,1.45,-.445,.085,.03)
+   }
+   box(steel,0,.966,.518,.413,.053,.063);
+   for(const s of [-1,1])round(steel,.181*s,.965,.484,.061,.079,.098);
    if(i===1){
      for(let k=0;k<11;k++){
        const a=k-5;
@@ -57,46 +74,84 @@ export function cargo(T,hangar,api,camera,tex){
      part(reel,0xb1351f,.207,1.132,.01,.224,.014,.224);
      peg(cream,.207,1.142,.01,.03,.014);
    }else if(i===3){
+     const cradle=new T.LatheGeometry([[.062,0],[.109,.008],[.133,.051],[.141,.061],[.138,.065],[.126,.057],[.101,.018],[.061,.006]].map(([x,y])=>new T.Vector2(x,y)),22);
+     for(let k=-1;k<=1;k++)box(0x765236,k*.307,1.077,0,.014,.113,.79);
+     for(const k of [-1,1])box(0x966947,0,1.072,k*.1315,1.229,.103,.012);
      for(let j=0;j<11;j++){
-       const x=(j%4-1.5)*.307,z=(Math.floor(j/4)-1)*.263,y=1.177+.014*Math.cos(j*13);
-       part(dot,0x100a04,x,1.038,z,.29,.208,.25,-Math.PI/2);
+       const x=(j%4-1.5)*.307,z=(Math.floor(j/4)-1)*.263,y=1.163+.006*Math.cos(j*13);
+       part(dot,0x100a04,x,1.045,z,.29,.25,.25,-Math.PI/2);
+       part(cradle,0xa97842,x,1.046,z,1,1,.91);
        part(peel,[0xd55907,0xe87c04,0xda6b03,0xe05b0c][j%4],x,y,z,.289,.251,.265);
-       part(line,0xb15a12,x,y+.122,z,.045,.045,.045,Math.PI/2);
-       peg(0x4f3b14,x,y+.133,z,.015,.045);
-       part(cap,j%2?0x345130:0x63713a,x+.03,y+.13,z,.112,.021,.049,0,j*.52,.26)
+       part(line,0xb15a12,x,y+.115,z,.031,.031,.031,Math.PI/2);
+       peg(0x4f3b14,x,y+.122,z,.014,.035);
+       part(cap,j%2?0x345130:0x63713a,x+.036*Math.cos(j*.52),y+.13,z-.036*Math.sin(j*.52),.121,.017,.053,0,j*.52,.26)
      }
    }else if(i===5){
      for(const s of [-1,0,1]){
-       round(s?0xab7141:0x946337,s*.369,1.19,0,.332,.364,.61);
-       round(cream,s*.369,1.38,0,.335,.074,.61);
-       box(ink,s*.369,1.413,0,.154,.018,.214);
-       for(let j=0;j<4;j++)box(brass,s*.369,1.424,-.063+j*.037,.112,.005,.016)
+       const x=.389*s;
+       part(bag,[0x974029,0x1d544b,0xa26b33][s+1],x,1.219,0,1,1,1);
+       for(const end of [-1,1]){
+         box(cream,x,1.137,.343*end,.35,.022,.037);
+         for(let k=-4;k<=4;k++)box(brass,x+.036*k,1.149,.343*end,.015,.003,.031)
+       }
+       for(const k of [-1,1])box(brass,x,1.371,k*.183,.243,.008,.012);
      }
    }else{
+     const flange=spool(T);
      for(const s of [-1,1]){
        const x=s*.315;
-       part(reel,ink,x,1.13,0,.56,.14,.56);
-       part(reel,steel,x,1.203,0,.611,.022,.611);
-       part(reel,ink,x,1.223,0,.109,.021,.109);
-       for(let j=0;j<6;j++){
-         const a=j*Math.PI/3;
-         part(reel,rubber,x+.181*Math.cos(a),1.217,.181*Math.sin(a),.137,.01,.137);
+       part(reel,steel,x,1.067,0,.609,.019,.609);
+       part(reel,0x231618,x,1.126,0,.553,.093,.553);
+       part(flange,0xa0abb3,x,1.196,0,1,1,1);
+       part(reel,ink,x,1.223,0,.191,.021,.191);
+       for(const r of [.101,.256,.283,.298])part(rim,brass,x,1.214,0,r,r,r,Math.PI/2);
+       for(let j=0;j<32;j++){
+         const a=j*Math.PI/16;
+         box(j%4?0xc9c2b1:ink,x+.271*Math.cos(a),1.218,.271*Math.sin(a),.016,.005,.007,0,-a)
        }
+       for(const r of [.132,.169,.204,.235])part(rim,0x69463a,x,1.173,0,r,r,r,Math.PI/2)
      }
    }
    const frame=mount(stand);
    const metal=frame.children[0].material;
    if(i===1){
      metal.onBeforeCompile=s=>{
-       s.uniforms.latch=liftLight;
+       s.uniforms.latch=liftLight;s.uniforms.bay=bay;s.uniforms.stock={value:fleck};
        s.vertexShader='varying vec3 atTray;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\natTray=position;');
-       s.fragmentShader='uniform float latch; varying vec3 atTray;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-         float key=smoothstep(.81,1.31,atTray.y);
-         float grain=fract(52.982*fract(dot(floor(atTray.xz*344.+atTray.y*287.),vec2(.06711056,.00583715))));
+       s.fragmentShader='uniform sampler2D stock; uniform float latch,bay; varying vec3 atTray;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+         float key=smoothstep(.98,1.245,atTray.y);
+         vec2 uv=atTray.xz+atTray.y*vec2(.48,-.67);
+         vec3 grain=texture2D(stock,uv*.57).rgb;
+         vec3 pulp=texture2D(stock,uv*2.39).rgb;
          float seam=1.-smoothstep(.019,.167,min(.659-abs(atTray.x),.408-abs(atTray.z)));
-         outgoingLight+=vec3(.86,.63,.38)*diffuseColor.rgb*key*(.14+.85*latch);
-         outgoingLight+=vec3(.032,.041,.061)*key*latch;
-         outgoingLight*=(.956+.083*grain)*(1.-.41*seam*(1.-smoothstep(1.031,1.25,atTray.y)));
+         vec3 eye=normalize(vViewPosition);
+         float rim=pow(1.-saturate(dot(eye,normal)),3.);
+         float lamp=saturate(dot(normal,normalize(vec3(-.7,.82,.53))));
+         float glint=pow(saturate(dot(normal,normalize(vec3(-.38,.41,1.)))),24.);
+         outgoingLight*=.66+.29*lamp;
+         outgoingLight+=diffuseColor.rgb*(.059+.68*lamp*key*latch)*vec3(1.,.786,.56);
+         outgoingLight+=vec3(.076,.105,.169)*(.42+.76*latch)*(rim+.15*key);
+         if(atTray.y>1.035&&latch>.0&&abs(atTray.z)<.385){
+           if(bay==3.){
+             float d=length(fract(atTray.xz/vec2(.307,.263)+vec2(0.,.5))-.5);
+             float peel=smoothstep(.35,.49,diffuseColor.r)*step(diffuseColor.g,.54);
+             outgoingLight*=1.+peel*(grain.b-.5)*.36+peel*(pulp.g-.5)*.22;
+             outgoingLight*=1.-.44*smoothstep(.37,.51,d)*(1.-smoothstep(1.13,1.265,atTray.y));
+             outgoingLight+=vec3(.43,.28,.087)*peel*glint*grain.b;
+           }else if(bay==5.){
+             float fold=abs(fract(atTray.x/.389+.5)-.5);
+             outgoingLight*=(.77+.18*grain.b+.23*grain.r)*(1.-.64*smoothstep(.32,.5,fold));
+             outgoingLight+=vec3(.36,.31,.24)*glint*(.09+.62*pulp.g*pulp.g);
+           }else{
+             vec2 q=atTray.xz-vec2(bay==1.?.207:.315*sign(atTray.x),bay==1.?.01:0.);
+             float grooves=sin(length(q)*671.);
+             float sweep=pow(abs(dot(normalize(q+.00001),vec2(.82,.572))),12.);
+             float edge=1.-smoothstep(.29,.333,length(q));
+             outgoingLight+=edge*vec3(.16,.149,.142)*sweep*(.62+.19*grooves);
+             outgoingLight+=edge*vec3(.18,.164,.147)*glint;
+           }
+         }
+         outgoingLight*=(.942+.108*grain.b)*(1.-.41*seam*(1.-smoothstep(1.031,1.25,atTray.y)));
          #include <opaque_fragment>`)
      }
    }
@@ -114,17 +169,14 @@ export function cargo(T,hangar,api,camera,tex){
    box(finish,0,-.141,.891,1.392,.371,.062);
    const lid=mount(stand,0,1.452,-.445);
    lid.children[0].castShadow=true;
-   ctx.save();ctx.translate(0,cases.length*256);
-   ctx.fillStyle='#e8d7b4';ctx.fillRect(0,0,1024,256);
-   ctx.fillStyle='#a1391e';ctx.fillRect(21,21,12,216);
-   ctx.font='600 98px Georgia';ctx.fillStyle='#2c1f18';ctx.fillText(title,61,120,898);
-   ctx.font='bold 46px monospace';ctx.fillText(mark,63,204,907);
-   ctx.restore();
+   waybill(ctx,cases.length,title,mark);
    cases.push({i,note,lid,stand})
  }
  const map=new T.CanvasTexture(label);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace;
  const tag=new T.MeshBasicMaterial({map,toneMapped:false});
- for(const [j,{lid}] of cases.entries()){
+ for(const [j,c] of cases.entries()){
+   const {lid,stand}=c;
+   c.seals=seals(T,j,stand,tag);
    const paper=new T.PlaneGeometry(.91,.2275);
    const uv=paper.attributes.uv;
    for(let k=0;k<uv.count;k++)uv.setY(k,1-(j+.994-uv.getY(k)*.988)/4);
@@ -134,23 +186,30 @@ export function cargo(T,hangar,api,camera,tex){
  let current=null,age=0;
  const still=new T.PerspectiveCamera(),view=new T.Vector3(),target=new T.Vector3();
  function close(){
-   current.lid.rotation.x=0;current=null;liftLight.value=0;api.note('')
+   current.lid.rotation.x=0;current.seals.visible=false;current=null;liftLight.value=0;api.note('')
  }
  function inspect(id){
-   current=cases.find(o=>o.i===id);age=0;
+   current=cases.find(o=>o.i===id);age=0;bay.value=id;
    api.foley('liftSlide',.37);
    const message=id===3&&api.has('liner-twelve')?'Eleven here. One on the bar.':id===1&&api.has('liner-vinyl')?
      (api.has('ren-vinyl')?'A second copy. Ren asked for the side without the signatures.':'Ren’s still waiting for this one.'):current.note;
    if(id===1&&!api.has('liner-vinyl'))api.discover('liner-vinyl',message);
    else api.note(message,3.62)
  }
- function frame(dt,cancel){
+ function frame(dt,cancel,impact){
+   for(const c of cases){
+     const p=c.stand.position;
+     c.stand.rotation.z=api.reduced?0:.019*rattle(impact,p.x,p.z)
+   }
    if(!current)return false;
    const last=age;age+=dt;
    if(cancel||age>=4.1){close();return false}
    const {lid,stand,i}=current;
    const k=api.reduced?1:ease(age/.58)*(1-ease((age-3.43)/.55));
-   lid.rotation.x=-1.82*k;liftLight.value=k;
+   const hit=Math.max(0,age-.52);
+   const bounce=api.reduced?0:.073*Math.sin(hit*23)*Math.exp(-hit*9.3);
+   lid.rotation.x=-1.82*k-bounce;liftLight.value=k;
+   current.seals.visible=k>.059;
    if(age>=.52&&last<.52){
      if(i===3)api.remember('liner-fruit');
      api.foley(i===1?'needle':i===6?'windClock':i===5?'paper':'wood',.53)

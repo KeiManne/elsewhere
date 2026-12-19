@@ -1,3 +1,4 @@
+import {bend} from './deckMotion.js';
 const {sin,cos,PI,sqrt}=Math;
 const angle=2.39996323;
 
@@ -75,17 +76,18 @@ function disk(T,count,garden){
  return field(T,garden,cap,grain,count)
 }
 
-// Each batch stays local to the glasshouse. There is no
-// per-plant work in the animation loop.
+// The rosettes and sunflowers share a leaf batch. Only the flowers
+// along the aisle need to move when the player brushes past.
 function field(T,garden,geo,paint,count){
  const mesh=new T.InstancedMesh(geo,paint,count);
  mesh.count=0;mesh.castShadow=mesh.receiveShadow=true;garden.add(mesh);
  const dummy=new T.Object3D(),col=new T.Color();
- return (x,y,z,w,h,d,tint,yaw,pitch,roll)=>{
+ function place(x,y,z,w,h,d,tint,yaw,pitch,roll){
    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);
    dummy.rotation.set(pitch,yaw,roll,'YXZ');dummy.updateMatrix();
    mesh.setMatrixAt(mesh.count,dummy.matrix);mesh.setColorAt(mesh.count++,col.set(tint))
  }
+ place.mesh=mesh;return place
 }
 
 function crops(T,garden,fleck,open,t){
@@ -97,11 +99,15 @@ function crops(T,garden,fleck,open,t){
  const stalk=field(T,garden,new T.CylinderGeometry(.687,1,1,7),new T.MeshLambertMaterial(),68);
  const bud=field(T,garden,new T.SphereGeometry(1,13,8),new T.MeshLambertMaterial(),64);
  const head=disk(T,64,garden);
+ const rows=[],batches=[stalk,leaf,petal,bud,head].map(place=>place.mesh);
  const colours=[0x678530,0x47721c,0x2e682e,0x668b2a,0x376334,0x638843,0x89a928];
  for(const s of [-1,1]){
    for(let i=0;i<32;i++){
      const x=s*(3.29+i%2*1.22+rng()*.33),z=64.63+i*.49;
      const h=1.06+rng()*.92+i%2*.82,y=6.89+h,face=-s*(.73+rng()*1.65),tilt=-.08-.44*rng();
+     const first=batches.map(m=>m.count);
+     const spans=open||!(i%2)?[1,6,29,0,1]:[1,6,0,1,0];
+     rows.push({x,z,first,spans,across:{},along:{}});
      stalk(x,6.89+h/2,z,.033,h,.033,0x6f881e,0,0,0);
      for(let j=0;j<6;j++){
        const k=.62+.26*rng()-.031*j;
@@ -120,6 +126,32 @@ function crops(T,garden,fleck,open,t){
      for(let n=0;n<8;n++){
        const r=.64+.28*rng()-.036*n-.067*(k%3);
        leaf(x,y,z,.45*r,r,r,colours[Math.floor(7*rng())],n*angle+i,.39+1.28*(1-n/9),.02)
+     }
+   }
+ }
+ const base=batches.map((m,i)=>{
+   const last=rows.at(-1),end=last.first[i]+last.spans[i];
+   m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   return m.instanceMatrix.array.slice(0,16*end)
+ });
+ const local=new T.Matrix4(),lean=new T.Matrix4(),e=new T.Euler(),root=new T.Vector3();
+ return (dt,x,z,vx,vz,impact)=>{
+   if(!dt)return;
+   for(const row of rows){
+     if(!bend(row,dt,x,z,vx,vz,impact))continue;
+     // Keep the disk, petals, foliage and their shadows on one stem.
+     lean.makeRotationFromEuler(e.set(row.along.lift,0,-row.across.lift));
+     root.set(row.x,6.89,row.z);
+     lean.setPosition(root).multiply(local.makeTranslation(-row.x,-6.89,-row.z));
+     for(let i=0;i<batches.length;i++){
+       const start=row.first[i],n=row.spans[i];
+       if(!n)continue;
+       const m=batches[i],buffer=m.instanceMatrix;
+       for(let j=start;j<start+n;j++)m.setMatrixAt(j,local.fromArray(base[i],j*16).premultiply(lean));
+       if(buffer.updateRanges.length===64){
+         buffer.clearUpdateRanges();buffer.addUpdateRange(0,buffer.array.length)
+       }else if(buffer.updateRanges[0]?.count!==buffer.array.length)buffer.addUpdateRange(start*16,n*16);
+       buffer.needsUpdate=true
      }
    }
  }
@@ -216,7 +248,7 @@ export function nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open}){
  const spray=irrigation({T,api,garden,box,neon,part,cyl});
  const steel=0x52616b,ink=0x14222a,copper=0xb6683d,hull=0xc1bbb1,warm=0xffe3a0;
  const clock={value:0};
- crops(T,garden,fleck,open,clock);
+ const disturb=crops(T,garden,fleck,open,clock);
  shield(T,garden,fleck);
  box(0,6.22,71.25,23,.46,24.5,ink);
  for(const s of [-1,1]){
@@ -290,7 +322,10 @@ export function nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open}){
  box(0,16.53,72.65,.58,.36,21.27,steel);
  box(0,16.64,83,23,.41,.49,ink);
  sign('POSTAL HOLD',0,10.929,62.751,3.02,.558,'#ffe2a9');
- return (t,dt,z)=>{clock.value=t;spray(dt,z)}
+ return (t,dt,z,x,vx,vz,impact)=>{
+   clock.value=t;spray(dt,z);
+   if(!api.reduced)disturb(dt,x,z,vx,vz,impact)
+ }
 }
 
 function envelope(T){

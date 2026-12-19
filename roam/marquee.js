@@ -21,7 +21,16 @@ export function fixtures(T,scene,light){
        vec3 v=normalize(cameraPosition-p),N=normalize(n);
        float f=1.-abs(dot(v,N));
        vec3 c=coat.rgb*(splash(p,N)+.031)+(.026+.125*f*f)*splash(p,reflect(-v,N));
-       if(coat.w>1.5){
+       if(coat.w>3.5){
+         float crust=grain(floor(p.xz*114.));
+         float salt=grain(floor(p.xz*763.));
+         c*=vec3(.92,.85,.77)*(.64+.31*crust+.33*salt);
+         c+=vec3(.183,.136,.095)*pow(max(0.,dot(v,reflect(vec3(.43,-.819,-.348),N))),9.)*salt;
+       }else if(coat.w>2.5){
+         float fibres=sin(3617.*p.z+4.*sin(66.*p.z+21.*p.x)+2.*sin(19.*p.x));
+         float fleck=grain(floor(p.xz*vec2(240.,1171.)));
+         c*=.89+.082*fibres+.255*fleck;
+       }else if(coat.w>1.5){
          vec3 r=reflect(-v,N);
          float brush=grain(vec2(floor(p.y*876.),floor((p.x+p.z)*9.)));
          float strip=.16+.79*pow(abs(cos(3.12*r.y+2.04)),14.);

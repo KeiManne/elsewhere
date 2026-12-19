@@ -40,11 +40,13 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
    await use('#interact');await arrive('melbourne');await tick(33);await view('home');
    return
  }
- const lunch=process.argv.includes('--lunch');
+ const lunch=process.argv.includes('--lunch'),steady=process.argv.includes('--reduce');
  const state=expected=>page.evaluate(k=>test(localStorage.getItem('km.broadway.lunch')===k,'Lunch '+k),expected);
  const walkUp=async prompt=>{await move('A',25);await move('W',387,prompt)};
  if(lunch){
    await walkUp('Talk to Rita');
+   // Reduced motion leaves the camera where the player pointed it.
+   if(steady)await turn(235,58);
    await useIt();await page.evaluate(()=>{tap('KeyE');test(!$('#reply').hidden,'No accidental double tap')});
    await tick(35);await view('rita');await use('#later');await tick(24);await state(null);
    await useIt();await tick(30);await use('#reply');await tick(19);await state('carrying');
@@ -74,12 +76,20 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
  await move('W',356);await view('drums');
  if(lunch){
    await move('W',34);await move('D',28,'Give Lou his lunch');await view('lou-cart','Give Lou his lunch');
-   await useIt();await tick(73);await view('lou');await use('#reply');await tick(40);await view('sushi');
+   if(steady)await turn(299,86);
+   await useIt();await tick(73);await view('lou');await use('#reply');
+   if(process.argv.includes('--unbox')){
+     for(let i=0;i<5;i++){await tick(1);await view('lid-'+i)}
+   }else await tick(40);
+   await view('sushi');
+   if(steady)await turn(-299,-86);
    await move('A',55);await state('opened');
    await move('D',77,'Talk to Lou');await useIt();await tick(323);await state('message');
    await use('#bag');await use('[data-item=lunch]');await view('love');await use('.inspect .action');await tick(15);
    await page.evaluate(()=>tap('KeyR'));await tick(15);
-   await walkUp('Tell Rita he loves her');await useIt();await tick(119);await view('phone');
+   await walkUp('Tell Rita he loves her');
+   if(steady)await turn(235,58);
+   await useIt();await tick(119);await view('phone');
    await use('#map');await use('#close');await tick(22);await state('message');
    await useIt();await tick(385);await state('saved');
    await useIt();await tick(65);await view('recording');

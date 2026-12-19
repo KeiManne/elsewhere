@@ -27,7 +27,12 @@ function reflected(T,light){
      float height=address.y-max(0.,(-address.z-126.87)*.2834);
      vec3 bounce=vec3(.93,.027,.037)*stair*(1.-smoothstep(.02,1.74,height))*(.33+.83*max(-norm.y,0.));
      vec3 skin=(vec3(.105,.094,.123)+1.25*wash+bounce)*diffuseColor.rgb;
-     skin+=.151*bounce+rim*(.029+.223*splash(address,-v));
+     // Fibres on dark cloth pick up the wet street below and the signs
+     // behind the viewer, even when the face of the coat is in shadow.
+     vec3 signs=splash(address,-v);
+     float weave=1.-smoothstep(.025,.127,dot(diffuseColor.rgb,vec3(.213,.715,.072)));
+     skin+=.151*bounce+rim*(.029+.223*signs);
+     skin+=weave*(.021+.018*max(-norm.y,0.))*(.41*wash+.59*signs+vec3(.038,.046,.075));
      outgoingLight=mist(address,skin);
      #include <opaque_fragment>`)
  };

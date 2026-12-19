@@ -32,17 +32,40 @@ function umbrella(rig,x,high){
  turn(x,high+.331,0,[[0,.063],[.034,.056],[.047,0]],dark,7)
 }
 
-function bake(rig,x,y,z){
- const path=[[-.084,-.039],[-.025,-.002],[.02,.057],[.064,.089],[.103,.081],[.134,.049],[.14,.003],
-   [.118,-.041],[.071,-.065],[0,-.073],[-.069,-.068],[-.119,-.046],[-.147,-.007],[-.131,.043],
-   [-.106,.077],[-.069,.085],[-.028,.06],[.007,.013],[.089,-.054]];
- const p=(u,v,i)=>[x+u,y+v,z+.264*v+(i>12?.022:0)];
+// A continuous strand crosses twice. Its two ends tuck over the loop.
+function bake(rig,x,z,j){
+ const dough=[[-.114,.033],[-.094,.044],[-.032,-.001],[.045,-.067],[.101,-.061],
+   [.133,-.014],[.096,.037],[0,.069],[-.094,.038],[-.137,-.013],[-.102,-.063],
+   [-.045,-.064],[.029,-.004],[.099,.048],[.114,.03]];
+ const visit=t=>{
+   const index=Math.max(1,Math.min(12.9999,1+t*12));
+   const k=Math.floor(index),a=index-k;
+   const point=i=>{
+     const p=dough[k-1][i],q=dough[k][i],r=dough[k+1][i],s=dough[k+2][i];
+     return q+.5*a*(r-p+a*(2*p-5*q+4*r-s+a*(3*(q-r)+s-p)))
+   };
+   const lift=.043*Math.exp(-(((index-12.29)/1.08)**2))+.038*Math.exp(-(((index-1)/.52)**2));
+   return [x+point(0)+.0023*sin(k+j)*sin(PI*a),1.046+lift+.002*sin(t*35+j),z+point(1)]
+ };
  let last;
- for(const [i,[u,v]] of path.entries()){
-   const end=p(u,v,i);
-   if(last)rig.bar(...last,...end,.0217,i<10?0xbe5b1b:0xb64f0f,7);
-   if(i%2)rig.box(end[0],end[1]+.009,end[2]+.019,.009,.008,.008,0xffefcb);
-   last=end
+ for(let i=0;i<=52;i++){
+   const t=i/52,[u,y,v]=visit(t);
+   const [a,,b]=visit(t-.002),[c,,d]=visit(t+.002),angle=Math.atan2(d-b,c-a);
+   const r=.02+.003*cos(8*t+j)+.002*sin(35*t);
+   const row=[];
+   for(let k=0;k<9;k++){
+     const s=2*PI*k/9;
+     const p=[u-r*sin(angle)*sin(s),y+r*cos(s),v+r*cos(angle)*sin(s)];
+     row.push(p)
+   }
+   if(last)for(let k=0;k<9;k++){
+     const m=(k+1)%9;
+     const tone=k===0||k===8?i%12<5?0xa34a13:0xad5014:k===1||k===7?0xc57c32:k===2||k===6?0xd8944b:0x773508;
+     rig.face(last[k],last[m],row[m],row[k],0x4000000+tone)
+   }
+   if(!i||i===52)for(let k=0;k<9;k++)rig.face(row[k],row[(k+1)%9],[u,y,v],null,0x994313);
+   if(i%3!==0)rig.box(u+.012*sin(i+j),y+r-.002,v+.008*sin(12*i),.003+.001*sin(i),.004,.004,0xffebcf,i);
+   last=row
  }
 }
 
@@ -102,19 +125,27 @@ export function pushcarts(street,rig,signs,light){
      box(0,1.933,j*.541,2.452,.043,.066,lamp+0xffedbb);
      light.source(x-.655*j,1.847,z,1.783,.634,[0,0,0],null,j>0?[5.283,4.157,3.061]:[1.27,1.536,1.773])
    }
-   box(.024,.986,.519,1.104,.044,.564,0x282824);
-   // Individual strips of the end-grain board under the takeaway box.
-   box(-.687,.984,.425,.287,.02,.375,0x713b21);
-   for(let i=0;i<7;i++)box(-.81+i*.041,.996,.425,.0407,.006,.375,[0xc28653,0xae6e3b,0xd08d56][i%3]);
-   for(const z of [.309,.325])bar(-.816,1.002,z,-.567,1.002,z+.022,.0055,0xffdfa2,6);
+   box(.071,.98,.518,1.051,.053,.557,0x222322);
+   for(let i=0;i<23;i++)bar(-.44+i*.044,1.013,.251,-.44+i*.044,1.013,.784,.008,steel,6);
+   // Laminated maple across the counter with a juice groove on each side.
+   box(-.692,.979,.421,.363,.028,.386,0x62341f);
+   for(let i=0;i<9;i++)box(-.852+i*.04,.996,.421,.0398,.006,.386,
+     0x3000000+[0xc28653,0xae6e3b,0xd08d56,0xbd7a45][i%4]);
+   for(const s of [-1,1])box(-.692+s*.156,.999,.421,.003,.001,.356,0x6b3720);
+   for(const z of [.54,.557]){
+     bar(-.817,.998,z,-.573,.998,z+.016,.0058,0x633c28,6,.0039);
+     bar(-.815,1.004,z,-.573,1.003,z+.016,.0045,0xecbd84,7,.0023)
+   }
    for(let k=0;k<3;k++){
-     const x=.379*(k-1);
-     bake(rig,x,1.136,.775);bake(rig,x,1.041,.5)
+     const x=.342*(k-1)+.079;
+     bake(rig,x,.406,k);
+     bake(rig,x,.657,k+3)
    }
    for(let j=0;j<4;j++){
      const x=-1.215+j*.142;
-     turn(x,.968,.717,[[0,.058],[.132,.059],[.186,.028],[.234,.024],[.236,0]],j%2?0x244527:0x9a1a18,7);
-     turn(x,1.18,.717,[[0,.029],[.026,.027],[.031,0]],j%2?0xd6bc79:0xecbf9b,7);
+     turn(x,.961,.717,[[0,.05],[.01,.059],[.129,.059],[.149,.056],[.168,.049],[.177,.034],[.186,.028]],j%2?0x334b20:0x9a2316,18);
+     turn(x,1.142,.717,[[0,.034],[.027,.034],[.031,.018],[.076,.007],[.078,.005],[.077,0]],j%2?0xf9bd56:0xedcaa4,16);
+     for(let n=0;n<2;n++)turn(x,1.147+n*.011,.717,[[0,.034],[.002,.036],[.005,.034]],j%2?0xe7a434:0xaf7337,16);
      box(x,1.06,.774,.063,.068,.007,0xf0e9d3);
      box(x,1.06,.779,.05,.021,.005,j%2?0xb69756:0xb52e2b)
    }
@@ -135,7 +166,7 @@ function uniform({body,head,cord,box,oval},name){
    cord(node,brass,.0029,knot.map(([u,v])=>[x+u*.001,y+v*.001,z-.006]));
    for(const s of [-1,1])oval(node,ivory,x+s*.015,y+.003,z-.009,.0014,.001,.0009)
  };
- if(name==='Rita')patch(head,0,.219,-.132);
+ patch(head,0,.219,-.132);
  patch(body,.056,.343,-.19);
  box(body,navy,-.045,.344,-.186,.091,.039,.008);
  box(body,ivory,-.045,.344,-.191,.086,.034,.002);
@@ -169,7 +200,7 @@ export function* keepers(T,scene,cast,api){
      tailor:parts=>uniform(parts,carts[i].name),
      skin:i?0x724333:0xb77458,hair:i?0x1a1010:0x38201b,
      top:i?0x9d472d:0x24547b,trim:0x847760,jean:0x31313e,fit:'apron',
-     style:i?'brushed':'cap',slim:!i});
+     style:'cap',slim:!i});
    cook.root.position.set(x+.235,.031,z+.084);cook.root.rotation.y=PI/2;
    scene.add(cook.root);cooks.push(cook);yield
  }

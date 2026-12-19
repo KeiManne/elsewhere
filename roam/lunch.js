@@ -1,41 +1,11 @@
 import {scenery} from './boardwalk.js';
+import {takeaway} from './bento.js';
 import {lunch,lunchKey} from './encounters.js';
 import {carts} from './pushcart.js';
 import {grip} from './cityGags.js';
 
 const {PI,max,min,hypot,exp}=Math;
 const smooth=t=>(t=max(0,min(1,t)),t*t*(3-2*t));
-
-// One takeout box, folded from a single piece of red and white card.
-// The back crease stays put when the tab comes up.
-function takeaway(T,scene){
- const box=new T.Group(),lid=new T.Group(),card=new T.MeshStandardMaterial({roughness:.78});
- const tray=scenery(T,box,card),flap=scenery(T,lid,card);
- tray.box(0,.005,0,.242,.01,.162,0x291b1a);
- for(const s of [-1,1]){
-   tray.box(s*.12,.036,0,.007,.067,.164,0x972c1a);
-   tray.box(0,.036,s*.08,.242,.067,.006,0xc1432b);
-   flap.box(s*.12,-.009,-.082,.006,.022,.164,0xf3dfad)
- }
- for(const z of [-.034,.034])for(let x=-.081;x<.1;x+=.054){
-   const roll=(r,y,h,c)=>tray.tube(x,y,z,x,y+h,z,r,c);
-   roll(.051,.012,.046,0x192b1a);roll(.047,.058,.003,0xfff5e8);
-   roll(.032,.061,.002,x>0?0xf18241:0xb52931);
-   tray.oval(x+.009,.063,z-.007,.006,.003,.011,0x86a84a);
-   tray.oval(x-.005,.063,z+.011,.009,.002,.003,0xfaca87);
-   for(let i=0;i<10;i++){
-     const a=i*.628+3*x+4*z;
-     tray.oval(x+.019*Math.cos(a),.0615,z+.019*Math.sin(a),.0026,.0017,.004,i%2?0xf1dcc0:0xfffcf0,0,a)
-   }
- }
- flap.box(0,0,-.082,.244,.006,.171,0xfdf1d4);
- flap.box(0,.004,-.083,.178,.004,.05,0xd3311b);
- flap.box(0,.008,-.083,.171,.004,.042,0xffc636);
- for(let i=0;i<6;i++)flap.box(-.064+i*.026,.011,-.083,.015,.002,.021,0xb52118);
- lid.position.set(0,.072,.081);box.add(lid);scene.add(box);
- tray.finish();flap.finish();box.rotation.y=PI/2;box.visible=false;
- return {box,lid}
-}
 
 function phone(T,cook){
  const phone=new T.Group(),rim=scenery(T,phone,new T.MeshStandardMaterial({roughness:.39}));
@@ -52,9 +22,11 @@ export function lunchRun(T,scene,api,cooks){
  const reach=cooks.map(cook=>grip(T,cook));
  const eye=new T.PerspectiveCamera(),aim=new T.Vector3(),tilt=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.145);
  const state=()=>api.storage.getItem(lunchKey);
+ const hook=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,PI/2,'ZXY'));
+ const steady=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,-PI/2,'ZXY'));
  const names=carts.map(c=>c.name);
  const points=carts.map(({x,z},i)=>({x:x-1.75,z,name:names[i]+'’s cart',icon:'city'}));
- let near=-1,actor=-1,hold=false,blend=0,reveal=0,raise=0,open=0,pass=1;
+ let near=-1,actor=-1,hold=false,blend=0,reveal=0,raise=0,open=1,pass=1,lean=0,grasp=0;
  function cancel(){hold=false;blend=0;near=actor=-1;reveal=0}
  function listener(name,p,camera){
    const i=names.indexOf(name);
@@ -97,20 +69,39 @@ export function lunchRun(T,scene,api,cooks){
    const filming=line===lunch.message&&rita>1.03;
    raise+=((filming?1:0)-raise)*a;
    const eating=key==='opened'||key==='message'||key==='saved';
-   open+=((eating?1:0)-open)*(api.reduced?1:1-exp(-dt*6.5));
-   const watch=actor===1&&line===lunch.open&&lou>=0&&lou<1.53;
+   open=eating?(api.reduced?1:min(1,open+dt/.57)):0;
+   const watch=actor===1&&line===lunch.open&&lou>=0&&lou<1.94;
    reveal+=((watch?1:0)-reveal)*a;
    const cart=key?1:0;
    const {x,z}=carts[cart];
-   pass=min(1,pass+(api.reduced?1:dt*2.42));
-   box.visible=cooks[cart].root.visible&&(key!=='carrying'||actor===1&&api.speaking);
-   box.position.set(x-.446-.079*(1-smooth(pass)),.999,z-.688);
-   lid.rotation.x=open*1.89;
+   pass=min(1,pass+(api.reduced?1:dt*1.79));
+   const arrive=smooth(pass),slide=.057*(1-arrive);
+   const receiving=actor===1&&line===lunch.bag;
+   box.visible=cooks[cart].root.visible&&(key!=='carrying'||receiving);
+   box.position.set(x-.391-slide,.999,z-.688);
+   const angle=smooth(open)*1.987;
+   lid.rotation.x=angle;
    if(cooks[1].root.visible){
-     const take=line===lunch.bag?smooth(lou*2.3):reveal;
-     cooks[1].head.rotation.x-=.45*take;
-     cooks[1].head.rotation.y+=.28*take;
-     if(take>.001)reach[1](1,.57,1.139+.12*open,-.467,take)
+     // Reach only for the real parcel. The fingers follow the moving lip
+     // from its outer edge, then release before the lid settles upright.
+     const cook=cooks[1];
+     grasp=receiving?arrive:eating?1-smooth((open-.61)/.39):grasp*exp(-dt*12);
+     if(api.reduced&&!receiving)grasp=0;
+     lean+=(grasp-lean)*(api.reduced?1:1-exp(-dt*7));
+     const bend=Math.max(lean,grasp);
+     cook.body.rotation.z-=.223*bend;
+     cook.body.rotation.x-=.442*bend;
+     cook.body.position.x+=.099*bend;
+     cook.body.position.z-=.062*bend;
+     // He looks up for the question, then down at the box on "Please".
+     const peek=api.reduced?0:max(smooth((lou-1.34)/.6),smooth(open*3));
+     cook.head.rotation.x+=(.448-.714*peek)*bend;
+     cook.head.rotation.y-=(.114+.444*peek)*bend;
+     // Keep both wrists above the steel rail while his weight shifts.
+     const rise=.116*Math.sin(PI*grasp);
+     reach[1](1,.303+.38*grasp,1.148+rise+(.161*Math.sin(angle)-.053)*grasp,
+       -.291-(.189+slide+.155*Math.cos(angle))*grasp,1,hook);
+     reach[1](-1,-.19,1.166,-.407,bend,steady)
    }
    cell.visible=raise>.08&&cooks[0].root.visible;
    if(cell.visible)reach[0](1,.373,1.09+.48*raise,-.397,raise,tilt)
@@ -123,9 +114,9 @@ export function lunchRun(T,scene,api,cooks){
    const {x,z}=carts[actor],portrait=camera.aspect<.94;
    const a=smooth(blend)*min(1,api.motion.amount*1.6);
    eye.position.set(x-(portrait?1.71:1.51)+reveal*.58,1.66+.214*reveal,z-.164-.463*reveal);
-   eye.lookAt(aim.set(x+.19-.62*reveal,1.465-.39*reveal,z+.08-.751*reveal));
+   eye.lookAt(aim.set(x+.19-.62*reveal,1.465-.349*reveal,z+.08-.751*reveal));
    camera.position.lerp(eye.position,a);camera.quaternion.slerp(eye.quaternion,a);
-   return fov+(portrait?64-fov:44-fov)*a
+   return fov+((portrait?64:44-9*reveal)-fov)*a
  }
  function items(){
    const key=state();

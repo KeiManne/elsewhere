@@ -22,6 +22,23 @@ async function visit(browser,phone,id){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
+ if(id==='nyc'&&process.argv.includes('--lunch'))await page.addInitScript(()=>{
+   // ACES can turn tyres and coats fully black on a wide night shot.
+   // Tag non-finite HDR samples before they reach the tone curve.
+   const gl=WebGL2RenderingContext.prototype,compile=gl.shaderSource;
+   gl.shaderSource=function(shader,src){
+     const out='gl_FragColor=vec4(max(lit,vec3(0.))*finish.z,1.);';
+     if(src.includes(out)){
+       window.testNight=true;
+       src=src.replace(out,`
+         if(any(isnan(lit))||any(isinf(lit))||any(isnan(surface))||any(isinf(surface))){
+           gl_FragColor=vec4(0.,1.,4./255.,1.);return;
+         }
+       `+out)
+     }
+     compile.call(this,shader,src)
+   }
+ });
  if(studio&&process.argv.includes('--saved-take'))await page.addInitScript(()=>localStorage.setItem('km.fastlane.take','spin'));
  if(studio&&process.argv.includes('--pit'))await page.addInitScript(()=>{
    const play=HTMLVideoElement.prototype.play;
@@ -73,14 +90,18 @@ async function visit(browser,phone,id){
      const gl=$('#world canvas').getContext('webgl2');
      test(!gl.getError()&&!gl.isContextLost(),'WebGL');
      if(['clerk','counter','question','rita','lou'].includes(label)&&gl.getExtension('EXT_color_buffer_float')){
-       // The HDR curve leaves a little light in every shadow. A cluster of
-       // zeroes on the tiles means non-finite bounce light reached the display.
+       const night=label==='rita'||label==='lou';
+       if(night)test(window.testNight,'Night lighting probe');
        const w=gl.drawingBufferWidth,h=Math.floor(gl.drawingBufferHeight*.45);
        const pixels=new Uint8Array(w*h*4);
        gl.readPixels(0,label==='clerk'||label==='counter'?0:Math.floor(h*.58),w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-       let black=0;
-       for(let i=0;i<pixels.length;i+=4)if(!(pixels[i]|pixels[i+1]|pixels[i+2]))black++;
-       test(black<12,black+' dead pixels at '+label)
+       let black=0,invalid=0;
+       for(let i=0;i<pixels.length;i+=4){
+         if(!(pixels[i]|pixels[i+1]|pixels[i+2]))black++;
+         if(!pixels[i]&&pixels[i+1]===255&&pixels[i+2]===4)invalid++
+       }
+       if(night)test(!invalid,invalid+' non-finite pixels at '+label);
+       if(!night||!matchMedia('(prefers-reduced-motion: reduce)').matches)test(black<12,black+' dead pixels at '+label)
      }
      return [prompted(),$('#switch span')?.textContent].join(' / ')
    },label);

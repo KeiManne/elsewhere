@@ -1,3 +1,4 @@
+import {chartImage} from './portable.js';
 import image from './surfaces/sol.webp';
 import lunar from './surfaces/lroc_1k.jpg';
 import {neighbours,earth,sun,courseNote} from './ephemeris.js';
@@ -21,8 +22,9 @@ export function starChart(api,course,select){
  <div class="solar-leg"><div><small></small><p aria-live="polite"></p></div><button class="plot"></button></div>
  <div class="home-leg"><span>Local flights</span>${['Arrakis','Alba','Vesper','Death Star'].map((label,i)=>`<button data-local="${[2,0,1,3][i]}">${label}</button>`).join('')}</div>`,'orrery');
  const route=root.querySelector('.solar-leg'),plot=root.querySelector('.plot'),nodes=[...root.querySelectorAll('[data-orbit]')];
- root.querySelector('.planet-grid').style.setProperty('--surface','url("'+image+'")');
- root.querySelector('[data-orbit="5"] i').style.backgroundImage='url("'+lunar+'")';
+ const dialog=root.closest('dialog');
+ root.querySelector('.planet-grid').style.setProperty('--surface','url("'+chartImage(dialog,image)+'")');
+ root.querySelector('[data-orbit="5"] i').style.backgroundImage='url("'+chartImage(dialog,lunar)+'")';
  const choose=i=>{api.closePanel();select(i)};
  function point(i){
    for(const node of nodes)node.setAttribute('aria-pressed',String(+node.dataset.orbit===i));

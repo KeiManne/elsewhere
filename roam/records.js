@@ -1,3 +1,4 @@
+import {unpackMusic} from './portable.js';
 import {places} from './places.js';
 
 // Links open the artist or label's player. The mixer uses the room's
@@ -118,13 +119,18 @@ export function recordPlayer(profiles,setScore){
        if(saved===undefined)storage.setItem(label(id),'')
      }
      if(!file&&!track){pending=false;mix();return}
+     const builtIn=!file;
+     if(builtIn&&track.startsWith('data:')){
+       file=await unpackMusic(track,()=>token===generation);
+       if(token!==generation)return
+     }
      // Stream long records into the same speech-ducked mix as the band.
      // Decoding a whole album into an AudioBuffer can exhaust a phone.
      const audio=new Audio(),ctx=bed.context,vol=ctx.createGain();
      vol.gain.value=0;
      const src=ctx.createMediaElementSource(audio),url=file&&URL.createObjectURL(file);
      active={audio,src,vol,url,depth:row[3],slot:k,timer:setTimeout(fail,8000)};
-     if(id==='orbit'&&!file){
+     if(id==='orbit'&&builtIn){
        // The first piano notes sit well below the louder passages. Lift the
        // recording and protect the loud sections before mixing in the hull.
        const range=ctx.createDynamicsCompressor();
@@ -150,9 +156,9 @@ export function recordPlayer(profiles,setScore){
    const value=1-.76*Math.min(1,amount*1.28);
    if(Math.abs(distance-value)>.009){distance=value;mix()}
  }
- function thrust(speed){
+ function thrust(speed,distress){
    if(!active||area!=='orbit')return;
-   const k=1-.33*Math.min(1,Math.max(0,speed-9)/21);
+   const k=distress?.24:1-.33*Math.min(1,Math.max(0,speed-9)/21);
    if(Math.abs(k-distance)>.022){distance=k;mix()}
  }
  function settings(page,back){

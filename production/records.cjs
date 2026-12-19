@@ -45,6 +45,9 @@ function pack(dir){
  for(const name of tracks.values())assert(fs.existsSync(path.join(dir,name)),'Missing soundtrack file '+name)
 }
 function monitor(){
+ const sizes=new Map(),make=URL.createObjectURL.bind(URL),release=URL.revokeObjectURL.bind(URL);
+ URL.createObjectURL=file=>{const url=make(file);sizes.set(url,file.size);return url};
+ URL.revokeObjectURL=url=>{sizes.delete(url);release(url)};
  if(!localStorage.getItem('km.elsewhere.v1'))localStorage.setItem('km.elsewhere.v1','["dunes","house","jazz","coordinates"]');
  const media=[],open=AudioContext.prototype.createMediaElementSource;
  AudioContext.prototype.createMediaElementSource=function(player){
@@ -58,7 +61,7 @@ function monitor(){
  window.notes=()=>media.filter(m=>m.player.getAttribute('src')).map(({player,meter,signal})=>{
    meter.getFloatTimeDomainData(signal);
    const src=player.src;
-   const path=src.startsWith('data:')?'data:'+((src.length-src.indexOf(',')-1)*.75-(src.endsWith('==')?2:src.endsWith('=')?1:0)):new URL(src).pathname;
+   const path=sizes.has(src)?'data:'+sizes.get(src):new URL(src).pathname;
    return {time:player.currentTime,samples:signal.some(v=>Math.abs(v)>.001),path,local:src.startsWith('blob:'),loop:player.loop}
  })
 }

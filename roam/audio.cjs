@@ -7,10 +7,13 @@ function monitor(){
  localStorage.setItem('km.elsewhere.v1',JSON.stringify(['house','jazz','coordinates']));
  const links=AudioNode.prototype.connect,start=AudioBufferSourceNode.prototype.start;
  const loops=new Set(),filters=new WeakMap(),outputs=[];
+ let skid;
+ window.skidVolume=()=>skid?.value;
  AudioNode.prototype.connect=function(dest,...args){
    // The two cabin loops and the two gym loops have different filters.
    // Record them before the mixer starts modulating each frequency.
    if(this instanceof AudioBufferSourceNode&&!filters.has(this))filters.set(this,dest.frequency?.value??dest.constructor.name);
+   if(this instanceof BiquadFilterNode&&this.frequency.value===871)skid=dest.gain;
    if(dest===this.context.destination){
      const m=this.context.createAnalyser();m.fftSize=4096;
      links.call(this,m);outputs.push(m)
@@ -75,7 +78,7 @@ function monitor(){
    await p.addInitScript(setup);await p.addInitScript(monitor);
    await p.goto(pathToFileURL(__dirname+'/index.html').href,{waitUntil:'domcontentloaded'});
    const bands={
-     dunes:[891,187,740],street:[224,162,478,984,242,663],shop:[287,1783],gym:[214,1130],
+     dunes:[891,187,740],street:[224,162,478,984,242,663,871,1287],shop:[287,1783],gym:[214,1130],
      race:[350,'GainNode'],cabin:[415,109],shelf:[510,415,109],ice:[510],noLoops:[],muted:[]
    };
    const check=async(place,route,mix='noLoops')=>{
@@ -94,6 +97,14 @@ function monitor(){
    // On narrow screens the camera looks along the kerb towards the car.
    await check('city',()=>{if(innerWidth/innerHeight<.73)move('J',6);move('W',73);move('D',32);tap('KeyE');tick(38);test(prompted().includes('Soda'),'inside the shop')},'shop');
    await check('city',()=>{click('#map');click('[data-go=beach]');tick(6);test($('#switch span').textContent==='Get out','driving')},'street');
+   // The two tyre bands share a fader. Sitting at the wheel should be
+   // silent until the back tyres slide. They release as the wheels grip.
+   assert.equal(await p.evaluate(()=>skidVolume()),0);
+   await p.evaluate(()=>{key('KeyW');tick(43);key('Space');key('KeyD');tick(7)});
+   await p.waitForFunction(()=>skidVolume()>.019,null,{polling:30,timeout:1600});
+   await p.evaluate(()=>{key('KeyD',false);key('Space',false);key('KeyW',false);tick(62)});
+   await p.waitForFunction(()=>skidVolume()<.001,null,{polling:30,timeout:2100});
+   console.log('PASS handbrake tyre sound and release');
    await check('dunes',()=>{tap('KeyQ');tick(10)},'dunes');
    await check('city',()=>{key('KeyS');for(let i=0;i<60&&at()==='dunes';i++)tick();key('KeyS',false);tick(2)},'street');
    await check('gym',()=>mapTo('gym'),'gym');

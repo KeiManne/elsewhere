@@ -8,6 +8,15 @@ const host='https://keithjmenezes.com',url=host+'/elsewhere',folder=process.argv
 const directory='km.elsewhere.players.v1',story='km.elsewhere.v1';
 if(folder)fs.mkdirSync(folder,{recursive:true});
 
+// EW_KEYBOARD=1 exercises keyboard activation throughout both desktop
+// journeys. Touch still goes through real taps on the compact layout.
+const keyboard=process.env.EW_KEYBOARD==='1';
+async function desktop(tab,s){
+ if(!keyboard)return tab.click(s);
+ const control=tab.locator(s).first();
+ await control.waitFor({state:'visible'});
+ await control.press('Enter')
+}
 async function play(browser,touch){
  const options={hasTouch:touch,isMobile:touch&&engine!=='firefox',serviceWorkers:'block',
    reducedMotion:'reduce',viewport:touch?{width:390,height:844}:{width:1280,height:720}};
@@ -33,7 +42,7 @@ async function play(browser,touch){
    localStorage.setItem('km.elsewhere.stats.off','1')
  });
  const p=await ctx.newPage(),other=await ctx.newPage();
- const hit=async (s,tab=p)=>touch?tab.tap(s):tab.click(s);
+ const hit=async (s,tab=p)=>touch?tab.tap(s):desktop(tab,s);
  const shot=async tag=>{if(folder)await p.screenshot({path:path.join(folder,name+'-'+tag+'.jpg'),quality:91})};
  const status=part=>p.waitForFunction(s=>document.querySelector('#post-status').textContent.includes(s),part);
  try{
@@ -104,7 +113,7 @@ async function play(browser,touch){
    assert.deepEqual(await p.evaluate(key=>[localStorage.getItem(key+'.active'),
      Object.keys(localStorage).filter(k=>k.startsWith('km.player.2.'))],directory),['1',[]]);
    assert.deepEqual(stats,[]);assert.deepEqual(errors,[]);
-   console.log('PASS',engine,name,'two tabs, profile reload, partial quota, travel search, private postcard, failure, copy, retry, focus and opt-out')
+   console.log('PASS',engine,keyboard&&!touch?'keyboard':name,'two tabs, profile reload, partial quota, travel search, private postcard, failure, copy, retry, focus and opt-out')
  }catch(e){await shot('error').catch(()=>{});console.error(errors);throw e}
  finally{await ctx.close()}
 }
@@ -114,8 +123,8 @@ async function offline(browser){
  try{
    await p.addInitScript(()=>{Object.defineProperty(Storage.prototype,'setItem',{value:()=>{throw Error('quota')}})});
    await p.goto(pathToFileURL(path.resolve(__dirname,'../roam/index.html')).href);
-   await p.click('#start');await p.click('#stay');await p.click('#post');await p.waitForSelector('.unsaved');
-   await p.click('.postlinks [data-feedback]');assert(!await p.isVisible('#letter [type=submit]'));
+   await desktop(p,'#start');await desktop(p,'#stay');await desktop(p,'#post');await p.waitForSelector('.unsaved');
+   await desktop(p,'.postlinks [data-feedback]');assert(!await p.isVisible('#letter [type=submit]'));
    assert(await p.isVisible('#copy-card'));await p.keyboard.press('Escape');
    assert(await p.isVisible('#book.postbook[open]'));console.log('PASS',engine,'offline warning and copy-only feedback')
  }finally{await p.close()}

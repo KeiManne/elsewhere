@@ -18,6 +18,9 @@ export const streetGloss=`
    vec3 off=p-vec3(anchor.x,streetHeight,anchor.y);
    vec3 d=normalize(r+off*inversesqrt(484.+1.49*dot(off,off)));
    vec2 uv=vec2(atan(d.z,d.x),asin(clamp(d.y,-.99,.99)))*.15915494+vec2(.5,row);
+   #ifdef COAST_MIP
+     lod=max(0.,lod+log2(float(textureSize(streetLights,0).x)/512.));
+   #endif
    vec3 c=textureLod(streetLights,uv,lod).rgb;
    return c*c*5.;
  }
@@ -32,7 +35,7 @@ export const streetGloss=`
 
 // The panorama is the soft lobe. Use the existing shadowed light at the
 // fragment to gate the sun glint, including under the shop awnings.
-export const coastalFinish=streetGloss+`
+export const coastalFinish='\n#define COAST_MIP\n'+streetGloss+`
  vec3 coastLobe(vec3 p,vec3 n,vec3 tint,vec3 lit,float rough,float alloy){
    vec3 eye=normalize(cameraPosition-p);
    vec3 ray=reflect(-eye,n);

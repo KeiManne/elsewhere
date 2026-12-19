@@ -39,6 +39,15 @@ function photograph(eyes){
    renderer.setRenderTarget(previous);
  }
  if(renderer.getContext().getError())throw Error('Invalid street render');
+ // The coast uses this sheet as a soft reflection under direct glints.
+ // Filter all 512 samples across the horizon before encoding the smaller mip.
+ if(counter.area==='city'){
+   const packed=document.createElement('canvas');
+   packed.width=packed.height=192;
+   const ink=packed.getContext('2d');
+   ink.imageSmoothingQuality='high';ink.drawImage(sheet,0,0,packed.width,packed.height);
+   return packed.toDataURL('image/webp',.9).split(',')[1]
+ }
  return sheet.toDataURL('image/webp',.91).split(',')[1]
 }
 (async()=>{

@@ -36,7 +36,7 @@ function fracture(T,large,key){
 }
 
 export function scatterStones(T,root,site,key,grit,ground,goal){
- const rock=weather(new T.MeshLambertMaterial({color:site.tint,vertexColors:true}),grit,1.11,1.81,1.58,true);
+ const rock=weather(new T.MeshLambertMaterial({color:site.tint,vertexColors:true,blending:T.CustomBlending}),grit,1.11,1.81,1.58,true);
  const span=16,patches=[],obstacles=[],colour=new T.Color(),o=new T.Object3D();
  const {x:east,z:north}=site.field;
  function group(count,large){
@@ -96,5 +96,5 @@ export function scatterStones(T,root,site,key,grit,ground,goal){
    }
  }
  move(0,0);
- return {move,stones,obstacles}
+ return {move,stones,obstacles,rock}
 }

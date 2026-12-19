@@ -25,7 +25,7 @@ export function solarSky(T,scene,area){
  const origin=new T.Vector3(),axes=new T.Matrix3();
  const uniforms={ready,weather:{value:weather},detail,altimeter:area.sky.material.uniforms.relief,atlas:{value:atlas},moon:area.sky.material.uniforms.albedo||{value:null},
    bodies:{value:positions},tilts:{value:spin},clock:{value:0},exclude:{value:-1},grounded:{value:0},
-   skyTint:{value:new T.Color()},haze:{value:0},
+   skyTint:{value:new T.Color()},haze:{value:0},veil:{value:1},
    origin:{value:origin},axes:{value:axes},speed:{value:0},axis:{value:new T.Vector3()}};
  const ice=ringIce(T,scene,positions[4],spin[4],uniforms.clock);
  const sky=new T.Mesh(area.sky.geometry,new T.ShaderMaterial({
@@ -45,7 +45,7 @@ export function solarSky(T,scene,area){
      uniform vec2 tilts[10];
      uniform vec3 origin,axis,skyTint;
      uniform mat3 axes;
-     uniform float haze;
+     uniform float haze,veil;
      uniform sampler2D atlas,moon,altimeter,weather;
      uniform float detail;
      const float pi=3.14159265359;
@@ -305,7 +305,7 @@ export function solarSky(T,scene,area){
          }
        }
        col+=curtains(eye,dir,dist);
-       if(haze>.01){
+       if(haze>.01&&veil>.001){
          float h=clamp(dot(dir,axes[1]),0.,1.);
          float glow=max(0.,dot(dir,sun));
          // Match the haze at the horizon to the fog on the terrain.
@@ -325,7 +325,7 @@ export function solarSky(T,scene,area){
            dusk=mix(skyTint,vec3(.45,.224,.118),sqrt(h));
            dusk+=.51*cloud+pow(glow,5.)*vec3(.47,.35,.13);
          }
-         col=mix(skyTint,dusk,depth);
+         col=mix(col,mix(skyTint,dusk,depth),veil);
        }
        if(speed>.01)col+=vec3(.083,.112,.19)*smoothstep(.34,1.,dot(axis,dir))*speed;
        gl_FragColor=sRGBTransferEOTF(vec4(col,1.));

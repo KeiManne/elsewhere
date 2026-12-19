@@ -1,7 +1,7 @@
 // Share the albedo and relief plate between the bedrock and the stones.
 // The fine features use metres in the tangent plane of the landing site.
 export function regolith(T,site,key,grit,sun){
- const material=new T.MeshLambertMaterial({color:site.tint});
+ const material=new T.MeshLambertMaterial({color:site.tint,blending:T.CustomBlending});
  material.grit=grit.plate;
  material.onBeforeCompile=s=>{
    s.uniforms.rockLight={value:sun};

@@ -89,7 +89,7 @@ export function surveyFlight(T,api,basin,skiff,wings,camera,gear,saved,readout,s
    const roll=bank*(1-smooth(join*3)),power=landed?0:p.power;
    rig.position.set(p.x,y-.11,p.z);rig.rotation.set(p.pitch,p.yaw,roll,'YXZ');
    skiff.update(dt,api.reduced?0:t,power*27,-roll,0,0);
-   wings(api.reduced?0:t,smooth(altitude/7),power,roll,max(-1,min(1,p.climb*.04)),altitude,true);
+   wings(api.reduced?0:t,smooth(altitude/7),power,roll,max(-1,min(1,p.climb*.04)),site.air?altitude:0,true);
    gear(rig,1-smooth((altitude-1.1)/5.61),join===.001&&!api.reduced);
    for(const [o,visible] of saved)o.visible=visible&&join<.41;
    controls();

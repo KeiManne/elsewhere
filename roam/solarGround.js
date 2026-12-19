@@ -1,36 +1,31 @@
-import {suitStep} from './surveyTerrain.js';
+import {launchFrom} from './launchArc.js';
+import {horizon,entryPath,entryEye,entryHeight,entryPitch} from './entryPath.js';
+import {sites,suitStep} from './surveyTerrain.js';
 import {surveyBasin} from './surveyBasin.js';
 import {surveyFlight,heading} from './surveyFlight.js';
 import {tracks,landingGear} from './landing.js';
-import {neighbours,earth} from './ephemeris.js';
+import {earth} from './ephemeris.js';
 import {lens} from './graphics.js';
 
 const {min,max,sin,cos,hypot,round,floor,exp,PI}=Math;
 const smooth=x=>{x=max(0,min(1,x));return x*x*(3-2*x)};
 
-// An east/north tangent plane with the Sun, Earth and the terrain lit in
-// one frame. Choose a sunlit ridge where Earth clears the lunar rim.
-function horizon(T,b){
- const v=(...a)=>new T.Vector3(...a),sun=b.centre.clone().negate().normalize();
- const mother=neighbours[0],earthward=v(mother.x,mother.y,mother.z).sub(b.centre).normalize();
- const up=v(0,1,0).projectOnPlane(sun).normalize();
- if(b.key==='luna')up.crossVectors(sun,earthward).normalize().addScaledVector(earthward,.15).addScaledVector(sun,.42);
- else up.addScaledVector(sun,b.key==='mercury'?.277:.74);
- up.normalize();
- const look=b.key==='luna'?earthward.clone():v().crossVectors(sun,up).normalize().addScaledVector(sun,-.38);
- look.projectOnPlane(up).normalize();
- const right=v().crossVectors(look,up),back=look.negate();
- const axes=new T.Matrix3().set(right.x,up.x,back.x,right.y,up.y,back.y,right.z,up.z,back.z);
- const inverse=axes.clone().transpose();
- return {axes,origin:b.centre.clone().addScaledVector(up,b.r),ray:earthward.applyMatrix3(inverse),sun:sun.applyMatrix3(inverse)}
-}
-
-export function landingSite(T,api,b){
+export function landingSite(T,api,b,radial,forward){
  const frame=horizon(T,b);
+ const path=entryPath(T,radial,forward,frame.axes);
+ const env=sites[b.key];
+ const fillColor=new T.Color(env.air?env.haze:0x91afe9),bounce=new T.Color(env.shade),sunlight=new T.Color(env.air?0xffdfba:0xfffaf6);
+ const skyPower=env.air?1.74:.59,power=b.key==='venus'?2.58:5.31;
+ function light(area,fill,v,dir){
+   fill.position.copy(dir);
+   fill.color.lerp(fillColor,v*v);fill.groundColor.lerp(bounce,v*v);
+   fill.intensity+=(skyPower-fill.intensity)*v*v;
+   area.sun.intensity+=(power-area.sun.intensity)*v*v;area.sun.color.lerp(sunlight,v*v)
+ }
  const root=new T.Group(),steps=surveyBasin(T,root,b.key,frame.sun);
  let basin=null;
  function build(){if(!basin)basin=steps.next().value}
- return {build,dispose(){steps.return();api.retire(root)},enter(scene,camera,area,fill,skiff,wings,stars,readout,status){
+ return {build,path,light,dispose(){steps.return();api.retire(root)},enter(scene,camera,area,fill,skiff,wings,stars,readout,status){
    while(!basin)build();
    const {station,site,goal,obstacles,ground}=basin;
    const {axes,origin,sun,ray}=frame;
@@ -42,13 +37,12 @@ export function landingSite(T,api,b){
    u.haze.value=site.air;u.skyTint.value.set(site.haze).convertLinearToSRGB();
    const tint=scene.fog.color.clone();
    scene.fog.color.set(site.haze);scene.fog.density=site.air*(b.key==='venus'?.0074:.0051);
-   fill.color.set(site.air?site.haze:0x91afe9);
-   fill.groundColor.set(site.shade);fill.intensity=site.air?1.74:.59;
+   fill.color.copy(fillColor);fill.groundColor.copy(bounce);fill.intensity=skyPower;
    area.space.value=0;area.sky.material.uniforms.lightAxis.value.copy(sun);
    const lamp=area.sun;
-   lamp.color.set(site.air?0xffdfba:0xfffaf6);lamp.intensity=b.key==='venus'?2.58:5.31;
+   lamp.color.copy(sunlight);lamp.intensity=power;
    const saved=skiff.rider.concat(skiff.plumes).map(o=>[o,o.visible]);
-   const from=new T.Vector3(),look=new T.Vector3(),view=new T.Quaternion(),level=new T.Quaternion();
+   const look=new T.Vector3(),level=new T.Quaternion();
    const flag='sol-'+b.key;
    const solids=[[0,0,2.24],[0,goal,b.key==='mars'?2.19:1.73]];
    const {field}=site,second='sol-field-'+b.key;
@@ -58,7 +52,7 @@ export function landingSite(T,api,b){
    let age=api.reduced?4.38:0,leaving=false,walk=false,done=api.has(flag),since=50,near='',thrust=18;
    let x=0,z=-4.82,y=0,yaw=0,pitch=-.07,vy=0,vx=0,vz=0,flying=false,held=false;
    let pace=0,settle=0,kick=0,breath=1,focus=0,recognised=false;
-   let recall=0,fieldDone=api.has(second),touchdown=0,goUp=0;
+   let recall=0,fieldDone=api.has(second),touchdown=0,ascent=null;
    function complete(){
      if(!fieldDone){fieldDone=true;api.remember(second)}
    }
@@ -83,17 +77,16 @@ export function landingSite(T,api,b){
      walk=false;
      low.start(yaw,guide,hypot(x-solids[0][0],z-solids[0][1]))
    }
-   const amount=api.motion.amount;level.setFromEuler(new T.Euler(pitch,0,0));
+   const amount=api.motion.amount;level.setFromEuler(new T.Euler(b.key==='luna'?.09:-.105,0,0));
+   const arrival=new T.Vector3();
    function write(s){if(readout.textContent!==s)readout.textContent=s}
    function leave(){
      if(leaving)return;
-     if(low.active||walk&&(solids[0][0]||solids[0][1])){
-       goUp=api.reduced?.69:.001
-     }else if(walk){
-       from.copy(camera.position);view.copy(camera.quaternion);
-       if(hypot(x,z)>5.6)recall=.85
-     }
-     leaving=true;age=min(age,4.46);api.root.classList.remove('surveying');
+     if(walk&&hypot(x-solids[0][0],z-solids[0][1])>5.6)recall=.85;
+     if(!api.reduced)ascent=launchFrom(T,b,frame,skiff,camera,low.craft,basin,!!recall);
+     else recall=.85;
+     leaving=true;api.root.classList.remove('surveying');
+     api.root.querySelector('#launch').hidden=true;
      api.vehicle('','');api.buttons('boarding');api.prompt('');api.note('');status.textContent='Lifting off';api.foley('windup',.68)
    }
    function command(cmd){
@@ -200,28 +193,40 @@ export function landingSite(T,api,b){
      if(since<1.23&&since+dt>=1.23){api.beep(884,.147);api.foley('switch',.51)}
      since+=dt;station(t,since,done,api.reduced,ray);
      touchdown=max(0,touchdown-dt);
-     if(goUp){
-       goUp+=dt;
-       skiff.root.position.y+=19*dt*goUp;
-       if(!walk&&!api.reduced)camera.position.y+=12*dt*goUp;
-       thrust=26;return goUp>.78
-     }
-     if(recall>0){
-       recall=max(0,recall-dt*(api.reduced?2:1));
-       if(recall>.41)return false;
-       age=min(age,3.38)
+     if(leaving){
+       if(recall>0){
+         recall=max(0,recall-dt*(api.reduced?2:1));
+         if(recall>.41)return false;
+         if(api.reduced)return true
+       }
+       const reached=ascent.step(dt,api.motion.speed);
+       const {power,above,age:seconds,arc}=ascent;
+       const rig=skiff.root;
+       ascent.sky(u);
+       basin.move(rig.position.x,rig.position.z);
+       if(seconds>=1.53)root.visible=false;
+       for(const [o,visible] of saved)o.visible=visible;
+       thrust=power*29;
+       skiff.update(dt,t,thrust,0,0,0);
+       wings(t,smooth(above/7),power,0,0,site.air?above:0,true);
+       gear(rig,1-smooth((above-1.1)/5.61),false);
+       if(seconds<1.41&&seconds+dt>=1.41)api.foley(site.air?'cloud':'pressure',.74);
+       write('Altitude '+(arc.metres<1000?arc.metres+' m':round(arc.metres/1000)+' km'));
+       lamp.target.position.copy(rig.position);lamp.position.copy(rig.position).addScaledVector(sun,76);
+       feet.update(dt);
+       return reached?arc:false
      }
      const prev=age;
-     age=min(4.46,age+dt*(leaving?api.reduced?-13.1:-1.57:1));
-     const air=max(0,1-age/3.42),h=95*air*air;
-     if(!leaving&&prev<3.42&&age>=3.42){api.foley('gear',.91);api.prompt('');status.textContent='Landed'}
-     if(!leaving&&!walk&&!low.active&&age>=4.46){
+     age=min(4.46,age+dt);
+     const air=max(0,1-age/3.42),h=entryHeight*air*air;
+     if(prev<3.42&&age>=3.42){api.foley('gear',.91);api.prompt('');status.textContent='Landed'}
+     if(!walk&&!low.active&&age>=4.46){
        api.root.classList.add('surveying');
        disembark(x,z,0,b.key==='luna'?.09:-.105);
        api.note(done?site.report:site.use+'.',3.4);status.textContent='On foot'
      }
      const playing=activity.playing;
-     if(!leaving)activity.step(dt,t,low.craft,x,y,z);
+     activity.step(dt,t,low.craft,x,y,z);
      if(playing){
        if(!activity.playing||input.x||input.z)endGame()
        else{
@@ -230,16 +235,17 @@ export function landingSite(T,api,b){
        }
      }
      else if(low.active){low.update(dt,t,input);thrust=low.thrust}
-     else if(walk&&!leaving)onFoot(dt,input);
+     else if(walk)onFoot(dt,input);
      else{
        const power=min(1,h/21+.07),offset=air*air;
-       const bank=sin(air*3.7)*.21*air*amount;
+       const descend=api.reduced?1:smooth(age/1.12);
+       const bank=sin(air*3.7)*.21*air*amount*descend;
        thrust=power*21;
        const rig=skiff.root;
        rig.position.set(-13*offset,h-.11,76*offset);
-       rig.rotation.set(-air*.384,-.132*sin(air*3),bank,'YXZ');
+       rig.rotation.set(-air*.384*descend-entryPitch*(1-descend),-.132*sin(air*3)*descend,bank,'YXZ');
        skiff.update(dt,api.reduced?0:t,thrust,-bank,0,0);
-       wings(api.reduced?0:t,smooth(h/8),power,bank,0,h,true);
+       wings(api.reduced?0:t,smooth(h/8),power,bank,0,site.air?h*1.6:0,true);
        gear(rig,1-smooth((h-1.1)/5.61),prev<3.42&&age>=3.42&&!api.reduced);
        for(const [o,visible] of saved)o.visible=visible&&age<3.87;
        const join=smooth((age-3.42)/1.04);
@@ -247,27 +253,41 @@ export function landingSite(T,api,b){
        camera.position.x+=2.89*sin(air*4.8)*amount+2.75*(1-power);
        camera.position.y+=3.36+power*2.89;
        camera.position.z+=camera.aspect<.83?14.58:9.6;
-       camera.lookAt(look.copy(rig.position).addScaledVector(camera.up,1.19-power*1.33));
-       if(join&&!leaving){
+       let aim=1.19-power*1.33;
+       if(descend<1){
+         const match=entryEye(lens(camera.aspect,9.3,14.3));
+         arrival.copy(rig.position);arrival.y+=match.rise;arrival.z+=match.back;
+         camera.position.lerp(arrival,1-descend);aim+=(match.aim-aim)*(1-descend)
+       }
+       camera.lookAt(look.copy(rig.position).addScaledVector(camera.up,aim));
+       if(join){
          camera.position.lerp(look.set(0,1.646,z),join);camera.position.x+=sin(join*PI)*2.41;
          camera.quaternion.slerp(level,join)
-       }else if(join&&leaving&&walk){
-         camera.position.lerp(from,join);camera.position.y+=1.71*sin(join*PI);
-         camera.quaternion.slerp(view,join)
        }
        camera.fov=lens(camera.aspect);camera.updateProjectionMatrix();
-       write(h<1?leaving?'Firing engines':'Landing gear down':'Altitude '+round(h)+' m')
+       write(h<1?'Landing gear down':'Altitude '+round(h)+' m')
      }
-     const target=walk&&!leaving?camera.position:skiff.root.position;
+     // The planet remains visible underneath the survey mesh until the
+     // craters become resolvable. The camera never cuts away from the ship.
+     const density=api.reduced?1:smooth(age/.62);
+     basin.soil.opacity=density;basin.rock.opacity=smooth((density-.28)/.72);
+     u.exclude.value=density<1?-1:b.index-earth;
+     u.veil.value=smooth((age-.55)/.39);
+     u.origin.value.copy(origin);
+     if(density<1){
+       arrival.copy(camera.position).sub(skiff.root.position).multiplyScalar(1-density).applyMatrix3(axes);
+       u.origin.value.add(arrival).addScaledVector(look.setFromMatrix3Column(axes,1),h*.001)
+     }
+     const target=walk?camera.position:skiff.root.position;
      lamp.target.position.copy(target);lamp.position.copy(target).addScaledVector(sun,76);
      feet.update(dt);
-     return age<=0
+     return false
    }
    return {update,leave,command,site,get outside(){return walk&&!leaving},get thrust(){return walk&&!leaving?null:thrust},
-     get cover(){return goUp?smooth(goUp/.69):low.active?low.cover:recall>0?smooth((.85-recall)/.31)*smooth(recall/.36):1-smooth(age/.66)},dispose(){
+     get cover(){return recall>0?smooth((.85-recall)/.31)*smooth(recall/.36):low.active&&!leaving?low.cover:0},dispose(){
        for(const [o,visible] of saved)o.visible=visible;
        scene.fog.density=0;scene.fog.color.copy(tint);
-       low.clear();u.grounded.value=0;u.exclude.value=-1;u.axes.value.identity();u.haze.value=0;
+       low.clear();u.grounded.value=0;u.exclude.value=-1;u.axes.value.identity();u.haze.value=0;u.veil.value=1;
        area.space.value=1;api.root.classList.remove('surveying')
      }}
  }}

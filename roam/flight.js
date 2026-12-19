@@ -1,3 +1,4 @@
+import {entryHeight,entryPitch} from './entryPath.js';
 import {landingSite} from './solarGround.js';
 import {solarSky} from './solarSky.js';
 import {routes} from './flyby.js';
@@ -368,7 +369,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    radial.normalize();
    const axis=V().crossVectors(radial,forward).normalize();
    transfer={site,age:0,radial,axis,start,from:camera.position.clone(),view:camera.quaternion.clone(),frame:chase.clone()};
-   if(b.ground)basin=landingSite(T,api,b);
+   if(b.ground)basin=landingSite(T,api,b,radial,forward);
    else api.reserve(site);
    api.clear();api.foley('windup',.6);api.note('');api.prompt('Pull up');
    api.buttons('boarding');api.vehicle('','');status.textContent='Descending';
@@ -394,8 +395,17 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      cover(groundRun.cover);
      if(away){
        const next=departFor;departFor=null;
-       restoreOrbit();clearing=.52;cover(1);
-       if(next!=null)target(next)
+       if(away.forward){
+         lift.copy(away.lift);forward.copy(away.forward);
+         const body=selectedBody();
+         p.copy(body.centre).addScaledVector(lift,body.r+away.height);
+         deep.speed=away.speed;deep.bank=0;load=0;
+         chase.setFromRotationMatrix(matrix.lookAt(zero,forward,lift))
+       }
+       restoreOrbit();
+       if(!away.forward){clearing=.52;cover(1)}
+       if(next!=null)target(next);
+       return !!away.forward
      }
      return
    }
@@ -405,10 +415,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    leg.age+=dt;
    basin?.build();
    const u=min(1,leg.age/(api.reduced?.36:b.ground?2.56:3.4));
-   const v=smooth(u),d=leg.start-(leg.start-b.r-4)*v;
+   const v=smooth(u),d=leg.start-(leg.start-b.r-(basin?entryHeight*.001:4))*v;
    const dir=normal.copy(leg.radial).applyAxisAngle(leg.axis,.86*u);
    const tangent=bearing.crossVectors(leg.axis,dir);
-   const angle=.625*v;
+   if(basin)basin.path(u,dir,tangent);
+   const angle=(basin?entryPitch:.625)*v;
    look.copy(tangent).multiplyScalar(cos(angle)).addScaledVector(dir,-sin(angle));
    chase.setFromRotationMatrix(matrix.lookAt(zero,look,dir));
    const ship=skiff.root;
@@ -422,10 +433,17 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const blend=smooth(u/.37);
    camera.position.copy(ship.position).add(away.subVectors(leg.from,p)).lerp(eye.position,blend);
    camera.quaternion.copy(leg.view).slerp(eye.quaternion,blend);
-   readout.textContent='Altitude '+round(d-b.r)+' km';
+   if(basin){
+     // Prime the same light and camera settings that the wings will see
+     // when the simulation changes from orbital kilometres to metres.
+     basin.light(area,fill,v,dir);
+     stars.tick(travel,forward,0,p);
+     camera.fov+=(lens(camera.aspect)-camera.fov)*v;camera.updateProjectionMatrix()
+   }
+   readout.textContent='Altitude '+(d-b.r<1?round((d-b.r)*1000)+' m':round(d-b.r)+' km');
    const atmosphere=b.index===earth||b.key==='mars'||b.key==='venus';
    if(!leg.crossed&&u>.51){leg.crossed=true;api.foley(atmosphere?'cloud':'pressure',.68)}
-   if(api.reduced||u>.77)cover(smooth((u-(api.reduced?0:.77))/(api.reduced?1:.23)));
+   if(api.reduced||!basin&&u>.77)cover(smooth((u-(api.reduced?0:.77))/(api.reduced?1:.23)));
    else if(atmosphere)heat(sin(PI*v)*.73);
    if(u<1)return;
    if(!basin){
@@ -435,6 +453,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
    fill.position.copy(skyward);
    groundRun=basin.enter(scene,camera,area,fill,skiff,wings,stars,readout,status);
+   heat(0);groundRun.update(0,t,input);
    where.textContent=b.name;title.textContent=groundRun.site.name;
    launch.querySelector('span').textContent=api.mobile()?'Orbit':'Return to orbit';launch.hidden=false;
    chase.copy(leg.frame);transfer=null;api.prompt(api.reduced?'':'Pull up')
@@ -767,7 +786,12 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      return
    }
    if(jump){transit(dt);return}
-   if(transfer||groundRun){surfaceStep(dt,t,input);return}
+   if(transfer||groundRun){
+     if(!surfaceStep(dt,t,input))return;
+     // Resume the orbital camera on this frame, after moving the craft
+     // and the sky back to the same coordinates. Time has already advanced.
+     dt=0
+   }
    if(pending>=earth&&mode==='flight'){
      const i=pending;pending=-1;enterSystem(i);return
    }

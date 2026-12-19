@@ -15,8 +15,8 @@ export function* surveyBasin(T,root,key,sun){
  const grit=reliefMap(T,root,fines);
  const {geometry:g,move,ground}=yield* surveyGrid(T,height);
  const field=new T.Mesh(g,regolith(T,site,key,grit,sun));
- field.receiveShadow=field.castShadow=true;field.frustumCulled=false;root.add(field);
- const {stones,obstacles,move:scatter}=scatterStones(T,root,site,key,grit,ground,goal);
+ field.renderOrder=-5;field.receiveShadow=field.castShadow=true;field.frustumCulled=false;root.add(field);
+ const {stones,obstacles,rock,move:scatter}=scatterStones(T,root,site,key,grit,ground,goal);
  function roll(x,z){
    if(move(x,z))scatter(x,z)
  }
@@ -25,5 +25,5 @@ export function* surveyBasin(T,root,key,sun){
  yield;
  const kit=instruments(T,root,site.field.x,fieldY,site.field.z);
  const works=({luna:lunarPitch,mars:aerostat,mercury:solarForge,venus:steamWell})[key](T,kit,site,fieldY,height,sun);
- return {station,goal,site,ground,height,move:roll,fieldY,obstacles,stones,works}
+ return {soil:field.material,rock,station,goal,site,ground,height,move:roll,fieldY,obstacles,stones,works}
 }

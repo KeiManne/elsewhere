@@ -1,5 +1,6 @@
 // node production/vale.cjs <folder> --survival
-// Use normal first person controls throughout. First run starts empty.
+// --expedition follows a fresh miner all the way back to the village with every guard active.
+// --survival tests death, a return visit and crafting. First run starts empty.
 // Second run loads a miner's return visit after clearing the guard rooms.
 const assert=require('node:assert/strict');
 module.exports=async({page,arrive,tick,drive,look,photo,use,saved,progress,tap})=>{
@@ -18,6 +19,13 @@ module.exports=async({page,arrive,tick,drive,look,photo,use,saved,progress,tap})
  assert.equal(await count(13),1);assert.equal(await count(16),0);
  await look(-173,0);await tick(1);await drive('up',32);await photo('ride','Ride the mine cart');
  await engage();await tick(89);await photo('cart','Get out');await tick(180);await photo('end','Ride to the village');
+ if(process.argv.includes('--expedition')){
+   await lowerMine(true);
+   await engage();await tick(36);await floor(0);assert.ok(await hp()>0);
+   assert.equal(await count(22),0);
+   progress('fresh mine, all six chambers and the return lift under fire');
+   return
+ }
  await look(449,34);await drive('right',24);await photo('stairs');
  await drive('up',289);await photo('down');await drive('up',78);await photo('copper');
  await tick(92);await photo('closing');await tick(110);await photo('injured');
@@ -41,19 +49,30 @@ module.exports=async({page,arrive,tick,drive,look,photo,use,saved,progress,tap})
  await arrive();await tick(40);
  await look(-187,-60);await drive('up',46);await look(-262,0);
  await drive('up',34);await photo('ride2','Ride the mine cart');await engage();await tick(276);await photo('west');
- await look(449,34);await drive('right',24);
- for(const [key,steps,label,d] of [['up',365,'copper2',20],['right',452,'mushroom',40],['down',390,'ice',58],['left',329,'black',74],['up',402,'vault',90]]){
-   await drive(key,steps);await photo(label);await floor(d)
+ await lowerMine(false);
+ async function lowerMine(fresh){
+   await look(449,34);await drive('right',24);
+   for(const [key,steps,label,d] of [['up',365,'copper2',20],['right',452,'mushroom',40],['down',390,'ice',58],['left',329,'black',74],['up',402,'vault',90]]){
+     await drive(key,steps);await photo(label);await floor(d)
+   }
+   assert.equal(await count(22),0);
+   // Aim level with the seam, above the spider at the foot of the wall.
+   await look(0,-36);await photo('core');await drive('primary',25,3);
+   await drive('up',15,22);await photo('taken');assert.equal(await count(22),1);
+   await drive('down',15,8);await look(449,10);
+   await drive('up',350);await photo('last');await floor(99);
+   await look(365,0);
+   if(fresh){
+     assert.ok(await hp()>0&&await hp()<20);
+     assert.ok(await page.locator('#conversation').isVisible());
+     assert.match(await page.locator('#conversation').innerText(),/End of the line/)
+   }else await tick(235);
+   await photo('lift','Power the lift');
+   await engage();await tick(36);await photo('level','Lift to the vault');await floor(0);
+   assert.equal(await count(22),0);
+   assert.ok((await saved()).found.includes('vale-vault'));
+   await engage();await tick(37);await photo('downagain','Lift to the village');await floor(99)
  }
- assert.equal(await count(22),0);
- await look(0,82);await photo('core');
- await drive('primary',21);await drive('up',11);await photo('taken');assert.equal(await count(22),1);
- await drive('down',11);await look(449,-108);
- await drive('up',350);await photo('last');await floor(99);
- await look(365,0);await tick(235);await photo('lift','Power the lift');
- await engage();await tick(36);await photo('level','Lift to the vault');await floor(0);
- assert.equal(await count(22),0);
- await engage();await tick(37);await photo('downagain','Lift to the village');await floor(99);
  const deep=await saved();assert.ok(deep.edits.some(([i,b])=>i<0&&!b));
  await arrive();await tick(40);assert.deepEqual((await saved()).edits,deep.edits);
  await drive('left',45);await photo('after-reload','Lift to the vault');

@@ -907,7 +907,8 @@ export function* buildValley(T,scene,camera,api){
       drop&&pitch<-.32&&hypot(drop.x-p.x,drop.z-p.z)<3&&animal!=='Take the bell')animal='';
    const tea=details.table(p);
    const atGate=p.y>4&&p.z>29&&abs(p.x)<10;
-   const text=ride?'Get out':details.serving||api.speaking?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
+   // Bea's radio call can play while the lift is running. Don't strand a player next to a live pod.
+   const text=ride?'Get out':details.serving||api.speaking&&!mine.liftPrompt(animal)?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
    if(dt&&p.y>4&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
    conversation(dt,input,amount);
    if(belt.classList.contains('listening')!==watching)belt.classList.toggle('listening',watching);

@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const setup=require('../roam/smoke.cjs');
 const url=pathToFileURL(path.resolve(process.env.EW_GAME||path.join(__dirname,'../roam/index.html'))).href;
-const folder=process.argv[2],steady=process.argv.includes('--steady');
+const folder=process.argv[2],steady=process.argv.includes('--steady')||process.argv.includes('--reduce');
 if(folder)fs.mkdirSync(folder,{recursive:true});
 async function play(browser,touch){
  const mode=touch?'touch':'desk',errors=[];
@@ -136,10 +136,11 @@ async function play(browser,touch){
    if(touch){await tap('#map');await tap('#rescue')}else await page.keyboard.press('r');
    await tick(21)
  }
- const progress=label=>console.log(mode,label);
+ const progress=label=>console.log(mode,steady?'reduced':'full',label);
  try{
    await arrive();
-   if(process.argv.includes('--survival'))return await require('./survival.cjs')({page,arrive,tick,drive,look,photo,use,saved,progress,tap});
+   assert.equal(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),steady);
+   if(process.argv.includes('--survival')||process.argv.includes('--expedition'))return await require('./survival.cjs')({page,arrive,tick,drive,look,photo,use,saved,progress,tap});
    if(process.argv.includes('--brook')){
      // Cut the east handrail, walk to the gap, then put the very same block back.
      await drive('primary',39);await drive('up',166);await look(451,119);await photo('aim');
@@ -426,7 +427,15 @@ async function play(browser,touch){
    await look(0,-534);await photo('covered');await drive('primary',59,8);await photo('sky');
    await tick(74);await look(0,35);await photo('tile');
    assert.equal((await saved()).stock.stock[8],1,'the tile falls to the floor');
-   await drive('secondary',1);await photo('sealed');
+   if(touch)await drive('secondary',1);
+   else{
+     // The springboard used G. Replace the tile with a Mac Control-click
+     // and release the modifier first, without locking the pointer.
+     await page.mouse.move(615,301);await page.keyboard.down('Control');await page.mouse.down();
+     await tick(1);await page.keyboard.up('Control');await page.mouse.up();await tick(20);
+     assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false)
+   }
+   await photo('sealed');
    assert((await saved()).edits.some(([i,b])=>i===92053&&b===8),'same roof tile replaced');
    await look(0,499);
    await drive('left',25);await photo('tray','Pour tea');await use();await tick(30);await photo('pour');

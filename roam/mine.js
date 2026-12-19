@@ -163,6 +163,9 @@ export function pitHead(T,scene,api,kit,get,canReach,pack){
    const j=floor(x),y=trackY(j);
    return get(j,y-1,17)&&!get(j,y,17)&&!get(j,y+1,17)&&!get(j,y+2,17)
  }
+ function liftPrompt(text){
+   return text==='Power the lift'||text==='Lift to the village'||text==='Lift to the vault'
+ }
  function use(prompt,p,warp){
    if(prompt==='Talk to Bea'){talk();return true}
    if(prompt===brake){riding=null;return true}
@@ -179,7 +182,7 @@ export function pitHead(T,scene,api,kit,get,canReach,pack){
      api.clear();api.foley('metal',.48);
      return true
    }
-   if(prompt==='Power the lift'||prompt==='Lift to the village'||prompt==='Lift to the vault'){
+   if(liftPrompt(prompt)){
      const down=prompt==='Lift to the vault';
      const destination=down?[14.5,-93,-13.5]:[-3.5,6,20.5];
      if(!warp(...destination)){
@@ -267,5 +270,5 @@ export function pitHead(T,scene,api,kit,get,canReach,pack){
    if(finished()||opened())list.push({x:16.5,z:-11.5,name:'Vault lift',icon:'ride'});
    return list
  }
- return {position:q,seat,use,update,onRoad,advance,marks,goal,get riding(){return !!riding},cancel(){riding=null}}
+ return {position:q,seat,use,liftPrompt,update,onRoad,advance,marks,goal,get riding(){return !!riding},cancel(){riding=null}}
 }

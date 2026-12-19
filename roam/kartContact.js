@@ -8,6 +8,57 @@ export const treadProfile=[[.49,-.592],[.718,-.658],[.838,-.642],[.931,-.551],[.
  [.997,-.274],[.996,-.234],[.958,-.222],[.958,-.187],[1,-.179],[1,.179],[.958,.187],[.958,.222],
  [.996,.234],[.997,.274],[.981,.435],[.931,.551],[.838,.642],[.718,.658],[.49,.592]];
 export const bikeRadius=.56,bikeAxle=1.13,bikeHalfWidth=.171;
+export const kartAxle=.932,kartTrack=1.012;
+
+// Height above the running surface under a tyre. Let the rounded shoulder
+// start climbing the painted kerb before the hub reaches its edge.
+export function tyreHeight(s,x,length,pads){
+ const d=s-length*round(s/length);
+ let h=.072*min(1,max(0,(abs(x)-6.87)/.28));
+ if(abs(d-.255)<.76)h=max(h,.036*min(1,(.76-abs(d-.255))*4));
+ const at=s-length*Math.floor(s/length);
+ for(const pad of pads){
+   const z=at-pad.s,side=abs(x-pad.x);
+   if(abs(z)>3.55||side>2.36)continue;
+   const base=min(1,(3.55-abs(z))/.46,(2.36-side)/.42);
+   // The three raised chevrons run at 0.49 radians to the transverse slats.
+   const dz=z-1.94*round(z/1.94),dx=side-.87;
+   const gap=abs(.471*dx+.882*dz),end=abs(.882*dx-.471*dz);
+   const paint=min(1,max(0,(.49-gap)/.36),max(0,(1.19-end)/.36));
+   h=max(h,base*(.058+.054*paint))
+ }
+ return h
+}
+
+// Tyres follow the actual plates. The sprung body follows the best-fitting
+// plane through their four contacts with a short, critically damped lag.
+export function footprints(){
+ return {h:[0,0,0,0],rise:0,pitch:0,roll:0,vy:0,vx:0,vz:0}
+}
+function settle(r,k,v,target,dt){
+ const delta=r[k]-target;
+ if(!delta&&!r[v])return;
+ const f=Math.exp(-31*dt),q=r[v]+31*delta;
+ r[k]=target+(delta+q*dt)*f;
+ r[v]=(r[v]-31*dt*q)*f;
+ if(abs(r[k]-target)+abs(r[v])<.00001){r[k]=target;r[v]=0}
+}
+export function roadTravel(r,bike,s,x,yaw,scale,lift,dt,length,pads){
+ const span=bike?bikeAxle:kartAxle,track=bike?0:kartTrack;
+ const {h}=r,c=Math.cos(yaw)*scale,a=Math.sin(yaw)*scale;
+ if(lift>.001){
+   h.fill(0);r.rise=r.roll=r.pitch=r.vx=r.vy=r.vz=0;
+   return
+ }
+ for(let j=0;j<4;j++){
+   const side=(j%2?1:-1)*track,z=j<2?-span:span;
+   h[j]=bike&&j%2?h[j-1]:tyreHeight(s+a*side-c*z,x+c*side+a*z,length,pads)
+ }
+ const front=(h[0]+h[1])*.5,rear=(h[2]+h[3])*.5;
+ settle(r,'rise','vy',(front+rear)*.5,dt);
+ settle(r,'pitch','vx',(front-rear)/(2*span*scale),dt);
+ settle(r,'roll','vz',bike?0:(h[1]+h[3]-h[0]-h[2])/(4*track*scale),dt)
+}
 
 // Pivot a wheelie about the rear hub. Keep the lowest point of the
 // round shoulder on the bank as the rider leans into the turn.

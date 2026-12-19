@@ -1,4 +1,4 @@
-import {bikeAxle,bikeRadius,bikeHalfWidth,treadProfile,seatBike} from './kartContact.js';
+import {kartAxle,kartTrack,bikeAxle,bikeRadius,bikeHalfWidth,treadProfile,seatBike} from './kartContact.js';
 import harbourSky from './surfaces/harbour.webp';
 // Painted open-wheel racers. The driver leans independently of the chassis.
 export const riders=[
@@ -10,13 +10,33 @@ export const riders=[
   {name:'Sol',kind:'Dune rider',coat:0x372939,paint:0xbc4225,trim:0xf6c374},
   {name:'Keith',kind:'Local driver',coat:0xce8659,paint:0xef1108,trim:0xfff1cc}
 ];
+// Print the curved lettering once in unrolled tyre coordinates. The thin
+// gold pinstripe and the stamping follow each rolling wheel.
+function sidewall(T){
+ const page=document.createElement('canvas');page.width=1024;page.height=64;
+ const ink=page.getContext('2d');
+ ink.fillStyle='#000';ink.fillRect(0,0,1024,64);
+ ink.fillStyle='#fff';ink.textAlign='center';ink.font='900 italic 42px Arial';
+ ink.fillText('NAMI',255,46,185);ink.fillText('RACING',767,46,211);
+ for(const x of [0,478,512,990])for(let i=0;i<3;i++){
+   ink.beginPath();ink.moveTo(x+10*i,43);ink.lineTo(x+10*i+7,43);
+   ink.lineTo(x+10*i+14,21);ink.lineTo(x+10*i+7,21);ink.fill()
+ }
+ const plate=new T.CanvasTexture(page);
+ plate.wrapS=T.RepeatWrapping;
+ return plate
+}
 // Capture the actual stand, cliffs and tunnel at axle height. Each kart
 // blends the two neighbouring views without rendering another camera.
 function paintShop(T,tyre){
  const map=new T.TextureLoader().load(harbourSky);
  map.generateMipmaps=false;map.minFilter=T.LinearFilter;
- function coat(cell){
+ function coat(cell,lens=false){
    const paint=new T.MeshPhongMaterial({shininess:166,specular:0xa99583});
+   if(lens){
+     paint.transparent=true;paint.depthWrite=false;paint.side=T.BackSide;
+     paint.defines={VISOR:1}
+   }
    paint.harbour=map;
    paint.onBeforeCompile=s=>{
      s.uniforms.harbour={value:map};s.uniforms.cell=cell;
@@ -42,6 +62,10 @@ function paintShop(T,tyre){
        vec3 resin=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
        vec3 under=resin*(1.26+.23*diffuseColor.rgb);
        outgoingLight=mix(under,reflected,f)+reflectedLight.directSpecular;
+       #ifdef VISOR
+         outgoingLight=vec3(.035,.097,.145)+.31*reflected+.74*reflectedLight.directSpecular;
+         diffuseColor.a=.089+.19*f+.053*smoothstep(.62,1.7,sky);
+       #endif
        #include <opaque_fragment>
      `)
    };
@@ -60,37 +84,55 @@ function paintShop(T,tyre){
  };
  // The two grooves are part of the tyre cross-section. The shoulder
  // cuts follow the rolling mesh and fade before they can alias at speed.
- const rubber=new T.MeshPhongMaterial({shininess:14,specular:0x414351});
- rubber.onBeforeCompile=s=>{
-   s.vertexShader='varying vec3 tread;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-     #include <begin_vertex>
-     tread=position;
-   `);
-   s.fragmentShader='varying vec3 tread;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-     float roll=atan(tread.x,tread.z)*5.09296+abs(tread.y)*2.66;
-     float footprint=fwidth(roll);
-     float cut=(1.-smoothstep(.046,.094,abs(fract(roll)-.5)))*smoothstep(.28,.33,abs(tread.y));
-     float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-     float band=abs(tread.y);
-     // The scrubbed centre stays lighter than the sidewall.
-     outgoingLight*=1.34-.65*smoothstep(.41,.55,band);
-     float cutLine=1.-smoothstep(.005,.017+fwidth(band),abs(band-.201));
-     outgoingLight*=1.-.67*cutLine;
-     vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-     outgoingLight+=vec3(.105,.133,.158)*(.107+.74*edge)*smoothstep(-.24,.56,ray.y);
-     outgoingLight*=1.-.58*cut*(1.-smoothstep(.32,.79,footprint));
-     #include <opaque_fragment>
-   `)
- };
+ const plate=sidewall(T);
+ function compound(spin){
+   const rubber=new T.MeshPhongMaterial({shininess:14,specular:0x414351});
+   rubber.stamp=plate;
+   rubber.onBeforeCompile=s=>{
+     s.uniforms.stamp={value:plate};s.uniforms.spin=spin;
+     s.vertexShader='varying vec3 tread;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       tread=position;
+     `);
+     s.fragmentShader='uniform sampler2D stamp; uniform vec2 spin; varying vec3 tread;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+       float roll=atan(tread.x,tread.z)*5.09296+abs(tread.y)*2.66;
+       float footprint=fwidth(roll);
+       float cut=(1.-smoothstep(.046,.094,abs(fract(roll)-.5)))*smoothstep(.28,.33,abs(tread.y));
+       float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+       float band=abs(tread.y);
+       // The scrubbed centre stays lighter than the sidewall.
+       outgoingLight*=1.34-.65*smoothstep(.41,.55,band);
+       float cutLine=1.-smoothstep(.005,.017+fwidth(band),abs(band-.201));
+       outgoingLight*=1.-.67*cutLine;
+       vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+       outgoingLight+=vec3(.105,.133,.158)*(.107+.74*edge)*smoothstep(-.24,.56,ray.y);
+       outgoingLight*=1.-.58*cut*(1.-smoothstep(.32,.79,footprint))*(1.-spin.x);
+       float r=length(tread.xz),w=fwidth(r);
+       float a=.5+atan(tread.z*sign(tread.y),tread.x)*.15915494;
+       float dye=texture2D(stamp,vec2(a,(r-.616)*3.75)).r;
+       float print=mix(dye,.097*(1.-smoothstep(.05,.095,abs(r-.74))),spin.x);
+       float bead=1.-smoothstep(.003,.012+w,abs(r-.87));
+       float side=smoothstep(.48,.61,band)*(1.-smoothstep(.039,.14,w));
+       outgoingLight+=(.054+outgoingLight)*side*(print*vec3(3.9,3.1,2.)+
+         vec3(2.9,1.26,.24)*bead*.013/(.013+w));
+       // A wet tread stays dark and glossy after it leaves the spray.
+       float wet=spin.y*(1.-smoothstep(.42,.62,band));
+       outgoingLight=mix(outgoingLight,outgoingLight*.49+
+         vec3(.126,.182,.247)*smoothstep(.15,.45,ray.y)*(.34+1.3*edge),wet);
+       #include <opaque_fragment>
+     `)
+   };
+   return rubber
+ }
  return root=>{
-   const cell={value:0},lacquer=coat(cell);
+   const cell={value:0},lacquer=coat(cell),spin={value:new T.Vector2()},rubber=compound(spin);
    root.traverse(o=>{
      if(!o.isInstancedMesh)return;
      if(o.geometry===tyre)o.material=rubber;
-     else if(o.material.isMeshPhongMaterial)o.material=lacquer;
+     else if(o.material.isMeshPhongMaterial)o.material=o.material.transparent?coat(cell,true):lacquer;
      else if(o.material.isMeshLambertMaterial)o.material=satin
    });
-   return cell
+   return {cell,spin}
  }
 }
 
@@ -195,15 +237,15 @@ function contactShadow(T,root,bike){
  shade.rotation.order='YXZ';shade.rotation.x=-Math.PI/2;
  const turn=new T.Quaternion(),normal=new T.Vector3(0,1,0),local=new T.Vector3();
  const tyres=[new T.Vector3(),new T.Vector3()],direction=new T.Vector3();
- function ground(body,lift,sun,lit,lane,frontLift){
+ function ground(body,lift,sun,lit,lane,frontLift,h){
    uniforms.frontLift.value=frontLift;
    const scale=body.scale.x;
    turn.setFromAxisAngle(normal,body.rotation.y).premultiply(root.quaternion);
    uniforms.across.value.set(Math.cos(body.rotation.y)*scale,Math.sin(body.rotation.y)*scale,lane);
-   shade.rotation.y=body.rotation.y;shade.scale.setScalar(scale);shade.position.y=.058;
+   shade.rotation.y=body.rotation.y;shade.scale.setScalar(scale);shade.position.y=.058+Math.max(...h);
    shade.visible=lift<3.1;
    direction.set(0,0,1).applyQuaternion(turn);
-   for(let j=0;j<2;j++)tyres[j].set((j*2-1)*(bike?0:1.012)*scale,.034,(bike?bikeAxle:.932)*scale)
+   for(let j=0;j<2;j++)tyres[j].set((j*2-1)*(bike?0:kartTrack)*scale,.034+h[j+2],(bike?bikeAxle:kartAxle)*scale)
      .applyQuaternion(turn).add(root.position);
    local.copy(sun).applyQuaternion(turn.invert());
    uniforms.sun.value.set(local.x,local.z).multiplyScalar(-1/Math.max(.332,local.y));
@@ -239,8 +281,8 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
  const tail=new T.MeshBasicMaterial({toneMapped:false});
  for(const end of [-1,1]){
    const hub=new T.Group(),steers=end<0&&!bike,wheels=[];
-   const z=end*(bike?bikeAxle:.932),r=bike?bikeRadius:end===1?.494:.441,half=bike?bikeHalfWidth:r*.61;
-   hub.rotation.order='YXZ';hub.position.set(0,r,z);suspension.add(hub);axles.push({hub,r,wheels});
+   const z=end*(bike?bikeAxle:kartAxle),r=bike?bikeRadius:end===1?.494:.441,half=bike?bikeHalfWidth:r*.61;
+   hub.rotation.order='YZX';hub.position.set(0,r,z);suspension.add(hub);axles.push({hub,r,wheels});
    const fixed=batch(hub);
    fixed.part(hubcap,black,0,0,0,.074,bike?.41:2.11,.074,across);
    for(const side of bike?[0]:[-1,1]){
@@ -248,10 +290,10 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
      let wheel=fixed;
      if(steers){
        const pivot=new T.Group();pivot.rotation.order='YXZ';
-       pivot.position.set(side*1.012,r,z);suspension.add(pivot);
+       pivot.position.set(side*kartTrack,r,z);suspension.add(pivot);
        wheels.push(pivot);wheel=batch(pivot)
      }
-     const x=steers?0:side*1.012,rod=(...a)=>wheel.part(hubcap,...a);
+     const x=steers?0:side*kartTrack,rod=(...a)=>wheel.part(hubcap,...a);
      wheel.part(tyre,0x1c1a22,x,0,0,r,half/.657,r,across);
      rod(0x211f27,x,0,0,.579*r,half*1.89,.579*r,across);
      for(const outward of bike?[-1,1]:[side]){
@@ -490,6 +532,33 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    h.part(new T.SphereGeometry(1,42,30),coat,0,-.002,-.006,.644,.604,.617);
    h.part(new T.SphereGeometry(1,40,24),0x21181a,0,.12,.109,.646,.529,.563);
    const wool=new T.MeshStandardMaterial({roughness:.96});
+   wool.onBeforeCompile=s=>{
+     s.vertexShader='varying vec4 yarn;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       yarn=vec4(position,step(.25,instanceMatrix[1].y));
+     `);
+     s.fragmentShader='varying vec4 yarn;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+       float a=atan(yarn.x,yarn.z),v=yarn.y;
+       // Columns of interlocking V stitches follow the ribbing on the cuff.
+       vec2 stitch=vec2(a*17.1887,v*mix(7.5,21.,yarn.w));
+       float visible=1.-smoothstep(.31,.92,max(fwidth(stitch.x),fwidth(stitch.y)));
+       float yarnLight=sin((stitch.y+.82*abs(fract(stitch.x)-.5))*6.283);
+       float seam=abs(fract(a*1.27324)-.5);
+       float fold=1.-smoothstep(.0,.058,seam);
+       outgoingLight=outgoingLight*1.28+vec3(.005,.0055,.007);
+       outgoingLight*=.94+.11*cos(a*54.)+.34*yarnLight*visible-.29*fold*yarn.w;
+       float fuzz=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
+       outgoingLight+=vec3(.13,.096,.071)*fuzz*(1.+.56*yarnLight*visible);
+       // A folded label on the brim, stitched straight into the cuff.
+       vec2 tag=vec2((a-2.37)*7.7,v*2.42);
+       float hem=max(abs(tag.x),abs(tag.y));
+       float tab=(1.-yarn.w)*(1.-smoothstep(.88,1.,hem));
+       float line=1.-smoothstep(.04,.13,abs(abs(tag.y-.36*tag.x)-.21));
+       vec3 dye=mix(vec3(.64,.048,.018),vec3(.96,.84,.61),line*(1.-smoothstep(.51,.61,abs(tag.x))));
+       outgoingLight+=tab*(.69+.13*yarnLight*visible-.36*smoothstep(.75,.86,hem))*dye;
+       #include <opaque_fragment>
+     `)
+   };
    h.part(new T.SphereGeometry(1,36,22),knit,0,.383,.016,.678,.424,.656,null,wool);
    // A single ribbed cuff avoids little specular dots catching the sun on turns.
    const cuff=new T.CylinderGeometry(.992,1,1,216,6,true);
@@ -505,6 +574,8 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    p(dark,0,-.488,-.362,.123,.054,.077);
    p(dark,0,-.532,-.251,.196,.068,.133);
    p(0xe9a074,0,-.112,-.628,.125,.098,.115);
+   const lens=new T.CircleGeometry(1,36),glass=new T.MeshPhongMaterial({transparent:true});
+   lens.attributes.position.setZ(0,-.18);lens.computeVertexNormals();
    for(const s of [-1,1]){
      p(coat,s*.613,-.057,-.012,.113,.166,.14);
      p(0xac5636,s*.652,-.067,-.085,.07,.102,.076);
@@ -515,6 +586,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
      p(dark,s*.107,-.196,-.58,.129,.036,.038,[0,-s*.205,-s*.117]);
      p(dark,s*.215,-.207,-.546,.044,.023,.033,[0,-s*.35,-s*.69]);
      h.part(rim,dark,s*.228,.012,-.644,.196,.183,.199,[0,-s*.28,0]);
+     h.part(lens,gloss,s*.228,.012,-.644,.19,.18,.25,[0,-s*.28,0],glass);
      line([.414*s,.042,-.588],[.546*s,.078,-.418],.017);
      line([.546*s,.078,-.418],[.643*s,.069,-.034],.017);
      p(0xcf9557,.428*s,.05,-.573,.019,.019,.022)
@@ -570,7 +642,11 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    }
  }
  h.finish();gaze.finish();
- const probe=finishPaint(body);
+ const {cell,spin}=finishPaint(body);
+ function tread(speed,wet,dt){
+   spin.value.x=Math.min(1,Math.abs(speed)*.074);
+   spin.value.y=Math.max(wet,spin.value.y*Math.exp(-dt*.82))
+ }
  const contact=contactShadow(T,root,bike);
  const chassis=new T.Quaternion(),roadYaw=new T.Quaternion(),axis=new T.Vector3(0,1,0);
  // The seat and the suspension have separate pivots. A boost pulls the
@@ -583,15 +659,16 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    head.rotation.y=-turn*.31+cheer*.66;
    head.rotation.z=lean*.45+wave*.08*cheer+(bike?turn*.143:0);
    head.rotation.x=.14*squat+.052*wave*rev-shock*.19+.068*run-load*1.4;
-   const blink=Math.max(0,1-Math.abs((t+i*.71)%4.23-3.36)*14);
+   const blink=Math.max(0,1-Math.abs((t+i*.71)%4.23-3.36)*14,
+     Math.min(.79,.76*hit+.37*shock+.16*run*Math.abs(turn)));
    eyes.scale.y=1-.94*blink;
    eyes.position.y=eyeY*(1-eyes.scale.y);
    arm.rotation.order='ZXY';
    arm.rotation.z=cheer*(.61+.26*wave);arm.rotation.x=cheer*1.54;
    cloth.rotation.set(.91-run*.89+(.04+.085*run)*wave,(keith?-.17:.17)+turn*.55+.112*wave,.27*wave);
  }
- function ground(lift,sun,lit,braking,u,lane){
-   probe.value=u*64;
+ function ground(lift,sun,lit,braking,u,lane,travel,quiet){
+   cell.value=u*64;
    tail.color.setRGB(braking?3.5:.48,braking?.131:.008,.003);
    // Ground the axles in the banked road frame, independent of chassis
    // roll and suspension travel. Keep the rear contact during a wheelie.
@@ -604,7 +681,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
      suspension.quaternion.multiplyQuaternions(chassis,roadYaw);
      suspension.position.set(0,0,0);
      if(bike){
-       const roll=body.rotation.z,pitch=Math.max(0,body.rotation.x);
+       const roll=body.rotation.z,pitch=Math.max(0,body.rotation.x-(quiet?0:travel.pitch));
        suspension.rotateZ(roll);suspension.rotateX(pitch);
        frontLift=seatBike(suspension.position,roll,pitch);
        suspension.position.applyQuaternion(roadYaw)
@@ -612,7 +689,24 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
      suspension.position.y-=body.position.y/body.scale.y;
      suspension.position.applyQuaternion(chassis)
    }
-   contact.ground(body,lift,sun,lit,lane,frontLift)
+   const {h}=travel,scale=body.scale.x;
+   if(bike)chassis.multiplyQuaternions(body.quaternion,suspension.quaternion);
+   for(let i=0;i<2;i++){
+     const {hub,r,wheels}=axles[i];
+     const a=h[2*i]/scale,b=h[2*i+1]/scale;
+     if(bike){
+       // A hub moves along the fork. Project that travel onto the normal
+       // of the road, even when the bike is banked and the front is up.
+       hub.position.y=r+(a?a/(1-2*(chassis.x**2+chassis.z**2)):0)
+     }else{
+       hub.position.y=r+(a+b)*.5;
+       hub.rotation.z=Math.asin((b-a)/(2*kartTrack));
+       if(wheels.length){
+         wheels[0].position.y=r+a;wheels[1].position.y=r+b
+       }
+     }
+   }
+   contact.ground(body,lift,sun,lit,lane,frontLift,h)
  }
  // Look at the lens and lift the outside glove for a beat. pose() owns
  // the reset, so skipping during the greeting never latches a hand up.
@@ -625,5 +719,5 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    arm.rotation.z=lift*(.76+.28*Math.sin(time*42));
    head.rotation.z=.08*lift
  }
- return {root,body,head,jets,bike,i,axles,pose,salute,ground,tyres:contact.tyres,direction:contact.direction,s:0,x:0,slow:0}
+ return {root,body,head,jets,bike,i,axles,pose,salute,ground,tread,tyres:contact.tyres,direction:contact.direction,s:0,x:0,slow:0}
 }

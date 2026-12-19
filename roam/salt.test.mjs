@@ -2,9 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {brine,saltSpray} from './circuitLight.js';
-import {separateField,railContact,treadProfile,bikeHalfWidth,bikeRadius,bikeAxle,seatBike} from './kartContact.js';
+import {separateField,railContact,treadProfile,bikeHalfWidth,bikeRadius,bikeAxle,seatBike,footprints,tyreHeight,roadTravel} from './kartContact.js';
 import {jumpStep,compression,passingLane,crossingTime,finishCall} from './kartMotion.js';
 import {lapBook} from './circuitGhost.js';
+
+test('the right tyres ride the kerb while the inside tyres stay on the asphalt',()=>{
+ const travel=footprints();
+ for(let i=0;i<30;i++)roadTravel(travel,false,5,6.11,0,1,0,1/60,100,[]);
+ const [left,right]=travel.h;
+ assert.ok(!left&&right>.063&&right<.072);
+ assert.deepEqual(travel.h,[left,right,left,right]);
+ assert.ok(travel.roll>.031&&travel.pitch===0&&Math.abs(travel.rise-right/2)<.0001);
+ roadTravel(travel,false,5,6.11,0,1,1,1/60,100,[]);
+ assert.deepEqual(travel,footprints());
+ roadTravel(travel,false,5,6.11,0,.51,0,1/60,100,[]);
+ assert.deepEqual(travel,footprints())
+});
+
+test('yaw swaps the tyres touching a boost plate and the rider follows the front contact',()=>{
+ const pad=[{s:50,x:0}],travel=footprints();
+ assert.equal(tyreHeight(50,.87,100,pad),.112);
+ assert.equal(tyreHeight(50,3,100,pad),0);
+ assert.equal(tyreHeight(-.12,0,100,pad),tyreHeight(99.88,0,100,pad));
+ roadTravel(travel,false,50,-2,0,1,0,1/60,100,pad);
+ const [a,b,c,d]=travel.h;
+ assert.ok(!a&&!c&&b>0&&d>0);
+ roadTravel(travel,false,50,-2,Math.PI,1,0,1/60,100,pad);
+ assert.deepEqual(travel.h,[d,c,b,a]);
+ let expected;
+ for(const hz of [30,60,120]){
+   const bike=footprints();
+   for(let i=0;i<hz/10;i++)roadTravel(bike,true,46,0,0,1,0,1/hz,100,pad);
+   assert.ok(bike.pitch>0&&bike.rise>0&&bike.h[0]>0&&!bike.h[2]);
+   assert.equal(bike.roll,0);
+   if(hz===30)expected=bike.pitch;
+   else assert.ok(Math.abs(bike.pitch-expected)<1e-8)
+ }
+});
 
 test('the bike rolls onto its shoulder and lifts only the front hub during a boost',()=>{
  const offset=new T.Vector3(),point=new T.Vector3(),rotation=new T.Quaternion();

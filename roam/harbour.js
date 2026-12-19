@@ -424,7 +424,7 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  }
  lighthouse(34,-78,27);lighthouse(156,92,21);lighthouse(-110,27,34);
  // Waterfront moorings and striped sails.
- const sailPos=[],sailColours=[],sailPaint=new T.Color();
+ const sailPos=[],sailColours=[],canvas=[],sailPaint=new T.Color();
  for(const [x,z,r] of [[23,-16,1],[29,-47,.82],[47,-39,.98],[75,-76,1.4],[93,-111,1.18],[134,-77,1.5],[55,57,1.28],[33,29,1],[-27,74,1.31],[20,152,1.52],[0,-210,1.73],[229,0,1.3],[78,218,1.5]]){
    if(!clear(x,z,5*r))continue;
    const y=water+1;shoal(x,z,5.35*r,12.4*r);
@@ -459,6 +459,7 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
          const h=i>1?to:from,u=(j+(i&1))/8,w=7.4*(1-h/17);
          const bow=w*sin(u*PI)*.161*(a>0?1:-1);
          sailPos.push(x+(cos(a)*w*u+sin(a)*bow)*r,y+(h+6)*r,z+(cos(a)*bow-sin(a)*w*u)*r);
+         canvas.push(u,h,bow*r*sin(a),bow*r*cos(a));
          const light=.72+.34*sin(.46+u*PI)-.12*(j%2);
          sailColours.push(sailPaint.r*light,sailPaint.g*light,sailPaint.b*light)
        }
@@ -470,7 +471,54 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  sails.setAttribute('position',new T.Float32BufferAttribute(sailPos,3));
  sails.setAttribute('color',new T.Float32BufferAttribute(sailColours,3));
  sails.computeVertexNormals();
- scene.add(new T.Mesh(sails,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+ sails.setAttribute('seams',new T.Float32BufferAttribute(canvas,4));
+ const sailcloth=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ sailcloth.onBeforeCompile=s=>{
+   s.uniforms.breeze=uniforms.time;
+   s.vertexShader='uniform float breeze; attribute vec4 seams; varying vec2 panel;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     panel=seams.xy;
+     float gust=sin(.22*position.x+.077*position.z+1.44*breeze);
+     transformed.xz+=seams.zw*(.24*gust+.073*sin(11.*panel.x-3.7*breeze));
+   `);
+   s.fragmentShader='varying vec2 panel;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     float taper=1.-panel.y/17.;
+     vec2 hem=min(panel,vec2(1.,17.)-panel)*vec2(7.4*taper,1.);
+     float tape=min(hem.x,hem.y);
+     float thread=abs(fract(panel.y)-.5);
+     float rib=1.-smoothstep(0.,.024+fwidth(panel.y),thread);
+     float width=max(.006,fwidth(tape));
+     outgoingLight*=1.-.26*(1.-smoothstep(.039,.068+width,tape))-.19*rib*(1.-smoothstep(.025,.19,width));
+     outgoingLight+=vec3(.096,.074,.059)*diffuseColor.rgb*(.46+taper);
+     #include <opaque_fragment>
+   `)
+ };
+ scene.add(new T.Mesh(sails,sailcloth));
+ // The pole edge is fixed. A passing racer pushes air out to the loose
+ // edge, strongest on the side of the road where they actually passed.
+ const bunting=new T.PlaneGeometry(1,1,10,2).translate(.5,0,0).rotateY(PI/2);
+ const cloth=new T.MeshLambertMaterial({side:T.DoubleSide}),wake={value:new T.Vector4(0,0,0,0)};
+ cloth.onBeforeCompile=s=>{
+   s.uniforms.breeze=uniforms.time;s.uniforms.wake=wake;
+   s.vertexShader='uniform float breeze; uniform vec4 wake; varying vec3 stitch;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 mast=instanceMatrix[3].xyz;
+     float pass=wake.w*(1.-smoothstep(2.,13.,distance(mast,wake.xyz)));
+     float roll=6.1*breeze+.62*mast.x+.29*mast.z-8.*uv.x+2.*uv.y;
+     float flap=sin(roll)+.23*sin(1.91*roll);
+     transformed.x+=uv.x*(.12*flap+pass*(.21*flap+.33*sign(dot(mast-wake.xyz,instanceMatrix[0].xyz))));
+     transformed.y+=uv.x*(.037*sin(roll*.82)-.078+.052*pass);
+     stitch=vec3(uv,.84+.16*cos(roll)*uv.x);
+   `);
+   s.fragmentShader='varying vec3 stitch;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     vec2 edge=min(stitch.xy,1.-stitch.xy);
+     outgoingLight*=stitch.z*(.69+.39*smoothstep(.021,.041,min(edge.x,edge.y)));
+     #include <opaque_fragment>
+   `)
+ };
+ function pennant(p,col){
+   terrain.part(bunting,col,p.v.x,p.v.y,p.v.z,1,1.73,1.19,p.rot,cloth)
+ }
  yield;
  // The crowd ripples in the direction of travel. Arms pivot at the shoulder,
  // each pair following the passing field with a slightly different delay.
@@ -609,12 +657,14 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
    air.finish();
    g.position.set(x,h,z);scene.add(g);balloons.push({g,h})
  }
- function animate(t,s,running){
+ function animate(t,s,running,racer){
    uniforms.time.value=t;
+   const p=racer.root.position;
+   wake.value.set(p.x,p.y+1.34,p.z,running&&t?Math.min(1,racer.speed/44):0);
    const near=s-length*Math.round(s/length);
    crowdTime.value=t;rowZ.value=5-near;
    cheer.value=running&&t?1:0;
    balloons.forEach(({g,h},i)=>{g.position.y=h+Math.sin(i+t*.57)*1.62;g.rotation.y=t*.058})
  }
- return {animate,...tunnel,sunlight,noise:uniforms.noise.value}
+ return {animate,pennant,...tunnel,sunlight,noise:uniforms.noise.value}
 }

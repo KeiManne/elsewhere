@@ -2,7 +2,7 @@ import {staticGroups} from './staticGroups.js';
 import {reliefMap,weather} from './relief.js';
 import roadPlate from './surfaces/pavement.jpg';
 import {decal} from './placements.js';
-import {separateField,railContact} from './kartContact.js';
+import {separateField,railContact,footprints,roadTravel} from './kartContact.js';
 import {circuitLight,markerLight,brine,saltSpray} from './circuitLight.js';
 import {circuitSound} from './circuitSound.js';
 import {ferry} from './circuitFerry.js';
@@ -89,7 +89,7 @@ export function* buildCircuit(T,scene,camera,api){
  const cape=.646;
  const setup={T,scene,road,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape,parts:kartParts(T)};
  yield;
- const {animate,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise}=yield* harbour(setup);
+ const {animate,pennant,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise}=yield* harbour(setup);
  yield;
  const spray=saltSpray(T,scene,sunlight,noise),offset=V();
  function wetUnder(heel,p,s,lane){
@@ -154,7 +154,7 @@ export function* buildCircuit(T,scene,camera,api){
      if(i%16===0&&(s<tunnelStart-6||s>tunnelEnd+3)){
        const h=3+random()*5;
        prop(s,side*7.73,h*.5,.09,h,.1,black);
-       prop(s,side*7.73,h-.82,.075,1.73,.84,(i%32)?cream:red);
+       pennant(road(s,side*7.73,h-.82),(i%32)?cream:red);
      }
    }
    strip(a,b,-7.64,-7.31,-1.09,-1.21,0x663938);
@@ -412,18 +412,6 @@ export function* buildCircuit(T,scene,camera,api){
    for(const d of [-1,1])sweet.part(new T.ConeGeometry(.32,.69,6),0xffb8e7,d*1.04,.22,0,1,1,1,[0,0,d*PI/2]);
    sweet.finish();scene.add(g);return {g,life:0}
  });
- // Front and rear wheels sit on the painted road. Ease onto the raised
- // arrow plates instead of hiding the bottom of the wheel inside them.
-
- function surface(s,x){
-   const d=wrap(s);
-   if(d<.8||d>length-1)return .043;
-   for(const p of pads){
-     if(abs(p.s-d)>4.26)continue;
-     return .008+.099*clamp(4.26-abs(p.s-d),0,1)*clamp(2.63-abs(p.x-x),0,1)
-   }
-   return .008
- }
  const tyreMarks=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x191222,opacity:.49,transparent:true,depthWrite:false}),108);
  tyreMarks.count=0;tyreMarks.frustumCulled=false;scene.add(tyreMarks);
  let markIndex=0,inking=false;
@@ -627,7 +615,7 @@ export function* buildCircuit(T,scene,camera,api){
      const r=garage(i,cycle);r.root.visible=true;
      r.s=-21+k*3.66;r.x=[0,-4,3.8,-1.9,2.1,-4][k];
      r.slow=r.burst=r.bubble=r.speed=r.hit=r.vx=r.delay=r.tool=r.lift=r.twist=r.load=r.glance=r.lastSpeed=r.spray=0;
-     r.express=false;r.finish=null;
+     r.express=false;r.finish=null;r.contacts=footprints();
      r.box=r.slip=r.air=r.vy=r.spring=r.springV=r.passTime=r.carve=r.charge=0;
      r.width=cycle?.668:1.29;r.half=cycle?1.69:1.58;r.limit=cycle?6.12:6.055;
      fleet.push(r)
@@ -1104,7 +1092,7 @@ export function* buildCircuit(T,scene,camera,api){
      playback(dt);t=clock
    }
    else if(dt>0)race(dt,input);
-   animate(quiet?0:t,me.s,started);
+   animate(quiet?0:t,me.s,started,me);
    const second=watching?laps.finalLap:roaming||me.s>=length;
    const toPier=wrap(me.s)-ramp;
    // Races and ghosts share the same ferry position at each split. On a
@@ -1145,7 +1133,7 @@ export function* buildCircuit(T,scene,camera,api){
      const s=r.s+coast*(i?r.s>me.s?34:11:21),lane=r.x;
      const gap=wrap(s)-ramp;
      const gold=highLine(i?s>=length:second,lane),rise=rampRise(gap,gold);
-     const p=road(s,lane,surface(s,lane)+rise);
+     const p=road(s,lane,.008+rise);
      if(rise)p.rot.multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),min(gold?.193:.117,rise*.68)));
      r.root.position.copy(p.v);r.root.quaternion.copy(p.rot);
      if(!i&&preview)r.root.rotateY((PI-(r.bike?.94:.68)+(quiet?0:sin(t*.6)*.09))*preview*preview*(3-2*preview));
@@ -1201,9 +1189,18 @@ export function* buildCircuit(T,scene,camera,api){
      }
      const day=clamp(max(tunnelStart-wrap(s),wrap(s)-tunnelEnd)*.23,0,1);
      if(!i)scene.userData.seaAir=1-day;
-     r.ground(lift,sunlight,daylightAt(wrap(s),lane),braking,wrap(s)/length,lane);
+     const travel=r.contacts;
+     roadTravel(travel,r.bike,s,lane,r.body.rotation.y,r.body.scale.x,lift,dt,length,pads);
+     r.body.position.y+=travel.rise;
+     if(!quiet){
+       r.body.rotation.x+=travel.pitch;r.body.rotation.z+=travel.roll;
+       r.head.rotation.x-=travel.vx*.038;
+       r.head.rotation.z-=travel.vz*.051
+     }
+     r.ground(lift,sunlight,daylightAt(wrap(s),lane),braking,wrap(s)/length,lane,travel,quiet);
      const left=wetUnder(r.tyres[0],p,s,lane),right=r.bike?left:wetUnder(r.tyres[1],p,s,lane);
      const wet=lift?0:(left+right)*.5;
+     r.tread(started?r.speed:0,wet,started?dt:Infinity);
      if(wet&&dt&&!quiet&&!finished&&r.root.visible&&r.speed>11&&!lift&&abs(s-me.s)<52){
        spray.wake(r,p,left,right,t)
      }

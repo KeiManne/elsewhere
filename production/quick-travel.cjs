@@ -1,4 +1,5 @@
 // npm run web, then node production/quick-travel.cjs [capture-folder] [--web] [--memory]
+// Add --weapons to make a five-stop trip with the same inventory instead.
 // Native clock, actual key, pointer and touch events. The web fixture only
 // serves files requested by the build so an early district fetch is visible.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -93,6 +94,31 @@ async function trip(browser,touch){
    const within=await p.locator('#local-map').evaluate(el=>el.scrollHeight<=el.clientHeight+1);
    await shot(name);assert.deepEqual(failed,[],name);assert.ok(within,'Scroll required for '+name)
  }
+ async function equipment(){
+   let equipped='none';
+   for(const [area,id,arrow] of [['melbourne','glock','ArrowUp'],['nyc','ak','ArrowRight'],['city','shotgun','ArrowDown'],['melbourne','bat','ArrowLeft'],['nyc','none','0']]){
+     await map();
+     if(touch&&await p.isVisible('#leaf-nav [aria-controls=directory]'))await hit('#leaf-nav [aria-controls=directory]');
+     await hit('[data-go='+area+']');await place(area);
+     await p.waitForSelector('#weapons');
+     assert.equal(await p.getAttribute('#weapons','data-equipped'),equipped,area+' arrival');
+     if(touch)await hit('#weapons');else await p.keyboard.press('Tab');
+     const button='[data-weapon='+id+']';
+     if(!touch&&process.env.EW_KEYBOARD==='1'){
+       await p.waitForSelector(button);await p.keyboard.press(arrow);
+       if(id!=='none')await p.keyboard.press('Enter')
+     }else await hit(button);
+     await p.waitForSelector('#weapons[data-equipped='+id+']');
+     if(id!=='none'){
+       const uses=await p.getAttribute('#weapons','data-uses');
+       if(touch)await hit('[data-control=swing]');else await p.keyboard.press('x');
+       await p.waitForFunction(n=>document.querySelector('#weapons').dataset.uses!==n,uses)
+     }
+     equipped=id;await shot(area+'-'+id)
+   }
+   assert.deepEqual(errors,[]);
+   console.log('PASS',label,engine,'weapon selection, use and carry across all three cities')
+ }
  async function streetGuide(){
    await map();await hit('[data-go=city]');await place('city');
    await hit('#radar');
@@ -143,6 +169,7 @@ async function trip(browser,touch){
  try{
    await p.goto(web?origin+'/elsewhere':pathToFileURL(path.join(base,'roam/index.html')).href,{waitUntil:'domcontentloaded'});
    await hit('#start');if(await p.isVisible('#arrival button'))await hit('#arrival button');
+   if(process.argv.includes('--weapons'))return await equipment();
    await map();
    assert.equal(await p.locator('[data-go=taqueria],[data-go=jazz],[data-go=house]').count(),0);
    if(touch){

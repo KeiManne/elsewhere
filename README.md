@@ -35,10 +35,13 @@ npm test
 
 The flight test flies to both moons from 81 starting positions at two speeds. The browser checks cover the four stamps, the optional landing on Vesper, the final delivery and saved progress.
 
-Run these checks from the repository root for the mine and the Solar System. Add `--reduce` to repeat either journey with reduced motion. The web test checks that the planet maps load when the player flies out. After a release, set `EW_SITE` to the directory you deployed and run the solar test with `--live`. It checks that the public game loads the same script. It blocks analytics and only reads game files.
+The weapons test takes one player through all three cities. The expedition starts with an empty pack and follows Bea’s route through the vault. The survival test also covers losing your pack and returning to the mine. Add `--reduce` to either mine test or the flight test to run with reduced motion.
+
+The flight test checks that the planet maps load on takeoff. After a release, set `EW_SITE` to the directory you deployed and run the solar test with `--live`. It checks that the public game loads the same script. It blocks analytics and only reads game files.
 
 ```sh
 npm run web
+node production/quick-travel.cjs /tmp/elsewhere/weapons --web --weapons
 node production/vale.cjs /tmp/elsewhere/expedition --expedition
 node production/vale.cjs /tmp/elsewhere/mine --survival
 node production/solar-tour.cjs /tmp/elsewhere/solar --fields --web

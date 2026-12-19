@@ -764,9 +764,9 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    api.prompt(api.speaking||villages.pouring||port.knocking?'':patrols.prompt||port.prompt||(near?near.p.label:local||(canCall()?'Call the worm':'')))
  }
- function action(cmd){
+ function action(cmd,tap){
    if(transit.active){if(['use','jump','primary'].includes(cmd))transit.dock();return}
-   if(orbital.active){orbital.command(cmd);return}
+   if(orbital.active){orbital.command(cmd,tap);return}
    if(cmd==='launch'){launch(0);return}
    if(cmd==='switch'){toggle();hints();if(portrait)portrait.cancel=true}
    if(cmd==='jump')jump();

@@ -6,13 +6,33 @@ const clamp=(x,a,b)=>min(b,max(a,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 const rate=(dt,s)=>1-exp(-s*dt);
 
+// Select the nearest surface hit by a ray, never a body behind it.
+// Allow a little angular leeway around tiny discs only in clear sky.
+export function findPlanet(bodies,eye,ray,margin,held=null){
+ let distance=Infinity,gap=Infinity,hit=null,near=null;
+ for(const b of bodies){
+   const x=b.centre.x-eye.x,y=b.centre.y-eye.y,z=b.centre.z-eye.z;
+   const along=x*ray.x+y*ray.y+z*ray.z;
+   if(along<=0)continue;
+   const d=x*x+y*y+z*z,side=max(0,d-along*along);
+   if(side<=b.r*b.r){
+     const t=along-sqrt(b.r*b.r-side);
+     if(t<distance){distance=t;hit=b}
+   }else if(!hit){
+     const miss=Math.atan2(sqrt(side),along)-Math.asin(b.r/sqrt(d));
+     if(miss<gap&&miss<margin*(b===held?1.52:1)){near=b;gap=miss}
+   }
+ }
+ return hit||near
+}
+
 // In this frame the star is at zero. The position and axes are shared
 // with the skiff, the shadow caster and the cockpit. A jump changes frame
 // once under the transit flare, then every metre is piloted or flown.
 export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
  const V=()=>new T.Vector3(),up=V().set(0,1,0),radial=V(),wanted=V(),side=V(),normal=V();
  const turn=new T.Quaternion(),zero=new T.Quaternion();
- const ship={course,mode:'flight',locked:true,bank:0,speed:620,heat:0,warning:'',loss:'',entry:false,range:0,nearest:0};
+ const ship={course,mode:'flight',locked:true,bank:0,speed:620,heat:0,warning:'',loss:'',entry:false,range:0,nearest:0,sight:null};
  let touch=0,charging=false,ring=0;
  const before=V();
  function startPass(){
@@ -22,7 +42,7 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
  }
  function target(i){
    if(i===ship.course&&ship.mode==='orbit')return;
-   ship.pass=null;ship.course=i;ship.mode='flight';ship.locked=true;ship.speed=min(ship.speed,900);
+   ship.sight=null;ship.pass=null;ship.course=i;ship.mode='flight';ship.locked=true;ship.speed=min(ship.speed,900);
    ship.warning='';ship.entry=false
  }
  function capture(i){
@@ -183,6 +203,7 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
      api.foley('ringIce',.84);ring=1.44
    }
    ship.ring=ring>1.12;
+   ship.sight=ship.locked?null:findPlanet(bodies,p,forward,.036,ship.sight);
    ship.near=nearest.name;
    ship.detail=(ship.mode==='orbit'?'Altitude ':'')+rangeText(ship.range)+'  ·  '+rangeText(ship.speed)+'/s'
  }

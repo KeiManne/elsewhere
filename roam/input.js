@@ -96,6 +96,10 @@ export function controls($,send,status){
       if(id==='valley')send('inspect');
       const fallback=()=>{if(id!=='valley')send('primary')};
       try{view.requestPointerLock()?.catch(fallback)}catch{fallback()}
+    }else if(id==='dunes'){
+      const rect=view.getBoundingClientRect();
+      send('primary',false,{x:(e.clientX-rect.left)/rect.width*2-1,y:1-(e.clientY-rect.top)/rect.height*2,
+        radius:(e.pointerType==='touch'?21:7)/rect.height})
     }else if(id!=='valley')send('primary')
   };
   view.onlostpointercapture=e=>{

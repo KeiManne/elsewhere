@@ -2,8 +2,8 @@ import {entryHeight,entryPitch} from './entryPath.js';
 import {landingSite} from './solarGround.js';
 import {solarSky} from './solarSky.js';
 import {routes} from './flyby.js';
-import {solarPilot} from './solarPilot.js';
-import {earth,sun,neighbours,impactSpeed,courseNote} from './ephemeris.js';
+import {solarPilot,findPlanet} from './solarPilot.js';
+import {earth,sun,neighbours,impactSpeed,courseNote,rangeText} from './ephemeris.js';
 import {starChart,earthPorts} from './starChart.js';
 import {knockout} from './knockout.js';
 import {fetchPlates} from './streetPlate.js';
@@ -65,6 +65,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    rear=!rear;cut=true;pullout=0;
    view.firstChild.data=rear?'Look ahead ':'Look back ';
    view.setAttribute('aria-pressed',String(rear));
+   if(deep&&!deep.locked)reticle();
    api.root.querySelector('#world').focus({preventScroll:true})
  }
  view.onclick=()=>command('view');
@@ -194,13 +195,21 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(warning.textContent!==text)warning.textContent=text;
    warning.hidden=!text
  }
+ function reticle(){
+   const subject=!rear&&deep.sight;
+   const cross=subject&&subject!==selectedBody();
+   title.textContent=(subject||selectedBody()).name;
+   aim.classList.toggle('sighted',!!subject);
+   api.prompt(cross?'Fly to '+subject.name:'Resume course')
+ }
  function deepLabel(){
    const b=selectedBody(),index=deep.course;
    const orbit=deep.mode==='orbit',done=api.has('sol-'+b.key);
    launch.hidden=false;view.hidden=false;chart.hidden=false;
    launch.querySelector('span').textContent='Return home';
    where.textContent='Solar system';title.textContent=b.name;aim.hidden=true;
-   api.vehicle('Fly to '+(index===earth||index===12?'the ':'')+neighbours[(index-earth+1)%neighbours.length].name,'W cruise  ·  S brake  ·  A D turn  ·  Drag to steer');
+   aim.classList.remove('sighted');
+   api.vehicle('Fly to '+(index===earth||index===12?'the ':'')+neighbours[(index-earth+1)%neighbours.length].name,'W cruise  ·  S brake  ·  Drag to steer  ·  Click a planet to fly there');
    if(deep.pass){
      status.textContent=deep.pass.label;
      api.vehicle('Fly to '+neighbours[index-earth+1].name,'A D bank  ·  W speed up  ·  S slow down');
@@ -324,7 +333,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    stars.tick(travel,forward,clamp((speed-1000)/6000,0,1),p)
  }
  function steerDeep(dt,input){
-   const before=deep.locked,pass=deep.pass;deep.update(dt,input);
+   const before=deep.locked,pass=deep.pass,sight=deep.sight;deep.update(dt,input);
    if(deep.loss){crash(deep.loss);return}
    const b=selectedBody();
    if(before!==deep.locked||deep.entry){
@@ -333,6 +342,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        api.remember('orbit-'+b.key);if(!pass)api.note(courseNote(b,api),3.8)
      }
    }
+   if(!deep.locked&&(before||sight!==deep.sight))reticle();
    speed=deep.speed;bank=deep.bank;
    if(deep.ring)recoil=max(recoil,.11);
    if(deep.pass){
@@ -355,7 +365,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        api.note(b.log,4);deepLabel()
      }
    }else{
-     if(deep.detail!==readout.textContent)readout.textContent=deep.detail;
+     const sighted=!rear&&deep.sight&&deep.sight!==b;
+     const value=sighted?rangeText(p.distanceTo(deep.sight.centre)-deep.sight.r)+'  ·  '+rangeText(speed)+'/s':deep.detail;
+     if(value!==readout.textContent)readout.textContent=value;
      const state=deep.mode==='orbit'?'In orbit':!deep.locked?'Free flight':input.z<-.24?'Braking':speed>2320?'Cruising':'Approaching';
      if(status.textContent!==state)status.textContent=state
    }
@@ -458,12 +470,24 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    launch.querySelector('span').textContent=api.mobile()?'Orbit':'Return to orbit';launch.hidden=false;
    chase.copy(leg.frame);transfer=null;api.prompt(api.reduced?'':'Pull up')
  }
- function solarCommand(cmd){
+ function solarCommand(cmd,tap){
    if(cmd==='view')reverse();
    if(cmd==='switch')target(earth+(deep.course-earth+1)%neighbours.length);
    if(cmd==='launch'||cmd==='exit')target(2);
    if(cmd!=='use'&&cmd!=='primary')return;
-   if(deep.pass||!deep.locked){target(deep.course);return}
+   if(tap&&!deep.pass&&!surveying){
+     camera.updateMatrixWorld();
+     const ray=away.set(tap.x,tap.y,.5).unproject(camera).sub(camera.position).normalize();
+     const hit=findPlanet(planetsFar,camera.position,ray,tap.radius*2/camera.projectionMatrix.elements[5]);
+     if(hit&&hit!==selectedBody()){
+       if(rear)reverse();
+       api.clear();target(hit.index);return
+     }
+   }
+   if(deep.pass||!deep.locked){
+     const i=!rear&&!tap&&deep.sight?deep.sight.index:deep.course;
+     api.clear();target(i);return
+   }
    if(deep.mode!=='orbit')return;
    const b=selectedBody();
    if(surveying){surveying=0;deepLabel();return}
@@ -487,9 +511,13 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    aim.hidden=!manual||rear;
    if(!aim.hidden){
      camera.updateMatrixWorld();
-     const point=wanted.copy(here).project(camera);
-     aim.style.left=50+clamp(50*point.x*(point.z>1?-1:1),-42,42)+'%';
-     aim.style.top=50-clamp(50*point.y*(point.z>1?-1:1),-31,31)+'%'
+     // A distant planet can be past the far clipping plane and still
+     // visible in the sky. Project its bearing, not its orbital distance.
+     const point=wanted.copy(here).applyMatrix4(camera.matrixWorldInverse);
+     const lens=camera.projectionMatrix.elements;
+     const depth=max(.001,-point.z);
+     aim.style.left=50+clamp(50*lens[0]*point.x/depth,-42,42)+'%';
+     aim.style.top=50-clamp(50*lens[5]*point.y/depth,-31,31)+'%'
    }
  }
  const nextMoon=()=>selected===0||selected===3?1:0;
@@ -592,7 +620,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    else if(mode!=='up'&&mode!=='down')mode='flight';
    locked=true;selected=i;api.beep(350+i*90,.26);label()
  }
- function command(cmd){
+ function command(cmd,tap){
    if(loss)return;
    if(transfer){
      if(!transfer.opening&&['use','launch','exit'].includes(cmd)){restoreOrbit();api.foley('switch')}
@@ -601,7 +629,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(cmd==='chart'){openChart();return}
    if(jump){if(cmd==='exit'||cmd==='launch')target(2);return}
    if(groundRun){groundRun.command(cmd);return}
-   if(deep){solarCommand(cmd);return}
+   if(deep){solarCommand(cmd,tap);return}
    if(ice){
      if(cmd==='switch')target(0);
      if(cmd==='exit'||cmd==='launch')target(2);
@@ -920,7 +948,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(abs(camera.fov-fov)>.03){camera.fov+=(fov-camera.fov)*approach(dt,4);camera.updateProjectionMatrix()}
    if(deep){
      if(clearing){clearing=max(0,clearing-dt);cover(smooth(clearing/.52))}
-     pointer(selectedBody().centre,!deep.locked);return
+     pointer((deep.sight||selectedBody()).centre,!deep.locked);return
    }
    orbitViewpoint();
    const b=planets[selected];

@@ -606,7 +606,7 @@ function start(){
      renderLevel()
    }
  }
- function send(cmd,local=false){
+ function send(cmd,local=false,tap){
    if(busy||crossing||level?.caught)return;
    if(guide.active())return;
    if(level?.entering&&!(level.wheel&&(cmd==='wheel'||cmd==='wheelTap'))){
@@ -648,7 +648,7 @@ function start(){
    }
    if(cmd==='reset'){rescue();return}
    if(id==='dunes'&&(cmd==='switch'||cmd==='jump'))sound.records.setOut();
-   level.action?.(cmd)
+   level.action?.(cmd,tap)
  }
  $('#post').onclick=()=>send('post');
  $('#dedication').onclick=credits.show;

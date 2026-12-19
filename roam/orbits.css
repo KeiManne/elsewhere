@@ -1,5 +1,6 @@
 #stage.airborne.surveying #thumbs [data-control=jump]{display:flex}
 #stage.airborne #inspired{display:none}
+.flight .aim.sighted{width:32px;height:32px;border-radius:50%;border-width:1.5px;box-shadow:inset 0 0 5px #1a120b,0 0 4px #1a120b}
 #book.orrery{
  --gold:#ffda92;--rule:#f2e2c640;
  color:#fff4d9;background:var(--grain) center / 235px,#101724;background-blend-mode:soft-light;

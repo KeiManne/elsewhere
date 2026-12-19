@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {ringCrossing} from './flyby.js';
-import {solarPilot} from './solarPilot.js';
+import {findPlanet,solarPilot} from './solarPilot.js';
 import {neighbours,earth,sun,inOrbit} from './ephemeris.js';
 import {sites,surveyTerrain} from './surveyTerrain.js';
 
@@ -140,4 +140,19 @@ test('a single long step cannot skip the rings or hit the gaps',()=>{
    assert.equal(ringCrossing(b,point(r,380),point(r,-152)),[1.5,1.79,2].includes(r));
    assert.equal(ringCrossing(b,point(r,-254),point(r,-152)),false)
  }
+});
+
+test('a finger can select a distant planet, but never through a closer one',()=>{
+ const eye=new T.Vector3(40,8,2),ahead=new T.Vector3(0,0,-1);
+ const ball=(x,d,r)=>({centre:eye.clone().add(new T.Vector3(x,0,-d)),r});
+ const large=ball(3,5400,1800),small=ball(1,306,6),behind=ball(0,-1,.9);
+ const rim=ball(10.05,207,9),tiny=ball(200,30000,103);
+ assert.equal(findPlanet([large,small],eye,ahead,.021),small);
+ assert.equal(findPlanet([behind,small,large],eye,ahead,.021),small);
+ assert.equal(findPlanet([behind,large,rim],eye,ahead,.021),large);
+ assert.equal(findPlanet([behind],eye,ahead,.3),null);
+ assert.equal(findPlanet([rim],eye,ahead,.002),null);
+ assert.equal(findPlanet([tiny],eye,ahead,.004),tiny);
+ assert.equal(findPlanet([tiny,rim],eye,ahead,.02),tiny);
+ assert.equal(findPlanet([tiny],eye,ahead,.0023,tiny),tiny)
 });

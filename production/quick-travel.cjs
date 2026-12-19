@@ -47,6 +47,17 @@ async function trip(browser,touch){
    if(touch)await hit('#map');else await p.keyboard.press('m');
    await p.locator('#book.atlas[open]').waitFor()
  };
+ // Playwright's mobile emulation reports zero safe-area insets. Reserve
+ // space for a notch and home indicator in both orientations as well.
+ let safeArea;
+ async function rotate(width,height,inset=false){
+   if(safeArea){await safeArea.evaluate(el=>el.remove());safeArea=null}
+   await p.setViewportSize({width,height});
+   await p.waitForFunction(w=>innerWidth===w,width);
+   if(inset)safeArea=await p.addStyleTag({content:height>width?
+     '#book.atlas{padding-top:47px;padding-bottom:34px;--safe-block:81px}':
+     '#book.atlas{padding-left:51px;padding-right:51px;padding-bottom:21px;--safe-block:21px}'})
+ }
  async function land(id){
    await place('melbourne');
    await p.locator('#book').waitFor({state:'hidden'});
@@ -100,9 +111,8 @@ async function trip(browser,touch){
    assert(fleet.includes('Night Cab')&&!fleet.some(n=>landmarks.includes(n)));
    assert.deepEqual(await titles(pins),fleet);
    const far=fleet.at(-1);
-   for(const [width,height] of [[320,568],[568,320],[844,390],[390,844]]){
-     await p.setViewportSize({width,height});
-     await p.waitForFunction(w=>innerWidth===w,width);
+   for(const size of [[320,568],[568,320],[844,390],[375,635,true],[812,375,true],[390,844]]){
+     await rotate(...size);
      await p.evaluate(()=>new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))));
      const errors=await p.locator('#atlas button,#map-mode button,#leaf-nav button,#rescue').evaluateAll(bs=>{
        const buttons=bs.filter(b=>b.clientWidth);
@@ -117,7 +127,7 @@ async function trip(browser,touch){
            })
        }).map(b=>b.title||b.textContent)
      });
-     await shot('cars-'+width);assert.deepEqual(errors,[],String(width))
+     await shot('cars-'+size[0]);assert.deepEqual(errors,[],String(size))
    }
    await hit(list);await items.last().tap();
    await p.locator('#radar output',{hasText:far}).waitFor();await hit('#radar');
@@ -164,10 +174,10 @@ async function trip(browser,touch){
    else{await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter')}
    await land('station');await map();await reach('local');
    if(touch){
-     for(const [width,height] of [[844,390],[568,320],[320,568],[736,561],[1366,650],[390,844]]){
-       await p.setViewportSize({width,height});
-       await p.waitForFunction(w=>innerWidth===w,width);
-       await reach('rotated-'+width)
+     for(const size of [[844,390],[568,320],[320,568],[736,561],[739,624],[746,681],
+       [1366,650],[375,635,true],[812,375,true],[390,844]]){
+       await rotate(...size);
+       await reach('rotated-'+size[0])
      }
    }
    assert.match(await p.locator('.chartnote').textContent(),/travel/i);

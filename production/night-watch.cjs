@@ -22,6 +22,8 @@ async function journey(browser,touch,section){
  const tick=n=>page.evaluate(n=>tick(n,1000/60),n);
  const press=async selector=>{
    if(!touch)return page.evaluate(s=>click(s),selector);
+   // The Cantina is below the fold on phones. Scroll its row into view first.
+   if(selector.startsWith('[data-go='))return page.locator(selector).tap();
    const b=await page.locator(selector).boundingBox();assert(b,selector);
    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
  };
@@ -110,7 +112,7 @@ async function journey(browser,touch,section){
    // switch has actually run before looking for the skippable arrival.
    await page.waitForFunction(id=>{
      tick(1,1000/60);
-     return at()===id&&!$('#stage').inert
+     return at()===id&&!$('#stage').inert&&!$('#book').open
    },place,{polling:35,timeout:5000});
    if(await page.locator('#arrival button').isVisible())await press('#arrival button');
    await tick(6);assert.equal(await page.evaluate(()=>at()),place)

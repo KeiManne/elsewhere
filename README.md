@@ -49,6 +49,8 @@ node production/solar-tour.cjs /tmp/elsewhere/solar --fields --web
 
 To record a flight at normal speed, install FFmpeg and run `node production/sirocco-reel.cjs /tmp/elsewhere/flight oval-desk slingshot-touch`. Choose a fresh output folder for each run. Set `EW_SITE=dist` to test the packaged site. The default is the offline game. Use `EW_TIMING=1` to measure frame times without recording video. Run again with `EW_TIMING=1 EW_MEMORY=1` for WebGL memory. Tracking allocations affects frame times.
 
+To record the published oval or slingshot flight, set `EW_LIVE=1` and point `EW_SITE` at the exact directory you deployed. The recorder blocks analytics and stops if the public page differs. Streaming the music directly keeps large audio files off the connection that carries the video frames.
+
 Run the focused checks from the game folder. They use disposable browser profiles.
 
 ```sh

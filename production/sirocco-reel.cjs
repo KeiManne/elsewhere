@@ -1,6 +1,7 @@
 // Record the ordinary local build at wall speed. Use a fresh directory.
 // FFMPEG=/path/to/ffmpeg node production/sirocco-reel.cjs /tmp/ride skiff-touch
 // EW_SITE=/path/to/dist runs the packaged website under interception instead of the standalone file.
+// EW_LIVE=1 reads the deployed flight and streams music outside the screen recording channel.
 // EW_TIMING=1 repeats the inputs and sound without video capture.
 // With EW_TIMING=1, EW_CPU and EW_DPR set Chromium slowdown and touch density.
 // Use EW_MEMORY=1 in a separate run. Looking up GL bindings skews timing.
@@ -27,6 +28,8 @@ const modes=process.argv.length>3?process.argv.slice(3):['summon-desk','skiff-de
 if(!process.argv[2]||!modes.every(name=>/^(redsteps|passenger|flask|shutter|quarry|lookout|mint|summon|brush|skiff|edge|port|south|opening|band|chorus|dance|ramp|nursery|bridge|sorting|sentries|saucers|berths|hatches|mandarin|postcard|flyby|aster|duel|washer|solos|round|kart|bike|finish|freeride|regatta|brook|falls|eaves|grove|bell|tea|keeper|pasture|joiner|orchard|oval|slingshot|mail|crosswind|shelf|patrol|abort|porch|homebound|lights|local|southbank|citytram|supper|studio|takeaway|sunjack|volga|lobby|checkout|reprint|witness|ferry|lyrebird|lastcall|nightcap|latepress|foyer|bluecorner|roundtrip|latte|rematch|gardentag|stepsout|afterpost|homestead|desk|morning)-(desk|touch)$/.test(name)))throw Error('Supply an output directory and optional shot names');
 if(minutes&&(!timing||modes.some(m=>!m.startsWith('morning-')))||!Number.isFinite(minutes)||minutes<0)throw Error('EW_MINUTES requires a timed morning ride');
 if(demo&&(minutes||modes.some(m=>!m.startsWith('morning-'))))throw Error('EW_DEMO requires a morning ride with no repeat laps');
+const live=process.env.EW_LIVE==='1';
+if(live&&(!site||!modes.every(name=>/^(oval|slingshot)-(desk|touch)$/.test(name))))throw Error('EW_LIVE requires EW_SITE and an oval or slingshot flight');
 const folder=path.resolve(process.argv[2]);
 const sha256=createHash('sha256').update(fs.readFileSync(game)).digest('hex');
 if(!timing)execFileSync(ff,['-version']);
@@ -105,7 +108,9 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
        return link.call(this,dest,...other)
      }
    },{zone,graphics});
-   await p.goto(site?await require('./flight-site.cjs')(p,site,errors):pathToFileURL(game).href);p.setDefaultTimeout(cpu>1?16000:6000);
+   const response=await p.goto(site?await require('./flight-site.cjs')(p,site,errors,live):pathToFileURL(game).href);
+   if(live&&(!response?.ok()||createHash('sha256').update(await response.body()).digest('hex')!==sha256))throw Error('The public game differs from EW_SITE');
+   p.setDefaultTimeout(cpu>1?16000:6000);
    const hit=sel=>touch?p.locator(sel).first().tap():p.locator(sel).first().click();
    if(morning){
      await hit('#sound');
@@ -316,7 +321,7 @@ async function exportDemo(prefix,frames,start,duration,width,height,fps=60){
    const byTime=demo||handoff;
    if(pit||byTime)frames.sort((a,b)=>a.time-b.time);
    if(errors.length)throw Error(errors.join(', '));
-   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,browser:browser.version(),graphics,display,render,at,...(timing?{cpu,dpr:touch?dpr:1,meter}:{}),...(pit?{duration,stride}:byTime?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
+   fs.writeFileSync(prefix+'.json',JSON.stringify({sha256,...(live?{live}:{}),browser:browser.version(),graphics,display,render,at,...(timing?{cpu,dpr:touch?dpr:1,meter}:{}),...(pit?{duration,stride}:byTime?{duration}:{}),trace,slow,frames:frames.map(r=>+(r.time-at).toFixed(2))}));
    if(zone==='homebound'){
      await p.reload();
      await p.waitForFunction(()=>document.querySelector('#saved').textContent.includes('You found the answer on Alba.'));

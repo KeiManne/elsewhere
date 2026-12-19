@@ -79,7 +79,7 @@ export function post($,api,found,remember,page,go,close){
    page('Arrakis Post  /  '+count+' of 4 stamps',
      '<h2 id="heading">What’s the meaning of <em>life?</em></h2>'+
      (ready?'<section class="parcel">'+landing()+'<p>'+message+'</p><button class="action" data-job="'+dest+'">'+label+' '+api.icons.arrow+'</button></section>':'<p>'+message+'</p>')+
-     '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="destinations-link">Worlds '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button></div>','postbook');
+     '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="destinations-link">Worlds '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button><button data-feedback>Feedback '+api.icons.arrow+'</button></div>','postbook');
    $('#booktop').textContent=api.player+'  /  '+count+' of 4 stamps';
    $('#destinations-link').onclick=()=>{close();api.showWorlds()};
    $('#roll').onclick=api.credits;$('#portrait').onclick=api.portrait;

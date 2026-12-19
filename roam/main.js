@@ -5,6 +5,7 @@ import {sceneLight} from './cityLight.js';
 import {cityHero} from './cityHero.js';
 import {sessions} from './sessions.js';
 import {players} from './players.js';
+import {postcards} from './postcard.js';
 import {director} from './arrival.js';
 import {modelView} from './modelView.js';
 import {coords,border} from './terrain.js';
@@ -97,6 +98,7 @@ function start(){
    has:key=>found.has(key),remember,mobile};
  const mail=api.post=post($,api,found,remember,page,go,close);
  const stats=sessions($,profiles,()=>({stamps:mail.stamps,coordinates:found.has('coordinates'),answer:found.has('answer')}));
+ postcards($,icons,()=>({id,level,touch,graphics:graphics.level}));
  const credits=tribute($,api,page,close,begin,stats);api.credits=credits.show;
  const gear=journal($,api,found,icons);
  const film=director(T,$,api,places,inputs);
@@ -494,7 +496,7 @@ function start(){
  }
  function begin(){
    if(!cover)return;
-   if(profiles.select()){
+   if(profiles.select(found)){
      motion.reload();graphics.load();sound.records.reload();
      found.clear();for(const item of profiles.load())found.add(item);
      discardNext();
@@ -531,6 +533,11 @@ function start(){
  function page(title,html,kind){
    level?.pauseFilm?.();voices.stop();inputs.free();book.onkeydown=book.onkeyup=null;book.className=kind==='story'?'reading':kind;
    note('');$('#booktop').textContent=title;inside.innerHTML=html;
+   if((kind==='atlas'||kind==='postbook')&&!profiles.saved()){
+     const warn=document.createElement('div');warn.className='unsaved';warn.role='status';
+     warn.textContent='Some progress is only in this tab. Keep it open while you play.';
+     inside.prepend(warn)
+   }
    if(!book.open)book.showModal();book.scrollTop=0;$('#close').focus({preventScroll:true})
  }
  function portrait(){

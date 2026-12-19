@@ -87,7 +87,7 @@ function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
    if(e.key==='/'&&e.target!==input){e.preventDefault();turn(false);input.focus();input.select();return}
    if(e.key==='Escape'&&input.value&&e.target.closest('#directory')){e.preventDefault();reset();return}
    if(e.key==='Enter'&&e.target===input&&!list.hidden){e.preventDefault();list.querySelector('button')?.click();return}
-   if(!['ArrowUp','ArrowDown'].includes(e.key)||!e.target.closest('#directory'))return;
+   if(!['ArrowUp','ArrowDown'].includes(e.key)||!e.target.closest('#directory')||e.target.closest('[data-feedback]'))return;
    const buttons=[input,...(list.hidden?all:list).querySelectorAll('button')];
    e.preventDefault();
    buttons[(buttons.indexOf(e.target===clear?input:e.target)+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length].focus()
@@ -149,6 +149,7 @@ export function openAtlas(options){
    <section id="directory" class="leaf" aria-label="Travel destinations">
     <div class="place-search">${glass}<input type="text" id="find-place" placeholder="Find a place" aria-label="Find a place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button id="clear-place" aria-label="Clear search" hidden>${icons.close}</button><kbd>/</kbd></div>
     <div id="places"></div><output id="match-count" aria-live="polite"></output><div id="matches" hidden></div>
+    <div class="return-mail"><span>Elsewhere beta</span><button data-feedback>Give feedback ${icons.arrow}</button></div>
    </section>
   </div>
   <div class="mapfoot"><button id="jobs" title="Missions">${icons.mail} Missions</button>

@@ -1,6 +1,7 @@
 import {streetLevel,northWalk,streetObstacle} from './tramStreets.js';
 const {max,min,hypot,abs}=Math;
 export const floor=10.5,quay=2.56,landing=-82,stair=-103,steps=48;
+export const gallery={first:-138,bay:2.866,front:42.6,pier:40.885,radius:.281};
 export function south(x){
  return x< -109?23+(x+109)*.184:x<0?46+x*23/109:46+x*.288
 }
@@ -32,7 +33,8 @@ export function paving(x){
    Math.ceil((x-stair)*steps/(landing-stair))/steps
 }
 export function edge(x){
- return x< -119?18.24:x< -82?19.42:x< -38?19.41:22.33
+ // The gallery is straight, even where the riverbank bends.
+ return x<gallery.first+gallery.bay*13.5?gallery.front-.13-south(x):x< -82?19.42:x< -38?19.41:22.33
 }
 export function walkway(x,z){
  if(x>=-130.74&&x<=-12.8&&z>south(x)+.94&&z<south(x)+edge(x))return true;
@@ -74,13 +76,17 @@ export function blocksFoot(x,z){
  }
  if(z< -65&&z> -167&&x< -14.148)return true;
  if(z>0&&x< -15){
+   if(x<stair&&abs(z-gallery.pier)<gallery.radius){
+     const span=gallery.bay*3,u=x-gallery.first;
+     if(hypot(u-span*Math.round(u/span),z-gallery.pier)<gallery.radius)return true
+   }
    if(x< -125.07&&(x< -129.65||abs(z-port.z)>1.922&&abs(z-port.z)<3.77))return true;
    if(hypot(x+122-2.52,z-south(-122)-3.187)<.153||hypot(x+122+2.52,z-south(-122)-2.18)<.153)return true;
    const q=z-south(x);
    if(x> -104.54&&q>9.033&&q<10.224||x> -104.41&&x< -81&&q>19.05)return true;
    if(q<9.033&&x> -16.05||q>9&&x< -15.25&&z<51.71&&x> -16.3)return true;
    if(q<9.033&&x> -80&&x< -29&&q>4.26)return true;
-   if(x< -104.21&&(hypot(x+115.9,z-38.85)<.63||hypot(x+106.3,z-25)<.41||hypot(x+106.43,z-42.44)<.43))return true;
+   if(x< -104.21&&(hypot(x+115.9,z-38.85)<.63||hypot(x+106.3,z-25)<.41||hypot(x+106.43,z-41.65)<.43))return true;
    if(hypot(x+80.56,z-40.74)<.51||hypot(x+28.78,z-59.39)<.43)return true;
    if(x>=-80&&x< -22&&hypot(x+56.68,z-83.66)<32.01)return true
  }

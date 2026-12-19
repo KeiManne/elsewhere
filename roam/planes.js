@@ -73,6 +73,28 @@ function foliage(T,shared){
  return mat
 }
 
+// The trees at the gallery meet an iron grate, flush with the paving.
+// Carry the root flare into the trunk and let the ridges taper at the fork.
+function streetTree(m,x,y,z,a,fork,b,base,phi){
+ const R=base*2.69,soil=0x291e16,iron=0x41403b;
+ m.turn(x,y,z,[[-.022,R],[.014,R],[.024,R*.967],[.024,.57*R],[.011,.55*R],[.005,0,soil]],iron,40);
+ for(let i=0;i<44;i++){
+   const t=i*PI/22;
+   m.box(x+sin(t)*R*.758,y+.026,z+cos(t)*R*.758,.044*R,.01,.345*R,0x151515,t)
+ }
+ let prev;
+ for(let j=0;j<=24;j++){
+   const t=PI*j/12,ridge=.5+.5*cos(t*6+phi+.51*sin(3*t));
+   const profile=[[-.019,1.126+.337*ridge],[.158,1.037+.226*ridge],[.54,.984+.083*ridge],[1.43,.865],[fork-y-.416,.76],[fork-y+.082,.82]];
+   const ring=profile.map(([v,r])=>{
+     const f=v/(fork-y),rad=base*r*(1.+.043*sin(4*t+f)+.058*cos(3*t-1.4*f));
+     return [x+(a-x)*f+rad*sin(t),y+v,z+(b-z)*f+rad*cos(t)]
+   });
+   if(j)for(let i=1;i<ring.length;i++)m.face(prev[i-1],ring[i-1],ring[i],prev[i],0x24000000+0x9b8669);
+   prev=ring
+ }
+}
+
 // Branches split below the crown. Each fork carries tilted sprays with
 // progressively lighter tips. Depth writes also work in the river view.
 export function planeTrees(T,scene,stone,shared){
@@ -80,13 +102,14 @@ export function planeTrees(T,scene,stone,shared){
  function stand(trees,seed){
    const random=stream(seed),bark=masonry(T,scene,stone);
    const xyz=[],N=[],tint=[],uv=[],idx=[];
-   for(const [x,y,z,h,r,brown=.54] of trees){
+   for(const [x,y,z,h,r,brown=.54,grate] of trees){
      const phi=2*PI*random(),a=x+cos(phi)*.031*h,b=z+sin(phi)*.031*h;
      const fork=.273*h+y;
      const barkTone=[0x5f4a38,0x86735a,0x605344,0x8d7857,0x756a56];
      const base=h*.023;
-     bark.bar(x,y-.11,z,a,fork,b,base,0x675d4f,8,base*.727);
-     if(r>=4)for(let i=0;i<6;i++){
+     if(grate)streetTree(bark,x,y,z,a,fork,b,base,phi);
+     else bark.bar(x,y-.11,z,a,fork,b,base,0x675d4f,8,base*.727);
+     if(!grate&&r>=4)for(let i=0;i<6;i++){
        const t=phi+i*1.047;
        bark.bar(x+cos(t)*base*1.52,y,z+sin(t)*base*1.52,x+.18*(a-x)+cos(t)*base*.69,y+.81,z+.18*(b-z)+sin(t)*base*.69,base*.57,barkTone[i%5],5,base*.21)
      }
@@ -147,8 +170,8 @@ export function* riverside(stand){
  }),4392);
  yield;
  stand([
-   [-136.66,quay,32.63,11.146,4.68],[-115.9,quay,38.85,13.884,5.36,.877],
-   [-106.3,quay,25,10.968,4.051],[-106.43,quay,42.44,9,3.782,.177],
+   [-136.66,quay,32.63,11.146,4.68],[-115.9,quay,38.85,13.884,5.36,.877,true],
+   [-106.3,quay,25,10.968,4.051],[-106.43,quay,41.65,9,3.782,.177,true],
    [-80.56,floor,40.74,9.54,4.134],[-77.71,floor,51.73,8.135,3.95,.271],
    [-28.78,floor,59.39,10.82,4.81],[-23.88,floor,64.36,13.13,4.832,.31],
    [-17.85,floor,68.96,12.226,4.226,.903]

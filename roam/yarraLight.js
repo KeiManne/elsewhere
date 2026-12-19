@@ -229,7 +229,17 @@ export function stone(T,uniforms){
          outgoingLight=mixed;
        }
      }
-     if(tint.w>33.5){
+     if(tint.w>35.5){
+       // Thin flakes and pale patches on the two plane trees by Southgate.
+       vec2 uv=vec2(point.x+point.z*.577,point.y);
+       vec3 fine=texture2D(roadMap,uv*vec2(.773,.315)).rgb;
+       float bark=texture2D(tileMap,vec2(point.x-point.z*1.214,point.y)*vec2(.168,.13)).r;
+       float flake=smoothstep(.436,.616,bark+.32*(fine.r-.467));
+       float worn=.58+.73*fine.r+.21*(fine.g-fine.b);
+       float fork=smoothstep(4.39,6.26,point.y);
+       outgoingLight*=mix(vec3(.45,.51,.432),vec3(1.38,1.41,1.273),flake)*worn*(1.-.57*fork);
+       outgoingLight*=.46+.54*smoothstep(2.56,3.02,point.y);
+     }else if(tint.w>33.5){
        bool shutter=tint.w<34.5;
        vec2 origin=shutter?vec2(-808.668,12.005):vec2(-830.764,12.283);
        vec2 scale=shutter?vec2(3.957,2.978):vec2(3.281,1.892);
@@ -303,6 +313,26 @@ export function stone(T,uniforms){
        vec3 across=mix(vec3(.061,.042,.032),vec3(.128,.188,.216),posts);
        vec3 sky=mix(across,air(r),smoothstep(.036,.277,r.y));
        outgoingLight=mix(display,sky,fresnel)+vec3(.013,.017,.019)+sun*vec3(1.,.68,.37);
+     }
+     // Southgate. The gallery spotlights repeat over each framed bay.
+     // Broaden the cones towards the floor and let the light run over the sill.
+     if(point.z>36.5&&point.z<46.3&&point.x> -131.&&point.x< -99.&&point.y<6.5){
+       float x=mod(point.x+138.+1.433,2.866)-1.433;
+       float fall=max(0.,5.96-point.y);
+       float width=.27+.49*fall;
+       vec2 uv=vec2(x,(point.z-43.02)-.57*fall);
+       float spot=exp(-dot(uv,uv)/(width*width));
+       float room=smoothstep(42.1,43.22,point.z);
+       float pool=smoothstep(36.5,42.8,point.z)*(.72+.28*cos(x*2.192))*(1.-smoothstep(5.9,6.43,point.y));
+       float side=smoothstep(-131.,-129.,point.x)*(1.-smoothstep(-101.,-99.,point.x));
+       outgoingLight+=vec3(1.,.548,.212)*side*(.064+tint.rgb)*(.69*pool+room*(.31+2.12*spot));
+       if(point.y<2.81){
+         float pier=length(vec2(mod(point.x+112.206+4.299,8.598)-4.299,point.z-40.885))-.284;
+         float tree=min(length(point.xz-vec2(-115.9,38.85))-.829,length(point.xz-vec2(-106.43,41.65))-.545);
+         float base=min(min(tree,pier),abs(point.z-42.58));
+         float shadow=1.-smoothstep(-.06,.42,base);
+         outgoingLight*=1.-.59*shadow*(1.-smoothstep(2.57,2.81,point.y));
+       }
      }
      if(point.x>17.2&&point.x<167.&&abs(point.z+794.047)<5.33&&point.y<16.8&&tint.w<4.5){
        float corner=abs(point.z+794.047);

@@ -73,7 +73,7 @@ export function* melbourne(T,scene,camera,api,saved){
  stop(T,scene,mat);yield;
  lamps(T,scene,mat);yield;
  yield* station(T,scene,mat);
- yield* hamerHall(T,scene,mat);
+ yield* hamerHall(T,scene,mat,dusk.shared);
  terrace(T,scene,mat);yield;
  const stand=planeTrees(T,scene,mat,dusk.shared);
  yield* riverside(stand);

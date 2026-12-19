@@ -32,6 +32,20 @@ test('The river walk reaches the western footpath without breaking through a rai
  for(const x of [-100,-77,-46,-23])assert.ok(!road.safe(x,south(x)+9.8))
 });
 
+test('Southgate keeps feet and the follow camera on the promenade side of the gallery',()=>{
+ for(let x=-129;x<-99.5;x+=.22){
+   assert.equal(blocksFoot(x,42.91),true,'glass at '+x);
+   assert.equal(road.safe(x,42.63),false,'shoulder at '+x)
+ }
+ for(const x of [-129.402,-120.804,-112.206,-103.608]){
+   assert.equal(blocksFoot(x,40.885),true,'pier at '+x);
+   assert.equal(road.safe(x+.33,40.885),false)
+ }
+ // Through the bays behind the pillars, and in front of both trees.
+ walk(-124,41.74,-107.5,41.74);
+ walk(-123.5,south(-123.5)+14.13,-102.8,south(-102.8)+14.13)
+});
+
 test('The light standards stop the camera and leave a clear path past each stone plinth',()=>{
  for(const side of [-1,1])for(const z of [-57.24,-12.48,32.28]){
    assert.ok(!road.safe(side*14.311,z));

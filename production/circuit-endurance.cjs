@@ -1,23 +1,30 @@
 // Usage: node production/circuit-endurance.cjs dist /tmp/races 3
+// TOUCH=1 drives the on-screen controls. Set WIDTH, HEIGHT and DPR to match.
+// Add --returns for repeated mid-race exits. Four web visits cover the
+// map, mute, scrolling off screen and a trip through the browser's Back button.
 // Real wall time, WebGL and music. Keep allocation tracking (ALLOC=1)
 // separate from timing. It reads WebGL state and can itself stall a frame.
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||'dist'),out=process.argv[3],count=Number(process.argv[4]||3);
-const {ALLOC,WIDTH=1512,HEIGHT=928,DPR=2,CPU=1,TIER,BROWSER_BIN}=process.env;
-const web=fs.statSync(root).isDirectory(),origin='https://elsewhere.test';
+const {ALLOC,WIDTH=1512,HEIGHT=928,DPR=2,CPU=1,TIER,BROWSER_BIN,TOUCH}=process.env;
+const touch=TOUCH==='1',web=fs.statSync(root).isDirectory(),origin='https://elsewhere.test';
+const returns=process.argv.includes('--returns');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function run(){
- const browser=await chromium.launch({channel:'chromium',executablePath:BROWSER_BIN,args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
+ const browser=await chromium.launch({channel:'chromium',executablePath:BROWSER_BIN,
+   ignoreDefaultArgs:web&&returns?['--disable-back-forward-cache']:[],
+   args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
  try{
-   const page=await browser.newPage({viewport:{width:+WIDTH,height:+HEIGHT},deviceScaleFactor:+DPR,offline:!web});
+   const page=await browser.newPage({viewport:{width:+WIDTH,height:+HEIGHT},deviceScaleFactor:+DPR,hasTouch:touch,isMobile:touch,offline:!web});
    const c=await page.context().newCDPSession(page),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    page.on('console',m=>{if(/GL_INVALID|Context Lost|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS/i.test(m.text()))errors.push(m.text().slice(0,300))});
    if(web)await page.route('**/*',async r=>{
      const u=new URL(r.request().url());
      if(u.origin!==origin)return r.abort();
+     if(returns&&u.pathname==='/away')return r.fulfill({contentType:'text/html',body:'<title>Away from the race</title>'});
      const file=path.join(root,u.pathname==='/elsewhere'?'elsewhere.html':decodeURIComponent(u.pathname));
      if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return r.abort();
      return r.fulfill({path:file})
@@ -84,7 +91,15 @@ async function run(){
      if(out){fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'races.json'),JSON.stringify({report,errors}))}
      assert.equal(last.lost,0);assert.deepEqual(errors,[])
    }
-   const hit=s=>page.locator(s).first().click({timeout:5000});
+   const hit=s=>page.locator(s).first()[touch?'tap':'click']({timeout:5000});
+   const hold=await require('./salt-ride.cjs').pedals(page,c,touch);
+   const press=async key=>{
+     if(!touch)return page.keyboard.press(key);
+     await hold(key);await pause(70);await hold(key,false)
+   };
+   // A retained ElementHandle would pin the detached garage and the entire
+   // old circuit through its event handlers, distorting memory readings.
+   const garage=page.locator('#garage:not([hidden])');
    const on=async key=>page.waitForFunction(k=>document.querySelector('#stage').dataset.place===k&&!document.querySelector('#stage').inert,key,{timeout:30000});
    await page.goto(web?origin+'/elsewhere':pathToFileURL(root).href);
    await hit('#start');await page.locator('#arrival button').first().click({timeout:1200}).catch(()=>{});
@@ -92,11 +107,67 @@ async function run(){
    if(+CPU>1)await c.send('Emulation.setCPUThrottlingRate',{rate:+CPU});
    await section('entry');await hit('[data-go=circuit]');await on('circuit');
    await page.waitForTimeout(1200);await page.locator('#arrival button').first().click({timeout:800}).catch(()=>{});
+   // Re-enter on the same page. A refresh would hide leaks when the circuit
+   // is torn down, and a replay does not exercise the world transition.
+   if(returns){
+     const progress=()=>page.evaluate(()=>[sample.renders.length,document.querySelector('#racehud .chron').textContent]);
+     for(let i=1;i<=count;i++){
+       await garage.waitFor();
+       await hit('#garage .ride button:'+(i%2?'first':'last')+'-child');
+       if(ALLOC)await page.evaluate(()=>{window.oldGarage=new WeakRef(document.querySelector('#garage'))});
+       await pause(300);await section('drive '+i);
+       await hold('w');await pause(3400);await hold('w',false);
+       const check=(i-1)%(web?4:3);
+       if(check===3){
+         await page.evaluate(()=>{
+           window.pauses=[];
+           for(const event of ['freeze','resume'])document.addEventListener(event,()=>{
+             pauses.push([event,sample.renders.length,document.querySelector('#racehud .chron').textContent])
+           },{once:true})
+         });
+         await page.goto(origin+'/away');await pause(2400);
+         await page.goBack({waitUntil:'commit'});await pause(750);
+         const [start,end]=await page.evaluate(()=>window.pauses||[]);
+         assert.ok(start&&end,'browser reloaded the game instead of restoring it');
+         assert.deepEqual(end,['resume',start[1],start[2]],'race advanced in the page cache');
+         const [drawn,time]=await progress();
+         assert.ok(drawn>start[1]&&time!==start[2],'race did not resume after Back')
+       }else if(check===1){
+         await hit('#sound');await pause(750);
+         assert.equal(await page.evaluate(()=>sample.raceLoops),0,'race still audible after mute');
+         await hit('#sound')
+       }else{
+         const map=check===0;
+         if(map)await hit('#map');
+         else await page.locator('#stage').evaluate(el=>{el.style.transform='translateY(-200vh)'});
+         await pause(600);
+         const paused=await progress();await pause(600);
+         assert.deepEqual(await progress(),paused,'pause kept drawing or advancing the clock');
+         if(map)await (touch?hit('#close'):page.keyboard.press('Escape'));
+         else await page.locator('#stage').evaluate(el=>{el.style.transform=''});
+         await pause(600);
+         const [drawn,time]=await progress();
+         assert.ok(drawn>paused[0]&&time!==paused[1],'the race did not resume')
+       }
+       await hold('w');await pause(950);await hold('w',false);
+       await section('return '+i);
+       assert.equal(report.at(-1).raceLoops,2,'expected tyre and crowd audio');
+       await hit('#exit');await on('dunes');await pause(1250);
+       if(ALLOC){
+         await c.send('HeapProfiler.collectGarbage');
+         assert.equal(await page.evaluate(()=>!!window.oldGarage.deref()),false,'old garage retained after exit, check test handles and listeners')
+       }
+       await section('entry '+(i+1));
+       assert.equal(report.at(-1).raceLoops,0,'race sound stayed alive in the desert');
+       if(i<count){await hit('#map');await hit('[data-go=circuit]');await on('circuit');await pause(600)}
+     }
+     return
+   }
    for(let i=1;i<=count;i++){
-     await page.waitForSelector('#garage:not([hidden])');
+     await garage.waitFor();
      if(i>1)await hit('#garage .ride button:'+(i%2?'first':'last')+'-child');
      await section('start '+i);
-     await page.keyboard.down('w');await pause(1310);await page.keyboard.press('Space');
+     await hold('w');await pause(1310);await press('Space');
      await pause(1360);
      await section('race '+i);
      const started=Date.now();
@@ -108,12 +179,15 @@ async function run(){
          jump:document.querySelector('#racehud .effect').textContent.startsWith('Tap ')
        }));
        if(state.done)break;
-       assert.ok(Date.now()-started<125000,'race timed out');
-       if(state.jump&&!air)await page.keyboard.press('Space');
-       else if(state.item)await page.keyboard.press('e');
+       if(Date.now()-started>=125000){
+         await section('timeout');
+         assert.fail('race '+i+' timed out after '+Math.round((Date.now()-started)/1000)+' seconds')
+       }
+       if(state.jump&&!air)await press('Space');
+       else if(state.item)await press('e');
        air=state.jump;await pause(117)
      }
-     await page.keyboard.up('w');await section('finish '+i);
+     await hold('w',false);await section('finish '+i);
      await pause(2780);
      await hit('.summary .watch');await pause(3550);await hit('#interact');await pause(970);
      await hit('#interact');await pause(990);await hit('.backgrid');await pause(1050);
@@ -122,8 +196,8 @@ async function run(){
      assert.equal(report.at(-1).raceLoops,0,'race ambience stayed on after replay')
    }
    // Interrupt a running engine too. The destination starts its own wind loops.
-   await section('restart');await page.keyboard.down('w');await pause(3250);
-   await page.keyboard.up('w');await section('exit');
+   await section('restart');await hold('w');await pause(3250);
+   await hold('w',false);await section('exit');
    assert.ok(report.at(-1).raceLoops>0);
    await hit('#exit');await on('dunes');await pause(1600);await section('');
    assert.ok(report.some(r=>r.place==='circuit'&&r.played),'music never played');

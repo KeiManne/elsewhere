@@ -1,0 +1,865 @@
+{
+  "recorded": "2026-12-20",
+  "comparison": "169c244",
+  "build": "642f47b",
+  "beta": "main-7b36f3869f10b20a.js",
+  "offlineSha256": "f40c12e3f241ab661f9ec8b010e43b6f40f83af87dbc52a17117319d5e4d9561",
+  "method": "Apple M5 Mac. Brave on Metal ran the staged site at 2560 × 1390 with a 60 Hz browser clock. Stage timing counts gaps between rendered frames. The map and travel fades can continue responding between 3D draws.",
+  "test": "node production/circuit-endurance.cjs dist /tmp/elsewhere-races 18",
+  "firstLoadGzipEstimateBytes": 4844258,
+  "initialRaceAllocationMiB": {
+    "method": "Offline Chromium at 2560 × 1390, during the start of a race after grid preparation. Allocation counters reset between sections. From launch until the grid, both reached 175 MiB. Separate from frame timings.",
+    "before": 141.1,
+    "after": 101.7,
+    "includingLaunchBefore": 174.9,
+    "includingLaunchAfter": 174.9
+  },
+  "activeDraws": {
+    "method": "At 1280 × 720, compare the same ticks with the accelerator held. Includes the replay car when visible.",
+    "before": {
+      "frames": 27,
+      "meanTriangles": 625403,
+      "meanDraws": 214
+    },
+    "after": {
+      "frames": 27,
+      "meanTriangles": 462238,
+      "meanDraws": 222
+    }
+  },
+  "long": {
+    "completeRaces": 18,
+    "elapsedSeconds": 1320.1,
+    "entry": {
+      "seconds": 1.5,
+      "frames": 77,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 183.3,
+      "maxMs": 183.3,
+      "over50ms": 1,
+      "shaderLinks": 43
+    },
+    "starts": {
+      "seconds": 48.3,
+      "frames": 2897,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "over50ms": 0,
+      "shaderLinks": 0
+    },
+    "racing": {
+      "seconds": 1066.5,
+      "frames": 63794,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "maxMs": 333.3,
+      "over50ms": 23,
+      "shaderLinks": 0
+    },
+    "finishesWithReplay": {
+      "seconds": 172,
+      "frames": 10292,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 150,
+      "over50ms": 5,
+      "shaderLinks": 0
+    },
+    "restart": {
+      "seconds": 3.3,
+      "frames": 197,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.7,
+      "maxMs": 16.8,
+      "over50ms": 0,
+      "shaderLinks": 0
+    },
+    "exit": {
+      "seconds": 2.4,
+      "frames": 106,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 700,
+      "over50ms": 1,
+      "shaderLinks": 52
+    },
+    "loopsAfterRaceOrExit": {
+      "min": 0,
+      "max": 0,
+      "early": 0,
+      "late": 0
+    },
+    "contextLosses": 0,
+    "errors": [],
+    "endOfRace": {
+      "jsHeapMiB": {
+        "min": 33.4,
+        "max": 58.1,
+        "early": 41,
+        "late": 38.8
+      },
+      "externalMiB": {
+        "min": 24.7,
+        "max": 25,
+        "early": 24.7,
+        "late": 25
+      },
+      "listeners": {
+        "min": 115,
+        "max": 186,
+        "early": 132,
+        "late": 133
+      }
+    },
+    "mac": {
+      "samples": 88,
+      "intervalSeconds": 15,
+      "testProcessGroupRssMiB": {
+        "min": 404,
+        "max": 1273,
+        "early": 1273,
+        "late": 693
+      },
+      "swapUsedMiB": {
+        "min": 3071.62,
+        "max": 8794.81,
+        "early": 3231.62,
+        "late": 8706.81
+      },
+      "thermalMessages": 0
+    },
+    "perRace": [
+      {
+        "race": 1,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 2,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 3,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 4,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 5,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 6,
+        "p99ms": 16.8,
+        "peakMs": 150,
+        "over50ms": 1
+      },
+      {
+        "race": 7,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 8,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 9,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 10,
+        "p99ms": 16.8,
+        "peakMs": 33.4,
+        "over50ms": 0
+      },
+      {
+        "race": 11,
+        "p99ms": 16.8,
+        "peakMs": 66.6,
+        "over50ms": 1
+      },
+      {
+        "race": 12,
+        "p99ms": 16.8,
+        "peakMs": 333.3,
+        "over50ms": 13
+      },
+      {
+        "race": 13,
+        "p99ms": 16.8,
+        "peakMs": 200,
+        "over50ms": 2
+      },
+      {
+        "race": 14,
+        "p99ms": 16.8,
+        "peakMs": 83.3,
+        "over50ms": 2
+      },
+      {
+        "race": 15,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 16,
+        "p99ms": 16.8,
+        "peakMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "race": 17,
+        "p99ms": 16.8,
+        "peakMs": 133.4,
+        "over50ms": 2
+      },
+      {
+        "race": 18,
+        "p99ms": 16.8,
+        "peakMs": 66.7,
+        "over50ms": 2
+      }
+    ],
+    "slowFrames": [
+      {
+        "race": 6,
+        "secondsIntoRaceAndGapMs": [
+          [
+            47.9,
+            150
+          ]
+        ]
+      },
+      {
+        "race": 11,
+        "secondsIntoRaceAndGapMs": [
+          [
+            47.7,
+            66.6
+          ]
+        ]
+      },
+      {
+        "race": 12,
+        "secondsIntoRaceAndGapMs": [
+          [
+            2.4,
+            116.7
+          ],
+          [
+            7.5,
+            156.9
+          ],
+          [
+            8.5,
+            183.3
+          ],
+          [
+            9.2,
+            100.1
+          ],
+          [
+            11.1,
+            300
+          ],
+          [
+            11.4,
+            116.6
+          ],
+          [
+            11.7,
+            166.7
+          ],
+          [
+            11.9,
+            83.3
+          ],
+          [
+            12,
+            333.3
+          ],
+          [
+            12.3,
+            150.1
+          ],
+          [
+            16.7,
+            233.3
+          ],
+          [
+            19.3,
+            150
+          ],
+          [
+            38.5,
+            133.2
+          ]
+        ]
+      },
+      {
+        "race": 13,
+        "secondsIntoRaceAndGapMs": [
+          [
+            13.4,
+            200
+          ],
+          [
+            34.8,
+            150
+          ]
+        ]
+      },
+      {
+        "race": 14,
+        "secondsIntoRaceAndGapMs": [
+          [
+            11.2,
+            83.3
+          ],
+          [
+            53.7,
+            66.7
+          ]
+        ]
+      },
+      {
+        "race": 17,
+        "secondsIntoRaceAndGapMs": [
+          [
+            25.9,
+            116.6
+          ],
+          [
+            27,
+            133.4
+          ]
+        ]
+      },
+      {
+        "race": 18,
+        "secondsIntoRaceAndGapMs": [
+          [
+            0.6,
+            66.7
+          ],
+          [
+            0.7,
+            66.6
+          ]
+        ]
+      }
+    ]
+  },
+  "previousBraveCheck": {
+    "completeRaces": 4,
+    "elapsedSeconds": 299.1,
+    "entry": {
+      "seconds": 1.5,
+      "frames": 78,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 200.1,
+      "maxMs": 200.1,
+      "over50ms": 1,
+      "shaderLinks": 43
+    },
+    "starts": {
+      "seconds": 10.7,
+      "frames": 643,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "over50ms": 0,
+      "shaderLinks": 0
+    },
+    "racing": {
+      "seconds": 237.5,
+      "frames": 14249,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "over50ms": 0,
+      "shaderLinks": 0
+    },
+    "finishesWithReplay": {
+      "seconds": 38.2,
+      "frames": 2295,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "over50ms": 0,
+      "shaderLinks": 0
+    },
+    "restart": {
+      "seconds": 3.3,
+      "frames": 196,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "over50ms": 0,
+      "shaderLinks": 0
+    },
+    "exit": {
+      "seconds": 2.2,
+      "frames": 101,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "maxMs": 499.9,
+      "over50ms": 1,
+      "shaderLinks": 52
+    },
+    "loopsAfterRaceOrExit": {
+      "min": 0,
+      "max": 0,
+      "early": 0,
+      "late": 0
+    },
+    "contextLosses": 0,
+    "errors": [],
+    "endOfRace": {
+      "jsHeapMiB": {
+        "min": 35.2,
+        "max": 51.1,
+        "early": 35.2,
+        "late": 37.5
+      },
+      "externalMiB": {
+        "min": 24.7,
+        "max": 25,
+        "early": 24.7,
+        "late": 25
+      },
+      "listeners": {
+        "min": 118,
+        "max": 161,
+        "early": 130,
+        "late": 152
+      }
+    }
+  },
+  "exceptions": [
+    "An earlier run timed out in race eight when the laptop lid closed. macOS recorded 426 seconds of sleep. The full run began again from the grid.",
+    "One earlier Brave page closed during its second race. No diagnostic established the cause.",
+    "The reported whole-laptop freeze did not occur in these runs.",
+    "Refresh rates above 60 Hz and phone input were simulated."
+  ],
+  "mobile": {
+    "device": "Chromium 158.0.8127.18, 430 × 932 CSS pixels at 3× on the Mac. CPU slowdown does not slow the GPU.",
+    "touchDrive": {
+      "method": "Two races with touch input, 844 × 390 CSS pixels, 2×, CPU throttled by 6. Chromium ran a local copy of the web release.",
+      "completeRaces": 2,
+      "elapsedSeconds": 157.9,
+      "entry": {
+        "seconds": 2.8,
+        "frames": 98,
+        "medianMs": 16.7,
+        "p95Ms": 33.3,
+        "p99Ms": 1066.5,
+        "maxMs": 1066.5,
+        "over50ms": 2,
+        "shaderLinks": 43
+      },
+      "starts": {
+        "seconds": 5.9,
+        "frames": 344,
+        "medianMs": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 33.4,
+        "maxMs": 66.6,
+        "over50ms": 1,
+        "shaderLinks": 0
+      },
+      "racing": {
+        "seconds": 118.4,
+        "frames": 7042,
+        "medianMs": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 166.6,
+        "over50ms": 3,
+        "shaderLinks": 0
+      },
+      "finishesWithReplay": {
+        "seconds": 19.8,
+        "frames": 1185,
+        "medianMs": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 33.3,
+        "over50ms": 0,
+        "shaderLinks": 0
+      },
+      "restart": {
+        "seconds": 3.3,
+        "frames": 200,
+        "medianMs": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "over50ms": 0,
+        "shaderLinks": 0
+      },
+      "exit": {
+        "seconds": 4.6,
+        "frames": 86,
+        "medianMs": 16.7,
+        "p95Ms": 50,
+        "p99Ms": 2850,
+        "maxMs": 2850,
+        "over50ms": 1,
+        "shaderLinks": 52
+      },
+      "loopsAfterRaceOrExit": {
+        "min": 0,
+        "max": 0,
+        "early": 0,
+        "late": 0
+      },
+      "contextLosses": 0,
+      "errors": [],
+      "endOfRace": {
+        "jsHeapMiB": {
+          "min": 35.3,
+          "max": 53.2,
+          "early": 35.3,
+          "late": 53.2
+        },
+        "externalMiB": {
+          "min": 27.9,
+          "max": 28.1,
+          "early": 27.9,
+          "late": 28.1
+        },
+        "listeners": {
+          "min": 119,
+          "max": 133,
+          "early": 119,
+          "late": 133
+        }
+      }
+    },
+    "grid": {
+      "peakMiB": 90.7
+    },
+    "rooms": {
+      "city": {
+        "peakMiB": 123.5
+      },
+      "nyc": {
+        "peakMiB": 100
+      },
+      "melbourne": {
+        "peakMiB": 122.3
+      }
+    },
+    "landscape": {
+      "city": {
+        "peakMiB": 123.7
+      },
+      "nyc": {
+        "peakMiB": 100
+      },
+      "melbourne": {
+        "peakMiB": 122.2
+      }
+    },
+    "cpu6": {
+      "city": {
+        "frames": 276,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "over50ms": 0
+      },
+      "circuit": {
+        "frames": 276,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50ms": 0
+      },
+      "nyc": {
+        "frames": 267,
+        "p95Ms": 16.8,
+        "maxMs": 33.4,
+        "over50ms": 0
+      },
+      "melbourne": {
+        "frames": 276,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50ms": 0
+      }
+    },
+    "returnFromRace": [
+      {
+        "intervals": 144,
+        "maxMs": 16.8,
+        "maxWorkMs": 10.3,
+        "over50": 0
+      },
+      {
+        "intervals": 143,
+        "maxMs": 16.8,
+        "maxWorkMs": 10.4,
+        "over50": 0
+      },
+      {
+        "intervals": 143,
+        "maxMs": 16.8,
+        "maxWorkMs": 12.7,
+        "over50": 0
+      }
+    ]
+  },
+  "pedestrians": {
+    "method": "Eight locations. Each has 116 samples four ticks apart. Counts include both directions for pairs of moving pedestrians and repeated encounters. A nearby sample is within 1.5 m.",
+    "before": {
+      "melbourne": {
+        "locations": [
+          [
+            -21,
+            -197
+          ],
+          [
+            -145,
+            20
+          ],
+          [
+            -41,
+            25
+          ],
+          [
+            11,
+            -51
+          ]
+        ],
+        "nearby": 1557,
+        "within52cm": 533,
+        "within36cm": 238
+      },
+      "nyc": {
+        "locations": [
+          [
+            -20,
+            -113
+          ],
+          [
+            -19,
+            -37
+          ],
+          [
+            17,
+            120
+          ],
+          [
+            -11,
+            41
+          ]
+        ],
+        "nearby": 2620,
+        "within52cm": 199,
+        "within36cm": 88
+      }
+    },
+    "after": {
+      "melbourne": {
+        "locations": [
+          [
+            -21,
+            -197
+          ],
+          [
+            -145,
+            20
+          ],
+          [
+            -41,
+            25
+          ],
+          [
+            11,
+            -51
+          ]
+        ],
+        "nearby": 1035,
+        "within52cm": 0,
+        "within36cm": 0,
+        "planted": 2567,
+        "within2mm": 2457
+      },
+      "nyc": {
+        "locations": [
+          [
+            -20,
+            -113
+          ],
+          [
+            -19,
+            -37
+          ],
+          [
+            17,
+            120
+          ],
+          [
+            -11,
+            41
+          ]
+        ],
+        "nearby": 2484,
+        "within52cm": 0,
+        "within36cm": 0,
+        "planted": 6971,
+        "within2mm": 6650
+      }
+    }
+  },
+  "roundTrips": {
+    "method": "In Brave, start racing, then try the map, mute, scrolling off screen or navigating away and back. Check the race resumes, leave mid-race and inspect the desert after garbage collection. The test alternates vehicles on every visit.",
+    "test": "ALLOC=1 WIDTH=2560 HEIGHT=1390 DPR=1 node production/circuit-endurance.cjs dist /tmp/elsewhere-return 12 --returns",
+    "trips": 12,
+    "map": 3,
+    "mute": 3,
+    "offscreen": 3,
+    "backButton": 3,
+    "circuitLoopsAtExit": {
+      "first": 0,
+      "last": 0,
+      "low": 0,
+      "high": 0
+    },
+    "desertLiveWebGLMiB": {
+      "first": 159.21,
+      "last": 159.21,
+      "low": 159.21,
+      "high": 159.21
+    },
+    "desertHeapMiB": {
+      "first": 36.6,
+      "last": 43.7,
+      "low": 36.6,
+      "high": 43.7
+    },
+    "desertListeners": {
+      "first": 132,
+      "last": 214,
+      "low": 132,
+      "high": 214
+    },
+    "raceLiveWebGLMiB": {
+      "first": 101.68,
+      "last": 101.9,
+      "low": 101.68,
+      "high": 101.9
+    },
+    "releasedGarages": 12,
+    "contextLosses": 0,
+    "errors": [],
+    "measurement": "The listener and heap counters include the test harness and the temporary pages used to check Back. The same empty-page control added 27 listeners per Back action. In a separate 12-visit run without Back, the game and harness together ended with one more listener than they started with.",
+    "control": {
+      "emptyWithBack": {
+        "listeners": [
+          30,
+          57,
+          84,
+          111
+        ],
+        "heapMB": [
+          2.3,
+          4,
+          5.6,
+          7.2
+        ]
+      },
+      "raceWithBack": {
+        "listeners": [
+          132,
+          133,
+          133,
+          160,
+          160,
+          160,
+          160,
+          187,
+          187,
+          187,
+          187,
+          214
+        ],
+        "heapMiB": [
+          36.6,
+          37.4,
+          37.6,
+          39.7,
+          40.2,
+          39.9,
+          40.7,
+          42.1,
+          42.3,
+          42,
+          42.4,
+          43.7
+        ]
+      },
+      "raceWithoutBack": {
+        "listeners": [
+          132,
+          133,
+          133,
+          133,
+          133,
+          133,
+          133,
+          133,
+          133,
+          133,
+          133,
+          133
+        ],
+        "heapMiB": [
+          36.9,
+          36.8,
+          37.6,
+          37.9,
+          38.5,
+          38.8,
+          38.9,
+          39.1,
+          39.4,
+          39.5,
+          39.2,
+          38.6
+        ]
+      }
+    }
+  }
+}

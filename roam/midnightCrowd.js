@@ -109,7 +109,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      if(x>stair.right-.816||abs(x+21.1)<1.488||abs(x+16.87)<.86||random(612*i+j)<.32)continue;
      const n=person(x,z,PI+.891*(random(46*i+j)-.5));
      n.seat=n.key%3?.327:0;
-     n.y=rise*(i-(n.seat?1:0));n.step=true;n.facing=n.yaw;
+     n.y=rise*(i-(n.seat?1:0));n.step=rise;n.facing=n.yaw;
      if(n.seat){n.phone=n.key%3===1;n.gaze=n.phone?0:.069+.13*random(n.key);n.cup=n.key%4===2&&!n.phone}
      else{n.homeZ-=.291;n.picture=1;n.phone=false;n.cup=false;n.gaze=.204}
      street.post(x,z+(n.seat?.243:0),.211,n)
@@ -259,7 +259,8 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        n.turn=(n.turn||0)+(interest-(n.turn||0))*(1-exp(-(2.7+random(n.key)*3)*dt));
        const a=atan2(n.x-12,n.z+116.27)-n.facing;
        const turn=n.turn*atan2(sin(a),cos(a));
-       n.yaw=n.facing+(n.seat?.229:.637)*turn;
+       n.twist=(n.seat?.229:.53)*turn;
+       n.yaw=n.facing;
        n.look=n.look*(1-.761*n.turn)+(n.seat?.647:.347)*turn;
        if(!n.seat){
          n.picture=max(n.turn,min(1,max(.11,.441+.732*sin(k*.61))));
@@ -269,7 +270,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        n.picture=.58+.412*sin(k*.68);n.gaze=.287-.467*(1-n.picture)
      }
      if(n.peer)n.talking=max(0,sin(time*1.438+(n.key<n.peer.key?0:PI)+min(n.key,n.peer.key)));
-     if(!n.step&&Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
+     if(Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
      else n.attention=n.brace=n.surprise=0;
      if(r<3.72*3.72)close.push(n);
      n.jacket=n.coat&&r<32*32;

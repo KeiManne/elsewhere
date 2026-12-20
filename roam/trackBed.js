@@ -20,7 +20,7 @@ export function rail(m,x,side,a,b,y){
 }
 
 export const trackFinish=`
-     if(tint.w>38.5){
+     if(tint.w>38.5&&tint.w<46.5){
        vec2 p=point.xz;
        float len=length(vViewPosition);
        float nearView=1.-smoothstep(19.,56.,len);
@@ -113,8 +113,8 @@ export const trackFinish=`
        }else if(tint.w<43.5||tint.w>44.5){
          float enamel=step(44.5,tint.w);
          float risk=texture2D(roadMap,(point.zy+point.x*.23)*.653).r;
-         float foot=1.-smoothstep(10.6,11.039,point.y+.145*risk);
-         vec3 steel=mix(air(r),streetView(point,r,1.47+enamel*1.28),streetReady*nearView);
+         float foot=1.-smoothstep(.1,.539,point.y-(p.y>0.&&p.x< -80.&&point.y<10.5?2.56:10.5)+.145*risk);
+         vec3 steel=mix(air(r),streetView(point,r,1.47+enamel*1.28),streetReady*nearView*step(p.y,0.));
          vec3 light=steel*(.068+.164*edge)+vec3(1.,.701,.423)*sparkle*occlusion*1.53;
          outgoingLight=outgoingLight*(.66+.31*enamel)+light*(1.-.52*enamel);
          outgoingLight*=.92+.17*risk-.351*foot;

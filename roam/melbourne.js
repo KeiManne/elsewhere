@@ -1,3 +1,4 @@
+import {flock} from './flock.js';
 import {streetKit} from './streetKit.js';
 import {warnings} from './rightOfWay.js';
 import {melbourneStops} from './melbourneStops.js';
@@ -91,6 +92,7 @@ export function* melbourne(T,scene,camera,api,saved){
  const walk=yield* commuters(T,scene,dusk.shared,service.fleet,line.guests,{blocked:occupied,ground:elevation});yield;
  const hero=cityHero(T,api.reduced),feet=cityFoot(tread),road=lanes(occupied,[],traffic.cars);
  scene.add(hero.root);
+ const gulls=flock(T,scene,api,[[-114.36,2.56,32.7,1.44,5],[-97,2.56,29.69,1.47,4]]);
  const light=sceneLight(T,scene,water,'melbourne');
  const landscape=riverSound(api),album=printCamera(api,prints,gallery.replace);
  const p=new T.Vector3();
@@ -234,7 +236,8 @@ export function* melbourne(T,scene,camera,api,saved){
      const x=p.x+boom*sx+cos(heading)*side,z=p.z+boom*sz-sin(heading)*side;
      if(!occupied(x,z)){camera.position.x=x;camera.position.z=z}
    }
-   aim(ride?.roll);arms.update(dt,input);
+   aim(ride?.roll);arms.update(dt,input,feet);
+   gulls(dt,p,heading,feet.speed,arms.kit.uses,walk.people);
    dusk.track(p,time,true);
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
    const frame=gallery.nearby(p,heading);

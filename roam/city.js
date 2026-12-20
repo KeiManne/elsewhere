@@ -29,6 +29,7 @@ import {market} from './mart.js';
 import {lanes} from './lanes.js';
 import {carDoor,seated,approach as pathToCar} from './carDoor.js';
 import {warnings} from './rightOfWay.js';
+import {flock} from './flock.js';
 import {resident,walkResidents,alarmStreet,witnessLine,kerbTalk} from './cityPeople.js';
 import {nightShift} from './night.js';
 import {create} from '../sun/port.js';
@@ -173,6 +174,7 @@ export function* buildCity(T,scene,camera,api,saved){
    [4.44,-8.55,'Mae',coffee.first]
  ];
  const residents=[];
+ const gulls=flock(T,scene,api,[[-15.72,.033,14.86,-2.7,5],[-16.37,.033,-58.51,Math.PI,3]]);
  function addLocal(i){
    const [x,z,name,text]=locals[i],person=resident(T,scene,x,z,i,api.reduced,cast);
    if(name==='Mae')person.cup=takeaway(T,person,api);
@@ -1081,6 +1083,7 @@ export function* buildCity(T,scene,camera,api,saved){
      const m=camera.matrixWorld.elements,pan=(dx*m[0]+dz*m[2])/max(1,r);
      api.foley(thud?'tumble':pierfront.deck(a.x,a.z)?'boards':'running',(thud?1.3:.87)*(1-r/15),pan)
    }
+   gulls(dt,p,angle,car?abs(velocity):feet.speed,kit.uses,residents);
    night.update(dt,t,p,car,velocity,turn,api.reduced,residents,hero);
    if(chase){
      pin.hidden=arrow.hidden=true;api.prompt('');
@@ -1091,7 +1094,7 @@ export function* buildCity(T,scene,camera,api,saved){
      return
    }
    if(gesture||stopping||guest.busy||feet.fall){board=false;pin.hidden=arrow.hidden=true;api.prompt('');return}
-   if(freeHands())kit.update(dt,input.firing);
+   if(freeHands())kit.update(dt,input.firing,feet);
    if(near?.fright||near?.down)near=null;
    board=!getaway&&p.distanceTo(jazz)<3.4;
    game=hypot(p.x-5.2,p.z-4)<2.87?'jack':hypot(p.x-35.1,p.z+31)<3.2?'orbit':null;

@@ -1,3 +1,7 @@
+import {birds} from './shoreBird.js';
+import {masonry} from './civic.js';
+import {hold as fitted,wristAt} from './streetHands.js';
+
 // A street performance lives in its owner's coordinates. The actors can
 // still turn, talk and dodge traffic, and leave the scene with the crowd.
 const {min,max,PI,sin,cos,sqrt,abs}=Math;
@@ -40,167 +44,327 @@ export function streetAct(T,i,actor){
  if(i!==2&&i!==7&&i!==8)return;
  const {root,body,limbs,head}=actor,stage=new T.Group();
  stage.visible=false;root.add(stage);
- const paints=new Map();
+ const hold=grip(T,actor),identity=new T.Quaternion(),point=new T.Vector3();
+ const ink=0x211c2b,white=0xfff4df,red=0xdd3026;
+ const paints=new Map(),cues=[],shadows=[],focus=new T.Vector3();
+ function cue(at,kind,force,pan=0){cues.push({at,kind,force,pan})}
  function part(parent,shape,tint,x=0,y=0,z=0){
    if(!paints.has(tint))paints.set(tint,new T.MeshStandardMaterial({color:tint,roughness:.64}));
    const mesh=new T.Mesh(shape,paints.get(tint));mesh.position.set(x,y,z);
    mesh.castShadow=mesh.receiveShadow=true;
    parent.add(mesh);return mesh
  }
- const ball=(p,r,tint,...v)=>part(p,new T.SphereGeometry(r,16,10),tint,...v);
- const box=(p,w,h,d,tint,...v)=>part(p,new T.BoxGeometry(w,h,d),tint,...v);
- const group=(parent,...xyz)=>{const obj=new T.Group();parent.add(obj);if(xyz.length)obj.position.set(...xyz);return obj};
- const hold=grip(T,actor);
- const ink=0x211c2b,white=0xfff4df,red=0xdd3026,orange=0xf27616;
- function basketball(){
-   const r=.148,b=ball(stage,r,0xf26914);
-   for(let j=0;j<3;j++){
-     const ring=part(b,new T.TorusGeometry(r,.0042,5,32),ink);
-     ring.rotation.set(j===1?PI/2:0,j===2?PI/2:0,0)
+ const group=(parent,name)=>{const obj=new T.Group();obj.name=name;parent.add(obj);return obj};
+ const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.61});
+ function solid(parent,make){
+   const kit=masonry(T,parent,finish);make(kit);
+   const mesh=kit.finish(),g=mesh.geometry,dye=g.attributes.dye,data=new Uint8Array(dye.count*3);
+   for(let i=0;i<dye.count;i++)data.set([Math.round(255*dye.getX(i)),Math.round(255*dye.getY(i)),Math.round(255*dye.getZ(i))],i*3);
+   g.deleteAttribute('dye');g.setAttribute('color',new T.Uint8BufferAttribute(data,3,true));return mesh
+ }
+ function fittedHand(parent,kind,s,x=0,angle=0){
+   const palm=new T.Mesh(fitted(T,kind,s),new T.MeshStandardMaterial({vertexColors:true,color:actor.skin,roughness:.79}));
+   palm.name='grip';palm.castShadow=palm.receiveShadow=true;
+   parent.add(palm);palm.rotation.z=angle;palm.position.x=x;palm.updateMatrix();
+   const wrist=wristAt(T,kind,s).applyMatrix4(palm.matrix);
+   const arm=limbs[s<0?0:1];
+   return function place(active=true){
+     arm.wrist.visible=!active;palm.visible=active;
+     if(!active)return;
+     parent.updateMatrix();
+     point.copy(wrist).applyMatrix4(parent.matrix);
+     hold(s,point.x,point.y,point.z,1,identity)
    }
-   return (t,side)=>{
-     // Two ordinary dribbles. The last one comes up under the chin.
-     const hit=2.03,clock=t-hit,dribble=t<1.46?abs((t%.73)/.365-1):0;
-     const up=clamp((t-1.46)/.57),impact=smooth(-.02,.089,clock)*(1-smooth(.18,.72,clock));
-     let x=.436*side*(1-up),z=-.326+.117*up;
-     let y=r+(t<1.46?.724*(1-dribble**2):1.502*up*(2-up));
-     if(clock>=0){
-       const fall=clamp(clock/.601);
-       y=r+1.502*(1-fall*fall);
-       if(clock>.601){
-         const bounce=clock-.601;
-         if(bounce<.55)y+=.361*(1-(bounce/.275-1)**2);
-         else if(bounce<.82)y+=.086*(1-((bounce-.55)/.135-1)**2)
-       }
-       x=-side*.484*smooth(0,1.68,clock);z=-.209-1.368*(1-Math.exp(-1.9*clock))
+ }
+ function open(s,x,y,z,reach,curl=.23){
+   limbs[s<0?0:1].elbow.rotation.y=0;
+   hold(s,x,y,z,reach);
+   limbs[s<0?0:1].fingers.rotation.z=-s*reach*curl
+ }
+ function basketball(){
+   const r=.123,b=group(stage,'basketball');
+   shadows.push({prop:b,radius:r});
+   const skin=new T.SphereGeometry(r,48,32),p=skin.attributes.position,col=[];
+   // Curved channel seams and panels. The ball keeps spinning as it rebounds.
+   const c=new T.Color();
+   for(let j=0;j<p.count;j++){
+     const x=p.getX(j)/r,y=p.getY(j)/r,z=p.getZ(j)/r;
+     c.setHex(0xf37521).multiplyScalar(.86+.12*sin(134*x+86*y+50*z)+.07*cos(199*y-17*z));
+     col.push(c.r,c.g,c.b)
+   }
+   skin.setAttribute('color',new T.Float32BufferAttribute(col,3));
+   const shell=new T.Mesh(skin,finish);shell.castShadow=shell.receiveShadow=true;b.add(shell);
+   for(let j=0;j<4;j++){
+     const path=[];
+     for(let k=0;k<48;k++){
+       const a=k*PI/24;
+       const q=j<2?0:(j===2?-1:1)*(.42+.19*cos(2*a));
+       const v=new T.Vector3(q,sin(a)*sqrt(1-q*q),cos(a)*sqrt(1-q*q)).multiplyScalar(r-.0007);
+       if(j===1)v.set(v.y,0,v.z);
+       path.push(v)
      }
-     b.position.set(x,y,z);b.rotation.set(3.5*min(t,hit)-6*(1-Math.exp(-max(0,clock)*2)),min(t,3.5)*.97,.18);
-     const slap=smooth(1.42,1.91,t)*(1-smooth(2.5,3.2,t));
-     const palm=1.025-.054*cos(t*2*PI/.73);
-     body.rotation.x-=.092*(1-slap);body.rotation.x+=.23*impact;
-     hold(side,side*(.436+.097*slap),palm+.37*slap,-.33+.16*slap,1-smooth(2.48,3.76,t));
-     hold(-side,-side*.25,1.57,-.36,smooth(1.84,2.28,t)*(1-smooth(2.6,3.4,t)));
-     head.rotation.x+=.37*impact-.485*(1-slap)*(1-smooth(4,4.8,t));
-     head.rotation.y+=side*.28*smooth(2.2,3.03,t);
-     head.rotation.z+=side*.12*impact
+     part(b,new T.TubeGeometry(new T.CatmullRomCurve3(path,true),48,.0022,5,true),ink)
+   }
+   const hit=2.03,period=.73,drive=period*2;
+   const rebounds=[[.595,.46],[.46,.31],[.31,.19],[.19,.096]];
+   cue(0,'dribble',.95);cue(period,'dribble',.93);cue(drive,'dribble',1.25);
+   cue(hit,'glove',1.13);
+   let at=hit;
+   for(const [offset] of rebounds){at+=offset;cue(at,'dribble',min(1,offset*1.74),-.28)}
+   return (t,s)=>{
+     const clock=t-hit,fall=max(0,clock),rise=clamp((t-drive)/(hit-drive));
+     const q=t%period;
+     let x=s*.432*(1-rise),z=-.321+.055*rise;
+     let y=t<drive?4.905*q*(period-q):1.441*rise*(2-rise);
+     let contact=t<drive?min(q,period-q):abs(t-drive);
+     if(clock>=0){
+       x=-s*.569*(1-Math.exp(-1.61*fall));z=-.266-1.38*(1-Math.exp(-1.68*fall));
+       let age=fall;
+       y=1.441*(1-(age/.595)**2);
+       for(const [offset,interval] of rebounds){
+         age-=offset;
+         contact=min(contact,abs(age));
+         if(age<0)break;
+         y=max(0,4.905*age*(interval-age))
+       }
+     }
+     const squash=.085*(1-smooth(0,.036,contact));
+     b.scale.set(1+squash*.51,1-squash,1+squash*.51);
+     b.position.set(x,r*(1-squash)+y,z);
+     b.rotation.set(-3.1*min(t,hit)+9.56*(1-Math.exp(-1.49*fall)),s*.73*min(t,3.95),.2);
+     focus.copy(b.position);
+     if(clock>1.34)focus.lerp(point.set(0,1.66,0),smooth(1.34,1.93,clock));
+     const slap=smooth(1.37,1.91,t),impact=smooth(-.015,.092,clock)*(1-smooth(.17,.68,clock));
+     const watch=smooth(.26,.69,clock)*(1-smooth(1.87,2.53,clock));
+     const rub=smooth(.057,.336,clock)*(1-smooth(.94,1.71,clock));
+     body.rotation.x+=-.097*(1-slap)+.177*impact-.072*watch;
+     body.rotation.y+=s*(-.142*(1-slap)+.126*watch);
+     body.rotation.z+=s*(-.077*(1-slap)+.069*impact);
+     const d=t<drive?abs(q-.365):.365;
+     const press=1-smooth(.091,.28,d);
+     const palm=1.013+(r*2+.013+y-1.013)*press;
+     open(s,s*(.432+.071*slap),palm+.367*slap,-.30+.151*slap,1-smooth(.405,1.37,clock));
+     head.rotation.x+=.323*impact-.426*(1-slap)-.552*watch;
+     head.rotation.y+=s*(-.248*(1-slap)+.317*watch);
+     head.rotation.z+=s*(.123*impact-.073*rub);
+     // Rub the sore jaw in the head's own moving frame.
+     head.updateMatrix();body.updateMatrix();
+     point.set(-s*(.063+.012*sin(19*fall)),-.029,-.154).applyMatrix4(head.matrix).applyMatrix4(body.matrix);
+     open(-s,point.x,point.y,point.z,rub,.67)
    }
  }
  function iceCream(){
-   const cone=part(stage,new T.ConeGeometry(.085,.24,16),0xe29335);
-   cone.rotation.z=PI;
-   const scoop=group(stage);
-   ball(scoop,.094,0xff8ca6);
-   ball(scoop,.08,0x90dbb4,0,.103,0);
-   const gull=group(stage),wings=[];
-   ball(gull,.126,white).scale.set(1.47,.77,.74);
-   ball(gull,.084,white,.152,.088,0);
-   const tail=ball(gull,.086,white,-.165,.025,0);
-   tail.scale.set(1.64,.207,.86);tail.rotation.z=-.209;
-   for(const s of [-1,1]){
-     ball(gull,.014,ink,.181,.104,.069*s);
-     const pivot=group(gull,0,.061,.056*s);
-     // A bowed leading edge and swept dark primary feathers.
-     const wing=new T.BufferGeometry(),points=[],indices=[],colors=[];
-     for(const [span,high,front,back] of [[0,0,.098,-.096],[.127,.047,.085,-.12],[.259,.084,.077,-.081],[.37,.083,.04,-.064],[.438,.072,-.008,-.083],[.55,.016,-.102,-.104]]){
-       const k=points.length/3,tint=span>.4?.042:1;
-       points.push(front,high,span*s,back,high-.021,span*s);
-       colors.push(.84*tint,.93*tint,tint,.55*tint,.69*tint,.76*tint);
-       if(k)indices.push(k-2,k-1,k,k,k-1,k+1)
+   const cone=group(stage,'cone'),scoop=group(stage,'scoop');
+   solid(cone,({turn,bar})=>{
+     turn(0,0,0,[[-.14,.002],[-.074,.021],[-.07,.022,0x9d5327],[-.069,.024,white],
+       [-.041,.028,0xee5554],[.015,.043,white],[.031,.048,red],[.034,.047,white],[.067,.057],
+       [.074,.061,0xd38032],[.079,.06],[.08,.044,0xc67b2f],[.063,.034,0xa55421],[.018,.001,0x874327]],0xde9035,24);
+     for(let j=0;j<18;j++){
+       const a=PI*j/9;
+       for(const sign of [-1,1])bar(.047*sin(a),.031,.047*cos(a),.058*sin(a+.265*sign),.068,.058*cos(a+.265*sign),.0024,0xffbc58,5)
      }
-     wing.setAttribute('position',new T.Float32BufferAttribute(points,3));
-     wing.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-     wing.setIndex(indices);wing.computeVertexNormals();
-     const feather=part(pivot,wing,0xffffff);
-     feather.material.side=T.DoubleSide;feather.material.vertexColors=true;
-     wings.push(pivot)
+     turn(.014,.075,-.042,[[0,.011],[.006,.009],[.011,.002]],0xffcfc2,8);
+     bar(.014,.075,-.054,.014,.047,-.052,.0045,0xffcfc2,7)
+   });
+   const left=fittedHand(cone,'cone',-1),right=fittedHand(cone,'cone',1);
+   for(const [y,r,hex] of [[0,.065,0xf98c8d],[.072,.06,0x87d4be]]){
+     const g=new T.SphereGeometry(r,28,19),p=g.attributes.position;
+     for(let j=0;j<p.count;j++){
+       point.fromBufferAttribute(p,j);
+       const {x,y,z}=point;
+       point.multiplyScalar(1+.039*sin(211*x+76*y)*cos(97*z)+.036*sin(125*z-99*y));
+       p.setXYZ(j,point.x,point.y,point.z)
+     }
+     g.computeVertexNormals();part(scoop,g,hex,0,y,0);
    }
-   part(gull,new T.ConeGeometry(.033,.132,8),orange,.245,.067,0).rotation.z=-1.7;
-   return (t,side)=>{
-     const snatch=1.922,clock=t-snatch;
-     const lick=smooth(.26,1.59,t)*(1-smooth(2.06,2.34,t)),check=smooth(3.29,4,t);
-     const x=side*(.368-.232*lick-.166*check),y=1.182+.226*lick+.083*check,z=-.387+.052*lick;
-     const tilt=smooth(2.07,2.34,t)*(1-smooth(2.79,3.43,t));
-     body.rotation.z+=side*.168*tilt;
-     hold(side,x,y,z);
-     hold(-side,-side*.426,1.778,-.27,tilt);
-     cone.position.set(x,y,z);
-     const u=clamp(abs(clock)/1.94);
-     // The cone stays in the hand. Both scoops move with the beak after contact.
-     const grabX=side*(.136+clock*3.84),grabY=1.595+2.19*u*u,grabZ=-.335-.86*u;
-     gull.position.set(grabX-.246*side,grabY+.045,grabZ);
-     gull.rotation.y=side===1?0:PI;
-     gull.rotation.z=-.23+.47*u;
-     gull.visible=clock<2.14;
-     wings.forEach((wing,j)=>wing.rotation.x=(j?1:-1)*(.74*sin(clock*19)-.185));
-     scoop.visible=gull.visible;
-     if(clock<=0)scoop.position.set(x,y+.146,z);
-     else scoop.position.set(grabX,grabY-.041,grabZ);
-     head.rotation.x+=-.204+.618*tilt-.23*check;
-     head.rotation.y+=-side*.854*tilt;
+   solid(scoop,({bar})=>{
+     for(let j=0;j<21;j++){
+       const a=2.4*j,b=cos(j*31)*.9,r=.066*cos(b),x=r*sin(a),y=.071+.058*sin(b),z=r*cos(a);
+       bar(x-.004*cos(a),y-.003,z+.004*sin(a),x+.004*cos(a),y+.003,z-.004*sin(a),.0027,j%3?0x824427:0xffecbc,5)
+     }
+   });
+   const gull=birds(T,stage),turn=new T.Euler(),snatch=1.922;
+   cue(snatch-.145,'wing',.86,-.64);cue(snatch,'sleeve',.92);
+   cue(snatch+.168,'wing',1,.41);cue(snatch+.484,'wing',.58,.84);
+   return (t,s)=>{
+     const clock=t-snatch,steal=smooth(.036,.199,clock)*(1-smooth(.296,.76,clock));
+     const lick=smooth(.26,1.59,t)*(1-smooth(.04,.38,clock));
+     const chase=smooth(.095,.454,clock)*(1-smooth(.98,1.62,clock));
+     const check=smooth(1.32,1.97,clock)*(1-smooth(2.44,3.1,clock));
+     const twist=sin(7.6*clock)*check;
+     const x=s*(.368-.232*lick-.216*check-.056*steal),y=1.182+.234*lick+.168*check+.011*steal;
+     const z=-.387+.052*lick+.081*steal+.031*chase;
+     // A late flinch. Look after the gull, turn the empty cone over, then
+     // make eye contact with the one person who saw the whole thing.
+     body.rotation.z+=s*(.09*steal-.04*check);
+     body.rotation.y-=s*.43*chase;
+     body.rotation.x+=.14*steal-.065*check;
+     cone.position.set(x,y,z);cone.rotation.set(.223*lick+.312*check,-s*.75*twist,s*(.095*(1-lick)+.389*check+.321*steal));
+     left(s<0);right(s>0);
+     const shield=smooth(.052,.313,clock)*(1-smooth(.39,.942,clock));
+     open(-s,-s*.414,1.686,-.349,min(1,shield+.12*chase),.28);
+     const reach=.114;
+     if(clock<=0){
+       scoop.position.set(0,reach,0).applyQuaternion(cone.quaternion).add(cone.position);
+       scoop.quaternion.copy(cone.quaternion)
+     }
+     if(clock<2.07){
+       // At frame zero on the theft clock the bill meets a point just
+       // inside the top scoop. Keep that point pinned through take-off.
+       const u=clock/1.91,pitch=.59*u-.146,bank=-.35*u;
+       const height=reach+.116;
+       const ax=s*(.136+clock*3.84),ay=1.416+height*cos(.223)+2.74*u*u,az=-.335+height*sin(.223)-1.24*u*u;
+       point.set(.248,.09,0).applyEuler(turn.set(bank,s===1?0:PI,pitch,'YZX'));
+       gull.pose(0,ax-point.x,ay-point.y,az-point.z,turn.y,pitch,bank,1,1,clock*19+.586,0,0,0);gull.finish(1);
+       if(clock>0){
+         scoop.rotation.set(.223+.44*sin(3*clock),s*clock,-s*.72*sin(6*clock));
+         point.set(0,.116,0).applyQuaternion(scoop.quaternion);
+         scoop.position.set(ax,ay,az).sub(point)
+       }
+     }else gull.finish(0);
+     scoop.visible=clock<2.07;
+     focus.copy(scoop.position);
+     if(clock>.47)focus.lerp(point.copy(cone.position).setY(1.59),smooth(.47,.87,clock));
+     head.rotation.x+=-.197*lick+.404*chase-.407*check+.111*steal;
+     head.rotation.y-=s*(.164*lick+.957*chase+.284*check);
+     head.rotation.z+=s*(.094*check+.1*smooth(2.79,3.14,clock))
    }
  }
  function press(){
-   const bar=group(stage);
-   part(bar,new T.CylinderGeometry(.027,.027,2.22,12),0xbcc8cf).rotation.z=PI/2;
-   const weights=[];
-   for(const s of [-1,1]){
-     const plate=group(stage);
-     for(const [radius,length,tint] of [[.33,.132,s<0?0x19739a:red],[.19,.145,ink],[.077,.175,0xeece80]]){
-       part(plate,new T.CylinderGeometry(radius,radius,length,20),tint).rotation.z=PI/2
-     }
-     weights.push(plate)
-   }
-   // Front camera, live. Both plates roll away during the recording.
-   const phone=group(stage,.87,0,-1.565);
-   for(const s of [-1,1])box(phone,.023,.794,.023,ink,s*.125,.38,0).rotation.z=s*.322;
-   box(phone,.037,.623,.037,ink,0,.965,0);
-   box(phone,.31,.173,.042,ink,0,1.319,0);
-   ball(phone,.026,red,.105,1.345,-.021);
-   return (t,side)=>{
-     const lift=smooth(.278,1.09,t)*(1-smooth(3.25,3.94,t))+.19*smooth(4.12,4.6,t);
-     const tilt=side*(-.29*smooth(1.32,1.756,t)+.62*smooth(1.977,2.295,t)-.33*smooth(2.58,3.13,t));
-     const y=1.364+.635*lift-.26*abs(tilt),z=-.354+.289*smooth(1.886,2.013,y);
-     bar.position.set(0,y,z);bar.rotation.z=tilt;
-     body.rotation.z+=tilt*.44;
+   const bar=group(stage,'barbell');
+   solid(bar,({bar:rod})=>{
+     rod(-1.105,0,0,1.105,0,0,.016,0xadb2bb,16);
      for(const s of [-1,1]){
-       hold(s,s*.318*cos(tilt),y+s*.318*sin(tilt),z);
-       const plate=weights[s<0?0:1],q=t-(s===side?1.4:1.978);
-       const slip=smooth(0,.392,q),fall=clamp((q-.392)/.574),roll=smooth(.96,2.049,q);
-       const drop=s===side?-.29:.33;
-       const a=q<.392?tilt:side*drop*(1-fall);
-       const cy=y+s*(.788+.419*slip)*sin(a);
-       const wobble=.145*sin(9.79*roll)*(1-roll);
-       const lean=a+wobble-s*roll*PI/2;
-       plate.rotation.set(roll*2.12,0,lean,'ZXY');
-       const bottom=.33*abs(cos(lean))+.087*abs(sin(lean));
-       plate.position.set(s*(.788+.419*slip+.285*fall+.31*roll)*cos(a),
-         q<.392?cy:bottom+1.264*(1-fall**2),z*(1-fall)-.44*fall-.78*roll)
+       rod(s*.54,0,0,s*1.102,0,0,.027,0x879199,16);
+       for(const a of [.175,.422,.489])rod(s*a,0,0,s*(a+.011),0,0,.017,ink,16);
+       rod(s*.523,0,0,s*.576,0,0,.043,ink,20);
+       rod(s*1.102,0,0,s*1.106,0,0,.024,red,16)
      }
-     head.rotation.y+=side*(smooth(1.42,1.82,t)-2*smooth(2.15,2.48,t)+smooth(2.9,3.47,t))*.83;
-     head.rotation.x+=.164*lift-.57*smooth(1.76,2.42,t)*(1-smooth(3.389,4.01,t))
+   });
+   const r=.263,w=.058,weights=[];
+   for(const s of [-1,1]){
+     const plate=group(stage,'weight');
+     const hue=s<0?0x177392:0xc52b23,dark=s<0?0x114266:0x81182a;
+     const tyre=solid(plate,({turn,bar,box})=>{
+       turn(0,0,0,[[-w,.03],[-w,.061,0xdccab1],[-.051,.065,ink],[-.046,.2,hue],[-.055,.214,dark],
+         [-.057,.252,hue],[-.046,r],[.046,r],[.057,.252],[.055,.214],[.046,.2,dark],[.051,.065,hue],
+         [w,.061,ink],[w,.03,0xdccab1],[-w,.03,ink]],hue,36);
+       for(const j of [-1,1]){
+         for(let k=0;k<6;k++){
+           const a=PI*k/3;
+           bar(.094*sin(a),j*.046,.094*cos(a),.094*sin(a),j*.052,.094*cos(a),.011,ink,8)
+         }
+         box(0,j*.057,.235,.067,.004,.009,white)
+       }
+     });
+     tyre.rotation.z=PI*.5;
+     shadows.push({prop:plate,radius:r});
+     weights.push({s,plate,take:fittedHand(bar,'brolly',s,s*.322,-s*PI*.5)})
+   }
+   const phone=group(stage,'tripod');phone.position.set(.843,0,-1.487);phone.rotation.y=-.487;
+   solid(phone,({bar,box})=>{
+     for(let j=0;j<3;j++){
+       const a=PI*j*2/3,x=.31*cos(a),z=.31*sin(a);
+       bar(x,.007,z,0,.764,0,.011,ink,8);
+       bar(x*.55,.345,z*.55,0,.518,0,.007,0x635952,6)
+     }
+     bar(0,.541,0,0,1.244,0,.014,0x393745,10);
+     box(0,1.257,0,.078,.043,.058,ink);
+     box(0,1.34,0,.24,.132,.022,ink);
+     box(0,1.34,.013,.22,.112,.004,0x394358);
+     bar(.079,1.375,-.009,.079,1.375,-.015,.013,0x080c17,10);
+     box(0,1.301,.016,.19,.004,.002,white)
+   });
+   const lamp=part(phone,new T.SphereGeometry(.009,10,8),red,-.085,1.374,.017);
+   lamp.material.emissive.setHex(0xff0501);
+   const release=.392;
+   // Evaluate the moving sleeve at the release time too. The heavier end
+   // starts dropping the instant its opposite plate leaves the bar.
+   function barAt(t,s){
+     const lift=smooth(.268,1.095,t)*(1-smooth(3.117,3.883,t));
+     const tip=s*(-.29*smooth(1.32,1.756,t)+.62*smooth(1.846,2.295,t)-.33*smooth(2.47,2.974,t));
+     return {lift,tip,y:1.348+.602*lift-.36*abs(tip)+.007*sin(31*t)*lift,z:-.358+.105*smooth(.84,.997,lift)-.326*abs(tip)}
+   }
+   for(const at of [1.4,1.978]){
+     const s=at===1.4?1:-1;
+     cue(at+.287,'sleeveSlide',.8,s*.46);cue(at+release+.505,'weight',1,s*.7);cue(at+release+.703,'weight',.35,s*.8);
+     cue(at+release+1.797,'weight',.49,s*.8)
+   }
+   return (t,s)=>{
+     const {lift,tip,y,z}=barAt(t,s);
+     bar.position.set(0,y,z);bar.rotation.z=tip;
+     body.rotation.z+=tip*.44;
+     const look=smooth(1.47,1.839,t)-2*smooth(2.1,2.427,t)+smooth(2.933,3.47,t);
+     const phoneCheck=smooth(3.394,3.937,t)*(1-smooth(4.64,5.21,t));
+     body.rotation.y+=-.196*phoneCheck-.16*s*look;
+     for(const {s:hand,plate,take} of weights){
+       take();
+       const start=hand===s?1.4:1.978,q=t-start,air=q-release;
+       const slide=.756+.43*clamp(q/release)**2;
+       if(air<0){
+         plate.rotation.set(0,0,tip,'ZXY');
+         plate.position.set(hand*slide*cos(tip),y+hand*slide*sin(tip),z);
+         continue
+       }
+       const drop=barAt(start+release,s);
+       const roll=max(0,air-.505);
+       const spin=1-Math.exp(-2.54*air),topple=smooth(.54,1.292,roll);
+       const lean=drop.tip*(1-smooth(0,.505,air))+hand*(.186*sin(11*roll)*(1-topple)-topple*PI/2);
+       const bottom=r*abs(cos(lean))+w*abs(sin(lean));
+       const height=drop.y+hand*slide*sin(drop.tip);
+       // The projection of a tipping cylinder onto the ground changes
+       // from its radius to half its thickness. Keep the rim in contact.
+       const bounce=roll<.198?4.905*roll*(.198-roll):0;
+       const travel=1-Math.exp(-1.4*roll);
+       plate.rotation.set(-3.45*travel,0,lean,'ZXY');
+       plate.position.set(hand*(slide*cos(drop.tip)+.79*spin+.141*topple),
+         bottom+(height-bottom)*(1-clamp(air/.505)**2)+bounce,
+         drop.z-.131*spin-.913*travel)
+     }
+     lamp.visible=sin(t*8)>.03;
+     focus.copy(bar.position);
+     if(t>1.58&&t<3.49)focus.copy(weights[t<2.49?s>0?1:0:s>0?0:1].plate.position);
+     head.rotation.y-=s*look*.779+.362*phoneCheck;
+     head.rotation.x+=.185*lift-.616*smooth(1.733,2.26,t)*(1-smooth(3.151,3.681,t))-.179*phoneCheck;
+     head.rotation.z+=.112*phoneCheck
    }
  }
  const pose=i===2?basketball():i===7?iceCream():press();
- let time=0,side=i===8?-1:1,armed=true,seed=i*613,tempo=1;
- let said=false;
+ let time=0,side=1,armed=true,seed=i*613,tempo=1,said=false;
+ function end(){
+   if(stage.visible)for(const {wrist,fingers,elbow} of limbs){
+     wrist.visible=true;wrist.quaternion.identity();fingers.quaternion.identity();elbow.rotation.y=0
+   }
+   stage.visible=false;return false
+ }
  return {
-   // Leave the punchline to the player. A passer-by sees the act in silence.
+   get focus(){return stage.visible&&time<3.7?focus:null},
+   get shadows(){return stage.visible?shadows:null},
+   get attention(){return smooth(3.87,4.86,time)},
+   get load(){
+     if(i===2)return (.47+.311*sin(time*PI/.73)**2)*(1-smooth(1.41,1.916,time))+.26*smooth(2.09,2.296,time)*(1-smooth(2.54,3.22,time));
+     if(i===7)return .285*smooth(1.934,2.11,time)*(1-smooth(2.16,2.48,time));
+     return .59*smooth(0,.221,time)*(1-smooth(.247,.754,time))+.19*smooth(3.471,3.838,time)*(1-smooth(3.915,4.27,time))
+   },
    aside(){
      if(said||!stage.visible||time<2.32)return '';
      said=true;
      return i===2?'That’s my third rebound today. First one with my face.':
        i===7?'That gull knows what time I get paid.':'Please tell me I forgot to hit record.'
    },
-   play(dt,d,interrupt,face){
-     if(d>17||interrupt){stage.visible=false;armed=true;time=0;return false}
+   play(dt,d,interrupt,face,sound){
+     if(d>17||interrupt){armed=true;time=0;return end()}
      if(armed&&d<11.3){
        armed=false;said=false;stage.visible=true;this.angle=face;
        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
        side=seed&256?1:-1;tempo=.94+.12*(seed/4294967296)
      }
      if(!stage.visible)return false;
-     time=min(5.36,time+dt*tempo);
-     if(time>=5.36&&d>12){stage.visible=false;return false}
+     const last=time;time=min(5.36,time+dt*tempo);
+     if(time>=5.36&&d>12)return end();
+     if(sound&&time>last)for(const {at,kind,force,pan} of cues){
+       if((at>last||!last&&!at)&&at<=time)sound(kind,force*(1-smooth(2,14,d)),side*pan)
+     }
      return true
    },
    pose(){pose(time,side)}

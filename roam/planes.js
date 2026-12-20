@@ -76,13 +76,7 @@ function foliage(T,shared){
 // The trees at the gallery meet an iron grate, flush with the paving.
 // Carry the root flare into the trunk and let the ridges taper at the fork.
 function streetTree(m,x,y,z,a,fork,b,base,phi,pit=false){
- const R=base*2.69,soil=0x291e16,iron=0x41403b;
- if(pit)m.grate(x,y+.007,z,R);
- else m.turn(x,y,z,[[-.022,R],[.014,R],[.024,R*.967],[.024,.57*R],[.011,.55*R],[.005,0,soil]],iron,40);
- if(!pit)for(let i=0;i<44;i++){
-   const t=i*PI/22;
-   m.box(x+sin(t)*R*.758,y+.026,z+cos(t)*R*.758,.044*R,.01,.345*R,0x151515,t)
- }
+ m.grate(x,y+.007,z,base*2.69);
  let prev;
  const count=pit?12:24;
  for(let j=0;j<=count;j++){
@@ -174,9 +168,9 @@ export function* riverside(stand){
  yield;
  stand([
    [-136.66,quay,32.63,11.146,4.68],[-115.9,quay,38.85,13.884,5.36,.877,true],
-   [-106.3,quay,25,10.968,4.051],[-106.43,quay,41.65,9,3.782,.177,true],
-   [-80.56,floor,40.74,9.54,4.134],[-77.71,floor,51.73,8.135,3.95,.271],
-   [-28.78,floor,59.39,10.82,4.81],[-23.88,floor,64.36,13.13,4.832,.31],
+   [-106.3,quay,25,10.968,4.051,.54,true],[-106.43,quay,41.65,9,3.782,.177,true],
+   [-80.56,floor,40.74,9.54,4.134,.54,true],[-77.71,floor,51.73,8.135,3.95,.271],
+   [-28.78,floor,59.39,10.82,4.81,.54,true],[-23.88,floor,64.36,13.13,4.832,.31],
    [-17.85,floor,68.96,12.226,4.226,.903]
  ],52);
  stand(line(15,(i,a)=>[25+9.717*i,quay,south(25+9.717*i)+5+4.3*a,12.9+5*a,6+random(),.27]),8);

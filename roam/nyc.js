@@ -1,3 +1,4 @@
+import {flock} from './flock.js';
 import {streetKit} from './streetKit.js';
 import {warnings} from './rightOfWay.js';
 import {broadwayFilm} from './broadwayFilm.js';
@@ -17,6 +18,7 @@ import {timesStreet,stops,subway} from './timesStreet.js';
 import {night} from './timesLight.js';
 import {theatreDistrict} from './theatreDistrict.js';
 import {granite} from './granite.js';
+import {streetWater} from './streetWater.js';
 import {stairs} from './duffy.js';
 import {bowtie} from './bowtie.js';
 import {sceneLight} from './cityLight.js';
@@ -39,7 +41,8 @@ export function* nyc(T,scene,camera,api,saved){
  const film=broadwayFilm(T,light.shared,api);
  bowtie(T,scene,light,film);yield;
  const rig=fixtures(T,scene,light),signs=lettering(T,scene,light);
- stairs(T,scene,rig,signs,light);yield;
+ const water=streetWater();
+ stairs(T,scene,rig,signs,light,water);yield;
  const traffic=yellowCabs(T,scene,light),warn=warnings(api);yield;
  const crossings=walkSignals(T,scene,street,light,rig,signs,traffic.lights);
  fortySecond(street,light,rig,signs);
@@ -59,7 +62,8 @@ export function* nyc(T,scene,camera,api,saved){
  const album=printCamera(api,[stairsPhoto]),display=yourLights(api,light,stairsPhoto);
  function cancel(){return album.cancel()||display.cancel()}
  const passing=shops.cast(hero.root,[...traffic.actors,...crowd.actors]);
- const floor=granite(T,scene,street,light,passing);
+ const floor=granite(T,scene,street,light,passing,water);
+ const pigeons=flock(T,scene,api,[[-20.8,0,-121.45,.11,6],[25,0,195.8,.65,5],[16.54,0,127.78,-.19,4]],true);
  const grade=sceneLight(T,scene,floor,'nyc');
  const p=new T.Vector3();
  let heading,pitch,fp=true,boom=0,last='';
@@ -79,7 +83,7 @@ export function* nyc(T,scene,camera,api,saved){
  function atTrain(){return Math.abs(p.x-subway.x)<subway.width/2&&p.z>subway.z+2.67&&p.z<subway.z+subway.length&&cos(heading)<.09}
  function update(dt,time,input){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
-   const wet=!api.reduced&&!scene.userData.lowPower&&p.y<.15&&p.y>-.39;
+   const wet=!api.reduced&&!scene.userData.lowPower&&p.y>-.39;
    floor.water.tick(dt,wet);
    crowd.update(dt,time,p,feet,wet?floor.water:null);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
    traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
@@ -101,7 +105,7 @@ export function* nyc(T,scene,camera,api,saved){
    hero.root.rotation.y=feet.yaw;hero.update(dt,time,feet.speed,feet.alt,feet.lift,0,0,feet.load,feet);
    if(hero.root.userData.footfall){
      const force=feet.land?.99:.364+feet.speed*.04;
-     const paving=p.y>=-.14&&p.y<=.01;
+     const paving=p.y>=-.14;
      if(paving)floor.water.tap(feet.stepX,feet.stepZ,force*1.37);
      api.foley(paving?'wetStone':'bluestone',force)
    }
@@ -127,7 +131,8 @@ export function* nyc(T,scene,camera,api,saved){
    const f=lunch.frame(dt,input,camera,lens(camera.aspect,eye?69-12*display.zoom:61,eye?86-3*display.zoom:76));
    if(lunch.close)hero.root.visible=false;
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
-   arms.update(dt,input);
+   arms.update(dt,input,feet);
+   pigeons(dt,p,heading,feet.speed,arms.kit.uses,crowd.people,wet?floor.water:null);
    sounds.listen(p,heading,traffic.fleet,crowd.close,carriage(time,p),time,light.shared.change.value);
    light.tick(time);
    const choice=lunch.prompt(p);

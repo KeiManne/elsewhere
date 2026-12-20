@@ -29,9 +29,10 @@ export function human(T,id,reduced,cast,haircut){
  const [skin,hair,top,jean,trim,fit,style,scale,width]=staff[id]||locals[id%locals.length]||locals[0];
  const face=id==='boris'?13:id==='clerk'?14:id;
  const clerk=id==='clerk',crown=cast&&haircut?haircut(style,skin,cast.rows):null;
- const actor=cityHero(T,reduced,{local:id,cast,face,hands:clerk,articulated:clerk,workshirt:clerk,crown,skin,hair,top,jean,trim,fit,style,shorts:id===2||id===7||id===8,slim:width<.95,shades:id===3||id===8});
+ const shorts=id===2||id===7||id===8,hands=clerk||shorts&&!reduced;
+ const actor=cityHero(T,reduced,{local:id,cast,face,hands,articulated:hands,workshirt:clerk,crown,skin,hair,top,jean,trim,fit,style,shorts,slim:width<.95,shades:id===3||id===8});
  actor.root.scale.set(width,scale,scale);
- return {root:actor.root,ticket:actor.ticket,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
+ return {skin,root:actor.root,ticket:actor.ticket,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){
    actor.update(dt,t,speed/scale,0,0,look,gesture,duck,fall)
  }}
 }
@@ -137,7 +138,9 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const startled=n.startled&&!n.alarm&&root.visible;
    if(n.startled){n.startled=false;n.alarm=startled?1.6:max(n.alarm,.5)}
    if(!n.fright)n.flight=null;
-   if(!root.visible)continue;
+   if(!root.visible){
+     n.act?.play(0,d,true,0);continue
+   }
    if(startled){n.wave=n.checking=0;n.hello=1.5}
    const flight=n.flight;
    if(flight){
@@ -206,7 +209,7 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
        }
      }
    }
-   const playing=n.act?.play(dt,d,reacting||n.pause>0||n.hurt,face);
+   const playing=n.act?.play(dt,d,reacting||n.pause>0||n.hurt,face,api?.foley);
    // Approach the ends of the pavement at a walk. Settle for a moment
    // before turning, rather than sliding backwards through the turn.
    const range=n.x< -8?1.83:i===9?4.6:i===3||i===4?3.8:2.67;
@@ -236,13 +239,13 @@ export function walkResidents(residents,dt,t,p,car,velocity,away,pierfront,clear
    const yaw=diff*(1-exp(-dt*(n.pause?15:7)));
    root.rotation.y+=n.pause?yaw:max(-dt*4.3,min(dt*4.3,yaw));
    const gaze=glance?sin(2*t)>.1?(i===10?.69:-.69):0:
-     !playing&&d<6?max(-.76,min(.76,wrap(face-root.rotation.y))):0;
+     d<6?(playing?n.act.attention:1)*max(-.76,min(.76,wrap(face-root.rotation.y))):0;
    n.attention+=(gaze-n.attention)*(1-exp(-dt*9));
    if(d>6)n.hello=0;
    if(chat)n.hello+=dt;
    const wave=!n.reduced&&!n.hurt&&i===0&&chat&&!api?.speaking&&n.hello<1.48?1:0;
    n.wave+=((n.pause?-.43:wave)-n.wave)*(1-exp(-dt*8));
-   n.update(dt,t+i*.88,moved,n.attention,duck?-.77*duck:n.wave,duck);
+   n.update(dt,t+i*.88,moved,n.attention,duck?-.77*duck:n.wave,playing?n.act.load:duck);
    if(n.fright&&n.limbs){
      // Some cover an ear, others look back over a shoulder as they run.
      const side=i%2?1:0,{arm,elbow}=n.limbs[side];

@@ -1,11 +1,14 @@
 import {posts,south,north,floor as floorY,quay,stair,steps,landing,paving} from './riverWalk.js';
 import {masonry,lamp} from './civic.js';
+import {promenade} from './southbank.js';
+import {edgeStone,post,handrail,tactile} from './trackBed.js';
 const {sin,cos,PI}=Math;
 const dark=0x273233,iron=0x395048,stone=0x817970,bright=0xa89e8f;
 const cap=0xa69c88,bronze=0xcb9c53,light=lamp+0xffde9c;
 const tile=0x3000000+0x8c8580;
 export function banks(T,scene,material){
- const {box,face,bar,finish}=masonry(T,scene,material);
+ const {box,face,bar,turn,finish}=masonry(T,scene,material);
+ promenade(T,scene,material);
  function cut(x,x2,a,b,c,d,y,ink){
    face([x,y,a],[x,y,b],[x2,y,d],[x2,y,c],ink)
  }
@@ -21,24 +24,36 @@ export function banks(T,scene,material){
    for(const h of [2.33,2.61])bar(l,h,a,r,h,b,.092,cap,5);
    bar(l,quay-.13,c,r,quay-.13,d,.167,cap,5)
  }
+ const rail=handrail+0xa69988,enamel=post+0x31504d;
  for(let i=0;i<steps;i++){
    const x=stair+(landing-stair)*i/steps,r=stair+(landing-stair)*(i+1)/steps;
    const y=paving(.5*(x+r)),a=south(x),b=south(r);
    cut(x,r,a+9.65,a+19.77,b+9.65,b+19.77,y,tile);
-   face([x,y-.173,a+9.65],[x,y-.173,a+19.77],[x,y,a+19.77],[x,y,a+9.65],stone);
-   bar(x,y-.02,a+9.65,x,y-.02,a+19.77,.024,bright,5);
-   face([x,quay,a+9.65],[x,y,a+9.65],[r,y,b+9.65],[r,quay,b+9.65],stone);
+   face([x,y-.173,a+9.65],[x,y-.173,a+19.77],[x,y,a+19.77],[x,y,a+9.65],edgeStone);
+   // The undercut holds a dark line beneath each honed nosing.
+   box(x-.003,y-.036,a+14.71,.008,.036,10.12,0x372e29);
+   box(x+.026,y-.006,a+14.72,.081,.02,10.096,0xb8af9f);
+   face([x,quay,a+9.65],[x,y,a+9.65],[r,y,b+9.65],[r,quay,b+9.65],edgeStone);
    if(i%6===1)for(const side of [9.881,19.48]){
-     bar(x,y,south(x)+side,x,y+.89,south(x)+side,.031,dark);
-     box(x-.017,y-.085,a+side+1,.023,.041,.33,light)
+     const z=a+side,u=z+(side<14?.817:-.817);
+     bar(x,y,z,x,y+.755,z,.031,enamel,8);
+     turn(x,y,z,[[0,.089],[.027,.089],[.037,.071],[.056,.052],[.106,.041]],rail,10);
+     bar(x,y+.671,z,x,y+.707,z,.042,rail,8);
+     box(x-.009,y-.096,u,.026,.085,.412,0x383124);
+     box(x-.023,y-.105,u,.011,.032,.342,light)
    }
  }
+ // The tactile strips are flush. They never add another step to the walk.
+ for(const x of [stair-.871,landing+.366]){
+   const r=x+.505;
+   cut(x,r,south(x)+10.14,south(x)+19.08,south(r)+10.14,south(r)+19.08,paving(x)+.004,tactile+0xbfa674)
+ }
  for(const side of [9.881,19.48]){
-   for(const h of [.48,.92])bar(stair,quay+h,south(stair)+side,landing,floorY+h,south(landing)+side,.044,iron,8);
+   for(const h of [.48,.92])bar(stair,quay+h,south(stair)+side,landing,floorY+h,south(landing)+side,h>.5?.044:.021,h>.5?rail:enamel,10);
    for(const x of [stair,landing]){
      const to=x===stair?x-.87:x+.87;
-     bar(x,paving(x)+.92,south(x)+side,to,paving(x)+.92,south(to)+side,.044,iron,8);
-     bar(to,paving(x)+.92,south(to)+side,to,paving(x),south(to)+side,.033,iron)
+     bar(x,paving(x)+.92,south(x)+side,to,paving(x)+.92,south(to)+side,.044,rail,8);
+     bar(to,paving(x)+.92,south(to)+side,to,paving(x),south(to)+side,.033,enamel)
    }
  }
  for(const [l,r] of [[landing,-15.25]]){

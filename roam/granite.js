@@ -1,4 +1,4 @@
-import {streetWater,surfaceWake} from './streetWater.js';
+import {surfaceWake} from './streetWater.js';
 import finish from './surfaces/pavementR.jpg';
 import {streetPlate} from './streetPlate.js';
 import {reflectPlane} from './reflectPlane.js';
@@ -108,12 +108,11 @@ const rain=neon+surfaceWake+`
    #include <colorspace_fragment>
  }`;
 
-export function granite(T,scene,street,light,passing){
+export function granite(T,scene,street,light,passing,water){
  const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
  const r=reflectPlane(T),reflecting={value:0},finishReady={value:0},blur=new T.Vector2();
  const polish=streetPlate(T,finish,undefined,()=>finishReady.value=1);
  polish.wrapS=polish.wrapT=T.RepeatWrapping;
- const water=streetWater();
  const material=new T.ShaderMaterial({uniforms:{...light.shared,...water.uniforms,
    opening:{value:new T.Vector4(subway.x,subway.z+.5*subway.length,.5*subway.width,.5*subway.length)},
    finishReady,finish:{value:polish},mirror:{value:r.matrix},reflecting,puddle:{value:buffer.texture},blur:{value:blur}},

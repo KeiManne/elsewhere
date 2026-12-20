@@ -25,6 +25,20 @@ test('A run in the other direction has no effect, but a heavy landing draws a lo
  assert.ok(n.brace>0&&n.glance>0)
 });
 
+test('a seated visitor looks up to the player but leaves both feet on their step',()=>{
+ const n={x:1,y:1,z:3,step:.182,seat:.327,scale:{y:1},yaw:Math.PI,key:3};
+ const feet={dx:0,dz:0},p={x:0,y:1.182,z:3.6};
+ for(let i=0;i<40;i++)notice(n,p,feet,1/60);
+ assert.ok(n.attention>.4&&n.glance<-.75&&n.tilt>.5);
+ p.y=.18;
+ for(let i=0;i<40;i++)notice(n,p,feet,1/60);
+ assert.ok(n.tilt<0);
+ p.z=8;
+ for(let i=0;i<130;i++)notice(n,p,feet,1/60);
+ assert.equal(n.attention,0);
+ assert.deepEqual([n.x,n.z,n.yaw],[1,3,Math.PI])
+});
+
 test('When a stop puts you exactly on a walker, they move to the clear side',()=>{
  const n={x:0,z:0,yaw:0,speed:0,spaceX:0,spaceZ:0};
  makeRoom(n,{x:0,z:0},{dx:0,dz:0},1/60,{blocked:x=>x>0});

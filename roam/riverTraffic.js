@@ -2,6 +2,7 @@ import {port,north,south,quay} from './riverWalk.js';
 import {passageFrame} from './passage.js';
 import {masonry,lamp,glass} from './civic.js';
 import {plate} from './swanston.js';
+import {gum} from './southbank.js';
 
 const {PI,sin,cos,atan2,abs}=Math;
 const hull=0xdad8ca,steel=0xa1a59f,ink=0x243536,tint=0x225267;
@@ -52,7 +53,7 @@ function jetty(m,x,z,yaw,width,span,y){
  const {at,box,bar}=m;
  at(x,0,z,yaw);
  box(0,y-.392,0,span,.79,width,0x4e3728);
- for(let j=0;j<span/.314;j++)box(-span*.5+j*.314,y+.03,0,.293,.084,width,0x886041);
+ for(let j=0;j<span/.314;j++)box(-span*.5+j*.314,y+.03,0,.304,.084,width,gum+0x8c6447);
  for(let i=-1;i<=1;i+=2){
    const side=(width*.5-.173)*i;
    for(let j=-span/2;j<span/2+.02;j+=span/5){

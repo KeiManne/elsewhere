@@ -17,7 +17,16 @@ export function notice(n,p,feet,dt){
  const alert=n.surprise,old=n.brace||0;
  n.brace=old+(alert-old)*(1-exp(-dt*(alert>old?12:4.67)));
  const seen=unit((4.1-r)*.53)*unit(forward+.36);
- const focus=max(alert,seen*(n.phone?.31:.75));
+ // Someone watching a screen only breaks eye contact when the
+ // player passes their row. Follow the player's height on the stairs.
+ let focus=seen*(n.phone?.31:.75);
+ if(n.step){
+   focus*=unit((2.54-r)*.97)*(.59+.41*sin(n.key*5.75)**2);
+   const lift=p.y+1.62-n.y-(n.seat?1:1.62)*n.scale.y;
+   const angle=max(-.59,min(.59,Math.atan2(lift,r)));
+   n.tilt=(n.tilt||0)+(angle-(n.tilt||0))*(1-exp(-9*dt))
+ }
+ focus=max(alert,focus);
  const weight=n.attention||0;
  n.attention=weight+(focus-weight)*(1-exp(-dt*(focus>weight?9:3.56)));
  const turn=Math.atan2(side,forward);

@@ -4,6 +4,11 @@ export const lamp=0x1000000,glass=0x2000000;
 const {PI,sin,cos,hypot}=Math;
 export function masonry(T,parent,mat){
  const p=[],n=[],rgb=[],indices=[],tone=new Map();
+ // The stone shader can read the original sRGB bytes. Shop coordinates
+ // need more range, so keep half precision on batches that include them.
+ const compact=mat?.userData?.byteDye;
+ let coords=false;
+ const coord=compact?x=>x:T.DataUtils.toHalfFloat;
  let tx=0,ty=0,tz=0,c=1,s=0;
  function at(x,y,z,a=0){
    tx=x;ty=y;tz=z;c=cos(a);s=sin(a)
@@ -14,6 +19,9 @@ export function masonry(T,parent,mat){
    const l=y*w-z*v,m=z*u-x*w,h=x*v-y*u,k=1/(Math.sqrt(l*l+m*m+h*h)||1);
    const X=(l*c+h*s)*k,Y=m*k,Z=(h*c-l*s)*k;
    let col=tone.get(ink);
+   if(!col&&compact){
+     tone.set(ink,col=[(ink>>>16)&255,(ink>>>8)&255,ink&255,128+(ink>>>24)])
+   }
    if(!col){
      const t=new T.Color(ink&0xffffff);
      tone.set(ink,col=[t.r,t.g,t.b,ink>>>24].map(T.DataUtils.toHalfFloat))
@@ -31,22 +39,24 @@ export function masonry(T,parent,mat){
  // A square casting, with the local coordinates packed into the same
  // attribute as the shop window recesses. No extra vertex buffer.
  function grate(x,y,z,r){
+   coords=true;
    face([x-r,y,z+r],[x+r,y,z+r],[x+r,y,z-r],[x-r,y,z-r],0x2e000000);
    for(let i=0;i<4;i++){
      const k=rgb.length-16+i*4;
-     rgb[k]=T.DataUtils.toHalfFloat(i===0||i===3?-1:1);
-     rgb[k+1]=T.DataUtils.toHalfFloat(i<2?1:-1)
+     rgb[k]=coord(i===0||i===3?-1:1);
+     rgb[k+1]=coord(i<2?1:-1);
+     rgb[k+3]=coord(46)
    }
  }
  function window(a,b,bottom,top,z,width,cell){
    face([a,bottom,z],[b,bottom,z],[b,top,z],[a,top,z],0);
-   const half=T.DataUtils.toHalfFloat;
+   coords=true;
    for(let i=0;i<4;i++){
      const k=rgb.length-16+i*4;
-     rgb[k]=half(i===0||i===3?a:b);
-     rgb[k+1]=half(width);
+     rgb[k]=coord(i===0||i===3?a:b);
+     rgb[k+1]=coord(width);
      rgb[k+2]=0;
-     rgb[k+3]=half(5+cell)
+     rgb[k+3]=coord(5+cell)
    }
  }
  function box(x,y,z,w,h,b,ink,angle=0){
@@ -94,7 +104,8 @@ export function masonry(T,parent,mat){
    const geo=new T.BufferGeometry();
    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
    geo.setAttribute('normal',new T.Int8BufferAttribute(n,3,true));
-   geo.setAttribute('dye',new T.Float16BufferAttribute(rgb,4));
+   if(compact&&coords)for(let i=0;i<rgb.length;i++)rgb[i]=T.DataUtils.toHalfFloat(rgb[i]);
+   geo.setAttribute('dye',compact&&!coords?new T.Uint8BufferAttribute(rgb,4):new T.Float16BufferAttribute(rgb,4));
    geo.setIndex(indices);geo.computeBoundingSphere();
    const root=new T.Mesh(geo,mat);root.receiveShadow=true;root.castShadow=cast;
    parent.add(root);return root

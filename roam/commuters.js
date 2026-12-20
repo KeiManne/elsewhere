@@ -232,7 +232,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
       gl_FragColor=vec4(.012,.008,.006,.59*exp(-d*23.));
     }`,
    depthWrite:false,transparent:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
- }),count+6);
+ }),count*2+6);
  contact.frustumCulled=false;contact.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(contact);
  const cup=part(takeaway,count,'Takeaway cup'),phone=part(handset);
  const arms=streetArms(T),grips={};
@@ -303,7 +303,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    const grip=n.grip||0;
    const idle=n.guest||n.platform||n.transfer?(1-pace)*(1-grip):0,listen=n.listening||0;
    const idlePhase=time*.736+n.key*2.176;
-   const picture=(n.picture||0)*(1-brace*.89);
+   const picture=(n.picture||0)*(1-brace*.89)*(1-focus*.62);
    const scroll=n.phone?(.81+.135*sin(1.432*idlePhase))*(1-focus*.93)*(1-listen)*(1-pace*.44):0;
    const reachCup=n.cup&&!n.canopy?drink(n,time):0;
    const sip=reachCup*reachCup*(3-2*reachCup)*(1-brace)*(1-listen)*(1-(n.talking||0));
@@ -317,9 +317,13 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    const height=(n.seat||(n.car?.548:1.017))-pace*(.036+.026*cos(2*phase-.29))+.004*sin(time*2.176+n.key)-.039*brace-step;
    const deck=n.car?(n.car.heave||0)+n.car.s*n.originZ*(n.car.trim||0):n.deck||0;
    trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y+deck,n.z);
-   matrix.copy(trunk);matrix.elements[13]+=.011;
-   contact.setMatrixAt(contact.count++,matrix);
-   pivot.makeRotationY(.11*swing+.083*scroll+.079*chat+watch*(.29+.24*brace)+.28*listen*n.look);
+   if(n.step&&n.seat){
+     // The seat is one riser above the shoes. Keep each contact on
+     // the right glass panel rather than projecting onto the riser.
+     matrix.makeScale(.61,1,.32).setPosition(n.x,n.y+n.step+.006,n.z-.047)
+   }else{matrix.copy(trunk);matrix.elements[13]+=.011}
+   if(!n.step||n.seat)contact.setMatrixAt(contact.count++,matrix);
+   pivot.makeRotationY(.11*swing+.083*scroll+.079*chat+watch*(.29+.24*brace)+.28*listen*n.look+(n.twist||0)*(1-focus));
    if(brace) pivot.multiply(bendArm.makeRotationX(.129*brace)).multiply(bendArm.makeRotationZ(-.106*watch*brace));
    if(!n.driver){
      pivot.multiply(bendArm.makeRotationX(-.039*reply-.066*pace-.043*scroll-(n.seat?.167:n.car?.063:0)+.034*sip+.017*sin(time*1.81+n.key)));
@@ -335,7 +339,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    const look=n.look*(1-focus)*(1-.92*read)*(1-.86*sip)*(n.peer?.54:1)+watch*(.71-.24*brace)+.17*scroll+.063*picture;
    const scan=n.gaze||0;
    const phonePitch=n.seat?-.499:n.car?-.527:-.648;
-   const nod=(n.seat?.146:.052*pace)+scan*(1-focus)*(1-read)+phonePitch*scroll+(.96*picture-.723)*picture
+   const nod=(n.seat?.146:.052*pace)*(1-focus)+(n.tilt||0)*focus+scan*(1-focus)*(1-read)+phonePitch*scroll+(.96*picture-.723)*picture
      +idle*.037*sin(time*3.34+n.key)-.24*brace+.15*sip**6-.092*sin(sip*PI)+.082*reply*sin(8.59*time+.4)+.046*point;
    upper.makeRotationY(look).multiply(bendArm.makeRotationX(nod)).setPosition(0,.677,-.021-.014*scroll);
    if(n.cup)mouth.copy(lips[n.style]).applyMatrix4(upper);
@@ -356,6 +360,11 @@ export function* joints(T,scene,ink,count,operators=0,ground){
      // the direction of travel as the shoulders swing across it.
      const width=s*(.096+idle*.023);
      const f=stepAt(n,s,width,n.sideStep||0,n.stride??1,n.transfer?stepHeight:ground);
+     if(n.step){
+       matrix.makeScale(.226,1,.5).premultiply(bendArm.makeRotationY(yaw+f.yaw));
+       matrix.setPosition(f.contactX-.038*sin(yaw),n.y+.005,f.contactZ-.038*cos(yaw));
+       contact.setMatrixAt(contact.count++,matrix)
+     }
      const hipX=width+sway*.77,hipY=height+.012*s*sin(phase)*pace,hipZ=s*.019*swing;
      const dx=f.localX-hipX,dy=hipY-f.height,dz=f.localZ-hipZ;
      const length=hypot(dy,dx);

@@ -1,3 +1,4 @@
+import {footpath} from './footpath.js';
 import {tyreMarks} from './tyreMarks.js';
 import {model,poleFinish} from './streetMetal.js';
 
@@ -92,9 +93,9 @@ export function nightShift(T,scene,reduced,gloss,cutaway,shadeMap,pools){
    let k=0,marks=0;
    function shade(a,w,h,angle=0){
      d.rotation.set(-PI/2,angle,0,'YXZ');
-     d.position.set(a.x,.041,a.z);d.scale.set(w,h,1);d.updateMatrix();shadow.setMatrixAt(k++,d.matrix)
+     d.position.set(a.x,Math.max(.041,footpath(a.x,a.z)+.006),a.z);d.scale.set(w,h,1);d.updateMatrix();shadow.setMatrixAt(k++,d.matrix)
    }
-   function person({root,feet,down}){
+   function person({root,feet,down,act}){
      if(!root.visible||root.userData.seated)return;
      const a=root.position;
      const flat=down&&down.fall>.3&&down.fall<.82;
@@ -107,9 +108,17 @@ export function nightShift(T,scene,reduced,gloss,cutaway,shadeMap,pools){
        d.updateMatrix();stains.setMatrixAt(marks++,d.matrix)
      }
      if(!feet||a.distanceToSquared(p)>256)return;
+     if(act?.shadows)for(const {prop,radius} of act.shadows){
+       const angle=radius>.2?prop.rotation.z:0,flat=Math.abs(sin(angle));
+       const ground=radius*Math.abs(cos(angle))+.058*flat;
+       const size=min(1,1.04-2.2*(prop.position.y-ground));
+       if(size<=0)continue;
+       root.localToWorld(foot.copy(prop.position));
+       shade(foot,(.34+.39*flat)*size,(.44+.26*flat)*size,yaw)
+     }
      for(const shoe of feet){
        shoe.localToWorld(foot.set(0,-.07,-.064));
-       const size=min(1,1.35-4*foot.y);
+       const size=min(1,1.35-4*(foot.y-a.y));
        if(size>0)shade(foot,.35*size,.53*size,root.rotation.y)
      }
    }

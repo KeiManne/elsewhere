@@ -121,6 +121,7 @@ export function evening(T,scene){
 
 export function stone(T,uniforms,lowPower=false){
  const mat=new T.MeshLambertMaterial();
+ mat.userData.byteDye=true;
  function texture(source){
    const map=streetPlate(T,source);
    map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=lowPower?4:8;
@@ -138,7 +139,12 @@ export function stone(T,uniforms,lowPower=false){
  mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms,streets);
    shader.vertexShader='attribute vec4 dye; varying vec4 tint; varying vec3 point; varying vec3 N;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-     tint=dye;point=(modelMatrix*vec4(transformed,1.)).xyz;N=mat3(modelMatrix)*objectNormal;
+     tint=dye;
+     if(dye.w>=128.){
+       vec3 c=dye.rgb/255.;
+       tint=vec4(mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045))),dye.w-128.);
+     }
+     point=(modelMatrix*vec4(transformed,1.)).xyz;N=mat3(modelMatrix)*objectNormal;
      #include <project_vertex>`);
    shader.fragmentShader=sunlight+streetGloss+surfaceWake+firedClay+'uniform sampler2D tileMap,roadMap,merchants,paper; uniform float merchantsReady,pasted; varying vec4 tint; varying vec3 N; varying vec3 point;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(N),d=normalize(point-cameraPosition);
@@ -242,10 +248,21 @@ export function stone(T,uniforms,lowPower=false){
        }
      }
      ${trackFinish}
-     else if(tint.w>38.5){
-       vec3 finish=streetView(point,r,1.122);
-       float strip=smoothstep(.877,.992,r.y);
-       outgoingLight+=tint.rgb*(finish*(.284+edge)+vec3(.913,.705,.501)*strip);
+     else if(tint.w>46.5){
+       // Ironbark slats run across the berth. The coping runs with the river.
+       vec2 q=mat2(.9784544,-.2064629,.2064629,.9784544)*point.xz;
+       bool cap=point.y>2.;
+       vec2 uv=cap?q.yx:q;
+       float split=cap?0.:floor((q.x+112.0)/.314);
+       float variation=fract(split*2.419);
+       vec2 tanUV=uv*vec2(1.5,.126)+variation;
+       float grain=texture2D(roadMap,tanUV).r;
+       float strip=texture2D(tileMap,tanUV*vec2(2.2,.58)).r;
+       float weather=smoothstep(.37,.57,strip*.61+grain*.39);
+       outgoingLight*=.41+.96*grain+.39*variation;
+       outgoingLight=mix(outgoingLight,dot(outgoingLight,vec3(.26,.59,.15))*vec3(.97,1.,1.057),.59*weather);
+       outgoingLight+=air(r)*(.032+.181*edge)*(.64+grain)*(cap?1.:.55);
+       outgoingLight+=vec3(.117,.093,.062)*sparkle;
      }else if(tint.w>37.5){
        // Zinc folded to meet the stone. Keep the seams at physical scale.
        vec2 wall=vec2(point.x*n.z-point.z*n.x,point.y);
@@ -360,7 +377,9 @@ export function stone(T,uniforms,lowPower=false){
        float room=smoothstep(42.1,43.22,point.z);
        float pool=smoothstep(36.5,42.8,point.z)*(.72+.28*cos(x*2.192))*(1.-smoothstep(5.9,6.43,point.y));
        float side=smoothstep(-131.,-129.,point.x)*(1.-smoothstep(-101.,-99.,point.x));
-       outgoingLight+=vec3(1.,.548,.212)*side*(.064+tint.rgb)*(.69*pool+room*(.31+2.12*spot));
+       // The grate stores its local position in tint.xy, not albedo.
+       vec3 bounce=tint.w==46.?outgoingLight*.81:tint.rgb;
+       outgoingLight+=vec3(1.,.548,.212)*side*(.064+bounce)*(.69*pool+room*(.31+2.12*spot));
        if(point.y<2.81){
          float pier=length(vec2(mod(point.x+112.206+4.299,8.598)-4.299,point.z-40.885))-.284;
          float tree=min(length(point.xz-vec2(-115.9,38.85))-.829,length(point.xz-vec2(-106.43,41.65))-.545);

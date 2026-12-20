@@ -477,6 +477,25 @@ export function effects(master,grain){
      }
      return
    }
+   if(kind==='dribble'){
+     voice(0,.119,184,78,.181*strength,0,sidePan,.002);
+     voice(.008,.139,332,153,.209*strength,6,sidePan,.005);
+     voice(0,.047,2361,790,.178*strength,.77,sidePan,.002);return
+   }
+   if(kind==='wing'){
+     voice(0,.155,468,143,.179*strength,.78,sidePan,.036);
+     voice(.032,.184,2111,556,.121*strength,1.22,sidePan,.051);
+     voice(.118,.122,703,1456,.068*strength,1.3,sidePan,.042);return
+   }
+   if(kind==='sleeveSlide'){
+     voice(0,.187,811,1890,.092*strength,3.4,sidePan,.05);
+     voice(.104,.203,3116,2907,.127*strength,16,sidePan,.002);return
+   }
+   if(kind==='weight'){
+     voice(0,.225,141,42,.193*strength,0,sidePan,.002);
+     voice(0,.133,1143,136,.37*strength,.73,sidePan,.003);
+     voice(.017,.193,2856,2323,.129*strength,9.3,sidePan,.004);return
+   }
    if(kind==='sleeve'){
      voice(0,.181,782,2842,.091*strength,.71,sidePan,.061);
      voice(.012,.183,1775,1107,.087*strength,1.4,sidePan,.053);return

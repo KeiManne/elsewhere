@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blocksFoot,elevation,floor,quay,port,south,stair,steps,landing,paving,clocks,tables,garden} from './riverWalk.js';
 import {lanes} from './lanes.js';
+import * as T from 'three';
+import {masonry} from './civic.js';
+import {promenade} from './southbank.js';
 import {blockedWalk,passage} from './passage.js';
 
 const road=lanes(blocksFoot);
@@ -12,6 +15,28 @@ function walk(x,z,X,Z){
    assert.ok(road.safe(a,b),'Blocked at '+a.toFixed(2)+', '+b.toFixed(2))
  }
 }
+
+test('stone stores the sRGB paint bytes without truncating shop or grate coordinates',()=>{
+ const material=new T.MeshLambertMaterial();
+ material.userData.byteDye=true;
+ for(const mixed of [false,true]){
+   const m=masonry(T,new T.Group(),material);
+   m.box(0,0,0,1,1,1,0x2a1288ed);
+   if(mixed){
+     m.grate(0,.01,0,.5);
+     m.window(-3.125,3.125,.12,3,0,6.25,8)
+   }
+   const {dye}=m.finish().geometry.attributes;
+   const at=i=>new T.Vector4().fromBufferAttribute(dye,i).toArray();
+   assert.equal(dye.array.BYTES_PER_ELEMENT,mixed?2:1);
+   assert.deepEqual(at(0),[18,136,237,128+42]);
+   if(mixed){
+     assert.deepEqual(at(24),[-1,1,0,46]);
+     assert.deepEqual(at(26),[1,-1,0,46]);
+     assert.deepEqual(at(28),[-3.125,6.25,0,13])
+   }
+ }
+});
 
 test('Both mouths of the covered walk admit a pedestrian but block the road and side piers',()=>{
  assert.equal(blockedWalk(passage.x,passage.z,true),true);
@@ -51,6 +76,22 @@ test('The light standards stop the camera and leave a clear path past each stone
    assert.ok(!road.safe(side*14.311,z));
    walk(side*13.42,z-1.9,side*13.42,z+1.9)
  }
+});
+
+test('the handrail, lines and life rings stay clear of the promenade',()=>{
+ const scene=new T.Scene(),material=new T.MeshLambertMaterial();
+ const {geometry}=promenade(T,scene,material);
+ const p=geometry.attributes.position;
+ let closest=0;
+ for(let i=0;i<p.count;i++){
+   const d=p.getZ(i)-south(p.getX(i));
+   if(p.getY(i)>quay+.025)closest=Math.max(closest,d)
+ }
+ assert.ok(closest>0&&closest+.27<.94);
+ assert.equal(scene.children.length,1);
+ assert.ok(geometry.index.array instanceof Uint16Array);
+ assert.ok(Number.isFinite(geometry.boundingSphere.radius));
+ geometry.dispose();material.dispose()
 });
 
 test('Stone treads stay within one riser of the walking plane beside the lower quay',()=>{

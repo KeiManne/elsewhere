@@ -36,8 +36,13 @@ const poses={
 
 // Bake the hands in object space once. A grip stays on the same part
 // of the paper sleeve, phone case or handle throughout the performance.
-export function hold(T,kind){
- const {wrist,yaw,roll,pads,side}=poses[kind];
+function model(kind){return poses[kind==='cone'?'coffee':kind]}
+export function wristAt(T,kind,side){
+ const [x,y,z]=model(kind).wrist;
+ return new T.Vector3(side*x*.001,y*.001,z*.001)
+}
+export function hold(T,kind,side=model(kind).side){
+ const {wrist,yaw,roll,pads}=model(kind);
  const g=grasp(T,wrist,yaw,roll,pads,side,.19);
  g.deleteAttribute('finish');
  const {position:p,color:c}=g.attributes;
@@ -51,7 +56,7 @@ export function hold(T,kind){
        else z=Math.sign(z)*.007
      }
    }else{
-     const radius=kind==='coffee'?.0388+.082*y:.016;
+     const radius=kind==='coffee'?.0388+.082*y:kind==='cone'?.039+.274*y:.016;
      const d=hypot(x,z);
      gap=d-radius;
      if(gap<0&&d>0){x*=radius/d;z*=radius/d}
@@ -111,8 +116,8 @@ export function streetArms(T){
  const axis=V(),side=V(),to=V(),joint=V(),start=V(),down=V().set(0,-1,0);
  const q=new T.Quaternion(),item=M(),rot=M(),upper=M(),lower=M(),rim=V();
  const hand={};
- for(const [kind,{wrist,side}] of Object.entries(poses)){
-   hand[kind]=V().fromArray(wrist).multiplyScalar(.001);hand[kind].x*=side
+ for(const [kind,{side}] of Object.entries(poses)){
+   hand[kind]=wristAt(T,kind,side)
  }
  function link(matrix,a,b){
    q.setFromUnitVectors(down,axis.subVectors(b,a).normalize());

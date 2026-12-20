@@ -1,5 +1,6 @@
 import {alarmStreet,knockDown} from './cityPeople.js';
 import {slots} from './weaponWheel.js';
+import {streetLook} from './streetLook.js';
 import {heldProps} from './streetPropsHeld.js';
 
 // Props and people share the same street. A single arcade action can
@@ -11,6 +12,7 @@ const moves={
  bat:{beat:.52,sound:'swing'}
 };
 export function streetActions(T,scene,camera,api,hero,p,road,props,residents,traffic=[]){
+ const glance=api.reduced?null:streetLook(T,hero,residents);
  const carry=heldProps(T,hero,road.ground&&scene);
  const key='km.street.equipped',saved=api.storage?.getItem(key);
  let id=slots.includes(saved)?saved:'none',uses=0,beat=0,age=1,queued=false,windup=false,face=0;
@@ -121,15 +123,16 @@ export function streetActions(T,scene,camera,api,hero,p,road,props,residents,tra
    if(n){sparks.instanceMatrix.needsUpdate=true;sparks.instanceColor.needsUpdate=true}
  }
  function suspend(){
-   carry.hide();sparks.visible=false;streaks.length=0;
+   glance?.clear();carry.hide();sparks.visible=false;streaks.length=0;
    queued=windup=false;age=1;beat=face=0
  }
  function pick(next){
    if(!slots.includes(next))return;
    suspend();id=next;api.storage?.setItem(key,id);api.foley('switch')
  }
- function update(dt,held){
-   const move=moves[id];if(!move)return;
+ function update(dt,held,feet){
+   const move=moves[id];
+   if(!move){if(feet)glance?.step(dt,feet);return}
    beat=Math.max(0,beat-dt);age+=dt;
    const bat=id==='bat',start=(queued||held&&id==='ak')&&!beat;
    queued=false;

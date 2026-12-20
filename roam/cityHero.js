@@ -788,7 +788,7 @@ export function cityHero(T,reduced,guest=null){
  let ticket;
  const limbs=[-1,1].map(s=>{
    const arm=joint(body,(guest?.portrait?slim?.175:.191:tank?.191:suit&&guest.cast?.207:.223)*s,port?.518:.533),elbow=joint(arm,0,-.297);
-   if(port&&!clerk&&guest?.local!=='ren'&&!guest?.portrait)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
+   if(port&&!clerk&&!(guest?.shorts&&guest?.hands)&&guest?.local!=='ren'&&!guest?.portrait)arm.scale.set(slim?.797:.934,1,slim?.837:.964);
    if(guest){
      const sleeve=guest.local==='ren'?cream:suit?guest.top:skin;
      const shaped=guest.portrait||guest.articulated||guest.hands||guest.cast&&tank;

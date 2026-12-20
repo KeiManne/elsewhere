@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {monitor,presets,graphicsSettings,lens} from './graphics.js';
+import {monitor,presets,graphicsSettings,lens,raceFrame} from './graphics.js';
 import {simulationClock} from './simulation.js';
 function replay(start,frames){
  const c=monitor(start),clock=simulationClock(),changes=[];
@@ -15,6 +15,40 @@ function replay(start,frames){
  }
  return {level:c.level,changes,tick}
 }
+test('a race on a fast display spends fewer frames without losing any physics time',()=>{
+ for(const [rate,expected] of [[30,30],[60,60],[75,75],[90,90],[120,60],[144,72],[165,82.5],[180,60],[240,80]]){
+   const clock=simulationClock();
+   let last=0,previous=0,draws=0,ticks=0;
+   for(let i=1;i<=rate*4;i++){
+     const now=Math.round(i*10000/rate)/10;
+     const due=raceFrame(now-last,now-previous);
+     previous=now;
+     if(!due)continue;
+     draws++;clock.advance((now-last)/1000,{lookX:0,lookY:0},()=>{ticks++});last=now
+   }
+   assert.equal(draws,expected*4,rate+' Hz');
+   assert.equal(ticks,240)
+ }
+ assert.ok(raceFrame(50,50));assert.ok(raceFrame(16.6,5.6))
+});
+
+test('sustained racing overload drops two tiers without losing the streets or changing the save',()=>{
+ let saved;
+ const g=graphicsSettings({getItem:()=>saved,setItem:(_,v)=>saved=v},false);
+ g.circuit(true);
+ const size=()=>g.ratio(1512,928,2);
+ const full=size();
+ for(let i=0;i<10;i++)g.sample(16.67);
+ g.sample(407);assert.equal(size(),full);
+ for(let i=0;i<100;i++)g.sample(55);
+ assert.equal(g.level,'performance');
+ assert.ok(size()<.66*full);assert.equal(saved,undefined);
+ g.circuit(false);assert.equal(size(),full);
+ g.select('high');g.circuit(true);
+ for(let i=0;i<650;i++)g.sample(52);
+ assert.equal(size(),full)
+});
+
 const span=(dt,n=1800)=>Array(n).fill(dt);
 test('30 Hz holds the current setting with and without a missed refresh',()=>{
  const thirty=1000/30;

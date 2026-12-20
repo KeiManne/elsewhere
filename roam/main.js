@@ -26,7 +26,7 @@ import {buildValley} from './valley.js';
 import {buildLiner} from './liner.js';
 import {openArcade} from '../sun/arcade.js';
 import {dialogue} from './dialogue.js';
-import {graphicsSettings,lens} from './graphics.js';
+import {graphicsSettings,lens,raceFrame} from './graphics.js';
 import {motionSettings} from './motionSettings.js';
 import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
@@ -113,7 +113,8 @@ function start(){
  api.showWorlds=()=>guide.show(false);
  function detail(area){
    if(!area)return;
-   area.userData.touchAuto=touch&&graphics.mode==='auto';
+   area.userData.automatic=graphics.mode==='auto';
+   area.userData.touchAuto=touch&&area.userData.automatic;
    area.userData.lowPower=graphics.level==='performance';
    area.userData.balanced=graphics.level==='balanced'
  }
@@ -355,7 +356,7 @@ function start(){
      release();
      if(orbit&&!takeoff){release(orbit.scene,orbit.level);orbit=null}
    }
-   ticks.reset();gear.reset(dest);id=dest;level=null;then=t=0;
+   ticks.reset();gear.reset(dest);id=dest;graphics.circuit(id==='circuit');level=null;then=t=0;
    const data=places[id],beach=id==='city'&&api.camp.beach,garage=id==='city'&&api.camp.garage,cantina=id==='liner'&&api.camp.cantina;
    root.dataset.place=id;root.classList.toggle('fp',firstPerson(id));root.classList.toggle('cover',cover);
    $('#where').textContent=data.name;$('#keys').textContent=data.keys;
@@ -659,6 +660,7 @@ function start(){
  for(const [selector,key] of [['#exit','exit'],['#interact','use'],['#switch','switch']])$(selector).onclick=()=>{focus();send(key)};
  book.addEventListener('cancel',e=>{e.preventDefault();close()});
  book.onclick=e=>{if(e.target!==book||!e.detail)return;const b=book.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()};
+ let coastTime=0;
  function draw(dt,wall=dt){
    const data=inputs.read(dt);
    if(cover&&(data.x||data.z||data.lookX||data.lookY)){begin();return}
@@ -695,6 +697,13 @@ function start(){
    }
    voices.tick(dt);gear.tick(level,t,cover);
    sound.change(level.soundArea||id,level.motorSpeed,level.soundPan,level.ambience);
+   // Keep input and the simulation responsive when parked. Only the 3D
+   // scene drops to half rate after waiting on the grid or pausing a replay.
+   if(id==='circuit'&&current.resting&&graphics.mode!=='high'&&dt){
+     coastTime+=dt;
+     if(coastTime<.028)return
+   }
+   coastTime=0;
    poses.draw(camera,current,mix);
    camera.updateMatrixWorld();renderLevel(dt);
    poses.restore();
@@ -716,8 +725,10 @@ function start(){
      }
    }catch(error){failedPreparation(error)}
  }
+ let previousRefresh=0;
  function frame(now){
    requestAnimationFrame(frame);
+   const refresh=now-previousRefresh;previousRefresh=now;
    if(arcade&&visible&&!document.hidden){
      const dt=then?Math.max(0,(now-then)*.001):0;
      voices.tick(dt);arcade.mouth?.(voices.mouth('Mox'));
@@ -725,6 +736,7 @@ function start(){
    }
    if(book.open&&book.className==='notice'&&id==='house'&&visible&&!document.hidden&&!busy)readySkiff();
    if(!visible||document.hidden||book.open||busy||guide.active()){then=0;ticks.reset();return}
+   if(then&&id==='circuit'&&graphics.mode!=='high'&&!raceFrame(now-then,refresh))return;
    const dt=then?Math.max(0,(now-then)*.001):0;
    then=now;
    if(dt===0)graphics.reset();

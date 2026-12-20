@@ -176,6 +176,33 @@ test('a slower kart ahead leaves a pass to the right, blocked rivals brake',()=>
  assert.equal(passingLane(a,b,[a,b,left,right],1000),null)
 });
 
+test('lap two reuses the ghost from the grid without changing the live rider',()=>{
+ const scene=new T.Scene(),body=new T.Group(),paint=new T.MeshBasicMaterial();
+ const front=new T.InstancedMesh(new T.BoxGeometry(),paint,2);body.add(front);
+ const lap=lapBook({T,scene,length:512,road:s=>({v:new T.Vector3(s,0,0),rot:new T.Quaternion()})},
+   {getItem:()=>null,setItem:()=>{}},()=>({body}),7);
+ lap.prepare(3,false);
+ const echo=scene.children[0];
+ assert.equal(echo.visible,false);
+ assert.notEqual(echo.children[0].material,paint);
+ assert.equal(echo.children[0].geometry,front.geometry);
+ assert.equal(front.material,paint);
+ assert.equal(lap.fastest,undefined);
+ const me={s:0,x:0,lift:0,i:3,bike:false};
+ for(let i=0;i<=512;i++){
+   me.s=i;lap.cross(me,i-1,i/40,1/40,0)
+ }
+ lap.show(me,13.1);
+ assert.equal(scene.children.length,1);assert.equal(scene.children[0],echo);
+ assert.equal(echo.visible,true);
+ lap.reset();assert.equal(echo.visible,false);
+ let released=0;
+ echo.children[0].addEventListener('dispose',()=>released++);
+ lap.prepare(4,true);
+ assert.equal(released,1);assert.equal(scene.children.length,1);
+ assert.equal(scene.children[0].visible,false)
+});
+
 test('the ghost records two exact crossings and plays the saved driver to the finish',()=>{
  const store=new Map(),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
  const make=()=>lapBook({T,length:1024,scene:new T.Scene(),road:s=>({v:new T.Vector3(s,0,0),rot:new T.Quaternion()})},storage,()=>({body:new T.Group()}),7);

@@ -58,6 +58,13 @@ function original(){
  }
 }
 
+// Poll at the display rate but avoid issuing 120 or 180 complete
+// harbour renders for the 60 physics ticks in a second. Wait for a
+// whole number of refreshes. Slow screens never owe an extra frame.
+export function raceFrame(elapsed,refresh){
+ return refresh>=9.8||elapsed>=11.8
+}
+
 export function lens(aspect,wide=58,narrow=69){
  const t=Math.max(0,Math.min(1,(.98-aspect)/.22));
  return wide+(narrow-wide)*t*t*(3-2*t)
@@ -65,11 +72,12 @@ export function lens(aspect,wide=58,narrow=69){
 
 export function graphicsSettings(storage,pilot,touch=false){
  const key='km.graphics.v1';
- let mode,auto;
+ let mode,auto,race,racing=false;
  function load(){
    const saved=storage.getItem(key);
    mode=presets.includes(saved)?saved:'auto';
-   auto=touch||pilot?monitor('high',touch):original()
+   auto=touch||pilot?monitor('high',touch):original();
+   race=monitor('high',true)
  }
  load();
  function select(value){
@@ -77,6 +85,7 @@ export function graphicsSettings(storage,pilot,touch=false){
      storage.setItem(key,value);load()
    }
  }
+ const active=()=>racing?race:auto;
  function ratio(w,h,dpr){
    const full=Math.sqrt(1740000/(w*h));
    // Scale the capped image. Reducing devicePixelRatio first can leave
@@ -85,17 +94,18 @@ export function graphicsSettings(storage,pilot,touch=false){
      const native=Math.min(dpr,1.75,Math.sqrt(1050000/(w*h)));
      return native*(auto.level==='high'?1:auto.level==='balanced'?.86:.66)
    }
-   if(mode==='auto'&&!pilot)return Math.min(dpr,1.75,full)*auto.scale;
-   const level=mode==='auto'?auto.level:mode;
+   if(mode==='auto'&&!pilot&&!racing)return Math.min(dpr,1.75,full)*auto.scale;
+   const level=mode==='auto'?active().level:mode;
    if(level==='balanced')return Math.min(dpr,1.5,Math.sqrt(1050000/(w*h)));
    if(level==='performance')return Math.min(dpr,1.16,Math.sqrt(650000/(w*h)));
    return Math.min(dpr,1.75,full)
  }
  return {
    load,select,ratio,
-   sample:ms=>mode==='auto'&&auto.sample(ms),
-   reset:()=>auto.reset?.(),
+   circuit(on){racing=on&&!touch},
+   sample:ms=>mode==='auto'&&active().sample(ms),
+   reset:()=>active().reset?.(),
    get mode(){return mode},
-   get level(){return mode==='auto'?auto.level:mode}
+   get level(){return mode==='auto'?active().level:mode}
  }
 }

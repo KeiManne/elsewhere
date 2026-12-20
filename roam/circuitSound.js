@@ -1,12 +1,13 @@
 // Build one loop for the grandstand. Stagger the vowels and the two
 // sides of each handclap so a pass never sounds like a single whistle.
-function grandstand(ctx){
+function* grandstand(ctx){
  const rate=16000,n=rate*4,buffer=ctx.createBuffer(2,n,rate);
  let seed=410;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  for(let c=0;c<2;c++){
    const a=buffer.getChannelData(c);
    for(let j=0;j<42;j++){
+     if(j&&j%3===0)yield;
      const start=Math.floor(n*random()),len=Math.floor(rate*(.28+.81*random()));
      const hz=162+random()*292,level=(.012+.023*random())*(c?.65:1);
      let phase=0;
@@ -18,6 +19,7 @@ function grandstand(ctx){
      }
    }
    for(let j=0;j<273;j++){
+     if(j%32===0)yield;
      const start=Math.floor(n*random()),level=.03+.17*random();
      let old=0;
      for(let i=0;i<720;i++){
@@ -33,7 +35,15 @@ function grandstand(ctx){
 // The shared mixer owns music and engine idle. This layer follows the
 // nearest rival, the tyres and the surfaces along the course.
 export function circuitSound(api){
- let mix,stands;
+ let mix,stands,preparing;
+ // Synthesize the crowd in small slices on the grid. An immediate start
+ // can run the motor first and bring in the stands during the countdown.
+ function warm(){
+   if(stands||!api.audible||!api.output)return;
+   preparing??=grandstand(api.output.context);
+   const step=preparing.next();
+   if(step.done){stands=step.value;preparing=null}
+ }
  function start(output){
    const ctx=output.context,bus=ctx.createGain(),now=ctx.currentTime;
    bus.gain.value=0;bus.connect(output);
@@ -55,9 +65,9 @@ export function circuitSound(api){
    const data=bed.getChannelData(0);
    for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1;
    source.buffer=bed;source.loop=true;
-   fans.buffer=stands??=grandstand(ctx);fans.loop=true;
+   fans.loop=true;
    applause.gain.value=0;fans.connect(applause);applause.connect(bus);
-   const live=[source,fans];
+   const live=[source];
    function voice(q,pan){
      const gain=ctx.createGain(),pitch=q?ctx.createBiquadFilter():ctx.createOscillator();
      if(q){pitch.type='bandpass';pitch.Q.value=q;source.connect(pitch)}
@@ -94,6 +104,9 @@ export function circuitSound(api){
      },
      drive({v,skid,tunnel,stand,air,rev,boost,wet,bike,me,field}){
        const at=ctx.currentTime;
+       if(stands&&!fans.buffer){
+         fans.buffer=stands;fans.start(at);live.push(fans)
+       }
        if(at<next)return;
        next=at+.024;
        // No simulation ticks while the map is open. Let the sound decay.
@@ -138,5 +151,5 @@ export function circuitSound(api){
    if(!api.audible||!api.output){stop();return}
    mix??=start(api.output);mix.drive(state)
  }
- return {drive,stop,horn(){mix?.horn()}}
+ return {drive,stop,warm,horn(){mix?.horn()}}
 }

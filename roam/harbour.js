@@ -66,7 +66,7 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
    const {v}=road(length*i/544);shoal(v.x,v.z,4.63,4.63)
  }
  uniforms.depthMap={value:new T.CanvasTexture(shoals)};
- const sea=new T.Mesh(new T.PlaneGeometry(1350,1350,132,132),new T.ShaderMaterial({
+ const sea=new T.Mesh(new T.PlaneGeometry(1350,1350,84,84),new T.ShaderMaterial({
    uniforms,vertexShader:`varying vec3 at;uniform float time;
     void main(){
       at=(modelMatrix*vec4(position,1.)).xyz;
@@ -111,7 +111,11 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
       gl_FragColor=sRGBTransferEOTF(gl_FragColor);
       #include <colorspace_fragment>
     }`}));
- sea.rotation.x=-PI/2;sea.position.y=water;scene.add(sea);
+ // Keep ten-metre wave cells by the road. Stretch only the distant sea.
+ const waves=sea.geometry.attributes.position;
+ const edge=x=>x*(.6+.4*(x/675)**4);
+ for(let i=0;i<waves.count;i++)waves.setXY(i,edge(waves.getX(i)),edge(waves.getY(i)));
+ sea.rotation.x=-PI/2;sea.position.set(55,water,0);scene.add(sea);
  const {part,box}=terrain;
  // Limewash picks up blue light from the sea at the foot of each building.
  // Break the broad faces up with faint trowel marks and rain beneath sills.
@@ -133,13 +137,14 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
    `)
  };
  weather(lime,reliefMap(T,scene,renderFinish),6.2,1.12,.66);
- const masonry=new T.BoxGeometry();
+ const masonry=new T.BoxGeometry(),paneFace=new T.PlaneGeometry();
  const glass=new T.MeshPhongMaterial({shininess:91,specular:0x998780});
  glass.onBeforeCompile=shader=>{
    shader.vertexShader='varying vec3 windowCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
-     // Use the wide face of this instance, whichever way the villa faces.
-     float u=length(instanceMatrix[0].xyz)>length(instanceMatrix[2].xyz)?position.x:position.z;
+     // The glazing has a single outward face. Retain its handedness
+     // around corners and on the opposite side of the same building.
+     float u=position.x*sign(instanceMatrix[2].z-instanceMatrix[2].x);
      windowCoord=vec3(u+.5,position.y+.5,fract(dot(instanceMatrix[3].xyz,vec3(.137,.782,.641))));
    `);
    shader.fragmentShader='varying vec3 windowCoord;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -245,10 +250,11 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
      const yy=y+h+1-j*3.42;
      for(let k=-1;k<=1;k++){
        const pane=[0x1b3c58,0x235069,0x21475d,0x304e5e][(k+1+i+j)%4];
-       part(masonry,pane,x+side*w*.501,yy,z+k*d*.288,.12,1.97,d*.149,null,glass);
-       part(masonry,pane,x+k*w*.286,yy,z+dir*d*.501,w*.151,1.97,.12,null,glass);
-       if(!quay||j%2===0)part(masonry,pane,x-side*w*.501,yy,z+k*d*.288,.12,1.97,d*.149,null,glass);
-       if(!quay)part(masonry,pane,x+k*w*.286,yy,z-dir*d*.501,w*.151,1.97,.12,null,glass);
+       const xPane=s=>part(paneFace,pane,x+s*(w*.501+.06),yy,z+k*d*.288,d*.149,1.97,1,[0,s*PI/2,0],glass);
+       const zPane=s=>part(paneFace,pane,x+k*w*.286,yy,z+s*(d*.501+.06),w*.151,1.97,1,[0,s===1?0:PI,0],glass);
+       xPane(side);zPane(dir);
+       if(!quay||j%2===0)xPane(-side);
+       if(!quay)zPane(-dir);
        if(!front)continue;
        for(const axis of [0,1]){
          const width=axis?d:w,span=width*.149;

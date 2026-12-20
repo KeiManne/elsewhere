@@ -102,9 +102,11 @@ test('an audible short race call stays readable through the salute and clears on
  t.after(()=>{delete globalThis.window;delete globalThis.document});
  const nodes={},line='First place!';
  const get=key=>nodes[key]??={getAttribute:()=> 'true',remove:noop,querySelector:get,classList:{add:noop,remove:noop}};
- get('#voice-bank').textContent=JSON.stringify({[line]:'/test.mp3'});
- t.mock.method(globalThis,'fetch',async()=>({ok:true,arrayBuffer:noop}));
- const context={currentTime:0,state:'running',decodeAudioData:async()=>({duration:1.03}),
+ get('#voice-bank').textContent=JSON.stringify({[line]:'data:audio/mpeg;base64,SUQz'});
+ const fetch=t.mock.method(globalThis,'fetch',async()=>{throw Error('unexpected request')});
+ const context={currentTime:0,state:'running',decodeAudioData:async clip=>{
+   assert.deepEqual([...new Uint8Array(clip)],[73,68,51]);return {duration:1.03}
+ },
    createBufferSource:()=>source={context,connect:noop,start:noop,disconnect:noop,stop:noop},createGain:()=>({connect:noop,disconnect:noop})};
  let source,ducked;
  const voices=dialogue(get,{duck:v=>ducked=v,output:{context}},{getItem:()=> 'on'},()=>null,noop,new Set());
@@ -112,6 +114,7 @@ test('an audible short race call stays readable through the salute and clears on
  for(let i=0;i<2;i++){
    voices.speak('Race control',line,null,null,true);
    await new Promise(setImmediate);context.currentTime+=1.03;source.onended();
+   assert.equal(fetch.mock.callCount(),0);
    assert.equal(ducked,false);
    assert.equal(voices.speaker,null);
    voices.tick(.36);

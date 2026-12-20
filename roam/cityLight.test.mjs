@@ -18,7 +18,9 @@ for(const lowPower of [false,true]){
  })
 }
 
-for(const [name,width,height,density,mode,expected] of [
+for(const [name,width,height,density,mode,expected,area] of [
+ ['racing on Auto',1512,928,1.1,'automatic',0,'circuit'],
+ ['racing on High',1512,928,1.1,'high',2,'circuit'],
  ['desktop',1280,720,1,'high',2],['performance',1280,720,1,'lowPower',0],
  ['balanced',1280,720,1,'balanced',0],['landscape phone',844,390,1.75,'high',0],
  ['portrait phone',390,844,1.75,'high',0],['touch tablet on Auto',1180,820,1.04,'touchAuto',0]
@@ -39,7 +41,7 @@ for(const [name,width,height,density,mode,expected] of [
      }else calls.push(target?'contact':'display')
    }
  };
- const light=sceneLight(T,scene);
+ const light=sceneLight(T,scene,null,area);
  try{
    for(let i=0;i<2;i++){
      calls.length=0;light.draw(renderer,eye,()=>calls.push('crossing'));
@@ -233,6 +235,41 @@ test('a shared opaque shadow cannot upload a retired room’s colour map again',
    assert.equal(depth.map,grain);
    assert.equal(trim.onBeforeShadow,custom)
  }finally{light.dispose();box.dispose();grain.dispose();wood.dispose();curtain.material.dispose();depth.dispose()}
+})
+
+test('the first lap prepares hidden boosts and empty tyre smoke without waking either on the grid',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera();
+ scene.userData.automatic=true;
+ const shape=new T.PlaneGeometry(),paint=new T.MeshPhongMaterial();
+ const reflection=new T.Texture({width:1024,height:512});
+ paint.harbour=reflection;
+ const kart=new T.Mesh(shape,paint),jet=new T.Mesh(shape,new T.MeshBasicMaterial());
+ const smoke=new T.InstancedMesh(shape,new T.ShaderMaterial(),2);
+ kart.add(jet);jet.visible=false;smoke.count=0;scene.add(kart,smoke);
+ const light=sceneLight(T,scene,null,'circuit');
+ const saved={},compiled=[],seen=[],uploads=[];
+ let target=saved;
+ const renderer={domElement:{},info:{programs:[]},extensions:{has:()=>true},shadowMap:{autoUpdate:true},
+   getContext:()=>({fenceSync:()=>null}),
+   getRenderTarget:()=>target,setRenderTarget:rt=>target=rt,initTexture:tex=>uploads.push(tex),
+   compile(batch,camera,world){if(world===scene)compiled.push(...batch.children)},
+   render(batch){
+     assert.equal(target.width,1);assert.equal(target.height,1);
+     assert.equal(this.shadowMap.autoUpdate,false);
+     assert.equal(jet.visible,true);assert.equal(smoke.count,1);
+     assert.deepEqual(uploads,[reflection]);
+     seen.push(...batch.children)
+   }
+ };
+ try{
+   for(const _ of light.prime(renderer,eye,null,true)){
+     assert.equal(target,saved);assert.equal(renderer.shadowMap.autoUpdate,true);
+     assert.equal(jet.visible,false);assert.equal(smoke.count,0);
+     assert.equal(kart.children[0],jet);assert.equal(smoke.frustumCulled,true)
+   }
+   assert.deepEqual(compiled,[kart,jet,smoke]);
+   assert.deepEqual(seen,compiled)
+ }finally{light.dispose();shape.dispose();paint.dispose();jet.material.dispose();smoke.material.dispose();reflection.dispose()}
 })
 
 test('the hangar prepares the distinct opaque shadows without changing the cast',()=>{

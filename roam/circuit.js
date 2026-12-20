@@ -71,7 +71,8 @@ export function* buildCircuit(T,scene,camera,api){
    function box(...args){part(cube,...args)}
    function finish(cell=0){
      for(const {geometry,material,items} of groups.values()){
-       staticGroups(T,root,geometry,material,items,scene.userData.touchAuto?cell:0,
+       const district=root===scene&&geometry===cylinder&&items.length>175?113:0;
+       staticGroups(T,root,geometry,material,items,cell||district,
          material!==bulbs&&root===scene,material!==bulbs)
      }
    }
@@ -397,6 +398,9 @@ export function* buildCircuit(T,scene,camera,api){
  const sparks=new T.InstancedMesh(shards.geometry,shards.material,28);
  sparks.frustumCulled=false;scene.add(sparks);
  for(let i=0;i<sparks.count;i++)sparks.setColorAt(i,tint.set(i%3===0?0xffef98:0xff8b25).multiplyScalar(2));
+ // The first boost and first collision must use the same instanced
+ // colour layout the renderer saw when preparing the starting grid.
+ trail.setColorAt(0,tint);shards.setColorAt(0,tint);
  const driverAnchor=V(),inverseView=new T.Quaternion();
  // Two fixed rows beyond the stripe. The camera goes through the
  // shower, then looks back through it towards the chasing pack.
@@ -606,13 +610,15 @@ export function* buildCircuit(T,scene,camera,api){
    }
    return builds.get(slot)
  }
+ let waiting=0;
  function choose(next,ride=bike,save=true){
+   waiting=0;
    driver=(next+riders.length)%riders.length;bike=ride;
    for(const r of fleet)r.root.visible=false;
    fleet.length=0;
    for(let k=0;k<6;k++){
      const i=(driver+k)%riders.length,cycle=k?!!(i%2):bike;
-     const r=garage(i,cycle);r.root.visible=true;
+     const r=garage(i,cycle);r.root.visible=true;r.detail(0);
      r.s=-21+k*3.66;r.x=[0,-4,3.8,-1.9,2.1,-4][k];
      r.slow=r.burst=r.bubble=r.speed=r.hit=r.vx=r.delay=r.tool=r.lift=r.twist=r.load=r.glance=r.lastSpeed=r.spray=0;
      r.express=false;r.finish=null;r.contacts=footprints();
@@ -621,6 +627,7 @@ export function* buildCircuit(T,scene,camera,api){
      fleet.push(r)
    }
    me=fleet[0];
+   laps.prepare(laps.driver??driver,laps.bike??bike);
    const rider=riders[driver];
    selector.querySelector('output').innerHTML='<b>'+rider.name+'</b><small>'+rider.kind+'</small>';
    choices[2].setAttribute('aria-pressed',!bike);choices[3].setAttribute('aria-pressed',bike);
@@ -1087,6 +1094,8 @@ export function* buildCircuit(T,scene,camera,api){
 
  function update(dt,t,input){
    quiet=api.reduced;
+   if(dt)sound.warm();
+   waiting=!started||finished&&finishTime>4||watching?.paused?waiting+dt:0;
    if(watching){
      if(watching.paused)dt=0;
      playback(dt);t=clock
@@ -1138,6 +1147,7 @@ export function* buildCircuit(T,scene,camera,api){
      r.root.position.copy(p.v);r.root.quaternion.copy(p.rot);
      if(!i&&preview)r.root.rotateY((PI-(r.bike?.94:.68)+(quiet?0:sin(t*.6)*.09))*preview*preview*(3-2*preview));
      r.root.visible=!i||!started||me.s-r.s<3.16||abs(me.x-r.x)>2.52||me.s-r.s>11;
+     r.detail(i&&started&&!finished?camera.position.distanceToSquared(p.v):0);
      r.body.scale.setScalar(i&&small?1-.49*min(1,small*4,(4.2-small)*6):1);
      const lift=max(0,r.lift-rise)+(i||quiet?0:.37*sin(hop*PI/.31));
      if(i){
@@ -1483,7 +1493,7 @@ export function* buildCircuit(T,scene,camera,api){
    if(id==='item'||id==='replay')action('use')
  }
  reset();
- return {update,action,chart,items,equip,recover,salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,roaming,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
+ return {update,action,chart,items,equip,recover,get resting(){return waiting>4},salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,roaming,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
 }
 
 function formatTime(ms){
@@ -1614,6 +1624,18 @@ function raceDisplay(api,route,power,use,watch,reset){
  const $=q=>hud.querySelector(q),map=$('canvas'),ctx=map.getContext('2d'),line=new Path2D();
  const mx=x=>200+(x-56)*1.148,mz=z=>200+(z-6)*1.148;
  for(const p of route)line.lineTo(mx(p.x),mz(p.z));line.closePath();
+ const base=document.createElement('canvas');base.width=base.height=400;
+ const paint=base.getContext('2d');paint.lineJoin='round';
+ for(const [width,c] of [[23,'#151528'],[14,'#fff4d9'],[5,'#eda738']]){
+   paint.lineWidth=width;paint.strokeStyle=c;paint.stroke(line)
+ }
+ // Keep the same text nodes for the duration of a race. A clock changing
+ // on every tick needn't replace a whole DOM subtree.
+ function label(el,value){
+   if(el.textContent===value)return;
+   if(el.firstChild)el.firstChild.data=value;
+   else el.textContent=value
+ }
  const stamp=content=>'<svg viewBox="0 0 80 80" fill="none" stroke="#17182b" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">'+content+'</svg>';
  const art=[
    stamp('<g transform="rotate(34 40 40)"><path d="M31 53 40 75 49 53" fill="#ff7326"/><path d="M36 54 40 67 44 54" fill="#ffef6d" stroke="none"/><path d="M30 33Q16 45 21 56L33 51M51 33Q64 45 59 56L47 51" fill="#c73322"/><path d="M29 48Q22 20 40 6Q58 20 51 48Z" fill="#fff7d3"/><path d="M29 21Q34 9 40 6Q46 9 51 21Z" fill="#ff493b"/><path d="M30 48H50V55H30Z" fill="#4781a7"/><circle cx="40" cy="34" r="7" fill="#67e1ff"/></g>'),
@@ -1631,6 +1653,7 @@ function raceDisplay(api,route,power,use,watch,reset){
  let oldRank='',oldSlot=-2,oldMsg='',oldCharge=-1,done=false;
  function update({rank,time,lapNumber,speed,drift,effectText,slot,rolling,count,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching}){
    const quiet=api.reduced;
+   if(hud.hidden&&!done)return;
    if(oldRank!==rank){place.innerHTML=rank.charAt(0)+'<sup>'+rank.slice(1)+'</sup>';oldRank=rank}
    if(done!==finished){
      done=finished;summary.hidden=!done;hud.classList.toggle('done',done);
@@ -1648,34 +1671,35 @@ function raceDisplay(api,route,power,use,watch,reset){
      const label=(time>=laps.fastest/1000?'Finished':watching.paused?'Paused':'Best lap')+' · '+riders[laps.driver].name;
      if(replayLabel.textContent!==label)replayLabel.textContent=label
    }
-   gap.hidden=laps.delta===null;
+   if(gap.hidden!==(laps.delta===null))gap.hidden=laps.delta===null;
    if(!gap.hidden){
      const d=Math.round(laps.delta/10)*10;
-     split.textContent=(d>0?'+':d<0?'−':'')+(Math.abs(d)/1000).toFixed(2);
-     gap.dataset.ahead=d<=0
+     label(split,(d>0?'+':d<0?'−':'')+(Math.abs(d)/1000).toFixed(2));
+     if(gap.dataset.ahead!==String(d<=0))gap.dataset.ahead=d<=0
    }
-   clock.textContent=formatTime(time*1000);
-   lap.textContent=lapNumber+' / 2';velocity.textContent=Math.round(speed*3.6);
+   label(clock,formatTime(time*1000));
+   label(lap,lapNumber+' / 2');label(velocity,String(Math.round(speed*3.6)));
    const charge=drift>=1.27?6:drift>=1.02?5:drift>=.77?4:drift>=.55?3:drift>=.32?2:drift>0?1:0;
    if(oldCharge!==charge){
      oldCharge=charge;ticks.forEach((p,i)=>p.classList.toggle('lit',i<charge));
      hud.style.setProperty('--charge',charge>=6?'#ff8dde':charge>=4?'#ffe447':'#57ecff')
    }
-   effect.hidden=!effectText;effect.textContent=effectText;
+   if(effect.hidden!==!effectText)effect.hidden=!effectText;
+   label(effect,effectText);
    const pick=rolling&&!quiet?Math.floor(rolling*15)%art.length:slot;
    if(pick!==oldSlot){
      medal.innerHTML=art[pick]||empty;name.hidden=pick<0;
      name.textContent=power[pick]?.name||'';box.dataset.live=pick>=0;
      box.setAttribute('aria-label',power[pick]?.action||'No power-up');oldSlot=pick
    }
-   box.disabled=pick<0||Boolean(rolling)||finished;
+   const disabled=pick<0||!!rolling||finished;
+   if(box.disabled!==disabled)box.disabled=disabled;
    const msg=count>0?Math.ceil(count/.54):startSignal?'Go!':'';
    if(msg!==oldMsg){
      oldMsg=msg;drop.hidden=!msg;drop.textContent=msg;drop.classList.toggle('go',msg==='Go!');
      if(msg&&!quiet)drop.animate([{scale:'1.2',opacity:.8},{scale:'1',opacity:1}],{duration:174,easing:'cubic-bezier(.23,1,.32,1)'})
    }
-   ctx.clearRect(0,0,400,400);ctx.lineJoin='round';
-   for(const [width,c] of [[23,'#151528'],[14,'#fff4d9'],[5,'#eda738']]){ctx.lineWidth=width;ctx.strokeStyle=c;ctx.stroke(line)}
+   ctx.clearRect(0,0,400,400);ctx.drawImage(base,0,0);
    function disc(x,z,r,c){
      ctx.beginPath();ctx.arc(mx(x),mz(z),r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#141426';ctx.stroke()
    }

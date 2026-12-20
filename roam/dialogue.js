@@ -1,5 +1,6 @@
 import cues from './voices/mouth.json' with {type:'json'};
 import {recall} from './encounters.js';
+import {bytes} from './portable.js';
 
 // Only the current actor has the floor. The web build fetches one short line
 // at a time. The standalone file carries those same MP3s in its voice bank.
@@ -64,9 +65,17 @@ export function dialogue($,sound,storage,position,focus,found){
    const {context}=dest;
    try{
      if(context.state!=='running')await context.resume();
-     const response=await fetch(ref,{signal:turn.request.signal});
-     if(!response.ok)throw Error('Missing voice');
-     const buffer=await context.decodeAudioData(await response.arrayBuffer());
+     let clip;
+     if(ref.startsWith('data:audio/mpeg;base64,')){
+       // Fetching the first data URL in a large standalone file can stall
+       // the start signal. Decode just this line, straight from the bank.
+       clip=bytes(ref.slice(ref.indexOf(',')+1)).buffer
+     }else{
+       const response=await fetch(ref,{signal:turn.request.signal});
+       if(!response.ok)throw Error('Missing voice');
+       clip=await response.arrayBuffer()
+     }
+     const buffer=await context.decodeAudioData(clip);
      if(active!==turn||turn.request.signal.aborted)return;
      clearTimeout(turn.timer);
      sound.duck(true);

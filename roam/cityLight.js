@@ -392,9 +392,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  }
  // The station is one continuous deck. A closed seal can hide a whole
  // room during arrival, including materials on the far side of the door.
- // Queue the links here. Drawing and buffer uploads still use visibility.
+ // On the circuit the first boost, turn and pickup reveal hidden effects.
  function prepareMeshes(visit){
-   if(area==='liner')scene.traverse(visit);else scene.traverseVisible(visit)
+   if(area==='liner'||area==='circuit')scene.traverse(visit);else scene.traverseVisible(visit)
  }
  // While building the station, let the driver work on the finished rooms.
  // Keep textures on the CPU until the previous scene has retired.
@@ -427,6 +427,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      }
      if(textures){
        keep(o.material.map);keep(o.material.reliefMap);
+       if(area==='circuit'){keep(o.material.harbour);keep(o.material.stamp)}
        for(const u of Object.values(o.material.uniforms||{}))keep(u.value)
      }
    });
@@ -494,34 +495,44 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      eye.updateMatrixWorld();
      view=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
    }
+   const grid=area==='circuit'&&source===scene;
    function enqueue(o){
-     if(o.isLight)batch.children.push(o);
-     if(o.material&&!o.isReflector&&o.visible&&(!view||!o.frustumCulled||view.intersectsObject(o)))queue.push(o)
+     if(o.isLight&&o.visible)batch.children.push(o);
+     if(o.material&&!o.isReflector&&(o.visible||grid)&&(!view||!o.frustumCulled||view.intersectsObject(o)))queue.push(o)
    }
    // Departure is already a flat list. A walk through it would count
    // the shuttle's children twice, and include its hidden landing gear.
    if(all)source.children.forEach(enqueue);
-   else{source.updateMatrixWorld(true);source.traverseVisible(enqueue)}
+   else{
+     source.updateMatrixWorld(true);
+     if(grid)source.traverse(enqueue);else source.traverseVisible(enqueue)
+   }
    const lights=batch.children.length;
    for(let i=0;i<queue.length;){
-     const changed=[];
+     const changed=[],hidden=[],empty=[];
      let vertices=0;
      batch.children.length=lights;
      while(i<queue.length&&vertices<32000&&batch.children.length-lights<22){
        const o=queue[i++];
        vertices+=o.geometry?.attributes.position?.count||0;
        batch.children.push(o);
-       if(o.frustumCulled)changed.push(o)
+       if(o.frustumCulled)changed.push(o);
+       if(grid&&!o.visible)hidden.push(o);
+       if(grid&&o.isInstancedMesh&&o.count===0)empty.push(o)
      }
      const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
      try{
        for(const o of changed)o.frustumCulled=false;
+       for(const o of hidden)o.visible=true;
+       for(const o of empty)o.count=1;
        renderer.shadowMap.autoUpdate=false;
        renderer.setRenderTarget(destination);
        flatBatch(batch,()=>renderer.render(batch,eye))
      }finally{
        renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows;
-       for(const o of changed)o.frustumCulled=true
+       for(const o of changed)o.frustumCulled=true;
+       for(const o of hidden)o.visible=false;
+       for(const o of empty)o.count=0
      }
      yield
    }
@@ -587,7 +598,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      }finally{renderer.setRenderTarget(target)}
      yield
    }
-   const room=direct&&(counter||fromCounter&&area==='melbourne')&&renderer.extensions.has('EXT_color_buffer_float');
+   // Boost, smoke and item effects are hidden at rest. Draw them once
+   // into the 1px target so Metal sees each pipeline before the start.
+   const room=direct&&(area==='circuit'||counter||fromCounter&&area==='melbourne')&&renderer.extensions.has('EXT_color_buffer_float');
    if(room)matchSamples(renderer);
    yield* compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
@@ -701,7 +714,10 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    // and pick the new sample count on the next district's first draw.
    const gl=renderer.getContext();
    const {clientWidth,clientHeight}=renderer.domElement;
-   const high=!scene.userData.touchAuto&&!scene.userData.lowPower&&!scene.userData.balanced&&clientWidth>=840&&clientHeight>=500;
+   // At racing speed keep full-resolution colour, but leave the extra
+   // multisampled colour and depth pair to an explicit High selection.
+   const racing=area==='circuit'&&scene.userData.automatic;
+   const high=!racing&&!scene.userData.touchAuto&&!scene.userData.lowPower&&!scene.userData.balanced&&clientWidth>=840&&clientHeight>=500;
    samples=high&&gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0;
    if(samples){world.dispose();world.samples=samples}
  }

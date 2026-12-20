@@ -1,0 +1,133 @@
+// Usage: node production/circuit-endurance.cjs dist /tmp/races 3
+// Real wall time, WebGL and music. Keep allocation tracking (ALLOC=1)
+// separate from timing. It reads WebGL state and can itself stall a frame.
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require('playwright');
+const root=path.resolve(process.argv[2]||'dist'),out=process.argv[3],count=Number(process.argv[4]||3);
+const {ALLOC,WIDTH=1512,HEIGHT=928,DPR=2,CPU=1,TIER,BROWSER_BIN}=process.env;
+const web=fs.statSync(root).isDirectory(),origin='https://elsewhere.test';
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function run(){
+ const browser=await chromium.launch({channel:'chromium',executablePath:BROWSER_BIN,args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
+ try{
+   const page=await browser.newPage({viewport:{width:+WIDTH,height:+HEIGHT},deviceScaleFactor:+DPR,offline:!web});
+   const c=await page.context().newCDPSession(page),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   page.on('console',m=>{if(/GL_INVALID|Context Lost|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS/i.test(m.text()))errors.push(m.text().slice(0,300))});
+   if(web)await page.route('**/*',async r=>{
+     const u=new URL(r.request().url());
+     if(u.origin!==origin)return r.abort();
+     const file=path.join(root,u.pathname==='/elsewhere'?'elsewhere.html':decodeURIComponent(u.pathname));
+     if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return r.abort();
+     return r.fulfill({path:file})
+   });
+   if(ALLOC)await page.addInitScript(require('./allocations.cjs'));
+   await page.addInitScript(tier=>{
+     let seed=4851;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+     localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz']));
+     localStorage.setItem('km.mute','no');localStorage.setItem('km.captions','on');
+     if(tier)localStorage.setItem('km.graphics.v1',tier);
+     const stats=window.sample={frames:[],renders:[],links:0,lost:0,stage:'load',loops:0,raceLoops:0,active:0,played:0};
+     window.addEventListener('webglcontextlost',()=>stats.lost++,true);
+     for(const cls of [OscillatorNode,AudioBufferSourceNode]){
+       const start=cls.prototype.start;
+       cls.prototype.start=function(...args){
+         const loop=!!this.loop,race=loop&&document.querySelector('#stage')?.dataset.place==='circuit';
+         stats.active++;if(loop)stats.loops++;if(race)stats.raceLoops++;
+         this.addEventListener('ended',()=>{stats.active--;if(loop)stats.loops--;if(race)stats.raceLoops--},{once:true});
+         return start.apply(this,args)
+       }
+     }
+     const play=HTMLMediaElement.prototype.play;
+     HTMLMediaElement.prototype.play=function(...a){
+       this.addEventListener('playing',()=>stats.played++,{once:true});return play.apply(this,a)
+     };
+     // A ProMotion display can issue two callbacks per 3D frame. Count
+     // the callbacks containing actual WebGL work separately.
+     let last,paint,drew=false;
+     const gl=WebGL2RenderingContext.prototype,clear=gl.clear,link=gl.linkProgram;
+     gl.clear=function(mask){drew=true;return clear.call(this,mask)};
+     gl.linkProgram=function(p){stats.links++;return link.call(this,p)};
+     function tick(t){
+       if(last!=null&&stats.stage)stats.frames.push(+(t-last).toFixed(1));
+       if(drew){
+         if(paint!=null&&stats.stage)stats.renders.push(+(t-paint).toFixed(1));
+         paint=t;drew=false
+       }
+       last=t;requestAnimationFrame(tick)
+     }
+     requestAnimationFrame(tick)
+   },TIER);
+   const report=[];
+   async function section(stage){
+     const last=await page.evaluate(stage=>{
+       const {frames,...state}=sample;
+       if(typeof allocation==='function'){
+         const {live,peak}=allocation();state.live=live;state.peak=peak
+       }
+       sample.frames=[];sample.renders=[];sample.links=0;sample.stage=stage;
+       return {...state,ms:frames,place:document.querySelector('#stage').dataset.place}
+     },stage);
+     if(!last.stage||last.stage==='load'||!last.ms.length)return;
+     const {ms,renders,...r}=last;
+     const sorted=ms.slice().sort((a,b)=>a-b);
+     const {usedSize,embedderHeapUsedSize,backingStorageSize}=await c.send('Runtime.getHeapUsage');
+     const {nodes,jsEventListeners}=await c.send('Memory.getDOMCounters');
+     const mib=v=>+(v/1048576).toFixed(1);
+     const times=renders.slice().sort((a,b)=>a-b);
+     const quantiles=values=>[.5,.95,.99,1].map(p=>values[Math.ceil(p*values.length)-1]);
+     Object.assign(r,{drawn:times.length,renderMs:quantiles(times),frames:ms.length,ms:quantiles(sorted),slow:ms.filter(n=>n>50).length,
+       heap:mib(usedSize),external:mib(backingStorageSize),dom:mib(embedderHeapUsedSize),nodes,listeners:jsEventListeners});
+     console.log(JSON.stringify(r));
+     report.push({...r,intervals:ms,renders});
+     if(out){fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'races.json'),JSON.stringify({report,errors}))}
+     assert.equal(last.lost,0);assert.deepEqual(errors,[])
+   }
+   const hit=s=>page.locator(s).first().click({timeout:5000});
+   const on=async key=>page.waitForFunction(k=>document.querySelector('#stage').dataset.place===k&&!document.querySelector('#stage').inert,key,{timeout:30000});
+   await page.goto(web?origin+'/elsewhere':pathToFileURL(root).href);
+   await hit('#start');await page.locator('#arrival button').first().click({timeout:1200}).catch(()=>{});
+   await hit('#map');
+   if(+CPU>1)await c.send('Emulation.setCPUThrottlingRate',{rate:+CPU});
+   await section('entry');await hit('[data-go=circuit]');await on('circuit');
+   await page.waitForTimeout(1200);await page.locator('#arrival button').first().click({timeout:800}).catch(()=>{});
+   for(let i=1;i<=count;i++){
+     await page.waitForSelector('#garage:not([hidden])');
+     if(i>1)await hit('#garage .ride button:'+(i%2?'first':'last')+'-child');
+     await section('start '+i);
+     await page.keyboard.down('w');await pause(1310);await page.keyboard.press('Space');
+     await pause(1360);
+     await section('race '+i);
+     const started=Date.now();
+     let air=false;
+     for(;;){
+       const state=await page.evaluate(()=>({
+         done:document.querySelector('#racehud').classList.contains('done'),
+         item:!document.querySelector('#interact').hidden,
+         jump:document.querySelector('#racehud .effect').textContent.startsWith('Tap ')
+       }));
+       if(state.done)break;
+       assert.ok(Date.now()-started<125000,'race timed out');
+       if(state.jump&&!air)await page.keyboard.press('Space');
+       else if(state.item)await page.keyboard.press('e');
+       air=state.jump;await pause(117)
+     }
+     await page.keyboard.up('w');await section('finish '+i);
+     await pause(2780);
+     await hit('.summary .watch');await pause(3550);await hit('#interact');await pause(970);
+     await hit('#interact');await pause(990);await hit('.backgrid');await pause(1050);
+     await section('grid '+i);await pause(1390);
+     assert.ok(report.at(-2).raceLoops>0,'race ambience never started');
+     assert.equal(report.at(-1).raceLoops,0,'race ambience stayed on after replay')
+   }
+   // Interrupt a running engine too. The destination starts its own wind loops.
+   await section('restart');await page.keyboard.down('w');await pause(3250);
+   await page.keyboard.up('w');await section('exit');
+   assert.ok(report.at(-1).raceLoops>0);
+   await hit('#exit');await on('dunes');await pause(1600);await section('');
+   assert.ok(report.some(r=>r.place==='circuit'&&r.played),'music never played');
+   assert.equal(report.at(-1).raceLoops,0,'race loops stayed alive after leaving')
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

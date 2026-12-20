@@ -257,7 +257,7 @@ function contactShadow(T,root,bike){
 // One set of GPU buffers and finishes for every ride in this visit.
 // Tail lights and boost colours still belong to the individual car.
 export function kartParts(T){
- const ball=new T.SphereGeometry(1,20,14),dot=new T.SphereGeometry(1,9,6);
+ const ball=new T.SphereGeometry(1,20,14),round=new T.SphereGeometry(1,14,10),dot=new T.SphereGeometry(1,9,6);
  const tyre=new T.LatheGeometry(treadProfile.map(a=>new T.Vector2(...a)),32);
  const bead=new T.TorusGeometry(1,.048,5,24);
  const hubcap=new T.CylinderGeometry(1,1,1,20);
@@ -265,14 +265,14 @@ export function kartParts(T){
    .map(a=>new T.Vector2(...a)),23,.892,1.573);
  const plume=new T.LatheGeometry([[.082,-.5],[.112,-.45],[.138,-.33],[.108,-.22],[.101,-.11],
   [.084,.025],[.076,.12],[.056,.21],[.042,.33],[.027,.43],[.002,.5]].map(k=>new T.Vector2(...k)),12);
- return {ball,dot,tyre,bead,hubcap,guard,plume,finishPaint:paintShop(T,tyre)}
+ return {ball,round,dot,tyre,bead,hubcap,guard,plume,finishPaint:paintShop(T,tyre)}
 }
 
 export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
  const {PI}=Math,{coat,paint,trim}=riders[i],root=new T.Group(),body=new T.Group(),head=new T.Group();
  scene.add(root);root.add(body);
  body.rotation.order='YXZ';
- const {ball,dot,tyre,bead,hubcap,finishPaint}=parts;
+ const {ball,round,dot,tyre,bead,hubcap,finishPaint}=parts;
  const across=[0,0,PI/2],front=[PI/2,0,0];
  const {part,box,finish}=batch(body,paint),suspension=new T.Group(),axles=[];
  body.add(suspension);
@@ -431,7 +431,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
  body.add(rider);rider.add(head,arm,cloth);rider.position.y=.89+seat;
  const keith=i===6,hide=0x191d2a,sleeveColour=keith?hide:paint;
  const jacket=batch(rider),sleeve=batch(arm),scarf=batch(cloth);
- const suit=(...a)=>jacket.part(ball,...a);
+ const suit=(...a)=>jacket.part(round,...a);
  suit(black,0,.097,.129,.482,.495,.399,[bike?-.49:-.07,0,0]);
  suit(sleeveColour,0,.26,.087,.498,.395,.423);
  arm.position.set(-.413,.293,.026);
@@ -446,7 +446,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
  for(const side of [-1,1]){
    const pieces=side<0?sleeve:jacket;
    const x=side*(bike?.508:.416),y=bike?.313:.258,z=bike?-.704:-.759;
-   const limb=(c,px,py,pz,w,h,d,rot=null)=>pieces.part(ball,c,px+(side<0?.413:0),py-(side<0?.293:0),pz-(side<0?.026:0),w,h,d,rot);
+   const limb=(c,px,py,pz,w,h,d,rot=null)=>pieces.part(round,c,px+(side<0?.413:0),py-(side<0?.293:0),pz-(side<0?.026:0),w,h,d,rot);
    limb(sleeveColour,.477*side,.293,-.142,.211,.186,.385,[-.073,-side*.315,0]);
    limb(sleeveColour,.516*side,.216,-.46,.171,.166,.285,[.193,side*.349,0]);
    limb(0xcccdd2,.477*side,y-.024,-.589,.174,.171,.093,[.207,side*.31,0]);
@@ -643,6 +643,15 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
  }
  h.finish();gaze.finish();
  const {cell,spin}=finishPaint(body);
+ // Keep the close model for the player, inventory and salute. On the far
+ // straight, a rival's entire head can cover less than one nearby glove.
+ const rounds=[];
+ body.traverse(m=>{
+   if(m.isInstancedMesh&&(m.geometry===round||m.geometry===ball))rounds.push([m,m.geometry])
+ });
+ function detail(distanceSquared){
+   for(const [m,g] of rounds)m.geometry=distanceSquared>34**2?dot:distanceSquared>16**2?round:g
+ }
  function tread(speed,wet,dt){
    spin.value.x=Math.min(1,Math.abs(speed)*.074);
    spin.value.y=Math.max(wet,spin.value.y*Math.exp(-dt*.82))
@@ -719,5 +728,5 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    arm.rotation.z=lift*(.76+.28*Math.sin(time*42));
    head.rotation.z=.08*lift
  }
- return {root,body,head,jets,bike,i,axles,pose,salute,ground,tread,tyres:contact.tyres,direction:contact.direction,s:0,x:0,slow:0}
+ return {root,body,head,jets,bike,i,axles,pose,detail,salute,ground,tread,tyres:contact.tyres,direction:contact.direction,s:0,x:0,slow:0}
 }

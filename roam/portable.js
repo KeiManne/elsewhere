@@ -1,6 +1,6 @@
 // Only the single-file game carries media as base64 strings. Long data
 // URLs can tie up a frame in the media loader or CSS style resolution.
-function bytes(text){
+export function bytes(text){
  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text);
  const s=atob(text),out=new Uint8Array(s.length);
  for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);

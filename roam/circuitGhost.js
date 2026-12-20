@@ -88,6 +88,19 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
    return {move,twist:twist*.01,s:(lo+q)*step,x:lerp(a[1],b[1],q)/100,h:lerp(a[2],b[2],q)/100,
      turn:lerp(a[3],b[3],q)/100,speed:min(60,step/seconds),vy:(b[2]-a[2])*.01/seconds}
  }
+ // A first lap with no previous time still gets a ghost on lap two.
+ // Prepare its instanced shader on the grid, before the first split.
+ function prepare(driver,bike){
+   const id=driver+'/'+bike;
+   if(id===pose)return;
+   if(model){
+     scene.remove(model);model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
+   }
+   // The echo shares the actual driver's geometry, never their physics.
+   model=garage(driver,bike).body.clone();
+   model.traverse(o=>{if(o.isInstancedMesh)o.material=material;else if(o.isMesh)o.visible=false});
+   model.visible=false;scene.add(model);pose=id
+ }
  function show(me,clock){
    hide();
    if(!enabled||!ref||lap===2||start===null)return;
@@ -97,23 +110,14 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
    const v=road(s,x,h+.055),gap=s+lap*length-me.s;
    const fade=mix(1.85,5.8,Math.hypot(gap,me.x-x))*mix(-1,3,gap)*mix(97,64,gap);
    if(fade>.015){
-     const id=ref.driver+'/'+ref.bike;
-     if(id!==pose){
-       if(model){
-         scene.remove(model);model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
-       }
-       // The echo shares the actual driver's geometry, never their physics.
-       model=garage(ref.driver,ref.bike).body.clone();
-       model.traverse(o=>{if(o.isInstancedMesh)o.material=material;else if(o.isMesh)o.visible=false});
-       scene.add(model);pose=id
-     }
+     prepare(ref.driver,ref.bike);
      model.visible=true;material.uniforms.fade.value=.83*fade;
      model.scale.setScalar(1);model.position.copy(v.v);model.quaternion.copy(v.rot);
      model.rotateY(-turn*.28-Math.sign(move?.[0]||0)*(ref.bike?.185:.337)+Math.PI*2*(twist>0?1-twist*twist:-twist));model.rotateZ(turn*(ref.bike?-.45:.058))
    }
    return v.v
  }
- return {cross,show,reset,times,sample,get runUp(){return runUp},
+ return {cross,show,prepare,reset,times,sample,get runUp(){return runUp},
    get finalLap(){return best?.lap===2},get driver(){return best?.driver},get bike(){return best?.bike},get enabled(){return enabled},toggle(){enabled=!enabled},
    get delta(){return enabled?delta:null},get fastest(){return best?.rows[n][0]},get newLap(){return newLap}}
 }

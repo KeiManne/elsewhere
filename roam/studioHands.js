@@ -1,4 +1,4 @@
-import {grasp} from './grasp.js';
+import {grasp,rest} from './grasp.js';
 
 // The camera, card and fork all turn with the wrist. Specify pad positions
 // in millimetres relative to the heel of the palm. Mirroring the two card
@@ -30,13 +30,6 @@ const fork=[
  [[-49,16,-74],[-.168,.118,.97],[-17,8,-109]],
  [[-46,-7,-59],[-.221,.11,.97],[-19,-12,-101]],
  [[-41,-29,-55],[-.326,.214,.91],[-15,-39,-91]]
-];
-const rest=[
- [[-45,46,-83],[-.33,-.211,-.92],[-23,71,-43]],
- [[-22,33,-158],[-.546,.1,-.831],[19,33,-122]],
- [[-26,6,-168],[-.609,-.02,-.786],[22,1,-123]],
- [[-31,-21,-156],[-.686,-.12,-.713],[17,-23,-116]],
- [[-38,-49,-131],[-.706,-.188,-.681],[9,-45,-98]]
 ];
 
 export function propHand(T,actor,side,skin,wrist){

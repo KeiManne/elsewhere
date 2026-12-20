@@ -27,9 +27,49 @@ export function notice(n,p,feet,dt){
  if(n.attention<.001&&n.brace<.001)n.attention=n.brace=n.glance=n.surprise=0
 }
 
+// Compare the paths before either walker dodges. Otherwise two people
+// see each other's correction and alternately jump left and right.
+function pass(n,others,street,dt){
+ const u=sin(n.yaw),v=cos(n.yaw);
+ let left=0,right=0;
+ for(const m of others){
+   if(n===m||m.down||m.car||m.guest?.hide||abs(n.y-m.y)>.73)continue;
+   const dx=m.x-(m.spaceX||0)-n.x,dz=m.z-(m.spaceZ||0)-n.z;
+   if(abs(dx)>4||abs(dz)>4)continue;
+   const ahead=-u*dx-v*dz;
+   if(ahead<-.98)continue;
+   const angle=m.yaw-n.yaw,speed=m.speed||0;
+   const closing=n.speed-speed*cos(angle);
+   const parallel=speed>.42&&cos(angle)>.93;
+   if(parallel?closing<-.015||abs(closing)<=.015&&m.key>n.key:closing<.08)continue;
+   const t=max(0,ahead-(parallel?.769:0))/max(.05,closing);
+   if(t>1.54)continue;
+   const side=dx*v-dz*u-speed*sin(angle)*t;
+   const width=n.canopy||m.canopy?1.056:.805;
+   if(abs(side)>=width)continue;
+   const share=speed>.39&&(m.length||m.path)&&cos(angle)<-.72?.56:1;
+   const weight=unit((1.54-t)*1.32)*unit((.98+ahead)*2.39)*unit(n.speed*3)*share;
+   // Pass an entire conversation on the same side. Choosing only the
+   // closest person steers the walker back across the second person.
+   left=min(left,(side-width)*weight);
+   right=max(right,(side+width)*weight)
+ }
+ const offset=n.spaceX*v-n.spaceZ*u;
+ const favoursRight=right+.013<=-left+.12+.56*offset;
+ const first=favoursRight?right:left,second=favoursRight?left:right;
+ let move=0;
+ if(first){
+   if(!street.blocked(n.x+v*first,n.z-u*first))move=first;
+   else if(!street.blocked(n.x+v*second,n.z-u*second))move=second
+ }
+ const gaze=max(-.39,min(.39,move*.557));
+ n.passing=(n.passing||0)+(gaze-(n.passing||0))*(1-exp(-7.2*dt));
+ return move
+}
+
 // Use relative travel to pick a side before the player arrives. Facing
 // the phone, the skyline or the other way should not change clearance.
-export function makeRoom(n,p,feet,dt,street){
+export function makeRoom(n,p,feet,dt,street,others){
  const x=n.x-p.x,z=n.z-p.z;
  const vx=feet.dx+sin(n.yaw)*n.speed,vz=feet.dz+cos(n.yaw)*n.speed;
  const v=hypot(vx,vz);
@@ -47,6 +87,10 @@ export function makeRoom(n,p,feet,dt,street){
      a=-vz*shift/v*weight;b=vx*shift/v*weight
    }
  }
+ if(others&&(n.path||n.length)){
+   const offset=pass(n,others,street,dt);
+   if(offset&&!(a||b)){a=offset*cos(n.yaw);b=-offset*sin(n.yaw)}
+ }
  const prevX=n.spaceX,prevZ=n.spaceZ;
  const f=min(1-exp(-(a||b?9.44:3.41)*dt),2.95*dt/max(.001,hypot(a-prevX,b-prevZ)));
  let dx=prevX+f*(a-prevX),dz=prevZ+f*(b-prevZ);
@@ -56,6 +100,21 @@ export function makeRoom(n,p,feet,dt,street){
  if(d<.677){
    if(d>1e-6){dx+=cx*(.677/d-1);dz+=cz*(.677/d-1)}
    else{dx+=.677*cos(n.yaw);dz-=.677*sin(n.yaw)}
+ }
+ // Recheck at shoe level. A third body can close the space that was
+ // available when two people first chose their sides.
+ if(others&&(n.length||n.path)){
+   for(const m of others){
+     if(m===n||m.car||m.down||m.guest?.hide||abs(m.y-n.y)>.67)continue;
+     const a=n.x+dx-m.x,b=n.z+dz-m.z;
+     if(abs(a)>.636||abs(b)>.636)continue;
+     const dist=hypot(a,b);
+     if(dist<.633&&dist>.0001){
+       const free=min(.633-dist,dt*6.24)/dist;
+       const u=dx+a*free,w=dz+b*free;
+       if((x+u)**2+(z+w)**2>.677**2&&!street.blocked(n.x+u,n.z+w)){dx=u;dz=w}
+     }
+   }
  }
  if(street.blocked(n.x+dx,n.z+dz)){
    if(dx&&!street.blocked(n.x+dx,n.z))dz=0;

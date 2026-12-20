@@ -41,7 +41,7 @@ function reflected(T,light){
 }
 
 function rainGear(T,scene,ink,capacity){
- const point=new T.Vector3(),tint=new T.Color(),rod=new T.Object3D();
+ const tint=new T.Color();
  const parts=[];
  function clothing(draw){
    const item=masonry(T,new T.Group(),ink);draw(item);
@@ -56,12 +56,6 @@ function rainGear(T,scene,ink,capacity){
      m.setMatrixAt(m.count,mat);m.setColorAt(m.count++,tint.set(c))
    }
  }
- const coat=clothing(({turn,bar,box})=>{
-   turn(0,0,0,[[-.182,0],[-.178,.21],[-.136,.213],[.163,.19],[.313,.211],[.48,.232],[.56,.192],[.576,.089],[.593,0]],0xffffff,10,.785);
-   turn(0,.527,0,[[.016,.129],[.093,.119],[.114,.137],[.111,.067]],0xd6d6df,10,1.227);
-   bar(0,-.142,-.163,0,.571,-.153,.012,0x8e8988,4);
-   for(const s of [-1,1])box(.121*s,.017,-.131,.056,.107,.021,0x9b928c,.42*s)
- });
  const rain=clothing(({turn,bar,face})=>{
    const steel=0x99999a;
    bar(0,-.132,0,0,1.183,0,.009,steel,6);
@@ -85,12 +79,7 @@ function rainGear(T,scene,ink,capacity){
  });
  return {
    parts,
-   jacket(n,root){coat(root,n.body)},
-   canopy(n,hand){
-     point.set(0,-.368,0).applyMatrix4(hand);
-     rod.position.copy(point);rod.rotation.set(-.129-.052*cos(n.phase),n.yaw,.136*sin(n.key));
-     rod.scale.setScalar(n.scale.y);rod.updateMatrix();rain(rod.matrix,n.umbrella)
-   },
+   canopy(n,grip){rain(grip,n.umbrella)},
    begin(){for(const m of parts)m.count=0},
    finish(){for(const m of parts){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}
  }
@@ -208,15 +197,15 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      }
    }
  }
- const figures=yield* joints(T,scene,ink,crowd.length);
+ const figures=yield* joints(T,scene,ink,crowd.length,0,street.ground);
  const close=[];
  function update(dt,time,p,feet,water){
    gear.begin();figures.begin();crossers.length=0;close.length=0;
    for(const n of crowd){
      if(respond(n,dt,street)){
        const d=(n.x-p.x)**2+(n.z-p.z)**2;
-       n.jacket=n.coat&&d<32*32?gear.jacket:null;
-       if(d<206*206)figures.add(n,time,d<21*21);
+       n.jacket=n.coat&&d<32*32;
+       if(d<206*206)figures.add(n,time,d<21*21,d);
        if(!n.down&&d<3.72*3.72)close.push(n);
        continue
      }
@@ -242,29 +231,26 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        const half=n.path+2.41,step=n.s%half,side=n.s<half?1:-1,d=min(n.path,step);
        const offset=side>0?d:n.path-d;
        const turn=max(0,(step-n.path)/2.41);
-       n.speed=n.cruise*min(1,max(0,n.path-step)*1.423,.16+step*1.38);
+       const lastX=n.x-n.spaceX,lastZ=n.z-n.spaceZ;
        const yaw=atan2(-n.dx*side,-n.dz*side)+turn*PI;
        n.yaw+=atan2(sin(yaw-n.yaw),cos(yaw-n.yaw))*(1-exp(-7.5*dt));
        n.s=(n.s+dt*n.cruise)%(half*2);
        n.x=n.homeX+n.dx*offset-.468*cos(n.yaw);
-       n.z=n.homeZ+n.dz*offset+.468*sin(n.yaw)
+       n.z=n.homeZ+n.dz*offset+.468*sin(n.yaw);
+       n.speed=dt?min(n.cruise*1.14,hypot(n.x-lastX,n.z-lastZ)/dt):n.speed
      }else{n.x=n.homeX;n.z=n.homeZ}
      const x=n.x-p.x,z=n.z-p.z,r=x*x+z*z;
      if(r>206*206)continue;
      const k=time*.788+n.key*43.7;
      let pace=n.speed;
-     if(!n.step&&(r<96||n.spaceX||n.spaceZ)){
-       pace=makeRoom(n,p,feet,dt,street);
+     if(!n.step&&(r<(n.path?1024:96)||n.spaceX||n.spaceZ)){
+       pace=makeRoom(n,p,feet,dt,street,crowd);
        n.y=street.ground(n.x,n.z)
      }
      n.pace=min(1,pace*.811);
      const left=n.phase<PI;
      n.phase=(n.phase+dt*tau*pace/(1.307*n.scale.y*max(.41,n.pace)))%tau;
-     if(water&&r<34&&!n.step&&pace>.57&&left!==(n.phase<PI)){
-       const side=left?.106:-.106;
-       water.tap(n.x+side*cos(n.yaw)-.265*sin(n.yaw),n.z-side*sin(n.yaw)-.265*cos(n.yaw),.51,true)
-     }
-     n.look=.286*sin(k);
+     n.look=.26*sin(k)+(n.passing||0);
      // A few people notice the picture before the rest. On the steps
      // their feet stay planted while eyes and shoulders follow the light.
      if(n.step){
@@ -286,8 +272,12 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      if(!n.step&&Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
      else n.attention=n.brace=n.surprise=0;
      if(r<3.72*3.72)close.push(n);
-     n.jacket=n.coat&&r<32*32?gear.jacket:null;
-     figures.add(n,time,r<21*21)
+     n.jacket=n.coat&&r<32*32;
+     figures.add(n,time,r<21*21,r);
+     if(water&&r<34&&!n.step&&pace>.57&&left!==(n.phase<PI)){
+       const f=left?n.rightFoot:n.leftFoot;
+       water.tap(f.contactX,f.contactZ,.51,true)
+     }
    }
    gear.finish();figures.finish()
  }

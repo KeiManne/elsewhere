@@ -68,3 +68,24 @@ test('Oncoming pedestrians, crossers and people beside a wall leave room',()=>{
  assert.equal(blockedFrames,0);
  assert.ok(gap>.67,gap)
 });
+
+test('two commuters anticipate a head-on pass without bouncing between sides',()=>{
+ for(const rate of [30,60,120]){
+   const dt=1/rate;
+   const people=[0,Math.PI].map(yaw=>({x:0,y:0,z:0,yaw,speed:1.48,length:21,spaceX:0,spaceZ:0}));
+   let gap=10,turns=0;
+   const [a,b]=people;
+   for(let i=0;i<6*rate;i++){
+     const z=3.91-i*1.48*dt;
+     for(const n of people){
+       n.x=0;n.z=n===a?z:-z;
+       makeRoom(n,{x:7,z:8},{dx:0,dz:0},dt,{blocked:()=>false},people)
+     }
+     if(a.spaceX<-.001||b.spaceX>.001)turns++;
+     gap=Math.min(gap,Math.hypot(a.x-b.x,a.z-b.z))
+   }
+   assert.ok(gap>.74);
+   assert.equal(turns,0);
+   assert.ok(Math.abs(a.spaceX)+Math.abs(b.spaceX)<.002)
+ }
+});

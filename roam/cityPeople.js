@@ -23,13 +23,14 @@ const locals=[
 const staff={
  boris:[0xc58766,0x3d302d,0x242230,0x252536,0x8e172d,'suit','wave',1.045,1.111],
  clerk:[0xa96743,0x281d22,0xa3362a,0x24202b,0xd4ab6e,'polo','cap',.965,.99],
- vendor:[0xdf9667,0x45312e,0x117477,0x552f35,0xffcc52,'polo','cap',.96,1.04]
+ surf:[0x84402e,0x201a18,0xffecd3,0x34435d,0x235257,'tee','curl',.97,1.03],
+ vendor:[0xcd8056,0x45312e,0x117477,0x552f35,0xffcc52,'polo','cap',.96,1.04]
 };
 export function human(T,id,reduced,cast,haircut){
  const [skin,hair,top,jean,trim,fit,style,scale,width]=staff[id]||locals[id%locals.length]||locals[0];
- const face=id==='boris'?13:id==='clerk'?14:id;
+ const face=id==='boris'?13:id==='clerk'?14:id==='vendor'?1:id==='surf'?5:id;
  const clerk=id==='clerk',crown=cast&&haircut?haircut(style,skin,cast.rows):null;
- const shorts=id===2||id===7||id===8,hands=clerk||shorts&&!reduced;
+ const shorts=id===2||id===7||id===8,hands=clerk||id==='vendor'||id==='surf'||shorts&&!reduced;
  const actor=cityHero(T,reduced,{local:id,cast,face,hands,articulated:hands,workshirt:clerk,crown,skin,hair,top,jean,trim,fit,style,shorts,slim:width<.95,shades:id===3||id===8});
  actor.root.scale.set(width,scale,scale);
  return {skin,root:actor.root,ticket:actor.ticket,body:actor.body,limbs:actor.limbs,head:actor.head,feet:actor.feet,seat:actor.seat,update(dt,t,speed=0,look=0,gesture=0,duck=0,fall=null){

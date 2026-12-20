@@ -1,7 +1,7 @@
 import {lifeguards,rail} from './lifeguard.js';
 import {kerbEdge} from './footpath.js';
 import {coastalBlimp} from './placements.js';
-import {human} from './cityPeople.js';
+import {concessions} from './concessions.js';
 import {waterline} from './waterline.js';
 // Port Nami's waterfront is built from a handful of instanced primitives.
 // All dimensions are metres. The timber pier sits just above the water.
@@ -107,7 +107,7 @@ function pierWood(T){
 }
 
 export const queue={x:-17,z:-9};
-export function promenade(T,scene,blocked,trunk,shore,cutaway){
+export function promenade(T,scene,blocked,trunk,shore,cutaway,cast){
  const {box,rod,dot,sign,finish,oval}=scenery(T,scene);
  const ink=0x271530,peach=0xff9c59,lemon=0xffdf8d,red=0xff5651,ice=0x73f4eb,brass=0x84464b;
  const palette=[lemon,red,ice,0xff8cc9];
@@ -127,7 +127,7 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway){
    }
    if(north(x,z))return false;
    if(!deck(x,z))return blocked(x,z);
-   return (x< -24.5&&z>-2.4&&z<12.5)||(x< -20.9&&z<-12.9)
+   return kiosks.blocked(x,z)||(x< -20.9&&z<-12.9)
  }
  const timber=scenery(T,scene,pierWood(T));
  for(let i=0;i<105;i++){
@@ -198,65 +198,7 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway){
  // The beach turns right at the south end of the pier. The garage is ahead.
  box(-7.03,2.667,27,3.03,.665,.147,0x952b22);
  sign(-7.03,2.667,26.918,2.98,.626,'Lucky’s Garage  ↑','#a02d21','#ffde9a',PI,true);
- // Two late-night concessions with striped canopies, warm lamps and
- // small, lettered menu boards facing out along the promenade.
- const vendors=[];
- for(let i=0;i<2;i++){
-   const z=1.23+i*7.7;
-   box(-28.35,1.47,z,6.36,2.96,6.7,ink);box(-25.12,1.66,z,.14,1.58,5.96,i?0xd65d3d:0x388483);
-   box(-24.97,1.02,z,.54,.174,6.33,lemon);
-   for(let j=0;j<14;j++){
-     const u=z-3.16+j*.485;
-     box(-24.97,3.02,u,2.24,.12,.489,j%2?lemon:i?red:0x4e908d,.164);
-     box(-23.89,2.97,u,.11,.36,.489,j%2?lemon:i?red:0x4e908d);
-     dot(-24.93,2.58,u,.073,peach)
-   }
-   const vendor=human(T,i?'vendor':5,false);vendors.push(vendor);scene.add(vendor.root);
-   vendor.root.position.set(-24.808,.274,z);vendor.root.rotation.y=-PI/2;
-   box(-24.797,.168,z,.65,.285,1.61,ink);
-   box(-24.791,.52,z,.839,.988,2.081,i?red:0x275753);
-   for(let j=-5;j<=5;j++)box(-24.361,.555,z+.186*j,.037,.879,.15,j%2?lemon:i?red:0x4e908d);
-   box(-24.631,1.06,z,.831,.17,2.163,i?red:ice);
-   box(-24.491,1.192,z+.771,.304,.137,.369,ink);
-   box(-24.614,1.318,z+.771,.12,.219,.328,ink,0,0,.2);
-   box(-24.531,1.324,z+.771,.061,.111,.267,ice);
-   for(const s of [-1,1]){
-     box(-24.77,1.874,z+1.127*s,.128,1.936,.128,brass);
-     box(-24.931,.527,z+1.127*s,.542,1.064,.244,ink);
-     dot(-24.717,2.35,z+1.127*s,.216,lemon)
-   }
-   // The serving shelf is behind the counter, clear of the walking route.
-   for(const s of [-1,1]){
-     const side=z+s*2.077;
-     box(-25.044,1.776,side,.076,1.295,1.668,0x281e27);
-     for(const h of [1.118,2.403])box(-24.968,h,side,.228,.072,1.781,brass);
-     for(const end of [-1,1]){
-       box(-24.951,1.764,side+end*.844,.223,1.311,.069,brass);
-       rod(-25.04,2.33,side+end*.81,-24.015,2.82,side+end*.81,.045,brass)
-     }
-     if(!i){
-       for(let j=-1;j<=1;j++){
-         const u=side+.447*j;
-         oval(-24.898,1.745,u,.062,.589,.213,[ice,0xf9764f,lemon][(j+s+3)%3],0,0,-.087);
-         box(-24.837,1.743,u,.01,1.107,.033,0xfff6d9,0,0,-.087)
-       }
-       for(const h of [1.389,2.091])box(-24.794,h,side,.061,.043,1.761,brass)
-     }else{
-       box(-24.888,1.732,side,.32,1.141,1.429,0xd0cdc0);
-       box(-24.694,1.602,side,.117,.649,1.287,ink);
-       for(let j=-1;j<=1;j++){
-         const u=side+.389*j;
-         dot(-24.632,2.119,u,.117,[0xffdfaa,0xef8c76,0x85462e][j+1]);
-         rod(-24.574,1.711,u,-24.474,1.938,u,.051,lemon);
-         box(-24.619,1.636,u,.208,.121,.124,0xcfb395);
-         box(-24.544,1.301,u,.321,.047,.301,0x8f8471)
-       }
-     }
-   }
-   box(-24.176,3.746,z,.183,.98,5.862,brass);
-   for(const side of [-1,1])box(-24.266,3.276,z+side*2.316,.12,.517,.119,brass);
-   sign(-24.066,3.748,z,5.747,.915,i?'SOFT SERVE':'SURF RENTAL','#482138',i?'#ffca74':'#91ffeb',PI/2)
- }
+ const kiosks=concessions(T,scene,cast,shore.gloss);
  // Build a lit truss and two independent rings around a fixed axle.
  const mount=new T.Group();mount.position.set(-21.46,11.8,-13.92);mount.rotation.y=.69;scene.add(mount);
  const base=scenery(T,mount),rotor=new T.Group();mount.add(rotor);
@@ -311,13 +253,12 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway){
  const blimp=coastalBlimp(T,scene);
  let angleNow=0,seat=0,clock=0;
  function board(){seat=Math.round((-PI/2-angleNow)/step)}
- function update(dt,reduced,riding){
+ function update(dt,reduced,riding,player){
    blimp?.(dt,reduced);
    if(!reduced)angleNow=(angleNow+dt*(riding?PI/10:.183))%(2*PI);
    rotor.rotation.z=angleNow;
    if(!reduced)clock+=dt;
-   vendors.forEach((v,i)=>v.update(dt,clock,0,.46*sin(clock*.77+i),reduced?0:max(0,sin(.8*clock+i)*3-2)));
-
+   kiosks.update(dt,clock,reduced,player);
    pods.forEach((pod,i)=>{
      const a=angleNow+i*step;pod.position.set(cos(a)*R,sin(a)*R,0)
    })

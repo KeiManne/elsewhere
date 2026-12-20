@@ -84,7 +84,7 @@ export function* buildCity(T,scene,camera,api,saved){
  const V=(...a)=>new T.Vector3(...a);
  yield;
  const firstDeck=scene.children.length;
- const pierfront=promenade(T,scene,town.blocked,trunkMap(shore.trees),shore,cutaway);
+ const pierfront=promenade(T,scene,town.blocked,trunkMap(shore.trees),shore,cutaway,cast);
  const altima=pool.cars.at(-1),shop=garage(T,scene);
  // Wood, painted steel and the garage walls share the same sunlight.
  const timber=new T.MeshStandardMaterial({roughness:.82});
@@ -809,7 +809,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    const sailing=shuttle.active;
    const ashore=shuttle.operate(dt,t,input);
-   pierfront.update(dt,api.reduced,ride);
+   pierfront.update(dt,api.reduced,ride,car||ride?null:p);
    if(sailing){
      dash.suspend();arrow.hidden=pin.hidden=true;
      town.update(dt,t,shuttle.position);

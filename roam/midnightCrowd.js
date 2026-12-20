@@ -2,7 +2,8 @@ import {pedestrians,respond} from './streetCrowd.js';
 import {makeRoom,notice} from './sidestep.js';
 import {joints,pedestrian} from './commuters.js';
 import {masonry} from './civic.js';
-import {neon} from './timesLight.js';
+import {neon,apron} from './timesLight.js';
+import {movingLight} from './crossLight.js';
 import {stair,bottom} from './timesStreet.js';
 
 const {sin,cos,PI,hypot,min,max,atan2,abs,floor,exp}=Math;
@@ -19,11 +20,12 @@ function reflected(T,light){
    shader.vertexShader='varying vec3 address;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      address=(instanceMatrix*vec4(transformed,1.)).xyz;
      #include <project_vertex>`);
-   shader.fragmentShader=neon+'varying vec3 address;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=neon+apron+movingLight+'varying vec3 address;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 v=normalize(cameraPosition-address);
      vec3 norm=inverseTransformDirection(normal,viewMatrix);
      float rim=pow(max(0.,1.-abs(dot(v,norm))),3.);
-     vec3 wash=splash(address,norm);
+     vec3 pass=beams(address,norm)+downlight(address,norm);
+     vec3 wash=splash(address,norm)+pass;
      float stair=(1.-smoothstep(7.52,10.92,abs(address.x+20.)))*(1.-smoothstep(8.94,11.42,abs(address.z+135.5)));
      float height=address.y-max(0.,(-address.z-126.87)*.2834);
      vec3 bounce=vec3(.93,.027,.037)*stair*(1.-smoothstep(.02,1.74,height))*(.33+.83*max(-norm.y,0.));
@@ -32,7 +34,7 @@ function reflected(T,light){
      // behind the viewer, even when the face of the coat is in shadow.
      vec3 signs=splash(address,-v);
      float weave=1.-smoothstep(.025,.127,dot(diffuseColor.rgb,vec3(.213,.715,.072)));
-     skin+=.151*bounce+rim*(.029+.223*signs);
+     skin+=.151*bounce+rim*(.029+.223*signs+.196*pass);
      skin+=weave*(.021+.018*max(-norm.y,0.))*(.41*wash+.59*signs+vec3(.038,.046,.075));
      outgoingLight=mist(address,skin);
      #include <opaque_fragment>`)
@@ -85,7 +87,7 @@ function rainGear(T,scene,ink,capacity){
  }
 }
 
-export function* midnightCrowd(T,scene,light,street,traffic){
+export function* midnightCrowd(T,scene,light,street,traffic,office){
  const crowd=[],crossers=[],posts=[];
  const {toe,back,count}=stair,run=(toe-back)/count,rise=stair.height/count;
  const ink=reflected(T,light),gear=rainGear(T,scene,ink,625);
@@ -197,10 +199,33 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      }
    }
  }
+ // Between the queue and the kerb, leave enough room for an open umbrella
+ // to get past the sill. Both directions use the regular crossing gait.
+ line(-36.8,back-2.47,-10.83,back-2.47,5,1.193);
+ const {x:centre}=office.root.position;
+ const date=person(centre+4.12,back-1.49,PI*.85,true);
+ const friend=person(centre+5.26,back-1.132,PI*.42);
+ Object.assign(date,{peer:friend,phone:false,umbrella:0xd8992c,body:0x38394a,gaze:0});
+ Object.assign(friend,{peer:date,phone:false,cup:true,body:0x7f4734,gaze:0});
+ let sold=office.issued.value,delay=9;
  const figures=yield* joints(T,scene,ink,crowd.length,0,street.ground);
- const close=[];
+ const close=[],nearby=[];
+ let placed=false;
  function update(dt,time,p,feet,water){
    gear.begin();figures.begin();crossers.length=0;close.length=0;
+   // A walker within 32 m can only pass someone within another 4 m.
+   // Leave an extra 4 m for both sidesteps and this tick's movement.
+   // Keep street order for the shoe contact check. Before the first
+   // tick walkers still share the starting points of their paths.
+   nearby.length=0;
+   if(placed)for(const n of crowd){
+     if(abs(n.z-p.z)<40&&abs(n.x-p.x)<40)nearby.push(n)
+   }
+   if(office.issued.value!==sold){
+     sold=office.issued.value;
+     if(time>1)delay=0
+   }
+   delay+=dt;
    for(const n of crowd){
      if(respond(n,dt,street)){
        const d=(n.x-p.x)**2+(n.z-p.z)**2;
@@ -244,7 +269,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      const k=time*.788+n.key*43.7;
      let pace=n.speed;
      if(!n.step&&(r<(n.path?1024:96)||n.spaceX||n.spaceZ)){
-       pace=makeRoom(n,p,feet,dt,street,crowd);
+       pace=makeRoom(n,p,feet,dt,street,placed&&r<1024?nearby:crowd);
        n.y=street.ground(n.x,n.z)
      }
      n.pace=min(1,pace*.811);
@@ -269,9 +294,27 @@ export function* midnightCrowd(T,scene,light,street,traffic){
      }else if(n.picture){
        n.picture=.58+.412*sin(k*.68);n.gaze=.287-.467*(1-n.picture)
      }
+     if(n===date||n===friend){
+       // One notices SOLD OUT and the other follows their gaze a beat late.
+       const t=delay-(n===date?0:.46),see=t>0&&t<2.35;
+       const lookUp=see||!sold&&n===date&&sin(time*.598)>.46;
+       const q=lookUp?office.root.position:n.peer;
+       const a=atan2(n.x-q.x,n.z-q.z)-n.yaw;
+       const turn=atan2(sin(a),cos(a)),shift=1-exp(-dt*4.3);
+       n.yaw+=turn*shift*.677;
+       n.twist=min(.53,max(-.53,turn*.37));
+       n.look=.36*n.look+min(1.29,max(-1.29,turn));
+       if(n===date&&t>2.37&&t<3.64)n.look+=.39*sin((t-2.37)*12.4)*sin((t-2.37)*2.472);
+       n.gaze+=((lookUp?.248:0)-n.gaze)*shift;
+     }
      if(n.peer)n.talking=max(0,sin(time*1.438+(n.key<n.peer.key?0:PI)+min(n.key,n.peer.key)));
      if(Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
      else n.attention=n.brace=n.surprise=0;
+     if(n.canopy){
+       const evade=Math.max(-1,Math.min(1,x*cos(n.yaw)-z*sin(n.yaw)))*max(0,1-r*.23);
+       const gust=sin(.41*time+n.z*.23)*.051+.013*sin(3.7*time-n.x*.589);
+       n.wind=(n.wind||0)+(gust-.31*evade-(n.wind||0))*(1-exp(-6.36*dt))
+     }
      if(r<3.72*3.72)close.push(n);
      n.jacket=n.coat&&r<32*32;
      figures.add(n,time,r<21*21,r);
@@ -280,6 +323,7 @@ export function* midnightCrowd(T,scene,light,street,traffic){
        water.tap(f.contactX,f.contactZ,.51,true)
      }
    }
+   placed=true;
    gear.finish();figures.finish()
  }
  return {update,close,crossers,actors:[...gear.parts,...figures.parts],cast:figures.cast,people:pedestrians(crowd)}

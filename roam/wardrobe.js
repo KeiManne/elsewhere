@@ -2,6 +2,10 @@
 // sleeve and trouser leg. Split only the back seam to wrap the cloth UVs.
 // Rows are height, half-width, depth, fore/aft bias and ambient occlusion.
 const patterns={
+ neck:[1,16,[
+   [.495,.107,.118,.012,.19],[.537,.087,.093,.011,.37],[.562,.072,.078,.008,.54],
+   [.579,.067,.071,.008,.82],[.592,.064,.068,.009,.87],[.61,.062,.067,.011,.78],
+   [.626,.063,.068,.013,.62],[.654,.069,.077,.017,.58],[.704,.077,.078,.018,.32]]],
  jacket:[2,12,[
    [-.114,.026,.022,0,.39],[-.122,.19,.131,0,.6],[-.087,.201,.136,0,.86],
    [-.047,.189,.13,0,.68],[-.011,.196,.143],[.046,.185,.139,0,.84],
@@ -48,13 +52,16 @@ export function garment(T,name,far=false){
      const ripple=Math.sin(a*5+.42*Math.cos(22*y))+Math.sin(a*3-6*y+.45)*.49;
      const tuck=coat?Math.sin(a*4+8*y)*.007+Math.sin(a*7)*.003:.0054*Math.sin(row*1.914+a*3);
      const fold=shell&&row>1&&y<.524?tuck:0;
-     const crease=far?0:shell?.0044*ripple:name==='shoe'?0:.0022*ripple;
+     const throat=name==='neck';
+     const tendon=throat?.0038*Math.exp(-63*(z+.74-6.39*(y-.57))**2):0;
+     const crease=far?0:throat?tendon:shell?.0044*ripple:name==='shoe'?0:.0022*ripple;
      const collar=coat&&y>.53&&row>=14;
      const opening=collar?.032*Math.min(1,Math.max(0,-z))**4:0;
      const narrow=name==='shoe'?.95-.15*z:1;
      const i=p.length/3;
      p.push((w+crease)*x*narrow,y+fold-(shoulder?.032*x*x:0)-opening,b+(d+crease)*z+fold*.33);
-     const value=shade*(1+fold*8+crease*13)*(shoulder?1-.21*x*x:1);
+     const jaw=throat?1-.48*Math.max(0,-z)*Math.min(1,Math.max(0,(y-.568)*19)):1;
+     const value=shade*(1+fold*8+crease*13)*(shoulder?1-.21*x*x:jaw);
      c.push(value,value,value);uv.push(kind+.98*(j/steps-.5),y);
      if(j&&row)indices.push(i-steps-2,i-steps-1,i,i-steps-2,i,i-1)
    }
@@ -101,6 +108,16 @@ export function seams(ink){
        float warp=sin(x*551.+sin(h*111.));
        float bias=sin(712.*h+341.*x);
        base*=1.+(.044*warp+.066*bias)*detail;
+       // Tension folds run out from a bent elbow or the side seam. Pull
+       // the highlight towards the crest and seat the shadow beside it.
+       if(part>5.5||part<4.5){
+         float at=part>5.5?.15:.21;
+         float along=h-at+.117*cos(15.*x+cloth.z*9.)*sin(13.*h+.81);
+         float fold=sin(along*72.+2.7*sin(along*44.+11.*x)+3.*x+cloth.z);
+         float bunch=part>5.5?smoothstep(.028,.21,x)*(1.-smoothstep(.12,.39,abs(h-.114))):
+           smoothstep(.086,.29,h);
+         base*=1.+(.091*fold-.289*pow(max(0.,-fold),4.))*bunch*(1.-smoothstep(.007,.027,aa));
+       }
        if(part>5.5){
          float zip=1.-smoothstep(.003,.007+aa,x);
          float lip=1.-smoothstep(.002,.006+aa,abs(x-.013));

@@ -34,11 +34,14 @@ export function fetchPlates(urls){
 
 // JPEG decoding can stall the first WebGL upload even after image.onload.
 // Flip on the decode thread because WebGL ignores UNPACK_FLIP_Y for bitmaps.
-export function streetPlate(T,url,tex=new T.Texture(),onReady){
+export function streetPlate(T,url,tex=new T.Texture(),onReady,redraw){
  let disposed=false,request;
  function ready(image){
    if(disposed){image.close?.();return}
    tex.image=image;tex.needsUpdate=true;onReady?.()
+ }
+ function missing(){
+   if(!disposed&&redraw)ready(redraw())
  }
  function fallback(bytes){
    if(disposed)return;
@@ -46,9 +49,9 @@ export function streetPlate(T,url,tex=new T.Texture(),onReady){
    const release=()=>{if(bytes)URL.revokeObjectURL(src)};
    new T.ImageLoader().load(src,image=>{
      release();
-     if(image.decode)image.decode().then(()=>ready(image),()=>{});
+     if(image.decode)image.decode().then(()=>ready(image),missing);
      else ready(image)
-   },undefined,release)
+   },undefined,()=>{release();missing()})
  }
  async function decode(){
    const inline=url.startsWith('data:');
@@ -61,14 +64,14 @@ export function streetPlate(T,url,tex=new T.Texture(),onReady){
      try{
        const bytes=Uint8Array.fromBase64(url.slice(url.indexOf(',')+1));
        blob=new Blob([bytes],{type:url.slice(5,url.indexOf(';'))})
-     }catch{return}
+     }catch{return missing()}
    }else if(!blob){
      // An image may be allowed when fetch is blocked. An HTTP error, on
      // the other hand, should leave the underlying material alone.
      request=new AbortController();
      try{
        const response=await fetch(url,{signal:request.signal});
-       if(disposed||!response.ok)return;
+       if(disposed||!response.ok)return missing();
        blob=await response.blob()
      }catch{return fallback()}
      finally{request=null}

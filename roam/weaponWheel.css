@@ -65,6 +65,10 @@
 }
 
 #book.motor .weapon-link{margin-left:16px;min-height:36px;padding:0 14px;border:1px solid #9bdbfa99;color:#aee4fc;background:#0b1626db;font:700 14px Arial,sans-serif}
+#book.inventory #booktop:has(.weapon-link){flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#book.inventory .weapon-link{flex:none;padding:0 10px;min-height:44px;color:var(--red);text-decoration:underline;text-underline-offset:3px}
+#book.inventory #close{flex:none}
+@container(max-width:435px){#book.inventory #booktop{font-size:12px;line-height:1.3}}
 @container(max-width:540px){
  #weapons{max-width:128px;white-space:nowrap;font-size:11px;padding:0 7px}
  #weapons svg{width:30px}

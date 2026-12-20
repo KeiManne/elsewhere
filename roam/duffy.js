@@ -6,7 +6,7 @@ import {surfaceWake} from './streetWater.js';
 
 // The steps fan out towards 47th. Treads and risers share edges, but the
 // riser transmits the strip light and the wet top reflects the signs.
-export function stairs(T,scene,rig,signs,light,water){
+export function stairs(T,scene,rig,light,water){
  const metal=scenery(T,scene,brushed(T,light)),red=panels(T),sides=panels(T),trim=scenery(T,scene,light.bright);
  const {box,tube,rod}=metal;
  const {toe,back,count,height,right}=stair,rise=height/count,run=(toe-back)/count;
@@ -63,38 +63,6 @@ export function stairs(T,scene,rig,signs,light,water){
  }
  tube(left,height+1.15,back,right,height+1.15,back,.076,0xb9ac9f);
  box(c,height-.097,back-.008,total,.32,.377,0x52343b);
- // Keep the ticket booth entirely below the raked glass, even at
- // the corner where the west rail narrows towards the south.
- box(c,1.941,back+.151,total-.244,3.887,.308,0x252326);
- box(c,3.544,back-.043,total-.355,.589,.232,0x8b2022);
- signs.word('THEATRE   TICKETS',c,3.557,back-.169,Math.PI,4.227,.523,{bg:'#8b2022',weight:800,glow:2});
- box(c,1.031,back-.193,12.133,.131,.577,0x928680);
- box(c,3.123,back-.112,12.122,.093,.581,0x433d36);
- box(c,height-.714,back+.03,total-.33,.768,.287,0x675d69);
- for(let j=-4;j<=4;j++){
-   const x=c+j*1.31;
-   // Rear wall, slats, call speaker and the recessed ticket well.
-   const open=j===-1||j===0||j===3;
-   box(x,2.026,back-.04,1.269,1.956,.067,open?0x5c514a:0x28242d);
-   for(const k of [-1,1]){
-     box(x+k*.618,2.022,back-.161,.032,1.92,.074,0x7b7067);
-     box(x+k*.262,1.144,back-.226,.02,.118,.326,0x908879)
-   }
-   box(x,1.121,back-.326,.512,.045,.171,0x86766b);
-   if(open){
-     box(x+.213,1.396,back-.113,.479,.283,.066,0x222233);
-     box(x+.213,1.199,back-.108,.061,.143,.049,0x201c23);
-     trim.box(x+.421,1.27,back-.147,.014,.007,.004,0x6fceaa)
-   }
-   sides.run(x+.622,back-.181,x-.622,back-.181,1.156,2.975,[j,1,open?1:0,0]);
-   box(x,1.057,back-.285,.467,.016,.269,0x1b1514);
-   tube(x,1.72,back-.178,x,1.72,back-.218,.194,0xbcb3a5);
-   tube(x,1.72,back-.218,x,1.72,back-.221,.143,0x211e20);
-   for(let i=-2;i<=2;i++)box(x,1.72+i*.023,back-.223,.127-.013*Math.abs(i),.009,.006,0x726660);
-   signs.word(String(5-j).padStart(2,'0'),x,2.539,back-.189,Math.PI,.535,.34,{color:'#ffefe0',glow:2});
-   if(j%3===0)light.source(x,3.04,back-.46,2.082,.553,[0,0,-1],null,[6.194,5.156,3.304]);
-   trim.box(c+j*1.31,2.968,back-.219,1.11,.054,.056,0xc5d9ed)
- }
  red.draw(scene,litSteps(T,light,water));
  sides.draw(scene,shield(T,light));
  metal.finish();trim.finish();
@@ -205,20 +173,10 @@ function shield(T,light){
        vec3 signs=streetView(p,ray,1.42+fog*1.6)*streetReady;
        vec3 c=signs*(.44+.273*edge)+splash(p,ray)*.149+vec3(.062,.101,.128);
        float opacity=.153+.354*edge;
-       if(pane.y>.5){
-         float slat=fract(v.y*24.);
-         float shutter=smoothstep(.0,.13,slat)*(1.-smoothstep(.632,.95,slat));
-         float blind=(1.-smoothstep(.002,.031,fwidth(v.y)))*shutter;
-         vec3 steel=vec3(.065,.062,.083)*(.453+1.273*blind)+signs*.062;
-         float lamp=pow(v.y/1.819,8.)*1.413;
-         c=mix(steel,c,pane.z*.85+.136)+vec3(.968,.693,.428)*lamp;
-         opacity=mix(.944,.276,pane.z);
-       }else{
-         float vertical=abs(n.x)>.1?min(v.x,1.-v.x):1.;
-         float join=1.-smoothstep(.0,.019,vertical);
-         opacity+=.164*join;
-         c+=vec3(.073,.201,.159)*join;
-       }
+       float vertical=abs(n.x)>.1?min(v.x,1.-v.x):1.;
+       float join=1.-smoothstep(.0,.019,vertical);
+       opacity+=.164*join;
+       c+=vec3(.073,.201,.159)*join;
        gl_FragColor=vec4(mist(p,c),opacity);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>

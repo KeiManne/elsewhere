@@ -36,6 +36,12 @@ Open **Inventory** on Ocean Drive. Choose **Arcades** to mark Sunjack or Low Orb
 
 Hold C to walk along Ocean Drive or Shift to sprint. Press Space to jump. Tap it again in midair while running to send Keith sprawling. He gets back up on his own.
 
+## Tickets for Chiefs
+
+In Times Square, open Quick travel. On the map, choose **List** and mark **Ticket office**. Walk up Seventh Avenue and go round the back of the red steps. Look for the green sign above Window 05.
+
+Ask Vera for two seats together. Take the tickets, check both dates and talk to her again. You can read them later from Inventory while you’re in Times Square.
+
 ## Two ways to reach the Death Star
 
 Take the passenger shuttle from Sunport to get aboard. For the riskier trip, open **Inventory** on Arrakis with I. Choose **Death Star** and **Approach**. Once the fighters launch you have five seconds to leave. Press E for Alba or F for Vesper. On a phone, tap the moon you want. If you stay, you wake up on High Dunes with your stamps.

@@ -62,7 +62,11 @@ export function timesStreet(){
    if(z< -178||z>252||x< -87||x>103)return true;
    if(z<stair.toe-.42&&z>stair.back-.34&&x>=bottom(z)-.38&&x<stair.right+.38&&
      (z<stair.back+.926||x<bottom(z)+.48||x>stair.right-.48))return true;
-   if(fixed.some(o=>(typeof rayHeight!=='number'?!o.person?.down?.fatal:!o.person&&rayHeight<o.height)&&abs(x-o.x)<o.w&&abs(z-o.z)<o.d&&(!o.r||hypot(x-o.x,z-o.z)<o.r)))return true;
+   for(const o of fixed){
+     if(abs(z-o.z)>=o.d||abs(x-o.x)>=o.w)continue;
+     if(typeof rayHeight==='number'?o.person||rayHeight>=o.height:o.person?.down?.fatal)continue;
+     if(!o.r||hypot(x-o.x,z-o.z)<o.r)return true
+   }
    return walls.some(v=>footprint(v,x,z,.36))
  }
  function box(x,z,w,d,height=Infinity){fixed.push({x,z,w:w/2+.292,d:d/2+.292,height})}

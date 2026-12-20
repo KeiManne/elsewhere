@@ -2,12 +2,13 @@
 const path=require('node:path'),fs=require('node:fs');
 const trace=require('./lightmap.cjs');
 
-async function mesh(steps,volume,checkout=false){
+async function mesh(steps,volume,checkout=false,theatre=false){
  const room=await import('../roam/clubParts.js');
  const {finish}=room;
  const {stairRoom,stairSize}=await import('../roam/stairRoom.js');
  const till=checkout?await import('../roam/counterRoom.js'):null;
- const {width,height}=checkout?till.counterSize:steps?stairSize:room;
+ const booth=theatre?await import('../roam/boxOffice.js'):null;
+ const {width,height}=theatre?booth.officeSize:checkout?till.counterSize:steps?stairSize:room;
  const {soundRoom}=await import('../roam/soundRoom.js');
  const T=await import('three');
  const surface=volume?null:new Float32Array(width*height*6);
@@ -30,7 +31,7 @@ async function mesh(steps,volume,checkout=false){
    }
  }
  function lounge(){
-   let step;const builder=soundRoom(T,volume?undefined:cover);
+   let step;const builder=theatre?booth.boxOffice(T,cover):soundRoom(T,volume?undefined:cover);
    do{step=builder.next()}while(!step.done);
    return step.value
  }
@@ -69,7 +70,8 @@ module.exports=async volume=>(await mesh(false,volume)).input;
 async function bake(){
  const sharp=require('sharp'),steps=process.argv.includes('--stairs');
  const checkout=process.argv.includes('--checkout');
- const {input,width,height}=await mesh(steps,null,checkout);
+ const theatre=process.argv.includes('--theatre');
+ const {input,width,height}=await mesh(steps,null,checkout,theatre);
  const pixels=trace(checkout?14:16,process.env.EW_RAYS||96,input);
  // Extend each chart into its gutter for the filtered reads along its edges.
  for(const offset of [4,4,4*width,4*width]){
@@ -79,6 +81,6 @@ async function bake(){
    }
    for(let i=3;i<pixels.length;i+=4)if(pixels[i]===1)pixels[i]=255
  }
- await sharp(pixels,{raw:{width,height,channels:4}}).removeAlpha().webp({quality:96,smartSubsample:true}).toFile(process.env.EW_BAKE||path.join(__dirname,'../roam/surfaces',checkout?'checkout.webp':steps?'landing.webp':'last-call.webp'))
+ await sharp(pixels,{raw:{width,height,channels:4}}).removeAlpha().webp({quality:96,smartSubsample:true}).toFile(process.env.EW_BAKE||path.join(__dirname,'../roam/surfaces',theatre?'theatre.webp':checkout?'checkout.webp':steps?'landing.webp':'last-call.webp'))
 }
 if(require.main===module)bake().catch(e=>{console.error(e.message);process.exitCode=1});

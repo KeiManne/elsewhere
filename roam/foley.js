@@ -156,6 +156,11 @@ export function effects(master,grain){
      voice(.025,.46,634,215,.093,1.25,sidePan,.12);
      voice(.397,.086,1260,746,.062);return
    }
+   if(kind==='raindrop'){
+     const f=967+397*Math.sin(37*now);
+     voice(0,.023,3126,1248,.093*strength,1.52,sidePan,.001);
+     voice(.003,.037,f,f*1.56,.041*strength,0,sidePan,.001);return
+   }
    if(kind==='drip'){
      voice(0,1.71,2260,986,.036,1.35,sidePan,.19,.66);
      for(let i=0;i<18;i++){
@@ -727,6 +732,17 @@ export function effects(master,grain){
    if(kind==='receipt'){
      for(let i=0;i<8;i++)voice(.029*i,.064,2100,990,.08,.97,-.38);
      voice(.24,.18,1450,4070,.12,.88,-.31);return
+   }
+   if(kind==='stubs'){
+     // A rubber roller under load, followed by the cutter and its return.
+     const s=1.86*strength;
+     voice(0,.304,262,376,.026*s,0,sidePan,.029,.181);
+     voice(.013,.251,747,1101,.012*s,0,sidePan,.023,.151);
+     for(let j=0;j<10;j++)voice(.023*j,.056,1760,975,.058*s,1.18,sidePan,.004);
+     voice(.262,.097,348,116,.118*s,.8,sidePan,.002);
+     voice(.263,.108,3960,1870,.146*s,.93,sidePan,.001);
+     voice(.306,.064,1867,740,.081*s,2.1,sidePan,.001);
+     return
    }
    if(kind==='roulette'){
      for(let i=0;i<8;i++){

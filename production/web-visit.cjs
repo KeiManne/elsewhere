@@ -16,12 +16,12 @@ const chiefs=process.argv.includes('--chiefs');
 const studio=process.argv.includes('--studio'),team=texture('pier'),loft=texture('loft'),shell=texture('orbital');
 const melbourne=process.argv.includes('--melbourne'),banks=texture('yarra'),sky=texture('yarraSky'),shops=texture('shopfronts'),lane=texture('celestial');
 const supper=process.argv.includes('--supper'),kitchen=texture('comal'),host=texture('supper'),hum=texture('supper','mp3','music');
+const nyc=process.argv.includes('--nyc'),covers=texture('covers'),playbill=texture('playbill');
 const roomSheets=chiefs?['last-call','press','session','oiled','marquetry','hide','landing','rain-street','cut-glass','twill']:
- supper?['comal','inox','fired','masa','tranvia','ice-tea','palm','filling','twill']:[];
+ supper?['comal','inox','fired','masa','tranvia','ice-tea','palm','filling','twill']:nyc?['theatre','tickets']:[];
 const lounge=roomSheets.map(file=>texture(file));
 const square=texture('square','mp3','music');
 const quiet=process.argv.includes('--reduced'),reel=texture('broadway','mp4');
-const nyc=process.argv.includes('--nyc'),covers=texture('covers'),playbill=texture('playbill');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
 const visitSteps=process.argv.includes('--village'),keeper=process.argv.includes('--keeper');
 const denyFetch=process.argv.includes('--deny-fetch');
@@ -121,6 +121,13 @@ async function run(browser,touch){
      if(reached(lane))window.lane=true;
      if(reached(covers))window.covers=true;
      if(reached(playbill))window.playbill=true;
+     if(source instanceof HTMLCanvasElement&&source.width===768&&source.height===512){
+       const ink=source.getContext('2d')?.getImageData(0,0,768,146).data;
+       if(ink){
+         const colour=(x,y)=>ink[4*(y*768+x)]-ink[4*(y*768+x)+2];
+         if(colour(19,12)>50&&colour(403,12)<-15)window.reprinted=true
+       }
+     }
      if(reached(sky))window.cloudPlate=true;
      if(source?.width===480&&source?.height===810)window.officeStills=true;
      if(reached(salon))window.coachReady=true;
@@ -374,10 +381,13 @@ async function run(browser,touch){
    assert(!asked(banks)&&!asked(sky)&&!asked(shops)&&!asked(lane),'Downloaded the Melbourne skyline in GTA 5.5');
    assert(!asked(covers)&&!asked(playbill)&&!asked(square),'Times Square ads downloaded in GTA 5.5');
    if(nyc){
+     assert(!lounge.some(asked),'The box office downloaded before entering Times Square');
      await hit('#map');await hit('[data-go=nyc]');
      await page.locator('#stage[data-place=nyc]').waitFor();
      if(await page.locator('#arrival button').isVisible())await hit('#arrival button');
      if(!faults)await page.waitForFunction(()=>window.covers&&window.playbill&&window.broadwayVoices===2);
+     if(!faults)await page.waitForFunction(n=>Object.keys(window.sheets).length===n,lounge.length);
+     else await page.waitForFunction(()=>window.reprinted);
      const movie=!quiet&&!!await page.evaluate(()=>document.createElement('video').canPlayType('video/mp4'));
      if(movie&&!faults)await page.waitForFunction(()=>window.projector?.currentTime>.18,null,{timeout:6200});
      await count('broadway');
@@ -393,6 +403,9 @@ async function run(browser,touch){
      assert.equal(await page.evaluate(()=>window.broadwayVoices),faults?0:2);
      if(faults)assert.equal(attempts.filter(k=>k.endsWith(square)).length,1);
      assert(asked(covers)&&asked(playbill),'Both Times Square photo sheets are needed');
+     assert(lounge.every(asked),'Missing the office lighting or ticket stock');
+     if(faults)assert.deepEqual(await page.evaluate(()=>window.sheets),{},'Invalid office sheets replaced the fallback');
+     assert.equal(await page.evaluate(()=>!!window.reprinted),faults,'Locally print only when the sheet is missing');
      assert.equal(await page.evaluate(()=>!!window.covers),!faults);
      assert.equal(await page.evaluate(()=>!!window.playbill),!faults);
      assert(!asked(banks)&&!asked(sky)&&!asked(lane),'Direct map visit loaded Melbourne');

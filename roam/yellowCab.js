@@ -204,6 +204,7 @@ export function yellowCabs(T,scene,light){
  }
  function step(dt,time,p,walkers,feet){
    engine.step(dt,time,p,walkers,feet);
+   light.beams.step(dt,fleet,p);
    for(const m of all)m.count=0;
    for(const car of fleet){
      const range=(car.x-p.x)**2+(car.z-p.z)**2;

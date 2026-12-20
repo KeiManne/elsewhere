@@ -97,6 +97,27 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
    return
  }
  await move('W',218);await view('stairs');
+ if(process.argv.includes('--tickets')){
+   // Walk around the east rail. No saved position or debug camera.
+   await move('D',40);await move('W',298);await move('A',99);
+   await turn(-641,36);await tick(22);await view('marquee');
+   await move('CW',108);await view('window','Ask for the last two');
+   await useIt();await tick(60);await view('offer');
+   await use('#later');await tick(46);await view('decline','Ask for the last two');
+   await useIt();await tick(61);await use('#reply');await tick(102);
+   await view('printer');await tick(17);await view('slide');await tick(76);
+   await view('tray','Take both tickets');
+   const check=held=>page.evaluate(held=>test((localStorage.getItem('km.duffy.tickets')==='G12')===held,'Pair saved once in hand'),held);
+   await check(false);await useIt();await tick(12);await view('pinch');
+   await tick(56);await check(true);await view('dates','Pocket the tickets');
+   await useIt();await tick(49);await view('sold','Talk to Vera');
+   await useIt();await tick(61);await view('return');
+   await move('S',36);await use('#bag');await use('[data-item=G12]');await view('bag');
+   await use('.inspect .action');await tick(48);await view('pair','Pocket the tickets');
+   await useIt();await tick(42);await check(true);
+   await page.evaluate(()=>test(!found().includes('broadway-print'),'A ticket cannot claim the photograph'));
+   return
+ }
  await move('A',63);await move('W',214);await turn(-623,58);await tick(20);
  await shoot();
  const ref=await page.evaluate(()=>{

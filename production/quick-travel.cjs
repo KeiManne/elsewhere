@@ -59,6 +59,14 @@ async function trip(browser,touch){
      '#book.atlas{padding-top:47px;padding-bottom:34px;--safe-block:81px}':
      '#book.atlas{padding-left:51px;padding-right:51px;padding-bottom:21px;--safe-block:21px}'})
  }
+ async function checkPeak(id){
+   if(!memory)return;
+   await p.waitForTimeout(320);
+   const a=await p.evaluate(()=>window.allocation());
+   assert.deepEqual(a.unknown,[]);
+   console.log(label,id,'peak',(a.peak/1048576).toFixed(1),'MiB');
+   assert.ok(a.peak<=160*1048576,id+' crossed the phone budget')
+ }
  async function land(id){
    await place('melbourne');
    await p.locator('#book').waitFor({state:'hidden'});
@@ -67,13 +75,7 @@ async function trip(browser,touch){
      return (interaction.hidden?'':interaction.querySelector('span').textContent)===want
    },stops[id]);
    assert.equal(await p.locator('#special.riding,.finder:not([hidden]),.express:not([hidden]),.passing-tram:not([hidden])').count(),0,id);
-   if(memory){
-     await p.waitForTimeout(320);
-     const a=await p.evaluate(()=>window.allocation());
-     assert.deepEqual(a.unknown,[]);
-     console.log(label,id,'peak',(a.peak/1048576).toFixed(1),'MiB');
-     assert.ok(a.peak<=160*1048576,id+' crossed the phone budget')
-   }
+   await checkPeak(id);
    await shot(id)
  }
  async function reach(name){
@@ -225,7 +227,12 @@ async function trip(browser,touch){
    if(!touch)await hit('#interact'); // Leave as the queue starts moving.
    await map();await hit('[data-stop=station]');await land('station');
    await hit('#interact');await place('nyc');
+   await hit('#radar');await hit('#map-mode .full-list');
+   await hit('#map-names button[aria-label="Ticket office"]');
+   await p.locator('#radar output',{hasText:'Ticket office'}).waitFor();
+   await checkPeak('Duffy Square waypoint');await shot('ticket-office');
    await hit('#exit');await place('melbourne');
+   await p.locator('#radar output').waitFor({state:'hidden'});await checkPeak('train return');
    await map();assert.equal(await p.locator('[data-go=taqueria]').count(),0);
    if(touch)await hit('#leaf-nav [aria-controls=directory]');
    await hit('[data-go=dunes]');await place('dunes');

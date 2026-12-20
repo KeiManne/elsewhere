@@ -489,6 +489,19 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 #playing:has(#special.riding) #interact{bottom:calc(var(--low) + 65px)}
 #playing:has(#special.riding) #conversation{pointer-events:none}
 #stage[data-place=melbourne]:has(#conversation:not([hidden])) #reticle{display:none}
+#stage[data-place=nyc]:has(#special.tickets) :is(#reticle,#keys){display:none}
+/* Keep the answer below Vera's face and the dates above the two stubs. */
+@media (max-width:750px),(pointer:coarse){
+ #playing.choosing:has(#special.tickets) #conversation{top:auto;bottom:calc(var(--low) + 111px)!important;gap:5px}
+ #playing:has(#special.tickets) :is(#reply,#later){font-size:17px;padding-inline:10px}
+ #playing:has(#special.tickets) #reply svg{display:none}
+}
+@container(max-height:500px){
+ #playing:has(#special.tickets) #subtitles b{display:none}
+ #playing:has(#special.tickets) #subtitles{padding:2px 4px 4px}
+ #playing:has(#special.tickets) #conversation{top:calc(var(--top) + 34px)}
+ #playing.choosing:has(#special.tickets) #conversation{top:auto;bottom:var(--low)!important;gap:5px}
+}
 #stage[data-place=melbourne] #subtitles{background:#111612cf;border-radius:3px;padding:7px 15px 9px}
 @media (max-width:750px),(pointer:coarse){
  @container (min-height:600px) and (orientation:portrait){

@@ -83,6 +83,20 @@ test('an unavailable plate is not fetched again and an unused request stops on d
  absent.dispose()
 });
 
+test('print a missing ticket sheet once and never print after leaving the street',async t=>{
+ const previous=globalThis.createImageBitmap;
+ t.after(()=>{if(previous)globalThis.createImageBitmap=previous;else delete globalThis.createImageBitmap});
+ globalThis.createImageBitmap=async()=>assert.fail('503 reached the decoder');
+ t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:503}));
+ const paper={width:768,height:512};
+ let calls=0,loads=0;
+ const order=()=>streetPlate({Texture},'tickets',undefined,()=>loads++,()=>{calls++;return paper});
+ const gone=order(),open=order();
+ gone.dispose();await new Promise(setImmediate);
+ assert.equal(loads,1);assert.equal(calls,1);assert.equal(gone.image,null);
+ assert.equal(open.image,paper);assert.equal(open.version,1);open.dispose()
+});
+
 test('the fallback loads and decodes the original image when bitmaps are unavailable',async()=>{
  const previous=globalThis.createImageBitmap;
  let decoded=false;

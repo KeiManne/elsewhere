@@ -4,6 +4,20 @@ import {express} from './express.js';
 import {timesStreet,stair,bottom,footprint,subway} from './timesStreet.js';
 
 const street=timesStreet();
+test('A camera clears low boxes and people while boots have to walk around them',()=>{
+  const road=timesStreet(),actor={};
+  road.box(0,14,.7,.42,1.13);
+  road.post(0,16,.2,actor);
+  assert.equal(road.blocked(0,14),true);
+  assert.equal(road.blocked(0,14,1.129),true);
+  assert.equal(road.blocked(0,14,1.13),false);
+  assert.equal(road.blocked(0,16,.7),false);
+  assert.equal(road.blocked(.4,16.4),false);
+  assert.equal(road.blocked(.32,16.32),true);
+  actor.down={fatal:true};
+  assert.equal(road.blocked(.32,16.32),false)
+});
+
 test('Broadway plaza and Seventh Avenue follow the city survey',()=>{
   assert.ok(street.towers.length>600);
   assert.equal(street.squares.length,5);

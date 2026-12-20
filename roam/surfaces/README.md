@@ -81,6 +81,10 @@ In Taqueria Sin Nombre, `supper.webp` holds eight original portraits I generated
 
 ## Times Square
 
+Window 05 uses two sheets. Rebuild the light inside the ticket office with `EW_RAYS=384 node production/chiefs-light.cjs --theatre`. The baker writes `theatre.webp` from the same walls, lamps and shutters you see in the square. The steel tray and roller doors share the brushed metal in `inox.webp` with the taqueria.
+
+Run `node production/ticket-stock.cjs` to print `tickets.webp`. The [artwork](../ticketStock.js) includes the two tickets, window numbers, calendar and signs. If the download fails, the game prints a half-size copy in the browser. The concert poster comes from `playbill.webp`.
+
 `covers.webp` and `playbill.webp` contain twenty stills I generated with OpenAI’s image tool for fictional campaigns. The game adds the wording, light, changes of programme and the perspective of each billboard. The photographs used to study Times Square stay outside the game.
 
 Five screens share one silent film, `broadway.mp4`. [The edit](../../production/times-reel.cjs) uses Fastlane’s [Claude for Ads](https://x.com/UseFastlane/status/2114554988374720913), [Jev for Marketing](https://x.com/UseFastlane/status/2101504381682340332) and [self-learning ads](https://x.com/UseFastlane/status/2117766670790099424) launches. The first master is `launch.mp4` in this directory. Save the other two exports as `2101504381682340332.mp4` and `2117766670790099424.mp4` in one folder. With FFmpeg available, run `node production/times-reel.cjs /path/to/folder`. The edit leaves out the founder introductions. With reduced motion on, the screens show the [Fastlane logo](../fastlaneMark.json).

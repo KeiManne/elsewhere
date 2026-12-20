@@ -16,7 +16,9 @@ const tau=PI*2;
 const hash=i=>{const a=sin(i*542.22+159.373)*8383.271;return a-Math.floor(a)};
 const coats=[0x438580,0x61252c,0x364361,0x1c222b,0xccbea1,0x646351,0x35527f,0xac683a,0x333333,0xd4ab49,0x675c62,0x263140,0x28372e,0xeeeadc];
 const styles=['bob','wave','crop','bob','bun','curl','crop','bob','wave','crop','tucked','wave'];
-const complexions=[0xbf724e,0xe2a16e,0x724333,0xe0a67e,0xb77458,0x98503a,0xd59a6e,0x7b4931,0xd7986b,0x934d35,0xe4ad83,0xb17653];
+// Average both cheeks from the packed head landmarks. Ears, the nape
+// and fingers should not change pigment at the edge of the photo.
+const complexions=[0xbb856b,0xb8846f,0x6c4a3c,0xc58f78,0xab7257,0x815645,0xb67b65,0x97664d,0xa97460,0xaf7a66,0xac775d,0xa3755f];
 const jeans=[0x392e2e,0x343843,0x222127,0x24354a,0x1a1e22,0x595356,0x756858];
 const hair=[0x271b16,0x140f0e,0x613820,0x362526,0xb28046,0x171615,0x6e4933];
 
@@ -33,7 +35,7 @@ function streetHead(T,cast,id){
  const {position,color,uv,surface}=geo.attributes;
  const form={p:[...position.array],c:[...color.array],index:[...geo.index.array]};
  hairline(T,form,hair[id%hair.length],style,true);
- for(const s of [-1,1])helix(form,s,new T.Color(shade));
+ for(const s of [-1,1])helix(form,s,new T.Color(shade),.099,.034,id);
  const n=form.p.length/3,layer=new Float32Array(n*3),coords=new Float32Array(n*2),gesture=new Float32Array(n*4),eyes=new Float32Array(n*4);
  const {muscle,lid}=geo.attributes;
  const sx=(uv.getX(234)-uv.getX(454))/.206,sy=(uv.getY(10)-uv.getY(152))/.211;
@@ -174,9 +176,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
  }
  const shirt=mount(garment(T,'jacket'),ink,count);
  const raincoat=mount(garment(T,'raincoat'),ink,count);
- const neck=part(({turn})=>{
-   turn(0,0,.01,[[.503,.106,0x865445],[.543,.081,0xb9a48f],[.572,.069,0xdec4ae],[.618,.063,0xcfb29d],[.671,.071,0xbca095],[.713,.07,0x744a42]],0xffffff,14,1.205)
- });
+ const neck=mount(garment(T,'neck'),ink,count);
  const face=part(({turn,box})=>{
    turn(0,0,0,[[-.176,.064],[-.062,.064],[-.045,.079],[.022,.092],[.103,.091],[.163,.062],[.178,0]],0xffffff,9,1.236);
    box(0,.039,-.109,.029,.056,.041,0xe9cdac);

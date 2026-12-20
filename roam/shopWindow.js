@@ -13,6 +13,7 @@ export function shopWindow(T,scene,light){
    const plane=new T.Plane().setComponents(nx,0,nz,-nx*a-nz*b);
    const box=new T.Box3().setFromPoints([new T.Vector3(a,.43,b),new T.Vector3(x,4.55,z)]);
    panes.push({plane,box,w,x:a,z:b,tx:(x-a)/w,tz:(z-b)/w});
+   if(!span)return; // The ticket office lights its own pavement.
    const forward=nz*(x-a)-nx*(z-b)>0,u=forward?a:x,v=forward?b:z;
    function at(t,d){return [u+nz*t+nx*d,.007,v-nx*t+nz*d]}
    pools.quad([at(0,4.42),at(w,4.42),at(w,0),at(0,0)],[0,1,0],[w,span,id,0])
@@ -31,7 +32,7 @@ export function shopWindow(T,scene,light){
    }
    return best
  }
- function cast(hero,actors){
+ function cast(hero,actors,sight){
    const drawActors=actorPass(T,scene,[hero,...actors]);
    const mirror=new T.PerspectiveCamera(),r=new T.WebGLRenderTarget(1,1);
    const near=new T.Plane(),corner=new T.Vector4();
@@ -66,6 +67,7 @@ export function shopWindow(T,scene,light){
      const on=hero.visible;
      try{
        hero.visible=true;
+       sight.select(mirror);
        drawActors(renderer,r,mirror)
      }finally{hero.visible=on}
    }

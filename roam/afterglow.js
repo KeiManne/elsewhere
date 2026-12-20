@@ -96,12 +96,12 @@ function complexion(T,map,clerk){
 
 // The open wrist lives beyond the near edge. The thumb sits on the
 // top sheet, with the first two fingers supporting it from underneath.
-function collect(T,room){
+export function paperHand(T,room,fanned=false){
  const hand=new T.Group();
  const map=reliefMap(T,room,skin);
  const g=grasp(T,[80,-25,-68],2.14,.063,[
-   [[-27,11,-25],[-.89,-.401,.21],[-8,73,-72]],
-   [[-48,-7,-24],[-.95,.27,.21],[-21,-52,-43]],
+   [[-27,fanned?9:11,-25],[-.89,-.401,.21],[-8,73,-72]],
+   [[-48,fanned?-5.7:-7,-24],[-.95,.27,.21],[-21,-52,-43]],
    [[-43,-14,-2],[-.94,.266,.16],[-13,-69,-32]],
    [[-21,-20,13],[-.851,.33,.27],[12,-79,-9]],
    [[1,-27,21],[-.72,.5,.35],[36,-80,7]]
@@ -109,7 +109,7 @@ function collect(T,room){
  const mat=complexion(T,map,false);
  hand.add(new T.Mesh(g,mat));
  const cuff=new T.Mesh(new T.LatheGeometry([[.001,.001],[.029,.001],[.035,-.005],[.039,-.004],[.041,0],[.042,.007],[.042,.012],[.039,.014],
-  [.041,.039],[.048,.043],[.05,.049],[.046,.056],[.063,.168],[.074,.31],[.081,.54]].map(v=>new T.Vector2(...v)),32),new T.MeshStandardMaterial({color:0x232029,roughness:.81}));
+  [.041,.039],[.048,.043],[.05,.049],[.046,.056],[.063,.168],[.074,.31],[.081,fanned?1.16:.54]].map(v=>new T.Vector2(...v)),32),new T.MeshStandardMaterial({color:0x232029,roughness:.81}));
  cuff.position.set(.089,-.028,-.074);
  cuff.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(1,-.44,-.38).normalize());
  hand.add(cuff);
@@ -130,7 +130,7 @@ export function paperBeat(time,copy){
 }
 
 export function receipt(T,room,api,till){
- const paper=new T.Group(),hand=collect(T,room);room.add(paper);
+ const paper=new T.Group(),hand=paperHand(T,room);room.add(paper);
  paper.add(hand);
  const g=new T.PlaneGeometry(width,length,10,30);
  const {position:p,uv}=g.attributes;

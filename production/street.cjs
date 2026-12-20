@@ -1,6 +1,7 @@
 // node production/street.cjs folder [route] [--desk|--touch]
 // Replay the player controls at 60 Hz. The normal-speed recorder measures timing.
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const engine=process.env.EW_BROWSER||'chromium',pw=require('playwright')[engine];
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const setup=require('../roam/smoke.cjs');
 const game=pathToFileURL(path.resolve(process.env.EW_GAME||__dirname+'/../roam/index.html')).href;
@@ -63,7 +64,7 @@ async function visit(browser,phone,id){
    localStorage.setItem('km.elsewhere.v1',JSON.stringify(album?['dunes','house','jazz']:lift?['dunes','jazz','altima','parcel']:witness?['dunes','house','jazz']:['dunes','jazz']));
    localStorage.setItem('km.captions','on');
    window.frames60=n=>tick(n,1000/60)
- },{witness,lift,album:process.argv.includes('--photos'),locals:locals||id==='garage'||process.argv.includes('--lunch'),steady:process.argv.includes('--steady')});
+ },{witness,lift,album:process.argv.includes('--photos'),locals:locals||id==='garage'||process.argv.includes('--lunch')||process.argv.includes('--tickets'),steady:process.argv.includes('--steady')});
  if(process.argv.includes('--slow-print'))await page.addInitScript(()=>{
    const method=HTMLCanvasElement.prototype.toBlob;
    HTMLCanvasElement.prototype.toBlob=function(done,...args){return method.call(this,b=>setTimeout(()=>done(b),900),...args)};
@@ -116,7 +117,7 @@ async function visit(browser,phone,id){
    for(const c of keys)key('Key'+c,false);
    if(until)test(prompted().includes(until),'Expected '+until)
  },[keys,n,until]);
- const turn=require('./turn.cjs')({p:page,c:await page.context().newCDPSession(page),touch:phone,nap:()=>tick(1)});
+ const turn=require('./turn.cjs')({p:page,c:phone?await page.context().newCDPSession(page):null,touch:phone,nap:()=>tick(1)});
  try{
    await page.evaluate(id=>{
      frames60(2);click('#start');$('#arrival button')?.click();frames60(4);click('#map');click('[data-go='+id+']')
@@ -392,7 +393,8 @@ async function visit(browser,phone,id){
  }finally{await page.close()}
 }
 (async()=>{
- const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu',process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+ if(engine!=='chromium')assert(process.argv.includes('--desk'),'Use --desk outside Chromium. The touch swipes require CDP.');
+ const browser=await pw.launch(engine==='chromium'?{channel:'chromium',args:['--enable-gpu',process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}:{});
  try{
    for(const touch of process.argv.includes('--desk')?[false]:process.argv.includes('--touch')?[true]:[false,true])
     for(const id of route?[route]:['city','beach','garage'])await visit(browser,touch,id)

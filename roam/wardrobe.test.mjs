@@ -7,7 +7,7 @@ import {sign} from './civic.js';
 
 test('the back of each garment joins without a gap or a lighting seam',()=>{
  const a=new T.Vector3(),b=new T.Vector3();
- for(const name of ['jacket','sleeve','leg','shoe']){
+ for(const name of ['neck','jacket','sleeve','leg','shoe']){
    const geo=garment(T,name),{normal,position,uv}=geo.attributes;
    let first=0,rows=0;
    for(let i=0;i<position.count;i++){

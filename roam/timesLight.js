@@ -1,4 +1,25 @@
 import {panelSource} from './broadwayAds.js';
+import {passingLight} from './crossLight.js';
+import {stair,bottom} from './timesStreet.js';
+
+// At the ticket windows a texel of the street light field covers several
+// bulbs. Resolve the nearest pool in metres for coats and the wet stones.
+export const apron=`
+ const vec2 counter=vec2(${(stair.right+bottom(stair.back))*.5},${stair.back});
+ vec3 downlight(vec3 p,vec3 n){
+   vec2 s=counter-p.xz;
+   if(abs(s.x)>8.7||s.y<0.||s.y>5.8||p.y>2.84)return vec3(0.);
+   float dx=s.x-1.31*clamp(floor(s.x/1.31+.5),-5.,5.);
+   vec3 v=vec3(dx,2.84-p.y,s.y-.562);
+   float h=.45+.264*v.y;
+   float cone=1.-smoothstep(h*.19,h*1.54,length(v.xz));
+   float edge=1.-smoothstep(6.52,8.7,abs(s.x));
+   float ring=1.-smoothstep(.69,4.71,s.y);
+   float l=max(0.,dot(normalize(v),n));
+   return edge*(vec3(1.,.608,.276)*(.57*cone+.36*ring)*(.26+.74*l)
+          +vec3(.093,.008,.003)*(1.-smoothstep(.7,5.8,s.y)));
+ }
+`;
 
 // The light field sits in world space. Five planes per height store the
 // incident light on the ground and four walls. A billboard illuminates a
@@ -119,6 +140,7 @@ function roofMap(T,street){
 }
 
 export function night(T,scene,street,api){
+ const beams=passingLight();
  const colors=[],centres=[],sides=[],programs=[];
  function source(x,y,z,w,h,n,info,rgb){
    const reach=Math.min(83,Math.max(16,Math.sqrt(w*h)*4.67));
@@ -131,6 +153,7 @@ export function night(T,scene,street,api){
  const reduced=api.reduced;
  const target=new T.WebGLRenderTarget(88*4,242*5,{depthBuffer:false,generateMipmaps:false});
  shared.radiance.value=target.texture;
+ Object.assign(shared,beams.uniforms);
  function lamps(){
    const g=new T.InstancedBufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
@@ -202,7 +225,7 @@ export function night(T,scene,street,api){
      shared.liveLight.value=1;ready=mask;lastChange=shared.change.value;last=shared.clock.value
    }finally{renderer.setRenderTarget(old);renderer.setClearColor(prev,alpha)}
  }
- return {paint,bright,shared,source,irradiate,
+ return {paint,bright,shared,source,irradiate,beams,
    get frame(){return frame},
    tick(time){frame=time;shared.clock.value=reduced?0:time},
    dispose(){lamp?.geometry.dispose();lamp?.material.dispose();target.dispose()}}

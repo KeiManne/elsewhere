@@ -3,9 +3,10 @@ import finish from './surfaces/pavementR.jpg';
 import {streetPlate} from './streetPlate.js';
 import {reflectPlane} from './reflectPlane.js';
 import {panels,subway} from './timesStreet.js';
-import {neon} from './timesLight.js';
+import {neon,apron} from './timesLight.js';
+import {movingLight} from './crossLight.js';
 
-const rain=neon+surfaceWake+`
+const rain=neon+apron+movingLight+surfaceWake+`
  uniform sampler2D street,puddle,finish;
  uniform float finishReady;
  uniform mat4 mirror;
@@ -22,6 +23,7 @@ const rain=neon+surfaceWake+`
  }
  void main(){
    vec2 q=p.xz;
+   vec2 apronAt=counter-q;
    if(all(lessThan(abs(q-opening.xy),opening.zw)))discard;
    bool road=code.x<.5;
    vec3 view=normalize(cameraPosition-p);
@@ -72,6 +74,20 @@ const rain=neon+surfaceWake+`
      wet=.24+.61*wet+.104*fleck;
      rough=.535-.467*wet+.137*plinth+.224*bevel;
      bump.gb+=vec2(.121,-.15)*(fract0-.5)*bevel;
+     if(abs(apronAt.x)<8.5&&apronAt.y>0.&&apronAt.y<5.3){
+       // Dry in the lee of the counter, saturated at the gutter drip
+       // line. A broken meniscus follows low joints into the footpath.
+       float slope=apronAt.y-1.08;
+       float stream=abs(slope+.082*coarse.g+.027*(bump.r-.5));
+       float lip=1.-smoothstep(.019,.197,stream);
+       float basin=.298+.581*rain+.129*fleck+.132*coarse.r+.104*bump.r+.15*bevel-.171*abs(slope);
+       float pool=smoothstep(.511-.25*lip,.568-.25*lip,basin);
+       pool*=smoothstep(.48,.79,apronAt.y)*(1.-smoothstep(7.17,8.5,abs(apronAt.x)));
+       rough=mix(rough,.079+.095*fleck,pool);
+       wet=mix(wet,.977,pool);
+       bump.b+=slope*lip*.79;
+       albedo*=1.-.197*lip;
+     }
      if(N.y<.3){albedo=vec3(.22);wet=0.;}
    }
    // Pooled water fills the deepest pores first. The honed edge
@@ -85,7 +101,7 @@ const rain=neon+surfaceWake+`
    vec2 slope=rough*distort+waves*.058;
    vec3 normal=normalize(N+vec3(slope.x,0.,slope.y));
    float grazing=pow(clamp(1.-dot(normal,view),0.,1.),3.3);
-   vec3 ambient=splash(p,normal);
+   vec3 ambient=splash(p,normal)+downlight(p,normal)+beams(p,normal);
    vec3 base=ambient*albedo*mix(1.,.423,wet);
    vec3 reflected=ambient*.25;
    // Project the contact point itself, on either side of the kerb.
@@ -103,12 +119,16 @@ const rain=neon+surfaceWake+`
    c+=max(vec3(0.),reflected-ambient)*(.16*wet*(1.-rough)*grazing);
    c+=abs(dot(waves,vec2(.57,-.86)))*(.04*ambient+.066*reflected);
    c*=1.-seam*.746;
+   if(!road&&abs(apronAt.x)<7.31&&apronAt.y>0.&&apronAt.y<.82){
+     float occlusion=(1.-smoothstep(.239,.82,apronAt.y))*(1.-smoothstep(7.1,7.31,abs(apronAt.x)));
+     c*=1.-.81*occlusion;
+   }
    gl_FragColor=vec4(mist(p,c),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
  }`;
 
-export function granite(T,scene,street,light,passing,water){
+export function granite(T,scene,street,light,passing,water,sight){
  const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
  const r=reflectPlane(T),reflecting={value:0},finishReady={value:0},blur=new T.Vector2();
  const polish=streetPlate(T,finish,undefined,()=>finishReady.value=1);
@@ -128,10 +148,10 @@ export function granite(T,scene,street,light,passing,water){
  const surface=v.draw(scene,material);
  let since=-1;
  const last=new T.Quaternion(),at=new T.Vector3();
- function draw(renderer,camera){
+ function reflect(renderer,camera){
    light.irradiate(renderer,camera);
    passing.draw(renderer,camera);
-   if(camera.position.y<.081){reflecting.value=0;return}
+   if(camera.position.y<.081||sight.inside(camera)){reflecting.value=0;return}
    const {lowPower:low,touchAuto:touch}=scene.userData;
    const t=1000*light.frame;
    const {width,height}=renderer.domElement,scale=Math.min(low?.27:touch?.413:.525,(low?358:touch?554:737)/Math.max(width,height));
@@ -143,9 +163,10 @@ export function granite(T,scene,street,light,passing,water){
    const old=renderer.getRenderTarget();
    surface.visible=false;
    try{
+     sight.select(r.eye);
      renderer.setRenderTarget(buffer);renderer.render(scene,r.eye);
      since=t;last.copy(camera.quaternion);at.copy(camera.position);reflecting.value=1
    }finally{renderer.setRenderTarget(old);surface.visible=true}
  }
- return {draw,water,dispose(){buffer.dispose();light.dispose();passing.dispose()}}
+ return {draw(renderer,camera){camera.updateMatrixWorld();reflect(renderer,camera);sight.select(camera)},water,dispose(){buffer.dispose();light.dispose();passing.dispose()}}
 }

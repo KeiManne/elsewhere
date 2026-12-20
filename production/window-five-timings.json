@@ -1,0 +1,196 @@
+{
+  "recorded": "2026-12-21",
+  "comparison": "2ff43ec",
+  "offlineSha256": "aa339eccb428b46f0f02282a449a47eac066bf458d74d6df437f760926fdc939",
+  "beta": "main-3b0fedd17ada235c.js",
+  "theatre": "nyc-6930032ea2d96378.js",
+  "browser": "Chromium 158.0.8127.18 on an Apple M5 Mac with Metal. Both phone layouts used touch emulation.",
+  "initialVisit": {
+    "method": "Sum the same requests through the opening basin on the staged site. Use gzip for scripts and HTML, file size for media. Exclude analytics.",
+    "beforeBytes": 4846391,
+    "afterBytes": 4845814
+  },
+  "approach": {
+    "method": "Start at x -24.014, z -149.862 with heading -2.622 and pitch 0.104. Hold C and W for 192 ticks. Advance one game tick per display callback. Count all three views, including the wet paving and shop windows. Submission time measures CPU work before the callback returns.",
+    "desktop": {
+      "before": {
+        "buffer": [
+          1280,
+          720
+        ],
+        "medianTriangles": 3287476,
+        "medianDrawCalls": 201,
+        "p95SubmissionMs": 4,
+        "medianMs": 16.7,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "gapsOver50": 0
+      },
+      "after": {
+        "buffer": [
+          1280,
+          720
+        ],
+        "medianTriangles": 2225560,
+        "medianDrawCalls": 290,
+        "p95SubmissionMs": 5,
+        "medianMs": 16.7,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "gapsOver50": 0
+      }
+    },
+    "phone": {
+      "before": {
+        "buffer": [
+          682,
+          1477
+        ],
+        "medianTriangles": 1821218,
+        "medianDrawCalls": 104,
+        "p95SubmissionMs": 4,
+        "medianMs": 16.7,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "gapsOver50": 0
+      },
+      "after": {
+        "buffer": [
+          682,
+          1477
+        ],
+        "medianTriangles": 786916,
+        "medianDrawCalls": 150,
+        "p95SubmissionMs": 5.8,
+        "medianMs": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "gapsOver50": 0
+      }
+    }
+  },
+  "entrance": {
+    "method": "Chromium ran at one sixth CPU speed with the GPU unchanged. Measure from 850 ms after arrival at 42nd Street. These measurements include normal simulation catch-up.",
+    "before": {
+      "dwellMs": 4800,
+      "buffer": [
+        696,
+        1508
+      ],
+      "intervals": 282,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 33.3,
+      "maxMs": 33.4,
+      "gapsOver50": 0,
+      "p95SubmissionMs": 17.5
+    },
+    "beforeCrowdFix": {
+      "dwellMs": 4800,
+      "buffer": [
+        598,
+        1297
+      ],
+      "intervals": 124,
+      "medianMs": 33.4,
+      "p95Ms": 66.6,
+      "p99Ms": 66.7,
+      "maxMs": 66.7,
+      "gapsOver50": 16,
+      "p95SubmissionMs": 63.7
+    },
+    "after": {
+      "dwellMs": 7000,
+      "buffer": [
+        696,
+        1508
+      ],
+      "intervals": 420,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "gapsOver50": 0,
+      "p95SubmissionMs": 16.1
+    },
+    "afterVisitingGym": {
+      "dwellMs": 4600,
+      "buffer": [
+        696,
+        1508
+      ],
+      "intervals": 276,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "maxMs": 16.8,
+      "gapsOver50": 0,
+      "p95SubmissionMs": 16.6
+    }
+  },
+  "memoryMiB": {
+    "method": "The counters measure live WebGL textures, buffers and renderbuffers. Reset the peak after reading it. The second run rotates the viewport at each stop.",
+    "throughCollection": {
+      "desktop": 145.8,
+      "phone": 123.7
+    },
+    "phoneTrain": {
+      "fromFlindersStreetToWaypoint": 145.5,
+      "return": 114.7
+    },
+    "phoneReturnVisits": [
+      {
+        "place": "dunes",
+        "peak": 115.9,
+        "live": 115.9
+      },
+      {
+        "place": "nyc",
+        "peak": 117.3,
+        "live": 117.3
+      },
+      {
+        "place": "melbourne",
+        "peak": 122.3,
+        "live": 122.3
+      },
+      {
+        "place": "nyc",
+        "peak": 122.3,
+        "live": 117.3
+      },
+      {
+        "place": "melbourne",
+        "peak": 122.3,
+        "live": 122.3
+      },
+      {
+        "place": "nyc",
+        "peak": 122.3,
+        "live": 117.3
+      },
+      {
+        "place": "dunes",
+        "peak": 125.6,
+        "live": 125.6
+      }
+    ]
+  },
+  "recordings": {
+    "method": "Record one continuous take per layout. Repeat the last image to cover a missing frame in the 60 fps export.",
+    "desktop": {
+      "ticks": 1512,
+      "recordedFrames": 1512,
+      "repeated": 0,
+      "maxGapMs": 33.33,
+      "gapsOver50": 0
+    },
+    "phone": {
+      "ticks": 1512,
+      "recordedFrames": 1511,
+      "repeated": 1,
+      "maxGapMs": 33.33,
+      "gapsOver50": 0
+    }
+  }
+}

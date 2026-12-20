@@ -19,7 +19,13 @@ import {night} from './timesLight.js';
 import {theatreDistrict} from './theatreDistrict.js';
 import {granite} from './granite.js';
 import {streetWater} from './streetWater.js';
+import {streetSight} from './streetSight.js';
+import {rainfall} from './rainfall.js';
+import {marqueeShade} from './marqueeShade.js';
+import {bills} from './handbills.js';
 import {stairs} from './duffy.js';
+import {theatre} from './theatre.js';
+import {lastTwo} from './lastTwo.js';
 import {bowtie} from './bowtie.js';
 import {sceneLight} from './cityLight.js';
 import {cityHero} from './cityHero.js';
@@ -42,7 +48,9 @@ export function* nyc(T,scene,camera,api,saved){
  bowtie(T,scene,light,film);yield;
  const rig=fixtures(T,scene,light),signs=lettering(T,scene,light);
  const water=streetWater();
- stairs(T,scene,rig,signs,light,water);yield;
+ stairs(T,scene,rig,light,water);yield;
+ const office=yield* theatre(T,scene,light,shops,street,api);
+ const rain=rainfall(T,scene,light,office,water,api);
  const traffic=yellowCabs(T,scene,light),warn=warnings(api);yield;
  const crossings=walkSignals(T,scene,street,light,rig,signs,traffic.lights);
  fortySecond(street,light,rig,signs);
@@ -50,26 +58,31 @@ export function* nyc(T,scene,camera,api,saved){
  broadwaySteam(T,scene,rig,street,light);
  yield* broadwayPlaza(T,scene,rig,street,light,signs);yield;
  rig.finish(false);signs.finish();yield;
- const crowd=yield* midnightCrowd(T,scene,light,street,traffic);
+ const crowd=yield* midnightCrowd(T,scene,light,street,traffic,office);
+ const tickets=lastTwo(T,scene,api,office,crowd.cast);yield;
  const kitchen=yield* keepers(T,scene,crowd.cast,api);
  const lunch=lunchRun(T,scene,api,kitchen.cooks);
- const points=[...stops,...lunch.points];
- const carriage=train(T,scene),sounds=seventhSound(api);
+ const points=[...stops,...lunch.points,tickets.point];
+ const carriage=train(T,scene),sounds=seventhSound(api,office.root.position);
  const hero=cityHero(T,api.reduced),feet=cityFoot(street.sole),road=lanes(street.blocked,[],traffic.fleet);
+ const shadows=marqueeShade(T,scene,office,hero,crowd.people);
+ const flyers=bills(T,scene,light,office,water,api,hero);
  const fill=new T.HemisphereLight(0xe6e3fc,0x765366,1.21);
  const key=new T.DirectionalLight(0xffcc94,1.55);key.position.set(-7,11,9);
  scene.add(fill,key,hero.root);
  const album=printCamera(api,[stairsPhoto]),display=yourLights(api,light,stairsPhoto);
- function cancel(){return album.cancel()||display.cancel()}
- const passing=shops.cast(hero.root,[...traffic.actors,...crowd.actors]);
- const floor=granite(T,scene,street,light,passing,water);
+ function cancel(){return tickets.cancel()||album.cancel()||display.cancel()}
+ const actors=[...traffic.actors,...crowd.actors];
+ const sight=streetSight(T,actors,office.root.position);
+ const passing=shops.cast(hero.root,actors,sight);
+ const floor=granite(T,scene,street,light,passing,water,sight);
  const pigeons=flock(T,scene,api,[[-20.8,0,-121.45,.11,6],[25,0,195.8,.65,5],[16.54,0,127.78,-.19,4]],true);
  const grade=sceneLight(T,scene,floor,'nyc');
  const p=new T.Vector3();
  let heading,pitch,fp=true,boom=0,last='';
  road.ground=street.ground;road.solid=street.blocked;
  const arms=streetKit(T,scene,camera,api,'nyc',hero,p,road,[...crowd.people,...kitchen.cooks],traffic.fleet,
-   ()=>!album.active&&!display.running&&!lunch.close&&!api.speaking);
+   ()=>!album.active&&!display.running&&!lunch.close&&!api.speaking&&!tickets.active);
  function recover(){
    arms.kit.suspend();
    lunch.cancel();api.stopVoice();heading=.186;pitch=.157;boom=0;
@@ -85,6 +98,7 @@ export function* nyc(T,scene,camera,api,saved){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
    const wet=!api.reduced&&!scene.userData.lowPower&&p.y>-.39;
    floor.water.tick(dt,wet);
+   rain(dt,p,heading);
    crowd.update(dt,time,p,feet,wet?floor.water:null);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
    traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
    if(wet)for(const taxi of traffic.fleet){
@@ -112,7 +126,7 @@ export function* nyc(T,scene,camera,api,saved){
    const motion=api.reduced?0:api.motion.amount;
    const sx=sin(heading)*cos(pitch),sz=cos(heading)*cos(pitch);
    let reach=0;
-   if(!fp&&!album.active&&!display.watching)for(let k=.32;k<4.3;k+=.174){
+   if(!fp&&!tickets.inHand&&!album.active&&!display.watching)for(let k=.32;k<4.3;k+=.174){
      const a=p.x+k*sx,b=p.z+k*sz;
      if(street.blocked(a,b)||street.ground(a,b)>p.y+1.34+feet.alt-k*sin(pitch))break;
      reach=k
@@ -129,18 +143,22 @@ export function* nyc(T,scene,camera,api,saved){
    camera.rotation.set(pitch,heading,0,'YXZ');
    const eye=fp||album.active||display.watching;
    const f=lunch.frame(dt,input,camera,lens(camera.aspect,eye?69-12*display.zoom:61,eye?86-3*display.zoom:76));
-   if(lunch.close)hero.root.visible=false;
-   if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
+   if(tickets.frame(dt,time,p,input,camera,f)||lunch.close)hero.root.visible=false;
+   shadows(p);
+   flyers(dt,time,p,feet,crowd.people,traffic.fleet);
+   const uses=arms.kit.uses;
    arms.update(dt,input,feet);
+   if(arms.kit.uses!==uses&&arms.kit.id!=='bat')tickets.alarm(p);
    pigeons(dt,p,heading,feet.speed,arms.kit.uses,crowd.people,wet?floor.water:null);
    sounds.listen(p,heading,traffic.fleet,crowd.close,carriage(time,p),time,light.shared.change.value);
    light.tick(time);
-   const choice=lunch.prompt(p);
-   const prompt=atTrain()?'Return to Flinders Street':display.running?display.stop:display.offer(p)||album.prompt||choice;
+   const choice=tickets.prompt(p,heading)||lunch.prompt(p);
+   const prompt=tickets.active?choice:atTrain()?'Return to Flinders Street':display.running?display.stop:display.offer(p)||album.prompt||choice;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
    if(arms.action(name))return;
+   if(name==='use'&&!album.active&&!display.running&&tickets.use()){feet.reset(heading);return}
    if(name==='view'){lunch.cancel();cancel();fp=!fp}
    if(name==='jump')feet.jump();
    if(name==='use'&&atTrain())api.exit();
@@ -149,13 +167,18 @@ export function* nyc(T,scene,camera,api,saved){
    else if(name==='use'&&!album.active&&lunch.use())feet.reset(heading);
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
- function chart(){return {x:p.x,z:p.z,yaw:heading,points,street,crossings:traffic.lights,hide:lunch.close}}
- function items(){return [...lunch.items(),...album.items(),{name:'Duffy Square',id:'red',icon:'ticket',action:'Mark the red steps',
+ function chart(){return {x:p.x,z:p.z,yaw:heading,points,street,crossings:traffic.lights,hide:lunch.close||tickets.active}}
+ function items(){return [...tickets.items(),...lunch.items(),...album.items(),{name:'Duffy Square',id:'red',icon:'ticket',action:'Mark the red steps',
    description:'Walk north to 47th Street. Climb the red steps for a view over the square.'}]}
- return {update,action,chart,recover,listener:name=>lunch.listener(name,p,camera),portrait:hero.root,lighting:grade,cancelPhoto:cancel,
+ return {update,action,chart,recover,listener:name=>tickets.listener(name,p,camera)||lunch.listener(name,p,camera),portrait:hero.root,lighting:grade,cancelPhoto:cancel,
    get wheel(){return arms.available},get weapons(){return arms.available},
    pauseFilm:film.pause,
-   render(renderer,...args){arms.kit.align(camera);film.show(camera);grade.draw(renderer,...args);display.fresh(album.expose(renderer.domElement))},
-   dispose(){film.dispose();sounds.dispose();display.cancel();album.dispose()},items,
-   equip(id){if(id==='lunch')lunch.mark();else if(id==='red')api.route('Red steps');else album.show(id)}}
+   render(renderer,...args){
+     arms.kit.align(camera);film.show(camera);
+     sight.start();
+     try{grade.draw(renderer,...args)}finally{sight.restore()}
+     display.fresh(album.expose(renderer.domElement))
+   },
+   dispose(){tickets.cancel();film.dispose();sounds.dispose();display.cancel();album.dispose()},items,
+   equip(id){if(id==='G12')tickets.read();else if(id==='lunch')lunch.mark();else if(id==='red')api.route('Red steps');else album.show(id)}}
 }

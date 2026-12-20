@@ -7,18 +7,45 @@ import {subway} from './timesStreet.js';
 
 const {cos,sin,abs,min,max,hypot,floor}=Math;
 
-export function seventhSound(api){
+export function seventhSound(api,office){
  let mix;
  function dispose(){mix?.dispose();mix=null}
  function listen(p,yaw,cars,people,train,time,show){
    if(!api.audible||!api.output){dispose();return}
-   mix??=avenue(api);mix.frame(p,yaw,cars,people,train,time,show)
+   mix??=avenue(api,office);mix.frame(p,yaw,cars,people,train,time,show)
  }
  return {listen,dispose}
 }
 
-function avenue(api){
- const {stream,clock,partials,enclosure,dispose,ctx,start,channel}=cityAcoustics(api.output);
+// Two runs of metal above the window. A brief, noisy attack excites the
+// cap and the hollow channel behind it. Render once at arm's length.
+function flashing(ctx,noise,channel,start){
+ const rate=16000,n=rate*3,buffer=ctx.createBuffer(1,n,rate);
+ const samples=buffer.getChannelData(0),bits=noise.getChannelData(0);
+ for(let k=0;k<113;k++){
+   const offset=floor((k+.5+.493*bits[k])/113*n);
+   const w=(.47+.42*bits[k+170]),gain=.025+.29*w*w;
+   const pitch=.286+.159*bits[k+450];
+   let ring=gain;
+   for(let i=0;i<346;i++){
+     const grit=bits[378*k+i+752]*max(0,1-i/49);
+     samples[(offset+i)%n]+=ring*(.77*grit+.47*sin(i*pitch)+.19*sin(i*pitch*3.83));
+     ring*=.979
+   }
+ }
+ return [-1,1].map(s=>{
+   const {vol,pan}=channel(),rain=ctx.createBufferSource();
+   rain.buffer=buffer;rain.loop=true;rain.playbackRate.value=1+.074*s;
+   rain.connect(vol);start(rain,ctx.currentTime,null,s<0?.31:2.178);
+   return (level,side,now)=>{
+     vol.gain.setTargetAtTime(level,now,.159);
+     pan?.pan.setTargetAtTime(side,now,.08)
+   }
+ })
+}
+
+function avenue(api,office){
+ const {stream,clock,partials,enclosure,dispose,ctx,start,channel,noise}=cityAcoustics(api.output);
  const voices=[channel(),channel()];
  let recording,vendor,shout,called=0;
  // The first 19.88 s contain the crowd. The two carts and the people
@@ -46,7 +73,7 @@ function avenue(api){
  const rail=stream(189,1.355),traction=stream(186),wheel=stream(991,12.92),slide=stream(1886,1.39);
  const vent=stream(1623,1.12);
  const left=stream(417,2.17,-.714),right=stream(696,3.16,.687);
- let next=0,foot=0,last=-1,sleeper=0,flash=0,call=0;
+ let next=0,foot=0,last=-1,sleeper=0,flash=0,call=0,roof;
  function frame(p,yaw,cars,people,train,time,show){
    if(time<next)return;
    next=time+.039;
@@ -54,14 +81,23 @@ function avenue(api){
    const bearing=(a,b)=>((a-p.x)*x+(b-p.z)*z)/max(1.5,hypot(a-p.x,b-p.z));
    const subwayLevel=min(1,max(0,-p.y/subway.depth));
    const above=1-.833*subwayLevel,now=clock();
-   enclosure(subwayLevel);
+   const u=p.x-office.x,v=office.z-p.z;
+   const edge=max(0,min(1,7.78-abs(u),v+.17,1.17-p.y));
+   const cover=edge*max(0,min(1,(3.1-v)*.56));
+   enclosure(max(subwayLevel,.83*cover));
+   if(cover&&!roof)roof=flashing(ctx,noise,channel,start);
+   if(roof){
+     const level=cover*(api.speaking?.122:.201)*(.91+.14*sin(1.734*time));
+     roof[0](level,bearing(p.x-1.12,office.z-.84),now);
+     roof[1](level,bearing(p.x+1.12,office.z-.84),now)
+   }
 
    // Both stacks are well outside one another's audible range.
    const [sx,sz]=stacks[p.z>8?0:1],steam=max(0,1-hypot(p.x-sx,p.z-sz)/9.5);
    const valve=.74+.16*sin(time*1.41)+.1*sin(time*4.47);
    vent(.092*steam*steam*valve*above,bearing(sx,sz),1280+933*valve);
-   air(above*(.051+.012*cos(time*.629)));
-   rumble(above*(.066+.014*sin(time*.397)));
+   air(above*(.051+.012*cos(time*.629))*(1-.63*cover));
+   rumble(above*(.066+.014*sin(time*.397))*(1-.26*cover));
    // Speeds and bearings come from the same moving bodies that stop
    // at the crossing. A quiet cab in the queue cannot mask a pass-by.
    let power=0,pan=0,pitch=0;
@@ -74,9 +110,9 @@ function avenue(api){
      power=g;pan=bearing(car.x,car.z);
      pitch=car.speed*(1-.19*(car.dx*u+car.dz*v)/max(.75,d))
    }
-   motor(power*.057*above,pan,57+pitch*4.97);
-   road(power*.241*above,pan,311+pitch*47);
-   spray(power*.089*above,pan,1269+pitch*72);
+   motor(power*.057*above*(1-.26*cover),pan,57+pitch*4.97);
+   road(power*.241*above*(1-.73*cover),pan,(311+pitch*47)*(1-.32*cover));
+   spray(power*.089*above*(1-.85*cover),pan,1269+pitch*72);
 
    // Door chime, air valves, rail joints and wheel squeal all follow
    // the clock driving the carriage, including a return down the stairs.
@@ -106,7 +142,7 @@ function avenue(api){
    }
    sleeper=span;last=train.phase;
 
-   const crowd=above*(.55+.069*min(10,people.length))*(1+.58*show);
+   const crowd=above*(.55+.069*min(10,people.length))*(1+.58*show)*(1-.44*cover);
    left(.054*crowd,undefined,448+77*sin(3.3*time)+49*sin(6.07*time));
    right(.037*crowd,undefined,782+149*sin(time*4.167));
    if(recording){

@@ -2,6 +2,7 @@ import {shopLight,shopWindow} from './shopWindow.js';
 import {streetLamps,streetGloss} from './streetGloss.js';
 import lights from './surfaces/nyc-lights.webp';
 import {neon} from './timesLight.js';
+import {movingLight} from './crossLight.js';
 import {panels} from './timesStreet.js';
 import {scenery} from './boardwalk.js';
 import {streetPlate} from './streetPlate.js';
@@ -10,7 +11,7 @@ import shops from './surfaces/shopfronts.webp';
 
 const {min,max,hypot}=Math;
 
-const walls=neon+streetGloss+shopLight+`
+const walls=neon+movingLight+streetGloss+shopLight+`
  varying vec3 p,n;
  varying vec4 b;
  varying vec2 tex;
@@ -132,7 +133,7 @@ const walls=neon+streetGloss+shopLight+`
        float shadow=smoothstep(.01,.34,p.y);
        vec3 blocks=(beam+.104)*(.76+.51*fleck)*(.36+1.29*grainMap.r);
        blocks*=1.-.53*seam;
-       blocks*=splash(p,normal)*(.42+.58*shadow);
+       blocks*=(splash(p,normal)+beams(p,normal))*(.42+.58*shadow);
        vec3 glint=splash(p+vec3(r.x,0.,r.z)*13.,reflect(v,normal));
        blocks+=.115*glint*(1.-seam)*pow(1.-clamp(-dot(normal,v),0.,1.),2.);
        stone=mix(wall,blocks,grit*(1.-smoothstep(46.,96.,d)));

@@ -14,6 +14,8 @@ To rebuild, save each dataset as `<dataset-id>.geojson` in one directory. Use th
 
 ## Where to go
 
+There’s a [working ticket office](Window-five.md) under the red steps. On the Times Square map, choose **List**, then **Ticket office** to mark the middle window.
+
 Cross Princes Bridge, walk up to Flinders Street Station and face the clocks. Board the night train. You’ll come up the steps at 42nd Street. You can also choose Times Square on the map to start above ground.
 
 Follow Seventh Avenue to the red steps. There are two clear aisles through the people sitting on the glass. Walk up either side and take a photo. Choose **Show your photo on Broadway** and look across the square. The crowd turns towards the screens. The picture stays on the billboards for 15 seconds. You can turn away, stop the show early or take another shot.

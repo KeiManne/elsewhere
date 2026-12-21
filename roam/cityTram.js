@@ -77,7 +77,22 @@ function shelter(T,scene,m,panes,s,j){
  }
  plate(T,scene,name,3.302*s,13.81,z,-s*PI*.5,4.16,.336,'#173c35');
  box(0,1.924,.045,3.23,.56,.103,night);
- plate(T,scene,s<0?'Chinatown':'Flinders Street',5.475*s,12.63,z,-s*PI*.5,3.121,.456,'#191e1c','#ffd794');
+ // The doors frame the centre of this board, even on a portrait screen.
+ const next=stops[j-s];
+ sign(T,scene,5.475*s,12.63,z,3.121,.456,-s*PI*.5,(c,w,h)=>{
+   c.fillStyle='#122e29';c.fillRect(0,0,w,h);
+   c.fillStyle='#fbf4d4';c.fillRect(7,7,81,h-14);
+   c.textAlign='center';c.textBaseline='middle';c.font='bold 30px Arial';
+   c.fillStyle='#163a2c';c.fillText('20',47,h*.39);
+   c.font='bold 11px Arial';c.fillText(s<0?'Northbound':'Southbound',47,h*.745);
+   c.fillStyle='#fffae3';c.font='bold 34px Arial';c.fillText(name,194,h*.52,163);
+   c.fillStyle='#100f0a';c.fillRect(w-148,7,141,h-14);
+   c.fillStyle='#ffb949';c.font='bold 17px Arial';
+   if(next){
+     c.fillText('Next',w-77,h*.35);
+     c.fillText(next.name,w-77,h*.68,130)
+   }else c.fillText('Last stop',w-77,h*.52)
+ },448)
  at(0,0,0)
 }
 

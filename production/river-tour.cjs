@@ -230,6 +230,13 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
      await use('#interact');await tick(8);await view('catch');
      await tick(4);await view('ring');
      await tick(20);await view('release');
+     if(process.argv.includes('--skip')){
+       const label=await page.locator('.express').textContent();
+       if(label!=='Skip to Town Hall')throw Error('Wrong destination after pulling the cord: '+label);
+       await use('.express');await tick(84);await view('town-board');
+       await tick(97);await view('off','Ride to Chinatown');
+       return
+     }
      await tick(1746);await view('off');
      await act('W',220);await tick(16);await view('side');
      await act('D',58);await tick(16);

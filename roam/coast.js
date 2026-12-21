@@ -1,6 +1,7 @@
 import {cabanas} from './beachCanvas.js';
 import {streetWater,surfaceWake} from './streetWater.js';
 import {streetLamps} from './streetGloss.js';
+import {finish} from './stock.js';
 import oceanLight from './surfaces/city-lights.webp';
 import {model,poleFinish} from './streetMetal.js';
 import {repairs} from './roadBed.js';
@@ -456,7 +457,8 @@ export function coast(T,scene,cutaway){
      }`
  }
  const clouds=streetPlate(T,cloudPlate);
- return {sky,clouds,tail,wake,pools,gloss,motionTime,asphalt,facade,shade,setup,track,trees}
+ function surface(material,kind){return finish(T,scene,material,kind,gloss)}
+ return {sky,clouds,tail,wake,pools,gloss,surface,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 
 // Crossarms and sagging spans share one draw along all three avenues.

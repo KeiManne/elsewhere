@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {lookout,rail,lookoutView} from './lifeguard.js';
 import {cabanas} from './beachCanvas.js';
-import {ferryPath} from './waterBus.js';
+import {ferryPath,pitchAt,gangwayHeight} from './waterBus.js';
 import {waterline} from './waterline.js';
 
 test('the vestibule meets both landing ramps at rest',()=>{
@@ -11,7 +11,22 @@ test('the vestibule meets both landing ramps at rest',()=>{
    const {x,z,yaw}=ferryPath(time);
    assert.ok(Math.abs(yaw)<1e-8);
    assert.ok(Math.abs(z+3.5-jetty)<.001);
-   assert.ok(Math.abs(x+4.31+32.31+5.17*Math.cos(.277))<.05)
+   const boat=new T.Group();
+   for(let frame=0;frame<=180;frame++){
+     const t=frame/12;
+     boat.position.set(x,.026*Math.sin(1.33*t),z);
+     boat.rotation.set(.057*.026*Math.sin(.903*t),0,.084*.026*Math.sin(1.077*t),'YXZ');
+     const pitch=pitchAt(boat,jetty);
+     const tip=new T.Vector3(-5.13,.0815,0).applyAxisAngle(new T.Vector3(0,0,1),-pitch);
+     tip.add(new T.Vector3(-32.31,.073,jetty));
+     const local=boat.worldToLocal(tip.clone());
+     assert.ok(local.x>=3.79&&local.x<=4.58,'tip over boarding tread');
+     assert.ok(Math.abs(local.y-1.554)<.00015,'grille meets deck');
+     for(const dx of [-.001,.001]){
+       assert.ok(Math.abs(gangwayHeight(boat,tip.x+dx,jetty,pitch)-tip.y)<.0005)
+     }
+     assert.equal(gangwayHeight(boat,-30,jetty,pitch),.0275)
+   }
  }
 });
 

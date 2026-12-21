@@ -104,8 +104,10 @@ function livery(T,parent){
 
 export function lyrebird(T,scene,shore){
  const boat=new T.Group();scene.add(boat);
- const metal=new T.MeshStandardMaterial({roughness:.37,metalness:.32});
- const {box,oval,rod,sign,finish}=scenery(T,boat,metal);
+ const metal=shore.surface(new T.MeshStandardMaterial({roughness:.37,metalness:.32}),'steel');
+ const timber=scenery(T,boat,shore.surface(new T.MeshStandardMaterial({roughness:.51}),'oak'));
+ const {box,oval,rod,tube,sign,finish}=scenery(T,boat,metal);
+ const warm=0xbd8746,sole=0x804724;
  const {loft,finish:seal}=shell(T,boat,shore.gloss);
  const plan=(l,w,end=.16)=>[[-l,end,.2],[-l+.83,w*.69,.116],[-l+2,w*.9,.03],[-l*.72,w],[l*.72,w],[l-2,w*.9,.03],[l-.83,w*.69,.116],[l,end,.2]];
  for(const s of [-1,1]){
@@ -141,6 +143,8 @@ export function lyrebird(T,scene,shore){
  // frames, rub rails, stair lights and route cards share the hull draw.
  box(0,1.545,3.5,7.64,.019,1.87,0x354148);
  for(let i=-19;i<=19;i++)box(.19*i,1.557,3.5,.011,.011,1.82,0x132132);
+ box(4.162,1.493,3.5,.921,.093,1.968,ink);
+ for(let j=0;j<10;j++)box(3.794+j*.085,1.548,3.5,.04,.014,1.94,j>7?0xecab52:alloy);
  for(const s of [-1,1]){
    const side=3.5+.888*s;
    box(0,2.388,side,7.17,1.681,.094,0xe0dace);
@@ -195,15 +199,30 @@ export function lyrebird(T,scene,shore){
      oval(x,5.52,z,.39,.305,.718,0xd2c9b6);
      for(const dz of [-.28,.28])box(x,5.54,z+dz,.78,.55,.039,alloy)
    }
-   // Open observation deck with benches looking out over the shore.
+   // Quarter-sawn boards end at the inlaid rail, before the deck tapers.
+   for(let j=-16;j<=16;j++){
+     const span=2.92-.25*Math.max(0,Math.abs(j)-11);
+     timber.box(j*.198,3.572,s*(9.513+span*.5),.191,.031,span,[0xa86f40,0x976137,0xa16841][(j+16)%3])
+   }
    for(let i=0;i<8;i++){
      const x=(i-3.5)*.76;
-     box(x,3.86,11.16*s,.68,.18,.58,teal);
-     box(x,4.14,10.92*s,.68,.61,.126,teal);
-     rod(x,3.6,11.16*s,x,3.82,11.16*s,.093,alloy);
-     rod(x,3.55,12.42*s,x,4.53,12.42*s,.046,alloy)
+     box(x,3.86,11.16*s,.699,.18,.578,teal);
+     box(x,4.14,10.92*s,.699,.604,.12,teal);
+     timber.box(x,4.446,10.92*s,.71,.054,.147,sole);
+     tube(x-.338,3.914,11.451*s,x+.338,3.914,11.451*s,.021,white);
+     for(const k of [-1,1]){
+       oval(x+.221*k,4.242,10.983*s,.021,.021,.012,warm);
+       rod(x+.346*k,3.823,11.298*s,x+.346*k,4.101,11.298*s,.029,alloy);
+       timber.box(x+.346*k,4.101,11.13*s,.051,.038,.423,sole)
+     }
+     tube(x,3.583,11.16*s,x,3.82,11.16*s,.097,alloy);
+     tube(x,3.57,11.16*s,x,3.608,11.16*s,.237,ink);
+     tube(x,3.55,12.42*s,x,4.501,12.42*s,.046,alloy);
+     tube(x,3.564,12.42*s,x,3.62,12.42*s,.136,ink);
+     tube(x,4.393,12.42*s,x,4.508,12.42*s,.064,warm)
    }
-   for(let i=0;i<3;i++)box(0,4.49-.279*i,s*12.42,5.42,.035,.035,alloy);
+   timber.box(0,4.512,12.42*s,5.397,.066,.087,sole);
+   for(let i=1;i<4;i++)tube(-2.66,4.49-.229*i,s*12.42,2.66,4.49-.229*i,s*12.42,.026,alloy);
    // Safety skiff and falls tucked into the lee of the observation deck.
    if(s<0){
      oval(.74,2.117,-13.84,1.79,.32,.787,0xf5911e);
@@ -216,9 +235,16 @@ export function lyrebird(T,scene,shore){
      }
    }
    for(const x of [-1,1]){
-     rod(x*2.65,4.5,s*12.42,x*3.89,4.5,s*10.85,.058,alloy);
-     rod(x*3.89,4.5,s*10.85,x*3.89,4.5,s*8.92,.058,alloy);
-     rod(x*3.89,3.51,s*10.83,x*3.89,4.53,s*10.83,.05,alloy);
+     for(const [h,width] of [[4.513,.081],[4.261,.026],[4.032,.026],[3.803,.026]]){
+       const rail=h>4.4?timber.tube:tube;
+       rail(x*2.654,h,s*12.42,x*3.89,h,s*10.85,width,h>4.4?sole:alloy);
+       rail(x*3.89,h,s*10.85,x*3.89,h,s*8.92,width,h>4.4?sole:alloy)
+     }
+     for(const [u,v] of [[3.27,11.634],[3.89,10.85],[3.89,8.92]]){
+       tube(x*u,3.51,s*v,x*u,4.519,s*v,.053,alloy);
+       oval(x*u,4.51,s*v,.056,.052,.056,warm);
+       tube(x*u,3.49,s*v,x*u,3.634,s*v,.12,ink)
+     }
      box(x*3.79,3.89,s*10.56,.35,.39,.39,orange);
      // The end rails turn in along the chine and join the boarding gates.
      for(const [u,z] of [[3.11,13.64],[1.12,13.64]]){
@@ -249,7 +275,26 @@ export function lyrebird(T,scene,shore){
  oval(0,6.91,.4,.695,.127,.22,paint);
  oval(0,5.67,-4,.657,.52,.657,white);
  box(0,5.35,-4,1.16,.194,1.18,ink);
- livery(T,boat);finish();seal();
+ // The tapered, striped burgee is pinned along the halyard. Its free
+ // edge follows the apparent wind, including when the shuttle reverses.
+ const cloth=new T.PlaneGeometry(1,1,12,3),p=cloth.attributes.position,colour=[];
+ for(let j=0;j<p.count;j++)colour.push(...new T.Color(j%13<3?white:j%13===4?ink:orange).toArray());
+ cloth.setAttribute('color',new T.Float32BufferAttribute(colour,3));
+ const flag=new T.Mesh(cloth,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86}));
+ flag.position.set(0,7.744,.4);boat.add(flag);
+ tube(0,7.276,.4,0,8.243,.4,.072,white);
+ oval(0,8.261,.4,.089,.088,.089,warm);
+ function flutter(t,speed,yaw){
+   flag.rotation.y=Math.atan2(speed*3.78+.33,1)-yaw;
+   for(let i=0;i<p.count;i++){
+     const a=(i%13)/12,h=.5-Math.floor(i/13)/3;
+     p.setXYZ(i,1.924*a,(.873-.753*a)*h-a*a*(.4-.293*Math.abs(speed))+.058*a*sin(5.12*t-6*a),
+       a*(.177*sin(7.27*t-a*8)+.093*sin(9.317*t-14*a+h)))
+   }
+   p.needsUpdate=true;cloth.computeVertexNormals()
+ }
+ flutter(0,0,0);
+ livery(T,boat);finish();timber.finish();seal();
  boat.traverse(o=>{if(o.isInstancedMesh)o.castShadow=o.receiveShadow=true});
  const passengers=[];
  for(const s of [-1,1]){
@@ -262,7 +307,7 @@ export function lyrebird(T,scene,shore){
    }
    passengers.push(guest);boat.add(guest.root)
  }
- return {boat,passengers,foam:bowWash(T,boat,shore)}
+ return {boat,passengers,flutter,foam:bowWash(T,boat,shore)}
 }
 
 // Each float parts the water to both sides. Fragments leave the knuckle at

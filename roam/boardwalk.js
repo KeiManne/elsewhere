@@ -61,49 +61,34 @@ export function scenery(T,root,finishMaterial){
  }
  return {box,rod,tube,dot,sign,finish,oval:(...a)=>add('ball',...a)}
 }
-// Six weathered boards share a repeatable grain. Different tint and phase
-// per plank keep the knots from lining up across the pier.
-function pierWood(T){
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=384;
- const pen=canvas.getContext('2d');
- let state=104;
- function roll(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
- pen.fillStyle='#e2dfd3';pen.fillRect(0,0,1024,384);
- for(let b=0;b<6;b++){
-   const x=roll()*874+75,y=b*64+18+roll()*25;
-   for(let j=0;j<165;j++){
-     const y0=b*64+roll()*64;
-     pen.beginPath();
-     const frequency=PI*2*(1+Math.floor(roll()*4))/1024;
-     for(let u=0;u<=1024;u+=8){
-       const curve=Math.exp(-(((u-x)/51)**2))*(y0-y)*.6;
-       pen.lineTo(u,y0+curve+sin(u*frequency)+.58*roll())
-     }
-     pen.strokeStyle=j%3?'#684c3c35':'#fff8dc72';pen.lineWidth=.33+1.24*roll();pen.stroke()
-   }
-   for(let j=0;j<6;j++){
-     pen.beginPath();pen.ellipse(x,y,2+4*j,1+j*.94,0,0,2*PI);pen.strokeStyle='#462f235a';pen.stroke()
-   }
-   for(const side of [-1,1]){
-     pen.fillStyle='#33231688';pen.fillRect(0,b*64+(side===1?62:0),1024,2);
-     for(let u=54;u<1024;u+=216){
-       pen.beginPath();pen.arc(u,b*64+32+side*18,2.6,0,PI*2);
-       pen.fillStyle='#2d211b';pen.fill();pen.fillStyle='#fff9d1';pen.fillRect(u-1,b*64+30+side*18,2,1)
-     }
-   }
- }
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
- map.anisotropy=4;map.wrapS=map.wrapT=T.RepeatWrapping;
- const wood=new T.MeshStandardMaterial({map,roughness:.84});
+// Each board has a cut edge and two countersunk fixings at each joist.
+// The narrow dark band is splash, rather than a second plane over the pier.
+function pierWood(T,shore){
+ const wood=new T.MeshStandardMaterial({roughness:.63});
  wood.onBeforeCompile=shader=>{
-   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-     #include <uv_vertex>
-     vec3 plank=(instanceMatrix*vec4(position,1.)).xyz;
-     float row=round((instanceMatrix[3].z+20.91)/.425);
-     vMapUv=vec2(plank.x/6.+fract(row*.617),(row+position.z+.5)/6.);
-   `)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     if(cutP.y>.012&&cutP.y<.031&&length(cameraPosition-cutP)<34.){
+       float lane=cutP.z< -39.?(cutP.z+63.89)/.425:(cutP.z+20.91)/.425;
+       float row=floor(lane+.5);
+       float depth=abs(fract(lane+.5)-.5)*.425;
+       float end=abs(fract((cutP.x+28.-mod(row,3.)*1.52)/7.+.5)-.5)*7.;
+       vec2 screw=vec2(abs(fract((cutP.x+32.68)/1.047+.5)-.5)*1.047,depth-.128);
+       float aa=max(.0009,fwidth(depth)*.65);
+       float countersink=1.-smoothstep(.013-aa,.015+aa,length(screw));
+       float iron=1.-smoothstep(.006-aa,.009+aa,length(screw));
+       float seam=(1.-smoothstep(.002,.007+aa,end))*(1.-smoothstep(.024,.124,aa));
+       float edge=smoothstep(.183-aa,.208+aa,depth);
+       float tide=1.-smoothstep(-32.6,-30.02,cutP.x+.24*sin(lane*1.37));
+       diffuseColor.rgb*=1.-.18*tide;
+       diffuseColor.rgb*=1.-.71*seam;
+       diffuseColor.rgb*=1.-.38*edge;
+       diffuseColor.rgb*=.891+.156*fract(row*.731);
+       diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.78*countersink),vec3(.123,.099,.066),iron);
+       roughnessFactor-=.19*tide+.14*iron;
+     }`)
  };
- return wood
+ return shore.surface(wood,'oak')
 }
 
 export const queue={x:-17,z:-9};
@@ -129,11 +114,10 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway,cast){
    if(!deck(x,z))return blocked(x,z);
    return kiosks.blocked(x,z)||(x< -20.9&&z<-12.9)
  }
- const timber=scenery(T,scene,pierWood(T));
+ const timber=scenery(T,scene,pierWood(T,shore));
  for(let i=0;i<105;i++){
    const z=-20.91+i*.425;
    timber.box(-20.4,.003,z,24.55,.049,.416,[0xaa8170,0x9a7464,0x986f66,0x806051,0x936b5c][i%5]);
-   for(let k=0;k<3;k++)box(-28+k*7+(i%3)*1.52,.031,z,.025,.007,.405,0x3a2239)
  }
  for(let i=0;i<24;i++){
    timber.box(-20.41,.003,-63.89+i*.425,24.92,.049,.416,[0x986e51,0xa7876d,0x986f66,0x9a7863][i%4])
@@ -155,17 +139,25 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway,cast){
  timber.finish(true);
  for(const z of [-20.86,23.44])for(let i=0;i<12;i++){
    const x=-32.31+2*i;
-   box(x,.6,z,.117,1.2,.117,ink);dot(x,1.19,z,.089,lemon);
+   box(x,.6,z,.117,1.2,.117,ink);
+   box(x,.133,z,.229,.215,.21,brass);
+   box(x,1.103,z,.153,.072,.153,brass);dot(x,1.19,z,.089,lemon);
    for(const y of [.33,.93])box(x+1,y,z,2,.075,.06,ink)
  }
  for(const x of [-32.16,-12.55])for(let i=0;i<6;i++){
    const z=-20.84+i*7.35;
    if(x< -30&&i!==5)box(x,.44,z+3.68,.091,.75,7.4,ink);
    box(x,2.44,z,.137,4.86,.137,ink);dot(x,4.94,z,.14,peach);
-   for(let j=0;j<10;j++){
+   for(const h of [.086,.51,4.704,4.831])box(x,h,z,.223,.068,.216,brass);
+   box(x,.286,z,.179,.452,.182,ink);
+   if(i<5)for(let j=0;j<10;j++){
      const a=j/10,b=(j+1)/10,h=n=>4.72-sin(n*PI)*.85;
      rod(x,h(a),z+a*7.35,x,h(b),z+b*7.35,.035,ink);
-     dot(x,h(a)-.13,z+a*7.35,.084,j%3?lemon:red)
+     if(j){
+       box(x,h(a)-.069,z+a*7.35,.072,.155,.072,ink);
+       box(x,h(a)-.137,z+a*7.35,.112,.025,.112,brass);
+       dot(x,h(a)-.213,z+a*7.35,.089,j%3?lemon:red)
+     }
    }
  }
  // Hard-packed sand connects two sides of the pier. The office lane runs

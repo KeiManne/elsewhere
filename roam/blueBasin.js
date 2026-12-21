@@ -358,7 +358,7 @@ function seracs(T,root,ground,random,uniforms){
  root.add(new T.Mesh(g,m))
 }
 
-function instruments(T,root,metal){
+function instruments(T,root,metal,ground){
  const ink=0x142039,steel=0x6585a0,pearl=0xe5edf1,red=0xf34c15;
  const parts=[],lamps=[],rotor=[];
  const up=new T.Vector3(0,1,0),V=(...a)=>new T.Vector3(...a);
@@ -409,7 +409,13 @@ function instruments(T,root,metal){
  for(const y of [1.327,1.712])box(0,y,z+.373,.949,.019,.047,steel);
  box(-.135,1.16,z+.361,.543,.226,.035,ink);
  box(-.135,1.208,z+.389,.477,.038,.066,steel);
- box(-.135,1.178,z+.4,.428,.019,.042,0x090f17);
+ box(-.135,1.178,z+.408,.428,.019,.042,0x090f17);
+ for(const x of [-.398,.136]){
+   box(x,1.149,z+.39,.065,.112,.073,steel);
+   bar([x,1.144,z+.414],[x,1.144,z+.46],.019,ink);
+   bar([x,1.144,z+.446],[x,1.144,z+.462],.029,pearl)
+ }
+ for(let i=0;i<24;i++)box(-.32+.016*i,1.189,z+.424,.011,.008,.009,pearl);
  for(let j=0;j<4;j++)box(-.135,.984-j*.035,z+.354,.492,.018,.051,ink);
  for(const x of [-.493,.493])for(const y of [.91,1.794]){
    add(new T.CylinderGeometry(.024,.025,.028,8).rotateX(PI/2),x,y,z+.372,pearl);
@@ -417,6 +423,9 @@ function instruments(T,root,metal){
  }
  box(.338,1.045,z+.354,.175,.221,.042,pearl);
  box(.338,1.082,z+.379,.131,.036,.019,red);
+ for(let i=0;i<6;i++)box(.298+i*.016,1.116,z+.379,.005,.011,.013,ink);
+ for(let i=0;i<6;i++)box(.176+i*.039,1.842,z+.341,.023,.049,.018,i===1?red:i===3?steel:ink);
+ for(let i=0;i<4;i++)bar([-.511,1.387+i*.084,z+.36],[-.511,1.387+i*.084,z+.388],.021,i?ink:pearl);
  // The leeward edge of the hood still holds a lip of snow. Below it
  // the recorder door has a rubber seal, two hinges and a recessed latch.
  for(const side of [-1,1]){
@@ -479,7 +488,7 @@ function instruments(T,root,metal){
  merge(parts);merge(lamps,true);
  const anemometer=merge(rotor);
  anemometer.position.set(0,4.87,z-.46);
- return weather(T,root,anemometer,z)
+ return weather(T,root,anemometer,z,ground)
 }
 
 // Wind carries a thin layer of powder over the ice. World positions wrap
@@ -545,7 +554,7 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
  const mirror=reflection(T,scene,[ship,equipment,key,skyLight]);
  lake(T,root,grid,{...uniforms,iceImage:mirror.iceImage,amount:mirror.amount,craft:{value:ship.position}});
  seracs(T,root,ground,random,uniforms);
- const recorder=instruments(T,equipment,metal),drift=spindrift(T,root,random);
+ const recorder=instruments(T,equipment,metal,ground),drift=spindrift(T,root,random);
  const feet=tracks(T,root,ground,random,direction,true),gear=landingGear(T,equipment,ground,feet);
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
  return {

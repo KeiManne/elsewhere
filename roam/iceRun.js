@@ -44,7 +44,9 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
      const lines=['The wind blew the weather report away.','Found yesterday’s report. It was windy.','Tied the report to the desk.','Has anyone seen a desk?'];
      if(!entry)api.discover('ice-log','Vesper weather log');
      const day=842+entry;
-     basin.print(time,day);
+     basin.print(time,day,()=>{
+       if(walk&&hypot(x,z+26)<7)api.foley('paper',.54,pan)
+     });
      api.note('Day '+day+'. '+lines[entry],5);
      api.foley('windClock',1,pan);
      entry=entry===lines.length-1?1:entry+1;

@@ -135,8 +135,11 @@ try{
    await frame('icePad',104);
    await frame('iceWalk',90);
    await frame('iceWeather',()=>{move('W',410,'Read the weather log');test(prompted()==='Read the weather log','weather station');move('W',71);tap('KeyE');tick(4);test(found().includes('ice-log'),'log')});
-   await frame('icePrint',54);
+   await frame('iceFeed',9);
+   await frame('icePrint',44);
+   await frame('iceGust',51);
    await frame('iceBack',()=>{tap('KeyE');tick(47)});
+   await frame('iceString',()=>{tap('KeyE');tick(38)});
    await frame('iceReturn',()=>{move('S',465,'Take off');test(prompted()==='Take off','skiff');tap('KeyE');tick(137)});
    await frame('iceLift',()=>{tick(110);test(prompted()==='Land on Vesper','orbit restored')});
    await frame('sandAgain',()=>{tap('KeyT');for(let i=0;i<2400&&$('#stage').classList.contains('airborne');i++)tick();test(!$('#stage').classList.contains('airborne'),'return from Vesper');tick(3)});

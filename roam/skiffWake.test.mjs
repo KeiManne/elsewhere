@@ -50,7 +50,7 @@ test('both gloves stay on the bars through a bank and a hard touchdown',()=>{
  assert.equal(legs.parent,pilot.parent);
  const sleeves=pilot.children.filter(o=>o.name==='bracer');
  assert.equal(sleeves.length,2);
- for(const tilt of [-.28,0,.28])for(const heave of [-.21,.02,.21])for(const turn of [-1,0,1]){
+ for(const tilt of [-.319,-.28,0,.28])for(const heave of [-.21,.02,.21])for(const turn of [-1,0,1]){
    s.update(1,2,25,turn,tilt,heave);
    for(const [i,cuff] of sleeves.entries()){
      const hand=cuff.localToWorld(new T.Vector3(0,-.346,0));

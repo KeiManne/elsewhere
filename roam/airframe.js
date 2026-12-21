@@ -4,7 +4,7 @@ import {reliefMap} from './relief.js';
 // This metal travels with the airframe. On the curved cowls the joints
 // run round the engine instead of switching projection across the crown.
 export function plateHull(T,scene,material,cowls=false){
- const skiff=cowls==='skiff';
+ const skiff=cowls==='skiff',wing=cowls==='wing';
  const {plate,loaded}=reliefMap(T,scene,alloy);
  const apply=material.onBeforeCompile,code=material.customProgramCacheKey();
  material.reliefMap=plate;
@@ -19,11 +19,11 @@ export function plateHull(T,scene,material,cowls=false){
    shader.fragmentShader='uniform mat4 modelViewMatrix;uniform sampler2D alloy;uniform float alloyLoaded;varying vec3 hullCoord;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
      #include <normal_fragment_maps>
      vec3 skinPos=hullCoord;
-     mat3 rotation=mat3(modelViewMatrix)/length(modelViewMatrix[0].xyz);
+     mat3 rotation=mat3(normalize(modelViewMatrix[0].xyz),normalize(modelViewMatrix[1].xyz),normalize(modelViewMatrix[2].xyz));
      vec3 hullN=normal*rotation;
      vec3 detail=vec3(0.);
      float face=0.;
-     ${cowls?`
+     ${cowls&&!wing?`
      vec2 rad=vec2(abs(skinPos.x),skinPos.y)-${skiff?'vec2(.684,.716)':'vec2(7.271,4.258)'};
      if(abs(skinPos.x)>${skiff?'.32':'5.38'}&&dot(rad,rad)<${skiff?'.159':'3.79'}&&abs(hullN.z)<.75){
        float spin=atan(rad.y,rad.x+.00001)*.15915494;
@@ -35,7 +35,7 @@ export function plateHull(T,scene,material,cowls=false){
      }else`:''}
      {
        vec3 weight=hullN*hullN;weight*=weight*weight;weight/=max(.001,dot(weight,vec3(1.)));
-       vec3 uv=skinPos*${skiff?'.58':'.122'};
+       vec3 uv=skinPos*${skiff||wing?'.58':'.122'};
        vec3 side=texture2D(alloy,uv.zy).rgb-.5;
        vec3 top=texture2D(alloy,uv.zx+.26).rgb-.5;
        vec3 nose=texture2D(alloy,uv.xy-.41).rgb-.5;
@@ -56,10 +56,16 @@ export function plateHull(T,scene,material,cowls=false){
      float spec=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),3.);
      float strip=1.-smoothstep(.028,.061+fwidth(axis.y),abs(axis.y-.52+.116*axis.z));
      float strip2=1.-smoothstep(.009,.049+fwidth(axis.y),abs(axis.y-.61+.116*axis.z));
-     ${skiff?`// A cool sky and a warm return off the flats, rather than strip lights.
-     vec3 env=mix(vec3(.93,.48,.26),vec3(.69,.82,1.),smoothstep(-.18,.12,axis.y));
-     float horizon=1.-smoothstep(0.,.14+fwidth(axis.y),abs(axis.y));
-     outgoingLight+=env*(.016+.24*spec+.061*horizon)*max(.2,.73+face)*influence;`:`
+     ${skiff||wing?`// Follow the actual limb and the changing light of the nearest
+     // body. The hemisphere light travels in view space with the normal.
+     #if NUM_HEMI_LIGHTS > 0
+       vec3 ray=reflect(-normalize(vViewPosition),normal);
+       float altitude=dot(ray,hemisphereLights[0].direction);
+       float edge=roughnessFactor*roughnessFactor+.02+fwidth(altitude);
+       vec3 reflected=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-edge,edge,altitude));
+       float glint=1.-smoothstep(0.,edge,abs(altitude));
+       outgoingLight+=reflected*(.039+.47*spec+.102*glint)*max(.2,.83+face)*influence;
+     #endif`:`
      outgoingLight+=vec3(.66,.804,1.)*(.031+.44*spec+.31*windowPane)*(.084+.57*strip+.88*strip2)*max(0.,.81+face);`}
      #include <opaque_fragment>`)
  }

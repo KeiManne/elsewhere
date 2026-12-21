@@ -104,12 +104,16 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
     box(red,(u-2)*.033,.803+(2-v)*.019,1.422,.012,.012,.005);
   // Leather field roll and twin buckled cinch straps behind the seat.
   tube(leather,[-.29,1.142,.831],[.29,1.142,.831],.137);
-  const fans=[];
+  const fans=[],nozzles=[];
   for(const s of [-1,1]){
     tube(brass,[s*.286,1.142,.831],[s*.302,1.142,.831],.099);
     tube(boots,[s*.148,1.142,.831],[s*.199,1.142,.831],.145);
     box(brass,s*.173,1.199,.964,.068,.045,.018);
     box(boots,s*.173,1.199,.978,.035,.022,.012);
+    // Cinch stays, two buckle tongues and a rolled hem at either end.
+    tube(dark,[s*.262,1.142,.831],[s*.276,1.142,.831],.14);
+    tube(brass,[s*.156,1.2,.989],[s*.184,1.2,.989],.006);
+    for(let j=0;j<5;j++)box(ochre,s*.175,1.165-j*.021,.978-(j-1)**2*.0019,.011,.003,.003);
     // Fairing supports, handlebars, leading canards, foot pegs.
     tube(gunmetal,[s*.095,1.027,-.706],[s*.24,1.258,-.391],.031);
     tube(dark,[s*.219,1.256,-.395],[s*.424,1.252,-.367],.042);
@@ -149,10 +153,22 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
     shell(x,y,red,[[1.04,.344],[1.14,.331]],.91);
     shell(x,y,brass,[[1.201,.278],[1.225,.315],[1.291,.284],[1.308,.266]]);
     shell(x,y,gunmetal,[[1.289,.276],[1.412,.306],[1.468,.308],[1.505,.291],[1.509,.237],[1.459,.213]]);
+    // Paired thrust collars open independently under the rudder. Keep
+    // the forward edge within the fixed cowl throughout the stroke.
+    const collar=group(body,x,y,1.512);
+    nozzles.push(collar);
     for(let i=0;i<12;i++){
       const a=i*PI/6,u=sin(a),v=cos(a);
+      add(collar,smooth,cube,i%3?0x795c49:0xb39972,.226*u,.226*v,.042,.112,.039,.137,[.37,0,-a,'ZXY']);
+      add(collar,smooth,cube,i%3?night:brass,.207*u,.207*v,.112,.102,.019,.026,[.37,0,-a,'ZXY']);
       box(i%3?dark:brass,x+u*.294,y+v*.294,1.426,.071,.048,.164,[0,0,-a]);
       box(0x8a4325,x+u*.245,y+v*.245,1.511,.021,.024,.012,[0,0,-a])
+    }
+    for(let i=0;i<2;i++){
+      const lineX=x+s*(i?.199:.147);
+      tube(i?brass:dark,[lineX,1.013,-.179],[lineX,1.003,.396],.014);
+      tube(gunmetal,[lineX,1.003,.396],[lineX,.976,.749],.014);
+      for(const z of [.015,.336,.632])tube(ochre,[lineX,1.012-.031*z,z],[lineX,1.011-.031*z,z+.027],.021)
     }
     for(let i=0;i<4;i++)box(dark,x,1.054-i*.005,-.312+i*.118,.146,.032,.066,[.14,0,0]);
     box(ivory,x+s*.156,1.04,.953,.081,.32,.26,[.37,0,-s*.39]);
@@ -307,6 +323,12 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
       flutter=(flutter+dt*(4.2+pace*2.4))%(2*PI)
     }
     fans[0].rotation.z=-rotor;fans[1].rotation.z=rotor;
+    for(let i=0;i<2;i++){
+      const side=i?1:-1,ring=nozzles[i],thrust=still?.5:max(0,min(1,pace+.22*bank*side));
+      const radius=.9+.184*thrust;
+      ring.scale.set(radius,radius,1.24-.33*thrust);
+      ring.rotation.z=side*.139*thrust
+    }
     for(const m of flares)m.scale.setScalar(.96+.29*pace+.024*sin(17*t));
     for(let i=0;i<2;i++){
       const g=tails[i].geometry,p=g.attributes.position;

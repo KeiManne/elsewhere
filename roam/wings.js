@@ -74,6 +74,29 @@ export function glider(T,skiff,eye){
      face(x,x+.032,.704,.801,.086,.082,brass);
      face(x,x+.032,.801,.848,.082,.051,carbon)
    }
+   // Raised ceramic inspection covers. Break the leading edge with
+   // access seams and bolts. All fasteners travel with their panel.
+   for(const [a,b] of [[.59,.969],[1.077,1.46],[2.023,2.132]]){
+     face(a,b,.251,.279,.109,.113,0xdcb58c);
+     face(a,b,.279,.575,.113,.095,0xffeac9);
+     face(a,b,.575,.589,.095,.086,0xba9771);
+     for(const x of [a+.018,b-.038])for(const k of [.298,.52]){
+       const y=.116-(k-.279)*.062;
+       face(x,x+.023,k,k+.016,y,y-.001,0x864328)
+     }
+   }
+   // Piano hinge leaves. The barrel centre lies exactly on the swept
+   // flap axis. Alternating brass and iron collars cover the knuckles.
+   const axle=(x,a,r)=>[x,.054+.136*x+r*Math.sin(a),.57432+.23328*x+r*Math.cos(a)];
+   for(const u of [.16,.616,1.087,1.446,2.103]){
+     for(let j=-1;j<=1;j++){
+       const x=u+j*.043,r=j?.022:.026;
+       for(let i=0;i<8;i++){
+         const a=i*Math.PI/4,b=a+Math.PI/4;
+         quad(axle(x-.021,a,r),axle(x+.021,a,r),axle(x+.021,b,r),axle(x-.021,b,r),j?carbon:brass)
+       }
+     }
+   }
    // Closed edges on swept winglets. Their lamps remain visible from ahead.
    function fin(x,h,k){
      return [2.13+x+.21*h+.204*k,.292+h*.717,.703+1.13*k+h*(.65-.47*k)]
@@ -89,6 +112,10 @@ export function glider(T,skiff,eye){
      face(x,x2,.824,.961,.054,.026,x<.54?carbon:tint);
      face(x,x2,.961,1,.026,.005,brass);
      face(x,x2,1,.824,.005,-.008,carbon)
+   }
+   for(const u of [.16,.616,1.087,1.446,2.103]){
+     face(u-.018,u+.018,.824,.943,.078,.046,brass);
+     face(u-.018,u+.018,.943,.953,.046,.028,carbon)
    }
    const flap=mesh(),hinge=new T.Vector3(0,.054,.57432);
    flap.geometry.translate(-hinge.x,-hinge.y,-hinge.z);
@@ -113,5 +140,6 @@ export function glider(T,skiff,eye){
    glow.uniforms.clock.value=t;glow.uniforms.force.value=power;
    wake?.(t,eye,height,ice)
  }
+ fly.paint=paint;
  return eye?Object.assign(fly,wingFailure(T,skiff,mount,wings,[...tips,...exhaust],paint)):fly
 }

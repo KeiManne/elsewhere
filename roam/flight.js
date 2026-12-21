@@ -15,6 +15,7 @@ import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
 import {cloudDeck} from './cloudDeck.js';
 import {bodies,stationSite,surfaceSun,orbitalSun,landingFrame} from './sky.js';
+import {plateHull} from './airframe.js';
 import {glider} from './wings.js';
 
 const {cos,sin,abs,min,max,exp,round,atan2,asin,PI}=Math;
@@ -49,6 +50,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  canopy.frustumCulled=false;canopy.renderOrder=-90;canopy.visible=false;area.sky.add(canopy);
  const clouds=cloudDeck(T,scene,sky.lightAxis),fleet=mailFleet(T,scene,sky.lightAxis);
  const wings=glider(T,skiff,camera);
+ plateHull(T,scene,wings.paint,'wing');
  const stream=particles(T,scene);
  const where=api.root.querySelector('#where');
  const launch=document.createElement('button'),hud=document.createElement('div');
@@ -916,7 +918,9 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    previous=speed;
    skiff.root.quaternion.copy(chase);skiff.root.rotateZ(bank*.84);
    const power=clamp(deep?Math.sqrt(speed/3700):speed/870,0,1);
-   skiff.update(dt,t,4+power*22,-bank);
+   // Load is filtered in ship space. Pitch the shoulders into acceleration
+   // and absorb braking at the elbows, leaving the chase camera free.
+   skiff.update(dt,t,4+power*22,-bank,-.27*load-.049*power);
    stream.visible=!!api.motion.speed&&space>.9&&speed>92;
    if(stream.visible){
      stream.position.copy(p);stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(deep?min(1990,speed*.4):min(1180,speed))

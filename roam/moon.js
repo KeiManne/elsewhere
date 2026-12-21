@@ -388,6 +388,7 @@ export function* buildMoon(T,scene,camera,api){
  const ship=makeSkiff(T,scene,keithHead,{dust:false}),wings=glider(T,ship);
  const gear=landingGear(T,scene,ground,feet);
  plateHull(T,scene,ship.fairing,'skiff');
+ plateHull(T,scene,wings.paint,'wing');
  const {rider,plumes}=ship;
  landingFlag(T,scene,ground);
  yield;

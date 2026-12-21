@@ -19,3 +19,15 @@ test('no gaps or backwards water at low or high frame rates',()=>{
    }
  }
 })
+
+test('the cantina pressure line feeds the drinking glass before its refill prompt',()=>{
+ for(let i=0;i<=66;i++){
+   const f=Math.min(1,.001+i*.91/60);
+   const flow=tapState(f,false,1/.91);
+   assert(flow.level>=0&&flow.level<=1);
+   if(i===6)assert(flow.head>0&&flow.level===0);
+   if(i===26)assert(flow.needle>.97&&flow.valve===1);
+   if(i===64)assert(flow.valve===0&&flow.tail>0&&flow.level<1);
+   if(i===66)assert(flow.valve===0&&flow.head===flow.tail&&flow.level===1)
+ }
+});

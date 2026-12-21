@@ -512,10 +512,10 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
      case 'Receipt':
        eye.position.set(-8.46,8.74,49.79);eye.lookAt(-8.442,7.014,50.65);break;
      case 'Tap':
-       eye.position.set(-9.674,8.341,39.812);eye.lookAt(narrow?-9.744:-9.965,8.041,38.256);break;
+       eye.position.set(-9.639,8.394,narrow?39.919:40.138);eye.lookAt(narrow?-9.86:-9.993,8.136,38.256);break;
      default:return
    }
-   if(narrow)eye.translateZ(name==='Tap'?.912:.54)
+   if(narrow)eye.translateZ(name==='Tap'?1.12:.54)
  }
  function focus(name){
    glance=name;age=0;turnTo=null;cutaway=false;
@@ -878,7 +878,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        plunger.position.y=7.954-(api.reduced?0:.056*sin(PI*min(1,ring/.24)));
        if(ring>=.24)ring=-1
      }
-     if(club.visible)serve(api.reduced?0:t,fill);
+     if(club.visible)serve(t,fill,api.reduced,here&&hypot(x+10.08,z-38.363)<5.6);
      // Cut away only the side wall when the chase arm trails outside the room.
      walls[0].visible=first||!here||camera.position.z>36.1;
      walls[1].visible=first||!here||camera.position.z<53.9;

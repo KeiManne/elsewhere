@@ -1,3 +1,4 @@
+import {tapState} from './tap.js';
 import {droidKit} from './linerDroids.js';
 import {glossGLSL} from './roomLight.js';
 
@@ -157,18 +158,18 @@ export function cellar(T,club,uniforms){
 // visible to somebody walking by, after they leave the close shot.
 export function water(T,club,light){
  const tray=new T.Group();tray.position.set(-10.08,8.074,38.363);club.add(tray);
- const {part,cap,round,peg,mount}=droidKit(T);
+ const {part,cap,round,peg,mount,disc,box}=droidKit(T);
  const silvered=silver(T,light);
  const label=document.createElement('canvas');label.width=390;label.height=232;
  const c=label.getContext('2d');
  c.fillStyle='#e3cda5';c.fillRect(0,0,390,232);
  c.fillStyle='#371e16';c.textAlign='center';
- c.font='bold 31px monospace';c.fillText('S P A R K L I N G',195,53);
+ c.font='bold 31px monospace';c.fillText('S P A R K L I N G',195,53,282);
  c.fillStyle='#8f2a12';c.translate(190,108);c.rotate(-.067);
- c.font='italic 53px Georgia';c.fillText('Please stop',0,10);c.fillText('asking for oil.',0,73);
+ c.font='italic 53px Georgia';c.fillText('Please stop',0,10);c.fillText('asking for oil.',0,73,284);
  for(const s of [-1,1]){
-   c.fillStyle='#d5ae72';c.fillRect(165*s-6,-117,46,276);
-   c.fillStyle='#e6bf88';c.fillRect(152*s-5,-116,12,276)
+   c.fillStyle='#d5ae72';c.fillRect(s>0?161:-208,-151,46,296);
+   c.fillStyle='#e6bf88';c.fillRect(s>0?165:-174,-151,12,296)
  }
  const lettering=new T.CanvasTexture(label);lettering.colorSpace=T.SRGBColorSpace;lettering.anisotropy=4;
  const sign=new T.Mesh(new T.PlaneGeometry(.676,.403),new T.MeshBasicMaterial({map:lettering}));
@@ -179,10 +180,44 @@ export function water(T,club,light){
  const lip=new T.TorusGeometry(.182,.009,8,36);
  part(lip,nickel,0,.632,0,1,1,1,PI/2);
  for(const y of [.011,.066])part(lip,nickel,0,y,0,.87,.87,.87,PI/2);
+ // A pigtailed brass pressure line comes off the main valve.
+ const gx=-.391,gy=.788,gz=-.31;
+ hose(T,part,copper,.025,[[0,.394,-.573],[gx,.39,-.534],[gx-.087,.461,-.44],[gx,.501,gz],[gx,.671,gz]]);
+ for(const y of [.553,.602,.625])peg(y===.602?iron:nickel,gx,y,gz,.09,.022);
+ disc(iron,gx,gy,gz-.016,.353,.121);
+ const ring=new T.TorusGeometry(.157,.019,8,36);
+ part(ring,0xc38648,gx,gy,gz+.053,1,1,1);
+ part(ring,nickel,gx,gy,gz+.066,.94,.94,.534);
+ for(let j=0;j<5;j++){
+   const a=j*2*PI/5;
+   disc(nickel,.072*sin(a),1.078+.072*cos(a),.092,.018,.016)
+ }
+ for(const y of [.869,.893,.942])peg(y===.893?seal:nickel,0,y,0,.167,.017);
  const shelf=mount(tray);shelf.children[0].material=silvered;
- peg(nickel,0,.198,0,.04,.396);
- part(cap,0xb94423,0,.397,0,.143,.149,.148);
- const pull=mount(tray,0,1.114,.069);
+ // The red sector is the relief setting. A counterweight settles on
+ // the short side of the hand as the cartridge runs out of pressure.
+ const clock=document.createElement('canvas');clock.width=clock.height=256;
+ const meter=clock.getContext('2d');
+ meter.translate(128,128);meter.fillStyle='#ffedbd';meter.fillRect(-128,-128,256,256);
+ meter.fillStyle='#302523';meter.font='bold 24px Georgia';meter.textAlign='center';
+ meter.fillText('CO₂',0,-26);meter.font='bold 15px monospace';meter.fillText('BAR',0,44);
+ for(let i=0;i<=36;i++){
+   const a=i/36*4.77-2.385;
+   meter.save();meter.rotate(a);
+   meter.fillStyle=i>=30?'#ac2612':'#292422';
+   meter.fillRect(-1.75,-115,i%6?3:5,i%6?13:26);meter.restore();
+   if(!(i%6))meter.fillText(i/6,74*sin(a),-74*cos(a)+6)
+ }
+ const atlas=new T.CanvasTexture(clock);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;
+ const face=new T.Mesh(new T.CircleGeometry(.151,40),new T.MeshBasicMaterial({map:atlas}));
+ face.position.set(gx,gy,gz+.057);tray.add(face);
+ box(0xcc1d09,0,.034,0,.009,.177,.008);
+ disc(iron,0,-.033,0,.021,.011);disc(copper,0,0,.004,.032,.014);
+ const needle=mount(tray,gx,gy,gz+.068);
+ peg(nickel,0,.104,0,.04,.208);
+ part(cap,0xb94423,0,.223,0,.14,.141,.138);
+ peg(copper,0,.159,0,.083,.022);
+ const pull=mount(tray,0,1.114,.069);pull.children[0].material=silvered;
  const fill=new T.Group();fill.position.y=.051;tray.add(fill);
  const crystal=new T.Mesh(new T.CylinderGeometry(.183,.155,.616,48,1,true),new T.ShaderMaterial({
    uniforms:light,transparent:true,depthWrite:false,
@@ -214,30 +249,85 @@ export function water(T,club,light){
      }`
  }));
  crystal.renderOrder=6;crystal.position.y=.321;tray.add(crystal);
- const fluid=new T.Mesh(new T.CylinderGeometry(.164,.148,.513,36),new T.MeshPhongMaterial({
+ const fluid=new T.Mesh(new T.CylinderGeometry(.177,.154,.513,36,1,true),new T.MeshPhongMaterial({
    color:0x4ca9b1,transparent:true,emissive:0x124d51,specular:0xe9e5c3,shininess:69,opacity:.59,depthWrite:false
  }));
- fluid.renderOrder=5;fluid.position.y=.265;fill.add(fluid);
- const stream=new T.Mesh(new T.CylinderGeometry(.012,.019,1,9),new T.MeshBasicMaterial({color:0xb8f7fa,transparent:true,opacity:.78}));
- tray.add(stream);
- const fizz=new T.InstancedMesh(cap,new T.MeshBasicMaterial({color:0xe3fff5}),55);
+ fluid.renderOrder=4;fluid.position.y=.2565;fill.add(fluid);
+ const rim=fluid.geometry.attributes.position,full=rim.array.slice(0,37*3);
+ const surface=new T.Mesh(new T.CircleGeometry(.164,44),new T.ShaderMaterial({
+   uniforms:{...light,phase:{value:0},force:{value:0}},transparent:true,depthWrite:false,
+   vertexShader:`
+     varying vec2 st;
+     varying vec3 p;
+     void main(){
+       st=position.xy;
+       p=(modelMatrix*vec4(position,1.)).xyz;
+       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+     }`,
+   fragmentShader:`
+     ${glossGLSL}
+     varying vec2 st;
+     varying vec3 p;
+     uniform float phase,force;
+     void main(){
+       float d=length(st);
+       float crest=cos(d*152.-41.*phase);
+       float edge=smoothstep(.145,.164,d);
+       float slope=(crest*.18-.2*exp(-d*47.))*force+.35*edge;
+       vec2 r=st/max(.003,d);
+       vec3 n=normalize(vec3(r.x*slope,1.,-r.y*slope));
+       vec3 v=normalize(p-cameraPosition);
+       vec3 b=reflect(v,n);
+       vec3 gloss=roomReflection(p,b,.082+.17*force);
+       float wick=pow(max(0.,1.-abs(b.z+.23)),28.);
+       vec3 colour=vec3(.068,.213,.255)+.18*edge+gloss*.89+wick*vec3(.93,.72,.46);
+       colour+=force*vec3(.7,.99,1.)*(.135*crest+1.36*exp(-d*30.));
+       gl_FragColor=vec4(colour,.69+.23*edge);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ }));
+ surface.rotation.x=-PI/2;surface.renderOrder=5;tray.add(surface);
+ const stream=new T.Mesh(new T.CylinderGeometry(.021,.013,1,12),new T.MeshBasicMaterial({color:0xb8f7fa,transparent:true,opacity:.78}));
+ stream.renderOrder=5;tray.add(stream);
+ const fizz=new T.InstancedMesh(cap,new T.MeshBasicMaterial({color:0xe3fff5}),96);
  fizz.frustumCulled=false;fill.add(fizz);
  const pose=new T.Object3D();
- return (t,amount)=>{
-   fill.visible=amount>0;stream.visible=amount>0&&amount<1;
-   pull.rotation.x=stream.visible?.537*sin(PI*amount):0;
+ let last=-1,paused=false;
+ return (time,amount,reduced,near)=>{
+   const freeze=reduced||!near,changed=last!==amount;
+   if(!changed&&(amount===0||freeze&&paused))return;
+   paused=freeze;last=amount;
+   const t=freeze?0:time;
+   const jet=tapState(amount,reduced,1/.91);
+   const active=amount>0&&amount<1;
+   const level=jet.level,y=.051+level*.513;
+   fill.visible=surface.visible=level>0;
+   stream.visible=active&&jet.head>jet.tail;
+   pull.rotation.x=stream.visible?.595*jet.valve:0;
+   needle.rotation.z=2.385-3.298*(reduced?jet.valve:active?jet.needle:0);
+   if(stream.visible){
+     const length=.871-y;
+     stream.position.y=.871-.5*(jet.head+jet.tail)*length;
+     stream.scale.set(1+.092*cos(t*49),length*(jet.head-jet.tail),1+.084*sin(t*49))
+   }
    if(!fill.visible)return;
-   const level=.031+.961*amount;
    fill.scale.y=level;
-   stream.position.y=.873-.5*(.821-level*.512);
-   stream.scale.y=.821-level*.512;
-   stream.scale.x=1+.174*cos(t*49);
+   // The inside of the tumbler flares by 23 mm from foot to rim.
+   const radius=.154+.023*level;
+   if(changed){
+     for(let i=0;i<37;i++)rim.setXYZ(i,full[i*3]*radius/.177,full[i*3+1],full[i*3+2]*radius/.177);
+     rim.needsUpdate=true
+   }
+   surface.scale.setScalar(radius/.164);surface.position.y=y;
+   surface.material.uniforms.phase.value=t;
+   surface.material.uniforms.force.value=!freeze&&active?Math.min(1,level*22,(1-jet.tail)*4):0;
    for(let i=0;i<fizz.count;i++){
+     const u=i<64?(.25*t*(1+(i%5)*.47)+i*.671)%1:1;
      const a=i*2.4+.13*sin(t+i);
-     const r=.143*((i*.643)%1)**.41;
-     const size=.011+.007*sin(19*i);
-     const y=i<33?(.191*t*(1+(i%5)*.4)+i*.671)%1:1;
-     pose.position.set(r*cos(a),.014+.513*y+.004*sin(t*16+i),r*sin(a));
+     const r=(.136+.016*u)*((i*.643)%1)**.41;
+     const size=(.006+.005*sin(19*i))*(.599+.74*u);
+     pose.position.set(r*cos(a),.513*u+.004*sin(t*16+i),r*sin(a));
      pose.scale.setScalar(size);pose.updateMatrix();fizz.setMatrixAt(i,pose.matrix)
    }
    fizz.instanceMatrix.needsUpdate=true

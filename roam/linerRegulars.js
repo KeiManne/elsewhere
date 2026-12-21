@@ -189,7 +189,7 @@ export function regulars(T,club,api,use,focus,light){
    const shoulder=new T.Vector3(),elbow=new T.Vector3(),wrist=new T.Vector3(),edge=new T.Vector3();
    const rest=new T.Vector3(.112,top+.2055,.963);
    const phase=x*1.8;
-   let gaze=0,lift=0,say=0,voice=0,shrug=0,brassEnd=0,check=0,onTable=true,startle=0;
+   let gaze=0,lift=0,say=0,voice=0,shrug=0,brassEnd=0,check=0,onTable=true,startle=0,reach=0;
    return (dt,t,px,pz,cheering,fill,impact)=>{
      const facing=atan2(px-x,pz-z)-yaw;
      const spoken=api.spokenTime(name),talking=spoken>=0;
@@ -240,7 +240,7 @@ export function regulars(T,club,api,use,focus,light){
        }
        wrist.set(.131,.018,-.063).applyQuaternion(grip.quaternion).add(grip.position);
      }else{
-       const reach=Number(fill>0&&fill<1);
+       reach+=(Number(fill>0&&fill<1)-reach)*k;
        grip.position.set(.42-.527*wipe*(1-say)*(1-startle)-.34*reach,top,.714+.147*wipe-.09*startle);
        wrist.copy(grip.position);wrist.y+=.151;wrist.z-=.04
      }

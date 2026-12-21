@@ -2,8 +2,8 @@ const {min,max,exp,cos}=Math;
 // The last water leaves the nozzle at the closing clunk. At the neck
 // the jet is already faster and narrower than it was at the tap.
 export const fillTime=1.51;
-export function tapState(fill,reduced){
- const t=fill*fillTime,fall=.135,close=fillTime-fall;
+export function tapState(fill,reduced,duration=fillTime){
+ const t=fill*duration,fall=.135,close=duration-fall;
  const down=age=>{
    const u=min(1,max(0,age/fall));
    return u*(.906+.094*u)

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {blocksFoot,elevation,floor,quay,port,south,stair,steps,landing,paving,clocks,tables,garden} from './riverWalk.js';
+import {blocksFoot,elevation,tread,floor,quay,port,south,stair,steps,landing,paving,clocks,tables,garden} from './riverWalk.js';
 import {lanes} from './lanes.js';
 import * as T from 'three';
 import {masonry} from './civic.js';
@@ -92,6 +92,15 @@ test('the handrail, lines and life rings stay clear of the promenade',()=>{
  assert.ok(geometry.index.array instanceof Uint16Array);
  assert.ok(Number.isFinite(geometry.boundingSphere.radius));
  geometry.dispose();material.dispose()
+});
+
+test('Both feet can stand flat on every Flinders Street step without moving the camera in jumps',()=>{
+ for(let i=0;i<8;i++)for(const u of [-3,-.13,.13,3])for(const shift of [-.13,.13]){
+   const v=3.885-.389*i+shift;
+   const x=clocks.x+(v-u)*Math.SQRT1_2,z=clocks.z-(v+u)*Math.SQRT1_2;
+   assert.equal(tread(x,z),floor+.182*(i+1));
+   assert.ok(Math.abs(tread(x,z)-elevation(x,z))<.182)
+ }
 });
 
 test('Stone treads stay within one riser of the walking plane beside the lower quay',()=>{

@@ -248,7 +248,44 @@ export function stone(T,uniforms,lowPower=false){
        }
      }
      ${trackFinish}
-     else if(tint.w>46.5){
+     else if(tint.w>47.5){
+       // Flinders Street faces diagonally across the junction.
+       vec2 delta=point.xz+vec2(33.56,188.19);
+       vec3 q=vec3(-(delta.x+delta.y)*.707107,point.y-10.5,(delta.x-delta.y)*.707107);
+       float near=1.-smoothstep(10.,39.,length(point-cameraPosition));
+       vec2 uv=vec2(q.x+(abs(n.x)-abs(n.z))*.1,n.y>.6?q.z:q.y);
+       vec3 grit=texture2D(roadMap,uv*.568+q.z*.024).rgb;
+       vec3 patina=texture2D(tileMap,uv*.326).rgb;
+       float gritValue=grit.r*.65+patina.r*.35;
+       if(tint.w<48.5){
+         float local=abs(q.x);
+         float line=mod(q.x+1.573,1.573);
+         float aa=fwidth(q.x);
+         float kerf=1.-smoothstep(.002,.007+aa*.67,min(line,1.573-line));
+         float cut=mod(4.084-q.z,.389);
+         float back=n.y>.6?smoothstep(.217,.391,cut):.51;
+         float wear=1.-smoothstep(.031,.246,cut+.047*(grit.r-.42));
+         float gap=min(abs(local-1.71),abs(local-5.72));
+         float foot=1.-smoothstep(.034,.226,length(vec2(gap,cut-.195)));
+         float shadow=max(foot,.31*(1.-smoothstep(.01,.233,gap)))*step(.5,q.z);
+         vec3 rock=outgoingLight*(.471+1.321*gritValue)*(1.-.52*kerf*near);
+         rock*=1.-.216*back-.451*shadow;
+         outgoingLight=rock+(.081*edge+.123*wear)*(air(r)*.37+vec3(.061,.047,.029))*max(n.y,.1);
+       }else if(tint.w<49.5){
+         vec3 refl=normalize(r+.147*near*(grit-.5));
+         vec3 reflected=mix(air(refl),streetView(point,refl,.87+gritValue),streetReady*near);
+         float stripe=pow(max(0.,1.-abs(refl.y-.17)),13.);
+         outgoingLight=tint.rgb*((.228+.524*edge)*min(reflected,vec3(2.7))+.191*stripe+.016+2.26*sparkle*direct)
+            +outgoingLight*(.42+.53*gritValue);
+       }else{
+         vec2 seam=uv*vec2(.923,2.144);
+         seam.x+=.5*mod(floor(seam.y),2.);
+         vec2 gap=1.-smoothstep(vec2(.002),.014+fwidth(seam),.5-abs(fract(seam)-.5));
+         float lime=fract(dot(floor(seam),vec2(.1343,.7211)));
+         outgoingLight*=.501+.845*gritValue+.238*lime-.29*max(gap.x,gap.y)*near;
+         outgoingLight+=.013*edge*air(r);
+       }
+     }else if(tint.w>46.5){
        // Ironbark slats run across the berth. The coping runs with the river.
        vec2 q=mat2(.9784544,-.2064629,.2064629,.9784544)*point.xz;
        bool cap=point.y>2.;
@@ -365,6 +402,24 @@ export function stone(T,uniforms,lowPower=false){
        vec3 sky=mix(across,air(r),smoothstep(.036,.277,r.y));
        if(kiosk&&streetReady>0.&&length(point-cameraPosition)<30.)sky=streetView(point,r,1.04);
        outgoingLight=mix(display,sky,fresnel)+vec3(.013,.017,.019)+sun*vec3(1.,.68,.37);
+     }
+     if(point.x< -24.&&point.x> -52.&&point.z< -171.&&point.z> -199.&&point.y<16.93&&tint.w!=1.){
+       vec2 a=point.xz+vec2(33.56,188.19);
+       vec2 p=vec2(-a.x-a.y,a.x-a.y)*.707107;
+       float y=point.y-10.5;
+       // Two vertical sconces and three rows of lamps inside the concourse.
+       vec2 close=vec2(abs(p.x)-5.89,p.y-.361);
+       float glow=exp(-.72*dot(close,close)-.417*pow(max(abs(y-3.32)-.53,0.),2.));
+       float aisle=smoothstep(-.7,1.47,-p.y)*(1.-smoothstep(4.96,5.41,abs(p.x)));
+       vec2 bulb=vec2(mod(p.x+1.705,3.41)-1.705,mod(p.y+2.4215,2.283)-1.1415);
+       float cone=exp(-dot(bulb,bulb)*.79);
+       float bounce=.33+.46*cone+.59*max(0.,dot(n,normalize(vec3(bulb.x-bulb.y,5.1-y,bulb.x+bulb.y))));
+       outgoingLight+=(tint.rgb+.073)*vec3(1.,.593,.265)*(glow*1.89+aisle*bounce*.41);
+       if(y<1.491&&y>1.38&&p.y<0.){
+         vec2 foot=abs(vec2(mod(p.x+.4685,.937)-.4685,p.y+1.92));
+         float occlusion=length(max(foot-vec2(.116,.609),0.));
+         outgoingLight*=.32+.68*smoothstep(0.,.39,occlusion);
+       }
      }
      // Southgate. The gallery spotlights repeat over each framed bay.
      // Broaden the cones towards the floor and let the light run over the sill.

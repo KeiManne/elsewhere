@@ -29,6 +29,11 @@ export function elevation(x,z){
  return floor
 }
 export function tread(x,z){
+ // The camera follows the grade. A foot plants on the solid step below it.
+ if(z< -173&&z> -201.14&&x< -18&&x> -46){
+   const [u,v]=here(x,z);
+   if(abs(u)<6.31&&v>=0)return floor+.182*max(0,min(8,Math.ceil((4.084-v)/.389)))
+ }
  return x>=stair&&x<=landing&&z>=south(x)+9.65&&z<=south(x)+19.77?paving(x):elevation(x,z)
 }
 export function paving(x){

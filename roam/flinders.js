@@ -6,6 +6,8 @@ const brass=0xc59a48,ochre=0xca843b,lemon=0xffcc77,shade=0x86492f,stone=0xe5a651
 const brick=0x9a4930,iron=0x2a2922,lime=0xf1ce91,copper=0x497060,slate=0x2e3b38;
 const gold=0x985b2e,salt=0xe0d6bd,basalt=0x695650,pane=glass+0x1b2a27;
 const rot=3*PI/4;
+// Surface numbers 48 to 50 are shared with the station pass in yarraLight.
+const tread=0x30000000,bronze=0x31000000,ashlar=0x32000000,bronzed=bronze+0xc6914c;
 export function front(x,y,z){
  return [clocks.x+(z-x)*Math.SQRT1_2,floor+y,clocks.z-(z+x)*Math.SQRT1_2]
 }
@@ -86,7 +88,9 @@ function corner(T,scene,m){
  box(0,.664,-7.726,13,1.552,14.284,0x3000000+0x847265);
  box(0,5.646,-7.171,13.72,.342,13.7,0x78623c);
  for(const s of [-1,1]){
-   box(s*5.78,3.43,-7,1,4.26,14,0x8e6132);
+   box(s*5.78,3.43,-7,1,4.26,14,ashlar+0x94643a);
+   box(s*5.27,1.82,-7,.128,.763,13.95,0x26443e);
+   box(s*5.193,2.22,-7,.043,.045,13.99,bronzed);
    for(let j=0;j<5;j++){
      box(s*5.223,3.33,-1.91-j*2.5,.223,3.62,.301,lemon);
      box(s*5.22,3.421,-3.16-j*2.5,.133,1.75,1.426,j%3===2?lamp+0xf4c79c:pane)
@@ -105,27 +109,62 @@ function corner(T,scene,m){
    box(x,3.442,-13.973,.782,3.219,.18,pane);
    box(x,3.395,-13.764,.106,4,.16,0x261a11);
    box(x,3.893,-7.579,.832,.733,.197,0x101417);
-   for(let j=0;j<4;j++)box(x,4.11-j*.14,-7.47,.514-.02*(i+j),.047,.043,lamp+(j?0xb6ceda:0xefad37));
-   box(x,1.939,-1.922,.183,.962,1.118,0x395554);
-   box(x,2.423,-1.922,.226,.111,1.154,0xb5af99);
-   box(x,2.548,-1.669,.197,.176,.337,0x1d272b);
-   box(x,2.613,-1.489,.142,.056,.041,lamp+(i%3?0x62bc64:0xf14413));
-   box(x+.468,1.926,-1.949,.728,.667,.049,0x533b33);
+   box(x,4.873,-7.579,.048,1.29,.065,iron);
+   box(x,3.893,-7.47,.799,.688,.037,0x101317);
+   box(x,1.939,-1.922,.192,.962,1.118,0x2d000000+0x395554);
+   box(x,2.423,-1.922,.226,.111,1.154,0x2b000000+0xb5af99);
+   box(x,1.553,-1.927,.208,.188,1.15,iron);
+   box(x,2.084,-1.353,.158,.431,.032,iron);
+   box(x,2.084,-1.331,.107,.072,.017,bronzed);
+   box(x,2.548,-1.669,.199,.17,.329,0x1d272b);
+   box(x,2.546,-1.491,.167,.14,.034,0x102018);
+   // Recessed tap target and a directional signal that can be read
+   // without relying on a red/green difference.
+   turn(x,2.631,-1.578,[[0,.078],[.009,.078],[.009,.064,0xf6bf2d],[.008,.059],[.008,0]],iron,12);
+   for(const k of [-1,1]){
+     if(i%3)bar(x+k*.048,2.531,-1.468,x,2.578,-1.468,.013,lamp+0x77fb88,4);
+     else bar(x+k*.035,2.509,-1.468,x-k*.035,2.579,-1.468,.011,lamp+0xff3b0b,4)
+   }
+   if(i%3)box(x,2.534,-1.467,.021,.077,.018,lamp+0x77fb88);
+   box(x+.468,1.926,-1.949,.728,.667,.049,glass+0x254241);
+   box(x+.468,1.652,-1.91,.656,.025,.046,0x2b000000+0xadb8af);
    box(x+.468,1.96,-1.91,.591,.049,.067,brass)
  }
+ sign(T,scene,...front(0,3.893,-7.441),10.307,.667,rot,timetable,1024);
  for(let i=-2;i<=2;i++)box(i*2.074,1.413,-1.48,.281,.046,1.558,0x99894a);
  for(let i=0;i<8;i++){
-   box(0,.091*(i+1),3.885-i*.389,12.625,.182*(i+1),.398,0x918477);
-   box(0,.1813*(i+1),4.024-i*.389,12.605,.012,.069,i===7?0xf1b739:0xb5a797)
+   const z=4.084-i*.389,y=.182*(i+1);
+   box(0,y*.5,z-.199,12.625,y,.398,tread+0x807d78);
+   box(0,y-.029,z-.084,12.622,.052,.206,tread+0xaca495);
+   box(0,y-.012,z+.009,12.621,.016,.018,bronze+0xb89258);
+   box(0,y+.001,z-.039,12.605,.008,.069,i===7?0xf1b739:0xd4caae);
+   for(const d of [.026,.057])box(0,y+.006,z-d,12.608,.004,.008,0x463f3a);
+   if(i===7||!i)box(0,y+.003,z-.211,12.6,.01,.212,0x2c000000+0xd5a54f)
  }
- box(0,.728,-.78,12.722,1.456,3.584,basalt);
+ box(0,.728,-.78,12.722,1.456,3.584,tread+0x827a6f);
  for(const s of [-1,1]){
    for(const x of [1.71,5.72]){
-     bar(x*s,2.377,.947,x*s,1.139,3.823,.035,brass);
-     for(let k=0;k<=3;k++)bar(x*s,1.393-.359*k,1.018+k*.908,x*s,2.346-.386*k,1.018+k*.908,.032,iron)
+     // Each foot lands on a tread. The rail drops by one riser per going.
+     const height=z=>2.403-(z-1.166)*.182/.389;
+     const X=x*s;
+     bar(X,height(.983),.983,X,height(3.958),3.958,.042,bronzed,12);
+     for(const k of [0,2,5,7]){
+       const z=1.166+.389*k,y=1.456-.182*k,h=height(z)-y;
+       turn(X,y,z,[[0,.102],[.027,.102],[.044,.073,bronzed],[.065,.052],[.178,.044],
+         [.19,.051,bronzed],[.207,.043,bronzed],[h-.133,.032],[h-.126,.046,bronzed],[h-.096,.046,bronzed],[h-.053,.057],[h,.036,bronzed]],iron,8)
+     }
+     for(const z of [.983,3.958]){
+       const y=height(z);
+       turn(X,y-.087,z,[[0,.002],[.019,.054],[.059,.069],[.102,.071],[.135,.061],[.155,.038],[.163,.001]],bronzed,10)
+     }
    }
-   box(7.336*s,8.971,-1.178,3.112,17.942,2.36,stone);
-   box(s*7.69,.841,.126,2.514,1.686,.738,basalt);
+   box(7.336*s,8.971,-1.178,3.112,17.942,2.36,ashlar+stone);
+   box(s*7.69,.841,.126,2.514,1.686,.738,tread+basalt);
+   box(s*7.69,1.705,.156,2.593,.145,.776,ashlar+0xe5b472);
+   box(s*7.69,1.596,.172,2.576,.066,.732,bronzed);
+   box(s*5.89,3.313,.219,.26,1.203,.208,iron);
+   box(s*5.89,3.313,.373,.187,1.071,.136,lamp+0xffcf79);
+   for(const y of [2.766,2.891,3.739,3.859])box(s*5.89,y,.333,.248,.048,.256,bronzed);
    for(let k=0;k<13;k++){
      box(s*7.01,1.945+.71*k,.014,2.625,.678,.232,k%3===0?0xde9a48:stone)
    }
@@ -159,7 +198,7 @@ function corner(T,scene,m){
    face(V(a,radius+.62,.58),V(a,radius+.67,.02),V(b,radius+.67,.02),V(b,radius+.62,.58),shade);
    face(V(a,radius,.586),V(a,radius+.62,.586),V(a+.004,radius+.62,.586),V(a+.004,radius,.586),gold);
    for(const [r,z,width,colour] of [[radius+.728,.268,.074,brass],[radius-.095,.249,.125,shade],[radius-.293,-.321,.074,iron]]){
-     bar(...V(a,r,z+shift),...V(b,r,z+shift),width,colour)
+     bar(...V(a,r,z+shift),...V(b,r,z+shift),width,colour,6,width,false)
    }
  }
  for(let i=-8;i<=8;i++){
@@ -204,10 +243,20 @@ function corner(T,scene,m){
  },1024);
  box(0,5.47,-.433,11.368,1.315,.687,iron);
  for(let i=-5;i<=5;i++){
-   const x=i*.984;
-   bar(x,5.641,-.114,x,5.641,.099,.417,gold,18);
-   bar(x,5.641,.099,x,5.641,.13,.377,iron,18)
+   const x=i*10.811/11;
+   // Recess the face within a rolled metal lip, so the rim masks the
+   // edge of the dial as the player walks beneath the clocks.
+   bar(x,5.655,-.114,x,5.655,.156,.418,iron,20);
+   const rim=[[.425,.032],[.414,.103],[.376,.174],[.376,.208],[.361,.223],[.337,.223],[.324,.206],[.321,.159]];
+   const arc=a=>rim.map(([r,z])=>[x+r*cos(a),5.655+r*sin(a),z]);
+   let last=arc(0);
+   for(let k=1;k<=28;k++){
+     const next=arc(k*PI/14);
+     for(let j=1;j<rim.length;j++)face(last[j-1],next[j-1],next[j],last[j],j===3||j===7?iron:j===1?gold:bronzed);
+     last=next
+   }
  }
+ for(const y of [4.814,5.136,6.118])box(0,y,.136,10.91,.036,.119,bronzed);
  sign(T,scene,...front(0,5.452,.167),10.811,1.277,rot,board,2048);
  at(0,0,0);
  turn(-38.103,27.11,-182.901,[[0,8.34],[3.968,8.34],[4.109,8.81],[4.48,8.84],[4.61,8.64]],stone,8,1,PI*.125);
@@ -236,12 +285,29 @@ export function dial(ctx,w,hour,minute,dark=true){
  ctx.restore()
 }
 const departures=['LILYDALE','BELGRAVE','GLEN WAVERLEY','ALAMEIN','FRANKSTON','SANDRINGHAM','CRANBOURNE','PAKENHAM','WERRIBEE','WILLIAMSTOWN','SUNBURY'];
+function timetable(ctx,w,h){
+ const cell=w/11;
+ ctx.textAlign='left';
+ for(let i=0;i<departures.length;i++){
+   const x=cell*(i+.122),minute=27+(i*7)%29;
+   ctx.fillStyle='#ffbe55';ctx.font='bold 13px monospace';ctx.fillText('18:'+minute,x,h*.248);
+   ctx.fillStyle='#9ce8bd';ctx.fillText(String(i+1),x+cell*.586,h*.248);
+   ctx.fillStyle='#ffe9ab';ctx.font='bold 11px Arial';ctx.fillText(departures[i],x,h*.495,cell*.76);
+   ctx.fillStyle='#7a8076';ctx.fillRect(x,h*.59,cell*.75,1);
+   ctx.font='9px Arial';ctx.fillStyle='#d3e2da';ctx.fillText(i%3?'All stations':'Via City Loop',x,h*.81,cell*.76)
+ }
+}
 function board(ctx,w,h){
  const cell=w/11;
  ctx.fillStyle='#1b221f';ctx.fillRect(0,h*.757,w,h*.235);
  ctx.font='bold '+cell*.101+'px Arial';ctx.textAlign='center';
  for(let i=0;i<11;i++){
-   ctx.save();ctx.translate(cell*(i+.157),h*.08);dial(ctx,cell*.686,18,27+(i*7)%29,false);ctx.restore();
+   ctx.save();ctx.translate(cell*(i+.157),h*.08);dial(ctx,cell*.686,18,27+(i*7)%29,false);
+   const r=cell*.343;
+   const grad=ctx.createRadialGradient(r,r,cell*.178,r,r*1.17,r);
+   grad.addColorStop(0,'#93521a00');grad.addColorStop(.81,'#93521a20');grad.addColorStop(1,'#471c04b3');
+   ctx.fillStyle=grad;ctx.beginPath();ctx.arc(r,r,r*.962,0,2*PI);ctx.fill();
+   ctx.restore();
    ctx.fillStyle='#ffde77';ctx.fillRect(i*cell+2,h*.788,cell-4,h*.179);
    ctx.fillStyle='#131915';ctx.fillText(departures[i],(i+.5)*cell,h*.908,cell*.955)
  }

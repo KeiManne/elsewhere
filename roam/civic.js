@@ -68,7 +68,7 @@ export function masonry(T,parent,mat){
    face(d,v,w1,h0,ink);face(e,w0,u,a,ink);
    face(u,w0,w1,v,ink);face(e,a,d,h0,ink)
  }
- function bar(x,y,z,u,v,w,r,ink,steps=6,end=r){
+ function bar(x,y,z,u,v,w,r,ink,steps=6,end=r,caps=true){
    const dx=u-x,dy=v-y,dz=w-z,dist=hypot(dx,dy,dz);
    if(dist<.00001)return;
    const L=hypot(dx,dz),a=L?dz/L:1,b=L?-dx/L:0;
@@ -79,7 +79,7 @@ export function masonry(T,parent,mat){
      const P=[x+r*f,y+r*g,z+r*h],Q=[u+end*f,v+end*g,w+end*h];
      if(i){
        face(U,P,Q,V,ink);
-       {
+       if(caps){
          face(U,[x,y,z],P,null,ink);face(V,Q,[u,v,w],null,ink)
        }
      }

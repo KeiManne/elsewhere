@@ -245,7 +245,10 @@ export function icedTea(T,counter,uniforms,hand){
  parent.scale.setScalar(.702);counter.add(parent);
  const [fill]=glasses(T,[parent],{session:uniforms.barMap.value,clarity:uniforms.barReady},[hand,new T.Vector3()],[-.618,1.137,-5.166],
    [-.628,1.881,-5.248],[-1.82,1.881,-5.248],[-1.17,1.979,-7.56],true);
- fill(.99,-.087,false)
+ fill(.99,-.087,false);
+ return time=>{
+   if(time<2.1)fill(.99,.53*Math.sin(15.98*time)*Math.exp(-2.5*time)*Math.min(1,Math.max(0,2-time)*4)-.087,false)
+ }
 }
 function glasses(T,places,source,hands,origin,bulb,shade,can,dining=false){
  const profile=[[0,.001],[.067,.001],[.072,.002],[.073,.004],[.073,.011],

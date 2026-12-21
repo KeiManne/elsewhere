@@ -17,7 +17,7 @@ export function supper(T,root,paint,served){
  const x=seats[3],plate=new T.Group(),meal=new T.Group();
  root.add(plate);plate.add(meal);
  const {material,hand:shadow,lift,curl,order:choice}=tableLight(T,paint(0));
- icedTea(T,root,paint(0).uniforms,shadow);
+ const tea=icedTea(T,root,paint(0).uniforms,shadow);
  // Pressed pulp board, just off square to the grout.
  const mat=counterMesh(T,root,material);
  mat.grid(64,4,(u,v,i,j)=>{
@@ -74,7 +74,8 @@ export function supper(T,root,paint,served){
  pans(T,root,material,x,top);
  plate.traverse(o=>{if(o.isMesh)o.castShadow=true});
  rack.traverse(o=>{if(o.isMesh)o.castShadow=true});
- function pose(order,passed,kind,season,bite,done,focalPoint){
+ function pose(order,passed,kind,season,bite,done,focalPoint,impact){
+   tea(impact);
    plate.visible=!!order&&passed>0;
    if(!plate.visible){
      if(served.y)dress(0,spoonGrip,0);
@@ -105,6 +106,7 @@ export function supper(T,root,paint,served){
    const f=ease(min((season-.133)*3.57,(.866-season)*3.57));
    const hold=ease(min(season*6.87,(1-season)*6.87));
    const hot=kind==='red',k=hot?0:f;
+   material.uniforms.juice.value=hot?0:ease((season-.486)*7);
    const grip=ease(min((season-.356)*12,(.659-season)*12))*k;
    // Rotate about the lime's centre so the padded fingertips stay on
    // opposite sides of the rind as the two faces turn over the plate.

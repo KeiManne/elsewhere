@@ -65,7 +65,7 @@ export function* taqueria(T,scene,camera,api){
  const p=new T.Vector3(),focalPoint=new T.Vector3();
  const speak=text=>api.speak('Marisol',text);
  let yaw=0,pitch=0,walked=0,last='',seat=0,close=0,down=0,look=0,tilt=0,duck=0;
- let mode='walk',age=0,waiting=false,order='',dressing='',slide=0,season=0,bite=0;
+ let mode='walk',age=0,waiting=false,order='',dressing='',slide=0,season=0,bite=0,impact=2;
  let previous=api.storage.getItem(history),welcome=true;
  function to(next){
    age=0;mode=next;
@@ -106,7 +106,7 @@ export function* taqueria(T,scene,camera,api){
  }
  function service(dt,input){
    const motion=!api.reduced&&api.motion.amount;
-   age+=dt;
+   age+=dt;impact+=dt;
    if(mode==='walk'){
      if(welcome&&age>.456){
        welcome=false;speak(previous?'Hey, you’re back! Same seat?':'Hola, welcome! Just you? I’ve got one at the counter. Come in.')
@@ -128,7 +128,10 @@ export function* taqueria(T,scene,camera,api){
      const before=slide;
      slide=motion?clamp(age/1.315):1;
      if(before<.357&&slide>=.357)speak(order==='pork'?'There you go. Use both hands.':'I got the edges nice and crispy for you.')
-     if(slide>=.877&&before<.877)room.action('serve');
+     if(slide>=.877&&before<.877){
+       impact=motion?Math.max(0,age-.877*1.315):2;
+       room.action('serve')
+     }
      if(slide===1&&!api.speaking)to('dress')
    }else if(mode==='season'){
      season=motion?clamp(age/1.302):1;
@@ -194,7 +197,8 @@ export function* taqueria(T,scene,camera,api){
    service(dt,input);
    const reach=mode==='serve'?ease(slide*1.681)*ease((1-slide)*4.859):0;
    const prep=mode==='prep'?ease(age/.698):mode==='serve'?1-ease(age/.918):0;
-   serve(order,slide,dressing,season,bite,bite>=1,focalPoint);
+   serve(order,slide,dressing,season,bite,bite>=1,focalPoint,impact);
+   light.heat.value=api.reduced?0:ease(slide*6)*(1-ease((bite-.17)*4));
    position(dt,input,t);
    shift(dt,t,camera.position,prep,reach,mode!=='walk',slide);
    const prompt=mode==='ready'?'Eat the taco':mode==='walk'&&seat===0?(atDoor()?'Step outside':atSeat()?'Sit at the counter':''):'';

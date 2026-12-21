@@ -48,7 +48,7 @@ export function tableLight(T,room){
  const palm=reliefMap(T,studioVolume,handMap);
  const hand={value:new T.Vector3()},lift={value:0},curl={value:0};
  const material=new T.ShaderMaterial({
-   lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...fibres(T,studioVolume),studioVolume,studioReady,cook,served,clock,barMap,barReady,hand,lift,curl,order,shade,occlusion:{value:shadow},foodMap:{value:photo},ready,printed,service:{value:service},inkPlate:{value:coaster(T)},handMap:{value:palm.plate},detailed:palm.loaded},
+   lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...fibres(T,studioVolume),studioVolume,studioReady,cook,served,clock,barMap,barReady,hand,lift,curl,order,shade,juice:{value:0},occlusion:{value:shadow},foodMap:{value:photo},ready,printed,service:{value:service},inkPlate:{value:coaster(T)},handMap:{value:palm.plate},detailed:palm.loaded},
    vertexColors:true,side:T.DoubleSide,
    vertexShader:volume+`
      attribute vec3 finish;
@@ -83,7 +83,7 @@ export function tableLight(T,room){
    fragmentShader:`
      ${pendant}
      uniform sampler2D foodMap,occlusion,service,handMap,inkPlate;
-     uniform float shade,order,printed,detailed;
+     uniform float shade,order,printed,detailed,juice;
      uniform float ready,cook,clock,lift;
      uniform vec3 served,hand;
      varying vec3 surface,point,wall,local,dye,roomIrradiance;
@@ -235,6 +235,11 @@ export function tableLight(T,room){
            c*=mix(k==17.?vec3(.401,.037,.009):vec3(.176,.203,.023),tex,printed);
            spec=.225;spread=89.;height+=printed*.007*level;
          }
+       }
+       if(juice>0.&&((k>=1.&&k<=3.)||(k>=6.&&k<=9.))){
+         float soaked=juice*(1.-smoothstep(.012,.051,length(local.xz*vec2(.8,1.37))+.011*detail));
+         c*=1.-.129*soaked;
+         spec+=.248*soaked;spread+=58.*soaked;
        }
        n=relief(n,height);
        vec3 bulb=normalize(vec3(-1.82,1.823,-5.25)-point);

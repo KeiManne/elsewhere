@@ -59,6 +59,11 @@ export function evening(T,scene){
  roofs.format=T.RGFormat;
  const cloudReady={value:0},clouds=streetPlate(T,cloud,new T.Texture(),()=>cloudReady.value=1);
  clouds.wrapS=T.RepeatWrapping;
+ // The sky is already soft. Keep the full horizon but save the 3 MiB
+ // mip chain on the phone, where the tram interior also has to fit.
+ if(scene.userData.touchAuto||scene.userData.lowPower){
+   clouds.generateMipmaps=false;clouds.minFilter=T.LinearFilter
+ }
  const shared={roofs:{value:roofs},surveyed,clouds:{value:clouds},cloudReady,time:{value:0}};
  streetLamps(T,shared,lamps,0,-205,0,-339,12);
  const mat=new T.ShaderMaterial({

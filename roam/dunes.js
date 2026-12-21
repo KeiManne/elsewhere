@@ -38,15 +38,29 @@ export function* buildDunes(T,scene,camera,api,saved){
  const transit=transfer(T,scene,camera,api,port,area,sx,sz);
  let uploading=true,linking;
  function preparePeople(renderer,light){
-   // The portraits are shared, but Sunport and the villages have distinct
-   // lighting shaders. Only prepare a district once we are on its approach.
+   // The port appears at 210 m. Start its shaders while crossing the
+   // ridge, then wait until 92 m to fetch the shared portraits.
    if(orbital.active||transit.active||api.cover)return;
    try{
      if(linking){
        if(linking.next().done)linking=null;
        return
      }
-     const place=port.figure&&hypot(player.x-sx,player.z-sz)<92?port:
+     // The first acceleration can bring the worm up beside the skiff.
+     // Prepare its skin and sand before that first steering input.
+     if(worm.figure){
+       const root=worm.figure;worm.figure=null;
+       if(!root.visible){linking=light.firstFigure(renderer,camera,root);return}
+     }
+     const range=hypot(player.x-sx,player.z-sz);
+     if(port.skyline&&range<242){
+       const root=port.skyline;port.skyline=null;
+       if(range>=210){
+         linking=light.firstFigure(renderer,camera,root);
+         return
+       }
+     }
+     const place=port.figure&&range<92?port:
        villages.figure&&min(hypot(player.x-steps.x,player.z-steps.z),hypot(player.x-well.x,player.z-well.z))<92?villages:null;
      if(place){
        const root=place.figure;

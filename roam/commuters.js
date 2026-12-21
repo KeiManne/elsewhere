@@ -129,8 +129,13 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);
    mesh.count=0;parts.push(mesh);
    return (root,c,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{
-     matrix.makeScale(sx,sy,sz);matrix.setPosition(x,y,z);matrix.premultiply(root);
-     mesh.setMatrixAt(mesh.count,matrix);mesh.setColorAt(mesh.count++,colour.set(c))
+     // Collars, jackets and bags already have their final transform.
+     let transform=root;
+     if(x||y||z||sx!==1||sy!==1||sz!==1){
+       matrix.makeScale(sx,sy,sz);matrix.setPosition(x,y,z);matrix.premultiply(root);
+       transform=matrix
+     }
+     mesh.setMatrixAt(mesh.count,transform);mesh.setColorAt(mesh.count++,colour.set(c))
    }
  }
  const cast=castMap(T,faces),heads=[],lips=[],mouth=new T.Vector3();
@@ -293,7 +298,14 @@ export function* joints(T,scene,ink,count,operators=0,ground){
      toe.multiplyMatrices(lower,limb.shoe.matrix);shoe(toe,n.shoes)
    }
  }
- function add(n,time,near,distance=0){
+ function stance(n){
+   return n.guest||n.platform||n.transfer?(1-n.pace)*(1-(n.grip||0)):0
+ }
+ function plant(n,width=.096+stance(n)*.023){
+   const floor=n.transfer?stepHeight:ground;
+   for(let s=-1;s<=1;s+=2)stepAt(n,s,s*width,n.sideStep||0,n.stride??1,floor)
+ }
+ function add(n,time,near,distance=0,planted=false){
    if(n.down)return fallen(n,near);
 
    const detailed=near&&distance<18*18;
@@ -302,7 +314,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    const focus=n.attention||0,brace=n.brace||0,watch=focus*(n.glance||0);
    const swing=cos(phase)*pace;
    const grip=n.grip||0;
-   const idle=n.guest||n.platform||n.transfer?(1-pace)*(1-grip):0,listen=n.listening||0;
+   const idle=stance(n),listen=n.listening||0;
    const idlePhase=time*.736+n.key*2.176;
    const picture=(n.picture||0)*(1-brace*.89)*(1-focus*.62);
    const scroll=n.phone?(.81+.135*sin(1.432*idlePhase))*(1-focus*.93)*(1-listen)*(1-pace*.44):0;
@@ -357,17 +369,18 @@ export function* joints(T,scene,ink,count,operators=0,ground){
      if(n.long)cut(upper,hairCut,0,-.087,.092,.96,1.227,.772)
    }
    if(n.driver)cap(upper,0xffffff);
+   const width=.096+idle*.023;
+   if(!planted)plant(n,width);
    for(let s=-1;s<=1;s+=2){
      // Keep the pelvis above the loaded foot. Knees still bend in
      // the direction of travel as the shoulders swing across it.
-     const width=s*(.096+idle*.023);
-     const f=stepAt(n,s,width,n.sideStep||0,n.stride??1,n.transfer?stepHeight:ground);
+     const f=s>0?n.rightFoot:n.leftFoot;
      if(n.step){
        matrix.makeScale(.226,1,.5).premultiply(bendArm.makeRotationY(yaw+f.yaw));
        matrix.setPosition(f.contactX-.038*sin(yaw),n.y+.005,f.contactZ-.038*cos(yaw));
        contact.setMatrixAt(contact.count++,matrix)
      }
-     const hipX=width+sway*.77,hipY=height+.012*s*sin(phase)*pace,hipZ=s*.019*swing;
+     const hipX=s*width+sway*.77,hipY=height+.012*s*sin(phase)*pace,hipZ=s*.019*swing;
      const dx=f.localX-hipX,dy=hipY-f.height,dz=f.localZ-hipZ;
      const length=hypot(dy,dx);
      const angle=atan2(-dz,length),k=Math.acos(min(1,hypot(length,dz)/.95));
@@ -446,7 +459,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    matrix.makeScale(width,1,length).premultiply(pivot.makeRotationY(yaw)).setPosition(x,y+.013,z);
    contact.setMatrixAt(contact.count++,matrix)
  }
- return {add,begin,finish,cast,shade,parts}
+ return {add,plant,begin,finish,cast,shade,parts}
 }
 
 export function* commuters(T,scene,shared,trams,guests,street){

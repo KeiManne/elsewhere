@@ -11,7 +11,18 @@ export function streetSight(T,actors,counter){
    const puts=[channel(mesh.instanceMatrix)];
    return {mesh,puts,local:g.boundingSphere,count:0}
  });
- function start(){
+ let main,pose;
+ function project(camera){
+   matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+   clip.setFromProjectionMatrix(matrix)
+ }
+ function start(camera,poseVisible){
+   main=camera;pose=poseVisible;
+   // Even the direct renderer (no float targets) needs the main cast.
+   if(pose){project(camera);pose(clip)}
+   snapshot()
+ }
+ function snapshot(){
    for(const batch of batches){
      batch.count=batch.mesh.count;
      // Three allocates the colour stream on the first setColorAt call.
@@ -42,8 +53,11 @@ export function streetSight(T,actors,counter){
        v>r*(z+Math.abs(eye.y))&&2.92*d-v>r*(z+Math.abs(eye.y-2.92))
  }
  function select(camera){
-   matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-   clip.setFromProjectionMatrix(matrix);
+   project(camera);
+   if(pose&&camera!==main){
+     // Append poses that only the mirror can see to the original arrays.
+     restore();pose(clip);snapshot()
+   }
    const eye=camera.position;
    for(const {mesh,puts,local,count} of batches){
      if(!count||!mesh.visible||!camera.layers.test(mesh.layers))continue;

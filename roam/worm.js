@@ -661,6 +661,7 @@ export function wildlife(T,scene,api,h,blocked,bed){
    along(min(s,.47*approach+.53*fall),out);
    return true
  };
+ update.figure=animal;
  update.eat=eat;
  return update
 }

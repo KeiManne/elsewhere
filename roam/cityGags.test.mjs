@@ -37,6 +37,19 @@ test('street sounds follow the contact beats on slow and fast machines, even aft
    assert.equal(resident(T,new T.Scene(),0,0,i,true).act,null)
  }
 });
+test('walking out of earshot keeps the act going without sending silent hits to Web Audio',()=>{
+ for(const distance of [13.9,14,16.9]){
+   const {act}=resident(T,new T.Scene(),0,0,8,false),heard=[];
+   assert.ok(act.play(1/60,9,false,0));
+   for(let frame=0;frame<300;frame++){
+     assert.ok(act.play(1/60,distance,false,0,(_,level)=>heard.push(level)))
+   }
+   assert.equal(heard.length,distance<14?8:0);
+   assert.ok(heard.every(level=>level>0));
+   assert.equal(act.play(1/60,18,false,0),false);
+   assert.ok(act.play(1/60,3,false,0))
+ }
+});
 function wrists(actor,obj,kind,count){
  const grips=obj.children.filter(m=>m.name==='grip');
  let bent=0;

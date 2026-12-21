@@ -1,5 +1,5 @@
 import {coachTrim,fitOut} from './tramTrim.js';
-import {saloon,coachPaint} from './tramCabin.js';
+import {saloon,handholds,coachPaint} from './tramCabin.js';
 import {departing,advance,carriageRide,axles} from './tramLine.js';
 import {masonry,glass,lamp} from './civic.js';
 import {plate,wire,road} from './swanston.js';
@@ -94,11 +94,14 @@ function cab(m,panes,end){
 
 }
 
-function carriage(T,mat,side,panes,trim){
- const frame=new T.Group(),rig=new T.Group(),trucks=masonry(T,frame,mat);frame.add(rig);
+// Build the common coach once. Clones share vertex buffers but move on
+// their own springs. The stop lights, destination boards and hands differ.
+function coach(T,mat,panes){
+ const parts=new T.Group(),rig=new T.Group(),trucks=masonry(T,parts,mat);
  const m=masonry(T,rig,mat),{at,box,bar}=m;
  box(0,.54,0,2.157,.218,12.83,black);
- const sway=saloon(T,rig,mat,panes),window=masonry(T,rig,panes);
+ saloon(T,rig,mat,panes);
+ const window=masonry(T,rig,panes);
  box(0,3.043,0,2.522,.167,13.291,black);
  box(0,3.186,0,2.387,.269,13.321,roof);
  box(0,3.32,0,1.879,.174,12.994,roof);
@@ -151,8 +154,6 @@ function carriage(T,mat,side,panes,trim){
    box(0,2.733,.032,4.163,.224,.088,cream);
    for(let i=-1;i<2;i++)box(i*3.247,3.008,.004,2.52,.163,.074,0xffe9b2);
    plate(T,rig,'SOUTHBANK    •    CITY',s*1.246,3.022,0,s*PI/2,4.382,.322,'#ffefdc','#173225');
-   plate(T,rig,side?'1041':'1040',0,1.24,7.386*s,s<0?PI:0,.404,.146,'#102d25','#ffdfa2');
-   plate(T,rig,title[side],0,2.918,7.445*s,s<0?PI:0,1.446,.337,'#161714','#fff4c9');
    at(0,0,0);
    for(const z of [-2.224,1.17]){
      bar(.574*s,3.63,z,.619*s,4.809,-2.812,.044,black);
@@ -164,8 +165,6 @@ function carriage(T,mat,side,panes,trim){
  at(0,0,0);
  box(1.098,1.667,.263,.093,.168,.781,brass);
  box(1.045,1.667,.263,.029,.139,.747,black);
- const signal=plate(T,rig,'S T O P P I N G',1.027,1.667,.263,-PI/2,.684,.108,'#bd1c0f','#ffefb4');
- signal.material.color.setScalar(.083);
  // Only the kerb side opens. The offside windows share a deep sill.
  at(0,0,0);
  box(1.206,.971,0,.119,1.026,4.183,green);
@@ -176,14 +175,13 @@ function carriage(T,mat,side,panes,trim){
  window.at(0,0,0);
  window.face([1.21,1.501,-2.051],[1.21,1.501,2.051],[1.21,2.615,2.051],[1.21,2.615,-2.051],0);
  window.finish(false);
- const fittings=fitOut(T,rig,side,trim);
  // The live roof wire is a constant height above the rail head.
  bar(-.976,wire-road-.042,-.975,.976,wire-road-.042,-.975,.047,black);
  for(const k of [-1,1])bar(.976*k,wire-road-.042,-.975,1.288*k,wire-road-.262,-.98,.049,black);
  m.finish();
  const doors=[];
  for(const s of [-1,1]){
-   const leaf=masonry(T,rig,mat),pane=masonry(T,rig,panes);
+   const leaf=masonry(T,parts,mat),pane=masonry(T,parts,panes);
    for(let i=0;i<2;i++){
      const z=(.504+i*.994)*s;
      const x=-1.274;
@@ -195,16 +193,24 @@ function carriage(T,mat,side,panes,trim){
    }
    const door=leaf.finish();door.add(pane.finish(false));doors.push(door)
  }
- trucks.finish();
- return {frame,rig,doors,sway,signal,fittings,springs:carriageRide()}
+ return {rig,doors,trucks:trucks.finish()}
 }
 
 export function trams(T,scene,shared,panes,reduced){
  const paint=coachPaint(T,scene,shared),trim=coachTrim(T,paint);
+ const body=coach(T,paint,panes);
  const fleet=[-1,1].map((s,i)=>{
-   const car=carriage(T,paint,i,panes,trim);
-   car.frame.rotation.y=s<0?0:PI;scene.add(car.frame);
-   return {...car,...departing(s),z:i===0?233:-300,at:0}
+   const frame=new T.Group(),rig=body.rig.clone(),doors=body.doors.map(d=>d.clone());
+   frame.add(rig,body.trucks.clone());rig.add(...doors);
+   const sway=handholds(T,rig,paint),fittings=fitOut(T,rig,i,trim);
+   for(const end of [-1,1]){
+     plate(T,rig,i?'1041':'1040',0,1.24,7.386*end,end<0?PI:0,.404,.146,'#102d25','#ffdfa2');
+     plate(T,rig,title[i],0,2.918,7.445*end,end<0?PI:0,1.446,.337,'#161714','#fff4c9')
+   }
+   const signal=plate(T,rig,'S T O P P I N G',1.027,1.667,.263,-PI/2,.684,.108,'#bd1c0f','#ffefb4');
+   signal.material.color.setScalar(.083);
+   frame.rotation.y=s<0?0:PI;scene.add(frame);
+   return {frame,rig,doors,sway,signal,fittings,springs:carriageRide(),...departing(s),z:i===0?233:-300,at:0}
  });
  // Southbank is 126 metres from the line. Start the close surfaces
  // as the player reaches the bridge, well before boarding.

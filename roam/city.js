@@ -739,6 +739,7 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  const ray=V(),dest=V(4.91,4.07,jazz.z);
  function update(dt,t,input){
+   reflection.time=t;
    shore.pools.tick(dt,!api.reduced&&!scene.userData.lowPower);
    scene.userData.focusAmount=0;
    advance(dt,t,input);
@@ -1152,6 +1153,7 @@ export function* buildCity(T,scene,camera,api,saved){
    cancelDoor(){if(!chase){gesture?.cancel();if(gesture?.cancelled)guest.cancel()}},
    get weapons(){return freeHands()?kit:null},
    get upstairs(){return studio.active},
+   pauseFilm:studio.pauseFilm,
    leaveOffice(){if(!studio.active)return false;studio.down();return true},
    get wheel(){return studio.active||chase||mart?.below?null:kit},
    get vehicle(){return car?.root},get character(){return hero.root},

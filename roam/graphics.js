@@ -18,7 +18,7 @@ export function monitor(start='high',touch=false){
    // seconds of sustained overload even during the recovery interval.
    // One stalled frame adds at most 100 ms. A clean 30 Hz drains it.
    if(touch&&tier>0){
-     pressure=Math.max(0,pressure+(dt>=39?Math.min(dt,100):-3*dt));
+     pressure=Math.max(0,pressure+(dt>=35?Math.min(dt,100):-3*dt));
      if(pressure>=2000)return drop()
    }
    if(rest>0){rest-=dt;return}
@@ -28,7 +28,7 @@ export function monitor(start='high',touch=false){
    // A clean 33 ms interval can mean 30 Hz with spare time or a GPU
    // missing every second refresh. Neither justifies moving up.
    const p75=window[67];
-   slow=p75>36||window[9]<20&&p75>24||window[81]>45?slow+1:0;
+   slow=p75>34.5||window[9]<20&&p75>24||window[81]>45?slow+1:0;
    fast=p75<18.5&&slow===0?fast+1:0;
    if(tier>0&&(p75>47||slow>=2))return drop();
    if(tier<2&&fast>=(tier<failed?18:6)){
@@ -41,27 +41,33 @@ export function monitor(start='high',touch=false){
 
 // Desktop retains the continuous scale unless the trial is selected.
 function original(){
- let total=0,frames=0,scale=1;
+ let total=0,frames=0,quick=0,late=0,scale=1;
+ function reset(){total=frames=quick=late=0}
  return {
+   reset,
    sample(ms){
-     if(!ms||ms>=250)return;
-     total+=ms;frames++;
+     if(!(ms>0))return;
+     total+=Math.min(ms,180);frames++;
+     if(ms<20)quick++;
+     if(ms>28)late++;
      if(total<=2500)return;
      const fps=1000*frames/total,old=scale;
-     if(fps<27)scale=Math.max(.66,scale-.12);
-     if(fps>53||fps>29&&fps<31)scale=Math.min(1,scale+.06);
-     total=frames=0;
+     // A mix of short and long frames exposes a struggling fast screen.
+     // A steady 30 Hz panel will never meet both conditions.
+     if(fps<29||quick>frames*.1&&late>frames*.25)scale=Math.max(.66,scale-.12);
+     else if(fps>53)scale=Math.min(1,scale+.06);
+     reset();
      return scale!==old
    },
-   get level(){return scale<.85?'performance':'high'},
+   get level(){return scale<.85?'performance':scale<1?'balanced':'high'},
    get scale(){return scale}
  }
 }
 
 // Poll at the display rate but avoid issuing 120 or 180 complete
-// harbour renders for the 60 physics ticks in a second. Wait for a
+// world renders for the 60 physics ticks in a second. Wait for a
 // whole number of refreshes. Slow screens never owe an extra frame.
-export function raceFrame(elapsed,refresh){
+export function renderFrame(elapsed,refresh){
  return refresh>=9.8||elapsed>=11.8
 }
 
@@ -96,15 +102,15 @@ export function graphicsSettings(storage,pilot,touch=false){
    }
    if(mode==='auto'&&!pilot&&!racing)return Math.min(dpr,1.75,full)*auto.scale;
    const level=mode==='auto'?active().level:mode;
-   if(level==='balanced')return Math.min(dpr,1.5,Math.sqrt(1050000/(w*h)));
-   if(level==='performance')return Math.min(dpr,1.16,Math.sqrt(650000/(w*h)));
+   if(level==='balanced')return Math.min(mode==='auto'?dpr*.86:dpr,1.5,Math.sqrt(1050000/(w*h)));
+   if(level==='performance')return Math.min(mode==='auto'?dpr*.66:dpr,1.16,Math.sqrt(650000/(w*h)));
    return Math.min(dpr,1.75,full)
  }
  return {
    load,select,ratio,
    circuit(on){racing=on&&!touch},
    sample:ms=>mode==='auto'&&active().sample(ms),
-   reset:()=>active().reset?.(),
+   reset:()=>active().reset(),
    get mode(){return mode},
    get level(){return mode==='auto'?active().level:mode}
  }

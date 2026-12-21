@@ -195,11 +195,13 @@ export function coachPaint(T,scene,shared){
  return mat
 }
 
+// Leave room for a passenger to turn below the first pair of grips.
+const stations=[-1.449,-.466,-.021,.431,.88,1.329,1.778];
+
 // The centre floor is two steps below the saloons over the bogies.
 export function saloon(T,parent,mat,glass){
  const m=masonry(T,parent,mat),{box,bar,at}=m;
  const panes=masonry(T,parent,glass);
- const stopBell=bell(T,parent,mat);
  box(0,.691,0,2.371,.157,4.175,0x741281c);
  box(0,2.979,0,2.374,.072,12.627,cream);
  for(let i=-7;i<=7;i++)box(i*.148,.776,0,.134,.018,4.029,i%3?0x6815034:0x68a583b);
@@ -257,8 +259,6 @@ export function saloon(T,parent,mat,glass){
    box(.94,1.738,1.917,.127,.169,.074,brass);
    box(.902,1.738,1.911,.088,.092,.083,0xbc3517)
  }
- // Leave room for a passenger to turn below the first pair of grips.
- const stations=[-1.449,-.466,-.021,.431,.88,1.329,1.778];
  at(0,0,0);
  for(const s of [-1,1]){
    const x=.513*s;
@@ -267,6 +267,10 @@ export function saloon(T,parent,mat,glass){
    for(const z of stations)bar(x,2.796,z-.032,x,2.796,z+.032,.032,brass,8)
  }
  m.finish(false);panes.finish(false);
+}
+
+export function handholds(T,parent,mat){
+ const stopBell=bell(T,parent,mat);
  const strap=masonry(T,new T.Group(),mat);
  for(const v of [-1,1])strap.bar(0,0,0,0,-.295,.072*v,.013,0xb553324,6);
  strap.bar(0,-.296,-.079,0,-.296,.079,.022,cream,10);

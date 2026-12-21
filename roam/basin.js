@@ -38,16 +38,21 @@ export function* buildBasin(T,scene,camera){
    batches.get(geo).push([dummy.matrix.clone(),col.set(color).clone()]);
  }
  const box=(...args)=>solid(cube,...args),rock=(...args)=>solid(stone,...args);
- const poles=[];
+ // The six signals at the race gate share the same cloth and wind.
+ // Deform each cut of fabric once, including its shadow geometry.
+ const flags=new Map();
  function flag(x,y,z,high,width,len,relay=false){
    box(x,y+high*.5,z,.064,high,.064,0x281e1b);
-   const g=new T.PlaneGeometry(width,len,16,6);
-   g.translate(-width/2,0,0);
+   const size=width+'x'+len;
+   if(!flags.has(size)){
+     const g=new T.PlaneGeometry(width,len,16,6).translate(-width/2,0,0);
+     flags.set(size,{g,original:g.attributes.position.array.slice(),w:width})
+   }
+   const {g}=flags.get(size);
    const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0xb4200d,emissive:0x530e03,side:T.DoubleSide,roughness:1}));
    const ad=relay&&print(T,'relay',width/len);
    if(ad){mesh.material.map=ad;mesh.material.color.set(0xffffff);mesh.material.emissive.set(0x000000)}
    mesh.position.set(x,y+high-len*.54,z);mesh.castShadow=true;scene.add(mesh);
-   poles.push({mesh,g,original:g.attributes.position.array.slice(),w:width});
  }
  // A small cluster of wind towers marks the last pass before Port Nami.
  const drum=new T.CylinderGeometry(1,1,1,16),dome=new T.SphereGeometry(1,16,8,0,2*PI,0,PI/2);
@@ -238,7 +243,7 @@ export function* buildBasin(T,scene,camera){
    if(meadow)meadow.value+=dt;
    foot.hero.value.copy(player);wind.value=foot.time.value=t;
    sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player);
-   for(const {g,original,w} of poles){
+   for(const {g,original,w} of flags.values()){
      const pos=g.attributes.position;
      for(let i=0;i<pos.count;i++){
        const u=-original[i*3]/w,v=original[i*3+1];

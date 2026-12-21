@@ -372,7 +372,7 @@ export function streetAct(T,i,actor){
      if(!stage.visible)return false;
      const last=time;time=min(5.36,time+dt*tempo);
      if(time>=5.36&&d>12)return end();
-     if(sound&&time>last)for(const {at,kind,force,pan} of cues){
+     if(sound&&time>last&&d<14)for(const {at,kind,force,pan} of cues){
        if((at>last||!last&&!at)&&at<=time)sound(kind,force*(1-smooth(2,14,d)),side*pan)
      }
      return true

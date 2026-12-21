@@ -391,6 +391,10 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  yield;
  const {shuttle,ramp,fans}=mailShuttle(T,scene,yard);
  port.add(shuttle);shuttle.position.set(0,base,-10);
+ // The ridge reveals the port long before its people come into view.
+ // Compile that first view without reparenting the ship or warming faces.
+ const skyline=new T.Group();
+ skyline.children=port.children.slice();
  const cornea=new T.SphereGeometry(1,20,12),tusk=new T.CylinderGeometry(.006,.021,.073,11);
  // Visitors from the shoals. Each silhouette has its own fabric, face and gesture.
  function alien(id,name,text,x,z,heading){
@@ -707,6 +711,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  patch.setAttribute('color',new T.BufferAttribute(tint,4));
  const feet=new T.InstancedMesh(patch,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}),people.length*2);
  feet.frustumCulled=false;port.add(feet);
+ skyline.children.push(cargo,feet);
  function contacts(){
    let count=0;
    for(const {root} of people){
@@ -807,7 +812,7 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  }
  court?.light(port,true);
  const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,name:p.name,height:1.68*p.root.scale.y,alien:p.alien};
- return {shuttle,ramp,fans,update,blocked,shoulder,use,
+ return {shuttle,ramp,fans,update,blocked,shoulder,use,skyline,
    figure:crew.find(p=>!p.alien).root,
    leave(){curious=0;near=null},
    speaker:name=>world(crew.find(p=>p.name===name)),

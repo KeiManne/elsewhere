@@ -26,7 +26,7 @@ import {buildValley} from './valley.js';
 import {buildLiner} from './liner.js';
 import {openArcade} from '../sun/arcade.js';
 import {dialogue} from './dialogue.js';
-import {graphicsSettings,lens,raceFrame} from './graphics.js';
+import {graphicsSettings,lens,renderFrame} from './graphics.js';
 import {motionSettings} from './motionSettings.js';
 import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
@@ -45,7 +45,14 @@ function address(key){
 for(const a of document.querySelectorAll('[data-site]')){a.href=address('home');if(!local){a.target='_blank';a.rel='noopener'}}
 let renderer;
 try{
- renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ // Only direct rendering needs multisampling on the canvas. With HDR the
+ // final draw is one triangle and scene edges were already resolved.
+ const options={powerPreference:'high-performance'},canvas=document.createElement('canvas');
+ const gl=canvas.getContext('webgl2',{...options,antialias:false});
+ if(gl&&!gl.getExtension('EXT_color_buffer_float')){
+   gl.getExtension('WEBGL_lose_context')?.loseContext();
+   renderer=new T.WebGLRenderer({...options,antialias:true})
+ }else renderer=new T.WebGLRenderer({...options,canvas});
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.type=T.PCFSoftShadowMap;
  world.appendChild(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#error').hidden=false});
@@ -143,7 +150,7 @@ function start(){
    camera.updateProjectionMatrix();level?.resize?.();
    if(guide.active()&&level?.render)renderLevel()
  }
- function release(resource=scene,instance=level){
+ function release(resource=scene,instance=level,resume){
    if(!resource)return;
    instance?.lighting?.dispose();
    instance?.dispose?.();
@@ -160,22 +167,25 @@ function start(){
    const dispose=()=>{for(const r of all)r.dispose?.()};
    // A jump can interrupt a village portrait or the next shop interior.
    // Stop that level now, retire its GL objects when linking finishes.
-   if(instance?.preparePeople||instance&&instance===level&&id==='city')afterLink(dispose);else dispose()
+   if(instance?.preparePeople||instance&&instance===level&&id==='city')return afterLink(dispose,resume);
+   dispose()
  }
  // The neighbouring district is drawn from the explorer's camera before the
  // controls change. Its geometry and resources stay live across the boundary.
  let next=null,failedApproach=null,crossing=null,arrival=null,orbit=null;
  const here=new T.PerspectiveCamera(),forward=new T.Vector3(),rotate=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
  // Let pending ANGLE programs finish before Three deletes their handles.
- function afterLink(dispose){
+ function afterLink(dispose,resume){
    const linked=renderer.info.programs.filter(p=>!p.isReady());
+   let deferred=false;
    function retire(){
      if(linked.some(p=>p.program&&!p.isReady())&&!renderer.getContext().isContextLost()){
-       requestAnimationFrame(retire);return
+       deferred=true;requestAnimationFrame(retire);return
      }
-     dispose()
+     dispose();
+     if(deferred)resume?.()
    }
-   retire()
+   retire();return deferred
  }
  function discardNext(){
    const old=next;next=null;failedApproach=null;
@@ -485,7 +495,9 @@ function start(){
          // resources before uploading the destination's large textures.
          if(level&&next.direct&&next.warming){
            if(level.snapshot)paths[id]=level.snapshot();
-           release();level=scene=null
+           const waiting=release(scene,level,()=>chunk(false));
+           level=scene=null;
+           if(waiting)return
          }
          if(advancePreparation()==='linking'){
            requestAnimationFrame(()=>chunk(false));return
@@ -681,9 +693,9 @@ function start(){
    const current=level;
    let mix=1;
    if(dt){
-     mix=ticks.advance(dt,data,(step,control)=>{
+     mix=ticks.advance(dt,data,(step,control,lastStep)=>{
        poses.capture(camera,current);
-       t+=step;current.update(step,t,control);
+       t+=step;current.update(step,t,control,lastStep);
        return level===current&&!crossing&&!busy&&!book.open&&!arcade
      });
    }else{
@@ -725,18 +737,27 @@ function start(){
      }
    }catch(error){failedPreparation(error)}
  }
- let previousRefresh=0;
+ let previousRefresh=0,repaint=null;
+ function visibility(){
+   // Browsers can stop callbacks before the first hidden frame. Discard
+   // the elapsed time here so a return never plays four catch-up steps.
+   then=previousRefresh=0;ticks.reset();
+   if(!visible||document.hidden){
+     if(repaint!==null)cancelAnimationFrame(repaint);
+     repaint=null;level?.pauseFilm?.()
+   }else if(repaint===null)repaint=requestAnimationFrame(frame)
+ }
  function frame(now){
-   requestAnimationFrame(frame);
+   repaint=requestAnimationFrame(frame);
    const refresh=now-previousRefresh;previousRefresh=now;
-   if(arcade&&visible&&!document.hidden){
+   if(arcade){
      const dt=then?Math.max(0,(now-then)*.001):0;
      voices.tick(dt);arcade.mouth?.(voices.mouth('Mox'));
      stats.tick('arcade',dt,{});then=now;return
    }
-   if(book.open&&book.className==='notice'&&id==='house'&&visible&&!document.hidden&&!busy)readySkiff();
-   if(!visible||document.hidden||book.open||busy||guide.active()){then=0;ticks.reset();return}
-   if(then&&id==='circuit'&&graphics.mode!=='high'&&!raceFrame(now-then,refresh))return;
+   if(book.open&&book.className==='notice'&&id==='house'&&!busy)readySkiff();
+   if(book.open||busy||guide.active()){then=0;ticks.reset();return}
+   if(then&&graphics.mode!=='high'&&!renderFrame(now-then,refresh))return;
    const dt=then?Math.max(0,(now-then)*.001):0;
    then=now;
    if(dt===0)graphics.reset();
@@ -748,11 +769,14 @@ function start(){
  // The form can be visible before a slow connection delivers the module.
  $('#traveller').disabled=$('#start').disabled=false;
  new IntersectionObserver(([e])=>{
+   if(visible===e.isIntersecting)return;
    visible=e.isIntersecting;
-   if(!visible){level?.pauseFilm?.();voices.stop();inputs.free();stats.send()}
+   visibility();
+   if(!visible){voices.stop();inputs.free();stats.send()}
    // Scrolling an embedded game offscreen leaves the document visible.
    // Pause the mixer without changing the player's saved sound setting.
    sound.enable(visible&&audible)
  }).observe(root);
- requestAnimationFrame(frame)
+ document.addEventListener('visibilitychange',visibility);
+ visibility()
 }

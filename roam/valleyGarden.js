@@ -225,10 +225,11 @@ export function garden(T,scene,api,get,liquid,camera){
  // the nearby ranges of the existing instance buffer, never rebuild a bed.
  function partGrass(p,dt){
    if(!dt)return;
+   const reduced=api.reduced;
    let changed=false;
    for(const s of stems){
      const x=s.x-p.x,z=s.z-p.z;
-     const close=!api.reduced&&p.y<s.y+.34&&p.y>s.y-1.38&&x*x+z*z<.38;
+     const close=!reduced&&p.y<s.y+.34&&p.y>s.y-1.38&&x*x+z*z<.38;
      if(!close&&!s.bx&&!s.bz)continue;
      const r=close?max(.07,hypot(x,z)):1;
      const push=close?.86*(1-r/.62)**2*(1+2*r/.62)/r:0;
@@ -252,9 +253,10 @@ export function garden(T,scene,api,get,liquid,camera){
    if(changed)bent.needsUpdate=true
  }
  function floatPads(force=false,p,rings){
+   const reduced=api.reduced;
    let changed=force;
    if(p)for(const pad of pads){
-     const dip=api.reduced?0:padDepth(pad.x,pad.z,p,rings,5.74);
+     const dip=reduced?0:padDepth(pad.x,pad.z,p,rings,5.74);
      if(Math.abs(dip-pad.dip)>.001){pad.dip=dip;changed=true}
    }
    if(!changed)return;

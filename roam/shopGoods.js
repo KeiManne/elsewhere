@@ -95,8 +95,21 @@ function profile(T,shape){
  }
  const geo=new T.BufferGeometry();
  for(const [name,data,size] of [['position',pos,3],['uv',uv,2],['glaze',glaze,1],['shade',shading,1]])geo.setAttribute(name,new T.Float32BufferAttribute(data,size));
+ const full=index.length;
  geo.setIndex(index);geo.computeVertexNormals();
- return {geo,specimens:[]}
+ // At street distance a bottle cap is smaller than a pixel. Reuse the
+ // printed vertices and UV seams, skipping the narrow rings and folds.
+ if(!ticket){
+   const bands=foil?[0,3,6]:shape===can?[0,3,4,6]:[0,2,4,7,8];
+   const step=foil?2:1;
+   for(let j=0;j<n;j+=step)for(let k=1;k<bands.length;k++){
+     const a=j*shape.length+bands[k-1],b=j*shape.length+bands[k],d=step*shape.length;
+     index.push(a,a+d,b,b,a+d,b+d)
+   }
+   geo.setIndex(index)
+ }
+ geo.setDrawRange(0,full);
+ return {geo,full,specimens:[]}
 }
 
 export function stock(T,room){
@@ -136,9 +149,13 @@ export function stock(T,room){
    groups[type].specimens.push({matrix:d.matrix.clone(),sku})
  }
  function finish(){
-   for(const [type,{geo,specimens}] of groups.entries()){
+   for(const [type,{geo,full,specimens}] of groups.entries()){
      const offset=new Float32Array(specimens.length*2);
      const mesh=new T.InstancedMesh(geo,material,specimens.length);
+     if(geo.index.count>full)mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+       if(camera.position.distanceToSquared(room.position)>18*18)geo.setDrawRange(full,geo.index.count-full);
+       else geo.setDrawRange(0,full)
+     };
      specimens.forEach(({matrix,sku},i)=>{
        mesh.setMatrixAt(i,matrix);offset[2*i]=sku;offset[2*i+1]=3-type
      });

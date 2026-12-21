@@ -58,7 +58,7 @@ export function* nyc(T,scene,camera,api,saved){
  fortySecond(street,light,rig,signs);
  pushcarts(street,rig,signs,light);
  broadwaySteam(T,scene,rig,street,light);
- yield* broadwayPlaza(T,scene,rig,street,light,signs);yield;
+ const furniture=yield* broadwayPlaza(T,scene,rig,street,light,signs);yield;
  rig.finish(false);signs.finish();yield;
  const crowd=yield* midnightCrowd(T,scene,light,street,traffic,office,shops.roofs);
  const tickets=lastTwo(T,scene,api,office,crowd.cast);yield;
@@ -75,7 +75,7 @@ export function* nyc(T,scene,camera,api,saved){
  const album=printCamera(api,[stairsPhoto]),display=yourLights(api,light,stairsPhoto);
  function cancel(){return tickets.cancel()||album.cancel()||display.cancel()}
  const actors=[...traffic.actors,...crowd.actors];
- const sight=streetSight(T,actors,office.root.position);
+ const sight=streetSight(T,[...actors,...furniture],office.root.position);
  const passing=shops.cast(hero.root,actors,sight);
  const floor=granite(T,scene,street,light,passing,water,sight);
  const pigeons=flock(T,scene,api,[[-20.8,0,-121.45,.11,6],[25,0,195.8,.65,5],[16.54,0,127.78,-.19,4]],true);
@@ -96,14 +96,14 @@ export function* nyc(T,scene,camera,api,saved){
    p.set(subway.x,-subway.depth,subway.z+subway.run+.116);feet.reset(heading)
  }
  function atTrain(){return Math.abs(p.x-subway.x)<subway.width/2&&p.z>subway.z+2.67&&p.z<subway.z+subway.length&&cos(heading)<.09}
- function update(dt,time,input){
+ function update(dt,time,input,lastStep=true){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
    const wet=!api.reduced&&!scene.userData.lowPower&&p.y>-.39;
    floor.water.tick(dt,wet);
    const roof=nearestAwning(shops.roofs,p.x,p.z);
    streetLamp(light.shared,roof,p);
    rain(dt,p,heading,roof);
-   crowd.update(dt,time,p,feet,wet?floor.water:null);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
+   crowd.update(dt,time,p,feet,wet?floor.water:null,lastStep);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
    traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
    if(wet)for(const taxi of traffic.fleet){
      if(taxi.speed<1.5||(taxi.x-p.x)**2+(taxi.z-p.z)**2>9*9)continue;
@@ -180,7 +180,7 @@ export function* nyc(T,scene,camera,api,saved){
    pauseFilm:film.pause,
    render(renderer,...args){
      arms.kit.align(camera);film.show(camera);
-     sight.start();
+     sight.start(camera,crowd.poseVisible);
      try{grade.draw(renderer,...args)}finally{sight.restore()}
      display.fresh(album.expose(renderer.domElement))
    },

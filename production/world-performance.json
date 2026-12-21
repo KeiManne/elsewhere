@@ -1,0 +1,648 @@
+{
+  "date": "2026-12-22",
+  "machine": "Apple M5 Mac, 24 GiB. All mobile tests use desktop GPUs.",
+  "sourceCommit": "77e06ff",
+  "units": "Times in milliseconds. The main column identifies the web module by its content hash. Memory covers intercepted WebGL storage only.",
+  "visitNotes": "Game downloads came from local files. Opening estimates gzip sizes for the initial visit only, with no music or later trips. Work measures browser callback time on the main thread. Render intervals use animation frames with a WebGL clear. Arrival and the first 850 ms are separate from the visit.",
+  "openingBytes": [
+    {
+      "main": "1155600a8809179b",
+      "bytes": 4850063
+    },
+    {
+      "main": "c06d931f8a562363",
+      "bytes": 4850716
+    }
+  ],
+  "visits": [
+    {
+      "main": "8dc6a103155f8e1c",
+      "engine": "chromium 158.0.8127.18",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "dpr": 3,
+      "slowdown": 1,
+      "walk": false,
+      "dwellMs": 3500,
+      "intervals": 1244,
+      "route": "dunes city liner valley circuit dunes",
+      "renderP95": [
+        16.7,
+        16.8,
+        16.7,
+        16.8,
+        33.2,
+        16.8
+      ],
+      "renderMax": [
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        33.4,
+        16.8
+      ],
+      "over50Ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "workP95": [
+        1,
+        3.2,
+        3.3,
+        2.4,
+        1.1,
+        1.7
+      ]
+    },
+    {
+      "main": "8dc6a103155f8e1c",
+      "engine": "chromium 158.0.8127.18",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "dpr": 3,
+      "slowdown": 1,
+      "walk": false,
+      "dwellMs": 3500,
+      "intervals": 1882,
+      "route": "dunes city jazz gym nyc melbourne taqueria house dunes",
+      "renderP95": [
+        16.8,
+        16.8,
+        16.7,
+        16.8,
+        16.7,
+        16.8,
+        16.8,
+        16.7,
+        16.7
+      ],
+      "renderMax": [
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8
+      ],
+      "over50Ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "workP95": [
+        2.7,
+        3.5,
+        4.2,
+        3.7,
+        3.8,
+        2.5,
+        1.4,
+        1.1,
+        3.7
+      ]
+    },
+    {
+      "main": "8dc6a103155f8e1c",
+      "engine": "chromium 158.0.8127.18",
+      "viewport": {
+        "width": 932,
+        "height": 430
+      },
+      "dpr": 3,
+      "slowdown": 1,
+      "walk": true,
+      "dwellMs": 3000,
+      "intervals": 1615,
+      "route": "dunes city jazz gym nyc melbourne taqueria house dunes",
+      "renderP95": [
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.8,
+        16.7
+      ],
+      "renderMax": [
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8
+      ],
+      "over50Ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "workP95": [
+        3.4,
+        4.3,
+        3.6,
+        3.5,
+        4.8,
+        3.8,
+        3.1,
+        3.5,
+        3.3
+      ]
+    },
+    {
+      "main": "8dc6a103155f8e1c",
+      "engine": "webkit 27.2",
+      "viewport": {
+        "width": 932,
+        "height": 430
+      },
+      "dpr": 3,
+      "slowdown": 1,
+      "walk": false,
+      "dwellMs": 3200,
+      "intervals": 1720,
+      "route": "dunes city jazz gym nyc melbourne taqueria house dunes",
+      "renderP95": [
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19
+      ],
+      "renderMax": [
+        19,
+        19,
+        21,
+        23,
+        23,
+        22,
+        24,
+        31,
+        21
+      ],
+      "over50Ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "workP95": [
+        2,
+        5,
+        4,
+        4,
+        5,
+        4,
+        6,
+        4,
+        4
+      ]
+    },
+    {
+      "main": "c06d931f8a562363",
+      "engine": "chromium 158.0.8127.18",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "dpr": 3,
+      "slowdown": 6,
+      "walk": true,
+      "dwellMs": 6800,
+      "intervals": 2428,
+      "route": "dunes city nyc melbourne nyc dunes",
+      "renderP95": [
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.7,
+        16.7
+      ],
+      "renderMax": [
+        33.3,
+        33.4,
+        33.3,
+        16.8,
+        16.8,
+        16.8
+      ],
+      "over50Ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "workP95": [
+        7.6,
+        21.8,
+        22,
+        9.4,
+        17.5,
+        7.2
+      ]
+    },
+    {
+      "main": "c06d931f8a562363",
+      "engine": "chromium 158.0.8127.18",
+      "viewport": {
+        "width": 932,
+        "height": 430
+      },
+      "dpr": 3,
+      "slowdown": 1,
+      "walk": true,
+      "dwellMs": 2700,
+      "intervals": 1452,
+      "route": "dunes city jazz gym nyc melbourne taqueria house dunes",
+      "renderP95": [
+        16.8,
+        16.7,
+        16.7,
+        16.7,
+        16.8,
+        16.7,
+        16.8,
+        16.8,
+        16.7
+      ],
+      "renderMax": [
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8,
+        16.8
+      ],
+      "over50Ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "workP95": [
+        1.6,
+        6.1,
+        3.1,
+        2,
+        5.7,
+        2.2,
+        1.5,
+        5,
+        1.6
+      ]
+    }
+  ],
+  "cityStress": [
+    {
+      "main": "1155600a8809179b",
+      "slowdown": 6,
+      "dwellMs": 6800,
+      "route": "dunes city nyc melbourne nyc dunes",
+      "nyc": [
+        {
+          "workP95": 35.8,
+          "renderP95": 33.4
+        },
+        {
+          "workP95": 33.6,
+          "renderP95": 33.4
+        }
+      ],
+      "desertMax": 100
+    },
+    {
+      "main": "8dc6a103155f8e1c",
+      "slowdown": 6,
+      "dwellMs": 6800,
+      "route": "dunes city nyc melbourne nyc dunes",
+      "nyc": [
+        {
+          "workP95": 19.5,
+          "renderP95": 16.7
+        },
+        {
+          "workP95": 18.9,
+          "renderP95": 16.7
+        }
+      ],
+      "desertMax": 66.7
+    },
+    {
+      "main": "8dc6a103155f8e1c",
+      "slowdown": 6,
+      "dwellMs": 6800,
+      "route": "dunes city nyc melbourne nyc dunes",
+      "nyc": [
+        {
+          "workP95": 24.5,
+          "renderP95": 33.3
+        },
+        {
+          "workP95": 26,
+          "renderP95": 33.4
+        }
+      ],
+      "desertMax": 50
+    },
+    {
+      "main": "c06d931f8a562363",
+      "slowdown": 6,
+      "dwellMs": 6800,
+      "route": "dunes city nyc melbourne nyc dunes",
+      "nyc": [
+        {
+          "workP95": 22,
+          "renderP95": 16.8
+        },
+        {
+          "workP95": 17.5,
+          "renderP95": 16.7
+        }
+      ],
+      "desertMax": 33.3
+    }
+  ],
+  "slowDriver": [
+    {
+      "main": "1155600a8809179b",
+      "delayMs": 465,
+      "delayedPolls": 56,
+      "arrivalMs": 873,
+      "peakMiB": 209.27
+    },
+    {
+      "main": "8dc6a103155f8e1c",
+      "delayMs": 465,
+      "delayedPolls": 59,
+      "arrivalMs": 1439,
+      "peakMiB": 120.44
+    },
+    {
+      "main": "c06d931f8a562363",
+      "delayMs": 465,
+      "delayedPolls": 59,
+      "arrivalMs": 1366,
+      "peakMiB": 120.44
+    }
+  ],
+  "landings": {
+    "main": "8dc6a103155f8e1c",
+    "slowdown": 6,
+    "attempts": [
+      {
+        "intervals": 173,
+        "maxMs": 50,
+        "maxWorkMs": 40.2,
+        "over50": 0
+      },
+      {
+        "intervals": 142,
+        "maxMs": 50,
+        "maxWorkMs": 44.1,
+        "over50": 0
+      },
+      {
+        "intervals": 150,
+        "maxMs": 50.1,
+        "maxWorkMs": 43.6,
+        "over50": 1
+      }
+    ]
+  },
+  "melbourne": {
+    "before": {
+      "checkpoints": 30,
+      "peakMiB": 159.3
+    },
+    "sharedGeometry": {
+      "checkpoints": 30,
+      "peakMiB": 158.2
+    },
+    "sky": {
+      "checkpoints": 30,
+      "peakMiB": 155.2
+    }
+  },
+  "interruptions": {
+    "main": "8dc6a103155f8e1c",
+    "cases": [
+      "map",
+      "mute",
+      "offscreen",
+      "back"
+    ],
+    "returnToDesert": [
+      {
+        "liveMiB": 159.45,
+        "raceLoops": 0,
+        "lost": 0
+      },
+      {
+        "liveMiB": 159.45,
+        "raceLoops": 0,
+        "lost": 0
+      },
+      {
+        "liveMiB": 159.45,
+        "raceLoops": 0,
+        "lost": 0
+      },
+      {
+        "liveMiB": 159.45,
+        "raceLoops": 0,
+        "lost": 0
+      }
+    ]
+  },
+  "raceNotes": "Intervals during racing exclude the start, finish, replay and exit. Other gaps list stage, maximum time between draws and maximum time between browser callbacks, including fades. System swap is shared across apps.",
+  "races": [
+    {
+      "main": "a1a4ef5bf32086e2",
+      "environment": "Brave 2560 x 1390 DPR 1",
+      "races": 18,
+      "errors": [],
+      "intervals": 63713,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 33.4,
+      "over50": 0,
+      "lateRaces": [],
+      "links": 0,
+      "contextLosses": 0,
+      "heapMB": [
+        35.5,
+        59.8
+      ],
+      "gridLoops": 0,
+      "exitPlace": "dunes",
+      "exitLoops": 0,
+      "otherGaps": [
+        [
+          "entry",
+          200,
+          16.8
+        ],
+        [
+          "restart",
+          66.7,
+          66.7
+        ],
+        [
+          "exit",
+          766.7,
+          83.4
+        ]
+      ],
+      "mac": {
+        "systemSwapUsedMiB": [
+          6184.94,
+          11400.75
+        ],
+        "systemSwapRangeMiB": [
+          5744.94,
+          11400.75
+        ],
+        "gpuProcessResidentMiB": [
+          97,
+          152
+        ],
+        "rendererProcessResidentMiB": [
+          160,
+          306
+        ]
+      }
+    },
+    {
+      "main": "8dc6a103155f8e1c",
+      "environment": "Chromium 844 x 390 DPR 2 touch with 6x CPU slowdown",
+      "races": 2,
+      "errors": [],
+      "intervals": 7053,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": 0,
+      "lateRaces": [],
+      "links": 0,
+      "contextLosses": 0,
+      "heapMB": [
+        47.4,
+        57.2
+      ],
+      "gridLoops": 0,
+      "exitPlace": "dunes",
+      "exitLoops": 0,
+      "otherGaps": [
+        [
+          "entry",
+          866.7,
+          100
+        ],
+        [
+          "exit",
+          1600,
+          150.1
+        ]
+      ]
+    },
+    {
+      "main": "c06d931f8a562363",
+      "environment": "Brave 1512 x 928 DPR 2",
+      "races": 4,
+      "errors": [],
+      "intervals": 14076,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over50": 0,
+      "lateRaces": [],
+      "links": 0,
+      "contextLosses": 0,
+      "heapMB": [
+        35.5,
+        57.3
+      ],
+      "gridLoops": 0,
+      "exitPlace": "dunes",
+      "exitLoops": 0,
+      "otherGaps": [
+        [
+          "entry",
+          383.3,
+          100.1
+        ],
+        [
+          "exit",
+          333.4,
+          16.8
+        ]
+      ],
+      "mac": {
+        "systemSwapUsedMiB": [
+          6597.56,
+          6581.56
+        ],
+        "systemSwapRangeMiB": [
+          6581.56,
+          6597.56
+        ],
+        "gpuProcessResidentMiB": [
+          189,
+          192
+        ],
+        "rendererProcessResidentMiB": [
+          410,
+          417
+        ]
+      }
+    }
+  ]
+}

@@ -131,6 +131,19 @@ module.exports=async({page,phone,tick,act,turn,use,stop,resize})=>{
        return v?.readyState>=2&&Math.round(v.duration)===seconds&&v.currentTime>.08
      },seconds,{polling:60,timeout:8000});
      await page.waitForFunction(()=>!window.officeFilm.muted&&window.officeFilm.signal?.(),null,{polling:50,timeout:8000});
+     if(shot==='launch'){
+       const stage=page.locator('#stage');
+       await stage.evaluate(s=>s.style.transform='translateY(-200vh)');
+       await page.waitForFunction(()=>officeFilm.paused,null,{polling:40,timeout:2500});
+       const time=await page.evaluate(()=>officeFilm.currentTime);
+       await tick(8);await page.waitForTimeout(220);
+       assert.equal(await page.evaluate(()=>officeFilm.currentTime),time,'Offscreen projector kept running');
+       await stage.evaluate(s=>s.style.transform='');
+       await page.waitForFunction(t=>{
+         frames60(1);
+         return !officeFilm.paused&&officeFilm.currentTime>t+.08
+       },time,{polling:40,timeout:3500})
+     }
      await page.evaluate(()=>{
        const old=window.previous;
        if(old&&(!old.paused||old.hasAttribute('src')))throw Error('Previous video still active');

@@ -198,6 +198,7 @@ export function office(T,scene,camera,api,doors){
  }
  return {get active(){return active},enter,approach,prepare,update,use,down,home,retire,
    get film(){return !route&&shoot?.note()},
+   pauseFilm:()=>room?.projector.suspend(),
    replay:()=>{if(!route)shoot.replay()},listener:name=>shoot?.listener(name),
    dispose}
 }

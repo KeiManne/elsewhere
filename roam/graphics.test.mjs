@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {monitor,presets,graphicsSettings,lens,raceFrame} from './graphics.js';
+import {monitor,presets,graphicsSettings,lens,renderFrame} from './graphics.js';
 import {simulationClock} from './simulation.js';
 function replay(start,frames){
  const c=monitor(start),clock=simulationClock(),changes=[];
@@ -15,13 +15,13 @@ function replay(start,frames){
  }
  return {level:c.level,changes,tick}
 }
-test('a race on a fast display spends fewer frames without losing any physics time',()=>{
+test('fast displays spend fewer frames without losing any physics time',()=>{
  for(const [rate,expected] of [[30,30],[60,60],[75,75],[90,90],[120,60],[144,72],[165,82.5],[180,60],[240,80]]){
    const clock=simulationClock();
    let last=0,previous=0,draws=0,ticks=0;
    for(let i=1;i<=rate*4;i++){
      const now=Math.round(i*10000/rate)/10;
-     const due=raceFrame(now-last,now-previous);
+     const due=renderFrame(now-last,now-previous);
      previous=now;
      if(!due)continue;
      draws++;clock.advance((now-last)/1000,{lookX:0,lookY:0},()=>{ticks++});last=now
@@ -29,7 +29,7 @@ test('a race on a fast display spends fewer frames without losing any physics ti
    assert.equal(draws,expected*4,rate+' Hz');
    assert.equal(ticks,240)
  }
- assert.ok(raceFrame(50,50));assert.ok(raceFrame(16.6,5.6))
+ assert.ok(renderFrame(50,50));assert.ok(renderFrame(16.6,5.6))
 });
 
 test('sustained racing overload drops two tiers without losing the streets or changing the save',()=>{
@@ -164,9 +164,19 @@ test('desktop Auto scales down from the cap on a high density display',()=>{
  for(let n=0;n<52;n++)g.sample(50);
  assert.equal(g.ratio(420,900,3),1.75*.88)
 });
+test('desktop Auto recognises regular missed refreshes, while a steady 30 Hz holds detail',()=>{
+ const g=graphicsSettings({getItem:()=>null},false);
+ for(let i=0;i<900;i++)g.sample(1000/30);
+ assert.equal(g.level,'high');
+ g.reset();
+ for(let i=0;i<120;i++)g.sample(i%3?1000/60:1000/30);
+ assert.equal(g.level,'balanced');
+ for(let i=0;i<600;i++)g.sample(1000/30);
+ assert.equal(g.level,'balanced')
+});
 
-test('phone Auto responds to sustained 20 fps before the first flight',()=>{
- for(const ms of [40,50,1000/15,100,200]){
+test('phone Auto responds to sustained overload before the first flight',()=>{
+ for(const ms of [35,36,38,40,50,1000/15,100,200]){
    const g=graphicsSettings({getItem:()=>null},false,true);
    const changes=[];
    for(let i=0;i<190;i++){
@@ -186,4 +196,30 @@ test('short stalls, pauses and resizes cannot add up to a phone quality cut',()=
  g.sample(8000);
  for(let i=0;i<900;i++)g.sample(i===21?66:1000/30);
  assert.equal(g.level,'high')
+});
+test('desktop Auto ignores pre-pause debt and holds a recovered 30 Hz instead of increasing load',()=>{
+ const g=graphicsSettings({getItem:()=>null},false);
+ for(let i=0;i<24;i++)g.sample(100);
+ g.reset();
+ for(let i=0;i<155;i++)g.sample(1000/60);
+ assert.equal(g.ratio(1280,720,1),1);
+ for(let i=0;i<90;i++)g.sample(36);
+ const lower=g.ratio(1280,720,1);
+ assert.ok(lower<1);
+ for(let i=0;i<600;i++)g.sample(1000/30);
+ assert.equal(g.ratio(1280,720,1),lower);
+ for(let i=0;i<35;i++)g.sample(300);
+ assert.equal(g.level,'performance')
+});
+test('auto racing reduces actual render size even on a low density laptop',()=>{
+ const g=graphicsSettings({getItem:()=>null},false);
+ g.circuit(true);
+ for(const expected of ['high','balanced','performance']){
+   assert.equal(g.level,expected);
+   const scale=g.ratio(1280,720,1);
+   assert.ok(Math.abs(scale-({high:1,balanced:.86,performance:.66})[expected])<1e-6);
+   for(let i=0;i<41;i++)g.sample(50)
+ }
+ g.circuit(false);
+ assert.equal(g.ratio(1280,720,1),1)
 });

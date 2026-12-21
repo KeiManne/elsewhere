@@ -245,8 +245,25 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
  let sold=office.issued.value,delay=9;
  const figures=yield* joints(T,scene,ink,crowd.length,0,street.ground);
  const close=[],nearby=[];
+ // Keep feet and pathfinding on the simulation clock. A distant body only
+ // needs posing once, when the eye or a mirror can actually see it.
+ const waiting=[],body=new T.Sphere(new T.Vector3(),2.4);
+ let poseTime=0;
+ function poseVisible(clip){
+   const before=waiting.length;
+   let kept=0;
+   for(let i=0;i<before;i++){
+     const n=waiting[i];
+     body.center.set(n.x,n.y+1.2,n.z);
+     if(clip.intersectsSphere(body))figures.add(n,poseTime,false,Infinity,true);
+     else waiting[kept++]=n
+   }
+   waiting.length=kept;
+   if(kept!==before){gear.finish();figures.finish()}
+ }
  let placed=false;
- function update(dt,time,p,feet,water){
+ function update(dt,time,p,feet,water,lastStep=true){
+   waiting.length=0;poseTime=time;
    gear.begin();figures.begin();crossers.length=0;close.length=0;
    // A walker within 32 m can only pass someone within another 4 m.
    // Leave an extra 4 m for both sidesteps and this tick's movement.
@@ -353,14 +370,17 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
      }
      if(r<3.72*3.72)close.push(n);
      n.jacket=n.coat&&r<32*32;
-     figures.add(n,time,r<21*21,r);
+     if(!lastStep||dt&&r>=21*21&&!n.peer){
+       figures.plant(n);
+       if(lastStep)waiting.push(n)
+     }else figures.add(n,time,r<21*21,r);
      if(water&&r<34&&!n.step&&pace>.57&&left!==(n.phase<PI)){
        const f=left?n.rightFoot:n.leftFoot;
        water.tap(f.contactX,f.contactZ,.51,true)
      }
    }
    placed=true;
-   gear.finish();figures.finish()
+   if(lastStep){gear.finish();figures.finish()}
  }
- return {update,close,crossers,actors:[...gear.parts,...figures.parts],cast:figures.cast,people:pedestrians(crowd)}
+ return {update,poseVisible,close,crossers,actors:[...gear.parts,...figures.parts],cast:figures.cast,people:pedestrians(crowd)}
 }

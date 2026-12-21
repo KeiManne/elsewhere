@@ -39,6 +39,35 @@ test('The main eye and both mirrors see independent poses and matching colours',
  assert.equal(group.count,0)
 });
 
+test('a walker seen only in glass keeps their pose for a second mirror without replacing the main cast',()=>{
+ const bodies=new T.InstancedMesh(new T.BoxGeometry(.2,.2,.2),new T.MeshBasicMaterial(),3);
+ bodies.count=0;
+ const eye=view(0,1,0,-1),a=view(0,1,0,1),b=view(0,-1,0,1);
+ const sight=streetSight(T,[bodies],{x:50,z:50});
+ const queue=new Set([-8,8,12]);
+ const pose=clip=>{
+   for(const z of queue){
+     if(!clip.containsPoint(new T.Vector3(0,1,z)))continue;
+     bodies.setMatrixAt(bodies.count,new T.Matrix4().makeTranslation(0,1,z));
+     bodies.setColorAt(bodies.count++,new T.Color(Math.abs(z),0,0));
+     queue.delete(z)
+   }
+ };
+ const visible=()=>Array.from({length:bodies.count},(_,i)=>bodies.instanceMatrix.array[16*i+14]);
+ sight.start(eye,pose);
+ assert.deepEqual(visible(),[-8],'direct view without the HDR passes');
+ for(const cam of [a,b]){
+   sight.select(cam);
+   assert.deepEqual(visible(),[8,12]);
+   assert.equal(bodies.instanceColor.getX(1),12)
+ }
+ sight.select(eye);
+ assert.deepEqual(visible(),[-8]);
+ sight.restore();
+ assert.deepEqual(visible(),[-8,8,12]);
+ assert.equal(queue.size,0)
+});
+
 test('Skip the paving reflection only while the whole frame fits over the counter',()=>{
  const {inside}=streetSight(T,[],{x:0,z:0});
  assert.ok(inside(view(0,1.6,-1,0)));

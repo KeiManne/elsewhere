@@ -166,5 +166,5 @@ export function* broadwayPlaza(T,scene,rig,street,light,signs){
  monuments(rig,street,signs,light);yield;
  furniture(rig,street,signs,metal);
  safety(rig,street,light,metal);
- metal.build()
+ return metal.build()
 }

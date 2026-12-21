@@ -49,6 +49,8 @@ export function effects(master,grain){
      voice(.361,.76,1351,1339,.047*strength,15,-.18,.003);return
    }
    function voice(delay,length,start,end,volume,q,pan=0,attack=.009,hold=0){
+     // An exponential gain ramp cannot end at zero.
+     if(!(volume>0))return;
      const at=now+delay,env=ctx.createGain(),tone=!q;
      const src=tone?ctx.createOscillator():ctx.createBufferSource();
      const filter=tone?src:ctx.createBiquadFilter();

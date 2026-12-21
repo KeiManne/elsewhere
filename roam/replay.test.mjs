@@ -106,3 +106,10 @@ test('a renderer pass preserves south-facing actors that update yaw alone',()=>{
    assert.deepEqual(character.rotation.toArray(),[0,yaw,0,'XYZ'])
  }
 });
+test('a slow display gets one HUD update after all accumulated physics steps',()=>{
+ const ticks=simulationClock(),seen=[];
+ for(const duration of [interval/2,interval/2,2*interval,4*interval]){
+   ticks.advance(duration,{lookX:0,lookY:0},(dt,input,last)=>seen.push(last))
+ }
+ assert.deepEqual(seen,[true,false,true,false,false,false,true])
+});

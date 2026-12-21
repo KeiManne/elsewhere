@@ -61,10 +61,11 @@ export function screening(T,room,light){
  const book=document.getElementById('book'),failed=new Set();
  let movie,source,volume,live=false,paused=false,stillOnly=false,time=0;
  let silent=false,attempt=0;
- function pause(){
-   if(!movie||(!document.hidden&&!book?.open))return;
+ function suspend(){
+   if(!movie||paused)return;
    paused=true;movie.pause()
  }
+ function pause(){if(document.hidden||book?.open)suspend()}
  const observer=new MutationObserver(pause);
  function disconnect(){
    if(!movie)return;
@@ -168,5 +169,5 @@ export function screening(T,room,light){
    disconnect();failed.clear();live=false;preview.value=0;
    light.wash.value.set(0,0,0)
  }
- return {start,roll,advance,stop,watch,next}
+ return {start,roll,advance,stop,watch,next,suspend}
 }

@@ -1,4 +1,4 @@
-import {actorPass} from './reflectPlane.js';
+import {actorPass,mirrorFrame} from './reflectPlane.js';
 import {streetPlate} from './streetPlate.js';
 import streets from './portGlass.webp';
 
@@ -181,6 +181,8 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
  glass.passing.value=target.texture;
  mirror.layers.set(2);
  const renderActors=actorPass(T,scene,actors);
+ const pace=mirrorFrame(T,30,1.08);
+ let time=0;
  function draw(renderer,eye){
    const line=glass.windowPlane.value;
    line.set(1000,0);
@@ -193,16 +195,21 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
    }
    if(wall===undefined)return;
    line.set(wall,1-T.MathUtils.smoothstep(best,8,13));
+   // Keep the saved image and its projection together. A different shop
+   // front, fast turn or passing car camera invalidates the previous view.
+   const paced=scene.userData.touchAuto||scene.userData.balanced;
+   const view=paced?pace(eye,time,wall):eye;
+   if(!view)return;
    mirror.position.copy(eye.position);mirror.position.x=2*wall-eye.position.x;
    mirror.up.set(0,1,0).applyQuaternion(eye.quaternion);mirror.up.x*=-1;
    eye.getWorldDirection(forward);forward.x*=-1;
    mirror.lookAt(forward.add(mirror.position));mirror.updateMatrixWorld();
-   mirror.projectionMatrix.copy(eye.projectionMatrix);
-   mirror.projectionMatrixInverse.copy(eye.projectionMatrixInverse);
+   mirror.projectionMatrix.copy(view.projectionMatrix);
+   mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
    glass.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
    const {width,height}=renderer.domElement,k=Math.min(.55,768/Math.max(width,height));
    target.setSize(Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));
    renderActors(renderer,target,mirror)
  }
- return {draw,dispose(){glass.passing.value=null;target.dispose()}}
+ return {draw,set time(t){time=t},dispose(){glass.passing.value=null;target.dispose()}}
 }

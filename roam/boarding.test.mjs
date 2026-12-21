@@ -6,14 +6,34 @@ import {boarding,stepHeight} from './boarding.js';
 import {buildSync} from 'esbuild';
 import {advance,departing,platform} from './tramLine.js';
 
-const {outputFiles}=buildSync({absWorkingDir:import.meta.dirname,entryPoints:['tramCabin.js'],
+const {outputFiles}=buildSync({stdin:{contents:"export {trams} from './tram.js';export {handholds} from './tramCabin.js'",resolveDir:import.meta.dirname},
  bundle:true,write:false,format:'esm',loader:{'.jpg':'empty','.png':'empty','.webp':'empty'}});
-const {saloon}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+const {trams,handholds}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+
+function coaches(){
+ const saved=globalThis.document,ink=new T.MeshBasicMaterial(),scene=new T.Scene();
+ try{
+   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+   return trams(T,scene,{},ink,false).fleet
+ }finally{if(saved)globalThis.document=saved;else delete globalThis.document}
+}
+
+test('opposite trams share the coach and windows but have independent doors, grips and stop lights',()=>{
+ const [a,b]=coaches();
+ const shell=car=>car.rig.children.filter(o=>o.isMesh).sort((x,y)=>y.geometry.attributes.position.count-x.geometry.attributes.position.count)[0];
+ assert.ok(shell(a).geometry===shell(b).geometry,'Each tram uploaded its own coach');
+ assert.notEqual(a.doors[0],b.doors[0]);
+ assert.ok(a.doors[0].geometry===b.doors[0].geometry);
+ assert.ok(a.doors[0].children[0].geometry===b.doors[0].children[0].geometry);
+ const grips=car=>car.rig.children.find(o=>o.isInstancedMesh);
+ assert.notEqual(grips(a).instanceMatrix,grips(b).instanceMatrix);
+ a.signal.material.color.setScalar(2.42);
+ assert.equal(b.signal.material.color.r,.083)
+});
 
 const place=()=>({x:0,z:0,yaw:0});
 test('each handhold stays on its own pivot under braking and the standing rider follows it',()=>{
- const group=new T.Group(),ink=new T.MeshBasicMaterial();
- const lean=saloon(T,group,ink,ink);
+ const group=new T.Group(),lean=handholds(T,group,new T.MeshBasicMaterial());
  const row=group.children.find(o=>o.isInstancedMesh);
  const hinge=new T.Matrix4(),grip=new T.Vector3();
  const car=departing(-1),rider=place(),move=boarding(car,rider,[place(),place(),place()]);
@@ -37,7 +57,7 @@ test('each handhold stays on its own pivot under braking and the standing rider 
 });
 test('the held grip settles first, with no slip between the wrist and the bar in either direction',()=>{
  for(const s of [-1,1])for(const hz of [30,60,120]){
-   const rig=new T.Group(),ink=new T.MeshBasicMaterial(),tilt=saloon(T,rig,ink,ink);
+   const rig=new T.Group(),tilt=handholds(T,rig,new T.MeshBasicMaterial());
    const row=rig.children.find(o=>o.isInstancedMesh),v=new T.Vector3(),m=new T.Matrix4();
    const chest=new T.Matrix4(),car=departing(s),passenger=place(),arms=streetArms(T);
    const mount=boarding(car,passenger,[place(),place(),place()]),wrist=wristAt(T,'strap',1);
@@ -71,7 +91,7 @@ test('the held grip settles first, with no slip between the wrist and the bar in
 });
 
 test('the bell rings once on the downstroke and a cancelled reach leaves no hand in the aisle',()=>{
- const group=new T.Group(),ink=new T.MeshBasicMaterial(),tilt=saloon(T,group,ink,ink);
+ const group=new T.Group(),tilt=handholds(T,group,new T.MeshBasicMaterial());
  const car=departing(-1);
  const hand=group.children.find(n=>n.geometry.attributes.position.usage===T.DynamicDrawUsage);
  tilt(car,0);

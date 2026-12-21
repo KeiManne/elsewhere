@@ -131,9 +131,10 @@ export function plazaMetal(T,scene,light){
        batch.setMatrixAt(i,m.makeRotationY(a).setPosition(x,0,z));
        batch.setColorAt(i,colour.setHex(s>0?0x26679c:s<0?0x41454b:0xffffff))
      });
-     scene.add(batch)
+     batch.frustumCulled=false;
+     scene.add(batch);return batch
    }
-   place(sleeve(T),posts);place(hopper(T),bins)
+   return [place(sleeve(T),posts),place(hopper(T),bins)]
  }
  return {post:(x,z)=>posts.push([x,z,0,0]),bin:(x,z,a,s)=>bins.push([x,z,a,s]),build}
 }

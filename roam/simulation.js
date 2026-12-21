@@ -12,7 +12,7 @@ export function simulationClock(){
      data.lookX=x/count;data.lookY=y/count;x=y=0;
      for(let i=0;i<count;i++){
        debt=Math.max(0,debt-interval);
-       if(step(interval,data)===false){reset();return 1}
+       if(step(interval,data,i===count-1)===false){reset();return 1}
      }
    }
    return debt/interval

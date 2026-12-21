@@ -1091,7 +1091,7 @@ export function* buildCircuit(T,scene,camera,api){
    }
  }
 
- function update(dt,t,input){
+ function update(dt,t,input,lastStep=true){
    quiet=api.reduced;
    if(dt)sound.warm();
    waiting=!started||finished&&finishTime>4||watching?.paused?waiting+dt:0;
@@ -1457,7 +1457,7 @@ export function* buildCircuit(T,scene,camera,api){
      else if(slip>.26)status='Drafting'
    }
    const slot=finished?-1:item;
-   display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed,drift,effectText:status,slot,rolling:roll,count:countdown,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
+   if(lastStep)display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed,drift,effectText:status,slot,rolling:roll,count:countdown,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
    if(waypoint&&hypot(frame.v.x-waypoint.x,frame.v.z-waypoint.z)<8)waypoint=null
  }
  function chart(){

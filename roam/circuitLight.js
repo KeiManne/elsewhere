@@ -16,9 +16,10 @@ export function brine(u,noise,x,s){
  return 0
 }
 export function circuitLight(T,material,start,end,length,sunlight,noise,volume){
+ const gantry={value:new T.Color(0)};
  const tunnel={value:new T.Vector2(start,end)},kart={value:new T.Vector3()},power={value:new T.Vector3()};
  material.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{tunnel,kart,power,bounce:{value:volume},seaMist:{value:noise},sunDirection:{value:sunlight},lapLength:{value:length}});
+   Object.assign(shader.uniforms,{tunnel,kart,power,gantry,bounce:{value:volume},seaMist:{value:noise},sunDirection:{value:sunlight},lapLength:{value:length}});
    shader.fragmentShader=`
      uniform vec2 tunnel;
      uniform vec3 sunDirection;
@@ -26,7 +27,7 @@ export function circuitLight(T,material,start,end,length,sunlight,noise,volume){
      uniform float lapLength;
      float tide(float u,float a,float b){return clamp(92.*min(u-a,b-u),0.,1.);}
      uniform vec3 kart;
-     uniform vec3 power;
+     uniform vec3 power,gantry;
      float pool(vec2 uv){
        return 1./(1.+dot(uv,uv));
      }
@@ -58,6 +59,14 @@ export function circuitLight(T,material,start,end,length,sunlight,noise,volume){
        outgoingLight=mix(outgoingLight,outgoingLight*.42+sheen,wet);
      }
      outgoingLight+=vec3(.053,.081,.107)*grazing*(1.-cover)*flecks;
+     float stripe=min(road.y,lapLength-road.y);
+     if(stripe<15.){
+       float lane=(abs(road.x)-7.08);
+       float d=lapLength-road.y;
+       float poolLight=pool(vec2(.61*lane,(stripe-1.05)*.49));
+       float reflection=pool(vec2(1.75*lane,(d-4.08)*.35));
+       outgoingLight+=gantry*(.31*poolLight+1.58*grazing*reflection)*flecks*(1.-smoothstep(9.,15.,stripe));
+     }
      vec2 relative=road-kart.xy;
      if(cover>.0){
        // Cool daylight enters on the open side. The warmer ceiling strips
@@ -96,7 +105,8 @@ export function circuitLight(T,material,start,end,length,sunlight,noise,volume){
      #endif
    `)
  };
- return (x,s,brake,heat,colour)=>{
+ return (x,s,brake,heat,colour,signal)=>{
+   gantry.value.copy(signal);
    kart.value.set(x,s,brake);
    power.value.set(colour.r,colour.g,colour.b).multiplyScalar(.59*heat)
  }

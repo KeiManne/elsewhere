@@ -1,3 +1,5 @@
+import {racingFoil,foilStamp} from './racingFoil.js';
+import {racingGloves} from './racingGloves.js';
 import {kartAxle,kartTrack,bikeAxle,bikeRadius,bikeHalfWidth,treadProfile,seatBike} from './kartContact.js';
 import harbourSky from './surfaces/harbour.webp';
 // Painted open-wheel racers. The driver leans independently of the chassis.
@@ -132,7 +134,7 @@ function paintShop(T,tyre){
      else if(o.material.isMeshPhongMaterial)o.material=o.material.transparent?coat(cell,true):lacquer;
      else if(o.material.isMeshLambertMaterial)o.material=satin
    });
-   return {cell,spin}
+   return {cell,spin,satin,coat}
  }
 }
 
@@ -265,7 +267,7 @@ export function kartParts(T){
    .map(a=>new T.Vector2(...a)),23,.892,1.573);
  const plume=new T.LatheGeometry([[.082,-.5],[.112,-.45],[.138,-.33],[.108,-.22],[.101,-.11],
   [.084,.025],[.076,.12],[.056,.21],[.042,.33],[.027,.43],[.002,.5]].map(k=>new T.Vector2(...k)),12);
- return {ball,round,dot,tyre,bead,hubcap,guard,plume,finishPaint:paintShop(T,tyre)}
+ return {ball,round,dot,tyre,bead,hubcap,guard,plume,foil:foilStamp(T),finishPaint:paintShop(T,tyre)}
 }
 
 export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
@@ -336,7 +338,6 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    }
    oval(0x253451,0,1.639,-.957,.344,.329,.162,[.44,0,0]);
    oval(0x637688,0,1.794,-.998,.26,.041,.065,[.44,0,0]);
-   rod(black,0,1.46,-.773,.052,1.2,.052,across);
    part(parts.guard,paint,0,.56,-1.13,1,1,1,across);
    for(const s of [-1,1]){
      // The fork meets the front hub. A swingarm takes the rear hub.
@@ -379,8 +380,9 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
        part(hubcap,[black,steel,0xffe495][k],side*.431,.514,-1.568-k*.017,r,.034,r,[1.826,-side*.42,0],k===2)
      }
      for(let j=0;j<3;j++)box(0x18141b,side*1.139,.509,.055-j*.093,.027,.124,.048,[-.41,0,0]);
-     box(0x121621,side*.53,.981,1.006,.095,.666,.138,[.267,0,0]);
-     oval(paint,side*1.006,1.276,1.083,.088,.184,.354,[.128,0,0]);
+     box(0x121621,side*.53,1.023,1.102,.095,.749,.138,[.406,0,0]);
+     rod(steel,side*.532,1.323,1.234,.042,.451,.042,across);
+     for(const j of [-1,1])rod(brass,side*.564,1.009+j*.214,1.097+j*.092,.027,.067,.027,across);
      oval(0xfff1da,side*.435,.934,1.247,.162,.069,.044,null,tail);
      oval(gloss,side*.459,.948,1.284,.054,.014,.012,null,true);
      // Exhaust shields peeking out behind the shoulders.
@@ -388,9 +390,11 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
      rod(steel,side*.637,1.224,.898,.145,.119,.145,[.49,0,side*.31]);
      rod(black,side*.654,1.274,.93,.112,.047,.112,[.49,0,side*.31])
    }
-   oval(paint,0,1.31,1.102,1.049,.099,.394,[.178,0,0]);
-   oval(trim,0,1.259,1.432,.961,.032,.058,[.166,0,0]);
-   for(const s of [-1,1])for(let n=0;n<2;n++)box(trim,s*(.693+n*.094),1.375,1.107,.046,.024,.327,[.178,0,s*.17])
+   for(let j=-3;j<=3;j++)box(0x241e28,j*.094,.413,1.187,.019,.163,.312,[-.16,0,0]);
+   for(const s of [-1,1]){
+     box(0x342e31,s*.329,.689,1.271,.026,.383,.032);
+     for(const k of [-1,1])rod(steel,s*.329,.676+k*.133,1.29,.021,.023,.021,front)
+   }
  }
  const jets=[];
  for(const side of [-1,1]){
@@ -398,6 +402,14 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    rod(0x665f64,x,y,z-.24,.147,.52,.147,[PI*.528,0,0]);
    rod(brass,x,y+.012,z,.155,.074,.155,front);
    rod(black,x,y+.013,z+.043,.117,.024,.117,front);
+   for(const h of [.081,.27]){
+     rod(steel,x,y+.012-h*.087,z-h,.156,.034,.156,[PI*.528,0,0]);
+     rod(0x3d3336,x,y+.012-h*.087,z-h-.018,.153,.009,.153,[PI*.528,0,0])
+   }
+   for(let k=0;k<6;k++){
+     const a=k*PI/3;
+     part(dot,0x71422a,x+.136*Math.sin(a),y+.012+.136*Math.cos(a),z+.038,.012,.012,.008)
+   }
    const flame=new T.MeshBasicMaterial({color:0xffba40,toneMapped:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
    const pulse={value:0};
    flame.onBeforeCompile=program=>{
@@ -427,35 +439,40 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    jet.rotation.x=PI/2;jet.position.set(x,y+.02,z+.046);jet.visible=false;body.add(jet);jets.push({jet,pulse,z:z+.05});
  }
  const seat=bike?.249:0;
- const rider=new T.Group(),arm=new T.Group(),cloth=new T.Group();
- body.add(rider);rider.add(head,arm,cloth);rider.position.y=.89+seat;
+ const rider=new T.Group(),controls=new T.Group(),cloth=new T.Group();
+ body.add(rider,controls);rider.add(head,cloth);rider.position.y=.89+seat;
  const keith=i===6,hide=0x191d2a,sleeveColour=keith?hide:paint;
- const jacket=batch(rider),sleeve=batch(arm),scarf=batch(cloth);
+ const jacket=batch(rider),rim=batch(controls),scarf=batch(cloth);
  const suit=(...a)=>jacket.part(round,...a);
  suit(black,0,.097,.129,.482,.495,.399,[bike?-.49:-.07,0,0]);
  suit(sleeveColour,0,.26,.087,.498,.395,.423);
- arm.position.set(-.413,.293,.026);
- if(!bike){
+ if(bike){
+   controls.position.set(0,1.46,-.773);
+   rim.part(cylinder,black,0,0,0,.052,1.35,.052,across);
+   for(const s of [-1,1]){
+     rim.part(cylinder,0x3b3031,s*.523,0,.037,.069,.298,.069,across);
+     rim.part(cylinder,brass,s*.681,0,.037,.073,.041,.073,across);
+     rim.part(cylinder,steel,s*.32,0,0,.082,.066,.082,across);
+     rim.part(cylinder,steel,s*.338,-.014,-.081,.021,.182,.021,front);
+     rim.part(cylinder,steel,s*.518,-.033,-.174,.022,.375,.022,[0,-s*.13,PI/2]);
+     rim.part(cylinder,black,s*.18,-.02,-.012,.064,.072,.064,across)
+   }
+ }else{
+   controls.position.set(0,1.056,-.693);
    const steer=new T.TorusGeometry(1,.146,9,34);
-   jacket.part(steer,0x1b1720,0,.166,-.693,.443,.443,.443,[-.68,0,0]);
-   jacket.part(cylinder,0x3d3441,0,.081,-.769,.082,.36,.082,[.687,0,0]);
-   jacket.part(cylinder,black,0,.166,-.693,.128,.099,.128,[.896,0,0]);
-   jacket.part(cylinder,0xf2a439,0,.137,-.743,.087,.026,.087,[.896,0,0]);
-   for(const s of [-1,1])jacket.box(steel,s*.227,.175,-.698,.396,.045,.089,[0,0,s*.108])
+   rim.part(steer,0x1b1720,0,0,0,.443,.443,.443);
+   rod(0x3d3441,0,.981,-.769,.082,.36,.082,[.687,0,0]);
+   rod(black,0,1.056,-.693,.128,.099,.128,[.896,0,0]);
+   rod(0xf2a439,0,1.027,-.743,.087,.026,.087,[.896,0,0]);
+   for(const s of [-1,1]){
+     rim.box(steel,s*.227,.022,0,.396,.045,.089,[0,0,s*.108]);
+     rim.box(brass,s*.332,-.059,0,.127,.081,.041,[0,0,s*.09]);
+     rim.box(0x262330,s*.276,.054,.066,.096,.106,.056,[0,0,s*.23])
+   }
+   rim.box(steel,0,-.219,0,.057,.407,.082);
+   rim.box(0xffae29,0,.442,0,.083,.137,.132)
  }
  for(const side of [-1,1]){
-   const pieces=side<0?sleeve:jacket;
-   const x=side*(bike?.508:.416),y=bike?.313:.258,z=bike?-.704:-.759;
-   const limb=(c,px,py,pz,w,h,d,rot=null)=>pieces.part(round,c,px+(side<0?.413:0),py-(side<0?.293:0),pz-(side<0?.026:0),w,h,d,rot);
-   limb(sleeveColour,.477*side,.293,-.142,.211,.186,.385,[-.073,-side*.315,0]);
-   limb(sleeveColour,.516*side,.216,-.46,.171,.166,.285,[.193,side*.349,0]);
-   limb(0xcccdd2,.477*side,y-.024,-.589,.174,.171,.093,[.207,side*.31,0]);
-   limb(gloss,x,y,z,.184,.169,.178);
-   for(let j=0;j<3;j++){
-     const a=side*(j-1);
-     limb(gloss,x+a*.074,y+.015-(j===2?.022:0),z-.118,.069,.136,.083,[-.129,.208*a,-side*.19])
-   }
-   limb(0xf1eee4,x-side*.128,y+.076,z-.038,.093,.092,.134,[.189,side*.387,.112*side]);
    oval(black,side*.425,.801+seat,-.205,.191,.21,.352,[-.204,0,0]);
    if(!bike){
      oval(0x774528,side*.524,.65,-.597,.184,.236,.268,[.371,-side*.319,0]);
@@ -494,7 +511,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    scarf.part(ball,paint,0,0,.65,.104,.052,.047);
    suit(brass,0,.472,-.404,.129,.116,.064);
  }
- finish();jacket.finish();sleeve.finish();scarf.finish();
+ finish();jacket.finish();rim.finish();scarf.finish();
  const h=batch(head),p=(...args)=>h.part(args[4]<.075?dot:ball,...args);
  const eyes=new T.Group(),gaze=batch(eyes),eye=(...args)=>gaze.part(args[4]<.04?dot:ball,...args);
  head.add(eyes);
@@ -642,7 +659,10 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    }
  }
  h.finish();gaze.finish();
- const {cell,spin}=finishPaint(body);
+ const {cell,spin,satin,coat:enamel}=finishPaint(body);
+ const wing=bike?null:racingFoil(T,body,parts.foil(paint,trim),enamel(cell));
+ const grip=racingGloves(T,body,rider,controls,round,satin,bike,sleeveColour,trim);
+ let steering=0;
  // Keep the close model for the player, inventory and salute. On the far
  // straight, a rival's entire head can cover less than one nearby glove.
  const rounds=[];
@@ -660,7 +680,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
  const chassis=new T.Quaternion(),roadYaw=new T.Quaternion(),axis=new T.Vector3(0,1,0);
  // The seat and the suspension have separate pivots. A boost pulls the
  // rider forward, while a bump throws them back against the seat.
- function pose(t,turn,run,rev,lift,shock,cheer,hit,squat,load){
+ function pose(t,turn,run,rev,lift,shock,cheer,hit,squat,load,angle){
    const lean=turn*(bike?.185:.24),wave=Math.sin(t*12+i);
    rider.rotation.set(-squat*.25-run*.114+shock*.14+hit*.26+rev*.075+load*1.1,-turn*.125,-lean+hit*.23*wave);
    rider.position.x=turn*(bike?.079:.037);
@@ -672,12 +692,12 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
      Math.min(.79,.76*hit+.37*shock+.16*run*Math.abs(turn)));
    eyes.scale.y=1-.94*blink;
    eyes.position.y=eyeY*(1-eyes.scale.y);
-   arm.rotation.order='ZXY';
-   arm.rotation.z=cheer*(.61+.26*wave);arm.rotation.x=cheer*1.54;
+   steering=angle;grip(steering,cheer,wave);
    cloth.rotation.set(.91-run*.89+(.04+.085*run)*wave,(keith?-.17:.17)+turn*.55+.112*wave,.27*wave);
  }
- function ground(lift,sun,lit,braking,u,lane,travel,quiet){
+ function ground(lift,sun,lit,braking,u,lane,travel,quiet,dt,rapid,shock){
    cell.value=u*64;
+   wing?.(dt,rapid,braking,lift,shock,quiet);
    tail.color.setRGB(braking?3.5:.48,braking?.131:.008,.003);
    // Ground the axles in the banked road frame, independent of chassis
    // roll and suspension travel. Keep the rear contact during a wheelie.
@@ -724,8 +744,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    root.worldToLocal(eyeLine.copy(position));
    head.rotation.y=look*Math.max(-.83,Math.min(.83,Math.atan2(-eyeLine.x,-eyeLine.z)));
    head.rotation.x=look*Math.atan2(eyeLine.y-2,Math.hypot(eyeLine.x,eyeLine.z));
-   arm.rotation.x=lift*1.64;
-   arm.rotation.z=lift*(.76+.28*Math.sin(time*42));
+   grip(steering,lift,Math.sin(time*42));
    head.rotation.z=.08*lift
  }
  return {root,body,head,jets,bike,i,axles,pose,detail,salute,ground,tread,tyres:contact.tyres,direction:contact.direction,s:0,x:0,slow:0}

@@ -1,3 +1,4 @@
+import {startingLights} from './startingLights.js';
 import {staticGroups} from './staticGroups.js';
 import {reliefMap,weather} from './relief.js';
 import roadPlate from './surfaces/pavement.jpg';
@@ -149,9 +150,16 @@ export function* buildCircuit(T,scene,camera,api){
        prop(s,side*7.61,.16,.27,.37,.44,0x263343)
      }
      if(i%6===0)prop(s,side*7.61,1.19,.22,.2,.34,0xffbd42,true);
-     strip(a,b,side*7.57,side*7.57,.53,.71,0x304356);
-     strip(a,b,side*7.57,side*7.57,.72,.781,0xc2d5d8);
-     strip(a,b,side*7.55,side*7.55,.284,.392,0x5a6972);
+     // Fold the rolled lip back towards the post to catch a thin line of sky.
+     strip(a,b,side*7.54,side*7.471,.48,.535,0x465765);
+     strip(a,b,side*7.471,side*7.471,.535,.693,0x304356);
+     strip(a,b,side*7.471,side*7.508,.693,.765,0xc2d5d8);
+     strip(a,b,side*7.508,side*7.615,.765,.77,0x9aa3aa);
+     strip(a,b,side*7.5,side*7.5,.284,.392,0x5a6972);
+     if(i%3===0){
+       prop(s,side*7.453,.61,.056,.147,.354,0x6e7279);
+       prop(s,side*7.419,.61,.039,.077,.094,0xb9bfbc)
+     }
      if(i%16===0&&(s<tunnelStart-6||s>tunnelEnd+3)){
        const h=3+random()*5;
        prop(s,side*7.73,h*.5,.09,h,.1,black);
@@ -239,16 +247,7 @@ export function* buildCircuit(T,scene,camera,api){
    for(let j=-2;j<=2;j++)prop(s-.48,j*.94,6.46,.65,.24,.16,0xffbc28,true)
  }
  // The lamps on both gantry posts share the actual launch window with the countdown.
- const signals=new T.InstancedMesh(new T.SphereGeometry(.37,14,10),new T.MeshBasicMaterial({toneMapped:false}),6);
- const lamp=new T.Color();
- for(let i=0;i<6;i++){
-   const x=i<3?-7.18:7.18,y=5.49-(i%3)*1.085;
-   prop(-.48,x,y,1.12,1.13,.29,0x202138);
-   const p=road(-.68,x,y);
-   signals.setMatrixAt(i,new T.Matrix4().makeTranslation(p.v.x,p.v.y,p.v.z))
- }
- scene.add(signals);
- let lit=-1;
+ const lights=startingLights(setup);
  // A full row at pit exit, on the climb, inside the tunnel, after the
  // landing and above the port. Leave the headland jump clear on both sides.
  const rows=[pitExit,.151*length,.266*length,.657*length,.767*length].map(s=>({s}));
@@ -508,7 +507,7 @@ export function* buildCircuit(T,scene,camera,api){
  #garage>button:first-of-type .ic{rotate:180deg}
  #stage:has(#garage:not([hidden])) #keys{visibility:hidden}
  #stage:has(#racehud:is(.done,.watching):not([hidden])) #touch{display:none}
- #stage[data-place=circuit]:has(#racehud:is(.done,.watching)) #interact{bottom:var(--low)}
+ #stage[data-place=circuit]:has(#racehud:is(.done,.watching):not([hidden])) #interact{bottom:var(--low)}
  #stage[data-place=circuit]:has(#racehud.watching) #keys{display:none}
  #stage:has(#garage:not([hidden])) #thumbs{width:auto}
  #stage:has(#garage:not([hidden])) #thumbs [data-control=jump]{display:none}
@@ -1115,11 +1114,7 @@ export function* buildCircuit(T,scene,camera,api){
    const preview=!started?1:quiet?0:clamp((countdown-.87)/.75,0,1);
    const rev=countdown&&!quiet?sin(t*35)*.63:0;
    const light=!started?0:countdown?4-Math.ceil(countdown/.54):4;
-   if(lit!==light){
-     lit=light;
-     for(let j=0;j<6;j++)signals.setColorAt(j,lamp.set(light===4?0x32ffa1:j%3>=light?0x151520:light===3?0xffbc17:0xff2922));
-     signals.instanceColor.needsUpdate=true
-   }
+   const signal=lights(light);
    const squat=quiet||!countdown?0:clamp((.54-countdown)*5,0,1);
    const launchPhase=!quiet&&!roaming&&!watching&&started&&!countdown&&clock<.33&&!finished;
    emit+=dt;
@@ -1159,7 +1154,8 @@ export function* buildCircuit(T,scene,camera,api){
      const rapid=quiet?0:min(1,(i?r.speed:speed)/38)*(1-coast);
      const hit=i?min(1,r.slow*3):min(1,spin*3);
      const win=quiet||finished?0:i?r.air&&r.i%2?sin(PI*min(r.air,1)):0:stunt?sin(PI*stunt):held?0:sin(PI*clamp(cheer/.68,0,1));
-     r.pose(quiet?0:t,turn,rapid,rev,lift,i?(quiet?0:r.hit):shock,win,quiet?0:max(hit,r.hit),squat,r.load);
+     const steerAngle=!started&&!i&&!r.bike?-.217:-turn*(r.bike?.15:.237)+(i?r.carve:slide)*.49;
+     r.pose(quiet?0:t,turn,rapid,rev,lift,i?(quiet?0:r.hit):shock,win,quiet?0:max(hit,r.hit),squat,r.load,steerAngle);
      // Two drivers glance towards one another on a close pass. Keep their
      // hands on the wheel and return their gaze to the road before the turn.
      const glance=closest&&(r===closest||r===me)?(me.x-closest.x)*(i?-1:1)*.18*min(1,4.9-near):0;
@@ -1207,7 +1203,7 @@ export function* buildCircuit(T,scene,camera,api){
        r.head.rotation.x-=travel.vx*.038;
        r.head.rotation.z-=travel.vz*.051
      }
-     r.ground(lift,sunlight,daylightAt(wrap(s),lane),braking,wrap(s)/length,lane,travel,quiet);
+     r.ground(lift,sunlight,daylightAt(wrap(s),lane),braking,wrap(s)/length,lane,travel,quiet,dt,rapid,i?r.hit:shock);
      const left=wetUnder(r.tyres[0],p,s,lane),right=r.bike?left:wetUnder(r.tyres[1],p,s,lane);
      const wet=lift?0:(left+right)*.5;
      r.tread(started?r.speed:0,wet,started?dt:Infinity);
@@ -1234,7 +1230,6 @@ export function* buildCircuit(T,scene,camera,api){
        const strength=squat?.51+.32*squat:launchPhase?!i&&launch?1.23:.88:i?.48:spin?.98:held?.81:.51;
        rubber(r,-1,strength*(1-.44*wet),p.right);rubber(r,1,strength*(1-.44*wet),p.right)
      }
-     const steerAngle=!started&&!i&&!r.bike?-.217:-turn*(r.bike?.15:.237)+(i?r.carve:slide)*.49;
      if(r.bike)r.axles[0].hub.rotation.y=steerAngle;
      else for(const wheel of r.axles[0].wheels)wheel.rotation.y=steerAngle*(1-.13*Math.sign(wheel.position.x*steerAngle));
      if(!started&&!i){r.head.rotation.y=.39+(quiet?0:sin(t*2)*.113);r.head.rotation.z=quiet?0:sin(t*1.5)*.06}
@@ -1305,7 +1300,7 @@ export function* buildCircuit(T,scene,camera,api){
    }
    lightMarkers();
    roadLight(me.x,wrap(me.s),started&&!finished&&input.z<-.05?1:0,
-     finished||air>.4?0:boost||auto||draft?1:drift>.32?.53:0,me.jets[0].jet.material.color);
+     finished||air>.4?0:boost||auto||draft?1:drift>.32?.53:0,me.jets[0].jet.material.color,signal);
    shield.visible=!!grip&&!finished;
    if(shield.visible)shield.position.copy(frame.v).addScaledVector(frame.up,1.44+air);
    bee.visible=!!(beeTarget||pursuit)&&!finished;

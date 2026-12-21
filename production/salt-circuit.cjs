@@ -209,13 +209,18 @@ async function drive(browser,touch){
    console.log(touch?'touch':'desk',ride,result.driver,await label('.place'),(await label('.summary')).trim(),rows.at(-1)[0],Array.from(power));
    return result
  }
+ async function freeRide(){
+   assert.equal(await label('#interact span'),'Free ride');
+   const box=await page.locator('#interact').boundingBox();
+   assert(box&&box.height<=62,'a compact Free ride control after returning to the grid')
+ }
  await enter();
  if(process.argv.includes('--cruise')){
    await rotate('grid');await photo('grid');
    const go=async()=>{await tap('e');await tick(3)};
    for(const ride of ['kart','bike']){
      if(ride==='bike')await press('#garage .ride button:last-child');
-     await tick(3);assert.equal(await label('#interact span'),'Free ride');
+     await tick(3);await freeRide();
      const stored=await save();
      await go();
      assert.equal(await label('#interact span'),'Back to grid');
@@ -292,7 +297,7 @@ async function drive(browser,touch){
  await press('#garage [aria-label="Previous driver"]');await tick(4);assert.match(await label('#garage output'),/Keith/);
  const first=await race('kart');
  assert.equal(first.driver,12);
- await press('#interact');await tick(1);await radio();await tick(18);await photo('rematch');
+ await press('#interact');await tick(1);await radio();await tick(18);await freeRide();await photo('rematch');
  await press('#garage .echo');assert.equal(await page.locator('#garage .echo').getAttribute('aria-pressed'),'false');
  await press('#garage .echo');await press('#garage .pro');
  assert.equal(await page.locator('#garage .pro').getAttribute('aria-pressed'),'true');

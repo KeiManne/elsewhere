@@ -63,7 +63,7 @@ export function printCopy(copy){
  return paper
 }
 
-function complexion(T,map,clerk){
+export function complexion(T,map,clerk){
  return new T.ShaderMaterial({uniforms:{skin:{value:map.plate},loaded:map.loaded,clerk:{value:Number(clerk)}},
    vertexShader:`
      attribute vec3 finish;

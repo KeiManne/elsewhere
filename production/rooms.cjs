@@ -9,7 +9,8 @@ const stairs=process.argv.includes('--stairs');
 const steps=process.argv.includes('--step');
 const foyer=process.argv.includes('--foyer');
 const coffee=process.argv.includes('--coffee');
-const portraits=coffee||foyer||stairs||process.argv.includes('--portraits');
+const needle=process.argv.includes('--needle');
+const portraits=needle||coffee||foyer||stairs||process.argv.includes('--portraits');
 if(!dir)throw Error('Supply an output folder');
 const url=pathToFileURL(path.resolve(game||__dirname+'/../roam/index.html')).href;
 fs.mkdirSync(dir,{recursive:true});
@@ -58,6 +59,21 @@ async function run(browser,width,height){
      });
    };
    await p.evaluate(()=>{start();$('#arrival button')?.click();tick(5)});
+   if(needle){
+     await travel('jazz');
+     await p.evaluate(()=>{move('W',26,'Put a record');tap('KeyE')});
+     await shot('reach',()=>tick(3,16.67));
+     await shot('switch',()=>tick(5,16.67));
+     await shot('head',()=>{tick(8,16.67);test($('.pocketKeys').hidden,'before contact')});
+     await shot('drop',()=>{tick(6,16.67);test(!$('.pocketKeys').hidden,'needle hit')});
+     await shot('spin',()=>tick(24,16.67));
+     await shot('up',()=>{tap('KeyE');tick(7,16.67);test($('.pocketKeys').hidden,'needle up')});
+     await shot('rest',()=>tick(17,16.67));
+     await shot('away',()=>{move('A',5);tick(4)});
+     await p.evaluate(()=>{tap('KeyR');tick(6);move('W',26,'Put a record');tap('KeyE');tick(4,16.67);tap('KeyR');tick(22)});
+     await shot('reset',()=>test($('.pocketKeys').hidden,'away from the spinning record'));
+     await p.close();return
+   }
    if(coffee){
      await travel('gym');
      await p.evaluate(()=>{move('A',14,'coffee');test(prompted().includes('coffee'),'prize ready');tap('KeyE');tick(26)});

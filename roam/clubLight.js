@@ -63,6 +63,7 @@ const lacquer=`
 const fragmentShader=varyings+glossGLSL+lacquer+pendant+`
  uniform sampler2D veneer,leather,press,records,photos;
  uniform float veneerReady,hideReady,printed,exposed;
+ uniform vec4 mechanism;
  const vec3 honey=vec3(1.,.621,.294);
  const vec3 windowBlue=vec3(.267,.594,1.);
  float spec(vec3 ray,vec3 source,float radius,float rough){
@@ -227,12 +228,21 @@ const fragmentShader=varyings+glossGLSL+lacquer+pendant+`
      }
      base*=.021;mirror=.014;
    }else if(type==${finish.record}){
-     vec2 groove=p.xz-vec2(-1.423,-.76);
+     vec2 groove=p.xz-(p.z>0.?vec2(.341,3.224):vec2(-1.423,-.76));
      float cut=length(groove);
      bump=vec3(groove.x,0.,groove.y)*(.168*stripe(cut,452.)+.13*stripe(cut,48.));
      rough=.199;mirror=.129;
      float highlight=abs(dot(normalize(groove+vec2(.00001)),normalize(V.xz)));
      glow=vec3(.19,.143,.117)*pow(highlight,16.)*(.86+.14*stripe(cut,590.));
+     if(p.z<0.){
+       float phi=atan(groove.y,groove.x+.00001)-mechanism.x;
+       float swirl=pow(max(0.,cos(phi*3.+cut*7.)),23.);
+       float gap=1.-smoothstep(.0007,.0026,min(abs(cut-.226),abs(cut-.299)));
+       float rub=.5+.5*sin(phi*4.+.8*sin(phi*9.)+cut*14.);
+       glow*=1.-.43*gap-.23*swirl;
+       rough+=.086*rub-.12*gap;
+       mirror+=.077*swirl+.071*gap;
+     }
    }
    N=normalize(N+bump-N*dot(bump,N));
    vec3 R=reflect(-V,N);
@@ -270,7 +280,16 @@ const fragmentShader=varyings+glossGLSL+lacquer+pendant+`
      surface*=1.-vec3(.59,.56,.48)*hand;
      sheen*=1.-.387*hand;
    }
-   gl_FragColor=vec4(tint((surface+sheen)*(1.-shade)+glow),1.);
+   if(p.y>1.219&&p.y<1.31&&p.x<-.698&&p.x> -1.914&&p.z<-.333&&p.z> -1.17){
+     vec2 bridge=p.xz-vec2(-.869,-.99);
+     vec2 head=mechanism.yz-vec2(-.869,-.99);
+     vec2 line=bridge-head*clamp(dot(bridge,head)/.293,0.,1.);
+     vec2 delta=p.xz-mechanism.yz;
+     shade=max(shade,.73*exp(-821.*dot(delta,delta))+.282*exp(-923.*dot(line,line)));
+     vec2 switchAt=p.xz-vec2(-1.786,-.447);
+     shade=max(shade,.78*mechanism.w*exp(-162.*dot(switchAt,switchAt)));
+   }
+   gl_FragColor=vec4(tint((surface+sheen)*(1.-min(.94,shade))+glow),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
  }
@@ -344,9 +363,9 @@ function frenchPolish(T,scene,counter){
 // Keep the contact point at y = 1.295 on the outside groove.
 function tonearm(T,scene,pivot){
  const silver=0xded6c7,black=0x201e1c;
- const {part,disc,peg,side,round,box,mount}=droidKit(T,null,new T.MeshStandardMaterial({
-   vertexColors:true,metalness:.42,roughness:.24
- }));
+ const finish=new T.MeshStandardMaterial({vertexColors:true,metalness:.52,roughness:.24});
+ finish.userData.polish=true;
+ const {part,disc,peg,side,round,box,mount}=droidKit(T,null,finish);
  peg(black,-.869,1.361,-.99,.05,.017);
  peg(silver,-.905,1.277,-.65,.018,.101);
  side(black,-.884,1.362,-.65,.021,.095);
@@ -384,10 +403,11 @@ export function* listeningRoom(T,scene,records,arm,glow){
  press.colorSpace=T.SRGBColorSpace;press.anisotropy=8;
  const {pieces}=yield* soundRoom(T);
  scene.userData.rightHand={value:1};
+ arm.userData.mechanism={value:new T.Vector4(0,-.889,-.446,0)};
  const material=new T.ShaderMaterial({
    vertexShader,fragmentShader,lights:true,uniforms:{
      ...T.UniformsUtils.clone(T.UniformsLib.lights),
-     atlas:{value:atlas},lit,photos:{value:photos},exposed,press:{value:press},printed,records:{value:records},
+     atlas:{value:atlas},lit,mechanism:arm.userData.mechanism,photos:{value:photos},exposed,press:{value:press},printed,records:{value:records},
      oiled:{value:counter.plate},counterReady:counter.loaded,rightHand:scene.userData.rightHand,
      veneer:{value:walnut.plate},veneerReady:walnut.loaded,
      leather:{value:leather.plate},hideReady:leather.loaded

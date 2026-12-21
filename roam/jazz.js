@@ -1,3 +1,4 @@
+import {recordDeck} from './recordDeck.js';
 import {reliefMap} from './relief.js';
 import cedar from './surfaces/joinery.jpg';
 import {castMap} from './portFaces.js';
@@ -71,11 +72,12 @@ export function* jazz(T,scene,camera,api){
  const ren=bartender(T,scene,camera,api,room,cast);
  room.targets.push(ren.target);
  yield;
+ const deck=recordDeck(T,scene,camera,room,api);
  const freeLight=roomLight(T,scene,'jazz',undefined,grain);
  const previous=room.player.clone();
  let near=null,vinyl=false,audible=false,needle=0,odd=delivered&&!api.has('ren-vinyl');
- function record(side=odd){
-   vinyl=side!==odd||!vinyl;odd=side;room.setRecord(vinyl);needle=vinyl?.49:.29;
+ function record(side=odd,local=false){
+   vinyl=side!==odd||!vinyl;odd=side;deck.start(vinyl,odd,local);needle=vinyl?.49:.29;
    if(!vinyl)return;
    if(!api.audible)api.audio(true);
    if(odd&&!api.has('ren-vinyl')){
@@ -114,6 +116,7 @@ export function* jazz(T,scene,camera,api){
    }
    gait.step(dt,room.player.distanceTo(previous),camera,input.aim?0:api.motion.amount);
    ren.update(dt,t,input);
+   deck.update(dt,input);
    set(dt,t,vinyl&&(audible||needle<.12),api.solo,ren);
    let best=Infinity;near=null;
    room.targets.forEach((s,i)=>{
@@ -134,7 +137,7 @@ export function* jazz(T,scene,camera,api){
    if(near===4){exit.leave();return}
    room.focus(room.targets[near].pos);
    if(near===0){
-     record()
+     record(odd,true)
    }else if(near===3){api.browse('resume')}else if(near===1){
      api.read({title:'Tokyo',image:3,body:'A print tucked into the window frame.',link:'gallery',linkText:'See Keith’s photographs'})
    }else if(api.has('sunflower')){
@@ -174,5 +177,5 @@ export function* jazz(T,scene,camera,api){
      return .74*(x*Math.cos(yaw)-z*Math.sin(yaw))/Math.max(1,Math.hypot(x,z))
    },
    get soundArea(){return audible?odd?'pressing':'jazz':'lounge'},
-   dispose(){clearRiff();ren.dispose();freeLight()},recover(){room.reset();gait.reset();ren.reset()},get entering(){return exit.moving}}
+   dispose(){clearRiff();ren.dispose();freeLight()},recover(){room.reset();gait.reset();ren.reset();deck.cancel()},get entering(){return exit.moving}}
 }

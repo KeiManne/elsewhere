@@ -595,12 +595,16 @@ export function* buildLounge({THREE:T,scene,camera,externalGait=false,interior})
     pace+=((walk>0&&!input.aim&&!still&&!externalGait?1:0)-pace)*(1-Math.exp(-dt*12));
     camera.position.copy(player);camera.position.y+=Math.sin(cycle)*pace*.014;
     camera.rotation.set(pitch,yaw,.0019*pace*Math.cos(cycle*.5),'YXZ');
-    cue=still?Number(playing):T.MathUtils.clamp(cue+(playing?1:-1)*dt*1.78,0,1);
-    arm.rotation.x=-.085*Math.sin(cue*PI)-(interior?.031*(1-cue):0);
-    arm.rotation.y=-.029-.612*T.MathUtils.smoothstep(cue,.14,.85);
+    if(!interior){
+      cue=still?Number(playing):T.MathUtils.clamp(cue+(playing?1:-1)*dt*1.78,0,1);
+      arm.rotation.x=-.085*Math.sin(cue*PI);
+      arm.rotation.y=-.029-.612*T.MathUtils.smoothstep(cue,.14,.85);
+      if(!still){
+        spin+=((playing?1:0)-spin)*(1-Math.exp(-dt*(playing?9:3.3)));
+        spinning.rotation.z-=dt*spin*3.49
+      }
+    }
     if(!still){
-      spin+=((playing?1:0)-spin)*(1-Math.exp(-dt*(playing?9:3.3)));
-      spinning.rotation.z-=dt*spin*3.49;
       const pos=rainGeo.getAttribute('position');
       for(let i=0;i<pos.count;i+=2){
         let y=pos.getY(i)-dt*4.5;if(y<0)y+=5;
@@ -616,6 +620,6 @@ export function* buildLounge({THREE:T,scene,camera,externalGait=false,interior})
     yaw=Math.atan2(-d.x,-d.z);
     pitch=T.MathUtils.clamp(Math.atan2(d.y,Math.hypot(d.x,d.z)),-1.365,1.16)
   }
-  return {update,targets,home,reset,focus,setRecord(on){playing=on},get player(){return player}}
+  return {update,targets,home,reset,focus,arm,spinning,setRecord(on){playing=on},get player(){return player}}
 }
 

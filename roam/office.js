@@ -29,7 +29,7 @@ export function office(T,scene,camera,api,doors){
  const pos=new T.Vector3(),from=new T.Vector3(),rotation=new T.Quaternion();
  let shoot,building,hiring,linking,interior;
  let crew,upTime=0;
- let room=null,active=false,route=0,d=street,elapsed=0;
+ let room=null,prepared=false,active=false,route=0,d=street,elapsed=0;
  let x=0,z=0,yaw=0,pitch=0,pan=0,fov=65,angle=0,previous=0,foot=0,hero;
  // Start only after the player chooses the door. Finish the stairs
  // before the door opens and seat one colleague per frame on the way up.
@@ -40,6 +40,7 @@ export function office(T,scene,camera,api,doors){
    const part=building.next();
    if(!part.done)return;
    room=part.value;building=null;
+   prepared=false;
    hiring=studioCast(T,room.root,api,room.light)
  }
  function seat(){
@@ -55,11 +56,15 @@ export function office(T,scene,camera,api,doors){
      // There may be only nine display frames on a 30 Hz screen.
      const start=performance.now();
      do{furnish()}while(building&&performance.now()-start<4);
-     if(room){
-       room.light.prepare(renderer);
-       interior=light.firstFigure(renderer,camera,room.root);
-       interior.next()
-     }
+     if(!room)return
+   }
+   // Entering directly at the handle can finish the room between frames.
+   // Depth comparison needs an allocated target even with nobody in range.
+   if(room&&!prepared){
+     room.light.prepare(renderer);
+     prepared=true;
+     interior=light.firstFigure(renderer,camera,room.root);
+     interior.next();
      return
    }
    if(interior){

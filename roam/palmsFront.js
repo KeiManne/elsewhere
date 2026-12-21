@@ -8,8 +8,9 @@ const oak=0xb37649,walnut=0x76412d,glow=0xffdea6,red=0xb82b21;
 
 // Outlines of the same Fastlane artwork as No. 31. Coordinates are pixels
 // in fastlane.png. Keep the counters of the two a's and the e open.
-// All three signs share a draw, including the metal returns of each letter.
-function signs(T,scene){
+// All three street signs share a draw, including the metal returns of
+// each letter. Use the same outline inside the upstairs entrance.
+export function fastlaneSigns(T,scene,stair){
  const position=[],colour=[],index=[];
  function mount(x,y,z,w,d,yaw,count){
    const scale=w/(count===2?454:1505),centre=count===2?295:820.5;
@@ -34,15 +35,18 @@ function signs(T,scene){
      }
    }
  }
- mount(0,3.274,.201,4.389,.094,0,10);
- mount(-3.514,1.78,-2.01,1.635,.064,0,2);
- mount(6.511,3.459,-4.624,5.184,.076,PI/2,10);
+ if(stair)mount(-.061,stair+1.536,-6.813,.968,.023,0,10);
+ else{
+   mount(0,3.274,.201,4.389,.094,0,10);
+   mount(-3.514,1.78,-2.01,1.635,.064,0,2);
+   mount(6.511,3.459,-4.624,5.184,.076,PI/2,10)
+ }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(position,3));
  g.setAttribute('color',new T.Float32BufferAttribute(colour,3));
  g.setIndex(index);
  const lit=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide}));
- lit.position.set(frontage,0,fastlaneDoor.z);lit.rotation.y=-PI/2;
+ if(!stair){lit.position.set(frontage,0,fastlaneDoor.z);lit.rotation.y=-PI/2}
  scene.add(lit)
 }
 
@@ -178,7 +182,7 @@ export function palmsFront(T,scene,{aim,flush,add,box,light,arch,rail,pane,post}
    light(6.511,2.637,v,.075,.044,2.294,glow)
  }
  box(6.468,3.953,-4.621,.149,.104,9.375,brass);
- signs(T,scene);
+ fastlaneSigns(T,scene);
  flush();
  const blinds=new T.Group();scene.add(blinds);
  for(let i=-2;i<=2;i++)add('room',i*2.58,storey+2.421,-1.211,2.477,4.827,1,i%2?0x3b4e51:0x71534a);

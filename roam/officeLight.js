@@ -57,6 +57,21 @@ const base=`
    vec2 q=p.x>.786?vec2(p.x-.78,p.y+2.068):vec2(d-2.47,p.y+4.136);
    float light=slat(mod(q.x,.81)-.132,.042,.21)*slat(q.y-.243-q.x*.696,.06,.245);
    key+=light*slat(wall,.038,.236)*vec3(1.92,1.07,.401);
+   // The sign sits proud of the fluted wall at the turn.
+   vec2 rim=abs(p.xy-vec2(.034,-.532))-vec2(.655,.257);
+   float halo=length(max(rim,vec2(0.)));
+   key+=vec3(1.68,.704,.178)*exp(-halo*12.)*smoothstep(6.774,6.916,d);
+   if(d>6.89){
+     float slat=abs(fract((p.x+.726)/.072+.5)-.5);
+     key*=.39+.61*(1.-smoothstep(.248,.484,slat));
+   }
+   // Darken the stair string and the riser just under each projecting lip.
+   float riser=abs(fract((p.y+4.136)/.188+.5)-.5);
+   float edge=p.x>.786?abs(p.z+6.22):abs(p.x);
+   if(d>2.44&&edge<.82){
+     key*=1.-.42*smoothstep(.56,.789,edge);
+     if(abs(n.y)<.4)key*=.64+.36*smoothstep(.0,.32,riser);
+   }
    return key;
  }
 `;
@@ -81,6 +96,7 @@ const fragmentShader=base+`
    if(dot(n,eye-p)<0.)n=-n;
    vec3 c=albedo;
    vec2 plane=abs(n.y)>.62?p.xz:vec2(abs(n.x)>.6?p.z:p.x,p.y);
+   float timberCoat=0.;
    vec3 grit=loaded.y*(texture2D(stone,plane/3.1).rgb-.5);
    c*=1.+.13*grit.r;
    if(kind==4.||kind==1.){
@@ -95,9 +111,20 @@ const fragmentShader=base+`
        c*=(.834+grade*.321)*(1.-.59*max(seam.x,seam.y));
        q=vec2(p.x*1.55,p.z*.59+13.*grade);
      }
+     bool stepWood=p.y<-.01;
+     if(stepWood){
+       bool second=p.x>.783&&p.z< -5.4;
+       float across=second?p.z:p.x;
+       if(abs(n.y)>.65||abs(n.z)>.65&&p.z> -6.86)
+         q=vec2(across*.647,plane.y*1.71+.53*floor((p.y+4.165)/.188));
+       else q=vec2(p.y*.63,plane.x*1.42);
+       q.y+=hash(floor(plane*4.13))*.004;
+     }
      vec3 grain=(texture2D(wood,q).rgb-.5)*loaded.x;
-     c*=1.+.81*grain.r+.18*grain.b;
-     n=normalize(n+grain*.074);
+     c*=clamp(1.+1.37*grain.r+.13*grain.b,.38,1.58);
+     vec3 slope=abs(n.y)>.62?vec3(grain.g,0.,grain.b):vec3(grain.g,grain.b,grain.g);
+     n=normalize(n+(slope-n*dot(n,slope))*.32);
+     timberCoat=clamp(.82+.97*grain.r+.47*grain.b,.23,1.24);
    }
    if(kind==3.){
      vec2 brick=plane/vec2(.259,.087);brick.x+=floor(brick.y)*.5;
@@ -136,7 +163,16 @@ const fragmentShader=base+`
    vec3 reflectRay=reflect(normalize(p-eye),n);
    float side=abs(dot(n,normalize(p-eye)));
    float gloss=.011;
-   if(kind==2.||kind==4.){
+   if(p.y<-.01){
+     // Diffuse wood and polished stair nosings catch the same brass sconce.
+     vec3 key=vec3(-.48,-.621,-6.536)-p;
+     vec3 transom=vec3(2.94,1.19,-5.952)-p;
+     float lobe=pow(max(0.,dot(reflectRay,normalize(key))),kind==2.?53.:21.);
+     float fill=pow(max(0.,dot(reflectRay,normalize(transom))),12.);
+     gloss=(kind==2.?.42:.067*timberCoat)+.131*pow(1.-side,4.);
+     light+=vec3(1.58,.86,.371)*lobe/(.19+dot(key,key));
+     c+=gloss*(vec3(.223,.247,.306)*fill+.043+vec3(.44,.214,.073)*lobe);
+   }else if(kind==2.||kind==4.){
      vec3 window=p+reflectRay*((-1.05-p.z)/max(.011,reflectRay.z));
      float picture=arcade(window.xy,.134)*smoothstep(0.,.14,reflectRay.z);
      gloss=(kind==2.?.46:.074)*(.15+pow(max(0.,1.-side),3.3));
@@ -167,7 +203,14 @@ const fragmentShader=base+`
      pad*=.49+.51*smoothstep(.2,1.31,length(vec2(max(.0,abs(q.x)-1.17),q.y)));
      colour=mix(colour,colour*pad,1.-smoothstep(-aa,aa,edge));
    }
-   if(kind==2.||kind>=6.){
+   if(kind==1.&&p.y>=-.01){
+     // Track the actual window divisions across the oiled desk as the eye moves.
+     vec3 q=p+reflectRay*((-1.04-p.z)/max(.01,reflectRay.z));
+     float reflection=arcade(q.xy,.083)*smoothstep(.01,.17,reflectRay.z);
+     float coat=.031+.153*pow(1.-side,3.);
+     colour+=vec3(.86,.892,.99)*coat*timberCoat*(.36+.91*reflection)*min(1.,light.r*2.3);
+   }
+   if((kind==2.&&p.y>=-.01)||kind>=6.){
      vec3 q=p+reflectRay*((-1.04-p.z)/max(.01,reflectRay.z));
      float picture=arcade(q.xy,.032)*smoothstep(.01,.096,reflectRay.z);
      vec3 chrome=mix(vec3(.142,.107,.092),vec3(.518,.439,.389),smoothstep(-.5,.6,reflectRay.y));

@@ -16,7 +16,8 @@ const uniforms=[
 ];
 
 
-export function crew(T,set,faces,shutter,shoes,api){
+export function crew(T,set,faces,lights,api){
+ const shoes=lights.shoes.value;
  const company=[],hands=[];
  const parcel=new T.BoxGeometry(1,1,1);
  const all=new T.Group();set.add(all);
@@ -25,7 +26,7 @@ export function crew(T,set,faces,shutter,shoes,api){
    const i=company.length,[face,skin,hair,top,style,h,w]=uniforms[i];
    const actor=cityHero(T,api.reduced,{local:'shift',fit:i<2?'suit':'polo',cast:faces,face,skin,hair,top,style,jean:0x21242b,trim:0xffc37b,slim:w<.95});
    actor.root.scale.set(w,h,h);
-   actorsBelow(actor.root,shutter,shoes);
+   actorsBelow(actor.root,lights);
    if(i<2)actor.root.position.set(i?-.89:2.39,0,i?-.59:.55);
    else{
      const [x,z,yaw]=packers[i-2];
@@ -35,7 +36,7 @@ export function crew(T,set,faces,shutter,shoes,api){
      const paper=new T.Mesh(parcel,new T.MeshStandardMaterial({color:0xcd7081,roughness:.69}));
      const seal=new T.Mesh(parcel,new T.MeshStandardMaterial({color:0xf0ba87,roughness:.52}));
      paper.scale.set(.37,.104,.28);seal.scale.set(.086,.109,.288);
-     stack.add(paper,seal);all.add(stack);actorsBelow(stack,shutter,shoes);
+     stack.add(paper,seal);all.add(stack);actorsBelow(stack,lights);
      hands.push({x,z,yaw,fold:0,wait:0,stack,cycle:i*1.731})
    }
    all.add(actor.root);company.push(actor)

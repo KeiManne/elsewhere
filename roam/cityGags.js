@@ -14,24 +14,34 @@ export function grip(T,{limbs,body}){
  const level=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),PI/2);
  // Place the palm at a prop using the original arm lengths. The elbow
  // follows a pole vector behind the shoulder to keep its bend consistent.
- return function hold(side,x,y,z,weight=1,grasp=null,pole=null){
+ return function hold(side,x,y,z,weight=1,grasp=null,pole=null,reach=null){
    const {arm,elbow,wrist,fingers}=limbs[side>0?1:0];
-   const length=wrist?.27:.327;
+   const length=wrist?.27:(reach??.327);
    // For a curling hand, solve to the wrist then lay the palm along -Z.
    if(wrist&&!grasp)z+=.068;
    v.set(x,y,z).sub(body.position).applyQuaternion(q.copy(body.quaternion).invert());
-   if(grasp)v.divide(body.scale);
+   if(grasp||reach!=null)v.divide(body.scale);
    v.sub(arm.position);
-   const d=max(.064,min(.296+length,v.length())),along=(.297**2-length**2+d*d)/(2*d);
+   const d=max(.064,min(.296+length,v.length()));
+   let along=(.297**2-length**2+d*d)/(2*d);
    v.normalize();
    if(pole)guide.copy(pole);
    else guide.set(side*.41,-.84,.65);
    guide.addScaledVector(v,-guide.dot(v)).normalize();
-   guide.multiplyScalar(sqrt(max(0,.297**2-along**2))).addScaledVector(v,along);
-   forearm.copy(v).multiplyScalar(d).sub(guide).normalize();
-   q.setFromUnitVectors(down,guide.normalize());
+   // A fitted sleeve narrows along X and Z. Its child forearm inherits
+   // that scale, so solve for the length along the actual elbow angle.
+   const fitted=!wrist&&reach!=null;
+   for(let j=0;j<(fitted?3:1);j++){
+     forearm.copy(guide).multiplyScalar(sqrt(max(0,.297**2-along**2))).addScaledVector(v,along);
+     q.setFromUnitVectors(down,forearm.normalize());
+     forearm.multiplyScalar(-.297).addScaledVector(v,d).normalize();
+     if(!fitted)break;
+     forearm.applyQuaternion(hand.copy(q).invert()).divide(arm.scale);
+     along=(.297**2-length**2/forearm.lengthSq()+d*d)/(2*d)
+   }
    arm.quaternion.slerp(q,weight);
-   q.invert().multiply(hand.setFromUnitVectors(down,forearm));
+   if(fitted)q.setFromUnitVectors(down,forearm.normalize());
+   else q.invert().multiply(hand.setFromUnitVectors(down,forearm));
    elbow.quaternion.slerp(q,weight);
    if(wrist){
      q.copy(body.quaternion).multiply(hand).invert().multiply(grasp||level);

@@ -7,7 +7,7 @@ import {floor} from './packingFloor.js';
 const lighting=`
  varying vec3 cellar;
  uniform float shutter;
- uniform vec3 shoes[6];
+ uniform vec3 pendant,shoes[6];
  vec3 local(vec3 p){return vec3(p.z+${-shopDoor.z},p.y+${-floor},${origin}-p.x);}
  vec3 poolOfLight(vec3 p,vec3 n,vec3 lamp,vec3 colour,float width){
    vec3 l=lamp-p;
@@ -72,7 +72,10 @@ const lighting=`
    float warm=bar(p.x+3.8,1.,4.);
    vec3 light=vec3(.057,.067,.092)+vec3(.113,.057,.024)*warm;
    light*=.87+.28*n.y;
-   light+=poolOfLight(p,n,vec3(-4.8,2.01,.05),vec3(2.75,1.39,.64),1.24);
+   vec3 beam=p-pendant;
+   vec3 axis=normalize(pendant-vec3(-4.77,3.294,.05));
+   float cone=smoothstep(.26,.91,dot(normalize(beam),axis));
+   light+=poolOfLight(p,n,pendant,vec3(2.88,1.46,.72)*(.297+.89*cone),1.24);
    light+=poolOfLight(p,n,vec3(-1.94,2.56,2.13),vec3(.67,1.08,1.31),2.84);
    light+=poolOfLight(p,n,vec3(-2.4,2.52,-2.47),vec3(.74,1.18,1.38),2.96);
    light+=poolOfLight(p,n,vec3(4.14,2.38,2.85),vec3(1.53,.43,.24),2.61);
@@ -109,7 +112,7 @@ const world=`
 
 // Sample the same lights on moving faces, cloth and hands. Keep the
 // street's material until an actor actually descends through the opening.
-export function actorsBelow(root,shutter,shoes){
+export function actorsBelow(root,lights){
  const seen=new Set();
  root.traverse(o=>{
    const m=o.material;
@@ -119,7 +122,7 @@ export function actorsBelow(root,shutter,shoes){
    m.customProgramCacheKey=()=>key+'-packing';
    m.onBeforeCompile=shader=>{
      ink.call(m,shader);
-     shader.uniforms.shutter=shutter;shader.uniforms.shoes={value:shoes};
+     Object.assign(shader.uniforms,lights);
      shader.vertexShader='varying vec3 cellar;\n'+shader.vertexShader.replace('#include <project_vertex>',world);
      shader.fragmentShader=lighting+shader.fragmentShader.replace('#include <opaque_fragment>',`
        {
@@ -139,15 +142,21 @@ export function actorsBelow(root,shutter,shoes){
  })
 }
 
-export function packingPaint(T,shutter,steel,shoes){
+export function packingPaint(T,lights,steel,stock){
  const mat=new T.MeshBasicMaterial({toneMapped:false});
+ mat.customProgramCacheKey=()=>stock?'freight':'cellar';
+ if(stock)mat.labels=stock;
  mat.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{shutter,wear:{value:steel.plate},worn:steel.loaded,shoes:{value:shoes}});
-   shader.vertexShader='varying vec3 cellar,wallNormal;\n'+shader.vertexShader.replace('#include <project_vertex>',world+`
+   Object.assign(shader.uniforms,lights,{wear:{value:steel.plate},worn:steel.loaded});
+   if(stock)shader.uniforms.labels={value:stock};
+   shader.vertexShader=(stock?'varying vec3 parcel,parcelN;':'')+'varying vec3 cellar,wallNormal;\n'+shader.vertexShader.replace('#include <project_vertex>',world+`
+     ${stock?'parcel=position;parcelN=normal;':''}
      vec3 side=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
      wallNormal=vec3(side.z,side.y,-side.x);
    `);
    shader.fragmentShader=lighting+`
+     uniform float loaded;
+     ${stock?'varying vec3 parcel,parcelN; uniform sampler2D labels;':''}
      varying vec3 wallNormal;
      uniform sampler2D wear;
      uniform float worn;
@@ -162,6 +171,48 @@ export function packingPaint(T,shutter,steel,shoes){
      vec3 rough=texture2D(wear,screen/2.08).rgb-.5;
      float grain=rough.r+.48*(texture2D(wear,screen/5.8).r-.5);
      vec3 c=diffuseColor.rgb*clamp(1.+1.44*grain*worn,.37,1.48);
+     ${stock?`
+     vec3 panel=abs(parcelN);
+     vec2 paper=panel.y>.59?parcel.xz:vec2(panel.x>.7?parcel.z:parcel.x,parcel.y);
+     float pack=step(.072,diffuseColor.r-diffuseColor.g)*step(diffuseColor.g,diffuseColor.b);
+     float tape=1.-smoothstep(.058,.067,abs(paper.x));
+     float top=step(.56,parcelN.y);
+     float edge=min(.5-abs(paper.x),.5-abs(paper.y));
+     if(pack>.5){
+       vec2 crease=abs(paper)*vec2(1.,.41);
+       float pucker=cos(crease.x*342.+rough.b*7.)+sin(crease.y*362.+15.*rough.g);
+       float roll=1.-smoothstep(.0,.083,edge);
+       float band=1.-smoothstep(.026,.034,abs(paper.y-.28));
+       c*=.93+.132*pucker*(.31+.69*roll)-band*.371;
+       c=mix(c,vec3(.81,.413,.278),tape*.71);
+       float seal=1.-smoothstep(.009,.015,abs(abs(paper.x)-.068));
+       c+=vec3(.22,.117,.061)*seal;
+       vec3 r=reflect(normalize(p-eye),normalize(n+rough.gbr*.21));
+       c+=pow(max(0.,r.y),17.)*(.133+.05*pucker);
+     }else{
+       // Fluting and a compressed edge on the corrugated boxes. Rotate the
+       // register marks and packing slip with the box, including the side rack.
+       float ripple=sin(paper.x*304.);
+       c*=.68+.32*smoothstep(.002,.086,min(edge,.5+parcel.y));
+       c*=.98+.021*ripple;
+       c=mix(c,vec3(.704,.442,.234)*(.86+.91*grain),tape*.58);
+       c*=1.-.52*(1.-smoothstep(.001,.006,abs(paper.x)))*top;
+       if(parcelN.z>.52){
+         vec2 uv=(paper-vec2(.221,-.062))*vec2(2.77,2.32)+.5;
+         float ticket=1.-step(.5,max(abs(uv.x-.5),abs(uv.y-.5)));
+         vec3 ink=texture2D(labels,clamp(uv,.0,1.)).rgb;
+         c=mix(c,ink*(.9+grain),ticket);
+         vec2 up=(paper-vec2(-.21,.0))*vec2(1.,.611);
+         up.x=abs(up.x)-.052;
+         float line=abs(up.x);
+         float arrow=max(line-.009,abs(up.y)-.066);
+         arrow=min(arrow,max(abs(up.y-.079+line)-.01,line-.042));
+         arrow=min(arrow,max(abs(up.y+.083)-.008,line-.054));
+         c*=.29+.71*smoothstep(-.003,.003,arrow);
+       }
+       c*=.594+.406*smoothstep(-.48,-.16,parcel.y);
+     }
+     `:''}
      // Bare stretcher bond above the painted dado. Use the same metre
      // scale on either side of the landing, independent of the box UVs.
      bool wall=abs(n.y)<.03&&(
@@ -213,6 +264,18 @@ export function packingPaint(T,shutter,steel,shoes){
        if(p.z< -5.)shade*=.54+.46*smoothstep(0.,.28,under);
        c*=key;
      }
+     if(p.y>.763&&p.y<.784&&n.y>.95){
+       vec2 contact=abs(p.xz-vec2(-4.392,.05))-vec2(.193,.224);
+       float fade=1.-smoothstep(.0,.109,length(max(vec2(.0),contact)));
+       shade*=1.-.79*fade*loaded;
+     }
+     if(p.y>.901&&p.y<.917&&n.y>.95){
+       // Cool ceiling tubes and the moving pendant reflected in steel.
+       vec3 r=reflect(normalize(p-eye),normalize(n+.146*rough.gbr));
+       vec2 b=p.xz+r.xz*1.63/max(.063,r.y);
+       float line=bar(b.x+2.,.84,.72)*bar(abs(b.y+.155)-2.29,.07,.24);
+       c+=vec3(.34,.55,.61)*line+vec3(.34,.214,.134)*pow(max(0.,dot(r,normalize(pendant-p))),33.);
+     }
      diffuseColor.rgb=c*shade+dustLight(p);
    `)
  };
@@ -221,7 +284,7 @@ export function packingPaint(T,shutter,steel,shoes){
 
 // The same player walks in Port Nami, the mart and the cellar. Keep the
 // original materials resident so stepping back out never relinks the street.
-export function changeLight(root,shutter,shoes){
+export function changeLight(root,lights){
  const copies=new Map(),meshes=[];
  root.traverse(o=>{
    const m=o.material;
@@ -236,6 +299,6 @@ export function changeLight(root,shutter,shoes){
  function wear(inside){
    for(const [o,m,copy] of meshes)o.material=inside?copy:m
  }
- wear(true);actorsBelow(root,shutter,shoes);wear(false);
+ wear(true);actorsBelow(root,lights);wear(false);
  return {wear,dispose(){wear(false);for(const m of copies.values())m.dispose()}}
 }

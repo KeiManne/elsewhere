@@ -1,3 +1,4 @@
+import {grip} from './cityGags.js';
 import shell from './coolerMesh.json' with {type:'json'};
 import {finishes,plates} from './workshop.js';
 import {scenery} from './boardwalk.js';
@@ -238,14 +239,25 @@ export function cooler(T,parent){
 // not the hips, and pivot the loaded box at the grip as the shoulders turn.
 export function carryCooler(T,hero){
  const box=cooler(T,hero.root),{arm,elbow}=hero.limbs.find(l=>l.s===1);
- const pivot=new T.Vector3(),hand=new T.Vector3();
- function hold(bend=0,raise=0){
+ const pivot=new T.Vector3(),hand=new T.Vector3(),reach=grip(T,hero);
+ function hold(bend=0,raise=0,lift=0){
    const swing=arm.rotation.x*.157;
    arm.rotation.set(-.098+swing+1.03*bend+1.527*raise,-.04,.421-.13*bend-.166*raise);
    elbow.rotation.set(.247+.046*bend+.489*raise,0,-.052);
-   elbow.localToWorld(hand.set(-.006,-.354,-.01));
+   const s=T.MathUtils.smoothstep;
+   const weight=lift?s(lift,.034,.239)*(1-s(lift,.76,1.16)):0;
+   if(weight){
+     // One handle throughout the transfer. The standing mark is 685 mm
+     // behind it. Lift clear before stepping back, then fold the elbow.
+     const up=s(lift,.422,.594),back=1-s(lift,.203,.409);
+     hero.body.rotation.x-=.238*weight;
+     hero.body.rotation.y+=.132*weight;
+     hero.head.rotation.x-=.218*weight;
+     reach(1,.386,1.292+.129*up+.107*back,-.685+.112*up+.356*back,weight,null,null,.354)
+   }
+   elbow.localToWorld(hand.set(-.006*(1-weight),-.354,-.01*(1-weight)));
    hero.root.worldToLocal(hand);
-   box.rotation.set(-swing*.54-.103*bend,0,-.034);
+   box.rotation.set((-swing*.54-.103*bend)*(1-weight),0,-.034*(1-weight));
    box.position.copy(hand).sub(pivot.set(0,.515,0).applyQuaternion(box.quaternion))
  }
  return {box,hold}

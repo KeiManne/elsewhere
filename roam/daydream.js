@@ -35,13 +35,14 @@ function counter(api){
 // Same camera, player and car throughout the shop and the floor below it.
 export function daydream(T,room,camera,api,hero,parcel,position,shutter,enamel,faces,upstairs){
  const shoes=Array.from({length:6},()=>new T.Vector3(50,0,50));
- const set=packingRoom(T,room,shutter,enamel,shoes);
- const crewBelow=crew(T,set,faces,shutter,shoes,api);
- const uniform=changeLight(hero.root,shutter,shoes);
+ const lights={shutter,loaded:{value:1},pendant:{value:new T.Vector3()},shoes:{value:shoes}};
+ const {basement:set,pendant}=packingRoom(T,room,lights,enamel);
+ const crewBelow=crew(T,set,faces,lights,api);
+ const uniform=changeLight(hero.root,lights);
  const mark={x:consignment.x+1.063,z:consignment.z+.386};
  const close=new T.PerspectiveCamera(),lookAt=new T.Vector3();
  const box=cooler(T,set);box.position.set(mark.x-.685,.777,consignment.z);box.rotation.y=PI/2;
- actorsBelow(box,shutter,shoes);
+ actorsBelow(box,lights);
  // Link the jacket and the room on separate frames after the crew
  // arrives. Only the first step needs to borrow the player's materials.
  let jacket,warm,ready=false;
@@ -124,7 +125,7 @@ export function daydream(T,room,camera,api,hero,parcel,position,shutter,enamel,f
    if(!direction)stance(hero,person,dt,fight.engaged&&!fight.won);
    shoes[0].set(person.x,0,person.z);
    parcel.box.visible=carrying();
-   if(parcel.box.visible||lift)parcel.hold(hand,raise)
+   if(parcel.box.visible||lift)parcel.hold(hand,raise,lift)
  }
  function frame(dt,fov){
    join=max(0,join-dt*2.31);
@@ -136,6 +137,7 @@ export function daydream(T,room,camera,api,hero,parcel,position,shutter,enamel,f
  function prepare(dt,t){
    if(!crewBelow.ready)crewBelow.recruit();
    box.visible=!api.has('parcel')&&!api.has('boss');
+   lights.loaded.value=box.visible?1:0;
    if(!crewBelow.ready)return;
    if(!fight)fight=packingFight(person,cleared(),sound);
    // Packing tape, paper and a carton going onto the steel bench.
@@ -207,6 +209,8 @@ export function daydream(T,room,camera,api,hero,parcel,position,shutter,enamel,f
    frame(dt,(mobile?78:66)-(mobile?16:29)*closeup)
  }
  function update(dt,t,input){
+   pendant(dt,api.reduced);
+   lights.loaded.value=box.visible?1:lift?1-smooth((lift-.422)/.171):0;
    if(direction)return steps(dt,t,input);
    const {x,z}=person;
    const forward=input.z||0,side=input.x||0;
@@ -259,6 +263,7 @@ export function daydream(T,room,camera,api,hero,parcel,position,shutter,enamel,f
      hand=.59*grip;raise=.57*grip+.106*smooth((lift-.422)/.158)*smooth((.811-lift)/.231);
      if(lift>=.422&&!api.has('parcel')){
        box.visible=false;api.foley('switch',.96);
+       pendant(0,api.reduced,.624);
        api.discover('parcel','Take the cooler to Boris at the Volga.')
      }
      if(lift>1.19)lift=0

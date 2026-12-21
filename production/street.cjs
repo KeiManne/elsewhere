@@ -371,7 +371,7 @@ async function visit(browser,phone,id){
      await act('E');await tick(58);await stop('counter');await tick(83);await stop('recognised');await tick(129);await stop('fridge');await tick(118);await act('W',120,'downstairs');await stop('cold');
      await page.evaluate(()=>packingFloor());await tick(44);await stop('shift');
      await page.evaluate(()=>winCooler());await stop('locker','Take Daydream');
-     await act('E');await page.evaluate(()=>untilShop('Carry upstairs'));await stop('parcel','Carry upstairs');
+     await act('E');await tick(34);await stop('grip');await page.evaluate(()=>untilShop('Carry upstairs'));await stop('parcel','Carry upstairs');
      await page.evaluate(()=>upstairs());await tick(27);await stop('shutter','Leave');await act('E');await tick(76);await stop('reverse');
      await tick(84);await stop('outside','Get back');await act('F');await tick(240);
      await act('W',650,'Take the lift');await stop('tower');await act('E');await tick(104);await stop('reception');

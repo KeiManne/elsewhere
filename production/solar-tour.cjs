@@ -182,7 +182,7 @@ async function flight(browser,touch){
      await shot(name+'-walk',reduced?56:263);
      assert.equal(await page.locator('.flight small').innerText(),'On foot');
      await walkTo(item);await shot(name+'-instrument',32);
-     await use();await shot(name+'-reply',128);
+     await use();await shot(name+'-moving',38);await shot(name+'-reply',90);
      if(fields)await visit(name);
      await launch();await shot(name+'-return',257)
    }else if(i===13)await shot(name+'-scan',141);

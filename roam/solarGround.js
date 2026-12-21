@@ -190,8 +190,10 @@ export function landingSite(T,api,b,radial,forward){
      const away=hypot(x-field.x,z-field.z),atField=away<46;
      const label=atField?field.name:site.name;
      if(title.textContent!==label)title.textContent=label;
-     if(dist>=4.34)recognised=false;
-     const next=flying?'':activity.tracking?'field':away<(field.reach||5.22)?'field':dist<4.34&&!recognised?'instrument':done&&!atField?'route':homeRange<4.5?'skiff':'';
+     // Let the phone pilot stop with the full canopy or both wheels in view.
+     const wide=b.key==='mars'||b.key==='mercury',reach=lens(camera.aspect,4.34,wide?6.19:4.6);
+     if(dist>=reach)recognised=false;
+     const next=flying?'':activity.tracking?'field':away<(field.reach||5.22)?'field':dist<reach&&!recognised?'instrument':done&&!atField?'route':homeRange<4.5?'skiff':'';
      if((next!==near||next==='field'&&activity.use!==button.textContent)&&since>1.55){
        const route=b.key==='luna'?'Fly to the oval':'Fly to the '+field.name.toLowerCase();
        near=next;api.prompt(near==='skiff'?'Fly low':near==='instrument'?site.use:near==='route'?route:near==='field'?activity.use:'')
@@ -201,7 +203,7 @@ export function landingSite(T,api,b,radial,forward){
      write(atField?activity.caption:heading(Math.atan2(dx,dz)-yaw,hypot(dx,dz),remote?field.name:site.goal));
      if(since<4.4&&since+dt>=4.4&&!fieldDone)api.note(field.hint,3.31);
      const front=(cos(yaw)*(z-goal)+sin(yaw)*x)/max(.01,dist);
-     const aim=smooth((7-dist)/3)*smooth((front-.46)/.51);
+     const aim=smooth((reach+2.66-dist)/3)*smooth((front-.46)/.51);
      focus+=(aim-focus)*(1-exp(-dt*6));
      kick-=(186*settle+18*kick)*dt;settle+=dt*kick;
      const bob=.019*sin(PI*pace)*api.motion.amount+settle*api.motion.impacts;
@@ -211,7 +213,7 @@ export function landingSite(T,api,b,radial,forward){
    }
    function update(dt,t,input){
      if(since<1.23&&since+dt>=1.23){api.beep(884,.147);api.foley('switch',.51)}
-     since+=dt;station(t,since,done,api.reduced,ray);
+     since+=dt;station(t,since,done,api.reduced,ray,x,z-goal,dt);
      touchdown=max(0,touchdown-dt);
      if(leaving){
        if(recall>0){

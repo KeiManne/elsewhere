@@ -142,10 +142,29 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette,de
      outgoingLight=direct+sky+glow*(diffuseColor.rgb+.065)*vec3(2.1,.864,.198);
      float blue=spillLight.a*spillLight.a;
      outgoingLight+=blue*(diffuseColor.rgb+.078)*vec3(.12,1.56,3.21);
-     if(tile==6.)outgoingLight+=diffuseColor.rgb*vec3(2.69,1.41,.52);
+     if(tile==6.){
+       // Face the square paper light with dark cedar rails. At arm's
+       // length the weave and corners should survive the warm glow.
+       float margin=min(edge.x,edge.y);
+       float bars=min(abs(cell.x-.47),abs(cell.y-.47));
+       float lampDetail=1.-smoothstep(.013,.068,width);
+       float paper=smoothstep(.1,.143,margin)*smoothstep(.014,.042,bars);
+       float ribs=1.-smoothstep(.04,.29,abs(fract(cell.y*19.)-.5));
+       float shade=.76+.24*smoothstep(.13,.27,margin)-.106*ribs;
+       vec3 beam=diffuseColor.rgb*vec3(2.69,1.41,.52);
+       outgoingLight=mix(outgoingLight+beam,
+         mix(outgoingLight*.33+vec3(.108,.041,.017),outgoingLight*.52+beam*shade,paper),lampDetail);
+     }
      if(tile==21.)outgoingLight+=vec3(.86,.21,.055)*(.52+hue);
      if(tile==22.)outgoingLight+=vec3(.055,.51,1.24)*(hue+.08)*(.87+.13*sin(1.3*tide+vStone.y));
      if(tile==16.)outgoingLight+=diffuseColor.rgb*vec3(.76,.47,.17)*hue;
+     if((tile==16.||tile==17.||tile==20.||tile==22.)&&width<.034){
+       // Broken facets catch the lamp over the player's shoulder.
+       vec3 streak=normalize(eye+vec3(.29,.46,.18));
+       float glint=pow(max(0.,dot(reflect(-eye,N),streak)),36.);
+       float seam=smoothstep(.069,.29,hue);
+       outgoingLight+=vec3(.93,.72,.48)*seam*glint*(1.-smoothstep(.014,.034,width));
+     }
      if(tile==5.||tile==7.||tile==25.){
        float rim=pow(1.-max(.0,dot(eye,N)),3.);
        vec3 inner=tile==5.?vec3(.27,.11,.097):vec3(.073,.24,.022);

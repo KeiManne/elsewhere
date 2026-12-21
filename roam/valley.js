@@ -678,23 +678,35 @@ export function* buildValley(T,scene,camera,api){
      vy+=(force-6.1*vy)*dt
    }else vy=max(-26,vy-(wet?11:24)*dt);
    const dx=vx*dt,dz=vz*dt,dy=vy*dt;
-   const edge=(x,z)=>crouch&&!wet&&grounded&&!blocked(x,p.y-.09,z,true);
-   const bump=grounded&&!crouch&&moving>.2&&blocked(p.x+dx,p.y,p.z+dz)&&!blocked(p.x+dx,p.y+1.01,p.z+dz);
+   // Test the next position at the height of the rail underneath it.
+   // Otherwise the old head height catches the next beam going down.
+   const deck=grounded&&dy<0?mine.railFloor(p.x+dx,p.z,radius):null;
+   const step=deck!=null&&abs(deck-p.y)<.18?deck:p.y;
+   const edge=(x,z)=>crouch&&!wet&&grounded&&mine.railFloor(x,z,radius)==null&&!blocked(x,p.y-.09,z,true);
+   const bump=grounded&&!crouch&&moving>.2&&blocked(p.x+dx,step,p.z+dz)&&!blocked(p.x+dx,p.y+1.01,p.z+dz);
    if(bump&&mine.onRoad(p.x,p.y,p.z)&&mine.onRoad(p.x+dx+Math.sign(dx)*radius,p.y+1,p.z+dz+Math.sign(dz)*radius)){
      p.y++;stepHeight=min(1.27,stepHeight+.98)
    }
    obstacle=bump?obstacle+dt:0;
    if(obstacle>.11&&input.touch&&input.z>0)jumpBuffer=.13;
-   if(!blocked(p.x+dx,p.y,p.z,crouch)&&!edge(p.x+dx,p.z)&&!crowd.obstructs(p,dx,0,radius))p.x+=dx;else vx=0;
+   if(!blocked(p.x+dx,bump?p.y:step,p.z,crouch)&&!edge(p.x+dx,p.z)&&!crowd.obstructs(p,dx,0,radius)){
+     p.x+=dx;if(!bump)p.y=step
+   }else vx=0;
    if(!blocked(p.x,p.y,p.z+dz,crouch)&&!edge(p.x,p.z+dz)&&!crowd.obstructs(p,0,dz,radius))p.z+=dz;else vz=0;
-   if(blocked(p.x,p.y+dy,p.z,crouch)){
+   const rails=mine.railFloor(p.x,p.z,radius);
+   const stepOn=rails!=null&&dy<=0&&p.y+dy<=rails&&(p.y>=rails||grounded&&p.y>=rails-1.061)
+     &&!blocked(p.x,rails,p.z,crouch);
+   if(stepOn||blocked(p.x,p.y+dy,p.z,crouch)){
      if(dy< -dt*3&&!grounded){
        landing=min(1,-vy/10);if(!wet)dig.step(p,.56+landing*.33,false);
        const drop=trauma(-vy);
        if(drop&&!wet&&!sprung&&!onSpringboard())life.damage(drop,'That was a long way down.',true)
      }
      grounded=dy<0;
-     if(grounded)p.y=floor(p.y+.0001);
+     if(stepOn){
+       if(rails-p.y>.081)stepHeight=min(1.27,stepHeight+rails-p.y);
+       p.y=rails
+     }else if(grounded)p.y=floor(p.y+.0001);
      vy=0
    }else{p.y+=dy;grounded=false}
    if(wet||grounded)sprung=false;
@@ -841,11 +853,11 @@ export function* buildValley(T,scene,camera,api){
    pitch=clamp(pitch-input.lookY*.0033,-1.548,1.548);
    input.touch=api.mobile();
    const steps=max(1,Math.ceil(dt*110));
-   const ride=mine.advance(dt,p,(dir,y)=>{
+   const ride=mine.advance(dt,p,(dir,y,grade)=>{
      vx=vy=vz=0;grounded=true;stop();
      rideEye=y-p.y-.208;
      yaw+=Math.atan2(sin(-dir*PI/2-yaw),cos(-dir*PI/2-yaw))*(1-exp(-10*dt));
-     pitch+=(dir*.246-pitch)*(1-exp(-dt*9))
+     pitch+=(dir*(.246+.74*grade*api.motion.amount)-pitch)*(1-exp(-dt*9))
    });
    if(!ride){
      for(let n=0;n<steps&&!life.lost;n++)physics(dt/steps,input);
@@ -894,6 +906,7 @@ export function* buildValley(T,scene,camera,api){
    const nearMail=hypot(p.x-.5,p.y-6,p.z+11.5)<3.35&&
      (target&&get(target.x,target.y,target.z)===14||canReach(.5,7.42,-10.9));
    let animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
+   mine.sit(third);
    const ambient=api.reduced?0:t;
    // A wolf behind the cart should not take a tap aimed at the track.
    const atCart=p.distanceTo(mine.seat.position)<1.14;
@@ -923,8 +936,9 @@ export function* buildValley(T,scene,camera,api){
    // to break a log and should leave the pickup hint visible.
    const talking=details.serving||watching||api.speaking&&!!belt.closest('.choosing');
    if((animal||talking||walking===1||ride)&&!mining)border.visible=ghost.visible=outline.visible=false;
-   held.visible=!third&&!details.sipping;
-   if(third){
+   held.visible=!third&&!details.sipping&&!mine.riding;
+   if(third&&mine.riding)mine.follow(camera);
+   else if(third){
      camera.getWorldDirection(direction);
      for(let i=1;i<=22;i++){
        probe.copy(camera.position).addScaledVector(direction,-.18);probe.y+=.029;

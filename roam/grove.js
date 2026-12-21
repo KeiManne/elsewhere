@@ -143,7 +143,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
        el.rotation.x=a;arms[i].rotation.x=-a+(i?swipe*1.25:0)
      })
    }
-   return {root,head,arms,eyes,gait}
+   return {root,head,arms,legs,eyes,gait}
  }
  const hero=person(0x1b202a,0x17171a,'Keith'),keeper=person(0xb96831,0x512b25);
  const moss=joiner(scene,api,person(0x426b58,ink,'Moss'),add,joint,bind,get,canReach);
@@ -428,7 +428,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
    hero.root.visible=third;
    pin.visible=api.has('valley-letter');
    if(third){
-     contact(p,1.02);hero.root.position.copy(p);hero.root.rotation.y=yaw;hero.head.rotation.x=pitch;
+     contact(p,1.02);hero.root.position.copy(p);hero.root.rotation.set(0,yaw,0,'YXZ');hero.head.rotation.x=pitch;
      hero.gait(bob,step,jumping,stroking?sin(PI*stroking.stroke):swing)
    }
    let bed=4;while(bed>0&&!get(0,bed-1,6))bed--;

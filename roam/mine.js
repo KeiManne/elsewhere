@@ -1,3 +1,4 @@
+import {railY,pitCart,behindCart} from './pitCart.js';
 import {B,depth,landings,haulRoad,camp,vein,mouth,trackY,stopAt} from './seams.js';
 
 const {sin,cos,PI,floor,abs,hypot,exp,min,max}=Math;
@@ -34,7 +35,7 @@ export function overalls(add,root,head){
 
 function railway(T,scene,kit,get){
  const {joint,add,bind}=kit;
- const track=joint(scene,0,0,0),wheels=[],seat=joint(scene,-5.5,6,17.5);
+ const track=joint(scene,0,0,0),seat=joint(scene,-5.5,6,17.5);
  const cells=[],stairs=new Set();
  for(let x=-5;x>=-26;x--)cells.push({x,y:trackY(x),z:17,dx:-1,dz:0,i:-x,surface:true});
  for(const a of haulRoad())if(a.i)cells.push(a);
@@ -46,47 +47,43 @@ function railway(T,scene,kit,get){
  function sync(){
    let count=0;
    for(const {x,y,z,dx,dz,i,surface} of cells.values()){
-     const place=(c,a,h,b,w,t,d)=>{
-       if(!bars)return add(track,c,x+.5+a,y+h,z+.5+b,w,t,d);
-       dummy.position.set(x+.5+a,y+h,z+.5+b);
-       dummy.scale.set(w,t,d);dummy.updateMatrix();bars.setMatrixAt(count++,dummy.matrix)
-     };
      const show=standing(x,y,z);
-     // A broken sleeper disappears with the block that carries it.
-     if(!show&&bars){for(let k=0;k<6;k++){
-       dummy.scale.setScalar(0);dummy.updateMatrix();bars.setMatrixAt(count++,dummy.matrix)
-     }continue}
+     const place=(c,a,h,b,w,t,d,angle=0)=>{
+       if(!bars){add(track,c,x+.5+a,y+h,z+.5+b,w,t,d).rotation.z=angle;return}
+       dummy.position.set(x+.5+a,y+h,z+.5+b);
+       dummy.rotation.z=angle;
+       // Hide the sleeper, bolts and elevated rails with the same cell.
+       if(show)dummy.scale.set(w,t,d);
+       else dummy.scale.setScalar(0);
+       dummy.updateMatrix();bars.setMatrixAt(count++,dummy.matrix)
+     };
+     if(surface){
+       const grade=railY(x+1)-railY(x),span=hypot(1,grade),angle=Math.atan(grade),h=railY(x+.5)-y;
+       for(const s of [-1,1]){
+         const a=s*.24,tie=h+grade*a;
+         place(i%3?0x6b3b27:0x8b5238,a,tie+.008,0,.147*span,.034,.923,angle);
+         if(grade)for(const k of [-1,1]){
+           place(rail,a,tie*.5,k*.319,.103,tie+.009,.137);
+           place(rust,a,.019,k*.319,.204,.049,.204)
+         }
+         place(rail,0,h+.029,s*.273,span,.041,.076,angle);
+         place(shine,0,h+.053,s*.273,span,.012,.045,angle);
+         for(const k of [-1,1])place(0xbf915b,a,tie+.034,k*.338,.057,.039,.041,angle)
+       }
+       continue
+     }
      for(const s of [-1,1]){
        const a=s*dz*.273,b=s*dx*.273;
        place(i%3?0x6b3b27:0x8b5238,s*dx*.24,.012,s*dz*.24,dx?.14:.92,.028,dx?.92:.14);
        place(rail,a,.029,b,dx?1:.073,.039,dx?.073:1);
-       place(surface?shine:0xbf8459,a,.053,b,dx?1:.041,.012,dx?.041:1)
+       place(0xbf8459,a,.053,b,dx?1:.041,.012,dx?.041:1)
      }
    }
    if(bars){bars.instanceMatrix.needsUpdate=true;return}
    bind(track);bars=track.children[0];bars.castShadow=false;bars.frustumCulled=false;sync()
  }
  sync();
- // The mine cart has high brass ends. Keep the long sides low enough
- // that the player can look down onto the passing ties from their seat.
- add(seat,0x6d392a,0,.267,0,1.37,.136,.82);
- add(seat,0x4d2828,0,.352,0,1.25,.074,.71);
- for(const s of [-1,1]){
-   add(seat,rust,0,.473,.414*s,1.38,.334,.078);
-   add(seat,gold,0,.642,.415*s,1.44,.061,.086);
-   add(seat,rust,.66*s,.55,0,.069,.49,.86);
-   add(seat,gold,.66*s,.804,0,.078,.055,.893);
-   add(seat,black,0,.47,.458*s,.497,.191,.021);
-   for(let i=0;i<2;i++)add(seat,cream,-.052+i*.122,.47,.471*s,.056,.128,.025);
-   for(const side of [-1,1]){
-     add(seat,0x9d7348,.569*side,.481,.462*s,.074,.39,.047);
-     const wheel=joint(seat,.442*side,.179,.282*s);
-     for(let i=0;i<3;i++)add(wheel,black,0,0,0,.29,.15,.098).rotation.z=PI/3*i;
-     add(wheel,0xe19b58,0,0,.058*s,.099,.099,.033);
-     bind(wheel);wheels.push(wheel)
-   }
- }
- bind(seat);
+ const cart=pitCart(kit,seat);
  const terminal=joint(scene,16.5,-93,-11.5);
  for(const s of [-1,1]){
    add(terminal,rail,.635*s,2,0,.16,4,.23);
@@ -94,10 +91,31 @@ function railway(T,scene,kit,get){
  }
  add(terminal,rail,0,2.56,0,1.51,.232,.284);
  add(terminal,rust,0,1.021,0,.76,.76,.42);
- add(terminal,black,0,1.19,-.208,.417,.41,.064);
- add(terminal,gold,0,1.21,-.259,.272,.275,.085);
- add(terminal,gold,0,2.139,0,.37,.33,.185);
- add(terminal,cream,0,2.321,0,.62,.142,.267);
+ // A vacant socket under the winding drum. The deposited crystal
+ // stays here after a trip to the village, even on an old unlocked lift.
+ add(terminal,black,0,1.021,-.22,.708,.704,.053);
+ add(terminal,gold,0,1.021,-.251,.608,.609,.034);
+ add(terminal,rail,0,1.021,-.274,.55,.55,.043);
+ add(terminal,black,0,1.021,-.296,.347,.347,.02).rotation.z=PI/4;
+ const spindle=joint(terminal,0,2.18,0),key=joint(terminal,0,1.021,-.333);
+ add(spindle,rail,0,0,0,.79,.239,.221);
+ for(let n=-4;n<=4;n++){
+   add(spindle,n%2?gold:shine,n*.083,0,0,.048,.29,.29).rotation.x=n*.31;
+ }
+ for(const s of [-1,1]){
+   add(spindle,rust,.391*s,0,0,.076,.408,.408);
+   add(terminal,black,.452*s,2.19,0,.062,.373,.37);
+   add(terminal,gold,.392*s,1.75,0,.043,1.19,.043);
+   add(terminal,rail,.384*s,.993,0,.179,.194,.367);
+   for(let j=0;j<4;j++)add(terminal,shine,.32*s,.74+.191*j,-.252,.033,.035,.045);
+   for(const y of [.716,1.312,2.538])add(terminal,black,.637*s,y,.031,.203,.074,.327)
+ }
+ add(key,0x2757a1,0,0,0,.312,.31,.137).rotation.z=PI/4;
+ add(key,0x71c7ff,0,0,-.069,.239,.23,.068).rotation.z=PI/4;
+ add(key,0xd4fcff,-.017,.026,-.11,.113,.144,.045).rotation.z=PI/4;
+ bind(spindle,key);
+ key.children[0].material=new T.MeshBasicMaterial({toneMapped:false});
+ add(terminal,cream,0,2.546,-.152,.62,.142,.08);
  for(const s of [-1,1]){
    add(terminal,rail,s*.466,2.225,-.126,.103,.403,.128);
    add(terminal,0x301e19,s*.635,.16,0,.32,.32,.44);
@@ -109,6 +127,10 @@ function railway(T,scene,kit,get){
    const pad=joint(scene,x,y,z);
    add(pad,black,0,.016,0,1.99,.044,1.99);
    add(pad,rail,0,.045,0,1.81,.046,1.81);
+   for(let j=-8;j<=8;j++){
+     add(pad,j%3?0x474451:0x675455,0,.067,j*.098,1.739,.009,.086);
+     for(const s of [-1,1])add(pad,black,.8*s,.073,j*.098,.094,.009,.031).rotation.y=s*.62
+   }
    for(const s of [-1,1]){
      add(pad,gold,s*.895,.075,0,.042,.02,1.84);
      add(pad,gold,0,.075,s*.895,1.8,.02,.042);
@@ -126,14 +148,20 @@ function railway(T,scene,kit,get){
    const a=floor(x),b=floor(y),c=floor(z);
    return stairs.has(a+','+b+','+c)&&standing(a,b,c)
  }
- return {seat,wheels,terminal,upper,lower,onRoad,sync}
+ function power(active,time){
+   key.visible=active;
+   spindle.rotation.x=active?time*1.38:0;
+   key.rotation.z=active?.12*sin(time*2.76):0;
+ }
+ return {cart,terminal,upper,lower,onRoad,sync,power}
 }
 
 export function pitHead(T,scene,api,kit,get,canReach,pack){
  const {head,arms,root}=kit.person(0xbb5438,black,'Bea'),q=root.position;
  const lips=kit.add(head,black,0,-.079,-.267,.096,.012,.024);
  q.set(camp.x,camp.y,camp.z);root.rotation.y=PI;
- const {seat,wheels,terminal,upper,lower,onRoad,sync}=railway(T,scene,kit,get);
+ const {cart,terminal,upper,lower,onRoad,sync,power}=railway(T,scene,kit,get);
+ const {seat}=cart;
  const finished=()=>!!api.storage.getItem(paid),sent=()=>!!api.storage.getItem(taken);
  const opened=()=>!!api.storage.getItem(journey);
  function settled(pad){
@@ -171,7 +199,7 @@ export function pitHead(T,scene,api,kit,get,canReach,pack){
    if(prompt===brake){riding=null;return true}
    if(prompt===call){
      if(get(floor(p.x),floor(p.y),floor(p.z)))return true;
-     seat.position.set(p.x<-15?-25.5:-5.5,p.x<-15?1:6,17.5);
+     seat.position.set(p.x<-15?-25.5:-5.5,p.x<-15?1:6,17.5);cart.place(0);
      api.foley('metal',.5);return true
    }
    if(prompt===travel||prompt===back){
@@ -204,11 +232,9 @@ export function pitHead(T,scene,api,kit,get,canReach,pack){
    r.speed=min(speed,r.speed+8.4*dt);r.travel+=abs(d);
    if(!clear(u.x+d)){riding=null;api.note('Track blocked.',1.8);return false}
    u.x+=d;
-   const ix=floor(u.x-.5),low=trackY(ix);
-   u.y=low+(trackY(ix+1)-low)*(u.x-ix-.5);
-   for(const wheel of wheels)wheel.rotation.z-=d/.15;
+   cart.place(d);
    p.set(u.x,max(u.y,trackY(floor(u.x))),u.z);
-   frame(dir,u.y);
+   frame(dir,cart.pose.height-.209,cart.pose.angle);
    if(r.travel>.96){r.travel-=.96;api.foley('wood',.15+r.speed*.035)}
    if(abs(u.x-end)<.004){riding=null;api.foley('metal',.6)}
    return true
@@ -234,7 +260,9 @@ export function pitHead(T,scene,api,kit,get,canReach,pack){
      api.note('Brass pick equipped. The cart is yours.',2.9);delivery=false
    }
    if(job&&!api.speaking){job=false;api.note('West mine and sunstone marked on your map.',2.5)}
-   upper.visible=opened()&&settled(upper);
+   const active=opened();
+   power(active,t);
+   upper.visible=active&&settled(upper);
    lower.visible=settled(lower);
    if(riding)return brake;
    if(opened()&&p.distanceTo(upper.position)<1.6)return 'Lift to the vault';
@@ -270,5 +298,17 @@ export function pitHead(T,scene,api,kit,get,canReach,pack){
    if(finished()||opened())list.push({x:16.5,z:-11.5,name:'Vault lift',icon:'ride'});
    return list
  }
- return {position:q,seat,use,liftPrompt,update,onRoad,advance,marks,goal,get riding(){return !!riding},cancel(){riding=null}}
+ function sit(third){cart.sit(!!riding,third,riding?.direction)}
+ function follow(camera){
+   behindCart(camera,seat.position.x,riding.direction,api.motion.amount,clear)
+ }
+ // Foot contact on the raised rails. The rest of the cut is walkable
+ // stone. If a player mines out the support they can fall through.
+ function railFloor(x,z,radius){
+   if(x< -26||x>=-4||abs(z-17.5)>.494)return null;
+   const i=floor(x),y=trackY(i);
+   if(!get(i,y-1,17)||get(i,y,17))return null;
+   return max(railY(x)+.059,trackY(floor(x+radius)))
+ }
+ return {position:q,seat,sit,follow,railFloor,use,liftPrompt,update,onRoad,advance,marks,goal,get riding(){return !!riding},cancel(){riding=null}}
 }

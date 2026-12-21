@@ -18,7 +18,11 @@ module.exports=async({page,arrive,tick,drive,look,photo,use,saved,progress,tap})
  await engage();await engage(true);await tick(89);await photo('pick');
  assert.equal(await count(13),1);assert.equal(await count(16),0);
  await look(-173,0);await tick(1);await drive('up',32);await photo('ride','Ride the mine cart');
- await engage();await tick(89);await photo('cart','Get out');await tick(180);await photo('end','Ride to the village');
+ await engage();await tick(89);await photo('cart','Get out');
+ const view=async()=>await page.locator('[data-control=view]').isVisible()?tap('[data-control=view]'):page.keyboard.press('v');
+ await view();await tick(23);await photo('tunnel','Get out');
+ await tick(22);await photo('chocks','Get out');await view();
+ await tick(135);await photo('end','Ride to the village');
  if(process.argv.includes('--expedition')){
    await lowerMine(true);
    await engage();await tick(36);await floor(0);assert.ok(await hp()>0);

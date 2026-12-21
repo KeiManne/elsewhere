@@ -28,6 +28,16 @@ export function cutFaces(pixels){
        const row=3-(y>>4),gap=(y&15)===15||x===13+32*(row&1);
        if(gap){h-=.34;tone-=.34}
      }
+     if(tile===16||tile===17||tile===20||tile===22){
+       // Raised veins have a light-facing facet and a chipped lower lip.
+       // Keep the edges on the pixel grid of the actual ore.
+       const exposed=tile===22?pixels[i+2]>135:pixels[i]>145;
+       if(exposed){
+         const cut=(x&3)+(y&3);
+         h=.48+.037*(cut<4?cut:6-cut)+.04*luma;
+         tone+=cut===3?.124:cut>4?-.22:.006
+       }else h*=.69
+     }
      if(tile===19){
        // Two families of thin fractures under the polished surface.
        const cracks=Math.sin(x*.36+y*.11+Math.cos(y*.43))+.69*Math.sin(y*.22-x*.094);

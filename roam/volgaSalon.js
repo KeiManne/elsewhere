@@ -1,3 +1,4 @@
+import {glossGLSL} from './roomLight.js';
 import {plumes,danceStep} from './revue.js';
 import {tempo} from './music/volga.js';
 import {cityHero} from './cityHero.js';
@@ -25,42 +26,104 @@ export function spinResult(round,call,again=false){
  return {number:n,colour,won,reply}
 }
 
+// Run the ball on the banked track, then let it strike the frets and
+// rattle into the same pocket the dealer calls. Use the table clock so
+// resuming a round and advancing to a result give the same position.
+export function wheelPose(round,phase){
+ const roll=clamp(phase/.798),remaining=(1-roll)**2;
+ const spin=-turn*(1-remaining),drop=clamp((roll-.653)/.309);
+ const fall=smooth(drop),radius=.603-.185*fall;
+ const seat=pocket(round)*turn/37;
+ const skid=1-clamp(roll/.889);
+ const angle=spin+seat-4*turn*skid*skid+.004*sin(23*drop)*sin(PI*drop)**2;
+ const bed=1.2165+.069*smooth((radius-.529)/.074);
+ const hop=.058*sin(PI*clamp(drop/.785))+.018*sin(PI*clamp((drop-.785)/.115))+.006*sin(PI*clamp((drop-.9)/.1));
+ return {spin,angle,radius,height:bed+hop,visible:phase>.039&&phase<.976}
+}
+
+function numberedRing(T,spin){
+ const plate=document.createElement('canvas');plate.width=plate.height=512;
+ const ctx=plate.getContext('2d');
+ ctx.translate(256,256);ctx.fillStyle='#fff';ctx.textAlign='center';
+ ctx.font='bold 21px Georgia';ctx.textBaseline='middle';
+ for(const n of pockets){
+   ctx.fillText(String(n),0,235,26);
+   ctx.rotate(-turn/37)
+ }
+ const map=new T.CanvasTexture(plate);map.format=T.RedFormat;map.anisotropy=4;
+ const ink=new T.MeshBasicMaterial({color:cream});
+ ink.uniforms={numbers:{value:map}};
+ ink.onBeforeCompile=shader=>{
+   shader.uniforms.numbers=ink.uniforms.numbers;
+   shader.vertexShader='varying vec2 st;\n'+shader.vertexShader.replace('#include <begin_vertex>','st=uv;\n#include <begin_vertex>');
+   shader.fragmentShader='uniform sampler2D numbers; varying vec2 st;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+     float print=texture2D(numbers,st).r;
+     if(print<.25)discard;
+     diffuseColor.rgb*=.45+print;
+   `)
+ };
+ const ring=new T.Mesh(new T.RingGeometry(.438,.529,148),ink);
+ ring.position.y=.0316;ring.rotation.x=-PI/2;spin.add(ring)
+}
+
 // Bottle shoulders follow the amber strip above each bay. A single
 // instanced draw carries all six shelves, including foil, corks and labels.
 function cellar(T,room){
  const outline=[[0,0],[.793,.005],[.884,.009],[.994,.052],[1,.087],[1,.344],[.964,.49],[.914,.569],[.776,.624],[.482,.676],[.342,.726],[.331,.901],[.383,.914],[.382,.978],[.318,1],[0,1]];
  const shell=new T.LatheGeometry(outline.map(([x,y])=>new T.Vector2(x,y)),14);
+ const art=document.createElement('canvas');art.width=384;art.height=192;
+ const ctx=art.getContext('2d');
+ ctx.fillStyle='#151519';ctx.fillRect(0,0,384,192);
+ ctx.strokeStyle=ctx.fillStyle='#fbf3c9';ctx.lineWidth=4;
+ ctx.strokeRect(8,9,368,174);ctx.lineWidth=2;ctx.strokeRect(15,15,354,162);
+ ctx.textAlign='center';ctx.font='bold 56px Georgia';ctx.fillText('VOLGA',192,117);
+ ctx.font='22px Georgia';ctx.fillText('Nº  28',192,151);
+ ctx.beginPath();ctx.arc(192,48,16,0,turn);ctx.fill();
+ for(const s of [-1,1])for(let j=0;j<4;j++)ctx.fillRect(192+s*(27+5*j),42+j*4,s*61,2);
+ const paper=new T.CanvasTexture(art);paper.format=T.RedFormat;paper.anisotropy=4;
  const finish=new T.ShaderMaterial({
+   uniforms:{batch:{value:paper}},
    vertexShader:`
      varying vec3 tint,normalV,eye;
      varying float level;
+     varying vec2 front;
      void main(){
        vec4 v=modelViewMatrix*instanceMatrix*vec4(position,1.);
        normalV=normalize(normalMatrix*(mat3(instanceMatrix)*vec3(normal.x,normal.y*.024,normal.z)));
+       front=position.xz*sign(-instanceMatrix[3].x);
        tint=instanceColor;
        eye=-v.xyz;level=position.y;
        gl_Position=projectionMatrix*v;
      }`,
-   fragmentShader:`
+   fragmentShader:glossGLSL+`
+     uniform sampler2D batch;
      varying vec3 tint,normalV,eye;
      varying float level;
+     varying vec2 front;
      void main(){
        vec3 n=normalize(normalV),v=normalize(eye);
        float top=smoothstep(.69,.785,level),shine=abs(dot(v,n));
        float label=smoothstep(.135,.154,level)-smoothstep(.39,.414,level);
-       float ink=step(.51,fract(level*70.))*step(.228,level)*step(level,.315);
-       vec3 stock=mix(tint,vec3(.953,.527,.171),top*.69);
-       stock=mix(stock,vec3(.884,.621,.367)*(.73-.49*ink),label);
+       vec2 printUV=vec2(.5-atan(front.y,front.x+.0001)*.34,(level-.135)/.279);
+       float ink=texture2D(batch,printUV).r;
+       float foil=.72+.28*cos(270.*level);
+       vec3 stock=mix(tint,vec3(.953,.527,.171)*foil,top*.69);
+       vec3 dye=mix(vec3(.083,.036,.022),vec3(.976,.731,.385),ink);
+       stock=mix(stock,dye,label);
+       vec3 R=(vec4(reflect(-v,n),0.)*viewMatrix).xyz;
+       vec3 p=cameraPosition-(vec4(eye,0.)*viewMatrix).xyz;
        vec3 colour=stock*(.17+shine*.26+.53*max(n.y,0.));
        float narrow=abs(reflect(-v,n).x-.226);
        float rim=1.-smoothstep(.011,.033+min(.62,fwidth(narrow)),narrow);
        colour+=vec3(1.51,.862,.412)*(.27*rim+.089*pow(1.-min(1.,shine),3.))*(1.-label);
+       colour+=roomReflection(p,R,.18)*(.136+.55*pow(1.-shine,4.))*(1.-label*.94);
        colour+=tint*.83*pow(1.-level,6.);
        gl_FragColor=vec4(colour,1.);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
  });
+ finish.userData.roomGlass=true;
  const rack=new T.InstancedMesh(shell,finish,156),m=new T.Matrix4(),dye=new T.Color();
  let n=0;
  for(const s of [-1,1])for(let j=0;j<3;j++){
@@ -75,11 +138,41 @@ function cellar(T,room){
  }
  rack.count=n;room.add(rack)
 }
-export function* salon(T,room,reduced,shadeAt,cast){
+export function* salon(T,room,reduced,shadeAt,cast,brass){
  const wood=new T.MeshStandardMaterial({roughness:.58}),light=new T.MeshBasicMaterial({toneMapped:false});
  const staticProps=scenery(T,room,wood),warm=scenery(T,room,light);
  const {box,rod,dot}=staticProps;
- const matte=new T.MeshStandardMaterial({roughness:.48,metalness:.17});
+ const matte=new T.MeshStandardMaterial({roughness:.34,metalness:.16});
+ matte.userData.polish=true;
+ const tumbler=new T.LatheGeometry([[0,0],[.045,0],[.058,.006],[.061,.016],[.064,.14],[.058,.14],[.054,.026],[0,.023]].map(([x,y])=>new T.Vector2(x,y)),24);
+ const crystal=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,
+   vertexShader:`
+     varying vec3 nView,view;
+     varying vec2 facet;
+     void main(){
+       vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
+       view=-p.xyz;facet=uv;nView=normalMatrix*mat3(instanceMatrix)*normal;
+       gl_Position=projectionMatrix*p;
+     }`,
+   fragmentShader:glossGLSL+`
+     varying vec3 nView,view;
+     varying vec2 facet;
+     void main(){
+       vec3 v=normalize(view),n=normalize(nView);
+       float edge=pow(1.-min(abs(dot(v,n)),1.),3.);
+       vec3 R=(vec4(reflect(-v,n),0.)*viewMatrix).xyz;
+       vec3 p=cameraPosition-(vec4(view,0.)*viewMatrix).xyz;
+       vec3 glint=roomReflection(p,R,.09);
+       float cut=(1.-smoothstep(.324,.56,facet.y))*smoothstep(.55,1.,cos(150.796*facet.x));
+       float top=smoothstep(.532,.571,facet.y);
+       float line=smoothstep(.925,.978,dot(R,normalize(vec3(-4.15,3.2,-.7)-p)));
+       gl_FragColor=vec4(glint+vec3(1.,.65,.37)*(.27+.49*cut+line+.19*edge),.19+.49*edge+.25*cut+.33*top+.28*line);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ });
+ crystal.userData.roomGlass=true;
  const sphere=new T.SphereGeometry(1,16,10),cylinder=new T.CylinderGeometry(1,1,1,40);
  const metal=new T.TorusGeometry(1,.028,6,48),clusters=new Map();
  function group(parent,x=0,y=0,z=0){
@@ -99,9 +192,9 @@ export function* salon(T,room,reduced,shadeAt,cast){
    const p=new T.PointLight(tone,power,r);p.position.set(x,y,z);room.add(p);return p
  }
  function glass(x,y,z){
-   round(x,y+.013,z,.061,.015,gold);
-   round(x,y+.072,z,.055,.102,0x933910);
-   hoop(x,y+.132,z,.061,cream);
+   round(x,y+.006,z,.074,.01,gold);
+   round(x,y+.066,z,.054,.093,0x933910);
+   instance(tumbler,x,y+.011,z,1,1,1,cream);
    box(x-.017,y+.124,z+.018,.031,.037,.036,0xffb657,.24,.46);
    box(x+.015,y+.11,z-.02,.034,.041,.033,0xfce7c3,-.22,.68)
  }
@@ -203,19 +296,27 @@ export function* salon(T,room,reduced,shadeAt,cast){
  }
  glass(tx+.111,1.001,tz-.475);glass(tx-.991,1.017,tz+.618);
  round(wx,1.046,tz,.677,.137,oak);round(wx,1.119,tz,.626,.038,dark);
- hoop(wx,1.147,tz,.643,gold);hoop(wx,1.126,tz,.606,gold);
- const spin=group(room,wx,1.153,tz),wheel=scenery(T,spin,wood);
+ const track=[[.535,1.155],[.535,1.181],[.573,1.209],[.61,1.244],[.63,1.255],[.641,1.276],[.673,1.287],[.675,1.093]];
+ const rail=new T.Mesh(new T.LatheGeometry(track.reverse().map(([x,y])=>new T.Vector2(x,y)),104),wood);
+ rail.position.set(wx,0,tz);room.add(rail);
+ hoop(wx,1.282,tz,.658,gold);hoop(wx,1.121,tz,.667,gold);
+ const spin=group(room,wx,1.153,tz),wheel=scenery(T,spin,wood),fret=scenery(T,spin,brass);
  for(let j=0;j<37;j++){
    const a=j*turn/37,r=.448;
-   wheel.box(r*sin(a),0,r*cos(a),.075,.061,.169,!j?felt:red.has(pockets[j])?scarlet:dark,0,a);
-   wheel.box(.523*sin(a+.085),.036,.523*cos(a+.085),.009,.043,.14,gold,0,a+.085);
-   wheel.box(.487*sin(a),.036,.487*cos(a),.028,.006,.018,cream,0,a)
+   wheel.box(r*sin(a),0,r*cos(a),.078,.061,.169,!j?felt:red.has(pockets[j])?scarlet:dark,0,a);
+   const b=a+PI/37;
+   fret.box(.443*sin(b),.041,.443*cos(b),.005,.027,.178,gold,0,b);
  }
- for(const a of [0,PI/2])wheel.box(0,.217,0,.406,.037,.036,gold,0,a);
- wheel.finish();
- round(wx,1.159,tz,.351,.089,oak);hoop(wx,1.204,tz,.329,gold);
+ for(const a of [0,PI/2]){
+   fret.tube(-.202*sin(a),.217,-.202*cos(a),.202*sin(a),.217,.202*cos(a),.023,gold);
+   for(const s of [-1,1])fret.dot(s*.203*sin(a),.217,s*.203*cos(a),.019,gold)
+ }
+ wheel.finish();fret.finish();numberedRing(T,spin);
+ round(wx,1.159,tz,.36,.089,oak);hoop(wx,1.204,tz,.348,gold);
+ round(wx,1.213,tz,.23,.026,dark);hoop(wx,1.23,tz,.226,gold);
  round(wx,1.286,tz,.063,.232,gold);oval(wx,1.398,tz,.069,.083,.069,cream);
- const ball=group(room),ivory=scenery(T,ball,light);ivory.dot(0,0,0,.033,cream);ivory.finish();
+ const ball=new T.Mesh(new T.SphereGeometry(.033,20,12),new T.MeshStandardMaterial({color:cream,roughness:.274,emissive:0x826a4d}));
+ ball.material.userData.polish=true;room.add(ball);
  // The croupier writes the last result on a bar napkin. It stays on the
  // rail after the ball is swept up, including the next time Keith visits.
  const paper=document.createElement('canvas');paper.width=384;paper.height=288;
@@ -230,6 +331,23 @@ export function* salon(T,room,reduced,shadeAt,cast){
  cellar(T,room);
  for(const s of [-1,1]){
    const x=s*6.743;
+   const lip=s<0?-6.398:5.838;
+   box(lip,1.319,.477,.012,.014,6.718,gold);
+   for(const end of [-1,1]){
+     const z=.433+end*(s<0?1.032:1.72);
+     box(x,1.348,z,.358,.023,.703,dark);
+     for(let k=-1;k<=1;k++)for(const side of [-1,1]){
+       const dx=x+side*.081,dz=z+k*.166;
+       instance(tumbler,dx,1.5,dz,1,1,1,cream,PI);
+       hoop(dx,1.493,dz,.053,cream)
+     }
+     const jar=x-s*.019,m=z+end*.562;
+     round(jar,1.363,m,.116,.053,0x3b1922);hoop(jar,1.389,m,.116,gold);
+     for(let i=0;i<9;i++){
+       const a=i*2.4,r=.028*Math.sqrt(i);
+       oval(jar+r*cos(a),1.393+.031*(1-i*.121),m+sin(a)*r,.034,.028,.036,end<0?0xec9226:0x7f1218)
+     }
+   }
    for(let j=0;j<3;j++){
      const y=1.72+.647*j;
      box(x,y,.49,.89,.084,6.514,oak);
@@ -366,7 +484,7 @@ export function* salon(T,room,reduced,shadeAt,cast){
  const dustGeo=new T.BufferGeometry();dustGeo.setAttribute('position',new T.BufferAttribute(motes,3));
  const dust=new T.Points(dustGeo,new T.PointsMaterial({size:.009,color:cream,transparent:true,opacity:.65,depthWrite:false}));room.add(dust);
  for(const [shape,items] of clusters){
-   const mesh=new T.InstancedMesh(shape,matte,items.length);
+   const mesh=new T.InstancedMesh(shape,shape===tumbler?crystal:matte,items.length);
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(c))});room.add(mesh)
  }
  staticProps.finish();warm.finish();
@@ -387,14 +505,10 @@ export function* salon(T,room,reduced,shadeAt,cast){
      napkin.position.set(tx+.346+smooth(slide)*1.178,1.073+.154*sin(slide*PI),tz-.346);
    }
    const round=wheelTime/wheelPeriod,game=Math.floor(round),phase=round-game;
-   // The wheel coasts to the next pocket. The ball slows independently
-   // before falling in, and the croupier reaches to clear the table.
-   const roll=clamp(phase/.798),fall=smooth((roll-.762)/.238);
-   spin.rotation.y=-turn*(1-(1-roll)**2);
-   const angle=turn*(3*(1-(1-roll)**2)+pocket(game)/pockets.length);
-   const radius=.566-.121*fall;
-   ball.visible=phase>.039&&phase<.976;
-   ball.position.set(wx+radius*sin(angle),1.214+.054*(1-fall),tz+radius*cos(angle));
+   const pose=wheelPose(game,phase);
+   spin.rotation.y=pose.spin;
+   ball.visible=pose.visible;
+   ball.position.set(wx+pose.radius*sin(pose.angle),pose.height,tz+pose.radius*cos(pose.angle));
    const move=smooth((phase-.133)/.159)-smooth((phase-.874)/.117);
    bets.visible=show;
    bets.position.set(tx+1.221,top+.023,tz+(call==='black'?.443:-.443));

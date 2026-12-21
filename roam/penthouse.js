@@ -1,4 +1,4 @@
-import {deskLight} from './volgaDesk.js';
+import {banker,deskLight} from './volgaDesk.js';
 import {entrance,liftEye} from './volgaLift.js';
 import {lens as streetLens} from './graphics.js';
 import {liftDoor} from './footpath.js';
@@ -222,8 +222,6 @@ export function* suite(T,scene,reduced,cast){
  for(const y of [.071,.933])box(0,y,-2.075,4.66,.041,.071,brass);
  box(0,1.058,-2.74,4.86,.163,1.52,0x27141d);
  box(0,1.15,-2.68,1.8,.027,.81,0x275051);
- box(-1.77,1.18,-2.73,.41,.087,.31,brass);rod(-1.77,1.2,-2.73,-1.77,1.68,-2.73,.052,brass);
- box(-1.77,1.66,-2.73,.71,.18,.343,0x1f7762);box(-1.77,1.56,-2.73,.62,.03,.29,ivory);
  for(let k=0;k<5;k++)box(-1.14,1.151+k*.013,-2.49,.41,.012,.54,ivory,0,sin(k)*.18);
  for(const [x,y,r] of [[1.72,1.56,.167],[2.03,1.42,.096]]){
    dot(x,y,-2.53,r,brass);rod(x,1.15,-2.53,x,y,-2.53,.028,brass)
@@ -231,9 +229,11 @@ export function* suite(T,scene,reduced,cast){
  // Pen, receipt book and a pull chain that catches light under the shade.
  rod(-1.25,1.222,-2.413,-1.05,1.222,-2.59,.014,ink);
  dot(-1.05,1.222,-2.59,.019,brass);
- rod(-1.5,1.55,-2.624,-1.5,1.332,-2.624,.005,brass);dot(-1.5,1.332,-2.624,.019,brass);
  for(let i=-2;i<=2;i++)box(-1.174,1.217,-2.485+.048*i,.21,.003,.008,0x634033);
  finish();
+ const metal=new T.MeshStandardMaterial({roughness:.271,metalness:.54});
+ metal.userData.polish=true;
+ const chain=banker(T,room,reduced,metal);
  yield;
  const boris=human(T,'boris',reduced,cast);
  room.add(boris.root);boris.root.position.set(.18,.046,-3.64);boris.root.rotation.y=PI;
@@ -252,7 +252,7 @@ export function* suite(T,scene,reduced,cast){
  for(const s of [-1,1])shadeAt(s*4.11,-3.49,1.67,1.53);
  shadeAt(.2,-2.37,6.75,3.6);
  yield;
- const play=yield* salon(T,room,reduced,shadeAt,castMap(T,volga,guests.heads));
+ const play=yield* salon(T,room,reduced,shadeAt,castMap(T,volga,guests.heads),metal);
  yield;
  const glow=new T.PointLight(0xffb976,0,4.5);glow.position.set(4.28,2.74,.8);room.add(glow);
  const blotter=deskLight(T,material,parcel,gift);
@@ -260,7 +260,7 @@ export function* suite(T,scene,reduced,cast){
    if(!o.material?.isMeshStandardMaterial)return;
    o.receiveShadow=true;o.castShadow=o.geometry.type!=='PlaneGeometry'
  });
- return {room,rim,city,boris,parcel,gift,play,glow,blotter,receipt,dispose:roomLight(T,room,'volga'),shadow:shadeAt(0,0,1.32,1.02)}
+ return {room,rim,city,boris,parcel,gift,play,glow,blotter,chain,receipt,dispose:roomLight(T,room,'volga'),shadow:shadeAt(0,0,1.32,1.02)}
 }
 
 // Use the turning lid as the target, so the wrist follows the hinge as
@@ -552,7 +552,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
      free.elbow.rotation.x+=.64+.796*shrug+.34*reach;
      free.elbow.rotation.z-=.367*shrug
    }
-   den.blotter();
+   den.chain(dt,place);den.blotter();
    const mobile=camera.aspect<.9,k=smooth((step-.714)/.286),near=smooth((2.7-player.z)/4.29);
    if(ready){
      pan=max(-1.398,min(1.398,pan-(input.lookX||0)*.0041));

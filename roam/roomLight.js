@@ -63,16 +63,17 @@ export function roomLight(T,scene,id,dusk,grain){
    const bar=m.isMeshBasicMaterial&&m.vertexColors&&['surface','polish'].includes(m.customProgramCacheKey());
    const shop=id==='mart'&&m.userData.shop;
    const finish=id==='jazz'&&m.userData.finish;
-   if(finish==='tumbler'||finish==='listeningRoom'){
+   if(finish==='tumbler'||finish==='listeningRoom'||m.userData.roomGlass){
      m.uniforms.roomGloss=lighting.roomGloss;m.uniforms.glossEye=lighting.glossEye;
      return
    }
    const leather=id==='gym'&&m.userData.leather;
+   const polish=lighting.roomGloss&&m.isMeshStandardMaterial&&m.userData.polish;
    if(!bar&&!shop&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
    visited.add(m);
    if((bar||leather)&&grain)m.reliefMap=grain.plate;
    const shade=m.onBeforeCompile,key=m.customProgramCacheKey();
-   m.customProgramCacheKey=()=>key+'-roomLight-'+id+(finish||'')+(leather?'-leather':'');
+   m.customProgramCacheKey=()=>key+'-roomLight-'+id+(finish||'')+(leather?'-leather':'')+(polish?'-polish':'');
    m.onBeforeCompile=shader=>{
      shade.call(m,shader);
      Object.assign(shader.uniforms,lighting);
@@ -278,6 +279,19 @@ export function roomLight(T,scene,id,dusk,grain){
        shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
          reflectedLight.indirectDiffuse+=1.38*diffuseColor.rgb*irradianceAt(roomPoint);
          #include <aomap_fragment>
+       `)
+     }
+     if(polish){
+       // A light moves across the corner of a fitting even when the thing
+       // it reflects is behind the player. Leave the diffuse wood untouched.
+       shader.fragmentShader=glossGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
+         vec3 enamelNormal=inverseTransformDirection(normal,viewMatrix);
+         vec3 enamelView=normalize(cameraPosition-roomPoint);
+         float grazing=pow(clamp(1.-dot(enamelView,enamelNormal),0.,1.),4.);
+         vec3 f0=mix(vec3(.054),diffuseColor.rgb,metalnessFactor);
+         vec3 environment=roomReflection(roomPoint,reflect(-enamelView,enamelNormal),roughnessFactor);
+         outgoingLight+=environment*mix(f0,vec3(1.),grazing)*(1.42-.72*roughnessFactor)*(1.-.81*nightfall);
+         #include <opaque_fragment>
        `)
      }
    }

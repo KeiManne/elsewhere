@@ -8,7 +8,7 @@ import {stock} from './shopGoods.js';
 import {shopDoor} from './footpath.js';
 import {scenery} from './boardwalk.js';
 import {daydream} from './daydream.js';
-import {roomLight} from './roomLight.js';
+import {roomLight,glossGLSL} from './roomLight.js';
 const {PI,atan2,exp,abs,hypot,min,max,sin,cos}=Math;
 
 // Afterglow Mart shares the street scene and uses the same walking controls.
@@ -141,6 +141,10 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    box(s*5.77,2.507,0,1.24,.123,9.43,oak);
    box(s*5.166,2.56,0,.146,.054,9.46,0xc79663)
  }
+ // The rail returns through the lip of the seal, clear of the glass.
+ const chrome=new T.MeshStandardMaterial({metalness:.66,roughness:.227});
+ chrome.userData.polish=true;
+ const rail=scenery(T,room,chrome);
  // Fridge doors, frosted trim and rows of soft drinks.
  for(const [n,x] of [-4.14,-2.17,2.17,4.14].entries()){
    box(x,1.26,-4.47,1.956,2.54,.74,plum);
@@ -163,14 +167,29 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    }
    for(const y of [.19,2.35])box(x,y,-3.768,1.783,.06,.089,blue);
    for(let i=-11;i<=11;i++)box(x+i*.071,.129,-3.776,.04,.086,.03,0x78879b);
-   box(x+.79,1.21,-3.662,.045,.94,.061,cream)
+   const pull=x+(n%2?-.75:.75);
+   box(x,2.433,-3.887,1.911,.137,.303,0x0c2633);
+   for(let j=-13;j<=13;j++)box(x+j*.064,2.433,-3.73,.045,.077,.023,0x455c65);
+   for(const edge of [-1,1]){
+     const mount=1.215+.449*edge;
+     box(x+edge*.914,1.243,-3.727,.034,2.24,.049,0x0c1725);
+     rail.tube(x+edge*.874,.139,-3.71,x+edge*.874,2.347,-3.71,.026,0xa9cfcf);
+     rail.tube(pull,mount,-3.785,pull,mount,-3.639,.061,0xdbd3bf);
+     rail.tube(pull,mount,-3.746,pull,mount,-3.709,.084,0x8b9097);
+     rail.tube(pull,mount+.04*edge,-3.639,pull,mount-.02*edge,-3.639,.056,0xe5c782);
+     rail.box(x,mount+.659*edge,-3.704,1.833,.032,.037,0xb1bbbf)
+   }
+   rail.tube(pull,.761,-3.639,pull,1.666,-3.639,.049,0xdcd8cf);
+   for(let j=-1;j<2;j++)box(x+(n%2?.9:-.9),1.24+.811*j,-3.68,.102,.155,.062,0x141d29)
  }
+ rail.finish(true);
  // The shutters roll up to reveal a cold store behind the fridges.
+ const thaw={value:0};
  const frost=new T.Mesh(new T.PlaneGeometry(3.88,2.08),new T.ShaderMaterial({
-   transparent:true,depthWrite:false,
+   transparent:true,depthWrite:false,uniforms:{thaw},
    vertexShader:`varying vec3 pane;varying vec2 glass;
     void main(){glass=uv;vec4 v=modelViewMatrix*vec4(position,1.);pane=v.xyz;gl_Position=projectionMatrix*v;}`,
-   fragmentShader:`varying vec3 pane;varying vec2 glass;
+   fragmentShader:glossGLSL+`varying vec3 pane;varying vec2 glass;uniform float thaw;
     void main(){
       vec3 n=normalize(cross(dFdx(pane),dFdy(pane)));
       vec3 r=reflect(normalize(pane),n);
@@ -185,11 +204,30 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
       vec2 q=fract(film)-.5;
       q.y*=.65+.35*sampleId;
       float dew=step(.733,sampleId)*(1.-smoothstep(.05,.18,length(q)));
-      gl_FragColor=vec4(.51,.814,.92,.026+.22*edge+.108*band+.193*seal+(.14+.21*seal)*dew);
+      // Drops coalesce down the same narrow tracks. The wipe across
+      // the middle of the pane clears both the droplets and their trails.
+      vec2 dripUV=vec2(glass.x*32.,glass.y*4.);
+      float seed=fract(462.13*fract(floor(dripUV.x)*.373));
+      float beat=thaw*(.097+.093*seed)+seed*13.;
+      dripUV.y+=floor(beat)+smoothstep(.31,.88,fract(beat));
+      vec2 drop=fract(dripUV)-.5;
+      drop.x+=.063*sin(9.*glass.y+seed);
+      float w=max(.006,fwidth(dripUV.x));
+      float wet=step(.61,seed)*smoothstep(.0,.065,min(glass.y,1.-glass.y));
+      float trail=wet*(1.-smoothstep(.001,.018+w,abs(drop.x)))*smoothstep(-.016,.021,drop.y)*(1.-smoothstep(.05,.49,drop.y));
+      drop.y*=3.93;
+      float bead=wet*(1.-smoothstep(.027,.042+w,length(drop)));
+      float haze=seal+.13*dew-.34*trail;
+      vec3 coord=cameraPosition+(vec4(pane,0.)*viewMatrix).xyz;
+      vec3 ray=(vec4(normalize(r+vec3(drop*bead*4.,0.)),0.)*viewMatrix).xyz;
+      vec3 shop=roomReflection(coord,ray,.077+.32*seal);
+      vec3 face=vec3(.125,.268,.368)+shop*.71+vec3(.338,.495,.51)*(haze+bead);
+      gl_FragColor=vec4(face,clamp(.061+.26*edge+.076*band+.223*haze+(.11+.21*seal)*dew+.42*bead,.012,.65));
       #include <colorspace_fragment>
     }`
  }));
  // Split the glass to leave the cold room open.
+ frost.material.userData.roomGlass=true;
  frost.position.set(3.19,1.24,-3.744);const other=frost.clone();other.position.x=-3.19;room.add(frost,other);
  yield;
  const shutters=new T.Group();room.add(shutters);
@@ -312,11 +350,11 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  const c=shade.getContext('2d'),shadow=c.createRadialGradient(32,32,0,32,32,32);
  shadow.addColorStop(0,'#1a1023a9');shadow.addColorStop(.58,'#25152b52');shadow.addColorStop(1,'#25152b00');
  c.fillStyle=shadow;c.fillRect(0,0,64,64);
- const patch=new T.Mesh(new T.PlaneGeometry(1.54,1.18),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(shade),depthWrite:false,toneMapped:false}));
- patch.rotation.x=-PI/2;
- const circle=patch.clone();room.add(circle);
+ const dripUV=new T.Mesh(new T.PlaneGeometry(1.54,1.18),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(shade),depthWrite:false,toneMapped:false}));
+ dripUV.rotation.x=-PI/2;
+ const circle=dripUV.clone();room.add(circle);
  for(const actor of [clerk,guest]){
-   const o=patch.clone();o.position.copy(actor.root.position);o.position.y=.051;room.add(o)
+   const o=dripUV.clone();o.position.copy(actor.root.position);o.position.y=.051;room.add(o)
  }
  let bay,retry=false;
  const till=checkout(T,room,clerk,api,enamel);
@@ -522,6 +560,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    if(!room.visible)return;
    if(d<29)till.light();
    if(d<21)cast(dt,t);
+   thaw.value=api.reduced?0:t;
    shutterLight.value=0;
    if(d>4.7)holdDoor=false;
    sliding.slide(dt,holdDoor||d<2.34);
@@ -539,6 +578,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  }
  function update(dt,t,input){
    room.visible=true;
+   thaw.value=api.reduced?0:t;
    if(bay?.active){bay.set.visible=true;bay.prepare(dt,t);bay.update(dt,t,input);return}
    const prior=beat;
    beat=max(0,beat-dt);

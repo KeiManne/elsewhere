@@ -12,11 +12,11 @@ const rooms={
  quay:{origin:[-20,0,-146],size:[40,10,46]},
  well:{origin:[-12,0,-5.6],size:[24,9,14.4]},
  cantina:{origin:[-20.55,5.91,35.3],size:[16.16,7.65,19.4],eye:[-10.884,8.413,39.197]},
- house:{origin:[-5.6,0,-4.7],size:[11.2,4.2,9.4]},
+ house:{origin:[-5.6,0,-4.7],size:[11.2,4.2,9.4],eye:[3.33,1.5,.12]},
  gym:{origin:[-9,0,-25],size:[18,4.8,25],eye:[-.65,2.12,-11.4]},
  jazz:{origin:[-4.7,0,-3.4],size:[8.7,3.66,7.2],eye:[-2.624,1.636,-1.177]},
- mart:{origin:[5.4,.019,-12.91],size:[12.2,3.75,12.92]},
- volga:{origin:[-7.2,.019,-5.9],size:[14.4,5.35,11.8]}
+ mart:{origin:[5.4,.019,-12.91],size:[12.2,3.75,12.92],eye:[10.38,1.51,-6.54]},
+ volga:{origin:[-7.2,.019,-5.9],size:[14.4,5.35,11.8],eye:[-3.5,1.74,.43]}
 };
 async function extract(page,name,room){
  if(name==='jazz')return require('./chiefs-light.cjs')(room);
@@ -113,7 +113,7 @@ async function extract(page,name,room){
      }
      lamps.push([.92,1.7,-.27,5.3,2.37,1.17])
    }else if(name==='house'){
-     Array.from(house(T,scene,camera,{has:()=>false,post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})}))
+     Array.from(house(T,scene,camera,{has:()=>false,storage:{getItem:()=>null},post:{stamps:[]},reduced:true,photos:[],icons:new Proxy({},{get:()=>''})}))
    }else if(name==='mart'){
      const shop=market(T,scene,camera,{reduced:true});while(!shop.next().done){}
      shell=scene.children[0];shell.updateMatrixWorld(true);

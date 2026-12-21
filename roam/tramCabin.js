@@ -50,7 +50,8 @@ export function tramGlass(T,shared){
 // samples the street in world space, including on the southbound car.
 export function coachPaint(T,scene,shared){
  const mat=new T.MeshLambertMaterial();
- const wood=reliefMap(T,scene,woodUrl),hide=reliefMap(T,scene,seatHide),metal=reliefMap(T,scene,steel);
+ const wood=reliefMap(T,scene,woodUrl,true),hide=reliefMap(T,scene,seatHide,true),metal=reliefMap(T,scene,steel,true);
+ mat.loadCabin=()=>{wood.load();hide.load();metal.load()};
  mat.uniforms={...shared,woodSkin:{value:wood.plate},woodReady:wood.loaded,
    cushionSkin:{value:hide.plate},hideReady:hide.loaded,polishSkin:{value:metal.plate},metalReady:metal.loaded};
  mat.onBeforeCompile=shader=>{

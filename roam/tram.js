@@ -206,7 +206,11 @@ export function trams(T,scene,shared,panes,reduced){
    car.frame.rotation.y=s<0?0:PI;scene.add(car.frame);
    return {...car,...departing(s),z:i===0?233:-300,at:0}
  });
+ // Southbank is 126 metres from the line. Start the close surfaces
+ // as the player reaches the bridge, well before boarding.
+ let stocked=false;
  function step(dt,p,riding,feet){
+   if(!stocked&&abs(p.x)<55){paint.loadCabin();stocked=true}
    for(const car of fleet){
      advance(car,dt,p,car===riding,feet);
      car.springs(car,dt);car.sway(car,dt,reduced);

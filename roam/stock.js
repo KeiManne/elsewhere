@@ -12,8 +12,9 @@ const stock={
  hide:[hide,.427,1.27,.83,.64],
  steel:[steel,.614,.693,.31,.69]
 };
-export function finish(T,scene,material,kind,coast){
- const [url,metres,dye,depth,coat]=stock[kind],data=reliefMap(T,scene,url);
+export function finish(T,scene,material,kind,coast,pending){
+ const [url,metres,dye,depth,coat]=stock[kind],data=reliefMap(T,scene,url,!!pending);
+ if(pending)pending.add(data.load);
  const prev=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.stockMap=data.plate;
  material.customProgramCacheKey=()=>key+(coast?':pier':':stock');

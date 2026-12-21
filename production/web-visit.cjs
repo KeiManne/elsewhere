@@ -20,6 +20,7 @@ const nyc=process.argv.includes('--nyc'),covers=texture('covers'),playbill=textu
 const roomSheets=chiefs?['last-call','press','session','oiled','marquetry','hide','landing','rain-street','cut-glass','twill']:
  supper?['comal','inox','fired','masa','tranvia','ice-tea','palm','filling','twill']:nyc?['theatre','tickets']:[];
 const lounge=roomSheets.map(file=>texture(file));
+const carriage=['oak','brushed','grainLeather'].map(file=>texture(file));
 const square=texture('square','mp3','music');
 const quiet=process.argv.includes('--reduced'),reel=texture('broadway','mp4');
 const faces=texture('nami'),salon=texture('volga'),village=texture('sirocco');
@@ -377,6 +378,7 @@ async function run(browser,touch){
    assert(![...seen.keys()].some(k=>k.endsWith(salon)),'Volga guests requested before the delivery');
    assert.equal(await page.evaluate(()=>!!window.castReady),!faults,'Port faces uploaded');
    const asked=suffix=>[...seen.keys()].some(k=>k.endsWith(suffix));
+   assert(!carriage.some(asked),'Paid for the pier at the garage');
    assert(!asked('.mp4')&&!asked(team)&&!asked(loft),'Fastlane loaded out on the street');
    assert(!asked(banks)&&!asked(sky)&&!asked(shops)&&!asked(lane),'Downloaded the Melbourne skyline in GTA 5.5');
    assert(!asked(covers)&&!asked(playbill)&&!asked(square),'Times Square ads downloaded in GTA 5.5');
@@ -426,6 +428,15 @@ async function run(browser,touch){
      if(!faults)await page.waitForFunction(()=>window.roofs&&window.cloudPlate&&window.merchants&&window.lane);
      await count('southbank');
      assert.deepEqual(roomLoads,['melbourne']);
+     assert(!carriage.some(asked),'Paid for the tram on the river');
+     if(melbourne&&!supper&&!faults){
+       const sheets=carriage.map(file=>page.waitForResponse(r=>r.url().endsWith(file)));
+       await hit('#map');await hit('[data-stop=tram]');
+       await Promise.all(sheets);
+       await page.locator('#interact',{hasText:'Ride to Chinatown'}).waitFor();
+       await count('tram');
+       assert(carriage.every(asked),'Tram arrived without its upholstery')
+     }
      if(!faults)assert(wire.southbank-wire.city<1500000,'The first Melbourne walk reached 1.5 MB');
      assert(asked(banks)&&asked(sky)&&asked(shops)&&asked(lane),'Missing the sky, roofs or shops');
      assert.equal(await page.evaluate(()=>!!window.roofs&&!!window.cloudPlate&&!!window.merchants&&!!window.lane),!faults,'Missing Melbourne uploads');

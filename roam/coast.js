@@ -406,8 +406,13 @@ export function coast(T,scene,cutaway){
  const sun=new T.Vector3(-.21,.205,-1).normalize(),size=scene.userData.touchAuto?1024:1536;
  const right=new T.Vector3(sun.z,0,-sun.x).normalize();
  const up=new T.Vector3().crossVectors(sun,right),anchor=new T.Vector3();
+ const dock=new Set();
  let key;
  function track(p){
+   if(p.x< -11&&dock.size){
+     dock.forEach(load=>load());
+     dock.clear()
+   }
    if(!key)return;
    const snap=(x,range)=>Math.round(x*size/range)*range/size;
    anchor.set(p.x,0,p.z);
@@ -457,7 +462,7 @@ export function coast(T,scene,cutaway){
      }`
  }
  const clouds=streetPlate(T,cloudPlate);
- function surface(material,kind){return finish(T,scene,material,kind,gloss)}
+ function surface(material,kind){return finish(T,scene,material,kind,gloss,dock)}
  return {sky,clouds,tail,wake,pools,gloss,surface,motionTime,asphalt,facade,shade,setup,track,trees}
 }
 

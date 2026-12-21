@@ -145,29 +145,61 @@ export function tracks(T,scene,ground,rand,sun,ice=false,stones,gravity=ice?3.7:
  return {kick,print,update}
 }
 
-// Each spring reaches the rendered triangle under its shoe. These four
-// contact points also seed the first grains to leave the landing site.
+// The dust shoe pivots on a ball. The silver rod slides through the
+// orange sleeve as the weight comes on. Four of each use one draw.
 export function landingGear(T,scene,ground,feet){
- const pads=new T.InstancedMesh(new T.CylinderGeometry(.132,.167,.049,12),new T.MeshStandardMaterial({color:0x353039,roughness:.57}),4);
- const legs=new T.InstancedMesh(new T.CylinderGeometry(.035,.048,1,9),new T.MeshStandardMaterial({color:0xb68b57,metalness:.5,roughness:.32}),4);
- for(const part of [pads,legs]){
-   part.frustumCulled=false;part.castShadow=part.receiveShadow=true;scene.add(part)
- }
- const d=new T.Object3D();
- return (root,extension,touch)=>{
-   pads.visible=legs.visible=extension>.002;
-   if(!pads.visible)return;
-   for(let i=0;i<4;i++){
-     d.position.set(i%2?.684:-.684,.51,i<2?.878:-.88).applyQuaternion(root.quaternion).add(root.position);
-     const {x,y,z}=d.position;
-     const bed=ground(x,z)+.018;
-     const length=max(.03,min(.56*extension,y-bed));
-     d.position.y=y-length;d.scale.set(extension,extension,extension);
-     d.updateMatrix();pads.setMatrixAt(i,d.matrix);
-     d.position.y=y-length*.5;d.scale.set(1,length,1);
-     d.updateMatrix();legs.setMatrixAt(i,d.matrix);
-     if(touch)feet.kick(x,z,5)
+ const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.43});
+ const bronze=0xcf8847,rubber=0x2e2928,red=0xa33d23,alloy=0xd3cfc5;
+ function lathe(profile,n){
+   const points=profile.map(([r,y])=>new T.Vector2(r,y));
+   const geo=new T.LatheGeometry(points,n).toNonIndexed(),tint=new T.Color();
+   const values=new T.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3);
+   for(let i=0;i<values.count;i++){
+     tint.set(profile[Math.floor(i/6)%(profile.length-1)][2]);
+     values.setXYZ(i,tint.r,tint.g,tint.b)
    }
-   pads.instanceMatrix.needsUpdate=legs.instanceMatrix.needsUpdate=true
+   geo.setAttribute('color',values);
+   const bank=new T.InstancedMesh(geo,paint,4);
+   bank.frustumCulled=false;bank.castShadow=bank.receiveShadow=true;scene.add(bank);
+   return bank
+ }
+ const pads=lathe([[0,-.024,rubber],[.154,-.024,rubber],[.17,-.019,rubber],[.17,.002,bronze],
+   [.167,.012,bronze],[.151,.015,rubber],[.124,.018,red],[.079,.05,bronze],
+   [.064,.05,rubber],[.064,.061,alloy],[.045,.073,rubber],[0,.073]],16);
+ const rods=lathe([[0,0,alloy],[.039,0,alloy],[.033,.031,rubber],[.033,.052,bronze],
+   [.048,.057,bronze],[.048,.069,rubber],[.034,.074,alloy],[.034,.307,alloy],[0,.307]],10);
+ const sleeves=lathe([[0,-.301,rubber],[.058,-.301,bronze],[.063,-.295,bronze],
+   [.063,-.267,rubber],[.058,-.267,rubber],[.058,-.255,red],[.061,-.191,alloy],
+   [.061,-.18,red],[.061,-.15,alloy],[.061,-.14,rubber],[.064,-.073,bronze],
+   [.084,-.059,bronze],[.084,-.02,rubber],[.104,0,rubber],[.104,.056,rubber],[0,.056]],12);
+ const d=new T.Object3D(),a=new T.Vector3(),up=new T.Vector3(0,1,0),normal=new T.Vector3();
+ const last=new T.Vector3(),facing=new T.Quaternion();
+ let prev=-1;
+ function place(mesh,i){
+   d.updateMatrix();mesh.setMatrixAt(i,d.matrix)
+ }
+ return (root,extension,touch)=>{
+   if(prev===extension&&last.equals(root.position)&&facing.equals(root.quaternion)&&!touch)return;
+   last.copy(root.position);facing.copy(root.quaternion);prev=extension;
+   pads.visible=rods.visible=sleeves.visible=extension>.002;
+   if(!pads.visible)return;
+   const size=min(1,extension*2.5),full=.56*extension;
+   for(let i=0;i<4;i++){
+     a.set(i%2?.684:-.684,.51,i<2?.878:-.88).applyQuaternion(facing).add(last);
+     const {x,y,z}=a,bed=ground(x,z)+.024;
+     const length=max(.001,min(full,y-bed)),radius=.149;
+     const contact=min(1,max(0,1-(y-full-bed)/.08));
+     if(contact){
+       const slope=contact/(radius*2);
+       normal.set((ground(x-radius,z)-ground(x+radius,z))*slope,1,(ground(x,z-radius)-ground(x,z+radius))*slope).normalize();
+       d.quaternion.setFromUnitVectors(up,normal)
+     }else d.quaternion.identity();
+     d.scale.setScalar(size);d.position.set(x,y-length,z);place(pads,i);
+     d.quaternion.identity();d.position.y+=.053*size;
+     place(rods,i);
+     d.position.y=y;d.scale.set(size,min(size,length/.42),size);place(sleeves,i);
+     if(touch&&contact)feet.kick(x,z,5)
+   }
+   pads.instanceMatrix.needsUpdate=rods.instanceMatrix.needsUpdate=sleeves.instanceMatrix.needsUpdate=true
  }
 }

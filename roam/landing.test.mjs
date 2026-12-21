@@ -1,13 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {tracks,gravel} from './landing.js';
+import {tracks,gravel,landingGear} from './landing.js';
 import {lunarSilk} from './lunarSilk.js';
 
 const sun=new T.Vector3(.5,.4,-.67);
 const foot={x:2,z:1,ux:.6,uz:-.8,side:-1};
 const ground=(x,z)=>x*.03-z*.08+.06*Math.abs(x-z-1);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<.0001,`${a} vs ${b}`);
+
+test('the four swivel shoes take the slope while the struts compress and then stop uploading',()=>{
+ const scene=new T.Scene(),ship=new T.Group(),kicks=[];
+ const slope=(x,z)=>.045*x-.061*z;
+ const gear=landingGear(T,scene,slope,{kick:(x,z)=>kicks.push([x,z])});
+ const [pads,rods,sleeves]=scene.children,m=new T.Matrix4();
+ const at=(part,i)=>{part.getMatrixAt(i,m);return new T.Vector3().setFromMatrixPosition(m)};
+ ship.position.y=1.03;
+ gear(ship,0,false);
+ assert.ok(scene.children.every(p=>!p.visible));
+ gear(ship,1,false);
+ for(let i=0;i<4;i++)near(at(pads,i).y,1.03+.51-.56);
+ for(const y of [-.111,-.173,-.1]){
+   ship.position.y=y;gear(ship,1,y===-.111);
+   for(let i=0;i<4;i++){
+     const p=at(pads,i);
+     near(p.y,slope(p.x,p.z)+.024);
+     assert.ok(new T.Vector3(0,1,0).transformDirection(m).distanceTo(new T.Vector3(-.045,1,.061).normalize())<1e-5);
+     near(at(rods,i).y,p.y+.053);
+     near(at(sleeves,i).y,y+.51)
+   }
+ }
+ assert.equal(kicks.length,4);
+ const versions=scene.children.map(o=>o.instanceMatrix.version);
+ gear(ship,1,false);assert.deepEqual(scene.children.map(o=>o.instanceMatrix.version),versions);
+ gear(ship,0,false);assert.ok(scene.children.every(p=>!p.visible))
+});
 
 test('a heel straddling a ridge leaves its print on both faces and even the oldest one gets recycled',()=>{
  const scene=new T.Scene(),feet=tracks(T,scene,ground,()=>.4,sun);

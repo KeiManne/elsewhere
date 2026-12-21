@@ -309,7 +309,7 @@ function delivery(T,scene,ground,noise,api){
  const leaf=new T.PlaneGeometry(.64,.48,24,24),q=leaf.attributes.position;
  for(let i=0;i<q.count;i++){
    const x=q.getX(i),z=q.getY(i),fold=max(0,-.085-z);
-   q.setXYZ(i,x,.32*z+.04*x+.064*abs(x)+.108*fold+.57*max(0,-x-z-.406),z+.09*fold)
+   q.setXYZ(i,x,.284*z+.055*x+.057*abs(x)+.108*fold+.57*max(0,-x-z-.406),z+.09*fold)
  }
  leaf.computeVertexNormals();
  const c=document.createElement('canvas');c.width=480;c.height=400;
@@ -320,7 +320,29 @@ function delivery(T,scene,ground,noise,api){
    ink.fillStyle=i%3?'#b9805017':'#fffdf6c0';
    ink.fillRect(u,v,1+i%5,1)
  }
- ink.fillStyle='#b63319';ink.strokeStyle='#b63319';ink.lineWidth=4;
+ ink.save();ink.translate(480,0);ink.scale(-1,1);
+ for(let i=0;i<56;i++){
+   ink.fillStyle=i%2?'#26455f':'#ae3823';
+   ink.save();
+   if(i<24){
+     ink.translate((i%12)*40,i<12?7:383);
+     ink.transform(1,0,.65,1,0,0);ink.fillRect(5,0,18,10)
+   }else{
+     ink.translate(i<40?7:463,15+23*(i%16));
+     ink.transform(1,-.66,0,1,0,0);ink.fillRect(0,10,10,13)
+   }
+   ink.restore()
+ }
+ ink.fillStyle='#344358';ink.textAlign='center';
+ ink.font='bold 19px monospace';ink.fillText('ARRAKIS   /   POST',281,72);
+ ink.fillStyle='#372a26';ink.textAlign='left';
+ ink.font='italic 37px Georgia';ink.fillText(api.player||'Keith',42,267,230);
+ ink.lineWidth=2;ink.strokeStyle='#958878';ink.beginPath();
+ ink.moveTo(42,278);ink.lineTo(264,278);ink.moveTo(42,327);ink.lineTo(264,327);ink.stroke();
+ ink.font='bold 21px monospace';ink.fillText('ALBA',42,315);
+ ink.fillStyle='#75685c';ink.font='16px monospace';ink.fillText('8°19′ S   31°12′ E',42,357);
+ ink.restore();
+ ink.fillStyle='#ae3823';ink.strokeStyle='#ae3823';ink.lineWidth=4;
  ink.beginPath();ink.arc(83,304,41,0,PI*2);ink.stroke();
  for(let j=0;j<4;j++){
    const y=286+j*12;
@@ -338,25 +360,50 @@ function delivery(T,scene,ground,noise,api){
    ink.rotate(.19*sin(3.9*i-.5));ink.strokeStyle=colour;ink.lineWidth=1.62;
    ink.lineCap=ink.lineJoin='round';
    ink.beginPath();ink.arc(0,0,19,0,2*PI);ink.stroke();
+   ink.lineWidth=.65;ink.beginPath();ink.arc(0,0,16.8,0,2*PI);ink.stroke();ink.lineWidth=2.1;
    ink.translate(-12,-12);ink.stroke(mark);ink.restore()
  });
- ink.fillStyle='#c5bda8';ink.fillRect(0,199,480,2);ink.fillRect(239,0,2,400);
- const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
- const page=add(leaf,new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xfff6e1,emissiveIntensity:.48,roughness:.73,side:T.DoubleSide}),0,.97,-.325);
+ for(let i=0;i<3;i++){
+   ink.fillStyle=['#69533316','#422d1521','#fffdf2bc'][i];
+   ink.fillRect(0,195+3*i,480,3);ink.fillRect(235+3*i,0,3,400)
+ }
+ const shadow=ink.createRadialGradient(379,56,29,379,56,109);
+ shadow.addColorStop(0,'#361f11a9');shadow.addColorStop(1,'#57341100');
+ ink.fillStyle=shadow;ink.fillRect(242,0,238,183);
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const page=add(leaf,new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xfff6e1,emissiveIntensity:.29,roughness:.83,side:T.DoubleSide}),0,.959,-.325);
  page.rotation.y=.074;
- const weight=add(new T.IcosahedronGeometry(1,2),stone,.19,1.112,-.155);
- weight.scale.set(.16,.095,.125);
- // Picking up the note leaves its paperweight beside it on future visits.
+ const chip=new T.IcosahedronGeometry(1,2).scale(.159,.087,.124);
+ const peaks=chip.attributes.position;
+ for(let i=0;i<peaks.count;i++){
+   const x=peaks.getX(i),y=peaks.getY(i),z=peaks.getZ(i);
+   peaks.setXYZ(i,x+.16*y,min(.058+.12*z-.15*x,y+.009*sin(48*x-63*z)),z+.06*x)
+ }
+ chip.computeVertexNormals();
+ const weight=add(chip,stone,.19,1.112,-.155),point=new T.Vector3();
+ // The long axis rolls across the sloping shelf. Use the lowest actual
+ // corner at each angle so it never disappears into the basalt.
  let elapsed;
  return function reveal(dt,taken,reduced){
+   const last=elapsed;
    if(elapsed===undefined||reduced)elapsed=taken?1:0;
    page.visible=!taken;
-   elapsed=taken?min(1,elapsed+dt*2):0;
-   const u=smooth(0,1,elapsed);
-   weight.rotation.set(.22,.7+.19*u,-u*2.63);
-   weight.position.x=.19+.36*u;
-   weight.position.y=base+1.112+.118*4*u*(1-u)-.031*u;
-   weight.position.z=paper.z-.155+.074*u
+   elapsed=taken?min(1,elapsed+dt/.72):0;
+   if(last===elapsed)return;
+   const u=1-(1-elapsed)**2,roll=.485;
+   if(elapsed*.72>=roll&&last*.72<roll)api.foley('stone',.34,-.19);
+   weight.rotation.set(.22,.7+.19*u,-u*2.89);
+   weight.position.x=.19+.31*u;
+   weight.position.z=paper.z-.155+.027*u;
+   let support=0;
+   for(let i=0;i<peaks.count;i++){
+     point.fromBufferAttribute(peaks,i).applyQuaternion(weight.quaternion);
+     support=max(support,.25*point.z+.044*point.x-point.y)
+   }
+   const flight=elapsed*.72;
+   const bounce=flight<roll?flight*(roll-flight):(flight-roll)*(.72-flight);
+   weight.position.y=base+1.016+.044*weight.position.x+.25*(weight.position.z-paper.z)
+     +support+.81*bounce+.042*(1-u)
  }
 }
 

@@ -172,7 +172,8 @@ try{
  await frame('paper',()=>{move('W',280,'Pick up the paper');tick(32)});
  await frame('letter',()=>{tap('KeyE');test(found().includes('answer'),'note')});
  await frame('stamps',()=>{click('.turnNote');test(document.querySelectorAll('.routeMarks .postmark').length===4,'all stamps')});
- await frame('pickup',()=>{click('#close');tick(36)});
+ await frame('weight',()=>{click('#close');tick(12)});
+ await frame('pickup',32);
  if(!quick){
    await frame('tracks',()=>{tap('KeyV');tick(24)});
    await p.evaluate(()=>{tap('KeyV');tap('KeyR');tick(5);key('KeyA');key('KeyW');for(let i=0;i<105&&!prompted().includes('Arrakis');i++)tick();key('KeyA',false);key('KeyW',false);tick(5);test(prompted().includes('Arrakis'),'return pad')});

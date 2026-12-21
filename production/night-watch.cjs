@@ -371,7 +371,7 @@ async function journey(browser,touch,section){
    await look(-1122);await stop('mailroom','Send a postcard home');
    await talk();await tick(43);await stop('card','Step back');
    await tick(45);await stop('strike');await flags('liner-sent');
-   await tick(56);await stop('slide');await tick(32);await stop('postbox');
+   await tick(34);await stop('imprint');await tick(22);await stop('slide');await tick(32);await stop('postbox');
    await tick(76);await stop('posted','Check the mail press');
    await talk();await flags('liner-sent');
    await begin();await go('house');await flags('liner-sent');

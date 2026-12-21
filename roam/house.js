@@ -1,4 +1,5 @@
 import {homePrint} from './prints.js';
+import {sentInk} from './pressDrive.js';
 import nightMail from './surfaces/night-mail.webp';
 import {reliefMap,weather} from './relief.js';
 import cedar from './surfaces/joinery.jpg';
@@ -337,6 +338,8 @@ export function* buildHouse(T,scene,camera,api){
    const print=loader.load(nightMail);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
    box(paper,-3.219,1.524,4.126,.564,.359,.019,0,0,-.067);
    const card=image(print,-3.219,1.536,4.114,.519,.292,PI);card.rotation.z=.067;
+   const mailed=sentInk(T);mailed.position.set(-3.438,1.557,4.112);
+   mailed.rotation.set(0,PI,.32);mailed.scale.setScalar(.132);scene.add(mailed);
    box(red,-3.19,1.696,4.096,.041,.047,.023);
    use(-2.997,3.921,()=>'Turn over the postcard',()=>{
      api.foley('paper',.57);

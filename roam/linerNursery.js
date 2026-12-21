@@ -1,3 +1,7 @@
+import {finish} from './stock.js';
+import {droidKit} from './linerDroids.js';
+import {postalEnamel} from './linerPatina.js';
+import {seedTray} from './seedTray.js';
 import {bend} from './deckMotion.js';
 const {sin,cos,PI,sqrt}=Math;
 const angle=2.39996323;
@@ -18,10 +22,10 @@ function blade(T,petal){
  return geom
 }
 
-function pigment(T,fleck,t){
+function pigment(T,fleck,t,mist){
  const skin=new T.MeshLambertMaterial({side:T.DoubleSide});
  skin.onBeforeCompile=shader=>{
-   shader.uniforms.speck={value:fleck};shader.uniforms.clock=t;
+   shader.uniforms.speck={value:fleck};shader.uniforms.clock=t;shader.uniforms.shower=mist;
    shader.vertexShader='varying vec2 vein; varying vec3 bed; uniform float clock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      bed=(instanceMatrix * vec4(position,1.)).xyz;
@@ -29,7 +33,7 @@ function pigment(T,fleck,t){
      // The fans at the end of each bed barely disturb the flowers.
      transformed.x+=uv.y*uv.y*.043*sin(clock*1.51+bed.z*1.5+bed.x);
    `);
-   shader.fragmentShader='varying vec2 vein; varying vec3 bed; uniform sampler2D speck;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader='varying vec2 vein; varying vec3 bed; uniform sampler2D speck; uniform float shower;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 eye=normalize(cameraPosition-bed);
      vec3 sun=normalize(vec3(24.,28.,20.));
      vec3 face=inverseTransformDirection(normal,viewMatrix);
@@ -48,6 +52,21 @@ function pigment(T,fleck,t){
      outgoingLight=outgoingLight*(.5+lower*.51)*(.57+grain.r*.57+grain.g*.19);
      outgoingLight+=tint*(vec3(1.24,1.19,.55)*glow*(1.11+2.4*back)+vec3(.36,.94,1.1)*rim*.31);
      outgoingLight+=mix(vec3(.144,.126,.033),vec3(.29,.061,.007),orange)*rib*(.21+.63*lower);
+     // A nozzle opens over one bed, then the other. Wet the blades from
+     // the tip down, keeping each bead attached to its leaf as it bends.
+     if(abs(bed.x)<5.61&&distance(cameraPosition,bed)<11.){
+       float jet=clamp(floor((bed.z-64.62)/3.24),0.,4.);
+       vec2 delta=vec2(abs(bed.x)-3.99,bed.z-66.24-3.24*jet);
+       float age=shower-.68*step(0.,bed.x)-.072*jet;
+       age-=.12*max(0.,10.34-bed.y)+.21*length(delta);
+       float dew=smoothstep(.0,.75,age)*(1.-smoothstep(4.,26.,age))*(1.-smoothstep(.7,1.71,length(delta)));
+       float bead=smoothstep(.67,.89,texture2D(speck,vein*vec2(1.46,2.43)).r);
+       vec3 h=normalize(eye+sun);
+       float glint=pow(max(dot(face,h),0.),38.);
+       float wet=dew*(.24+.76*bead);
+       outgoingLight*=1.-dew*.106;
+       outgoingLight+=vec3(.69,.86,1.)*wet*(1.53*glint+.32*rim+.24*bead);
+     }
      // Violet light directed onto the crop inside the rack.
      outgoingLight+=vec3(.082,.029,.097)*smoothstep(5.2,8.2,abs(bed.x))*lower;
      outgoingLight*=mix(1.,.61+.294*grain.g,orange);
@@ -90,10 +109,10 @@ function field(T,garden,geo,paint,count){
  place.mesh=mesh;return place
 }
 
-function crops(T,garden,fleck,open,t){
+function crops(T,garden,fleck,open,t,mist){
  let seed=155;
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const paint=pigment(T,fleck,t);
+ const paint=pigment(T,fleck,t,mist);
  const leaf=field(T,garden,blade(T,false),paint,3232);
  const petal=field(T,garden,blade(T,true),paint,64*29);
  const stalk=field(T,garden,new T.CylinderGeometry(.687,1,1,7),new T.MeshLambertMaterial(),68);
@@ -196,7 +215,7 @@ function shield(T,room,fleck){
 
 // A short irrigation cycle runs down one bed, then the other. A drop
 // inherits the initial spray velocity and falls until it meets the leaves.
-function irrigation({T,api,garden,box,neon,part,cyl}){
+function irrigation({T,api,garden,box,neon,part,cyl,age}){
  for(const s of [-1,1]){
    const x=s*3.99;
    part(cyl,x,10.63,72.36,.045,16.43,.045,0xb47341,0,PI/2);
@@ -208,7 +227,7 @@ function irrigation({T,api,garden,box,neon,part,cyl}){
      neon(x,10.354,z,.07,.016,.068,0xffdfbc)
    }
  }
- const geom=new T.BufferGeometry(),age={value:0};
+ const geom=new T.BufferGeometry();
  geom.setAttribute('position',new T.BufferAttribute(new Float32Array(3*1520),3));
  const rain=new T.Points(geom,new T.ShaderMaterial({
    uniforms:{age},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -231,7 +250,7 @@ function irrigation({T,api,garden,box,neon,part,cyl}){
      }`
  }));
  rain.visible=false;rain.frustumCulled=false;garden.add(rain);
- let inside=false,phase=10;
+ let inside=false,phase=30;
  return (dt,z)=>{
    if(z>61.75&&!inside){
      inside=true;
@@ -240,15 +259,23 @@ function irrigation({T,api,garden,box,neon,part,cyl}){
    if(phase<.68&&phase+dt>=.68)api.foley('mist',.75,.51);
    phase+=dt;
    rain.visible=phase<2.87&&!api.reduced;
-   age.value=phase
+   age.value=api.reduced?30:phase
  }
 }
 
+function timber(T,garden,count){
+ const wood=finish(T,garden,new T.MeshStandardMaterial({roughness:.474,emissive:0x130701}),'oak');
+ const place=field(T,garden,new T.BoxGeometry(),wood,count);
+ return (x,y,z,w,h,d,tint)=>place(x,y,z,w,h,d,tint,0,0,0)
+}
+
 export function nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open}){
- const spray=irrigation({T,api,garden,box,neon,part,cyl});
+ const board=timber(T,garden,34);
+ const mist={value:30};
+ const spray=irrigation({T,api,garden,box,neon,part,cyl,age:mist});
  const steel=0x52616b,ink=0x14222a,copper=0xb6683d,hull=0xc1bbb1,warm=0xffe3a0;
  const clock={value:0};
- const disturb=crops(T,garden,fleck,open,clock);
+ const disturb=crops(T,garden,fleck,open,clock,mist);
  shield(T,garden,fleck);
  box(0,6.22,71.25,23,.46,24.5,ink);
  for(const s of [-1,1]){
@@ -300,7 +327,7 @@ export function nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open}){
    }
    for(let i=0;i<17;i++){
      const z=64.38+i*1.08;
-     box(1.38*s,6.45,z,2.72,.043,1.052,i%4?0x925132:0x6e422a);
+     board(1.38*s,6.45,z,2.72,.043,1.052,i%4?0x925132:0x6e422a);
      for(const a of [.21,2.42])box(s*a,6.474,z,.061,.022,.061,ink)
    }
    for(let j=0;j<3;j++){
@@ -323,7 +350,7 @@ export function nursery({T,api,garden,box,neon,part,cyl,block,sign,fleck,open}){
  box(0,16.64,83,23,.41,.49,ink);
  sign('POSTAL HOLD',0,10.929,62.751,3.02,.558,'#ffe2a9');
  return (t,dt,z,x,vx,vz,impact)=>{
-   clock.value=t;spray(dt,z);
+   clock.value=api.reduced?0:t;spray(dt,z);
    if(!api.reduced)disturb(dt,x,z,vx,vz,impact)
  }
 }
@@ -334,7 +361,7 @@ function envelope(T){
  c.fillStyle='#f4e4bd';c.fillRect(0,0,360,466);
  c.fillStyle='#452617';c.textAlign='center';
  c.font='italic 55px Georgia';c.fillText('Sunflowers',180,99,304);
- c.font='18px monospace';c.fillText('ARRAKIS    /    04',180,415);
+ c.font='18px monospace';c.fillText('ARRAKIS    /    04',180,399);
  c.fillRect(20,123,320,2);
  c.strokeStyle='#a88356';c.lineWidth=3;c.strokeRect(8,9,344,447);
  c.fillStyle='#a53b15';c.fillRect(0,6,360,24);
@@ -357,48 +384,104 @@ function envelope(T){
 // A single file drawer offers the packet. The note remains readable from
 // the pack on later trips, and the empty slot tells the same story.
 export function seedLibrary({T,api,garden,box,neon,block,sign,use,saved}){
- const walnut=0x5a3021,honey=0xac652e,ink=0x251c17,cream=0xfce6b0;
- // Leave standing room for the pulled-out tray.
+ const walnut=0x80442c,honey=0xb66b3b,ink=0x251c17,cream=0xfce6b0;
+ const gold=0xf3ab45,bronze=0xad6836;
+ const wood=timber(T,garden,63);
+ const kit=droidKit(T,null,postalEnamel(T));
+ const {disc,round,side,mount}=kit;
+ // A real opening under the worktop, with two wide telescopic slides.
  block(0,78.615,2.32,1.81);
- box(0,7.144,79,2.29,1.31,.94,walnut);
- box(0,7.855,79,2.47,.131,1.094,honey);
- box(0,8.33,79.24,2.34,.785,.496,ink);
- for(let j=0;j<5;j++)for(let k=0;k<3;k++){
-   const x=(j-2)*.452,y=8.054+k*.25;
-   box(x,y,79,.43,.236,.351,(j+k)%3?walnut:honey);
-   box(x,y+.021,78.81,.184,.098,.047,0x98552e);
-   box(x,y+.022,78.785,.146,.058,.013,cream);
-   box(x,y-.063,78.765,.14,.044,.075,ink)
- }
+ wood(0,7.072,79,2.29,1.177,.94,walnut);
+ wood(0,7.936,79,2.47,.094,1.094,honey);
+ wood(0,8.33,79.24,2.34,.785,.496,ink);
+ wood(0,7.772,79.445,2.34,.231,.071,ink);
  for(const s of [-1,1]){
-   box(1.11*s,7.19,78.49,.128,1.48,.21,ink);
-   box(1.084*s,8.399,79.45,.093,.95,.175,honey);
+   wood(.825*s,7.766,78.965,.628,.237,.901,walnut);
+   wood(1.11*s,7.19,78.49,.128,1.48,.21,ink);
+   wood(1.084*s,8.399,79.45,.093,.95,.175,honey);
+   wood(1.143*s,8.356,78.949,.067,.739,.418,honey);
+   round(bronze,1.11*s,6.581,78.49,.151,.165,.24);
+   round(gold,1.11*s,6.666,78.49,.151,.023,.24);
+   round(ink,.484*s,7.732,78.924,.052,.086,.98);
    for(let j=0;j<4;j++){
-     box(.757*s,6.72+j*.281,78.51,.51,.262,.094,honey);
-     box(.757*s,6.744+j*.281,78.438,.21,.086,.077,ink)
+     wood(.757*s,6.72+j*.281,78.51,.51,.262,.094,honey);
+     round(ink,.757*s,6.744+j*.281,78.438,.21,.086,.077);
+     side(gold,.757*s,6.722+j*.281,78.392,.024,.238)
    }
  }
- box(0,8.798,79.039,2.48,.143,.83,walnut);
+ wood(0,8.798,79.039,2.48,.143,.83,walnut);
+ wood(0,9.048,78.804,2.296,.482,.053,ink);
+ for(const y of [8.728,9.296])round(bronze,0,y,78.769,2.33,.042,.093);
+ for(const y of [7.916,8.732])round(gold,0,y,y<8?78.45:78.62,2.398,.013,.027);
  neon(0,8.721,78.678,2.21,.029,.062,0xffda8e);
- box(0,7.152,78.51,.978,1.176,.14,ink);
- for(let i=0;i<13;i++){
-   const x=-.428+i*.071,h=.72+.36*(.5+.5*sin(i*3.871));
-   box(x,6.598+h*.5,78.399,.066,h,.267,[honey,walnut,cream,0x213733][i%4]);
-   box(x,6.719,78.251,.057,.032,.027,cream)
+ // Fifteen handwritten tabs, one texture and one draw.
+ const index=document.createElement('canvas');index.width=1000;index.height=216;
+ const pen=index.getContext('2d');
+ pen.font='italic 42px Georgia';pen.textAlign='center';
+ const names=['Thyme','Cress','Rocket','Basil','Rosemary','Dill','Marigold','Chilli','Poppy','Tomato','Peas','Clover','Sage','Mint','Lemon'];
+ const tabs=new T.PlaneGeometry(2.26,.75,5,3);
+ // The drawers are viewed looking along +Z, so tab zero is on the right.
+ for(let j=0;j<5;j++)for(let k=0;k<3;k++){
+   const x=(j-2)*.452,y=8.07+k*.25;
+   wood(x,y,79,.43,.236,.351,(j+k)%3?walnut:honey);
+   round(bronze,x,y+.021,78.81,.294,.115,.047);
+   for(const s of [-1,1])disc(gold,x+.127*s,y+.022,78.783,.02,.012);
+   round(ink,x,y-.057,78.788,.19,.056,.058);
+   side(gold,x,y-.07,78.75,.033,.176);
+   const u=900-j*200,v=172-k*72;
+   pen.fillStyle='#ffdf9a';pen.fillRect(u-53,v-13,106,26);
+   pen.save();pen.translate(u,v);pen.scale(.584,.52);
+   pen.fillStyle='#412009';pen.fillText(names[k*5+j],0,13,159);pen.restore()
  }
- sign('SEED LIBRARY',0,9.083,78.766,2.23,.411,'#ffd888',PI);
- const tray=new T.Group();garden.add(tray);tray.position.set(0,7.806,78.52);
- const draw=(x,y,z,w,h,d,tone)=>{
-   const panel=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:tone,roughness:.66}));
-   panel.position.set(x,y,z);tray.add(panel);panel.castShadow=true;panel.receiveShadow=true
- };
- draw(0,-.061,.027,.946,.078,.66,walnut);
- draw(0,-.04,-.315,.959,.143,.083,honey);
- draw(0,-.035,-.371,.34,.071,.052,ink);
- const packet=new T.Mesh(new T.PlaneGeometry(.529,.685),new T.MeshStandardMaterial({
+ const labels=new T.CanvasTexture(index);labels.colorSpace=T.SRGBColorSpace;labels.anisotropy=4;
+ const fronts=new T.Mesh(tabs,new T.MeshBasicMaterial({map:labels,alphaTest:.45}));
+ fronts.position.set(0,8.32,78.779);fronts.rotation.y=PI;garden.add(fronts);
+ box(0,7.098,78.51,.978,1.053,.14,ink);
+ for(let i=0;i<13;i++){
+   const x=-.428+i*.071,h=.692+.31*(.5+.5*sin(i*3.871));
+   box(x,6.598+h*.5,78.399,.066,h,.267,[honey,walnut,cream,0x213733][i%4]);
+   for(const y of [6.682,6.598+h-.094])kit.box(gold,x,y,78.261,.052,.014,.011);
+   box(x,6.777,78.251,.057,.065,.027,cream)
+ }
+ mount(garden);
+ sign('SEED LIBRARY',0,9.043,78.766,2.23,.411,'#ffd888',PI);
+ const tray=new T.Group();garden.add(tray);tray.position.set(0,7.773,78.955);
+ const draw=timber(T,tray,3);
+ draw(0,-.057,.01,.876,.054,.889,walnut);
+ draw(0,.003,-.431,.958,.182,.063,honey);
+ draw(0,-.027,.027,.824,.012,.814,0x1a4938);
+ for(const s of [-1,1]){
+   round(bronze,.434*s,-.037,.129,.047,.055,1.056);
+   round(gold,.434*s,-.014,.137,.049,.012,1.034);
+   disc(bronze,s*.138,.012,-.469,.082,.043);
+   disc(gold,s*.138,.012,-.494,.056,.013);
+   side(ink,.29*s,.002,-.336,.078,.083)
+ }
+ side(gold,0,.012,-.495,.034,.31);
+ mount(tray);
+ const joint=new T.Group();joint.position.set(0,.004,-.336);tray.add(joint);
+ // A bronze easel pivots on the axle. Its two bent tabs grip the pack
+ // just below the printed flower and stay behind when it is taken.
+ round(bronze,0,.287,-.012,.48,.539,.018);
+ round(ink,0,.286,-.002,.449,.488,.01);
+ for(const s of [-1,1]){
+   round(gold,s*.151,.017,.026,.072,.043,.015);
+   round(bronze,s*.151,.003,.009,.074,.027,.061)
+ }
+ side(gold,0,0,0,.046,.543);
+ mount(joint);
+ const jacket=new T.PlaneGeometry(.529,.685,12,18);
+ const vertices=jacket.attributes.position;
+ for(let j=0;j<vertices.count;j++){
+   const u=vertices.getX(j),v=vertices.getY(j);
+   vertices.setZ(j,.022*(1-14.25*u*u)*Math.max(0,1-9*v*v)+.018*Math.max(0,v-.257)*sin(u*60))
+ }
+ jacket.computeVertexNormals();
+ const packet=new T.Mesh(jacket,new T.MeshStandardMaterial({
    map:envelope(T),side:T.DoubleSide,roughness:.87,emissive:0x371f08
  }));
- packet.visible=!saved;packet.castShadow=packet.receiveShadow=true;tray.add(packet);
+ packet.position.set(0,.345,.01);
+ packet.visible=!saved;packet.castShadow=packet.receiveShadow=true;joint.add(packet);
  const label=()=>saved?'Read the seed packet':'Check the seed library';
  const tag=use(0,79,label(),read,0,4.4);
  let extended=false,slide=0;
@@ -415,12 +498,10 @@ export function seedLibrary({T,api,garden,box,neon,block,sign,use,saved}){
    update(dt,x,z){
      const near=!saved&&z<78.4&&Math.hypot(x,z-79)<(extended?4.82:4.35);
      if(near!==extended){extended=near;api.foley('tray',near?.91:.43)}
-     slide=api.reduced?+near:Math.max(0,Math.min(1,slide+(near?1:-1)*dt*2.98));
-     const k=slide*slide*(3-2*slide);
-     tray.position.z=78.949-.61*k;
-     const a=.019+1.19*k;
-     packet.position.set(.03,-.007+.344*sin(a),-.261+.344*cos(a));
-     packet.rotation.set(-(PI/2-a),PI,-.056,'YXZ')
+     slide=api.reduced?+near:Math.max(0,Math.min(1,slide+(near?1:-1)*dt*2.13));
+     const pose=seedTray(slide);
+     tray.position.z=pose.z;
+     joint.rotation.set(pose.pitch-PI/2,PI,0,'YXZ')
    }
  }
 }

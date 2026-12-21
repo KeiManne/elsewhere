@@ -1,5 +1,10 @@
+import {bell} from './tramBell.js';
 import {streetGloss} from './streetGloss.js';
-import {masonry,lamp} from './civic.js';
+import {reliefMap} from './relief.js';
+import woodUrl from './surfaces/oak.webp';
+import seatHide from './surfaces/grainLeather.webp';
+import steel from './surfaces/brushed.webp';
+import {masonry} from './civic.js';
 import {sunlight} from './yarraLight.js';
 
 const cream=0x9f2d699,oak=0x7b1784c,teak=0x7754328,walnut=0x7512c20;
@@ -41,104 +46,146 @@ export function tramGlass(T,shared){
      }`})
 }
 
-// Keep the wear fixed to the car, including the sliding doors, while the
-// lamps and reflected building fronts stay fixed to the street.
-export function coachPaint(T,shared,roadMap){
+// Grain, lamp pools and contact shadows ride with the coach. The reflection
+// samples the street in world space, including on the southbound car.
+export function coachPaint(T,scene,shared){
  const mat=new T.MeshLambertMaterial();
- mat.uniforms={...shared,roadMap};
+ const wood=reliefMap(T,scene,woodUrl),hide=reliefMap(T,scene,seatHide),metal=reliefMap(T,scene,steel);
+ mat.uniforms={...shared,woodSkin:{value:wood.plate},woodReady:wood.loaded,
+   cushionSkin:{value:hide.plate},hideReady:hide.loaded,polishSkin:{value:metal.plate},metalReady:metal.loaded};
  mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,mat.uniforms);
-   const pass='varying vec4 tint;varying vec3 coach,point;\n';
+   const pass='varying vec4 tint;varying vec3 coach,point;varying mat3 basis;\n';
    shader.vertexShader=pass+'attribute vec4 dye;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      tint=dye;coach=position;
+     basis=mat3(normalize(modelMatrix[0].xyz),normalize(modelMatrix[1].xyz),normalize(modelMatrix[2].xyz));
      #ifdef USE_INSTANCING
        coach=(instanceMatrix*vec4(position,1.)).xyz;
      #endif
      point=(modelMatrix*vec4(coach,1.)).xyz;
      #include <project_vertex>`);
-   shader.fragmentShader=sunlight+streetGloss+pass+'uniform sampler2D roadMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader=sunlight+streetGloss+pass+'uniform sampler2D woodSkin,cushionSkin,polishSkin;uniform float woodReady,hideReady,metalReady;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 d=point-cameraPosition;
-     vec3 N=inverseTransformDirection(normal,viewMatrix);
-     float sun=clears(point),h=point.y-10.44;
+     vec3 N=inverseTransformDirection(normal,viewMatrix)*basis;
+     float sun=clears(point);
      vec3 lit=reflectedLight.indirectDiffuse+reflectedLight.directDiffuse*sun+.012;
      vec3 base=tint.rgb*lit;
      float nearCar=1.-smoothstep(19.,47.,length(d));
      if(tint.w>.5&&tint.w<1.5)base=tint.rgb*2.36;
-     else if(tint.w>5.5&&nearCar>0.){
-       // A row of opal fittings over the centre aisle. Use coach
-       // coordinates so the warm pools move with the ceiling.
-       vec3 eye=normalize(d);
-       vec3 fixture=vec3(0.,2.781,sign(coach.z)*(.522+2.09*min(2.,floor((abs(coach.z)+.523)/2.09))));
-       vec3 delta=fixture-coach;
-       vec3 beam=normalize(delta);
-       float spread=.64+dot(delta,delta);
-       float lamp=max(dot(beam,N),0.)/spread;
-       vec3 ray=reflect(eye,N);
-       float rim=pow(1.-clamp(dot(N,-eye),0.,1.),4.);
-       bool metal=tint.w>9.5&&tint.w<10.5;
-       bool leather=tint.w>10.5;
-       bool timber=tint.w<7.5;
-       bool board=tint.w<6.5;
-       bool seat=tint.w>7.5&&tint.w<8.5;
-       vec2 q=abs(N.y)>.65?coach.xz:(abs(N.x)>.56?coach.yz:coach.xy);
-       float grain=texture2D(roadMap,q*vec2(2.12,.18)).r;
-       float curl=texture2D(roadMap,q*vec2(.777,.287)).r;
-       vec3 fine=texture2D(roadMap,q*2.861).rgb;
-       float finish=metal?.47:seat?.082:timber?.063:.031;
-       float shade=.469+.531*smoothstep(.725,1.57,coach.y);
-       float aisle=1.-smoothstep(.724,1.213,abs(coach.x));
-       vec3 dye=tint.rgb;
-       if(timber){
-         float knot=sin(q.x*271.+grain*5.+2.*sin(12.*q.y)+curl*3.);
-         dye*=.422+.807*grain+.321*curl+.078*knot*(1.-smoothstep(.009,.043,fwidth(q.x)));
-         if(board){
-           float period=abs(coach.z)<2.12?.148:.146;
+     else if(tint.w>11.5){
+       vec3 skinN=normalize(N),eye=normalize(-d*basis);
+       vec3 lamp=vec3(-.48,.87,-.12);
+       float arc=max(0.,.35+.65*dot(skinN,lamp));
+       float spec=pow(max(0.,dot(skinN,normalize(eye+lamp))),24.);
+       float rim=pow(1.-max(0.,dot(eye,skinN)),3.);
+       base=tint.rgb*(.36*lit+vec3(.239,.17,.136)+arc*vec3(.99,.84,.72));
+       base+=(.058*spec+.106*rim)*vec3(1.,.82,.694);
+     }
+     else if(nearCar>0.&&tint.w>1.5){
+       vec3 a=abs(N);
+       vec3 U=a.x>max(a.z,a.y)?vec3(0.,0.,1.):vec3(1.,0.,0.);
+       vec3 V=a.y>=max(a.x,a.z)?vec3(0.,0.,1.):vec3(0.,1.,0.);
+       vec2 q=vec2(dot(coach,U),dot(coach,V));
+       bool metal=abs(tint.w-10.)<.5||abs(tint.w-5.)<.5;
+       bool fabric=abs(tint.w-8.)<.5||tint.w>10.5;
+       bool plank=abs(tint.w-6.)<.5;
+       bool timber=plank||abs(tint.w-7.)<.5||abs(tint.w-4.)<.5;
+       bool post=tint.w>2.5&&tint.w<3.5&&coach.y>1.51&&coach.y<2.62;
+       bool grip=tint.w>8.5&&tint.w<9.5&&coach.y>2.32;
+       vec2 st=(plank||post)?q.yx:q;
+       float period=abs(coach.z)<2.12?.148:.146;
+       if(plank)st+=vec2(.337,.571)*floor(q.x/period+.5);
+       vec4 t;
+       if(timber||post)t=(texture2D(woodSkin,st*vec2(1.21,1.56))-.5)*woodReady;
+       else if(fabric)t=(texture2D(cushionSkin,st*1.921)-.5)*hideReady;
+       else t=(texture2D(polishSkin,st*vec2(1.31,2.05))-.5)*metalReady;
+       vec2 delta=(post||plank)?t.bg:t.gb;
+       vec3 bump=U*delta.x+V*delta.y;
+       vec3 n=normalize(N+(bump-N*dot(bump,N))*(timber?.55:fabric?.93:metal?.43:.15));
+       vec3 eye=normalize(d*basis);
+       vec3 r=reflect(eye,n);
+       float fres=pow(1.-max(0.,dot(n,-eye)),3.);
+       float rough=clamp((metal?.197:timber?.318:fabric?.431:.413)+.53*t.a,.105,.664);
+       vec3 key=vec3(0.,2.769,(coach.z<0.?-1.:1.)*(.522+2.09*min(2.,floor((abs(coach.z)+.523)/2.09))));
+       vec3 off=key-coach;
+       float area=.024+rough*rough*.88;
+       float spec=area/(area+1.-min(1.,dot(r,normalize(off))));
+       vec3 ray=basis*r;
+       vec3 worldLight=mix(air(ray),streetView(point,ray,rough*4.68),.72*streetReady);
+       vec3 lampFlash=vec3(1.,.655,.313)*spec*spec*(1.49/(.21+dot(off,off)));
+       float window=clamp(abs(r.x)*1.44,0.,1.)*smoothstep(-.27,.433,r.y);
+       vec3 refl=lampFlash+mix(vec3(.123,.063,.032),worldLight,window)*(.88-.7*rough);
+       vec3 x=base;
+       if(tint.w>5.5){
+         float spread=.64+dot(off,off);
+         float lamp=max(dot(normalize(off),n),0.)/spread;
+         vec3 spill=vec3(.235,.147,.086)+vec3(1.,.628,.316)*(lamp*2.19+.26/spread);
+         float shade=.469+.531*smoothstep(.725,1.57,coach.y);
+         vec3 dye=tint.rgb;
+         float aisle=1.-smoothstep(.724,1.213,abs(coach.x));
+         if(plank){
            float seam=abs(fract(coach.x/period)-.5)*period;
            vec2 pin=vec2(abs(seam-.036),abs(fract(coach.z/1.431+.5)-.5)*1.431);
            float stud=1.-smoothstep(.003,.005+fwidth(q.x),length(pin));
            dye=mix(dye,vec3(.29,.141,.054),stud*(1.-smoothstep(.003,.018,fwidth(q.x))));
            shade*=.54+.77*aisle;
            dye*=.74+.48*smoothstep(0.,.011,seam);
-           finish+=aisle*.088;
          }
+         if(abs(tint.w-8.)<.5){
+           float seam=abs(fract((abs(coach.z)-2.727)/.566+.5)-.5);
+           dye*=.71+.29*smoothstep(.014,.058,seam);
+         }
+         x=dye*(lit*.715+spill)*shade;
+         if(metal)x*=vec3(.361,.274,.167);
+         x+=refl*(.04+.08*fres+(plank?.067*aisle:0.));
+       }else{
+         float grime=(1.-smoothstep(.36,1.03,coach.y))*.59;
+         float spark=pow(max(0.,dot(ray,normalize(west))),metal?154.:79.)*sun;
+         vec3 polish=worldLight*((metal?.44:timber?.035:.142)+.287*fres)*(1.-grime);
+         x*=1.-.77*grime;
+         x+=(polish+vec3(1.,.694,.326)*spark*(metal?2.6:.27))*(metal?tint.rgb*1.28+.22:vec3(1.));
        }
-       if(seat||leather){
-         float weave=sin(q.x*764.)*cos(q.y*719.)*(1.-smoothstep(.002,.008,fwidth(q.x)));
-         dye*=.753+.49*fine.r+.11*weave;
-         float piped=abs(fract((abs(coach.z)-2.727)/.566+.5)-.5);
-         if(seat)dye*=.71+.29*smoothstep(.014,.058,piped);
+       if(timber){
+         x*=vec3(.76,.70,.63)*clamp(1.+1.34*t.r*vec3(.82,1.,1.23),.26,1.81);
+         x+=refl*(.061+.23*fres)*(.9-.94*t.a);
+       }else if(metal){
+         x=x*.397+refl*vec3(.89,.56,.211)*(.92-1.49*t.a)+vec3(.033,.016,.004);
+       }else if(fabric){
+         x=x*.656*clamp(1.+1.66*t.r,.38,1.74)+refl*(.032+.19*fres)*(.89-.87*t.a);
+       }else if(post){
+         x=x*vec3(.253,.126,.089)*clamp(1.+1.86*t.r,.18,1.83)+refl*(.064+.22*fres);
+       }else if(grip)x=x*vec3(1.,.96,.901)*(.951+.44*t.r)+refl*.143;
+       else x=x*clamp(.838+.71*t.r,.39,1.2)+refl*(.03+fres*.106);
+       float up=coach.y,az=abs(coach.z);
+       float floorShade=1.-.54*exp(-abs(abs(coach.x)-1.08)*6.)-.24*exp(-abs(az-1.83)*8.);
+       float occlude=1.;
+       if(plank)occlude=clamp(floorShade,.23,1.);
+       else if(az<2.09&&abs(coach.x)>1.06){
+         float uprights=min(min(abs(coach.z-.752),abs(coach.z+.867)),abs(az-2.052));
+         float bead=abs(up-1.48);
+         occlude*=.72+.28*smoothstep(.018,.12,uprights);
+         occlude*=.64+.36*smoothstep(.0,.126,bead);
+         occlude*=.42+.58*smoothstep(.74,1.064,up);
+         occlude*=.72+.28*smoothstep(.02,.26,abs(up-2.619));
        }
-       vec3 honey=vec3(1.,.628,.316);
-       vec3 spill=vec3(.235,.147,.086)+honey*(lamp*2.19+.26/spread);
-       vec3 inside=dye*(lit*.715+spill)*shade;
-       if(metal)inside*=vec3(.361,.274,.167);
-       float hot=pow(max(dot(ray,beam),0.),metal?49.:31.)/spread;
-       vec3 windowLight=mix(air(ray),streetView(point,ray,metal?1.05:2.65),.74*streetReady);
-       float sideWindow=smoothstep(.071,.492,abs(ray.x));
-       vec3 varnish=mix(vec3(.16,.116,.071),windowLight,sideWindow)+honey*hot*3.7;
-       inside+=varnish*(finish+.13*rim)*(metal?vec3(.92,.537,.186):vec3(.53))*(.71+.61*fine.r);
-       base=mix(base,inside,nearCar);
-     }
-     else if(tint.w>1.5&&nearCar>0.){
-       vec2 q=vec2(abs(N.z)>.6?coach.x:coach.z,coach.y);
-       bool timber=tint.w>3.5&&tint.w<4.5;
-       bool metal=tint.w>4.5;
-       vec2 st=timber?q*vec2(.122,2.34):q*vec2(.72,.54);
-       vec3 patina=texture2D(roadMap,st).rgb;
-       float fine=texture2D(roadMap,q*vec2(2.9,.477)).r;
-       float drip=texture2D(roadMap,q*vec2(1.81,.126)).r;
-       float grime=(1.-smoothstep(.36,1.03,h))*.59;
-       float gloss=metal?.56:timber?.035:.142;
-       float depth=patina.r-.49;
-       vec3 enameled=base*(.96+.45*depth+.14*(drip-.53)+.16*(fine-.5));
-       enameled*=1.-.77*grime;
-       vec3 r=reflect(normalize(d),normalize(N+vec3((fine-.5)*.027,depth*.047,(fine-.5)*.016)));
-       float rim=pow(1.-clamp(dot(-normalize(d),N),0.,1.),4.);
-       vec3 shops=streetReady*streetView(point,r,(metal?.64:2.34)+grime+depth);
-       vec3 polish=shops*(gloss+.287*rim)*(1.-grime);
-       float spark=pow(max(0.,dot(r,normalize(west))),metal?154.:79.)*sun;
-       enameled+=(polish+vec3(1.,.694,.326)*spark*(metal?2.6:.27))*(metal?tint.rgb*1.28+.22:vec3(1.));
-       base=mix(base,enameled,nearCar);
+       if(fabric)occlude*=.55+.45*smoothstep(.0,.25,abs(up-1.532)+abs(abs(coach.x)-1.063));
+       if(up>2.89)occlude*=.58+.42*smoothstep(.0,.25,abs(fract((az-.526)/1.045+.5)-.5));
+       if(az>2.09&&abs(coach.x)<.99&&up<1.36)occlude*=.46+.54*smoothstep(.281,.56,abs(abs(coach.x)-.79));
+       if(up>2.79&&abs(coach.x)>.2)occlude*=.77+.23*smoothstep(.0,.14,abs(abs(coach.x)-1.002));
+       x*=occlude;
+       if(plank){
+         float zone=abs(coach.x);
+         float noon=.25+.75*smoothstep(.12,.84,sun);
+         float rim=pow(clamp(.25+abs(r.y),0.,1.),1.1);
+         vec3 wash=vec3(.078,.083,.082)*(.38+noon)*(.57+.48*rim)*max(0.,.48+t.r*.47);
+         x+=wash*occlude*(.39+.52*smoothstep(.18,.77,zone))*clamp(.58-.94*t.a,.06,1.3);
+       }
+       if(metal){
+         float bar=pow(clamp(1.-abs(r.y-.126),0.,1.),26.);
+         x+=vec3(.46,.269,.088)*bar*(.78-1.14*t.a);
+         if(up<2.83&&up>1.08) x*=.82+.18*smoothstep(.0,.13,abs(up-2.75));
+       }
+       base=mix(base,x,nearCar);
      }
      outgoingLight=mist(base,d);
      #include <opaque_fragment>`)
@@ -151,7 +198,7 @@ export function coachPaint(T,shared,roadMap){
 export function saloon(T,parent,mat,glass){
  const m=masonry(T,parent,mat),{box,bar,at}=m;
  const panes=masonry(T,parent,glass);
- const cord=masonry(T,parent,mat),knob=masonry(T,parent,mat);
+ const stopBell=bell(T,parent,mat);
  box(0,.691,0,2.371,.157,4.175,0x741281c);
  box(0,2.979,0,2.374,.072,12.627,cream);
  for(let i=-7;i<=7;i++)box(i*.148,.776,0,.134,.018,4.029,i%3?0x6815034:0x68a583b);
@@ -181,10 +228,6 @@ export function saloon(T,parent,mat,glass){
    }
    for(let j=0;j<6;j++){
      box(0,2.903,.526+j*1.045,2.358,.087,.067,teak);
-     if(j%2===0){
-       box(0,2.833,.522+j*1.045,.431,.083,.27,brass);
-       box(0,2.799,.522+j*1.045,.37,.113,.222,lamp+0xffe9c3)
-     }
    }
    for(let j=0;j<4;j++)panes.face([1.194*s,1.78,(2.122+1.041*j)*s],[1.194*s,1.78,(3.118+1.041*j)*s],
      [1.194*s,2.723,(3.118+1.041*j)*s],[1.194*s,2.723,(2.122+1.041*j)*s],0);
@@ -197,10 +240,13 @@ export function saloon(T,parent,mat,glass){
    // The offside cord has a grip level with the drop-centre doorway.
    // Keep the outer end fixed to the roof as the grip travels.
    if(s>0){
-     for(const sign of [-1,1])cord.bar(.837,0,.251,.837,.055,sign*1.921,.012,0xae482a);
-     knob.bar(.837,-.106,.251,.837,.025,.251,.027,brass,8);
-     knob.bar(.837,-.108,.179,.837,-.108,.325,.033,0xb83313,8);
-     for(const sign of [-1,1])bar(.837,2.674,1.921*sign,.837,2.674,6.071*sign,.012,0xae482a)
+     for(const sign of [-1,1]){
+       const z=1.921*sign;
+       bar(.218,2.674,z,.837,2.674,z,.018,brass,10);
+       bar(.218,2.674,z,.218,2.898,z,.013,brass,8);
+       bar(.218,2.652,z,.218,2.693,z,.028,brass,10);
+       bar(.837,2.674,z,.837,2.674,6.071*sign,.012,0xae482a)
+     }
    }else bar(.837,2.619,-6.071,.837,2.619,6.071,.012,0xae482a);
    for(const z of [-1.922,1.922]){
      bar(.947,.737,z,.947,2.9,z,.026,brass,8);
@@ -220,32 +266,41 @@ export function saloon(T,parent,mat,glass){
    for(const z of stations)bar(x,2.796,z-.032,x,2.796,z+.032,.032,brass,8)
  }
  m.finish(false);panes.finish(false);
- const pull=cord.finish(false),grip=knob.finish(false),strap=masonry(T,new T.Group(),mat);
+ const strap=masonry(T,new T.Group(),mat);
  for(const v of [-1,1])strap.bar(0,0,0,0,-.295,.072*v,.013,0xb553324,6);
  strap.bar(0,-.296,-.079,0,-.296,.079,.022,cream,10);
  for(const v of [-1,1])strap.bar(0,-.296,.073*v,0,-.296,.083*v,.024,brass,8);
  const loop=new T.InstancedMesh(strap.finish(false).geometry,mat,14),hinge=new T.Matrix4();
  loop.receiveShadow=true;parent.add(loop);
- function handles(pitch){
-   let i=0;
-   hinge.makeRotationX(-pitch);
-   for(let s=-1;s<=1;s+=2)for(const z of stations)
-     loop.setMatrixAt(i++,hinge.setPosition(.513*s,2.796,z));
-   loop.instanceMatrix.needsUpdate=true
- }
- handles(0);
- let last=0,pitch=0,swing=0;
- return (car,dt)=>{
-   const acceleration=dt?(car.speed-last)/dt:0;last=car.speed;
-   // A damped pendulum under the tram's longitudinal acceleration.
-   swing+=dt*(Math.max(-3,Math.min(3,acceleration))/.295-33.25*pitch-2.49*swing);
-   const angle=pitch+dt*swing;
-   if(Math.abs(angle-pitch)>.00001)handles(angle);
-   pitch=angle;car.swayZ=-.296*Math.sin(pitch);
-   car.swayY=.296*(1-Math.cos(pitch));
-   car.pull=Math.max(0,(car.pull||0)-dt);
-   const tension=Math.sin(Math.PI*Math.min(1,car.pull/.421))**2;
-   pull.scale.y=1+tension*2.375;
-   grip.position.y=pull.position.y=2.674-.055*pull.scale.y
+ // The regular boards under the first east grip. Its bearing, the bar and
+ // the hand all use this matrix, including while the body rocks on its trucks.
+ const angles=new Float32Array(14),rates=new Float32Array(14),handle=new T.Matrix4();
+ let last,z;
+ return (car,dt,reduced=false)=>{
+   const reset=last===undefined||Math.abs(car.z-z)>1||dt>.12||reduced;
+   const drive=dt&&!reset?Math.max(-3,Math.min(3,(car.speed-last)/dt))/.296:0;
+   last=car.speed;z=car.z;
+   const steps=Math.ceil(dt*120),h=steps?dt/steps:0;
+   for(let i=0;i<angles.length;i++){
+     const weight=i===7?(car.holding??1):0;
+     const drag=2.19+.14*(i%4)+2.55*weight,k=32.67+(i*7%5)*.35+.83*weight;
+     let angle=angles[i],v=rates[i];
+     if(reset)angle=v=0;
+     else for(let j=0;j<steps;j++){
+       v+=h*(drive*Math.cos(angle)-k*Math.sin(angle)-drag*v);
+       angle+=h*v
+     }
+     rates[i]=v;angles[i]=angle;
+     hinge.makeRotationX(-angle).setPosition(i<7?-.513:.513,2.796,stations[i%7]);
+     loop.setMatrixAt(i,hinge);
+     if(i===7){
+       car.swayZ=-.296*Math.sin(angle);
+       car.swayY=.296*(1-Math.cos(angle));
+       handle.makeRotationX(Math.PI/2-angle).setPosition(.513,2.5+car.swayY,-1.449-car.swayZ);
+       car.handle=handle
+     }
+   }
+   loop.instanceMatrix.needsUpdate=true;
+   stopBell(car,dt,reduced)
  }
 }

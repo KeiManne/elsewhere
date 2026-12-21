@@ -241,6 +241,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    grips[kind]=mount(hold(T,kind),ink,count);
    yield
  }
+ if(operators)grips.strap=mount(hold(T,'strap'),ink,operators);
  const leftHand=mount(relaxed(T,-1),ink,count),rightHand=mount(relaxed(T,1),ink,count);
  const local=new T.Matrix4(),knee=new T.Vector3();
  const cap=operators&&part(({turn,box})=>{
@@ -313,7 +314,8 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    const point=chat*(.58+.42*sin(time*5.037+n.key));
    const step=n.transfer?.144*max(0,1-abs(abs(n.x)-3.108)/.54):0;
    const seated=(n.seat||n.car)&&!n.driver;
-   const sway=-.027*pace*sin(phase)+wait+(n.sway||0);
+   const load=n.car?(n.car.swayZ||0)*-n.car.s*sin(yaw):n.sway||0;
+   const sway=-.027*pace*sin(phase)+wait+load*(n.car?.164:.43);
    const height=(n.seat||(n.car?.548:1.017))-pace*(.036+.026*cos(2*phase-.29))+.004*sin(time*2.176+n.key)-.039*brace-step;
    const deck=n.car?(n.car.heave||0)+n.car.s*n.originZ*(n.car.trim||0):n.deck||0;
    trunk.makeRotationY(yaw).scale(n.scale).setPosition(n.x,n.y+deck,n.z);
@@ -327,7 +329,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    if(brace) pivot.multiply(bendArm.makeRotationX(.129*brace)).multiply(bendArm.makeRotationZ(-.106*watch*brace));
    if(!n.driver){
      pivot.multiply(bendArm.makeRotationX(-.039*reply-.066*pace-.043*scroll-(n.seat?.167:n.car?.063:0)+.034*sip+.017*sin(time*1.81+n.key)));
-     pivot.multiply(bendArm.makeRotationZ(.042*sin(phase-.24)*pace-.025*scroll+.024*chat));
+     pivot.multiply(bendArm.makeRotationZ(.042*sin(phase-.24)*pace-.025*scroll+.024*chat-load*(n.car?.64:.91)));
    }
    pivot.setPosition(sway,height,.012*idle+.026*brace);
    if(seated)local.copy(pivot).invert();
@@ -381,17 +383,19 @@ export function* joints(T,scene,ink,count,operators=0,ground){
      shoe(toe,n.shoes);
 
      const carry=s<0?n.phone||n.picture?'handset':null:n.canopy?'brolly':n.cup?'coffee':null;
-     if(carry){
-       arms.carry(carry,n,time,.453-.012*idle,mouth,look,sip,scroll,picture);
+     const overhead=s>0&&grip&&n.rail;
+     if(carry||overhead){
+       if(overhead)arms.hang(n.rail,pivot,grip);
+       else arms.carry(carry,n,time,.453-.012*idle,mouth,look,sip,scroll,picture);
        upper.multiplyMatrices(pivot,arms.upper);lower.multiplyMatrices(pivot,arms.lower);
        arm(upper,body,0,-.309,0);
        arm(lower,body,0,-.31,0,.809,.947,.883);
        toe.multiplyMatrices(pivot,arms.item);
-       if(near&&distance<10*10)grips[carry](toe,skin);
+       if(near&&distance<10*10)grips[overhead?'strap':carry](toe,skin);
        else glove(toe,skin,s*.034,.04,.016,1.3,.68,1.45);
        if(carry==='handset')phone(toe,0xffffff);
        else if(carry==='coffee')cup(toe,0xffffff);
-       else n.canopy(n,toe)
+       else if(carry==='brolly')n.canopy(n,toe)
      }else if(seated){
        arms.restOn(s,knee);
        upper.multiplyMatrices(pivot,arms.upper);lower.multiplyMatrices(pivot,arms.lower);
@@ -407,25 +411,24 @@ export function* joints(T,scene,ink,count,operators=0,ground){
        const t=.339*s*cos(phase-.193)*pace;
        const bend=.126+pace*.293*max(0,-s*cos(phase));
        const guard=brace*max(.19,min(1,.59-.91*s*watch));
-       const reach=s>0?grip:0;
        const shoulder=-.175+t+.28*bend+speak+.48*guard;
-       upper.makeRotationX(shoulder+reach*(.955-shoulder)).multiply(bendArm.makeRotationZ(s*(.077+idle*(.061+.023*sin(idlePhase))+.137*guard+.248*speak)*(1-reach)));
+       upper.makeRotationX(shoulder).multiply(bendArm.makeRotationZ(s*(.077+idle*(.061+.023*sin(idlePhase))+.137*guard+.248*speak)-load*.68));
        const palm=n.driver&&s>0?n.car.palm:0;
        if(n.driver)upper.makeRotationX(.154+.46*palm).multiply(bendArm.makeRotationZ((.362+.129*sin(6*n.car.wave))*palm));
-       upper.setPosition(s*(.202+reach*(.221/n.scale.x-.202)),.453-.012*idle+(reach?n.lift+.03*reach:0),0).premultiply(pivot);
+       upper.setPosition(s*.202,.453-.012*idle,0).premultiply(pivot);
        arm(upper,body,0,-.309,0);
        const elbow=.312+.137*s*cos(phase-.77)*pace+fold+1.68*speak;
-       lower.makeRotationY(s*(.183+.26*idle+.59*guard)*(1-reach)).multiply(bendArm.makeRotationX(elbow+guard*1.403+reach*(2.213-elbow)));
+       lower.makeRotationY(s*(.183+.26*idle+.59*guard)).multiply(bendArm.makeRotationX(elbow+guard*1.403));
        if(speak)lower.multiply(bendArm.makeRotationY(s*1.13*speak));
        if(n.driver)lower.makeRotationX(1.563+.548*palm);
        lower.setPosition(0,-.31,0).premultiply(upper);
        arm(lower,body,0,-.31,0,.809,.947,.883);
        if(n.driver&&s>0)palmUp(lower,skin);
-       else if(detailed&&distance<7*7&&!reach){
+       else if(detailed&&distance<7*7){
          toe.makeRotationY(-s*(.19+.5*point)).multiply(bendArm.makeRotationZ(-s*1.8*speak)).setPosition(0,-.31,0).premultiply(lower);
          (s>0?rightHand:leftHand)(toe,skin)
        }
-       else if(near)glove(lower,skin,0,-.291,0,1,reach?.78:1,1);
+       else if(near)glove(lower,skin,0,-.291,0,1,1,1);
        else arm(lower,skin,0,-.406,0,.703,.345,.716)
      }
    }

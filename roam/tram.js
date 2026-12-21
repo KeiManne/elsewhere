@@ -1,3 +1,4 @@
+import {coachTrim,fitOut} from './tramTrim.js';
 import {saloon,coachPaint} from './tramCabin.js';
 import {departing,advance,carriageRide,axles} from './tramLine.js';
 import {masonry,glass,lamp} from './civic.js';
@@ -93,7 +94,7 @@ function cab(m,panes,end){
 
 }
 
-function carriage(T,mat,side,panes){
+function carriage(T,mat,side,panes,trim){
  const frame=new T.Group(),rig=new T.Group(),trucks=masonry(T,frame,mat);frame.add(rig);
  const m=masonry(T,rig,mat),{at,box,bar}=m;
  box(0,.54,0,2.157,.218,12.83,black);
@@ -175,6 +176,7 @@ function carriage(T,mat,side,panes){
  window.at(0,0,0);
  window.face([1.21,1.501,-2.051],[1.21,1.501,2.051],[1.21,2.615,2.051],[1.21,2.615,-2.051],0);
  window.finish(false);
+ const fittings=fitOut(T,rig,side,trim);
  // The live roof wire is a constant height above the rail head.
  bar(-.976,wire-road-.042,-.975,.976,wire-road-.042,-.975,.047,black);
  for(const k of [-1,1])bar(.976*k,wire-road-.042,-.975,1.288*k,wire-road-.262,-.98,.049,black);
@@ -194,24 +196,27 @@ function carriage(T,mat,side,panes){
    const door=leaf.finish();door.add(pane.finish(false));doors.push(door)
  }
  trucks.finish();
- return {frame,rig,doors,sway,signal,springs:carriageRide()}
+ return {frame,rig,doors,sway,signal,fittings,springs:carriageRide()}
 }
 
-export function trams(T,scene,mat,shared,panes){
- const paint=coachPaint(T,shared,mat.uniforms.roadMap);
+export function trams(T,scene,shared,panes,reduced){
+ const paint=coachPaint(T,scene,shared),trim=coachTrim(T,paint);
  const fleet=[-1,1].map((s,i)=>{
-   const car=carriage(T,paint,i,panes);
+   const car=carriage(T,paint,i,panes,trim);
    car.frame.rotation.y=s<0?0:PI;scene.add(car.frame);
    return {...car,...departing(s),z:i===0?233:-300,at:0}
  });
  function step(dt,p,riding,feet){
    for(const car of fleet){
      advance(car,dt,p,car===riding,feet);
-     car.springs(car,dt);car.sway(car,dt);
+     car.springs(car,dt);car.sway(car,dt,reduced);
+     car.fittings.visible=abs(p.z-car.z)<51&&abs(p.x-car.x)<51;
      car.frame.position.set(car.x,road,car.z);
      car.rig.position.y=car.heave;
      car.rig.rotation.x=car.trim;
-     car.signal.material.color.setScalar(car.requestStop?2.42:.083);
+     car.rig.updateWorldMatrix(true,false);
+     car.handle.premultiply(car.rig.matrixWorld);
+     car.signal.material.color.setScalar(car.requestStop&&car.pull<=.504?2.42:.083);
      car.doors.forEach((door,k)=>{door.position.z=(k?1:-1)*1.99*car.open})
    }
  }

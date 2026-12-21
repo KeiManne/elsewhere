@@ -5,13 +5,13 @@ import {hold,streetArms,drink} from './streetHands.js';
 import {stepAt} from './streetWalk.js';
 
 test('the grip touches the sleeve, screen or handle without entering it',()=>{
- for(const kind of ['coffee','handset','brolly']){
+ for(const kind of ['coffee','handset','brolly','strap']){
    const {position:p}=hold(T,kind).attributes;
    let front=0,back=0;
    for(let i=0;i<p.count;i++){
      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
      const space=kind==='handset'?Math.max(Math.abs(x)-.039,Math.abs(z)-.007,Math.abs(y)-.077):
-       Math.hypot(x,z)-(kind==='coffee'?.0388+.082*y:.016);
+       Math.hypot(x,z)-(kind==='coffee'?.0388+.082*y:kind==='strap'?.022:.016);
      assert.ok(space>=-1e-7,kind+' penetrates at '+i);
      if(space<.001){if(z>0)front++;else back++}
    }

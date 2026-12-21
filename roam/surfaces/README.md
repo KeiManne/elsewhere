@@ -95,6 +95,8 @@ The counter uses [Dark Wood](https://polyhaven.com/a/dark_wood). The cabinets us
 
 Keep the original JPEG filenames together in a folder. The wood uses 2K diffuse maps, the leather uses the 1K `coll1` map and each material uses 1K `nor_gl` and `rough` maps. Run `node production/chiefs-materials.cjs /path/to/folder` with Sharp installed to make `oiled.webp`, `marquetry.webp` and `hide.webp`.
 
+The tram uses smaller copies of the wood, leather and steel scans. The same script writes `oak.webp` at 384 pixels, `grainLeather.webp` at 224 pixels and `brushed.webp` at 160 pixels. Pass `oiled hide inox` after the source directory to rebuild all three.
+
 I used OpenAI’s image tool for the four fictional club photographs in `session.webp` and the building fronts in `rain-street.webp`. The game draws the rain, train, street signs and reflections. Chromium draws the labels, record sleeves, coasters and notices in `press.webp` from [the print layout](../../production/chiefs-paper.cjs).
 
 [The Chiefs lighting notes](../../production/Chiefs.md) cover `last-call.webp`, `landing.webp` and the local reflection and depth in `cut-glass.webp`.

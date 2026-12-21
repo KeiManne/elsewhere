@@ -85,7 +85,7 @@ export function* melbourne(T,scene,camera,api,saved){
  yield* cathedral(T,scene,mat);
  const gallery=yield* fedSquare(T,scene,mat,stand,panes,api,prints);
  const tide=yield* ferries(T,scene,mat,water);
- const service=trams(T,scene,mat,dusk.shared,panes);yield;
+ const service=trams(T,scene,dusk.shared,panes,api.reduced);yield;
  const traffic=avenue(T,scene,mat,dusk.shared);yield;
  const tramsAt=(x,z)=>service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
  const occupied=(x,z)=>blocksFoot(x,z)||x>117.8&&z< -818&&line.guests.some(q=>!q.fallen&&!q.hide&&(q.x-x)**2+(q.z-z)**2<.073)||tramsAt(x,z);

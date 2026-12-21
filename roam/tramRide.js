@@ -31,7 +31,7 @@ export function tramRide(api,service,p){
  }
  function clear(){
    if(api.speaker==='Driver')api.stopVoice();
-   if(car)car.requestStop=false;
+   if(car){car.requestStop=false;car.pull=0}
    car=phase=change=null;request=heard=driver=null;wave=close=0;
    skip.hidden=cut.hidden=true;api.hud.classList.remove('riding')
  }
@@ -44,7 +44,7 @@ export function tramRide(api,service,p){
    const gap=short?0:8.116;
    car.z=platform(j,car.s)-gap*car.s;
    car.at=j;car.wait=short?6.4:0;car.speed=sqrt(gap*2.716);car.called=false;car.open=0;
-   car.ringing=!short
+   car.pull=0;car.ringing=!short
  }
  const speak=line=>api.speak('Driver',line,null,null,true);
  function aboard(){
@@ -75,7 +75,9 @@ export function tramRide(api,service,p){
  function next(){
    if(!car||request||phase!=='ride')return;
    if(available()){
-     alight=1;car.requestStop=true;car.pull=.421;car.ringing=true;skip.textContent='Skip to Town Hall';
+     alight=1;car.requestStop=true;car.pull=api.reduced?.504:.82;
+     if(api.reduced)car.ringing=true;
+     skip.textContent='Skip to Town Hall';
      api.note('Stopping at Town Hall.',1.85);
      return
    }

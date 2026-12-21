@@ -227,8 +227,10 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
      await tick(n);await view(label)
    }
    if(process.argv.includes('--stop')){
-     await use('#interact');await tick(8);await view('ring');
-     await tick(1780);await view('off');
+     await use('#interact');await tick(8);await view('catch');
+     await tick(4);await view('ring');
+     await tick(20);await view('release');
+     await tick(1746);await view('off');
      await act('W',220);await tick(16);await view('side');
      await act('D',58);await tick(16);
      await act('W',297);await tick(18);await view('walk');

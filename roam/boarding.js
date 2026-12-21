@@ -29,12 +29,14 @@ export function boarding(car,rider,queue){
    n.transfer=true;
    n.speed=reset||hold||!dt||dist<1e-6?0:min(2.1,dist/dt);
    n.x=n.originX=px;n.z=n.originZ=z;n.y=stepHeight(px);
-   n.grip=hold;
+   n.grip=hold;n.rail=hold?car.handle:null;
+   if(hold)car.holding=hold;
    n.deck=hold*((car.heave||0)+s*(z-car.z)*(car.trim||0));
    n.sway=hold*(car.swayZ||0);n.lift=hold*(car.swayY||0);
    n.yaw=reset?yaw:n.yaw+atan2(sin(yaw-n.yaw),cos(yaw-n.yaw))*min(1,10*dt)
  }
  return dt=>{
+   car.holding=0;
    const j=car.wait?car.at:-1;
    if(exchange!==j){
      if(exchange>=0)[queue[exchange],rider]=[rider,queue[exchange]];

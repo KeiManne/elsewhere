@@ -36,7 +36,7 @@ const poses={
 
 // Bake the hands in object space once. A grip stays on the same part
 // of the paper sleeve, phone case or handle throughout the performance.
-function model(kind){return poses[kind==='cone'?'coffee':kind]}
+function model(kind){return poses[kind==='cone'?'coffee':kind==='strap'?'brolly':kind]}
 export function wristAt(T,kind,side){
  const [x,y,z]=model(kind).wrist;
  return new T.Vector3(side*x*.001,y*.001,z*.001)
@@ -56,7 +56,7 @@ export function hold(T,kind,side=model(kind).side){
        else z=Math.sign(z)*.007
      }
    }else{
-     const radius=kind==='coffee'?.0388+.082*y:kind==='cone'?.039+.274*y:.016;
+     const radius=kind==='coffee'?.0388+.082*y:kind==='cone'?.039+.274*y:kind==='strap'?.022:.016;
      const d=hypot(x,z);
      gap=d-radius;
      if(gap<0&&d>0){x*=radius/d;z*=radius/d}
@@ -158,9 +158,25 @@ export function streetArms(T){
    to.copy(hand[kind]).applyMatrix4(item);
    solve(poses[kind].side,shoulder)
  }
+ // Move the wrist in an arc round the passenger's shoulder. Once closed,
+ // the grip has exactly the angle and position of the bar, in both directions.
+ function hang(bar,chest,reach){
+   item.copy(chest).invert().multiply(bar);
+   to.copy(hand.brolly).applyMatrix4(item);
+   if(reach<1){
+     const f=1-reach,arc=sin(Math.PI*reach);
+     to.x+=(.269-to.x)*f+.059*arc;
+     to.y+=(-.137-to.y)*f;
+     to.z+=(-.019-to.z)*f-.273*arc;
+     item.multiply(rot.makeRotationX(-2.76*f));
+     rim.copy(hand.brolly).applyMatrix4(item.setPosition(0,0,0));
+     item.setPosition(rim.subVectors(to,rim))
+   }
+   solve(1,.453+.027*reach)
+ }
  function restOn(s,knee){
    to.copy(knee);to.y+=.099;to.z+=.023;to.x+=.063*s;
    solve(s,.443)
  }
- return {carry,restOn,upper,lower,item,to}
+ return {carry,restOn,hang,upper,lower,item,to}
 }

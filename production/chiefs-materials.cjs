@@ -19,7 +19,13 @@ async function plate(id,file,size,base,gain,bump,bias,rough){
    out[4*i+3]=clamp(128+Math.round((coat[p]-rough)*.21)*16)
  }
  const info=await sharp(out,{raw:{width:size,height:size,channels:4}}).webp({quality:87,alphaQuality:100,smartSubsample:true}).toFile(path.join(__dirname,'../roam/surfaces/'+file+'.webp'));
- console.log(file,size,info.size)
+ console.log(file,size,info.size);
+ const small={oiled:['oak',384],hide:['grainLeather',224],inox:['brushed',160]}[file];
+ if(small){
+   const [name,pixels]=small,dir=path.join(__dirname,'../roam/surfaces');
+   await sharp(path.join(dir,file+'.webp')).resize(pixels,pixels)
+     .webp({quality:89,alphaQuality:92,effort:5}).toFile(path.join(dir,name+'.webp'))
+ }
 }
 (async()=>{
  await plate('dark_wood','oiled',1024,92.9,2.01,12,[127.3,127],160.1);

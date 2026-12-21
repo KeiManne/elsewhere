@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as T from 'three';
+import {streetArms,wristAt} from './streetHands.js';
 import {boarding,stepHeight} from './boarding.js';
 import {buildSync} from 'esbuild';
 import {advance,departing,platform} from './tramLine.js';
@@ -34,6 +35,59 @@ test('each handhold stays on its own pivot under braking and the standing rider 
  }
  assert.ok(peak>.09)
 });
+test('the held grip settles first, with no slip between the wrist and the bar in either direction',()=>{
+ for(const s of [-1,1])for(const hz of [30,60,120]){
+   const rig=new T.Group(),ink=new T.MeshBasicMaterial(),tilt=saloon(T,rig,ink,ink);
+   const row=rig.children.find(o=>o.isInstancedMesh),v=new T.Vector3(),m=new T.Matrix4();
+   const chest=new T.Matrix4(),car=departing(s),passenger=place(),arms=streetArms(T);
+   const mount=boarding(car,passenger,[place(),place(),place()]),wrist=wristAt(T,'strap',1);
+   let free=0,held=0;
+   for(let i=0;i<=hz*3;i++){
+     const dt=i?1/hz:0;
+     if(i<=hz)car.speed-=3*dt;
+     car.z+=s*car.speed*dt;
+     tilt(car,dt);
+     rig.position.set(car.x,10.44,car.z);
+     rig.rotation.set(.006*Math.cos(i/hz),s<0?0:Math.PI,0,'YXZ');
+     rig.updateMatrixWorld();car.handle.premultiply(rig.matrixWorld);
+     mount(dt);
+     row.getMatrixAt(0,m);
+     free=Math.max(free,Math.abs(m.elements[6]));
+     row.getMatrixAt(7,m);
+     held=Math.max(held,Math.abs(m.elements[6]));
+     const bar=new T.Vector3(0,-.296,0).applyMatrix4(m).applyMatrix4(rig.matrixWorld);
+     chest.makeRotationY(passenger.yaw).scale(v.set(.87,1,1)).setPosition(passenger.x,12.242,passenger.z);
+     arms.hang(passenger.rail,chest,1);
+     assert.ok(v.setFromMatrixPosition(arms.item).applyMatrix4(chest).distanceTo(bar)<1e-5);
+     assert.ok(v.set(0,-.31,0).applyMatrix4(arms.lower).distanceTo(wrist.clone().applyMatrix4(arms.item))<1e-6)
+   }
+   assert.ok(held<.9*free&&held>.299);
+   assert.ok(Math.abs(car.swayZ)<.003);
+   car.z+=440;tilt(car,1/hz);
+   assert.equal(Math.abs(car.swayZ),0);
+   car.speed=0;tilt(car,1/hz,true);
+   assert.equal(Math.abs(car.swayZ),0)
+ }
+});
+
+test('the bell rings once on the downstroke and a cancelled reach leaves no hand in the aisle',()=>{
+ const group=new T.Group(),ink=new T.MeshBasicMaterial(),tilt=saloon(T,group,ink,ink);
+ const car=departing(-1);
+ const hand=group.children.find(n=>n.geometry.attributes.position.usage===T.DynamicDrawUsage);
+ tilt(car,0);
+ assert.ok(hand&&!hand.visible);
+ car.pull=.82;
+ let rings=0;
+ for(let i=1;i<=60;i++){
+   tilt(car,1/60);
+   if(car.ringing){assert.ok(hand.visible&&i===19);rings++;car.ringing=false}
+ }
+ assert.equal(rings,1);assert.equal(hand.visible,false);
+ car.pull=.82;tilt(car,1/60);assert.equal(hand.visible,true);
+ car.pull=0;tilt(car,0);assert.equal(hand.visible,false);
+ car.pull=.504;tilt(car,1/60,true);assert.equal(hand.visible,false)
+});
+
 test('a regular leaves the saloon before the next boards, in both directions',()=>{
  for(const hz of [30,60,120])for(const s of [-1,1]){
    const car=departing(s),on=place(),off=[place(),place(),place()];

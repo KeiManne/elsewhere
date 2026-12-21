@@ -512,7 +512,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }else{
      car=chosen;car.side=side;p.copy(car.root.position);p.y=0;
      if(car===altima&&!api.has('altima'))api.discover('altima','Drive north to Afterglow Mart.');
-     api.foley('ignition',car===altima?1.24:.85)
+     api.foley('starter',car===altima?1.24:.85)
    }
    resetHandling();legend();after?.(chosen,side)
  }

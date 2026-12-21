@@ -348,11 +348,11 @@ export function effects(master,grain){
    if(kind==='ignition'){
      for(const side of [-1,1]){
        const d=side<0?.016:.185;
-       voice(d,.174,1210,307,.17,1.25,.55*side,.005);
-       voice(d+.09,1.42,133,484,.132,2.17,.46*side,.241,.24);
-       voice(d+.28,1.66,57,120,.056,0,.34*side,.214,.065)
+       voice(d,.174,1210,307,.17*strength,1.25,.55*side,.005);
+       voice(d+.09,1.42,133,484,.132*strength,2.17,.46*side,.241,.24);
+       voice(d+.28,1.66,57,120,.056*strength,0,.34*side,.214,.065)
      }
-     voice(.54,.91,159,37,.126,0,0,.026);
+     voice(.54,.91,159,37,.126*strength,0,0,.026);
      return
    }
    if(kind==='windup'){
@@ -574,7 +574,7 @@ export function effects(master,grain){
      voice(.11,.16,1402,443,.135*strength,2.83,sidePan,.003);
      voice(.179,.24,220,84,.12*strength,1,-sidePan,.012);return
    }
-   if(kind==='ignition'){
+   if(kind==='starter'){
      for(let i=0;i<3;i++)voice(.07*i,.125,421,207,.17*strength,1.4,.01);
      voice(.14,.41,42,121,.125*strength,0,0,.055,.097);
      voice(.14,.49,188,451,.225*strength,1.44,0,.045,.073);
@@ -753,7 +753,7 @@ export function effects(master,grain){
      return
    }
    if(kind==='stamp'){voice(0,.095,185,58,.12);voice(.019,.16,1512,274,.21,.84);return}
-   if(kind==='lid'){
+   if(kind==='laptop'){
      // Thin aluminium contacts the rubber stop, then the desk resonates.
      voice(0,.043,3560,1200,.14*strength,1.33,sidePan,.001);
      voice(.003,.073,419,256,.087*strength,.23,sidePan,.001);

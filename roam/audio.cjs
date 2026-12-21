@@ -74,6 +74,32 @@ function monitor(){
    }
    assert.deepEqual(cues,require(path),'Update the silent performances with node roam/audio.cjs --bake');
    if(process.argv.includes('--voices'))return;
+   // The car starter used to take the skiff branch, and the laptop
+   // played both bounces of the coffee lid. Check what reaches the ear.
+   const sounds=await p.evaluate(async src=>{
+     const {effects}=await import('data:text/javascript;base64,'+src),rate=24000;
+     async function play(id,volume=1){
+       const ctx=new OfflineAudioContext(1,2*rate,rate);
+       const grain=ctx.createBuffer(1,2*rate,rate);
+       let seed=15;
+       const noise=grain.getChannelData(0);
+       for(let i=0;i<noise.length;i++)noise[i]=(seed=seed*16807%2147483647)/1073741824-1;
+       // Each noise source chooses a start point in the same grain.
+       const random=Math.random;
+       Math.random=()=>.5;
+       try{effects(ctx.destination,grain)(id,volume)}finally{Math.random=random}
+       const x=(await ctx.startRendering()).getChannelData(0);
+       let end=0,peak=0;
+       for(let i=0;i<x.length;i++)if(Math.abs(x[i])>.001){end=i/rate;peak=Math.max(peak,Math.abs(x[i]))}
+       return {end,peak}
+     }
+     return {lid:await play('lid'),laptop:await play('laptop'),car:await play('starter'),
+       skiff:await play('ignition'),forge:await play('ignition',.51)}
+   },require('node:fs').readFileSync(__dirname+'/foley.js','base64'));
+   assert(sounds.laptop.end>0&&sounds.laptop.end<.2&&sounds.lid.end>.6,'Lid impact and rebound');
+   assert(sounds.car.end>.4&&sounds.car.end<1&&sounds.skiff.end>1.25,'Starter and thrusters');
+   assert(Math.abs(sounds.forge.peak/sounds.skiff.peak-.51)<.02,'Mercury furnace volume');
+   console.log('PASS gym, laptop, car, skiff and furnace',sounds);
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(setup);await p.addInitScript(monitor);
    await p.goto(pathToFileURL(__dirname+'/index.html').href,{waitUntil:'domcontentloaded'});

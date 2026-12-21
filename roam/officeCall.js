@@ -48,7 +48,7 @@ export function officeCall(api){
    // download holds the current shot, and silent playback uses the same cue.
    const t=api.spokenTime(name);
    if(t<0)return;
-   if(phase==='share'&&time<2.32&&t>=2.32)api.foley('lid',1);
+   if(phase==='share'&&time<2.32&&t>=2.32)api.foley('laptop',1);
    time=t
  }
  return {talk,stop,tick,get phase(){return phase},get time(){return time},get done(){return done}}

@@ -5,10 +5,33 @@ import {stair,bottom} from './timesStreet.js';
 // At the ticket windows a texel of the street light field covers several
 // bulbs. Resolve the nearest pool in metres for coats and the wet stones.
 export const apron=`
+ uniform vec4 eave;
+ uniform vec2 roofSize;
+ uniform vec3 marqueeGlow;
+ vec2 beneath(vec2 q){
+   vec2 d=q-eave.xy;
+   return vec2(dot(d,vec2(eave.w,-eave.z)),dot(d,eave.zw));
+ }
+ float shelter(vec2 q){
+   if(roofSize.x<=0.)return 0.;
+   vec2 st=beneath(q);
+   return (1.-smoothstep(roofSize.x-.34,roofSize.x+.08,abs(st.x)))*
+     (1.-smoothstep(roofSize.y-.47,roofSize.y+.06,st.y))*step(0.,st.y);
+ }
+ vec3 underLamps(vec3 p,vec3 n){
+   if(roofSize.x<=0.||p.y>3.577)return vec3(0.);
+   vec2 st=beneath(p.xz);
+   float u=st.x-clamp(st.x,-roofSize.x+.38,roofSize.x-.38);
+   float v=st.y-roofSize.y*.63;
+   vec2 off=u*vec2(eave.w,-eave.z)+v*eave.zw;
+   vec3 ray=vec3(-off.x,3.589-p.y,-off.y);
+   float reach=1.-smoothstep(1.26,4.5,length(off));
+   return marqueeGlow*reach*(.117+.41*max(0.,dot(n,normalize(ray))))*smoothstep(-.3,.19,st.y);
+ }
  const vec2 counter=vec2(${(stair.right+bottom(stair.back))*.5},${stair.back});
  vec3 downlight(vec3 p,vec3 n){
    vec2 s=counter-p.xz;
-   if(abs(s.x)>8.7||s.y<0.||s.y>5.8||p.y>2.84)return vec3(0.);
+   if(abs(s.x)>8.7||s.y<0.||s.y>5.8||p.y>2.84)return underLamps(p,n);
    float dx=s.x-1.31*clamp(floor(s.x/1.31+.5),-5.,5.);
    vec3 v=vec3(dx,2.84-p.y,s.y-.562);
    float h=.45+.264*v.y;
@@ -149,7 +172,8 @@ export function night(T,scene,street,api){
    if(rgb)colors.push(...rgb,1);else colors.push(0,0,0,0)
  }
  const take=api.storage.getItem('km.fastlane.take');
- const shared={take:{value:take==='spin'?2:take==='straight'?1:0},postcard:{value:new T.Texture()},ratio:{value:1},clock:{value:0},change:{value:0},liveLight:{value:0},blocks:{value:roofMap(T,street)},radiance:{value:null}};
+ const shared={eave:{value:new T.Vector4()},roofSize:{value:new T.Vector2()},marqueeGlow:{value:new T.Vector3()},
+   take:{value:take==='spin'?2:take==='straight'?1:0},postcard:{value:new T.Texture()},ratio:{value:1},clock:{value:0},change:{value:0},liveLight:{value:0},blocks:{value:roofMap(T,street)},radiance:{value:null}};
  const reduced=api.reduced;
  const target=new T.WebGLRenderTarget(88*4,242*5,{depthBuffer:false,generateMipmaps:false});
  shared.radiance.value=target.texture;

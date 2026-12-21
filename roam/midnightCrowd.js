@@ -4,7 +4,7 @@ import {joints,pedestrian} from './commuters.js';
 import {masonry} from './civic.js';
 import {neon,apron} from './timesLight.js';
 import {movingLight} from './crossLight.js';
-import {stair,bottom} from './timesStreet.js';
+import {stair,bottom,nearestAwning,umbrella} from './timesStreet.js';
 
 const {sin,cos,PI,hypot,min,max,atan2,abs,floor,exp}=Math;
 const tau=2*PI;
@@ -42,7 +42,32 @@ function reflected(T,light){
  return ink
 }
 
-function rainGear(T,scene,ink,capacity){
+function rainGear(T,scene,light,capacity){
+ const ink=reflected(T,light),compile=ink.onBeforeCompile;
+ ink.customProgramCacheKey=()=>'rain-cotton';
+ ink.onBeforeCompile=shader=>{
+   compile(shader);
+   // Rotate each rib down its own radial plane. Keep the length and
+   // the dry crown fixed while the slider runs down the steel shaft.
+   shader.vertexShader='attribute float reef;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     if(reef>.0){
+       float r=length(position.xz);
+       if(r>.019&&position.y>.32){
+         float drop=1.169-position.y;
+         float arm=length(vec2(r,drop));
+         float phi=atan(r,max(.001,drop));
+         float pleat=.071+.041*cos(9.*atan(position.z,position.x));
+         float angle=mix(phi,pleat,reef);
+         transformed.xz*=arm*sin(angle)/r;
+         transformed.y=1.169-arm*cos(angle);
+       }else if(abs(position.y-.984)<.013)transformed.y-=.486*reef;
+     }`);
+   shader.fragmentShader=shader.fragmentShader.replace('outgoingLight=mist(address,skin);',`
+     vec3 glint=splash(address,reflect(-v,norm));
+     skin+=glint*(.031+.211*rim)*(.74+.37*grain(floor(address.xz*527.)));
+     outgoingLight=mist(address,skin);`)
+ };
  const tint=new T.Color();
  const parts=[];
  function clothing(draw){
@@ -52,9 +77,12 @@ function rainGear(T,scene,ink,capacity){
    for(let i=0;i<attr.count;i++)rgb.setXYZ(i,attr.getX(i),attr.getY(i),attr.getZ(i));
    g.deleteAttribute('dye');g.setAttribute('color',rgb);
    const m=new T.InstancedMesh(g,ink,capacity);
+   const folds=new T.InstancedBufferAttribute(new Float32Array(capacity),1).setUsage(T.DynamicDrawUsage);
+   g.setAttribute('reef',folds);
    m.frustumCulled=false;scene.add(m);parts.push(m);
    m.setColorAt(0,tint);m.instanceMatrix.setUsage(T.DynamicDrawUsage);
-   return (mat,c)=>{
+   return (mat,c,amount)=>{
+     folds.setX(m.count,amount||0);
      m.setMatrixAt(m.count,mat);m.setColorAt(m.count++,tint.set(c))
    }
  }
@@ -81,16 +109,16 @@ function rainGear(T,scene,ink,capacity){
  });
  return {
    parts,
-   canopy(n,grip){rain(grip,n.umbrella)},
+   canopy(n,grip){rain(grip,n.umbrella,n.reef)},
    begin(){for(const m of parts)m.count=0},
-   finish(){for(const m of parts){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}
+   finish(){for(const m of parts){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;m.geometry.attributes.reef.needsUpdate=true}}
  }
 }
 
-export function* midnightCrowd(T,scene,light,street,traffic,office){
+export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
  const crowd=[],crossers=[],posts=[];
  const {toe,back,count}=stair,run=(toe-back)/count,rise=stair.height/count;
- const ink=reflected(T,light),gear=rainGear(T,scene,ink,625);
+ const ink=reflected(T,light),gear=rainGear(T,scene,light,625);
  function person(x,z,yaw,open=false){
    const key=crowd.length,id=key*749+36,body=colourways[floor(random(id+17)*colourways.length)];
    const height=.892+.145*random(id+11),width=.844+.274*random(id+121);
@@ -207,6 +235,13 @@ export function* midnightCrowd(T,scene,light,street,traffic,office){
  const friend=person(centre+5.26,back-1.132,PI*.42);
  Object.assign(date,{peer:friend,phone:false,umbrella:0xd8992c,body:0x38394a,gaze:0});
  Object.assign(friend,{peer:date,phone:false,cup:true,body:0x7f4734,gaze:0});
+ // A lane close to the shop glass at 44th and the Lyrebird, inside
+ // the drip edge. Leave the existing window queue and crossing slots.
+ for(const roof of roofs){
+   if(roof.name!=='THE LYREBIRD'&&roof.name!=='WEST 44'&&roof.name!=='THE LAST TRAIN')continue;
+   const {x,z,nx,nz,half}=roof,d=half+4.76;
+   line(x+nx*1.18-nz*d,z+nz*1.18+nx*d,x+nx*1.18+nz*d,z+nz*1.18-nx*d,5,1.31)
+ }
  let sold=office.issued.value,delay=9;
  const figures=yield* joints(T,scene,ink,crowd.length,0,street.ground);
  const close=[],nearby=[];
@@ -311,9 +346,10 @@ export function* midnightCrowd(T,scene,light,street,traffic,office){
      if(Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
      else n.attention=n.brace=n.surprise=0;
      if(n.canopy){
+       if(n.path&&r<32*32)umbrella(n,nearestAwning(roofs,n.x,n.z),dt);
        const evade=Math.max(-1,Math.min(1,x*cos(n.yaw)-z*sin(n.yaw)))*max(0,1-r*.23);
        const gust=sin(.41*time+n.z*.23)*.051+.013*sin(3.7*time-n.x*.589);
-       n.wind=(n.wind||0)+(gust-.31*evade-(n.wind||0))*(1-exp(-6.36*dt))
+       n.wind=(n.wind||0)+(gust*(1-(n.reef||0))-.31*evade-(n.wind||0))*(1-exp(-6.36*dt))
      }
      if(r<3.72*3.72)close.push(n);
      n.jacket=n.coat&&r<32*32;

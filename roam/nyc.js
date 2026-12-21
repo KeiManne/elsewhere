@@ -1,3 +1,4 @@
+import {streetLamp} from './broadwayCanopies.js';
 import {flock} from './flock.js';
 import {streetKit} from './streetKit.js';
 import {warnings} from './rightOfWay.js';
@@ -14,7 +15,7 @@ import {midnightCrowd} from './midnightCrowd.js';
 import {fixtures,lettering} from './marquee.js';
 import {walkSignals} from './walkSignal.js';
 import {yellowCabs} from './yellowCab.js';
-import {timesStreet,stops,subway} from './timesStreet.js';
+import {timesStreet,stops,subway,nearestAwning,roofHit} from './timesStreet.js';
 import {night} from './timesLight.js';
 import {theatreDistrict} from './theatreDistrict.js';
 import {granite} from './granite.js';
@@ -43,10 +44,11 @@ export function* nyc(T,scene,camera,api,saved){
  camera.near=.064;camera.far=1650;camera.updateProjectionMatrix();
  scene.background=new T.Color(0x060914);
  const street=timesStreet(),light=night(T,scene,street,api);
- const shops=yield* theatreDistrict(T,scene,street,light);
+ const signs=lettering(T,scene,light);
+ const shops=yield* theatreDistrict(T,scene,street,light,signs);
  const film=broadwayFilm(T,light.shared,api);
  bowtie(T,scene,light,film);yield;
- const rig=fixtures(T,scene,light),signs=lettering(T,scene,light);
+ const rig=fixtures(T,scene,light);
  const water=streetWater();
  stairs(T,scene,rig,light,water);yield;
  const office=yield* theatre(T,scene,light,shops,street,api);
@@ -58,7 +60,7 @@ export function* nyc(T,scene,camera,api,saved){
  broadwaySteam(T,scene,rig,street,light);
  yield* broadwayPlaza(T,scene,rig,street,light,signs);yield;
  rig.finish(false);signs.finish();yield;
- const crowd=yield* midnightCrowd(T,scene,light,street,traffic,office);
+ const crowd=yield* midnightCrowd(T,scene,light,street,traffic,office,shops.roofs);
  const tickets=lastTwo(T,scene,api,office,crowd.cast);yield;
  const kitchen=yield* keepers(T,scene,crowd.cast,api);
  const lunch=lunchRun(T,scene,api,kitchen.cooks);
@@ -98,7 +100,9 @@ export function* nyc(T,scene,camera,api,saved){
    heading-=.0049*input.lookX;pitch=min(1.37,max(-1.23,pitch-.0036*input.lookY));
    const wet=!api.reduced&&!scene.userData.lowPower&&p.y>-.39;
    floor.water.tick(dt,wet);
-   rain(dt,p,heading);
+   const roof=nearestAwning(shops.roofs,p.x,p.z);
+   streetLamp(light.shared,roof,p);
+   rain(dt,p,heading,roof);
    crowd.update(dt,time,p,feet,wet?floor.water:null);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
    traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
    if(wet)for(const taxi of traffic.fleet){
@@ -128,7 +132,8 @@ export function* nyc(T,scene,camera,api,saved){
    let reach=0;
    if(!fp&&!tickets.inHand&&!album.active&&!display.watching)for(let k=.32;k<4.3;k+=.174){
      const a=p.x+k*sx,b=p.z+k*sz;
-     if(street.blocked(a,b)||street.ground(a,b)>p.y+1.34+feet.alt-k*sin(pitch))break;
+     if(street.blocked(a,b)||street.ground(a,b)>p.y+1.34+feet.alt-k*sin(pitch)||
+       roofHit(roof,a,p.y+1.638+feet.alt+k*(.145-sin(pitch)),b))break;
      reach=k
    }
    boom=reach<boom?reach:boom+(reach-boom)*(1-exp(-12.85*dt));
@@ -138,7 +143,7 @@ export function* nyc(T,scene,camera,api,saved){
    if(arms.armed&&hero.root.visible){
      const side=min(.635,boom*.217,camera.aspect*.865);
      const x=camera.position.x+cos(heading)*side,z=camera.position.z-sin(heading)*side;
-     if(!street.blocked(x,z)){camera.position.x=x;camera.position.z=z}
+     if(!street.blocked(x,z)&&!roofHit(roof,x,camera.position.y,z)){camera.position.x=x;camera.position.z=z}
    }
    camera.rotation.set(pitch,heading,0,'YXZ');
    const eye=fp||album.active||display.watching;

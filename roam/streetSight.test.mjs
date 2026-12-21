@@ -14,6 +14,8 @@ function view(x,y,z,toward){
 test('The main eye and both mirrors see independent poses and matching colours',()=>{
  const group=new T.InstancedMesh(new T.BoxGeometry(.2,.2,.2),new T.MeshBasicMaterial(),6);
  const matrix=group.instanceMatrix.array;
+ const folds=new T.InstancedBufferAttribute(new Float32Array([.5,0,.25,1,.75,0]),1);
+ group.geometry.setAttribute('reef',folds);
  const poses=[[0,1,-1],[0,1,4],[0,1,-9],[0,5,5],[10,1,5],[90,1,0]];
  poses.forEach((v,i)=>group.setMatrixAt(i,new T.Matrix4().makeTranslation(...v)));
  const sight=streetSight(T,[group],{x:0,z:0});
@@ -24,12 +26,14 @@ test('The main eye and both mirrors see independent poses and matching colours',
  const visible=()=>Array.from({length:group.count},(_,i)=>group.instanceColor.getX(i)-1);
  sight.start();sight.select(view(0,1,-5,0));
  assert.deepEqual(visible(),[0,3,4]);
+ assert.deepEqual([...folds.array.slice(0,3)],[.5,1,.75]);
  assert.equal(group.instanceMatrix.array[14],-1);
  sight.select(view(0,1,2,-5));assert.deepEqual(visible(),[0,2]);
  sight.select(view(0,-1,-5,2));assert.deepEqual(visible(),[0,4]);
  sight.restore();
  assert.equal(group.count,poses.length);assert.equal(group.instanceMatrix.array,matrix);
  assert.equal(group.instanceColor.array,colour);
+ assert.deepEqual([...folds.array],[.5,0,.25,1,.75,0]);
  assert.deepEqual(matrix,source);assert.deepEqual(tint,colour);
  group.count=0;sight.start();sight.select(view(0,1,2,-5));sight.restore();
  assert.equal(group.count,0)

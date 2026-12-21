@@ -151,9 +151,10 @@ export function streetArms(T){
        .multiply(rot.makeRotationZ(-.113+.11*read-.035*walk));
      item.setPosition(-.159+.103*read,(n.seat?.361:n.car?.192:.067)+(n.seat?.063:.252)*read+.497*picture+.019*walk,-.307-.162*read-.028*sway)
    }else{
-     item.makeRotationY(.078*sin(phase)).multiply(rot.makeRotationX(-.111-.04*walk))
-       .multiply(rot.makeRotationZ(.093*sin(key)+.023*sway+(n.wind||0)));
-     item.setPosition(.234+.017*sway,.233-.022*walk,-.271-.021*walk)
+     const tuck=n.tuck||0;
+     item.makeRotationY(.078*sin(phase)).multiply(rot.makeRotationX(-.111-.04*walk-.651*tuck))
+       .multiply(rot.makeRotationZ(.093*sin(key)+.023*sway+(n.wind||0)-.134*tuck));
+     item.setPosition(.234+.017*sway+.066*tuck,.233-.022*walk-.141*tuck,-.271-.021*walk-.035*tuck)
    }
    to.copy(hand[kind]).applyMatrix4(item);
    solve(poses[kind].side,shoulder)

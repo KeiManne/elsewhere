@@ -110,3 +110,70 @@ export function panels(T){
  }
  return {quad,run,cap,rim,draw}
 }
+
+// The survey's building and edge numbers, in walking order from 42nd.
+// Offsets count window bays from the left as seen from the pavement.
+// Leave the big video boards and the entrance to the box office clear.
+const bills=[
+ [1085682,6,3,2,'MIDNIGHT MARKET',1],
+ [1022581,0,0,2,'NIGHT MAIL',0],
+ [1024686,24,0,2,'ALBA',2],
+ [1022610,0,3,2,'THE LYREBIRD',0],
+ [1024706,0,1,2,'SOUTH BEACH',2],
+ [1024706,0,6,2,'AFTERGLOW',1],
+ [1022624,1,2,2,'ARCADIA',0],
+ [1024714,19,3,2,'WEST 44',2],
+ [1076844,1,4,2,'SEVENTH',1],
+ [1024727,6,0,1,'MARQUIS',2],
+ [1083727,2,0,2,'BLUE HOUR',1],
+ [1085493,8,0,2,'THE LAST TRAIN',0]
+];
+export function awning(bin,edge,x,z,nx,nz,width,span){
+ const out=[];
+ for(const [tower,wall,start,count,name,style] of bills){
+   if(tower!==bin||wall!==edge)continue;
+   const a=start*span+.178,b=Math.min(width-.178,(start+count)*span-.178);
+   if(b-a<4)continue;
+   const middle=(a+b)*.5;
+   out.push({x:x+nz*middle,z:z-nx*middle,nx,nz,half:(b-a)*.5,depth:[2.646,1.942,2.173][style],name,style})
+ }
+ return out
+}
+// A follow camera can rise past the lintel when the player looks down.
+// The thin struts descend only at the very ends, close to the wall.
+export function roofHit(roof,x,y,z,pad=.134){
+ if(!roof||y<2.69-pad||y>4.61+pad)return false;
+ const dx=x-roof.x,dz=z-roof.z;
+ const u=Math.abs(dx*roof.nz-dz*roof.nx);
+ const v=dx*roof.nx+dz*roof.nz;
+ if(v< -pad||v>roof.depth+pad||u>roof.half+pad)return false;
+ return y>=3.49-pad||(u>roof.half-.15-pad&&y>=2.69+.92*Math.max(0,v-pad-.23)/roof.depth-pad)
+}
+// The hand follows the closing ribs. On the way out, raise the shaft
+// before letting the cloth out. Look a stride ahead of the drip line.
+export function umbrella(n,roof,dt){
+ let dry=false;
+ if(roof){
+   const a=n.x-roof.x,b=n.z-roof.z;
+   const along=a*roof.nz-b*roof.nx;
+   const forward=Math.sin(n.yaw)*-roof.nz+Math.cos(n.yaw)*roof.nx;
+   const deep=a*roof.nx+b*roof.nz;
+   dry=deep>0&&deep<roof.depth-.14&&Math.abs(along)<roof.half-.51&&Math.abs(along+forward*(.77+n.speed*.76))<roof.half
+ }
+ const f=Math.max(0,Math.min(1,(n.dry||0)+(dry?1:-1)*dt*1.16));
+ n.dry=f;
+ const rib=Math.min(1,f*1.65),tuck=Math.max(0,(f-.54)/.46);
+ n.reef=rib*rib*(3-2*rib);
+ n.tuck=tuck*tuck*(3-2*tuck)
+}
+export function nearestAwning(rows,x,z){
+ let near=null,best=144;
+ for(const roof of rows){
+   const dx=x-roof.x,dz=z-roof.z;
+   const u=Math.max(0,Math.abs(dx*roof.nz-dz*roof.nx)-roof.half);
+   const v=dx*roof.nx+dz*roof.nz-roof.depth;
+   const d=u*u+v*v;
+   if(d<best){near=roof;best=d}
+ }
+ return near
+}

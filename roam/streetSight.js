@@ -16,7 +16,11 @@ export function streetSight(T,actors,counter){
      batch.count=batch.mesh.count;
      // Three allocates the colour stream on the first setColorAt call.
      const colour=batch.mesh.instanceColor;
-     if(colour&&batch.puts.length===1)batch.puts.push(channel(colour))
+     if(colour&&batch.puts.length===1){
+       batch.puts.push(channel(colour));
+       for(const attr of Object.values(batch.mesh.geometry.attributes))
+         if(attr.isInstancedBufferAttribute)batch.puts.push(channel(attr))
+     }
    }
  }
  function restore(){

@@ -92,7 +92,9 @@ const rain=neon+apron+movingLight+surfaceWake+`
    }
    // Pooled water fills the deepest pores first. The honed edge
    // of a slab still catches light beside the recessed grout.
-   rough=clamp(rough+wear*.74+.084*seam,.055,.89);
+   float cover=shelter(p.xz)*(1.-smoothstep(6.5,9.5,d));
+   wet*=1.-.68*cover;
+   rough=clamp(rough+wear*.74+.084*seam+.107*cover,.055,.89);
    vec2 distort=((bump.gb-.5)*.24+coarse*grit*.092)*mix(1.,.46,wet);
    vec2 waves=vec2(0.);
    if(tapCount>0&&d<15.&&wet>.24){

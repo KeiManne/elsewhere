@@ -1,9 +1,43 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {express} from './express.js';
-import {timesStreet,stair,bottom,footprint,subway} from './timesStreet.js';
+import {timesStreet,stair,bottom,footprint,subway,awning,nearestAwning,roofHit,umbrella} from './timesStreet.js';
 
 const street=timesStreet();
+test('shelter, runoff and the camera use the same edge on Broadway’s diagonal',()=>{
+ const nx=-Math.cos(.16),nz=Math.sin(.16);
+ const [roof]=awning(1022610,0,30.5,93.8,nx,nz,43.9,6.299);
+ assert.equal(roof.name,'THE LYREBIRD');
+ const {x,z,depth,half}=roof;
+ const a=x+nx*depth,b=z+nz*depth;
+ assert.equal(nearestAwning([roof],a,b),roof);
+ assert.equal(nearestAwning([roof],a+13*nx,b+13*nz),null);
+ assert.ok(!roofHit(roof,a,2.19,b));
+ assert.ok(roofHit(roof,a,3.54,b));
+ assert.ok(!roofHit(roof,a+nx,3.54,b+nz));
+ assert.ok(roofHit(roof,x+nz*half,2.82,z-nx*half));
+ assert.ok(!roofHit(roof,x+nz*half,5,z-nx*half));
+ assert.deepEqual(awning(1022610,0,0,0,nx,nz,18,6.299),[])
+});
+
+test('a walker raises the shaft before the umbrella opens at the gutter',()=>{
+ const roof={x:5,z:-1,nx:0,nz:1,depth:2,half:6};
+ for(const hz of [30,60,120]){
+   const n={x:3,z:0,yaw:-Math.PI/2,speed:1.5};
+   for(let i=0;i<hz;i++){
+     umbrella(n,roof,1/hz);
+     assert.ok(n.reef>=n.tuck)
+   }
+   assert.equal(n.reef,1);assert.equal(n.tuck,1);
+   n.x=10;
+   for(let i=0;i<hz;i++){
+     umbrella(n,roof,1/hz);
+     if(i===Math.round(.4*hz))assert.ok(n.tuck<.01&&n.reef>.65)
+   }
+   assert.equal(n.reef,0);assert.equal(n.tuck,0)
+ }
+});
+
 test('A camera clears low boxes and people while boots have to walk around them',()=>{
   const road=timesStreet(),actor={};
   road.box(0,14,.7,.42,1.13);

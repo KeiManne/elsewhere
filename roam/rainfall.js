@@ -4,9 +4,9 @@ import {movingLight} from './crossLight.js';
 // A drop keeps its world address as the camera turns. Wrap beyond the
 // fade, never across the lens. Water leaving the flashing has no initial
 // vertical speed. Its landing time also drives the ripple and sound.
-const drops=16,height=2.91,fall=Math.sqrt(2*height/9.81);
+const drops=16;
 const vertex=neon+apron+movingLight+`
- uniform float clock;
+ uniform float clock,dropHeight;
  uniform vec4 runoff[${drops}];
  varying vec2 uvRain;
  varying vec3 glint;
@@ -20,7 +20,7 @@ const vertex=neon+apron+movingLight+`
    if(i<${drops}){
      vec4 drop=runoff[i];
      float t=max(0.,drop.z);
-     p=vec3(drop.x,${height}-4.905*t*t,drop.y-t*t*.12);
+     p=vec3(drop.x,dropHeight-4.905*t*t,drop.y-t*t*.12);
      stroke=vec3(0.,.012+t*.106,t*.003);
      alpha=(.24+.21*h)*smoothstep(-.01,.05,drop.z);
      width=.006;
@@ -35,8 +35,11 @@ const vertex=neon+apron+movingLight+`
      stroke=vec3(wind.x,1.,wind.y)*(.05+.099*h);
      vec2 over=counter-q;
      bool cover=abs(over.x)<7.27&&over.y<1.034&&over.y>-.94;
+     vec2 stRoof=beneath(q);
+     bool under=abs(stRoof.x)<roofSize.x&&stRoof.y>0.&&stRoof.y<roofSize.y;
      alpha=smoothstep(.58,2.3,distance(p,cameraPosition))*(1.-smoothstep(8.,11.47,distance(p,cameraPosition)));
-     alpha*=smoothstep(cover?3.096:-.09,cover?3.2:.22,p.y)*(.094+.273*h);
+     float cutoff=under?4.63:cover?3.096:-.09;
+     alpha*=smoothstep(cutoff,cutoff+.19,p.y)*(.094+.273*h);
      width=.0026+.0035*h;
    }
    vec3 v=p-cameraPosition;
@@ -65,24 +68,33 @@ const fragment=`
 export function rainfall(T,scene,light,office,water,api){
  if(api.reduced)return ()=>{};
  const runoff=new Float32Array(drops*4);
+ const dropHeight={value:2.91};
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
  geo.instanceCount=0;
- const material=new T.ShaderMaterial({uniforms:{...light.shared,runoff:{value:runoff}},vertexShader:vertex,fragmentShader:fragment,
+ const material=new T.ShaderMaterial({uniforms:{...light.shared,dropHeight,runoff:{value:runoff}},vertexShader:vertex,fragmentShader:fragment,
    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,blending:T.AdditiveBlending});
  const curtain=new T.Mesh(geo,material);
  curtain.frustumCulled=false;curtain.name='47th rain';scene.add(curtain);
  const {x,z}=office.root.position;
- for(let i=0;i<drops;i++){
-   const j=4*i;
-   // The lamps sit just inboard of the join between aluminium caps.
-   runoff[j]=x+1.31*((i%11)-5)+.53*Math.sin(i*17.36);
-   runoff[j+1]=z-1.014;
-   runoff[j+2]=-.97*Math.sin(1.76*i)**2;
-   runoff[j+3]=i*7.31
+ let active,fall;
+ // Keep one pool of drops. Exchange the far-away drips at the ticket
+ // window for the gutter within earshot and reset their flight times.
+ function gutter(roof){
+   active=roof;
+   dropHeight.value=roof?3.562:2.91;
+   fall=Math.sqrt(2*dropHeight.value/9.81);
+   for(let i=0;i<drops;i++){
+     const j=4*i,u=1.31*((i%11)-5)+.53*Math.sin(i*17.36);
+     runoff[j]=roof?roof.x+roof.nz*u*roof.half*.136+roof.nx*roof.depth:x+u;
+     runoff[j+1]=roof?roof.z-roof.nx*u*roof.half*.136+roof.nz*roof.depth:z-1.014;
+     runoff[j+2]=-.97*Math.sin(1.76*i)**2;
+     runoff[j+3]=i*7.31
+   }
  }
- return (dt,p,yaw)=>{
+ return (dt,p,yaw,nearest)=>{
    curtain.visible=!scene.userData.lowPower&&p.y>-.28;
    if(!curtain.visible)return;
+   if(nearest!==active)gutter(nearest);
    geo.instanceCount=scene.userData.touchAuto?1670:3380;
    for(let i=0;i<runoff.length;i+=4){
      const t=runoff[i+2]+=dt;

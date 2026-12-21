@@ -1,9 +1,10 @@
+import {shopCanopies} from './broadwayCanopies.js';
 import {shopLight,shopWindow} from './shopWindow.js';
 import {streetLamps,streetGloss} from './streetGloss.js';
 import lights from './surfaces/nyc-lights.webp';
 import {neon} from './timesLight.js';
 import {movingLight} from './crossLight.js';
-import {panels} from './timesStreet.js';
+import {panels,awning} from './timesStreet.js';
 import {scenery} from './boardwalk.js';
 import {streetPlate} from './streetPlate.js';
 import asphalt from './surfaces/pavement.jpg';
@@ -158,8 +159,8 @@ const walls=neon+movingLight+streetGloss+shopLight+`
    #include <colorspace_fragment>
  }`;
 
-export function* theatreDistrict(T,scene,street,light){
- const windowside=shopWindow(T,scene,light);
+export function* theatreDistrict(T,scene,street,light,signs){
+ const windowside=shopWindow(T,scene,light),roofs=[];
  streetLamps(T,light.shared,lights,3.8,44,-8,-88,1.38);
  const mass=panels(T),detail=scenery(T,scene,light.paint),top=scenery(T,scene,light.bright);
  // One packed albedo and slope map serves the plaza and the stone bases.
@@ -219,6 +220,7 @@ export function* theatreDistrict(T,scene,street,light){
      const w=hypot(e-a,f-b);if(w<4.31)continue;
      const nx=(f-b)/w,nz=(a-e)/w,yaw=Math.atan2(nx,nz);
      const mix=glass?.32:hero?.814:seed,span=5.2+4.37*mix;
+     roofs.push(...awning(id,j,ccw>0?e:a,ccw>0?f:b,nx*ccw,nz*ccw,w,span));
      windowside.register(a,b,e,f,w,nx*ccw,nz*ccw,mix,span);
      for(const y of [.22,4.637,5.31])box((a+e)*.5,y,(b+f)*.5,w,y<1?.4:.148,y<1?.31:.573,y<1?0x3d3934:0x27272b,0,yaw);
      for(const y of [.429,3.463])box((a+e)*.5,y,(b+f)*.5,w,.032,.168,0x9c8066,0,yaw);
@@ -234,6 +236,8 @@ export function* theatreDistrict(T,scene,street,light){
    vertexShader:`
    attribute vec4 tag;varying vec3 p,n;varying vec4 b;varying vec2 tex;
    void main(){p=position;n=normal;b=tag;tex=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,fragmentShader:walls}));
+ shopCanopies(T,scene,light,detail,signs,roofs);
+ windowside.roofs=roofs;
  detail.finish();top.finish();
  windowside.spill(windows,open);
  return windowside

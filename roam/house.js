@@ -7,6 +7,9 @@ import {home} from './terrain.js';
 import {vista} from './porch.js';
 import {garden} from './sunflower.js';
 import valePrint from './valePrint.jpg';
+import {planetarium} from './planetarium.js';
+import {pages} from './reading.js';
+import {finish} from './stock.js';
 import {roomLight} from './roomLight.js';
 import {walking} from './walking.js';
 import {terminal} from './computer.js';
@@ -44,6 +47,8 @@ export function* buildHouse(T,scene,camera,api){
  const base=new T.MeshStandardMaterial({roughness:.72}),timber=new T.MeshStandardMaterial({map:grain,roughness:.58});
  weather(timber,reliefMap(T,scene,cedar),1.81,1.15,.76);
  const plaster=weather(new T.MeshStandardMaterial({roughness:.92}),reliefMap(T,scene,clay),1.93,1.43,.83);
+ const metal=finish(T,scene,new T.MeshStandardMaterial({metalness:.497,roughness:.327}),'steel');
+ metal.userData.polish=true;
  const glow=new T.MeshBasicMaterial({toneMapped:false}),cube=new T.BoxGeometry();
  const ball=new T.SphereGeometry(1,16,12),tube=new T.CylinderGeometry(1,1,1,20),pot=new T.CylinderGeometry(1,.73,1,18);
  const batches=new Map(),d=new T.Object3D(),colour=new T.Color();
@@ -137,10 +142,11 @@ export function* buildHouse(T,scene,camera,api){
  const shade=lantern(T,part,texture);
  function lamp(x,z,start,h,size){
    rod(ink,x,start+.03,z,.18*size,.06,.18*size);
-   rod(gold,x,start+h*.5,z,.023*size,h,.023*size);
+   rod(gold,x,start+h*.5,z,.019*size,h,.019*size,0,0,0,metal);
+   for(const v of [.058,.079,.104])rod(gold,x,start+v*size,z,(.14-v*.76)*size,.016*size,(.14-v*.76)*size,0,0,0,metal);
    shade(x,start+h,z,size);
    for(const side of [-1,1])rod(ink,x,start+h+.313*size*side,z,.102*size,.024*size,.102*size);
-   rod(gold,x,start+h+.348*size,z,.041*size,.048*size,.041*size);
+   rod(gold,x,start+h+.348*size,z,.041*size,.048*size,.041*size,0,0,0,metal);
    light(x,start+h,z,5*size)
  }
  lamp(-3.5,-2.55,0,1.8,1.25);solid(-3.5,-2.55,.42,.42);
@@ -221,45 +227,63 @@ export function* buildHouse(T,scene,camera,api){
  const pc=terminal(T,scene,api,4.66,.918,-2.09);
  use(4.38,-2.09,()=>'Use Keith’s computer',()=>api.browse('resume'),2.28);
  for(let k=0;k<3;k++){
-   for(const side of [-1,1])box(k%2?ink:green,4.76,.98+k*.103+.044*side,-.115,.539,.011,.774,0,k*.08);
-   box(k%2?ink:green,4.76+.258*cos(k*.08),.98+k*.103,-.115-.258*sin(k*.08),.021,.098,.774,0,k*.08)
+   for(const side of [-1,1])box(k%2?ink:green,4.76,.968+k*.101+.044*side,-.115,.539,.011,.774,0,k*.08);
+   box(k%2?ink:green,4.76+.258*cos(k*.08),.968+k*.101,-.115-.258*sin(k*.08),.021,.098,.774,0,k*.08)
  }
- const page=texture(420,550,(g,w,h)=>{
-   g.fillStyle='#fff2d6';g.fillRect(0,0,w,h);g.fillStyle='#b7371e';g.font='italic 63px Georgia';g.fillText('Timespan',39,98);
-   g.fillStyle='#211415';g.font='19px Georgia';
-   ['How do you decide on a pathway','as an individual when you’re not sure','what you really want?'].forEach((str,j)=>g.fillText(str,39,164+j*27));
-   for(let j=0;j<23;j++){g.fillRect(40,269+j*9,290+rng()*43,2.7)}
+ const page=texture(576,744,(g,w,h)=>{
+   g.fillStyle='#fff5df';g.fillRect(0,0,w,h);g.fillStyle='#a8381e';g.font='italic 83px Georgia';g.fillText('Timespan',49,121);
+   g.font='15px Georgia';g.fillText('KEITH MENEZES',53,43);g.fillText('2 March 2024',416,43);
+   g.fillRect(51,55,465,1.5);
+   g.fillStyle='#211415';g.font='25px Georgia';
+   ['How do you decide on a pathway','as an individual when you’re not sure','what you really want?'].forEach((str,j)=>g.fillText(str,51,188+j*33));
+   // Draw from the same copy that opens in the reader.
+   const body=(pages['essay-timespan']||'').split('</blockquote>')[1]||'';
+   g.font='18px Georgia';let y=313;
+   print:for(const [,raw] of body.slice(0,1800).matchAll(/<p>(.*?)<\/p>/g)){
+     let line='';
+     for(const s of raw.replace(/<[^>]+>/g,'').split(/\s+/)){
+       if(g.measureText(line+s).width>461){
+         g.fillText(line,52,y);y+=24;line='';
+         if(y>652)break print
+       }
+       line+=s+' '
+     }
+     g.fillText(line,52,y);y+=42;
+     if(y>652)break
+   }
+   g.fillRect(52,678,464,1);g.fillText('1',284,707)
  });
- for(let j=0;j<4;j++)box(0xffefd8,4.52,.94+j*.008,-1.29,.785,.008,.599,0,.12*rng());
- image(page,4.52,.972,-1.29,.59,.758,-PI/2,-PI/2);
- // A lacquered pen and the coloured tabs of the last three drafts.
- rod(ink,4.44,.942,-.81,.019,.48,.019,0,.12,PI/2);
- for(const x of [4.24,4.3,4.64])rod(gold,x,.942,-.81-(x-4.44)*.12,.02,.009,.02,0,.12,PI/2);
- box(gold,4.273,.963,-.79,.1,.005,.009,0,.12);
+ for(let i=0;i<23;i++)rng();
+ for(let j=0;j<4;j++){
+   const a=.12*rng();
+   box(j%2?0xffebc5:0xdfbf8e,4.52,.9215+j*.008,-1.29,.785,.008,.599,0,j===3?0:a)
+ }
+ const manuscript=new T.PlaneGeometry(.598,.782,22,24);
+ const sheet=manuscript.attributes.position;
+ for(let i=0;i<sheet.count;i++){
+   const x=sheet.getX(i),y=sheet.getY(i);
+   sheet.setZ(i,.0011+.058*max(0,x-y-.453)**1.38+.184*max(0,y-.311)**1.4)
+ }
+ manuscript.computeVertexNormals();
+ const copy=new T.Mesh(manuscript,new T.MeshStandardMaterial({map:page,roughness:.84,side:T.DoubleSide}));
+ copy.position.set(4.52,.95,-1.29);copy.rotation.set(-PI/2,-PI/2,0,'YXZ');
+ copy.receiveShadow=copy.castShadow=true;scene.add(copy);
+ // A pen tucked against the edge of the manuscript.
+ const pen=new T.LatheGeometry([[0,-.156],[.009,-.156],[.012,-.149],[.013,-.132],[.013,-.042],[.011,-.041],[.011,.09],[.009,.135],[.006,.144],[0,.146]].map(v=>new T.Vector2(...v)),24);
+ part(pen,0x312222,4.419,.931,-.818,1,1,1,0,.24,-PI/2,metal);
+ for(const v of [-.141,-.065,-.053,-.049,.113])rod(gold,4.419+v*cos(.24),.931,-.818-v*sin(.24),v<0?.0138:.011,v===-.053?.005:.002,v<0?.0138:.011,0,.24,PI/2,metal);
+ box(gold,4.33,.946,-.795,.09,.003,.006,0,.24,0,metal);
+ orb(gold,4.372,.944,-.805,.005,.004,.004,0,0,0,metal);
  for(let i=0;i<3;i++){
-   box(0xe4cca2,4.755,.98+i*.103,-.115,.514,.076,.742,0,i*.08);
-   box([red,green,gold][i],4.444,.964+i*.103,-.266+i*.157,.129,.006,.065,0,i*.08)
+   box(0xe4cca2,4.755,.968+i*.101,-.115,.514,.077,.742,0,i*.08);
+   for(let j=0;j<7;j++)box(j%2?0xd8ac72:0xffeac0,4.754,.938+i*.101+j*.0098,-.115,.515,.0019,.74,0,i*.08);
+   box([red,green,gold][i],4.474,.958+i*.101,-.266+i*.157,.149,.003,.051,0,i*.08)
  }
  use(4.48,-1.25,()=>'Read Timespan',()=>api.browse('essay'),2.05);
  // A brass orrery hangs over the writer's desk.
- const centre=V(5.481,2.36,-.02),clockwork=new T.Group();
- clockwork.position.copy(centre);clockwork.rotation.y=-PI/2;scene.add(clockwork);
- const planets=[];
- rod(walnut,centre.x+.04,centre.y,centre.z,1.121,.064,1.121,0,0,PI/2);
- rod(0x162432,centre.x,centre.y,centre.z,1.069,.07,1.069,0,0,PI/2);
- orb(0xffbc52,centre.x-.043,centre.y,centre.z,.113,.113,.113,0,0,0,glow);
- for(let i=0;i<4;i++){
-   const radius=.27+.212*i;
-   const ring=new T.Mesh(new T.TorusGeometry(radius,.005,4,90),new T.MeshBasicMaterial({color:gold}));
-   ring.position.z=.056;clockwork.add(ring);
-   const moon=new T.Mesh(ball,new T.MeshStandardMaterial({color:[paper,0xc13a25,0x75a69a,0xf6c670][i]}));
-   moon.scale.setScalar([.038,.062,.083,.072][i]);moon.position.set(radius,0,.033);ring.add(moon);planets.push(ring)
- }
- for(let j=0;j<60;j++){
-   const a=PI*j/30;
-   orb(j%5?0xefc069:paper,centre.x-.044,centre.y+cos(a)*1.011,centre.z+sin(a)*1.011,.009,j%5?.009:.019,j%5?.009:.019,0,0,0,glow)
- }
- let orbitSpeed=1,angle=0,tooth=0;
+ const centre=V(5.481,2.36,-.02);
+ const drive=planetarium(T,scene,centre,metal,{box,rod,orb,part,texture});
+ let orbitSpeed=1;
  use(5.36,.448,()=>orbitSpeed===1?'Wind the planets':'Slow the planets',()=>{
    orbitSpeed=orbitSpeed===1?28:1;api.foley(orbitSpeed===1?'windClock':'switch');
    if(orbitSpeed>1)api.discover('orrery','A year goes by in a second here.')
@@ -365,7 +389,15 @@ export function* buildHouse(T,scene,camera,api){
  const mail=texture(560,354,postmark);
  board(walnut,mx,.81,mz,.79,.074,.49,facing);rod(wood,mx,.391,mz,.084,.788,.084);
  rod(walnut,mx,.045,mz,.293,.09,.293);rod(gold,mx,.126,mz,.101,.043,.101);
- box(gold,mx,.957,mz,.12,.231,.049,0,facing);
+ box(gold,mx,.957,mz,.12,.231,.049,0,facing,0,metal);
+ for(const s of [-1,1]){
+   const x=mx+s*.342*cos(facing),z=mz-s*.342*sin(facing);
+   box(gold,x+.027*sin(facing),1.16,z+.027*cos(facing),.009,.455,.007,-.24,facing,0,metal);
+   for(const v of [-1,1]){
+     const d=.032-.053*v;
+     orb(gold,x+d*sin(facing),1.16+.218*v,z+d*cos(facing),.008,.008,.008,0,0,0,metal)
+   }
+ }
  box(walnut,mx,1.166,mz,.72,.477,.049,-.24,facing);
  image(mail,mx+.033*sin(facing),1.173,mz+.033*cos(facing),.676,.427,facing,-.24);
  solid(mx,mz,.69,.46);light(mx,1.68,mz,.7,0xffdd99,1.65);
@@ -417,16 +449,10 @@ export function* buildHouse(T,scene,camera,api){
    }
    camera.position.copy(position);camera.rotation.set(pitch,yaw,0,'YXZ');
    gait.step(dt,hypot(position.x-x,position.z-z),camera,input.aim?0:api.motion.amount*.59);
-   if(!api.reduced||orbitSpeed>1){
-     angle+=dt*orbitSpeed;
-     tooth+=dt*(orbitSpeed===1?1:7);
-     if(tooth>=1){
-       tooth%=1;
-       const u=centre.x-position.x,v=centre.z-position.z,r=hypot(u,v);
-       if(r<4.2)api.foley('escapement',(orbitSpeed===1?.88:.61)*(1-r/4.2)**2,(cos(yaw)*u-sin(yaw)*v)/max(1,r))
-     }
+   if(drive(dt,orbitSpeed>1,api.reduced)){
+     const u=centre.x-position.x,v=centre.z-position.z,r=hypot(u,v);
+     if(r<4.2)api.foley('escapement',(orbitSpeed===1?.88:.61)*(1-r/4.2)**2,(cos(yaw)*u-sin(yaw)*v)/max(1,r))
    }
-   for(let i=0;i<4;i++)planets[i].rotation.z=2.443*i+angle*(2*PI/28)/(1+i*.94);
    let best=Infinity;near=null;
    for(const o of objects){
      const u=o.x-position.x,v=o.z-position.z,r=hypot(u,v);

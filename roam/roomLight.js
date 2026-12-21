@@ -32,8 +32,8 @@ export const glossGLSL=probeGLSL+`
  }
 `;
 
-export function roomMaps(T,id,dusk={value:0}){
- const data=maps[id],bytes=unpackLight(data.data);
+export function roomMaps(T,id,dusk={value:0},data=maps[id]){
+ const bytes=unpackLight(data.data);
  const floor=new T.DataTexture(bytes.subarray(0,96*96*4),96,96);
  const grid=new T.Data3DTexture(bytes.subarray(96*96*4),16,8,16);
  for(const texture of [floor,grid]){
@@ -53,8 +53,8 @@ export function roomMaps(T,id,dusk={value:0}){
    bakedFloor:{value:floor},bounceVolume:{value:grid},roomOrigin:{value:origin},roomSize:{value:size},nightfall:dusk
  };
 }
-export function roomLight(T,scene,id,dusk,grain){
- const lighting=roomMaps(T,id,dusk);
+export function roomLight(T,scene,id,dusk,grain,probe){
+ const lighting=roomMaps(T,id,dusk,probe);
  const visited=new Set();
  scene.traverse(mesh=>{
    if(!mesh.isMesh||mesh.isReflector)return;

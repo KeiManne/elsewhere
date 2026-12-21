@@ -209,7 +209,11 @@ async function extract(page,name,room){
    const code=result.outputFiles[0].text;
    await p.addScriptTag({content:code});
    const file=path.join(__dirname,'../roam/roomLight.json'),only=process.argv.slice(3);
+   // The club and gym load with their own web modules. Preserve their
+   // bakes when running a partial pass on the rest of the city.
+   const isolated=['jazz','gym'],target=name=>path.join(path.dirname(file),name+'Light.json');
    const previous=only.length?JSON.parse(fs.readFileSync(file)):{};
+   if(only.length)for(const name of isolated)if(fs.existsSync(target(name)))previous[name]=JSON.parse(fs.readFileSync(target(name)));
    for(const name of only)if(!Object.hasOwn(rooms,name))throw Error('Unknown room '+name);
    for(const [name,room] of Object.entries(rooms)){
      if(only.length&&!only.includes(name)&&previous[name]){rooms[name]=previous[name];continue}
@@ -239,6 +243,10 @@ async function extract(page,name,room){
      if(room.eye)room.gloss=encode(pixels.subarray(45056));
      const red=pixels.subarray(0,45056).filter((_,i)=>i%4===0);
      console.log(name,'red range',Math.min(...red),Math.max(...red),'mean',Math.round(red.reduce((x,y)=>x+y,0)/red.length))
+   }
+   for(const name of isolated){
+     if(rooms[name]!==previous[name])fs.writeFileSync(target(name),JSON.stringify(rooms[name])+'\n');
+     delete rooms[name]
    }
    fs.writeFileSync(file,JSON.stringify(rooms)+'\n')
  }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

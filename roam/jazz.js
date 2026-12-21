@@ -5,6 +5,7 @@ import {castMap} from './portFaces.js';
 import faces from './surfaces/nami.webp';
 import {lateSet} from './lateSet.js';
 import {roomLight} from './roomLight.js';
+import probe from './jazzLight.json' with {type:'json'};
 import {listeningRoom} from './clubLight.js';
 export {bookRoom} from './clubLight.js';
 import {bartender} from './bartender.js';
@@ -73,7 +74,7 @@ export function* jazz(T,scene,camera,api){
  room.targets.push(ren.target);
  yield;
  const deck=recordDeck(T,scene,camera,room,api);
- const freeLight=roomLight(T,scene,'jazz',undefined,grain);
+ const freeLight=roomLight(T,scene,'jazz',undefined,grain,probe);
  const previous=room.player.clone();
  let near=null,vinyl=false,audible=false,needle=0,odd=delivered&&!api.has('ren-vinyl');
  function record(side=odd,local=false){

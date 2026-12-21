@@ -1,3 +1,21 @@
+// Same flight on a 30 Hz phone or a desktop. After contact the drops
+// flatten onto reception and stay there until the room is put away.
+export function spill(i,age,drop){
+ const speed=.64+.687*(i%5)*.25;
+ const start=1.492+.009*i;
+ const elapsed=Math.max(0,age-start);
+ const time=(speed+Math.sqrt(speed*speed+19.62*.245))/9.81;
+ const t=Math.min(time,elapsed),d=1.041*i+.167;
+ const spread=Math.min(1,(elapsed-t)*36);
+ const travel=(.221+.16*Math.sin(3.16*i+1.32)+.136*(i%4))*.73;
+ const length=.047+travel*t;
+ drop.x=-length*(.816+.139*Math.cos(d));drop.z=length*Math.sin(d)*.94;
+ drop.y=Math.max(.001,.245+(speed-4.905*t)*t);
+ drop.r=age<start?0:.0022+.00119*(i%4);
+ drop.h=drop.r*(1.36-spread*1.17);drop.r*=1+spread*1.84;
+ return drop
+}
+
 // The rematch prize sits on reception. Keep the print local to this save.
 export function gymCoffee(T,scene,api){
  const can=document.createElement('canvas');can.width=768;can.height=320;
@@ -28,6 +46,13 @@ export function gymCoffee(T,scene,api){
  part(lid,new T.CylinderGeometry(.049,.052,.011,40),blue,.014);
  ring(lid,.045,.005,blue,.02);
  part(lid,new T.SphereGeometry(.004,8,5),coffee,.024).position.x=.046;
+ const milk=new T.InstancedMesh(new T.SphereGeometry(1,9,6),new T.MeshStandardMaterial({color:0xb27343,roughness:.24}),14);
+ milk.frustumCulled=false;root.add(milk);
+ const matrix=new T.Matrix4(),drop={};
+ const froth=new T.MeshStandardMaterial({color:0xedd6ad,roughness:.62});
+ ring(cup,.035,.0021,froth,.129);
+ const swish=part(cup,new T.CircleGeometry(.023,24),froth,.13);
+ swish.rotation.x=-Math.PI/2;
  const shade=part(root,new T.CircleGeometry(.054,32),new T.MeshBasicMaterial({color:0x281c14,transparent:true,opacity:.49,depthWrite:false}),0);
  shade.rotation.x=-Math.PI/2;
  const grips=[new T.Vector3(),new T.Vector3()];
@@ -44,6 +69,18 @@ export function gymCoffee(T,scene,api){
    const u=clamp((age-1.48)/.467),hop=clamp((age-1.947)/.16);
    const top=.132+rise;
    lid.position.set(-.174*u,top*(1-u)+u*(1-u)*1.01+.058*hop*(1-hop),.266*u+.038*hop);
+   milk.visible=age>(api.reduced?2.06:1.492);
+   if(milk.visible){
+     for(let i=0;i<milk.count;i++){
+       const {x,y,z,r,h}=spill(i,age,drop);
+       matrix.makeScale(r,h,r).setPosition(x,y,z);
+       milk.setMatrixAt(i,matrix)
+     }
+     milk.instanceMatrix.needsUpdate=true
+   }
+   const slosh=squeeze*Math.sin(34*(age-1.42))*Math.exp(-4.3*Math.max(0,age-1.5));
+   swish.position.x=.007+.014*slosh;
+   swish.scale.set(1+.54*slosh,.69-slosh,.92);
    lid.rotation.set(-.48*Math.sin(u*Math.PI),u*3.21,Math.PI*2*u+.23*Math.sin(hop*Math.PI));
    for(let i=0;i<2;i++)grips[i].set((i?1:-1)*(.154-.05*squeeze),1.167+rise,-.55);
    return grasp

@@ -8,7 +8,8 @@ const [dir,game]=process.argv.slice(2).filter(a=>!a.startsWith('--'));
 const stairs=process.argv.includes('--stairs');
 const steps=process.argv.includes('--step');
 const foyer=process.argv.includes('--foyer');
-const portraits=foyer||stairs||process.argv.includes('--portraits');
+const coffee=process.argv.includes('--coffee');
+const portraits=coffee||foyer||stairs||process.argv.includes('--portraits');
 if(!dir)throw Error('Supply an output folder');
 const url=pathToFileURL(path.resolve(game||__dirname+'/../roam/index.html')).href;
 fs.mkdirSync(dir,{recursive:true});
@@ -43,6 +44,7 @@ async function run(browser,width,height){
  }
  if(process.argv.includes('--fixed'))await p.addInitScript(()=>localStorage.setItem('km.camera.v1','{"amount":0}'));
  if(steps&&process.argv.includes('--afterpost'))await p.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz','valley-block','altima','liner-blade','circuit-box','coordinates'])));
+ if(coffee)await p.addInitScript(()=>localStorage.setItem('km.elsewhere.v1',JSON.stringify(['dunes','house','jazz','altima','phil-spar','phil-coffee'])));
  await p.goto(url);
  if(portraits||steps){
    // The map transition runs on the browser clock. Skip the arrival
@@ -56,6 +58,17 @@ async function run(browser,width,height){
      });
    };
    await p.evaluate(()=>{start();$('#arrival button')?.click();tick(5)});
+   if(coffee){
+     await travel('gym');
+     await p.evaluate(()=>{move('A',14,'coffee');test(prompted().includes('coffee'),'prize ready');tap('KeyE');tick(26)});
+     await shot('latte',()=>tick(1));
+     await shot('squeeze',()=>tick(4));
+     await shot('spill',()=>tick(2));
+     await shot('lid',()=>{tick(8);test(found().includes('phil-lid'),'lid popped')});
+     await shot('landed',()=>tick(15));
+     await p.evaluate(()=>{tick(28);move('D',5);move('A',5);test(!prompted().includes('coffee'),'one coffee per save')});
+     await p.close();return
+   }
    if(steps){
      const foot=process.argv.includes('--foot'),late=process.argv.includes('--afterpost');
      if(foot)await p.evaluate(()=>{tap('KeyF');test($('#switch span').textContent==='Ride skiff','on foot')});

@@ -70,7 +70,7 @@ export function roomLight(T,scene,id,dusk,grain){
    const leather=id==='gym'&&m.userData.leather;
    if(!bar&&!shop&&!m.isMeshStandardMaterial&&!m.isMeshPhongMaterial)return;
    visited.add(m);
-   if(bar&&grain)m.reliefMap=grain.plate;
+   if((bar||leather)&&grain)m.reliefMap=grain.plate;
    const shade=m.onBeforeCompile,key=m.customProgramCacheKey();
    m.customProgramCacheKey=()=>key+'-roomLight-'+id+(finish||'')+(leather?'-leather':'');
    m.onBeforeCompile=shader=>{
@@ -147,18 +147,40 @@ export function roomLight(T,scene,id,dusk,grain){
          reflectedLight.indirectDiffuse+=diffuseColor.rgb*(bounce*.93+vec3(.036,.014,.01)*canvas);
          #include <aomap_fragment>
        `);
-       if(leather){
+       if(leather&&grain){
+         shader.uniforms.leatherMap={value:grain.plate};shader.uniforms.hideReady=grain.loaded;
          shader.vertexShader='varying vec3 hidePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
            #include <begin_vertex>
            hidePoint=position;
          `);
-         shader.fragmentShader='varying vec3 hidePoint;\n'+glossGLSL+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+         shader.fragmentShader='uniform sampler2D leatherMap; uniform float hideReady; varying vec3 hidePoint;\n'+glossGLSL+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
            #include <roughnessmap_fragment>
-           // Cut the grain out below a pixel. The wrist seam stays visible.
-           vec3 stamp=hidePoint*937.;
-           float relief=sin(stamp.x+1.81*sin(stamp.y))*sin(stamp.y+stamp.z);
-           float fine=1.-smoothstep(.82,3.,length(fwidth(stamp)));
-           roughnessFactor+=fine*.113*relief;
+           // Follow the rounded knuckle in glove coordinates. Cross-fade the
+           // side panels into the crown to avoid stretching on a closed fist.
+           vec3 h=hidePoint*3.34;
+           vec3 weights=pow(abs(normalize(cross(dFdx(h),dFdy(h)))),vec3(4.));
+           weights/=max(.001,dot(weights,vec3(1.)));
+           vec4 hide=(texture2D(leatherMap,h.zy)*weights.x+texture2D(leatherMap,h.xz)*weights.y+
+             texture2D(leatherMap,h.xy)*weights.z-.5)*hideReady;
+           float cuff=smoothstep(.19,.26,-hidePoint.y);
+           float band=hidePoint.y+.396+hidePoint.x*hidePoint.x*.94;
+           float pixel=min(.013,fwidth(band));
+           float seam=1.-smoothstep(.0005,.0021+pixel,abs(band));
+           float stitch=1.-smoothstep(.0003,.0012+pixel,abs(abs(band)-.0037));
+           vec2 run=hidePoint.xz+vec2(0.,.009);
+           float dash=fract(atan(run.x,run.y)*11.459156);
+           stitch*=smoothstep(.08,.17,dash)*(1.-smoothstep(.68,.775,dash));
+           float fine=1.-smoothstep(.001,.005,pixel);
+           diffuseColor.rgb*=1.+cuff*(hide.r*1.378-.51*seam*fine);
+           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.65,.45),.66*stitch*fine*cuff);
+           roughnessFactor=clamp(roughnessFactor+cuff*(hide.a*.83+.17*seam),.235,.91);
+         `).replace('#include <normal_fragment_maps>',`
+           #include <normal_fragment_maps>
+           vec3 grainU=dFdx(vViewPosition),grainV=dFdy(vViewPosition);
+           vec3 a=cross(normal,grainU),b=cross(grainV,normal);
+           float det=dot(grainU,b);
+           vec3 emboss=sign(det)*(dFdx(hide.r)*b+dFdy(hide.r)*a);
+           normal=normalize(normal+emboss*(.00037*cuff/max(.00000002,abs(det))));
          `).replace('#include <opaque_fragment>',`
          vec3 surfaceNormal=inverseTransformDirection(normal,viewMatrix);
          vec3 eyeDirection=normalize(cameraPosition-roomPoint);
@@ -166,7 +188,7 @@ export function roomLight(T,scene,id,dusk,grain){
          float edge=pow(1.-clamp(dot(eyeDirection,surfaceNormal),0.,1.),3.);
          float leather=1.-smoothstep(.061,.22,vColor.r-vColor.g)*smoothstep(.007,.057,vColor.g-vColor.b);
          outgoingLight+=roomReflection(roomPoint,reflected,.39)*(.053+.29*edge)*leather;
-         outgoingLight*=1.+.109*fine*relief;
+         outgoingLight+=leather*edge*hide.g*.027;
          #include <opaque_fragment>
        `)
        }

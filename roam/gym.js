@@ -1,4 +1,6 @@
 import {gymCoffee} from './gymCoffee.js';
+import {reliefMap} from './relief.js';
+import hide from './surfaces/grainLeather.webp';
 import {roomLight} from './roomLight.js';
 import {gymRoom} from './gymRoom.js';
 import {fighter,gymCast} from './gymFighters.js';
@@ -56,7 +58,7 @@ export function* gym(T,scene,camera,api){
  yield;
  const phil=boxer(T,scene,true,api,cast),p=me.pos,q=phil.pos;
  const coffee=gymCoffee(T,scene,api);
- const freeLight=roomLight(T,scene,'gym');
+ const freeLight=roomLight(T,scene,'gym',undefined,reliefMap(T,scene,hide));
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
  const hud=document.createElement('div'),call=document.createElement('div');
  hud.className='round-clock';hud.hidden=true;

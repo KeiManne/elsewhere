@@ -1,3 +1,4 @@
+import {finish as surface} from './stock.js';
 import {streetView} from './streetView.js';
 import streets from './surfaces/ocean-drive.webp';
 import {gymDoor,slidingFrame} from './gymWindow.js';
@@ -72,6 +73,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
      `)
    }
  }
+ surface(T,scene,vinyl,'hide');
  weather(chalk,reliefMap(T,scene,plaster),3.46,1.12,.68);
  weather(steelWork,reliefMap(T,scene,steelPlate),2.67,1.29,.93);
  const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.5,.5,1,14),ball=new T.SphereGeometry(.5,10,7);
@@ -468,7 +470,8 @@ export function* gymRoom(T,scene,camera,api={},cast){
      const a=j*PI/2+.785,v=.193*sin(a),w=.193*cos(a);
      pipe(0,.584,0,v,-.202,w,.028,black);
      shiny(v*1.089,-.305,w*1.089,.064,.324,.03,black,a,.015);
-     piece(strapGeo,steelWork,v,-.146,w,1,1,1,steel,a)
+     piece(strapGeo,steelWork,v,-.146,w,1,1,1,steel,a);
+     for(const y of [-.264,-.389])piece(ball,steelWork,.234*sin(a),y,.234*cos(a),.02,.02,.011,steel,a)
    }
    for(const y of [-.443,-1.763]){
      pipe(0,y,0,0,y+.063,0,.475,black,vinyl);
@@ -585,11 +588,32 @@ export function* gymRoom(T,scene,camera,api={},cast){
  // Reception and equipment drop at the glazed entrance.
  box(-5.448,.48,-2.066,4.194,.964,1.051,0x39404c);
  for(let j=0;j<38;j++)box(-7.435+j*.107,.486,-2.601,.067,.936,.041,0x1c2230);
- box(-5.45,1.019,-2.062,4.333,.124,1.221,0xa3815f);
+ const oak=surface(T,scene,new T.MeshStandardMaterial({roughness:.427}),'oak');
+ piece(new RoundedBoxGeometry(4.333,.124,1.221,2,.019),oak,-5.45,1.019,-2.062,1,1,1,0xbb875b);
+ for(const side of [-1,1]){
+   piece(cube,steelWork,-5.45,1.004,-2.062+side*.611,4.278,.021,.006,steel);
+   piece(cube,steelWork,-5.45+side*2.167,1.004,-2.062,.006,.021,1.184,steel)
+ }
  panel(root,-5.45,.563,-2.637,2.118,.419,whiteMark,PI);
  box(-6.442,1.404,-2.071,.769,.461,.067,black);
  box(-6.441,1.179,-2.079,.084,.23,.11,steel);
  bottle(-4.095,1.083,-1.71,red);
+ // A split ring with the keys to the lockers, beside the check-in book.
+ const brass=0xdca956;
+ piece(strapGeo,steelWork,-3.649,1.087,-2.493,.654,.654,.644,steel,0,0,PI/2);
+ for(const [a,b] of [[-.23,0],[.481,.008]]){
+   const dx=-sin(a),dz=-cos(a);
+   const x=-3.649+dx*.031,z=-2.493+dz*.031,y=1.086+b;
+   piece(cube,steelWork,x+dx*.044,y,z+dz*.044,.012,.006,.076,brass,a);
+   for(const t of [.046,.061,.072])piece(cube,steelWork,x+dx*t-.005*cos(a),y,z+dz*t+.005*sin(a),.021,.005,.006,brass,a);
+   piece(strapGeo,steelWork,x,y,z,.339,.386,.374,brass,a,0,PI/2)
+ }
+ const number=map(128,80,(c,w,h)=>{
+   c.fillStyle='#12325b';c.fillRect(0,0,w,h);c.fillStyle='#ecdfbd';c.textAlign='center';
+   c.font='bold 48px monospace';c.fillText('08',w*.5,56);noise(c,w,h,16)
+ });
+ shiny(-3.586,1.091,-2.48,.098,.014,.065,navy,-.21);
+ panel(root,-3.586,1.099,-2.48,.098,.065,number,Math.PI-.21,false,-PI/2);
  for(let i=0;i<3;i++)box(-4.588,1.094+i*.015,-2.177,.37,.015,.495,ivory,.168*i);
  // Quote panel above the bags and a framed collection in the lobby.
  const plaque=map(512,280,(c,w,h)=>{

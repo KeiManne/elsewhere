@@ -1,5 +1,6 @@
 // Fine timber work, planted borders and the tea service share the voxel grid.
 // Rebuild only after an edit. No trim survives the loss of its support.
+import {celadon,plum,teaFlow,tip,cupY,pivotX,pivotY} from './teaTray.js';
 import {padDepth} from './pond.js';
 export function garden(T,scene,api,get,liquid,camera){
  const {floor,sin,cos,PI,min,max,hypot}=Math;
@@ -150,8 +151,22 @@ export function garden(T,scene,api,get,liquid,camera){
    // The post keeps its hinge, brass trim and raised flag until a delivery.
    box(.5,8.047,-11.5,1.085,.108,1.085,timber);
    box(.5,7.94,-11.5,1.021,.05,1.021,brass);
-   box(.5,7.11,-10.989,.827,.087,.057,timber);
-   box(.5,7.093,-10.951,.32,.043,.045,brass);
+   box(.5,8.124,-11.5,.98,.046,.98,red);
+   box(.5,7.15,-10.979,.894,.135,.062,ink);
+   box(.5,7.097,-10.933,.91,.027,.085,brass);
+   box(.5,7.21,-10.933,.91,.027,.091,brass);
+   box(.5,7.175,-10.891,.968,.049,.026,0xb45425);
+   for(const s of [-1,1]){
+     const x=.5+s*.431;
+     box(x,7.575,-10.994,.036,.709,.027,timber);
+     for(const y of [7.286,7.871]){
+       box(x,y,-10.978,.079,.079,.031,brass,0,PI/4);
+       box(x,y,-10.957,.021,.021,.022,ink)
+     }
+     box(.5,7.468+s*.221,-10.993,.641,.014,.017,brass);
+     box(.5+s*.316,7.468,-10.993,.014,.438,.017,brass)
+   }
+   plum(box,.5,7.362,-10.988,.023,0xb93d29,brass);
    group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
  }
  // Scatter along the exposed edges of the actual leaves. The coordinate
@@ -342,40 +357,97 @@ export function garden(T,scene,api,get,liquid,camera){
  const set=new T.Group(),stand=new T.Group();scene.add(stand);stand.add(set);
  stand.position.set(13.91,0,-11.69);stand.rotation.y=-PI/2;
  set.position.set(-13.92,0,11.5);
- const flag=batch(3),pot=batch(16,set),tray=batch(21,set),steam=batch(9,set),cup=batch(10);
- const rest=new T.Vector3(13.91,7.108,-11.92),lip=new T.Vector3();
- const liquidTea=new T.Mesh(new T.BoxGeometry(.196,.016,.196),new T.MeshLambertMaterial({color:0x9d6223}));
+ const flag=batch(3),pot=batch(68,set),tray=batch(75,set),steam=batch(16,set),cup=batch(34);
+ const {enamel,lamp}=celadon(T);
+ tray.material=pot.material=cup.material=enamel;
+ steam.castShadow=false;
+ const rest=new T.Vector3(13.92,cupY,-11.92),lip=new T.Vector3();
+ const liquidTea=new T.Mesh(new T.BoxGeometry(.191,.016,.191),new T.MeshLambertMaterial({color:0xbf6e15}));
+ const leaves=batch(4,liquidTea);
+ group=leaves;
+ box(.024,.008,.02,.046,.004,.023,0x757224,-.41);
+ box(.049,.009,.008,.023,.005,.019,0x505115,-.41);
+ box(-.039,.008,-.052,.026,.004,.012,0xfde58b);
+ box(-.061,.008,-.036,.019,.004,.011,0xffecb3);
+ leaves.castShadow=false;
  cup.add(liquidTea);
  group=flag;flag.position.set(1.04,7.48,-11.46);
  box(0,.41,0,.08,.91,.08,brass);
  box(0,.74,.18,.103,.245,.39,red);
  box(0,.74,.32,.112,.13,.11,cream);
  group=pot;
- box(0,.173,0,.41,.29,.36,tea);
- for(const y of [.082,.259])box(0,y,0,.415,.02,.369,brass);
- for(const side of [-1,1]){
-   box(0,.169,.181*side,.087,.092,.013,cream,0,.78);
-   box(0,.169,.194*side,.049,.051,.014,tea,0,.78)
+ const green=0x193c36,rim=0xb6782e,rose=0xf59397;
+ box(0,.174,0,.41,.25,.36,tea);
+ box(0,.044,0,.367,.057,.329,green);
+ box(0,.029,0,.373,.012,.337,rim);
+ for(const y of [.079,.272]){
+   box(0,y,0,.419,.012,.369,brass);
+   box(0,y+.016,0,.413,.006,.363,cream)
  }
- box(0,.34,0,.345,.068,.29,cream);
- box(0,.406,0,.12,.064,.12,brass);
- box(-.26,.233,0,.24,.096,.112,tea,0,-.55);
- box(-.358,.31,0,.088,.104,.115,brass);
- for(const h of [.092,.267])box(.254,h,0,.183,.055,.067,brass);
- box(.335,.18,0,.052,.18,.07,brass);
- for(const side of [-1,1])box(-.21,.078,side*.16,.171,.068,.081,brass);
+ for(const side of [-1,1]){
+   plum(box,.018,.178,.182*side,.024,0xffb4b8,brass);
+   for(const t of [-1,1]){
+     box(.018+t*.115,.173,.183*side,.071,.025,.005,cream,0,.63*t);
+     box(.018+t*.096,.157,.184*side,.023,.023,.006,rose)
+   }
+   // Pins turn in the two fixed journals either side of the pot.
+   box(-.249,.084,side*.167,.139,.06,.072,green);
+   box(-.265,.078,side*.209,.044,.044,.088,brass)
+ }
+ box(0,.31,0,.386,.026,.334,green);
+ box(0,.329,0,.379,.018,.335,brass);
+ box(0,.352,0,.34,.031,.292,cream);
+ box(0,.373,0,.26,.018,.22,tea);
+ box(0,.401,0,.069,.044,.073,rim);
+ box(0,.429,0,.118,.035,.105,brass);
+ box(-.254,.226,0,.237,.091,.112,tea,0,-.56);
+ box(-.329,.276,0,.065,.102,.121,green,0,-.56);
+ box(-.359,.296,0,.065,.072,.091,brass,0,-.56);
+ box(-.386,.305,0,.031,.048,.058,ink,0,-.56);
+ for(const h of [.092,.267])box(.263,h,0,.148,.043,.052,brass);
+ box(.335,.18,0,.052,.207,.07,rim);
+ for(let k=0;k<5;k++)box(.335,.119+.031*k,0,.067,.025,.079,k%2?timber:ink);
  group=tray;
  box(13.89,7.018,-11.5,1.27,.036,.67,ink);
  box(14.186,7.11,-11.51,.46,.15,.405,timber);
+ box(14.186,7.168,-11.51,.469,.035,.416,ink);
+ for(let i=-3;i<=3;i++)box(14.186+i*.055,7.19,-11.51,.043,.012,.371,i%2?rim:brass);
+ for(const side of [-1,1]){
+   box(14.18,7.11,-11.51+.203*side,.293,.062,.008,ink);
+   for(let i=-3;i<=3;i++)box(14.18+i*.04,7.11,-11.51+.209*side,.013,.062,.012,rim);
+   for(let i=0;i<2;i++){
+     const x=13.34+i*1.093;
+     box(x,7.053,-11.5+.316*side,.103,.058,.054,rim);
+     box(x,7.093,-11.5+.316*side,.059,.014,.036,brass)
+   }
+ }
  for(const side of [-1,1]){
    box(13.92,7.154,-11.51+side*.223,.064,.24,.061,brass);
    box(13.92,7.26,-11.51+side*.223,.091,.091,.111,timber);
-   box(13.92,7.26,-11.51+side*.289,.058,.058,.021,brass)
+   box(13.92,7.26,-11.51+side*.289,.063,.063,.021,brass,0,.785);
+   box(13.92,7.26,-11.51+side*.303,.02,.02,.011,ink);
  }
- box(13.69,7.073,-11.5,.391,.057,.38,red);
+
  for(const side of [-1,1]){
    box(13.89,7.058,-11.5+side*.315,1.25,.047,.038,red);
    box(13.89,7.085,-11.5+side*.315,1.25,.016,.023,brass)
+ }
+ // Slide the lacquered saucer down a pair of runners before reaching
+ // for the cup. A guest can approach either end of the long table.
+ const carriage=batch(8),slide=batch(5);
+ const reach=new T.Vector3();
+ group=carriage;
+ box(0,-.05,0,.38,.041,.391,red);
+ box(0,-.022,0,.354,.015,.362,brass);
+ box(0,-.007,0,.329,.014,.329,ink);
+ for(const s of [-1,1]){
+   box(s*.164,-.05,0,.018,.042,.387,timber);
+   box(s*.164,-.022,0,.018,.012,.34,brass)
+ }
+ group=slide;
+ for(const s of [-1,1]){
+   box(s*.106,-.082,.5,.042,.043,1,timber);
+   box(s*.106,-.064,.5,.026,.011,1,brass)
  }
  // A shallow celadon cup with a real hollow. Only the liquid rises.
  group=cup;
@@ -384,7 +456,64 @@ export function garden(T,scene,api,get,liquid,camera){
    box(0,.074,side*.107,.24,.12,.026,cream);
    box(side*.107,.074,0,.026,.12,.193,cream);
    box(0,.115,side*.108,.246,.021,.03,0x39516d);
-   box(side*.108,.115,0,.03,.021,.19,0x39516d)
+   box(side*.108,.115,0,.03,.021,.19,0x39516d);
+   box(0,.132,side*.109,.246,.007,.026,rim);
+   box(side*.109,.132,0,.026,.007,.19,rim);
+   box(0,.019,side*.112,.237,.009,.018,0x39516d);
+   box(side*.112,.019,0,.018,.009,.209,0x39516d);
+   plum(box,0,.063,side*.122,.012,0x34588d,rose)
+ }
+ // The fingers curl around the outside walls. Let the cup occlude them
+ // naturally instead of drawing the tool hand on top of the porcelain.
+ const grip=batch(10,cup),sleeve=new T.Mesh(cube,new T.MeshLambertMaterial({color:0x333b48}));
+ scene.add(sleeve);
+ const wrist=new T.Vector3(),arm=new T.Vector3(),forward=new T.Vector3(0,0,1);
+ group=grip;
+ box(.166,.041,-.012,.095,.121,.206,0xd48c58);
+ for(let i=0;i<3;i++){
+   box(.098,.013+i*.039,-.127,.111,.038,.045,i===1?0xc77a49:0xe39e68)
+ }
+ box(.1,.064,.123,.126,.073,.054,0xe29964,0,.21);
+ box(.057,.059,.148,.041,.045,.014,0xf2b382);
+ box(.217,.006,.037,.106,.144,.176,0x273241);
+ box(.236,.006,.037,.019,.15,.181,0xba6b40);
+ // The postbox presents the same tea house the player can see beyond
+ // the springboard. Slide a whole print out of the slot before turning it.
+ const print=batch(131);
+ group=print;
+ box(0,.248,0,.74,.492,.014,cream);
+ for(let i=-5;i<=5;i++)for(const y of [.023,.471]){
+   box(i*.063,y,.008,.033,.017,.005,i%2?red:0x355274,0,.34)
+ }
+ // Postage on the reverse is visible across the top as it emerges.
+ box(.23,.364,-.009,.119,.126,.007,0xc14224);
+ plum(box,.23,.364,-.015,.019,cream,brass);
+ box(.013,.218,-.009,.007,.298,.007,0x947559);
+ for(let j=0;j<3;j++)box(.168,.123+j*.053,-.009,.201,.008,.006,0x947559);
+ for(let j=0;j<4;j++)box(-.174,.128+j*.064,-.009,j?.217:.132,.017,.006,0x613d35,0,.037*j);
+ box(0,.248,.008,.663,.386,.006,0x496687);
+ for(let i=0;i<4;i++)box(0,.197+i*.047,.012,.664,.048,.005,[0xfaaa73,0xf9a081,0xe89194,0x99799d][i]);
+ box(.178,.34,.016,.091,.092,.008,0xffd573);
+ for(const s of [-1,1]){
+   box(.178+s*.05,.34,.018,.018,.053,.007,0xffd573);
+   box(.178,.34+s*.05,.018,.051,.018,.007,0xffd573)
+ }
+ box(0,.12,.016,.665,.13,.009,0x416b63);
+ for(let j=0;j<4;j++){
+   box(.33-j*.028-.021,.163+j*.019,.021,.042+.056*j,.02,.007,0x254e54)
+ }
+ box(.061,.182,.021,.304,.102,.014,timber);
+ for(const s of [-1,1]){
+   box(.061+s*.113,.184,.031,.045,.071,.01,0xffdb74);
+   box(.061+s*.113,.184,.037,.005,.071,.003,red)
+ }
+ box(.061,.17,.03,.078,.079,.011,0x42222a);
+ for(let j=0;j<4;j++)box(.061,.23+j*.02,.031,.394-j*.068,.021,.012,j?0x343044:ink);
+ for(let j=0;j<6;j++)box(.063,.127-j*.012,.028,.094+j*.027,.01,.006,0xebae65);
+ box(-.261,.174,.031,.03,.222,.015,ink);
+ for(let j=0;j<6;j++)box(-.258+j*.029,.223+j*.017,.031,.036,.028,.022,ink);
+ for(const [x,y] of [[-.28,.267],[-.219,.301],[-.173,.332],[-.106,.316],[-.056,.354]]){
+   plum(box,x,y,.046,.02,0xea798b,cream)
  }
  // A pressed flower slips from the envelope when the letter comes out.
  const flower=batch(5);
@@ -402,7 +531,14 @@ export function garden(T,scene,api,get,liquid,camera){
  }
  function pour(){
    if(serve||sip||!tray.visible)return;
-   if(full){sip=1.27;api.foley('tea',.45)}
+   if(full){
+     const dx=camera.position.x-rest.x,dz=camera.position.z-rest.z;
+     reach.set(dx,0,min(0,dz));
+     const slide=min(1.23,hypot(dx,dz)-.74);
+     if(slide>.12&&reach.lengthSq()>.01)reach.setLength(slide);
+     else reach.setScalar(0);
+     sip=1.27;api.foley('tea',.45)
+   }
    else{serve=1.34;framing=true;api.foley('pour',.63)}
  }
  // At arm’s length the spout can sit outside a narrow field of view.
@@ -416,49 +552,84 @@ export function garden(T,scene,api,get,liquid,camera){
    pourAngle.set(pitch,turn,0);
    camera.quaternion.slerp(frame.setFromEuler(pourAngle),amount*u*u*(3-2*u))
  }
- function letter(){if(!mail)fall=1.2;mail=true}
- function update(dt,t,p,rings){
+ function letter(){fall=2.46;mail=true}
+ function update(dt,t,p,rings,third){
    partGrass(p,dt);
    floatPads(false,p,rings);
    wind.value=t;
    fall=max(0,fall-dt);
-   flower.visible=fall>0&&!api.reduced;
+   print.visible=fall>0&&!get(0,7,-11)&&p.z>-10.65;
+   const age=2.46-fall;
+   if(print.visible){
+     const open=api.reduced?1:min(age,fall)*1.94;
+     const feed=min(1,open*2),rise=min(1,max(0,open*2-1));
+     print.position.set(.5,7.136,-11.417+.578*feed);
+     print.rotation.x=PI/2-1.41*rise*rise*(3-2*rise)
+   }
+   flower.visible=print.visible&&age>.41&&age<1.94&&!api.reduced;
    if(flower.visible){
-     const f=1-fall/1.2;
-     flower.position.set(.5+.3*sin(f*5),7.14-f*f,.69*f-10.86);
-     flower.rotation.set(-f*1.24,0,f*4)
+     const f=(age-.41)/1.53;
+     flower.position.set(.5+.251*sin(f*7),7.418-1.29*f*f,.27*f-10.473);
+     flower.rotation.set(-f*1.24,0,f*4);
+     flower.scale.setScalar(min(1,14*f,(1-f)*9))
    }
    const lowered=mail?-1.49:0;
    flag.rotation.x+=(lowered-flag.rotation.x)*(api.reduced||!dt?1:1-Math.exp(-10*dt));
    tray.visible=pot.visible=cup.visible=[13,14].every(x=>[-13,-12].every(z=>get(x,6,z)===2&&!get(x,7,z)));
    if(!tray.visible)serve=sip=0;
+   if(sip&&hypot(p.x-rest.x,p.y-6,p.z-rest.z)>2.86)sip=0;
    const k=serve>0?min(1,serve*3,(1.34-serve)*4):0,u=k*k*(3-2*k);
    if(serve>0&&serve<=dt||sip>0&&sip<=dt){
      full=serve>0;api.storage.setItem(teaKey,full?'full':'empty');api.foley('glass',.36)
    }
-   const lift=sip>0?min(1,sip*2.9,(1.27-sip)*2.54):0;
-   const raise=raised=api.reduced?0:lift*lift*(3-2*lift);
-   cup.position.copy(rest);cup.rotation.set(0,0,0);cup.scale.setScalar(1-.25*raise);
+   const hold=min(sip,1.27-sip),lift=min(1,max(0,(hold-.224)*4.35));
+   const advance=api.reduced?0:min(1,hold/.215);
+   carriage.visible=tray.visible;
+   carriage.position.copy(rest).addScaledVector(reach,advance*advance*(3-2*advance));
+   const length=carriage.position.distanceTo(rest);
+   slide.visible=tray.visible&&length>.002;
+   if(slide.visible){
+     slide.position.copy(rest);slide.scale.z=length;
+     slide.rotation.y=Math.atan2(reach.x,reach.z)
+   }
+   const raise=api.reduced?0:lift*lift*(3-2*lift);
+   raised=api.reduced?0:min(1,max(0,(hold-.109)/.115));
+   cup.position.copy(carriage.position);cup.rotation.set(0,-PI/2,0);cup.scale.setScalar(1-.25*raise);
    if(raise){
-     lip.set(.061,-.122,-.43).applyQuaternion(camera.quaternion).add(camera.position);
+     lip.set(.043*min(1,camera.aspect/1.45),-.118,-.46).applyQuaternion(camera.quaternion).add(camera.position);
      cup.position.lerp(lip,raise);cup.position.y+=.138*sin(raise*PI);
      cup.quaternion.slerp(camera.quaternion,raise);cup.rotateX(.57*raise)
    }
-   const fill=full?(sip>0?max(0,min(1,3.3*(sip-.48))):1):serve>0?min(1,max(0,1.78*(1.06-serve))):0;
-   liquidTea.visible=fill>0;liquidTea.position.y=.05+.077*fill;
+   grip.visible=sleeve.visible=raised>0&&!third;
+   if(grip.visible){
+     // Reach from below the view, then leave the cup back on its coaster.
+     lip.set(.47,-.49,-.26).applyQuaternion(camera.quaternion).add(camera.position);
+     grip.position.copy(lip).sub(cup.position).applyQuaternion(frame.copy(cup.quaternion).invert())
+       .multiplyScalar((1-raised)**2/cup.scale.x);
+     wrist.set(.238,0,.034).add(grip.position).multiplyScalar(cup.scale.x).applyQuaternion(cup.quaternion).add(cup.position);
+     arm.subVectors(lip,wrist);
+     sleeve.position.lerpVectors(wrist,lip,.5);
+     sleeve.scale.set(.118,.129,arm.length()+.028);
+     sleeve.quaternion.setFromUnitVectors(forward,arm.normalize())
+   }
+   lamp.value=get(15,7,-12)===6?1:0;
+   group=steam;group.count=0;
+   const fill=full?(sip>0?max(0,min(1,3.3*(sip-.48))):1):serve>0?teaFlow(1.34-serve,box):0;
+   liquidTea.visible=fill>0;liquidTea.position.y=.042+.077*fill;
+   leaves.rotation.y=.74*fill+raise*1.27;
    sip=max(0,sip-dt);
    serve=max(0,serve-dt);
    // Keep the brass journals centred in the two bearings throughout the pour.
-   pot.rotation.z=u*.72;
+   pot.rotation.z=u*tip;
    pot.position.set(.265,-.078,0).applyQuaternion(pot.quaternion);
-   pot.position.x+=13.92;pot.position.y+=7.26;pot.position.z=-11.51;
-   group=steam;group.count=0;
+   pot.position.x+=pivotX;pot.position.y+=pivotY;pot.position.z=-11.51;
    if(tray.visible){
-     if(u>.91)box(13.694,7.288,-11.5,.036,.141,.036,0xd78b3d);
      for(let i=0;i<5;i++){
        const rise=(t*.7+i*.2)%1;
        const pouring=fill>.16&&!sip;
-       box((pouring?13.69:14.16)+sin(6*rise+2*t)*.054,(pouring?7.24:7.61)+rise*.403,-11.5,.028,.032,.029,0xf3e6d8)
+       const size=.018+.023*sin(PI*rise);
+       const x=pot.position.x-.427*sin(pot.rotation.z),y=pot.position.y+.435*cos(pot.rotation.z);
+       box((pouring?13.69:x)+sin(6*rise+2*t)*.054,(pouring?7.24:y)+rise*.403,-11.51,size,size,size,0xf3e6d8)
      }
      group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
    }

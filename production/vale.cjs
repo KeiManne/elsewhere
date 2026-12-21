@@ -416,7 +416,7 @@ async function play(browser,touch){
    assert.equal(await page.locator('.v-hint').textContent(),'','Clear the walking view');
    await tick(31);await release();await tick(20);await photo('bridge');
    await look(403,-27);await photo('east');await look(-403,27);
-   await drive('up',199);await photo('letter','Read the letter');await use();await tick(36);await photo('petal');
+   await drive('up',199);await photo('letter','Read the letter');await use();await tick(14);await photo('mail-slot');await tick(22);await photo('petal');
    assert((await saved()).found.includes('valley-letter'));
    await look(449,79);await drive('up',52);await photo('jade');await drive('secondary',1);await photo('board');
    assert((await saved()).edits.some(([i,b])=>i===40847&&b===15),'springboard on jade');
@@ -440,7 +440,7 @@ async function play(browser,touch){
    await look(0,499);
    await drive('left',25);await photo('tray','Pour tea');await use();await tick(30);await photo('pour');
    await tick(67);await photo('full','Drink tea');assert.equal((await saved()).tea,'full');
-   await use();await tick(39);await photo('sip');await tick(50);await photo('empty','Pour tea');
+   await use();await tick(16);await photo('cup-up');await tick(23);await photo('sip');await tick(50);await photo('empty','Pour tea');
    assert.equal((await saved()).tea,'empty');
    await use();await tick(87);assert.equal((await saved()).tea,'full');
    await look(-448,-76);await look(-449,-74);await drive('up',76);await photo('leave');

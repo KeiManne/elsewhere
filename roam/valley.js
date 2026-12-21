@@ -900,7 +900,7 @@ export function* buildValley(T,scene,camera,api){
    const station=mine.update(dt,ambient,p,revision,!atCart&&(!!canine||!!animal&&crowd.facingPet()));
    if(canine)animal=canine;
    if(station&&(!canine||station!=='Talk to Bea'))animal=station;
-   details.update(dt,ambient,p,brook.rings);
+   details.update(dt,ambient,p,brook.rings,third);
    // Aiming down at the practice stump is an edit, even if the fox is nearby.
    const drop=dig.nearest;
    if(target?.x===bench.x&&target.z===bench.z&&target.y===bench.y||
@@ -923,7 +923,7 @@ export function* buildValley(T,scene,camera,api){
    // to break a log and should leave the pickup hint visible.
    const talking=details.serving||watching||api.speaking&&!!belt.closest('.choosing');
    if((animal||talking||walking===1||ride)&&!mining)border.visible=ghost.visible=outline.visible=false;
-   held.visible=!third;
+   held.visible=!third&&!details.sipping;
    if(third){
      camera.getWorldDirection(direction);
      for(let i=1;i<=22;i++){
@@ -986,7 +986,6 @@ export function* buildValley(T,scene,camera,api){
      held.position.y+=bow?.141+.09*wild.drawn:.005;
      held.position.z-=bow?.25:.137
    }
-   if(details.sipping)held.position.lerp(probe.set(.171,-.201,-.323),details.sipping);
    held.position.applyQuaternion(camera.quaternion).add(camera.position);
    held.quaternion.copy(camera.quaternion);
    held.rotateY(bow?.54:.27+swing*.46);

@@ -216,7 +216,7 @@ async function journey(browser,touch){
      await tick(63);await stop('blink','');await tick(16);await stop('after','');
      await approach(0,533,['D',29],['W',83],['D',35]);
      await decline('customs');await speak('Rook','customs',58,'cap');await tick(56);await stop('listening','');await reply();
-     await tick(49);await stop('knock','');
+     await tick(17);await stop('rattle','');await tick(32);await stop('knock','');
      await page.evaluate(()=>test($('#toast').hidden&&$('#radar').hidden,'clear view of the answer from the crate'));
      await tick(150);await speak('Rook','eaten',68,'hungry');
      await page.close();console.log('PASS',touch?'touch':'desktop','market close-ups');return

@@ -332,8 +332,9 @@ export function* buildDunes(T,scene,camera,api,saved){
    walkEye.copy(camera.position);walkFacing.copy(camera.quaternion);a.walkFov=camera.fov;
    if(a.name==='Rook'&&port.knocking){
      const p=port.crate;
-     camera.position.set(sx+p.x+.48,p.y+.79,sz+p.z+1.53);
-     camera.lookAt(sx+p.x,p.y+.58,sz+p.z+.49);fov=narrow?57:42
+     const retreat=narrow?max(0,.79/max(.36,camera.aspect)-1.04):0;
+     camera.position.set(sx+p.x+.48+.33*retreat,p.y+.79+.12*retreat,sz+p.z+1.53+retreat);
+     camera.lookAt(sx+p.x+(narrow?.034:0),p.y+.58,sz+p.z+.49);fov=narrow?64:42
    }else if(a.bed){
      const age=motion*T.MathUtils.smoothstep(a.age,.49,1.6);
      camera.position.set(a.x+(narrow?.062:.355)-.13*age,a.y+1.86-.024*age,a.z+(narrow?1.677:1.78));

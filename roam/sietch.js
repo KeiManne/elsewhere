@@ -3,6 +3,7 @@ import {teaLight} from './teaLight.js';
 import {flaskBody} from './teaVessels.js';
 import {teaStand} from './teaStand.js';
 import {cupKey,pourEnd,sipEnd,swallow} from './teaMotion.js';
+import {fillTime,tapState} from './tap.js';
 import {waterWindow} from './waterWindow.js';
 import {lockWall,laySill} from './airlock.js';
 import {buildNow} from './construct.js';
@@ -90,7 +91,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
  const serviceWare=teaLight(T),flaskModel=flaskBody(T,serviceWare.metal);
  const mint={name:'Mint',bed:true,x:steps.x,y:steps.y,z:steps.z-4.916,height:1.531};
  let garden,cistern,watch=0,watering=false,bloom=api.has('mint-watered');
- let flask,tea,stream,handle,level,fill=0,serving=0,sipping=0;
+ let flask,tea,stream,beads,needle,handle,level,fill=0,serving=0,sipping=0;
  let drink=api.has('water-run')?api.storage?.getItem(cupKey):null;
  function markCup(value){drink=value;api.storage?.setItem(cupKey,value)}
  function ready(){return near?.id===0&&drink==='full'&&!serving&&!sipping}
@@ -472,12 +473,41 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      line(bronze,u-.52,sill+1.83,w-.29,u,sill+1.83,w,.066);
      pot(bronze,u,sill+1.734,w,.075,.219,.075);
      for(const a of [1.64,1.82])pot(iron,u,sill+a,w,.086,.044,.086);
+     // Compression nuts, braided collars and a brass pressure gauge.
+     for(const i of [.07,.156,.62,.685,1.63,1.76,1.904,2.07,2.14]){
+       pot(iron,u-.52,sill+i,w-.29,.089,.056,.089);
+       pot(0xe1a951,u-.52,sill+i+.018,w-.29,.094,.016,.094)
+     }
+     for(const a of [1.635,1.67,1.707,1.73,1.775,1.91]){
+       pot(0xd49a58,u,sill+a,w,.089,.014,.089)
+     }
+     pot(shade,u,sill+1.623,w,.059,.011,.059);
+     const gx=u-.52,gy=sill+1.147,gz=w-.136;
+     pot(iron,gx,gy,gz-.04,.172,.16,.172,0,PI/2);
+     part(arc,0xeaaf62,gx,gy,gz+.044,.159,.159,.225);
+     pot(0xfce5b4,gx,gy,gz+.037,.154,.02,.154,0,PI/2);
+     for(let k=0;k<=32;k++){
+       const a=2.32-k*.145;
+       box(k<5?0xa62214:shade,gx+.125*sin(a),gy+.125*cos(a),gz+.049,k%4?.004:.008,k%4?.015:.032,.003,-a)
+     }
+     pot(0x583020,gx,gy,gz+.072,.022,.04,.022,0,PI/2);
+     pot(0xd4a36d,gx,gy,gz+.099,.011,.016,.011,0,PI/2);
+     const pin=batch(root);
+     pin.box(0xae1f0d,0,.035,0,.011,.161,.009);
+     needle=pin.finish();needle.position.set(gx,gy,gz+.058);
      handle=group(root,u-.21,sill+1.83,w-.12);
      const valve=batch(handle);
      valve.pot(bronze,0,.089,0,.046,.178,.046);
-     valve.box(0xa52812,0,.193,0,.39,.064,.102);valve.finish();
+     valve.box(0xa52812,0,.193,0,.39,.064,.102);
+     valve.pot(iron,0,.209,0,.04,.069,.04);
+     valve.pot(pale,0,.246,0,.023,.007,.023);
+     for(const s of [-1,1])for(const x of [.123,.144,.165])valve.box(0x671a11,s*x,.193,0,.007,.066,.105);
+     valve.finish();
      flask=bottleGlass(root,u,sill+.014,w,.599);
-     const glass=batch(root,light);glass.pot(0x8ee5fc,0,.134,0,.017,.266,.013);
+     const glass=batch(root,light);glass.pot(0x58bfd5,0,.134,0,.017,.266,.013);
+     glass.pot(0xd2faf3,.007,.134,.011,.003,.266,.003);
+     glass.orb(0xd6f4ed,0,.265,0,.017,.005,.014);
+     for(let i=0;i<=10;i++)box(pale,u+.016,sill+.169+i*.026,w+.208,i%5?.008:.016,.003,.003);
      level=glass.finish();level.position.set(u,sill+.168,w+.204);
      const waterLight=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.64,depthWrite:false});
      const pour=batch(root,waterLight);
@@ -486,8 +516,9 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      pour.part(water,0xffe5b4,-.011,-.476,.009,.47,1,.54);
      pour.part(water,0xb0f4fd,.005,-.479,.009,.51,1,.56);
      water.dispose();
-     for(let i=0;i<8;i++)pour.orb(i%3?0xc8fff9:0x8cd1d9,.031*sin(4*i),-.925+.017*sin(7*i),.026*cos(4*i),.006,.009,.006);
-     stream=pour.finish();stream.position.set(u,sill+1.62,w)
+     stream=pour.finish();stream.position.set(u,sill+1.62,w);
+     beads=new T.InstancedMesh(new T.SphereGeometry(1,6,4),waterLight,15);
+     beads.position.set(u,sill+.685,w);beads.frustumCulled=false;root.add(beads)
    }else{
      tea=teaTable(root,-.8,.91,land(-.8,.91));counter(-.328,1.447,.417,.417,land(-.8,.91)+1.65);
    }
@@ -598,14 +629,27 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      if(sipping>(api.reduced?2.33:sipEnd))sipping=0
    }
    tea.pose(serving,sipping,complete,drink==='empty',time);
-   if(fill>0&&fill<1)fill=min(1,fill+dt/1.51);
-   const flow=Math.min(1,fill*9,(1-fill)*7);
-   handle.rotation.y=flow*PI*.49;
-   level.scale.y=max(.001,(fill-.09)/.91);
-   stream.visible=flow>0&&!held;
+   if(fill>0&&fill<1)fill=min(1,fill+dt/fillTime);
+   const jet=fill>0&&fill<1?tapState(fill,api.reduced):null;
+   handle.rotation.y=(jet?.valve||0)*PI*.49;
+   needle.rotation.z=2.08-(jet?.needle||0)*3.27;
+   level.scale.y=max(.001,jet?.level??fill);
+   stream.visible=!!jet&&!held;
+   beads.visible=stream.visible&&!api.reduced&&jet.head===1;
    if(stream.visible){
-     stream.scale.set(flow*(.89+.11*sin(time*39)),min(1,fill*13),flow);
+     const width=min(1,fill*12,(1-fill)*9)*(.95+.05*sin(time*39));
+     stream.scale.set(width,jet.head-jet.tail,width);
+     stream.position.y=beads.position.y+.935-.952*jet.tail;
      stream.rotation.y=.85*sin(time*19)+.411*cos(time*37)
+   }
+   if(beads.visible){
+     for(let i=0;i<beads.count;i++){
+       const hop=.092+.072*(.5+.5*cos(i*12.1)),a=(time/hop+i*.712)%1;
+       const r=.014+.049*a,drop=.0061*(1-a);
+       d.position.set(r*cos(i*2.4),4.905*hop*hop*a*(1-a),r*sin(i*2.4));
+       d.scale.set(drop,drop*1.57,drop);d.rotation.set(0,i,.61-a);d.updateMatrix();beads.setMatrixAt(i,d.matrix)
+     }
+     beads.instanceMatrix.needsUpdate=true
    }
    if(watch&&(ride||abs(player.x-steps.x)>2.06||player.z>steps.z-2.83))watch=0;
    if(watch){

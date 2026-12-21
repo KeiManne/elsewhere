@@ -631,6 +631,12 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    box(shade,a*.426,.699,.526,.082,.133,.018);
    pad(steel,a*.426,.674,.546,.094,.124,.039);
    line(black,a*.49,.684,.565,a*.361,.684,.565,.011);
+   for(const y of [.624,.714])line(brass,a*.467,y,.57,a*.385,y,.57,.005);
+   for(const x of [.37,.482])line(steel,a*x,.654,.557,a*x,.72,.557,.009);
+   for(const y of [.059,.249,.818,.919]){
+     pot(black,a*.425,y,.54,.012,.008,.012,half);
+     box(brass,a*.425,y,.544,.017,.003,.003,0,0,a*2.86*y)
+   }
    for(const y of [.059,.249,.818,.919])pot(iron,a*.425,y,.523,.019,.031,.019,half);
    for(const y of [.123,.858])box(0xf0cea0,0,y,.486,.744,.015,.012);
  }
@@ -640,23 +646,52 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  for(let j=0;j<3;j++){
    const y=.4+.133*j;
    box(0x0f0d10,0,y,.512,.624,.089,.022);
-   box(0xba8758,0,y+.052,.536,.64,.018,.087,-.171);
+   if(j!==2)box(0xba8758,0,y+.052,.536,.64,.018,.087,-.171);
    box(steel,0,y-.049,.53,.63,.011,.052);
-   for(const a of sides)pot(steel,.335*a,y,.512,.012,.014,.012,half)
+   for(const s of sides){
+     pot(black,.333*s,y,.523,.017,.014,.017,half);
+     pot(brass,.333*s,y,.531,.01,.011,.01,half);
+     box(shade,.333*s,y,.538,.012,.003,.001,0,0,y*8*s)
+   }
  }
  box(0xf3d497,.032,.228,.5,.357,.128,.021,0,0,-.041);
- for(let k=0;k<17;k++)box(shade,-.008+.012*k,.222-k*.0005,.514,.004+.005*abs(sin(k*7)),k%3?.053:.078,.005);
+ for(let k=0;k<33;k++)box(shade,-.008+.006*k,.192-k*.00025,.514,.002+.003*abs(sin(k*7)),k%3?.033:.042,.005);
+ for(const a of sides)pot(iron,.032+a*.16,.263-a*.006,.512,.006,.007,.006,half);
  box(red,-.085,.243,.515,.046,.078,.006);
  pad(red,-.107,.209,.515,.086,.041,.007);
  for(const y of [.252,.264])box(ivory,-.085,y,.52,.048,.006,.006);
  for(let k=0;k<17;k++)box(clay,.26*sin(6.32*k+1.47),k%2?.78+.028*cos(k):.205+.078*cos(k),.486,.013+.045*abs(cos(k)),.003,.004,0,0,.322*cos(7*k));
  metal.mount(cargo,freight);
+ // The stowaway pushes the lip open and knocks a sock loose.
+ const visor=new T.Group(),tag=new T.Group();cargo.add(visor,tag);
+ visor.position.set(0,.718,.497);tag.position.set(.438,.68,.593);
+ pad(0xc49458,0,0,.042,.64,.02,.089);
+ line(brass,-.316,.002,.087,.316,.002,.087,.005);
+ for(const x of [-.25,-.21,.21,.25])line(iron,x-.012,0,0,x+.012,0,0,.014);
+ metal.mount(visor,freight);
+ line(0x9a6643,0,0,0,.001,-.145,0,.004);
+ for(const s of sides)line(0x9a6643,.001,-.145,0,.039*s,-.18,0,.004);
+ pad(red,0,-.193,0,.098,.037,.009);pad(red,0,-.234,0,.039,.106,.009);
+ pad(red,-.019,-.279,0,.076,.033,.01);pad(0xe8c6a3,-.056,-.279,0,.018,.033,.009);
+ for(const y of [-.212,-.23])box(ivory,0,y,.005,.039,.008,.002);
+ metal.mount(tag,freight);
+ const label=document.createElement('canvas');label.width=256;label.height=64;
+ const ink=label.getContext('2d');
+ ink.fillStyle='#ceae80';ink.fillRect(0,0,256,64);ink.fillStyle='#401e13';ink.font='bold 23px monospace';
+ ink.fillText('SUNPORT   08',5,21);ink.font='bold 31px monospace';ink.fillText('SOCKS',5,53);
+ ink.strokeStyle=ink.fillStyle='#982e11';ink.lineWidth=3;ink.strokeRect(122,24,130,34);ink.font='bold 22px monospace';ink.fillText('12 PAIRS',134,49);
+ const stamp=new T.CanvasTexture(label);stamp.colorSpace=T.SRGBColorSpace;stamp.anisotropy=4;
+ const slip=new T.Mesh(new T.PlaneGeometry(.21,.056),new T.MeshBasicMaterial({map:stamp}));
+ slip.position.set(.09,.25,.513);slip.rotation.z=-.041;cargo.add(slip);
  // Two eyes peer through the louvres when the passenger hears a knock.
  const hatch=new T.Group();cargo.add(hatch);hatch.position.set(0,.665,.512);
  for(const s of sides){
-   light.part(ball,amber,s*.096,0,0,.051,.036,.023);
-   light.part(ball,black,s*.096,0,.021,.014,.032,.007);
-   light.part(ball,ivory,s*.096-.013,.013,.027,.007,.007,.003)
+   light.part(ball,0x74341c,s*.096,0,.002,.055,.039,.021);
+   light.part(ball,amber,s*.096,0,.007,.051,.036,.022);
+   light.part(ball,0xf38b33,s*.096,0,.019,.036,.035,.013);
+   light.part(ball,black,s*.096,0,.029,.018,.033,.009);
+   light.part(ball,ivory,s*.096-.009,.014,.037,.007,.007,.003);
+   light.part(ball,0xf8d589,s*.096+.015,-.009,.036,.003,.003)
  }
  light.mount(hatch,lit);
  let curious=0;
@@ -715,6 +750,11 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    const since=3.1-curious;
    cargo.rotation.z=api.reduced?0:curious?.052*(tap(since)-tap(since-.179)-tap(since-.48)+tap(since-.56)-tap(since-.764)):.024*sin(t*23)*max(0,cos(t*1.88))**6;
    cargo.position.y=1.067+.49*abs(cargo.rotation.z);
+   const open=min(1,max(0,(since-.412)*6.2),curious*5);
+   visor.rotation.x=-.171-.89*(api.reduced?+hatch.visible:open*(1+.25*tap(since-.556)));
+   const swing=x=>x<0?0:sin(x*6.72)*Math.exp(-x*1.91);
+   tag.rotation.z=api.reduced?.062:.062-cargo.rotation.z+.08*sin(t*2.71)
+     +(curious?.49*(swing(since)+swing(since-.179)-swing(since-.48)-swing(since-.564)-swing(since-.764)):0);
    for(const [j,walker] of walkers.entries()){
      walker.root.visible=distance<44;
      if(!walker.root.visible)continue;

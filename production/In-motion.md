@@ -1,5 +1,7 @@
 # Rematches on the Mac
 
+See [Swanston to Alba](Swanston-to-Alba.md#the-long-race) for the 21 December follow-up with the new steering animations and the return to the desert.
+
 On 20 December 2026, Brave completed 18 races in 22 minutes on an M5 Mac. The test alternated between the kart and bike, used items and watched each replay with music enabled. We left one more race with the engine running to check that the sound stopped.
 
 | What we measured | Result |

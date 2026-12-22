@@ -31,8 +31,21 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
  };
  await tick(15);
  if(process.argv.includes('--lyrebird')){
-   await turn(16,26);await move('W',676);await turn(68);await move('W',297);
-   await turn(241);await move('CA',258);await view('lyrebird');
+   // On touch, walk the last leg with a partial stick deflection.
+   const leg=async(keys,n)=>{
+     if(!phone)return move(keys,n);
+     const b=await page.locator('#joystick').boundingBox();
+     await page.evaluate(n=>{
+       $('#joystick').addEventListener('pointerdown',e=>{
+         test(e.pointerType==='touch','touch joystick');frames60(n)
+       },{once:true})
+     },n);
+     const left=keys==='CA';
+     await page.touchscreen.tap(b.x+b.width/2-(left?13:0),b.y+b.height/2-(left?0:32));
+     await tick(15)
+   };
+   await turn(16,26);await leg('W',676);await turn(68);await leg('W',297);
+   await turn(241);await leg('CA',258);await view('lyrebird');
    if(!process.argv.includes('--reduce'))for(let i=0;i<4;i++){
      await page.evaluate(i=>{
        drawNow=true;

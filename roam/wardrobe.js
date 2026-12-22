@@ -86,9 +86,42 @@ export function seams(ink){
  ink.customProgramCacheKey=()=>key+'-garment';
  ink.onBeforeCompile=shader=>{
    compile(shader);
-   shader.vertexShader='varying vec3 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+   shader.vertexShader='attribute vec2 drape;varying vec3 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
      #include <begin_vertex>
      cloth=vec3(uv,0.);
+     if(abs(uv.x-3.5)<1.&&drape.x>.5){
+       // Carry the cloth round the elbow or knee instead of closing
+       // the upper piece with a second wrist or ankle cuff.
+       float joint=1.-smoothstep(.002,.083,position.y);
+       transformed.xz*=1.+joint*(uv.x<3.5?.26:.095);
+       transformed.y-=.014*joint;
+       cloth.y+=1.;
+     }
+     bool longCoat=abs(uv.x-6.)<.5;
+     if((longCoat||abs(uv.x-2.)<.5)&&position.y<.34){
+       float lean=mix(drape.x,drape.y,smoothstep(-.124,.124,position.x));
+       if(lean>1.24){
+         float rise=-cos(lean),run=max(.57,sin(lean));
+         float lap=1.-smoothstep(-.056,.056,position.z);
+         float fold=1.-smoothstep(-.19,.31,position.y);
+         transformed.x*=1.+.147*fold;
+         transformed.z-=lap*fold*(longCoat?.153:.087)*(1.-rise)*run;
+         float surface=(.102-transformed.z*rise)/run;
+         transformed.y+=lap*max(0.,surface-position.y);
+       }else if(position.y<.138){
+         float a=clamp(lean,-.67,.94);
+         float hem=1.-smoothstep(longCoat?-.196:-.133,.108,position.y);
+         float front=1.-smoothstep(-.143,.024,position.z);
+         float rear=smoothstep(-.03,.134,position.z);
+         float lift=.091*a*a+.013*abs(a);
+         transformed.y+=hem*lift*(.77+.23*front);
+         transformed.x*=1.+hem*(longCoat?.064:.133);
+         float reach=longCoat?(a>0.?.18:.13):(a>0.?.127:.098)*(1.-.77*smoothstep(.127,.20,abs(position.x)));
+         transformed.z-=hem*(reach*a+(.037+.065*abs(a))*(front-rear));
+         float tension=sin(43.*position.x+2.*a+position.y*8.);
+         transformed.z+=.006*hem*tension*(1.-.59*abs(a));
+       }
+     }
      #ifdef USE_INSTANCING_COLOR
        cloth.z=fract(dot(instanceColor.rgb,vec3(13.19,47.17,19.28)));
      #endif
@@ -96,7 +129,8 @@ export function seams(ink){
    shader.fragmentShader='varying vec3 cloth;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      if(cloth.x>1.5&&vViewPosition.z<19.){
-       float part=floor(cloth.x+.5),x=abs(cloth.x-part),h=cloth.y;
+       bool upper=cloth.y>.9;
+       float part=floor(cloth.x+.5),x=abs(cloth.x-part),h=upper?cloth.y-1.:cloth.y;
        float aa=max(.0007,fwidth(h)+.31*fwidth(x));
        float weight=1.-smoothstep(6.,19.,vViewPosition.z);
        vec3 base=diffuseColor.rgb;
@@ -111,6 +145,15 @@ export function seams(ink){
        // Tension folds run out from a bent elbow or the side seam. Pull
        // the highlight towards the crest and seat the shadow beside it.
        if(part>5.5||part<4.5){
+         if(part>5.5){
+           float a=sin(61.*x+9.*h+1.38*sin(13.*h+4.*x));
+           float ripple=(.5+.5*a)*(.5+.5*a);
+           float pull=(1.-smoothstep(.11,.38,abs(h+.047)))*smoothstep(.012,.128,x);
+           base*=1.+(.33*ripple-.108)*pull;
+           float storm=abs(h-.335-.107*x-.013*sin(8.*x));
+           base*=1.-.31*(1.-smoothstep(.002,.006+aa,storm));
+           base+=vec3(.023,.016,.012)*(1.-smoothstep(.001,.003+aa,abs(storm-.006)));
+         }
          float at=part>5.5?.15:.21;
          float along=h-at+.117*cos(15.*x+cloth.z*9.)*sin(13.*h+.81);
          float fold=sin(along*72.+2.7*sin(along*44.+11.*x)+3.*x+cloth.z);
@@ -134,7 +177,7 @@ export function seams(ink){
          if(cloth.z>.49)base*=.866+.134*sin(3.14159*baffle);
          base*=1.-.31*yoke-.29*hem-.42*welt-.21*join-.43*lip;
          base=mix(base,vec3(.022,.02,.018),facing);
-         base+=zip*vec3(.29,.25,.208)*(.54+.46*cos(h*578.)*detail)*(1.-opening);
+         base+=zip*vec3(.173,.148,.113)*(.54+.46*cos(h*578.)*detail)*(1.-opening);
          base+=vec3(.094,.086,.069)*stitch*detail*(1.-smoothstep(.051,.076,abs(h-.063)));
          float teeth=smoothstep(.414,.426,h)*(1.-smoothstep(.454,.457,h));
          base+=teeth*zip*vec3(.377,.294,.209);
@@ -161,10 +204,10 @@ export function seams(ink){
          base+=(vec3(.29,.206,.132)*pin+.071*welt*(.5+.5*cos(h*607.)))*(1.-smoothstep(.002,.009,aa));
        }else if(part<4.5){
          float seam=1.-smoothstep(.002,.007+aa,abs(x-.25));
-         float cuff=1.-smoothstep(.002,.006+aa,abs(h-.033));
+         float cuff=upper?0.:1.-smoothstep(.002,.006+aa,abs(h-.033));
          base*=1.-.33*seam-.24*cuff;
          if(part<3.5){
-           float knit=1.-smoothstep(.027,.04,h);
+           float knit=upper?0.:1.-smoothstep(.027,.04,h);
            base*=1.-.18*knit+.079*knit*detail*cos(x*493.);
            base*=1.-.16*(1.-smoothstep(.002,.01+aa,abs(h-.291+.065*x)));
          }else{

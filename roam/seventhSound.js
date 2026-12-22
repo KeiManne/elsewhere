@@ -3,16 +3,16 @@ import {carts} from './pushcart.js';
 import {crowdRecording} from './crowdRecording.js';
 import square from './music/square.mp3';
 import {cityAcoustics} from './cityAcoustics.js';
-import {subway} from './timesStreet.js';
+import {subway,shelter} from './timesStreet.js';
 
 const {cos,sin,abs,min,max,hypot,floor}=Math;
 
 export function seventhSound(api,office){
  let mix;
  function dispose(){mix?.dispose();mix=null}
- function listen(p,yaw,cars,people,train,time,show){
+ function listen(p,yaw,cars,people,train,time,show,awning){
    if(!api.audible||!api.output){dispose();return}
-   mix??=avenue(api,office);mix.frame(p,yaw,cars,people,train,time,show)
+   mix??=avenue(api,office);mix.frame(p,yaw,cars,people,train,time,show,awning)
  }
  return {listen,dispose}
 }
@@ -74,7 +74,7 @@ function avenue(api,office){
  const vent=stream(1623,1.12);
  const left=stream(417,2.17,-.714),right=stream(696,3.16,.687);
  let next=0,foot=0,last=-1,sleeper=0,flash=0,call=0,roof;
- function frame(p,yaw,cars,people,train,time,show){
+ function frame(p,yaw,cars,people,train,time,show,awning){
    if(time<next)return;
    next=time+.039;
    const x=cos(yaw),z=-sin(yaw);
@@ -83,11 +83,12 @@ function avenue(api,office){
    const above=1-.833*subwayLevel,now=clock();
    const u=p.x-office.x,v=office.z-p.z;
    const edge=max(0,min(1,7.78-abs(u),v+.17,1.17-p.y));
-   const cover=edge*max(0,min(1,(3.1-v)*.56));
+   const booth=edge*max(0,min(1,(3.1-v)*.56));
+   const cover=max(booth,shelter(awning,p.x,p.z));
    enclosure(max(subwayLevel,.83*cover));
-   if(cover&&!roof)roof=flashing(ctx,noise,channel,start);
+   if(booth&&!roof)roof=flashing(ctx,noise,channel,start);
    if(roof){
-     const level=cover*(api.speaking?.122:.201)*(.91+.14*sin(1.734*time));
+     const level=booth*(api.speaking?.122:.201)*(.91+.14*sin(1.734*time));
      roof[0](level,bearing(p.x-1.12,office.z-.84),now);
      roof[1](level,bearing(p.x+1.12,office.z-.84),now)
    }

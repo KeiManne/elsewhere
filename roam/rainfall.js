@@ -36,7 +36,8 @@ const vertex=neon+apron+movingLight+`
      vec2 over=counter-q;
      bool cover=abs(over.x)<7.27&&over.y<1.034&&over.y>-.94;
      vec2 stRoof=beneath(q);
-     bool under=abs(stRoof.x)<roofSize.x&&stRoof.y>0.&&stRoof.y<roofSize.y;
+     // The record bins extend four metres behind the glass.
+     bool under=abs(stRoof.x)<roofSize.x&&stRoof.y> -4.4&&stRoof.y<roofSize.y;
      alpha=smoothstep(.58,2.3,distance(p,cameraPosition))*(1.-smoothstep(8.,11.47,distance(p,cameraPosition)));
      float cutoff=under?4.63:cover?3.096:-.09;
      alpha*=smoothstep(cutoff,cutoff+.19,p.y)*(.094+.273*h);

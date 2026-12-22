@@ -788,6 +788,13 @@ export function effects(master,grain){
      voice(.124,.531,997,991,.053*strength,0,sidePan);
      return
    }
+   if(kind==='shopStep'){
+     // A heel on the floorboards, muffled by the shop window.
+     voice(0,.142,202,68,.124*strength,0,sidePan,.006);
+     voice(.003,.087,1493,462,.34*strength,1.8,sidePan,.003);
+     voice(.029,.218,404,191,.24*strength,2.1,sidePan,.012);
+     return
+   }
    if(kind==='switch'){voice(0,.053,1090,570,.025);voice(.006,.054,2160,1130,.03,1);return}
    if(!surfaces[kind]||now-last<.102||strength<.03)return;
    last=now;side*=-1;

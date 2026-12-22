@@ -95,9 +95,10 @@ export function panels(T){
    }
    for(const [a,b,c] of T.ShapeUtils.triangulateShape(v.map(([x,z])=>new T.Vector2(x,z)),[]))index.push(base+a,base+c,base+b)
  }
- function rim(v,y,top,tag){
+ function rim(v,y,top,tag,opening=-1){
    const ccw=v.reduce((a,[x,z],i)=>a+x*v[(i+1)%v.length][1]-z*v[(i+1)%v.length][0],0)>0;
    for(let i=0;i<v.length;i++){
+     if(i===opening)continue;
      const a=v[i],b=v[(i+1)%v.length];
      run(...(ccw?b:a),...(ccw?a:b),y,top,tag)
    }
@@ -114,11 +115,12 @@ export function panels(T){
 // The survey's building and edge numbers, in walking order from 42nd.
 // Offsets count window bays from the left as seen from the pavement.
 // Leave the big video boards and the entrance to the box office clear.
+export const lyrebird={bin:1022610,edge:0,start:3};
 const bills=[
  [1085682,6,3,2,'MIDNIGHT MARKET',1],
  [1022581,0,0,2,'NIGHT MAIL',0],
  [1024686,24,0,2,'ALBA',2],
- [1022610,0,3,2,'THE LYREBIRD',0],
+ [lyrebird.bin,lyrebird.edge,lyrebird.start,2,'THE LYREBIRD',0],
  [1024706,0,1,2,'SOUTH BEACH',2],
  [1024706,0,6,2,'AFTERGLOW',1],
  [1022624,1,2,2,'ARCADIA',0],
@@ -165,6 +167,14 @@ export function umbrella(n,roof,dt){
  const rib=Math.min(1,f*1.65),tuck=Math.max(0,(f-.54)/.46);
  n.reef=rib*rib*(3-2*rib);
  n.tuck=tuck*tuck*(3-2*tuck)
+}
+// Fade from the open avenue to the shorter, duller sound under a marquee.
+export function shelter(roof,x,z){
+ if(!roof)return 0;
+ const dx=x-roof.x,dz=z-roof.z;
+ const side=roof.half-Math.abs(dx*roof.nz-dz*roof.nx);
+ const depth=roof.depth-(dx*roof.nx+dz*roof.nz);
+ return Math.max(0,Math.min(1,side+.28,(depth+.21)*1.52))
 }
 export function nearestAwning(rows,x,z){
  let near=null,best=144;

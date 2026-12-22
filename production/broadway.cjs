@@ -30,6 +30,26 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
    }
  };
  await tick(15);
+ if(process.argv.includes('--lyrebird')){
+   await turn(16,26);await move('W',676);await turn(68);await move('W',297);
+   await turn(241);await move('CA',258);await view('lyrebird');
+   if(!process.argv.includes('--reduce'))for(let i=0;i<4;i++){
+     await page.evaluate(i=>{
+       drawNow=true;
+       for(let n=0;n<40&&lamps.length<=i;n++)frames60(1);
+       drawNow=false;
+       test(lamps.length===i+1,'No response at lamp '+i)
+     },i);
+     await stop('lamp'+i)
+   }
+   await page.evaluate(()=>{drawNow=true;frames60(140);drawNow=false});
+   await view('answer');
+   await page.evaluate(()=>{
+     test(window.shopDrawn,'Shop shader never drawn');
+     test(lamps.join(',')===(matchMedia('(prefers-reduced-motion: reduce)').matches?'':'3,2,1,0'),'Lyrebird answer '+lamps)
+   });
+   return
+ }
  if(process.argv.includes('--train')){
    await view('train','Night train to Times Square');
    await use('#interact');await arrive('nyc');await tick(33);await view('subway');

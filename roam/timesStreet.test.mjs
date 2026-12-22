@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {express} from './express.js';
-import {timesStreet,stair,bottom,footprint,subway,awning,nearestAwning,roofHit,umbrella} from './timesStreet.js';
+import {timesStreet,stair,bottom,footprint,subway,awning,nearestAwning,roofHit,umbrella,shelter} from './timesStreet.js';
 
 const street=timesStreet();
 test('shelter, runoff and the camera use the same edge on Broadway’s diagonal',()=>{
@@ -12,6 +12,11 @@ test('shelter, runoff and the camera use the same edge on Broadway’s diagonal'
  const a=x+nx*depth,b=z+nz*depth;
  assert.equal(nearestAwning([roof],a,b),roof);
  assert.equal(nearestAwning([roof],a+13*nx,b+13*nz),null);
+ assert.equal(shelter(null,a,b),0);
+ assert.equal(shelter(roof,a+nx,b+nz),0);
+ assert.ok(shelter(roof,a,b)>0&&shelter(roof,a,b)<1);
+ assert.equal(shelter(roof,a-nx,b-nz),1);
+ assert.equal(shelter(roof,x+nz*(half+.4),z-nx*(half+.4)),0);
  assert.ok(!roofHit(roof,a,2.19,b));
  assert.ok(roofHit(roof,a,3.54,b));
  assert.ok(!roofHit(roof,a+nx,3.54,b+nz));

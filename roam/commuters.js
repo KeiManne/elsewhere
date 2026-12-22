@@ -135,7 +135,9 @@ export function* joints(T,scene,ink,count,operators=0,ground){
        matrix.makeScale(sx,sy,sz);matrix.setPosition(x,y,z);matrix.premultiply(root);
        transform=matrix
      }
-     mesh.setMatrixAt(mesh.count,transform);mesh.setColorAt(mesh.count++,colour.set(c))
+     const slot=mesh.count++;
+     mesh.setMatrixAt(slot,transform);mesh.setColorAt(slot,colour.set(c));
+     return slot
    }
  }
  const cast=castMap(T,faces),heads=[],lips=[],mouth=new T.Vector3();
@@ -179,8 +181,12 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    heads.push(mount(head,facesInk,Math.ceil(count/styles.length)+operators));
    if(i%3===2)yield
  }
- const shirt=mount(garment(T,'jacket'),ink,count);
- const raincoat=mount(garment(T,'raincoat'),ink,count);
+ function outerwear(name){
+   const shell=garment(T,name),drape=new T.InstancedBufferAttribute(new Float32Array(count*2),2);
+   drape.setUsage(T.DynamicDrawUsage);shell.setAttribute('drape',drape);
+   return {draw:mount(shell,ink,count),drape}
+ }
+ const shirt=outerwear('jacket'),raincoat=outerwear('raincoat');
  const neck=mount(garment(T,'neck'),ink,count);
  const face=part(({turn,box})=>{
    turn(0,0,0,[[-.176,.064],[-.062,.064],[-.045,.079],[.022,.092],[.103,.091],[.163,.062],[.178,0]],0xffffff,9,1.236);
@@ -195,8 +201,15 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    turn(0,.064,.012,[[.018,.084],[.056,.109],[.109,.09],[.132,.049],[.137,0]],0xffffff,9,1.223);
    turn(0,0,.064,[[-.039,.067],[.053,.093],[.112,.091],[.161,.043]],0xffffff,8,.839)
  },2*count);
- const sleeves=mount(garment(T,'sleeve'),ink,count*4);
- const trousers=mount(garment(T,'leg'),ink,4*count);
+ // Detailed limbs always come in upper and lower pairs. Store the
+ // distinction on the instance so it follows the pose in reflections.
+ function pair(name){
+   const shape=garment(T,name),halves=new Float32Array(4*count);
+   for(let i=0;i<halves.length;i+=2)halves[i]=1;
+   shape.setAttribute('drape',new T.InstancedBufferAttribute(halves,1));
+   return mount(shape,ink,4*count)
+ }
+ const sleeves=pair('sleeve'),trousers=pair('leg');
  const trainers=mount(garment(T,'shoe'),ink,2*count);
  const distantArm=mount(garment(T,'sleeve',true),ink,count*6);
  const distantLeg=mount(garment(T,'leg',true),ink,4*count);
@@ -284,7 +297,9 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    trunk.makeRotationY(n.yaw).scale(n.scale).setPosition(n.x,n.y,n.z);
    shade(n.x,n.y,n.z,n.scale.x*1.23,n.scale.z*(1+Math.min(1,n.down.fall*2)),n.yaw);
    pivot.multiplyMatrices(trunk,rig.body.matrix);
-   (n.jacket?raincoat:shirt)(pivot,n.body);neck(pivot,n.skin);
+   const top=n.jacket?raincoat:shirt;
+   top.drape.setXY(top.draw(pivot,n.body),0,0);
+   neck(pivot,n.skin);
    if(n.pack)bag(pivot,n.pack);
    upper.multiplyMatrices(pivot,rig.head.matrix);
    if(near)heads[n.style](upper,colour.setRGB(1,0,1),0,-.059,-.005,.95,.97,.946);
@@ -346,7 +361,8 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    pivot.setPosition(sway,height,.012*idle+.026*brace);
    if(seated)local.copy(pivot).invert();
    pivot.premultiply(trunk);
-   (n.jacket?raincoat:shirt)(pivot,body);neck(pivot,skin);
+   const top=n.jacket?raincoat:shirt,torso=top.draw(pivot,body);
+   neck(pivot,skin);
    if(n.driver)uniform(pivot,0xffffff);
    if(n.pack)bag(pivot,n.pack);
    const read=max(scroll,picture);
@@ -380,7 +396,8 @@ export function* joints(T,scene,ink,count,operators=0,ground){
        matrix.setPosition(f.contactX-.038*sin(yaw),n.y+.005,f.contactZ-.038*cos(yaw));
        contact.setMatrixAt(contact.count++,matrix)
      }
-     const hipX=s*width+sway*.77,hipY=height+.012*s*sin(phase)*pace,hipZ=s*.019*swing;
+     // A wider stance moves the feet, not the tops of the thighs.
+     const hipX=s*(seated?.074:.084)+sway*.77,hipY=height+.012*s*sin(phase)*pace,hipZ=s*.019*swing;
      const dx=f.localX-hipX,dy=hipY-f.height,dz=f.localZ-hipZ;
      const length=hypot(dy,dx);
      const angle=atan2(-dz,length),k=Math.acos(min(1,hypot(length,dz)/.95));
@@ -388,6 +405,9 @@ export function* joints(T,scene,ink,count,operators=0,ground){
      if(dx)upper.premultiply(bendArm.makeRotationZ(atan2(dx,dy)));
      upper.setPosition(hipX,hipY,hipZ);
      if(seated)knee.set(0,-.475,0).applyMatrix4(upper).applyMatrix4(local);
+     // The red steps and the tram seats are different heights. Measure
+     // the lap in the leaning torso's frame, as we do for the hands.
+     top.drape.setComponent(torso,s>0?1:0,seated?atan2(-knee.z,-knee.y):angle+k);
      upper.premultiply(trunk);
      leg(upper,pants,0,-.474,0);
      lower.makeRotationX(-2*k).setPosition(0,-.475,0).premultiply(upper);
@@ -448,6 +468,7 @@ export function* joints(T,scene,ink,count,operators=0,ground){
  }
  function begin(){contact.count=0;for(const m of parts)m.count=0}
  function finish(){
+   shirt.drape.needsUpdate=raincoat.drape.needsUpdate=true;
    contact.instanceMatrix.needsUpdate=true;
    for(const m of parts){
      m.visible=m.count>0;

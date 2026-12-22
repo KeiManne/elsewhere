@@ -23,6 +23,24 @@ async function visit(browser,phone,id){
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(/GL_INVALID|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS|Context Lost/i.test(m.text()))errors.push(m.text().slice(0,350))});
  await page.addInitScript(setup);
+ if(id==='nyc'&&process.argv.includes('--lyrebird'))await page.addInitScript(()=>{
+   // Watch the uniforms actually sent to the glass and the shop interior.
+   const gl=WebGL2RenderingContext.prototype,loc=gl.getUniformLocation,send=gl.uniform4fv,reply=new WeakSet();
+   window.lamps=[];window.shopDrawn=false;
+   gl.getUniformLocation=function(program,name){
+     const r=loc.call(this,program,name);
+     if(r&&name==='reply')reply.add(r);
+     return r
+   };
+   gl.uniform4fv=function(r,v,...rest){
+     if(reply.has(r)){
+       window.shopDrawn=true;
+       const i=v.findIndex(x=>x>.5);
+       if(i!==-1&&i!==lamps.at(-1))lamps.push(i)
+     }
+     return send.call(this,r,v,...rest)
+   }
+ });
  if(id==='nyc'&&process.argv.includes('--lunch'))await page.addInitScript(()=>{
    // ACES can turn tyres and coats fully black on a wide night shot.
    // Tag non-finite HDR samples before they reach the tone curve.

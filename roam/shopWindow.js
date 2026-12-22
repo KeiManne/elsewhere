@@ -9,14 +9,15 @@ export function shopWindow(T,scene,light){
  const panes=[],clip=new T.Frustum(),matrix=new T.Matrix4(),face=new T.Vector3();
  const wall=new T.Vector4(),vp=new T.Matrix4(),amount={value:0},moving={value:null};
  const uniforms={paneWall:{value:wall},paneVP:{value:vp},paneWeight:amount,streetCast:moving};
- function register(a,b,x,z,w,nx,nz,id,span){
+ function register(a,b,x,z,w,nx,nz,id,span,display){
    const plane=new T.Plane().setComponents(nx,0,nz,-nx*a-nz*b);
    const box=new T.Box3().setFromPoints([new T.Vector3(a,.43,b),new T.Vector3(x,4.55,z)]);
    panes.push({plane,box,w,x:a,z:b,tx:(x-a)/w,tz:(z-b)/w});
    if(!span)return; // The ticket office lights its own pavement.
    const forward=nz*(x-a)-nx*(z-b)>0,u=forward?a:x,v=forward?b:z;
    function at(t,d){return [u+nz*t+nx*d,.007,v-nx*t+nz*d]}
-   pools.quad([at(0,4.42),at(w,4.42),at(w,0),at(0,0)],[0,1,0],[w,span,id,0])
+   const centre=display?Math.hypot(display.x-u,display.z-v):0;
+   pools.quad([at(0,4.42),at(w,4.42),at(w,0),at(0,0)],[0,1,0],[w,span,id,centre])
  }
  function focus(eye){
    let best,score=101;
@@ -73,11 +74,12 @@ export function shopWindow(T,scene,light){
    }
    return {draw,dispose(){moving.value=null;r.dispose()}}
  }
- function spill(rooms,opened){
+ function spill(rooms,opened,records){
    // One strip per frontage. Share the shop's source image so its colour
    // reaches the matching paving stones, broken at each frame and bay.
    pools.draw(scene,new T.ShaderMaterial({
-     uniforms:{rooms:{value:rooms},opened,street:light.shared.street},depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+     uniforms:{rooms:{value:rooms},opened,street:light.shared.street,reply:{value:records.glow}},
+     depthWrite:false,transparent:true,blending:T.AdditiveBlending,
      vertexShader:`
        attribute vec4 tag;
        varying vec4 bay;
@@ -89,6 +91,7 @@ export function shopWindow(T,scene,light){
      fragmentShader:neon+`
        uniform sampler2D rooms,street;
        uniform float opened;
+       uniform vec4 reply;
        varying vec4 bay;
        varying vec2 st,world;
        void main(){
@@ -101,6 +104,14 @@ export function shopWindow(T,scene,light){
          float fall=smoothstep(.108,.414,st.y)*(1.-smoothstep(.42,4.42,st.y));
          float detail=texture2D(street,world*.454).r;
          float punch=(.57+.43*bars)*(.24+.76*panel)*(.66+.66*detail);
+         float offset=st.x-bay.w;
+         if(bay.w>0.&&abs(offset)<${records.half}){
+           vec4 delta=abs(offset-vec4(${records.lamps.join(',')}));
+           vec4 pools=1.-smoothstep(vec4(.19),vec4(1.31+st.y*.19),delta);
+           float lamp=dot(pools,vec4(.18)+reply*.82);
+           gl_FragColor=vec4(vec3(.29,.155,.062)*(.13+lamp),fall*(.49+.89*detail));
+           return;
+         }
          float end=min(st.x,bay.x-st.x);
          gl_FragColor=vec4(vec3(.023,.018,.012)+.314*tint*tint,opened*fall*punch*smoothstep(.1,.87,end));
        }`

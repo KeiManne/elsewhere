@@ -1,10 +1,11 @@
+import {recordShop} from './recordShop.js';
 import {shopCanopies} from './broadwayCanopies.js';
 import {shopLight,shopWindow} from './shopWindow.js';
 import {streetLamps,streetGloss} from './streetGloss.js';
 import lights from './surfaces/nyc-lights.webp';
 import {neon} from './timesLight.js';
 import {movingLight} from './crossLight.js';
-import {panels,awning} from './timesStreet.js';
+import {panels,awning,lyrebird} from './timesStreet.js';
 import {scenery} from './boardwalk.js';
 import {streetPlate} from './streetPlate.js';
 import asphalt from './surfaces/pavement.jpg';
@@ -176,11 +177,15 @@ export function* theatreDistrict(T,scene,street,light,signs){
    const hotel=id===1024727,glass=[1024714,1076844,1085682,1085493].includes(id);
    const hero=hotel?1:glass?2:id===1022581||id===1024757?3:0;
    const near=x1> -142&&x0<115&&z1> -240&&z0<312;
-   let ring=v,base=0;
+   let ring=v,base=0,front;
    function shell(y){
      if(y<=base)return;
      const texture=[glass?.32:hero?.814:seed,base,y-base,hero];
-     mass.rim(ring,base||-1,y,texture);mass.cap(ring,y,texture);
+
+     const shop=!base&&id===lyrebird.bin;
+     mass.rim(ring,base||-1,y,texture,shop?lyrebird.edge:-1);
+     if(shop)front={top:y,texture};
+     mass.cap(ring,y,texture);
      base=y
    }
    function inset(a,b,dx=0,dz=0){
@@ -220,12 +225,30 @@ export function* theatreDistrict(T,scene,street,light,signs){
      const w=hypot(e-a,f-b);if(w<4.31)continue;
      const nx=(f-b)/w,nz=(a-e)/w,yaw=Math.atan2(nx,nz);
      const mix=glass?.32:hero?.814:seed,span=5.2+4.37*mix;
-     roofs.push(...awning(id,j,ccw>0?e:a,ccw>0?f:b,nx*ccw,nz*ccw,w,span));
-     windowside.register(a,b,e,f,w,nx*ccw,nz*ccw,mix,span);
+     const row=awning(id,j,ccw>0?e:a,ccw>0?f:b,nx*ccw,nz*ccw,w,span);
+     roofs.push(...row);
+     const display=front&&j===lyrebird.edge;
+     if(display){
+       // Leave the survey solid for feet and the camera. Cut only the
+       // ground-floor wall and continue its texture past the opening.
+       const {x,z,nx,nz,half}=row[0],{top,texture}=front;
+       const left=[x-nz*half,z+nx*half],right=[x+nz*half,z-nx*half];
+       const start=ccw>0?[e,f]:[a,b],end=ccw>0?[a,b]:[e,f];
+       const offset=hypot(left[0]-start[0],left[1]-start[1]);
+       mass.run(...start,...left,-1,top,texture);
+       mass.run(...left,...right,3.46,top,texture,offset);
+       mass.run(...left,...right,-1,.43,texture,offset);
+       mass.run(...right,...end,-1,top,texture,offset+half*2);
+       yield;
+       windowside.records=recordShop(T,scene,row[0],{...light.shared,...windowside.uniforms},neon+streetGloss+shopLight);
+       yield
+     }
+     windowside.register(a,b,e,f,w,nx*ccw,nz*ccw,mix,span,display?row[0]:null);
      for(const y of [.22,4.637,5.31])box((a+e)*.5,y,(b+f)*.5,w,y<1?.4:.148,y<1?.31:.573,y<1?0x3d3934:0x27272b,0,yaw);
      for(const y of [.429,3.463])box((a+e)*.5,y,(b+f)*.5,w,.032,.168,0x9c8066,0,yaw);
      const count=Math.ceil(w/span);
      for(let n=0;n<count;n++){
+       if(display&&n===lyrebird.start+1)continue;
        const t=ccw>0?1-n*span/w:n*span/w;
        const p=a+(e-a)*t,q=b+(f-b)*t;
        box(p,2.42,q,.238,4.714,.305,0x48454b,0,yaw)
@@ -239,6 +262,6 @@ export function* theatreDistrict(T,scene,street,light,signs){
  shopCanopies(T,scene,light,detail,signs,roofs);
  windowside.roofs=roofs;
  detail.finish();top.finish();
- windowside.spill(windows,open);
+ windowside.spill(windows,open,windowside.records);
  return windowside
 }

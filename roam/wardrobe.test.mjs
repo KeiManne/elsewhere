@@ -7,7 +7,7 @@ import {sign} from './civic.js';
 
 test('the back of each garment joins without a gap or a lighting seam',()=>{
  const a=new T.Vector3(),b=new T.Vector3();
- for(const name of ['neck','jacket','sleeve','leg','shoe']){
+ for(const name of ['neck','jacket','raincoat','sleeve','leg','shoe']){
    const geo=garment(T,name),{normal,position,uv}=geo.attributes;
    let first=0,rows=0;
    for(let i=0;i<position.count;i++){
@@ -46,6 +46,35 @@ test('the entire street fits the instance buffers at either viewing distance',as
      if(part.count)assert.ok(part.instanceMatrix.array.every(Number.isFinite))
    }
  }
+});
+
+test('coat folds follow only their own legs through a changing crowd',async()=>{
+ const {bodies,street,pedestrian}=await visitors(12);
+ const actor=(key,jacket,phase,seat=0)=>({...pedestrian(key),key,scale:new T.Vector3(1,1,1),x:0,y:0,z:0,
+   body:0x154323,pants:0x202233,shoes:0x202022,yaw:0,look:0,pace:seat?0:1,phase,seat,jacket});
+ function walk(people){
+   bodies.begin();
+   // Foot placement eases over successive frames. Compare each order
+   // on its first frame, starting from the same contact state.
+   for(const n of people)bodies.add({...n},1,true);
+   bodies.finish();
+   const pieces=street.children.filter(m=>m.geometry.hasAttribute('drape'));
+   const coat=pieces.find(m=>m.geometry.attributes.uv.getX(0)>5.5);
+   assert.equal(coat.count,people.filter(p=>p.jacket).length);
+   for(const limb of pieces.filter(m=>m.geometry.attributes.drape.itemSize===1)){
+     assert.equal(limb.count,people.length*4);
+     for(let i=0;i<limb.count;i++)assert.equal(limb.geometry.attributes.drape.getX(i),1-i%2)
+   }
+   return [...coat.geometry.attributes.drape.array.slice(0,2*coat.count)]
+ }
+ const a=actor(1,true,.14),b=actor(2,true,2.6),other=actor(0,false,1);
+ const one=walk([a]),two=walk([b]);
+ assert.ok(one.every(Number.isFinite)&&two.every(Number.isFinite));
+ assert.notDeepEqual(one,two);
+ assert.deepEqual(walk([other,b,a]),[...two,...one]);
+ const high=walk([actor(1,true,0,.54)]),low=walk([actor(1,true,0,.327)]);
+ assert.ok(high.every((v,i)=>v>1.24&&low[i]>v&&low[i]<Math.PI));
+ assert.deepEqual(walk([a]),one)
 });
 
 test('each commuter drinks from the actual lip line in a moving, scaled pose',async()=>{

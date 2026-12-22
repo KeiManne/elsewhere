@@ -64,7 +64,7 @@ export function* nyc(T,scene,camera,api,saved){
  const tickets=lastTwo(T,scene,api,office,crowd.cast);yield;
  const kitchen=yield* keepers(T,scene,crowd.cast,api);
  const lunch=lunchRun(T,scene,api,kitchen.cooks);
- const points=[...stops,...lunch.points,tickets.point];
+ const points=[...stops,...lunch.points,tickets.point,shops.records.point];
  const carriage=train(T,scene),sounds=seventhSound(api,office.root.position);
  const hero=cityHero(T,api.reduced),feet=cityFoot(street.sole),road=lanes(street.blocked,[],traffic.fleet);
  const shadows=marqueeShade(T,scene,office,hero,crowd.people);
@@ -87,6 +87,7 @@ export function* nyc(T,scene,camera,api,saved){
    ()=>!album.active&&!display.running&&!lunch.close&&!api.speaking&&!tickets.active);
  function recover(){
    arms.kit.suspend();
+   shops.records.clear();
    lunch.cancel();api.stopVoice();heading=.186;pitch=.157;boom=0;
    p.set(34,0,209.78);feet.reset(heading);api.clear();cancel()
  }
@@ -121,12 +122,13 @@ export function* nyc(T,scene,camera,api,saved){
    if(framed)[heading,pitch]=framed;
    hero.root.position.copy(p);hero.root.position.y+=feet.alt;
    hero.root.rotation.y=feet.yaw;hero.update(dt,time,feet.speed,feet.alt,feet.lift,0,0,feet.load,feet);
-   if(hero.root.userData.footfall){
-     const force=feet.land?.99:.364+feet.speed*.04;
+   const force=hero.root.userData.footfall?(feet.land?.99:.364+feet.speed*.04):0;
+   if(force){
      const paving=p.y>=-.14;
      if(paving)floor.water.tap(feet.stepX,feet.stepZ,force*1.37);
      api.foley(paving?'wetStone':'bluestone',force)
    }
+   shops.records.step(dt,p,heading,feet.speed,force,api,arms.armed||display.running||album.active);
    const motion=api.reduced?0:api.motion.amount;
    const sx=sin(heading)*cos(pitch),sz=cos(heading)*cos(pitch);
    let reach=0;
@@ -155,7 +157,7 @@ export function* nyc(T,scene,camera,api,saved){
    arms.update(dt,input,feet);
    if(arms.kit.uses!==uses&&arms.kit.id!=='bat')tickets.alarm(p);
    pigeons(dt,p,heading,feet.speed,arms.kit.uses,crowd.people,wet?floor.water:null);
-   sounds.listen(p,heading,traffic.fleet,crowd.close,carriage(time,p),time,light.shared.change.value);
+   sounds.listen(p,heading,traffic.fleet,crowd.close,carriage(time,p),time,light.shared.change.value,roof);
    light.tick(time);
    const choice=tickets.prompt(p,heading)||lunch.prompt(p);
    const prompt=tickets.active?choice:atTrain()?'Return to Flinders Street':display.running?display.stop:display.offer(p)||album.prompt||choice;

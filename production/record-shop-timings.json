@@ -1,0 +1,452 @@
+{
+  "tested": "2026-12-23",
+  "machine": "M5 Mac, emulated touch",
+  "before": {
+    "htmlSha256": "777662dd8f0d850d32e28d648d5a954f4945831a861def932daad57692e57fdb",
+    "scriptGzipBytes": {
+      "main-c06d931f8a562363.js": 2464177,
+      "melbourne-f0120293a837ba73.js": 158978,
+      "nyc-7bb25bdcc1af70cc.js": 120849
+    }
+  },
+  "after": {
+    "htmlSha256": "bc0a1f5d9f723acd7e82b110dd0ccb7b192372a92d361008b862c14b815059a6",
+    "scriptGzipBytes": {
+      "main-165880cf6ddfeb96.js": 2464824,
+      "melbourne-102f6ef93406613b.js": 159855,
+      "nyc-d0edfff278740c49.js": 126992
+    }
+  },
+  "racing": {
+    "engine": "Chromium",
+    "width": 844,
+    "height": 390,
+    "dpr": 2,
+    "touch": true,
+    "cpuSlowdown": 6,
+    "holdResultsSeconds": 8.2,
+    "before": {
+      "intervals": 3558,
+      "over50": 0,
+      "maxRacingMs": 33.4,
+      "arrival": "dunes",
+      "stages": [
+        {
+          "action": "race 1",
+          "p95Ms": 16.7,
+          "maxMs": 33.4,
+          "links": 0,
+          "raceLoops": 2,
+          "externalMiB": 28.7
+        },
+        {
+          "action": "results 1",
+          "p95Ms": 16.8,
+          "maxMs": 33.4,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 28.7
+        },
+        {
+          "action": "exit",
+          "p95Ms": 33.4,
+          "maxMs": 1483.4,
+          "links": 59,
+          "raceLoops": 0,
+          "externalMiB": 82.5
+        }
+      ]
+    },
+    "after": {
+      "intervals": 3544,
+      "over50": 0,
+      "maxRacingMs": 16.8,
+      "arrival": "dunes",
+      "stages": [
+        {
+          "action": "race 1",
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "links": 0,
+          "raceLoops": 2,
+          "externalMiB": 28.7
+        },
+        {
+          "action": "results 1",
+          "p95Ms": 33.3,
+          "maxMs": 49.9,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 68.9
+        },
+        {
+          "action": "exit",
+          "p95Ms": 33.3,
+          "maxMs": 300,
+          "links": 59,
+          "raceLoops": 0,
+          "externalMiB": 82.6
+        }
+      ]
+    },
+    "rematchAndReplay": {
+      "intervals": 10665,
+      "over50": 0,
+      "maxRacingMs": 16.8,
+      "arrival": "dunes",
+      "stages": [
+        {
+          "action": "race 1",
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "links": 0,
+          "raceLoops": 2,
+          "externalMiB": 28.7
+        },
+        {
+          "action": "results 1",
+          "p95Ms": 33.3,
+          "maxMs": 49.9,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 68.8
+        },
+        {
+          "action": "rematch 1",
+          "p95Ms": 33.3,
+          "maxMs": 33.3,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 68.8
+        },
+        {
+          "action": "race 2",
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "links": 0,
+          "raceLoops": 2,
+          "externalMiB": 29
+        },
+        {
+          "action": "results 2",
+          "p95Ms": 33.3,
+          "maxMs": 50,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 69
+        },
+        {
+          "action": "replay 2",
+          "p95Ms": 16.8,
+          "maxMs": 33.5,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 69.7
+        },
+        {
+          "action": "race 3",
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "links": 0,
+          "raceLoops": 2,
+          "externalMiB": 29
+        },
+        {
+          "action": "results 3",
+          "p95Ms": 33.3,
+          "maxMs": 49.9,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 69.9
+        },
+        {
+          "action": "exit",
+          "p95Ms": 33.4,
+          "maxMs": 316.7,
+          "links": 59,
+          "raceLoops": 0,
+          "externalMiB": 83.8
+        }
+      ]
+    },
+    "mapReducedMotion": {
+      "intervals": 3527,
+      "over50": 0,
+      "maxRacingMs": 33.3,
+      "arrival": "dunes",
+      "stages": [
+        {
+          "action": "race 1",
+          "p95Ms": 16.7,
+          "maxMs": 33.3,
+          "links": 10,
+          "raceLoops": 2,
+          "externalMiB": 28.7
+        },
+        {
+          "action": "results 1",
+          "p95Ms": 33.3,
+          "maxMs": 33.5,
+          "links": 0,
+          "raceLoops": 0,
+          "externalMiB": 68.8
+        },
+        {
+          "action": "exit",
+          "p95Ms": 16.8,
+          "maxMs": 416.8,
+          "links": 59,
+          "raceLoops": 0,
+          "externalMiB": 69.3
+        }
+      ]
+    },
+    "maxMsPerMidRaceReturn": {
+      "before": [
+        1433.3,
+        1450,
+        1533.3,
+        1483.3
+      ],
+      "after": [
+        1066.7,
+        966.5,
+        933.4,
+        933.3
+      ]
+    },
+    "separateMemoryRun": {
+      "cpuSlowdown": 1,
+      "inRaceWebGLMiB": 90.91,
+      "resultsPeakWebGLMiB": 90.91,
+      "inRaceExternalMiB": 28.7,
+      "resultsExternalMiB": 68.8
+    }
+  },
+  "street": {
+    "desktop": {
+      "before": {
+        "width": 960,
+        "renderBuffer": "960x932",
+        "mainViewCalls": 78,
+        "peakMiB": 139.98
+      },
+      "after": {
+        "width": 960,
+        "renderBuffer": "960x932",
+        "mainViewCalls": 80,
+        "peakMiB": 143.02
+      },
+      "walkBefore": [
+        {
+          "samples": 180,
+          "gpu95Ms": 8.899,
+          "frame95Ms": 16.8,
+          "frameMaxMs": 16.8
+        },
+        {
+          "samples": 180,
+          "gpu95Ms": 8.839,
+          "frame95Ms": 16.7,
+          "frameMaxMs": 16.8
+        }
+      ],
+      "walkAfter": [
+        {
+          "samples": 180,
+          "gpu95Ms": 7.207,
+          "frame95Ms": 16.8,
+          "frameMaxMs": 16.8
+        },
+        {
+          "samples": 180,
+          "gpu95Ms": 7.501,
+          "frame95Ms": 16.8,
+          "frameMaxMs": 16.8
+        }
+      ]
+    },
+    "portrait": {
+      "before": {
+        "width": 390,
+        "renderBuffer": "682x1477",
+        "mainViewCalls": 78,
+        "peakMiB": 118.64
+      },
+      "after": {
+        "width": 390,
+        "renderBuffer": "682x1477",
+        "mainViewCalls": 80,
+        "peakMiB": 121.68
+      },
+      "walkBefore": [
+        {
+          "samples": 180,
+          "gpu95Ms": 6.967,
+          "frame95Ms": 16.7,
+          "frameMaxMs": 16.8
+        },
+        {
+          "samples": 180,
+          "gpu95Ms": 7.262,
+          "frame95Ms": 16.7,
+          "frameMaxMs": 16.8
+        }
+      ],
+      "walkAfter": [
+        {
+          "samples": 180,
+          "gpu95Ms": 7.704,
+          "frame95Ms": 16.7,
+          "frameMaxMs": 16.8
+        },
+        {
+          "samples": 180,
+          "gpu95Ms": 6.104,
+          "frame95Ms": 16.7,
+          "frameMaxMs": 16.8
+        }
+      ]
+    }
+  },
+  "rooms": [
+    {
+      "engine": "chromium",
+      "browser": "158.0.8127.18",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "dpr": 3,
+      "cpu": 6,
+      "visits": [
+        {
+          "id": "dunes",
+          "arrivalMs": 2464,
+          "render95": 16.8,
+          "renderMax": 33.4,
+          "renderOver50": 0
+        },
+        {
+          "id": "nyc",
+          "arrivalMs": 1819,
+          "render95": 16.7,
+          "renderMax": 16.8,
+          "renderOver50": 0
+        },
+        {
+          "id": "melbourne",
+          "arrivalMs": 2471,
+          "render95": 16.7,
+          "renderMax": 16.8,
+          "renderOver50": 0
+        },
+        {
+          "id": "nyc",
+          "arrivalMs": 1583,
+          "render95": 16.8,
+          "renderMax": 16.8,
+          "renderOver50": 0
+        },
+        {
+          "id": "dunes",
+          "arrivalMs": 1529,
+          "render95": 16.7,
+          "renderMax": 16.8,
+          "renderOver50": 0
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "browser": "27.2",
+      "viewport": {
+        "width": 932,
+        "height": 430
+      },
+      "dpr": 3,
+      "cpu": 1,
+      "visits": [
+        {
+          "id": "dunes",
+          "arrivalMs": 792,
+          "render95": 18,
+          "renderMax": 18,
+          "renderOver50": 0
+        },
+        {
+          "id": "nyc",
+          "arrivalMs": 881,
+          "render95": 18,
+          "renderMax": 23,
+          "renderOver50": 0
+        },
+        {
+          "id": "melbourne",
+          "arrivalMs": 877,
+          "render95": 18,
+          "renderMax": 25,
+          "renderOver50": 0
+        },
+        {
+          "id": "circuit",
+          "arrivalMs": 367,
+          "render95": 33,
+          "renderMax": 35,
+          "renderOver50": 0
+        },
+        {
+          "id": "dunes",
+          "arrivalMs": 864,
+          "render95": 18,
+          "renderMax": 21,
+          "renderOver50": 0
+        }
+      ]
+    }
+  ],
+  "meshChecks": {
+    "dunes": {
+      "calls": 232,
+      "values": 2574840,
+      "different": 0,
+      "assembled": 591554
+    },
+    "city": {
+      "calls": 561,
+      "values": 3467136,
+      "different": 0,
+      "assembled": 682577
+    },
+    "nyc": {
+      "calls": 325,
+      "values": 2915253,
+      "different": 0,
+      "assembled": 615703
+    },
+    "melbourne": {
+      "calls": 268,
+      "values": 2774502,
+      "different": 0,
+      "assembled": 604753
+    },
+    "circuit": {
+      "calls": 232,
+      "values": 2574840,
+      "different": 0,
+      "assembled": 591554
+    },
+    "valley": {
+      "calls": 232,
+      "values": 2574840,
+      "different": 0,
+      "assembled": 591554
+    },
+    "liner": {
+      "calls": 262,
+      "values": 2911542,
+      "different": 0,
+      "assembled": 644206
+    }
+  }
+}

@@ -27,6 +27,8 @@ In Times Square we skip most body animation for distant walkers outside the came
 
 The longest gap during either touch race was 16.8 ms with the CPU slowed sixfold. Leaving the track held the last 3D frame under the fade for 1.6 seconds. In a separate test after leaving the circuit, one of three landings had a 50.1 ms gap.
 
+On 23 December we [retested the return to Arrakis](Record-shop.md#returning-to-arrakis) after moving some of the work onto the results screen. The longest gap was 300 ms after a full race and 1,067 ms across four early exits.
+
 We also delayed the graphics driver’s ready signal by 465 ms during fast travel. The game waited for the previous scene to release its resources. Peak tracked memory fell from 209 to 120 MiB. The same trip took 1.37 seconds, up from 0.87 seconds.
 
 The opening visit took an estimated 4.85 MB of compressed files through the first desert view. Music and other districts load separately.

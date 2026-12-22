@@ -1,6 +1,7 @@
 import orbital from './surfaces/orbital.webp';
 import {reliefMap} from './relief.js';
 import {airColumn} from './sky.js';
+import {surfaceNormals} from './surfaceNormals.js';
 // The Death Star. Unit sphere. Local +Z faces the arrival lane.
 // The bay is authored around (0, -13, 100) at a scale of 100 per unit.
 // Its front is on the near limb in the shuttle shot, under the equator.
@@ -455,7 +456,7 @@ export function deathStar(T,sky,liveBay=false){
  for(let j=0;j<27;j++)box((j-13)*.0097,-.052,1.043,.006,.004,.004,j%4?navy:amber,j%4?1:2.41);
  const mesh=new T.BufferGeometry();
  for(const [name,values,size] of [['position',pos,3],['color',col,3],['layer',layer,1]])mesh.setAttribute(name,new T.Float32BufferAttribute(values,size));
- mesh.setIndex(idx);mesh.computeVertexNormals();
+ mesh.setIndex(idx);surfaceNormals(T,mesh);
  const lock={value:new T.Vector3(0,1,2)};
  root.userData.apron=lock.value;
  // The skiff and shuttle request the close detail at takeoff. Looking up

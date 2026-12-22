@@ -1,3 +1,4 @@
+import {appendPart,surfaceNormals} from './surfaceNormals.js';
 import {wash,flutter} from './skiffWake.js';
 import {teaLight} from './teaLight.js';
 import {flaskBody} from './teaVessels.js';
@@ -13,7 +14,7 @@ import {reliefMap,weather} from './relief.js';
 import bluff from './surfaces/bluff.jpg';
 import lime from './surfaces/lime.jpg';
 import steel from './surfaces/steel.jpg';
-import {villager} from './desertPeople.js';
+import {buildVillager} from './desertPeople.js';
 
 const {sin,cos,min,max,abs,hypot,atan2,PI}=Math,tau=2*PI;
 const bottle={x:86.6,z:41.6,name:'Blue flask',icon:'stash'};
@@ -42,15 +43,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
  function batch(parent,mat=shades){
    const pos=[],rgb=[],idx=[];
    function add(geo,tint){
-     const base=pos.length/3,p=geo.attributes.position,tone=geo.attributes.color;
-     c.set(tint);
-     for(let i=0;i<p.count;i++){
-       v.fromBufferAttribute(p,i).applyMatrix4(d.matrix);
-       pos.push(v.x,v.y,v.z);
-       if(tone)rgb.push(c.r*tone.getX(i),c.g*tone.getY(i),c.b*tone.getZ(i));
-       else rgb.push(c.r,c.g,c.b)
-     }
-     for(const n of geo.index.array)idx.push(base+n)
+     appendPart(pos,rgb,idx,geo,d.matrix,c.set(tint),geo.attributes.color?.array)
    }
    function part(geo,tint,x,y,z,w,h,b,roll=0,pitch=0,yaw=0){
      d.position.set(x,y,z);d.rotation.set(pitch,yaw,roll,'YXZ');d.scale.set(w,h,b);d.updateMatrix();
@@ -70,7 +63,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    function finish(){
      const g=new T.BufferGeometry();
      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-     g.setIndex(idx);g.computeVertexNormals();
+     g.setIndex(idx);surfaceNormals(T,g);
      const mesh=new T.Mesh(g,mat);mesh.castShadow=mesh.receiveShadow=mat!==light;
      parent.add(mesh);return mesh
    }
@@ -342,6 +335,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
        for(let b=0;b<4;b++)pot(iron,x,.33+1.164*b,-.095,r+.021,.084,r+.021)
      }
    }
+   yield;
    // Dust catches on the lee side of the terrace in broken spits.
    for(let j=0;j<176;j++){
      const s=j%2?1:-1,u=s*(3.13+9.71*((j*.618)%1));
@@ -433,6 +427,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      mesh.position.set(u,h,w);mesh.castShadow=true;root.add(mesh);
      banners.push({mesh,original:g.attributes.position.array.slice(),side,origin})
    }
+   yield;
    pennant(-3.35,lintel+3.05,-2.22);
    pennant(-5.04,lintel+2.21,-2.19,3.31);
    if(east){
@@ -482,6 +477,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
        pot(0xd49a58,u,sill+a,w,.089,.014,.089)
      }
      pot(shade,u,sill+1.623,w,.059,.011,.059);
+     yield;
      const gx=u-.52,gy=sill+1.147,gz=w-.136;
      pot(iron,gx,gy,gz-.04,.172,.16,.172,0,PI/2);
      part(arc,0xeaaf62,gx,gy,gz+.044,.159,.159,.225);
@@ -520,6 +516,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      beads=new T.InstancedMesh(new T.SphereGeometry(1,6,4),waterLight,15);
      beads.position.set(u,sill+.685,w);beads.frustumCulled=false;root.add(beads)
    }else{
+     yield;
      tea=teaTable(root,-.8,.91,land(-.8,.91));counter(-.328,1.447,.417,.417,land(-.8,.91)+1.65);
    }
    yield;
@@ -528,8 +525,9 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    face.finish().name='Outcrop';rock.finish();work.finish();lamps.finish();
    area.court?.light(root);
    yield;
-   function person(id,name,u,w,walk=0){
-     const rig=villager(T,id,false,false,cast),worldX=x+side*u,worldZ=z+side*w;
+   function* person(id,name,u,w,walk=0){
+     const rig=yield* buildVillager(T,id,false,false,cast);
+     const worldX=x+side*u,worldZ=z+side*w;
      if(id===2){
        const strap=group(rig.body,.16,.069,-.164),cord=batch(strap);
        const flask=bottleGlass(strap,.036,-.27,-.049,.192);
@@ -543,13 +541,15 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      people.push({...rig,name,id,side,worldX,worldZ,walk,clock:id*1.97,asideX:0,asideZ:0,site:origin,shadow:footprint()})
    }
    if(east){
-     person(2,'Rafi',1.32,.46);
-     person(4,'Nim',-7.12,6.63,4.46)
-   }else{
-     person(0,'Ama',-.8,.91);
+     yield* person(2,'Rafi',1.32,.46);
      yield;
-     person(1,'Stilgar',-3.99,1.231);
-     person(3,'Tali',7.75,6.1,4.58)
+     yield* person(4,'Nim',-7.12,6.63,4.46)
+   }else{
+     yield* person(0,'Ama',-.8,.91);
+     yield;
+     yield* person(1,'Stilgar',-3.99,1.231);
+     yield;
+     yield* person(3,'Tali',7.75,6.1,4.58)
    }
  }
  yield* refuge(steps,false);

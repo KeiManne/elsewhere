@@ -1,3 +1,5 @@
+import {surfaceNormals} from './surfaceNormals.js';
+
 // In the western flats a filter feeder swims through the loose sand.
 // Every joint travels the same arc, measured along the spine in metres.
 export function wildlife(T,scene,api,h,blocked,bed){
@@ -56,10 +58,10 @@ export function wildlife(T,scene,api,h,blocked,bed){
      g.setIndex(tri);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
      if(morph){
        const closed=new T.Float32BufferAttribute(rest,3);g.setAttribute('position',closed);
-       g.computeVertexNormals();g.morphAttributes={position:[closed],normal:[g.attributes.normal]};
+       surfaceNormals(T,g);g.morphAttributes={position:[closed],normal:[g.attributes.normal]};
        g.deleteAttribute('normal')
      }
-     g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.computeVertexNormals();
+     g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));surfaceNormals(T,g);
      return g
    }}
  }
@@ -131,16 +133,22 @@ export function wildlife(T,scene,api,h,blocked,bed){
    for(let j=0;j<num;j++){
      const a=(j+random()*.55)*tau/num,len=(.49+random()*.62)*(1-.084*row);
      const width=(.04+.031*random())*(1-.064*row);
+     // All twelve vertices of this filament use the same two roots.
+     const base=closed=>{
+       const p=crown(a,r+.052,z,closed);
+       return {r:hypot(p[0],p[1]),theta:Math.atan2(p[1],p[0]),z:p[2]}
+     };
+     const open=base(0),shut=base(1);
      let prev=0;
      for(let i=0;i<4;i++){
        const u=i/3,l=len*u,w=width*(1.02-u),tilt=(1-u*u);
        const shape=(k,closed)=>{
-         const base=crown(a,r+.052,z,closed);
+         const origin=closed?shut:open;
          const out=l*(.37+.41*tilt)+cos(k)*w;
          const inward=l*(.73+.1*u)+sin(k)*w;
          const skew=.041*u+.019*u*u;
-         const R=hypot(base[0],base[1])-inward*(closed?.31:1);
-         return polar(Math.atan2(base[1],base[0])+skew,R,base[2]+out)
+         const R=origin.r-inward*(closed?.31:1);
+         return polar(origin.theta+skew,R,origin.z+out)
        };
        let index;
        for(let n=0;n<3;n++){

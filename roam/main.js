@@ -344,6 +344,16 @@ function start(){
  // before we know which lane they'll take through the arch.
  function prepareNeighbour(){
    try{
+     // After the finish salute, assemble one piece of the return trip
+     // per frame. Leave all GPU work until the track has been released.
+     if(id==='circuit'){
+       if(!level.resultsReady){if(next||failedApproach)discardNext();return}
+       // Quick travel and the exit share this scene. Only the exit
+       // should put the player back in the lane they drove in from.
+       if(!next&&!failedApproach){prepare('dunes',null,true);next.results=true}
+       if(next?.build)buildStep();
+       return
+     }
      if(id==='valley'){
        if(level.gateDistance>11){if(next||failedApproach)discardNext();return}
        if(!next&&!failedApproach&&level.gateDistance<8)prepare('dunes',null,true,gatePosition())
@@ -404,7 +414,9 @@ function start(){
      if(pending.buttons)inputs.buttons(...pending.buttons);
      if(pending.vehicle)vehicle(...pending.vehicle);
      if(pending.prompt)prompt(...pending.prompt);
-     if(arrival&&!arrival.earthReturn&&arrival!==pending.info)level.arrive?.(arrival);fit()
+     if(pending.results&&restore)level.arrive(paths.dunes);
+     else if(arrival&&!arrival.earthReturn&&arrival!==pending.info)level.arrive?.(arrival);
+     fit()
    }else{
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
      level=buildNow(builders[id](T,scene,camera,api,restore?paths[id]:undefined));fit()
@@ -472,9 +484,11 @@ function start(){
        if(!reduced.matches)curtain.animate([{opacity:1},{opacity:0}],{duration:285,easing:'ease-out'})
      }
    };
-   const prepared=dest==='dunes'&&next?.dest===dest&&next.direct&&(restore||api.camp.launch&&next.porch);
+   const prepared=dest==='dunes'&&next?.dest===dest&&next.direct&&(restore||next.results||api.camp.launch&&next.porch);
    if(next?.porch&&!prepared)discardNext();
-   if(reduced.matches&&!inlet){run();return}
+   // A reduced-motion return has no fade but can still have most of
+   // the desert left to build. Yield between groups on that trip too.
+   if(reduced.matches&&!inlet&&!(id==='circuit'&&dest==='dunes')){run();return}
    // Preserve the live joystick and key-up events while crossing.
    if(!driving)root.inert=true;
    const fade=reduced.matches?null:curtain.animate([{opacity:0},{opacity:1}],{duration:144,easing:'ease-out'});

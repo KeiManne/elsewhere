@@ -1,10 +1,16 @@
 import {front,rim,seat} from './teaMotion.js';
 
 // A piece torn from the Saltwell logbook, folded in half, and used as
-// a coaster. The same ink stays on the table after the drink.
+// a coaster. Keep one copy of the paper grain between trips. Each scene
+// still owns and disposes its own texture.
+let paper;
 function scrap(T){
  // A headless terrain pass needs the paper geometry without a canvas.
  if(typeof document==='undefined')return null;
+ const map=new T.CanvasTexture(paper??=paint());map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ return map
+}
+function paint(){
  const page=document.createElement('canvas');page.width=512;page.height=352;
  const c=page.getContext('2d');
  let state=3287;
@@ -38,8 +44,7 @@ function scrap(T){
  draw('M55 178 Q26 278 56 251 Q69 243 76 231 C120 208 82 188 73 231 Q69 262 102 241 L117 210 L109 247 Q151 175 145 226 Q144 262 169 241 M25 210 L83 204 M187 243 l1 -2');
  draw('M266 278 L287 192 M260 212 C310 169 380 204 277 233 Q306 244 334 278 M363 233 Q343 221 329 251 Q324 278 351 252 L367 230 Q354 279 380 253 Q421 210 414 196 Q389 180 383 260 Q380 308 367 300 Q353 284 403 253 Q406 268 424 243 M368 231 L417 223 M412 239 L403 256 M417 218 l2 -1',6.9);
  draw('M241 304 Q371 273 447 276',3.75);
- const map=new T.CanvasTexture(page);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
- return map
+ return page
 }
 export function rafiNote(T,parent){
  const g=new T.PlaneGeometry(.192,.132,20,24),p=g.attributes.position;

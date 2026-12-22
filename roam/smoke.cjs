@@ -251,7 +251,7 @@ try{
      tap('KeyE');tick(50);tap('KeyF');tick(42);move('W',85,'Take the lift');tap('KeyE');tick(80);
      move('W',32,'Give Boris');tap('KeyE');tick(4);test(found().includes('boss'),'delivery');move('S',34)
    },
-   equipment(){
+   async equipment(){
      mapTo('dunes');mapTo('city');tap('KeyI');
      const press=code=>$('#close').dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true,cancelable:true}));
      test(document.querySelectorAll('[data-section]').length===6,'wheel sections');
@@ -265,7 +265,16 @@ try{
      mapTo('circuit');tap('KeyI');click('[data-item=driver1]');click('.inspect .action');tick(3);
      test($('#garage output').textContent.includes('Mako'),'driver choice');
      tap('KeyI');click('[data-item=ride]');click('.inspect .action');tick(4);move('W',142);
-     tap('KeyI');test(document.querySelectorAll('.rail button').length===7,'pit box');tap('KeyI');mapTo('dunes')
+     tap('KeyI');test(document.querySelectorAll('.rail button').length===7,'pit box');tap('KeyI');
+     // Leaving a race yields to the browser between groups of desert objects,
+     // including when reduced motion skips the fade.
+     click('#map');click('[data-go=dunes]');
+     test($('#stage').inert,'wait for the desert');
+     const limit=performance.now()+5000;
+     while($('#stage').inert&&performance.now()<limit){
+       await new Promise(resolve=>setTimeout(resolve,8));tick()
+     }
+     test(at()==='dunes'&&!$('#stage').inert,'map back to the desert')
    },
    doors(){
      mapTo('jazz');move('A',54);move('S',15,'downstairs');

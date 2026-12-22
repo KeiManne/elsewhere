@@ -1,20 +1,17 @@
 import {plateHull} from './airframe.js';
+import {appendPart,surfaceNormals} from './surfaceNormals.js';
 // Escort formation and destroyer, in the same space as the shuttle and bay.
 // The carrier uses one baked mesh. The escorts share their geometry and paint.
 export function convoy(T,scene){
  const fleet=new T.Group();scene.add(fleet);fleet.visible=false;
  const hull=0x667284,light=0xe5edff,steel=0x374455,glass=0x0d121e;
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,16,12),drum=new T.CylinderGeometry(1,1,1,20);
- const matrix=new T.Object3D(),vec=new T.Vector3(),color=new T.Color();
+ const matrix=new T.Object3D(),color=new T.Color();
  let pos=[],rgb=[],tris=[];
  function solid(g,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
-   const base=pos.length/3;matrix.position.set(x,y,z);matrix.scale.set(w,h,d);
+   matrix.position.set(x,y,z);matrix.scale.set(w,h,d);
    matrix.rotation.set(rx,ry,rz);matrix.updateMatrix();color.set(c);
-   for(let i=0;i<g.attributes.position.count;i++){
-     vec.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix.matrix);
-     pos.push(vec.x,vec.y,vec.z);rgb.push(color.r,color.g,color.b)
-   }
-   for(const i of g.index.array)tris.push(i+base)
+   appendPart(pos,rgb,tris,g,matrix.matrix,color)
  }
  const box=(...a)=>solid(cube,...a);
  function vertex(a,b,c,tint){
@@ -25,7 +22,7 @@ export function convoy(T,scene){
  function bake(){
    const geo=new T.BufferGeometry();
    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-   geo.setIndex(tris);geo.computeVertexNormals();pos=[];tris=[];rgb=[];
+   geo.setIndex(tris);surfaceNormals(T,geo);pos=[];tris=[];rgb=[];
    return new T.Mesh(geo,new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,specular:0x516687,shininess:44,fog:false}))
  }
  const {PI,sin,cos}=Math;

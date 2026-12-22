@@ -1,3 +1,4 @@
+import {appendPart,surfaceNormals} from './surfaceNormals.js';
 import {streetFall} from './streetFall.js';
 import {streetFace,hairline,hasRoots,helix} from './portFaces.js';
 import {print} from './placements.js';
@@ -42,21 +43,15 @@ export function figure(T,guest=null,port=false){
  const neighbour=!!guest?.cast;
  const close=guest?.local==='ren'||guest?.local==='clerk'||guest?.local==='phil'||guest?.local==='milo';
  const ball=new T.SphereGeometry(1,close?16:guest?10:13,close?11:guest?7:9),cube=new T.BoxGeometry();
- const batches=new Map(),d=new T.Object3D(),v=new T.Vector3(),colour=new T.Color();
+ const batches=new Map(),d=new T.Object3D(),colour=new T.Color();
  function joint(parent,x=0,y=0,z=0){
    const g=new T.Group();g.position.set(x,y,z);parent?.add(g);
    batches.set(g,{p:[],c:[],index:[]});return g
  }
  function solid(parent,geometry,tint,x,y,z,w,h,b,roll=0,pitch=0,yaw=0){
-   const {p,c,index}=batches.get(parent),start=p.length/3;
+   const {p,c,index}=batches.get(parent);
    d.position.set(x,y,z);d.rotation.set(pitch,yaw,roll);d.scale.set(w,h,b);d.updateMatrix();
-   colour.set(tint);
-   const a=geometry.attributes.position;
-   for(let i=0;i<a.count;i++){
-     v.fromBufferAttribute(a,i).applyMatrix4(d.matrix);
-     p.push(v.x,v.y,v.z);c.push(colour.r,colour.g,colour.b)
-   }
-   for(const n of geometry.index.array)index.push(n+start)
+   appendPart(p,c,index,geometry,d.matrix,colour.set(tint))
  }
  const oval=(j,...a)=>solid(j,ball,...a),box=(j,...a)=>solid(j,cube,...a);
  // Cross sections run from crown to hem. Split a seam with a pair
@@ -339,7 +334,7 @@ export function figure(T,guest=null,port=false){
      if(!p.length)continue;
      const g=new T.BufferGeometry();
      g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-     g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(index);g.computeVertexNormals();
+     g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(index);surfaceNormals(T,g);
      const material=materialFor?.(parent)||cloth;
      if(material.bumpMap){
        const uv=new Float32Array(p.length*2/3);

@@ -1,3 +1,4 @@
+import {appendPart,surfaceNormals} from './surfaceNormals.js';
 import {wash} from './skiffWake.js';
 import {buildNow} from './construct.js';
 import {plateHull} from './airframe.js';
@@ -624,7 +625,9 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  }
  yield;
  resident(0,'Nila','The ramp’s open. If they ask, you’re delivering ice.',-4.03,2.445);
+ yield;
  resident(4,'Oren','I bought a window seat. They gave me a window.',5.477,9.753);
+ yield;
  // A small stowaway rocks the top crate whenever visitors approach Rook.
  const cargo=new T.Group();port.add(cargo);cargo.position.set(6.727,1.067,1.462);
  pad(0xb5653f,0,.494,0,1.141,.968,.971);
@@ -872,14 +875,8 @@ function shipyard(T){
  function batch(){
    const pos=[],col=[],index=[];
    function add(g,tint){
-     const p=g.attributes.position,off=pos.length/3;
-     c.set(tint);d.matrix.premultiply(local.matrix);
-     for(let i=0;i<p.count;i++){
-       v.fromBufferAttribute(p,i).applyMatrix4(d.matrix);
-       pos.push(v.x,v.y,v.z);col.push(c.r,c.g,c.b)
-     }
-     if(g.index)for(const j of g.index.array)index.push(off+j);
-     else for(let j=0;j<p.count;j++)index.push(off+j)
+     d.matrix.premultiply(local.matrix);
+     appendPart(pos,col,index,g,d.matrix,c.set(tint))
    }
    function part(g,tint,x,y,z,w,b,l,rx=0,ry=0,rz=0){
      d.position.set(x,y,z);d.scale.set(w,b,l);d.rotation.set(rx,ry,rz,'YXZ');d.updateMatrix();add(g,tint)
@@ -901,7 +898,7 @@ function shipyard(T){
      if(!pos.length)return;
      const g=new T.BufferGeometry();
      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
-     g.setIndex(index);g.computeVertexNormals();
+     g.setIndex(index);surfaceNormals(T,g);
      const m=new T.Mesh(g,material);m.castShadow=m.receiveShadow=material!==lit;parent.add(m);
      pos.length=col.length=index.length=0;return m
    }

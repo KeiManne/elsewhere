@@ -1,5 +1,6 @@
 import {grasp} from './grasp.js';
 import {counterMesh} from './counterMesh.js';
+import {surfaceNormals} from './surfaceNormals.js';
 
 const {PI,min,max,hypot,cos,sin}=Math;
 
@@ -44,7 +45,7 @@ export function cupGrip(T,cup,material){
    const t=max(0,min(1,(r-radius)*73)),shade=.52+.51*t+.05*sin(305*y)*cos(286*z);
    c.setXYZ(i,hide.r*shade,hide.g*shade,hide.b*shade);uv.setZ(i,7)
  }
- g.computeVertexNormals();
+ surfaceNormals(T,g);
  const glove=new T.Mesh(g,material);glove.receiveShadow=true;hand.add(glove);
  const sleeve=counterMesh(T,hand,material);
  const rings=[[7,26],[17,31],[22,36],[23,41],[26,42],[29,42],[30,41],[46,41],[48,43],

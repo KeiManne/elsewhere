@@ -1,5 +1,6 @@
 import {kettleGrip} from './teaHands.js';
 import {figure} from './cityHero.js';
+import {buildNow} from './construct.js';
 const {sin,cos,PI,atan2,exp,min,max}=Math;
 const colours=[
  // Skin, hair, pressure suit, sun cape, lining, scarf.
@@ -114,7 +115,8 @@ function headscarf(T,cloth,head,body,hood,wrap){
 }
 
 // The port travellers and the two cliff communities use the same gait.
-export function villager(T,id,wrapped=false,dispatcher=false,cast){
+export function villager(...args){return buildNow(buildVillager(...args))}
+export function* buildVillager(T,id,wrapped=false,dispatcher=false,cast){
  const [skin,hair,suit,coat,hide,scarf]=dispatcher?[0x944c33,0x271b1b,0x303842,0x476263,0x7a4431,0xb3632c]:colours[id],slim=id===0||id===3;
  const style=wrapped?'bald':dispatcher?'bun':cast?['tucked','ridge','field','bun','crop'][id]:['bald','curl','bun','bun','wave'][id];
  const {root,body,head,eyes,cut,oval,box,joint,solid,finish,batches}=figure(T,{
@@ -343,6 +345,9 @@ export function villager(T,id,wrapped=false,dispatcher=false,cast){
      }
    }
  }
+ // The stitched hood and the fitted kettle hand are the two most
+ // expensive pieces of Ama's costume. Leave room for input between them.
+ if(!id&&!dispatcher&&!wrapped)yield;
  const outer=wrapped?0xbaa378:coat;
  if(!wrapped){
    // Keep the jaw's shadow on the throat as the head turns under the sun.

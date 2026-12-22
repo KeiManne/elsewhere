@@ -1,3 +1,4 @@
+import {surfaceNormals} from './surfaceNormals.js';
 // A wind-cut buttress. The order of the beds is shared around the entire
 // outcrop. Vertical splits widen at the exposed edge of a hard layer.
 const {PI,sin,cos,abs}=Math;
@@ -57,6 +58,6 @@ export function sandstone(T,phase,columns,beds,erosion=0,round=false){
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
- geo.setIndex(index);geo.computeVertexNormals();
+ geo.setIndex(index);surfaceNormals(T,geo);
  return geo
 }

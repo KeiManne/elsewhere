@@ -1488,7 +1488,8 @@ export function* buildCircuit(T,scene,camera,api){
    if(id==='item'||id==='replay')action('use')
  }
  reset();
- return {update,action,chart,items,equip,recover,get resting(){return waiting>4},salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,roaming,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
+ return {update,action,chart,items,equip,recover,get resultsReady(){return finished&&!watching&&finishTime>4},
+   get resting(){return waiting>4},salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,roaming,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
 }
 
 function formatTime(ms){

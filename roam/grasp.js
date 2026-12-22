@@ -1,4 +1,5 @@
 import rig from './grasp.json' with {type:'json'};
+import {surfaceNormals} from './surfaceNormals.js';
 
 // Bake a contact pose once, in the prop's coordinates. The wrist and
 // fingertip targets are in mm. A target gives the pad, the direction of
@@ -70,7 +71,7 @@ export function grasp(T,origin,yaw,roll,targets,side=1,slope=.401){
    const a=faces[i];faces[i]=faces[i+1];faces[i+1]=a
  }
  g.setIndex(new T.BufferAttribute(faces.map(i=>weld[i]),1));
- g.computeVertexNormals();
+ surfaceNormals(T,g);
  const n=g.attributes.normal;
  for(let i=0;i<weld.length;i++)if(weld[i]!==i)n.copyAt(i,n,weld[i]);
  g.setIndex(new T.BufferAttribute(faces,1));

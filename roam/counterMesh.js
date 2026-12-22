@@ -1,3 +1,4 @@
+import {surfaceNormals} from './surfaceNormals.js';
 // Join rings or open strips into one smooth draw, keeping the material and
 // UVs on the moving part. Coordinates are in metres, including the bevels.
 const {cos,sin,PI}=Math;
@@ -31,7 +32,7 @@ export function counterMesh(T,parent,material){
    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
    g.setAttribute('color',new T.Float32BufferAttribute(tints,3));
    g.setAttribute('finish',new T.Float32BufferAttribute(finish,3));
-   g.setIndex(faces);g.computeVertexNormals();
+   g.setIndex(faces);surfaceNormals(T,g);
    const mesh=new T.Mesh(g,material);
    mesh.userData.loose=true;parent.add(mesh);
    return mesh

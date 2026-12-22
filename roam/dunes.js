@@ -35,7 +35,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  yield;
  const patrols=sunPatrol(T,scene,area.surfaceY,api,sx,sz);
  yield;
- const transit=transfer(T,scene,camera,api,port,area,sx,sz);
+ const transit=yield* transfer(T,scene,camera,api,port,area,sx,sz);
  let uploading=true,linking;
  function preparePeople(renderer,light){
    // The port appears at 210 m. Start its shaders while crossing the
@@ -104,12 +104,14 @@ export function* buildDunes(T,scene,camera,api,saved){
    }
    u.set(power*api.motion.amount,heatTime)
  };
+ yield;
  const pilot=makeTraveller(T,(x,z)=>max(villages.rockTop(x,z),bootHeight(x,z,surfaceY(x,z))));
  function sing(){
    api.audio(true);api.beep(55,1.84);api.beep(109.4,2.24);api.beep(166,.91)
  }
  yield;
  const worm=wildlife(T,scene,api,h,area.block,area.bed);
+ yield;
  const start=api.cover||api.camp.ridge?133:2;
  const lockReach=lockCamera();
  const shoulderHeight=(x,z,ray)=>max(villages.shoulder(x,z),port.shoulder(x,z),patrols.shoulder(x,z,ray));
@@ -614,6 +616,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  let crossed,guard=saved?api.arrival?.from||saved.crossed||stops.find(s=>hypot(s.x-player.x,s.z-player.z)<6.5)?.key:null;
  if(!api.arrival?.earthReturn&&(api.arrival||saved?.crossed)&&border[guard])arrive(api.arrival);
  function arrive(info){
+   if(info?.crossed)guard=info.crossed;
    const g=border[guard],out=turnout(guard,info?.lane??saved?.lane);
    player.x=out.x;player.z=out.z;
    player.y=h(player.x,player.z);heading=walkYaw=g.heading+PI;
@@ -799,6 +802,8 @@ export function* buildDunes(T,scene,camera,api,saved){
  // The previous area owns the controls until the fade ends. A parked
  // flight keeps these same elements across the walk on Alba.
  function mount(){
+   // A map shortcut can be chosen after the race has built this scene.
+   if(api.camp.ridge&&start!==133)player.set(0,h(0,133),133);
    // The letter can be closed or accepted after the desert has been
    // built. Choose a seat only once the player commits to the flight.
    if(api.camp.launch||saved?.crossed==='house'){

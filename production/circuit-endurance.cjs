@@ -2,6 +2,9 @@
 // TOUCH=1 drives the on-screen controls. Set WIDTH, HEIGHT and DPR to match.
 // Add --returns for repeated mid-race exits. Four web visits cover the
 // map, mute, scrolling off screen and a trip through the browser's Back button.
+// Use --results with three races to restart, replay and exit after the
+// return route has had time to build on each results screen.
+// Add --map to test the Arrakis shortcut instead of the track exit.
 // Real wall time, WebGL and music. Keep allocation tracking (ALLOC=1)
 // separate from timing. It reads WebGL state and can itself stall a frame.
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
@@ -11,13 +14,15 @@ const root=path.resolve(process.argv[2]||'dist'),out=process.argv[3],count=Numbe
 const {ALLOC,WIDTH=1512,HEIGHT=928,DPR=2,CPU=1,TIER,BROWSER_BIN,TOUCH}=process.env;
 const touch=TOUCH==='1',web=fs.statSync(root).isDirectory(),origin='https://elsewhere.test';
 const returns=process.argv.includes('--returns');
+const results=process.argv.includes('--results'),viaMap=results&&process.argv.includes('--map');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function run(){
  const browser=await chromium.launch({channel:'chromium',executablePath:BROWSER_BIN,
    ignoreDefaultArgs:web&&returns?['--disable-back-forward-cache']:[],
    args:['--enable-gpu','--use-angle=metal','--autoplay-policy=no-user-gesture-required']});
  try{
-   const page=await browser.newPage({viewport:{width:+WIDTH,height:+HEIGHT},deviceScaleFactor:+DPR,hasTouch:touch,isMobile:touch,offline:!web});
+   const page=await browser.newPage({viewport:{width:+WIDTH,height:+HEIGHT},deviceScaleFactor:+DPR,hasTouch:touch,isMobile:touch,offline:!web,
+     reducedMotion:process.argv.includes('--reduce')?'reduce':'no-preference'});
    const c=await page.context().newCDPSession(page),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    page.on('console',m=>{if(/GL_INVALID|Context Lost|Framebuffer is incomplete|Shader Error|VALIDATE_STATUS/i.test(m.text()))errors.push(m.text().slice(0,300))});
@@ -130,6 +135,11 @@ async function run(){
          const [start,end]=await page.evaluate(()=>window.pauses||[]);
          assert.ok(start&&end,'browser reloaded the game instead of restoring it');
          assert.deepEqual(end,['resume',start[1],start[2]],'race advanced in the page cache');
+         // Chromium can drop the emulated coarse pointer on a cache
+         // restore, even on a blank page. Restore the test device before
+         // holding the real accelerator and measuring the return trip.
+         if(touch)await c.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+         if(+CPU>1)await c.send('Emulation.setCPUThrottlingRate',{rate:+CPU});
          const [drawn,time]=await progress();
          assert.ok(drawn>start[1]&&time!==start[2],'race did not resume after Back')
        }else if(check===1){
@@ -188,20 +198,45 @@ async function run(){
        air=state.jump;await pause(117)
      }
      await hold('w',false);await section('finish '+i);
-     await pause(2780);
+     assert.ok(report.at(-1).raceLoops>0,'race ambience never started');
+     if(results){
+       await pause(3500);await section('results '+i);await pause(4700);
+       await section(i===count?'exit':i%2?'rematch '+i:'replay '+i);
+       const idle=report.at(-1);
+       assert.equal(idle.links,0,'desert shaders compiled before leaving');
+       assert.equal(idle.raceLoops,0,'race audio kept playing on the results screen');
+       if(ALLOC)assert.equal(idle.peak,report.at(-2).live,'desert allocated graphics memory before leaving');
+       if(i===count)break;
+       if(i%2){
+         await hit('#interact');await garage.waitFor();await pause(900);
+         await section('grid '+i);
+         assert.equal(report.at(-1).links,0,'rematch compiled the return scene');
+         continue
+       }
+     }else await pause(2780);
      await hit('.summary .watch');await pause(3550);await hit('#interact');await pause(970);
      await hit('#interact');await pause(990);await hit('.backgrid');await pause(1050);
      await section('grid '+i);await pause(1390);
-     assert.ok(report.at(-2).raceLoops>0,'race ambience never started');
      assert.equal(report.at(-1).raceLoops,0,'race ambience stayed on after replay')
    }
    // Interrupt a running engine too. The destination starts its own wind loops.
-   await section('restart');await hold('w');await pause(3250);
-   await hold('w',false);await section('exit');
-   assert.ok(report.at(-1).raceLoops>0);
-   await hit('#exit');await on('dunes');await pause(1600);await section('');
+   if(!results){
+     await section('restart');await hold('w');await pause(3250);
+     await hold('w',false);await section('exit');
+     assert.ok(report.at(-1).raceLoops>0)
+   }
+   if(viaMap){await hit('#map');await hit('[data-go=dunes]')}
+   else await hit('#exit');
+   await on('dunes');await pause(1600);await section('');
    assert.ok(report.some(r=>r.place==='circuit'&&r.played),'music never played');
-   assert.equal(report.at(-1).raceLoops,0,'race loops stayed alive after leaving')
+   assert.equal(report.at(-1).raceLoops,0,'race loops stayed alive after leaving');
+   if(results){
+     // The same desert must give two distinct starts. Check the player's
+     // distance to a landmark in the real directory, without a debug API.
+     await hit('#map');
+     const range=await page.locator('#map-names [title="High Dunes"] small').textContent({timeout:3500});
+     assert.equal(range,viaMap?'131 m':'298 m','wrong Arrakis arrival')
+   }
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

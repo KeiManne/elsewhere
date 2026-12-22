@@ -4,9 +4,11 @@ import {deathStar,stationRadius,bayOrigin} from './deathStar.js';
 import {convoy} from './convoy.js';
 const {PI,sin,min,max}=Math;
 const smooth=x=>(x=min(1,max(0,x)),x*x*(3-2*x));
-export function transfer(T,scene,camera,api,port,area,sx,sz){
+export function* transfer(T,scene,camera,api,port,area,sx,sz){
  const sky=area.sky.material.uniforms;
- const station=deathStar(T,sky),traffic=convoy(T,scene);
+ const station=deathStar(T,sky);
+ yield;
+ const traffic=convoy(T,scene);
  const {shuttle,ramp,fans}=port,base=shuttle.position.y;
  station.scale.setScalar(stationSite.r);station.position.copy(stationSite);station.rotation.set(.26,.18,0);
  area.station=station;

@@ -1,3 +1,4 @@
+import {surfaceNormals} from './surfaceNormals.js';
 import {comb} from './hair.js';
 import {performance} from './houseVoice.js';
 import {roundCheeks} from './contour.js';
@@ -592,7 +593,7 @@ export function headShape(T,guest,close=false){
  const geo=new T.BufferGeometry();
  for(const [key,values,n] of [['position',p,3],['color',c,3],['uv',uv,2],['muscle',muscles,4],['surface',surface,3],['lid',lids,4]])
    geo.setAttribute(key,new T.Float32BufferAttribute(values,n));
- geo.setIndex(index);faceNormals(geo);
+ geo.setIndex(index);faceNormals(T,geo);
  if(guest.crown||hasRoots(guest)){
    // Avoid a lighting crease where the upper forehead meets the scalp.
    const normal=geo.attributes.normal,n=new T.Vector3(),curve=new T.Vector3();
@@ -611,8 +612,8 @@ export function headShape(T,guest,close=false){
 }
 // Closed lips and the ends of eyelids can have zero area until a spoken
 // line opens them. Never send a zero normal through the lighting shader.
-function faceNormals(geo){
- geo.computeVertexNormals();
+function faceNormals(T,geo){
+ surfaceNormals(T,geo);
  const n=geo.attributes.normal;
  for(let i=0;i<n.count;i++){
    if(!n.getX(i)&&!n.getY(i)&&!n.getZ(i))n.setXYZ(i,0,0,-1)

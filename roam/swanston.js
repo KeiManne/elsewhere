@@ -159,7 +159,7 @@ function departures(T,scene,m,s){
    if(!panel)panel=sign(T,scene,s*5.041,13.079,z,4.53,.741,-s*PI*.5,paint,640);
    else{const repeat=panel.clone();repeat.position.z=z;scene.add(repeat)}
  }
- const map=panel.material.map,{width,height}=map.image;
+ const map=panel.material.map,{width,height}=map.image;map.userData.keepCanvas=true;
  return car=>{
    const state=arrival(car,0);
    if(state===current)return;

@@ -111,9 +111,14 @@ export function reflection(T,scene,geometry,surface){
    shader.uniforms.bumps={value:new Float32Array(12)};
    shader.uniforms.scar={value:new Float32Array([0,0,0,5])}
  }
- const panel=new Reflector(geometry,{textureWidth:water?640:metal?512:384,textureHeight:water?448:288,multisample:0,clipBias:.0001,shader});
+ const compact=scene.userData.touchAuto||scene.userData.lowPower;
+ const panel=new Reflector(geometry,{
+   textureWidth:compact?(water?384:metal?320:256):(water?640:metal?512:384),
+   textureHeight:compact?(water?256:metal?180:192):(water?448:288),
+   multisample:0,clipBias:.0001,shader
+ });
  const pass=panel.onBeforeRender,u=panel.material.uniforms;
- const next=water?mirrorFrame(T,24,1.16):metal?mirrorFrame(T,24,1.1):null;
+ const next=water?mirrorFrame(T,compact?15:24,1.16):metal?mirrorFrame(T,compact?15:24,1.1):mirrorFrame(T,15,1.08);
  panel.material.transparent=true;panel.material.depthWrite=false;panel.renderOrder=1;
  if(metal||water)panel.rotation.x=-Math.PI/2;
  panel.onBeforeRender=function(renderer,area,eye){
@@ -124,7 +129,8 @@ export function reflection(T,scene,geometry,surface){
    if(!renderer.autoClear||target&&target!==area.userData.mainView||area.userData.lowPower)return;
    if(!renderer.extensions.has('EXT_color_buffer_float'))this.getRenderTarget().texture.type=T.UnsignedByteType;
    if(water&&eye.position.y<=panel.position.y)return;
-   const view=water||metal&&area.userData.touchAuto?next(eye,panel.userData.seconds,panel.userData.revision):eye;
+   const paced=water||area.userData.touchAuto;
+   const view=paced?next(eye,panel.userData.seconds??performance.now()*.001,panel.userData.revision):eye;
    if(view){
      // The main camera has already updated every world transform.
      const update=area.matrixWorldAutoUpdate;

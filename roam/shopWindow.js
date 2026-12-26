@@ -37,19 +37,19 @@ export function shopWindow(T,scene,light){
    const drawActors=actorPass(T,scene,[hero,...actors]);
    const mirror=new T.PerspectiveCamera(),r=new T.WebGLRenderTarget(1,1);
    const near=new T.Plane(),corner=new T.Vector4();
-   const pace=mirrorFrame(T,scene.userData.touchAuto?24:45,1.092);
+   const pace=mirrorFrame(T,scene.userData.touchAuto?15:45,1.092);
    mirror.layers.set(2);
    function draw(renderer,eye){
      amount.value=0;
-     if(scene.userData.lowPower||eye.position.y>6.98||eye.position.y<.09)return;
+     if(scene.userData.lowPower||eye.position.y>6.98||eye.position.y<.09)return false;
      const chosen=focus(eye);
-     if(!chosen)return;
+     if(!chosen)return false;
      const {plane,box}=chosen;
      const weight=1-T.MathUtils.smoothstep(box.distanceToPoint(eye.position),5.43,9.46);
-     if(weight<=0)return;
+     if(weight<=0)return false;
      amount.value=weight;
      const wide=pace(eye,light.frame,chosen);
-     if(!wide)return;
+     if(!wide)return false;
      const n=plane.normal;
      wall.set(n.x,0,n.z,plane.constant);
      mirror.position.copy(eye.position).addScaledVector(n,-2*plane.distanceToPoint(eye.position));
@@ -60,9 +60,9 @@ export function shopWindow(T,scene,light){
      // Reject actors on the other side of the building. The near plane
      // of the looking glass is the actual window, even on a sloping block.
      near.copy(plane).applyMatrix4(mirror.matrixWorldInverse);
-     if(!clipMirror(mirror,near,corner)){amount.value=0;return}
+     if(!clipMirror(mirror,near,corner)){amount.value=0;return false}
      vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-     const {width,height}=renderer.domElement,k=Math.min(.526,(scene.userData.touchAuto?352:608)/Math.max(width,height));
+     const {width,height}=renderer.domElement,k=Math.min(scene.userData.touchAuto?.4:.526,(scene.userData.touchAuto?288:608)/Math.max(width,height));
      r.setSize(Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));
      moving.value=r.texture;
      const on=hero.visible;
@@ -71,6 +71,7 @@ export function shopWindow(T,scene,light){
        sight.select(mirror);
        drawActors(renderer,r,mirror)
      }finally{hero.visible=on}
+     return true
    }
    return {draw,dispose(){moving.value=null;r.dispose()}}
  }

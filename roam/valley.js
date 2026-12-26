@@ -85,7 +85,7 @@ export function* buildValley(T,scene,camera,api){
  colours.push(...pigments);
  palette.push(...pigments.map(c=>new T.Color(c)));
  decorateTiles(texel);
- const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;
+ const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.userData.keepCanvas=true;
  map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapLinearFilter;
  const R=40,W=2*R,H=44,A=W*W,waterLevel=5.74,base=A*depth,blocks=new Uint8Array(A*(H+depth));
  const inside=(x,y,z)=>x>=-R&&x<R&&z>=-R&&z<R&&y>=-depth&&y<H;

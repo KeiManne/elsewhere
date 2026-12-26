@@ -181,8 +181,8 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
  glass.passing.value=target.texture;
  mirror.layers.set(2);
  const renderActors=actorPass(T,scene,actors);
- const pace=mirrorFrame(T,30,1.08);
- let time=0;
+ const pace=mirrorFrame(T,scene.userData.touchAuto?15:30,1.08);
+ let time=0,hasFrame=false;
  function draw(renderer,eye){
    const line=glass.windowPlane.value;
    line.set(1000,0);
@@ -198,6 +198,7 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
    // Keep the saved image and its projection together. A different shop
    // front, fast turn or passing car camera invalidates the previous view.
    const paced=scene.userData.touchAuto||scene.userData.balanced;
+   if(paced&&hasFrame&&scene.userData.shadowUpdated)return;
    const view=paced?pace(eye,time,wall):eye;
    if(!view)return;
    mirror.position.copy(eye.position);mirror.position.x=2*wall-eye.position.x;
@@ -207,9 +208,10 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
    mirror.projectionMatrix.copy(view.projectionMatrix);
    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
    glass.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-   const {width,height}=renderer.domElement,k=Math.min(.55,768/Math.max(width,height));
+   const {width,height}=renderer.domElement,k=Math.min(scene.userData.touchAuto?.4:.55,(scene.userData.touchAuto?480:768)/Math.max(width,height));
    target.setSize(Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));
-   renderActors(renderer,target,mirror)
+   renderActors(renderer,target,mirror);
+   hasFrame=true
  }
  return {draw,set time(t){time=t},dispose(){glass.passing.value=null;target.dispose()}}
 }

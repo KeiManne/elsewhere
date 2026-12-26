@@ -571,7 +571,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  }
  // The receipt is readable on the table. Its ink changes once, on payment.
  const paper=document.createElement('canvas');paper.width=256;paper.height=384;
- const receipt=new T.CanvasTexture(paper);receipt.colorSpace=T.SRGBColorSpace;receipt.anisotropy=4;
+ const receipt=new T.CanvasTexture(paper);receipt.colorSpace=T.SRGBColorSpace;receipt.anisotropy=4;receipt.userData.keepCanvas=true;
  const slip=new T.Mesh(new T.PlaneGeometry(.668,1.002),new T.MeshBasicMaterial({map:receipt,toneMapped:false}));
  slip.position.set(-8.22,7.69,50.72);slip.rotation.set(-PI/2,PI+.3,0,'YXZ');club.add(slip);
  function printBill(paid){

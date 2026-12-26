@@ -752,7 +752,7 @@ export function* buildCity(T,scene,camera,api,saved){
    sight.y=0;
    const {x,z,boost,lookX,lookY}=input;
    shore.motionTime.value=api.reduced?0:t;
-   shore.track(mart?.inside?mart.position:p);
+   shore.track(mart?.inside?mart.position:p,t);
    if(!freeHands()&&kit.armed)kit.suspend()
    if(chase?.finishing){
      dash.suspend();

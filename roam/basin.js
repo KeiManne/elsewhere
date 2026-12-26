@@ -24,9 +24,11 @@ export function* buildBasin(T,scene,camera){
  yield;
  const sun=new T.DirectionalLight(0xffdeb2,4.04);
  sun.castShadow=true;
+ const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
  Object.assign(sun.shadow.camera,{left:-33,right:33,top:27,bottom:-27,near:1,far:165});
- sun.shadow.mapSize.set(2048,2048);
+ sun.shadow.mapSize.set(mobileShadow?1024:2048,mobileShadow?1024:2048);
  sun.shadow.bias=-.00024;sun.shadow.normalBias=.026;
+ if(mobileShadow){sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true}
  scene.add(sun,sun.target,new T.HemisphereLight(0xdbdef0,0xd39871,1.28));
  scene.fog=new T.FogExp2(0xb99575,.00546);
  const solids=[],batches=new Map(),cube=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0);
@@ -239,11 +241,18 @@ export function* buildBasin(T,scene,camera){
  function bloom(instant){
    if(!meadow)meadow=wakeFlowers(T,scene,rand,blocked,instant)
  }
+ let shadowClock=-1,shadowX=1e9,shadowZ=1e9;
  function update(dt,t,player,ride=true,reduced=false,contacts=null){
    if(meadow)meadow.value+=dt;
    foot.hero.value.copy(player);wind.value=foot.time.value=t;
    sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player);
-   for(const {g,original,w} of flags.values()){
+   if(sun.shadow.autoUpdate===false){
+     const moved=Math.hypot(player.x-shadowX,player.z-shadowZ);
+     if(shadowClock<0||moved>.45||t-shadowClock>=(scene.userData.lowPower?1/12:1/20)){
+       sun.shadow.needsUpdate=true;shadowClock=t;shadowX=player.x;shadowZ=player.z
+     }
+   }
+   if(Math.hypot(player.x-border.circuit.x,player.z)<130)for(const {g,original,w} of flags.values()){
      const pos=g.attributes.position;
      for(let i=0;i<pos.count;i++){
        const u=-original[i*3]/w,v=original[i*3+1];

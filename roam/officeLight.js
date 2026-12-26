@@ -232,7 +232,7 @@ export function studioLight(T){
  }
  const wood=grain(timber,()=>loaded.value.x=1),stone=grain(plaster,()=>loaded.value.y=1);
  const ready={value:0},atlas={value:streetPlate(T,diffuse,new T.Texture(),()=>ready.value=1)};
- atlas.value.generateMipmaps=false;atlas.value.minFilter=T.LinearFilter;
+ atlas.value.userData.exact=true;atlas.value.generateMipmaps=false;atlas.value.minFilter=T.LinearFilter;
  const wash={value:new T.Vector3()};
  const paints=[];
  function paint(kind){

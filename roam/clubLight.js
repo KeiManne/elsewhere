@@ -1,4 +1,5 @@
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
+import {mirrorFrame} from './reflectPlane.js';
 import {stairRoom} from './stairRoom.js';
 import {pendant} from './pendant.js';
 import {nightWindows} from './nightWindows.js';
@@ -299,8 +300,9 @@ const fragmentShader=varyings+glossGLSL+lacquer+pendant+`
 // reflection over a wider cone. The reflection uses the actual moving
 // bartender and the glass, including the changing level during a pour.
 function frenchPolish(T,scene,counter){
+ const compact=scene.userData.touchAuto||scene.userData.lowPower;
  const panel=new Reflector(new T.PlaneGeometry(4.20,1.08),{
-   textureWidth:576,textureHeight:336,multisample:0,clipBias:.00003,
+   textureWidth:compact?384:576,textureHeight:compact?224:336,multisample:0,clipBias:.00003,
    shader:{
      uniforms:{tDiffuse:{value:null},textureMatrix:{value:null},color:{value:null},strength:{value:0}},
      vertexShader:`
@@ -342,6 +344,8 @@ function frenchPolish(T,scene,counter){
    }
  });
  const pass=panel.onBeforeRender,u=panel.material.uniforms,target=panel.getRenderTarget();
+ const pace=mirrorFrame(T,15,1.08);
+ let hasFrame=false;
  u.oiled={value:counter.plate};u.counterReady=counter.loaded;
  u.rightHand=scene.userData.rightHand;
  target.texture.generateMipmaps=true;target.texture.minFilter=T.LinearMipmapLinearFilter;
@@ -353,7 +357,13 @@ function frenchPolish(T,scene,counter){
    const active=renderer.getRenderTarget();
    if(!renderer.autoClear||active&&active!==area.userData.mainView||area.userData.lowPower||eye.position.y<=1.076)return;
    if(!renderer.extensions.has('EXT_color_buffer_float'))target.texture.type=T.UnsignedByteType;
-   pass.call(this,renderer,area,eye);
+   const view=area.userData.touchAuto?(hasFrame&&area.userData.shadowUpdated?null:pace(eye,performance.now()*.001,0)):eye;
+   if(view){
+     const update=area.matrixWorldAutoUpdate;
+     area.matrixWorldAutoUpdate=false;
+     try{pass.call(this,renderer,area,view);hasFrame=true}
+     finally{area.matrixWorldAutoUpdate=update}
+   }
    u.strength.value=1
  };
  scene.add(panel)
@@ -398,7 +408,7 @@ export function* listeningRoom(T,scene,records,arm,glow){
  const photos=streetPlate(T,session,new T.Texture(),()=>{exposed.value=1});
  photos.colorSpace=T.SRGBColorSpace;photos.anisotropy=4;
  const atlas=streetPlate(T,lighting,new T.Texture(),()=>{lit.value=1});
- atlas.generateMipmaps=false;atlas.minFilter=atlas.magFilter=T.LinearFilter;
+ atlas.userData.exact=true;atlas.generateMipmaps=false;atlas.minFilter=atlas.magFilter=T.LinearFilter;
  const press=streetPlate(T,print,new T.Texture(),()=>{printed.value=1});
  press.colorSpace=T.SRGBColorSpace;press.anisotropy=8;
  const {pieces}=yield* soundRoom(T);
@@ -421,7 +431,7 @@ export function* listeningRoom(T,scene,records,arm,glow){
  yield;
  const ready={value:0};
  const stairAtlas=streetPlate(T,landing,new T.Texture(),()=>{ready.value=1});
- stairAtlas.generateMipmaps=false;stairAtlas.minFilter=stairAtlas.magFilter=T.LinearFilter;
+ stairAtlas.userData.exact=true;stairAtlas.generateMipmaps=false;stairAtlas.minFilter=stairAtlas.magFilter=T.LinearFilter;
  const flight=new T.ShaderMaterial({vertexShader,fragmentShader,lights:true,uniforms:{
    ...material.uniforms,atlas:{value:stairAtlas},lit:ready
  }});

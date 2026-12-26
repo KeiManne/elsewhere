@@ -428,7 +428,8 @@ export function* buildMoon(T,scene,camera,api){
  const sun=new T.DirectionalLight(0xfff0d8,4.1);
  sun.castShadow=true;sun.position.copy(frame.sun).multiplyScalar(62);
  Object.assign(sun.shadow.camera,{left:-24,right:24,top:15,bottom:-15,near:12,far:106});
- sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00009;sun.shadow.normalBias=.015;
+ const shadowSize=scene.userData.touchAuto||scene.userData.lowPower?1024:2048;
+ sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.bias=-.00009;sun.shadow.normalBias=.015;
  scene.add(sun,sun.target,new T.HemisphereLight(0x899cc2,0x776156,.38));
  yield;
  const page=delivery(T,scene,ground,noise,api),feet=tracks(T,scene,ground,rand,frame.sun,false,stones);

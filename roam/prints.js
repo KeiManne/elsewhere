@@ -43,7 +43,10 @@ export function homePrint(T,api,scene){
  mount.rotation.set(-.216,Math.PI/2,0,'YXZ');
  mount.visible=false;scene.add(mount);
  let dead=false,url='';
- tex.addEventListener('dispose',()=>{dead=true;if(url)URL.revokeObjectURL(url)});
+ tex.addEventListener('dispose',()=>{
+   dead=true;if(url)URL.revokeObjectURL(url);
+   if(tex.image?.tagName==='CANVAS')tex.image.width=tex.image.height=0
+ });
  readPrint(ref).then(file=>{
    if(!file||dead)return;
    const photo=new Image();

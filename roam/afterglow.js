@@ -135,7 +135,7 @@ export function receipt(T,room,api,till){
  const g=new T.PlaneGeometry(width,length,10,30);
  const {position:p,uv}=g.attributes;
  const shadow=new T.Vector3(40,40,0),thumb={value:0};
- const ink=new T.CanvasTexture(printCopy(2));ink.anisotropy=4;ink.colorSpace=T.SRGBColorSpace;
+ const ink=new T.CanvasTexture(printCopy(2));ink.anisotropy=4;ink.colorSpace=T.SRGBColorSpace;ink.userData.keepCanvas=true;
  const print=new T.MeshBasicMaterial({map:ink,side:T.DoubleSide});
  print.onBeforeCompile=shader=>{
    shader.uniforms.finger={value:shadow};shader.uniforms.thumb=thumb;
@@ -166,7 +166,10 @@ export function receipt(T,room,api,till){
    paper.visible=false;till.tape.set(40,40,40);printing=saved=false
  }
  function show({feed,push,lift,pocket,take},copy){
-   if(copy!==previous){ink.image=printCopy(copy);ink.needsUpdate=true;previous=copy}
+   if(copy!==previous){
+     const old=ink.image;ink.image=printCopy(copy);ink.needsUpdate=true;previous=copy;
+     if(old?.tagName==='CANVAS')old.width=old.height=0
+   }
    if(feed>0&&!printing){printing=true;api.foley('receipt')}
    // Commit at the pinch, never on a request or on a camera cut.
    if(take>=0&&!saved){

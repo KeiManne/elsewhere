@@ -82,6 +82,7 @@ function skyline(T,room,scale){
  const glow=c.createRadialGradient(1100,406,44,1100,406,376);
  glow.addColorStop(0,'#ffe2a1a8');glow.addColorStop(1,'#ff9b3000');
  const horizon=panel(T,room,0,2.85,-22,53,15.46,canvas);
+ horizon.material.map.userData.keepCanvas=true;
  const photo=new Image();
  photo.onload=()=>{
    // Keith's dusk skyline. The window only sees the middle exposure

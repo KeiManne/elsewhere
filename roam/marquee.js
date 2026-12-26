@@ -78,8 +78,10 @@ export function fixtures(T,scene,light){
 // repeated blade uses the same texels on both sides of the avenue.
 export function lettering(T,scene,light){
  const labels=panels(T),tiles=new Map();
- const sheet=document.createElement('canvas');sheet.width=sheet.height=2048;
+ const half=scene.userData.touchAuto||scene.userData.lowPower;
+ const sheet=document.createElement('canvas');sheet.width=sheet.height=half?1024:2048;
  const ctx=sheet.getContext('2d');
+ if(half)ctx.scale(.5,.5);
  let left=2,top=2,row=0;
  function word(text,x,y,z,angle,w,h,options={}){
    const {bg='#11100f',color='#fff8ec',weight=700,font='Arial',glow=1,track=0,scale=.68,panel}=options;
@@ -87,8 +89,8 @@ export function lettering(T,scene,light){
    let rect=tiles.get(key);
    if(!rect){
      const W=max(64,min(630,Math.round(88*w/h))),H=max(28,Math.round(W*h/w));
-     if(left+W+2>sheet.width){left=2;top+=row+4;row=0}
-     if(top+H+2>sheet.height)throw Error('Theatre District sign sheet full at '+text);
+     if(left+W+2>2048){left=2;top+=row+4;row=0}
+     if(top+H+2>2048)throw Error('Theatre District sign sheet full at '+text);
      ctx.save();ctx.translate(left,top);ctx.fillStyle=bg;ctx.fillRect(-2,-2,W+4,H+4);
      if(panel)panel(ctx,W,H);
      else{
@@ -97,7 +99,7 @@ export function lettering(T,scene,light){
        ctx.fillText(text,(W+track)*.5,H*.547,W*.947)
      }
      ctx.restore();
-     rect=[left/sheet.width,top/sheet.height,W/sheet.width,H/sheet.height];
+     rect=[left/2048,top/2048,W/2048,H/2048];
      tiles.set(key,rect);
      left+=W+4;row=max(row,H)
    }

@@ -30,8 +30,10 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
  // with the bright opening above the western bank.
  const dome=new T.HemisphereLight(0xb2cff9,0xfac1a8,1.51);scene.add(dome);
  const sun=new T.DirectionalLight(0xffe1b6,4.77);sun.position.set(-39,38,-28);sun.castShadow=true;
- const resolution=api.mobile()?1536:2048;
+ const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
+ const resolution=mobileShadow?1024:api.mobile()?1536:2048;
  sun.shadow.mapSize.set(resolution,resolution);
+ if(mobileShadow){sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true}
  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:132});
  sun.shadow.bias=-.00012;sun.shadow.normalBias=.023;scene.add(sun);
  const blue=0x1b424c,ink=0x2c2022,ochre=0xcc8449,rust=0xb53119,gold=0xf2ac37,cream=0xffefd4;
@@ -423,7 +425,11 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
    }
    return false
  }
+ let shadowClock=-1;
  function update(dt,t,p,yaw,pitch,bob,step,jumping,swing,third){
+   if(sun.shadow.autoUpdate===false&&(shadowClock<0||t-shadowClock>=(scene.userData.lowPower?1/10:1/15)||t<shadowClock)){
+     sun.shadow.needsUpdate=true;shadowClock=t
+   }
    shadows.count=0;
    hero.root.visible=third;
    pin.visible=api.has('valley-letter');

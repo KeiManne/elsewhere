@@ -7,7 +7,8 @@ const {max,min}=Math;
 // the low-res second view runs at 24 Hz. Ripples run at display rate.
 export function river(T,scene,shared){
  const {time}=shared;
- const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
+ const compact=scene.userData.touchAuto||scene.userData.lowPower;
+ const buffer=new T.WebGLRenderTarget(1,1,compact?{format:T.RGBFormat,type:T.HalfFloatType,internalFormat:'R11F_G11F_B10F'}:{type:T.HalfFloatType});
  const reflection=reflectPlane(T),{eye,matrix}=reflection,last=new T.Vector3();
  const reflecting={value:0},wake={value:new T.Vector3(1e4,0,0)};
  const material=new T.ShaderMaterial({
@@ -85,16 +86,18 @@ export function river(T,scene,shared){
  const surface=new T.Mesh(geo,material);scene.add(surface);
  let due=-1;
  function draw(renderer,cam){
-   const at=cam.position,low=scene.userData.lowPower;
+   const at=cam.position,low=scene.userData.lowPower,touch=scene.userData.touchAuto;
    if(at.z< -129||at.z>120||at.y<.035){surface.visible=false;reflecting.value=0;return}
    surface.visible=true;
-   const period=low?1/12:1/24;
-   if(reflecting.value&&time.value<due-.0001&&last.distanceToSquared(at)<.92)return;
+   if(low){reflecting.value=0;return}
+   const period=touch?1/15:1/24;
+   if(reflecting.value&&scene.userData.shadowUpdated&&(touch||low))return;
+   if(reflecting.value&&time.value<due-.0001&&last.distanceToSquared(at)<(touch?2.25:.92))return;
    const old=renderer.getRenderTarget(),update=renderer.shadowMap.autoUpdate;
    try{
      surface.visible=false;renderer.shadowMap.autoUpdate=false;
      const {width,height}=renderer.domElement;
-     const scale=min(low?.274:.498,(low?356:698)/max(width,height));
+     const scale=min(touch?.34:.498,(touch?420:698)/max(width,height));
      buffer.setSize(max(2,Math.round(width*scale)),max(2,Math.round(height*scale)));
      if(!reflection.set(cam)){reflecting.value=0;return}
      renderer.setRenderTarget(buffer);renderer.render(scene,eye);

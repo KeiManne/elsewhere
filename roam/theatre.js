@@ -218,7 +218,7 @@ export function* theatre(T,scene,light,shops,street,api){
  street.box(centre,stair.back-sillEdge*.5,11.82,sillEdge,1.19);
  shops.register(centre+5.9,stair.back-glassZ,centre-5.9,stair.back-glassZ,11.8,0,-1);
  const brushed=reliefMap(T,scene,metal),lit={value:0},printed={value:0},issued={value:0};
- const shelf=streetPlate(T,atlas,undefined,()=>lit.value=1);
+ const shelf=streetPlate(T,atlas,undefined,()=>lit.value=1);shelf.userData.exact=true;
  const press=streetPlate(T,tickets,undefined,()=>printed.value=1,()=>letterpress(.5));
  press.anisotropy=4;
  const closed={value:0};

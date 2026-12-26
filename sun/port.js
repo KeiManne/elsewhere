@@ -145,33 +145,34 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
   }))
   ground.rotation.x=-PI/2;
   if(promenade)coast?.setup?.(key,neon,ground);
-  const pavement=ground.material.uniforms.reflectionVP,refresh=pavement&&mirrorFrame(T,24,1.1);
-  let reflecting=false,lastShadow=-1;
+  const pavement=ground.material.uniforms.reflectionVP;
+  const refresh=pavement&&mirrorFrame(T,15,1.1),refreshLow=pavement&&mirrorFrame(T,10,1.1);
+  let reflecting=false,hasMirror=false;
   scene.onBeforeRender=(renderer,s,cam)=>{
     if(reflecting||cam.position.y<.03||!cam.isPerspectiveCamera)return;
-    const view=refresh&&(scene.userData.touchAuto||scene.userData.lowPower)?refresh(cam,time.value):cam;
-    // Alternate the expensive sun and pavement views on touch. Never
-    // reuse a shadow for more than two simulation ticks, even in a turn.
-    if(pavement&&scene.userData.touchAuto&&key.shadow.needsUpdate){
-      const since=time.value-lastShadow;
-      if(key.shadow.map&&since>=0&&since<(view?1/30:1/60)-1e-6)key.shadow.needsUpdate=false;
-      else lastShadow=time.value
-    }
+    const low=!!scene.userData.lowPower,touch=!!scene.userData.touchAuto;
+    const paced=low||touch;
+    // Never run the 249-call reflection pass on the same frame as the sun
+    // shadow update on mobile; stagger them across consecutive frames.
+    if(pavement&&paced&&hasMirror&&key.shadow.needsUpdate)return;
+    const view=pavement&&paced?(low?refreshLow:refresh)(cam,time.value):cam;
     if(!view)return;
     if(pavement)pavement.value.multiplyMatrices(view.projectionMatrix,cam.matrixWorldInverse);
     reflecting=true;
-    const target=renderer.getRenderTarget(),update=scene.matrixWorldAutoUpdate;
+    const target=renderer.getRenderTarget(),update=scene.matrixWorldAutoUpdate,shadows=renderer.shadowMap.autoUpdate;
     try{
       ground.visible=false;
-      const w=Math.max(210,Math.min(570,Math.round(320*cam.aspect)));
-      if(mirror.width!==w)mirror.setSize(w,320);
+      const h=low?192:touch?256:320;
+      const w=Math.max(Math.round(h*.66),Math.min(Math.round(h*1.78),Math.round(h*cam.aspect)));
+      if(mirror.width!==w||mirror.height!==h)mirror.setSize(w,h);
       eye.matrix.copy(cam.matrixWorld).scale(invert).premultiply(flip);
       eye.matrixWorldNeedsUpdate=true;
       eye.projectionMatrix.copy(view.projectionMatrix);eye.projectionMatrixInverse.copy(view.projectionMatrix).invert();
       eye.near=cam.near;eye.far=cam.far;
-      scene.matrixWorldAutoUpdate=false;
-      renderer.setRenderTarget(mirror);renderer.render(scene,eye)
-    }finally{scene.matrixWorldAutoUpdate=update;renderer.setRenderTarget(target);ground.visible=true;reflecting=false}
+      scene.matrixWorldAutoUpdate=false;renderer.shadowMap.autoUpdate=false;
+      renderer.setRenderTarget(mirror);renderer.render(scene,eye);
+      hasMirror=true
+    }finally{renderer.shadowMap.autoUpdate=shadows;scene.matrixWorldAutoUpdate=update;renderer.setRenderTarget(target);ground.visible=true;reflecting=false}
   };
   function dispose(){scene.onBeforeRender=()=>{};mirror.dispose()}
 

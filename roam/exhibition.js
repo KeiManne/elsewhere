@@ -146,6 +146,7 @@ export function exhibition(T,scene,wall,glass,api,prints){
    panes.at(x,floor,glassZ);
    panes.face([-2.2,.195,0],[2.2,.195,0],[2.2,3.618,0],[-2.2,3.618,0],0);
    const print=sign(T,scene,x,floor+1.71,glassZ-1.661,3.536,2.271,0,(c,w,h)=>hang(c,w,h,view.name,i),408);
+   print.material.map.userData.keepCanvas=true;
    return {view,x,i,map:print.material.map,own:false,version:0}
  });
  panes.finish(false);

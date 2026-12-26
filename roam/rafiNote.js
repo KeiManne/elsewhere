@@ -7,7 +7,7 @@ let paper;
 function scrap(T){
  // A headless terrain pass needs the paper geometry without a canvas.
  if(typeof document==='undefined')return null;
- const map=new T.CanvasTexture(paper??=paint());map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const map=new T.CanvasTexture(paper??=paint());map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.userData.sharedCanvas=true;
  return map
 }
 function paint(){

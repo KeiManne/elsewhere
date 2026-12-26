@@ -265,7 +265,7 @@ export function sprintClock(T,root){
  clock.finish();
  const face=document.createElement('canvas');face.width=256;face.height=80;
  const ctx=face.getContext('2d');
- const map=new T.CanvasTexture(face);map.colorSpace=T.SRGBColorSpace;
+ const map=new T.CanvasTexture(face);map.colorSpace=T.SRGBColorSpace;map.userData.keepCanvas=true;
  const digits=new T.Mesh(new T.PlaneGeometry(.987,.308),new T.MeshBasicMaterial({map,toneMapped:false}));
  digits.position.set(-2.302,2.77,-8.985);root.add(digits);
  let prior;

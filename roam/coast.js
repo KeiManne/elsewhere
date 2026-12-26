@@ -362,7 +362,7 @@ export function coast(T,scene,cutaway){
  let seed=4285;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const gloss={};
- const coverage=scene.userData.touchAuto?1536:2048;
+ const coverage=scene.userData.touchAuto||scene.userData.lowPower?1024:2048;
  const canvas=document.createElement('canvas');canvas.width=canvas.height=coverage;
  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,coverage,coverage);
  ctx.scale(coverage/132,coverage/156);ctx.translate(55,84);
@@ -403,12 +403,12 @@ export function coast(T,scene,cutaway){
  const shade=new T.CanvasTexture(canvas);shade.format=T.RGFormat;shade.flipY=false;shade.anisotropy=4;
  // Both the sea reflection and the main view share one shadow pass. The
  // light follows the player in whole shadow texels to keep edges stable.
- const sun=new T.Vector3(-.21,.205,-1).normalize(),size=scene.userData.touchAuto?1024:1536;
+ const sun=new T.Vector3(-.21,.205,-1).normalize(),size=scene.userData.lowPower?768:scene.userData.touchAuto?1024:1536;
  const right=new T.Vector3(sun.z,0,-sun.x).normalize();
  const up=new T.Vector3().crossVectors(sun,right),anchor=new T.Vector3();
  const dock=new Set();
- let key;
- function track(p){
+ let key,shadowTime=-1,lastShadowX=1e9,lastShadowZ=1e9;
+ function track(p,t=0){
    if(p.x< -11&&dock.size){
      dock.forEach(load=>load());
      dock.clear()
@@ -422,7 +422,13 @@ export function coast(T,scene,cutaway){
      key.target.position.addScaledVector(axis,snap(u,width)-u)
    }
    key.position.copy(key.target.position).addScaledVector(sun,113);
-   key.shadow.needsUpdate=true
+   const paced=scene.userData.touchAuto||scene.userData.lowPower;
+   const moved=Math.hypot(p.x-lastShadowX,p.z-lastShadowZ);
+   const period=scene.userData.lowPower?1/10:1/15;
+   if(!paced||shadowTime<0||moved>.65||t-shadowTime>=period||t<shadowTime){
+     key.shadow.needsUpdate=true;shadowTime=t;lastShadowX=p.x;lastShadowZ=p.z;
+     scene.userData.shadowUpdated=true
+   }else scene.userData.shadowUpdated=false
  }
  function setup(source,fill,ground){
    key=source;key.castShadow=true;scene.add(key.target);

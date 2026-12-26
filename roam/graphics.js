@@ -97,8 +97,8 @@ export function graphicsSettings(storage,pilot,touch=false){
    // Scale the capped image. Reducing devicePixelRatio first can leave
    // a 3x phone rendering exactly the same number of pixels after a drop.
    if(mode==='auto'&&touch){
-     const native=Math.min(dpr,1.75,Math.sqrt(1050000/(w*h)));
-     return native*(auto.level==='high'?1:auto.level==='balanced'?.86:.66)
+     const native=Math.min(dpr,1.5,Math.sqrt(750000/(w*h)));
+     return native*(auto.level==='high'?1:auto.level==='balanced'?.84:.68)
    }
    if(mode==='auto'&&!pilot&&!racing)return Math.min(dpr,1.75,full)*auto.scale;
    const level=mode==='auto'?active().level:mode;

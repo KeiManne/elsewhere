@@ -131,7 +131,8 @@ const rain=neon+apron+movingLight+surfaceWake+`
  }`;
 
 export function granite(T,scene,street,light,passing,water,sight){
- const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
+ const compact=scene.userData.touchAuto||scene.userData.lowPower;
+ const buffer=new T.WebGLRenderTarget(1,1,compact?{format:T.RGBFormat,type:T.HalfFloatType,internalFormat:'R11F_G11F_B10F'}:{type:T.HalfFloatType});
  const r=reflectPlane(T),reflecting={value:0},finishReady={value:0},blur=new T.Vector2();
  const polish=streetPlate(T,finish,undefined,()=>finishReady.value=1);
  polish.wrapS=polish.wrapT=T.RepeatWrapping;
@@ -152,13 +153,14 @@ export function granite(T,scene,street,light,passing,water,sight){
  const last=new T.Quaternion(),at=new T.Vector3();
  function reflect(renderer,camera){
    light.irradiate(renderer,camera);
-   passing.draw(renderer,camera);
-   if(camera.position.y<.081||sight.inside(camera)){reflecting.value=0;return}
+   const windowDrew=passing.draw(renderer,camera);
    const {lowPower:low,touchAuto:touch}=scene.userData;
+   if(low||camera.position.y<.081||sight.inside(camera)){reflecting.value=0;return}
+   if(touch&&windowDrew&&reflecting.value)return;
    const t=1000*light.frame;
-   const {width,height}=renderer.domElement,scale=Math.min(low?.27:touch?.413:.525,(low?358:touch?554:737)/Math.max(width,height));
-   if(reflecting.value&&t-since<(low?74:touch?48:29)&&Math.abs(last.dot(camera.quaternion))>.99927&&
-      at.distanceToSquared(camera.position)<.092&&buffer.width===Math.round(width*scale)&&buffer.height===Math.round(height*scale))return;
+   const {width,height}=renderer.domElement,scale=Math.min(touch?.30:.525,(touch?360:737)/Math.max(width,height));
+   if(reflecting.value&&t-since<(touch?66:29)&&Math.abs(last.dot(camera.quaternion))>(touch?.996:.99927)&&
+      at.distanceToSquared(camera.position)<(touch?.25:.092)&&buffer.width===Math.round(width*scale)&&buffer.height===Math.round(height*scale))return;
    if(!r.set(camera,-.131)){reflecting.value=0;return}
    buffer.setSize(Math.max(2,Math.round(width*scale)),Math.max(2,Math.round(height*scale)));
    blur.set(1/buffer.width,1/buffer.height);

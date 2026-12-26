@@ -74,7 +74,9 @@ export function* buildHouse(T,scene,camera,api){
  const dusk=sky.material.uniforms.twilight,night=new T.Color(0x332b44);
  dusk.value=api.has('coordinates')?1:0;
  const sun=new T.DirectionalLight(0xffc881,5.4);
- sun.position.set(-8,5,-16);sky.material.uniforms.lightAxis.value.copy(sun.position).normalize();sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+ const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
+ sun.position.set(-8,5,-16);sky.material.uniforms.lightAxis.value.copy(sun.position).normalize();sun.castShadow=true;sun.shadow.mapSize.set(mobileShadow?1024:1536,mobileShadow?1024:1536);
+ if(mobileShadow){sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true}
  Object.assign(sun.shadow.camera,{left:-13.25,right:9,top:8,bottom:-8,near:.3,far:34});
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.018;
  const fill=new T.HemisphereLight(0xbcdaf8,0xffb179,.82);
@@ -389,7 +391,7 @@ export function* buildHouse(T,scene,camera,api){
      c.translate(-27,-27);c.scale(2.25,2.25);c.stroke(new Path2D(api.icons[art].match(/ d="([^"]+)"/)?.[1]||''));c.restore()
    })
  }
- const mail=texture(560,354,postmark);
+ const mail=texture(560,354,postmark);mail.userData.keepCanvas=true;
  board(walnut,mx,.81,mz,.79,.074,.49,facing);rod(wood,mx,.391,mz,.084,.788,.084);
  rod(walnut,mx,.045,mz,.293,.09,.293);rod(gold,mx,.126,mz,.101,.043,.101);
  box(gold,mx,.957,mz,.12,.231,.049,0,facing,0,metal);
@@ -417,7 +419,7 @@ export function* buildHouse(T,scene,camera,api){
  }
  use(door.position.x,door.position.z,()=>'Step outside',door.leave,1.67);
  const position=V(2.44,1.58,3.11);
- let yaw=.274,pitch=-.105,dx=0,dz=0,near=null;
+ let yaw=.274,pitch=-.105,dx=0,dz=0,near=null,lastShadow=-1;
  const gait=walking((surface,level)=>{
    const onRug=abs(position.x-carpet.position.x)<2.37&&abs(position.z-carpet.position.z)<1.81;
    api.foley(surface,level*(onRug?.26:.72))
@@ -452,6 +454,9 @@ export function* buildHouse(T,scene,camera,api){
    }
    camera.position.copy(position);camera.rotation.set(pitch,yaw,0,'YXZ');
    gait.step(dt,hypot(position.x-x,position.z-z),camera,input.aim?0:api.motion.amount*.59);
+   if(sun.shadow.autoUpdate===false&&(lastShadow<0||t-lastShadow>=(scene.userData.lowPower?1/10:1/15)||t<lastShadow)){
+     sun.shadow.needsUpdate=true;lastShadow=t
+   }
    if(drive(dt,orbitSpeed>1,api.reduced)){
      const u=centre.x-position.x,v=centre.z-position.z,r=hypot(u,v);
      if(r<4.2)api.foley('escapement',(orbitSpeed===1?.88:.61)*(1-r/4.2)**2,(cos(yaw)*u-sin(yaw)*v)/max(1,r))

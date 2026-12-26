@@ -320,7 +320,7 @@ export function* salon(T,room,reduced,shadeAt,cast,brass){
  // The croupier writes the last result on a bar napkin. It stays on the
  // rail after the ball is swept up, including the next time Keith visits.
  const paper=document.createElement('canvas');paper.width=384;paper.height=288;
- const stamp=paper.getContext('2d'),linen=new T.CanvasTexture(paper);
+ const stamp=paper.getContext('2d'),linen=new T.CanvasTexture(paper);linen.userData.keepCanvas=true;
  linen.colorSpace=T.SRGBColorSpace;linen.anisotropy=4;
  const napkin=new T.Mesh(new T.PlaneGeometry(.446,.335),new T.MeshBasicMaterial({map:linen,toneMapped:false}));
  napkin.rotation.set(-PI*.5,0,.169);room.add(napkin);

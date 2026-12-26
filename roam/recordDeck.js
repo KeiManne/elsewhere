@@ -50,7 +50,7 @@ function startButton(T,scene){
 export function recordDeck(T,scene,camera,room,api){
  const {arm,spinning}=room,button=startButton(T,scene);
  const shot=new T.Object3D();
- const label=spinning.material.map;
+ const label=spinning.material.map;label.userData.keepCanvas=true;
  let age=5,live=false,cue=0,speed=0,clock=0,side=false,direct=false,blend=0,origin=0;
  arm.rotation.order='YXZ';
  function start(on,b,local){

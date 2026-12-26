@@ -124,8 +124,13 @@ export function* gymRoom(T,scene,camera,api={},cast){
    c.fillStyle='#030512';c.fillRect(0,0,w,h);c.fillStyle='#837bff';c.font='bold 94px monospace';c.textAlign='center';
    c.shadowBlur=17;c.shadowColor='#466dff';c.fillText('02:42',w*.49,87)
  });
+ timer.userData.keepCanvas=true;
  let lastTime=-1;
+ let shadowClock=-1;
  function tick(t,remaining){
+   if(key.shadow.autoUpdate===false&&(shadowClock<0||t-shadowClock>=(scene.userData.lowPower?1/15:1/20)||t<shadowClock)){
+     key.shadow.needsUpdate=true;shadowClock=t
+   }
    const r=remaining??(180-Math.floor(18+t)%180);if(r===lastTime)return;
    lastTime=r;
    const c=timer.image.getContext('2d');
@@ -140,8 +145,10 @@ export function* gymRoom(T,scene,camera,api={},cast){
  // The ceiling and lighting truss stay out of the shadow map. A single
  // raking key picks up both fighters, the hanging bags and the loose pads.
  const key=new T.DirectionalLight(0xffefe2,1.94);
+ const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
  key.position.set(-11.39,14.81,-8.26);key.target.position.set(0,0,-12.5);root.add(key,key.target);
- key.castShadow=true;key.shadow.mapSize.set(1536,1536);
+ key.castShadow=true;key.shadow.mapSize.set(mobileShadow?1024:1536,mobileShadow?1024:1536);
+ if(mobileShadow){key.shadow.autoUpdate=false;key.shadow.needsUpdate=true}
  Object.assign(key.shadow.camera,{left:-15,right:15,top:14,bottom:-14,near:1,far:41});
  key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00024;key.shadow.normalBias=.017;
  const rim=new T.DirectionalLight(0xb3d2ff,1.47);rim.position.set(3.56,2.67,-8);root.add(rim);
@@ -152,8 +159,9 @@ export function* gymRoom(T,scene,camera,api={},cast){
  spot(-3.58,3.525,-21.257,0xbfe7ff,22.175,7.344);
  yield;
  // An overhead light bake keeps subtle shadows beneath the rails and bags.
- const mat=map(1296,1800,(c,w,h)=>{
-   c.scale(72,72);c.translate(9,25);
+ const matScale=scene.userData.touchAuto||scene.userData.lowPower?.5:1;
+ const mat=map(1296*matScale,1800*matScale,(c,w,h)=>{
+   c.scale(72*matScale,72*matScale);c.translate(9,25);
    c.fillStyle='#171b21';c.fillRect(-9,-25,18,25);
    for(let x=-9;x<9;x++)for(let z=-25;z<0;z++){
      const b=34+rand()*6;c.fillStyle='rgb('+b+','+(b+4)+','+(b+8)+')';c.fillRect(x+.004,z+.005,.991,.99)
@@ -191,7 +199,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
    // The softest edge of a pool of light spans several paint pixels.
    // Draw light separately so the labels and scuffs still read at full resolution.
    const sheet=document.createElement('canvas');sheet.width=w/4;sheet.height=h/4;
-   const light=sheet.getContext('2d',{willReadFrequently:true});light.scale(18,18);light.translate(9,25);
+   const light=sheet.getContext('2d',{willReadFrequently:true});light.scale(18*matScale,18*matScale);light.translate(9,25);
    function pool(x,z,r,s,col){
      light.save();light.translate(x,z);light.scale(r,s);
      const grad=light.createRadialGradient(0,0,.022,0,0,1);
@@ -209,12 +217,12 @@ export function* gymRoom(T,scene,camera,api={},cast){
    light.save();light.transform(1,0,.71,1,0,0);
    const dusk=light.createLinearGradient(0,0,0,-7.04);
    dusk.addColorStop(0,'#ffb86753');dusk.addColorStop(.49,'#fca15d35');dusk.addColorStop(1,'#ffa35b00');
-   light.fillStyle=dusk;light.shadowBlur=4.75;light.shadowColor='#ffb469a6';
+   light.fillStyle=dusk;light.shadowBlur=4.75*matScale;light.shadowColor='#ffb469a6';
    for(const s of [-1,1])for(const x of [.03,1.48,3.01]){
      light.fillRect(s*x,-.09,s*1.353,-6.93)
    }
    light.restore();
-   light.shadowBlur=14;light.shadowColor='#010818c9';light.shadowOffsetY=4.5;
+   light.shadowBlur=14*matScale;light.shadowColor='#010818c9';light.shadowOffsetY=4.5*matScale;
    for(const [x,z,a,b] of fixtures){light.fillStyle='#080d14';light.fillRect(x-a+.274,z-b+.274,2*a-.548,2*b-.548)}
    light.shadowBlur=0;light.shadowOffsetY=0;
    for(const z of [-6.594,-19.24])for(const u of [-2.791,0,2.791])pool(7.542,z+u,.724,.462,'#000511d2');
@@ -223,6 +231,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
    pool(-.65,-7.687,2.166,1.335,'#020c23b8');
    for(const x of [-7.46,7.82])pool(x,-1.946,2.36,2.74,'#060a19bd');
    c.drawImage(sheet,-9,-25,18,25);
+   sheet.width=sheet.height=0;
    noise(c,w,h,21)
  },{willReadFrequently:true});
  yield;
@@ -706,7 +715,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
    flush(rotor)
  }
  // The laminated card at the steps keeps this player's best round.
- const card=map(640,272,()=>{});
+ const card=map(640,272,()=>{});card.userData.keepCanvas=true;
  function scorecard(best){
    const c=card.image.getContext('2d');
    c.fillStyle='#e1deca';c.fillRect(0,0,640,272);

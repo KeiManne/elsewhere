@@ -14,6 +14,7 @@ export function print(T,key,aspect){
  const size=Math.min(.72*h,85*w/g.measureText(name).width);
  g.font='bold '+size+'px Georgia';g.fillText(name,w/2,h*.52);
  if(/^data:image\/(png|jpeg|webp);base64,/.test(slot.image)){
+   texture.userData.keepCanvas=true;
    const image=new Image();
    image.onload=()=>{
      const fit=Math.min(w/image.width,h/image.height);

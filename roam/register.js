@@ -122,7 +122,7 @@ export function register(T,room,enamel){
  let requested=false;
  function light(){
    if(!requested){
-     requested=true;streetPlate(T,lighting,atlas,()=>{lit.value=1})
+     requested=true;atlas.userData.exact=true;streetPlate(T,lighting,atlas,()=>{lit.value=1})
    }
  }
  return {light,readout,palm,tape}

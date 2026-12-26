@@ -6,6 +6,7 @@ const contact=`
  uniform mat4 eyeToSun;
  uniform vec3 toSun;
  uniform float scatter;
+ uniform int aoSteps,airSteps;
  #ifdef GLAZING
  uniform vec4 pane;
  #endif
@@ -24,12 +25,14 @@ const contact=`
    if(pane.w>=0.)travel=min(travel,pane.w/max(.0001,dot(ray,pane.xyz)));
    #endif
    float angle=dot(ray,toSun);
-   if(scatter<=0.||angle<.28||travel<.3)return 0.;
-   vec3 offset=(eyeToSun*vec4(ray*travel/12.,0.)).xyz;
+   if(scatter<=0.||airSteps<=0||angle<.28||travel<.3)return 0.;
+   float steps=float(airSteps);
+   vec3 offset=(eyeToSun*vec4(ray*travel/steps,0.)).xyz;
    float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
    vec3 point=eyeToSun[3].xyz+offset*dither;
    float lit=0.;
    for(int i=0;i<12;i++){
+     if(i>=airSteps)break;
      float z=unpackRGBAToDepth(texture2D(sunMap,point.xy));
      vec2 edge=abs(point.xy-.5);
      lit+=mix(step(point.z,z),.73,smoothstep(.44,.5,max(edge.x,edge.y)));
@@ -37,9 +40,9 @@ const contact=`
    }
    float forward=.033*smoothstep(.28,.9,angle)+.091*pow(angle,15.)+.164*pow(angle,109.);
    #ifdef INTERIOR
-   return scatter*lit*(travel/(12.*12.))*forward*1.33;
+   return scatter*lit*(travel/(12.*steps))*forward*1.33;
    #else
-   return scatter*lit*(travel/(32.*12.))*forward;
+   return scatter*lit*(travel/(32.*steps))*forward;
    #endif
  }
  uniform sampler2D depth,frame;
@@ -70,8 +73,10 @@ const contact=`
      vec2 span=radius/(scale*-p.z);
      vec2 dir=vec2(.7071,.7071);
      // The spiral is fixed on screen. There is no history behind a moving car.
+     float nSteps=float(max(1,aoSteps));
      for(int i=0;i<14;i++){
-       float t=(float(i)+.74)/14.;
+       if(i>=aoSteps)break;
+       float t=(float(i)+.74)/nSteps;
        vec2 tap=centre+floor(dir*(.05+.96*t*t)*span/pixel+.5)*pixel;
        tap=clamp(tap,.5*pixel,1.-.5*pixel);
        vec3 delta=point(tap)-p;
@@ -84,8 +89,9 @@ const contact=`
        if(i%2==1)indirect+=facing*min(vec3(2.),textureLod(frame,tap,0.).rgb);
        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
      }
+     float normScale=14./nSteps;
      float fade=1.-smoothstep(26.,43.,-p.z);
-     occ*=fade;indirect*=.31*fade;
+     occ*=fade*normScale;indirect*=.31*fade*normScale;
    }
    // The fourth half-float channel holds every integer through 2047.
    // Nearest filtering lets the resolve decode RGB before the depth-aware blur.
@@ -125,6 +131,8 @@ const resolve=`
  uniform vec3 finish;
  uniform vec3 focus;
  uniform vec2 pixel,clipPlanes,scale;
+ uniform int ssrSteps;
+ uniform float tapScale;
  varying vec2 uvv;
  #ifdef CLOUD_BANK
  // Bound the refraction to a pair of projected, tapered jets. Compare
@@ -153,14 +161,16 @@ const resolve=`
  // Project along the reflected ray from the banking. At the screen edge
  // or an unconfirmed crossing, keep the sky highlight from the road shader.
  vec3 reflectionAt(vec3 raw,float z,float wet){
+   if(ssrSteps<=0||wet<.02||z>46.)return raw;
    vec3 p=vec3((uvv-.5)*scale,-1.)*z;
    vec3 normal=cross(dFdx(p),dFdy(p));
-   if(wet<.02||z>46.||dot(normal,normal)<1e-15)return raw;
+   if(dot(normal,normal)<1e-15)return raw;
    vec3 ray=reflect(normalize(p),normalize(normal));
    if(ray.z>-.08)return raw;
-   float previous=0.;
+   float previous=0.,stride=15./float(ssrSteps);
    for(int i=0;i<15;i++){
-     float stepNo=float(i),t=.29+stepNo*(.27+.155*stepNo);
+     if(i>=ssrSteps)break;
+     float stepNo=float(i)*stride,t=.29+stepNo*(.27+.155*stepNo);
      vec3 q=p+ray*t;
      vec2 uv=.5+q.xy/(-q.z*scale);
      vec2 margin=min(uv,1.-uv);
@@ -222,11 +232,12 @@ const resolve=`
    float norm=0.;
    vec2 occ=vec2(0.);
    {
+     vec2 step=pixel*tapScale;
      occ=tap(uvv,z,norm);
-     occ+=tap(uvv+pixel*vec2(1.16,.44),z,norm);
-     occ+=tap(uvv+pixel*vec2(-.44,1.16),z,norm);
-     occ+=tap(uvv+pixel*vec2(-1.16,-.44),z,norm);
-     occ+=tap(uvv+pixel*vec2(.44,-1.16),z,norm);
+     occ+=tap(uvv+step*vec2(1.16,.44),z,norm);
+     occ+=tap(uvv+step*vec2(-.44,1.16),z,norm);
+     occ+=tap(uvv+step*vec2(-1.16,-.44),z,norm);
+     occ+=tap(uvv+step*vec2(.44,-1.16),z,norm);
      occ/=norm;
      // Estimate reflectance from the unexposed source. Keep a dark contact
      // at the join and let nearby lit surfaces tint the lower part of the wall.
@@ -321,13 +332,37 @@ export function linkStreet(T,renderer,scene,eye,subject=scene){
 function opaqueShadow(renderer,object,camera,shadowCamera,geometry,depth){
  if(!depth.alphaTest&&!depth.alphaHash)depth.map=null
 }
+// Free write-once 2D canvas backing stores once Three uploads them to WebGL
+// so iOS Safari does not accumulate dozens of IOSurface buffers in RAM.
+function releaseCanvas(tex){
+ if(!tex?.isCanvasTexture||tex.userData?.keepCanvas||tex.userData?.sharedCanvas||tex.userData?.__freeOnUpload)return;
+ const img=tex.image;
+ if(!img||img.tagName!=='CANVAS'||!img.width||!img.height)return;
+ tex.userData.__freeOnUpload=true;
+ const prev=tex.onUpdate;
+ tex.onUpdate=t=>{
+   prev?.(t);
+   if(t.image===img){img.width=img.height=0;t.onUpdate=prev}
+ }
+}
+function releaseMaterialCanvases(material){
+ for(const m of [].concat(material||[])){
+   for(const v of Object.values(m))if(v?.isCanvasTexture)releaseCanvas(v);
+   for(const x of Object.values(m.uniforms||{}))if(x?.value?.isCanvasTexture)releaseCanvas(x.value)
+ }
+}
 export function sceneLight(T,scene,reflection,area,early=[]){
  const pixel=new T.Vector2(),scale=new T.Vector2(),clips=new T.Vector2();
  const screen=new T.BufferGeometry(),camera=new T.Camera();
  screen.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
- const world=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+ const needsAlpha=!area||area==='circuit'||area==='melbourne';
+ const compactHDR=!needsAlpha&&(scene.userData.touchAuto||scene.userData.lowPower);
+ const worldOpts={type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter};
+ if(compactHDR){worldOpts.format=T.RGBFormat;worldOpts.internalFormat='R11F_G11F_B10F'}
+ const world=new T.WebGLRenderTarget(1,1,worldOpts);
  scene.userData.mainView=world;
  function prepareShadow(o){
+   if(o.material)releaseMaterialCanvases(o.material);
    if(!o.castShadow||!o.material?.map||o.customDepthMaterial||o.customDistanceMaterial)return;
    if(o.onBeforeShadow===T.Object3D.prototype.onBeforeShadow)o.onBeforeShadow=opaqueShadow
  }
@@ -336,7 +371,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const key=scene.children.find(x=>x.isDirectionalLight&&x.castShadow);
  const haze=area==='melbourne'?.32:area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
  const finish=new T.Vector3();
- const uniforms={finish:{value:finish},focus:{value:new T.Vector3()},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
+ const uniforms={finish:{value:finish},focus:{value:new T.Vector3()},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},aoSteps:{value:14},airSteps:{value:12},ssrSteps:{value:15},tapScale:{value:1},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
  function pass(fragmentShader){
    const m=new T.ShaderMaterial({fragmentShader,uniforms,vertexShader:`
      varying vec2 uvv;
@@ -445,7 +480,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
            if(i||partial)renderer.setRenderTarget(world);else compilePasses(renderer)
          }else{
            if(mirror){
-             world.texture.type=T.UnsignedByteType;
+             world.texture.internalFormat=null;world.texture.format=T.RGBAFormat;world.texture.type=T.UnsignedByteType;
              renderer.setRenderTarget(world);renderer.compile(batch,eye,scene)
            }
            renderer.setRenderTarget(null)
@@ -575,6 +610,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // The first figure in each settlement has the same face, fabric and
  // visor programs as the others. Link them before the crowd comes into view.
  function* firstFigure(renderer,eye,root){
+   root.traverse(prepareShadow);
    const target=renderer.getRenderTarget(),programs=renderer.info.programs,first=programs.length;
    try{
      renderer.setRenderTarget(renderer.extensions.has('EXT_color_buffer_float')?world:null);
@@ -706,7 +742,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
    warmed=true
  }
- let samples;
+ let samples,pendantClock=-1,pendantTime=0;
  function matchSamples(renderer){
    if(samples!==undefined)return;
    // Changing sample count mid-visit can synchronously compile a second
@@ -749,10 +785,29 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      !canFocus||scene.userData.lowPower?0:Math.min(19,Math.min(w,h)*.019));
    const first=samples===undefined;
    matchSamples(renderer);
-   if(world.width!==w||world.height!==h){
-     world.setSize(w,h);shade.setSize(Math.ceil(w/2),Math.ceil(h/2));
+   const low=!!scene.userData.lowPower,mobile=!!scene.userData.touchAuto||!!scene.userData.balanced;
+   const shadeDiv=low?3:2;
+   const sw=Math.max(1,Math.ceil(w/shadeDiv)),sh=Math.max(1,Math.ceil(h/shadeDiv));
+   if(world.width!==w||world.height!==h||shade.width!==sw||shade.height!==sh){
+     world.setSize(w,h);shade.setSize(sw,sh);
      pixel.set(1/w,1/h);
      if(first&&reflection)for(const _ of compileScene(renderer,eye)){}
+   }
+   uniforms.aoSteps.value=low?6:mobile?8:14;
+   uniforms.airSteps.value=low?0:mobile?6:12;
+   uniforms.ssrSteps.value=low?0:mobile?8:15;
+   uniforms.tapScale.value=shadeDiv*.5;
+   const pendant=scene.userData.pendantShadow;
+   if(pendant){
+     const paced=low||!!scene.userData.touchAuto;
+     pendant.autoUpdate=!paced;
+     if(paced){
+       pendantTime+=dt>0?dt:1/60;
+       const period=low?1/12:1/15;
+       if(pendantClock<0||pendantTime-pendantClock>=period){
+         pendant.needsUpdate=true;pendantClock=pendantTime;scene.userData.shadowUpdated=true
+       }else scene.userData.shadowUpdated=false
+     }else scene.userData.shadowUpdated=false
    }
    clips.set(1/eye.near,1/eye.far);
    scale.set(2/eye.projectionMatrix.elements[0],2/eye.projectionMatrix.elements[5]);
@@ -813,6 +868,6 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  }
  // No frame from orbit is sampled on the surface. Three recreates
  // these targets on the next draw when the player lifts off.
- function park(){skyLayer?.setSize(1,1);world.setSize(1,1);shade.setSize(1,1);valid=false}
+ function park(){key?.shadow?.dispose();skyLayer?.setSize(1,1);world.setSize(1,1);shade.setSize(1,1);valid=false}
  return {draw,dispose,section,approach,prime,interior,firstFigure,park}
 }

@@ -12,7 +12,7 @@ export function takeaway(T,actor,api){
  const hold=grip(T,actor);
  const paper=document.createElement('canvas');
  paper.width=512;paper.height=256;
- const c=paper.getContext('2d'),skin=new T.CanvasTexture(paper);
+ const c=paper.getContext('2d'),skin=new T.CanvasTexture(paper);skin.userData.keepCanvas=true;
  skin.colorSpace=T.SRGBColorSpace;skin.anisotropy=4;
  const coffeeCup=new T.Mesh(new T.CylinderGeometry(.064,.046,.178,30),new T.MeshStandardMaterial({map:skin,roughness:.64}));
  const lid=new T.MeshStandardMaterial({color:0x4c1f23,roughness:.38});

@@ -34,11 +34,25 @@ export function fetchPlates(urls){
 
 // JPEG decoding can stall the first WebGL upload even after image.onload.
 // Flip on the decode thread because WebGL ignores UNPACK_FLIP_Y for bitmaps.
-export function streetPlate(T,url,tex=new T.Texture(),onReady,redraw){
- let disposed=false,request;
+// Cap mobile plate area to keep unified memory within iOS limits, and close
+// decoded bitmaps as soon as Three has uploaded them to the GPU.
+export function streetPlate(T,url,tex=new T.Texture(),onReady,redraw,cap){
+ let disposed=false,closed=false,request;
+ const limit=cap??(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches?768*768:0);
+ function releaseBitmap(image){
+   if(!closed&&typeof image?.close==='function'){closed=true;image.close()}
+ }
  function ready(image){
    if(disposed){image.close?.();return}
-   tex.image=image;tex.needsUpdate=true;onReady?.()
+   tex.image=image;tex.needsUpdate=true;
+   if(typeof image.close==='function'){
+     const prev=tex.onUpdate;
+     tex.onUpdate=t=>{
+       prev?.(t);
+       if(t.image===image){releaseBitmap(image);tex.onUpdate=prev}
+     }
+   }
+   onReady?.()
  }
  function missing(){
    if(!disposed&&redraw)ready(redraw())
@@ -77,14 +91,25 @@ export function streetPlate(T,url,tex=new T.Texture(),onReady,redraw){
      finally{request=null}
    }
    if(disposed)return;
+   const opts={imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'};
    let image;
-   try{image=await createImageBitmap(blob,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})}
+   try{image=await createImageBitmap(blob,opts)}
    catch{return fallback(blob)}
+   if(!disposed&&limit&&!tex.userData?.exact&&image.width*image.height>limit){
+     const scale=Math.sqrt(limit/(image.width*image.height));
+     const resizeWidth=Math.max(1,Math.round(image.width*scale));
+     const resizeHeight=Math.max(1,Math.round(image.height*scale));
+     try{
+       const small=await createImageBitmap(blob,{...opts,resizeWidth,resizeHeight,resizeQuality:'medium'});
+       if(disposed){small.close?.();image.close?.();return}
+       image.close?.();image=small
+     }catch{}
+   }
    if(!inline&&!disposed)remember(url,blob);
    ready(image)
  }
  tex.addEventListener('dispose',()=>{
-   disposed=true;request?.abort();tex.image?.close?.()
+   disposed=true;request?.abort();releaseBitmap(tex.image)
  });
  if(typeof createImageBitmap==='function')decode();
  else fallback();

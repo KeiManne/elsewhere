@@ -7,7 +7,7 @@ const wind=t=>12+2.1*sin(t*1.47)+1.7*sin(t*3.73)+.72*sin(t*8.2)+.27*sin(t*12.7);
 export function weather(T,root,rotor,z,ground){
  function card(w,h,x,y,depth,width,height,lit){
    const c=document.createElement('canvas');c.width=w;c.height=h;
-   const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;
+   const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;m.userData.keepCanvas=true;
    const plane=new T.Mesh(new T.PlaneGeometry(width,height,lit?1:6,lit?1:22),lit?
      new T.MeshBasicMaterial({map:m,toneMapped:false}):
      new T.MeshStandardMaterial({map:m,side:T.DoubleSide,roughness:.85}));

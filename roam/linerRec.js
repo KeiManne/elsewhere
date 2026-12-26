@@ -15,7 +15,7 @@ const ease=v=>(v=min(1,max(0,v)),v*v*(3-2*v));
 // that the moon has been waiting for lunch too. All cels drawn locally.
 function cartoon(T,room,camera,api,use){
  const canvas=document.createElement('canvas');canvas.width=704;canvas.height=396;
- const g=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);
+ const g=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);tex.userData.keepCanvas=true;
  tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false;
  const tv=new T.Mesh(new T.PlaneGeometry(8.24,4.635),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
  tv.position.set(32,3.58,31.04);room.add(tv);

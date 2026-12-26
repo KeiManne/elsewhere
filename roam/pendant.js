@@ -4,9 +4,10 @@ export function pendantLight(T,scene,at,target,colour,power,angle=.87,penumbra=.
  const lamp=new T.SpotLight(colour,power,2.8,angle,penumbra);
  lamp.position.set(...at);lamp.target.position.set(...target);
  lamp.castShadow=true;
- const s=lamp.shadow;
- s.camera.near=.12;s.mapSize.set(768,768);
+ const s=lamp.shadow,side=scene.userData.touchAuto||scene.userData.lowPower?512:768;
+ s.camera.near=.12;s.mapSize.set(side,side);
  s.bias=-.00032;s.normalBias=.0022;
+ scene.userData.pendantShadow=s;
  scene.add(lamp,lamp.target)
 }
 

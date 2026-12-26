@@ -94,7 +94,6 @@ function start(){
  }
  function vehicle(label,keys){
    $('#switch').hidden=!label;$('#switch span').textContent=label||'';
-   if(id==='city'&&$('#thumbs [data-control=jump]'))$('#thumbs [data-control=jump]').textContent=label==='Get out'?'Brake':'Jump';
    $('#switch').setAttribute('aria-label',label||'Vehicle');
    if(keys!=null)$('#keys').textContent=keys
  }
@@ -164,7 +163,15 @@ function start(){
         for(const x of Object.values(m.uniforms||{}))if(x?.value?.isTexture)all.add(x.value)
       }
    });
-   const dispose=()=>{for(const r of all)r.dispose?.()};
+   const dispose=()=>{
+     for(const r of all){
+       r.dispose?.();
+       if(r.isCanvasTexture&&r.image?.tagName==='CANVAS'&&!r.userData?.sharedCanvas){
+         r.image.width=r.image.height=0
+       }
+     }
+     renderer.renderLists?.dispose()
+   };
    // A jump can interrupt a village portrait or the next shop interior.
    // Stop that level now, retire its GL objects when linking finishes.
    if(instance?.preparePeople||instance&&instance===level&&id==='city')return afterLink(dispose,resume);
@@ -527,7 +534,21 @@ function start(){
      }catch(error){failedPreparation(error)}
      if(!fade||fade.playState==='finished')finish();else fade.onfinish=finish
    }
-   setTimeout(chunk,0,true)
+   // On touch devices, wait for the fade to cover the screen and release
+   // the old scene before building the destination so two worlds never
+   // overlap in unified RAM/IOSurface memory (except doorway street grabs).
+   const releaseFirst=touch&&!prepared&&!driving&&!(id==='city'&&(dest==='jazz'||dest==='gym')&&level?.entering);
+   function startBuild(){
+     if(releaseFirst&&level){
+       if(level.snapshot)paths[id]=level.snapshot();
+       const waiting=release(scene,level,()=>chunk(true));
+       level=scene=null;
+       if(waiting)return
+     }
+     chunk(true)
+   }
+   if(releaseFirst&&fade)fade.onfinish=startBuild;
+   else setTimeout(startBuild,0)
  }
  function begin(){
    if(!cover)return;

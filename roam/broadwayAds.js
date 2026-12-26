@@ -48,6 +48,7 @@ function type(T){
  const rgba=ctx.getImageData(0,0,c.width,c.height).data,mask=new Uint8Array(rgba.length/4);
  for(let i=0;i<mask.length;i++)mask[i]=rgba[4*i];
  const t=new T.DataTexture(mask,c.width,c.height,T.RedFormat);
+ c.width=c.height=0;
  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
  return t
 }

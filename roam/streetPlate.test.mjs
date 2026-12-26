@@ -197,3 +197,34 @@ test('the room can still load if the door request failed',async t=>{
  fetchPlates([file]);const lamp=streetPlate({Texture},file);await new Promise(setImmediate);
  assert.equal(calls,2);assert.ok(lamp.image);lamp.dispose()
 });
+
+test('decoded bitmaps close immediately on GPU upload and respect mobile pixel caps unless exact',async t=>{
+ const previous=globalThis.createImageBitmap;
+ t.after(()=>{if(previous===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=previous});
+ t.mock.method(globalThis,'fetch',async()=>new Response(new Uint8Array(64)));
+ const requests=[];
+ globalThis.createImageBitmap=async(_,opts)=>{
+   const w=opts.resizeWidth||1536,h=opts.resizeHeight||1536;
+   const bm={width:w,height:h,closed:0,close(){this.closed++}};
+   requests.push({opts,bm});
+   return bm
+ };
+ const capped=streetPlate({Texture},'/surfaces/big-plate.webp',new Texture(),null,null,768*768);
+ await new Promise(setImmediate);
+ assert.equal(requests.length,2);
+ assert.equal(requests[0].bm.closed,1);
+ assert.equal(capped.image.width,768);assert.equal(capped.image.height,768);
+ assert.equal(capped.image.closed,0);
+ capped.onUpdate(capped);
+ assert.equal(capped.image.closed,1);
+ capped.dispose();
+ assert.equal(capped.image.closed,1);
+
+ const baked=new Texture();baked.userData.exact=true;
+ const lightmap=streetPlate({Texture},'/surfaces/light-atlas.webp',baked,null,null,768*768);
+ await new Promise(setImmediate);
+ assert.equal(lightmap.image.width,1536);assert.equal(lightmap.image.height,1536);
+ lightmap.onUpdate(lightmap);
+ assert.equal(lightmap.image.closed,1);
+ lightmap.dispose()
+});

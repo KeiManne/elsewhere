@@ -56,7 +56,7 @@ export function evening(T,scene){
  const surveyed={value:0},roofs=streetPlate(T,horizon,new T.Texture(),()=>surveyed.value=1);
  // The survey stores height in red and skyline occlusion in green.
  // Discard blue and alpha at upload, including their full mip chain.
- roofs.format=T.RGFormat;
+ roofs.userData.exact=true;roofs.format=T.RGFormat;
  const cloudReady={value:0},clouds=streetPlate(T,cloud,new T.Texture(),()=>cloudReady.value=1);
  clouds.wrapS=T.RepeatWrapping;
  // The sky is already soft. Keep the full horizon but save the 3 MiB
@@ -101,25 +101,27 @@ export function evening(T,scene){
  const vertical=new T.Vector3().crossVectors(sun,right);
  scene.add(key,key.target,fill);
  key.castShadow=true;
- const sh=key.shadow;
- sh.mapSize.set(1536,1536);sh.normalBias=.029;sh.bias=-.000096;
+ const sh=key.shadow,shadowSize=scene.userData.touchAuto||scene.userData.lowPower?1024:1536;
+ sh.mapSize.set(shadowSize,shadowSize);sh.normalBias=.029;sh.bias=-.000096;
  Object.assign(sh.camera,{left:-37,right:37,bottom:-37,top:37,near:1,far:252});
  sh.camera.updateProjectionMatrix();
  sh.autoUpdate=false;
  let u=1e5,v=1e5,w=1e5,last=-1;
  function track(pos,time,moving){
    shared.time.value=time;
+   scene.userData.shadowUpdated=false;
    const a=right.dot(pos),b=vertical.dot(pos),d=sun.dot(pos);
    // Keep the raster stationary until the player has passed the inner
    // rectangle. Moving tram and pedestrian shadows share the next refresh.
    if(Math.abs(a-u)>6||Math.abs(b-v)>5||Math.abs(d-w)>40){
-     const size=74/1536;
+     const size=74/shadowSize;
      u=Math.round(a/size)*size;v=Math.round(b/size)*size;w=d;
      key.target.position.copy(right).multiplyScalar(u).addScaledVector(vertical,v).addScaledVector(sun,w);
      key.position.copy(key.target.position).addScaledVector(sun,135);
-     sh.needsUpdate=true
+     sh.needsUpdate=true;scene.userData.shadowUpdated=true
    }
-   if(moving&&time-last>=1/30-.001){sh.needsUpdate=true;last=time}
+   const period=scene.userData.lowPower?1/12:scene.userData.touchAuto?1/15:1/30;
+   if(moving&&time-last>=period-.001){sh.needsUpdate=true;scene.userData.shadowUpdated=true;last=time}
  }
  return {shared,track}
 }

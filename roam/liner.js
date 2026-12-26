@@ -102,8 +102,11 @@ export function* buildLiner(T,scene,camera,api){
  const copper=0xa54725,orange=0xee6729,steel=0x556478,hull=0xa8a4a0,ink=0x1d2636,dark=0x0e1523,cream=0xf4e2be,red=0xc3361f,gold=0xffbc67,ice=0x8edfff,white=0xfff4dc;
  const ambient=new T.HemisphereLight(0xb2d9ff,0xe19475,.86);
  const light=new T.DirectionalLight(0xffe1bf,4.79);light.position.set(-16,22,-68);
+ const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
  light.target.position.set(0,0,-6);scene.add(light.target);
- light.castShadow=true;light.shadow.mapSize.set(1280,1152);
+ light.castShadow=true;light.shadow.mapSize.set(mobileShadow?896:1280,mobileShadow?768:1152);
+ let shadowClock=-1;
+ if(mobileShadow){light.shadow.autoUpdate=false;light.shadow.needsUpdate=true}
  Object.assign(light.shadow.camera,{left:-43,right:43,top:41,bottom:-41,near:1,far:138});
  light.shadow.normalBias=.032;light.shadow.bias=-.00029;
  const sheen=reflection(T,scene,new T.PlaneGeometry(51.94,71.94),'deck');
@@ -155,10 +158,12 @@ export function* buildLiner(T,scene,camera,api){
  }
  const baySigns=[];
  function sign(text,x,y,z,w,h,colour='#ffe5b1',ry=0){
-   const board=document.createElement('canvas');board.width=1024;board.height=256;
+   const mobileSign=scene.userData.touchAuto||scene.userData.lowPower;
+   const board=document.createElement('canvas');board.width=mobileSign?512:1024;board.height=mobileSign?128:256;
    const c=board.getContext('2d');
+   if(mobileSign)c.scale(.5,.5);
    const cutout=/^0[1-6]$|^NIGHT SHIFT$|^ASTER 04$/.test(text);
-   c.fillStyle='#000';c.fillRect(0,0,board.width,board.height);
+   c.fillStyle='#000';c.fillRect(0,0,1024,256);
    c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
    c.font='bold 163px monospace';c.fillText(text,512,136,943);
    // Only upload the letter coverage. The bay numbers use a clear
@@ -1109,7 +1114,11 @@ export function* buildLiner(T,scene,camera,api){
    }
    if(flotilla.update(dt,time,input,watch.active,hangar.visible&&(!deck||travel)&&!(z>32&&abs(x)>6))){
      bar.silence();actor.hide();
-     space(time,camera);lastLabel='';lastFov=0;
+     space(time,camera);
+     if(light.shadow.autoUpdate===false&&(shadowClock<0||time-shadowClock>=(scene.userData.lowPower?1/12:1/20)||time<shadowClock)){
+       light.shadow.needsUpdate=true;shadowClock=time
+     }
+     lastLabel='';lastFov=0;
      prismRig.update(dt,time,blade,false,0,elapsed,0,reduced,false,actor.socket,false);
      return
    }
@@ -1210,6 +1219,9 @@ export function* buildLiner(T,scene,camera,api){
      chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:hypot(vx,vz),ringsideView&&!deck&&!travel);
    }
    space(time,camera);
+   if(light.shadow.autoUpdate===false&&(shadowClock<0||time-shadowClock>=(scene.userData.lowPower?1/12:1/20)||time<shadowClock)){
+     light.shadow.needsUpdate=true;shadowClock=time
+   }
    if(open&&door<1){
      door=reduced?1:min(1,door+dt*.85);seal.position.y=4.18*door*door*(3-2*door);
      if(door===1)api.foley?.('metal',.92)

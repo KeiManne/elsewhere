@@ -21,8 +21,8 @@ function brush(c){
  function dot(x,z,r,t){c.fillStyle=t;c.beginPath();c.arc(x,z,r,0,tau);c.fill()}
  return {line,box,dot}
 }
-function drawBase(id,data,print){
- const size=print?print.canvas.width:id==='melbourne'?1600:892,c=print||surface(size);
+function drawBase(id,data,print,compact=false){
+ const size=print?print.canvas.width:compact?(id==='melbourne'?800:512):id==='melbourne'?1600:892,c=print||surface(size);
  if(print)c.save();
  const {box,line,dot}=brush(c);
  let [cx,cz,span]=extents[id]||[0,0,110];
@@ -54,6 +54,7 @@ function drawBase(id,data,print){
    }
    map.putImageData(pixels,0,0);
    c.drawImage(map.canvas,-span/2,-span/2,span,span);
+   map.canvas.width=map.canvas.height=0;
    c.strokeStyle='#773a248c';c.lineWidth=.48;c.setLineDash([1.3,.94]);c.strokeRect(-rim,-rim,rim*2,rim*2);
    for(const g of Object.values(border))line([[0,2],[g.x,g.z]],'#744338',.84);
    c.setLineDash([]);
@@ -210,10 +211,14 @@ export function journal($,api,found,icons){
  let target,chart,zone,last,version,desert;
  const radar=$('#radar'),dial=radar.querySelector('canvas').getContext('2d'),out=radar.querySelector('output');
  function clearRoute(){target=null;last=-1}
- function reset(id){zone=id;chart=null;clearRoute();radar.hidden=true}
+ function reset(id){
+   if(chart&&chart!==desert)chart.canvas.width=chart.canvas.height=0;
+   zone=id;chart=null;clearRoute();radar.hidden=true
+ }
  function render(c,data,small,width){
    const rev=data.deck??data.revision??0;
-   if(!chart||version!==rev){chart=zone==='dunes'?(desert??=drawBase(zone,data)):drawBase(zone,data);version=rev}
+   const compact=api.mobile();
+   if(!chart||version!==rev){chart=zone==='dunes'&&!compact?(desert??=drawBase(zone,data,null,false)):drawBase(zone,data,null,compact);version=rev}
    const {span,base,canvas,cx,cz}=chart;
    const center=small?data:{x:cx,z:cz},sz=c.canvas.width;
    const unit=sz/(small?min(span,zone==='liner'?48:zone==='valley'?41:67):span);

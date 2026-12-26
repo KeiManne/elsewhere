@@ -157,8 +157,9 @@ function roofMap(T,street){
    ctx.beginPath();for(const [x,z] of b.points)ctx.lineTo(x,z);ctx.closePath();ctx.fill()
  }
  const rgba=ctx.getImageData(0,0,c.width,c.height).data,red=new Uint8Array(c.width*c.height);
+ const w=c.width,h=c.height;c.width=c.height=0;
  for(let i=0;i<red.length;i++)red[i]=rgba[i*4];
- const map=new T.DataTexture(red,c.width,c.height,T.RedFormat);map.needsUpdate=true;
+ const map=new T.DataTexture(red,w,h,T.RedFormat);map.needsUpdate=true;
  return map
 }
 

@@ -14,8 +14,9 @@ export function deckWindow(T,scene,bay){
    scene.add(lamp.target,lamp);
    return lamp
  }
- const port=window(0xd7edff,4.31,[92,22,59],[35,8,43],23,15,[896,640]);
- const garden=window(0xffe0a4,5.63,[24,36,93],[0,8,73],16,13,[576,512]);
+ const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
+ const port=window(0xd7edff,4.31,[92,22,59],[35,8,43],23,15,mobileShadow?[640,512]:[896,640]);
+ const garden=window(0xffe0a4,5.63,[24,36,93],[0,8,73],16,13,mobileShadow?[512,384]:[576,512]);
  port.userData.windowX=50.29;
  // Only the quarters and nursery receive these shadows. Include the
  // mirrored floor below the deck, and keep the active shaft current.

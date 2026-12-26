@@ -296,7 +296,7 @@ export function kitchenLight(T){
  }
  const wood=grain(timber,'x'),stone=grain(plaster,'y'),metal=grain(steel,'z');
  const ready={value:0},atlas={value:streetPlate(T,kitchen,new T.Texture(),()=>ready.value=1)};
- atlas.value.generateMipmaps=false;atlas.value.minFilter=T.LinearFilter;
+ atlas.value.userData.exact=true;atlas.value.generateMipmaps=false;atlas.value.minFilter=T.LinearFilter;
  const fired=reliefMap(T,atlas,clay),environment=reliefMap(T,atlas,pass);
  const paints=[];
  function paint(kind){

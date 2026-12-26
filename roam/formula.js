@@ -35,9 +35,10 @@ function transfers(T){
  const logo=new Image();
  logo.onload=()=>{
    g.clearRect(0,0,512,68);
-   g.drawImage(logo,64,233,1512,198,0,0,512,68);upload()
+   g.drawImage(logo,64,233,1512,198,0,0,512,68);upload();
+   canvas.width=canvas.height=0
  };
- ink.addEventListener('dispose',()=>{logo.onload=null});
+ ink.addEventListener('dispose',()=>{logo.onload=null;canvas.width=canvas.height=0});
  logo.src=mark;
  return ink
 }

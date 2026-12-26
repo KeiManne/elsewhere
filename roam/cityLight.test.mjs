@@ -471,4 +471,64 @@ for(const hdr of [false,true])test('a cold station links its rooms over several 
    assert.deepEqual(linear,expected);assert.deepEqual(screen,hdr?[]:expected);
    assert.deepEqual(uploaded,[sheet])
  }finally{light.dispose()}
+});
+
+test('mobile lighting uses compact HDR where safe, scales post steps, releases static canvases, and paces pendant shadows',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera();
+ scene.userData.touchAuto=true;
+ const makeCanvas=()=>({tagName:'CANVAS',width:512,height:512});
+ const staticCanvas=makeCanvas(),liveCanvas=makeCanvas(),sharedCanvas=makeCanvas();
+ const staticTex=new T.CanvasTexture(staticCanvas);
+ const liveTex=new T.CanvasTexture(liveCanvas);liveTex.userData.keepCanvas=true;
+ const sharedTex=new T.CanvasTexture(sharedCanvas);sharedTex.userData.sharedCanvas=true;
+ const box=new T.BoxGeometry();
+ scene.add(
+   new T.Mesh(box,new T.MeshBasicMaterial({map:staticTex})),
+   new T.Mesh(box,new T.MeshBasicMaterial({map:liveTex})),
+   new T.Mesh(box,new T.MeshBasicMaterial({map:sharedTex}))
+ );
+ const sun=new T.DirectionalLight();sun.castShadow=true;
+ let shadowDisposed=0;
+ sun.shadow.dispose=()=>{shadowDisposed++};
+ scene.add(sun,sun.target);
+ const pendant={autoUpdate:true,needsUpdate:false};
+ scene.userData.pendantShadow=pendant;
+
+ const light=sceneLight(T,scene,null,'dunes');
+ assert.equal(scene.userData.mainView.texture.internalFormat,'R11F_G11F_B10F');
+ staticTex.onUpdate(staticTex);
+ assert.equal(staticCanvas.width,0);assert.equal(staticCanvas.height,0);
+ assert.equal(liveCanvas.width,512);assert.equal(sharedCanvas.width,512);
+
+ let uniforms;
+ const canvas={width:588,height:1274,clientWidth:430,clientHeight:932};
+ const renderer={domElement:canvas,extensions:{has:()=>true},
+   getContext:()=>({getInternalformatParameter:()=>[2]}),
+   getRenderTarget:()=>null,setRenderTarget(){},
+   render(s){if(s.material?.uniforms?.aoSteps)uniforms=s.material.uniforms}
+ };
+ try{
+   light.draw(renderer,eye,null,false,1/60);
+   assert.equal(uniforms.aoSteps.value,8);
+   assert.equal(uniforms.airSteps.value,6);
+   assert.equal(uniforms.ssrSteps.value,8);
+   assert.equal(pendant.autoUpdate,false);
+   assert.equal(pendant.needsUpdate,true);
+   assert.equal(scene.userData.shadowUpdated,true);
+
+   pendant.needsUpdate=false;
+   light.draw(renderer,eye,null,false,1/60);
+   assert.equal(pendant.needsUpdate,false);
+   assert.equal(scene.userData.shadowUpdated,false);
+
+   scene.userData.lowPower=true;
+   light.draw(renderer,eye,null,false,1/10);
+   assert.equal(uniforms.aoSteps.value,6);
+   assert.equal(uniforms.airSteps.value,0);
+   assert.equal(uniforms.ssrSteps.value,0);
+   assert.equal(pendant.needsUpdate,true);
+
+   light.park();
+   assert.equal(shadowDisposed,1);
+ }finally{light.dispose();box.dispose();staticTex.dispose();liveTex.dispose();sharedTex.dispose()}
 })

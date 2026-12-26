@@ -66,7 +66,7 @@ export function terminal(T,scene,api,x=2.55,y=.743,z=2.04){
    const entry=bookmark(api.storage);
    if(!entry)return;
    if(!saved){
-     saved=new T.CanvasTexture(paper);saved.colorSpace=T.SRGBColorSpace;saved.anisotropy=4;
+     saved=new T.CanvasTexture(paper);saved.colorSpace=T.SRGBColorSpace;saved.anisotropy=4;saved.userData.keepCanvas=true;
      face.material.map=saved;map.dispose()
    }
    c.fillStyle='#f9edcf';c.fillRect(0,0,540,350);

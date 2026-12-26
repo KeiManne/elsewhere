@@ -11,7 +11,8 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  scene.add(new T.HemisphereLight(0xc0e4ff,0xffbf88,1.68));
  const sun=new T.DirectionalLight(0xffdfb0,5.24);
  sun.position.set(254,102,149);sun.target.position.set(51,0,0);scene.add(sun,sun.target);
- sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ const shadowSize=scene.userData.touchAuto||scene.userData.lowPower?1024:2048;
+ sun.castShadow=true;sun.shadow.mapSize.set(shadowSize,shadowSize);
  Object.assign(sun.shadow.camera,{left:-193,right:193,top:207,bottom:-207,near:2,far:598});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.125;sun.shadow.bias=-.00021;
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
@@ -52,10 +53,11 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
  // One painted depth map anchors the foam to the actual moorings, rocks and
  // supporting piers. Two moving sets of wavelets break up its waterline.
- const shoals=document.createElement('canvas');shoals.width=shoals.height=1024;
+ const shoalSize=scene.userData.touchAuto||scene.userData.lowPower?512:1024;
+ const shoals=document.createElement('canvas');shoals.width=shoals.height=shoalSize;
  const sand=shoals.getContext('2d');
- sand.fillStyle='black';sand.fillRect(0,0,1024,1024);
- sand.translate(512,512);sand.scale(2,2);sand.translate(-55,0);
+ sand.fillStyle='black';sand.fillRect(0,0,shoalSize,shoalSize);
+ sand.translate(shoalSize/2,shoalSize/2);sand.scale(shoalSize/512,shoalSize/512);sand.translate(-55,0);
  function shoal(x,z,rx,rz){
    sand.save();sand.translate(x,z);sand.scale(rx,rz);
    const edge=sand.createRadialGradient(0,0,.41,0,0,1.56);
@@ -65,7 +67,8 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  for(let i=0;i<544;i+=8){
    const {v}=road(length*i/544);shoal(v.x,v.z,4.63,4.63)
  }
- uniforms.depthMap={value:new T.CanvasTexture(shoals)};
+ const depthTex=new T.CanvasTexture(shoals);depthTex.format=T.RedFormat;
+ uniforms.depthMap={value:depthTex};
  const sea=new T.Mesh(new T.PlaneGeometry(1350,1350,84,84),new T.ShaderMaterial({
    uniforms,vertexShader:`varying vec3 at;uniform float time;
     void main(){

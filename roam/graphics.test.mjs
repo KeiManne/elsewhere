@@ -130,7 +130,7 @@ test('phone Auto cuts the pixels actually drawn on dense screens and holds at 30
    const g=graphicsSettings({getItem:()=>null},false,true);
    const pixels=()=>Math.floor(w*g.ratio(w,h,dpr))*Math.floor(h*g.ratio(w,h,dpr));
    const high=pixels();
-   assert.ok(high<=1050000&&high>0);
+   assert.ok(high<=750000&&high>0);
    assert.equal(g.ratio(w,h,dpr),g.ratio(h,w,dpr));
    for(let n=0;n<900;n++)g.sample(1000/30);
    assert.equal(pixels(),high);

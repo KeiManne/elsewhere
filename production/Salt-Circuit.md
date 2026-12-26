@@ -4,9 +4,13 @@ The [ten-second comparison](Salt-Circuit-crossing.mp4) lines up both jumps with 
 
 These are local playtest recordings with the game clock running normally and sound on. The video files and images stay on this Mac.
 
-## One thumb on Go
+## Racing on a phone
 
-At 0:06 in the [old touch run](Salt-Circuit-baseline-touch.mp4), the rider could hold Go and tap an item without spending it. Watch the [same inputs now](Salt-Circuit-films-touch.mp4). The second finger works while the first stays on Go. Slide from Go to Drift and back to release a boost while steering with the other thumb.
+Tap **Start** to accelerate automatically. Steer with your left thumb and hold **Drift** with your right. Turn in to tighten the arc or steer the other way to go wider. Release when the sparks turn blue, orange or pink. Pink gives the longest boost.
+
+Tap **Drift** on 1 for a fast start or in the air for a landing boost. Tap the item to use it. Hold **Brake / Reverse** to slow down and back up. **Free ride** keeps the **Go** pedal so you can stop to look around.
+
+The [old touch run](Salt-Circuit-baseline-touch.mp4) and [second recording](Salt-Circuit-films-touch.mp4) show the earlier controls. At 0:06, watch how the second recording handles an item tap while the rider holds Go.
 
 Compare the [old kart](Salt-Circuit-baseline.mp4) with the [new kart](Salt-Circuit-films.mp4). Look at the rail around 0:07. The kart used to lose much of its speed even when the tyres only brushed the rail. Now the angle decides how much speed you lose. The bike takes a harder knock. The pack can slip behind another racer for speed, pass on a clear side or brake when both sides are blocked.
 

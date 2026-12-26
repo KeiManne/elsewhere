@@ -28,7 +28,7 @@ Look for Keith in the windows as you leave Integr8. Nearby shop windows [reflect
 
 Press M and choose **Ocean Drive** to start in a car. To try the doors, use a new player name and pick **Lucky’s Garage** instead. Press F to get in. Press it again as Keith reaches for the door to cancel.
 
-The camera stays behind the car. Steer with A and D, accelerate with W and hold S to brake and reverse. Space pulls the handbrake. On touchscreens, steer with your left thumb and use **Go** or **Brake / Reverse** with your right. Open **Camera settings** on the map to adjust camera movement, impacts and speed effects across the game.
+The camera stays behind the car. Steer with A and D, accelerate with W and hold S to brake and reverse. Space pulls the handbrake. On touchscreens, steer with your left thumb and use **Go** or **Brake / Reverse** with your right. Hold **Boost** to accelerate faster or **Skid** to pull the handbrake. Open **Camera settings** on the map to adjust camera movement, impacts and speed effects across the game.
 
 You keep the same weapons on Ocean Drive, in Melbourne and in Times Square. On foot, press **Tab** or tap **Weapons**. You can also choose **Inventory** and then **Weapons**. Press 1 for the Glock, 2 for the AK-47, 3 for the shotgun or 4 for the baseball bat. Press 0 or choose **Unarmed** to put it away. Click or press X to fire or swing. On a phone, tap **Fire** or **Swing**. The bins and cones near Pier 8 will go flying.
 
@@ -54,7 +54,7 @@ Open the envelope and choose any job. You can leave as soon as you get the stamp
 | --- | --- | --- |
 | Death Star | Pick up the blue saber on the ramp. | Break open a crate with X. Collect five gold nuts to fix the little mail plane. The lift takes you to the bridge. |
 | Minecraft | Hold the left mouse button or X to break a block. | Walk over it, press E and choose a recipe. Press G to place a block where the outline appears. On a phone, use Break, Inventory and Place. Tap Jump or Space on Yui’s springboard for the skylight. Hold it to reach the roof. |
-| Mario Kart | Hold W or Go and drive through an item box. | Steer with A and D. Hold Space through a bend, then let go to boost. On touch, steer with the stick and slide your thumb from Go to Drift and back. Press E or tap the item to use it. Choose Free ride on the grid to explore on your own. Stop and drag to look around. |
+| Mario Kart | Hold W or tap Start to race. On a phone the kart accelerates automatically. | Steer with A and D or the stick. Hold Space or Drift as you turn. Steer into the bend to tighten the turn or steer the other way to go wider. Release for a boost when the sparks turn blue, orange or pink. Press E or tap your item to use it. Choose Free ride on the grid to explore on your own. Stop and drag to look around. |
 | GTA 5.5 | Find the Altima at Lucky’s Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower. Look for the amber lanterns by the arcade to find Chiefs. |
 
 When you have four stamps, visit Keith’s house. Read the forwarding notice on the little table. The skiff can fly itself to Alba. You can also drag to steer and press E to resume guidance. Land when prompted and look under the rock. You can read the paper again from the envelope.

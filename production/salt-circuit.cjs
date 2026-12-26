@@ -79,11 +79,6 @@ async function drive(browser,touch){
    assert.equal(await label('#subtitles b'),'Race control');
    assert.match(await label('#subtitles span'),words)
  };
- const slide=async on=>{
-   const b=await page.locator(on?'[data-control=jump]':'[data-control=drive]').boundingBox();
-   await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:b.x+b.width/2,y:b.y+b.height/2}]});
-   assert.equal(await page.locator('#thumbs[data-slide]').count(),Number(on))
- };
  async function clearCall(id){
    if(!process.argv.includes('--radio'))return;
    const covered=await page.evaluate(()=>{
@@ -117,7 +112,7 @@ async function drive(browser,touch){
        return r.left<s.right&&s.left<r.right&&r.top<s.bottom&&s.top<r.bottom
      });
      assert(!overlaps,id+' prompt and toast '+width);
-     const hidden=await page.evaluate(()=>[...document.querySelectorAll('#exit,#map,#garage button,.summary button,.backgrid,#interact,[data-control=drive]')].filter(button=>{
+     const hidden=await page.evaluate(()=>[...document.querySelectorAll('#exit,#map,#garage button,.summary button,.backgrid,#interact,#thumbs button')].filter(button=>{
        const b=button.getBoundingClientRect();
        if(!b.width||!b.height||!button.checkVisibility())return false;
        if(button.closest('.rematch')){
@@ -144,16 +139,18 @@ async function drive(browser,touch){
    assert.ok((await save()).stamps.includes('circuit-box'),'stamp before finish');
    assert.equal(await label('#interact span'),'Boost');power.add('Boost');await tap('e');
    await tick(9);assert.equal(await label('#interact span'),'');
-   if(touch)await slide(true);else await hold('Space');
+   await hold('Space');
    await tick(10);await hold('d');await tick(14);await hold('d',false);await tick(27);
-   await photo(ride+'-drift');assert.match(await effect(),/Release|Super|Hoop/);
-   if(touch)await slide(false);else await hold('Space',false);
-   await tick(13);await photo(ride+'-grip');
+   await photo(ride+'-drift');assert.match(await effect(),/^Release .*Mini-Turbo$/);
+   await hold('Space',false);
+   await tick(13);await photo(ride+'-grip');assert.match(await effect(),/^(Super |Ultra )?Mini-Turbo$/);
    await hold('a');await tick(53);await photo(ride+'-rail');await hold('a',false);
    await hold('w',false);
    if(touch){await press('#map');await press('#rescue')}else await page.keyboard.press('r');
+   // Match the phone's automatic acceleration on the first tick after recovery.
+   if(!touch)await hold('w');
    await tick(touch?6:5);assert.match(await label('#toast'),/racing line/);
-   await hold('w');await tick(29);await photo(ride+'-rescue');
+   await tick(29);await photo(ride+'-rescue');
    let shoot=0,lap=1,jumps=0;
    for(let i=0;i<70;i++){
      const state=await page.evaluate(()=>{
@@ -358,7 +355,7 @@ async function drive(browser,touch){
  return {items:[...power].sort(),best:second.total}
 }
 (async()=>{
- const browser=await chromium.launch({channel:'chromium',args:['--enable-gpu','--use-angle=metal']});
+ const browser=await chromium.launch({channel:'chromium',executablePath:process.env.BROWSER_BIN,args:['--enable-gpu','--use-angle=metal']});
  try{
    const desktop=await drive(browser,false),touch=await drive(browser,true);
    console.log({desktop,touch});assert.deepEqual(touch,desktop)

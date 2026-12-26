@@ -51,6 +51,7 @@
 .duelling .pursuit::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#ff6450;transform:scaleX(var(--round,1));transform-origin:left}
 #stage.duelling #joystick{visibility:hidden}
 @media (pointer:coarse),(max-width:700px){
- #stage.phil.duelling[data-place=city] #thumbs:has([data-control=tool]){width:100%;right:0;padding-inline:var(--pad);justify-content:flex-end}
- #stage.duelling [data-control=jump]{margin-right:auto}
+ #stage.phil.duelling[data-place=city] #thumbs:has([data-control=tool]){width:100%;right:0;padding-inline:var(--pad);grid-template-columns:1fr 76px 76px;align-items:end}
+ #stage.duelling #thumbs [data-control=jump]{justify-self:start;width:84px;min-height:60px}
+ #stage.duelling #thumbs [data-control=swing]{grid-column:3;min-height:60px}
 }

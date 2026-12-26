@@ -11,6 +11,7 @@ import {harbour} from './harbour.js';
 import {kart,kartParts,riders} from './kart.js';
 import {racingLine} from './circuitLine.js';
 import {jumpStep,rampRise,highLine,compression,passingLane,crossingTime,finishCall} from './kartMotion.js';
+import {kartDrift,driftArc,hopTime,tier,turboSeconds,turboColour,turboName} from './kartDrift.js';
 import {lapBook} from './circuitGhost.js';
 // Race coordinates are distance around a closed spline and metres across the road.
 // Keep racing physics separate from the chase camera, even on steep banked turns.
@@ -489,7 +490,6 @@ export function* buildCircuit(T,scene,camera,api){
  selector.id='garage';
  selector.innerHTML=`<style>
  #garage{position:absolute;left:50%;bottom:calc(var(--low) + 57px);translate:-50% 0;min-height:58px;padding:6px;background:#171420ed;color:#fff2db;display:flex;align-items:center;gap:5px;border-radius:5px;font:14px var(--mono);box-shadow:0 4px 22px #17112444}
- #stage[data-place=circuit] #thumbs[data-slide] [data-control=jump]{background:#ffcc3b;color:#17162b;border-color:#17162b}
  #garage button{min-width:44px;padding:0 9px;border-radius:3px}
  @media(hover:hover) and (pointer:fine){#garage button:hover{background:#443749}}
  #garage button[aria-pressed=true]{background:#fff3d8;color:#190f1f}
@@ -509,8 +509,6 @@ export function* buildCircuit(T,scene,camera,api){
  #stage:has(#racehud:is(.done,.watching):not([hidden])) #touch{display:none}
  #stage[data-place=circuit]:has(#racehud:is(.done,.watching):not([hidden])) #interact{bottom:var(--low)}
  #stage[data-place=circuit]:has(#racehud.watching) #keys{display:none}
- #stage:has(#garage:not([hidden])) #thumbs{width:auto}
- #stage:has(#garage:not([hidden])) #thumbs [data-control=jump]{display:none}
  @media(pointer:fine){
    @container(min-width:841px) and (min-height:580px){
      #stage[data-place=circuit]:has(#garage:not([hidden])) #toast{top:auto;bottom:var(--low);max-width:78%;font-size:16px;padding:8px 14px}
@@ -524,13 +522,16 @@ export function* buildCircuit(T,scene,camera,api){
    #garage{bottom:calc(var(--low) + 106px);gap:0;font-size:12px}
    #garage output{min-width:86px}
    #garage button{padding:0 7px}
-   #stage[data-place=circuit] #interact{bottom:calc(var(--low) + 65px);min-height:39px;padding:5px 10px}
+   #garage .rematch button{min-height:44px}
+   #stage[data-place=circuit] #interact{bottom:calc(var(--low) + 80px);min-height:46px;padding:5px 10px}
  }
  @container(max-height:470px){
    #garage{bottom:var(--low)}
    #garage .rematch{top:auto;bottom:calc(100% + 5px)}
    #stage:has(#garage:not([hidden])) #toast{display:none}
-   #stage[data-place=circuit] #interact{bottom:calc(var(--low) + 64px)}
+   @media(pointer:coarse){
+     #stage[data-place=circuit]:has(#garage:not([hidden])) #toast{display:block;top:calc(var(--top) + 48px);max-width:49%;font-size:14px;padding:5px 9px}
+   }
  }
  @container(max-width:640px){
    #garage:has(.rematch:not([hidden])){bottom:calc(var(--low) + 157px)}
@@ -576,8 +577,10 @@ export function* buildCircuit(T,scene,camera,api){
    if(Number.isInteger(pick)&&pick>=0&&pick<12){driver=pick%6;bike=pick>=6}
    else bike=pick===13
  }catch{}
- let trick=0,spin=0,pursuit=0,waypoint=null,item=-1,started=false,finished=false,clock=0,boost=0,grip=0,speed=0,steer=0,horizontal=0,drift=0,checkpoint=0,rank=6,penalty=0,countdown=0,held=false;
- let roll=0,slip=0,small=0,auto=0,beeTarget=null,beeS=0,beeX=0,sliding=0,hop=0,wasSteering=false;
+ let trick=0,spin=0,pursuit=0,waypoint=null,item=-1,started=false,finished=false,clock=0,boost=0,grip=0,speed=0,steer=0,horizontal=0,checkpoint=0,rank=6,penalty=0,countdown=0;
+ const driftState=kartDrift();
+ let turbo=0,turboTime=0,reverse=0;
+ let roll=0,slip=0,small=0,auto=0,beeTarget=null,beeS=0,beeX=0,wasSteering=false;
  let launch=false,startSignal=false,draft=0,landing=0,cheer=0,burst=0,finishTime=0,camLane=0,bank=0,lean=0,kick=0,bump=0,airTap=0;
  let hits=0,chain=0,flash=0,warning=0,winTime=false,sparkColour=null;
  let callout='',until=0;
@@ -599,7 +602,7 @@ export function* buildCircuit(T,scene,camera,api){
    boost=max(boost,sec);speed=max(speed,36);kick=1
  }
  function loseGrip(){
-   spin=.714;speed*=.29;boost=drift=slip=0;api.beep(135,.21)
+   spin=.714;speed*=.29;boost=turboTime=slip=0;driftState.cancel();api.beep(135,.21)
  }
  function garage(i,cycle){
    const slot=i+Number(cycle)*riders.length;
@@ -654,8 +657,9 @@ export function* buildCircuit(T,scene,camera,api){
    }
    choose(driver,bike,false);
    laps.reset();refreshGhost();hits=chain=flash=warning=until=0;winTime=false;
-   started=finished=held=wasSteering=false;
-   clock=boost=grip=speed=steer=horizontal=drift=checkpoint=penalty=roll=slip=small=auto=beeS=beeX=sliding=hop=0;
+   started=finished=wasSteering=false;
+   driftState.cancel();turboTime=reverse=0;api.buttons('circuit');
+   clock=boost=grip=speed=steer=horizontal=checkpoint=penalty=roll=slip=small=auto=beeS=beeX=0;
    startSignal=false;trick=spin=pursuit=countdown=0;beeTarget=null;rank=6;item=-1;hud.hidden=true;selector.hidden=false;
    launch=false;draft=landing=cheer=burst=finishTime=camLane=bank=lean=kick=bump=airTap=0;
    rail=railSide=railStrength=passSound=0;
@@ -667,7 +671,7 @@ export function* buildCircuit(T,scene,camera,api){
    api.prompt('Free ride');api.note('')
  }
  function freeRide(){
-   roaming=started=true;selector.hidden=true;hud.hidden=false;hud.classList.add('roaming');
+   api.buttons('freeride');roaming=started=true;selector.hidden=true;hud.hidden=false;hud.classList.add('roaming');
    for(const r of fleet.splice(1))r.root.visible=false;
    for(const b of bubbles)b.visible=false;
    api.clear();api.prompt('Back to grid');
@@ -697,7 +701,7 @@ export function* buildCircuit(T,scene,camera,api){
    watching.spin=max(0,v.twist);
    spin=max(0,-v.twist)*.714;
    if(watching.spin)me.air=true;
-   held=!!slide;sliding=Math.sign(slide);drift=max(0,abs(slide)-1)/100;
+   driftState.side=Math.sign(slide);driftState.charge=max(0,abs(slide)-1)/100;
    boost=thrust;flash=thrust===2;grip=shield
  }
  function recover(){
@@ -705,13 +709,14 @@ export function* buildCircuit(T,scene,camera,api){
    if(!started)return;
    if(api.speaking)api.stopVoice();
    startSignal=false;
-   me.x=course.line(me.s);steer=horizontal=penalty=drift=spin=pursuit=0;held=false;
-   camLane=me.x;lean=sliding=me.air=me.lift=me.vy=me.spring=me.springV=trick=hop=airTap=0;
+   me.x=course.line(me.s);steer=horizontal=penalty=spin=pursuit=reverse=turboTime=0;driftState.cancel();
+   camLane=me.x;lean=me.air=me.lift=me.vy=me.spring=me.springV=trick=airTap=0;
    me.vx=0;me.express=false;inking=false;spray.reset();
    me.hit=me.twist=me.glance=rail=railStrength=bump=landing=0;
    api.note('Back on the racing line.',1.35)
  }
  function action(name){
+   if(name==='drive'&&!started){startRace(true);return}
    if(name==='use'&&!started){freeRide();return}
    if(name==='use'&&roaming){reset();return}
    if(watching){
@@ -730,7 +735,7 @@ export function* buildCircuit(T,scene,camera,api){
    if(name==='jump'&&countdown>0&&countdown<=.54){launch=true;api.beep(737,.078);return}
    if(name==='jump'&&started&&!countdown&&!finished){
      if(me.air>.1&&!trick){trick=me.air;api.note('');api.beep(836,.11)}
-     else if(!me.air)airTap=.19;
+     else if(!me.air){airTap=.19;driftState.pressed=true}
      return
    }
    if(name!=='use')return;
@@ -854,9 +859,13 @@ export function* buildCircuit(T,scene,camera,api){
      const gap=me.s-r.s;
      if(gap>2&&gap<52&&!warning&&!pursuit&&clock>6&&rank<=3){
        pursuit=2.65;warning=12;
-       api.note(riders[r.i].name+' sent a bee. Hold '+(api.mobile()?'Drift':'Space')+' to dodge it.',2.48);api.beep(315,.16)
+       api.note(riders[r.i].name+' sent a bee. Turn and hold '+(api.mobile()?'Drift':'Space')+' to dodge it.',2.48);api.beep(315,.16)
      }else r.bubble=2.86
    }
+ }
+ function startRace(touch){
+   api.buttons(touch?'racing':'freeride');
+   started=true;countdown=1.62;hud.hidden=false;selector.hidden=true;api.prompt('');api.note('');api.beep(447,.13)
  }
  function race(dt,input){
    throttling=input.z>.05;
@@ -866,7 +875,7 @@ export function* buildCircuit(T,scene,camera,api){
      if(abs(input.x)>.66&&!wasSteering)choose(driver+Math.sign(input.x));
      wasSteering=abs(input.x)>.66;
      if(input.z<=.05)return;
-     started=true;countdown=1.62;hud.hidden=false;selector.hidden=true;api.prompt('');api.note('');api.beep(447,.13)
+     startRace(false)
    }
    if(finished){finishTime+=dt;return}
    if(countdown>0){
@@ -889,7 +898,7 @@ export function* buildCircuit(T,scene,camera,api){
    }
    boost=max(0,boost-dt);grip=max(0,grip-dt);penalty=max(0,penalty-dt);
    flash=max(0,flash-dt);warning=max(0,warning-dt);
-   small=max(0,small-dt);auto=max(0,auto-dt);hop=max(0,hop-dt);
+   small=max(0,small-dt);auto=max(0,auto-dt);turboTime=max(0,turboTime-dt);
    draft=max(0,draft-dt);landing=max(0,landing-dt);bump=max(0,bump-dt);
    rail=max(0,rail-dt);passSound=max(0,passSound-dt);
    cheer=max(0,cheer-dt);airTap=max(0,airTap-dt);kick=max(0,kick-2.8*dt);
@@ -909,44 +918,39 @@ export function* buildCircuit(T,scene,camera,api){
      }
    }
    const bend=course.bend(me.s),flight=me.air;
-   const slidingNow=input.jump&&speed>8&&!auto&&!flight&&!spin&&(!launch||clock>.31);
    spin=max(0,spin-dt);
    if(pursuit){
      pursuit=max(0,pursuit-dt);
      if(!pursuit){
-       if(grip||auto||drift>.32){api.beep(907,.117);api.note('You dodged it.',1)}
+       if(grip||auto||tier(driftState.charge)){api.beep(907,.117);api.note('You dodged it.',1)}
        else loseGrip()
      }
    }
-   if(slidingNow){
-     if(!held){sliding=Math.sign(abs(input.x)>.12?input.x:course.bend(me.s+8));hop=.31}
-     else if(!sliding&&abs(input.x)>.2)sliding=Math.sign(input.x);
-     const old=drift;
-     const intoTurn=sliding*input.x;
-     const carving=clamp(sliding*bend*31,0,.84);
-     if(hop<.18)drift=clamp(drift+dt*(.06+.56*max(0,intoTurn)+carving*(1.19+.34*max(0,-intoTurn))),0,1.6);
-     if(old<.32&&drift>=.32)api.beep(612,.055);
-     if(old<.77&&drift>=.77)api.beep(817,.06);
-     if(old<1.27&&drift>=1.27)api.beep(1064,.074)
-   }else if(held){
-     if(drift>=.32&&input.z>0&&!spin&&!flight){
-       push(drift>=1.27?1.89:drift>=.77?1.25:.76);
-       horizontal*=.56;api.beep(780,.09);api.foley('flyby',.19+.15*drift,sliding*.4)
-     }
-     drift=0
+   const oldTier=tier(driftState.charge),side=driftState.side;
+   const reward=driftState.step(dt,input,bend,speed<=8||auto||flight||spin||launch&&clock<=.31);
+   const charge=tier(driftState.charge),held=!!driftState.side;
+   if(charge>oldTier)api.beep(charge===1?612:charge===2?881:1245,.05+.018*charge);
+   if(reward){
+     turbo=reward;turboTime=turboSeconds[reward];push(turboTime);
+     speed=max(speed,38+reward*2);horizontal*=.48;
+     api.beep(764+reward*158,.12);api.foley('flyby',.25+.1*reward,side*.4)
    }
-   held=slidingNow;
-   const throttle=clamp(input.z*1.45,0,1);
-   const target=spin?7.5:input.z<-.05?0:auto?48:throttle*(boost?49:draft?44:held?29.6:bike?33.7:33);
+   const throttle=turboTime?1:clamp(input.z*1.45,0,1);
+   const target=spin?7.5:input.z<-.05?0:auto?48:throttle*(boost?49:draft?44:bike?33.7:33);
    const engine=flight?.35:!throttle&&!auto?1.21:boost||auto||draft?5.71:bike?2.83:2.27;
    speed+=(target-speed)*(1-exp(-dt*(input.z<0?6.8:engine)));
+   // Keep forward speed non-negative for contacts and timed splits.
+   reverse=input.brake&&speed<.55&&!flight&&!spin&&!auto?min(6,reverse+dt*13):0;
+   if(reverse)speed=0;
    steer+=((auto||spin?0:input.x)-steer)*(1-exp(-dt*(bike?14:10.9)));
-   const pull=grip||flight?0:clamp(-bend*speed*speed*(held?.17:.255),-8.1,8.1);
+   // Bound outward travel even at turbo speed. A neutral drift can
+   // follow a tight bend, while opposite lock lets the kart run wide.
+   const pull=grip||flight?0:held?clamp(-bend*speed*speed*.15,-3.3,3.3):clamp(-bend*speed*speed*.255,-8.1,8.1);
    // The rear steps out on entry. Countersteer trims the line without
    // instantly reversing the slide. Bikes carve a tighter inside arc.
-   const aim=held?steer*.79+sliding*(bike?.36:.29):steer;
+   const aim=held?driftArc(driftState.side,steer,bike):steer;
    // The gold ramp points across the bend. Steer against it to stay left.
-   const lateral=(me.express?6.7:0)+aim*min(speed*.58,(held?13.6:12.2)*(bike?1.17:1))+pull;
+   const lateral=(me.express?6.7:0)+aim*min((speed-reverse)*.58,(held?13.6:12.2)*(bike?1.17:1))+pull;
    // Let an unsteered car roll off the kerb. The inside line still
    // needs a steering input, and a sustained push into a rail costs time.
    const edge=clamp((abs(me.x)-4.38)*.7,0,1)*(1-abs(steer))*(roaming?min(speed,1):1);
@@ -961,8 +965,7 @@ export function* buildCircuit(T,scene,camera,api){
      if(!flight&&!grip&&!auto){
        const {severity,side}=contact;
        if(!penalty&&severity>.11){
-         drift*=1-.77*severity;
-         if(severity>.41)boost=draft=0;
+         if(driftState.rail(severity))boost=draft=turboTime=0;
          bump=.43*severity;me.twist=side*severity;
          api.collision(contact)
        }
@@ -975,11 +978,13 @@ export function* buildCircuit(T,scene,camera,api){
    if(!rail)railStrength=0;
    const before=me.s;
    me.previous=before;
-   me.s+=speed*dt/clamp(1-bend*me.x,.85,1.15);
+   if(reverse)me.s=max(before<0?-21:floor(before/length)*length,before-reverse*dt);
+   else me.s+=speed*dt/clamp(1-bend*me.x,.85,1.15);
    const start=ramp+max(0,floor(me.s/length))*length;
    me.speed=speed;
    const phase=jumpStep(me,before,start,dt,roaming||before>=length);
    if(phase==='launch'){
+     driftState.cancel();
      if(me.express){
        push(1.38);speed=max(48,speed);horizontal=6.7;
        api.foley('flyby',.53,-.78)
@@ -1023,7 +1028,7 @@ export function* buildCircuit(T,scene,camera,api){
      a.life=max(0,a.life-dt);
      for(const r of fleet){
        if(r===a.owner||abs(r.s-a.s)>1.24||abs(r.x-a.x)>1.43)continue;
-       if(r.lift>.46||r===me&&(hop>.07||spin))continue;
+       if(r.lift>.46||r===me&&(driftState.hop>.07||spin))continue;
        if(r===me){if(!grip&&!auto)loseGrip();else api.beep(931,.11)}
        else if(r.bubble)r.bubble=0;
        else {
@@ -1044,7 +1049,7 @@ export function* buildCircuit(T,scene,camera,api){
    // Keep the replay compact. Save only the visible motion at each
    // timing point. A playback never executes an item or a collision.
    const turn=trick?Math.round(100*me.air/trick):spin?-Math.round(100*spin/.714):0;
-   const slide=held?sliding*(1+Math.round(100*drift)):0;
+   const slide=driftState.side*(1+Math.round(100*driftState.charge));
    const thrust=flash?2:boost||auto||draft?1:0;
    if(!roaming)laps.cross(me,before,clock,dt,lean,slide||turn||thrust||grip?[slide,turn,thrust,Number(!!grip)]:null);
    if(before<course.rings[0].s-50&&me.s>=course.rings[0].s-50)api.note('Drive through the green hoops for a boost.',2.21);
@@ -1063,7 +1068,7 @@ export function* buildCircuit(T,scene,camera,api){
      else api.note('The ferry’s leaving. Take the gold ramp on the left.',1.85)
    }
    if(before<start-45&&me.s>=start-45)api.note(api.mobile()?'Tap Drift midair for a landing boost.':'Press Space midair for a landing boost.',2.1);
-   for(const p of pads)if(abs(p.s-s)<3.4&&abs(p.x-me.x)<2.73){
+   for(const p of pads)if(!input.brake&&abs(p.s-s)<3.4&&abs(p.x-me.x)<2.73){
      if(!boost){api.beep(577,.085);push(1.09)}
    }
    if(roaming)return;
@@ -1121,7 +1126,9 @@ export function* buildCircuit(T,scene,camera,api){
    const fire=!quiet&&emit>=.04;
    if(fire)emit%=.04;
    const impact=sin(PI*landing/.33)+bump*sin(t*35),shock=quiet?0:impact;
-   const slide=held?sliding:0,stunt=watching?watching.spin:trick?flight/trick:0;
+   const {side:slide,charge:drift,hop}=driftState,held=!!slide;
+   const ready=tier(drift),colour=turboColour[ready||(turboTime?turbo:0)];
+   const stunt=watching?watching.spin:trick?flight/trick:0;
    const ghost=laps.show(me,clock);
    lean+=((steer*.64+slide*.36)-lean)*(1-exp(-dt*10.4));
    let closest=null,near=4.9;
@@ -1144,7 +1151,7 @@ export function* buildCircuit(T,scene,camera,api){
      r.root.visible=!i||!started||me.s-r.s<3.16||abs(me.x-r.x)>2.52||me.s-r.s>11;
      r.detail(i&&started&&!finished?camera.position.distanceToSquared(p.v):0);
      r.body.scale.setScalar(i&&small?1-.49*min(1,small*4,(4.2-small)*6):1);
-     const lift=max(0,r.lift-rise)+(i||quiet?0:.37*sin(hop*PI/.31));
+     const lift=max(0,r.lift-rise)+(i||quiet?0:.38*sin(hop*PI/hopTime));
      if(i){
        const bubble=bubbles[i-1];
        bubble.visible=!!r.bubble&&r.root.visible&&!finished&&!small;
@@ -1172,7 +1179,7 @@ export function* buildCircuit(T,scene,camera,api){
      const load=quiet||lift||finished?0:clamp(acceleration*.00125,-.069,.047);
      r.load+=(load-r.load)*(1-exp(-dt*14));
      r.body.position.y=lift+(quiet?0:r.spring);
-     r.body.rotation.y=-turn*(i?.22:.21)-(i?.256*r.carve:slide*(bike?.185:.337)*min(1,(.31-hop)*5))+(quiet?0:r.twist*.182);
+     r.body.rotation.y=-turn*(i?.22:.21)-(i?.256*r.carve:slide*(bike?.185:.337)*min(1,(hopTime-hop)*6))+(quiet?0:r.twist*.182);
      r.body.rotation.z=turn*(r.bike?-.45:.058)+(quiet?0:r.twist*.122);
      r.body.rotation.x=r.air?r.vy*.013:lift>.01?.117*sin(lift):0;
      r.body.rotation.x+=r.load;
@@ -1219,7 +1226,7 @@ export function* buildCircuit(T,scene,camera,api){
        else inking=false;
        const crowd=clamp(1-abs(s-length*Math.round(s/length)-9)/55,0,1);
        if(started&&!watching?.paused&&finishTime<3.1){
-         const slip=!finished&&lift===0?clamp((held?.36:0)+abs(horizontal)*.047+rail*1.34+(spin?.44:0),0,1):0;
+         const slip=!finished&&lift===0?clamp((held?.32+.087*ready:0)+abs(horizontal)*.047+rail*1.34+(spin?.44:0),0,1):0;
          sound.drive({v:finished?speed*exp(-finishTime*1.71):speed,skid:slip,tunnel:1-day,
            stand:crowd*(finished?min(1,3.1-finishTime):.57),
            air:min(1,lift*.53),rev:countdown?.36+.58*launch+.17*sin(t*19):0,boost:finished?0:kick,
@@ -1240,7 +1247,7 @@ export function* buildCircuit(T,scene,camera,api){
        if(!quiet)jet.scale.y*=1+.065*sin(t*42+side*3.32+i);
        jet.material.opacity=clamp(jet.scale.y*.41,.11,.73);
        jet.position.z=z+jet.scale.y*.5;
-       jet.material.color.set(i&&r.charge>.44?0x64dfff:!i&&flash?0x39ffd7:!i&&drift>.3?drift>1.27?0xff8ed9:drift>.77?0xffdc2a:0x70ffec:0xffc33d)
+       jet.material.color.set(i&&r.charge>.44?0x64dfff:!i&&colour?colour:!i&&flash?0x39ffd7:0xffc33d)
      });
      if(!i)frame=p
    });
@@ -1300,7 +1307,7 @@ export function* buildCircuit(T,scene,camera,api){
    }
    lightMarkers();
    roadLight(me.x,wrap(me.s),started&&!finished&&input.z<-.05?1:0,
-     finished||air>.4?0:boost||auto||draft?1:drift>.32?.53:0,me.jets[0].jet.material.color,signal);
+     finished||air>.4?0:boost||auto||draft?1:ready?.43+.16*ready:0,me.jets[0].jet.material.color,signal);
    shield.visible=!!grip&&!finished;
    if(shield.visible)shield.position.copy(frame.v).addScaledVector(frame.up,1.44+air);
    bee.visible=!!(beeTarget||pursuit)&&!finished;
@@ -1328,7 +1335,7 @@ export function* buildCircuit(T,scene,camera,api){
      }
      drops.instanceMatrix.needsUpdate=true
    }
-   trail.visible=!!speedFX&&!finished&&(drift>.14||boost>0||auto>0||draft>0);
+   trail.visible=!quiet&&!!speedFX&&!finished&&(drift>.14||boost>0||auto>0||draft>0);
    if(trail.visible){
      // Drift sparks start on the tyre. A boost starts up at the exhaust.
      // Keep both attached during a power slide and a jump.
@@ -1338,6 +1345,7 @@ export function* buildCircuit(T,scene,camera,api){
        const q=(clock*(4.13+.69*cos(2.12*i))+i*.378)%1,side=i%2?1:-1;
        const wheel=me.tyres[i%2],variation=sin(17.35*i);
        fleck.position.copy(wheel).addScaledVector(head.up,.064+air);
+       if(sliding)fleck.position.addScaledVector(head.right,side*(bike?.14:.29)).addScaledVector(me.direction,.28);
        if(!sliding)fleck.position.addScaledVector(me.direction,bike?.39:.674)
          .addScaledVector(head.right,side*(bike?.283:-.53)).addScaledVector(head.up,bike?.69:.388);
        fleck.position.addScaledVector(head.f,-reach*q)
@@ -1346,10 +1354,10 @@ export function* buildCircuit(T,scene,camera,api){
        fleck.quaternion.slerpQuaternions(head.rot,tail.rot,q);
        fleck.rotateY(side*(.1+.08*variation)-horizontal*.018);
        fleck.rotateX((sliding?-.15:0)+.19*q-.11*sin(i*14.1));
-       const radius=(sliding?.021:.027)*(1.-.46*q);
-       fleck.scale.set(radius,radius,(sliding?.23:.58)*(1.-q));fleck.updateMatrix();
-       const colour=flash?0x39ffd7:drift>1.27?0xff63e2:drift>.77?0xffad17:sliding?0x49caff:i%4?0xff8022:0xffda96;
-       trail.setMatrixAt(i,fleck.matrix);trail.setColorAt(i,tint.set(colour).multiplyScalar((2.2+variation)*(1.-q)))
+       const radius=(sliding?.025+.006*ready:.027)*(1.-.46*q);
+       fleck.scale.set(radius,radius,(sliding?.24+.05*ready:.58)*(1.-q));fleck.updateMatrix();
+       const paint=colour||(flash?0x39ffd7:sliding?0xffe6ab:i%4?0xff8022:0xffda96);
+       trail.setMatrixAt(i,fleck.matrix);trail.setColorAt(i,tint.set(paint).multiplyScalar((2.2+variation)*(1.-q)))
      }
      trail.instanceMatrix.needsUpdate=trail.instanceColor.needsUpdate=true
    }
@@ -1445,8 +1453,9 @@ export function* buildCircuit(T,scene,camera,api){
      else if(spin)status='Spun out';
      else if(trick)status='Air spin';
      else if(flight)status=api.mobile()?'Tap Drift':'Tap Space';
-     else if(drift>1.27)status='Super drift';
-     else if(drift>.32)status=api.mobile()?'Release Drift':'Release Space';
+     else if(input.brake)status=reverse?'Reverse':'Braking';
+     else if(ready)status='Release · '+turboName[ready];
+     else if(turboTime)status=turboName[turbo];
      else if(auto)status='Autopilot '+Math.ceil(auto)+' s';
      else if(flash)status='Hoop boost'+(chain>1?' ×'+chain:'');
      else if(clock<until)status=callout;
@@ -1457,7 +1466,7 @@ export function* buildCircuit(T,scene,camera,api){
      else if(slip>.26)status='Drafting'
    }
    const slot=finished?-1:item;
-   if(lastStep)display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed,drift,effectText:status,slot,rolling:roll,count:countdown,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
+   if(lastStep)display.update({rank:place[rank-1],time:clock,lapNumber:checkpoint>=4?2:1,speed:finished?0:speed||reverse,drift,colour,effectText:status,slot,rolling:roll,count:countdown,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching});
    if(waypoint&&hypot(frame.v.x-waypoint.x,frame.v.z-waypoint.z)<8)waypoint=null
  }
  function chart(){
@@ -1587,9 +1596,11 @@ function raceDisplay(api,route,power,use,watch,reset){
  #stage:has(#racehud:not([hidden])) #interact{border:2px solid #1b1930;box-shadow:0 4px 0 #1b1930;background:#ffdc4d;transform:skewX(-8deg)}
  #stage:has(#racehud:not([hidden])) #interact span{font:italic 900 15px/1 Arial,sans-serif;text-transform:uppercase}
  @media(pointer:coarse),(max-width:650px){
-   #racehud{--hi:calc(var(--top) + 90px);--lo:calc(var(--low) + 120px);--s:clamp(51px,14cqw,71px)}
+   #racehud{--hi:calc(var(--top) + 99px);--lo:calc(var(--low) + 86px);--s:clamp(51px,14cqw,71px)}
    #racehud .chron,#racehud .lap{padding:3px 6px;gap:4px;font-size:14px}
-   #racehud canvas{width:clamp(83px,24cqw,137px)}
+   #racehud canvas{width:clamp(83px,24cqw,137px);bottom:calc(var(--low) + 139px)}
+   #racehud.roaming .podium{bottom:calc(var(--low) + 117px)}
+   #racehud .summary .watch,#racehud .backgrid{min-height:44px}
    #stage:has(#racehud:not([hidden])) #toast{top:calc(var(--top) + 51px);width:max-content;max-width:61%;left:59%;padding:5px 8px;border-bottom-width:2px}
    #stage:has(#racehud:not([hidden])) #interact span{font-size:12px}
  }
@@ -1598,6 +1609,9 @@ function raceDisplay(api,route,power,use,watch,reset){
    #racehud .chron,#racehud .lap{padding:2px 5px;font-size:12px}
    #racehud .lap{gap:3px}
    #racehud canvas{width:77px}
+   #racehud .gearbox{left:calc(var(--pad) + 116px);top:calc(var(--top) + 51px)}
+   #racehud .timing{top:calc(var(--top) + 52px)}
+   #racehud:not(.watching) canvas{bottom:calc(var(--low) + 10px);right:calc(var(--pad) + 194px)}
    #racehud .drift{margin-top:2px}
    #racehud .velocity{font-size:15px;padding:1px 6px 3px}
    #racehud .drop{top:34%}
@@ -1606,7 +1620,7 @@ function raceDisplay(api,route,power,use,watch,reset){
    #racehud .gearbox[data-live=false]{display:none}
    #racehud .summary{top:calc(var(--top) + 49px);font-size:11px;padding:6px 9px}
    #racehud .summary span{margin-top:3px}
-   #racehud .summary .watch{margin-top:6px;min-height:37px}
+   #racehud .summary .watch{margin-top:6px;min-height:44px}
  }
  </style>
  <div class="podium"><div class="effect" hidden></div><output class="place"></output>
@@ -1647,7 +1661,8 @@ function raceDisplay(api,route,power,use,watch,reset){
  const summary=$('.summary'),gap=$('.gap'),split=$('.gap span'),replayLabel=$('.replaylabel');
  $('.backgrid').onclick=()=>{reset();api.root.querySelector('#world').focus({preventScroll:true})};
  let oldRank='',oldSlot=-2,oldMsg='',oldCharge=-1,done=false;
- function update({rank,time,lapNumber,speed,drift,effectText,slot,rolling,count,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching}){
+ let oldColour=null;
+ function update({rank,time,lapNumber,speed,drift,colour,effectText,slot,rolling,count,startSignal,fleet,waypoint,finished,ghost,laps,hits,best,winTime,watching}){
    const quiet=api.reduced;
    if(hud.hidden&&!done)return;
    if(oldRank!==rank){place.innerHTML=rank.charAt(0)+'<sup>'+rank.slice(1)+'</sup>';oldRank=rank}
@@ -1678,7 +1693,9 @@ function raceDisplay(api,route,power,use,watch,reset){
    const charge=drift>=1.27?6:drift>=1.02?5:drift>=.77?4:drift>=.55?3:drift>=.32?2:drift>0?1:0;
    if(oldCharge!==charge){
      oldCharge=charge;ticks.forEach((p,i)=>p.classList.toggle('lit',i<charge));
-     hud.style.setProperty('--charge',charge>=6?'#ff8dde':charge>=4?'#ffe447':'#57ecff')
+   }
+   if(oldColour!==colour){
+     oldColour=colour;hud.style.setProperty('--charge',colour?'#'+colour.toString(16):'#9aefff')
    }
    if(effect.hidden!==!effectText)effect.hidden=!effectText;
    label(effect,effectText);

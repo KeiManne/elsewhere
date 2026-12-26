@@ -1,11 +1,19 @@
 export function controls($,send,status){
   const held=new Set(),view=$('#world'),guide=$('#departures'),stick=$('#joystick'),knob=stick.firstElementChild;
-  let drag=null,dx=0,dy=0,x=0,z=0,joy=null,lastForward=-1,sprint=false,repeat=0,driving=false;
+  const thumbs=$('#thumbs'),pressed=new Map();
+  let mode='',steering=false,cancelJump=false;
+  let drag=null,dx=0,dy=0,x=0,z=0,joy=null,lastForward=-1,sprint=false,repeat=0;
   const match={KeyP:'post',KeyT:'launch',KeyV:'view',KeyX:'swing',KeyI:'bag',KeyB:'bag',KeyG:'tool',KeyM:'map',KeyQ:'exit',Escape:'escape',KeyE:'use',KeyF:'switch',Space:'jump',Enter:'use',KeyR:'reset'};
   const street=()=>['city','melbourne','nyc'].includes(status().id);
   const key=k=>Number(held.has(k));
-  function center(){joy=null;x=z=0;knob.style.transform=''}
-  function clear(){releaseSlide();held.clear();lastForward=-1;sprint=false;repeat=0;drag=null;dx=dy=0;center()}
+  function center(){joy=null;x=z=0;knob.style.transform='';delete stick.dataset.down}
+  function releaseButtons(){
+    for(const button of pressed.keys()){
+      held.delete(button.dataset.control);delete button.dataset.down
+    }
+    pressed.clear();repeat=0
+  }
+  function clear(){cancelJump=held.has('jump')||held.has('Space');releaseButtons();held.clear();lastForward=-1;sprint=false;repeat=0;drag=null;dx=dy=0;center()}
   function unlock(){
     if(document.pointerLockElement===view)document.exitPointerLock?.();
     held.delete('primary');held.delete('secondary');held.delete('controlClick');held.delete('KeyG');repeat=dx=dy=0;drag=null
@@ -57,6 +65,10 @@ export function controls($,send,status){
     if(document.pointerLockElement===view)return;
     if(place(e))return
     view.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0};
+    if(e.pointerType==='touch'){
+      // A phone-width sweep turns roughly half a circle in first person.
+      drag.gain=Math.max(1.65,Math.min(2.3,870/view.clientWidth))
+    }
     if(e.pointerType==='mouse'&&status().auto)drag.auto=0;
     // An unlocked drag turns the view. Only a deliberate hold breaks a block.
     if(status().id==='valley'&&e.pointerType==='mouse')drag.mine=0;
@@ -76,8 +88,8 @@ export function controls($,send,status){
   document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view){dx+=e.movementX;dy+=e.movementY}});
   view.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId||document.pointerLockElement===view)return;
-    const u=e.clientX-drag.x,v=e.clientY-drag.y,f=e.pointerType==='touch'?1.75:1;
-    dx+=u*f;dy+=v*f;drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.abs(u)+Math.abs(v);
+    const u=e.clientX-drag.x,v=e.clientY-drag.y,f=drag.gain||1;
+    dx+=u*f;dy+=v*(drag.gain?1.65:1);drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.abs(u)+Math.abs(v);
     if(drag.mine!=null&&(u||v)){
       // A slow pan can take longer than the hold delay to cover five pixels.
       // Count still time, not time since the mouse button went down.
@@ -87,7 +99,9 @@ export function controls($,send,status){
   };
   view.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return;
-    const tap=drag.d<5&&!drag.repeated;drag=null;
+    const tap=drag.d<(drag.gain?10:5)&&!drag.repeated;
+    if(drag.mine!=null)held.delete('primary');
+    drag=null;
     if(!tap)return;
     const {id,cover}=status();
     if(cover)return send('start');
@@ -107,16 +121,28 @@ export function controls($,send,status){
     if(drag.mine!=null)held.delete('primary');
     drag=null
   };
-  view.onpointercancel=e=>{if(e.pointerType==='mouse'){held.delete('secondary');held.delete('controlClick')}};
-  stick.onpointerdown=e=>{if(joy!==null)return;joy=e.pointerId;stick.setPointerCapture(joy);stick.onpointermove(e)};
+  view.onpointercancel=e=>{
+    view.onlostpointercapture(e);
+    if(e.pointerType==='mouse'){held.delete('secondary');held.delete('controlClick')}
+  };
+  stick.onpointerdown=e=>{
+    if(joy)return;
+    const b=stick.getBoundingClientRect();
+    joy={id:e.pointerId,x:b.left+b.width/2,y:b.top+b.height/2};
+    stick.setPointerCapture(joy.id);stick.dataset.down='';stick.onpointermove(e)
+  };
   stick.onpointermove=e=>{
-    if(joy!==e.pointerId)return;
-    const b=stick.getBoundingClientRect(),u=e.clientX-b.x-b.width/2,v=e.clientY-b.y-b.height/2;
-    // Ignore thumb jitter around centre. Use the whole remaining travel.
-    const radius=Math.hypot(u,v),gain=radius<=4?0:Math.min(1,(radius-4)/28)/radius;
+    if(joy?.id!==e.pointerId)return;
+    const u=e.clientX-joy.x,v=steering?0:e.clientY-joy.y;
+    // Preserve full travel at 32 px. The centre is gentle enough for
+    // small corrections and the padded outer ring still gives full lock.
+    const radius=Math.hypot(u,v),amount=Math.min(1,Math.max(0,(radius-5)/27));
+    const gain=amount?amount*(.68+.32*amount)/radius:0;
     x=u*gain;z=-v*gain;knob.style.transform='translate('+x*32+'px,'+-z*32+'px)'
   };
-  stick.onlostpointercapture=center;
+  stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+    if(joy?.id===e.pointerId)center()
+  };
   // With overlapping thumbs a browser can drop the click even when
   // the prompt was touched first. Dispatch once on release inside it.
   $('#stage').addEventListener('touchend',e=>{
@@ -133,49 +159,63 @@ export function controls($,send,status){
       break
     }
   },{passive:false});
-  function releaseSlide(){
-    if(held.delete('slide'))$('#thumbs').removeAttribute('data-slide')
-  }
+  // Keep the most frequent action in the bottom right, even when
+  // neighbouring actions are hidden (for example an empty tool slot).
+  const list={
+    duel:['jump Guard','tool Kick','swing Punch'],
+    chase:['boost Run','jump Jump','tool Kick','swing Punch'],
+    gym:['boost Run','jump Guard','tool Kick','swing Punch'],
+    moon:['view View','boost Run','jump Jump'],
+    valley:['crouch Crouch','jump Jump','secondary Place','primary Break','view View'],
+    circuit:['drive Start'],racing:['brake Brake / Reverse','jump Drift'],
+    freeride:['jump Drift','brake Brake / Reverse','drive Go'],
+    driving:['boost Boost','jump Skid','brake Brake / Reverse','drive Go'],
+    liner:['tool Saber','boost Run','jump Jump','swing Swing'],
+    city:['boost Sprint','jump Jump'],dunes:['boost Boost','jump Jump'],
+    armed:['boost Sprint','jump Jump','swing Fire'],bat:['boost Sprint','jump Jump','swing Swing'],
+    fan:['view Spin'],packing:['jump Guard','swing Strike'],lowflight:['jump Rise','boost Boost'],
+    ice:['boost Run'],ferry:['view View'],jazz:[],house:[],taqueria:[],stairs:[],boarding:[]
+  };
+  list.nyc=list.melbourne=['view View','boost Run','jump Jump'];
+  list.streetFire=['view View',...list.armed];list.streetBat=['view View',...list.bat];
   function buttons(id){
-    releaseSlide();
-    driving=id==='driving'||id==='circuit';
-    const list={duel:['jump Guard','tool Kick','swing Punch'],chase:['jump Jump','boost Run','tool Kick','swing Punch'],gym:['jump Guard','boost Run','tool Kick','swing Punch'],moon:['jump Jump','view View'],valley:['primary Break','secondary Place','crouch Crouch','jump Jump','view View'],circuit:['jump Drift','drive Go'],jazz:[],house:[],liner:['tool Saber','swing Swing','boost Run','jump Jump'],city:['jump Jump','boost Sprint'],dunes:['jump Jump','boost Boost']};
-    list.armed=['jump Jump','boost Sprint','swing Fire'];
-    list.taqueria=[];list.nyc=list.melbourne=['jump Jump','boost Run','view View'];list.stairs=[];list.fan=['view Spin'];list.packing=['jump Guard','swing Strike'];
-    list.lowflight=['jump Rise','boost Boost'];list.ice=['boost Run'];list.boarding=[];list.ferry=['view View'];
-    list.bat=['jump Jump','boost Sprint','swing Swing'];
-    list.streetFire=['view View',...list.armed];list.streetBat=['view View',...list.bat];
-    list.driving=['boost Boost','brake Brake / Reverse','drive Go'];
-    for(const b of $('#thumbs').children)held.delete(b.dataset.control);
-    $('#thumbs').replaceChildren();
+    releaseButtons();
+    const axis=['driving','circuit','racing','freeride'].includes(id);
+    if(axis!==steering)center();
+    steering=axis;mode=id;cancelJump=false;thumbs.dataset.mode=id;
+    stick.dataset.axis=axis?'steer':'move';
+    thumbs.replaceChildren();
     for(const str of list[id]){
       const split=str.indexOf(' '),k=str.slice(0,split),label=str.slice(split+1),button=document.createElement('button');
       button.textContent=label;button.dataset.control=k;
-      button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);held.add(k);repeat=.32;send(k)};
-      button.onlostpointercapture=()=>held.delete(k);
-      if(id==='circuit'&&k==='drive'){
-        // Keep one thumb on the stick. Roll the other left for Drift,
-        // then back to Go to release the boost without lifting.
-        button.onpointermove=e=>{
-          if(!button.hasPointerCapture(e.pointerId)||!held.has(k))return;
-          const left=button.getBoundingClientRect().left;
-          if(e.clientX>left)releaseSlide();
-          else if(e.clientX<left-7&&!held.has('slide')){
-            held.add('slide');$('#thumbs').dataset.slide='';send('jump')
-          }
-        };
-        button.onlostpointercapture=()=>{held.delete(k);releaseSlide()}
-      }
-      $('#thumbs').append(button)
+      button.onpointerdown=e=>{
+        if(pressed.has(button))return;
+        button.setPointerCapture(e.pointerId);pressed.set(button,e.pointerId);
+        button.dataset.down='';held.add(k);
+        if(k==='jump')cancelJump=false;
+        if(k==='secondary')repeat=.32;
+        send(k)
+      };
+      button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+        if(pressed.get(button)!==e.pointerId)return;
+        if(k==='jump'&&e.type!=='pointerup')cancelJump=true;
+        pressed.delete(button);delete button.dataset.down;held.delete(k)
+      };
+      thumbs.append(button)
     }
   }
   function read(dt){
-    // Two independent thumbs. Holding brake wins over a lingering Go touch.
-    const pedal=driving&&(key('brake')?-1:key('drive'));
-    const throttle=pedal||z||key('drive')||key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown');
-    const data={x:x||key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft'),z:throttle,
+    const brake=!!key('brake'),keys=key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown');
+    // The right thumb can move from Go to Boost or Drift in free ride.
+    const gas=key('drive')||mode==='driving'&&key('boost')||mode==='freeride'&&key('jump');
+    const throttle=brake?-1:gas||z||keys||Number(mode==='racing');
+    const data={x:x||key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft'),z:throttle,brake,
       lookX:dx+dt*520*(key('KeyL')-key('KeyJ')),lookY:dy+dt*340*(key('KeyK')-key('KeyU')),
-      boost:!!(key('ShiftLeft')||key('ShiftRight')||key('boost')),jump:!!(key('Space')||key('jump')||key('slide')),crouch:!!(key('KeyC')||key('crouch'))};
+      boost:!!(key('ShiftLeft')||key('ShiftRight')||key('boost')),jump:!!(key('Space')||key('jump')),crouch:!!(key('KeyC')||key('crouch'))};
+    if(cancelJump){
+      data.cancelJump=true;
+      if(dt)cancelJump=false
+    }
     if(street()){
       // Dragging still turns the camera. A stationary mouse hold repeats
       // the arcade action, without adding a second click on release.

@@ -6,6 +6,7 @@ async function pedals(p,c,touch){
    if(!touch)return p.keyboard[down?'down':'up'](key);
    const id={w:1,Space:2,d:3,a:3,e:4}[key];
    const target={w:'[data-control=drive]',Space:'[data-control=jump]',e:'#interact'};
+   if(!down&&!active.has(id))return;
    if(down){
      const rect=await p.locator(target[key]||'#joystick').boundingBox();
      if(!rect)throw Error('Missing control '+key);
@@ -14,6 +15,11 @@ async function pedals(p,c,touch){
    }
    await c.send('Input.dispatchTouchEvent',{type:down?'touchStart':'touchEnd',touchPoints:[active.get(id)]})
    if(!down)active.delete(id);
+   // Start is a tap. Free ride and older builds still have a held Go pedal.
+   if(key==='w'&&down&&await p.locator('#thumbs[data-mode=racing]').count()){
+     await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[active.get(id)]});
+     active.delete(id)
+   }
  }
 }
 module.exports=async function ride({zone,p,c,hit,touch,nap}){

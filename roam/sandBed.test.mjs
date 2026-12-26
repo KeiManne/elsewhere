@@ -70,6 +70,13 @@ test('the same terrain survives disposal without carrying footprints or a worm i
  }
  assert.equal(seen.size,370*370);
  assert.equal(mobile.tiles.reduce((count,t)=>count+t.index.count,0),reference.length);
+ const grains=scene=>scene.children.find(o=>o.isPoints&&!o.geometry.isInstancedBufferGeometry).geometry.attributes.position.count;
+ const deskScene=new T.Scene(),touchScene=new T.Scene(),lowScene=new T.Scene();
+ touchScene.userData.touchAuto=true;lowScene.userData.lowPower=true;
+ for(const s of [deskScene,touchScene,lowScene])desertFloor(T,s,new T.Texture(),{twilight:{value:0},lightAxis:{value:new T.Vector3()}});
+ assert.equal(grains(deskScene),4300);
+ assert.ok(grains(touchScene)<2000&&grains(lowScene)<grains(touchScene));
+ assert.ok(lowScene.children.filter(o=>o.geometry?.attributes.lee).length>1);
  b.geometry.dispose()
 });
 

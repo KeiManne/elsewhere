@@ -21,6 +21,28 @@ function brush(c){
  function dot(x,z,r,t){c.fillStyle=t;c.beginPath();c.arc(x,z,r,0,tau);c.fill()}
  return {line,box,dot}
 }
+let dunesRelief;
+function stepDunesRelief(compact,rows=Infinity){
+ const n=compact?168:232,span=extents.dunes[2];
+ if(!dunesRelief||dunesRelief.n!==n){
+   if(dunesRelief)dunesRelief.ctx.canvas.width=dunesRelief.ctx.canvas.height=0;
+   const ctx=surface(n);
+   dunesRelief={n,ctx,pixels:ctx.createImageData(n,n),row:0,done:false}
+ }
+ if(dunesRelief.done)return dunesRelief.ctx.canvas;
+ const {ctx,pixels}=dunesRelief,end=min(n,dunesRelief.row+rows);
+ for(let j=dunesRelief.row;j<end;j++){
+   const z=(j/n-.5)*span;
+   for(let i=0,k=j*n*4;i<n;i++){
+     const x=(i/n-.5)*span,b=height(x,z),slope=height(x-.5,z-.5)-b;
+     const light=min(43,max(-54,2.9*b+64*slope-(Math.abs(b-round(b))<.09?17:0)));
+     pixels.data[k++]=210+light;pixels.data[k++]=148+light;pixels.data[k++]=86+light;pixels.data[k++]=255
+   }
+ }
+ dunesRelief.row=end;
+ if(end>=n){ctx.putImageData(pixels,0,0);dunesRelief.pixels=null;dunesRelief.done=true}
+ return dunesRelief.done?ctx.canvas:null
+}
 function drawBase(id,data,print,compact=false){
  const size=print?print.canvas.width:compact?(id==='melbourne'?800:512):id==='melbourne'?1600:892,c=print||surface(size);
  if(print)c.save();
@@ -45,16 +67,8 @@ function drawBase(id,data,print,compact=false){
      box(x,z,.39,.39,'hsl(230 6% '+min(78,max(20,54+slope*180))+'%)')
    }
  }else if(id==='dunes'){
-   // One raster upload instead of a fillStyle change for every elevation sample.
-   const n=232,map=surface(n),pixels=map.createImageData(n,n);
-   for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++){
-     const x=(i/n-.5)*span,z=(j/n-.5)*span,b=height(x,z),slope=height(x-.5,z-.5)-b;
-     const light=min(43,max(-54,2.9*b+64*slope-(Math.abs(b-round(b))<.09?17:0)));
-     pixels.data[k++]=210+light;pixels.data[k++]=148+light;pixels.data[k++]=86+light;pixels.data[k++]=255
-   }
-   map.putImageData(pixels,0,0);
-   c.drawImage(map.canvas,-span/2,-span/2,span,span);
-   map.canvas.width=map.canvas.height=0;
+   // Reuse the elevation raster across returns and pre-warm it during cover.
+   c.drawImage(stepDunesRelief(compact),-span/2,-span/2,span,span);
    c.strokeStyle='#773a248c';c.lineWidth=.48;c.setLineDash([1.3,.94]);c.strokeRect(-rim,-rim,rim*2,rim*2);
    for(const g of Object.values(border))line([[0,2],[g.x,g.z]],'#744338',.84);
    c.setLineDash([]);
@@ -252,8 +266,12 @@ export function journal($,api,found,icons){
      }:null
    }
  }
+ function warm(){
+   if(zone==='dunes')stepDunesRelief(api.mobile(),16)
+ }
  function tick(level,t,cover){
-   if(cover||!level.chart||zone==='circuit'||t-last<.092)return;
+   if(cover){warm();return}
+   if(!level.chart||zone==='circuit'||t-last<.092)return;
    const room=zone==='gym'||zone==='jazz'||zone==='house'||zone==='taqueria';
    if(room&&!target){radar.hidden=true;return}
    last=t;
@@ -300,5 +318,5 @@ export function journal($,api,found,icons){
    target=level.chart().points.find(q=>q.name===name);
    if(target)api.note('Follow the yellow dot to '+name+'.',3)
  }
- return {tick,atlas,reset,clearRoute,pack,route}
+ return {tick,warm,atlas,reset,clearRoute,pack,route}
 }

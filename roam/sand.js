@@ -320,7 +320,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
  });
  const attributes={};
  for(const [name,a] of Object.entries(grid.attributes))attributes[name]=new T.BufferAttribute(a.array,a.itemSize);
- const parts=scene.userData.touchAuto?(tiles??=divide(T)):[{index:grid.index.array}];
+ const parts=scene.userData.touchAuto||scene.userData.lowPower?(tiles??=divide(T)):[{index:grid.index.array}];
  for(const {index,bounds} of parts){
    const geom=new T.BufferGeometry();
    for(const [name,a] of Object.entries(attributes))geom.setAttribute(name,a);

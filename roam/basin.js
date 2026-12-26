@@ -231,7 +231,7 @@ export function* buildBasin(T,scene,camera){
  for(const [geo,arr] of batches){
    const distant=geo===skyline||geo===crestLine;
    const material=distant||geo===mesa||geo===spire||geo===fin?cliffs:geo===stone?debris:plaster;
-   const split=scene.userData.touchAuto&&material!==plaster;
+   const split=scene.userData.touchAuto||scene.userData.lowPower;
    staticGroups(T,scene,geo,geo===litCube?new T.MeshBasicMaterial({toneMapped:false}):material,
      arr,split?(distant?240:152):0,!distant&&geo!==litCube,!distant)
  }
@@ -241,25 +241,32 @@ export function* buildBasin(T,scene,camera){
  function bloom(instant){
    if(!meadow)meadow=wakeFlowers(T,scene,rand,blocked,instant)
  }
- let shadowClock=-1,shadowX=1e9,shadowZ=1e9;
+ let shadowClock=-1,shadowX=1e9,shadowZ=1e9,flagClock=-1;
  function update(dt,t,player,ride=true,reduced=false,contacts=null){
    if(meadow)meadow.value+=dt;
    foot.hero.value.copy(player);wind.value=foot.time.value=t;
-   sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player);
    if(sun.shadow.autoUpdate===false){
      const moved=Math.hypot(player.x-shadowX,player.z-shadowZ);
-     if(shadowClock<0||moved>.45||t-shadowClock>=(scene.userData.lowPower?1/12:1/20)){
+     const step=scene.userData.lowPower?3.5:2.2,period=scene.userData.lowPower?1/8:1/12;
+     if(shadowClock<0||moved>step||t-shadowClock>=period){
+       sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player);
        sun.shadow.needsUpdate=true;shadowClock=t;shadowX=player.x;shadowZ=player.z
      }
+   }else{
+     sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player)
    }
-   if(Math.hypot(player.x-border.circuit.x,player.z)<130)for(const {g,original,w} of flags.values()){
-     const pos=g.attributes.position;
-     for(let i=0;i<pos.count;i++){
-       const u=-original[i*3]/w,v=original[i*3+1];
-       pos.setY(i,v-u*.21+.16*u*sin(t*3.5-u*7.3+v));
-       pos.setZ(i,u*(.32*sin(t*4.1-u*8+v)+.19*sin(t*1.8-u*6.)))
+   const moveFlags=flagClock<0||!(scene.userData.touchAuto||scene.userData.lowPower)||t-flagClock>=1/30;
+   if(moveFlags&&Math.hypot(player.x-border.circuit.x,player.z)<130){
+     flagClock=t;
+     for(const {g,original,w} of flags.values()){
+       const pos=g.attributes.position;
+       for(let i=0;i<pos.count;i++){
+         const u=-original[i*3]/w,v=original[i*3+1];
+         pos.setY(i,v-u*.21+.16*u*sin(t*3.5-u*7.3+v));
+         pos.setZ(i,u*(.32*sin(t*4.1-u*8+v)+.19*sin(t*1.8-u*6.)))
+       }
+       pos.needsUpdate=true;g.computeVertexNormals()
      }
-     pos.needsUpdate=true;g.computeVertexNormals()
    }
    foot.drift(dt,t,player,ride,reduced,contacts);
 

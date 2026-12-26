@@ -55,10 +55,12 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    scene.add(object);
    return object
  }
+ const touch=!!scene.userData.touchAuto,low=!!scene.userData.lowPower,mobile=touch||low;
  // Saltation. Each grain follows a short arc with its own period, and the
  // world-space field wraps beyond the visible radius as the camera travels.
+ const grainCount=low?700:touch?1400:4300;
  const cloud=new T.BufferGeometry();
- cloud.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:4300*3},roll),3));
+ cloud.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:grainCount*3},roll),3));
  const grains=mount(new T.Points(cloud,material(`
    varying float fade;
    void main(){
@@ -82,7 +84,7 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    }`)));
  // The brushes for the skiff and the two boots share the same ring buffer.
  // Once written, marks and their plumes stay behind when the pilot turns.
- const max=192,winds=178;
+ const max=mobile?96:192,winds=low?48:touch?78:178,ridgeWinds=low?16:touch?24:42;
  const impacts=new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage);
  const turns=new T.InstancedBufferAttribute(new Float32Array(max*2),2).setUsage(T.DynamicDrawUsage);
  for(let i=0;i<max;i++)impacts.setZ(i,-100);
@@ -157,7 +159,8 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
  // plume. Gravity and a lossy rebound bring both back onto the local slope.
  const grit=new T.InstancedBufferGeometry();
  grit.setAttribute('impact',impacts);grit.setAttribute('stepDir',turns);
- grit.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:37*3},roll),3));
+ const debrisCount=low?10:touch?16:37;
+ grit.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:debrisCount*3},roll),3));
  grit.instanceCount=max;
  const debris=mount(new T.Points(grit,material(`
    attribute vec4 impact;
@@ -224,13 +227,13 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      flow=vec2(seed*13.-time*.043,seed*2.+time*.032)+v*vec2(size,.094);
      gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
    }`;
- const veil=sheet(8,2,true,haze+`
+ const veil=sheet(mobile?4:8,mobile?1:2,true,haze+`
    void main(){
      v=position.xy;vec4 s=sampleSeed;
      // A gust spills over the ridge and disperses downwind. Anchor these
      // sheets to the lip, independent of the moving field near the pilot.
      vec2 right=normalize(vec2(viewMatrix[0].x,viewMatrix[2].x));
-     if(gl_InstanceID<42){
+     if(gl_InstanceID<${ridgeWinds}){
        float z=95.+s.x*111.+v.x*(4.+s.z*5.),r=z-133.;
        vec2 source=vec2(-(.43*r+9.*sin(.042*r)+.65*sin(.15*r)),z);
        float age=fract(s.y+time*(.132+.074*s.z));

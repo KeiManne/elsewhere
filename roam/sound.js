@@ -410,7 +410,8 @@ export function makeSound(profiles){
    underlay=gain(output,1);bed=gain(underlay,1);
    noise=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
    const samples=noise.getChannelData(0);
-   for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+   let s=0x6d2b79f5;
+   for(let i=0;i<samples.length;i++){s^=s<<13;s^=s>>>17;s^=s<<5;samples[i]=(s>>>0)/2147483648-1}
    for(const [key,values] of Object.entries(partials)){
      waves[key]=ctx.createPeriodicWave(new Float32Array(values.length),new Float32Array(values))
    }

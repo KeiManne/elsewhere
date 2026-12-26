@@ -815,8 +815,10 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  }
  court?.light(port,true);
  const world=p=>p&&{x:p.root.position.x+sx,y:p.root.position.y,z:p.root.position.z+sz,name:p.name,height:1.68*p.root.scale.y,alien:p.alien};
+ const figure=new T.Group();
+ figure.children=[crew.find(p=>!p.alien)?.root,crew.find(p=>p.alien)?.root,crew.find(p=>!p.alien&&p.name==='Oren')?.root,walkers[0]?.root].filter(Boolean);
  return {shuttle,ramp,fans,update,blocked,shoulder,use,skyline,
-   figure:crew.find(p=>!p.alien).root,
+   figure,
    leave(){curious=0;near=null},
    speaker:name=>world(crew.find(p=>p.name===name)),
    get focus(){return world(near)},
@@ -898,7 +900,7 @@ function shipyard(T){
      if(!pos.length)return;
      const g=new T.BufferGeometry();
      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
-     g.setIndex(index);surfaceNormals(T,g);
+     g.setIndex(index);surfaceNormals(T,g);g.computeBoundingSphere();
      const m=new T.Mesh(g,material);m.castShadow=m.receiveShadow=material!==lit;parent.add(m);
      pos.length=col.length=index.length=0;return m
    }

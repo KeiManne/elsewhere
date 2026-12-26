@@ -531,4 +531,53 @@ test('mobile lighting uses compact HDR where safe, scales post steps, releases s
    light.park();
    assert.equal(shadowDisposed,1);
  }finally{light.dispose();box.dispose();staticTex.dispose();liveTex.dispose();sharedTex.dispose()}
+});
+
+test('firstFigure slices multi-material desert groups on mobile and primes their opaque shadow depth shader once',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera(),sun=new T.DirectionalLight();
+ sun.castShadow=true;scene.add(sun);
+ scene.userData.touchAuto=true;
+ const box=new T.BoxGeometry();
+ const a=new T.Mesh(box,new T.MeshStandardMaterial({color:0xaa8866}));
+ const morph=new T.Mesh(box,a.material);morph.morphTargetInfluences=[0];
+ const b=new T.Mesh(box,new T.MeshStandardMaterial({color:0x664422,side:T.DoubleSide}));
+ const c=new T.Mesh(box,new T.MeshBasicMaterial({color:0xffcc66}));
+ a.castShadow=morph.castShadow=b.castShadow=true;
+ const skyline=new T.Group();skyline.visible=false;skyline.add(a,morph,b,c);scene.add(skyline);
+ const light=sceneLight(T,scene,null,'dunes');
+ const slices=[],depthSides=[];
+ const gl={fenceSync:()=>null,flush(){}};
+ const renderer={
+   info:{programs:[]},extensions:{has:()=>true},getContext:()=>gl,
+   shadowMap:{enabled:false},getRenderTarget:()=>null,setRenderTarget(){},
+   compile(batch,camera,world){
+     if(world===scene){
+       slices.push(batch.children.length);
+       this.info.programs.push({isReady:()=>true,getUniforms(){}})
+     }else{
+       for(const o of batch.children)if(o.isMesh&&o.material?.depthPacking===T.RGBADepthPacking)depthSides.push(o.material.side)
+     }
+   }
+ };
+ try{
+   Array.from(light.firstFigure(renderer,eye,skyline));
+   assert.deepEqual(slices,[1,1,1,1]);
+   assert.deepEqual(depthSides,[T.BackSide,T.BackSide,T.DoubleSide]);
+   assert.equal(skyline.visible,false);
+   assert.equal(renderer.shadowMap.enabled,false);
+   // A second group with the same shadow sides must not compile depth passes again.
+   depthSides.length=0;
+   const second=new T.Group();second.add(new T.Mesh(box,new T.MeshStandardMaterial()));
+   second.children[0].castShadow=true;
+   let scratchTarget=null;
+   renderer.render=()=>{scratchTarget=renderer.getRenderTarget()};
+   let currentTarget=null;
+   renderer.getRenderTarget=()=>currentTarget;
+   renderer.setRenderTarget=t=>currentTarget=t;
+   Array.from(light.firstFigure(renderer,eye,second,true));
+   assert.deepEqual(depthSides,[]);
+   assert.equal(scratchTarget.texture.format,T.RGBFormat);
+   assert.equal(scratchTarget.texture.internalFormat,'R11F_G11F_B10F');
+   assert.equal(currentTarget,null)
+ }finally{light.dispose();box.dispose();a.material.dispose();b.material.dispose();c.material.dispose()}
 })

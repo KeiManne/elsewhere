@@ -101,7 +101,7 @@ export function foundry(T,root,sunward,louvre=''){
  function bake(){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-   g.setAttribute('surface',new T.Float32BufferAttribute(surface,1));g.setIndex(idx);g.computeVertexNormals();
+   g.setAttribute('surface',new T.Float32BufferAttribute(surface,1));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
    const mesh=new T.InstancedMesh(g,panel,twins?4:56);
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;
    mesh.castShadow=mesh.receiveShadow=true;mesh.count=0;root.add(mesh);pieces.push(mesh);
@@ -439,5 +439,5 @@ export function sunPatrol(T,scene,h,api,sx,sz){
    api.speak('Lookout','You didn’t see us. We’re supposed to be guarding the other gate.');
    return true
  }
- return {update,blocked,shoulder,use,get prompt(){return near?'Talk to the lookout':''}}
+ return {update,blocked,shoulder,use,figure:root,get prompt(){return near?'Talk to the lookout':''}}
 }

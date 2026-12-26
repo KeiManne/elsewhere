@@ -453,8 +453,8 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    prepareMeshes(o=>{
      if(!o.material)return;
      if(o.isReflector&&!scene.userData.lowPower)mirror=true;
-     // One finish can cover a body, a wheel and an instanced fleet.
-     const flag=o.isInstancedMesh?(o.instanceColor?4:2):o.isSkinnedMesh?8:1;
+     // One finish can cover a body, a wheel, a morph target and an instanced fleet.
+     const flag=1<<((o.isInstancedMesh?(o.instanceColor?2:1):o.isSkinnedMesh?3:0)+(o.morphTargetInfluences?.length?4:0));
      const variants=seen.get(o.material)||0;
      if(queued)prepareShadow(o);
      if(!(variants&flag)){
@@ -493,24 +493,30 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  }
  // Shadow maps are drawn before the colour pass with a fog-free scene.
  // Link one opaque depth variant per face orientation and instance format.
- const depthPass=new Map();
- function primeShadows(renderer,eye){
-   const batch=new T.Group(),seen=new Set();
-   prepareMeshes(o=>{
-     if(o.isLight&&o.visible)batch.children.push(o);
+ const depthPass=new Map(),primedDepth=new Set();
+ function collectShadowCasters(visit){
+   const casters=[];
+   visit(o=>{
      if(!o.isMesh||!o.castShadow||o.customDepthMaterial||o.isSkinnedMesh)return;
      const m=o.material;
-     if(Array.isArray(m)||m.alphaMap||m.displacementMap||m.alphaTest||m.alphaToCoverage||m.map&&o.onBeforeShadow!==opaqueShadow)return;
+     if(!m||Array.isArray(m)||m.alphaMap||m.displacementMap||m.alphaTest||m.alphaToCoverage||m.map&&o.onBeforeShadow!==opaqueShadow)return;
      const side=m.shadowSide??(m.side===T.DoubleSide?T.DoubleSide:m.side===T.BackSide?T.FrontSide:T.BackSide);
-     const id=side*3+(o.isInstancedMesh?(o.instanceColor?2:1):0);
-     if(seen.has(id))return;
-     seen.add(id);
+     const id=side*3+(o.isInstancedMesh?(o.instanceColor?2:1):0)+(o.morphTargetInfluences?.length?12:0);
+     if(primedDepth.has(id))return;
+     primedDepth.add(id);
      if(!depthPass.has(side))depthPass.set(side,new T.MeshDepthMaterial({side,depthPacking:T.RGBADepthPacking}));
      const caster=Object.create(o);
      caster.material=depthPass.get(side);caster.children=[];
-     batch.children.push(caster)
+     casters.push(caster)
    });
-   if(!seen.size)return;
+   return casters
+ }
+ function primeShadows(renderer,eye){
+   const batch=new T.Group();
+   prepareMeshes(o=>{if(o.isLight&&o.visible)batch.children.push(o)});
+   const casters=collectShadowCasters(prepareMeshes);
+   if(!casters.length)return;
+   batch.children.push(...casters);
    const target=renderer.getRenderTarget(),enabled=renderer.shadowMap.enabled;
    try{
      renderer.shadowMap.enabled=true;
@@ -608,19 +614,71 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    finally{scratch.dispose()}
  }
  // The first figure in each settlement has the same face, fabric and
- // visor programs as the others. Link them before the crowd comes into view.
- function* firstFigure(renderer,eye,root){
-   root.traverse(prepareShadow);
-   const target=renderer.getRenderTarget(),programs=renderer.info.programs,first=programs.length;
-   try{
-     renderer.setRenderTarget(renderer.extensions.has('EXT_color_buffer_float')?world:null);
-     renderer.compile(root,eye,scene)
-   }finally{renderer.setRenderTarget(target)}
-   const links=programs.slice(first);
-   yield;
+ // visor programs as the others. Link them in small slices before the
+ // crowd or skyline comes into view so mobile frames never stall.
+ function* firstFigure(renderer,eye,root,upload=false){
+   const seen=new Map(),queue=[];
+   root.traverse(o=>{
+     prepareShadow(o);
+     if(!o.material)return;
+     const flag=1<<((o.isInstancedMesh?(o.instanceColor?2:1):o.isSkinnedMesh?3:0)+(o.morphTargetInfluences?.length?4:0));
+     const variants=seen.get(o.material)||0;
+     if(!(variants&flag)){
+       seen.set(o.material,variants|flag);queue.push(o)
+     }
+   });
+   const programs=renderer.info.programs,links=[];
+   const hdr=renderer.extensions.has('EXT_color_buffer_float'),rt=hdr?world:null;
+   if(queue.length<=1){
+     const target=renderer.getRenderTarget(),first=programs.length;
+     try{
+       renderer.setRenderTarget(rt);
+       renderer.compile(root,eye,scene)
+     }finally{renderer.setRenderTarget(target)}
+     links.push(...programs.slice(first));
+     yield
+   }else{
+     const batch=new T.Group(),slice=scene.userData.touchAuto||scene.userData.lowPower?1:2;
+     for(let i=0;i<queue.length;i+=slice){
+       batch.children=queue.slice(i,i+slice);
+       const target=renderer.getRenderTarget(),first=programs.length;
+       try{
+         renderer.setRenderTarget(rt);
+         flatBatch(batch,()=>renderer.compile(batch,eye,scene))
+       }finally{renderer.setRenderTarget(target)}
+       links.push(...programs.slice(first));
+       yield
+     }
+   }
+   if(key){
+     const casters=collectShadowCasters(fn=>root.traverse(fn));
+     if(casters.length){
+       const batch=new T.Group();
+       scene.traverseVisible(o=>{if(o.isLight)batch.children.push(o)});
+       batch.children.push(...casters);
+       const target=renderer.getRenderTarget(),enabled=renderer.shadowMap?.enabled,first=programs.length;
+       try{
+         if(renderer.shadowMap)renderer.shadowMap.enabled=true;
+         renderer.setRenderTarget(rt);
+         renderer.compile(batch,eye)
+       }finally{renderer.setRenderTarget(target);if(renderer.shadowMap)renderer.shadowMap.enabled=enabled}
+       links.push(...programs.slice(first));
+       yield
+     }
+   }
    if(links.length){
      yield* waitForGPU(renderer);
      yield* settle(renderer,links,[])
+   }
+   if(upload&&hdr){
+     const source=new T.Scene();source.fog=scene.fog;
+     scene.traverseVisible(o=>{if(o.isLight)source.children.push(o)});
+     root.traverse(o=>{if(o.material&&!o.isReflector&&o.visible)source.children.push(o)});
+     const opts={type:T.HalfFloatType,depthBuffer:false};
+     if(compactHDR){opts.format=T.RGBFormat;opts.internalFormat='R11F_G11F_B10F'}
+     const scratch=new T.WebGLRenderTarget(1,1,opts);
+     try{yield* sendMeshes(renderer,eye,source,true,scratch)}
+     finally{scratch.dispose()}
    }
  }
  function* prime(renderer,eye,departure,direct,fromCounter=false){

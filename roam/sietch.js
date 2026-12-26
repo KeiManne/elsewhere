@@ -63,7 +63,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    function finish(){
      const g=new T.BufferGeometry();
      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-     g.setIndex(idx);surfaceNormals(T,g);
+     g.setIndex(idx);surfaceNormals(T,g);g.computeBoundingSphere();
      const mesh=new T.Mesh(g,mat);mesh.castShadow=mesh.receiveShadow=mat!==light;
      parent.add(mesh);return mesh
    }
@@ -609,6 +609,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      n.asideX+=mx;n.asideZ+=mz
    }
  }
+ let clothClock=-1;
  function update(dt,t,player,ride,carrier,tremor,vx=0,vz=0){
    near=null;
    const time=api.reduced?0:t,complete=api.has('water-run'),held=api.has('water-flask');
@@ -669,7 +670,9 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    let limit=reach;
    if(!held&&hypot(player.x-bottle.x,player.z-bottle.z)<limit){near=bottle;limit=0}
    for(const fan of turbines)fan.rotation.z=-.48*time;
-   if(!api.reduced)for(const sail of canopies){
+   const moveCloth=clothClock<0||!(scene.userData.touchAuto||scene.userData.lowPower)||time-clothClock>=1/30;
+   if(moveCloth)clothClock=time;
+   if(!api.reduced&&moveCloth)for(const sail of canopies){
      const {origin,u,w,roof,side,width,length,g,rest}=sail;
      if(hypot(player.x-origin.x,player.z-origin.z)>31)continue;
      const lift=flutter(sail,dt,wash(origin.x+side*u-player.x,origin.z+side*w-player.z,vx,vz));
@@ -684,7 +687,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      }
      pos.needsUpdate=true;g.computeVertexNormals()
    }
-   for(const {mesh,original,side,origin} of banners){
+   if(moveCloth)for(const {mesh,original,side,origin} of banners){
      if((api.reduced&&mesh.userData.ready)||hypot(player.x-origin.x,player.z-origin.z)>128)continue;
      mesh.userData.ready=true;
      const lift=flutter(mesh.userData,dt,wash(origin.x+side*mesh.position.x-player.x,origin.z+side*mesh.position.z-player.z,vx,vz));

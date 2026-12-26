@@ -716,6 +716,8 @@ function start(){
      else if(film.draw(dt,t,renderer,scene)){
        t+=dt;
        if(id==='moon')sound.change(level.soundArea,level.motorSpeed);
+       if(dt&&!busy)level.preparePeople?.(renderer,level.lighting);
+       gear.warm();
        if(dt&&id==='valley')prepareNeighbour();
        return
      }

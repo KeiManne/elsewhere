@@ -206,7 +206,7 @@
  #book.atlas #district{font-size:28px}
  #map-mode button{font-size:16px;padding-inline:6px}
 }
-@container(max-width:735px), (max-height:620px){
+@container (max-width:735px) or (max-height:620px){
  #book.atlas{
   --gutter:clamp(12px,4cqw,21px);--tools:62px;
   --safe-block:calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
@@ -314,7 +314,7 @@
  .atlas .charthead{min-height:44px;margin:0}
  .atlas .chartnote{font-size:16px;line-height:1.125;padding:4px 0}
 }
-@container(max-height:620px), (max-width:535px) and (max-height:710px){
+@container (max-height:620px) or ((max-width:535px) and (max-height:710px)){
  #book.atlas{--tools:44px}
  #book.atlas .bar,.atlas .charthead{min-height:44px;margin:0}
  #local-map{padding:0}

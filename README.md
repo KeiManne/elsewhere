@@ -1,6 +1,6 @@
 # Elsewhere
 
-https://github.com/user-attachments/assets/06075e04-b712-458c-a056-65e150d87b20
+https://github.com/user-attachments/assets/922a543a-8055-4b75-b77b-93b573b7d0fd
 
 Elsewhere is a browser game I built for my personal site. You start on a sand skiff on Arrakis, earn four stamps across four different worlds, and eventually fly out through the solar system to Alba to find the answer to the meaning of life. Play it live at [keithjmenezes.com/elsewhere](https://keithjmenezes.com/elsewhere).
 

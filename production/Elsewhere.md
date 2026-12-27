@@ -164,7 +164,7 @@ I checked motion in the clips at 24 frames per second. I used seven seconds of t
 
 Use the film and game sources for specific decisions. For example, the first thing to study in the city clip is where the driver puts a foot. Copying the number of luminous signs would do little for Port Nami.
 
-| Source in the [clip dossier](file:///Users/keithjmenezes/Downloads/game-clips-dossier/game-clips-deep-dive-2026-12-13.md) | Inspect | Decision for Elsewhere |
+| Source in the clip dossier | Inspect | Decision for Elsewhere |
 | --- | --- | --- |
 | Afterlight, 01 at 0:01 to 0:08 | Bright arches stay in view from the dark upper walkway. Listen to the rhythm of the steps. | Keep the bright street visible from Chiefs. Let the eye adapt while the doorway retains detail. |
 | Afterlight, 01b at 0:16 to 0:23 | Sliding highlights, shallow water, floating toys and the rail all move differently as the camera passes. | Build one shallow river bend in the Vale. Check the water from the bank and from underneath the bridge. |

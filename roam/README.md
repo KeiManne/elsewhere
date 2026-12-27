@@ -1,139 +1,115 @@
-# Elsewhere
+# Elsewhere: controls and routes
 
-Play [Elsewhere](https://keithjmenezes.com/elsewhere) or open [the offline version](./index.html) in a browser with WebGL 2. Enter a name to keep your progress on this device. Leave it blank to play as Guest. The game works offline. The web fonts and links to other sites need a connection.
+Play live at [keithjmenezes.com/elsewhere](https://keithjmenezes.com/elsewhere), or run `npm run build` from the repository root and open `roam/index.html` in a browser with WebGL 2. Enter a name to keep your progress on that device, or leave it blank to play as Guest. The standalone build works offline, aside from web fonts and outbound links.
 
-On your first visit, press **Start playing** and pick a stamp to go to that world. You can also start in the dunes and find your way there. Earn one stamp in each world, collect the coordinates at Keith’s house and fly to Alba. Choose **Missions** and then **Worlds** to open the four stamps again.
+On your first visit, press **Start playing** and pick a stamp to jump straight to that world. You can also start on the dunes and find the crossings yourself. Earn one stamp in each of the four worlds, pick up the coordinates at Keith's house, and fly to Alba. Open **Missions** and then **Worlds** whenever you want to bring the four stamps back up.
 
 ## Controls
 
-Walk with WASD and drag to look around. On a phone, steer with your left thumb and drag the other side of the screen to look. Move or tap Skip to leave an opening shot.
+Move with WASD and drag to look around. On a phone, steer with your left thumb and drag the other side of the screen to look. Move or tap **Skip** to leave an opening shot.
 
 | Key | What it does |
 | --- | --- |
-| P | Open the envelope. Choose a job or pick Player to turn the 3D model and see your outfit. |
-| M | Open **Quick travel**. Search for a stop or mark a spot on the local map. |
-| I or B | Open **Inventory**. What you carry changes with the area. |
-| E | Use what’s in front of you. In the valley this opens your inventory. |
-| F | Get in or out of a car. In the valley, use it to talk. |
-| R | Get unstuck. This can restart the current activity. |
-| Q | Return to the desert. From Chiefs or Integr8 MMA, you’ll go back to the street. |
-
-## Driving on Ocean Drive
-
-[Watch both art passes on Ocean Drive](../production/Ocean-Drive.mp4). The lower half shows the [current local build](./index.html). Look for the light coming through the palms as Keith drives towards the pier.
-
-[The first comparison](../production/Port-Nami.mp4) shows the game on the site on 13 December 2026 above the first art pass.
-
-Look for Keith in the windows as you leave Integr8. Nearby shop windows [reflect people and traffic](./portGlazing.js) in real time. When the game reduces graphics quality, the windows keep the buildings across the road. The [street textures](./surfaces/README.md) are part of the offline game.
-
-Press M and choose **Ocean Drive** to start in a car. To try the doors, use a new player name and pick **Lucky’s Garage** instead. Press F to get in. Press it again as Keith reaches for the door to cancel.
-
-The camera stays behind the car. Steer with A and D, accelerate with W and hold S to brake and reverse. Space pulls the handbrake. On touchscreens, steer with your left thumb and use **Go** or **Brake / Reverse** with your right. Hold **Boost** to accelerate faster or **Skid** to pull the handbrake. Open **Camera settings** on the map to adjust camera movement, impacts and speed effects across the game.
-
-You keep the same weapons on Ocean Drive, in Melbourne and in Times Square. On foot, press **Tab** or tap **Weapons**. You can also choose **Inventory** and then **Weapons**. Press 1 for the Glock, 2 for the AK-47, 3 for the shotgun or 4 for the baseball bat. Press 0 or choose **Unarmed** to put it away. Click or press X to fire or swing. On a phone, tap **Fire** or **Swing**. The bins and cones near Pier 8 will go flying.
-
-Open **Inventory** on Ocean Drive. Choose **Arcades** to mark Sunjack or Low Orbit on the map.
-
-Hold C to walk along Ocean Drive or Shift to sprint. Press Space to jump. Tap it again in midair while running to send Keith sprawling. He gets back up on his own.
-
-## Tickets for Chiefs
-
-In Times Square, open Quick travel. On the map, choose **List** and mark **Ticket office**. Walk up Seventh Avenue and go round the back of the red steps. Look for the green sign above Window 05.
-
-Ask Vera for two seats together. Take the tickets, check both dates and talk to her again. You can read them later from Inventory while you’re in Times Square.
-
-## Two ways to reach the Death Star
-
-Take the passenger shuttle from Sunport to get aboard. For the riskier trip, open **Inventory** on Arrakis with I. Choose **Death Star** and **Approach**. Once the fighters launch you have five seconds to leave. Press E for Alba or F for Vesper. On a phone, tap the moon you want. If you stay, you wake up on High Dunes with your stamps.
+| P | Open the envelope. Pick a job or choose Player to inspect your 3D character and outfit. |
+| M | Open **Quick travel**. Search for a stop or drop a waypoint on the local map. |
+| I or B | Open **Inventory**. What you carry depends on where you are. |
+| E | Use whatever is in front of you. In Blossom Vale this opens inventory and crafting. |
+| F | Get in or out of a car. In Blossom Vale, press F to talk. |
+| R | Recover if you get stuck. This can restart the current activity. |
+| Q | Return to Arrakis. From Chiefs or Integr8 MMA, this takes you back out to the street. |
 
 ## The four stamps
 
-Open the envelope and choose any job. You can leave as soon as you get the stamp.
+Open the envelope and pick any job. You can leave a world as soon as you collect its stamp.
 
-| Where | How to get the stamp | What else to try |
+| World | How to get the stamp | What else to try |
 | --- | --- | --- |
-| Death Star | Pick up the blue saber on the ramp. | Break open a crate with X. Collect five gold nuts to fix the little mail plane. The lift takes you to the bridge. |
-| Minecraft | Hold the left mouse button or X to break a block. | Walk over it, press E and choose a recipe. Press G to place a block where the outline appears. On a phone, use Break, Inventory and Place. Tap Jump or Space on Yui’s springboard for the skylight. Hold it to reach the roof. |
-| Mario Kart | Hold W or tap Start to race. On a phone the kart accelerates automatically. | Steer with A and D or the stick. Hold Space or Drift as you turn. Steer into the bend to tighten the turn or steer the other way to go wider. Release for a boost when the sparks turn blue, orange or pink. Press E or tap your item to use it. Choose Free ride on the grid to explore on your own. Stop and drag to look around. |
-| GTA 5.5 | Find the Altima at Lucky’s Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower. Look for the amber lanterns by the arcade to find Chiefs. |
+| Death Star | Pick up the blue saber on the ramp. | Smash a crate with X, collect five gold nuts to repair the little mail plane, or take the lift up to the bridge. |
+| Minecraft | Hold the left mouse button or X to break a block. | Walk over the block, press E to open crafting, and press G to place it where the outline appears. On a phone, use Break, Inventory, and Place. Tap Jump or Space on Yui's springboard to reach the skylight, or hold it for the roof. |
+| Mario Kart | Hold W or tap Start to race. On a phone, the kart accelerates automatically. | Steer with A and D or the left stick. Hold Space or Drift into a corner, steer further in to tighten the line or counter-steer to widen it, and release when the sparks turn blue, orange, or pink for a mini-turbo. Press E or tap your item to use it, or choose Free ride on the grid to explore the circuit. |
+| GTA 5.5 | Find the Altima at Lucky's Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower, or look for the amber lanterns by the arcade to find Chiefs. |
 
-When you have four stamps, visit Keith’s house. Read the forwarding notice on the little table. The skiff can fly itself to Alba. You can also drag to steer and press E to resume guidance. Land when prompted and look under the rock. You can read the paper again from the envelope.
+Once you have all four stamps, visit Keith's house on Arrakis and read the forwarding notice on the table. The skiff can fly itself to Alba, or you can drag to steer manually and press E to resume guidance. Land when prompted and look under the rock. You can re-read the folded paper from the envelope afterwards.
 
-### The weather station
+## Driving on Ocean Drive
 
-Choose **Vesper** in Inventory or switch moons with F during flight. Once in orbit, select **Land on Vesper**. Walk to the mast and read the log. Go back to the skiff to take off. The trip is optional and works before you have the coordinates for Alba.
+Press M and choose **Ocean Drive** to start in a car, or start a fresh profile and choose **Lucky's Garage** if you want to try the door entry animation (press F to get in, and press F again mid-reach to cancel). Nearby shop windows reflect people and traffic in real time at higher quality settings, and fall back to the buildings across the road on lower tiers.
 
-### Fly to Earth
+Steer with A and D, accelerate with W, brake or reverse with S, and pull the handbrake with Space. On touchscreens, steer with your left thumb and use **Go** or **Brake / Reverse** on the right, with **Boost** and **Skid** beside them. You can tune camera motion, impacts, and speed effects from **Camera and graphics** inside Quick travel.
 
-Take off from Arrakis with **T**. Press **Tab** or tap **Star chart**, choose Earth and plot a course. Press **E** once you’re in orbit. Pick Melbourne or Times Square, then press **T** or tap **Orbit** to get back to the skiff.
+Weapons carry across Ocean Drive, Melbourne, and Times Square. On foot, press **Tab** or tap **Weapons** (or grab them through Inventory). Keys 1 through 4 equip the Glock, AK-47, shotgun, and baseball bat, and 0 puts them away under **Unarmed**. Left-click or hit X to fire or swing, or tap **Fire** / **Swing** on a phone.
 
-Tap a planet ahead of the skiff to set a course. To fly by hand, steer with A and D, drag to turn and hold S to brake. Point at the planet and press **E** for help with the approach.
-
-Two short beeps warn you of an impact. A glancing blow can throw you off course. A fast head-on collision sends you back to Arrakis.
-
-After scanning the Sun you can dive towards it. The hotter the shield gets, the faster the alarm sounds. Press **E** or tap **Resume course** to climb out before the shield fails. If you burn up, your discoveries stay in the log.
-
-### Finding the cricket pitch on the Moon
-
-Land on the Moon and follow the signal to the reflector. After you aim the mirrors, follow the second signal to Tranquillity Oval. Face a ball and time your swing as it crosses the line.
-
-The Moon, Mars, Mercury and Venus each have two sites to find. Press **F** to fly low. Press it again to look for a flat landing spot. Hold Shift to boost or Space to climb. You can always return to orbit with **T**. On Saturn, watch the gaps in the ice as you cross the rings.
-
-## The mine in the valley
-
-Find Bea beside the cart on the left as you enter the valley. Press **F** to talk, then ask what happened. Follow the rails west. Hold **X** to dig out the gold streaks and walk over the loose sunstone. Bea will give you her brass pick and let you use the cart.
-
-Pack food and a weapon before heading down the steps beside the seam. If you die, the map shows where you dropped your pack. A blue star crystal from the bottom of the mine powers the lift between the vault and the village. You can ride up while Bea is still on the radio.
-
-To build on a Mac, press **G** or Control-click. Hold **G** to keep placing blocks. **E** opens the inventory and crafting grid. On a phone, use **Break** and **Place**.
-
-## Detours
-
-In the desert, look for Ama at Red Steps. She’s been waiting a while for Rafi to return her flask.
-
-Walk through the desert market and board the shuttle to the Death Star. Take the ramp up to the crew room to play Last Saucer. Help Latch sort the mail or follow Dot to the cantina. Ask the drummer about the night shift. You can take on the sentries in Bay 02 and come back later for Gale. The checkpoint survives a reload.
-
-At Chiefs, order a drink from Ren. He’ll quote something from [Keith’s Cosmos collection](https://www.cosmos.so/keithjmenezes/quotes). You can use the computer here or at Keith’s house to read the site.
-
-## Reading the private session report
-
-On Keith’s Mac, double-click [Play report.command](./Play%20report.command) to refresh the local report. It uses the signed-in Vercel account. The report groups repeat visits by browser profile. Two people who use the same name on different devices stay separate.
-
-Players can choose **Give feedback** in Quick travel under Places. The report shows their postcards newest first, including the location, controls and graphics setting. The game sends no player name or session ID with a postcard. The offline version lets players copy a note.
-
-Play data starts when someone starts the game on keithjmenezes.com. It includes the player name, random profile and session IDs, time by place, stamps, coordinates and whether the player found the answer. If someone closes the tab abruptly, the last minute of play can be missing. The game updates the session every minute, at milestones and on exit.
-
-Open Credits and choose **Play data**. Sharing starts checked on the live site. Turn it off and the game remembers your choice on this device. Turn it back on mid-game and a new session starts from that point. Offline games skip reporting. If Global Privacy Control, Do Not Track or blocked storage prevents sharing, the game explains why. [Private storage](https://vercel.com/docs/vercel-blob/private-storage) keeps records for 60 days. Refreshing the report replaces the local snapshot.
-
-## Sound
-
-Sound starts when you play. Use the speaker to mute it. You can turn subtitles on from the map. Pip and Oren always get subtitles, and muting the game turns them on for everyone. In GTA 5.5 you can hear the surf fade as you move inland. Turn towards a passing car and you’ll hear its engine move with it. At Chiefs, put a record on and use keys 1 to 8 to play along.
+Hold C to stroll along Ocean Drive or Shift to sprint. Jumping uses Space, and a second tap midair while running sends Keith sprawling before he gets back up on his own. Inside **Inventory** on Ocean Drive, pick **Arcades** to mark Sunjack or Low Orbit on the map.
 
 ## Sparring with Phil
 
-Choose **Integr8 MMA** on the map or walk through the glass doors beside High Tide on Ocean Drive. The steps lead into the ring. Press E there to spar for 30 seconds. Use X to punch, G to kick and Space to guard. On a phone, tap Punch or Kick and hold Guard. Check your gym bag for your best score.
+Choose **Integr8 MMA** on the map or walk through the glass doors beside High Tide on Ocean Drive. Climb the steps into the ring and hit E to spar for 30 seconds: X punches, G kicks, and Space guards (on a phone, tap **Punch** or **Kick** and hold **Guard**). Your gym bag keeps your best score.
 
-Phil just stacked the kick shields by the turf on the right. Knock them over and press W or tap **Run outside**. The navy coupé is parked by the door. Press F to get in. When Phil catches you, you’ve got five seconds to fight back.
+Knock over the kick shields Phil stacked by the turf on the right, then run outside with W (or tap **Run outside**) to find the navy coupe waiting by the door. Hop in with F. If Phil catches up first, you have five seconds to fight back. Either way, you wake up outside with your stamps and keepsakes intact.
 
-You wake up beside the ring after a spar or outside the gym after a chase. You keep everything, including your stamps and the paper from the moon.
+## Tickets for Chiefs
 
-## Changing the names
+In Times Square, open Quick travel, switch the map to **List**, and mark **Ticket office**. Walk up Seventh Avenue and go round the back of the red steps until you see the green sign above Window 05. Ask Vera for two seats together, take the tickets, check both dates, and talk to her again. You can inspect the tickets from Inventory while you are in Times Square.
 
-Open [Elsewhere Names.xlsx](./Elsewhere%20Names.xlsx). Sort the whole table by **Order**. Add your choices under **New name** and put dialogue ideas or Easter eggs in **Notes**. Leave the ID with its row. Two people can have the same name.
+## Two ways to reach the Death Star
 
-Workbook edits take effect after someone applies them to the game. `python3 review_names.py` prints proposed changes in priority order. It also accepts the path to an edited [CSV](./Elsewhere%20Names.csv). Use the IDs to check dialogue, signs and map labels together before applying an edit.
+The calm way aboard is taking the passenger shuttle from Sunport. For the riskier approach, open **Inventory** on Arrakis with I, choose **Death Star**, and pick **Approach**. Once the fighters launch, you have five seconds to break off: press E for Alba or F for Vesper (or tap the moon on a phone). If you stay put, you wake up back on High Dunes with all your stamps.
 
-## Building locally
+## Space flight and the solar system
 
-From this folder, run `node build.cjs` to generate the full game and the embedded version. Run `node --test *.test.mjs` to check movement, contact and timing. Run `node streetLight.cjs` to check the street lighting after a screen rotation and a return trip from the desert. Run `node cameraTouch.cjs` to test the camera settings and touch controls in Chromium. Run `node inventoryControls.cjs` to open Inventory in each area. Run `node weaponWheel.cjs` to check the GTA 5.5 wheel, shortcuts and touch controls. Run `node smoke.cjs` to test the routes and saves. Run `node audio.cjs` to check the browser’s audio output as you travel and mute the game. Run `node voices.cjs` to check every recorded line and the controls for conversations. The build uses Three.js and esbuild from the parent project. Tests need Playwright and Chromium.
+Take off from Arrakis with **T**. Press **Tab** or tap **Star chart** to pick a destination and plot a course. Fly to Earth, press **E** in orbit, and pick Melbourne or Times Square; press **T** or tap **Orbit** whenever you want to climb back to the skiff.
 
-See [Sound effects](./sfx/README.md) for instructions on editing and testing the sample banks. Run `npm run web` from the game root to build the two portable files and the split site in `dist`.
+You can also tap a planet ahead of the skiff to lock onto it, or steer manually with A, D, drag, and S to brake. Point at a planet and press **E** for guidance on approach. An acoustic warning sounds before a collision: a glancing blow knocks you off course, while a fast head-on hit sends you back to Arrakis.
 
-The two tram drivers say the same three lines when you wave and board. I made six takes with Qwen3 TTS on the Mac, using each driver’s station announcements as a reference. The keys starting with `Flinders /` select the southbound driver. Both drivers show the same captions. After changing a recording, run `node audio.cjs --bake` from this folder to update mouth movements for muted play.
+### Vesper and the outer stops
 
-## Publishing a build
+Pick **Vesper** in Inventory or switch moons with F during flight, then choose **Land on Vesper** once you reach orbit. Walk to the mast and read the weather log, then head back to the skiff to take off. The trip is optional and works before you collect the Alba coordinates.
 
-In the full site workspace, run these commands from the `roam` folder after the tests pass.
+The Moon, Mars, Mercury, and Venus each have two sites to find. Press **F** to fly low, and press it again to search for a flat landing spot. Hold Shift to boost, Space to climb, or **T** to return to orbit. On the Moon, follow the signal to the reflector, aim the mirrors, and follow the second signal to Tranquillity Oval to face a delivery and time your swing. Near Saturn, watch the gaps in the ice as you cross the rings. After scanning the Sun, you can dive towards it; the shield alarm speeds up as the hull heats, so press **E** or tap **Resume course** before it gives out.
+
+## The mine in Blossom Vale
+
+Find Bea beside the cart on the left as you enter Blossom Vale. Press **F** to talk and ask what happened, then follow the rails west. Hold **X** to dig out the gold streaks and walk over the loose sunstone. Bea gives you her brass pick and lets you use the cart.
+
+Pack food and a weapon before heading down the steps beside the seam. If you die down there, the map marks where you dropped your pack. A blue star crystal from the bottom of the mine powers the lift between the vault and the village, and you can ride it up while Bea is still on the radio. On a Mac, press **G** or Control-click to place blocks (hold **G** to keep placing).
+
+## Detours
+
+At Red Steps on Arrakis, look for Ama. She has been waiting a while for Rafi to return her flask.
+
+Aboard the Death Star (via the shuttle from Sunport), head up the ramp to the crew room to play Last Saucer, help Latch sort the mail, or follow Dot to the cantina. Asking the drummer about the night shift starts the Bay 02 sentry run, and your checkpoint survives reloads if you come back for Gale later.
+
+At Chiefs, order a drink from Ren and he will quote from [Keith's Cosmos collection](https://www.cosmos.so/keithjmenezes/quotes). A computer in the corner here (and another at Keith's house) lets you read the site in-world.
+
+## Sound and dialogue
+
+Audio starts when you play, and the speaker button mutes it. Subtitles can be toggled in Quick travel under **More** (Pip and Oren always get subtitles, and muting turns them on for everyone). All footsteps, switches, collisions, and interactions use sampled sound effects from [roam/sfx/](sfx/README.md), while dialogue uses 279 voiced lines mixed with venue-specific early reflections.
+
+In GTA 5.5, surf fades as you move inland and passing car engines pan with your view. At Chiefs, put a record on and press keys 1 to 8 to play along with the band.
+
+## Privacy and session data
+
+On the live site at keithjmenezes.com, basic play data starts enabled and sends the player name, random profile and session IDs, time by area, stamps, coordinates, and whether the player found the answer (updated every minute, at milestones, and on exit). Open **Credits** and toggle **Play data** to opt out on that device; offline builds, Do Not Track, Global Privacy Control, and blocked storage skip reporting automatically.
+
+Players can also send short notes via **Give feedback** under **Places** in Quick travel. Feedback notes include only the location, controls, graphics tier, and message, with no player name or session ID attached.
+
+## Building and testing locally
+
+From `roam/`:
+
+- `node build.cjs` builds the standalone (`index.html`) and embedded (`inline.html`) HTML files.
+- `node --test *.test.mjs` runs the unit tests.
+- `node sfx.cjs` and `EW_BROWSER=webkit node sfx.cjs` check all 162 sampled cuts, levels, and decoded cache budgets.
+- `node voices.cjs` and `node audio.cjs` verify all 279 voice recordings, offline foley playback, ambience bands, and mute behaviour.
+- `node smoke.cjs`, `node intro.cjs`, and `node sessions.cjs` run the browser route, opening, and telemetry checks.
+
+From the repository root, run `npm run web` to build both portable files and the split web export in `dist/`.
+
+The two Melbourne tram drivers share three wave-and-board replies, recorded as six takes with Qwen3 TTS using each driver's station announcements as a reference (keys starting with `Flinders /` select the southbound driver). Whenever you change a voice file, run `node roam/audio.cjs --bake` so muted mouth animation stays in sync.
+
+## Publishing to the personal site
+
+In the full personal-site workspace, run these from `roam/` after the test suites pass:
 
 ```sh
 node ../../../tools/pack-elsewhere.cjs
@@ -141,11 +117,4 @@ node web.cjs ../../../mockups/elsewhere.html
 node voices.cjs --site ../../../mockups
 ```
 
-The first command adds the website controls. The second moves media into separate files so visitors can start playing before the whole soundtrack downloads. The last checks dialogue in both versions.
-
-Deploy from `personal-site/mockups`. The game loads when a visitor presses **Play the game**. Check that Back returns to the same spot and that reopening the game remembers the visitor’s name.
-
-All nine sponsor placements in [sponsors.js](./sponsors.js) start empty. A placement takes a name, optional colours and optional local artwork. Rebuild to see it. There’s no checkout or tracking.
-
-[The playtest notes](./AUDIT.md) explain the browser limits and remaining gaps. The lunar maps come from [NASA’s Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720/).
-
+Then deploy from `personal-site/mockups`. All nine sponsor placements in [sponsors.js](sponsors.js) ship empty and have no checkout or tracking. See [AUDIT.md](AUDIT.md) for known browser limits and playtest notes.

@@ -33,7 +33,7 @@ export function lunchRun(T,scene,api,cooks){
    if(i<0)return;
    const {x,z}=carts[i],dx=x-p.x,dz=z-p.z,d=hypot(dx,dz);
    const axis=camera.matrixWorld.elements;
-   return {x:p.x,z:p.z,outOfRange:d>4.7,pan:.71*(axis[0]*dx+axis[2]*dz)/max(1,d)}
+   return {x:p.x,z:p.z,range:d,outOfRange:d>4.7,pan:.71*(axis[0]*dx+axis[2]*dz)/max(1,d)}
  }
  function prompt(p){
    near=api.speaking?-1:carts.findIndex(({x,z},i)=>!cooks[i].down&&!(cooks[i].fright>0)&&x-p.x>.86&&hypot(x-p.x,z-p.z)<3.3);

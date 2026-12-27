@@ -88,7 +88,7 @@ export function patrol(T,scene,camera,api,skiff){
      ferry.visible=station.visible=!escort;
      age=0;stage.visible=true;stage.position.copy(camera.position);stage.quaternion.copy(camera.quaternion);
      stage.updateMatrixWorld();origin.copy(stage.worldToLocal(skiff.root.position.clone()));
-     station.rotation.set(.12,-.48,.44);api.beep(54,1.35);api.beep(86,1.09)
+     station.rotation.set(.12,-.48,.44);api.foley('flyby',.84)
    },
    stop(){stage.visible=false;escort=null},
    frame(dt){
@@ -101,8 +101,8 @@ export function patrol(T,scene,camera,api,skiff){
      skiff.root.position.copy(stage.localToWorld(end.copy(origin).addScaledVector(unit,-age*1.8)));
      const impact=age-1.99;
      skiff.root.visible=impact<0;
-     if(prev<1.58&&age>=1.58)api.beep(274,.27);
-     if(prev<1.99&&age>=1.99){api.beep(57,.51);api.beep(34,.85)}
+     if(prev<1.58&&age>=1.58)api.foley('clutch',.86);
+     if(prev<1.99&&age>=1.99){api.foley('boom',1.16)}
      const charge=min(1,max(0,(age-.96)*1.67));
      beacon.scale.setScalar(.4+charge*1.94);
      if(escort){

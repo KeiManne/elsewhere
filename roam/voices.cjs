@@ -14,13 +14,14 @@ const identity=source=>JSON.parse(source.match(/id="voice-bank">([^<]+)/)[1]);
    p.on('pageerror',e=>errors.push(e.message));
    const file=site?local+'/elsewhere.html':__dirname+'/index.html';
    const lines=identity(fs.readFileSync(file,'utf8'));
-   const manifest=require('./voices/lines.json');
+   const manifest=require('./voices/lines.json'),clips=[];
    assert.deepEqual(Object.keys(lines),Object.keys(manifest));
    for(const [text,id] of Object.entries(manifest)){
     const mp3=fs.readFileSync(__dirname+'/voices/'+id+'.mp3');
+    const hash=require('node:crypto').createHash('sha256').update(mp3).digest('hex').slice(0,12);
+    clips.push([mp3.length,hash]);
     if(site){
      const url=new URL(lines[text],'https://play.test/elsewhere');
-     const hash=require('node:crypto').createHash('sha256').update(mp3).digest('hex').slice(0,12);
      assert.equal(url.href,'https://play.test/assets/elsewhere/voices/'+hash+'.mp3');
      assert.deepEqual(fs.readFileSync(local+url.pathname),mp3)
     }else assert.equal(lines[text],'data:audio/mpeg;base64,'+mp3.toString('base64'))
@@ -33,26 +34,30 @@ const identity=source=>JSON.parse(source.match(/id="voice-bank">([^<]+)/)[1]);
     return fs.existsSync(file)?route.fulfill({path:file}):route.abort()
    });
    await p.addInitScript(setup);
-   await p.addInitScript(()=>{
+   await p.addInitScript(clips=>{
     const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop;
     const decoded=new WeakSet(),decode=AudioContext.prototype.decodeAudioData;
-    // The bar band also starts decoded buffers when the mix changes.
-    const voices=new WeakSet(),body=Response.prototype.arrayBuffer;
-    Response.prototype.arrayBuffer=async function(){
-     const data=await body.call(this);
-     if(this.url.includes('/voices/')||this.url.startsWith('data:audio/'))voices.add(data);
-     return data
-    };
-    AudioContext.prototype.decodeAudioData=async function(...args){
-     const buffer=await decode.apply(this,args);if(voices.has(args[0]))decoded.add(buffer);return buffer
+    // Portable clips go straight from base64 to decodeAudioData, bypassing
+    // fetch. Identify the bytes in both builds before the decoder takes them.
+    const sizes=new Set(clips.map(([length])=>length)),ids=new Set(clips.map(([,id])=>id));
+    AudioContext.prototype.decodeAudioData=async function(data,...args){
+     const fingerprint=sizes.has(data.byteLength)&&crypto.subtle.digest('SHA-256',data);
+     const buffer=await decode.call(this,data,...args);
+     if(fingerprint){
+       const id=Array.from(new Uint8Array(await fingerprint,0,6),v=>v.toString(16).padStart(2,'0')).join('');
+       if(ids.has(id))decoded.add(buffer)
+     }
+     return buffer
     };
     window.spoken=[];
     AudioBufferSourceNode.prototype.start=function(...args){
      if(decoded.has(this.buffer))spoken.push(this);
      return start.apply(this,args)
     };
-    AudioBufferSourceNode.prototype.stop=function(...args){this.stopped=true;return stop.apply(this,args)}
-   });
+    AudioBufferSourceNode.prototype.stop=function(...args){
+     this.stopped=true;this.release=args[0]-this.context.currentTime;return stop.apply(this,args)
+    }
+   },clips);
    await p.goto(site?'https://play.test/elsewhere':require('node:url').pathToFileURL(file).href,{waitUntil:'domcontentloaded'});
    await p.evaluate(()=>{tick(4);click('#start');if(!$('#departures').hidden)click('#stay');tick(3);mapTo('city');test(!spoken.length,'quiet arrival')});
    assert.equal(requested.length,0);
@@ -62,6 +67,7 @@ const identity=source=>JSON.parse(source.match(/id="voice-bank">([^<]+)/)[1]);
    await p.evaluate(()=>{
     tick(3);test($('#subtitles').hidden,'speech by default');
     move('S',36);test(spoken[0].stopped&&$('#conversation').hidden,'walking away stops the voice');
+    test(spoken[0].release>.01&&spoken[0].release<.04,'short fade on interruption');
     mapTo('dunes');mapTo('city');tap('KeyE')
    });
    await p.waitForFunction(()=>spoken.length===2,null,{polling:50,timeout:4400});

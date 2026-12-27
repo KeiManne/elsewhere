@@ -372,14 +372,14 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      }else{
        if(!pass.reported){
          pass.reported=true;api.remember('sol-'+b.key);
-         api.foley('switch',.95);api.beep(647,.17);api.note(b.key==='jupiter'?'The whole sky turned red. Still '+round(deep.range)+' km above the storm.':b.log,3.4)
+         api.foley('survey');api.note(b.key==='jupiter'?'The whole sky turned red. Still '+round(deep.range)+' km above the storm.':b.log,3.4)
        }
        readout.textContent=deep.detail
      }
    }else if(surveying){
      surveying+=dt;readout.textContent=Math.round(min(1,surveying/2)*100)+'%  ·  Receiving signal';
      if(surveying>=2){
-       surveying=0;api.remember('sol-'+b.key);api.foley('switch',.95);api.beep(647,.17);
+       surveying=0;api.remember('sol-'+b.key);api.foley('survey');
        api.note(b.log,4);deepLabel()
      }
    }else{
@@ -636,7 +636,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    else if(mode==='down'&&i!==2)mode='up';
    else if(mode==='orbit'&&i===selected)return;
    else if(mode!=='up'&&mode!=='down')mode='flight';
-   locked=true;selected=i;api.beep(350+i*90,.26);label()
+   locked=true;selected=i;api.foley('compass');label()
  }
  function command(cmd,tap){
    if(loss)return;
@@ -725,7 +725,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
        if(forward.lengthSq()<.001)forward.set(1,0,0);
        forward.normalize();
        api.discover(b.key,!selected&&api.has('coordinates')?'You can land at 8°19′ S  31°12′ E.':!selected?(api.post.ready?'Your landing coordinates are waiting at Keith’s house.':'Collect four stamps and check the mail at Keith’s house before you land.'):'You’ve collected a piece of blue basalt from Vesper.');
-       api.beep(522,.6);label();return
+       api.foley(selected?'rock':'survey');label();return
      }
      if(selected===2&&d<16){if(rear)reverse();mode='down';phase=1;entry.copy(p);label();return}
      if(selected<2&&gap<b.r*.55){

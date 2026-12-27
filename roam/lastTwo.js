@@ -48,7 +48,7 @@ export function lastTwo(T,scene,api,office,cast){
  function listener(name,p,camera){
    if(name!==clerk)return;
    const a=camera.matrixWorld.elements,dx=x-p.x,dz=z-p.z;
-   return {x:p.x,z:p.z,outOfRange:dz<0||p.y>.37||hypot(dx,dz)>3.78,pan:.68*(a[0]*dx+a[2]*dz)/max(1,hypot(dx,dz))}
+   return {x:p.x,z:p.z,range:hypot(dx,dz),outOfRange:dz<0||p.y>.37||hypot(dx,dz)>3.78,pan:.68*(a[0]*dx+a[2]*dz)/max(1,hypot(dx,dz))}
  }
  function ask(){
    if(stage!=='offer')return;

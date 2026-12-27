@@ -1,6 +1,8 @@
+import {effects} from './foley.js';
+
 // Near-field traffic, moving sources and their first return off the street.
-export function cityAcoustics(output){
- const ctx=output.context,bus=ctx.createGain(),sources=new Set();
+export function cityAcoustics(output,samples){
+ const ctx=output.context,bus=ctx.createGain(),sources=new Set(),loops=[];
  const delay=ctx.createDelay(.5),echo=ctx.createGain(),wall=ctx.createBiquadFilter();
  const clock=()=>ctx.currentTime;
  bus.gain.value=0;bus.gain.setTargetAtTime(.82,clock(),.12);bus.connect(output);
@@ -20,34 +22,30 @@ export function cityAcoustics(output){
    vol.gain.value=0;
    return {vol,pan}
  }
- function stream(hz,q=0,stereo=0){
+ function stream(hz,q=0,stereo=0,sample){
    const {vol,pan}=channel(),wave=q?ctx.createBiquadFilter():ctx.createOscillator();
+   const loop=sample&&samples?.loop(sample,vol,sample==='engine'?2.74:1.45,sample==='engine'?2210:3280);
+   if(loop)loops.push(loop);
    if(q){
      const loop=ctx.createBufferSource();loop.buffer=noise;loop.loop=true;
      loop.playbackRate.value=.684+Math.random()*.414;
      wave.type='bandpass';wave.Q.value=q;loop.connect(wave);start(loop)
    }else{wave.type='triangle';start(wave)}
-   wave.frequency.value=hz;wave.connect(vol);
+   wave.frequency.value=hz;
+   if(loop){
+     const bed=ctx.createGain();bed.gain.value=.43;wave.connect(bed);bed.connect(vol)
+   }else wave.connect(vol);
    if(pan)pan.pan.value=stereo;
    return (power,bearing,freq)=>{
      const at=clock();vol.gain.setTargetAtTime(power,at,.077);
      if(pan&&bearing!=null)pan.pan.setTargetAtTime(bearing,at,.069);
-     if(freq)wave.frequency.setTargetAtTime(freq,at,.056)
+     if(freq)wave.frequency.setTargetAtTime(freq,at,.056);
+     if(loop&&freq)loop.rate(Math.max(.69,Math.min(1.74,freq/hz)))
    }
  }
- function partials(pan,at,modes){
-   const lens=channel();
-   lens.vol.gain.value=1;lens.vol.connect(delay);
-   if(lens.pan)lens.pan.pan.value=pan;
-   for(const [frequency,power,life,shift=0,end=frequency] of modes){
-     const src=ctx.createOscillator(),env=ctx.createGain();
-     const t=at+shift;
-     src.frequency.setValueAtTime(frequency,t);src.frequency.exponentialRampToValueAtTime(end,t+life);
-     env.gain.setValueAtTime(.00001,t);env.gain.linearRampToValueAtTime(Math.max(power,.00001),t+.005);
-     env.gain.exponentialRampToValueAtTime(.000009,t+life);
-     src.connect(env);env.connect(lens.vol);start(src,t,t+life)
-   }
- }
+ const rail=ctx.createGain();
+ rail.connect(bus);rail.connect(delay);
+ const impact=effects(rail,noise,samples);
  // Long returns from the opposite footpath, short and dull in an alley.
  function enclosure(depth){
    const at=clock();
@@ -58,8 +56,9 @@ export function cityAcoustics(output){
  function dispose(){
    const t=clock();
    bus.gain.setTargetAtTime(0,t,.023);
+   for(const loop of loops)loop.stop(t+.167);
    for(const src of sources)src.stop(t+.167);
    sources.clear()
  }
- return {clock,channel,stream,partials,enclosure,dispose,start,noise,ctx}
+ return {clock,channel,stream,impact,enclosure,dispose,start,noise,ctx}
 }

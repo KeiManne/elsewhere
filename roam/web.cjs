@@ -1,4 +1,4 @@
-// Put the web game's textures and speech beside the page. The two portable
+// Put the web game's textures, voices and effects beside the page. The portable
 // builds stay self-contained. Pass the website wrapper to keep its bridge.
 const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
 const {gzipSync}=require('node:zlib');
@@ -29,6 +29,7 @@ const game=/<script id="elsewhere-game">[\s\S]*?<\/script>/;
 if(!game.test(src))throw Error('Rebuild Elsewhere before packaging for the site.');
 const shell=src.replace(game,'<!-- game -->').replace(speech,(_,tag,current)=>{
  const bank=JSON.parse(current);
+ if(Object.keys(bank).length!==Object.keys(lines).length)throw Error('Rebuild the game with the current voice list.');
  for(const line of Object.keys(bank)){
    const id=lines[line];
    if(!id)throw Error('The game and voice list differ. Rebuild the game.');
@@ -48,11 +49,14 @@ function media(text){return text.replace(/data:(?:image|audio|video)\/(webp|jpeg
 
 // Split only destinations entered through an explicit action. The four
 // gates keep their synchronous builders so a crossing never waits on JS.
-const {options,recordings}=require('./build.cjs');
+const {options,recordings,effects}=require('./build.cjs');
+const packs=effects(bytes=>store('sfx/'+digest(bytes).slice(0,16)+'.mp3',bytes));
+options.define.SFX=JSON.stringify(packs);
 options.define.SOUNDTRACK=JSON.stringify(recordings(bytes=>store('music/'+digest(bytes).slice(0,16)+'.mp3',bytes)));
 const {main,rooms}=require('./trips.cjs')(options,media,(id,bytes)=>{
  if(id==='main'){
    const entry=Buffer.from(bytes).toString('utf8');
+   for(const url of Object.values(packs))if(!entry.includes(url))throw Error('Missing external sound bank '+url);
    for(const print of first)if(!entry.includes(print))throw Error('Missing the opening sky or a destination print')
  }
  return store('code/'+id+'-'+digest(bytes).slice(0,16)+'.js',bytes)

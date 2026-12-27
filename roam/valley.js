@@ -507,7 +507,7 @@ export function* buildValley(T,scene,camera,api){
  pick.rotation.z=.19;
  held.traverse(o=>o.layers.set(1));
  const dig=quarry(T,scene,api,map,palette,get,waterLevel,liquid,brook.splash,b=>{
-   pack.earn(b);api.beep(676,.094);
+   pack.earn(b);api.foley('stow',.72);
    pickupAge=1.15;label.textContent='+1 '+name(b)
  });
  let pickupAge=0;
@@ -585,7 +585,7 @@ export function* buildValley(T,scene,camera,api){
  function listener(name){
    const friend=name==='Moss'?crowd.moss:name==='Bea'?mine.position:crowd.yui;
    const dx=friend.x-p.x,dz=friend.z-p.z;
-   return {x:p.x,z:p.z,outOfRange:hypot(dx,dz)>4.7||abs(friend.y-p.y)>3,pan:.71*(cos(yaw)*dx-sin(yaw)*dz)/max(1,hypot(dx,dz))}
+   return {x:p.x,z:p.z,range:hypot(dx,dz),outOfRange:hypot(dx,dz)>4.7||abs(friend.y-p.y)>3,pan:.71*(cos(yaw)*dx-sin(yaw)*dz)/max(1,hypot(dx,dz))}
  }
  const crowd=creatures(T,scene,Object.assign(Object.create(api),{gift(){pack.earn(15,true)}}),get,liquid,canReach,light.cloth,pack);
  const mine=pitHead(T,scene,api,crowd.kit,get,canReach,pack);
@@ -713,7 +713,7 @@ export function* buildValley(T,scene,camera,api){
    if(grounded&&!crouch&&onSpringboard()){
      sprung=true;
      // A tap drops into the skylight. Holding through contact clears the ridge.
-     vy=input.jump?21:14.8;grounded=false;coyote=0;api.foley('wood',.68);api.beep(531,.125)
+     vy=input.jump?21:14.8;grounded=false;coyote=0;api.foley('springboard',input.jump?1:.76)
    }
    if(grounded||wet){
      const travel=hypot(vx,vz)*dt;
@@ -760,9 +760,8 @@ export function* buildValley(T,scene,camera,api){
    return !(px+1>p.x-radius&&px<p.x+radius&&py+1>p.y&&py<p.y+1.8&&pz+1>p.z-radius&&pz<p.z+radius)
  }
  function read(){
-   details.letter();api.foley('paper');
-   api.discover('valley-letter','A letter from Keith reads “What shall I do today?” A pressed cherry blossom falls out.');
-   api.beep(659,.19)
+   details.letter();api.foley('unfold');
+   api.discover('valley-letter','A letter from Keith reads “What shall I do today?” A pressed cherry blossom falls out.')
  }
  let mining=null,swingAge=0,gap=0;
  function stop(){

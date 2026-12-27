@@ -432,7 +432,7 @@ export function* buildCity(T,scene,camera,api,saved){
      p.set(-27.5,0,-59);heading=yaw=PI/2;boom=look=0;pitch=-.141;resetHandling();api.note('Board at the end of the pier.');return
    }
    const index=pool.cars.findIndex((c,i)=>id==='car'+i);
-   if(index>=0&&(pool.cars[index]!==altima||api.has('altima'))){park(pool.cars[index]);api.beep(220,.12);api.note(car.name+' is ready.',1.8)}
+   if(index>=0&&(pool.cars[index]!==altima||api.has('altima'))){park(pool.cars[index]);api.foley('carKeys',.83);api.note(car.name+' is ready.',1.8)}
  }
  // Keep dialogue in the room where it started. Map position deliberately
  // stays on Ocean Drive so the next visit resumes at the parked car.
@@ -442,17 +442,17 @@ export function* buildCity(T,scene,camera,api,saved){
    if(!mart?.inside&&!den.inside){
      const n=residents.find(person=>person.name===name);
      if(n?.down)return null;
-     let pan=0;
+     let pan=0,range;
      if(n){
        const {x,z}=n.root.position,m=camera.matrixWorld.elements,dx=x-p.x,dz=z-p.z;
-       pan=.85*(m[0]*dx+m[2]*dz)/max(1,hypot(dx,dz))
+       range=hypot(dx,dz);pan=.85*(m[0]*dx+m[2]*dz)/max(1,range)
      }
-     return {x:p.x,z:p.z,deck:'street',pan}
+     return {x:p.x,z:p.z,deck:'street',pan,range}
    }
    const clerk=mart?.inside,source=clerk?mart.clerk:den.speaker(name);
    const right=camera.matrixWorld.elements,dx=source.x-x,dz=source.z-z;
    const pan=.72*(right[0]*dx+right[2]*dz)/max(1,hypot(dx,dz));
-   return {x,z,deck:clerk?'mart':'volga',pan}
+   return {x,z,deck:clerk?'mart':'volga',pan,range:hypot(dx,dz)}
  }
  function chart(){
    const points=pool.cars.filter(c=>c!==car&&(c!==altima||api.has('altima'))).map(c=>({x:c.root.position.x,z:c.root.position.z,name:c.name,icon:'car'}));

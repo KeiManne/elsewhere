@@ -609,10 +609,13 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      n.asideX+=mx;n.asideZ+=mz
    }
  }
- let clothClock=-1;
+ let clothClock=-1,atWater=false;
  function update(dt,t,player,ride,carrier,tremor,vx=0,vz=0){
    near=null;
    const time=api.reduced?0:t,complete=api.has('water-run'),held=api.has('water-flask');
+   const close=api.audible&&(hypot(player.x-steps.x,player.z-steps.z)<14||hypot(player.x-well.x,player.z-well.z)<14);
+   if(close&&!atWater)api.samples?.warm('water');
+   atWater=close;
    if(complete&&hypot(player.x-steps.x,player.z-steps.z)>46&&hypot(player.x-well.x,player.z-well.z)>46)visiting=true;
    level.visible=!held;
    flask.visible=!complete;

@@ -96,7 +96,7 @@ export function steamWell(T,kit,site,base){
      }
      if(attempt&&!ship&&abs(y+1.13-base-disc.position.y)<.28&&hypot(x-site.field.x,z-site.field.z)<2.86){
        attempt=false;collected=true;complete();
-       api.foley('snapRing',.81);api.beep(955,.18);
+       api.foley('stopper',.9);
        api.note('A vial of cloud from Venus. Keep it upright.',3.24)
      }
      if(attempt&&age>5.12){attempt=false;api.note('Missed the ring. Open the valve for another go.')}

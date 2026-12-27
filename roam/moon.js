@@ -588,7 +588,7 @@ export function* buildMoon(T,scene,camera,api){
      explorer.root.position.set(x,y,z);explorer.root.rotation.y=bearing;
      explorer.update(dt,t,speed,air?max(.001,y-ground(x,z)):0,vy);
      for(const foot of explorer.contacts)if(foot.impact){
-       feet.print(foot,api.reduced);api.foley('stone',foot.weight*.48,foot.side*.21)
+       feet.print(foot,api.reduced);api.foley('moonBoot',foot.weight*.64,foot.side*.21)
      }
    }
    if(explorer.root.visible){

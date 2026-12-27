@@ -80,7 +80,6 @@ export function* jazz(T,scene,camera,api){
  function record(side=odd,local=false){
    vinyl=side!==odd||!vinyl;odd=side;deck.start(vinyl,odd,local);needle=vinyl?.49:.29;
    if(!vinyl)return;
-   if(!api.audible)api.audio(true);
    if(odd&&!api.has('ren-vinyl')){
      api.discover('ren-vinyl','Ren found one side they hadn’t signed.');
      api.remember('record');return
@@ -98,8 +97,7 @@ export function* jazz(T,scene,camera,api){
  });
  function play(i){
    if(!keys[i])return;
-   if(!api.audible)api.audio(true);
-   api.piano(notes[i]);
+   if(api.audible)api.piano(notes[i]);
    if(!api.reduced)keys[i].animate([{transform:'translateY(3px)',background:'#d8592c'},{transform:'none'}],{duration:260})
  }
  keyboard.hidden=true;api.hud.append(keyboard);
@@ -159,8 +157,8 @@ export function* jazz(T,scene,camera,api){
    if(id==='computer')api.browse('resume');
    else if(id==='vinyl'||id==='pressing')record(id==='pressing');
    else {
-     if(!api.audible)api.audio(true);
      clearRiff();
+     if(!api.audible)return;
      riff=[0,3,4,7,6,4].map((n,i)=>setTimeout(()=>{if(api.audible&&!document.hidden)play(n)},i*144))
    }
  }
@@ -169,7 +167,8 @@ export function* jazz(T,scene,camera,api){
  function listener(){
    const {x,z}=room.player,m=camera.matrixWorld.elements;
    const dx=ren.target.pos.x-camera.position.x,dz=ren.target.pos.z-camera.position.z;
-   return {x,z,outOfRange:room.player.distanceTo(ren.target.pos)>3.66,pan:.69*(dx*m[0]+dz*m[2])/Math.max(1,Math.hypot(dx,dz))}
+   const range=room.player.distanceTo(ren.target.pos);
+   return {x,z,range,outOfRange:range>3.66,pan:.69*(dx*m[0]+dz*m[2])/Math.max(1,Math.hypot(dx,dz))}
  }
  return {action,update,chart,items,equip,listener,refresh:pc.refresh,cancelPhoto:ren.cancel,
    get ambience(){return exit.open},

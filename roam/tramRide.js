@@ -13,6 +13,9 @@ export function tramRide(api,service,p){
  let car,phase,stop,boarding,alight,change,age,calling=false,look=0,tilt=0,bob=0,speed=0;
  let request=null,clock=0,wave=0,heard=null,driver=null,close=0;
  const key=t=>'km.tram.wave.'+t.s;
+ // The same exchange is voiced by each driver, first at the window and
+ // later over the cabin speaker. Stop announcements already have unique text.
+ const reply=(t,line)=>api.speak('Driver',line,null,null,t===car,'',0,t.s>0?'Flinders / '+line:line);
  // Only a driver who actually stopped for you can answer. Someone
  // standing beside a platform can still board with their usual button.
  function heldUp(yaw){
@@ -27,7 +30,7 @@ export function tramRide(api,service,p){
    if(!api.reduced){wave=1.16;t.wave=2.21;driver=t}
    const again=api.storage.getItem(key(t));
    api.storage.setItem(key(t),'waved');
-   api.speak('Driver',again?'Still on rails, mate.':'Yeah, righto. I’ll just chuck a left.')
+   reply(t,again?'Still on rails, mate.':'Yeah, righto. I’ll just chuck a left.')
  }
  function clear(){
    if(api.speaker==='Driver')api.stopVoice();
@@ -49,7 +52,7 @@ export function tramRide(api,service,p){
  const speak=line=>api.speak('Driver',line,null,null,true);
  function aboard(){
    phase='ride';age=0;calling=false;
-   if(api.storage.getItem(key(car))==='waved')heard=speak('Much prefer you on this side of the windscreen.');
+   if(api.storage.getItem(key(car))==='waved')heard=reply(car,'Much prefer you on this side of the windscreen.');
    else if(!api.reduced)speak(car.s<0?'Righto. Hold tight, please.':'Hold tight, please.');
    skip.hidden=false;
    skip.textContent='Skip to '+stops[alight].name

@@ -166,7 +166,7 @@ export function workshop(api,atlas,name,hold){
      else return refresh('You need another '+name(id).toLowerCase()+'.');
      chosen=match(grid);
      if(chosen)group=chosen.category;
-     refresh();api.foley('wood',.26)
+     refresh();api.foley('timber',.26)
    }
    const matrix=grid.map((_,i)=>{
      const el=document.createElement('button');
@@ -197,7 +197,7 @@ export function workshop(api,atlas,name,hold){
    function handle(i){
      const b=slots[i];
      if(moving>=0){
-       if(i!==moving){swap(moving,i);api.foley('wood',.29)}
+       if(i!==moving){swap(moving,i);api.foley('timber',.29)}
        moving=-1;save();refresh()
      }else if(b){
        if(i<9)choose(i);
@@ -270,8 +270,7 @@ export function workshop(api,atlas,name,hold){
      for(const [b,n] of chosen.cost)take(b,n);
      add(chosen.product,chosen.count,true);moving=-1;save();
      if(chosen.product===2)api.storage.setItem('km.vale.planks','1');
-     api.foley(chosen.product===tool||chosen.product===15?'metal':chosen.product===6?'glass':chosen.product===3?'stone':'wood',.66);
-     api.beep(678,.13);
+     api.foley(chosen.product===tool||chosen.product===15?'ratchet':chosen.product===6?'glass':chosen.product===3?'rock':'timber',.82);
      const b=chosen.product;
      refresh(worn.includes(b)?name(b)+' equipped. '+instruction(b,touch):name(b)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+instruction(b,touch))
    };

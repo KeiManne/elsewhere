@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {advance,departing,platform} from './tramLine.js';
 import {tramRide} from './tramRide.js';
+import recordings from './voices/lines.json' with {type:'json'};
 
 function boarding(start,side,amount=1,reduced=false){
  const view=[],spoken=[],flags=new Set();
  flags.remove=name=>flags.delete(name);
  const hud={append:(...args)=>view.push(...args),classList:flags};
- const api={reduced,motion:{amount},hud,storage:{getItem(){}},clear(){},note(){},speak(_,text){spoken.push(text)}};
+ const api={reduced,motion:{amount},hud,storage:{getItem(){}},clear(){},note(){},speak(_,text){assert.ok(recordings[text],text);spoken.push(text)}};
  const p={x:4.29*side,z:platform(start,side),set(x,y,z){Object.assign(this,{x,y,z})}};
  const fleet=[departing(-1),departing(1)];
  const old=globalThis.document;
@@ -86,7 +87,13 @@ test('A wave belongs to the stopped driver, survives a skipped trip and gets one
      const store=new Map(),calls=[],hud={append(){},classList:{add(){},remove(){}}};
      const api={hud,reduced,motion:{amount:1},clear(){},note(){},storage:{
        setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)
-     },speak(name,line){
+     },speak(name,line,button,run,radio,credit,delay,take){
+       if(/chuck a left|rails|windscreen/.test(line)){
+         assert.equal(take,s>0?'Flinders / '+line:line);
+         assert.equal(radio,line.includes('windscreen'));
+         assert.ok(recordings[take],take);
+         assert.notEqual(recordings[line],recordings['Flinders / '+line])
+       }
        const call={line};calls.push(call);this.speaker=name;
        return ()=>call.done
      },stopVoice(){this.speaker=null}};
@@ -115,6 +122,8 @@ test('A wave belongs to the stopped driver, survives a skipped trip and gets one
      assert.equal(t.palm>.5,!reduced);
      trip.update(.01,1,{x:1});advanceTime(42);
      assert.equal(trip.frame(cam,true),0);
+     trip.clear();t.waved=false;t.wait=0;t.speed=0;t.z=p.z-s*10.4;
+     trip.use(yaw);assert.equal(calls.at(-1).line,'Still on rails, mate.');
      function board(direction){
        trip.clear();
        p.set(4.29*direction,10.706,platform(direction<0?0:2,direction));

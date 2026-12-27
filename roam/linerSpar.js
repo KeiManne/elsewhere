@@ -91,7 +91,7 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
  function end(win){
    active=false;panel.hidden=true;cooldown=4.3;
    for(const b of bots){b.wind=0;b.vx=b.vz=0}
-   if(win){award();api.beep(880,.48)}
+   if(win){award();api.foley('encore',.64)}
    else defeated('The twins win. Give them a second to reset.')
  }
  const inBar=(x,z)=>x< -4.48&&x> -17.4&&z>36&&z<54;
@@ -104,14 +104,14 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
    const radius=slam?5.47:spin?4.63:3.73;
    for(const c of crates){
      if(!c.hp||hypot(c.x-x,c.z-z)>radius-.67)continue;
-     c.hp=0;c.reset=6.3;scatter(c,0,0);api.beep(117,.19)
+     c.hp=0;c.reset=6.3;scatter(c,0,0);api.foley('crateBreak',.93)
    }
    if(cooldown||!inBar(x,z))return;
    const rivals=bots.filter(b=>b.hp>0).sort((a,b)=>hypot(a.x-x,a.z-z)-hypot(b.x-x,b.z-z));
    const lead=rivals[0];if(!lead)return;
    const look=Math.atan2(x-lead.x,z-lead.z);
    if(hypot(x-lead.x,z-lead.z)>radius)return;
-   if(!active){active=true;hearts=3;panel.hidden=false;api.note('')}
+   if(!active){active=true;hearts=3;panel.hidden=false;api.samples?.warm('audience');api.note('')}
    board(slam?'Drop':combo===3?'Spin':combo===2?'Return':'Strike');
    for(const b of rivals){
      const length=hypot(b.x-x,b.z-z);
@@ -119,7 +119,7 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
      const dx=(b.x-x)/max(length,.01),dz=(b.z-z)/max(length,.01);
      b.hp=max(0,b.hp-(spin?2:1));
      b.blink=.28;b.vx=dx*5.33;b.vz=dz*5.33;b.wind=0;b.delay=.96;
-     scatter(b,dx,dz);api.beep(b.hp?244+combo*62:95,.17)
+     scatter(b,dx,dz);api.foley(b.hp?'plating':'deckHit',.58+.12*combo,dx*.52)
    }
    if(bots.every(b=>!b.hp))end(true);
    return look
@@ -148,7 +148,7 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
        if(p.air<1.69){
          p.spd.y-=15*dt;p.origin.addScaledVector(p.spd,dt);
          if(p.origin.y<stop){
-           if(p.spd.y< -2.8&&i%5===0)api.beep(415+i*15,.055);
+           if(p.spd.y< -2.8&&i%5===0)api.foley('bolt',.27);
            p.origin.y=stop;p.spd.y*=-.36;p.spd.x*=.69;p.spd.z*=.69
          }
          if(b.cargo){
@@ -200,7 +200,7 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
          b.hp=3;b.blink=0;b.delay=b.side<0?1.4:2.6;
          for(const p of b.pieces)p.air=-1
        }
-       if(inBar(x,z))api.beep(621,.22)
+       if(inBar(x,z))api.foley('latch',.57)
      }
    }
    if(active&&!inBar(x,z)){
@@ -229,7 +229,7 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
          }
          if(!b.wind)b.delay=1.44
        }else if(r<2.37&&b.delay<=0&&b.blink<=0){
-         b.wind=.86;api.beep(160,.13)
+         b.wind=.86;api.foley('clutch',.7)
        }else if(!b.blink){
          const speed=clamp((r-1.65)*3.6,-3.4,3.2);
          b.x+=dx*dt*speed;b.z+=dz*dt*speed
@@ -299,7 +299,7 @@ function spill(T,scene,api,gain){
      const u=p.hop;
      if(u>=1){
        gain([10,25,50,0][p.type]);
-       if(!chime){chime=.056;api.beep([671,870,1050,1308][p.type],.112)}
+       if(!chime){chime=.056;api.foley(p.type===3?'stow':'token',.48+.07*p.type)}
        take.splice(i,1);continue
      }
      tmp.position.set(p.x+(x-p.x)*u,p.y+(y-p.y)*u+.46*sin(u*PI)+.08*sin(4*p.age+i),p.z+(z-p.z)*u);

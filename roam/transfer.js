@@ -31,7 +31,7 @@ export function* transfer(T,scene,camera,api,port,area,sx,sz){
    api.clear();api.prepare('liner',data);api.note('');api.prompt('');
    go=true;skip.hidden=false;api.root.classList.add('taking-off');
    api.speak('Pilot','Next stop, the Death Star. Keep your hands and feet inside the shuttle.',null,null,true);
-   api.foley('arrive');api.beep(77,1.12)
+   api.foley('arrive')
  }
  function update(dt){
    age+=dt;

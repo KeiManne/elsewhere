@@ -1,6 +1,7 @@
 import cues from './voices/mouth.json' with {type:'json'};
 import {recall} from './encounters.js';
 import {bytes} from './portable.js';
+import {voicePath} from './acoustics.js';
 
 // Only the current actor has the floor. The web build fetches one short line
 // at a time. The standalone file carries those same MP3s in its voice bank.
@@ -16,8 +17,7 @@ export function dialogue($,sound,storage,position,focus,found){
    if(!active)return;
    const old=active;active=null;
    old.request.abort();clearTimeout(old.timer);
-   if(old.source){old.source.onended=null;old.source.stop();old.source.disconnect()}
-   old.gain?.disconnect();old.pan?.disconnect()
+   old.path?.release();
    sound.duck(false);panel.hidden=true;answer.hidden=true;caption.hidden=true;
    $('#playing').classList.remove('choosing')
  }
@@ -36,7 +36,7 @@ export function dialogue($,sound,storage,position,focus,found){
    if(active.name==='Race control'&&active.source&&!caption.hidden)
      active.linger=1.85-spokenTime(active.name);
    active.done=true;
-   active.gain?.disconnect();active.pan?.disconnect();active.heard?.();active.heard=null;active.source=null;sound.duck(false);
+   active.source?.disconnect();active.path=null;active.heard?.();active.heard=null;active.source=null;sound.duck(false);
    if(active.linger>0)return;
    if((active.name==='Pip'||active.name==='Oren')&&!active.run){active.timer=setTimeout(stop,1300);return}
    if(!active.run)return stop();
@@ -45,7 +45,7 @@ export function dialogue($,sound,storage,position,focus,found){
  function fallback(turn){
    if(active!==turn)return;
    clearTimeout(turn.timer);turn.forced=true;show();
-   turn.track=cues[turn.line];
+   turn.track=cues[turn.take];
    turn.elapsed??=0;
    const end=turn.track?turn.track.length*50:0;
    turn.until=Math.max(turn.elapsed+900,2900,turn.line.length*61,end)
@@ -55,16 +55,17 @@ export function dialogue($,sound,storage,position,focus,found){
    active.request.abort();
    if(active.source){
      active.elapsed=Math.max(0,(active.source.context.currentTime-active.start)*1000);
-     active.source.onended=null;active.source.stop();active.source.disconnect();active.gain.disconnect();active.pan?.disconnect();active.source=null
+     active.path.release();active.path=active.source=null
    }
    sound.duck(false);clearTimeout(active.timer);fallback(active)
  }
  async function play(turn){
-   const dest=sound.output,ref=bank[turn.line];
+   const dest=sound.output,ref=bank[turn.take];
    if(!dest||!enabled()||!ref)return fallback(turn);
    const {context}=dest;
    try{
      if(context.state!=='running')await context.resume();
+     if(turn.request.signal.aborted)return;
      let clip;
      if(ref.startsWith('data:audio/mpeg;base64,')){
        // Fetching the first data URL in a large standalone file can stall
@@ -78,28 +79,31 @@ export function dialogue($,sound,storage,position,focus,found){
      const buffer=await context.decodeAudioData(clip);
      if(active!==turn||turn.request.signal.aborted)return;
      clearTimeout(turn.timer);
-     sound.duck(true);
-     const source=turn.source=context.createBufferSource();
+     const source=context.createBufferSource();
      source.buffer=buffer;
-     const gain=turn.gain=context.createGain();source.connect(gain);
-     if(turn.origin?.pan!=null&&context.createStereoPanner){
-       turn.pan=context.createStereoPanner();turn.pan.pan.value=turn.origin.pan;
-       gain.connect(turn.pan);turn.pan.connect(dest)
-     }else gain.connect(dest);
-     source.onended=()=>{if(active===turn)finish()};turn.start=context.currentTime;source.start()
+     turn.path=voicePath(source,dest,sound.area,turn.origin,turn.radio);
+     turn.source=source;
+     source.onended=()=>{if(active===turn)finish()};
+     sound.duck(true);turn.start=context.currentTime;source.start(turn.start)
    }catch{
-     if(!turn.request.signal.aborted){clearTimeout(turn.timer);fallback(turn)}
+     if(active===turn&&!turn.request.signal.aborted){
+       turn.source?.disconnect();turn.path=turn.source=null;
+       sound.duck(false);clearTimeout(turn.timer);fallback(turn)
+     }
    }
  }
- function speak(name,text,button,run,radio=false,credit='',delay=0){
+ function speak(name,text,button,run,radio=false,credit='',delay=0,take){
    stop();
    if(!text||document.hidden)return;
-   const turn=active={name,credit,delay,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(name),request:new AbortController()};
+   const turn=active={name,credit,delay,radio,forced:name==='Pip'||name==='Oren'||text==='I asked for one quiet night.',...recall(storage,found,name,clean(text)),run:button&&run,origin:radio?null:position(name),request:new AbortController()};
+   // Two actors can speak the same words. Captions always show the line.
+   turn.take=take||turn.line;
    panel.hidden=false;
    answer.hidden=!turn.run;
    if(turn.run){
      if(document.pointerLockElement)document.exitPointerLock?.();
      answer.disabled=delay>0;
+     if(enabled()&&!radio)sound.foley('prompt',.79,turn.origin?.pan);
      $('#playing').classList.add('choosing');
      answer.querySelector('kbd').textContent=$('#interact kbd').textContent;
      answer.querySelector('span').textContent=button
@@ -114,6 +118,7 @@ export function dialogue($,sound,storage,position,focus,found){
    if(!active?.run)return false;
    if(active.delay>0)return true;
    const {run,source,start}=active;
+   if(enabled())sound.foley('accept',.78);
    active.heard?.();
    // Take an offered item immediately. Give the speaker time to land the
    // last word if the player accepts just before the end of the line.
@@ -135,7 +140,10 @@ export function dialogue($,sound,storage,position,focus,found){
    if(active?.linger>0&&(active.linger-=dt)<=0)return stop();
    // Do not spend the reply delay waiting for a recording to download.
    // The gesture begins with the voice or its silent fallback.
-   if(active?.delay>0&&(active.source||active.until!=null||active.done)&&(active.delay-=dt)<=0)answer.disabled=false;
+   if(active?.delay>0&&(active.source||active.until!=null||active.done)&&(active.delay-=dt)<=0){
+     answer.disabled=false;
+     if(enabled())sound.foley('reply',.74)
+   }
    // Silent lines use the game clock. They pause with the scene and keep
    // their place if the player muted halfway through a recording.
    if(active?.until!=null&&!active.done){
@@ -148,11 +156,7 @@ export function dialogue($,sound,storage,position,focus,found){
    if(!p||p.outOfRange||p.deck!==q.deck)return stop();
    const d=Math.hypot(p.x-q.x,p.z-q.z);
    if(d>4.7)return stop();
-   if(active.source){
-     const gain=active.gain;
-     if(active.pan)active.pan.pan.setTargetAtTime(p.pan??0,gain.context.currentTime,.065);
-     gain.gain.setTargetAtTime(1/(1+.27*Math.max(0,d-1)**2),gain.context.currentTime,.061)
-   }
+   active.path?.move(p,d)
  }
  // Time from the first sample, including when a web request was slow.
  // A missing actor is different from someone about to speak.

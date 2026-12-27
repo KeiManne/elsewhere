@@ -47,10 +47,10 @@ export function fasteners(T,scene,api,tex,use,has,camera){
  const landing=new T.Mesh(new T.TorusGeometry(1.023,.043,6,32),new T.MeshBasicMaterial({color:0xffc948,toneMapped:false}));
  landing.position.set(2.42,.451,0);landing.rotation.x=PI/2;scene.add(landing);
  function build(){
-   if(building>=1){launch=.001;api.beep(630,.18);return}
+   if(building>=1){launch=.001;api.foley('windup',.61);return}
    if(building>0)return;
    if(count<5){api.note('Pick up five gold nuts on the ramp to fix the mail plane.');return}
-   building=.001;api.beep(348,.17)
+   building=.001;api.foley('latch',.62)
  }
  const spot=use(2.42,0,'Rebuild the mail plane',build,0,4.45);
  return {
@@ -71,7 +71,7 @@ export function fasteners(T,scene,api,tex,use,has,camera){
        if(dt>0&&!collected[i]&&k===deck&&hypot(x-a,z-c)<radius){
          collected[i]=.001;count++;
          if(count===route.length)api.discover('liner-nuts','Every last nut. The maintenance crew are going to be furious.');
-         api.beep(634+count%5*71,.123);
+         api.foley('washer',.54+.045*(count%5),max(-.7,min(.7,(a-x)*.32)));
        }
        const u=collected[i]?collected[i]=min(1,collected[i]+dt*4):0;
        d.position.set(a+(x-a)*u,b+.69+.091*sin(t*2.8+i)+u*(y-b+.55)+sin(u*PI)*.64,c+(z-c)*u);
@@ -91,7 +91,7 @@ export function fasteners(T,scene,api,tex,use,has,camera){
      if(n)batch.instanceColor.needsUpdate=true;
      if(building>0&&building<1){
        const prev=building;building=api.reduced?1:min(1,building+dt*.76);
-       if(Math.floor(prev*8)!==Math.floor(building*8))api.beep(237+building*410,.085);
+       if(Math.floor(prev*8)!==Math.floor(building*8))api.foley('ratchet',.43+.29*building);
        if(building===1){
          api.discover('liner-rebuilt','The mail plane flies again. You can launch it from your pack.');
          launch=.001

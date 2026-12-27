@@ -657,7 +657,7 @@ export function* buildLiner(T,scene,camera,api){
  const take=()=>{
    if(blade)return;
    blade=equipped=true;selected='blade';api.discover('liner-blade','Turn around and head up the ramp to the cantina.');
-   api.beep(760,.24)
+   api.foley('cartridge',.78)
  };
  const blades=use(dockX,dockZ,'Take the blue saber',take,0,3.95);
  flush();
@@ -972,7 +972,7 @@ export function* buildLiner(T,scene,camera,api){
    bar.verdict(won?'The twins want a rematch.':'The twins give you a gold pin. You can take it off in your pack.');
    if(!won){won=pinOn=true;api.discover('liner-pin','')}
  },(dx,dz)=>{
-   vx=dx*16;vz=dz*16;vy=4;alt=.01;api.beep(91,.19)
+   vx=dx*16;vz=dz*16;vy=4;alt=.01;api.foley('bagThud',.91)
  },defeated);
  // Bay 02 stays open to the rest of the hangar until a visitor volunteers.
  // Backing up to the nursery used to trap the camera against the shutter.
@@ -993,7 +993,7 @@ export function* buildLiner(T,scene,camera,api){
  watch.update(0,0,x,z,0,deck,0);
  use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83,'Drummer');
  use(-16.41,45.62,'Talk to the pianist',()=>{bar.focus('Pianist');api.speak('Pianist',watch.cleared?'“We’re doing requests again. Quietly.”':'“Ask the drummer at the end of the stage about the storm.”')},0,2.68,'Pianist');
- use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.beep(164,.13)},0,2.86,'Horn player');
+ use(-16.7,49.67,'Talk to the horn player',()=>{bar.focus('Horn player');api.speak('Horn player','I’ve been counting in the next song since Tuesday.');api.foley('keys',.26,.17)},0,2.86,'Horn player');
  use(-9.09,43.72,'Talk to the red twin',()=>{bar.focus('Red twin');api.speak('Red twin','Three swings in a row gets the crowd going.')},0,1.97,'Red twin');
  use(-10.25,47.62,'Talk to the blue twin',()=>{bar.focus('Blue twin');api.speak('Blue twin','My brother reckons he’s the pretty one. We came out of the same mould.')},0,1.97,'Blue twin');
  let look=null,subject=null,focusAmount=0;
@@ -1036,7 +1036,7 @@ export function* buildLiner(T,scene,camera,api){
  }
  const ascend=()=>{
    lastLabel="";current=null;
-   drop=queued=false;travel=.001;vx=vz=alt=vy=jumps=0;api.prompt('');api.beep(392,.21)
+   drop=queued=false;travel=.001;vx=vz=alt=vy=jumps=0;api.prompt('');api.foley('liftRide',.8)
  };
  use(0,liftZ,'Ride up to the bridge',ascend,0,5.1);
  use(0,liftZ,'Ride down to the hangar',ascend,1,5.1);
@@ -1148,7 +1148,7 @@ export function* buildLiner(T,scene,camera,api){
      lift.position.y=base;consoleLamp.position.y=base+2;
      if(travel>=1){
        travel=0;deck=1-deck;x=0;z=liftZ;yaw=PI;pitch=-.1;
-       api.foley('metal',.42);api.beep(587,.32);api.note(deck?'You’re on the bridge. Try the radio or the star chart.':'The hangar. The postal hold is up the ramp.',3.5)
+       api.foley('liftSlide',.72);api.note(deck?'You’re on the bridge. Try the radio or the star chart.':'The hangar. The postal hold is up the ramp.',3.5)
      }
    }else{
      if(bar.seated)bar.lookAround(input.lookX,input.lookY);
@@ -1274,11 +1274,10 @@ export function* buildLiner(T,scene,camera,api){
    if(name==='swing'||name==='primary'&&(!current||spar.active)){strike();return}
    if(name==='jump'&&jumps<2&&!drop){
      actor.spring(jumps===1);vy=jumps?8.5:9.4;alt=max(.001,alt);jumps++;
-     api.beep(jumps===1?269:442,.12)
+     api.foley(jumps===1?'jump':'swing',.64)
    }
    if((name==='use'||name==='primary')&&current){
      if(talking(current))return;
-     if(!bar.inside)api.beep(415,.1);
      if(current.stop)vx=vz=0;
      current.run();
      waitingForRelease=bar.seated||freight.active;
@@ -1301,7 +1300,7 @@ export function* buildLiner(T,scene,camera,api){
    if(id==='nuts'){nuts.launch();return}
    if(id==='blade'||id==='amber'){
      if(id==='blade'?!blade:!amber){api.note(id==='blade'?'Find the blue saber on the flight deck ramp.':'Check the cantina.');return}
-     equipped=selected===id?!equipped:true;selected=id;api.beep(equipped?518:210,.21)
+     equipped=selected===id?!equipped:true;selected=id;api.foley(equipped?'latch':'stow',.73)
    }else if(id==='radio'&&radio){
      if(bar.inside){api.note('Step outside to hear the radio.');return}
      tuneRadio()
@@ -1339,7 +1338,7 @@ export function* buildLiner(T,scene,camera,api){
    if(!source)return {x,z,deck};
    // Measure distance from the player, but pan from the current shot.
    const m=camera.matrixWorld.elements,dx=source[0]-camera.position.x,dz=source[1]-camera.position.z;
-   return {x,z,deck,pan:clamp((dx*m[0]+dz*m[2])/max(2,hypot(dx,dz)),-.83,.83)}
+   return {x,z,deck,range:hypot(source[0]-x,source[1]-z),pan:clamp((dx*m[0]+dz*m[2])/max(2,hypot(dx,dz)),-.83,.83)}
  }
  return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':tune?'radio':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
 }

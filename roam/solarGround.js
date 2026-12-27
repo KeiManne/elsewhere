@@ -181,7 +181,7 @@ export function landingSite(T,api,b,radial,forward){
        if(d&&floor(pace)!==last){
          const side=last%2?1:-1,ux=dx/d,uz=dz/d;
          feet.print({x:x-.118*side*uz,z:z+.118*side*ux,ux,uz,side},api.reduced);
-         api.foley('stone',.35+.21*min(1,d/max(.001,dt*8)),side*.23)
+         api.foley(b.key==='luna'?'moonBoot':b.key==='mars'?'sand':'stone',.43+.21*min(1,d/max(.001,dt*8)),side*.23)
        }
        breath-=dt;
        if(breath<=0&&d>0){api.foley('suitAir',input.boost?.87:.53);breath=input.boost?2.19:3.4}
@@ -212,7 +212,7 @@ export function landingSite(T,api,b,radial,forward){
      camera.rotation.set(pitch+amount*tilt+focus*(b.key==='mercury'?.092:b.key==='mars'?.077:-.019)*amount,yaw,0,'YXZ')
    }
    function update(dt,t,input){
-     if(since<1.23&&since+dt>=1.23){api.beep(884,.147);api.foley('switch',.51)}
+     if(since<1.23&&since+dt>=1.23){api.foley('survey',.74)}
      since+=dt;station(t,since,done,api.reduced,ray,x,z-goal,dt);
      touchdown=max(0,touchdown-dt);
      if(leaving){

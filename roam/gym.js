@@ -97,7 +97,7 @@ export function* gym(T,scene,camera,api){
    // The scripted climb from the turf ends at the ring. A player on
    // that route is still listening even if the path takes them round a post.
    const listener=state==='trouble'?trouble:state==='climb'?ring:p;
-   return {x:listener.x,z:listener.z,deck:'gym',pan:.71*(dx*m[0]+dz*m[2])/max(1,hypot(dx,dz))}
+   return {x:listener.x,z:listener.z,deck:'gym',range:hypot(q.x-listener.x,q.z-listener.z),pan:.71*(dx*m[0]+dz*m[2])/max(1,hypot(dx,dz))}
  }
  function chart(){
    return {x:p.x,z:p.z,yaw:heading,hide:state!=='floor',points:[

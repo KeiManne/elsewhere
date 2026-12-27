@@ -83,7 +83,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
  use(home,start,'Play parcel toss with Latch',begin,0,3.74);
  let nod=0,attention=0,berth=0,side=1,offsetZ=0;
  const chat=use(home,end,'Talk to Zip',()=>{
-   nod=.76;api.beep(628,.15);
+   nod=.76;api.foley('servo',.43);
    api.speak('Zip',gifted?'“If you see a box marked fragile, it’s my lunch.”':'“Latch does the throwing. I get the complaints.”')
  },0,2.91,'Zip');
  function leave(){
@@ -99,11 +99,11 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
    if(key==='switch'){leave();return}
    if(clock<.34||launch||won||burst||!['use','primary','jump'].includes(key))return;
    launch=.0001;hit=ready();attempts++;
-   api.foley('switch',.62);api.beep(283,.102)
+   api.foley('parcelThrow',.84)
  }
  function receive(){
    burst=.64;caught++;
-   api.beep([0,523,659,784][caught],.226);api.foley('metal',.48);
+   api.foley('parcelCatch',.63+.12*caught);
    if(caught<3){path();return}
    won=.001;
    if(!gifted){
@@ -127,7 +127,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
      }else{
        phase+=dt*speed;offset=2.98*sin(phase);
        if(prev<.68&&launch>=.68){
-         api.beep(118,.175);api.foley('metal',.72);
+         api.foley('tumble',.73);
          if(!api.speaking)api.speak('Zip',attempts%2?'“That one was marked fragile.”':'“It’s fine. It was already in pieces.”')
        }
        if(launch>=1.063)launch=0
@@ -161,7 +161,7 @@ export function postal(T,scene,camera,api,tex,use,block,actor,dockZ){
  const directions=use(guidePoint.x,guidePoint.z,'Ask Dot about the cantina',()=>{
    escort=.001;steer=true;api.route('Cantina');
    api.speak('Dot','Follow me. If anyone asks, I’m delivering the bill.',null,null,true);
-   api.beep(740,.113)
+   api.foley('compass',.46)
  },0,range,'Dot');
  function direct(dt,x,z){
    if(escort){

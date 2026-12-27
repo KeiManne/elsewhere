@@ -19,7 +19,7 @@ area.station.userData.loadSurface=()=>surfaceRequests++;
 const ship={root:new T.Group(),update(){}};ship.root.add(new T.Group());
 scene.add(sky,ship.root,area.sun,area.station);
 let arrived=false;
-const api={root:item,hud:item,icons:{},mobile:()=>false,motion:{amount:1,speed:1,impacts:1},markers:{},beep(){},note(){},discardNext(){},vehicle(){},has:()=>true,prompt(){},foley(){},discover(){arrived=true}};
+const api={root:item,hud:item,icons:{},mobile:()=>false,motion:{amount:1,speed:1,impacts:1},markers:{},note(){},discardNext(){},vehicle(){},has:()=>true,prompt(){},foley(){},discover(){arrived=true}};
 const player=new T.Vector3(),air=flight(T,scene,camera,api,area,ship,player,()=>{});
 const input={x:0,z:0,jump:false,crouch:false,boost:false,lookX:0,lookY:0},last=new T.Quaternion(),oldPos=new T.Vector3();
 let routes=0,gap=1e4,spin=0,jump=0,t=0,worst;

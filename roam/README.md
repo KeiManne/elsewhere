@@ -127,9 +127,23 @@ Workbook edits take effect after someone applies them to the game. `python3 revi
 
 From this folder, run `node build.cjs` to generate the full game and the embedded version. Run `node --test *.test.mjs` to check movement, contact and timing. Run `node streetLight.cjs` to check the street lighting after a screen rotation and a return trip from the desert. Run `node cameraTouch.cjs` to test the camera settings and touch controls in Chromium. Run `node inventoryControls.cjs` to open Inventory in each area. Run `node weaponWheel.cjs` to check the GTA 5.5 wheel, shortcuts and touch controls. Run `node smoke.cjs` to test the routes and saves. Run `node audio.cjs` to check the browser’s audio output as you travel and mute the game. Run `node voices.cjs` to check every recorded line and the controls for conversations. The build uses Three.js and esbuild from the parent project. Tests need Playwright and Chromium.
 
+See [Sound effects](./sfx/README.md) for instructions on editing and testing the sample banks. Run `npm run web` from the game root to build the two portable files and the split site in `dist`.
+
+The two tram drivers say the same three lines when you wave and board. I made six takes with Qwen3 TTS on the Mac, using each driver’s station announcements as a reference. The keys starting with `Flinders /` select the southbound driver. Both drivers show the same captions. After changing a recording, run `node audio.cjs --bake` from this folder to update mouth movements for muted play.
+
 ## Publishing a build
 
-Only the full site workspace contains the packaging tools. After the tests pass there, run `node ../../../tools/pack-elsewhere.cjs` from this folder. It builds the copy that opens from **Go Exploring** on the homepage. Run `node voices.cjs --site` to check the audio files in both versions. Deploy from `personal-site/mockups`. The game loads when a visitor presses **Play the game**. Check that Back returns to the same spot and that reopening the game remembers the visitor’s name.
+In the full site workspace, run these commands from the `roam` folder after the tests pass.
+
+```sh
+node ../../../tools/pack-elsewhere.cjs
+node web.cjs ../../../mockups/elsewhere.html
+node voices.cjs --site ../../../mockups
+```
+
+The first command adds the website controls. The second moves media into separate files so visitors can start playing before the whole soundtrack downloads. The last checks dialogue in both versions.
+
+Deploy from `personal-site/mockups`. The game loads when a visitor presses **Play the game**. Check that Back returns to the same spot and that reopening the game remembers the visitor’s name.
 
 All nine sponsor placements in [sponsors.js](./sponsors.js) start empty. A placement takes a name, optional colours and optional local artwork. Rebuild to see it. There’s no checkout or tracking.
 

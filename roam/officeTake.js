@@ -108,7 +108,7 @@ export function officeTake(T,room,crew,camera,api,view){
  }
  function listener(name){
    const speaker=crew.members.find(n=>n.name===name);
-   return {x,z,pan:speaker?pan(speaker.x,speaker.z):0,deck:'fastlane'}
+   return {x,z,range:speaker?hypot(speaker.x-x,speaker.z-z):undefined,pan:speaker?pan(speaker.x,speaker.z):0,deck:'fastlane'}
  }
  function nearby(){
    let found=null,best=2.11;

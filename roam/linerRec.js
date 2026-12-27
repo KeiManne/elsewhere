@@ -39,8 +39,8 @@ function cartoon(T,room,camera,api,use){
  let elapsed=1.49,frame=-1,watch=false,mix=0,x0,z0,x,z;
  const control=use(32,32,'Watch Moon Lunch',()=>{
    watch=!watch;x0=x;z0=z;
-   if(watch){elapsed=0;api.clear();api.beep(321,.11)}
-   else api.beep(214,.095)
+   if(watch){elapsed=0;api.clear();api.foley('shutter',.5)}
+   else api.foley('switch',.68)
  },0,5.35);
  control.stop=true;
  function draw(t){
@@ -221,7 +221,7 @@ function saucers(T,room,camera,api,use,kit){
  }
  function take(n){
    if(wait||!playing)return;
-   collect(n,false);dealt++;api.foley('glass',.25);api.beep(n===1?473:593,.082);
+   collect(n,false);dealt++;api.foley(n===1?'cup':'saucers',.63,-.29);
    if(left<=0){finishRound(false);return}
    wait=.87;labels()
  }
@@ -235,7 +235,7 @@ function saucers(T,room,camera,api,use,kit){
        // Leave 1 (mod 3) when possible. The losing position still offers
        // two legal replies, so a rematch isn't the same rehearsed sequence.
        const n=(left-1)%3||1+dealt%2;
-       collect(n,true);api.beep(265,.103);
+       collect(n,true);api.foley(n===1?'cup':'saucers',.47,.33);
        if(left===1)finishRound(false);
        else{saved=left;api.storage.setItem(key,left);labels();api.note('Pax took '+n+'. Your turn.',1.26)}
      }

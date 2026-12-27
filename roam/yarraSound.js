@@ -4,26 +4,15 @@ const {max,min,hypot,sin,cos,abs}=Math;
 
 // Keep public transport in the world mix. The same strike reaches both
 // banks, but the return from the opposite bank is quieter and later.
-function soundscape(output){
- const {clock,channel,stream,partials,enclosure,dispose,start,noise,ctx}=cityAcoustics(output);
+function soundscape(api){
+ const {stream,impact,enclosure,dispose}=cityAcoustics(api.output,api.samples);
  function doors(car,pan,level){
-   const t=clock(),slide=car.open<.5,life=slide?.438:.345;
-   const air=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
-   const {vol,pan:from}=channel();
-   air.buffer=noise;air.playbackRate.value=slide?.842:.753;
-   filter.type='bandpass';filter.Q.value=.862;
-   filter.frequency.setValueAtTime(slide?2091:913,t);
-   filter.frequency.exponentialRampToValueAtTime(slide?441:1600,t+life);
-   if(from)from.pan.value=pan;
-   vol.gain.setValueAtTime(.00001,t);
-   vol.gain.linearRampToValueAtTime(level*.113,t+.047);
-   vol.gain.exponentialRampToValueAtTime(.00001,t+life+.087);
-   air.connect(filter);filter.connect(vol);start(air,t,t+life+.088);
-   const g=level*(slide?.054:.079);
-   partials(pan,t+life,[[173,g,.158,0,65],[322,g*.632,.125,0,214],[491,g*.32,.074,.037],[1112,g*.21,.156,.061]])
+   const opening=car.open<.5;
+   impact('releaseAir',.72*level,pan);
+   impact('railDoor',level*(opening?.58:.83),pan,opening?.438:.345)
  }
- const wind=[stream(211,.59,-.83),stream(277,1.19,.74)],swash=stream(689,1.23);
- const street=stream(136,.913),road=stream(731,1.222),motor=stream(94),screw=stream(61);
+ const wind=[stream(211,.59,-.83),stream(277,1.19,.74)],swash=stream(689,1.23,0,'wash');
+ const street=stream(136,.913),road=stream(731,1.222),motor=stream(94,0,0,'engine'),screw=stream(61);
  const rail=stream(344,4.88),hum=stream(156),current=stream(1047,9.46);
  const wake=stream(325,1.27),counter=stream(361,1.047),step=stream(118,1.889);
  const leaves=new Map();
@@ -32,15 +21,10 @@ function soundscape(output){
    const rightX=cos(yaw),rightZ=-sin(yaw);
    const dist=o=>hypot(o.x-p.x,o.z-p.z);
    const position=o=>((o.x-p.x)*rightX+(o.z-p.z)*rightZ)/max(3,dist(o));
-   // The five modes decay independently. Add a second, softer mallet.
    function bell(car){
-     const place={x:car.s*1.654,z:car.z+6.67*car.s},pan=position(place);
-     let l=.136/(1+dist(place)*.077);
-     if(l<.007)return;
-     for(const dt of [0,.263]){
-       partials(pan,clock()+dt,[[817.6,.586*l,1.12],[829.1,.383*l,.753],[1289.1,.789*l,.77],[2428,.388*l,.433],[3563,.316*l,.186],[5180,.215*l,.147]]);
-       l*=.788
-     }
+     const place={x:car.s*1.654,z:car.z+6.67*car.s};
+     const level=1/(1+dist(place)*.077);
+     if(level>.052)impact('tramBell',level,position(place))
    }
    for(const t of trams){
      if(t.ringing){bell(t);t.ringing=false}
@@ -83,15 +67,13 @@ function soundscape(output){
      const axle={x:tram.x,z:tram.strike};
      const weight=min(1,tram.speed*.141)/(1+.176*max(0,dist(axle)-3));
      if(weight<.098)continue;
-     const g=weight*(carriage===tram?.029:.039);
-     partials(position(axle),clock(),[[136,g,.154,0,71],[339,g*.41,.093,.008,187],[747,g*.176,.053,.014],[69,g*.59,.186,.031,52]])
+     impact('railJoint',weight*(carriage===tram?.49:.67),position(axle))
    }
    const c=max(0,1-hypot(p.x+32,p.z+189)/38);
    counter(.091*c);
    step(.104*c,position({x:-38,z:-185}));
    if(c>.36&&time>reader){
-     const p=position({x:-35,z:-187}),g=.047*c;
-     partials(p,clock(),[[1115,g,.14],[2230,g*.28,.08],[1394,g*.68,.18,.091]]);
+     api.foley('latch',.36*c,position({x:-35,z:-187}));
      reader=time+1.514+1.074*(1+cos(time*4.726))
    }
    const f=boat?1/(1+.044*dist(boat)):0;
@@ -106,7 +88,7 @@ export function riverSound(api){
  function dispose(){mix?.dispose();mix=null}
  function listen(p,heading,cars,trams,boat,time,carriage){
    if(!api.audible||!api.output){dispose();for(const t of trams)t.ringing=false;return}
-   mix??=soundscape(api.output);mix.frame(p,heading,cars,trams,boat,time,carriage)
+   mix??=soundscape(api);mix.frame(p,heading,cars,trams,boat,time,carriage)
  }
  return {listen,dispose}
 }

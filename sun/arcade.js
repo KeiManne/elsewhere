@@ -53,7 +53,7 @@ const over=[
   "Fifteen. Fancy a game of darts?"
 ];
 
-export function openArcade(type,host,{onWin,onExit,speak,foley,returning=false,beep=()=>{}}){
+export function openArcade(type,host,{onWin,onExit,speak,foley=()=>{},returning=false}){
   const orbit=type==='orbit';
   const root=document.createElement('section');
   const title=orbit?'Low Orbit':'Sunjack';
@@ -78,7 +78,7 @@ export function openArcade(type,host,{onWin,onExit,speak,foley,returning=false,b
     bar.firstChild.focus({preventScroll:true})
   };
   $('.sa-leave').onclick=()=>onExit();
-  const cleanup=(orbit?lowOrbit:sunjack)({$,root,button,done,delay,reduced,signal,onWin,beep,speak,returning,foley});
+  const cleanup=(orbit?lowOrbit:sunjack)({$,root,button,done,delay,reduced,signal,onWin,speak,returning,foley});
   const leave=()=>{
     abort.abort();timed.forEach(clearTimeout);cleanup?.();root.remove()
   };
@@ -95,7 +95,7 @@ export function openArcade(type,host,{onWin,onExit,speak,foley,returning=false,b
   return leave
 }
 
-function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak,returning,foley}){
+function sunjack({$,root,button,done,delay,reduced,signal,onWin,speak,returning,foley}){
   $('.sa-meter').textContent='Target 11';
   root.insertAdjacentHTML('beforeend',`
     <div class="sa-dealer">${bot}<p aria-live="polite"></p></div>
@@ -163,12 +163,11 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,beep,speak,retur
       won?'Go on, take it. Tell them I put up a fight.':'That’s my tea break paid for.');
     rule(won?'You won. Mirror key earned.':a>11?'You went over 11. Mox wins.':'Mox wins with '+b+' to your '+a+'.');
     done(bar,reset);
-    beep(won?660:155,.14);
+    foley(won?'token':'card',.81);
     if(won)onWin(a)
   }
   function slide(pan){
-    if(foley)foley('card',1,pan);
-    else beep(260,.06)
+    foley('card',1,pan)
   }
   function house(){
     if(sum(dealer)>=9||sum(you)>11){finish();return}
@@ -291,7 +290,7 @@ function skyline(w,h){
   return bmp
 }
 
-function lowOrbit({$,root,button,done,reduced,signal,onWin,beep}){
+function lowOrbit({$,root,button,done,reduced,signal,onWin,foley}){
   root.insertAdjacentHTML('afterbegin','<canvas class="sa-sky" role="img" aria-label="Fly through five golden hoops over the city. Hold to rise, release to drop."></canvas>');
   root.insertAdjacentHTML('beforeend','<footer class="sa-foot"><p class="sa-rule" aria-live="polite"></p><div class="sa-keys"></div></footer>');
   const canvas=$('.sa-sky'),c=canvas.getContext('2d'),bar=$('.sa-keys'),message=$('.sa-rule'),meter=$('.sa-meter');
@@ -363,11 +362,11 @@ function lowOrbit({$,root,button,done,reduced,signal,onWin,beep}){
     stage='done';pressed=false;
     const points=won?500+Math.ceil(seconds*10):score*100;
     message.textContent=won?'Mirror key earned. You scored '+points+'.':'Time’s up. You flew through '+score+' of 5 rings.';
-    done(bar,reset);beep(won?880:152,.16);
+    done(bar,reset);foley(won?'token':'tumble',.71);
     if(won)onWin(points)
   }
   function start(){
-    if(stage==='ready'){stage='fly';beep(350,.06)}
+    if(stage==='ready'){stage='fly';foley('latch',.65)}
     if(stage==='fly')pressed=true
   }
   let pointer=null;
@@ -404,7 +403,7 @@ function lowOrbit({$,root,button,done,reduced,signal,onWin,beep}){
     for(const q of hoops){
       q.x-=speed*dt;
       if(!q.hit&&Math.abs(q.x-.21)<.046&&Math.abs(q.y-y)<.079){
-        q.hit=true;score++;beep(410+score*78,.12);
+        q.hit=true;score++;foley('checkpoint',.57+.04*score);
         if(!reduced)for(let i=0;i<25;i++){
           const a=rnd()*2*PI;
           sparks.push({x:q.x,y:q.y,vx:cos(a)*rnd()*.17,vy:sin(a)*rnd()*.35,life:.15+rnd()*.45,c:i%2?'#fff6cc':'#fbb137'})

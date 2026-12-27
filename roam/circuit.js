@@ -602,7 +602,7 @@ export function* buildCircuit(T,scene,camera,api){
    boost=max(boost,sec);speed=max(speed,36);kick=1
  }
  function loseGrip(){
-   spin=.714;speed*=.29;boost=turboTime=slip=0;driftState.cancel();api.beep(135,.21)
+   spin=.714;speed*=.29;boost=turboTime=slip=0;driftState.cancel();api.foley('skid',.88)
  }
  function garage(i,cycle){
    const slot=i+Number(cycle)*riders.length;
@@ -644,7 +644,7 @@ export function* buildCircuit(T,scene,camera,api){
      try{api.storage.setItem(b===echo?'km.salt.ghost':'km.salt.pro',String(Number(b===echo?laps.enabled:expert)))}catch{}
    }
    else choose(driver+(i<2?i*2-1:0),i<2?bike:i===3);
-   api.beep(425+i*46,.06);
+   api.foley('switch',.78);
    api.root.querySelector('#world').focus({preventScroll:true})
  });
  function reset(){
@@ -732,9 +732,9 @@ export function* buildCircuit(T,scene,camera,api){
    }
    if(!started&&name==='switch'){choose(driver,!bike);return}
    if(!started&&(name==='prevDriver'||name==='nextDriver')){choose(driver+(name==='prevDriver'?-1:1));wasSteering=true;return}
-   if(name==='jump'&&countdown>0&&countdown<=.54){launch=true;api.beep(737,.078);return}
+   if(name==='jump'&&countdown>0&&countdown<=.54){launch=true;api.foley('clutch',.72);return}
    if(name==='jump'&&started&&!countdown&&!finished){
-     if(me.air>.1&&!trick){trick=me.air;api.note('');api.beep(836,.11)}
+     if(me.air>.1&&!trick){trick=me.air;api.note('');api.foley('swing',.83)}
      else if(!me.air){airTap=.19;driftState.pressed=true}
      return
    }
@@ -755,12 +755,7 @@ export function* buildCircuit(T,scene,camera,api){
      report('Taffy down')
    }
    cheer=.57;
-   if(item===0)api.foley('flyby',.37);
-   if(item===1)api.foley('bell',.33);
-   if(item===2)api.foley('scrape',.4);
-   if(item===3||item===4)api.foley('switch');
-   if(item===5)api.foley('plastic',.56);
-   api.beep([870,1046,718,554,932,466][item],.15);
+   api.foley(['turbo','brace','skid','releaseAir','servo','plastic'][item],.83);
    item=-1;api.prompt('')
  }
  // Each rival has a preferred side of the course and a different sequence
@@ -859,13 +854,13 @@ export function* buildCircuit(T,scene,camera,api){
      const gap=me.s-r.s;
      if(gap>2&&gap<52&&!warning&&!pursuit&&clock>6&&rank<=3){
        pursuit=2.65;warning=12;
-       api.note(riders[r.i].name+' sent a bee. Turn and hold '+(api.mobile()?'Drift':'Space')+' to dodge it.',2.48);api.beep(315,.16)
+       api.note(riders[r.i].name+' sent a bee. Turn and hold '+(api.mobile()?'Drift':'Space')+' to dodge it.',2.48);api.foley('warning',.85)
      }else r.bubble=2.86
    }
  }
  function startRace(touch){
    api.buttons(touch?'racing':'freeride');
-   started=true;countdown=1.62;hud.hidden=false;selector.hidden=true;api.prompt('');api.note('');api.beep(447,.13)
+   started=true;countdown=1.62;hud.hidden=false;selector.hidden=true;api.prompt('');api.note('');api.foley('countdown')
  }
  function race(dt,input){
    throttling=input.z>.05;
@@ -880,7 +875,7 @@ export function* buildCircuit(T,scene,camera,api){
    if(finished){finishTime+=dt;return}
    if(countdown>0){
      const old=Math.ceil(countdown/.54);countdown=max(0,countdown-dt);
-     if(Math.ceil(countdown/.54)!==old)api.beep(countdown?447:886,countdown?.13:.21);
+     if(Math.ceil(countdown/.54)!==old)api.foley(countdown?'countdown':'startGate');
      if(!countdown){
        startSignal=true;
        api.speak('Race control','Go!',null,null,true);
@@ -904,7 +899,7 @@ export function* buildCircuit(T,scene,camera,api){
    cheer=max(0,cheer-dt);airTap=max(0,airTap-dt);kick=max(0,kick-2.8*dt);
    if(roll>0){
      roll=max(0,roll-dt);
-     if(!roll){api.prompt(power[item].action);api.beep(851,.09)}
+     if(!roll){api.prompt(power[item].action);api.foley('latch',.93)}
    }
    if(beeTarget){
      const delta=beeTarget.s-beeS;
@@ -914,7 +909,7 @@ export function* buildCircuit(T,scene,camera,api){
        const who=riders[beeTarget.i].name;
        if(beeTarget.bubble){beeTarget.bubble=0;report(who+' lost a bubble')}
        else {beeTarget.slow=1.57;report(who+' spun out')}
-       burstAt(beeTarget.root.position);beeTarget=null;api.beep(233,.2)
+       burstAt(beeTarget.root.position);beeTarget=null;api.foley('plating',.82)
      }
    }
    const bend=course.bend(me.s),flight=me.air;
@@ -922,18 +917,18 @@ export function* buildCircuit(T,scene,camera,api){
    if(pursuit){
      pursuit=max(0,pursuit-dt);
      if(!pursuit){
-       if(grip||auto||tier(driftState.charge)){api.beep(907,.117);api.note('You dodged it.',1)}
+       if(grip||auto||tier(driftState.charge)){api.foley('swish',.78);api.note('You dodged it.',1)}
        else loseGrip()
      }
    }
    const oldTier=tier(driftState.charge),side=driftState.side;
    const reward=driftState.step(dt,input,bend,speed<=8||auto||flight||spin||launch&&clock<=.31);
    const charge=tier(driftState.charge),held=!!driftState.side;
-   if(charge>oldTier)api.beep(charge===1?612:charge===2?881:1245,.05+.018*charge);
+   if(charge>oldTier)api.foley('charge',.45+.18*charge,side*.36);
    if(reward){
      turbo=reward;turboTime=turboSeconds[reward];push(turboTime);
      speed=max(speed,38+reward*2);horizontal*=.48;
-     api.beep(764+reward*158,.12);api.foley('flyby',.25+.1*reward,side*.4)
+     api.foley('turbo',.6+.17*reward,side*.4)
    }
    const throttle=turboTime?1:clamp(input.z*1.45,0,1);
    const target=spin?7.5:input.z<-.05?0:auto?48:throttle*(boost?49:draft?44:bike?33.7:33);
@@ -990,11 +985,11 @@ export function* buildCircuit(T,scene,camera,api){
        api.foley('flyby',.53,-.78)
      }
      if(airTap>0)trick=me.air;
-     api.beep(658,.116);api.foley('swing')
+     api.foley('jump',.9)
    }else if(phase==='land'){
      me.springV-=4.08;landing=.33;
      api.foley('bodywork',bike?.49:.72);
-     if(trick){push(1.87);cheer=.68;api.beep(990,.117);api.note('Clean landing.',1.2)}
+     if(trick){push(1.87);cheer=.68;api.foley('turbo',.71);api.note('Clean landing.',1.2)}
      trick=0
    }
    me.speed=speed;me.vx=horizontal;
@@ -1029,7 +1024,7 @@ export function* buildCircuit(T,scene,camera,api){
      for(const r of fleet){
        if(r===a.owner||abs(r.s-a.s)>1.24||abs(r.x-a.x)>1.43)continue;
        if(r.lift>.46||r===me&&(driftState.hop>.07||spin))continue;
-       if(r===me){if(!grip&&!auto)loseGrip();else api.beep(931,.11)}
+       if(r===me){if(!grip&&!auto)loseGrip();else api.foley('brace',.8)}
        else if(r.bubble)r.bubble=0;
        else {
          r.slow=1.06;
@@ -1039,7 +1034,7 @@ export function* buildCircuit(T,scene,camera,api){
      }
    }
    slip=clamp(slip+dt*(drafting?1:-1.39),0,1.53);
-   if(!draft&&!boost&&!spin&&slip>.74){draft=1.22;slip=0;api.beep(580,.12)}
+   if(!draft&&!boost&&!spin&&slip>.74){draft=1.22;slip=0;api.foley('draft',.81)}
    rank=1;
    for(const r of fleet){
      crossingTime(r,2*length,clock,dt);
@@ -1060,7 +1055,7 @@ export function* buildCircuit(T,scene,camera,api){
      if(abs(r.x-me.x)>2.18||spin){chain=0;continue}
      chain++;hits++;flash=1.12;
      push(min(1.62,.63+chain*.18));burstAt(r.group.position,0x39ffd7);
-     api.beep(694+min(6,chain)*81,.13)
+     api.foley('charge',.6+.079*min(6,chain))
    }
    if((roaming||lap===1)&&before<start-111&&me.s>=start-111){
      sound.horn();
@@ -1069,7 +1064,7 @@ export function* buildCircuit(T,scene,camera,api){
    }
    if(before<start-45&&me.s>=start-45)api.note(api.mobile()?'Tap Drift midair for a landing boost.':'Press Space midair for a landing boost.',2.1);
    for(const p of pads)if(!input.brake&&abs(p.s-s)<3.4&&abs(p.x-me.x)<2.73){
-     if(!boost){api.beep(577,.085);push(1.09)}
+     if(!boost){api.foley('turbo',.85);push(1.09)}
    }
    if(roaming)return;
    for(const p of prizes)if(item===-1&&p.lap!==lap&&abs(p.s-s)<1.77&&abs(p.x-me.x)<1.97){
@@ -1077,10 +1072,10 @@ export function* buildCircuit(T,scene,camera,api){
      if(item===5&&rank>=5)item=4;
      if(item===4&&rank===1)item=5;
      if(!api.has('circuit-box'))api.discover('circuit-box','The pit crew saved the wrapping paper.');
-     p.lap=lap;roll=.54;burstAt(p.g.position);api.beep(681,.11)
+     p.lap=lap;roll=.54;burstAt(p.g.position);api.foley('roulette',.93)
    }
    if(me.s>=length*(checkpoint+1)/4){
-     checkpoint++;api.beep(352+checkpoint*37,.09);
+     checkpoint++;api.foley('checkpoint',.79);
      if(checkpoint===4){
        api.speak('Race control','Final lap.',null,null,true);
        if(laps.enabled)api.note('Beat your blue ghost.',2.2)
@@ -1091,7 +1086,7 @@ export function* buildCircuit(T,scene,camera,api){
        api.speak('Race control',result.line,null,null,true);api.prompt('Race again');
        if(!best||clock<best){winTime=!!best;best=clock;try{api.storage.setItem('km.salt.harbour',String(best))}catch{}}
        api.discover('podium','');
-       api.beep(987,.28)
+       api.foley('finish',.92)
      }
    }
  }

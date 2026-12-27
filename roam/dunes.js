@@ -114,7 +114,7 @@ export function* buildDunes(T,scene,camera,api,saved){
  yield;
  const pilot=makeTraveller(T,(x,z)=>max(villages.rockTop(x,z),bootHeight(x,z,surfaceY(x,z))));
  function sing(){
-   api.audio(true);api.beep(55,1.84);api.beep(109.4,2.24);api.beep(166,.91)
+   api.foley('singing')
  }
  yield;
  const worm=wildlife(T,scene,api,h,area.block,area.bed);
@@ -248,7 +248,7 @@ export function* buildDunes(T,scene,camera,api,saved){
      }else{
        beacon={x:player.x,z:player.z,heading};stake.position.set(player.x,h(player.x,player.z),player.z);api.note('To come back here, choose Return on the beacon in your pack.',2.5)
      }
-     api.camp.beacon=beacon;stake.visible=!!beacon;api.beep(445,.2)
+     api.camp.beacon=beacon;stake.visible=!!beacon;api.foley(beacon?'stake':'carKeys',.81)
    }
  }
  const air={lee:0,rotor:0,pan:0};
@@ -265,7 +265,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    const {x,z}=player,deck=orbital.active?'flight':transit.active?'boarding':'sand';
    if(!source)return {x,z,deck};
    const dx=source.x-x,dz=source.z-z,right=camera.matrixWorld.elements;
-   return {x,z,deck,pan:.78*(right[0]*dx+right[2]*dz)/max(1,hypot(dx,dz))}
+   return {x,z,deck,range:hypot(dx,dz),pan:.78*(right[0]*dx+right[2]*dz)/max(1,hypot(dx,dz))}
  }
  function chart(){
     const points=stops.filter(s=>s.key!=='house'||api.has('house')||api.post.ready).map(s=>({x:s.x,z:s.z,name:s.p.name,icon:s.p.icon}));
@@ -690,7 +690,7 @@ export function* buildDunes(T,scene,camera,api,saved){
      if(danger){alert.hidden=true;danger=0;api.note(space?'Back in range.':'Back on safe ground.',1.7)}
      return
    }
-   if(!danger){api.note('');api.beep(115,.41);alert.hidden=false}
+   if(!danger){api.note('');api.foley('warning');alert.hidden=false}
    danger+=dt;
    const left=(space?5:4)-danger;
    if(local){

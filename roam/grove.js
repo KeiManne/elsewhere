@@ -188,37 +188,8 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
  const foundBell=bell(scene,.5,4.3,6.63,1.16);
  const cord=add(foundBell,rust,0,.408,0,.049,.432,.046);
  let rang=false;
- function ring(pan,volume){
-   if(!api.audible||!api.output)return;
-   const ctx=api.output.context,now=ctx.currentTime,ear=ctx.createStereoPanner?.();
-   if(ear){ear.pan.value=pan;ear.connect(api.output)}
-   for(const [hz,amp,delay] of [[1468,.043,0],[3789,.013,0],[1847,.023,.085]]){
-     const oscillator=ctx.createOscillator(),gain=ctx.createGain(),start=now+delay;
-     oscillator.frequency.value=hz;oscillator.connect(gain);gain.connect(ear||api.output);
-     gain.gain.setValueAtTime(0,start);
-     gain.gain.linearRampToValueAtTime(amp*volume,start+.005);
-     gain.gain.exponentialRampToValueAtTime(.00001,start+.45);
-     oscillator.start(start);oscillator.stop(start+.46);
-     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();if(delay)ear?.disconnect()}
-   }
- }
- // A short call, with a low fundamental and a nasal harmonic that
- // falls away as the mouth closes. The game bus handles mute and fades.
- function low(){
-   if(!api.audible||!api.output)return;
-   const ctx=api.output.context,t=ctx.currentTime;
-   const voice=ctx.createOscillator(),mouth=ctx.createBiquadFilter(),env=ctx.createGain();
-   voice.type='triangle';mouth.type='lowpass';mouth.Q.value=3.7;
-   voice.frequency.setValueAtTime(157,t);
-   voice.frequency.linearRampToValueAtTime(201,t+.16);
-   voice.frequency.exponentialRampToValueAtTime(122,t+.74);
-   mouth.frequency.setValueAtTime(578,t);mouth.frequency.linearRampToValueAtTime(271,t+.68);
-   env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(.069,t+.13);
-   env.gain.linearRampToValueAtTime(.053,t+.48);env.gain.exponentialRampToValueAtTime(.0001,t+.79);
-   voice.connect(mouth);mouth.connect(env);env.connect(api.output);
-   voice.onended=()=>{voice.disconnect();mouth.disconnect();env.disconnect()};
-   voice.start(t);voice.stop(t+.8)
- }
+ function ring(pan,volume){api.foley('cowbell',volume,pan)}
+ function low(){api.foley('cow',.77)}
  // Long hind feet, folding ears and a short white tail distinguish the
  // hares on the two banks even when they're still.
  function hare(root,head,coat){

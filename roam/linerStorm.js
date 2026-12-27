@@ -343,7 +343,7 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
    },
    get unlocked(){return visits()},get cleared(){return won},get worn(){return worn},cloud:rain.cloud,
    toggle(){worn=!worn},
-   brief(){api.beep(74,.38);api.beep(166,.22);api.speak('Drummer',won?'“Gale’s finally got some sleep. Do you want to play the encore?”':'“Gale called in a storm because we skipped his request. Get past the four sentries in Bay 02 and find out what he wanted.”',
+   brief(){api.foley('knock',.34);api.speak('Drummer',won?'“Gale’s finally got some sleep. Do you want to play the encore?”':'“Gale called in a storm because we skipped his request. Get past the four sentries in Bay 02 and find out what he wanted.”',
      'Ride to Bay 02',()=>arrive(desk.x+.18,desk.z))},
    dispose(){push.remove();panel.remove();if(active)api.root.classList.remove('nightwatch')}}
 }

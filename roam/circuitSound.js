@@ -36,10 +36,11 @@ function* grandstand(ctx){
 // nearest rival, the tyres and the surfaces along the course.
 export function circuitSound(api){
  let mix,stands,preparing;
- // Synthesize the crowd in small slices on the grid. An immediate start
- // can run the motor first and bring in the stands during the countdown.
+ // If the crowd recording is unavailable, rebuild the old background
+ // murmur in small slices. Neither path holds up an immediate start.
  function warm(){
    if(stands||!api.audible||!api.output)return;
+   if(api.samples&&!api.samples.missing('grid'))return;
    preparing??=grandstand(api.output.context);
    const step=preparing.next();
    if(step.done){stands=step.value;preparing=null}
@@ -61,12 +62,19 @@ export function circuitSound(api){
      return tap.delayTime
    });
    const source=ctx.createBufferSource(),fans=ctx.createBufferSource(),applause=ctx.createGain();
-   const bed=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+   const bed=ctx.createBuffer(1,48000,24000);
    const data=bed.getChannelData(0);
    for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1;
    source.buffer=bed;source.loop=true;
    fans.loop=true;
    applause.gain.value=0;fans.connect(applause);applause.connect(bus);
+   const crowdBed=api.samples?.loop('crowd',applause,.46,3840);
+   const exhaust=ctx.createGain();exhaust.gain.value=0;exhaust.connect(track);
+   const engine=api.samples?.loop('rpm',exhaust,1,2760);
+   // The nearest rival passes the listener independently of our throttle.
+   const rivalMotor=ctx.createGain(),side=ctx.createStereoPanner?.();
+   rivalMotor.gain.value=0;rivalMotor.connect(side||track);side?.connect(track);
+   const passing=api.samples?.loop('engine',rivalMotor,1,1930);
    const live=[source];
    function voice(q,pan){
      const gain=ctx.createGain(),pitch=q?ctx.createBiquadFilter():ctx.createOscillator();
@@ -83,28 +91,15 @@ export function circuitSound(api){
        if(stereo&&side!==undefined)stereo.pan.setTargetAtTime(side,at,.061)
      }
    }
-   const wind=voice(.69),tyres=voice(5.3),crowd=voice(1.5,-.61);
+   const wind=voice(.69),tyres=voice(3.28),crowd=voice(1.5,-.61);
    const spray=voice(.81),wake=voice(1.37,0),motor=voice(0),pack=voice(0,0);
    for(const n of live)n.start(now);
    let next=now;
    return {
-     horn(){
-       const at=ctx.currentTime,out=ctx.createGain();
-       out.gain.value=0;out.connect(bus);
-       for(const [delay,length] of [[0,.37],[.52,.62]]){
-         const t=at+delay;
-         out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(.022,t+.041);
-         out.gain.exponentialRampToValueAtTime(.0001,t+length)
-       }
-       for(const hz of [119,179.3,241]){
-         const o=ctx.createOscillator();o.type='triangle';
-         o.frequency.setValueAtTime(hz*.967,at);o.frequency.linearRampToValueAtTime(hz,at+.077);
-         o.connect(out);o.start(at);o.stop(at+1.15)
-       }
-     },
+     horn(){api.foley('raceHorn',.83)},
      drive({v,skid,tunnel,stand,air,rev,boost,wet,bike,me,field}){
        const at=ctx.currentTime;
-       if(stands&&!fans.buffer){
+       if(stands&&!fans.buffer&&(!api.samples||api.samples.missing('grid'))){
          fans.buffer=stands;fans.start(at);live.push(fans)
        }
        if(at<next)return;
@@ -119,7 +114,9 @@ export function circuitSound(api){
        crowd(at,506+103*stand,.15*stand);
        applause.gain.setTargetAtTime(.54*stand,at,.081);
        const rpm=bike?133+5.47*v:81+2.34*v;
-       motor(at,rpm+rev*72+boost*35,.008+.014*v/49+.011*rev+.007*air);
+       engine?.rate((bike?.93:.69)+.014*v+.18*rev+.16*boost);
+       exhaust.gain.setTargetAtTime(.069+.13*v/49+.091*rev+.047*boost,at,.045);
+       motor(at,rpm+rev*72+boost*35,.005+.008*v/49+.007*rev+.006*air);
        returnLevel.gain.setTargetAtTime(.41*tunnel,at,.051);
        walls[0].setTargetAtTime((8.3+me.x)*2/343,at,.075);
        walls[1].setTargetAtTime((8.3-me.x)*2/343,at,.075);
@@ -133,15 +130,22 @@ export function circuitSound(api){
        wake(at,1650+21*v,.095*tail,tail?Math.max(-1,Math.min(1,(rival.x-me.x)*.32)):0);
        if(rival){
          const shift=Math.max(-34,Math.min(34,(rival.speed-v)*Math.sign(me.s-rival.s)));
-         pack(at,(rival.bike?121:76)+3.15*rival.speed+shift,.036*(1-near/16),
-           Math.max(-1,Math.min(1,(rival.x-me.x)*.28)))
-       }else pack(at,120,0)
+         const hz=(rival.bike?121:76)+3.15*rival.speed+shift;
+         const pan=Math.max(-1,Math.min(1,(rival.x-me.x)*.28));
+         passing?.rate(.57+hz*.005);
+         side?.pan.setTargetAtTime(pan,at,.061);
+         rivalMotor.gain.setTargetAtTime(.146*(1-near/16),at,.043);
+         pack(at,hz,.013*(1-near/16),pan)
+       }else{
+         rivalMotor.gain.setTargetAtTime(0,at,.043);pack(at,120,0)
+       }
      },
      stop(){
        const at=ctx.currentTime;
        bus.gain.cancelScheduledValues(at);
        bus.gain.setTargetAtTime(0,at,.012);
        source.onended=()=>bus.disconnect();
+       crowdBed?.stop(at+.09);engine?.stop(at+.09);passing?.stop(at+.09);
        for(const n of live)n.stop(at+.09)
      }
    }

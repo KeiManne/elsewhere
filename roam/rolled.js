@@ -177,7 +177,7 @@ export function boundary(T,scene,camera,api,hero,walk){
    const state=clock.advance(dt,p);
    if(!state){alert.hidden=true;return false}
    if(alert.hidden){
-     api.note('');api.beep(115,.41);alert.hidden=false;
+     api.note('');api.foley('warning');alert.hidden=false;
      if(!actors){actors=castScene(T,scene,hero,walk,api.reduced);actors.stop()}
    }
    const text='Turn back to '+state.lane.back+'.  '+state.left+' s';

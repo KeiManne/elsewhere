@@ -99,7 +99,7 @@ export function aerostat(T,kit,site,base,height){
      const d=hypot(craft.x-track.x,craft.z-track.z,craft.y-track.y);
      if(d>9.34)return;
      balloon.visible=false;delivered=true;elapsed=0;
-     api.foley('latch',.91);api.beep(871,.146);complete();
+     api.foley('cartridge',.91);complete();
      api.note('Got it. Two years of weather data. All wind.',4.75)
    }
    return {act,step,get tracking(){return elapsed?track:null},

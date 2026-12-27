@@ -53,15 +53,20 @@ function recordings(encode){
  if(!Object.keys(result).length)throw Error('No room recordings found in '+dir);
  return result
 }
-module.exports={options,recordings};
+function effects(encode){
+ const packs=require('./sfx/sprites.json');
+ return Object.fromEntries(Object.keys(packs).map(id=>[id,encode(fs.readFileSync(local('sfx/'+id+'.mp3')))]))
+}
+module.exports={options,recordings,effects};
 if(require.main!==module)return;
 
 const logo=read('../assets/brand/icon-condensed.svg').replace(/^[\s\S]*?<svg/,'<svg').replace('id="Layer_1"','aria-hidden="true" fill="currentColor"');
 const lines=JSON.parse(read('voices/lines.json'));
 const voices=Object.fromEntries(Object.entries(lines).map(([line,id])=>[line,'data:audio/mpeg;base64,'+fs.readFileSync(local('voices/'+id+'.mp3')).toString('base64')]));
 const styles=(read('style.css')+read('atlas.css')+read('orbits.css')+read('departures.css')+read('loadout.css')+read('weaponWheel.css')+read('gym.css')+read('../sun/arcade.css')).replaceAll('@@GRAIN@@',asset('paper/grain-1.webp','image/webp')).replace('@@PAPER@@',asset('paper/clouds-1.jpg','image/jpeg'));
-const music=recordings(bytes=>'data:audio/mpeg;base64,'+bytes.toString('base64'));
-const code='(()=>{const SOUNDTRACK='+JSON.stringify(music)+';'+es.buildSync(options).outputFiles[0].text+'})();';
+const audio=bytes=>'data:audio/mpeg;base64,'+bytes.toString('base64');
+const music=recordings(audio),sfx=effects(audio);
+const code='(()=>{const SOUNDTRACK='+JSON.stringify(music)+',SFX='+JSON.stringify(sfx)+';'+es.buildSync(options).outputFiles[0].text+'})();';
 for(const embed of [false,true]){
  const subst={...icons,VOICES:JSON.stringify(voices),MODE:embed?'embedded':'',LOGO:logo,FAVICON:asset('brand/icon-condensed.svg','image/svg+xml'),CSS:styles.replace('@@HEIGHT@@',embed?'552px':'100dvh'),BUNDLE:code.replace(/<\/script/gi,'<\\/script')};
  fs.writeFileSync(local(embed?'inline.html':'index.html'),html.replace(/@@(\w+)@@/g,(_,k)=>subst[k]))

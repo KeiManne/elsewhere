@@ -51,12 +51,16 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
    decal.position.set(cell.x+.5,cell.y+.5,cell.z+.5);
    crackMap.offset.x=min(9,floor(progress*10))*.1
  }
- function sound(b,strength){
-   api.foley?.(b===2||b===11?'wood':b===12?'sand':[1,5,7,9,10].includes(b)?'grass':b===15?'metal':'stone',strength)
+ function surface(b){
+   return b===2||b===11?'wood':b===12?'sand':[1,5,7,9,10].includes(b)?'grass':b===15?'metal':'stone'
+ }
+ function strike(b,strength){
+   // The tool hits the block independently of the player's stride.
+   const kind=b===B.glass?'glass':({wood:'timber',grass:'turf',sand:'scoop',metal:'plating',stone:'rock'})[surface(b)];
+   api.foley?.(kind,strength)
  }
  function place(x,y,z,b){
-   sound(b,.73);
-   if(b===6)api.foley('glass',.35);
+   strike(b,.73);
    if(api.reduced)return;
    for(const sign of [-1,1]){
      burst(b,x+.5+sign*.52,y+.036,z+.5,3,.37,sign,0,0);
@@ -66,7 +70,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
  function hit(q,b,broken){
    const dx=q.px-q.x,dy=q.py-q.y,dz=q.pz-q.z;
    burst(b,q.x+.5+dx*.5,q.y+.5+dy*.5,q.z+.5+dz*.5,broken?37:6,broken?1:.55,dx,dy,dz);
-   sound(b,broken?.92:.38)
+   strike(b,broken?.92:.38)
  }
  const loose=[],models=new Map(),material=new T.MeshLambertMaterial({map,vertexColors:true});
  function miniature(b){
@@ -115,7 +119,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
    burst(b,p.x,p.y+.03,p.z,force>.64?14:5,force);
    if(b===B.glass)api.foley('iceStep',force);
    else if(b===B.core)api.foley('glass',force*.61);
-   else sound(b,force)
+   else api.foley?.(surface(b),force)
  }
  const palm=new T.Vector3();
  function unobstructed(p,q){

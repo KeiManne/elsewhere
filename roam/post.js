@@ -28,9 +28,9 @@ export function post($,api,found,remember,page,go,close){
  }
  function receipt(key,text){
    const fresh=!found.has(key),n=total();
-   if(fresh){remember(key);api.beep(784,.28)}
+   if(fresh)remember(key)
    const count=total();
-   if(count===n){api.note(text,5);return}
+   if(count===n){if(fresh)api.foley('journal',.58);api.note(text,5);return}
    render();api.foley('stamp');
    const route=routes.find(q=>q.keys.includes(key));
    const title=count===4?'You’ve got all four stamps. Check the mail at Keith’s house.':route.title+' stamp · '+count+' of 4';

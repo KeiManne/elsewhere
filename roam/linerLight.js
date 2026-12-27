@@ -110,30 +110,12 @@ export function deckPaint(material,texture,room){
 
 }
 
-// The two colours have different, synthetic timbres. Keep the hum alive only while frames run.
+// The handle vibrates while drawn. Swipes move air and sleeve fabric.
 function resonance(api){
  let ctx,hum,gain,was=false;
- function sweep(low,high,length,level,air){
-   const src=ctx.createOscillator(),vol=ctx.createGain(),at=ctx.currentTime;
-   src.type='triangle';src.frequency.setValueAtTime(low,at);src.frequency.exponentialRampToValueAtTime(high,at+length);
-   src.connect(vol);vol.connect(api.output);
-   if(air){
-     const n=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
-     n.buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*length),ctx.sampleRate);
-     const vals=n.buffer.getChannelData(0);
-     for(let i=0;i<vals.length;i++)vals[i]=(Math.random()-.5)*2;
-     filter.type='bandpass';filter.frequency.setValueAtTime(low*4,at);
-     filter.frequency.exponentialRampToValueAtTime(high*4,at+length);
-     n.connect(filter);filter.connect(vol);n.start()
-   }
-   vol.gain.setValueAtTime(0,at);vol.gain.linearRampToValueAtTime(level,at+length*.21);
-   vol.gain.exponentialRampToValueAtTime(.0001,at+length);src.start();src.stop(at+length)
- }
  return {
    swipe(chain){
-     if(!was)return;
-     const power=chain===3,up=chain===2;
-     sweep(up?102:power?384:268,up?378:power?56:84,power?.39:.24,power?.073:.056,true)
+     if(was)api.foley('swing',chain===3?1.27:.84,chain===2?.24:-.24)
    },
    update(on,enabled,amber,motion){
      if(!ctx){
@@ -141,14 +123,11 @@ function resonance(api){
        ctx=api.output.context;hum=ctx.createOscillator();gain=ctx.createGain();gain.gain.value=0;
        hum.type='triangle';hum.connect(gain);gain.connect(api.output);hum.start()
      }
-     if(enabled&&was!==on){
-       if(on)sweep(72,amber?468:617,.32,.096,true);
-       else sweep(404,49,.24,.089,true)
-     }
+     if(enabled&&was!==on)api.foley(on?'releaseAir':'servo',on?.47:.36);
      was=on&&enabled;
      const at=ctx.currentTime;
-     hum.frequency.setTargetAtTime((amber?74:98)+motion*30+2*Math.sin(at*9),at,.035);
-     gain.gain.cancelScheduledValues(at);gain.gain.setTargetAtTime(was?.033:0,at,.023);
+     hum.frequency.setTargetAtTime((amber?64:82)+motion*26+2*Math.sin(at*9),at,.035);
+     gain.gain.cancelScheduledValues(at);gain.gain.setTargetAtTime(was?.018:0,at,.023);
      gain.gain.setTargetAtTime(0,at+.106,.044)
    },
    dispose(){hum?.stop();gain?.disconnect()}

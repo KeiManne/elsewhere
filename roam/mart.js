@@ -422,7 +422,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  }
  function start(){
    api.read({title:'The Soda Job',kicker:'Afterglow Mart  /  Arcade',body:'You’ve got 35 seconds to grab three gold cans and reach the Pacific Wheel across the street. Each time a floor polisher hits you, you lose two seconds.',button:'Start the clock',run:()=>{
-     active=true;elapsed=polisherTime=0;home();cans.forEach(c=>c.node.visible=true);api.beep(466,.143)
+     active=true;elapsed=polisherTime=0;home();cans.forEach(c=>c.node.visible=true);api.foley('countdown')
    }})
  }
  function use(){
@@ -667,7 +667,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
      a.y=.862+(api.reduced?0:.162*sin(t*3+i));
      c.node.rotation.y=api.reduced?.74:t*1.8;
      if(active&&c.node.visible&&hypot(a.x-player.x,a.z-player.z)<.913){
-       c.node.visible=false;api.beep(540+count()*134,.112)
+       c.node.visible=false;api.foley('can',.62+.09*count())
      }
      c.ring.visible=c.node.visible
    }

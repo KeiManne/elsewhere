@@ -45,7 +45,10 @@ function monitor(){
    // to hear over the room. Check every take, including rare return lines.
    const files=Object.entries(require('./voices/lines.json')).map(([line,id])=>
      [line,require('node:fs').readFileSync(__dirname+'/voices/'+id+'.mp3','base64')]);
-   const {quiet,cues}=await p.evaluate(async files=>{
+   const acoustics=require('node:fs').readFileSync(__dirname+'/acoustics.js','base64');
+   const {quiet,cues,mix}=await p.evaluate(async ({files,acoustics})=>{
+     const {voicePath}=await import('data:text/javascript;base64,'+acoustics);
+     const mix={peak:0,quiet:0,loud:-Infinity,failures:[]};
      const ctx=new OfflineAudioContext(1,1,24000),quiet=[],cues={};
      for(const [line,data] of files){
        const buf=await ctx.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
@@ -61,12 +64,24 @@ function monitor(){
          for(let k=i;k<Math.min(i+1200,samples.length);k+=8)sum+=Math.abs(samples[k]);
          track+=Math.min(15,Math.round(sum)).toString(16)
        }
-       cues[line]=track
+       cues[line]=track;
+       // Render the closest voice with the strongest room reflections.
+       // A soft attack must not conceal a peak later in the line.
+       const render=new OfflineAudioContext(2,buf.length+1920,24000);
+       const source=render.createBufferSource();source.buffer=buf;
+       voicePath(source,render.destination,'liner');source.start();
+       const out=await render.startRendering();
+       let peak=0,sum=0;
+       for(let i=0;i<2;i++)for(const x of out.getChannelData(i)){peak=Math.max(peak,Math.abs(x));sum+=x*x}
+       const rms=10*Math.log10(.5*sum/buf.length);
+       if(!(peak<.9&&rms>=-30&&rms< -17))mix.failures.push({line,peak,rms});
+       mix.peak=Math.max(peak,mix.peak);mix.quiet=Math.min(rms,mix.quiet);mix.loud=Math.max(rms,mix.loud)
      }
-     return {quiet,cues}
-   },files);
+     return {quiet,cues,mix}
+   },{files,acoustics});
    assert.deepEqual(quiet,[],'Lines below -30 dB RMS: '+JSON.stringify(quiet));
-   console.log('PASS voice levels',files.length);
+   assert.deepEqual(mix.failures,[],'Voice mix: '+JSON.stringify(mix));
+   console.log('PASS voice levels',files.length,mix);
    const path=__dirname+'/voices/mouth.json';
    if(process.argv.includes('--bake')){
      require('node:fs').writeFileSync(path,JSON.stringify(cues,null,1)+'\n');
@@ -100,12 +115,13 @@ function monitor(){
    assert(sounds.car.end>.4&&sounds.car.end<1&&sounds.skiff.end>1.25,'Starter and thrusters');
    assert(Math.abs(sounds.forge.peak/sounds.skiff.peak-.51)<.02,'Mercury furnace volume');
    console.log('PASS gym, laptop, car, skiff and furnace',sounds);
+   await require('./sfx.cjs')(p);
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(setup);await p.addInitScript(monitor);
    await p.goto(pathToFileURL(__dirname+'/index.html').href,{waitUntil:'domcontentloaded'});
    const bands={
-     dunes:[891,187,740],street:[224,162,478,984,242,663,871,1287],shop:[287,1783],gym:[214,1130],
-     race:[350,'GainNode'],cabin:[415,109],shelf:[510,415,109],ice:[510],noLoops:[],muted:[]
+     dunes:[891,187,740,1730],street:[224,162,478,984,242,663,871,1287,3150,3260],shop:[287,1783],gym:[214,1130],
+     race:[350,3840,2760,1930],cabin:[415,109],shelf:[510,2340,415,109],ice:[510,2340],liner:[845],noLoops:[],muted:[]
    };
    const check=async(place,route,mix='noLoops')=>{
      const muted=mix==='muted';
@@ -139,7 +155,8 @@ function monitor(){
    await check('circuit',()=>{click('#sound');tick(4)},'muted');
    await check('circuit',()=>{click('#sound');tick(4)},'race');
    await check('circuit',()=>{key('KeyW',false);tap('KeyR');tick(2)},'race');
-   for(const id of ['valley','house','liner'])await check(id,destination=>mapTo(destination));
+   for(const id of ['valley','house'])await check(id,destination=>mapTo(destination));
+   await check('liner',()=>mapTo('liner'),'liner');
    await check('liner',()=>{click('#map');click('[data-go=cantina]');tick(6);test(found().includes('liner-cantina'),'cantina')});
    await check('liner',()=>{tap('KeyI');click('[data-item=shuttle]');click('.inspect .action');tick(8)},'cabin');
    await check('jazz',()=>mapTo('jazz'));

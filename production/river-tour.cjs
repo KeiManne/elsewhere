@@ -28,8 +28,9 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
      await tick(203);await view('clear');return
    }
    // Walk to the end of the island. There is no shortcut across the railings.
-   await turn(-237);await act('W',318);await tick(20);
-   await turn(320);await act('W',37);await tick(20);await turn(321,-35);
+   // A phone swipe covers more of the turn than the same mouse drag.
+   await turn(phone?-186:-237);await act('W',318);await tick(20);
+   await turn(phone?251:320);await act('W',37);await tick(20);await turn(phone?252:321,-35);
    await tick(3390);await view('tracks','Wave the tram around');
    await use('#interact');await tick(62);await view('wave');
    await page.evaluate(()=>{
@@ -44,6 +45,9 @@ module.exports=async({page,phone,resize,tick,act,turn,use,stop})=>{
      frames60(48)
    });
    await view('onboard');await tick(196);
+   // The recorder advances game frames faster than the driver can speak.
+   // Let Web Audio finish before checking the flag set by the next frame.
+   await page.waitForFunction(()=>{frames60(2);return $('#conversation').hidden},null,{polling:25,timeout:5800});
    await page.evaluate(()=>test(localStorage.getItem('km.tram.wave.-1')==='aboard','Heard the return'));
    await use('.express');await tick(212);await view('got-off');return
  }

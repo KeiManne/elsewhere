@@ -3,6 +3,8 @@ import {session,reflections} from './music/session.js';
 import {revue,tempo} from './music/volga.js';
 import {score,oddNuts,regatta} from './scores.js';
 import {effects} from './foley.js';
+import {sampleBank} from './samples.js';
+import {earlyReturns} from './acoustics.js';
 import {recordPlayer} from './records.js';
 
 // Keep the whole game on one audio clock unlocked by the sound button.
@@ -22,9 +24,9 @@ const partials={
 function gain(to,value){
  const g=to.context.createGain();g.gain.value=value;g.connect(to);return g
 }
-function track(place,master,noise,waves,answer,level){
+function track(place,master,noise,waves,answer,level,samples){
  const ctx=master.context,start=ctx.currentTime,beat=60/bpm[place],bus=gain(master,0);
- const sources=new Set(),echo=ctx.createDelay(1),instruments=gain(bus,level);
+ const loops=[],sources=new Set(),echo=ctx.createDelay(1),instruments=gain(bus,level);
  bus.gain.setTargetAtTime(1,start,.09);
  echo.delayTime.value=({dunes:.48,jazz:.156,pressing:.124,orbit:.54,moon:.65,valley:.36})[place]||.183;
  echo.connect(gain(instruments,.13));
@@ -34,6 +36,9 @@ function track(place,master,noise,waves,answer,level){
    src.start(at);
    if(duration)src.stop(at+duration+.02);
    return src
+ }
+ function texture(id,to,level,cutoff,rate){
+   const loop=samples.loop(id,to,level,cutoff,rate);loops.push(loop);return loop
  }
  function osc(hz,voice){
    const src=ctx.createOscillator();src.frequency.value=hz;
@@ -100,7 +105,7 @@ function track(place,master,noise,waves,answer,level){
  function pulse(param,rate,amount){
    const g=ctx.createGain();g.gain.value=amount;g.connect(param);begin(osc(rate),g)
  }
- let motor,volume,tyres,shore,road,tread,scrape,rubber,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,shafts,previous=-1;
+ let engine,motor,volume,tyres,shore,road,tread,scrape,rubber,roadPitch,intake,clutch=0,gear=0,wind,rotor,rotorPan,turbine,shafts,previous=-1;
  // The freezer motors are audible through the staircase. Keep the same
  // shop channel so the tape and metal footfalls retain their tails.
  let chill;
@@ -117,14 +122,15 @@ function track(place,master,noise,waves,answer,level){
    pulse(filter.frequency,.097,131);pulse(dust.gain,.13,.034);
    noiseBand(gain(dust,.57),1063,.95,start)
  }else if(place==='ice'){
-   const wind=gain(bus,.154),band=noiseBand(wind,510,1.1,start);
-   pulse(wind.gain,.093,.062);pulse(band.frequency,.074,195);
+   const wind=gain(bus,.103),band=noiseBand(wind,510,1.1,start);
+   texture('breeze',wind,.86,2340,1.21);
+   pulse(wind.gain,.093,.045);pulse(band.frequency,.074,195);
    for(const hz of [278,417.45]){
      const mast=gain(bus,.003);pulse(mast.gain,.28,.0026);begin(osc(hz),mast)
    }
  }else if(place==='dunes'){
    // The fans wind down when Keith steps off. The wind remains in the scene.
-   volume=gain(bus,0);motor=begin(osc(51,'bass'),volume);
+   volume=gain(bus,0);motor=begin(osc(51,'motor'),volume);
    pulse(motor.frequency,2.9,.51);
    // Keep the opening note clear of the broadband hiss from the wind
    // and rotor. Both still respond to shelter and distance independently.
@@ -134,6 +140,7 @@ function track(place,master,noise,waves,answer,level){
    const airBed=gain(breeze,0);
    airBed.gain.setTargetAtTime(1,start,.92);
    wind=gain(airBed,1);
+   texture('breeze',wind,.108,1730,.91);
    // Twelve vanes pass the mast in each turn. A faint scrape from
    // the bearing is audible from the yard, falling away on the road.
    rotorPan=ctx.createStereoPanner?.();
@@ -143,14 +150,15 @@ function track(place,master,noise,waves,answer,level){
    pulse(vanes.gain,.48*12/(2*Math.PI),.052);
    pulse(bearing.gain,.48/(2*Math.PI),.018);
    noiseBand(vanes,891,1.84,start);
-   begin(osc(144.3,'sine'),bearing);
-   for(const [hz,level,rate,depth] of [[187,.12,.104,.48],[740,.025,.139,.72]]){
+   begin(osc(144.3,'motor'),bearing);
+   for(const [hz,level,rate,depth] of [[187,.093,.104,.48],[740,.019,.139,.72]]){
      const air=gain(wind,level),band=noiseBand(air,hz,.65,start);
      pulse(air.gain,rate,level*depth);pulse(band.frequency,rate*.67,hz*.26)
    }
  }else if(place==='liner'){
    // The ship's two generators beat slightly out of phase.
-   for(const hz of [54.9,55.23,110.4])begin(osc(hz,'bass'),gain(bus,.013))
+   texture('breeze',bus,.067,845,.61);
+   for(const hz of [54.9,55.23,110.4])begin(osc(hz,'motor'),gain(bus,.008))
  }else if(place==='gym'){
    // Let the skipping rope and the actual hits set the rhythm.
    const fan=gain(bus,.076);
@@ -160,7 +168,7 @@ function track(place,master,noise,waves,answer,level){
    begin(osc(99.6),gain(fan,.075));
    noiseBand(gain(bus,.012),1130,.96,start)
  }else if(place==='city'||place==='circuit'||place==='orbit'){
-   volume=gain(bus,0);motor=begin(osc(36,place==='orbit'?'keys':'motor'),volume);
+   volume=gain(bus,0);motor=begin(osc(36,place==='orbit'?'keys':'motor'),place==='orbit'?volume:gain(volume,.57));
    pulse(motor.frequency,place==='circuit'?11:5.7,place==='orbit'?.16:.71);
    if(place==='orbit'){
      // Inside the cabin the engine load reaches the listener through
@@ -184,28 +192,30 @@ function track(place,master,noise,waves,answer,level){
      const distant=gain(bus,.106);
      // Four cylinders, two firings per turn. Intake and note drop together
      // when the automatic changes up. Hysteresis keeps it quiet in a queue.
-     intake=noiseBand(gain(volume,2.3),224,1.12,start);
+     engine=texture('engine',volume,2.93,3150,.81);
+     intake=noiseBand(gain(volume,1.68),224,1.12,start);
      const exhaust=begin(osc(19,'motor'),gain(volume,.49));
      pulse(exhaust.frequency,3.17,.43);
      roadPitch=exhaust.frequency;
      pulse(noiseBand(distant,162,.68,start).frequency,.077,26);
      shore=gain(bus,0);
-     const tide=gain(shore,.64);
+     texture('wash',shore,1.19,3260,.79);
+     const tide=gain(shore,.41);
      pulse(tide.gain,.131,.32);
      pulse(noiseBand(tide,478,.64,start).frequency,.069,80);
      tyres=gain(stage||bus,0);
      noiseBand(tyres,984,.54,start);
      noiseBand(gain(tyres,1.8),242,.88,start);
      road=gain(bus,0);tread=noiseBand(road,663,.65,start);
-     scrape=gain(bus,0);rubber=noiseBand(scrape,871,8.6,start);
-     noiseBand(gain(scrape,.51),1287,5.7,start)
+     scrape=gain(bus,0);rubber=noiseBand(scrape,871,4.1,start);
+     noiseBand(gain(scrape,.37),1287,3.3,start)
    }
  }
  function play(step,time){
    const bar=(step>>2)&7,n=step%4;
    if(place==='dunes'){
      const k=[38,45,50,41,38,48,45,53][step%8];
-     note(k,time,11,.046,'sine',2.2);note(k+12.07,time+.28,8,.012,'sine',1.6)
+     note(k,time,11,.039,'keys',2.2);note(k+12.07,time+.28,8,.008,'keys',1.6)
    }else if(band?.ready&&(place==='lounge'||place==='jazz')){
      trio(band,pit,step,time,beat,chords[bar],place==='jazz',answer)
    }else if(place==='lounge'){
@@ -243,16 +253,15 @@ function track(place,master,noise,waves,answer,level){
      note([60,67,72,76,69,72,64,62][step%8],time,.28,.017,'lead')
    }else if(place==='liner'){
      if(!n)note([45,41,38,40][bar%4],time,4.8,.036,'bass',.46);
-     if(step%8===1){note(81,time,.61,.017,'sine');note(76,time+.235,.9,.012,'sine')}
+     if(step%8===1)noiseBand(envelope(time,1.01,.037,.073),341,.72,time,1.01);
      if(n===2)hit('rim',time,.009)
    }else if(place==='ice'){
-     if(n===0)note([73,76,83,71][bar%4],time,4.25,.023,'sine',.74)
+     if(n===0)noiseBand(envelope(time,2.85,.083,.74),466,1.75,time,2.85)
    }else if(place==='moon'){
-     // A single glassy radio reply in the quiet, with no air or engine.
+     // Keep only the low swell under the suit. No outdoor air or engine.
      if(!n){
        const k=[74,69,66,73,71,64,69,62][bar];
-       note(k,time,4.86,.031,'sine',.048);note(k+12.04,time+.053,3,.008,'sine',.11);
-       note(k-24,time+.57,5.25,.025,'sine',.78)
+       note(k-24,time,5.25,.024,'bass',.58)
      }
    }else if(place==='circuit'&&band.ready)regatta(band,pit,step,time,beat);
    else score(place,step,time,beat,note,hit)
@@ -376,6 +385,7 @@ function track(place,master,noise,waves,answer,level){
        if(v>up[gear]){gear++;clutch=now+.136}
        while(gear&&v<up[gear-1]*.71)gear--;
        const hz=30+v*ratio[gear],load=now<clutch?.49:1;
+       engine.rate(.68+hz*.0081);
        motor.frequency.setTargetAtTime(hz,now,.074);
        roadPitch.setTargetAtTime(hz*.497,now,.084);
        intake.frequency.setTargetAtTime(hz*2.56,now,.058);
@@ -392,6 +402,7 @@ function track(place,master,noise,waves,answer,level){
      // landing gear. Mute and visibility still gate the output.
      bus.gain.setTargetAtTime(0,now,linger?.427:.043);
      for(const node of sources)node.stop(now+(linger?1.92:.26));
+     for(const loop of loops)loop.stop(now+(linger?1.92:.26));
      setTimeout(()=>{echo.disconnect();bus.disconnect()},linger?2000:300)
    }
  }
@@ -399,7 +410,7 @@ function track(place,master,noise,waves,answer,level){
 
 
 export function makeSound(profiles){
- let ctx,output,bed,underlay,noise,channel,foley,music,timer,area='dunes',enabled=false,speed=-1;
+ let ctx,output,world,bed,underlay,noise,samples,channel,foley,music,timer,area='dunes',enabled=false,speed=-1;
  const waves={},keys=[];
  const records=recordPlayer(profiles,v=>music?.volume(v));
  records.reload();
@@ -407,11 +418,12 @@ export function makeSound(profiles){
    const Audio=window.AudioContext||window.webkitAudioContext;
    if(!Audio)return;
    ctx=new Audio();output=gain(ctx.destination,0);
+   world=gain(output,1);samples=sampleBank(ctx);
    underlay=gain(output,1);bed=gain(underlay,1);
-   noise=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
-   const samples=noise.getChannelData(0);
+   noise=ctx.createBuffer(1,24000*3,24000);
+   const pcm=noise.getChannelData(0);
    let s=0x6d2b79f5;
-   for(let i=0;i<samples.length;i++){s^=s<<13;s^=s>>>17;s^=s<<5;samples[i]=(s>>>0)/2147483648-1}
+   for(let i=0;i<pcm.length;i++){s^=s<<13;s^=s>>>17;s^=s<<5;pcm[i]=(s>>>0)/2147483648-1}
    for(const [key,values] of Object.entries(partials)){
      waves[key]=ctx.createPeriodicWave(new Float32Array(values.length),new Float32Array(values))
    }
@@ -428,25 +440,35 @@ export function makeSound(profiles){
      const old=channel;old.gain.setTargetAtTime(0,ctx.currentTime,tail?.37:.018);
      setTimeout(()=>old.disconnect(),tail?1680:150);channel=foley=null
    }
+   samples.enable(enabled&&!document.hidden,area);
    if(!enabled||document.hidden){
      records.enter(area,null);
      output.gain.setTargetAtTime(0,ctx.currentTime,.009);
      timer=setTimeout(()=>ctx.suspend().catch(()=>{}),310);return
    }
    ctx.resume().catch(()=>{});output.gain.setTargetAtTime(1,ctx.currentTime,.012);
-   channel=gain(output,1);foley=effects(channel,noise);
+   channel=gain(world,1);earlyReturns(channel,world,area);
+   foley=effects(channel,noise,samples);
    // Check the player's record before the scheduler queues the first note.
    records.enter(area,bed);
    if(bpm[area]){
-     music=track(area,gain(bed,.56),noise,waves,answer,records.band);music.drive(speed)
+     music=track(area,gain(bed,.56),noise,waves,answer,records.band,samples);music.drive(speed)
    }
  }
  document.addEventListener('visibilitychange',sync);
  return {
    records,
    get output(){return output},
+   get world(){return world},
+   get samples(){return samples},
+   get area(){return area},
    get solo(){return area==='lounge'?music?.solo:undefined},
-   duck(on){if(bed)bed.gain.setTargetAtTime(on?.29:1,ctx.currentTime,on?.041:.21)},
+   duck(on){
+     if(!bed)return;
+     const now=ctx.currentTime;
+     bed.gain.setTargetAtTime(on?.32:1,now,on?.031:.24);
+     world.gain.setTargetAtTime(on?.61:1,now,on?.028:.173)
+   },
    enable(on){
      if(enabled===on)return;
      if(on&&!ctx)init();
@@ -489,27 +511,21 @@ export function makeSound(profiles){
    },
    piano(hz){
      if(!channel||!Number.isFinite(hz))return;
-     // A soft electric piano. The tine rings longer than the hammer.
-     const at=ctx.currentTime;
+     // The pocket keys share the club piano. Keep the hammers audible
+     // even if the band recording is still on its way.
+     const at=ctx.currentTime,key=Math.round(69+12*Math.log2(hz/440));
      if(area==='pressing'||area==='jazz'){
        if(keys.length&&at-keys.at(-1).at>1.86)keys.length=0;
        if(keys.length===8)keys.shift();
-       keys.push({at,key:Math.round(69+12*Math.log2(hz/440))})
+       keys.push({at,key})
      }
-     for(const [ratio,volume,life] of [[1,.094,1.42],[2.006,.033,.83],[3.014,.016,.52],[6.76,.013,.106]]){
-       const o=ctx.createOscillator(),g=gain(channel,0);
-       o.frequency.value=hz*ratio;o.connect(g);
-       g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(volume,at+.008);
-       g.gain.exponentialRampToValueAtTime(.0001,at+life);o.start(at);o.stop(at+life+.02)
-     }
-   },
-   beep(hz=530,len=.09){
-     if(!channel)return;
-     const at=ctx.currentTime,o=ctx.createOscillator(),g=gain(channel,0);
-     o.frequency.value=hz;o.connect(g);
-     g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.064,at+.012);
-     g.gain.exponentialRampToValueAtTime(.0001,at+Math.max(.05,len));
-     o.start();o.stop(at+len+.07)
+     foley?.('escapement',.49);
+     const band=session(ctx);
+     if(band.ready)return band.play(channel,'piano',key,at,1.24,.29);
+     const o=ctx.createOscillator(),g=gain(channel,0);
+     o.frequency.value=hz;o.setPeriodicWave(waves.keys);o.connect(g);
+     g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.081,at+.009);
+     g.gain.exponentialRampToValueAtTime(.0001,at+1.27);o.start(at);o.stop(at+1.29)
    }
  }
 }

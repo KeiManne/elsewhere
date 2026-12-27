@@ -45,7 +45,7 @@ function flashing(ctx,noise,channel,start){
 }
 
 function avenue(api,office){
- const {stream,clock,partials,enclosure,dispose,ctx,start,channel,noise}=cityAcoustics(api.output);
+ const {stream,clock,impact,enclosure,dispose,ctx,start,channel,noise}=cityAcoustics(api.output,api.samples);
  const voices=[channel(),channel()];
  let recording,vendor,shout,called=0;
  // The first 19.88 s contain the crowd. The two carts and the people
@@ -69,8 +69,8 @@ function avenue(api,office){
    return out.vol.gain
  }
  const air=stream(227,.781,-.73),rumble=stream(138,.849,.59);
- const road=stream(724,1.273),motor=stream(87),spray=stream(2173,1.716);
- const rail=stream(189,1.355),traction=stream(186),wheel=stream(991,12.92),slide=stream(1886,1.39);
+ const road=stream(724,1.273),motor=stream(87,0,0,'engine'),spray=stream(2173,1.716);
+ const rail=stream(189,1.355),traction=stream(186),wheel=stream(991,5.56),slide=stream(1886,1.39);
  const vent=stream(1623,1.12);
  const left=stream(417,2.17,-.714),right=stream(696,3.16,.687);
  let next=0,foot=0,last=-1,sleeper=0,flash=0,call=0,roof;
@@ -115,7 +115,7 @@ function avenue(api,office){
    road(power*.241*above*(1-.73*cover),pan,(311+pitch*47)*(1-.32*cover));
    spray(power*.089*above*(1-.85*cover),pan,1269+pitch*72);
 
-   // Door chime, air valves, rail joints and wheel squeal all follow
+   // The door, air valves, rail joints and wheel squeal all follow
    // the clock driving the carriage, including a return down the stairs.
    const mouth=subway.z+subway.run+1.52;
    const dist=hypot(p.x-subway.x,p.z-mouth);
@@ -129,16 +129,16 @@ function avenue(api,office){
    slide(.079*g*sin(Math.PI*train.doors),side,727+964*train.doors);
    if(g>.042&&last>=0&&train.phase>last){
      if(last<4.927&&train.phase>=4.927){
-       partials(side,now,[[1033,.069*g,.403],[2081,.016*g,.154],[783,.064*g,.59,.247],[1572,.018*g,.28,.247]])
+       impact('warning',.6*g,side)
      }
      if(last<6.674&&train.phase>=6.674||last<1.599&&train.phase>=1.599){
-       partials(side,now,[[176,.113*g,.17,0,64],[355,.067*g,.122,.031,214],[971,.036*g,.071,.026]])
+       impact('railDoor',g,side)
      }
    }
    const span=floor(train.x/3.312);
    if(volume>.041&&sleeper!==span&&speed>.68&&abs(span-sleeper)<2){
      for(const delay of [0,.531/speed]){
-       partials(side,now+delay,[[123,.036*volume,.134,0,57],[327,.027*volume,.097,0,146],[746,.018*volume,.062]])
+       impact('railJoint',.61*volume,side,delay)
      }
    }
    sleeper=span;last=train.phase;
@@ -174,7 +174,7 @@ function avenue(api,office){
      flash=time+.67+1.47*abs(sin(time*.378))
    }
    if(show>.63&&time>call){
-     partials(bearing(12,-116),now,[[932,.026,.93],[2794,.009,.51],[1243,.036,1.36,.14],[1867,.012,.63,.14]]);
+     api.foley('encore',.53,bearing(12,-116));
      if(recording)voice(call?26.88:24.45,call?2.905:2.376,.426,.27);
      call=time+15
    }

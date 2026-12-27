@@ -689,7 +689,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  const bladeAction=use(-13,45.7,'Take the amber saber',takeAmber,0,3.56);
  const friend=use(-13,51,'Wake the little droid',()=>{
    if(met)return;
-   focus('Pip');met=arriving=true;bill.label='Settle Pip’s bill';waking=api.reduced?0:1;api.beep(627,.14);
+   focus('Pip');met=arriving=true;bill.label='Settle Pip’s bill';waking=api.reduced?0:1;api.foley('servo',.68);
    api.speak?.('Pip','You’re picking up the bill, right?');
    api.discover('liner-pip','');pipHint=true
  },0,3.48);
@@ -769,7 +769,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        if(tip<ding+.619)printBill(true);
        finishPayment();glance='';blend=0
      }
-     playing=!playing;arriving=true;waking=0;api.beep(playing?523:210,.15);
+     playing=!playing;arriving=true;waking=0;api.foley(playing?'servo':'stow',.8);
      api.note(playing?'Pip can hover and pull in loose nuts.':'You’re back with the knight.')
    },
    levels:song.levels,fill:song.fill,get songBeat(){return count},

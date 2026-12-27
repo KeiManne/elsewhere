@@ -81,7 +81,7 @@ function start(){
    const el=$('#toast');el.hidden=!text;el.textContent=text;clock=seconds;
    if(text&&!reduced.matches)el.animate([{opacity:.15,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:175})
  }
- const {beep,foley}=sound;
+ const {foley}=sound;
  function audio(on){
    if(!on)voices.mute();
    try{sound.enable(on);audible=!!on&&!!sound.output}catch{audible=false}
@@ -97,8 +97,8 @@ function start(){
    $('#switch').setAttribute('aria-label',label||'Vehicle');
    if(keys!=null)$('#keys').textContent=keys
  }
- const api={openPanel(title,content,kind){page(title,content,kind);return inside},closePanel:close,motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,retire(root){root.removeFromParent();afterLink(()=>release(root,null))},get arrival(){return arrival},note,beep,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
-   get cover(){return cover},get audible(){return audible},get output(){return sound.output},get musicGain(){return sound.records.band},get reduced(){return reduced.matches},
+ const api={openPanel(title,content,kind){page(title,content,kind);return inside},closePanel:close,motion,piano:sound.piano,collision:sound.collision,speak:voices.speak,stopVoice:voices.stop,mouth:voices.mouth,spokenTime:voices.spokenTime,get speaking(){return voices.speaking},get spokenLine(){return voices.line},get speaker(){return voices.speaker},get captions(){return voices.captions},portrait,storage:profiles.storage,get player(){return profiles.name},preview:(canvas,model,angle)=>modelView(renderer,canvas,model,angle),camp:{},clear:inputs.free,buttons:inputs.buttons,route:name=>gear.route(name,level),prepare,discardNext,afterLink,cross,retire(root){root.removeFromParent();afterLink(()=>release(root,null))},get arrival(){return arrival},note,foley,prompt,vehicle,icons,photos,root,hud:$('#special'),markers:$('#markers'),
+   get cover(){return cover},get audible(){return audible&&visible&&!document.hidden},get output(){return sound.world},get samples(){return sound.samples},get musicGain(){return sound.records.band},get reduced(){return reduced.matches},
    get solo(){return sound.solo},get arrivedRiding(){return (id==='dunes'&&level?level.snapshot().ride:paths.dunes?.ride)??true},audio,play,browse,read:story,exit:()=>{if(id==='jazz')api.camp.jazzReturn=true;if(id==='gym')api.camp.gymReturn=true;travel(id==='taqueria'||id==='nyc'?'melbourne':id==='jazz'||id==='gym'||id==='melbourne'?'city':'dunes',true)},go:(dest,cancel)=>travel(dest,true,null,cancel),reserve,
    discover:(key,text)=>{const n=mail.stamps.length;mail.receipt(key,text);if(n!==mail.stamps.length)stats.send()},answer:()=>mail.answer(),
    has:key=>found.has(key),remember,mobile};
@@ -222,9 +222,9 @@ function start(){
      hud:{get:()=>slot.active?api.hud:slot.hud},
      markers:{get:()=>slot.active?api.markers:slot.markers},
      arrival:{value:info},
-     audible:{get:()=>slot.active&&audible}
+     audible:{get:()=>slot.active&&api.audible}
    });
-   for(const method of ['prompt','vehicle','note','beep','foley','speak','stopVoice','buttons'])isolated[method]=(...args)=>{
+   for(const method of ['prompt','vehicle','note','foley','speak','stopVoice','buttons'])isolated[method]=(...args)=>{
       if(slot.active)return api[method](...args);
       else slot[method]=args
    };
@@ -561,7 +561,7 @@ function start(){
    if($('#sound').hasAttribute('aria-pressed'))profiles.storage.setItem('km.mute',audible?'no':'yes');
    else audio(profiles.storage.getItem('km.mute')!=='yes');
    const first=!found.has('dunes')&&!mail.stamps.length&&!found.has('coordinates');
-   cover=false;root.classList.remove('cover');beep(395,.2);focus();
+   cover=false;root.classList.remove('cover');foley('unfold',.73);focus();
    if(first)guide.show(true);else opening();
  }
  function stopArcade(){
@@ -569,7 +569,7 @@ function start(){
  }
  function play(which){
    voices.stop();inputs.free();sound.change('arcade');$('#arcade').hidden=false;$('#ui').hidden=true;
-   arcade=openArcade(which,$('#arcade'),{onExit:stopArcade,beep,foley,returning:found.has('port-jack'),speak:voices.speak,onWin:score=>{
+   arcade=openArcade(which,$('#arcade'),{onExit:stopArcade,foley,returning:found.has('port-jack'),speak:voices.speak,onWin:score=>{
      const first=!found.has('port-'+which);
      remember('port-'+which);
      $('#arcade .sa-rule').textContent=which==='orbit'?'You scored '+score+'.':first?'You beat Mox. His token is in your inventory.':'You beat Mox again.'

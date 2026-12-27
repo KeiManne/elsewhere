@@ -155,7 +155,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
  }
  // Pan the current towards nearby wet cells. Dams and excavated channels
  // move the audible bank just as they move the foam.
- let noise,volume,band,pan,next=0;
+ let noise,wash,volume,band,pan,next=0;
  function listen(dt,p,yaw){
    if(!api.audible||!api.output){dispose();return}
    if((next-=dt)>0)return;
@@ -176,13 +176,15 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    balance+=falls*6*(dx*rx+dz*rz)/(d+.01);weight+=6*falls;
    if(weight<.0005){dispose();return}
    if(!noise){
-     const n=ctx.sampleRate*3,buffer=ctx.createBuffer(1,n,ctx.sampleRate),samples=buffer.getChannelData(0);
+     const n=24000*2,buffer=ctx.createBuffer(1,n,24000),samples=buffer.getChannelData(0);
      let seed=742;
      for(let i=0;i<n;i++)samples[i]=((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1;
      noise=ctx.createBufferSource();noise.loop=true;noise.buffer=buffer;
      volume=ctx.createGain();volume.gain.value=0;
      band=ctx.createBiquadFilter();band.type='bandpass';band.Q.value=.47;
      pan=ctx.createStereoPanner?.();
+     api.samples?.warm('water');
+     wash=api.samples?.loop('wash',band,2.37,3120,1.14);
      noise.connect(band);band.connect(volume);volume.connect(pan||api.output);
      pan?.connect(api.output);noise.start()
    }
@@ -193,7 +195,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
  function dispose(){
    if(!noise)return;
    const now=volume.context.currentTime;
-   volume.gain.setTargetAtTime(0,now,.024);noise.stop(now+.14);
+   volume.gain.setTargetAtTime(0,now,.024);noise.stop(now+.14);wash?.stop(now+.14);wash=null;
    const nodes=[noise,band,volume,pan];
    noise.onended=()=>{for(const node of nodes)node?.disconnect()};
    noise=null

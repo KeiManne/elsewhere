@@ -54,7 +54,7 @@ export function* buildBasin(T,scene,camera){
    const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0xb4200d,emissive:0x530e03,side:T.DoubleSide,roughness:1}));
    const ad=relay&&print(T,'relay',width/len);
    if(ad){mesh.material.map=ad;mesh.material.color.set(0xffffff);mesh.material.emissive.set(0x000000)}
-   mesh.position.set(x,y+high-len*.54,z);mesh.castShadow=true;scene.add(mesh);
+   mesh.position.set(x,y+high-len*.54,z);mesh.castShadow=!mobileShadow;scene.add(mesh);
  }
  // A small cluster of wind towers marks the last pass before Port Nami.
  const drum=new T.CylinderGeometry(1,1,1,16),dome=new T.SphereGeometry(1,16,8,0,2*PI,0,PI/2);

@@ -580,4 +580,47 @@ test('firstFigure slices multi-material desert groups on mobile and primes their
    assert.equal(scratchTarget.texture.internalFormat,'R11F_G11F_B10F');
    assert.equal(currentTarget,null)
  }finally{light.dispose();box.dispose();a.material.dispose();b.material.dispose();c.material.dispose()}
-})
+});
+
+test('sceneLight dispose frees world depthTexture, is idempotent and survives a lost WebGL context',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera();
+ const light=sceneLight(T,scene,null,'dunes');
+ const mainView=scene.userData.mainView;
+ let depthDisposed=0,worldDisposed=0;
+ mainView.depthTexture.addEventListener('dispose',()=>{depthDisposed++});
+ mainView.addEventListener('dispose',()=>{worldDisposed++});
+
+ // A lost WebGL context or null internalformat parameter must never throw during draw.
+ let renderCalls=0;
+ const lostRenderer={
+   domElement:{width:1280,height:720,clientWidth:1280,clientHeight:720},
+   extensions:{has:()=>true},
+   getContext:()=>({isContextLost:()=>true,getInternalformatParameter:()=>null}),
+   getRenderTarget:()=>null,setRenderTarget(){},
+   render(){renderCalls++}
+ };
+ light.draw(lostRenderer,eye);
+ assert.equal(renderCalls,0);
+
+ // A driver returning null for getInternalformatParameter falls back safely to 0 samples.
+ const nullFormatRenderer={
+   domElement:{width:1280,height:720,clientWidth:1280,clientHeight:720},
+   extensions:{has:()=>true},
+   getContext:()=>({isContextLost:()=>false,getInternalformatParameter:()=>null}),
+   getRenderTarget:()=>null,setRenderTarget(){},
+   render(){renderCalls++}
+ };
+ light.draw(nullFormatRenderer,eye);
+ assert.ok(renderCalls>0);
+
+ const beforeDispose=worldDisposed;
+ light.dispose();
+ light.dispose();
+ assert.equal(depthDisposed,1);
+ assert.equal(worldDisposed-beforeDispose,1);
+ assert.equal(scene.userData.mainView,undefined);
+ // Draw after dispose is a clean no-op.
+ const before=renderCalls;
+ light.draw(nullFormatRenderer,eye);
+ assert.equal(renderCalls,before)
+});

@@ -157,10 +157,27 @@ export function glazing(T){
  // its actual frontage then, keeping one mirror pass for every window.
  const walls=[];
  function shopGlass(enamel,x,z){
-   walls.push({x,normal:-1,box:new T.Box3(new T.Vector3(x-.15,.06,z-6.3),new T.Vector3(x,2.86,z+6.3))});
+   walls.push({x,z,zSpan:6.5,normal:-1,box:new T.Box3(new T.Vector3(x-.15,.06,z-6.3),new T.Vector3(x,2.86,z+6.3))});
    return sheet(false,enamel)
  }
  return {clear:sheet(false),room:sheet(true),walls,shopGlass}
+}
+
+// Match storefront mirror cost to the active graphics tier without dropping
+// passing reflections from the pavement or shop windows.
+export function reflectionBudget({touchAuto=false,balanced=false,lowPower=false,width=1280,height=720}={}){
+ if(lowPower)return {enabled:false,hz:0,margin:1,reach:0,fadeStart:0,width:1,height:1};
+ const maxSide=Math.max(1,width,height);
+ const scale=touchAuto?Math.min(.36,420/maxSide):balanced?Math.min(.48,640/maxSide):Math.min(.55,768/maxSide);
+ return {
+   enabled:true,
+   hz:touchAuto?12:balanced?20:30,
+   margin:touchAuto?1.14:balanced?1.1:1.08,
+   reach:touchAuto?10.5:balanced?12:13,
+   fadeStart:touchAuto?6.5:balanced?7.5:8,
+   width:Math.max(1,Math.round(width*scale)),
+   height:Math.max(1,Math.round(height*scale))
+ }
 }
 
 // One virtual camera serves a whole side of the street. Only the people and
@@ -173,7 +190,8 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
      item.getMatrixAt(i,matrix);
      const m=matrix.elements;
      if(Math.abs(m[8])<.99)continue;
-     walls.push({x:m[12],normal:m[8],bounds:new T.Sphere(new T.Vector3(m[12],m[13],m[14]),Math.hypot(m[2],m[5])*.5)})
+     const radius=Math.hypot(m[2],m[5])*.5;
+     walls.push({x:m[12],z:m[14],zSpan:radius,normal:m[8],bounds:new T.Sphere(new T.Vector3(m[12],m[13],m[14]),radius)})
    }
  }
  const mirror=new T.PerspectiveCamera(),forward=new T.Vector3();
@@ -181,25 +199,36 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
  glass.passing.value=target.texture;
  mirror.layers.set(2);
  const renderActors=actorPass(T,scene,actors);
- const pace=mirrorFrame(T,scene.userData.touchAuto?15:30,1.08);
- let time=0,hasFrame=false;
+ const paceMobile=mirrorFrame(T,12,1.14),paceBalanced=mirrorFrame(T,20,1.1);
+ let time=0,hasFrame=false,lastWall=null;
  function draw(renderer,eye){
    const line=glass.windowPlane.value;
    line.set(1000,0);
-   if(scene.userData.lowPower||eye.position.y>7)return;
+   const {lowPower,touchAuto,balanced}=scene.userData;
+   if(lowPower){
+     if(target.width>1||target.height>1)target.setSize(1,1);
+     hasFrame=false;lastWall=null;return
+   }
+   if(eye.position.y>7)return;
+   const {width,height}=renderer.domElement;
+   const budget=reflectionBudget({touchAuto,balanced,lowPower,width,height});
    visible.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
-   let wall,best=13;
-   for(const pane of walls){
-     const distance=(eye.position.x-pane.x)*pane.normal;
-     if(distance>.1&&distance<best&&(pane.box?visible.intersectsBox(pane.box):visible.intersectsSphere(pane.bounds))){best=distance;wall=pane.x}
+   let wall,best=budget.reach;
+   const ex=eye.position.x,ez=eye.position.z;
+   for(let i=0;i<walls.length;i++){
+     const pane=walls[i];
+     const distance=(ex-pane.x)*pane.normal;
+     if(distance<=.1||distance>=best)continue;
+     if(Math.abs(ez-pane.z)>best+pane.zSpan+16)continue;
+     if(pane.box?visible.intersectsBox(pane.box):visible.intersectsSphere(pane.bounds)){best=distance;wall=pane.x}
    }
    if(wall===undefined)return;
-   line.set(wall,1-T.MathUtils.smoothstep(best,8,13));
-   // Keep the saved image and its projection together. A different shop
-   // front, fast turn or passing car camera invalidates the previous view.
-   const paced=scene.userData.touchAuto||scene.userData.balanced;
-   if(paced&&hasFrame&&scene.userData.shadowUpdated)return;
-   const view=paced?pace(eye,time,wall):eye;
+   line.set(wall,1-T.MathUtils.smoothstep(best,budget.fadeStart,budget.reach));
+   // Keep the saved image and its projection together. Stagger mobile and
+   // balanced updates away from sun shadow frames when on the same frontage.
+   const paced=!!(touchAuto||balanced);
+   if(paced&&hasFrame&&wall===lastWall&&scene.userData.shadowUpdated)return;
+   const view=touchAuto?paceMobile(eye,time,wall):balanced?paceBalanced(eye,time,wall):eye;
    if(!view)return;
    mirror.position.copy(eye.position);mirror.position.x=2*wall-eye.position.x;
    mirror.up.set(0,1,0).applyQuaternion(eye.quaternion);mirror.up.x*=-1;
@@ -208,10 +237,9 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
    mirror.projectionMatrix.copy(view.projectionMatrix);
    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
    glass.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-   const {width,height}=renderer.domElement,k=Math.min(scene.userData.touchAuto?.4:.55,(scene.userData.touchAuto?480:768)/Math.max(width,height));
-   target.setSize(Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));
+   if(target.width!==budget.width||target.height!==budget.height)target.setSize(budget.width,budget.height);
    renderActors(renderer,target,mirror);
-   hasFrame=true
+   hasFrame=true;lastWall=wall
  }
  return {draw,set time(t){time=t},dispose(){glass.passing.value=null;target.dispose()}}
 }

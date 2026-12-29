@@ -2,20 +2,21 @@
 // is amber for the same 540 ms in which the driver can prime their boost.
 export function startingLights({T,scene,road,terrain,prop,black,brass}){
  const {PI}=Math;
- const ink=new T.MeshBasicMaterial({toneMapped:false});
+ const ink=new T.MeshBasicMaterial({toneMapped:false}),glow={value:1};
  ink.onBeforeCompile=shader=>{
+   shader.uniforms.glow=glow;
    shader.vertexShader='varying vec2 lens;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      lens=uv*2.-1.;
    `);
-   shader.fragmentShader='varying vec2 lens;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader='uniform float glow; varying vec2 lens;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      float r=dot(lens,lens);
      vec2 grid=lens*5.5;
      float sharp=1.-smoothstep(.18,.56,max(fwidth(grid.x),fwidth(grid.y)));
      float diode=1.-smoothstep(.19,.47,length(fract(grid+.5)-.5));
      float rim=1.-smoothstep(.73,1.,r);
      float glint=1.-smoothstep(.015,.047,abs(lens.y-.63+.61*lens.x*lens.x));
-     outgoingLight*=rim*mix(1.19,diode*2.45+.39,sharp);
+     outgoingLight*=rim*mix(1.19,diode*2.45+.39,sharp)*glow;
      outgoingLight+=vec3(.098,.146,.203)*(.31+.61*glint)*rim*smoothstep(-.11,.47,lens.y);
      #include <opaque_fragment>`)
  };
@@ -61,8 +62,8 @@ export function startingLights({T,scene,road,terrain,prop,black,brass}){
  }
  scene.add(signals);
  let previous=-1;
- const spill=new T.Color(0);
- return light=>{
+ const spill=new T.Color(0),pulsed=new T.Color(0);
+ return (light,pulse=0)=>{
    if(previous!==light){
      previous=light;
      const lit=light===4?0x32ffa1:light===3?0xffbc17:0xff2922;
@@ -70,6 +71,8 @@ export function startingLights({T,scene,road,terrain,prop,black,brass}){
      signals.instanceColor.needsUpdate=true;
      spill.setHex(lit).multiplyScalar(Math.min(3,light)*.126)
    }
+   glow.value=light===3&&pulse>0?1+.48*pulse:1;
+   if(light===3&&pulse>0)return pulsed.copy(spill).multiplyScalar(1+.36*pulse);
    return spill
  }
 }

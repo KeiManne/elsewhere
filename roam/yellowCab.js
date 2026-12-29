@@ -22,6 +22,7 @@ function livery(T){
  ctx.globalCompositeOperation='destination-out';
  ctx.fillRect(130,36,56,14);ctx.fillRect(150,45,16,40);
  const data=ctx.getImageData(0,0,512,128).data,mask=new Uint8Array(512*128);
+ c.width=c.height=0;
  for(let i=0;i<mask.length;i++)mask[i]=data[4*i+3];
  const ink=new T.DataTexture(mask,512,128,T.RedFormat);
  ink.generateMipmaps=true;ink.minFilter=T.LinearMipmapLinearFilter;ink.magFilter=T.LinearFilter;
@@ -202,19 +203,21 @@ export function yellowCabs(T,scene,light){
  function place(mesh,paint,m=matrix.matrix){
    mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,paint)
  }
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
+ const maxRange=compact?185*185:244*244,nearRange=compact?48*48:68*68,cabinRange=compact?24*24:36*36;
  function step(dt,time,p,walkers,feet){
    engine.step(dt,time,p,walkers,feet);
    light.beams.step(dt,fleet,p);
    for(const m of all)m.count=0;
    for(const car of fleet){
      const range=(car.x-p.x)**2+(car.z-p.z)**2;
-     if(range>244*244)continue;
-     const estate=car.id%7<3,model=models[+estate],near=range<68*68;
+     if(range>maxRange)continue;
+     const estate=car.id%7<3,model=models[+estate],near=range<nearRange;
      matrix.position.set(car.x,-.129+car.height,car.z);
      matrix.rotation.set(car.pitch,car.yaw,0,'YXZ');matrix.updateMatrix();
      place(near?model.near:model.far,colour.set(car.cab?0xffaf13:colours[car.id%8]));
      if(near)place(model.glass,colour);
-     if(range<36*36)inside.place(inside.mesh.count,matrix.matrix,car.id,car,dt,p);
+     if(range<cabinRange)inside.place(inside.mesh.count,matrix.matrix,car.id,car,dt,p);
      colour.setRGB(car.brake,0,0);
      place(fronts,colour);
      if(car.cab){

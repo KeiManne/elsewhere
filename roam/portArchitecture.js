@@ -19,14 +19,18 @@ const windows=[0x27434e,0x324856,0xa98763,0x517077,0x253849,0x2b333c];
 
 // A shared, tileable noise source. Hardware mipmaps stop the smallest chips
 // from shimmering when the player drives past at speed.
+let patinaBytes;
 function patina(T){
- const data=new Uint8Array(256*256);
- let seed=734;
- for(let i=0;i<data.length;i++){
-   seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-   data[i]=seed>>>24
+ if(!patinaBytes){
+   const data=new Uint8Array(256*256);
+   let seed=734;
+   for(let i=0;i<data.length;i++){
+     seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+     data[i]=seed>>>24
+   }
+   patinaBytes=data
  }
- const map=new T.DataTexture(data,256,256,T.RedFormat);
+ const map=new T.DataTexture(patinaBytes,256,256,T.RedFormat);
  map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;
  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;
  return map
@@ -158,6 +162,7 @@ function plaster(T,masonry,wear,paving){
 // shopfront's four corners, so a new paint colour reuses the same letters.
 function lettering(T,scene){
  const uv=[],point=[],paper=[],ink=[],styles=new Map(),corner=new T.Vector3();
+ const colA=new T.Color(),colB=new T.Color();
  function write(matrix,x,y,z,width,height,words,background,color,yaw=0,face='normal'){
    const key=[words,face].join('/');
    if(!styles.has(key)){
@@ -165,7 +170,7 @@ function lettering(T,scene){
      styles.set(key,{words,face,u:(i%4)*512,v:Math.floor(i/4)*128})
    }
    const {u,v}=styles.get(key);
-   const a=new T.Color(background).convertLinearToSRGB(),b=new T.Color(color).convertLinearToSRGB();
+   const a=colA.set(background).convertLinearToSRGB(),b=colB.set(color).convertLinearToSRGB();
    for(const [r,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
      corner.set(x+r*.5*width*cos(yaw),y+t*.5*height,z-r*.5*width*sin(yaw)).applyMatrix4(matrix);
      point.push(corner.x,corner.y,corner.z);paper.push(a.r,a.g,a.b);ink.push(b.r,b.g,b.b);
@@ -173,9 +178,12 @@ function lettering(T,scene){
    }
  }
  function finish(){
-   const sheet=document.createElement('canvas');sheet.width=2048;sheet.height=128*Math.ceil(styles.size/4);
+   const scale=scene.userData.touchAuto||scene.userData.lowPower?.5:1;
+   const logicalH=128*Math.ceil(styles.size/4);
+   const sheet=document.createElement('canvas');sheet.width=2048*scale;sheet.height=logicalH*scale;
    const pen=sheet.getContext('2d');
-   pen.fillStyle='#000';pen.fillRect(0,0,sheet.width,sheet.height);
+   pen.scale(scale,scale);
+   pen.fillStyle='#000';pen.fillRect(0,0,2048,logicalH);
    pen.fillStyle=pen.strokeStyle='#fff';pen.textAlign='center';pen.textBaseline='middle';
    for(const {u,v,face,words} of styles.values()){
      pen.save();pen.translate(u,v);
@@ -193,12 +201,13 @@ function lettering(T,scene){
      }
      pen.restore()
    }
-   for(let i=1;i<uv.length;i+=2)uv[i]=1-uv[i]/sheet.height;
+   for(let i=1;i<uv.length;i+=2)uv[i]=1-uv[i]/logicalH;
    const tex=new T.CanvasTexture(sheet);tex.format=T.RedFormat;tex.anisotropy=4;
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(point,3));
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
    geo.setAttribute('paper',new T.Float32BufferAttribute(paper,3));
    geo.setAttribute('ink',new T.Float32BufferAttribute(ink,3));
+   geo.computeBoundingSphere();
    const paint=new T.MeshBasicMaterial({map:tex,toneMapped:false});
    paint.onBeforeCompile=s=>{
      const vary='varying vec3 vPaper, vInk;\n';
@@ -224,6 +233,7 @@ export function waterfront(T,scene,foley,paving){
  }
  surfboard.computeVertexNormals();
  const parts={surfboard,wall:new T.BoxGeometry(),brick:new T.BoxGeometry(),bulb:new T.BoxGeometry(),room:new T.PlaneGeometry(),pane:new T.PlaneGeometry(),pole:new T.CylinderGeometry(.5,.5,1,10),round:new T.SphereGeometry(.5,10,6)};
+ for(const g of Object.values(parts))g.computeBoundingSphere();
  const mats={surfboard:stone,wall:stone,brick:masonry,bulb:lamp,room,pane:glass,pole:stone,round:lamp};
  const signs=lettering(T,scene),dummy=new T.Object3D(),tint=new T.Color(),hinges=[];
  const set=new Map();
@@ -241,10 +251,17 @@ export function waterfront(T,scene,foley,paving){
    for(const [kind,items] of set){
      const shape=parts[kind],coat=mats[kind]===stone||mats[kind]===masonry;
      const geo=coat&&shape.hasAttribute('facing')?shape.clone():shape;
-     if(coat)geo.setAttribute('facing',new T.InstancedBufferAttribute(new Uint8Array(items.map(q=>q[2]+(kind==='pole'||kind==='surfboard'?8:0))),1));
-     const o=new T.InstancedMesh(geo,mats[kind],items.length);
-     items.forEach(([m,c],i)=>{o.setMatrixAt(i,m);o.setColorAt(i,tint.setHex(c))});
-     o.castShadow=o.receiveShadow=mats[kind]===stone||mats[kind]===masonry;
+     const n=items.length;
+     const facing=coat?new Uint8Array(n):null,bias=kind==='pole'||kind==='surfboard'?8:0;
+     const o=new T.InstancedMesh(geo,mats[kind],n);
+     for(let i=0;i<n;i++){
+       const [m,c,f]=items[i];
+       o.setMatrixAt(i,m);o.setColorAt(i,tint.setHex(c));
+       if(facing)facing[i]=f+bias
+     }
+     if(facing)geo.setAttribute('facing',new T.InstancedBufferAttribute(facing,1));
+     o.computeBoundingSphere?.();
+     o.castShadow=o.receiveShadow=coat;
      parent.add(o)
    }
    set.clear()

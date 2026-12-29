@@ -1,5 +1,6 @@
 // Sunport's two generations of sentries share the same walking rig. Each
 // rigid assembly is instanced across every formation, including its lights.
+import {wash} from './skiffWake.js';
 const {sin,cos,PI,abs,min,max,hypot,atan2,sqrt,exp,floor}=Math;
 const sides=[-1,1],turn=2*PI,half=PI/2;
 const tar=0x19191e,band=0x292a2b,silver=0x515960,steel=0x394149,brass=0xb4804f,
@@ -98,15 +99,16 @@ export function foundry(T,root,sunward,louvre=''){
    const top=pos.length/3-n;
    for(let i=1;i<n-1;i++)idx.push(offset,offset+i+1,offset+i,top,top+i,top+i+1)
  }
- function bake(){
+ function bake(castShadow=true){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
    g.setAttribute('surface',new T.Float32BufferAttribute(surface,1));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
    const mesh=new T.InstancedMesh(g,panel,twins?4:56);
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;
-   mesh.castShadow=mesh.receiveShadow=true;mesh.count=0;root.add(mesh);pieces.push(mesh);
+   mesh.castShadow=castShadow;mesh.receiveShadow=true;mesh.count=0;root.add(mesh);pieces.push(mesh);
    pos=[];idx=[];colors=[];surface=[];return mesh
  }
+ const mobileShadow=!!(root.parent?.userData?.touchAuto||root.parent?.userData?.lowPower);
  function build(heavy){
    if(heavy){
      // A high, swept shoulder mantle with a plated breast and a deep
@@ -202,7 +204,7 @@ export function foundry(T,root,sunward,louvre=''){
        box(sand,-s*.038,-.183,.21,.145,.069,.064);
        for(let i=0;i<3;i++)box(sand,-s*.035+(i-1)*.034,-.153,.236,.021,.089,.024,-.17)
      }
-     return {upper,lower:bake()}
+     return {upper,lower:bake(!mobileShadow)}
    });
    const l=heavy?.562:.492;
    const size=heavy?.114:.066;
@@ -215,10 +217,10 @@ export function foundry(T,root,sunward,louvre=''){
    peg(band,0,-l*.5,-size*.565,size*.741,l*.925);
    pivot(steel,0,-l,0,size*1.16,size*1.73);
    box(heavy?silver:bone,0,-l*.227,.078,size*1.25,.172,.046,-.14);
-   const shin=bake();
+   const shin=bake(!mobileShadow);
    shell(heavy?steel:sand,[[-.1,size*.897,.179,.099],[-.063,size,.188,.099],[.02,size*.71,.101,.021],[.051,size*.58,.048]],.55,9);
    box(tar,0,-.102,.102,size*1.816,.026,.331);
-   return {chest,head,arms,thigh,shin,foot:bake(),l}
+   return {chest,head,arms,thigh,shin,foot:bake(!mobileShadow),l}
  }
  const frames=[twins?null:build(false),build(true)];
  return {frames,pieces,clock}
@@ -245,7 +247,7 @@ export function sunPatrol(T,scene,h,api,sx,sz){
    const track=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)),true);
    const distance=track.getLength(),units=[];
    for(let i=0;i<rows;i++)for(const lane of [-1,0,1]){
-     units.push({lane,back:i*1.951,heavy:i===0&&(lane!==0||rows>2),x:0,z:0,range:Infinity,look:0,feet:[{},{}]})
+     units.push({lane,back:i*1.951,heavy:i===0&&(lane!==0||rows>2),x:0,z:0,range:Infinity,look:0,brace:0,feet:[{},{}]})
    }
    crews.push({units,track,distance,speed,value:offset,march:0,pace:1})
  }
@@ -323,16 +325,20 @@ export function sunPatrol(T,scene,h,api,sx,sz){
    if(parent)world.multiplyMatrices(parent,helper.matrix);else world.copy(helper.matrix);
    m.setMatrixAt(m.count++,world)
  }
+ let skiffVx=0,skiffVz=0,skiffSpeed=0;
  function pose(r,group,dt,t){
    const {heavy,x,z,yaw,feet}=r;
    const {chest,head,arms,thigh,shin,foot,l}=frames[+heavy];
    const phase=group.march/1.44+r.lane*(heavy?.021:.073)-r.back*.05;
    const swing=sin(phase*turn),stride=group.pace,breath=sin(t*1.71+x);
+   const gust=skiffSpeed>5?wash(x-px,z-pz,skiffVx,skiffVz,true):0;
+   r.brace+=(gust-r.brace)*(api.reduced?1:1-exp(-dt*(gust>r.brace?11:3.6)));
+   const brace=r.brace;
    // Solve both ankle contacts before placing the pelvis. On steep
    // dune faces the downhill leg sets the maximum reachable hip height.
    const c=cos(yaw),s=sin(yaw),grade=ground(x+s*.5,z+c*.5)-ground(x-s*.5,z-c*.5);
    const span=stride/sqrt(1+grade*grade*1.87);
-   let hip=ground(x,z)+2*l+.037+.032*cos(phase*turn*2)*stride;
+   let hip=ground(x,z)+2*l+.037+.032*cos(phase*turn*2)*stride-.055*brace;
    for(let i=0;i<2;i++){
      const a=feet[i],u=a.u=phase+.5*i-floor(phase+.5*i);
      const k=a.step=max(0,(u-.5)*2);
@@ -350,17 +356,20 @@ export function sunPatrol(T,scene,h,api,sx,sz){
    if(r.range<35)shadow(r);
    basis.position.set(x,hip,z);basis.rotation.set(0,yaw,0);basis.updateMatrix();
    const aim=atan2(px-x,pz-z)-yaw;
-   const glance=min(1,max(0,(6.67-r.range)/3.51))*max(-1.13,min(1.13,atan2(sin(aim),cos(aim))));
-   r.look+=(glance-r.look)*(api.reduced?1:1-exp(-dt*6.4));
-   put(chest,basis.matrix,0,0,0,.043+.038*stride,r.look*.21+swing*.094*stride,.021*swing);
+   const trackDist=skiffSpeed>7?13.5:6.67;
+   const glance=min(1,max(0,(trackDist-r.range)/(skiffSpeed>7?5.8:3.51)))*max(-1.13,min(1.13,atan2(sin(aim),cos(aim))));
+   r.look+=(glance-r.look)*(api.reduced?1:1-exp(-dt*(skiffSpeed>7?9.2:6.4)));
+   const leanSide=brace*(r.look>=0?-.14:.14);
+   put(chest,basis.matrix,0,0,0,.043+.038*stride+.17*brace,r.look*.21+swing*.094*stride,.021*swing+leanSide);
    pivot.copy(world);
-   put(head,pivot,0,heavy?.652:.704,heavy?.035:-.024,.051+.064*breath+.065*abs(r.look),r.look*(heavy?.31:.84),.025*swing);
+   put(head,pivot,0,heavy?.652:.704,heavy?.035:-.024,.051+.064*breath+.065*abs(r.look)+.19*brace,r.look*(heavy?.42:.92),.025*swing-leanSide*.6);
    for(let i=0;i<2;i++){
      const side=sides[i],shoulder=heavy?.436:.216;
      const wave=heavy?side*.524*swing*stride:0;
-     put(arms[i].upper,pivot,side*shoulder,heavy?.619:.481,0,wave-.066,0,side*(heavy?.112:.047));
+     const shieldLift=brace*(heavy?.36:.28)*(i===0?1:.45);
+     put(arms[i].upper,pivot,side*shoulder,heavy?.619:.481,0,wave-.066-shieldLift,0,side*(heavy?.112:.047)+side*.12*brace);
      arm.copy(world);
-     put(arms[i].lower,arm,0,heavy?-.347:-.247,.027,heavy?-.348-.25*stride-.15*side*swing:-.786,heavy?0:-side*.062,0);
+     put(arms[i].lower,arm,0,heavy?-.347:-.247,.027,heavy?-.348-.25*stride-.15*side*swing-.42*brace:-.786-.24*brace,heavy?0:-side*.062,0);
      const {u,step:a,reach:forwardReach,side:sideReach,y:sandY,angle,roll,rise,toe}=feet[i];
      const down=hip-toe;
      const bend=Math.acos(min(1,hypot(down,forwardReach)/(2*l)));
@@ -372,7 +381,7 @@ export function sunPatrol(T,scene,h,api,sx,sz){
        const fade=min(1,(35-r.range)*.167);
        put(shade,basis.matrix,sideReach,sandY+.019-hip,forwardReach+.082,angle,0,roll,.59+rise,.825+rise,.79*fade*(1-4.1*rise));
        const age=(u+.49)%1;
-       if(stride>.03&&age<.739&&r.range<27){
+       if(stride>.03&&age<.739&&r.range<27&&dust.count<48){
          const k=age/.739,drift=sideReach+side*(.06+.147*k),back=-.27-.83*k;
          const wx=x+c*drift+s*back+.34*k*k,wz=z-s*drift+c*back-.148*k;
          const size=(heavy?1.31:.96)*(.34+1.09*k);
@@ -381,9 +390,19 @@ export function sunPatrol(T,scene,h,api,sx,sz){
        }
      }
    }
+   // Downdraft sand kick-up around braced sentries when the skiff whips past.
+   if(brace>.16&&r.range<26&&dust.count<48){
+     const k=(t*2.4+r.lane*.37+r.back*.21)%1;
+     const dir=skiffSpeed>.1?1/skiffSpeed:0;
+     const wx=x+skiffVx*dir*(.4+1.35*k)+sin(t*7+r.back)*.35,wz=z+skiffVz*dir*(.4+1.35*k)+cos(t*6+r.lane)*.35;
+     const size=(heavy?1.45:1.15)*(.45+.95*k);
+     const haze=.56*brace*(1-k*k)*min(1,k*10);
+     put(dust,null,wx,ground(wx,wz)+.14+.42*k,wz,0,0,0,size,size*.64,haze)
+   }
  }
- function update(dt,t,player,ride){
+ function update(dt,t,player,ride,vx=0,vz=0){
    px=player.x-sx;pz=player.z-sz;near=null;
+   skiffVx=vx;skiffVz=vz;skiffSpeed=hypot(vx,vz);
    root.visible=hypot(px,pz)<123;
    if(!root.visible)return;
    if(sun&&sun.target.position.distanceToSquared(sun.position)>1)sunward.copy(sun.position).sub(sun.target.position).normalize();
@@ -392,13 +411,19 @@ export function sunPatrol(T,scene,h,api,sx,sz){
    let limit=ride?4.05:2.93;
    clock.value=api.reduced?0:t;
    for(const m of pieces)m.count=0;
-   for(const group of crews){
+   for(let g=0;g<crews.length;g++){
+     const group=crews[g],units=group.units;
      // The whole patrol halts together instead of pushing the visitor along.
-     const wait=group.units.some(r=>hypot(r.x-px,r.z-pz)<2.55);
+     let wait=false;
+     for(let i=0;i<units.length;i++){
+       const u0=units[i];
+       if(hypot(u0.x-px,u0.z-pz)<2.55){wait=true;break}
+     }
      group.pace=api.reduced?0:group.pace+((+!wait)-group.pace)*(1-exp(-dt*(wait?12:4.7)));
      const advance=dt*group.pace*group.speed;
      group.value=(group.value+advance)%group.distance;group.march+=advance;
-     for(const r of group.units){
+     for(let i=0;i<units.length;i++){
+       const r=units[i];
        const u=(group.value-r.back+group.distance)%group.distance/group.distance;
        group.track.getPointAt(u,tmp);group.track.getTangentAt(u,forward);
        r.x=tmp.x+forward.z*r.lane*1.446;r.z=tmp.z-forward.x*r.lane*1.446;

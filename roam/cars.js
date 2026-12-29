@@ -8,7 +8,8 @@ import {bay} from './garage.js';
 import {overlap} from './lanes.js';
 
 // At parking speeds the back wheels trace a tighter arc than the front.
-// At speed the tyres take time to recover their grip after a slide.
+// At speed the tyres take time to recover their grip after a slide, and
+// steering into the slide catches the tail cleanly without killing exit pace.
 export function gearbox(){
  const {abs,exp,min,max,sign,tan,atan}=Math;
  const limit=(x,a)=>min(a,max(-a,x));
@@ -21,16 +22,20 @@ export function gearbox(){
    const brake=speed*z<0&&throttle>.025;
    const tyres=car.tyres,loose=tyres?.sand??(sand?1:0),wet=tyres?.wet||0;
    const target=limit(x,1)*(.58+.42*min(1,abs(x)));
+   // Countersteer is steering against the slip angle (turning into the slide).
+   const countersteer=speed>2&&!jump&&abs(slip)>.08&&target*slip<0
+     ?min(1,(abs(slip)-.08)*3.4)*min(1,abs(target)*1.4):0;
    // Ease into lock at speed. Centre the rack faster on release or countersteer.
    const winding=steer*target>=0&&abs(target)>abs(steer);
-   steer=relax(steer,target,winding?14-6.5*ratio:17-3*ratio,dt);
+   const rackRate=winding?14-6.5*ratio:17+7*countersteer-3*ratio;
+   steer=relax(steer,target,rackRate,dt);
    if(abs(steer)<.001)steer=0;
    let velocity=speed;
    reverseDelay=max(0,reverseDelay-dt);
    if(z>=0)reverseDelay=0;
    if(jump||brake||throttle<.025||reverseDelay>0){
      const drag=1.86+fast*.083+fast*fast*.0045;
-     const stopping=jump?26-14*abs(steer):brake?specs.brake*(.4+.6*throttle):drag;
+     const stopping=jump?25-15.5*abs(steer):brake?specs.brake*(.4+.6*throttle):drag;
      velocity=sign(speed)*max(0,fast-stopping*dt*(1-.17*loose-.246*wet));
      // A held brake selects reverse only after the car has actually stopped.
      if(brake&&speed>0&&!velocity)reverseDelay=.105
@@ -46,24 +51,53 @@ export function gearbox(){
    const pace=abs(velocity),wheel=steer*specs.lock/(1+.052*pace+.0026*pace*pace);
    const curvature=-tan(wheel)/2.566;
    const drift=jump?min(1,pace/6):0;
-   const maxRate=min(pace*.342,2.08-1.21*ratio)*(1+.58*drift);
-   const desired=limit(velocity*curvature*(1+.85*drift),maxRate);
-   yawRate=limit(relax(yawRate,desired,14-4*ratio,dt),maxRate);
+   const maxRate=min(pace*.342,2.08-1.21*ratio)*(1+.65*drift);
+   const desired=limit(velocity*curvature*(1+.95*drift),maxRate);
+   yawRate=limit(relax(yawRate,desired,14+4*countersteer+drift-4*ratio,dt),maxRate);
    const yaw=dt*yawRate;
    // The centre of the chassis moves a half wheelbase ahead of the rear axle.
-   // Blend to momentum through a handbrake turn and progressively catch it.
+   // Blend to momentum through a handbrake turn and catch it cleanly on countersteer.
    const track=atan(curvature*1.283)*(1-drift)/(1+.011*pace*pace);
-   const grip=specs.grip*(1-.22*ratio)*(tyres?.grip??(sand?.67:1))*(1-.86*drift);
+   const grip=specs.grip*(1-.22*ratio)*(tyres?.grip??(sand?.67:1))*(1-.86*drift)*(1+.72*countersteer);
    const retain=exp(-dt*grip);
-   slip=limit(track+(slip-track)*retain-yawRate*(1-retain)/grip,min(.84,pace*.19));
-   velocity*=exp(-dt*(abs(slip-track)*.39+abs(yawRate)*ratio*.083));
+   slip=limit(track+(slip-track)*retain-yawRate*(1-retain)/grip,min(.88,pace*.2));
+   const scrubDrag=1-.46*countersteer;
+   velocity*=exp(-dt*(abs(slip-track)*.39*scrubDrag+abs(yawRate)*ratio*.083));
+   const slideAngle=abs(slip-track);
+   const drifting=slideAngle>.13&&pace>4;
    if(tyres){
-     tyres.scrub=min(1,pace/7)*min(1,max(drift*.77,(abs(slip-track)-.063)*3.43,(brake?.34:0)*ratio));
+     tyres.scrub=min(1,pace/7)*min(1,max(drift*.82,(slideAngle-.055)*3.6,(brake?.34:0)*ratio));
      tyres.locked=!!jump
    }
-   return {velocity,turn:steer,wheel,slip,yaw,braking:jump||brake||reverseDelay>0,roll:limit(-velocity*yawRate/21,1)}
+   return {velocity,turn:steer,wheel,slip,yaw,braking:jump||brake||reverseDelay>0,drifting,countersteer,roll:limit(-velocity*yawRate/21,1)}
  }
  return {step,reset}
+}
+
+// Detect when the player cuts off, blocks or brushes past a traffic driver so
+// the driver can tap the horn and flash their headlamps without spamming.
+export function detectCutoff(b,playerPos,playerCar,playerSpeed,dt,braking){
+ if(!playerCar||!playerPos||!(dt>0)){b.stuck=0;return null}
+ if(b.honkCooldown>0){
+   b.honkCooldown=Math.max(0,b.honkCooldown-dt);
+   if(b.honkCooldown>0)return null
+ }
+ const fx=-Math.sin(b.yaw),fz=-Math.cos(b.yaw);
+ const dx=playerPos.x-b.x,dz=playerPos.z-b.z;
+ const ahead=dx*fx+dz*fz,across=Math.abs(dx*fz-dz*fx);
+ const inLane=ahead>2.4&&ahead<11.5&&across<2.25;
+ if(inLane&&braking&&b.pace>2.2){
+   b.stuck=0;return 'cutoff'
+ }
+ if(ahead>2.2&&ahead<7.8&&across<2.15&&b.pace<.45){
+   b.stuck=(b.stuck||0)+dt;
+   if(b.stuck>.65){b.stuck=0;return 'blocked'}
+ }else b.stuck=0;
+ const carYaw=playerCar.root?.rotation?.y??playerCar.yaw??0;
+ if(Math.abs(playerSpeed)>10&&ahead>1.5&&ahead<13&&across<2.75&&b.pace>2.5&&Math.cos(carYaw-b.yaw)<-.5){
+   return 'oncoming'
+ }
+ return null
 }
 
 // Brake to the painted line. Once committed to crossing on amber the
@@ -81,6 +115,13 @@ export function signalLimit(b,t){
 
 // The cars share a unit wheel, and each painted shell is a single mesh.
 export function motorPool(T,scene){
+ const gen=buildMotorPool(T,scene);
+ let step;
+ do{step=gen.next()}while(!step.done);
+ return step.value
+}
+
+export function* buildMotorPool(T,scene){
  const {PI,abs,min,max,sin,cos}=Math;
  const black=0x16121f,chrome=0xd6bfa1,glass=0x19293d,trim=0x292333;
  const shell=new T.MeshStandardMaterial({vertexColors:true,metalness:.29,roughness:.36,side:T.DoubleSide});
@@ -156,6 +197,7 @@ export function motorPool(T,scene){
  const lights=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
  const {batch,dispose}=vehicleParts(T),d=new T.Object3D(),c=new T.Color();
  const wheelGeo=alloyWheel(batch,true);
+ wheelGeo.computeBoundingSphere();
  const glyphs={K:['101','110','100','110','101'],M:['10001','11011','10101','10001','10001'],T:['111','010','010','010','010'],A:['010','101','111','101','101'],X:['101','101','010','101','101'],I:['111','010','010','010','111']};
  function lettering(group,text,y,z,step,back=true){
    const k=back?1:-1;
@@ -184,6 +226,8 @@ export function motorPool(T,scene){
  for(const side of [-1,1])for(const end of [-1,1])shade.fillRect(59+38*side,119+57*end,10,18);
  const shadow=new T.MeshBasicMaterial({map:new T.CanvasTexture(padCanvas),color:0x0c0714,transparent:true,opacity:.89,depthWrite:false,toneMapped:false});
  const roadLight=new T.MeshBasicMaterial({map:lightPool,color:0xffc47a,transparent:true,opacity:.38,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
+ const flashLight=new T.MeshBasicMaterial({map:lightPool,color:0xfff1d4,transparent:true,opacity:.82,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending,side:T.DoubleSide});
+ yield;
  // Cut each body shape once. Doors and brake lights still move separately.
  // A white vertex is bare paintwork, the same convention as street traffic.
  const forms=[];
@@ -248,7 +292,8 @@ export function motorPool(T,scene){
          for(let j=0;j<13;j++)panel.box(0xf5d37d,s*.979,.584+.071*(j%2),-.84+j*.08,.012,.071,.08)
        }
        for(const [layer,material] of [[panel,finishPaint],[window,panes]]){
-         const part=new T.Mesh(layer.geometry(),material);part.position.copy(pivot.position).negate();pivot.add(part)
+         const geo=layer.geometry();geo.computeBoundingSphere();
+         const part=new T.Mesh(geo,material);part.position.copy(pivot.position).negate();pivot.add(part)
        }
        if(coupe)continue;
        lit.box(0xff9f25,s*.791,hood-.299,-2.083,.11,.06,.045);
@@ -300,7 +345,10 @@ export function motorPool(T,scene){
        disc(black,0,1.136,2.152,.09,.044,true)
      }
    }
-   return {details,doors,body:body.geometry(),trim:lit.geometry(),glass:windshield.geometry(),lamps:lamps.geometry(),
+   const bodyGeo=body.geometry(),trimGeo=lit.geometry(),glassGeo=windshield.geometry(),lampsGeo=lamps.geometry();
+   bodyGeo.computeBoundingSphere();trimGeo.computeBoundingSphere();glassGeo.computeBoundingSphere();lampsGeo.computeBoundingSphere();
+   details?.wheel?.computeBoundingSphere();
+   return {details,doors,body:bodyGeo,trim:trimGeo,glass:glassGeo,lamps:lampsGeo,
      roof,belt,radius,seatHeight,finish:details?.finish||finishPaint}
  }
  function lacquer(form,paint){
@@ -311,6 +359,8 @@ export function motorPool(T,scene){
    for(let i=0;i<color.count;i++){
      if(color.getX(i)===1&&color.getY(i)===1&&color.getZ(i)===1)color.setXYZ(i,c.r,c.g,c.b)
    }
+   g.boundingSphere=form.boundingSphere?form.boundingSphere.clone():null;
+   if(!g.boundingSphere)g.computeBoundingSphere();
    return g
  }
  function car(kind,name,x,z,speed,paint,yaw=0){
@@ -372,7 +422,7 @@ export function motorPool(T,scene){
      spin-=rotation;
      if(!occupied||!tyres.locked)rearSpin-=rotation;
      tyres.probe(root.position.x,root.position.z,root.rotation.y,pace);
-     const weight=dt?max(-1,min(1,(pace-last)/(dt*32))):0;
+     const weight=dt?max(-1,min(1,(pace-last)/(dt*28))):0;
      const carrying=seated===undefined?occupied:seated>.68;
      if(loaded!==carrying){
        loaded=carrying;
@@ -380,8 +430,12 @@ export function motorPool(T,scene){
      }
      last=pace;
      const lean=tyres.roll+roll*(off?.079:taxi?.059:.043)-(loaded?driver*.005:0)-guest*.004;
-     const pitch=tyres.pitch+(occupied?weight*(off?.058:.043):0);
-     const height=tyres.heave+(loaded?-.016:0)-(guest?.012:0);
+     // Sharpen brake nose-dive and launch squat while keeping static rest intact.
+     const diveScale=weight<0?(off?.078:.062):(off?.068:.052);
+     const launchSquat=occupied&&weight>.25&&abs(pace)<8?.011*weight:0;
+     const brakeDrop=occupied&&weight< -.2?-.011*abs(weight):0;
+     const pitch=tyres.pitch+(occupied?weight*diveScale+launchSquat:0);
+     const height=tyres.heave+(loaded?-.016:0)-(guest?.012:0)+brakeDrop;
      // The short substeps also hold for low-power devices and menu returns.
      const steps=max(1,Math.ceil(dt*120)),h=dt/steps;
      for(let k=0;k<steps;k++){
@@ -411,20 +465,30 @@ export function motorPool(T,scene){
    update(0,0,0,0,false);
    return {root,chassis,name,speed,update,handling,tyres,door,lowerGlass,impact,width:1.04,length:off?2.18:2.145,seatHeight,roof,side:-1}
  }
- const cars=[car(0,'Solstice',-1.68,10,29,0xf33719),car(1,'Night Cab',9.5,-22,23,0xf9b329,PI/2),car(2,'Rambler',30,-10,19,0x388987),
+ const cars=[
+   car(0,'Solstice',-1.68,10,29,0xf33719),
+   car(1,'Night Cab',9.5,-22,23,0xf9b329,PI/2),
+   car(2,'Rambler',30,-10,19,0x388987)
+ ];
+ yield;
+ cars.push(
    car(2,'Surf wagon',-19.5,39.42,20,0x286980,-PI/2),
    car(0,'Ivory GT',-11.05,45.33,32,0xf0e4d1,PI/2),
    car(0,'Cabrillo',-19.5,48.28,30,0xb34230,-PI/2),
    car(2,'Ranger',-11.05,33.48,21,0x4c5254,PI/2),
-   car(0,'Midnight',3.4,35.45,30,0x163e76),
-   car(3,'Nissan Altima',bay.x,bay.z,22,0x999685,bay.yaw)];
+   car(0,'Midnight',3.4,35.45,30,0x163e76)
+ );
+ yield;
+ cars.push(car(3,'Nissan Altima',bay.x,bay.z,22,0x999685,bay.yaw));
+ yield;
 
  // Both lanes share the same rolling wheels and light housings.
  const count=16,{convoy,beacons,pose}=streetFleet(T,batch,enamel,lights,count);
  const shadows=new T.InstancedMesh(flat,shadow,count);shadows.frustumCulled=false;
+ const headFlash=new T.InstancedMesh(flat,flashLight,count*2);headFlash.frustumCulled=false;headFlash.visible=false;
  const imprint=new T.Matrix4().makeRotationX(-PI/2).scale(new T.Vector3(3,5.52,1));
  imprint.setPosition(0,.025,0);
- scene.add(convoy,beacons,shadows);
+ scene.add(convoy,beacons,shadows,headFlash);
  const lanes=[-2.29,2.29].map(gap=>{
    const x=30+gap,z=60-gap,b=60-gap;
    const points=[[x,z-8],[x,z-18],[x,0],[x,-z+18],[x,-z+8],[x+1,-z+3],[x+3,-z+1],[x+8,-z],[b-8,-z],[b-3,-z+1],[b-1,-z+3],[b,-z+8],[b,-z+18],[b,0],[b,z-18],[b,z-8],[b-1,z-3],[b-3,z-1],[b-8,z],[x+8,z],[x+3,z-1],[x+1,z-3]];
@@ -527,19 +591,37 @@ export function motorPool(T,scene){
      other.pace=0
    }
  }
- function update(dt,road,p,car,residents=[],reserve,t=0,crossing=null,feet){
-   for(const b of cars){
+ const pushShape={x:0,z:0,yaw:0,width:0,length:0};
+ let lastHonk=-10;
+ function isFree(b,delta,padding,road,car,p,reserve,residents){
+   sample(b,b.travel+delta*b.direction,test);
+   const {x,z,yaw,width,length}=test;
+   if(!road.clear(x,z,width+padding,length+padding,yaw,b)||b.pass&&!road.safe(x,z,b,yaw,true))return false;
+   if(!car&&overlap(p.x,p.z,0,.39+padding,0,test))return false;
+   if(reserve&&reserve(test))return false;
+   for(let j=0;j<residents.length;j++){
+     const r=residents[j].root;
+     if(r.visible&&overlap(r.position.x,r.position.z,0,.36+padding,0,test))return false
+   }
+   return true
+ }
+ function update(dt,road,p,car,residents=[],reserve,t=0,crossing=null,feet,react,playerSpeed=0){
+   for(let ci=0;ci<cars.length;ci++){
+     const b=cars[ci];
      if(!b.push)continue;
      if(b===car){b.push=null;continue}
      const pos=b.root.position,a=b.root.rotation.y;
      const {x,z}=b.push,steps=max(1,Math.ceil(Math.hypot(x,z)*dt/.12));
+     pushShape.yaw=a;pushShape.width=b.width;pushShape.length=b.length;
      for(let k=0;k<steps;k++){
        const u=pos.x+x*dt/steps,v=pos.z+z*dt/steps;
-       const shape={x:u,z:v,yaw:a,width:b.width,length:b.length};
-       if(!road.safe(u,v,b,a)||reserve?.(shape)||(!car&&overlap(p.x,p.z,0,.42,0,shape))||
-          residents.some(({root:r})=>r.visible&&overlap(r.position.x,r.position.z,0,.4,0,shape))){
-         b.push=null;break
+       pushShape.x=u;pushShape.z=v;
+       let blocked=!road.safe(u,v,b,a)||reserve?.(pushShape)||(!car&&overlap(p.x,p.z,0,.42,0,pushShape));
+       if(!blocked)for(let j=0;j<residents.length;j++){
+         const r=residents[j].root;
+         if(r.visible&&overlap(r.position.x,r.position.z,0,.4,0,pushShape)){blocked=true;break}
        }
+       if(blocked){b.push=null;break}
        pos.x=u;pos.z=v
      }
      if(b.push){
@@ -548,18 +630,10 @@ export function motorPool(T,scene){
        if(Math.hypot(b.push.x,b.push.z)<.048)b.push=null
      }
    }
+   let flashes=0;
    for(let i=0;i<traffic.length;i++){
      const b=traffic[i];
      if((b.check-=dt)<=0){plan(b,road,car,residents);b.check=.21}
-     function free(delta,padding){
-       sample(b,b.travel+delta*b.direction,test);
-       const {x,z,yaw,width,length}=test;
-       if(!road.clear(x,z,width+padding,length+padding,yaw,b)||b.pass&&!road.safe(x,z,b,yaw,true))return false;
-       if(!car&&overlap(p.x,p.z,0,.39+padding,0,test))return false;
-       if(reserve&&reserve(test))return false;
-       for(const {root} of residents)if(root.visible&&overlap(root.position.x,root.position.z,0,.36+padding,0,test))return false;
-       return true
-     }
      // Local distance, rather than elapsed world time, drives each vehicle.
      // Look ahead to brake for traffic and check the next pose before committing.
      const walk=pedestrian(b,p,feet,-sin(b.yaw),-cos(b.yaw),b.length+.97,b.width+.48);
@@ -577,10 +651,17 @@ export function motorPool(T,scene){
        if(room>=-.12&&room>=b.pace*b.pace/20-.12)target=min(target,Math.sqrt(12*max(0,room)))
      }
      for(let m=1;m<=b.pace*b.pace/12+2.2;m+=1.15){
-       if(free(m,.11))continue;
+       if(isFree(b,m,.11,road,car,p,reserve,residents))continue;
        target=min(target,Math.sqrt(12*max(0,m-2.2)));break
      }
      const braking=target<b.pace-.03;
+     if(car&&dt>0){
+       const reason=detectCutoff(b,p,car,playerSpeed,dt,braking);
+       if(reason){
+         b.flash=.68;b.honkCooldown=6.5;
+         if(t-lastHonk>2.1){lastHonk=t;react?.({x:b.x,z:b.z,reason,pace:b.pace})}
+       }
+     }
      b.pace=max(b.pace-10*dt,min(target,b.pace+4.7*dt));
      if(b.pause>0){
        b.pause=max(0,b.pause-dt);b.pace=0;
@@ -591,14 +672,27 @@ export function motorPool(T,scene){
        const steps=Math.ceil(abs(speed)*dt/.17),stride=speed*dt/steps;
        for(let n=0;n<steps;n++){
          // Brake with a margin ahead, but allow a touching bumper to pull clear after a shunt.
-         if(!free(stride,0)){b.pace=b.kick=0;break}
+         if(!isFree(b,stride,0,road,car,p,reserve,residents)){b.pace=b.kick=0;break}
          b.travel+=stride*b.direction;b.x=test.x;b.z=test.z;b.yaw=test.yaw
        }
      }
      d.position.set(b.x,0,b.z);d.scale.set(1,1,1);d.rotation.set(0,b.yaw,0);d.updateMatrix();
-     pose(i,d.matrix,b,braking||b.pace<.25,dt,p);shadows.setMatrixAt(i,d.matrix.multiply(imprint))
+     pose(i,d.matrix,b,braking||b.pace<.25,dt,p);shadows.setMatrixAt(i,d.matrix.multiply(imprint));
+     if(b.flash>0){
+       b.flash=max(0,b.flash-dt);
+       if(b.flash>.48||(b.flash>.12&&b.flash<.34)){
+         const sy=sin(b.yaw),cy=cos(b.yaw);
+         // Crisp double-beam headlamp flash onto the bonnet line and asphalt ahead.
+         d.position.set(b.x-sy*2.04,0.58,b.z-cy*2.04);d.rotation.set(0,b.yaw,0);d.scale.set(1.65,.62,1);d.updateMatrix();
+         headFlash.setMatrixAt(flashes++,d.matrix);
+         d.position.set(b.x-sy*4.4,.03,b.z-cy*4.4);d.rotation.set(-PI/2,b.yaw,0,'YXZ');d.scale.set(3.2,5.6,1);d.updateMatrix();
+         headFlash.setMatrixAt(flashes++,d.matrix)
+       }
+     }
    }
-   shadows.instanceMatrix.needsUpdate=true
+   shadows.instanceMatrix.needsUpdate=true;
+   headFlash.visible=flashes>0;
+   if(flashes){headFlash.count=flashes;headFlash.instanceMatrix.needsUpdate=true}
  }
  dispose();
  return {cars,traffic,convoy,beacons,start,update,parking,shunt}

@@ -9,6 +9,7 @@ import floorMat from './surfaces/mat.jpg';
 import plaster from './surfaces/clay.jpg';
 import {regulars} from './gymRegulars.js';
 import {gymMark} from './gymMark.js';
+import {createRopeSprings} from './gymSpar.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 // Integr8. One unit is a metre. The front doors sit on z=0, facing in.
 const {PI,abs,sin,cos,min,max,hypot,atan2,exp}=Math;
@@ -379,52 +380,72 @@ export function* gymRoom(T,scene,camera,api={},cast){
  oval(-.174,.044,0,.071,.063,.071,0x41312b);
  flush(striker);
  const walls=[];
- // Flex the centre of each rope without detaching either end. The side
- // pieces and all four centre spans share one dynamic draw call.
- const anchor=1.54,ropeHeight=.931-.043*sin((rh-anchor)*PI/(rh*2));
- const spans=new T.InstancedMesh(new T.CylinderGeometry(.028,.028,1,12),vinyl,12);
- spans.position.z=rh;spans.frustumCulled=false;
- for(let i=0;i<12;i++)spans.setColorAt(i,paint.setHex(brand));
- function span(i,x,y,u,v,mesh=spans){
-   dummy.position.set((x+u)/2,(y+v)/2,0);
-   dummy.rotation.set(0,0,-atan2(u-x,v-y));
-   dummy.scale.set(1,hypot(u-x,v-y)+.013,1);dummy.updateMatrix();
+ // Flex the centre of each rope without detaching either end. All four walls
+ // use lightweight dynamic rope spans so fighters can bow any side outward.
+ const anchor=1.54,ropeEnd=rh-.54,ropeHeight=.931-.043*sin((rh-anchor)*PI/(rh*2));
+ const ropeGeo=new T.CylinderGeometry(.028,.028,1,12);
+ const upAxis=new T.Vector3(0,1,0),segDir=new T.Vector3(),segQuat=new T.Quaternion();
+ function span3(mesh,i,x,y,z,u,v,w){
+   const dx=u-x,dy=v-y,dz=w-z,len=Math.hypot(dx,dy,dz);
+   dummy.position.set((x+u)*.5,(y+v)*.5,(z+w)*.5);
+   if(len>.0001){
+     segDir.set(dx/len,dy/len,dz/len);
+     segQuat.setFromUnitVectors(upAxis,segDir);
+     dummy.quaternion.copy(segQuat)
+   }else dummy.quaternion.identity();
+   dummy.scale.set(1,len+.013,1);dummy.updateMatrix();
    mesh.setMatrixAt(i,dummy.matrix)
  }
- function flex(gap){
-   const shifts=[-.238,-.488,1.024,.806];
-   for(let j=0;j<4;j++){
-     const y=ropeHeight+j*.309,h=y+gap*shifts[j];
-     span(3*j,-anchor,y,-.47,h);span(3*j+1,-.47,h,.47,h);span(3*j+2,.47,h,anchor,y)
-   }
-   spans.instanceMatrix.needsUpdate=true
+ const spans=new T.InstancedMesh(ropeGeo,vinyl,12);
+ spans.position.z=rh;spans.frustumCulled=false;
+ for(let i=0;i<12;i++)spans.setColorAt(i,paint.setHex(brand));
+ const sideRopes=[spans];
+ for(let face=1;face<4;face++){
+   const mesh=new T.InstancedMesh(ropeGeo,vinyl,12);
+   mesh.position.z=rh;mesh.frustumCulled=false;
+   const col=face===2?0xe2e0d6:brand;
+   for(let i=0;i<12;i++)mesh.setColorAt(i,paint.setHex(col));
+   sideRopes.push(mesh)
  }
- flex(0);
- // Each glove carries a little weight on the top rope. Keep the
- // corners tied and let the free span rebound when Phil steps out.
- const back=new T.InstancedMesh(spans.geometry,vinyl,3);
- back.frustumCulled=false;back.position.z=rh;
- for(let i=0;i<3;i++)back.setColorAt(i,paint.setHex(0xe2e0d6));
+ const ropeSprings=createRopeSprings(ring);
  let load=.03,velocity=0;
- function sag(){
-   const edge=.931+3*.309-.043*sin(PI*.25),y=.931+3*.309-.04-load;
-   span(0,-rh/2,edge,-.8,y,back);span(1,-.8,y,.8,y,back);span(2,.8,y,rh/2,edge,back);
-   back.instanceMatrix.needsUpdate=true
+ function updateWallRopes(face,openingGap,bow,contact,backLoad){
+   const mesh=sideRopes[face];
+   const shifts=[-.238,-.488,1.024,.806];
+   const end=face===0?anchor:ropeEnd;
+   const baseY=face===0?ropeHeight:.931-.043*sin((rh-ropeEnd)*PI/(rh*2));
+   const cx=clamp((contact+end)/(2*end),.16,.84)*(2*end)-end;
+   const halfSpan=face===0?.47:.52;
+   const left=max(-end+.18,cx-halfSpan),right=min(end-.18,cx+halfSpan);
+   for(let j=0;j<4;j++){
+     const edgeY=baseY+j*.309;
+     let midY=edgeY-.043*(1-sin((rh-end)*PI/(rh*2)));
+     if(face===0)midY=edgeY+openingGap*shifts[j];
+     else if(face===2&&j===3)midY=.931+3*.309-.04-backLoad;
+     // Middle two ropes carry the fighter's hips and shoulders most directly.
+     const ropeBow=bow*(j===1||j===2?1:j===3?.82:.55);
+     span3(mesh,3*j,-end,edgeY,0,left,midY,ropeBow);
+     span3(mesh,3*j+1,left,midY,ropeBow,right,midY,ropeBow);
+     span3(mesh,3*j+2,right,midY,ropeBow,end,edgeY,0)
+   }
+   mesh.instanceMatrix.needsUpdate=true
  }
- sag();
+ updateWallRopes(0,0,0,0,0);
+ updateWallRopes(1,0,0,0,0);
+ updateWallRopes(2,0,0,0,load);
+ updateWallRopes(3,0,0,0,0);
  for(let face=0;face<4;face++){
    const side=group(root,rx,0,rz);side.rotation.y=face*PI/2;walls.push(side);
-   if(!face)side.add(spans);
-   if(face===2)side.add(back);
+   side.add(sideRopes[face]);
    for(const sign of [-1,1]){
      const post=group(side,sign*rh,0,rh);
-     const end=face?0:anchor;
+     const end=face?ropeEnd:anchor;
      for(let j=0;j<4;j++){
-       const y=.931+j*.309,arm=face?rh:rh-end;
+       const y=.931+j*.309,arm=rh-end;
        const edge=-sign*arm;
-       const count=face===2&&j===3?2:4;
+       const count=face?1:4;
        for(let k=0;k<count;k++){
-         const a=k/4,b=(k+1)/4;
+         const a=k/count,b=(k+1)/count;
          const h=f=>y-.043*sin(f*arm*PI/(rh*2));
          pipe(edge*a,h(a),0,edge*b,h(b),0,.056,face===2?0xe2e0d6:brand,vinyl)
        }
@@ -737,16 +758,19 @@ export function* gymRoom(T,scene,camera,api={},cast){
    c.fillStyle='#163969';c.fillRect(0,0,w,h);c.fillStyle='#fffaf2';c.font='bold 81px sans-serif';c.textAlign='center';c.fillText(api.has?.('phil-chase')?'KEITH. LEAVE THEM.':'PUT THE PADS BACK',512,118,958)
  });
  panel(root,8.924,2.739,-12.988,3.063,.562,kitPanel,-PI/2);
- let opening=0,slide=0,bell=0,sensor=false;
- function ringBell(){
+ let opening=0,slide=0,bell=0,sensor=false,cheerLevel=0,ropeDirty=false;
+ function ringBell(volume=1.34){
    bell=.42;
    const x=rx+rh-camera.position.x,z=rz+rh-camera.position.z;
    const right=camera.matrixWorld.elements;
-   api.foley('bell',1.34,.72*(x*right[0]+z*right[2])/max(1,hypot(x,z)))
+   api.foley('bell',volume,.72*(x*right[0]+z*right[2])/max(1,hypot(x,z)))
  }
+ function cheer(strength=1){cheerLevel=max(cheerLevel,clamp(strength))}
  function knock(){if(!fallen){fallen=true;time=0}}
  function reset(){
-   fallen=false;time=0;open=false;opening=bell=0;flex(0);
+   fallen=false;time=0;open=false;opening=bell=cheerLevel=0;
+   ropeSprings.reset();ropeDirty=false;
+   for(let f=0;f<4;f++)updateWallRopes(f,0,0,0,f===2?load:0);
    for(const b of bags)b.vx=b.vz=b.kx=b.kz=b.impact=0
  }
  function setOpen(value=true){open=!!value}
@@ -770,9 +794,10 @@ export function* gymRoom(T,scene,camera,api={},cast){
    q.vx/=limit;q.vz/=limit;q.impact=force;
    return true
  }
- function update(dt,t,player,active=false,remaining=null,rest=0){
+ function update(dt,t,player,active=false,remaining=null,rest=0,fighters=null){
    const cam=camera.position,still=api.reduced;
    bell=max(0,bell-dt);striker.rotation.z=still?0:-.36*(bell/.42)**2*cos(32*(.42-bell));
+   cheerLevel=max(0,cheerLevel-dt*.92);
    // Leave room for a whole step between the arrival mark and the sensor.
    // Keep the leaves apart until the last shoulder clears the track.
    const walkIn=!!player&&player.z>(sensor?-1.818:-1.375)&&abs(player.x)<(sensor?1.86:1.61);
@@ -783,7 +808,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
    for(const {s,leaf} of leaves)leaf.position.set(s*(.581+slide*1.135),0,-.119);
    for(const [i,o] of fans.entries())o.rotation.x=still?0:t*(6.787+i*.531);
    tick(t,remaining);
-   members.update(dt,t,player,remaining,fallen,camera);
+   members.update(dt,t,player,remaining,fallen,camera,cheerLevel);
    entrance.visible=cam.z<-.042;
    // A ringside camera can cross two ropes at once near a corner. The
    // walk-in gap is independent, so it can close again during the bout.
@@ -794,18 +819,33 @@ export function* gymRoom(T,scene,camera,api={},cast){
      walls[i].visible=!cut||towards<limit
    }
    for(const {s,q,part} of corners)part.visible=!cut||u*s<rh-.76||v*q<rh-.76;
+   let backChanged=false,frontChanged=false;
    const weight=rest*.03;
    if(load!==weight||velocity){
      const h=min(dt,.04);
      velocity+=(485*(weight-load)-14.8*velocity)*h;
      load+=h*velocity;
      if(still||!dt||abs(load-weight)+abs(velocity)<.0001){load=weight;velocity=0}
-     sag()
+     backChanged=true
    }
    const target=open?1:0;
    if(target!==opening){
      opening=still||abs(target-opening)<.001?target:opening+(target-opening)*(1-exp(-dt*9.26));
-     flex(opening)
+     frontChanged=true
+   }
+   const spring=fighters?ropeSprings.step(fighters,dt,still):ropeDirty?ropeSprings.step([],dt,still):null;
+   if(spring){
+     if(spring.twang>.15&&!still)api.foley?.('cord',.26+.34*spring.twang);
+     for(let face=0;face<4;face++){
+       const w=spring.walls[face];
+       if(spring.active||ropeDirty||(face===0&&frontChanged)||(face===2&&backChanged)){
+         updateWallRopes(face,face===0?opening:0,w.bow,w.contact,face===2?load:0)
+       }
+     }
+     ropeDirty=spring.active
+   }else{
+     if(frontChanged)updateWallRopes(0,opening,0,0,0);
+     if(backChanged)updateWallRopes(2,0,0,0,load)
    }
    for(const [i,b] of bags.entries()){
      const h=min(.065,dt);
@@ -844,5 +884,5 @@ export function* gymRoom(T,scene,camera,api={},cast){
      if(s.visible){s.position.set(pad.position.x,.009,pad.position.z);s.rotation.set(-PI/2,pad.rotation.y,0,'YXZ')}
    }
  }
- return {ring,gate,trouble,blocked,knock,reset,setOpen,ringBell,scorecard,bagCentre,hitBag,update,bags:bagLine}
+ return {ring,gate,trouble,blocked,knock,reset,setOpen,ringBell,cheer,scorecard,bagCentre,hitBag,update,bags:bagLine}
 }

@@ -1,5 +1,6 @@
 import {sunSpill} from './valeBounce.js';
 import {cutFaces} from './valeGrain.js';
+import {amberPower,isWarmLight} from './valleyCraft.js';
 
 // Two channels at each cell centre. Daylight enters an open column from
 // above. Sky and lamplight can then travel round a corner, losing intensity
@@ -22,7 +23,7 @@ export function lightGrid(blocks,width,bounce){
      if(first){
        direct[i]=sky;
        if(!b)field[2*i]=sky;
-       if(b===6||b===21||b===22||!b&&sky<255)push(i)
+       if(isWarmLight(b)||b===22||!b&&sky<255)push(i)
      }else if(direct[i]!==sky){
        direct[i]=sky;
        if(!b)push(i)
@@ -33,6 +34,7 @@ export function lightGrid(blocks,width,bounce){
    // The alpha channel alongside colour bleed carries blue light from
    // crystals. It uses the same blocked faces and update queue as amber.
    const coldAt=j=>j<0?0:bounce[2*j+3]||0;
+   let lightDirty=false,coldDirty=false;
    while(start<end){
      const i=queue[start++%length],j=i*2,b=blocks[i];
      waiting[i]=0;
@@ -41,11 +43,14 @@ export function lightGrid(blocks,width,bounce){
        e=row<area-width?j+2*width:-1,f=j-2*area,h=j+2*area;
      const sky=b?0:Math.max(direct[i],Math.max(field[a]||0,field[c]||0,field[d]||0,field[e]||0,
        field[f]||0,field[h]||0)-29);
-     const amber=b?(b===6?255:b===21?186:0):Math.max(0,Math.max(a<0?0:field[a+1],c<0?0:field[c+1],
+     const amber=b?amberPower(b):Math.max(0,Math.max(a<0?0:field[a+1],c<0?0:field[c+1],
        d<0?0:field[d+1],e<0?0:field[e+1],field[f+1]||0,field[h+1]||0)-39);
      const cold=bounce?(b?b===22?221:0:Math.max(0,Math.max(coldAt(a),coldAt(c),coldAt(d),coldAt(e),coldAt(f),coldAt(h))-32)):0;
-     if(field[j]===sky&&field[j+1]===amber&&(!bounce||bounce[2*j+3]===cold))continue;
-     if(bounce)bounce[2*j+3]=cold;
+     const changedLight=field[j]!==sky||field[j+1]!==amber;
+     const changedCold=!!bounce&&bounce[2*j+3]!==cold;
+     if(!changedLight&&!changedCold)continue;
+     if(changedLight)lightDirty=true;
+     if(changedCold){bounce[2*j+3]=cold;coldDirty=true}
      field[j]=sky;field[j+1]=amber;
      if(x&&!blocks[i-1])push(i-1);
      if(x<width-1&&!blocks[i+1])push(i+1);
@@ -54,12 +59,18 @@ export function lightGrid(blocks,width,bounce){
      if(i>=area&&!blocks[i-area])push(i-area);
      if(i<length-area&&!blocks[i+area])push(i+area)
    }
-   start=end=0
+   start=end=0;
+   return {lightDirty,coldDirty}
  }
  // Fill the open sky in one sweep. Queue only the shaded pockets and lights.
  for(let xz=0;xz<area;xz++)column(xz,true);
  spread();
- return {field,change(i){column(i%area);push(i);spread()}}
+ return {
+   field,
+   queue(i){column(i%area);push(i)},
+   flush:spread,
+   change(i){column(i%area);push(i);return spread()}
+ }
 }
 
 // The surface samples the air in front of each corner. A lamp or roof can
@@ -117,7 +128,7 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette,de
      vec2 cell=fract(vMapUv*vec2(32.,1.));
      vec2 edge=min(cell,1.-cell);
      float width=max(fwidth(cell.x),fwidth(cell.y));
-     if(tile==2.||tile==3.||tile==8.||tile==11.||tile==12.){
+     if(tile==2.||tile==3.||tile==8.||tile==11.||tile==12.||tile==29.){
        float bevel=(1.-smoothstep(.05,.089,min(edge.x,edge.y)))*(1.-smoothstep(.034,.116,width));
        float lit=edge.x<edge.y?step(.5,cell.x):step(.5,cell.y);
        sky*=1.+bevel*(.38*lit-.31);
@@ -155,6 +166,18 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette,de
        outgoingLight=mix(outgoingLight+beam,
          mix(outgoingLight*.33+vec3(.108,.041,.017),outgoingLight*.52+beam*shade,paper),lampDetail);
      }
+     if(tile==28.){
+       // Craftable paper lantern: warm peach washi glow with dark cedar rails and gentle candle breath.
+       float margin=min(edge.x,edge.y);
+       float lampDetail=1.-smoothstep(.013,.068,width);
+       float paper=smoothstep(.1,.136,margin);
+       float ribs=1.-smoothstep(.05,.31,abs(fract(cell.y*12.)-.5));
+       float breath=.94+.06*sin(tide*2.6+vStone.x*1.7+vStone.z*1.3);
+       float shade=(.79+.21*smoothstep(.12,.3,margin)-.085*ribs)*breath;
+       vec3 beam=diffuseColor.rgb*vec3(2.44,1.28,.58);
+       outgoingLight=mix(outgoingLight+beam,
+         mix(outgoingLight*.34+vec3(.105,.043,.021),outgoingLight*.5+beam*shade,paper),lampDetail);
+     }
      if(tile==21.)outgoingLight+=vec3(.86,.21,.055)*(.52+hue);
      if(tile==22.)outgoingLight+=vec3(.055,.51,1.24)*(hue+.08)*(.87+.13*sin(1.3*tide+vStone.y));
      if(tile==16.)outgoingLight+=diffuseColor.rgb*vec3(.76,.47,.17)*hue;
@@ -171,8 +194,8 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette,de
        float transmit=pow(max(0.,dot(-eye,sun)),4.)*vAir.r;
        outgoingLight+=(.2+.8*day)*inner*(.33+.67*vAir.r)*(.19+hue+.84*rim+1.13*transmit);
      }
-     // A broken strip of reflected sky on the lacquered rail, planks and slate.
-     if(tile==2.||tile==4.||tile==8.||tile==11.||tile==19.||tile==22.){
+     // A broken strip of reflected sky on the lacquered rail, planks, slate and cedar chimes.
+     if(tile==2.||tile==4.||tile==8.||tile==11.||tile==19.||tile==22.||tile==29.){
        float fresnel=pow(1.-max(0.,dot(N,eye)),4.);
        float shine=pow(max(0.,dot(reflect(-eye,N),sun)),mix(74.,16.,fibre.a));
        outgoingLight+=(.22+hue)*(.32*fresnel*vec3(.33,.54,.72)*ambient+
@@ -308,9 +331,28 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette,de
      outgoingLight+=grazing*vec3(.103,.077,.067)*vLight.r;
      #include <opaque_fragment>`)
  }
- return {surface,clock,torch,lamp,day,cloth,change(i){
-   grid.change(i);light.needsUpdate=true;
-   bounce.change(i);colour.needsUpdate=true;
-   if(Math.floor(i/(width*width))<=depth+Math.floor(waterLevel))water.needsUpdate=true
- },dispose(){light.dispose();water.dispose();colour.dispose()}}
+ const pending=[];
+ function commit(lightDirty,coldDirty,spillDirty,waterDirty){
+   if(lightDirty)light.needsUpdate=true;
+   if(spillDirty||coldDirty)colour.needsUpdate=true;
+   if(waterDirty)water.needsUpdate=true;
+   return {lightDirty,colourDirty:spillDirty||coldDirty}
+ }
+ return {surface,clock,torch,lamp,day,cloth,
+   change(i,waterDirty){
+     const {lightDirty,coldDirty}=grid.change(i);
+     const spillDirty=bounce.change(i);
+     const wet=waterDirty===undefined?Math.floor(i/(width*width))<=depth+Math.floor(waterLevel):!!waterDirty;
+     return commit(lightDirty,coldDirty,spillDirty,wet)
+   },
+   queue(i){grid.queue(i);pending.push(i)},
+   flush(waterDirty=false){
+     if(!pending.length){if(waterDirty)water.needsUpdate=true;return {lightDirty:false,colourDirty:false}}
+     const {lightDirty,coldDirty}=grid.flush();
+     let spillDirty=false;
+     for(let k=0;k<pending.length;k++)if(bounce.change(pending[k]))spillDirty=true;
+     pending.length=0;
+     return commit(lightDirty,coldDirty,spillDirty,waterDirty)
+   },
+   dispose(){light.dispose();water.dispose();colour.dispose();grain.dispose()}}
 }

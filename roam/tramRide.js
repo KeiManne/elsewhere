@@ -46,7 +46,8 @@ export function tramRide(api,service,p){
  function moveTo(j,short){
    const gap=short?0:8.116;
    car.z=platform(j,car.s)-gap*car.s;
-   car.at=j;car.wait=short?6.4:0;car.speed=sqrt(gap*2.716);car.called=false;car.open=0;
+   car.at=j;car.wait=short?6.4:0;car.hold=0;car.held=false;car.courtesy=0;car.lean=0;
+   car.speed=sqrt(gap*2.716);car.called=false;car.open=0;
    car.pull=0;car.ringing=!short
  }
  const speak=line=>api.speak('Driver',line,null,null,true);
@@ -66,12 +67,18 @@ export function tramRide(api,service,p){
    alight=car.s<0?2:0;look=tilt=speed=bob=age=0;
    api.hud.classList.add('riding');
    phase='wait';
+   const held=car.at===boarding&&car.hold>.35&&Math.abs(stop.z-car.z)<.5;
+   if(held&&!api.reduced&&api.motion.amount){
+     // Keep the doors held open for a sprinter who just caught the tram.
+     car.hold=max(car.hold,3.05);
+     phase='platform';return
+   }
    flash(()=>{
      // The player has chosen to wait for a service. Keep an arriving
      // tram if it has time to board. Otherwise cut to the next arrival.
      const d=(stop.z-car.z)*car.s;
      const instant=api.reduced||!api.motion.amount;
-     if(car.at!==boarding||d>16||d<0||car.wait>0&&car.wait<3.1||instant)moveTo(boarding,instant);
+     if(car.at!==boarding||d>16||d<0||car.wait>0&&car.wait<3.1&&!held||instant)moveTo(boarding,instant);
      phase='platform'
    })
  }

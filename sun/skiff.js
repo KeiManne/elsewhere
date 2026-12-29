@@ -263,6 +263,7 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
   for(let i=0;i<2;i++)add(pilot,fabric,ball,silk,0,.528+i*.042,-.241,.199,.078,.202,[.08,0,i?.13:-.13]);
 
   assemble();
+  const mobileShadow=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
   const scarf=new T.MeshStandardMaterial({vertexColors:true,emissive:0x5f0a01,roughness:.95,side:T.DoubleSide});
   const tails=[0,1].map(i=>{
     const cloth=new T.PlaneGeometry(1,1,34,6),colors=[];
@@ -274,7 +275,7 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
       colors.push(col.r,col.g,col.b)
     }
     cloth.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-    return mesh(pilot,cloth,scarf,true)
+    return mesh(pilot,cloth,scarf,!mobileShadow)
   });
   const glow=new T.ShaderMaterial({
     uniforms:{force:{value:0},clock:{value:0}},
@@ -300,44 +301,45 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
 
   const spray=dust?slipstream(T,body,still):null;
   let bank=0,pace=0,rotor=0,flutter=0;
-  function update(dt,time,speed=0,steer=0,trim=0,travel=0){
+  function update(dt,time,speed=0,steer=0,trim=0,travel=0,air=0){
     if(!root.visible)return;
     const t=still?0:time;
     const moving=min(1,abs(speed)/26);
+    const loft=still?0:max(0,min(1,air));
     bank+=(max(-1,min(1,steer))*(.17+.83*moving)-bank)*(1-exp(-8*dt));
     pace+=(moving-pace)*(1-exp(-9*dt));
-    body.position.y=.042*sin(2.2*t)+.009*sin(6.8*t)+pace*.053;
-    body.rotation.set(-.034*pace+.011*sin(2.07*t),0,-bank*(still?.055:.193));
+    body.position.y=.042*sin(2.2*t)+.009*sin(6.8*t)+pace*.053+.035*loft;
+    body.rotation.set(-.034*pace+.011*sin(2.07*t),0,-bank*(still?.055:.193+.07*loft));
     pilot.rotation.z=-.11*bank;
     // The rider braces over the saddle and takes up the landing in his knees.
-    pilot.rotation.x=still?0:.53*trim+.28*travel;
-    pilot.position.y=1.105+(still?0:.28*min(0,travel));
+    pilot.rotation.x=still?0:.53*trim+.28*travel-.07*loft;
+    pilot.position.y=1.105+(still?0:.28*min(0,travel)+.032*loft);
     steerArms();
     head.rotation.set(.052*pace-.042+.014*sin(t*2)-.64*pilot.rotation.x,-.32*bank+.061*sin(.76*t),.066*bank);
     glow.uniforms.clock.value=t;
-    glow.uniforms.force.value=pace+max(0,trim*3-travel)+.043*sin(29*t);
+    glow.uniforms.force.value=pace+max(0,trim*3-travel)+.38*loft+.043*sin(29*t);
     // Integrate angular velocity. Multiplying the clock by throttle made
     // the fans and scarf reverse when braking late in a long ride.
     if(!still){
-      rotor=(rotor+dt*(1.5+pace*6.5))%(2*PI);
-      flutter=(flutter+dt*(4.2+pace*2.4))%(2*PI)
+      rotor=(rotor+dt*(1.5+pace*6.5+loft*1.8))%(2*PI);
+      flutter=(flutter+dt*(4.2+pace*2.4+loft*1.9))%(2*PI)
     }
     fans[0].rotation.z=-rotor;fans[1].rotation.z=rotor;
     for(let i=0;i<2;i++){
-      const side=i?1:-1,ring=nozzles[i],thrust=still?.5:max(0,min(1,pace+.22*bank*side));
+      const side=i?1:-1,ring=nozzles[i],thrust=still?.5:max(0,min(1,pace+.22*bank*side+.25*loft));
       const radius=.9+.184*thrust;
       ring.scale.set(radius,radius,1.24-.33*thrust);
       ring.rotation.z=side*.139*thrust
     }
-    for(const m of flares)m.scale.setScalar(.96+.29*pace+.024*sin(17*t));
+    for(const m of flares)m.scale.setScalar(.96+.29*pace+.22*loft+.024*sin(17*t));
     for(let i=0;i<2;i++){
       const g=tails[i].geometry,p=g.attributes.position;
       for(let j=0;j<p.count;j++){
         const v=(Math.floor(j/35)-3)/6,u=(j%35)/34*(1+.068*v),u2=u*u;
         const wave=sin(flutter-u*7.7+i*.86+v*.44);
         const x=-.094-u*(1-pace*.66)*(i?.9:1.34)-u2*(.35*bank+.21*wave+.056*sin(9*v));
-        const y=.56+v*(i?.071:.117)+.103*u*wave-(i?.204:.054)*u2+.074*u*sin(2.9*t-u*5.3);
-        const z=-.17+u*((i?.85:1.08)+pace*.72)+.092*v*sin(7*u+t*3+2*v);
+        const y=.56+v*(i?.071:.117)+.103*u*wave-(i?.204:.054)*u2+.074*u*sin(2.9*t-u*5.3)+.14*loft*u;
+        const z=-.17+u*((i?.85:1.08)+pace*.72+.28*loft)+.092*v*sin(7*u+t*3+2*v);
         p.setXYZ(j,x,y,z)
       }
       p.needsUpdate=true;g.computeVertexNormals()

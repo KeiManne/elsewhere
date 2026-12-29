@@ -24,6 +24,7 @@ export function modelView(renderer,canvas,subject,heading=-.84,portrait=false){
  camera.position.set(0,(portrait&&portrait!=='circuit'?.23:.97)*span,-3.8*span);camera.lookAt(0,0,0);
  const image=context.createImageData(w,h);
  function draw(){
+   if(renderer.getContext?.()?.isContextLost?.())return;
    orbit.rotation.y=heading;
    if(portrait&&portrait!=='circuit'){
      const close=canvas.classList.contains('closeup');

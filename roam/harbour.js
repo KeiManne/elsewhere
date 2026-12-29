@@ -506,22 +506,24 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  // The pole edge is fixed. A passing racer pushes air out to the loose
  // edge, strongest on the side of the road where they actually passed.
  const bunting=new T.PlaneGeometry(1,1,10,2).translate(.5,0,0).rotateY(PI/2);
- const cloth=new T.MeshLambertMaterial({side:T.DoubleSide}),wake={value:new T.Vector4(0,0,0,0)};
+ const cloth=new T.MeshLambertMaterial({side:T.DoubleSide}),wake={value:new T.Vector4(0,0,0,0)},lapEnergy={value:0};
  cloth.onBeforeCompile=s=>{
-   s.uniforms.breeze=uniforms.time;s.uniforms.wake=wake;
-   s.vertexShader='uniform float breeze; uniform vec4 wake; varying vec3 stitch;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   s.uniforms.breeze=uniforms.time;s.uniforms.wake=wake;s.uniforms.lapEnergy=lapEnergy;
+   s.vertexShader='uniform float breeze, lapEnergy; uniform vec4 wake; varying vec3 stitch;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      vec3 mast=instanceMatrix[3].xyz;
      float pass=wake.w*(1.-smoothstep(2.,13.,distance(mast,wake.xyz)));
-     float roll=6.1*breeze+.62*mast.x+.29*mast.z-8.*uv.x+2.*uv.y;
+     float hype=1.+.58*lapEnergy;
+     float roll=6.1*breeze*hype+.62*mast.x+.29*mast.z-8.*uv.x+2.*uv.y;
      float flap=sin(roll)+.23*sin(1.91*roll);
-     transformed.x+=uv.x*(.12*flap+pass*(.21*flap+.33*sign(dot(mast-wake.xyz,instanceMatrix[0].xyz))));
-     transformed.y+=uv.x*(.037*sin(roll*.82)-.078+.052*pass);
+     transformed.x+=uv.x*(.12*hype*flap+pass*(.21*flap+.33*sign(dot(mast-wake.xyz,instanceMatrix[0].xyz))));
+     transformed.y+=uv.x*(.037*hype*sin(roll*.82)-.078+.052*pass+.075*lapEnergy);
      stitch=vec3(uv,.84+.16*cos(roll)*uv.x);
    `);
-   s.fragmentShader='varying vec3 stitch;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   s.fragmentShader='uniform float lapEnergy; varying vec3 stitch;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
      vec2 edge=min(stitch.xy,1.-stitch.xy);
      outgoingLight*=stitch.z*(.69+.39*smoothstep(.021,.041,min(edge.x,edge.y)));
+     outgoingLight+=vec3(.13,.1,.035)*lapEnergy*stitch.x;
      #include <opaque_fragment>
    `)
  };
@@ -571,15 +573,18 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  supporters.finish(17);
  const standsMaterial=new T.MeshLambertMaterial();
  standsMaterial.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{crowdTime,cheer,rowZ});
-   shader.vertexShader='uniform float crowdTime, cheer, rowZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   Object.assign(shader.uniforms,{crowdTime,cheer,rowZ,lapEnergy});
+   shader.vertexShader='uniform float crowdTime, cheer, rowZ, lapEnergy;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      vec3 seat=instanceMatrix[3].xyz;
-     float pulse=cheer*(1.-smoothstep(2.,25.,abs(rowZ-seat.z+.81*seat.x)));
-     float bounce=sin(crowdTime*6.+floor(seat.z*.69)*2.+floor(seat.x)*4.);
-     transformed.y+=pulse*(.17+.15*bounce)/length(instanceMatrix[1].xyz);
+     float span=25.+16.*lapEnergy;
+     float pulse=cheer*(1.-smoothstep(2.,span,abs(rowZ-seat.z+.81*seat.x)));
+     float roar=max(pulse,cheer*.42*lapEnergy);
+     float speed=6.+2.4*lapEnergy;
+     float bounce=sin(crowdTime*speed+floor(seat.z*.69)*2.+floor(seat.x)*4.);
+     transformed.y+=roar*(.17+.15*bounce)*(1.+.34*lapEnergy)/length(instanceMatrix[1].xyz);
      #ifdef ARM
-       float angle=1.63-.94*pulse+.47*bounce;
+       float angle=1.63-(.94+.28*lapEnergy)*roar+(.47+.18*lapEnergy)*bounce;
        float h=transformed.y;
        transformed.x+=h*sin(angle)*3.8;
        transformed.y=h*cos(angle);
@@ -590,6 +595,7 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  for(const m of stand.children)m.material=m.geometry===arm?sleeves:standsMaterial;
  // Pile caps, inclined girders and riveted roof brackets run through each bay.
  const iron=0x243743,wood=0x9d6645,ochre=0xd4a679;
+ const standFlagColours=[red,0xffca33,cream,0x1cd2c7];
  for(let j=0;j<=7;j++){
    const z=22.45-j*8.7;
    for(const x of [-9.71,-15.84]){
@@ -605,6 +611,11 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
    for(const y of [5.17,9.82,10.14])box(cream,-16.19,y,z,.308,.091,.308);
    if(j===7)break;
    box(iron,-8.18,8.49,z-4.35,.138,.19,8.72);
+   // Grandstand banners hanging under the eaves, waving harder on the final lap.
+   for(let b=0;b<2;b++){
+     const bz=z-2.15-b*4.35;
+     part(bunting,standFlagColours[(j*2+b)%4],-7.98,7.62,bz,1,1.36,1.15,[0,-PI*.5,0],cloth)
+   }
    // A stitched fabric canopy sags as it spans the rafters.
    for(let k=0;k<8;k++){
      const u=(k+.5)/8,sag=.312*sin(PI*u);
@@ -618,7 +629,12 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  for(let i=0;i<21;i++){
    const z=22.44-i*3.04;
    box(iron,-8.38,1.33,z,.091,1.65,.092);
-   box(iron,-8.38,2.11,z-1.51,.108,.096,3.08)
+   box(iron,-8.38,2.11,z-1.51,.108,.096,3.08);
+   if(i%2===0&&i<20){
+     // Cheering trackside rail flags along the front balustrade.
+     box(black,-8.34,2.82,z,.055,1.42,.055);
+     part(bunting,standFlagColours[(i/2)%4],-8.32,3.18,z,.9,1.02,.96,[0,-PI*.5+.18,0],cloth)
+   }
  }
  for(let j=0;j<7;j++)palm(10,-12,23-j*13,18+random()*6);
  // The first delivery comes from a packing bay beside the grid. Keep the
@@ -666,14 +682,20 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
    air.finish();
    g.position.set(x,h,z);scene.add(g);balloons.push({g,h})
  }
- function animate(t,s,running,racer){
+ function animate(t,s,running,racer,finalLap=false,finished=false){
    uniforms.time.value=t;
    const p=racer.root.position;
    wake.value.set(p.x,p.y+1.34,p.z,running&&t?Math.min(1,racer.speed/44):0);
    const near=s-length*Math.round(s/length);
    crowdTime.value=t;rowZ.value=5-near;
    cheer.value=running&&t?1:0;
-   balloons.forEach(({g,h},i)=>{g.position.y=h+Math.sin(i+t*.57)*1.62;g.rotation.y=t*.058})
+   const targetEnergy=running&&t?(finished?1.5:finalLap?1:0):0;
+   lapEnergy.value+=(targetEnergy-lapEnergy.value)*.12;
+   for(let i=0;i<balloons.length;i++){
+     const b=balloons[i];
+     b.g.position.y=b.h+Math.sin(i+t*.57)*1.62;
+     b.g.rotation.y=t*.058
+   }
  }
  return {animate,pennant,...tunnel,sunlight,noise:uniforms.noise.value}
 }

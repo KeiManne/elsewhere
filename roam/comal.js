@@ -74,6 +74,12 @@ export function grill(rack,cook,fire,fittings,sources){
    const x=1.741+.857*i;
    for(let j=0;j<3;j++)turn(x,1.085+.005*j,-8.113,[[0,.076],[.004,.081],[.005,0]],j===2?0xe7b463:0xa36d34,21)
  }
+ // Charred onion rings, seared mushrooms and ember glow along the hot plancha.
+ fire.box(2.14,1.064,-7.94,.78,.006,.12,0xd84714);
+ for(let i=0;i<14;i++){
+   const px=1.92+(i%5)*.11+.025*sin(i*7.1),pz=-7.88-.075*Math.floor(i/5)+.018*cos(i*9.3);
+   cook.oval(px,1.086,pz,.024,.012,.028,[0x6b3a1f,0x8d4924,0xdfae5b,0x522918][i%4],.4*i,i)
+ }
 }
 
 export function squeezeBottles(stock){

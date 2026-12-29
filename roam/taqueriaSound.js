@@ -56,11 +56,11 @@ function kitchen(api){
    f.connect(gain);gain.connect(griddle.gain);start(node,f,at,at+.096,Math.random())
  }
  let glass=0,spit=0;
- function listen(p,yaw,t,quiet){
+ function listen(p,yaw,t,quiet,sizzleBoost=0){
    const at=clock();
    bus.gain.setTargetAtTime(quiet?.422:.87,at,.168);
    tables.mix(p,yaw,.38);bar.mix(p,yaw,.362);meal.mix(p,yaw,1);
-   griddle.mix(p,yaw,.026+.004*sin(t*2.36));
+   griddle.mix(p,yaw,(.026+.004*sin(t*2.36))*(1+.32*sizzleBoost));
    if(t>glass){
      if(sin(t*5)>.1)tables.play('saucers',.46);
      else bar.play('glass',.5);
@@ -68,7 +68,7 @@ function kitchen(api){
    }
    if(t>spit){
      sizzle(at,1820+706*sin(spit));
-     spit=t+.069+.524*abs(cos(t*3.663))
+     spit=t+(.069+.524*abs(cos(t*3.663)))*(1-.22*sizzleBoost)
    }
  }
  function stop(){
@@ -83,9 +83,9 @@ function kitchen(api){
 export function kitchenSound(api){
  let mix;
  function dispose(){mix?.stop();mix=null}
- function listen(p,yaw,t){
+ function listen(p,yaw,t,sizzleBoost=0){
    if(!api.audible||!api.output){dispose();return}
-   mix??=kitchen(api);mix.listen(p,yaw,t,api.speaking)
+   mix??=kitchen(api);mix.listen(p,yaw,t,api.speaking,sizzleBoost)
  }
  return {listen,dispose,action(name){mix?.action(name)}}
 }

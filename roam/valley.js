@@ -3,7 +3,7 @@ import {equipment} from './valleyTools.js';
 import {trail,trauma} from './valleyLife.js';
 import {meals,weapons,instruction} from './provisions.js';
 import {pitHead} from './mine.js';
-import {B,depth,block as placeable,pigments,minerals,decorateTiles,digSeams,landings,stopAt} from './seams.js';
+import {B,depth,pigments,minerals,decorateTiles,digSeams,landings,stopAt} from './seams.js';
 import {decal} from './placements.js';
 import {workshop} from './valleyPack.js';
 import {quarry} from './valleyDig.js';
@@ -15,6 +15,9 @@ import {range} from './valleyRange.js';
 import alpine from './surfaces/alpine.webp';
 import {underBridge} from './valeWater.js';
 import {stream} from './valleyStream.js';
+import {EXTRA,EXTRA_COLOURS,isPlaceable,tileSlot,extraName,extraInstruction,paintExtraTiles,ringChime} from './valleyCraft.js';
+import {chunkMesher} from './valleyChunk.js';
+import {crystalMotes} from './valleyMotes.js';
 // A small editable alpine garden. The same cell array drives meshing, picking and collision.
 export function* buildValley(T,scene,camera,api){
  const {abs,min,max,sin,cos,PI,sqrt,floor,hypot,exp}=Math;
@@ -84,14 +87,26 @@ export function* buildValley(T,scene,camera,api){
  }
  colours.push(...pigments);
  palette.push(...pigments.map(c=>new T.Color(c)));
- decorateTiles(texel);
+ decorateTiles(texel);paintExtraTiles(texel);
  const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.userData.keepCanvas=true;
  map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapLinearFilter;
+ for(const [id,hex] of Object.entries(EXTRA_COLOURS)){colours[+id]=hex;palette[+id]=new T.Color(hex)}
  const R=40,W=2*R,H=44,A=W*W,waterLevel=5.74,base=A*depth,blocks=new Uint8Array(A*(H+depth));
+ const colTop=new Int16Array(A).fill(-depth-1);
  const inside=(x,y,z)=>x>=-R&&x<R&&z>=-R&&z<R&&y>=-depth&&y<H;
  const at=(x,y,z)=>x+R+(z+R)*W+y*A;
  const get=(x,y,z)=>inside(x,y,z)?blocks[base+at(x,y,z)]:0;
- function set(x,y,z,b){if(inside(x,y,z))blocks[base+at(x,y,z)]=b}
+ function set(x,y,z,b){
+   if(!inside(x,y,z))return;
+   const xz=x+R+(z+R)*W;
+   blocks[base+xz+y*A]=b;
+   if(b){if(y>colTop[xz])colTop[xz]=y}
+   else if(y===colTop[xz]){
+     let top=y-1;
+     while(top>=-depth&&!blocks[base+xz+top*A])top--;
+     colTop[xz]=top
+   }
+ }
  function fill(x,y,z,w,h,d,b){
    for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)for(let k=z;k<z+d;k++)set(i,j,k,b)
  }
@@ -113,7 +128,10 @@ export function* buildValley(T,scene,camera,api){
      set(x,y,z,b)
    }
  }
- function height(x,z){let y=H;while(y>-depth&&!get(x,y-1,z))y--;return y}
+ function height(x,z){
+   if(x<-R||x>=R||z<-R||z>=R)return -depth;
+   return colTop[x+R+(z+R)*W]+1
+ }
  // Vary the silhouette as well as the blossom colours.
  function tree(x,z,pink){
    const y=height(x,z),t=4+floor(rand()*3);
@@ -284,8 +302,9 @@ export function* buildValley(T,scene,camera,api){
  const edits=new Map();
  try{
    for(const [idx,val] of JSON.parse(api.storage.getItem(key)||'[]')){
-     if(Number.isInteger(idx)&&idx>=A-base&&idx<A*H&&Number.isInteger(val)&&(!val||placeable(val))&&blocks[base+idx]!==14){
-       blocks[base+idx]=val;edits.set(idx,val)
+     if(Number.isInteger(idx)&&idx>=A-base&&idx<A*H&&Number.isInteger(val)&&(!val||isPlaceable(val))&&blocks[base+idx]!==14){
+       const raw=base+idx,y=floor(raw/A)-depth,rem=raw%A,x=rem%W-R,z=floor(rem/W)-R;
+       set(x,y,z,val);edits.set(idx,val)
      }
    }
  }catch{}
@@ -303,52 +322,8 @@ export function* buildValley(T,scene,camera,api){
  beam();
  const light=daylight(T,blocks,W,H+depth,map,bed,waterLevel,palette,depth);
  const {surface}=light;
- const chunks=new Map();
- // For each face, orient the two in-plane axes and bake a little contact shade at each corner.
- const faces=[
-   [1,0,0,0,0,-1,0,1,0,.82],[-1,0,0,0,0,1,0,1,0,.98],
-   [0,0,1,1,0,0,0,1,0,1.02],[0,0,-1,-1,0,0,0,1,0,.93],
-   [0,1,0,1,0,0,0,0,-1,1],[0,-1,0,1,0,0,0,0,1,.62]
- ];
- const flipTiles=new Set([1,5,7,9,10,11,12,13,B.iron,B.coal,B.glass,B.core,B.copper,B.cap]);
- function chunk(cx,cz,cy=0){
-   const id=cx+':'+cz+':'+cy,coords=[],uv=[],col=[],indices=[],normals=[];
-   for(let z=cz;z<cz+16;z++)for(let x=cx;x<cx+16;x++)for(let y=cy,top=cy?cy+16:H;y<top;y++){
-     const cell=base+at(x,y,z),b=blocks[cell];if(!b)continue;
-     // Interior cells have no faces. Edges of the field still need their outside walls.
-     if(x>-R&&x<R-1&&z>-R&&z<R-1&&blocks[cell+A]&&(y===-depth||blocks[cell-A])&&
-       blocks[cell-1]&&blocks[cell+1]&&blocks[cell-W]&&blocks[cell+W])continue;
-     for(let side=0;side<6;side++){
-       const face=faces[side],i=face[0],j=face[1],k=face[2];
-       const xx=x+i,yy=y+j,zz=z+k;
-       if(get(xx,yy,zz)||yy<0&&!inside(xx,yy,zz))continue;
-       const slot=b===1?(j===0?13:j<0?10:1):b;
-       const index=coords.length/3;
-       const hue=((x*139+z*61+y*19)&31)/31-.5;
-       const flip=hue>0&&flipTiles.has(slot);
-       for(let corner=0;corner<4;corner++){
-         const du=corner===0||corner===3?-1:1,dv=corner<2?-1:1;
-         const a=face[3]*du,d=face[4]*du,c=face[5]*du,e=face[6]*dv,f=face[7]*dv,g=face[8]*dv;
-         const X=x+.5+.5*(i+a+e),Y=y+.5+.5*(j+d+f),Z=z+.5+.5*(k+c+g);
-         coords.push(X,Y,Z);normals.push(i,j,k);
-         uv.push((slot+.5+(flip?-.451:.451)*du)/32,.5+.451*dv);
-         const ao=!!get(xx+a,yy+d,zz+c)+!!get(xx+e,yy+f,zz+g)+!!get(xx+a+e,yy+d+f,zz+c+g);
-         const sh=b===6?1:face[9]*(1-.17*ao)*(1+hue*(b===5||b===7?.36:.13));
-         col.push(sh,sh*(b===5?1+hue*.46:1),sh*(b===5?1+hue*.28:1))
-       }
-       indices.push(index,index+1,index+2,index,index+2,index+3)
-     }
-   }
-   const geo=new T.BufferGeometry();
-   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));
-   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(indices);
-   geo.setAttribute('normal',new T.Int8BufferAttribute(normals,3));
-   let m=chunks.get(id);
-   if(m){m.geometry.dispose();m.geometry=geo}
-   else{m=new T.Mesh(geo,surface);m.castShadow=cy===0;m.receiveShadow=true;chunks.set(id,m);scene.add(m)}
-   m.visible=indices.length>0;
- }
+ const mesher=chunkMesher(T,scene,surface,blocks,colTop,R,H,depth);
+ const {chunks,chunk}=mesher;
  for(let z=-R;z<R;z+=16){
    for(let x=-R;x<R;x+=16)chunk(x,z);
    yield
@@ -368,12 +343,22 @@ export function* buildValley(T,scene,camera,api){
    }
  }
  const dirty=new Map();
+ let pendingFlood=false,pendingGarden=false;
  function edit(x,y,z,v,batch=false){
    if(!inside(x,y,z)||y===-depth||get(x,y,z)===14)return;
    const previous=get(x,y,z);
-   set(x,y,z,v);revision++;if(y===11&&z===-6)beam();if(y<=5&&(y>=4||liquid(x,z)))brook.flood();
-   light.change(base+at(x,y,z));
-   if(y>=0)details.rebuild(x,y,z,previous,v);
+   set(x,y,z,v);revision++;if(y===11&&z===-6)beam();
+   motes.syncLantern(x,y,z,v);
+   const cellIdx=base+at(x,y,z);
+   if(batch){
+     if(y<=5&&(y>=4||liquid(x,z)))pendingFlood=true;
+     light.queue(cellIdx);
+     if(y>=0)pendingGarden=true
+   }else{
+     const waterChanged=y<=5&&(y>=4||liquid(x,z))?brook.flood():false;
+     light.change(cellIdx,waterChanged);
+     if(y>=0)details.rebuild(x,y,z,previous,v,waterChanged)
+   }
    edits.set(at(x,y,z),v);
    const start=u=>floor((u+R)/16)*16-R;
    for(let i=start(x-1);i<=start(x+1);i+=16)
@@ -385,6 +370,12 @@ export function* buildValley(T,scene,camera,api){
    if(!batch)flush()
  }
  function flush(){
+   if(pendingFlood||pendingGarden){
+     const wc=pendingFlood?brook.flood():false;
+     pendingFlood=false;
+     light.flush(wc);
+     if(pendingGarden||wc){details.rebuild(undefined,undefined,undefined,0,0,wc);pendingGarden=false}
+   }else light.flush(false);
    if(!dirty.size)return;
    for(const loc of dirty.values())chunk(...loc);
    dirty.clear();
@@ -445,6 +436,12 @@ export function* buildValley(T,scene,camera,api){
  range(T,scene,light.clock,waterLevel,map);
  const brook=stream(T,scene,api,get,inside,at,flooded,sources,liquid,waterLevel,river,bed,depth);
  const details=garden(T,scene,api,get,liquid,camera);
+ const motes=crystalMotes(T,scene,api,get);
+ for(const [idx,val] of edits)if(val===EXTRA.lantern){
+   const raw=base+idx,ly=floor(raw/A)-depth,rem=raw%A,lx=rem%W-R,lz=floor(rem/W)-R;
+   motes.syncLantern(lx,ly,lz,val)
+ }
+ const borderDay=new T.Color(0xfff2b7),borderHot=new T.Color(0xff9c4a);
  const border=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.012,1.012,1.012)),new T.LineBasicMaterial({color:0xfff2b7,toneMapped:false}));
  scene.add(border);
  const held=new T.Group();scene.add(held);
@@ -482,7 +479,7 @@ export function* buildValley(T,scene,camera,api){
  block.geometry.setAttribute('color',new T.Float32BufferAttribute(shades,3));
  block.position.set(0,.085,-.223);block.rotation.y=.34;block.renderOrder=14;held.add(block);
  let current=0,swipe=0,revision=0,fending=0;
- function name(b){return b>=16?minerals[b-16]:b===15?'Springboard':b===14?'Letter':names[b-1]}
+ function name(b){return extraName(b)||(b>=16?minerals[b-16]:b===15?'Springboard':b===14?'Letter':names[b-1])}
  yield;
  const pack=workshop(api,atlas,name,hold);
  const {belt,label,hint,inventory}=pack;
@@ -513,9 +510,10 @@ export function* buildValley(T,scene,camera,api){
  let pickupAge=0;
  function hold(n){
    current=n;pickupAge=0;
-   if(!placeable(n))return;
+   if(!isPlaceable(n))return;
+   const tex=tileSlot(n);
    for(let i=0;i<24;i++){
-     const face=floor(i/4),side=n===1&&face!==2?face===3?10:13:n;
+     const face=floor(i/4),side=n===1&&face!==2?face===3?10:13:tex;
      uv0.setXY(i,(side+.05+.9*baseUV[i*2])/32,.05+.9*baseUV[i*2+1])
    }
    uv0.needsUpdate=true
@@ -532,7 +530,7 @@ export function* buildValley(T,scene,camera,api){
      return '#2c202a'
    }
    const y=height(x,z),b=get(x,y-1,z);
-   return y<waterLevel&&liquid(x,z)?'#4996ac':'#'+colours[b].toString(16).padStart(6,'0')
+   return y<waterLevel&&liquid(x,z)?'#4996ac':'#'+(colours[b]||0x808080).toString(16).padStart(6,'0')
  }
  let third=false;
  function chart(){
@@ -604,7 +602,7 @@ export function* buildValley(T,scene,camera,api){
      for(let z=floor(cz)-2;z<=floor(cz)+2;z++){
        if(hypot(x+.5-cx,y+.5-cy,z+.5-cz)>2.21||y>=0&&hypot(x,z-16)<12)continue;
        const b=get(x,y,z);
-       if(!placeable(b)||y>=0&&z===17&&x>=-29&&x<-5)continue;
+       if(!isPlaceable(b)||y>=0&&z===17&&x>=-29&&x<-5)continue;
        edit(x,y,z,0,true);dig.burst(b,x+.5,y+.5,z+.5,3,.61)
      }
    flush();target=aim()
@@ -655,10 +653,17 @@ export function* buildValley(T,scene,camera,api){
  }
  if(api.arrival)arrive(api.arrival);
 
- let stepHeight=0,rideEye=0;
+ let stepHeight=0,rideEye=0,lastChime=-1,crouching=false;
+ function chimeAt(x,y,z,vol=.78){
+   const dx=x+.5-p.x,dz=z+.5-p.z,d=max(1,hypot(dx,dz));
+   const pan=.72*(cos(yaw)*dx-sin(yaw)*dz)/d;
+   const step=ringChime(api,x,y,z,pan,vol);
+   dig.chime(x,y,z,step)
+ }
  let stride=0,landing=0,obstacle=0,inWater=false,sprung=false;
  function physics(dt,input){
    let crouch=input.crouch||blocked(p.x,p.y,p.z);
+   crouching=crouch;
    const wet=p.y<waterLevel-.19&&liquid(p.x,p.z,p.y+.16);
    if(wet&&!inWater&&dt)dig.step(p,.85,true);
    inWater=wet;
@@ -715,6 +720,13 @@ export function* buildValley(T,scene,camera,api){
      // A tap drops into the skylight. Holding through contact clears the ridge.
      vy=input.jump?21:14.8;grounded=false;coyote=0;api.foley('springboard',input.jump?1:.76)
    }
+   if(grounded&&!wet){
+     const cx=floor(p.x),cy=floor(p.y-.02),cz=floor(p.z);
+     if(get(cx,cy,cz)===EXTRA.chime){
+       const cell=at(cx,cy,cz);
+       if(cell!==lastChime){lastChime=cell;chimeAt(cx,cy,cz,input.boost?.88:.68)}
+     }else lastChime=-1
+   }else lastChime=-1;
    if(grounded||wet){
      const travel=hypot(vx,vz)*dt;
      bob+=travel*2;stride+=travel;
@@ -780,7 +792,7 @@ export function* buildValley(T,scene,camera,api){
    const {x,y,z}=target,b=get(x,y,z);
    if(y===-depth){api.note('The bedrock holds up the valley.',2);return}
    if(!b||b===14)return;
-   const duration=[0,.37,.59,.73,.58,.23,.32,.27,.92,.22,.36,.68,.56][b]||.48;
+   const duration=b===EXTRA.lantern?.28:b===EXTRA.chime?.46:([0,.37,.59,.73,.58,.23,.32,.27,.92,.22,.36,.68,.56][b]||.48);
    mining={...target,b,progress:0,duration:duration/pack.pick};
    swing()
  }
@@ -814,6 +826,7 @@ export function* buildValley(T,scene,camera,api){
      if(prompt==='Talk to Bea'){host=mine.position;watching=!third;frame=0}
      if(mine.use(prompt,p,warp))return;
      if(prompt==='Read the letter')read();
+     else if(prompt==='Ring cedar chime'&&target){chimeAt(target.x,target.y,target.z,.9);swipe=.65}
      else if(prompt==='Back to Arrakis')api.exit();
      else if(prompt==='Pour tea'||prompt==='Drink tea')details.pour();
      else if(prompt&&!api.speaking){
@@ -832,7 +845,7 @@ export function* buildValley(T,scene,camera,api){
    if(name!=='primary'&&name!=='secondary'||details.serving)return;
    if(name==='primary'&&wild.attack(current,yaw,pitch,eye,api.mobile())){stop();return}
    if(name==='secondary'&&meals[current]){life.eat(current);return}
-   if(name==='secondary'&&current&&!placeable(current)){api.note(instruction(current,api.mobile()),1.6);return}
+   if(name==='secondary'&&current&&!isPlaceable(current)){api.note(extraInstruction(current,api.mobile())||instruction(current,api.mobile()),1.6);return}
    if(!target){api.note('Aim at the face of a nearby block.',1.5);return}
    const {x,y,z,px,py,pz}=target;
    if(get(x,y,z)===14){read();return}
@@ -843,7 +856,9 @@ export function* buildValley(T,scene,camera,api){
      return
    }
    if(!fits(target)){api.note('Take a step back to make room.',1.5);return}
-   edit(px,py,pz,current);dig.place(px,py,pz,current);pack.spend();
+   edit(px,py,pz,current);dig.place(px,py,pz,current,px-x,py-y,pz-z);pack.spend();
+   if(current===EXTRA.chime)chimeAt(px,py,pz,.72);
+   crowd.onBlockPlaced(px,py,pz,current,(bx,by,bz,bb)=>{if(bb===EXTRA.chime)chimeAt(bx,by,bz,.54)});
    swipe=1;changed()
  }
  function update(dt,t,input){
@@ -896,15 +911,19 @@ export function* buildValley(T,scene,camera,api){
    crowd.kit.sun.color.setRGB(.26+.74*life.sun,.43+.33*life.sun,.97-.47*life.sun);
    air.color.lerpColors(blueHour,dayColour,life.sun);
    border.visible=!!target&&!busy&&!weapons.includes(current)&&!fending;
-   if(target)border.position.set(target.x+.5,target.y+.5,target.z+.5);
-   ghost.visible=outline.visible=!!(placeable(current)&&target&&!details.serving&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
+   if(target){
+     border.position.set(target.x+.5,target.y+.5,target.z+.5);
+     border.material.color.copy(borderDay);
+     if(mining)border.material.color.lerp(borderHot,min(1,mining.progress))
+   }
+   ghost.visible=outline.visible=!!(isPlaceable(current)&&target&&!details.serving&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
    if(ghost.visible){
      ghost.position.set(target.px+.5,target.py+.5,target.pz+.5);
      outline.position.copy(ghost.position)
    }
    const nearMail=hypot(p.x-.5,p.y-6,p.z+11.5)<3.35&&
      (target&&get(target.x,target.y,target.z)===14||canReach(.5,7.42,-10.9));
-   let animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third);
+   let animal=crowd.update(dt,t,p,yaw,pitch,bob,min(1,hypot(vx,vz)/6),!grounded,sin(PI*swipe),third,{crouch:crouching,holdingFruit:current===B.fruit});
    mine.sit(third);
    const ambient=api.reduced?0:t;
    // A wolf behind the cart should not take a tap aimed at the track.
@@ -912,15 +931,17 @@ export function* buildValley(T,scene,camera,api){
    const station=mine.update(dt,ambient,p,revision,!atCart&&(!!canine||!!animal&&crowd.facingPet()));
    if(canine)animal=canine;
    if(station&&(!canine||station!=='Talk to Bea'))animal=station;
-   details.update(dt,ambient,p,brook.rings,third);
+   details.update(dt,ambient,p,brook.rings,third,vx,vz);
+   motes.update(dt,ambient,p,vx,vz,life.sun);
    // Aiming down at the practice stump is an edit, even if the fox is nearby.
    const drop=dig.nearest;
    if(target?.x===bench.x&&target.z===bench.z&&target.y===bench.y||
       drop&&pitch<-.32&&hypot(drop.x-p.x,drop.z-p.z)<3&&animal!=='Take the bell')animal='';
    const tea=details.table(p);
    const atGate=p.y>4&&p.z>29&&abs(p.x)<10;
+   const atChime=target&&get(target.x,target.y,target.z)===EXTRA.chime&&!mining&&!busy;
    // Bea's radio call can play while the lift is running. Don't strand a player next to a live pod.
-   const text=ride?'Get out':details.serving||api.speaking&&!mine.liftPrompt(animal)?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal;
+   const text=ride?'Get out':details.serving||api.speaking&&!mine.liftPrompt(animal)?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal||(atChime?'Ring cedar chime':'');
    if(dt&&p.y>4&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
    conversation(dt,input,amount);
    if(belt.classList.contains('listening')!==watching)belt.classList.toggle('listening',watching);
@@ -957,7 +978,7 @@ export function* buildValley(T,scene,camera,api){
      if(primary&&primary.textContent!==strike)primary.textContent=strike;
      if(secondary){
        if(secondary.textContent!==place)secondary.textContent=place;
-       const hide=!!current&&!meals[current]&&!placeable(current);
+       const hide=!!current&&!meals[current]&&!isPlaceable(current);
        if(secondary.hidden!==hide)secondary.hidden=hide
      }
    }
@@ -978,7 +999,7 @@ export function* buildValley(T,scene,camera,api){
      current===11&&abs(p.x-carpenter.x)<3&&abs(p.z-carpenter.z)<4?
        (touch?'Open Inventory and choose Cedar planks.':'Press E and choose Cedar planks.'):
      life.food<=5?'Eat an apple or make stew in your inventory.':
-     current&&!placeable(current)?instruction(current,touch):
+     current&&!isPlaceable(current)?(extraInstruction(current,touch)||instruction(current,touch)):
      mine.goal(p)?mine.goal(p):
      !target?'':
      !current&&pack.empty?(touch?'Hold Break to dig ':'Hold X or the left mouse button to dig ')+name(get(target.x,target.y,target.z)).toLowerCase():
@@ -990,7 +1011,7 @@ export function* buildValley(T,scene,camera,api){
    swipe=max(0,swipe-5*dt);
    const digging=!!mining||swingAge>0||!armed&&!!fending;
    pick.visible=pack.pick>1&&digging;
-   block.visible=placeable(current)&&!digging&&!details.sipping&&!crowd.petting;
+   block.visible=isPlaceable(current)&&!digging&&!details.sipping&&!crowd.petting;
    const swing=api.reduced?0:sin(PI*swipe),ratio=min(1,camera.aspect/1.24);
    const bounce=sin(bob)*.021*motion+clamp(-vy*.006,-.056,.054)*amount-landing*.047*impacts;
    held.position.set((.517-(digging?.227:.095)*swing)*ratio,-.385+(digging?.18:.084)*swing+bounce-.41*frame,-.52-.12*swing);
@@ -1011,10 +1032,10 @@ export function* buildValley(T,scene,camera,api){
    const h=camera.position.y,k=clamp((5-h)/8,0,1);
    cave.color.lerpColors(air.color,dusk,Math.sqrt(k));cave.density=.0144+.058*k;
    scene.fog=h<waterLevel&&liquid(camera.position.x,camera.position.z,h)?submerged:k?cave:air;
-   brook.update(dt,ambient,p,yaw,revision)
+   brook.update(dt,ambient,p,yaw,revision,vx,vz)
  }
  return {get gateDistance(){return p.y>4?31.4-p.z:Infinity},get caught(){return life.lost},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,pauseFilm(){wild.lower();stop()},preview(on,fromSand){
    if(fromSand)scene.fog=on?approachFog:air;
    crowd.preview(on);held.visible=elbow.visible=false;border.visible=ghost.visible=outline.visible=false
- },recover(){api.stopVoice();life.recover();mine.cancel();wild.cancel();stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){tools.dispose();life.dispose();dig.dispose();brook.dispose();light.dispose();belt.remove()}}
+ },recover(){api.stopVoice();life.recover();mine.cancel();wild.cancel();stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){details.dispose();motes.dispose();mesher.dispose();tools.dispose();life.dispose();dig.dispose();brook.dispose();light.dispose();border.geometry.dispose();border.material.dispose();ghost.material.dispose();outline.material.dispose();sky.geometry.dispose();sky.material.dispose();vapour.dispose();belt.remove()}}
 }

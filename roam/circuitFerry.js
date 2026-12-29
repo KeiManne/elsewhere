@@ -94,8 +94,13 @@ export function ferry({T,scene,road,batch,red,cream,black,brass,cylinder,V},ramp
  const skiff=makeSkiff(T,scene,null,{dust:false});
  skiff.root.scale.setScalar(1.63);
  skiff.root.traverse(o=>o.castShadow=false);
+ const steam=new T.InstancedMesh(new T.SphereGeometry(.46,8,6),
+   new T.MeshBasicMaterial({color:0xfff9ee,transparent:true,opacity:.66,depthWrite:false}),14);
+ steam.frustumCulled=false;steam.visible=false;boat.add(steam);
+ const puff=new T.Object3D();
+ let steamClock=0,hornLife=0;
  const cross=road(ramp+34);
- return function update(dt,t,gap,second,quiet){
+ return function update(dt,t,gap,second,quiet,hornBlast=false){
    const u=second?min(1,max(0,(gap+92)/238)):0;
    const travel=u*u*(2-u);
    deck.visible=second;
@@ -103,6 +108,28 @@ export function ferry({T,scene,road,batch,red,cream,black,brass,cylinder,V},ramp
    boat.rotation.set(.006*sin(t*1.76),1.22-.27*travel,.009*cos(t*2.22));
    gate.rotation.x=-min(1,u*7+.05)*1.48;
    foam.visible=u>.04;foam.scale.set(1,1,.43+.57*min(1,u*4));
+   if(t===0)hornLife=0;
+   if(hornBlast){hornLife=2.2;steamClock=0}
+   hornLife=max(0,hornLife-dt);
+   steamClock+=dt;
+   const venting=!quiet&&(hornLife>0||u>.02&&u<.65);
+   steam.visible=venting;
+   if(venting){
+     const burst=hornLife>0?min(1,hornLife*.9):.32;
+     for(let i=0;i<steam.count;i++){
+       const age=(steamClock*(hornLife>0?.95:.42)+i/steam.count)%1;
+       const rise=11.35+age*(hornLife>0?6.8:3.6);
+       const drift=1.65+age*(2.1+travel*3.4);
+       const sway=sin(i*3.7+t*2.6)*(.25+age*1.1);
+       const s=(.35+age*1.65)*burst*(1-age*.72);
+       puff.position.set(sway,rise,drift);
+       puff.scale.set(s,s*.82,s*1.12);
+       puff.rotation.set(0,i+age*2,0);
+       puff.updateMatrix();
+       steam.setMatrixAt(i,puff.matrix)
+     }
+     steam.instanceMatrix.needsUpdate=true
+   }
    skiff.root.visible=second&&gap>-90&&gap<55;
    if(skiff.root.visible){
      skiff.root.position.copy(cross.v).addScaledVector(cross.right,(gap-14)*.98);

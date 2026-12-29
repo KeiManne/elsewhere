@@ -244,7 +244,7 @@ function contactShadow(T,root,bike){
    const scale=body.scale.x;
    turn.setFromAxisAngle(normal,body.rotation.y).premultiply(root.quaternion);
    uniforms.across.value.set(Math.cos(body.rotation.y)*scale,Math.sin(body.rotation.y)*scale,lane);
-   shade.rotation.y=body.rotation.y;shade.scale.setScalar(scale);shade.position.y=.058+Math.max(...h);
+   shade.rotation.y=body.rotation.y;shade.scale.setScalar(scale);shade.position.y=.058+Math.max(h[0],h[1],h[2],h[3]);
    shade.visible=lift<3.1;
    direction.set(0,0,1).applyQuaternion(turn);
    for(let j=0;j<2;j++)tyres[j].set((j*2-1)*(bike?0:kartTrack)*scale,.034+h[j+2],(bike?bikeAxle:kartAxle)*scale)
@@ -411,15 +411,15 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
      part(dot,0x71422a,x+.136*Math.sin(a),y+.012+.136*Math.cos(a),z+.038,.012,.012,.008)
    }
    const flame=new T.MeshBasicMaterial({color:0xffba40,toneMapped:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-   const pulse={value:0};
+   const pulse={value:0},hot={value:0};
    flame.onBeforeCompile=program=>{
-     program.uniforms.pulse=pulse;
-     const plume='uniform float pulse; varying vec3 plume;\n';
+     program.uniforms.pulse=pulse;program.uniforms.hot=hot;
+     const plume='uniform float pulse, hot; varying vec3 plume;\n';
      program.vertexShader=plume+program.vertexShader.replace('#include <begin_vertex>',`
        #include <begin_vertex>
        float z=position.y+.5;
        float wave=sin(22.*z-pulse*29.+3.*position.x);
-       transformed.xz*=1.+z*(.21*wave+.19*sin(pulse*37.+17.*z));
+       transformed.xz*=1.+z*(.21*wave+.19*sin(pulse*37.+17.*z))+.28*hot*(1.-z*.6);
        transformed.xz+=z*z*vec2(.027*sin(12.*z-pulse*21.),-.041-.023*wave);
        plume=vec3(position.xz,z);
      `);
@@ -427,8 +427,8 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
        float z=plume.z;
        float w=sin(21.*z-17.*pulse+42.*plume.x)*sin(24.*z-21.*pulse+41.*plume.y);
        float flicker=smoothstep(.04,.6,z)*w;
-       float core=1.-smoothstep(.0,.32,z);
-       outgoingLight=mix(1.8*outgoingLight,vec3(.64,.93,2.24),core)+.66*(1.-smoothstep(.06,.47,z));
+       float core=1.-smoothstep(.0,.32+.22*hot,z);
+       outgoingLight=mix(1.8*outgoingLight,vec3(.64,.93,2.24)+vec3(1.1,.85,.45)*hot,core)+(.66+1.15*hot)*(1.-smoothstep(.06,.47+.24*hot,z));
        diffuseColor.a*=smoothstep(.0,.052,z)*(1.-smoothstep(.01,.86,z+.12*flicker));
        diffuseColor.a*=1.-.56*smoothstep(.035,.113,abs(plume.x));
        #include <opaque_fragment>
@@ -436,7 +436,7 @@ export function kart({T,scene,batch,cylinder,cream,black,brass,parts},i,bike){
    };
    const jet=new T.Mesh(parts.plume,flame);
    jet.renderOrder=1;
-   jet.rotation.x=PI/2;jet.position.set(x,y+.02,z+.046);jet.visible=false;body.add(jet);jets.push({jet,pulse,z:z+.05});
+   jet.rotation.x=PI/2;jet.position.set(x,y+.02,z+.046);jet.visible=false;body.add(jet);jets.push({jet,pulse,hot,z:z+.05});
  }
  const seat=bike?.249:0;
  const rider=new T.Group(),controls=new T.Group(),cloth=new T.Group();

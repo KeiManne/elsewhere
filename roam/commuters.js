@@ -107,26 +107,25 @@ function daylight(T,uniforms,saloons){
 
 export function* joints(T,scene,ink,count,operators=0,ground){
  const space=new T.Group(),parts=[];
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
  const colour=new T.Color(),matrix=new T.Matrix4();
- function part(build,capacity=count,name=''){
+ function part(build,capacity=count,name='',cast=false){
    const geo=masonry(T,space,ink);
    build(geo);
    const form=geo.finish().geometry,attr=form.getAttribute('dye');
-   const rgb=new Float32Array(attr.count*3);
-   for(let i=0;i<attr.count;i++){
-     rgb[i*3]=attr.getX(i);rgb[i*3+1]=attr.getY(i);rgb[i*3+2]=attr.getZ(i)
-   }
+   const rgb=new T.Uint8BufferAttribute(new Uint8Array(attr.count*3),3,true);
+   for(let i=0;i<attr.count;i++)rgb.setXYZ(i,attr.getX(i),attr.getY(i),attr.getZ(i));
    form.name=name;
    form.deleteAttribute('dye');
-   form.setAttribute('color',new T.BufferAttribute(rgb,3));
-   return mount(form,ink,capacity)
+   form.setAttribute('color',rgb);
+   return mount(form,ink,capacity,cast)
  }
- function mount(form,material,capacity){
+ function mount(form,material,capacity,cast=false){
    const mesh=new T.InstancedMesh(form,material,capacity);
    // Compile the same shader before the first person enters the near field.
    if(form.hasAttribute('gesture'))mesh.setColorAt(0,colour.setRGB(0,0,1));
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-   mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);
+   mesh.castShadow=!compact||cast;mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);
    mesh.count=0;parts.push(mesh);
    return (root,c,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{
      // Collars, jackets and bags already have their final transform.
@@ -178,13 +177,13 @@ export function* joints(T,scene,ink,count,operators=0,ground){
  for(let i=0;i<styles.length;i++){
    const head=streetHead(T,cast,i),p=head.attributes.position;
    lips.push(new T.Vector3((p.getX(13)+p.getX(14))*.475,(p.getY(13)+p.getY(14))*.485-.059,(p.getZ(13)+p.getZ(14))*.473-.005));
-   heads.push(mount(head,facesInk,Math.ceil(count/styles.length)+operators));
+   heads.push(mount(head,facesInk,Math.ceil(count/styles.length)+operators,true));
    if(i%3===2)yield
  }
  function outerwear(name){
    const shell=garment(T,name),drape=new T.InstancedBufferAttribute(new Float32Array(count*2),2);
    drape.setUsage(T.DynamicDrawUsage);shell.setAttribute('drape',drape);
-   return {draw:mount(shell,ink,count),drape}
+   return {draw:mount(shell,ink,count,true),drape}
  }
  const shirt=outerwear('jacket'),raincoat=outerwear('raincoat');
  const neck=mount(garment(T,'neck'),ink,count);
@@ -196,18 +195,18 @@ export function* joints(T,scene,ink,count,operators=0,ground){
      box(.089*s,.053,.004,.023,.047,.031,0xf5dec9)
    }
    box(0,-.003,-.104,.051,.01,.018,0x804133)
- });
+ },count,'',true);
  const cut=part(({turn})=>{
    turn(0,.064,.012,[[.018,.084],[.056,.109],[.109,.09],[.132,.049],[.137,0]],0xffffff,9,1.223);
    turn(0,0,.064,[[-.039,.067],[.053,.093],[.112,.091],[.161,.043]],0xffffff,8,.839)
- },2*count);
+ },2*count,'',true);
  // Detailed limbs always come in upper and lower pairs. Store the
  // distinction on the instance so it follows the pose in reflections.
  function pair(name){
    const shape=garment(T,name),halves=new Float32Array(4*count);
    for(let i=0;i<halves.length;i+=2)halves[i]=1;
    shape.setAttribute('drape',new T.InstancedBufferAttribute(halves,1));
-   return mount(shape,ink,4*count)
+   return mount(shape,ink,4*count,true)
  }
  const sleeves=pair('sleeve'),trousers=pair('leg');
  const trainers=mount(garment(T,'shoe'),ink,2*count);
@@ -320,10 +319,11 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    const floor=n.transfer?stepHeight:ground;
    for(let s=-1;s<=1;s+=2)stepAt(n,s,s*width,n.sideStep||0,n.stride??1,floor)
  }
+ const detailRange=compact?14*14:18*18;
  function add(n,time,near,distance=0,planted=false){
    if(n.down)return fallen(n,near);
 
-   const detailed=near&&distance<18*18;
+   const detailed=near&&distance<detailRange;
    const arm=detailed?sleeves:distantArm,leg=detailed?trousers:distantLeg,shoe=detailed?trainers:distantShoe;
    const {pace,phase,body,skin,pants,hairCut,yaw}=n;
    const focus=n.attention||0,brace=n.brace||0,watch=focus*(n.glance||0);
@@ -354,7 +354,9 @@ export function* joints(T,scene,ink,count,operators=0,ground){
    if(!n.step||n.seat)contact.setMatrixAt(contact.count++,matrix);
    pivot.makeRotationY(.11*swing+.083*scroll+.079*chat+watch*(.29+.24*brace)+.28*listen*n.look+(n.twist||0)*(1-focus));
    if(brace) pivot.multiply(bendArm.makeRotationX(.129*brace)).multiply(bendArm.makeRotationZ(-.106*watch*brace));
-   if(!n.driver){
+   if(n.driver){
+     if(n.car.lean)pivot.multiply(bendArm.makeRotationX(-.13*n.car.lean)).multiply(bendArm.makeRotationZ(.12*n.car.lean))
+   }else{
      pivot.multiply(bendArm.makeRotationX(-.039*reply-.066*pace-.043*scroll-(n.seat?.167:n.car?.063:0)+.034*sip+.017*sin(time*1.81+n.key)));
      pivot.multiply(bendArm.makeRotationZ(.042*sin(phase-.24)*pace-.025*scroll+.024*chat-load*(n.car?.64:.91)));
    }
@@ -592,14 +594,27 @@ export function* commuters(T,scene,shared,trams,guests,street){
  });
  const saloons={value:new T.Vector2()};
  const bones=yield* joints(T,scene,daylight(T,shared,saloons),group.length,trams.length,street.ground);
- function update(dt,time,p,feet){
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
+ const maxRange=compact?145*145:210*210,nearRange=compact?26*26:35*35;
+ const nearby=[],frustum=new T.Frustum(),proj=new T.Matrix4(),sphere=new T.Sphere(new T.Vector3(),2.4);
+ let placed=false;
+ function update(dt,time,p,feet,camera){
    bones.begin();
    saloons.value.set(trams[0].z,trams[1].z);
    for(const exchange of board)exchange(dt);
+   nearby.length=0;
+   if(placed)for(const n of group){
+     if(abs(n.z-p.z)<40&&abs(n.x-p.x)<40)nearby.push(n)
+   }
+   if(camera){
+     proj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+     frustum.setFromProjectionMatrix(proj)
+   }
+   const offRiver=p.z< -129||p.z>120;
    for(const n of group){
      if(respond(n,dt,street)){
        const d=(n.x-p.x)**2+(n.z-p.z)**2;
-       if(d<210*210)bones.add(n,time,d<35*35,d);
+       if(d<maxRange)bones.add(n,time,d<nearRange,d);
        continue
      }
      const span=n.length+n.wait;
@@ -641,21 +656,28 @@ export function* commuters(T,scene,shared,trams,guests,street){
      if(n.car){n.x+=n.car.x;n.z+=n.car.z}
      const x=n.x-p.x,z=n.z-p.z;
      const r=x*x+z*z;
-     if(r>210*210)continue;
+     if(r>maxRange)continue;
      if(!n.car&&!n.guest){
        const near=feet&&(!n.transfer||abs(n.x)>3.53)&&abs(p.y-n.y)<1.6;
        let pace=n.speed;
-       if(near&&(r<(n.length?1024:96)||n.spaceX||n.spaceZ))pace=makeRoom(n,p,feet,dt,street,group);
+       if(near&&(r<(n.length?1024:96)||n.spaceX||n.spaceZ))pace=makeRoom(n,p,feet,dt,street,placed&&r<1024?nearby:group);
        else{n.sideStep=n.spaceX=n.spaceZ=0;n.stride=1}
        n.pace=min(1,pace*.78);
        n.phase=(n.phase+pace*dt*tau/(1.311*n.scale.y*max(.41,n.pace)))%tau
      }
      if(n.driver){
-       const ahead=-n.car.s*z,near=ahead>.3&&r<9*9;
-       const look=near?max(-.826,min(.826,atan2(-n.car.s*x,ahead))):.134*sin(.95*time+n.key);
+       const holding=n.car.hold>0&&r<18*18;
+       const ahead=-n.car.s*z,near=(ahead>.3&&r<9*9)||holding;
+       const rawLook=holding?atan2(-n.car.s*x,max(.4,ahead)):atan2(-n.car.s*x,ahead);
+       const look=near?max(-1.12,min(1.12,rawLook)):.134*sin(.95*time+n.key);
        n.look+=(look-n.look)*(1-Math.exp(-dt*6.6));
        n.gaze=(n.gaze||0)+((near?-.174:-.047)-(n.gaze||0))*(1-Math.exp(-dt*4.2));
        bones.add(n,time,r<65*65,r);continue
+     }
+     // Skip distant off-screen commuters outside both the shadow box and Yarra mirror.
+     if(camera&&r>38*38&&(offRiver||n.z< -130||n.z>120)){
+       sphere.center.set(n.x,n.y+1.1,n.z);
+       if(!frustum.intersectsSphere(sphere))continue
      }
      n.look=.303*sin(.827*time+42.281*n.key)+(n.passing||0);
      if(n.platform)n.look+=(n.bearing-n.look)*n.listening;
@@ -671,8 +693,9 @@ export function* commuters(T,scene,shared,trams,guests,street){
        n.y=streetLevel(n.x,n.z)
      }
      if(n.street)n.y=streetLevel(n.x,n.z);
-     bones.add(n,time,r<35*35,r)
+     bones.add(n,time,r<nearRange,r)
    }
+   placed=true;
    bones.finish()
  }
  update.people=pedestrians(group);

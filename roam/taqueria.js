@@ -64,7 +64,7 @@ export function* taqueria(T,scene,camera,api){
  const room=kitchenSound(api),choose=menu(api,pick);
  const p=new T.Vector3(),focalPoint=new T.Vector3();
  const speak=text=>api.speak('Marisol',text);
- let yaw=0,pitch=0,walked=0,last='',seat=0,close=0,down=0,look=0,tilt=0,duck=0;
+ let yaw=0,pitch=0,walked=0,last='',seat=0,close=0,down=0,look=0,tilt=0,duck=0,sizzle=0;
  let mode='walk',age=0,waiting=false,order='',dressing='',slide=0,season=0,bite=0,impact=2;
  let previous=api.storage.getItem(history),welcome=true;
  function to(next){
@@ -191,14 +191,17 @@ export function* taqueria(T,scene,camera,api){
    const dish=(camera.position.z-focalPoint.z)*cos(v)+(focalPoint.y-camera.position.y)*sin(v);
    scene.userData.focusDepth=blend(face,max(.21,dish),handoff);
    scene.userData.focusAmount=.974*mix*motion*(1-ease((Math.abs(look)+Math.abs(tilt)-.109)*3.45));
-   room.listen(camera.position,h,t)
+   room.listen(camera.position,h,t,sizzle)
  }
  function update(dt,t,input){
    service(dt,input);
    const reach=mode==='serve'?ease(slide*1.681)*ease((1-slide)*4.859):0;
    const prep=mode==='prep'?ease(age/.698):mode==='serve'?1-ease(age/.918):0;
+   const wantSizzle=api.reduced||mode==='walk'?0:(mode==='prep'||mode==='serve'?1:.58)*seat;
+   sizzle+=(wantSizzle-sizzle)*(1-exp(-dt*3.8));
    serve(order,slide,dressing,season,bite,bite>=1,focalPoint,impact);
    light.heat.value=api.reduced?0:ease(slide*6)*(1-ease((bite-.17)*4));
+   light.sizzle.value=sizzle;
    position(dt,input,t);
    shift(dt,t,camera.position,prep,reach,mode!=='walk',slide);
    const prompt=mode==='ready'?'Eat the taco':mode==='walk'&&seat===0?(atDoor()?'Step outside':atSeat()?'Sit at the counter':''):'';
@@ -217,7 +220,7 @@ export function* taqueria(T,scene,camera,api){
    return {x:p.x,z:p.z,yaw,points:[{x:stool,z:counter,name:'Counter',icon:'shop'},{x:1.69,z:-1.4,name:'Celestial Avenue',icon:'city'}]}
  }
  function items(){return previous?[{
-   id:'bill',name:'Taqueria Sin Nombre',icon:'ticket',description:'12–14 Celestial Avenue, Melbourne. '+(previous==='pork'?'Al pastor with roast pineapple, onion and coriander.':'Grilled mushrooms with crisp onions and coriander.')
+   id:'bill',name:'Taqueria Sin Nombre',icon:'ticket',description:'12-14 Celestial Avenue, Melbourne. '+(previous==='pork'?'Al pastor with roast pineapple, onion and coriander.':'Grilled mushrooms with crisp onions and coriander.')
  }]:[]}
  return {update,action,chart,recover,items,dispose:room.dispose}
 }

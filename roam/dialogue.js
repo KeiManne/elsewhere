@@ -23,10 +23,17 @@ export function dialogue($,sound,storage,position,focus,found){
  }
  function show(){
    if(!active)return;
+   const wasHidden=caption.hidden;
    caption.hidden=!active.forced&&!cc()&&enabled();
    if(!caption.hidden){
-     caption.querySelector('b').textContent=active.credit?active.name+' quoting '+active.credit:active.name;
-     caption.querySelector('span').textContent=active.line
+     const speaker=active.credit?active.name+' quoting '+active.credit:active.name;
+     const span=caption.querySelector('span'),changed=wasHidden||span.textContent!==active.line;
+     caption.querySelector('b').textContent=speaker;
+     span.textContent=active.line;
+     if(changed&&caption.animate&&!globalThis.matchMedia?.('(prefers-reduced-motion:reduce)')?.matches){
+       caption.getAnimations?.().forEach(a=>a.cancel());
+       caption.animate([{opacity:.15,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:165,easing:'cubic-bezier(.2,.8,.2,1)'})
+     }
    }
  }
  function finish(){

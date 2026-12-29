@@ -155,23 +155,25 @@ export function* hamerHall(T,scene,mat,sky){
  box(-117.65,9.899,52.839,49.616,1.289,23,0x85776d);
  box(-118.63,10.427,42.669,44.879,.427,4.123,0xc1b198);
  southgate(T,scene,m,bills,sky);
- yield;
+ m.finish();yield;
  // Steel mast over the copper-coloured State Theatre roof.
- at(-71.351,0,235.53);
- turn(0,0,0,[[0,43.7],[17,43.7],[17.2,37.9],[25,35.6],[25.35,30.9],[28.3,30.9],[40.1,16.1],[49.1,.0]],0x917563,32);
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
+ const mast=masonry(T,scene,mat);
+ mast.at(-71.351,0,235.53);
+ mast.turn(0,0,0,[[0,43.7],[17,43.7],[17.2,37.9],[25,35.6],[25.35,30.9],[28.3,30.9],[40.1,16.1],[49.1,.0]],0x917563,32);
  const ring=[[32.11,30],[40.9,20.424],[50.428,13.269],[60.336,8.424],[70.274,5.272],[82.1,3.85],[92.713,2.875],[104,2.012],[116,1.427],[129,1.149],[143.553,.849],[154,.352],[159.58,.027]];
  for(let j=0;j<10;j++){
    const a=j*PI/5,b=a+PI/5;
    for(let i=1;i<ring.length;i++){
      const [ay,r]=ring[i-1],[by,q]=ring[i];
-     bar(r*sin(a),ay,r*cos(a),q*sin(a),by,q*cos(a),i<5?.271:.156,0xf6ead4,5);
+     mast.bar(r*sin(a),ay,r*cos(a),q*sin(a),by,q*cos(a),i<5?.271:.156,0xf6ead4,5);
      if(i<=9){
        for(const [t,u] of [[a,b],[b,a]])
-         bar(r*sin(t),ay,r*cos(t),q*sin(u),by,q*cos(u),i<=5?.097:.075,trim,4)
+         mast.bar(r*sin(t),ay,r*cos(t),q*sin(u),by,q*cos(u),i<=5?.097:.075,trim,4)
      }
    }
  }
- m.finish();yield
+ mast.finish(!compact);yield
 }
 
 export function parasol(m,x,y,z,r,ink=0xf6601f){

@@ -116,7 +116,8 @@ export function headland(T,scene){
        #include <colorspace_fragment>
      }`
  }),blocks.length);
- blocks.forEach(([m,c],i)=>{buildings.setMatrixAt(i,m);buildings.setColorAt(i,col.setHex(c))});scene.add(buildings);
+ blocks.forEach(([m,c],i)=>{buildings.setMatrixAt(i,m);buildings.setColorAt(i,col.setHex(c))});
+ buildings.computeBoundingSphere?.();scene.add(buildings);
  const verts=[],tones=[],idx=[];
  for(let k=0;k<3;k++){
    const z=-139-41*k;
@@ -144,6 +145,7 @@ export function headland(T,scene){
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('color',new T.Float32BufferAttribute(tones,3));g.setIndex(idx);
+ g.computeBoundingSphere();
  scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 }
 
@@ -166,7 +168,7 @@ export function southPass(T,scene){
    colour.multiplyScalar(.82+.104*Math.cos(roll*1.16+z*.18));
    pigment.push(colour.r,colour.g,colour.b)
  }
- g.setAttribute('color',new T.Float32BufferAttribute(pigment,3));g.computeVertexNormals();
+ g.setAttribute('color',new T.Float32BufferAttribute(pigment,3));g.computeVertexNormals();g.computeBoundingSphere();
  const finish=new T.MeshLambertMaterial({vertexColors:true});
  finish.onBeforeCompile=shader=>{
    shader.vertexShader='varying vec2 ground;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n ground=position.xz;');

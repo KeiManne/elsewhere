@@ -380,7 +380,7 @@ export function watchModels(T,scene,tex,apron){
      chest.rotation.set(lean,.173*swing+.21*(impact-wind),.049*move*cos(phase)+.084*flinch);
      chest.position.y=breath*.006;
      helmet.rotation.set(.075-.74*lean+.093*wind-.31*flinch,.123*sin(t*1.281+i)-chest.rotation.y,.022*breath);
-     lamp.value=max(wind,impact);
+     lamp.value=max(wind,impact,charge>.62?1.25:0);
      for(const {s,arm,fore,thigh,shin,boot} of limbs){
        // Two equal leg links. Keep the supporting sole planted through the windup.
        const reach=s*(.07*(1-move)+.264*swing+.055*wind);

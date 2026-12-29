@@ -61,7 +61,7 @@ const prints=[
 ];
 export function* melbourne(T,scene,camera,api,saved){
  camera.far=2900;camera.near=.063;camera.updateProjectionMatrix();
- const dusk=evening(T,scene),mat=stone(T,dusk.shared,scene.userData.lowPower);
+ const dusk=evening(T,scene),mat=stone(T,dusk.shared,scene.userData.lowPower||scene.userData.touchAuto);
  const water=river(T,scene,dusk.shared);
  yield* skyline(T,scene,dusk.shared);
  banks(T,scene,mat);yield;
@@ -70,14 +70,14 @@ export function* melbourne(T,scene,camera,api,saved){
  const panes=tramGlass(T,dusk.shared);
  yield* cityTram(T,scene,mat,panes);
  yield* arcades(T,scene,mat);
- redGate(T,scene,mat);yield;
+ const gateLanterns=redGate(T,scene,mat);yield;
  yield* littleBourkeStreet(T,scene,mat);
  const line=tableLine(),entranceDoor=yield* celestial(T,scene,mat);
  yield* townHall(T,scene,mat);
  hallFlags(T,scene,mat,dusk.shared);yield;
  const departures=stop(T,scene,mat,panes);yield;
  lamps(T,scene,mat);yield;
- yield* station(T,scene,mat,panes);
+ const stationClock=yield* station(T,scene,mat,panes);
  yield* hamerHall(T,scene,mat,dusk.shared);
  terrace(T,scene,mat);yield;
  const stand=planeTrees(T,scene,mat,dusk.shared);
@@ -132,7 +132,7 @@ export function* melbourne(T,scene,camera,api,saved){
    const f=lens(camera.aspect,fp||album.active?68-close*38:62,fp||album.active?82-close*32:76);
    if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
  }
- camera.position.set(p.x,p.y+1.636,p.z);aim();
+ camera.position.set(p.x,p.y+1.636,p.z);aim();camera.updateMatrixWorld();
  function atTrain(){
    if(album.active||p.x> -23||p.z> -166)return false;
    const [u,v]=here(p.x,p.z);
@@ -170,8 +170,9 @@ export function* melbourne(T,scene,camera,api,saved){
  function update(dt,time,input){
    mat.water.tick(dt,!api.reduced&&!scene.userData.lowPower);
    if(edge.caught){
-     tide.step(time,dt);service.step(dt,p);traffic.step(dt,time,p,service.fleet);
-     walk(dt,time,p);dusk.track(p,time,true);
+     tide.step(time,dt);gateLanterns(time,p,api.reduced);stationClock(time,p,api.reduced);
+     service.step(dt,p);traffic.step(dt,time,p,service.fleet);
+     walk(dt,time,p,null,camera);dusk.track(p,time,true);
      const stop=edge.frame(dt,time);
      if(!stop)return;
      visit(stop);dt=0
@@ -181,6 +182,8 @@ export function* melbourne(T,scene,camera,api,saved){
      pitch=max(-1.134,min(1.15,pitch-input.lookY*.0036))
    }
    tide.step(time,dt);
+   gateLanterns(time,p,api.reduced);
+   stationClock(time,p,api.reduced);
    const walking=journey.car||queue!==null||p.y<9?null:feet;
    service.step(dt,p,journey.car,walking);
    departures(service.fleet);
@@ -199,7 +202,7 @@ export function* melbourne(T,scene,camera,api,saved){
    const high=elevation(p.x,p.z),motion=api.reduced?0:api.motion.amount;
    if(!journey.car&&queue===null)p.y=high;
    entranceDoor(line.update(dt,queue!==null&&queue>=0));
-   walk(dt,time,p,journey.car||queue!==null?null:feet);
+   walk(dt,time,p,journey.car||queue!==null?null:feet,camera);
    if(!journey.car&&queue===null&&edge.check(dt,p)){
      arms.kit.suspend();album.cancel();api.prompt('');last='';edge.frame(0,time);return
    }

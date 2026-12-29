@@ -19,8 +19,9 @@ export function controls($,send,status){
     held.delete('primary');held.delete('secondary');held.delete('controlClick');held.delete('KeyG');repeat=dx=dy=0;drag=null
   }
   function free(){unlock();clear()}
+  function capture(el,pointerId){try{el.setPointerCapture?.(pointerId)}catch{}}
   addEventListener('blur',clear);
-  document.addEventListener('visibilitychange',clear);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)free();else clear()});
   addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='KeyW')sprint=false});
   addEventListener('keydown',e=>{
     if(!guide.hidden||e.target?.matches?.('input,textarea,select'))return;
@@ -64,7 +65,7 @@ export function controls($,send,status){
     view.focus({preventScroll:true});
     if(document.pointerLockElement===view)return;
     if(place(e))return
-    view.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0};
+    capture(view,e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0};
     if(e.pointerType==='touch'){
       // A phone-width sweep turns roughly half a circle in first person.
       drag.gain=Math.max(1.65,Math.min(2.3,870/view.clientWidth))
@@ -129,7 +130,7 @@ export function controls($,send,status){
     if(joy)return;
     const b=stick.getBoundingClientRect();
     joy={id:e.pointerId,x:b.left+b.width/2,y:b.top+b.height/2};
-    stick.setPointerCapture(joy.id);stick.dataset.down='';stick.onpointermove(e)
+    capture(stick,joy.id);stick.dataset.down='';stick.onpointermove(e)
   };
   stick.onpointermove=e=>{
     if(joy?.id!==e.pointerId)return;
@@ -187,10 +188,11 @@ export function controls($,send,status){
     thumbs.replaceChildren();
     for(const str of list[id]){
       const split=str.indexOf(' '),k=str.slice(0,split),label=str.slice(split+1),button=document.createElement('button');
+      button.type='button';
       button.textContent=label;button.dataset.control=k;
       button.onpointerdown=e=>{
         if(pressed.has(button))return;
-        button.setPointerCapture(e.pointerId);pressed.set(button,e.pointerId);
+        capture(button,e.pointerId);pressed.set(button,e.pointerId);
         button.dataset.down='';held.add(k);
         if(k==='jump')cancelJump=false;
         if(k==='secondary')repeat=.32;

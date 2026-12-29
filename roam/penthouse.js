@@ -13,7 +13,7 @@ import {castMap} from './portFaces.js';
 import volga from './surfaces/volga.webp';
 import guests from './volgaHeads.json' with {type:'json'};
 import {human} from './cityPeople.js';
-import {salon,wheelPeriod,spinResult,croupier} from './volgaSalon.js';
+import {salon,wheelPeriod,resolveRouletteBet,croupier,ROULETTE_STAKES,STARTING_CHIPS} from './volgaSalon.js';
 import {scenery} from './boardwalk.js';
 const {PI,min,max,hypot,sin,cos,abs,atan2,exp}=Math;
 const clamp=x=>max(0,min(1,x));
@@ -294,8 +294,77 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
  const origin=new T.Vector3(),start=new T.Vector3(),palm=new T.Vector3();
  let dance=0,clock=0,lid=0,reply=false,shoulder=-1,shot=0,called=-1,paid=0,applause=0,focus=0,reading=false;
  let last=api.storage.getItem('km.volga.napkin'),repeat=false;
- let call='',dealer=0,watch=false,reaction='';
- const choice=()=>player.z>.224?'black':'red';
+ let call='',dealer=0,watch=false,reaction='',selectedPick='',stakeIdx=1,activeStake=ROULETTE_STAKES[1];
+ let tableCheer=0,betBanner='',betBannerWin=false;
+ const storedChips=api.storage.getItem('km.volga.chips');
+ let chips=storedChips==null||!Number.isFinite(Number(storedChips))?STARTING_CHIPS:max(0,Math.floor(Number(storedChips)));
+ const choice=()=>selectedPick||(player.z>.224?'black':'red');
+ const betBar=document.createElement('div');
+ betBar.className='volga-bet';betBar.hidden=true;
+ betBar.innerHTML=`<style>
+   .volga-bet{position:absolute;left:50%;bottom:calc(var(--low) + 114px);translate:-50% 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:8px 11px;background:#160c1ce8;border:1px solid #d69d5185;border-radius:5px;color:#fff3d6;font:13px/1.2 var(--mono);box-shadow:0 4px 18px #0a040e99;max-width:min(94%,520px);z-index:4;pointer-events:auto}
+   .volga-bet .vb-meta{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#ffdca1;padding-bottom:3px;border-bottom:1px solid #d69d5135}
+   .volga-bet .vb-msg{color:#f5d7a3}
+   .volga-bet .vb-msg.win{color:#8bf3b6;font-weight:700}
+   .volga-bet button{min-height:36px;padding:0 11px;border-radius:3px;border:1px solid #f2d39c44;background:#26172d;color:#fff4dc;font:13px/1 var(--mono);gap:5px}
+   .volga-bet button[data-pick=red]{border-color:#c93245aa}
+   .volga-bet button[data-pick=black]{border-color:#9e92a8aa}
+   .volga-bet button[data-pick=zero]{border-color:#26a48eaa}
+   .volga-bet button[aria-pressed=true]{background:#d69d51;color:#1a0f20;border-color:#fff2cc;font-weight:700}
+   .volga-bet button[data-pick=red][aria-pressed=true]{background:#c91f35;color:#fff5e0}
+   .volga-bet button[data-pick=black][aria-pressed=true]{background:#352c3f;color:#fff5e0;border-color:#ffdfab}
+   .volga-bet button[data-pick=zero][aria-pressed=true]{background:#177c6d;color:#fff5e0}
+   .volga-bet button.vb-spin{background:#f2d29b;color:#1c1020;border-color:#fff4dc;font-weight:700}
+   .volga-bet button:disabled{opacity:.48;cursor:default}
+   @media(pointer:coarse),(max-width:660px){.volga-bet{bottom:calc(var(--low) + 178px);padding:6px 8px;gap:5px}.volga-bet button{min-height:34px;padding:0 8px;font-size:12px}}
+ </style>
+ <div class="vb-meta"><span class="vb-bank"></span><span class="vb-msg"></span></div>
+ <button type="button" data-pick="red">Red 1:1</button>
+ <button type="button" data-pick="black">Black 1:1</button>
+ <button type="button" data-pick="zero">Zero 35:1</button>
+ <button type="button" class="vb-stake"></button>
+ <button type="button" class="vb-spin">Spin</button>`;
+ api.hud.append(betBar);
+ const bankEl=betBar.querySelector('.vb-bank'),msgEl=betBar.querySelector('.vb-msg');
+ const pickBtns=[...betBar.querySelectorAll('[data-pick]')];
+ const stakeBtn=betBar.querySelector('.vb-stake'),spinBtn=betBar.querySelector('.vb-spin');
+ let lastBarKey='';
+ function syncBetBar(force=false){
+   const active=choice(),spinning=called!==-1||api.speaker==='Croupier';
+   const stake=chips>0?min(chips,ROULETTE_STAKES[stakeIdx]):0;
+   const message=betBanner||(last?'Last: '+last:'Play-money table');
+   const key=active+'|'+spinning+'|'+chips+'|'+stake+'|'+message+'|'+betBannerWin;
+   if(!force&&key===lastBarKey)return;
+   lastBarKey=key;
+   bankEl.textContent=chips+' house chips';
+   msgEl.textContent=message;
+   msgEl.classList.toggle('win',betBannerWin);
+   for(const btn of pickBtns){
+     btn.setAttribute('aria-pressed',String(btn.dataset.pick===active));
+     btn.disabled=spinning
+   }
+   stakeBtn.textContent=chips>0?'Bet '+stake:'Top up 100';
+   stakeBtn.disabled=spinning;
+   spinBtn.disabled=spinning
+ }
+ function selectPick(name){
+   if(called!==-1||api.speaker==='Croupier')return;
+   selectedPick=name;api.foley('switch',.6);syncBetBar()
+ }
+ function cycleStake(){
+   if(called!==-1||api.speaker==='Croupier')return;
+   if(chips<=0){
+     chips=STARTING_CHIPS;api.storage.setItem('km.volga.chips',String(chips));
+     betBanner='Fresh stack of 100 house chips.';betBannerWin=false;
+     api.foley('token',.85);syncBetBar();return
+   }
+   stakeIdx=(stakeIdx+1)%ROULETTE_STAKES.length;
+   api.foley('switch',.6);syncBetBar()
+ }
+ for(const btn of pickBtns)btn.onclick=()=>selectPick(btn.dataset.pick);
+ stakeBtn.onclick=cycleStake;
+ spinBtn.onclick=()=>use('use');
+ syncBetBar();
  let seen=api.storage.getItem('km.volga.encore')==='1';
  const replyEye=new T.Vector3(),replyView=new T.Object3D();
  let souvenir=false,onDesk=false,returnVisit=false,gesture=0,voiceTime=0;
@@ -355,6 +424,7 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
  function leave(){
    if(!den?.room.visible)return;
    confirmGift();
+   betBar.hidden=true;
    portal.leave();
    den.room.visible=false;exterior.forEach(o=>o.visible=true);
    scene.onBeforeRender=reflect;scene.background=sky;scene.fog=fog;
@@ -362,17 +432,32 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    scene.userData.focusAmount=0;
    camera.fov=lens;camera.updateProjectionMatrix();api.prompt('')
  }
- function use(){
+ function use(cmd='use'){
    if(step<1||returning||api.has('boss')&&place<1)return;
+   if(cmd!=='use'){
+     if(!atTable())return;
+     if(cmd==='digit1')selectPick('red');
+     else if(cmd==='digit2')selectPick('black');
+     else if(cmd==='digit3')selectPick('zero');
+     else if(cmd==='digit4')cycleStake();
+     return
+   }
    if(atLift()){
      if(api.reduced)return 'leave';
-     returning=true;api.vehicle('','');api.prompt('');api.foley('liftSlide',.76);return
+     returning=true;betBar.hidden=true;api.vehicle('','');api.prompt('');api.foley('liftSlide',.76);return
    }
    if(atTable()){
      if(called!==-1||api.speaker==='Croupier')return;
+     if(chips<=0){
+       chips=STARTING_CHIPS;api.storage.setItem('km.volga.chips',String(chips));
+       api.note('Fresh stack of 100 house chips. On the house.',2.4)
+     }
      // Match the salon's 8.2 second cycle. Bets close before the ball
      // enters the pocket. Joining late calls the following round.
-     call=choice();paid=0;called=Math.floor(clock/wheelPeriod+.41);api.foley('roulette');return
+     call=choice();activeStake=min(chips,ROULETTE_STAKES[stakeIdx]);
+     betBanner='Spinning '+activeStake+' on '+call+'...';betBannerWin=false;
+     paid=0;called=Math.floor(clock/wheelPeriod+.41);
+     api.foley('token',.82);api.foley('roulette');syncBetBar();return
    }
    if(atStage()){
      if(!applause){
@@ -435,19 +520,33 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    hero.root.position.copy(player);hero.root.rotation.y=angle;hero.update(dt,t,dt?hypot(vx,vz)/dt:0);
    if(hero.root.userData.footfall)api.foley('wood',abs(player.x)>2.8?.48:.18);
    den.shadow.position.set(player.x+.047,.046,player.z+.124);
-   if(!atTable()){called=-1;paid=0}
+   if(!atTable()){called=-1;paid=0;selectedPick=''}
    if(paid)paid=call===choice()?max(0,paid-dt):0;
+   tableCheer=max(0,tableCheer-dt*.85);
    if(called!==-1){
      const stop=(called+.822)*wheelPeriod;
      clock=api.reduced?stop:min(stop,clock+dt*3.72);
      if(clock===stop){
-       const roll=spinResult(called,call,!!last);
+       const roll=resolveRouletteBet({round:called,pick:call,stake:activeStake,bankroll:chips,again:!!last});
+       chips=roll.bankroll;
+       api.storage.setItem('km.volga.chips',String(chips));
        reaction=!roll.number?'zero':!roll.won?'loss':last?'again':'won';
        last=roll.number+' '+roll.colour;
        api.storage.setItem('km.volga.napkin',last);
        api.storage.setItem('km.volga.call',call);
-       api.foley('switch',.8);api.foley('paper');called=-1;paid=1.336;
-       watch=!drift;api.speak('Croupier',roll.reply)
+       if(roll.won){
+         tableCheer=1.65;
+         betBanner=call==='zero'?'Zero! +'+roll.delta+' chips':'Won +'+roll.delta+' chips ('+last+')';
+         betBannerWin=true;
+         api.foley('token',1.15);
+         api.foley(call==='zero'?'encore':'clap',call==='zero'?1.05:.78,-.28)
+       }else{
+         betBanner=roll.broke?last+'. Out of chips. Tap Top up.':last+'. Lost '+roll.stake+' chips';
+         betBannerWin=false;
+         api.foley('switch',.75)
+       }
+       api.foley('paper');called=-1;paid=1.336;
+       watch=!drift;api.speak('Croupier',roll.reply);syncBetBar()
      }
    }else if(!api.reduced)clock+=dt;
    const dealTime=api.spokenTime('Croupier');
@@ -455,7 +554,11 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const faceDealer=watch&&atTable()&&dealTime>.35;
    dealer=steady?Number(faceDealer):clamp(dealer+dt*(faceDealer?1.74:-3.1));
    dance+=dt;den.city(dance);
-   den.play(dt,dance,clock,api.mouth('Croupier'),dealTime,api.reduced?0:applause/2.08,repeat,last,called!==-1||paid?call:choice(),atTable(),reaction,api.spokenLine);
+   const stakeScale=ROULETTE_STAKES[stakeIdx]===25?1.15:ROULETTE_STAKES[stakeIdx]===10?.75:.42;
+   den.play(dt,dance,clock,api.mouth('Croupier'),dealTime,api.reduced?0:applause/2.08,repeat,last,called!==-1||paid?call:choice(),atTable(),reaction,api.spokenLine,stakeScale,tableCheer);
+   const showBar=ready&&!returning&&!handing&&atTable()&&!reading;
+   if(betBar.hidden===showBar){betBar.hidden=!showBar;if(showBar)syncBetBar()}
+   else if(showBar)syncBetBar();
    if(applause>0){
      const beat=Math.floor(applause*3.2);
      applause=atStage()?max(0,applause-dt):0;
@@ -634,5 +737,5 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const dx=4.58-x,dz=-.151-z;
    return .56*(m[0]*dx+m[2]*dz)/max(1,hypot(dx,dz))
  }
- return {prepare,soundPan,dispose(){build?.return();warm?.return();den?.dispose()},get inside(){return !!den?.room.visible},get muffled(){return portal.closed},portal:portal.street,speaker:name=>name==='Croupier'?croupier:den.boris.root.position,enter,leave,update,use,home}
+ return {prepare,soundPan,dispose(){betBar.remove();build?.return();warm?.return();den?.dispose()},get inside(){return !!den?.room.visible},get muffled(){return portal.closed},portal:portal.street,speaker:name=>name==='Croupier'?croupier:den.boris.root.position,enter,leave,update,use,home}
 }

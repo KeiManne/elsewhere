@@ -294,19 +294,27 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    return lift+heights[i+1]*(1-dz)+heights[i+n]*(1-dx)+heights[i+n+1]*(dx+dz-1)
  }
  let last=null,index=0,step=0;
+ const ductSides=[-1,1],ductBacks=[-.41,0,.41],sprayBacks=[-.65,-.15,.35,.78];
  function mark(x,z,power,ux,uz,stamp){
    impacts.setXYZW(index,x,z,stamp,power);
    turns.setXY(index,ux,uz);index=(index+1)%max;
    impacts.needsUpdate=turns.needsUpdate=true
  }
- function press(x,z,t,strength){
+ function press(x,z,t,strength,dirX,dirZ){
    pulse.value.set(x,z,t,strength);
    // An engine landing throws sand outward from both ducts, including
-   // at a standstill. A caller on foot already scuffs both boot soles.
+   // at a standstill. Moving landings sweep a directional plume behind the hull.
    if(!keel.value.z)return;
-   const {x:ux,y:uz}=keel.value;
-   for(const side of [-1,1])for(const back of [-.41,0,.41]){
-     mark(x+back*ux-side*.67*uz,z+back*uz+side*.67*ux,side*(2.1+strength*.89),ux,uz,t)
+   const moving=dirX!=null&&dirZ!=null;
+   const ux=moving?dirX:keel.value.x,uz=moving?dirZ:keel.value.y;
+   const offsets=moving?sprayBacks:ductBacks;
+   const spread=moving?.76:.67;
+   for(let s=0;s<2;s++){
+     const side=ductSides[s];
+     for(let b=0;b<offsets.length;b++){
+       const back=offsets[b];
+       mark(x+back*ux-side*spread*uz,z+back*uz+side*spread*ux,side*(2.15+strength*(moving?1.08:.89)),ux,uz,t)
+     }
    }
  }
  function drift(dt,t,p,ride,reduced,contacts){
@@ -323,7 +331,8 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    keel.value.z=ride?1:0;
    soleA.value.x=soleB.value.x=1000;
    if(contacts&&!ride){
-     for(const c of contacts){
+     for(let i=0;i<contacts.length;i++){
+       const c=contacts[i];
        if(c.rock)continue;
        if(c.impact&&!entrance(c.x,c.z))mark(c.x,c.z,c.side*c.weight,c.ux,c.uz,t);
        const foot=c.side>0?soleA:soleB;
@@ -338,7 +347,8 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
      const power=1.68+.70*Math.min(1,d/(dt*26));
      for(step+=d;step>=.31;){
        step-=.31;
-       for(const side of [-1,1]){
+       for(let s=0;s<2;s++){
+         const side=ductSides[s];
          const wide=side*.69-slip*.092;
          const load=Math.max(1.64,power-side*slip*.59);
          mark(p.x-step*ux-wide*uz,p.z-step*uz+wide*ux,side*load,ux,uz,t-dt*step/d)

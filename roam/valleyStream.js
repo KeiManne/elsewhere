@@ -1,15 +1,15 @@
 import {shoal} from './pond.js';
-import {floodplain} from './valeWater.js';
+import {floodplainFlat} from './valeWater.js';
 import {reflection,riverWake} from './reflections.js';
 
 // The river, reflection, foam and fish read the same flood fill as the player.
 export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,river,bed,depth){
- const {floor,min,sin,cos,PI}=Math;
+ const {floor,min,sin,cos,PI,hypot}=Math;
  const time={value:0},dummy=new T.Object3D();
  const rings=Array.from({length:4},()=>new T.Vector3(0,0,5));
  let wake=0;
- function splash(x,z){
-   if(!api.reduced)rings[wake++%rings.length].set(x,z,0)
+ function splash(x,z,age=0){
+   if(!api.reduced)rings[wake++%rings.length].set(x,z,age)
  }
  const tiles=new T.PlaneGeometry(1,1).rotateX(-PI/2);
  const bank=new T.InstancedBufferAttribute(new Float32Array(flooded.length*4),4);
@@ -78,39 +78,79 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
  water.receiveShadow=true;
 
  water.frustumCulled=false;scene.add(water);
- const mirror=reflection(T,scene,new T.BufferGeometry(),'river');
+ const mirrorGeo=new T.BufferGeometry();
+ let mirrorCap=1024;
+ let mirrorPos=new Float32Array(mirrorCap*18);
+ let mirrorAttr=new T.BufferAttribute(mirrorPos,3);
+ mirrorAttr.setUsage(T.DynamicDrawUsage);
+ mirrorGeo.setAttribute('position',mirrorAttr);
+ mirrorGeo.setDrawRange(0,0);
+ const mirror=reflection(T,scene,mirrorGeo,'river');
  mirror.position.y=level+.001;mirror.userData.seconds=0;
  mirror.material.uniforms.clock=time;mirror.material.uniforms.rings={value:rings};
+ const qx=new Int16Array(flooded.length),qz=new Int16Array(flooded.length);
+ const prevFlooded=new Uint8Array(flooded.length),prevBed=new Uint8Array(bed.length);
  let last,started=false;
  function flood(){
-   last=undefined;
-   const previous=started?flooded.slice():null;
-   const queue=floodplain(get,inside,at,flooded,sources);
+   if(started){prevFlooded.set(flooded);prevBed.set(bed)}
+   const total=floodplainFlat(get,inside,at,flooded,sources,qx,qz);
    // The same shaft can cross the river twice, with a dry tunnel below it.
    bed.fill(0);
-   for(const [x,z] of queue){
+   for(let n=0;n<total;n++){
+     const x=qx[n],z=qz[n];
      let y=4;
      while(y>-depth&&!get(x,y,z))y--;
      bed[at(x,0,z)]=depth+y+1
    }
+   let changed=!started;
+   if(!changed){
+     for(let i=0;i<flooded.length;i++){
+       if(flooded[i]!==prevFlooded[i]||bed[i]!==prevBed[i]){changed=true;break}
+     }
+   }
+   if(!changed)return false;
+   last=undefined;
+   let visibleCount=0;
+   for(let n=0;n<total;n++){
+     const i=at(qx[n],0,qz[n]);
+     if(flooded[i]!==2)visibleCount++
+   }
+   if(visibleCount>mirrorCap){
+     mirrorCap=visibleCount+256;
+     mirrorPos=new Float32Array(mirrorCap*18);
+     mirrorAttr=new T.BufferAttribute(mirrorPos,3);
+     mirrorAttr.setUsage(T.DynamicDrawUsage);
+     mirror.geometry.setAttribute('position',mirrorAttr)
+   }
    water.count=0;
-   const cells=[];
-   for(const [x,z] of queue){
-     const i=at(x,0,z);
+   let mOff=0;
+   for(let n=0;n<total;n++){
+     const x=qx[n],z=qz[n],i=at(x,0,z);
      if(flooded[i]===2)continue;
-     const opened=previous&&!previous[i]&&!api.reduced;
+     const opened=started&&!prevFlooded[i]&&!api.reduced;
      if(opened)splash(x+.5,z+.5);
      const top=bed[i]-depth-1;
      flow.setXY(water.count,level-top-1,opened?time.value:-10);
      bank.setXYZW(water.count,+liquid(x-1,z),+liquid(x+1,z),+liquid(x,z-1),+liquid(x,z+1));
      water.setMatrixAt(water.count++,dummy.matrix.makeTranslation(x+.5,level,z+.5));
-     cells.push(x,-z,0,x,-z-1,0,x+1,-z,0, x+1,-z,0,x,-z-1,0,x+1,-z-1,0);
+     mirrorPos[mOff]=x;mirrorPos[mOff+1]=-z;mirrorPos[mOff+2]=0;
+     mirrorPos[mOff+3]=x;mirrorPos[mOff+4]=-z-1;mirrorPos[mOff+5]=0;
+     mirrorPos[mOff+6]=x+1;mirrorPos[mOff+7]=-z;mirrorPos[mOff+8]=0;
+     mirrorPos[mOff+9]=x+1;mirrorPos[mOff+10]=-z;mirrorPos[mOff+11]=0;
+     mirrorPos[mOff+12]=x;mirrorPos[mOff+13]=-z-1;mirrorPos[mOff+14]=0;
+     mirrorPos[mOff+15]=x+1;mirrorPos[mOff+16]=-z-1;mirrorPos[mOff+17]=0;
+     mOff+=18
    }
    started=true;
+   water.instanceMatrix.clearUpdateRanges();water.instanceMatrix.addUpdateRange(0,water.count*16);
+   bank.clearUpdateRanges();bank.addUpdateRange(0,water.count*4);
+   flow.clearUpdateRanges();flow.addUpdateRange(0,water.count*2);
    water.instanceMatrix.needsUpdate=bank.needsUpdate=flow.needsUpdate=true;
-   mirror.geometry.dispose();mirror.geometry=new T.BufferGeometry();
-   mirror.geometry.setAttribute('position',new T.Float32BufferAttribute(cells,3));
-   mirror.visible=cells.length>0
+   mirrorAttr.clearUpdateRanges();mirrorAttr.addUpdateRange(0,mOff);
+   mirrorAttr.needsUpdate=true;
+   mirror.geometry.setDrawRange(0,water.count*6);
+   mirror.visible=water.count>0;
+   return true
  }
  flood();
  // The smallest school swims through the shaded arch, below the deck.
@@ -155,9 +195,9 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
  }
  // Pan the current towards nearby wet cells. Dams and excavated channels
  // move the audible bank just as they move the foam.
- let noise,wash,volume,band,pan,next=0;
+ let noise,wash,volume,band,pan,next=0,bankRipple=0;
  function listen(dt,p,yaw){
-   if(!api.audible||!api.output){dispose();return}
+   if(!api.audible||!api.output){stopAudio();return}
    if((next-=dt)>0)return;
    next=.126;
    const ctx=api.output.context,now=ctx.currentTime;
@@ -174,7 +214,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    const dx=43-p.x,dz=8.3-p.z,d=Math.hypot(dx,dz,p.y-level);
    const falls=Math.max(0,1-d/27)**2;
    balance+=falls*6*(dx*rx+dz*rz)/(d+.01);weight+=6*falls;
-   if(weight<.0005){dispose();return}
+   if(weight<.0005){stopAudio();return}
    if(!noise){
      const n=24000*2,buffer=ctx.createBuffer(1,n,24000),samples=buffer.getChannelData(0);
      let seed=742;
@@ -192,7 +232,7 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    volume.gain.setTargetAtTime(min(1,weight*.28)*(api.speaker?.008:.024+.07*falls),now,.16);
    band.frequency.setTargetAtTime(p.y+1.56<level?208:817+87*sin(now*1.71)-368*falls,now,.14)
  }
- function dispose(){
+ function stopAudio(){
    if(!noise)return;
    const now=volume.context.currentTime;
    volume.gain.setTargetAtTime(0,now,.024);noise.stop(now+.14);wash?.stop(now+.14);wash=null;
@@ -200,11 +240,34 @@ export function stream(T,scene,api,get,inside,at,flooded,sources,liquid,level,ri
    noise.onended=()=>{for(const node of nodes)node?.disconnect()};
    noise=null
  }
- function update(dt,t,p,yaw,revision){
+ function dispose(){
+   stopAudio();
+   tiles.dispose();sheet.dispose();water.dispose();
+   mirror.geometry.dispose();mirror.dispose();
+   koi.geometry.dispose();scales.dispose();koi.dispose()
+ }
+ function update(dt,t,p,yaw,revision,vx=0,vz=0){
    mirror.userData.seconds+=dt;mirror.userData.revision=revision;
    water.visible=p.y> -4;
    mirror.visible=water.count>0&&p.y>level-.4;
    listen(dt,p,yaw);
+   // Subtle pond ripples when walking or sprinting past the water's edge.
+   if(!api.reduced&&dt>0){
+     bankRipple=Math.max(0,bankRipple-dt);
+     const speed=hypot(vx,vz);
+     if(speed>1.45&&bankRipple<=0&&p.y>=level-.35&&p.y<=level+1.45&&!liquid(p.x,p.z,p.y+.16)){
+       const ix=floor(p.x),iz=floor(p.z);
+       for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+         const wx=ix+dx,wz=iz+dz;
+         if(liquid(wx,wz)&&!get(wx,5,wz)){
+           const rx=wx+.5+(p.x-(wx+.5))*.3,rz=wz+.5+(p.z-(wz+.5))*.3;
+           splash(rx,rz,speed>5.4?.18:.3);
+           bankRipple=speed>5.4?.24:.44;
+           break
+         }
+       }
+     }
+   }
    for(const r of rings)r.z=api.reduced?5:r.z+dt;
    if(last===t)return;
    last=time.value=t;school(api.reduced?0:dt,t,p,revision)

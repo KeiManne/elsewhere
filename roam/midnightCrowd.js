@@ -262,6 +262,8 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
    if(kept!==before){gear.finish();figures.finish()}
  }
  let placed=false;
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
+ const maxRange=compact?145*145:206*206,nearRange=compact?16*16:21*21,coatRange=compact?24*24:32*32;
  function update(dt,time,p,feet,water,lastStep=true){
    waiting.length=0;poseTime=time;
    gear.begin();figures.begin();crossers.length=0;close.length=0;
@@ -281,8 +283,8 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
    for(const n of crowd){
      if(respond(n,dt,street)){
        const d=(n.x-p.x)**2+(n.z-p.z)**2;
-       n.jacket=n.coat&&d<32*32;
-       if(d<206*206)figures.add(n,time,d<21*21,d);
+       n.jacket=n.coat&&d<coatRange;
+       if(d<maxRange)figures.add(n,time,d<nearRange,d);
        if(!n.down&&d<3.72*3.72)close.push(n);
        continue
      }
@@ -317,7 +319,7 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
        n.speed=dt?min(n.cruise*1.14,hypot(n.x-lastX,n.z-lastZ)/dt):n.speed
      }else{n.x=n.homeX;n.z=n.homeZ}
      const x=n.x-p.x,z=n.z-p.z,r=x*x+z*z;
-     if(r>206*206)continue;
+     if(r>maxRange)continue;
      const k=time*.788+n.key*43.7;
      let pace=n.speed;
      if(!n.step&&(r<(n.path?1024:96)||n.spaceX||n.spaceZ)){
@@ -369,11 +371,11 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
        n.wind=(n.wind||0)+(gust*(1-(n.reef||0))-.31*evade-(n.wind||0))*(1-exp(-6.36*dt))
      }
      if(r<3.72*3.72)close.push(n);
-     n.jacket=n.coat&&r<32*32;
-     if(!lastStep||dt&&r>=21*21&&!n.peer){
+     n.jacket=n.coat&&r<coatRange;
+     if(!lastStep||dt&&r>=nearRange&&!n.peer){
        figures.plant(n);
        if(lastStep)waiting.push(n)
-     }else figures.add(n,time,r<21*21,r);
+     }else figures.add(n,time,r<nearRange,r);
      if(water&&r<34&&!n.step&&pace>.57&&left!==(n.phase<PI)){
        const f=left?n.rightFoot:n.leftFoot;
        water.tap(f.contactX,f.contactZ,.51,true)

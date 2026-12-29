@@ -97,7 +97,8 @@ export function circuitSound(api){
    let next=now;
    return {
      horn(){api.foley('raceHorn',.83)},
-     drive({v,skid,tunnel,stand,air,rev,boost,wet,bike,me,field}){
+     ferryHorn(strength=.36,pan=-.35){api.foley('ferry',strength,pan)},
+     drive({v,skid,tunnel,stand,air,rev,boost,wet,bike,me,field,draftCharge=0,shoulder=0,finalLap=false}){
        const at=ctx.currentTime;
        if(stands&&!fans.buffer&&(!api.samples||api.samples.missing('grid'))){
          fans.buffer=stands;fans.start(at);live.push(fans)
@@ -108,11 +109,12 @@ export function circuitSound(api){
        bus.gain.cancelScheduledValues(at);
        bus.gain.setTargetAtTime(1,at,.021);
        bus.gain.setTargetAtTime(0,at+.11,.052);
-       wind(at,325+v*14,.088*(v/49)**2+.041*air+.042*boost);
-       tyres(at,826+7*v+82*skid,.24*skid*(1-.53*wet));
+       wind(at,325+v*14+draftCharge*260,.088*(v/49)**2+.041*air+.042*boost+.056*draftCharge);
+       tyres(at,826+7*v+82*skid+180*shoulder,(.24*skid+.11*shoulder*Math.min(1,v/28))*(1-.53*wet));
        spray(at,2190+12*v,.131*wet*Math.min(1,v/40)*(1-air));
-       crowd(at,506+103*stand,.15*stand);
-       applause.gain.setTargetAtTime(.54*stand,at,.081);
+       const crowdEnergy=finalLap?1.35:1;
+       crowd(at,506+103*stand+(finalLap?64*stand:0),.15*stand*crowdEnergy);
+       applause.gain.setTargetAtTime(.54*stand*crowdEnergy,at,.081);
        const rpm=bike?133+5.47*v:81+2.34*v;
        engine?.rate((bike?.93:.69)+.014*v+.18*rev+.16*boost);
        exhaust.gain.setTargetAtTime(.069+.13*v/49+.091*rev+.047*boost,at,.045);
@@ -121,7 +123,8 @@ export function circuitSound(api){
        walls[0].setTargetAtTime((8.3+me.x)*2/343,at,.075);
        walls[1].setTargetAtTime((8.3-me.x)*2/343,at,.075);
        let rival=null,near=16;
-       if(field)for(const r of field){
+       if(field)for(let i=0;i<field.length;i++){
+         const r=field[i];
          if(r===me)continue;
          const dist=Math.hypot(me.s-r.s,me.x-r.x);
          if(dist<near){near=dist;rival=r}
@@ -155,5 +158,5 @@ export function circuitSound(api){
    if(!api.audible||!api.output){stop();return}
    mix??=start(api.output);mix.drive(state)
  }
- return {drive,stop,warm,horn(){mix?.horn()}}
+ return {drive,stop,warm,horn(){mix?.horn()},ferryHorn(strength,pan){mix?.ferryHorn(strength,pan)}}
 }

@@ -1,5 +1,5 @@
 import {appendPart,surfaceNormals} from './surfaceNormals.js';
-import {wash} from './skiffWake.js';
+import {wash,flutter} from './skiffWake.js';
 import {buildNow} from './construct.js';
 import {plateHull} from './airframe.js';
 import {reliefMap,weather} from './relief.js';
@@ -17,10 +17,11 @@ export function sunport(...args){return buildNow(buildSunport(...args))}
 export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  const ground=(x,z)=>h(x+sx,z+sz);
  const port=new T.Group();port.position.set(sx,0,sz);scene.add(port);
+ const mobile=!!(scene.userData.touchAuto||scene.userData.lowPower);
  const base=ground(0,0);
  let seed=11941,near=null,sample=null;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- const walls=[],dishes=[],crew=[];
+ const walls=[],dishes=[],crew=[],shades=[];
  const yard=shipyard(T);
  const {batch,v,d,drum,local,lit,enamel}=yard;
  const taper=new T.CylinderGeometry(.716,1,1,16);
@@ -86,7 +87,9 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    pan.part(bowl,steel,0,.06,0,1.19,.34,1.19,2.31);
    pan.part(drum,ivory,0,.09,-.03,1.21,.054,1.21,-.831);
    for(const s of sides)pan.line(iron,s*1.17,.08,-.04,0,.698,-.72,.027);
-   pan.box(black,0,.694,-.716,.21,.192,.177);pan.mount(g,enamel)
+   pan.box(black,0,.694,-.716,.21,.192,.177);
+   const mounted=pan.mount(g,enamel);
+   if(mobile&&mounted)mounted.castShadow=false
  }
  // Deep barrel reveals, closed timber shutters and rounded limewashed surrounds.
  function arch(x,y,r,height,depth,tint,entry){
@@ -288,23 +291,50 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  market(-25.57,14.88,0,blue);
  yield;
  frame();
- // A strand of paper shades hung between the roofs.
+ // A strand of paper shades hung between the roofs. Each lantern swings in the
+ // breeze and kicks visibly when a skiff blasts down the market street.
  function cord(x,z,a,b,level){
    let p;
    for(let i=0;i<=32;i++){
      const f=i/32,u=x+(a-x)*f,w=z+(b-z)*f,y=level-1.026*sin(PI*f);
      if(p)line(iron,...p,u,y,w,.012);
      p=[u,y,w];
-     if(i%3===1){
-       line(iron,u,y,w,u,y-.217,w,.021);
-       light.pot(i%2?0xff9457:0xffdc93,u,y-.369,w,.115,.266,.115);
-       pot(umber,u,y-.219,w,.133,.054,.133);pot(iron,u,y-.529,w,.101,.055,.101)
-     }
+     if(i%3===1)shades.push({x:u,y,z:w,tint:i%2?0xff9457:0xffdc93,phase:i*.91+x*.1,lift:0,speed:0})
    }
  }
  cord(-9.34,14.749,9.47,16.36,6.427);
  line(steel,9.47,2.99,16.36,9.47,6.52,16.36,.051);
  cord(-11.738,6.48,-17.501,-6.08,4.572);
+ // Articulated hanging paper shades across both Sunport cords in one instanced draw.
+ const shadeGeo=(()=>{
+   const pos=[],col=[],idx=[],colTmp=new T.Color(),m=new T.Object3D();
+   const add=(g,tint,y,sx,sy,sz)=>{
+     m.position.set(0,y,0);m.rotation.set(0,0,0);m.scale.set(sx,sy,sz);m.updateMatrix();
+     appendPart(pos,col,idx,g,m.matrix,colTmp.set(tint))
+   };
+   const wireStem=new T.CylinderGeometry(1,1,1,6);
+   add(wireStem,iron,-.109,.018,.217,.018);
+   add(drum,umber,-.219,.133,.054,.133);
+   add(drum,0xffffff,-.369,.115,.266,.115);
+   add(drum,iron,-.529,.101,.055,.101);
+   wireStem.dispose();
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+   g.setIndex(idx);g.computeBoundingSphere();
+   return g
+ })();
+ const shadeMesh=new T.InstancedMesh(shadeGeo,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),shades.length);
+ shadeMesh.castShadow=false;shadeMesh.receiveShadow=false;
+ const shadeCol=new T.Color();
+ for(let i=0;i<shades.length;i++){
+   const s=shades[i];
+   d.position.set(s.x,s.y,s.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);d.updateMatrix();
+   shadeMesh.setMatrixAt(i,d.matrix);shadeMesh.setColorAt(i,shadeCol.set(s.tint))
+ }
+ shadeMesh.instanceMatrix.needsUpdate=true;
+ if(shadeMesh.instanceColor)shadeMesh.instanceColor.needsUpdate=true;
+ port.add(shadeMesh);
  // The radio pylons double as a pair of runway lights. No cables over the pad.
  function tower(x,z,k){
    const y=ground(x,z);
@@ -386,7 +416,8 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  block(0,-10.18,8.94,12.61);
  for(const s of sides)block(s*7.201,-9.77,4.64,9.43);
  yield;
- wares.mount(port,linenFinish);
+ const waresMesh=wares.mount(port,linenFinish);
+ if(mobile&&waresMesh)waresMesh.castShadow=false;
  const freight=weather(enamel.clone(),reliefMap(T,scene,plate),2.66,1.88,1.27);
  stone.mount(port,plaster);metal.mount(port,freight);light.mount(port,lit);
  yield;
@@ -573,14 +604,16 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      for(let j=0;j<3;j++)box(umber,-.102+.023*j,.117,.041,.013,.04-.008*j,.007);
      metal.mount(chart,linenFinish)
    }
-   let present=0,syllable=0,glance=0,offer=0,peek=0;
-   function pose(dt,t,speed,turn,attention,speech=0){
+   let present=0,syllable=0,glance=0,offer=0,peek=0,shield=0;
+   function pose(dt,t,speed,turn,attention,speech=0,dust=0){
+     shield+=(dust-shield)*(1-Math.exp(-dt*(dust>shield?12:3.8)));
+     const brace=min(1,shield*1.25);
      const diff=turn+PI-root.rotation.y;
      syllable+=(speech-syllable)*(1-Math.exp(-dt*21));
      lip.scale.y=1+2.1*syllable;
      lip.position.y=-.071-.012*syllable;
      lip.scale.x=1-.32*syllable;
-     root.rotation.y+=atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*4));
+     root.rotation.y+=atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*(dust>.15?7.5:4)));
      const age=api.spokenTime(name);
      const aside=age>0&&(mapper?age>2.24&&age<3.87:!seller&&age>1.35&&age<2.36);
      glance+=((aside&&!api.reduced?1:0)-glance)*(1-Math.exp(-dt*6));
@@ -592,24 +625,25 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
        peek=max(-1.14,min(1.14,atan2(sin(yaw),cos(yaw))))
      }
      const idle=1-.73*attention,look=(mapper?.75:peek)*glance;
-     head.rotation.set(.057*sin(t*1.78+id)-attention*.056+.037*syllable-(mapper?.3:.198)*glance+.159*offer,.136*idle*sin(t*1.316)+look*.71,.046*cos(t*1.1)-.1*offer);
-     chest.rotation.y=look*.29;
-     chest.position.y=.793+.013*sin(t*2.05);
+     head.rotation.set(.057*sin(t*1.78+id)-attention*.056+.037*syllable-(mapper?.3:.198)*glance+.159*offer+.22*brace,.136*idle*sin(t*1.316)+look*.71-.24*brace,.046*cos(t*1.1)-.1*offer+.12*brace);
+     chest.rotation.set(.16*brace,look*.29,-.07*brace);
+     chest.position.y=.793+.013*sin(t*2.05)-.048*brace;
      const blink=api.reduced?0:max(0,min(1,(sin(t*1.635+id)-.989)*117));
-     gaze.set(1-blink,.207*look+.047*sin(3.1*t+id),-.17*offer+.067*glance+.024*sin(2.4*t));
-     arms[0].rotation.x=-.104-.079*sin(t*2)-attention*.346-.45*glance;
-     arms[0].rotation.z=-.047-attention*.205;
+     const squint=max(blink,.58*brace);
+     gaze.set(1-squint,.207*look+.047*sin(3.1*t+id),-.17*offer+.067*glance+.024*sin(2.4*t));
+     arms[0].rotation.x=-.104-.079*sin(t*2)-attention*.346-.45*glance-1.15*brace;
+     arms[0].rotation.z=-.047-attention*.205-.24*brace;
      if(seller)present+=((sample.visible?attention:0)-present)*(1-Math.exp(-dt*4));
-     arms[1].rotation.x=-.187-.107*sin(t*1.369)-.049*syllable-(seller?.287*present+.265*offer:0);
+     arms[1].rotation.x=-.187-.107*sin(t*1.369)-.049*syllable-(seller?.287*present+.265*offer:0)-.28*brace;
      arms[1].rotation.y=seller?-.124*present:0;
      if(seller)sample.rotation.x=-arms[1].rotation.x;
      if(chart){
        const old=present;
        present+=(attention-present)*(1-Math.exp(-dt*5));
        if(old<.38&&present>=.38)api.foley('paper');
-       const gust=api.reduced?0:.072*sin(t*4.3)+.14*glance*sin(t*10.47);
+       const gust=api.reduced?0:.072*sin(t*4.3)+.14*glance*sin(t*10.47)+.34*brace*sin(t*19.4);
        arms[1].rotation.x-=.257*present;
-       chart.rotation.set(-arms[1].rotation.x-.18+.85*(1-present)+gust,-.14-.18*glance,.074-.102*glance+gust*.31);
+       chart.rotation.set(-arms[1].rotation.x-.18+.85*(1-present)+gust,-.14-.18*glance+.22*brace,.074-.102*glance+gust*.31);
        head.rotation.x+=.147*present*(1-glance)
      }
    }
@@ -675,13 +709,15 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
  pad(0xc49458,0,0,.042,.64,.02,.089);
  line(brass,-.316,.002,.087,.316,.002,.087,.005);
  for(const x of [-.25,-.21,.21,.25])line(iron,x-.012,0,0,x+.012,0,0,.014);
- metal.mount(visor,freight);
+ const visorMesh=metal.mount(visor,freight);
+ if(mobile&&visorMesh)visorMesh.castShadow=false;
  line(0x9a6643,0,0,0,.001,-.145,0,.004);
  for(const s of sides)line(0x9a6643,.001,-.145,0,.039*s,-.18,0,.004);
  pad(red,0,-.193,0,.098,.037,.009);pad(red,0,-.234,0,.039,.106,.009);
  pad(red,-.019,-.279,0,.076,.033,.01);pad(0xe8c6a3,-.056,-.279,0,.018,.033,.009);
  for(const y of [-.212,-.23])box(ivory,0,y,.005,.039,.008,.002);
- metal.mount(tag,freight);
+ const tagMesh=metal.mount(tag,freight);
+ if(mobile&&tagMesh)tagMesh.castShadow=false;
  const label=document.createElement('canvas');label.width=256;label.height=64;
  const ink=label.getContext('2d');
  ink.fillStyle='#ceae80';ink.fillRect(0,0,256,64);ink.fillStyle='#401e13';ink.font='bold 23px monospace';
@@ -744,11 +780,14 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    }
    return level
  }
+ const cargoWakeState={lift:0,speed:0};
+ let shadeClock=-1;
  function update(dt,t,player,ride,vx=0,vz=0){
    const x=player.x-sx,z=player.z-sz,distance=hypot(x,z);
    near=null;port.visible=distance<210;
    if(!port.visible){curious=0;return}
    let limit=ride?3.91:2.83;
+   const skiffSpeed=hypot(vx,vz);
    const old=curious;curious=max(0,curious-dt);
    if(old>2.62&&curious<=2.62)api.foley('crateReply');
    // The passenger blinks behind the slats, then ducks back into the dark.
@@ -756,14 +795,32 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
    if(hatch.visible)hatch.scale.y=api.reduced?1:min(1,curious*6,(2.66-curious)*8);
    hatch.position.x=api.reduced?0:.05*Math.tanh((curious-1.27)*6);
    const since=3.1-curious;
-   cargo.rotation.z=api.reduced?0:curious?.052*(tap(since)-tap(since-.179)-tap(since-.48)+tap(since-.56)-tap(since-.764)):.024*sin(t*23)*max(0,cos(t*1.88))**6;
+   const cargoGust=api.reduced?0:flutter(cargoWakeState,dt,wash(cargo.position.x-x,cargo.position.z-z,vx,vz));
+   cargo.rotation.z=api.reduced?0:(curious?.052*(tap(since)-tap(since-.179)-tap(since-.48)+tap(since-.56)-tap(since-.764)):.024*sin(t*23)*max(0,cos(t*1.88))**6)+.038*cargoGust*sin(t*19);
    cargo.position.y=1.067+.49*abs(cargo.rotation.z);
    const open=min(1,max(0,(since-.412)*6.2),curious*5);
    visor.rotation.x=-.171-.89*(api.reduced?+hatch.visible:open*(1+.25*tap(since-.556)));
-   const swing=x=>x<0?0:sin(x*6.72)*Math.exp(-x*1.91);
-   tag.rotation.z=api.reduced?.062:.062-cargo.rotation.z+.08*sin(t*2.71)
+   const swing=u=>u<0?0:sin(u*6.72)*Math.exp(-u*1.91);
+   tag.rotation.z=api.reduced?.062:.062-cargo.rotation.z+.08*sin(t*2.71)+.32*cargoGust
      +(curious?.49*(swing(since)+swing(since-.179)-swing(since-.48)-swing(since-.564)-swing(since-.764)):0);
-   for(const [j,walker] of walkers.entries()){
+   // Swing the overhead paper shades in the breeze and skiff wake.
+   const moveShades=shadeClock<0||!mobile||t-shadeClock>=1/30;
+   if(!api.reduced&&moveShades&&distance<56){
+     const sDt=shadeClock<0?dt:mobile?min(.1,max(dt,t-shadeClock)):dt;
+     shadeClock=t;
+     for(let i=0;i<shades.length;i++){
+       const s=shades[i];
+       const lift=flutter(s,sDt,wash(s.x-x,s.z-z,vx,vz));
+       d.position.set(s.x,s.y,s.z);
+       d.rotation.set(.04*cos(t*2.1+s.phase)+.34*lift,0,.06*sin(t*2.4+s.phase)+.56*lift,'YXZ');
+       d.scale.set(1,1,1);
+       d.updateMatrix();
+       shadeMesh.setMatrixAt(i,d.matrix)
+     }
+     shadeMesh.instanceMatrix.needsUpdate=true
+   }
+   for(let j=0;j<walkers.length;j++){
+     const walker=walkers[j];
      walker.root.visible=distance<44;
      if(!walker.root.visible)continue;
      const time=api.reduced?0:t,lane=j?-15.354:12.581;
@@ -773,21 +830,23 @@ export function* buildSunport(T,scene,h,api,sx,sz,court,cast){
      if(!api.reduced&&!stop)walker.phase+=dt*.229;
      const phase=walker.phase,u=lane+(j?4.53:2.384)*sin(phase);
      walker.root.position.set(u,ground(u,w),w);
-     const gaze=stop?atan2(u-x,w-z):cos(phase)<0?half:-half;
+     const gaze=stop||skiffSpeed>8&&hypot(u-x,w-z)<14?atan2(u-x,w-z):cos(phase)<0?half:-half;
      walker.pose(dt,time+j,api.reduced||stop?0:abs(cos(phase))*(j?1.04:.55),gaze,stop?1:0,0,wash(u-x,w-z,vx,vz,true));
-     const d=hypot(u-x,w-z);
-     if(d<limit){near=walker;limit=d}
+     const dist=hypot(u-x,w-z);
+     if(dist<limit){near=walker;limit=dist}
    }
-   for(const [j,g] of dishes.entries())g.rotation.y=j*2.49+(api.reduced?0:.87*sin(t*.367+j));
-   for(const p of crew){
-     const dx=p.x-x,dz=p.z-z,d=hypot(dx,dz);
-     p.root.visible=d<48;
+   for(let j=0;j<dishes.length;j++)dishes[j].rotation.y=j*2.49+(api.reduced?0:.87*sin(t*.367+j));
+   const crewTrack=skiffSpeed>8?14:6;
+   for(let i=0;i<crew.length;i++){
+     const p=crew[i];
+     const dx=p.x-x,dz=p.z-z,dist=hypot(dx,dz);
+     p.root.visible=dist<48;
      if(p.root.visible){
        const voice=api.mouth(p.name);
-       p.pose(dt,api.reduced?0:t+p.x,0,d<6?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),d<5.3?1:0,voice,wash(dx,dz,vx,vz,true));
-       if(d<13)p.perform?.(dt,api.spokenTime(p.name),api.spokenLine,voice,0,api.reduced)
+       p.pose(dt,api.reduced?0:t+p.x,0,dist<crewTrack?atan2(dx,dz):(p.home??PI+.64*Math.sign(p.x)),dist<(skiffSpeed>8?10:5.3)?1:0,voice,wash(dx,dz,vx,vz,true));
+       if(dist<13)p.perform?.(dt,api.spokenTime(p.name),api.spokenLine,voice,0,api.reduced)
      }
-     if(d<limit){limit=d;near=p}
+     if(dist<limit){limit=dist;near=p}
    }
    contacts()
  }

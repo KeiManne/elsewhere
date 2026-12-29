@@ -2,6 +2,7 @@ import {B} from './seams.js';
 import {overalls} from './mine.js';
 import {workClothes,joiner} from './joiner.js';
 import {teaReply} from './encounters.js';
+import {createFoxState,notifyFoxPlaced,stepFox} from './valleyFox.js';
 
 // Check the whole footprint, including short steps at the water's edge.
 // Broad hooves cannot balance on the centre of one floating block.
@@ -249,7 +250,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
    add(tail,cream,0,.025,.594,.12,.125,.061);
    bind(root,head,tail,...legs);
    const collar=!i&&add(root,rust,0,.413,-.251,.471,.072,.251);
-   pets.push({root,head,legs,tail,collar,x,z,i,stroke:0,stride:0,pace:0})
+   pets.push({root,head,legs,tail,collar,x,z,i,stroke:0,stride:0,pace:0,fox:createFoxState()})
  }
  // Two neighbours on the east pasture and a second pair beyond the water.
  // Feet use the same edited column and flood tests as the fox and hares.
@@ -396,8 +397,13 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
    }
    return false
  }
- let shadowClock=-1;
- function update(dt,t,p,yaw,pitch,bob,step,jumping,swing,third){
+ let shadowClock=-1,onFoxLand=null;
+ function onBlockPlaced(x,y,z,b,onLand){
+   onFoxLand=onLand||onFoxLand;
+   const foxPet=pets[0];
+   if(foxPet?.fox)notifyFoxPlaced(foxPet.fox,foxPet.root.position,x,y,z,b,get,liquid)
+ }
+ function update(dt,t,p,yaw,pitch,bob,step,jumping,swing,third,mood){
    if(sun.shadow.autoUpdate===false&&(shadowClock<0||t-shadowClock>=(scene.userData.lowPower?1/10:1/15)||t<shadowClock)){
      sun.shadow.needsUpdate=true;shadowClock=t
    }
@@ -474,14 +480,21 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
      const byBoots=!i&&follow&&ringingNow;
      const parent=pet.parent?.root.position;
      const lane=i%2?1:-1;
+     const foxPlan=pet.fox?stepFox(pet.fox,dt,t,{
+       pos,player:p,yaw,tame:!i&&tame,crouch:!!mood?.crouch,holdingFruit:!!mood?.holdingFruit,
+       byBoots,stroking:pet.stroke>0,get,liquid,isGroveFox:!i,
+       onLand:(bx,by,bz,bb)=>{api.foley?.('grass',.24);onFoxLand?.(bx,by,bz,bb)}
+     }):null;
+     const foxActive=foxPlan&&foxPlan.mode!=='idle';
      const goalX=parent?parent.x+lane*1.09:lead?p.x+lane*.89*cos(yaw)+1.6*sin(yaw):p.x-1.18*cos(yaw);
      const goalZ=parent?parent.z+.906:lead?p.z-lane*.89*sin(yaw)+1.6*cos(yaw):p.z+1.18*sin(yaw);
-     const tx=byBoots?kx-.86:follow?goalX:flee?pos.x+(pos.x-p.x)*1.63:x+orbit*1.97*cos(t*.51+i),
-       tz=byBoots?kz-.12:follow?goalZ:flee?pos.z+(pos.z-p.z)*1.63:z+orbit*1.25*sin(t*.79+i);
+     const tx=byBoots?kx-.86:foxActive&&foxPlan.target?foxPlan.target.x:follow?goalX:flee?pos.x+(pos.x-p.x)*1.63:x+orbit*1.97*cos(t*.51+i),
+       tz=byBoots?kz-.12:foxActive&&foxPlan.target?foxPlan.target.z:follow?goalZ:flee?pos.z+(pos.z-p.z)*1.63:z+orbit*1.25*sin(t*.79+i);
      const a=atan2(pos.x-tx,pos.z-tz),dr=hypot(pos.x-tx,pos.z-tz);
      pet.stroke=max(0,pet.stroke-dt);
-     const pause=(pet.stroke>0||curious&&!follow||grazing||lead&&dist<1.96||pet.young&&dr<.52)&&!retreat;
-     const goal=pause?0:min(dr*2.3,follow?pet.kind?3.64:6.4:pet.kind?(retreat?1.84:.64):flee?4.3:1.54);
+     const pause=foxActive?foxPlan.pause:(pet.stroke>0||curious&&!follow||grazing||lead&&dist<1.96||pet.young&&dr<.52)&&!retreat;
+     const baseGoal=follow?pet.kind?3.64:6.4:pet.kind?(retreat?1.84:.64):flee?4.3:1.54;
+     const goal=pause?0:min(dr*2.3,(foxActive?max(3.4,baseGoal)*foxPlan.speedScale:baseGoal));
      pet.pace+=(goal-pet.pace)*(1-exp(-dt*11));
      // Store the hop phase independently of the ground sample so the
      // animal can't climb a two-block wall at the top of its stride.
@@ -513,12 +526,13 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
        if(get(ix,iy-1,iz)&&!get(ix,iy,iz))pos.set(bx,iy,bz)
      }
      contact(pos,pet.kind?1.523*root.scale.x:ears?.703:.91);
-     const desired=byBoots&&dr<.32?atan2(pos.x-kx,pos.z-kz)-.68:curious||pet.stroke||retreat?atan2(pos.x-p.x,pos.z-p.z):a,d=desired-root.rotation.y;
+     const desired=byBoots&&dr<.32?atan2(pos.x-kx,pos.z-kz)-.68:(foxPlan?.lookAtPlayer||curious||pet.stroke||retreat)?atan2(pos.x-p.x,pos.z-p.z):a,d=desired-root.rotation.y;
      root.rotation.y+=atan2(sin(d),cos(d))*(1-exp(-dt*8));
      const lean=sin(PI*pet.stroke),slow=api.reduced?.21:1;
      const perk=i?0:listen;
-     head.rotation.x+=((curious?.29:.067*sin(t*2.8+i))-.12*lean+perk*.31-head.rotation.x)*(1-exp(-dt*8));
-     head.rotation.z=lean*.35*slow+perk*.26;
+     const foxSit=foxPlan?foxPlan.sit:0,foxTilt=foxPlan?foxPlan.tilt:0,foxHop=foxPlan&&!api.reduced?foxPlan.hopHeight:0;
+     head.rotation.x+=((curious||foxSit>.2||foxPlan?.lookBack?.29:.067*sin(t*2.8+i))-.12*lean+perk*.31-head.rotation.x)*(1-exp(-dt*8));
+     head.rotation.z=lean*.35*slow+perk*.26+foxTilt*slow;
      if(pet.kind){
        const eating=pet.fed>83.8||grazing&&!curious&&!pet.stroke&&!flee;
        pet.bend+=((eating?1:0)-pet.bend)*(1-exp(-dt*5.4));
@@ -551,11 +565,23 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
        });
        for(const leg of legs)leg.rotation.x=-hop*2.48;
      }else{
-       head.position.z=-.256-.091*lean*slow;
-       tail.rotation.x=-.4-.423*lean*slow;
-       tail.rotation.y=sin(t*(curious?11:4)+i)*(.32+lean*.39)*slow;
-       if(collar)collar.visible=tame;
-       legs.forEach((o,j)=>o.rotation.x=(j===0||j===3?1:-1)*sin(pet.stride)*min(.58,speed*.47)*(moving?1:0));
+       const drop=foxHop-.09*foxSit;
+       for(const node of root.children){
+         node.userData.restY??=node.position.y;
+         node.position.y=node.userData.restY+drop
+       }
+       head.position.y=.562+foxHop-.04*foxSit;
+       head.position.z=-.256-.091*lean*slow+.05*foxSit;
+       tail.position.y=.393+foxHop-.12*foxSit;
+       tail.rotation.x=-.4-.423*lean*slow+.55*foxSit-.32*foxHop;
+       const wagFreq=curious||foxSit>.2||foxPlan?.lookBack||foxHop>.02?11:4;
+       tail.rotation.y=sin(t*wagFreq+i)*(.32+lean*.39+.16*foxSit)*slow+.42*foxSit;
+       if(collar){collar.visible=tame;collar.position.y=.413+drop}
+       const walkSwing=sin(pet.stride)*min(.58,speed*.47)*(moving?1:0);
+       legs.forEach((o,j)=>{
+         const hind=j===1||j===3;
+         o.rotation.x=(j===0||j===3?1:-1)*walkSwing*(1-foxSit)+(hind?1.08*foxSit:-.22*foxSit)+(foxHop>.02?-.65*foxHop:0)
+       });
      }
      if(dist<best&&Math.abs(p.y-pos.y)<2.35&&canReach(pos.x,pos.y+(pet.kind?.97*root.scale.x:.52),pos.z)){
        best=dist;closest=i
@@ -593,7 +619,7 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
        else low();
      }else if(!closest&&!tame){
        tame=true;api.discover('grove-fox',recovered?'The bell fits. The fox follows you.':'The little fox will follow you around the grove.')
-     }else api.note(pets[closest].ears?'The hare folds one ear over your thumb.':'The fox leans into your hand.',1.7);
+     }else api.note(pets[closest].ears?'The hare folds one ear over your thumb.':pack.selected===B.fruit?'The fox tilts his head and sniffs the apple.':'The fox leans into your hand.',1.7);
      stroking=friend;friend.stroke=1;api.foley('grass',.35);
      if(!closest&&recovered)ring(0,.87)
    }
@@ -648,5 +674,5 @@ export function creatures(T,scene,api,get,liquid,canReach,cloth,pack){
    const q=pet.root.position;
    return canReach(q.x,q.y+(pet.kind?.97*pet.root.scale.x:.52),q.z,.91)
  }
- return {facingPet,kit:{add,bind,joint,person,material,cube,sun,dome,hero},update,use,obstructs,occupied,yui:keeper.root.position,moss:moss.position,get listen(){return listen},petHand,get petting(){return !!stroking},model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
+ return {facingPet,onBlockPlaced,kit:{add,bind,joint,person,material,cube,sun,dome,hero},update,use,obstructs,occupied,yui:keeper.root.position,moss:moss.position,get listen(){return listen},petHand,get petting(){return !!stroking},model:hero.root,preview(on){hero.root.visible=!on;shadows.visible=!on}}
 }

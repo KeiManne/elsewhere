@@ -173,14 +173,31 @@ export function* lateSet(T,scene,still,cast){
    listeners.push(guest);
    yield
  }
- let rest=0,gap=0,look=0,answer=0,nodBack=0;
+ let rest=0,gap=0,look=0,answer=0,nodBack=0,warmth=0,groove=0;
  const pluck=new T.Vector3(),curl=new T.Quaternion();
  const dial=new T.Quaternion().setFromEuler(new T.Euler(1.43,1.276,2.133,'YZX'));
- return (dt,t,onBreak,solo,ren)=>{
+ return (dt,t,onBreak,solo,ren,jam)=>{
    const beat=t*tempo/60;
    rest+=(Number(onBreak)-rest)*(still?1:1-Math.exp(-dt*(onBreak?5.5:13)));
-   const note=still?.35:solo??horn(beat);
+   const jamPulse=still||!jam?0:jam.pulse;
+   const jamAns=still||!jam?0:jam.answering*(.55+.45*(jam.quality||0));
+   const jamEnergy=still||!jam?0:jam.energy;
+   const targetWarm=Math.min(1,jamPulse*.65+jamEnergy*.48+jamAns*.88);
+   warmth+=(targetWarm-warmth)*(still?1:1-Math.exp(-dt*7.5));
+   groove+=(Math.max(jamEnergy*.75,jamAns)-groove)*(still?1:1-Math.exp(-dt*4.5));
+   // Warm the bandstand and bar lamps when a clean phrase or horn reply carries the room.
+   const glowBeat=still?0:(.5+.5*Math.sin(beat*Math.PI*2))*jamAns*.38;
+   back.intensity=2.55+warmth*1.85+glowBeat*1.1;
+   key.intensity=.485+warmth*.78+jamPulse*.45;
+   rain.intensity=2.58-warmth*.38;
+   const note=(still?.35:solo??horn(beat))+jamAns*.18;
    play(t,beat,note*(1-rest),rest);
+   if(jamAns>.05&&!onBreak&&!still){
+     // Lean gently towards the bar and give an appreciative nod as he answers your phrase.
+     const replyNod=jamAns<.28?Math.sin((1-jamAns/.28)*Math.PI)*.14:0;
+     body.rotation.y+=.14*jamAns;
+     head.rotation.x+=replyNod
+   }
    // During a long rest the man in the suit leans over. His friend
    // turns a beat later and nods. A short breath never starts the exchange.
    gap=!still&&!onBreak&&note<.015?gap+dt:0;
@@ -201,20 +218,21 @@ export function* lateSet(T,scene,still,cast){
    const check=trainAt(8,16)*(1-trainAt(28,37));
    const glanceDown=trainAt(11,18)*(1-trainAt(26,33));
    listeners.forEach((guest,i)=>{
-     const nod=still?0:Math.sin(beat*6.283-.61+i*2.1);
+     const nod=still?0:Math.sin(beat*6.283-.61+i*2.1)*(1+groove*.95);
      const lean=still?0:Math.sin(t*(1.597-i*.077)+i*2.1);
      // The pair on the window bench exchange a glance when the record starts.
      const glance=i===1?.44:i===2?-.47:0;
      guest.update(dt,t+i,0);guest.seat(1);
      const turnTo=i===1?look*(1-check):i===2?-answer:0;
      const agree=i===2?nodBack:0;
-     guest.body.rotation.x=(i===1?-.052:i===2?-.287:-.235)+.027*lean-.146*Math.max(0,turnTo);
+     const jamTurn=groove*(i===0?-.22:i===1?-.18:.24)*(1-check);
+     guest.body.rotation.x=(i===1?-.052:i===2?-.287:-.235)+.027*lean-.146*Math.max(0,turnTo)-.042*groove;
      guest.body.rotation.z=.046*lean-.081*turnTo;
-     guest.body.rotation.y+=.173*turnTo;
+     guest.body.rotation.y+=.173*turnTo+jamTurn*.45;
      const listen=i===1?rest*(1-check):rest;
-     guest.head.talk(0,i?.41*answer:0,.58*turnTo+glance*listen);
+     guest.head.talk(0,Math.max(i?.41*answer:0,groove*.52),.58*turnTo+glance*listen+jamTurn);
      guest.head.rotation.set((i===1?-.076:i===2?.09:-.025)+(i===1?.019:.053)*nod+.174*listen-.191*agree,
-       (i===2?-.102:0)+.113*lean+(.15+glance)*listen+.784*turnTo,.052-.119*turnTo);
+       (i===2?-.102:0)+.113*lean+(.15+glance)*listen+.784*turnTo+jamTurn,.052-.119*turnTo);
      if(i===1){
        guest.body.rotation.x-=.074*check;
        // Rotate about the base of the skull above the chin. Pulling
@@ -266,8 +284,8 @@ export function* lateSet(T,scene,still,cast){
        // He marks the backbeat with his fingertips, keeping his wrist
        // at rest. Lift on the offbeat, land on two and four.
        const off=(beat+1)%2;
-       const tap=i===2&&!still?(1-rest)*T.MathUtils.smoothstep(off,1.47,1.82)*(1-T.MathUtils.smoothstep(off,1.82,2)):0;
-       const curlAtRest=(i===2?.033+.195*tap:!i&&s<0?-.064:-.078)+.006*nod;
+       const tap=i===2&&!still?Math.max(1-rest,groove)*T.MathUtils.smoothstep(off,1.47,1.82)*(1-T.MathUtils.smoothstep(off,1.82,2)):0;
+       const curlAtRest=(i===2?.033+(.195+.07*groove)*tap:!i&&s<0?-.064:-.078)+.006*nod;
        fingers.rotation.z=s*(kneeRest?-.339-.233*raise:curlAtRest)*(1-closed)-.449*closed
      }
      if(i===1&&glanceDown){

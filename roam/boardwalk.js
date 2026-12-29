@@ -7,7 +7,7 @@ import {waterline} from './waterline.js';
 // All dimensions are metres. The timber pier sits just above the water.
 const {PI,sin,cos,hypot,atan2,abs,min,max}=Math;
 export function scenery(T,root,finishMaterial){
- const d=new T.Object3D(),tint=new T.Color(),pieces=new Map();
+ const d=new T.Object3D(),tint=new T.Color(),pieces=new Map(),signs=new Map();
  function add(kind,x,y,z,w,h,l,c,rz=0,ry=0,rx=0){
    d.rotation.set(rx,ry,rz,'YXZ');d.position.set(x,y,z);d.scale.set(w,h,l);d.updateMatrix();
    if(!pieces.has(kind))pieces.set(kind,[]);
@@ -20,42 +20,50 @@ export function scenery(T,root,finishMaterial){
  }
  const rod=(...a)=>shaft('block',...a),tube=(...a)=>shaft('tube',...a);
  function sign(x,y,z,w,h,label,bg,fg,yaw=0,script=false){
-   let scene=root;
-   while(scene.parent)scene=scene.parent;
-   const scale=scene.userData.touchAuto?2/3:1;
-   const canvas=document.createElement('canvas');canvas.width=768*scale;canvas.height=192*scale;
-   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
-   ctx.fillStyle='#000';ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.shadowColor=ctx.strokeStyle='#fff';ctx.shadowBlur=14*scale;ctx.lineWidth=4;ctx.strokeRect(11,11,746,170);
-   // Paint the wayfinding mark ourselves. Looking up a fallback font for
-   // a single arrow stalled the first drive, and changed its weight by OS.
-   const arrow=label.match(/[←→↑]/)?.[0],left=arrow==='←';
-   ctx.fillStyle='#fff';ctx.font=script?'italic bold 129px Georgia':'bold 116px monospace';
-   ctx.fillText(arrow?label.replace(arrow,'').trim():label,arrow?(left?452:316):384,101,arrow?536:695);
-   if(arrow){
-     ctx.translate(left?119:649,96);ctx.rotate(left?PI:arrow==='↑'?-PI/2:0);
-     ctx.beginPath();ctx.moveTo(-54,-11);ctx.lineTo(18,-11);ctx.lineTo(-6,-36);ctx.lineTo(9,-51);
-     ctx.lineTo(59,0);ctx.lineTo(9,51);ctx.lineTo(-6,36);ctx.lineTo(18,11);ctx.lineTo(-54,11);ctx.fill()
+   const key=label+'\0'+bg+'\0'+fg+'\0'+(script?1:0);
+   let paint=signs.get(key);
+   if(!paint){
+     let scene=root;
+     while(scene.parent)scene=scene.parent;
+     const scale=scene.userData.touchAuto||scene.userData.lowPower?2/3:1;
+     const canvas=document.createElement('canvas');canvas.width=768*scale;canvas.height=192*scale;
+     const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+     ctx.fillStyle='#000';ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.textBaseline='middle';
+     ctx.shadowColor=ctx.strokeStyle='#fff';ctx.shadowBlur=14*scale;ctx.lineWidth=4;ctx.strokeRect(11,11,746,170);
+     // Paint the wayfinding mark ourselves. Looking up a fallback font for
+     // a single arrow stalled the first drive, and changed its weight by OS.
+     const arrow=label.match(/[←→↑]/)?.[0],left=arrow==='←';
+     ctx.fillStyle='#fff';ctx.font=script?'italic bold 129px Georgia':'bold 116px monospace';
+     ctx.fillText(arrow?label.replace(arrow,'').trim():label,arrow?(left?452:316):384,101,arrow?536:695);
+     if(arrow){
+       ctx.translate(left?119:649,96);ctx.rotate(left?PI:arrow==='↑'?-PI/2:0);
+       ctx.beginPath();ctx.moveTo(-54,-11);ctx.lineTo(18,-11);ctx.lineTo(-6,-36);ctx.lineTo(9,-51);
+       ctx.lineTo(59,0);ctx.lineTo(9,51);ctx.lineTo(-6,36);ctx.lineTo(18,11);ctx.lineTo(-54,11);ctx.fill()
+     }
+     // Each board has two inks. One coverage channel keeps the fine
+     // lettering without uploading four copies of the same mask.
+     const map=new T.CanvasTexture(canvas);map.format=T.RedFormat;map.anisotropy=4;
+     paint=new T.MeshBasicMaterial({map,toneMapped:false});
+     paint.onBeforeCompile=s=>{
+       s.uniforms.paper={value:new T.Color(bg).convertLinearToSRGB()};
+       s.uniforms.ink={value:new T.Color(fg).convertLinearToSRGB()};
+       s.fragmentShader='uniform vec3 paper,ink;\n'+s.fragmentShader.replace('#include <map_fragment>',
+         'diffuseColor=sRGBTransferEOTF(vec4(mix(paper,ink,texture2D(map,vMapUv).r),1.));')
+     };
+     signs.set(key,paint)
    }
-   // Each board has two inks. One coverage channel keeps the fine
-   // lettering without uploading four copies of the same mask.
-   const map=new T.CanvasTexture(canvas);map.format=T.RedFormat;map.anisotropy=4;
-   const paint=new T.MeshBasicMaterial({map,toneMapped:false});
-   paint.onBeforeCompile=s=>{
-     s.uniforms.paper={value:new T.Color(bg).convertLinearToSRGB()};
-     s.uniforms.ink={value:new T.Color(fg).convertLinearToSRGB()};
-     s.fragmentShader='uniform vec3 paper,ink;\n'+s.fragmentShader.replace('#include <map_fragment>',
-       'diffuseColor=sRGBTransferEOTF(vec4(mix(paper,ink,texture2D(map,vMapUv).r),1.));')
-   };
    const panel=new T.Mesh(new T.PlaneGeometry(w,h),paint);
+   panel.geometry.computeBoundingSphere();
    panel.position.set(x,y,z);panel.rotation.y=yaw;root.add(panel)
  }
  function finish(receive=false){
    const material=finishMaterial||new T.MeshBasicMaterial({toneMapped:false});
    for(const [kind,list] of pieces){
      const geo=kind==='ball'?new T.SphereGeometry(1,7,5):kind==='tube'?new T.CylinderGeometry(.5,.5,1,24).rotateX(PI/2):new T.BoxGeometry();
+     geo.computeBoundingSphere();
      const mesh=new T.InstancedMesh(geo,material,list.length);
-     list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.set(c))});
+     for(let i=0;i<list.length;i++){mesh.setMatrixAt(i,list[i][0]);mesh.setColorAt(i,tint.set(list[i][1]))}
+     mesh.computeBoundingSphere?.();
      mesh.receiveShadow=receive;root.add(mesh)
    }
  }

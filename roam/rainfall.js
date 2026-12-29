@@ -1,10 +1,57 @@
 import {apron,neon} from './timesLight.js';
 import {movingLight} from './crossLight.js';
+import {shelter} from './timesStreet.js';
 
 // A drop keeps its world address as the camera turns. Wrap beyond the
 // fade, never across the lens. Water leaving the flashing has no initial
 // vertical speed. Its landing time also drives the ripple and sound.
-const drops=16;
+const drops=16,ambientRipples=28,footRipples=6,totalRipples=ambientRipples+footRipples;
+
+export function puddleRing(age,duration,maxRadius){
+ if(!(duration>0)||age<0||age>=duration)return {active:false,radius:0,alpha:0};
+ const u=age/duration;
+ const ease=1-(1-u)*(1-u);
+ return {active:true,radius:.028+(maxRadius-.028)*ease,alpha:(1-u)*(1-u)*Math.min(1,u*9)}
+}
+
+const rippleVertex=neon+apron+movingLight+`
+ attribute vec4 origin,state;
+ varying vec2 local;
+ varying vec4 ringState;
+ varying vec3 glint;
+ void main(){
+   float age=state.x,dur=state.y,power=state.z;
+   if(power<=0.||dur<=0.||age<0.||age>=dur||cameraPosition.y<.05){
+     gl_Position=vec4(2.,2.,2.,1.);local=vec2(0.);ringState=vec4(0.);glint=vec3(0.);return;
+   }
+   float u=age/dur;
+   float r=.028+(origin.w-.028)*(1.-(1.-u)*(1.-u));
+   vec3 p=vec3(origin.x+position.x*r*2.,origin.y,origin.z+position.y*r*2.);
+   float dist=distance(p,cameraPosition);
+   float fade=(1.-smoothstep(9.,15.,dist))*(1.-u)*(1.-u)*min(1.,u*10.);
+   vec3 lit=splash(p,vec3(0.,1.,0.))*.95+beams(p,vec3(0.,1.,0.))*.85+downlight(p,vec3(0.,1.,0.))*.95;
+   glint=(lit+vec3(.18,.22,.28))*power*fade;
+   local=position.xy*2.;
+   ringState=vec4(u,state.w,r,0.);
+   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+ }`;
+const rippleFragment=`
+ varying vec2 local;
+ varying vec4 ringState;
+ varying vec3 glint;
+ void main(){
+   float d=length(local);
+   if(d>1.)discard;
+   float u=ringState.x,foot=ringState.y;
+   float w=mix(.068,.092,foot);
+   float outer=exp(-pow((d-.86)/w,2.));
+   float inner=exp(-pow((d-.56)/(w*1.15),2.))*(.52+.26*foot)*smoothstep(.12,.38,u);
+   float ring=outer+inner;
+   gl_FragColor=vec4(glint*ring*(.44+.26*foot),1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+ }`;
+
 const vertex=neon+apron+movingLight+`
  uniform float clock,dropHeight;
  uniform vec4 runoff[${drops}];
@@ -66,8 +113,8 @@ const fragment=`
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
  }`;
-export function rainfall(T,scene,light,office,water,api){
- if(api.reduced)return ()=>{};
+export function rainfall(T,scene,light,office,water,api,street){
+ if(api.reduced){const noop=()=>{};noop.splash=()=>{};return noop}
  const runoff=new Float32Array(drops*4);
  const dropHeight={value:2.91};
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
@@ -76,8 +123,24 @@ export function rainfall(T,scene,light,office,water,api){
    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,blending:T.AdditiveBlending});
  const curtain=new T.Mesh(geo,material);
  curtain.frustumCulled=false;curtain.name='47th rain';scene.add(curtain);
+ // Expanding puddle rings for ambient rain impacts and player footsteps.
+ const rGeo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+ rGeo.instanceCount=totalRipples;
+ const rOrigin=new Float32Array(totalRipples*4),rState=new Float32Array(totalRipples*4);
+ const originAttr=new T.InstancedBufferAttribute(rOrigin,4).setUsage(T.DynamicDrawUsage);
+ const stateAttr=new T.InstancedBufferAttribute(rState,4).setUsage(T.DynamicDrawUsage);
+ rGeo.setAttribute('origin',originAttr);rGeo.setAttribute('state',stateAttr);
+ const ripples=new T.Mesh(rGeo,new T.ShaderMaterial({uniforms:light.shared,vertexShader:rippleVertex,fragmentShader:rippleFragment,
+   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,blending:T.AdditiveBlending}));
+ ripples.frustumCulled=false;ripples.name='Broadway puddle ripples';scene.add(ripples);
  const {x,z}=office.root.position;
- let active,fall;
+ let active,fall,seed=1,ambientSlot=0,footSlot=0,dripTimer=0,tapTimer=0;
+ const nextRand=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+ function setRing(slot,rx,ry,rz,maxR,dur,power,kind){
+   const k=slot*4;
+   rOrigin[k]=rx;rOrigin[k+1]=ry;rOrigin[k+2]=rz;rOrigin[k+3]=maxR;
+   rState[k]=0;rState[k+1]=dur;rState[k+2]=power;rState[k+3]=kind
+ }
  // Keep one pool of drops. Exchange the far-away drips at the ticket
  // window for the gutter within earshot and reset their flight times.
  function gutter(roof){
@@ -92,11 +155,50 @@ export function rainfall(T,scene,light,office,water,api){
      runoff[j+3]=i*7.31
    }
  }
- return (dt,p,yaw,nearest)=>{
-   curtain.visible=!scene.userData.lowPower&&p.y>-.28;
-   if(!curtain.visible)return;
+ function dryAt(rx,rz,nearest){
+   if(Math.abs(x-rx)<7.3&&z-rz<1.05&&z-rz>-.95)return true;
+   return shelter(nearest,rx,rz)>.45
+ }
+ function splash(rx,ry,rz,force){
+   if(scene.userData.lowPower||!(force>.05)||ry<-.2||ry>.1)return;
+   const slot=ambientRipples+footSlot++%footRipples;
+   const gy=street?street.ground(rx,rz):ry;
+   if(gy<-.2||gy>.1)return;
+   const clamped=Math.min(1.3,force);
+   setRing(slot,rx,gy+.006,rz,.36+.24*clamped,.68+.14*clamped,.72+.48*clamped,1);
+   originAttr.needsUpdate=stateAttr.needsUpdate=true
+ }
+ const step=(dt,p,yaw,nearest)=>{
+   const show=!scene.userData.lowPower&&p.y>-.28;
+   curtain.visible=ripples.visible=show;
+   if(!show)return;
    if(nearest!==active)gutter(nearest);
-   geo.instanceCount=scene.userData.touchAuto?1670:3380;
+   const touch=scene.userData.touchAuto;
+   geo.instanceCount=touch?1670:3380;
+   const cap=touch?14:ambientRipples;
+   for(let i=0;i<totalRipples;i++){
+     const k=i*4;
+     if(rState[k+2]>0){
+       rState[k]+=dt;
+       if(rState[k]>=rState[k+1])rState[k+2]=0
+     }
+   }
+   dripTimer+=dt;tapTimer+=dt;
+   const rate=touch?.085:.042;
+   while(dripTimer>=rate){
+     dripTimer-=rate;
+     const angle=nextRand()*Math.PI*2,dist=1.1+Math.sqrt(nextRand())*8.4;
+     const rx=p.x+Math.cos(angle)*dist,rz=p.z+Math.sin(angle)*dist;
+     if(dryAt(rx,rz,nearest))continue;
+     const gy=street?street.ground(rx,rz):-.131;
+     if(gy<-.2||gy>.08)continue;
+     const slot=ambientSlot++%cap;
+     const road=gy<-.05;
+     setRing(slot,rx,gy+.006,rz,(road?.18:.14)+nextRand()*.11,.42+nextRand()*.24,road?.78:.56,0);
+     if(tapTimer>.26&&dist<6.8){
+       tapTimer=0;water.tap(rx,rz,road?.32:.22,true)
+     }
+   }
    for(let i=0;i<runoff.length;i+=4){
      const t=runoff[i+2]+=dt;
      if(t<fall)continue;
@@ -105,8 +207,15 @@ export function rainfall(T,scene,light,office,water,api){
      const k=Math.sin(runoff[i+3]*1.39)**2;
      runoff[i+2]=-.14-2.18*k;
      const u=a-p.x,v=b-p.z,d=u*u+v*v;
-     if(d<17)water.tap(a,b,.389,true);
+     if(d<17){
+       water.tap(a,b,.389,true);
+       const gy=street?street.ground(a,b):0;
+       if(gy>-.2&&gy<.1)setRing(ambientSlot++%cap,a,gy+.006,b,.22+.08*k,.52,.84,0)
+     }
      if(d<5&&k>.52&&api.audible)api.foley('raindrop',(.33+.29*k)/(1+d),(Math.cos(yaw)*u-Math.sin(yaw)*v)/Math.max(1,Math.sqrt(d)))
    }
- }
+   originAttr.needsUpdate=stateAttr.needsUpdate=true
+ };
+ step.splash=splash;
+ return step
 }

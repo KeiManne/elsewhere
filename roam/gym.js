@@ -6,6 +6,7 @@ import probe from './gymLight.json' with {type:'json'};
 import {gymRoom} from './gymRoom.js';
 import {fighter,gymCast} from './gymFighters.js';
 import {knockout} from './knockout.js';
+import {createSparState} from './gymSpar.js';
 
 const {PI,sin,cos,atan2,hypot,min,max,exp,abs}=Math;
 const clamp=(x,a=0,b=1)=>max(a,min(b,x));
@@ -61,35 +62,48 @@ export function* gym(T,scene,camera,api){
  const coffee=gymCoffee(T,scene,api);
  const freeLight=roomLight(T,scene,'gym',undefined,reliefMap(T,scene,hide),probe);
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
- const hud=document.createElement('div'),call=document.createElement('div');
+ const hud=document.createElement('div'),call=document.createElement('div'),sparStyle=document.createElement('style');
+ sparStyle.textContent=`
+   .round-clock.counter{box-shadow:0 0 0 2px #ffcf6e,0 0 20px #ffaa3390!important}
+   .round-call.counter{background:#341c0be8!important;color:#ffe296!important;border:1px solid #ffcf6e}
+   .counter-bar{position:absolute;left:50%;top:calc(var(--top) + 110px);translate:-50% 0;width:136px;height:4px;border-radius:3px;background:#1a111a99;overflow:hidden;pointer-events:none}
+   .counter-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9e42,#ffe78a);transform-origin:0 50%;transform:scaleX(var(--win,0))}
+   .counter-flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 9vw rgba(255,204,96,var(--glow,0))}
+ `;
+ const counterBar=document.createElement('div');counterBar.className='counter-bar';counterBar.innerHTML='<i></i>';counterBar.hidden=true;
+ const counterFlash=document.createElement('div');counterFlash.className='counter-flash';
  hud.className='round-clock';hud.hidden=true;
  hud.innerHTML='<div>Keith <em>0</em></div><b>0:30</b><div><em>0</em> Phil</div>';
  call.className='round-call';call.setAttribute('role','status');call.hidden=true;
- api.hud.append(hud,call);
+ api.hud.append(sparStyle,counterFlash,hud,counterBar,call);
  const [mine,his]=hud.querySelectorAll('em'),clock=hud.querySelector('b');
- let breakaway=false,runTime=0,bagFocus=0;
+ const bout=createSparState();
+ const ringFighters=[{x:0,z:0,push:0},{x:0,z:0,push:0}];
+ let breakaway=false,runTime=0,bagFocus=0,glow=0;
  let best=Number(api.storage.getItem('integr8.hits')||0);
  let state,age,heading,pitch,target,bag,tip,side,round,loss,score,tally,guard,next,combo,flash=0;
  let bet=false,won=false;
  let carry=0,back=0,rock=0,bump=0;
  const rope=ring.z-ring.half+.219;
  const origin=V(),start=V(),aim=V(),oldCamera=V(),oldView=new T.Quaternion();
- function say(text,seconds){
+ function say(text,seconds,accent=false){
    if(text.startsWith('“')){api.speak('Phil',text);text=''}
+   call.classList.toggle('counter',accent);
    call.textContent=text;call.hidden=!text;tip=seconds
  }
  function phase(name){
    state=name;age=0;target='';api.prompt('');api.note('');say('',0);
    api.root.classList.toggle('phil',name!=='floor');api.root.classList.toggle('latte',name==='coffee');
-   hud.hidden=name!=='spar';api.clear()
+   hud.hidden=name!=='spar';counterBar.hidden=true;hud.classList.remove('counter');api.clear()
  }
  function reset(rematch=false){
-   phase('floor');room.reset();coffee.reset();bet=won=false;api.vehicle('','WASD move  ·  E use  ·  X punch  ·  G kick  ·  Space guard');
+   phase('floor');room.reset();coffee.reset();bout.reset();bet=won=false;api.vehicle('','WASD move  ·  E use  ·  X punch  ·  G kick  ·  Space guard');
    p.set(rematch?gate.x:0,0,rematch?-6.13:-1.53);q.set(ring.x,ring.y,rope);
    phil.root.rotation.y=PI;me.root.rotation.y=heading=0;pitch=.09;
-   me.play('',0);phil.play('',0);bag=null;flash=bagFocus=0;loss=null;
+   me.play('',0);phil.play('',0);bag=null;flash=glow=bagFocus=0;loss=null;
    score=tally=combo=carry=back=rock=bump=0;guard=false;next=1.2;side=0;round=0;
-   hud.classList.remove('late');clock.textContent='0:30';mine.textContent=his.textContent='0'
+   hud.classList.remove('late','counter');clock.textContent='0:30';mine.textContent=his.textContent='0';
+   counterFlash.style.setProperty('--glow','0')
  }
  reset();
  function listener(){
@@ -289,8 +303,9 @@ export function* gym(T,scene,camera,api){
      camera.lookAt(cornerAim);camera.quaternion.slerp(view,1-portrait)
    }
    if(u>=1){
+     bout.reset();
      phase('spar');api.vehicle('','W S move  ·  A D circle  ·  X punch  ·  G kick  ·  Space guard');room.ringBell();
-     say(api.has('phil-spar')?'Beat your best of '+best+'.':'Land clean hits before the bell.',1.65);
+     say(api.has('phil-spar')?'Beat your best of '+best+'. Time Space to counter.':'Land clean hits. Time Space to counter.',1.9);
      mine.textContent=his.textContent='0'
    }
  }
@@ -313,6 +328,7 @@ export function* gym(T,scene,camera,api){
    if(back>.0001){move(p,facing,-back*fraction,0);back*=1-fraction}
    if(carry>.0001){move(q,facing+PI,-carry*fraction,0);carry*=1-fraction}
    guard=input.jump&&!me.action&&!final;
+   bout.tick(dt,guard);
    const step=(!final?dt:0)*(guard?1.36:me.action?.97:input.boost?3.17:2.53)/max(1,hypot(input.x,input.z));
    move(p,facing,step*input.z,step*input.x);
    const gap=distance(p,q),a=face(q,p);
@@ -332,20 +348,53 @@ export function* gym(T,scene,camera,api){
    me.advance(dt,kind=>{
      if(final||distance(p,q)>reach(kind))return;
      const parry=phil.action==='block'||!phil.action&&(score+combo)%4===3;
-     api.foley('leather',parry?.43:.89,.18);flash=parry?.34:.64;
-     if(parry){phil.play('block',.31);say('Phil blocked it.',.48);return}
-     mine.textContent=String(++score);
-     if(score===1&&round<17)api.speak('Phil',api.has('phil-spar')?'There you go. You got me.':'Ah! Nice one!');
-     if(!phil.action||kind==='kick'&&combo%2===0)phil.play('hit',.271);
-     carry=kind==='kick'?.32:.14
+     const hit=bout.onPlayerStrike({philBlocked:parry});
+     if(!hit.landed){
+       api.foley('leather',.43,.18);flash=.34;
+       phil.play('block',.31);say('Phil blocked it.',.48);return
+     }
+     score+=hit.points;
+     mine.textContent=String(score);
+     if(hit.counter){
+       api.foley('smack',.95,.18);
+       api.foley('clap',.68,-.34);
+       if(hit.multiplier>=3)room.ringBell(.42);
+       room.cheer(1);
+       flash=1;glow=.92;
+       phil.play('hit',.34);
+       carry=kind==='kick'?.48:.29;
+       say(hit.multiplier>=3?'Counter x3! +3':'Counter! +2',.95,true)
+     }else{
+       api.foley('leather',.89,.18);flash=.64;
+       if(hit.streak>=3){room.cheer(.6);say('Clean combo ('+hit.streak+')',.55)}
+       if(!phil.action||kind==='kick'&&combo%2===0)phil.play('hit',.271);
+       carry=kind==='kick'?.32:.14
+     }
+     if(score>=1&&score<=hit.points&&round<17)api.speak('Phil',api.has('phil-spar')?'There you go. You got me.':'Ah! Nice one!')
    });
    phil.advance(dt,kind=>{
      if(final||distance(p,q)>reach(kind))return;
-     api.foley('leather',guard?.37:1,-.18);flash=guard?.23:1;
-     if(guard){say('Blocked',.38);return}
+     const defence=bout.onIncoming(guard);
+     if(defence.outcome==='perfect'){
+       api.foley('leather',.54,-.12);
+       api.foley('bell',.36,.24);
+       room.cheer(.85);
+       flash=.72;glow=.82;
+       phil.play('hit',.24);
+       carry=.12;
+       say('Perfect guard! Counter now',.9,true);
+       return
+     }
+     api.foley('leather',defence.outcome==='blocked'?.37:1,-.18);
+     flash=defence.outcome==='blocked'?.23:1;
+     if(defence.outcome==='blocked'){say('Blocked',.38);return}
      his.textContent=String(++tally);me.play('hit',.286);
      back=kind==='kick'?.35:.12
    });
+   const openCounter=bout.counterWindow>0&&!final;
+   hud.classList.toggle('counter',openCounter);
+   counterBar.hidden=!openCounter;
+   if(openCounter)counterBar.style.setProperty('--win',bout.counterRatio.toFixed(3));
    const speed=step*hypot(input.x,input.z)/max(dt,.001);
    const range=distance(p,q);
    me.show(t,guard?'block':speed>.1?'walk':'idle',speed,range-(phil.action==='block'?.485:.153));
@@ -433,6 +482,8 @@ export function* gym(T,scene,camera,api){
    const speech=api.mouth('Phil');
    jaw+=(speech-jaw)*(1-exp(-dt*(speech>jaw?38:18)));
    age+=dt;flash=max(0,flash-dt*5.42);
+   glow=max(0,glow-dt*2.4);
+   counterFlash.style.setProperty('--glow',api.reduced?'0':(glow*.42).toFixed(3));
    if(tip>0&&(tip-=dt)<=0)call.hidden=true;
    if(state==='floor')floor(dt,t,input);
    else if(state==='coffee')pickup(dt,t);
@@ -456,7 +507,9 @@ export function* gym(T,scene,camera,api){
    const at=api.spokenTime('Phil');
    const offer=state==='climb'?sin(PI*ease((at-.14)/.65)):0;
    phil.head.express(dt,api.spokenLine,at,speech,.66*jaw+.63*offer,api.reduced?0:look*.84-.32*offer,offer*.49);
-   room.update(dt,t,p,inRing||state==='climb'&&p.y>=ring.y&&p.z< -8.11,inRing?Math.ceil(max(0,30-round)):null,onRopes())
+   ringFighters[0].x=p.x;ringFighters[0].z=p.z;ringFighters[0].push=back;
+   ringFighters[1].x=q.x;ringFighters[1].z=q.z;ringFighters[1].push=carry;
+   room.update(dt,t,p,inRing||state==='climb'&&p.y>=ring.y&&p.z< -8.11,inRing?Math.ceil(max(0,30-round)):null,onRopes(),inRing?ringFighters:null)
  }
  function dispose(){freeLight();loss?.dispose();api.root.classList.remove('phil','latte');room.dispose?.()}
  return {portrait:me.root,update,listener,items,equip,action,chart,dispose,recover:()=>reset(),get locked(){return state!=='floor'},get caught(){return !!loss}}

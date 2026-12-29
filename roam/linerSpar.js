@@ -1,9 +1,10 @@
 import {twinRig} from './linerTwins.js';
 import {floorAtBar} from './linerVault.js';
+import {telegraphState,deflectCheck} from './linerCombat.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 const {sin,cos,exp,PI,abs,hypot,min,max}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
-export function sparring(T,scene,api,tex,award,shove,defeated){
+export function sparring(T,scene,api,tex,award,shove,defeated,onImpact){
  const rig=twinRig(T,scene,api,tex);
  const bots=[],crates=[],ink=0x20182b,orange=0xb48351,cream=0xffd89a;
  const shell=new RoundedBoxGeometry(1,1,1,1,.09);
@@ -13,6 +14,9 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
  const shadow=new T.MeshBasicMaterial({color:0x190920,map:tex,transparent:true,opacity:.81,depthWrite:false});
  const form=new T.Object3D(),tmp=new T.Vector3(),colour=new T.Color();
  const warning=new T.RingGeometry(.83,.91,32);
+ const fillGeo=new T.RingGeometry(.12,.84,32);
+ const shadeGeo=new T.PlaneGeometry(2.14,2.14);
+ const ringMats=[];
  let active=false,cooldown=0,hearts=3,hurt=0,previous='',score=0,display=0,move='';
  for(const side of [-1,1,-2,2,-3,3,-4,4]){
    const crate=abs(side)>=2,cargo=abs(side)>=3;
@@ -23,7 +27,7 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
    const pieces=[];
    if(crate){
      function piece(c,x,y,z,w,h,d,studs=0,neon=false){
-       pieces.push({c,x,y,z,w,h,d,studs,neon,air:-1,at:new T.Vector3(),rot:new T.Quaternion()})
+       pieces.push({c,x,y,z,w,h,d,studs,neon,air:-1,at:new T.Vector3(),origin:new T.Vector3(),spd:new T.Vector3(),rot:new T.Quaternion()})
      }
      if(!cargo){
        // The two foldback cabinets still separate along their seams.
@@ -53,11 +57,16 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
        batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.frustumCulled=false;scene.add(batch)
      }
    }
-   const ring=new T.Mesh(warning,new T.MeshBasicMaterial({color:0xff5734,transparent:true,depthWrite:false,toneMapped:false}));
-   const shade=new T.Mesh(new T.PlaneGeometry(2.14,2.14),shadow);
-   ring.rotation.x=shade.rotation.x=-PI/2;
-   scene.add(shade,ring);
-   Object.assign(b,{pieces,ring,shade});
+   const ringMat=new T.MeshBasicMaterial({color:0xff5734,transparent:true,depthWrite:false,toneMapped:false});
+   const fillMat=new T.MeshBasicMaterial({color:0xffa838,transparent:true,opacity:0,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
+   ringMats.push(ringMat,fillMat);
+   const ring=new T.Mesh(warning,ringMat);
+   const fillRing=new T.Mesh(fillGeo,fillMat);
+   const shade=new T.Mesh(shadeGeo,shadow);
+   ring.rotation.x=fillRing.rotation.x=shade.rotation.x=-PI/2;
+   fillRing.visible=false;
+   scene.add(shade,ring,fillRing);
+   Object.assign(b,{pieces,ring,fillRing,shade});
    // Populate the instance colours before the hangar links its shaders.
    if(crate)pose(b,0,0,0,0);
    (crate?crates:bots).push(b)
@@ -83,8 +92,11 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
    if(b.hp)return;
    for(const p of b.pieces){
      if(p.air>=0)continue;
-     p.air=0;p.origin=p.at.clone();
-     p.spd=new T.Vector3(dx*2+(Math.random()-.5)*5,2.4+Math.random()*3.76,dz*2+(Math.random()-.5)*5);
+     p.air=0;
+     if(!p.origin)p.origin=new T.Vector3();
+     if(!p.spd)p.spd=new T.Vector3();
+     p.origin.copy(p.at);
+     p.spd.set(dx*2+(Math.random()-.5)*5,2.4+Math.random()*3.76,dz*2+(Math.random()-.5)*5);
      p.roll=3+Math.random()*7
    }
  }
@@ -104,7 +116,8 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
    const radius=slam?5.47:spin?4.63:3.73;
    for(const c of crates){
      if(!c.hp||hypot(c.x-x,c.z-z)>radius-.67)continue;
-     c.hp=0;c.reset=6.3;scatter(c,0,0);api.foley('crateBreak',.93)
+     c.hp=0;c.reset=6.3;scatter(c,0,0);api.foley('crateBreak',.93);
+     onImpact?.({x:c.x,y:c.floor+.85,z:c.z,floor:c.floor,yaw:Math.atan2(c.x-x,c.z-z),deflect:false,heavy:false})
    }
    if(cooldown||!inBar(x,z))return;
    const rivals=bots.filter(b=>b.hp>0).sort((a,b)=>hypot(a.x-x,a.z-z)-hypot(b.x-x,b.z-z));
@@ -112,29 +125,45 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
    const look=Math.atan2(x-lead.x,z-lead.z);
    if(hypot(x-lead.x,z-lead.z)>radius)return;
    if(!active){active=true;hearts=3;panel.hidden=false;api.samples?.warm('audience');api.note('')}
-   board(slam?'Drop':combo===3?'Spin':combo===2?'Return':'Strike');
+   let anyDeflect=false;
    for(const b of rivals){
      const length=hypot(b.x-x,b.z-z);
      if(length>radius||b!==lead&&!spin)break;
      const dx=(b.x-x)/max(length,.01),dz=(b.z-z)/max(length,.01);
+     const parry=deflectCheck(x,z,b.x,b.z,b.wind,.86,radius);
+     if(parry.deflected){
+       anyDeflect=true;score+=25;
+       api.foley('snapRing',.92,dx*.45);api.foley('brace',.72,dx*.3)
+     }
      b.hp=max(0,b.hp-(spin?2:1));
-     b.blink=.28;b.vx=dx*5.33;b.vz=dz*5.33;b.wind=0;b.delay=.96;
-     scatter(b,dx,dz);api.foley(b.hp?'plating':'deckHit',.58+.12*combo,dx*.52)
+     b.blink=.28;b.vx=dx*(parry.deflected?7.4:5.33);b.vz=dz*(parry.deflected?7.4:5.33);b.wind=0;b.delay=.96+parry.bonusStagger;
+     scatter(b,dx,dz);api.foley(b.hp?'plating':'deckHit',.58+.12*combo,dx*.52);
+     onImpact?.({x:parry.midX,y:b.floor+1.18,z:parry.midZ,floor:b.floor,yaw:parry.yaw,deflect:parry.deflected,heavy:spin||!b.hp})
    }
+   board(anyDeflect?'Deflect':slam?'Drop':combo===3?'Spin':combo===2?'Return':'Strike');
    if(bots.every(b=>!b.hp))end(true);
    return look
  }
  function pose(b,dt,t,x,z,music){
    const {boxes,studs,lamps,blink,wind,floor}=b;
-   const count=[0,0,0];
+   let boxN=0,studN=0,lampN=0;
    const yaw=PI/2;
    const load=clamp(wind*1.76,0,1),jab=max(0,1-abs(wind-.14)*8);
    const wait=b.crate?b.reset:cooldown;
    const reform=wait>0&&wait<.78?1-wait/.78:0;
    const rise=reform*reform*(3-2*reform);
+   const tele=telegraphState(wind,.86);
    b.shade.position.set(b.x,floor+.014,b.z);b.shade.visible=!!b.hp||rise>.3;
-   b.ring.position.set(b.x,floor+.023,b.z);b.ring.visible=wind>0;
-   b.ring.scale.setScalar(1.4+.9*load);b.ring.material.opacity=1-load*.59;
+   b.ring.position.set(b.x,floor+.023,b.z);b.ring.visible=tele.active;
+   b.ring.scale.setScalar(2.45);
+   b.ring.material.color.setHex(tele.colour);
+   b.ring.material.opacity=tele.imminent?.95:.72;
+   b.fillRing.position.set(b.x,floor+.028,b.z);b.fillRing.visible=tele.active;
+   if(tele.active){
+     b.fillRing.scale.setScalar(2.45*tele.fillScale);
+     b.fillRing.material.color.setHex(tele.colour);
+     b.fillRing.material.opacity=.18+.36*tele.pulse
+   }
    if(!b.crate)rig.pose(b,dt,t,x,z,load,jab,rise,music);
    for(let i=0;i<b.pieces.length;i++){
      const p=b.pieces[i];
@@ -167,20 +196,21 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
        form.position.copy(p.at);form.quaternion.copy(p.rot);form.scale.setScalar(1);form.updateMatrix();
        p.mesh.setMatrixAt(p.slot,form.matrix);continue
      }
-     const mode=p.neon?2:0,idx=count[mode]++,batch=p.neon?lamps:boxes;
+     const batch=p.neon?lamps:boxes;
+     const idx=p.neon?lampN++:boxN++;
      form.position.copy(p.at);form.quaternion.copy(p.rot);form.scale.set(p.w,p.h,p.d);form.updateMatrix();
      colour.set(p.neon&&wind?0xff5b23:blink>.17?0xfff2a3:p.c);
      batch.setMatrixAt(idx,form.matrix);batch.setColorAt(idx,colour);
      for(let j=0;j<p.studs;j++){
        tmp.set((j-(p.studs-1)/2)*.36,p.h*.5+.048,0).applyQuaternion(p.rot);
        form.position.copy(p.at).add(tmp);form.scale.set(.102,.101,.102);form.updateMatrix();
-       studs.setMatrixAt(count[1],form.matrix);studs.setColorAt(count[1]++,colour)
+       studs.setMatrixAt(studN,form.matrix);studs.setColorAt(studN++,colour)
      }
    }
    if(!b.crate)return;
-   for(const [k,batch] of [boxes,studs,lamps].entries()){
-     batch.count=count[k];batch.instanceMatrix.needsUpdate=true;if(batch.count)batch.instanceColor.needsUpdate=true
-   }
+   boxes.count=boxN;boxes.instanceMatrix.needsUpdate=true;if(boxN)boxes.instanceColor.needsUpdate=true;
+   studs.count=studN;studs.instanceMatrix.needsUpdate=true;if(studN)studs.instanceColor.needsUpdate=true;
+   lamps.count=lampN;lamps.instanceMatrix.needsUpdate=true;if(lampN)lamps.instanceColor.needsUpdate=true
  }
  function update(dt,t,x,z,alt,base,music){
    display=max(0,display-dt);hurt=max(0,hurt-dt);
@@ -251,12 +281,17 @@ export function sparring(T,scene,api,tex,award,shove,defeated){
        b.x=clamp(b.x,-15.91,-5.5);b.z=clamp(b.z,39.52,49.19)
      }
      b.floor=floorAtBar(b.x,b.z);
-     b.ring.visible=b.shade.visible=false;
+     b.ring.visible=b.fillRing.visible=b.shade.visible=false;
      if(near)pose(b,dt,t,x,z,active||cooldown||r<1.58?null:music)
    }
    rig.finish()
  }
- return {bots,hit,update,blocked,get active(){return active},get hurt(){return hurt},dispose(){panel.remove()}}
+ return {bots,hit,update,blocked,get active(){return active},get hurt(){return hurt},dispose(){
+   panel.remove();loot.dispose();
+   for(const m of ringMats)m.dispose();
+   for(const g of [shell,pin,warning,fillGeo,shadeGeo])g.dispose();
+   for(const m of [plastic,lit,shadow])m.dispose()
+ }}
 }
 
 // A short bounce gives each piece time to land before it arcs into the player's hand.
@@ -268,9 +303,13 @@ function spill(T,scene,api,gain){
  shape.bezierCurveTo(.137,.33,.45,.09,0,-.22);
  const heart=new T.ExtrudeGeometry(shape,{depth:.073,bevelSegments:2,bevelThickness:.033,bevelSize:.024,curveSegments:7});
  const paint=new T.MeshPhongMaterial({shininess:90,specular:0xffffd6,emissive:0x2a1b10});
- const chips=new T.InstancedMesh(new T.CylinderGeometry(.203,.203,.103,10),paint,cap);
- const edges=new T.InstancedMesh(new T.TorusGeometry(.153,.018,4,10),new T.MeshBasicMaterial({color:0xffffce,toneMapped:false}),cap);
- const hearts=new T.InstancedMesh(heart,new T.MeshPhongMaterial({color:0xff2627,emissive:0x8e020a,shininess:70}),cap);
+ const chipGeo=new T.CylinderGeometry(.203,.203,.103,10);
+ const edgeGeo=new T.TorusGeometry(.153,.018,4,10);
+ const edgeMat=new T.MeshBasicMaterial({color:0xffffce,toneMapped:false});
+ const heartMat=new T.MeshPhongMaterial({color:0xff2627,emissive:0x8e020a,shininess:70});
+ const chips=new T.InstancedMesh(chipGeo,paint,cap);
+ const edges=new T.InstancedMesh(edgeGeo,edgeMat,cap);
+ const hearts=new T.InstancedMesh(heart,heartMat,cap);
  for(const set of [chips,hearts,edges]){set.frustumCulled=false;set.count=0;scene.add(set)}
  let chime=0;
  function burst(b,n){
@@ -317,5 +356,9 @@ function spill(T,scene,api,gain){
    chips.instanceMatrix.needsUpdate=edges.instanceMatrix.needsUpdate=hearts.instanceMatrix.needsUpdate=true;
    if(items)chips.instanceColor.needsUpdate=true
  }
- return {burst,update}
+ return {burst,update,dispose(){
+   for(const set of [chips,hearts,edges])set.removeFromParent();
+   for(const g of [heart,chipGeo,edgeGeo])g.dispose();
+   for(const m of [paint,edgeMat,heartMat])m.dispose()
+ }}
 }

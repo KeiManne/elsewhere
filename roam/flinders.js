@@ -130,7 +130,8 @@ function corner(T,scene,m){
    box(x+.468,1.652,-1.91,.656,.025,.046,0x2b000000+0xadb8af);
    box(x+.468,1.96,-1.91,.591,.049,.067,brass)
  }
- sign(T,scene,...front(0,3.893,-7.441),10.307,.667,rot,timetable,1024);
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
+ sign(T,scene,...front(0,3.893,-7.441),10.307,.667,rot,timetable,compact?512:1024);
  for(let i=-2;i<=2;i++)box(i*2.074,1.413,-1.48,.281,.046,1.558,0x99894a);
  for(let i=0;i<8;i++){
    const z=4.084-i*.389,y=.182*(i+1);
@@ -235,7 +236,8 @@ function corner(T,scene,m){
  }
  bar(0,18.355,.903,0,18.355,1.353,1.363,brass,36);
  bar(0,18.355,1.36,0,18.355,1.39,1.183,iron,36);
- sign(T,scene,...front(0,18.355,1.42),2.279,2.279,rot,(ctx,w)=>dial(ctx,w,18,22),256);
+ const mainDial=sign(T,scene,...front(0,18.355,1.42),2.279,2.279,rot,(ctx,w)=>dial(ctx,w,18,22,true,0),256);
+ mainDial.material.map.userData.keepCanvas=true;
  sign(T,scene,...front(0,6.536,-.256),10.681,.802,rot,(ctx,w,h)=>{
    ctx.fillStyle='#18211c';ctx.fillRect(0,0,w,h);
    ctx.fillStyle='#ecd092';ctx.textAlign='center';ctx.font='bold '+h*.679+'px Georgia';
@@ -257,7 +259,7 @@ function corner(T,scene,m){
    }
  }
  for(const y of [4.814,5.136,6.118])box(0,y,.136,10.91,.036,.119,bronzed);
- sign(T,scene,...front(0,5.452,.167),10.811,1.277,rot,board,2048);
+ sign(T,scene,...front(0,5.452,.167),10.811,1.277,rot,board,compact?1024:2048);
  at(0,0,0);
  turn(-38.103,27.11,-182.901,[[0,8.34],[3.968,8.34],[4.109,8.81],[4.48,8.84],[4.61,8.64]],stone,8,1,PI*.125);
  dome(m,-38.103,-182.901,31.72,8.74,38);
@@ -266,9 +268,17 @@ function corner(T,scene,m){
    turn(x,31.82,z,[[0,.192],[.78,.113],[.967,.21],[1.37,.05]],slate,6);
    for(const h of [32.066,32.518])bar(x,h,z,-38.103+8.86*sin(a+PI/11),h,-182.901+8.86*cos(a+PI/11),.062,slate,5)
  }
+ return mainDial
 }
 
-export function dial(ctx,w,hour,minute,dark=true){
+export function clockAngles(hour,minute,second=0){
+ const s=((second%60)+60)%60;
+ const m=(((minute+s/60)%60)+60)%60;
+ const h=(((hour+m/60)%12)+12)%12;
+ return {hour:h/12*2*PI,minute:m/60*2*PI,second:s/60*2*PI}
+}
+
+export function dial(ctx,w,hour,minute,dark=true,second=null){
  ctx.save();ctx.translate(w*.5,w*.5);ctx.scale(w,w);
  const ink=dark?'#f9ebc9':'#352416';
  ctx.fillStyle=dark?'#1c251f':'#f6e5bd';
@@ -279,9 +289,22 @@ export function dial(ctx,w,hour,minute,dark=true){
    ctx.fillRect(-.007,.448-h,.015,h);
    ctx.rotate(PI/30)
  }
- for(const [value,width,len] of [[(hour+minute/60)/12,.044,.257],[minute/60,.027,.378]]){
-   ctx.save();ctx.rotate(value*2*PI);ctx.fillRect(-width/2,-len,width,len+.061);ctx.restore()
+ const angles=clockAngles(hour,minute,second??0);
+ for(const [angle,width,len] of [[angles.hour,.042,.265],[angles.minute,.026,.384]]){
+   ctx.save();ctx.rotate(angle);
+   ctx.beginPath();
+   ctx.moveTo(-width*.5,.068);ctx.lineTo(-width*.34,-len*.84);ctx.lineTo(0,-len);
+   ctx.lineTo(width*.34,-len*.84);ctx.lineTo(width*.5,.068);ctx.closePath();
+   ctx.fill();ctx.restore()
  }
+ if(second!==null){
+   ctx.save();ctx.rotate(angles.second);
+   ctx.fillStyle=dark?'#e8b45c':'#8a451c';
+   ctx.fillRect(-.006,-0.402,.012,.494);
+   ctx.restore()
+ }
+ ctx.fillStyle=dark?'#d9ab5b':'#54371d';
+ ctx.beginPath();ctx.arc(0,0,.028,0,PI*2);ctx.fill();
  ctx.restore()
 }
 const departures=['LILYDALE','BELGRAVE','GLEN WAVERLEY','ALAMEIN','FRANKSTON','SANDRINGHAM','CRANBOURNE','PAKENHAM','WERRIBEE','WILLIAMSTOWN','SUNBURY'];
@@ -313,8 +336,9 @@ function board(ctx,w,h){
  }
 }
 export function* station(T,scene,mat,panes){
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
  const a=masonry(T,scene,mat);
- corner(T,scene,a);
+ const mainDial=corner(T,scene,a);
  a.finish();yield;
  const trim=masonry(T,scene,mat),{at,box,bar,turn}=trim;
  // The short bays on either side of the steps are wider and have their
@@ -371,9 +395,11 @@ export function* station(T,scene,mat,panes){
  at(-220.38,floor,-191.7);
  box(0,14.5,0,8.573,29,9.281,ochre);
  for(const h of [17,20.22,27,28.464,29.557])box(0,h,0,9.171,.47,10.002,lemon);
+ let towerDial;
  for(const s of [-1,1]){
    bar(4.177*s,23.86,0,4.58*s,23.86,0,2.712,iron,24);
-   sign(T,scene,-220.38-4.619*s,floor+23.86,-191.7,5.039,5.039,-s*PI/2,(c,w)=>dial(c,w,18,22,false),128);
+   const faceDial=sign(T,scene,-220.38-4.619*s,floor+23.86,-191.7,5.039,5.039,-s*PI/2,(c,w)=>dial(c,w,18,22,false),128,'Elizabeth tower clock');
+   if(!towerDial){towerDial=faceDial;towerDial.material.map.userData.keepCanvas=true}
    for(const k of [-1,1])turn(3.98*k,29.41,s*4.081,[[0,.61],[1,.47],[1.75,.348],[3,.012]],stone,7)
  }
  turn(0,29.31,0,[[0,5.23],[.54,5.28],[2.26,3.652,copper],[2.63,3.46],[4.37,2.087,copper],[7.122,.61],[9.81,.038]],slate,8);
@@ -386,16 +412,45 @@ export function* station(T,scene,mat,panes){
  b(-22.271,9.359,-118,18.34,1.993,101.7,0x765d4b);
  b(-14.128,15.571,-115.677,3.111,.273,103.142,slate);
  kiosks(T,scene,platform,panes);yield;
+ platform.finish();
  // Canopies and the railway viaduct visible from the riverside.
+ const viaduct=masonry(T,scene,mat),vb=viaduct.box;
  for(let j=0;j<6;j++){
    const z=-161+j*12.13;
-   b(-166.54,7.981,z,258.69,.783,6.279,basalt);
+   vb(-166.54,7.981,z,258.69,.783,6.279,basalt);
    for(const s of [-1,1]){
      const y=11.371;
-     b(-166.841,y,z+2.53*s,261.69,.31,5.036,j%3?0x73624f:0xbba17b);
-     b(-167,y-.422,z+4.985*s,262,.662,.204,0xb7b1a0);
-     for(let k=0;k<16;k++)b(-44-16*k,9.808,z+2.29*s,.155,3.619,.155,iron)
+     vb(-166.841,y,z+2.53*s,261.69,.31,5.036,j%3?0x73624f:0xbba17b);
+     vb(-167,y-.422,z+4.985*s,262,.662,.204,0xb7b1a0);
+     for(let k=0;k<16;k++)vb(-44-16*k,9.808,z+2.29*s,.155,3.619,.155,iron)
    }
  }
- platform.finish()
+ viaduct.finish(!compact);
+ const mainMap=mainDial.material.map,towerMap=towerDial.material.map;
+ let lastSec=-1,lastMin=-1;
+ // Advance the station clocks gently from Melbourne dusk (18:22).
+ return (time,p,reduced=false)=>{
+   const total=18*3600+22*60+Math.max(0,time);
+   const sec=Math.floor(total),minute=Math.floor(sec/60);
+   const hour=Math.floor(minute/60)%24,minPart=minute%60,secPart=sec%60;
+   const mainTick=reduced?minute:sec;
+   if(mainTick!==lastSec&&(!p||(p.x-clocks.x)**2+(p.z-clocks.z)**2<135*135)){
+     lastSec=mainTick;
+     const canvas=mainMap.image,ctx=canvas?.getContext?.('2d');
+     if(ctx){
+       ctx.clearRect(0,0,canvas.width,canvas.height);
+       dial(ctx,canvas.width,hour,minPart,true,reduced?null:secPart);
+       mainMap.needsUpdate=true
+     }
+   }
+   if(minute!==lastMin){
+     lastMin=minute;
+     const canvas=towerMap.image,ctx=canvas?.getContext?.('2d');
+     if(ctx){
+       ctx.clearRect(0,0,canvas.width,canvas.height);
+       dial(ctx,canvas.width,hour,minPart,false);
+       towerMap.needsUpdate=true
+     }
+   }
+ }
 }

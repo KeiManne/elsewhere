@@ -16,16 +16,16 @@ export function driveView(camera,motion){
  }
  function surface({jolt,bleed},speed){
    if(!motion.impacts||abs(jolt)<.006)return;
-   const load=min(1,abs(speed)/11);
-   yRate+=min(.44,max(-.44,jolt*11))*load;
-   xRate+=min(.21,max(-.21,bleed*5))*load
+   const load=min(1,abs(speed)/10.5);
+   yRate+=min(.55,max(-.55,jolt*14))*load;
+   xRate+=min(.26,max(-.26,bleed*6.5))*load
  }
  function update(dt,speed,roll){
    const weight=motion.amount;
    if(!motion.impacts)longitudinal=vertical=lateral=zRate=yRate=xRate=0;
    if(dt){
      if(!weight)fore=dive=bank=0;
-     const push=max(-1,min(1,(speed-previous)/(dt*27)));
+     const push=max(-1,min(1,(speed-previous)/(dt*24)));
      const smooth=1-exp(-dt*10);
      dive+=(push*weight-dive)*smooth;
      fore+=(dive-fore)*(1-exp(-dt*14));
@@ -39,7 +39,7 @@ export function driveView(camera,motion){
  }
  function apply(angle,clearance){
    const impulse=motion.impacts;
-   const z=fore*.17+longitudinal*impulse;
+   const z=fore*.21+longitudinal*impulse;
    const x=bank*.073+lateral*impulse;
    const y=vertical*impulse;
    // No spring can pull the camera through a wall behind the car.

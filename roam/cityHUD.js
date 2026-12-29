@@ -27,6 +27,8 @@ const css=`
 #nami-dial .state{font:bold 11px/1 'Courier New',monospace;letter-spacing:1.55px;fill:#ffd48f}
 #nami-dial[data-mode=brake] .state{fill:#ff8064}
 #nami-dial[data-mode=brake] .track,#nami-dial[data-mode=brake] .rim{stroke:#ff6656}
+#nami-dial[data-mode=drift] .state{fill:#ffb85c}
+#nami-dial[data-mode=drift] .track,#nami-dial[data-mode=drift] .rim{stroke:#ffaa4d}
 #nami-dial[data-mode=reverse] .track{stroke:#85f0ed}
 #stage[data-place=city] #playing:has(#conversation:not([hidden])) #nami-place{display:none}
 @media(max-width:750px),(pointer:coarse){
@@ -115,7 +117,7 @@ export function cityHUD(api){
  function suspend(){
    if(!root.hidden){root.hidden=true;dial.setAttribute('hidden','');place='';elapsed=0}
  }
- function update(dt,p,car,speed,braking,boost){
+ function update(dt,p,car,speed,braking,boost,drifting=false){
    root.hidden=false;
    const [name,road]=address(p),key=name+road;
    if(key!==pending){pending=key;hold=0}
@@ -141,14 +143,14 @@ export function cityHUD(api){
      needle.setAttribute('transform','rotate('+(km*1.9-133)+' 90 90)');
      track.setAttribute('stroke-dasharray',km+' 140')
    }
-   const next=braking?'brake':speed<-.05?'reverse':boost?'boost':'drive';
+   const next=drifting&&speed>4?'drift':braking?'brake':speed<-.05?'reverse':boost?'boost':'drive';
    if(mode!==next){
      mode=dial.dataset.mode=next;
-     state.textContent=braking?'BRAKE':mode==='boost'?'BOOST':''
+     state.textContent=mode==='drift'?'DRIFT':braking?'BRAKE':mode==='boost'?'BOOST':''
    }
    const letter=speed<-.05?'R':'D';
    if(gear.textContent!==letter)gear.textContent=letter;
-   const message=car.name+', '+km+' kilometres per hour, '+(letter==='R'?'reverse':'drive')+(braking?', braking':'');
+   const message=car.name+', '+km+' kilometres per hour, '+(letter==='R'?'reverse':'drive')+(mode==='drift'?', drifting':braking?', braking':'');
    if(dial.getAttribute('aria-label')!==message)dial.setAttribute('aria-label',message)
  }
  return {suspend,update}

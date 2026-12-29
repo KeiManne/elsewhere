@@ -18,7 +18,7 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
  const ground=basin.ground;
  const touch=4.32,park=5.33;
  let descent=0,age=0,climb=false,outbound=false,landed=false,walk=false,near='',pace=0;
- let yaw=0,pitch=0,x=0,z=-2.37,vx=0,vz=0,pan=0,glance=0;
+ let yaw=0,pitch=0,x=0,z=-2.37,vx=0,vz=0,pan=0,glance=0,lastAlt=132;
  let time=0,entry=api.has('ice-log')?1:0,wind=0;
  const write=s=>{if(readout.textContent!==s)readout.textContent=s};
  api.note('');api.prompt('Pull up');status.textContent='Descending';api.foley('windup',.5);
@@ -108,6 +108,8 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
    const h=132*(pull*pull+rise*rise);
    const vertical=264*rate*(pull+rise*6*u*(1-u))/touch;
    if((!climb&&descent>48&&vertical<=48)||(climb&&descent<64&&vertical>=64))api.foley('cloud',.71);
+   if(!climb&&lastAlt>84&&h<=84)api.foley('buffet',.46);
+   lastAlt=h;
    descent=vertical;
    const cross=age-touch;
    const hit=cross>=0&&!landed&&!climb;

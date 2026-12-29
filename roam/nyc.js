@@ -52,12 +52,12 @@ export function* nyc(T,scene,camera,api,saved){
  const water=streetWater();
  stairs(T,scene,rig,light,water);yield;
  const office=yield* theatre(T,scene,light,shops,street,api);
- const rain=rainfall(T,scene,light,office,water,api);
+ const rain=rainfall(T,scene,light,office,water,api,street);
  const traffic=yellowCabs(T,scene,light),warn=warnings(api);yield;
  const crossings=walkSignals(T,scene,street,light,rig,signs,traffic.lights);
  fortySecond(street,light,rig,signs);
  pushcarts(street,rig,signs,light);
- broadwaySteam(T,scene,rig,street,light);
+ const steam=broadwaySteam(T,scene,rig,street,light);
  const furniture=yield* broadwayPlaza(T,scene,rig,street,light,signs);yield;
  rig.finish(false);signs.finish();yield;
  const crowd=yield* midnightCrowd(T,scene,light,street,traffic,office,shops.roofs);
@@ -106,6 +106,7 @@ export function* nyc(T,scene,camera,api,saved){
    rain(dt,p,heading,roof);
    crowd.update(dt,time,p,feet,wet?floor.water:null,lastStep);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
    traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
+   steam(dt,traffic.fleet,p,api.reduced);
    if(wet)for(const taxi of traffic.fleet){
      if(taxi.speed<1.5||(taxi.x-p.x)**2+(taxi.z-p.z)**2>9*9)continue;
      const axle=Math.floor(taxi.travel*.638);
@@ -125,7 +126,10 @@ export function* nyc(T,scene,camera,api,saved){
    const force=hero.root.userData.footfall?(feet.land?.99:.364+feet.speed*.04):0;
    if(force){
      const paving=p.y>=-.14;
-     if(paving)floor.water.tap(feet.stepX,feet.stepZ,force*1.37);
+     if(paving){
+       floor.water.tap(feet.stepX,feet.stepZ,force*1.37);
+       rain.splash(feet.stepX,p.y,feet.stepZ,force)
+     }
      api.foley(paving?'wetStone':'bluestone',force)
    }
    shops.records.step(dt,p,heading,feet.speed,force,api,arms.armed||display.running||album.active);

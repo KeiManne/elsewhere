@@ -1,9 +1,10 @@
 // The floor texture and the volume above it are traced from the same
 // fixtures and moving-light direction as the playable deck. Use the
 // visibility channel for the bow windows, never for the interior lamps.
-export function deckPaint(material,texture,room){
+export function deckPaint(material,texture,room,lowPower=false){
  material.bakedFloor=room.bakedFloor.value;
  material.bounceVolume=room.bounceVolume.value;
+ const detailCutoff=lowPower?'.085':'.133';
  material.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,room,{fleck:{value:texture}});
    shader.vertexShader='varying vec3 positionOnDeck;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -28,7 +29,7 @@ export function deckPaint(material,texture,room){
      vec2 slope=vec2(0.);
      vec2 cell=mod(p.xz+vec2(2.,0.),vec2(4.,6.))-vec2(2.,3.);
      float width=max(.001,length(fwidth(p.xz)));
-     if(abs(p.y)<.012&&p.z<30.&&p.z> -42.&&width<.133){
+     if(abs(p.y)<.012&&p.z<30.&&p.z> -42.&&width<${detailCutoff}){
        vec2 edge=vec2(2.,3.)-abs(cell);
        float fade=1.-smoothstep(.024,.13,width);
        vec2 chamfer=1.-smoothstep(vec2(.018),vec2(.044+width),edge);
@@ -141,11 +142,13 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
  const white=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});
  const glow=c=>new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,blending:T.AdditiveBlending});
  const tip=new T.SphereGeometry(1,12,6);
+ const extraMats=[];
  function mesh(group,geo,mat,x,y,z,w,h,d,rz=0){
    const m=new T.Mesh(geo,mat);group.add(m);m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.z=rz;return m
  }
  function saber(view=false){
    const holder=new T.Group(),rod=new T.Group(),colour=new T.MeshBasicMaterial({toneMapped:false});
+   extraMats.push(colour);
    holder.add(rod);scene.add(holder);
    const band=(y,r,h,mat)=>mesh(holder,cylinder,mat,0,y,0,r,h,r);
    band(0,.032,.28,ink);
@@ -167,17 +170,18 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
    }
    rod.position.y=.167;
    const outline=new T.MeshBasicMaterial({toneMapped:false,side:T.BackSide});
+   extraMats.push(outline);
    for(const [mat,r] of [[white,.014],[outline,.02]]){
      mesh(rod,cylinder,mat,0,.307,0,r,.614,r);
      mesh(rod,tip,mat,0,.614,0,r,r,r)
    }
    const auras=[];
    for(const [w,h,o] of [[.123,.94,1],[.275,1.01,.63],[.49,1.1,.24],[.74,1.1,.11]]){
-     const m=glow(0xffffff);m.map=texture;m.opacity=o;auras.push(m);
+     const m=glow(0xffffff);m.map=texture;m.opacity=o;auras.push(m);extraMats.push(m);
      const sheet=mesh(rod,plane,m,0,.307,0,w,h,1);
      if(!view){const cross=sheet.clone();cross.rotation.y=Math.PI/2;rod.add(cross)}
    }
-   const light=glow(0xffffff);light.map=texture;light.opacity=.86;auras.push(light);
+   const light=glow(0xffffff);light.map=texture;light.opacity=.86;auras.push(light);extraMats.push(light);
    mesh(rod,plane,light,0,.023,.019,.25,.25,1);
    // Separate the foreground camera's depth range from the environment.
    if(view){
@@ -185,7 +189,7 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
      holder.traverse(node=>{
        if(!node.isMesh)return;
        if([ink,silver,brass,glove,white].includes(node.material)){
-         if(!copies.has(node.material))copies.set(node.material,node.material.clone());
+         if(!copies.has(node.material)){const clone=node.material.clone();copies.set(node.material,clone);extraMats.push(clone)}
          node.material=copies.get(node.material)
        }
        node.material.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n gl_Position.z=gl_Position.z*.06-gl_Position.w*.87;')}
@@ -199,23 +203,30 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
  stand.tint(false);stand.holder.position.set(dockX,5.27,dockZ);stand.holder.rotation.z=.275;stand.holder.scale.setScalar(1.74);
  const spill=new T.PointLight(0x21dfff,0,8,1.61);scene.add(spill);
  const pos=new T.Vector3(),q=new T.Quaternion(),rot=new T.Euler();
- // Sample the moving light in world space. Only the last tenth of a second
- // of a sweep is visible, regardless of display refresh rate.
- const history=Array.from({length:18},()=>({near:new T.Vector3(),far:new T.Vector3(),age:1}));
- const trailGeometry=new T.PlaneGeometry(1,1,1,history.length-1);
+ // Sample the moving light in world space with a zero-shift circular buffer.
+ // Only the last tenth of a second of a sweep is visible, at any refresh rate.
+ const samples=scene.userData.touchAuto||scene.userData.lowPower?12:18;
+ const history=Array.from({length:samples},()=>({near:new T.Vector3(),far:new T.Vector3(),age:1}));
+ let head=0;
+ const trailGeometry=new T.PlaneGeometry(1,1,1,samples-1);
  const trailPosition=trailGeometry.attributes.position;
+ trailPosition.setUsage(T.DynamicDrawUsage);
  const trailColor=new T.Float32BufferAttribute(new Float32Array(trailPosition.count*3),3);
+ trailColor.setUsage(T.DynamicDrawUsage);
  trailGeometry.setAttribute('color',trailColor);
- const trail=new T.Mesh(trailGeometry,glow(0xffffff));
+ const trailMat=glow(0xffffff);
+ const trail=new T.Mesh(trailGeometry,trailMat);
  trail.material.vertexColors=true;trail.frustumCulled=trail.visible=false;scene.add(trail);
  function sweepRibbon(dt,h,arc){
-   const sample=history.pop();history.unshift(sample);
+   head=(head+samples-1)%samples;
+   const sample=history[head];
    sample.age=0;
    sample.near.set(0,.223,0).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position);
    sample.far.set(0,.781,0).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position);
    let n=0;
-   for(const p of history){
-     if(p!==sample)p.age+=dt;
+   for(let i=0;i<samples;i++){
+     const p=history[(head+i)%samples];
+     if(i>0)p.age+=dt;
      if(p.age>.136)break;
      const l=.56*arc*(1-p.age/.136);
      trailPosition.setXYZ(n*2,p.near.x,p.near.y,p.near.z);
@@ -223,15 +234,17 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
      trailColor.setXYZ(n*2,0,0,0);trailColor.setXYZ(n*2+1,l,l,l);n++
    }
    trailPosition.needsUpdate=trailColor.needsUpdate=true;
-   trailGeometry.setDrawRange(0,(n-1)*6);
-   trail.material.color.copy(spill.color);trail.visible=true
+   trailGeometry.setDrawRange(0,Math.max(0,(n-1)*6));
+   trail.material.color.copy(spill.color);trail.visible=n>1
  }
- let u=0,swipe=0,warm,move=1;
+ let u=0,swipe=0,warm,move=1,clashFlare=0;
  return {
    pulse(chain=1){move=chain;swipe=1;audio.swipe(chain);return true},
+   clash(power=1){clashFlare=Math.max(clashFlare,Math.min(1.4,power))},
    get arc(){return Math.sin(swipe*Math.PI)},
    get twirl(){return move===3?swipe*swipe*(3-2*swipe):0},
    update(dt,t,inBag,on,walk,elapsed,look,reduced,amber,socket,first,align){
+     clashFlare=Math.max(0,clashFlare-dt*6.8);
      // The rising ramp puts the chase camera just above the stand as
      // Moss starts talking. Retract the display before it fills the lens.
      stand.holder.position.y=5.26+.05*Math.sin(t*2);
@@ -272,8 +285,13 @@ export function prism(T,scene,camera,texture,dockX,dockZ,api){
        if(align)align(h.holder);else if(tracing)sweepRibbon(dt,h.holder,arc);
        spill.position.copy(pos.set(0,(align?.116:.42)*u,0).multiplyScalar(2.65).applyQuaternion(h.holder.quaternion)).add(h.holder.position)
      }
-     spill.intensity=u*(align?18:10+arc*17)
+     spill.intensity=u*(align?18:10+arc*17+(reduced?0:clashFlare*16))
    },
-   dispose:()=>audio.dispose()
+   dispose(){
+     audio.dispose();
+     for(const o of [stand.holder,carried.holder,hand.holder,trail,spill])o.removeFromParent();
+     for(const g of [cylinder,cube,plane,tip,trailGeometry])g.dispose();
+     for(const m of [ink,brass,silver,glove,white,trailMat,...extraMats])m.dispose()
+   }
  }
 }

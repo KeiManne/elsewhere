@@ -126,8 +126,9 @@ export function* cathedral(T,scene,mat){
    turret(m,2.354,25.64,.874,.734)
  }
  m.finish();yield;
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
  const spires=masonry(T,scene,mat);
  for(const s of [-1,1])tower(spires,40+s*9.168,-240.518,false);
  tower(spires,40,-294.79,true);
- spires.finish();yield
+ spires.finish(!compact);yield
 }

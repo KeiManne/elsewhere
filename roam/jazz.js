@@ -41,6 +41,29 @@ function sleeve(T,scene){
  cover.rotation.set(-.19,-.07,0);cover.position.set(-2.19,1.336,-1.05);scene.add(cover)
 }
 
+// Score a played phrase on keys 1 to 8 so the room lights, Ren and the
+// seated listeners respond warmly when the saxophonist answers a clean melody.
+export function evaluateMelody(phrase){
+ if(!phrase||!phrase.length)return {count:0,distinct:0,clean:false,quality:0,answerDuration:0};
+ const count=phrase.length,seen=new Set();
+ let goodGaps=0;
+ for(let i=0;i<count;i++){
+   seen.add(phrase[i].index);
+   if(i>0){
+     const gap=phrase[i].at-phrase[i-1].at;
+     if(gap>=.08&&gap<=1.45)goodGaps++
+   }
+ }
+ const distinct=seen.size;
+ const clean=count>=3&&distinct>=2;
+ const variety=Math.min(1,distinct/4);
+ const lengthScore=Math.min(1,count/5);
+ const rhythm=count>1?goodGaps/(count-1):0;
+ const quality=clean?Math.min(1,.32+.32*variety+.22*lengthScore+.14*rhythm):count>=2?.24*variety:0;
+ const answerDuration=count>=2?Math.max(3.6,Math.min(7.6,3.1+count*.55)):0;
+ return {count,distinct,clean,quality,answerDuration}
+}
+
 export function* jazz(T,scene,camera,api){
  const room=yield* buildLounge({THREE:T,scene,camera,externalGait:true,interior:listeningRoom});
  yield;
@@ -77,8 +100,21 @@ export function* jazz(T,scene,camera,api){
  const freeLight=roomLight(T,scene,'jazz',undefined,grain,probe);
  const previous=room.player.clone();
  let near=null,vinyl=false,audible=false,needle=0,odd=delivered&&!api.has('ren-vinyl');
+ const jamPhrase=[],jamState={pulse:0,energy:0,answering:0,quality:0};
+ let jamClock=0,answerTime=0,answerDuration=0,answerQuality=0,answerClapped=false;
  function record(side=odd,local=false){
+   const wasVinyl=vinyl;
    vinyl=side!==odd||!vinyl;odd=side;deck.start(vinyl,odd,local);needle=vinyl?.49:.29;
+   if(wasVinyl&&!vinyl){
+     if(jamPhrase.length>=2&&jamClock-jamPhrase.at(-1).at<=6){
+       const mood=evaluateMelody(jamPhrase);
+       answerDuration=mood.answerDuration;answerTime=mood.answerDuration;
+       answerQuality=Math.max(.45,mood.quality);answerClapped=false;
+       if(mood.clean)api.note('The saxophonist picks up your phrase.',2.8)
+     }
+     jamPhrase.length=0;
+     keyboard.style.boxShadow=''
+   }
    if(!vinyl)return;
    if(odd&&!api.has('ren-vinyl')){
      api.discover('ren-vinyl','Ren found one side they hadn’t signed.');
@@ -98,13 +134,36 @@ export function* jazz(T,scene,camera,api){
  function play(i){
    if(!keys[i])return;
    if(api.audible)api.piano(notes[i]);
+   if(vinyl){
+     if(jamPhrase.length&&jamClock-jamPhrase.at(-1).at>1.86)jamPhrase.length=0;
+     if(jamPhrase.length===8)jamPhrase.shift();
+     jamPhrase.push({index:i,at:jamClock});
+     const mood=evaluateMelody(jamPhrase);
+     jamState.pulse=1;
+     jamState.energy=Math.max(jamState.energy,.32+mood.quality*.68);
+     keyboard.style.boxShadow=mood.clean?'0 0 16px #ffae4d70,0 2px 10px #14050475':''
+   }else{
+     jamState.pulse=Math.max(jamState.pulse,.55)
+   }
    if(!api.reduced)keys[i].animate([{transform:'translateY(3px)',background:'#d8592c'},{transform:'none'}],{duration:260})
  }
  keyboard.hidden=true;api.hud.append(keyboard);
  const labels=['Put a record on','Look out the window','Read the note','Use Keith’s computer','Go downstairs','Order a drink from Ren'];
  function update(dt,t,input){
+   jamClock+=dt;
+   jamState.pulse=Math.max(0,jamState.pulse-dt*3.2);
+   jamState.energy=Math.max(0,jamState.energy-dt*.32);
+   if(answerTime>0){
+     answerTime=Math.max(0,answerTime-dt);
+     if(answerTime<=.35&&!answerClapped&&answerQuality>=.5){
+       answerClapped=true;
+       api.foley('clap',.36+.24*answerQuality,.42)
+     }
+   }
+   jamState.answering=answerTime>0?Math.min(1,answerTime/Math.max(.1,answerDuration)):0;
+   jamState.quality=answerQuality;
    if(needle>0&&(needle-=dt)<=0){audible=vinyl;api.foley('needle')}
-   if(exit.moving){set(dt,t,vinyl,api.solo,ren);exit.walk(dt);return}
+   if(exit.moving){set(dt,t,vinyl,api.solo,ren,jamState);exit.walk(dt);return}
    previous.copy(room.player);
    if(room.update(dt,t,ren.walkInput(input))){
      const {x,z}=room.player;
@@ -114,9 +173,9 @@ export function* jazz(T,scene,camera,api){
      room.player.copy(previous);camera.position.copy(previous)
    }
    gait.step(dt,room.player.distanceTo(previous),camera,input.aim?0:api.motion.amount);
-   ren.update(dt,t,input);
+   ren.update(dt,t,input,jamState);
    deck.update(dt,input);
-   set(dt,t,vinyl&&(audible||needle<.12),api.solo,ren);
+   set(dt,t,vinyl&&(audible||needle<.12),api.solo,ren,jamState);
    let best=Infinity;near=null;
    room.targets.forEach((s,i)=>{
      const d=room.player.distanceTo(s.pos);

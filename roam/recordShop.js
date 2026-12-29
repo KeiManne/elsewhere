@@ -30,7 +30,7 @@ export function footstepReply(roof,glow){
      if(hits.length<4||speed>.25||time-last.at<.54||time-hits[0].at>3.5||abs(u)>half||v>depth)return;
      reverse=last.u<hits[0].u;start=time-hits[0].at;next=0
    }
-   const fade=exp(-dt*6.8);
+   const fade=exp(-dt*4.2);
    for(let i=0;i<4;i++)glow[i]=glow[i]<.002?0:glow[i]*fade;
    if(next===4||time-start<hits[next].at-1e-6)return;
    const i=reverse?3-next:next,along=lamps[i]-u;
@@ -42,6 +42,14 @@ export function footstepReply(roof,glow){
    next++
  }
  return {step,clear,point:{x:x+1.7*nx,z:z+1.7*nz,name:'The Lyrebird',icon:'vinyl'}}
+}
+
+// 33 1/3 rpm display platter visible in the front window of The Lyrebird.
+export function turntableStep(angle,dt,glow,reduced=false){
+ const energy=glow?min(1,(glow[0]+glow[1]+glow[2]+glow[3])*.65):0;
+ if(reduced)return {angle,pulse:0};
+ const next=(angle+dt*2*PI/1.8)%(2*PI);
+ return {angle:next,pulse:energy}
 }
 
 function press(T){
@@ -228,6 +236,17 @@ export function recordShop(T,scene,roof,uniforms,reflect){
    box(s*3.14,3.232,.003,5.872,.41,.113,trim);
    plane(s*3.14,3.232,.07,5.872,.37,0xffdeb3,-1.22,[s>0?512:0,388,512,56])
  }
+ // Listening plinth and direct-drive turntable displayed centre-window.
+ box(0,.672,-.79,1.02,.754,.84,lacquer);
+ box(0,.976,-.76,1.09,.128,.9,oak);
+ box(0,.968,-.285,1.09,.018,.048,lip);
+ box(0,1.072,-.79,.64,.064,.52,trim);
+ box(0,1.106,-.79,.62,.014,.5,0x34312d);
+ // Tonearm pillar, curved arm resting on the vinyl, and warm amber strobe.
+ cone(.235,1.112,-.95,.036,.028,.048,lip,1.5,14);
+ box(.162,1.158,-.86,.012,.012,.24,lip,1.4);
+ box(.118,1.154,-.75,.024,.016,.042,trim);
+ cone(-.235,1.112,-.62,.024,.021,.018,0xffbc58,-2.1,12);
  for(const u of [-2.09,2.09])box(u,2.963,-1.66,.012,1.27,.01,lip);
  box(0,2.353,-1.66,4.57,.65,.122,trim);
  plane(0,2.353,-1.59,4.48,.56,0xffdcc4,-1.57,[0,256,1024,128]);
@@ -240,20 +259,57 @@ export function recordShop(T,scene,roof,uniforms,reflect){
  const g=new T.BufferGeometry();
  for(const [name,data,size] of [['position',pos,3],['color',rgb,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(data,size));
  g.setIndex(index);
- const glow=new Float32Array(4);
+ const glow=new Float32Array(4),spin={value:0},pulse={value:0},clock=uniforms?.clock||{value:0};
  const interior=new T.Mesh(g,new T.MeshBasicMaterial({map:press(T),vertexColors:true,side:T.DoubleSide}));
  interior.material.onBeforeCompile=shader=>{
    shader.uniforms.reply={value:glow};
-   shader.vertexShader='uniform vec4 reply;\n'+shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
+   shader.uniforms.clock=clock;
+   shader.vertexShader='uniform vec4 reply;uniform float clock;\n'+shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
      vec4 d=abs(position.x-vec4(${lamps.join(',')}));
-     float lift=dot(reply,1.-smoothstep(vec4(.32),vec4(1.6),d));
+     vec4 nearLamp=1.-smoothstep(vec4(.28),vec4(1.95),d);
+     float lift=dot(reply,nearLamp);
+     float breath=.06+.05*sin(clock*1.9+position.x*.9);
      if(uv.x>.96&&uv.y<.125){
        vec4 lens=1.-step(vec4(.08),abs(position.x-vec4(${pilots.join(',')})));
-       vColor.rgb*=1.+vec3(18.,23.,28.)*dot(reply,lens);
-     }else vColor.rgb*=1.+vec3(1.98,1.34,.65)*lift*smoothstep(-3.45,-.93,position.z);`)
+       vColor.rgb*=1.+vec3(18.,23.,28.)*dot(reply,lens)+vec3(.42,.36,.24)*breath;
+     }else vColor.rgb*=1.+(vec3(2.35,1.56,.74)*lift+vec3(.32,.21,.1)*breath)*smoothstep(-3.65,-.72,position.z);`)
  };
  interior.material.customProgramCacheKey=()=>'lyrebird';
  interior.position.set(x,0,z);interior.rotation.y=yaw;scene.add(interior);
+ // Spinning 12-inch vinyl record with warm groove sheen and crimson label.
+ const disc=new T.Mesh(new T.CylinderGeometry(.21,.215,.014,32),new T.ShaderMaterial({
+   uniforms:{spin,pulse,clock},
+   vertexShader:`varying vec3 p;varying vec3 n;void main(){p=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`
+     uniform float spin,pulse,clock;
+     varying vec3 p;varying vec3 n;
+     void main(){
+       if(abs(n.y)<.5){
+         float dots=.5+.5*sin(atan(p.x,p.z)*36.+spin*12.);
+         gl_FragColor=vec4(mix(vec3(.24,.22,.2),vec3(.96,.72,.38),dots*(.5+.5*pulse)),1.);
+         #include <tonemapping_fragment>
+         #include <colorspace_fragment>
+         return;
+       }
+       float r=length(p.xz)/.21;
+       float a=atan(p.x,p.z)+spin;
+       float grooves=.5+.5*sin(r*170.+sin(a*2.)*.8);
+       float sheen=pow(abs(cos(atan(p.x,p.z)-.55)),8.)*(.45+.55*grooves);
+       vec3 vinyl=vec3(.045,.042,.052)+vec3(1.,.74,.38)*sheen*(.52+.85*pulse+.08*sin(clock*2.2));
+       if(r<.33){
+         float band=smoothstep(.26,.31,r);
+         float ink=smoothstep(.04,.07,abs(sin(a)))*step(.09,r)*step(r,.24);
+         vec3 label=mix(vec3(.82,.22,.14),vec3(.98,.79,.42),band+ink*.38);
+         vinyl=label*(.78+.48*pulse);
+       }
+       if(r<.042)vinyl=vec3(.86,.74,.52);
+       gl_FragColor=vec4(vinyl,1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ }));
+ disc.position.set(0,1.121,-.79);
+ interior.add(disc);
  const pane=new T.Mesh(new T.PlaneGeometry(2*half,3.03),new T.ShaderMaterial({uniforms:{...uniforms,reply:{value:glow}},transparent:true,depthWrite:false,
    vertexShader:`varying vec3 p,n;varying vec2 q;
    void main(){q=position.xy;p=(modelMatrix*vec4(position,1.)).xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
@@ -268,17 +324,32 @@ export function recordShop(T,scene,roof,uniforms,reflect){
      gl_FragColor=vec4(view*1.32+vec3(.012,.015,.016),.08+.49*r+streak);
      // Project the filaments onto the glass along this view ray so the
      // bloom stays on the bulb when the player walks past at an angle.
+     vec2 bulb=q+vec2(dot(ray.xz,vec2(n.z,-n.x)),ray.y)*(.829/max(.06,-dot(ray,n)));
+     vec4 dx=bulb.x-vec4(${lamps.join(',')});
+     float dy=bulb.y-.605;
+     vec4 d2=dx*dx+dy*dy;
+     float warmIdle=dot(vec4(.11),1./(1.+d2*14.));
+     gl_FragColor.rgb+=vec3(.72,.36,.12)*warmIdle;
      if(dot(reply,vec4(1.))>.001){
-       vec2 bulb=q+vec2(dot(ray.xz,vec2(n.z,-n.x)),ray.y)*(.829/max(.06,-dot(ray,n)));
-       vec4 dx=bulb.x-vec4(${lamps.join(',')});
-       float dy=bulb.y-.605;
-       float flare=dot(reply,1./(1.+(dx*dx+dy*dy)*18.));
-       gl_FragColor.rgb+=vec3(2.38,.936,.247)*flare;
-       gl_FragColor.a+=.52*flare;
+       float core=dot(reply,1./(1.+d2*18.));
+       float halo=dot(reply,1./(1.+d2*4.2));
+       gl_FragColor.rgb+=vec3(2.46,1.08,.31)*core+vec3(.76,.34,.09)*halo;
+       gl_FragColor.a+=.52*core+.18*halo;
      }
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
    }`}));
  pane.position.set(x,1.945,z);pane.rotation.y=yaw;pane.translateZ(.019);scene.add(pane);
- return {...footstepReply(roof,glow),glow,lamps,half}
+ const listener=footstepReply(roof,glow);
+ let platterAngle=0;
+ function step(dt,p,heading,speed,foot,api,blocked){
+   listener.step(dt,p,heading,speed,foot,api,blocked);
+   if(abs(p.x-x)<28&&abs(p.z-z)<28){
+     const next=turntableStep(platterAngle,dt,glow,api.reduced);
+     platterAngle=next.angle;
+     spin.value=platterAngle;
+     pulse.value=next.pulse
+   }
+ }
+ return {...listener,step,glow,lamps,half}
 }

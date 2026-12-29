@@ -137,9 +137,9 @@ function hands(c,w,h){
    else c.fillRect(-1.312,-a*.98,2.624,a*.102);
    c.rotate(PI/30)
  }
- c.rotate(7*PI/6+.111);
- c.fillRect(-3.877,-a*.615,7.754,a*.74);
- c.rotate(-7*PI/6+PI*.1221);c.fillRect(-2.77,-a*.836,5.54,a*.966)
+ c.save();c.rotate((6+22/60)/12*2*PI);
+ c.fillRect(-3.877,-a*.615,7.754,a*.74);c.restore();
+ c.save();c.rotate(22/60*2*PI);c.fillRect(-2.77,-a*.836,5.54,a*.966);c.restore()
 }
 
 function clock(T,scene,m){
@@ -159,7 +159,7 @@ function clock(T,scene,m){
    }
    for(const [r,d,ink] of [[2.225,4.553,cream],[2.028,4.633,bronze],[1.929,4.688,slate]])
      bar(0,23.167,4.433,0,23.167,d,r,ink,24);
-   sign(T,scene,x+sin(a)*4.711,floor+23.167,z+cos(a)*4.711,3.918,3.918,a,hands,192);
+   sign(T,scene,x+sin(a)*4.711,floor+23.167,z+cos(a)*4.711,3.918,3.918,a,hands,192,'Town Hall clock');
    arch(m,0,26.832,4.231,.764,1.698,bronze,stone,.338)
  }
  at(x,floor,z);
@@ -191,8 +191,9 @@ export function* townHall(T,scene,mat){
  at(front,floor,middle,-PI/2);
  colonnade(m);
  m.finish();yield;
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
  const turret=masonry(T,scene,mat);
- clock(T,scene,turret);turret.finish();yield;
+ clock(T,scene,turret);turret.finish(!compact);yield;
  sign(T,scene,front-7.255,floor+16.992,middle,12.456,.675,-PI/2,(c,w,h)=>{
    c.fillStyle='#c4af8f';c.fillRect(0,0,w,h);c.font='bold '+h*.71+'px Georgia';
    c.textAlign='center';c.fillStyle='#4b3522';c.fillText('M E L B O U R N E    T O W N    H A L L',w/2,h*.768,w*.968)

@@ -347,21 +347,28 @@ export function wildlife(T,scene,api,h,blocked,bed){
    for(let at=saved<0?frame:max(frame-lines+1,saved+1);at<=frame;at++){
      const start=(at%lines)*sites*16;
      transforms.fill(0,start,start+sites*16);
+     const src=spine.instanceMatrix.array;
      for(let i=0;i<sites&&i*2<spine.count;i++){
-       const m=i*32;
-       transforms.set(spine.instanceMatrix.array.subarray(m,m+16),start+i*16)
+       const m=i*32,dst=start+i*16;
+       for(let k=0;k<16;k++)transforms[dst+k]=src[m+k]
      }
    }
    saved=frame;poses.needsUpdate=true;size.value=scale
  }
- const up=breach(4),down=breach(6),path=[],distances=[],shelves=[];
+ const up=breach(4),down=breach(6),path=Array.from({length:157},()=>V()),distances=new Float64Array(157),shelves=new Float64Array(157);
+ const calledTurns=[0,.26,-.26,.51,-.51,.87,-.87,1.18,-1.18,1.52,-1.52,1.91,-1.91,2.38,-2.38,PI];
+ const passTurns=[0,.26,-.26,.51,-.51,.87,-.87];
+ const probeRuns=[-28,-23,-19,0,19,23,28];
+ const probeSides=[-6,0,6];
+ const strikeTurns=[0,.45,-.45,.9,-.9,1.4,-1.4,PI];
+ const strikeHands=[1,-1];
  const point=V(),ahead=V(),f=V(),right=V(),top=V(),axis=V(0,1,0),basis=new T.Matrix4();
  const dummy=new T.Object3D(),last=V();
  let total=0,s=0,seconds=0,passing=false,active=false,seen=false,first=true,cool=0,scale=1,near=false,approach=0,fall=0;
  function launch(x,z,dx,dz,close){
    solid=0;
    scale=close?1.43:1.08;near=close;active=true;s=seconds=0;saved=-1;bed.clear();
-   path.length=distances.length=0;total=0;animal.visible=true;
+   total=0;animal.visible=true;
    const base=h(x,z);
    // The pilot can come over a knife edge at speed. Carry the arch over
    // the high side too, leaving room for the skiff and the chase camera.
@@ -378,10 +385,10 @@ export function wildlife(T,scene,api,h,blocked,bed){
      const shelf=h(xx,zz);
      const y=shelf-13+(peak+13)*arc+(base-shelf)*arc*arc*.71;
      shelves[j]=shelf;
-     const p=V(xx,y,zz);
+     const p=path[j].set(xx,y,zz);
      if(j)total+=p.distanceTo(path[j-1]);
-     path.push(p);distances.push(total);
-     const under=p.y<h(p.x,p.z);
+     distances[j]=total;
+     const under=p.y<shelf;
      if(under!==buried){
        if(under){fall=total;down.place(p,total-1.8,scale)}
        else{approach=total;up.place(p,total-4,scale)}
@@ -406,19 +413,26 @@ export function wildlife(T,scene,api,h,blocked,bed){
  const flats=p=>hypot(p.x+81,p.z+45);
  function crossing(player,angle,speed,called=false){
    const reach=called?30:min(86,56+speed*2.15);
-   const turns=called?[0,.26,-.26,.51,-.51,.87,-.87,1.18,-1.18,1.52,-1.52,1.91,-1.91,2.38,-2.38,PI]:[0,.26,-.26,.51,-.51,.87,-.87];
-   for(const turn of turns)for(const lead of [reach,reach-5,reach+4]){
+   const turns=called?calledTurns:passTurns;
+   for(let t0=0;t0<turns.length;t0++)for(let l0=0;l0<3;l0++){
+     const turn=turns[t0],lead=l0===0?reach:l0===1?reach-5:reach+4;
      const ux=-sin(angle+turn),uz=-cos(angle+turn);
      const x=player.x+lead*ux,z=player.z+lead*uz;
      if(abs(x)>273||abs(z)>273||!called&&abs(x)<62&&z>-107&&z<64)continue;
-     const hits=run=>blocked?.(x-run*uz,z+run*ux);
-     if([-28,-23,-19,0,19,23,28].some(hits))continue;
-     if(called){
+     let hit=false;
+     if(blocked)for(let p0=0;p0<probeRuns.length;p0++){
+       const run=probeRuns[p0];
+       if(blocked(x-run*uz,z+run*ux)){hit=true;break}
+     }
+     if(hit)continue;
+     if(called&&blocked){
        // Include the width and the lateral swing of the emerging head.
        let clear=true;
-       for(let d=-32;d<=32;d+=4){
-         for(const side of [-6,0,6])if(blocked?.(x-d*uz+side*ux,z+d*ux+side*uz)){clear=false;break}
-         if(!clear)break
+       for(let d=-32;d<=32&&clear;d+=4){
+         for(let s0=0;s0<probeSides.length;s0++){
+           const side=probeSides[s0];
+           if(blocked(x-d*uz+side*ux,z+d*ux+side*uz)){clear=false;break}
+         }
        }
        if(!clear)continue
      }
@@ -433,17 +447,17 @@ export function wildlife(T,scene,api,h,blocked,bed){
  // across the whole path would block the open space under the animal.
  const body=Array.from({length:count+2},()=>new T.Vector4());
  let solid=0;
+ function settleWeight(i){return capture?0:smooth((i/(count-1)-.32)/.66)}
  function pose(t,openJaw){
    solid=0;
    iris.morphTargetInfluences[0]=1-openJaw*(.972+.028*cos(t*5.6));
-   const draw=i=>capture?0:smooth((i/(count-1)-.32)/.66);
    let shown=0;
    for(let i=0;i<count;i++){
      const at=s-i*step*scale;
      if(at<=0||at>=total-.02)continue;
      // Only the leading muscle groups can lift the full weight. The tail
      // ploughs through the bed, instead of hanging unsupported in the air.
-     along(at,point,draw(i));along(at+.65,ahead,draw(i-.65/(step*scale)));
+     along(at,point,settleWeight(i));along(at+.65,ahead,settleWeight(i-.65/(step*scale)));
      f.subVectors(ahead,point).normalize();right.crossVectors(axis,f).normalize();top.crossVectors(f,right);
      basis.makeBasis(right,top,f);dummy.quaternion.setFromRotationMatrix(basis);
      dummy.rotateZ(.073*sin(i*.32-t*2.3));dummy.position.copy(point);
@@ -498,7 +512,8 @@ export function wildlife(T,scene,api,h,blocked,bed){
    camera.getWorldDirection(focus);
    // Choose a clear line for the animal and the camera, even in a trough.
    let best=Infinity;
-   for(const turn of [0,.45,-.45,.9,-.9,1.4,-1.4,PI])for(const hand of [1,-1]){
+   for(let t0=0;t0<strikeTurns.length;t0++)for(let h0=0;h0<2;h0++){
+     const turn=strikeTurns[t0],hand=strikeHands[h0];
      const a=yaw+turn;
      let cost=abs(turn)*3;
      for(let d=-31;d<=14;d+=2){
@@ -510,18 +525,20 @@ export function wildlife(T,scene,api,h,blocked,bed){
      if(cost<best){angle=a;side=hand;best=cost}
    }
    const dx=sin(angle),dz=cos(angle),peak=14+min(5,max(0,h(target.x-17*dx,target.z-17*dz)-target.y)*.45);
-   path.length=distances.length=0;total=0;
+   total=0;
+   let entry=-1;
    for(let i=0;i<=156;i++){
      const run=(i-95)*.4,sway=2.1*sin(run*.21)*smooth((-run-7)/21);
      const y=target.y+.29+peak*(1-((run+16)/16)**2);
-     const p=V(target.x+dx*run-dz*sway,y,target.z+dz*run+dx*sway);
+     const p=path[i].set(target.x+dx*run-dz*sway,y,target.z+dz*run+dx*sway);
      if(i)total+=p.distanceTo(path[i-1]);
      if(i===85)hit=total;
-     path.push(p);distances.push(total)
+     distances[i]=total;
+     if(entry<0&&p.y>=h(p.x,p.z))entry=i
    }
    // The head emerges later behind a high dune. Trigger the spray and
    // rumble at that crossing, even when the warning started on a slope.
-   const entry=max(0,path.findIndex(p=>p.y>=h(p.x,p.z)));
+   entry=max(0,entry);
    approach=max(.001,distances[entry]-3.4);
    up.place(path[entry],approach,api.reduced?.79:1.37);
    down.place(target,0,api.reduced?.74:1.59);

@@ -7,7 +7,7 @@ export function cutFaces(pixels){
  let seed=448;
  function grit(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296-.5}
  for(let tile=0;tile<count;tile++){
-   const cedar=tile===2||tile===4||tile===11,log=tile===11;
+   const cedar=tile===2||tile===4||tile===11||tile===29,log=tile===11;
    const leaf=tile===5||tile===7||tile===25,brick=tile===8||tile===2||tile===4;
    const stone=tile===3||tile===8||tile===12||tile>15&&tile<=24||tile===26;
    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -43,7 +43,7 @@ export function cutFaces(pixels){
        const cracks=Math.sin(x*.36+y*.11+Math.cos(y*.43))+.69*Math.sin(y*.22-x*.094);
        h=luma*.045+.017*cracks;tone=cracks>1.53?.19:.06*cracks;
      }
-     if(tile===6||tile===14||tile===15){h=0;tone=0}
+     if(tile===6||tile===14||tile===15||tile===28){h=0;tone=0}
      field[x+y*size]=h;
      const j=4*(x+tile*size+y*width);
      bytes[j+2]=128*(1+tone);

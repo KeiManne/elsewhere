@@ -59,10 +59,12 @@ function sprig(plot,leaves,x,z,h,i,spikes){
 
 export function waterWindow({T,root,east,batch,group,work,rock,lamps,worn,light,arc}){
  const {box,pot,part,line}=work;
- box(0x172322,0,1.62,-5.298,3.1,1.58,.076);
- for(let i=-12;i<=12;i++){
-   const x=i*.112;
-   box(i%3?0x254342:0x2a4a48,x,1.645,-5.238,.103,1.47,.049)
+ if(!east){
+   box(0x172322,0,1.62,-5.298,3.1,1.58,.076);
+   for(let i=-12;i<=12;i++){
+     const x=i*.112;
+     box(i%3?0x254342:0x2a4a48,x,1.645,-5.238,.103,1.47,.049)
+   }
  }
  for(const s of [-1,1]){
    box(iron,s*1.41,1.613,-4.97,.112,1.444,.579);
@@ -109,9 +111,139 @@ export function waterWindow({T,root,east,batch,group,work,rock,lamps,worn,light,
    pot(iron,0,1.598,-5,.454,.27,.454,0,PI/2);
    const gauge=glass.finish();
    gauge.position.y=1.087;
-   return (time,fill)=>{
+
+   // Sliding slatted shutter behind the gauges. Lifts on a second visit to reveal
+   // Saltwell's subterranean night-trade cistern hall via an interior-mapped vista.
+   const shutter=group(root,0,1.62,-5.21);
+   const slats=batch(shutter,worn);
+   slats.box(0x1b2626,0,0,0,2.74,1.34,.044);
+   for(let i=-5;i<=5;i++){
+     const y=i*.115;
+     slats.box(i%2?0x2b3e3d:0x364d4b,0,y,.028,2.64,.094,.024);
+     slats.box(brass,0,y+.048,.038,2.56,.01,.012)
+   }
+   slats.finish();
+
+   // Foreground vault ledge fittings visible as the shutter clears the aperture.
+   const vault=group(root,0,0,0);
+   vault.visible=false;
+   const vaultMetal=batch(vault,worn),vaultGlow=batch(vault,light);
+   vaultMetal.box(0x7c5a44,0,1.02,-5.28,2.64,.12,.14);
+   for(const s of [-1,1]){
+     // Stacked blue night-trade flasks resting on the inner cistern sill.
+     for(let k=0;k<2;k++){
+       const fx=s*(.36+k*.18);
+       vaultGlow.pot(0x4eaec4,fx,1.18,-5.27,.052,.22,.052);
+       vaultMetal.pot(brass,fx,1.31,-5.27,.034,.04,.034)
+     }
+   }
+   vaultMetal.finish();vaultGlow.finish();
+
+   // Hanging trader lanterns suspended inside the upper cistern arch.
+   const vaultLanterns=group(root,0,2.21,-5.27);
+   vaultLanterns.visible=false;
+   const lMetal=batch(vaultLanterns,worn),lLight=batch(vaultLanterns,light);
+   for(const x of [-.52,0,.52]){
+     lMetal.line(iron,x,0,0,x,-.22,0,.008);
+     lMetal.pot(brass,x,-.22,0,.052,.03,.052);
+     lLight.orb(x===0?0xffe49c:0xffae52,x,-.29,0,.048,.075,.048);
+     lMetal.pot(iron,x,-.37,0,.04,.02,.04)
+   }
+   lMetal.finish();lLight.finish();
+
+   // Interior-mapped vaulted subterranean water store vista at z = -5.35
+   // (safely clear of the cliff crag at -5.403 with true view-dependent depth).
+   const vistaUniforms={uTime:{value:0},uOpen:{value:0}};
+   const vistaMat=new T.ShaderMaterial({
+     uniforms:vistaUniforms,
+     vertexShader:`
+       varying vec2 vLocal;
+       varying vec3 vRay;
+       void main(){
+         vLocal=position.xy;
+         vec4 worldPos=modelMatrix*vec4(position,1.);
+         vec3 wDir=worldPos.xyz-cameraPosition;
+         vec3 ax=normalize(modelMatrix[0].xyz);
+         vec3 ay=normalize(modelMatrix[1].xyz);
+         vec3 az=normalize(modelMatrix[2].xyz);
+         vRay=vec3(dot(wDir,ax),dot(wDir,ay),dot(wDir,az));
+         gl_Position=projectionMatrix*viewMatrix*worldPos;
+       }`,
+     fragmentShader:`
+       uniform float uTime,uOpen;
+       varying vec2 vLocal;
+       varying vec3 vRay;
+       void main(){
+         vec3 rd=normalize(vRay);
+         float rz=min(-.14,rd.z);
+         float hw=1.42,ceilY=.72,waterY=-.44,farZ=-9.4;
+         float tFloor=rd.y<-.001?(waterY-vLocal.y)/rd.y:99.;
+         float tCeil=rd.y>.001?(ceilY-vLocal.y)/rd.y:99.;
+         float tWall=abs(rd.x)>.001?((rd.x>0.?hw:-hw)-vLocal.x)/rd.x:99.;
+         float tBack=farZ/rz;
+         float t=min(min(tFloor,tCeil),min(tWall,tBack));
+         vec3 hit=vec3(vLocal,0.)+rd*t;
+         float depth=clamp(-hit.z/9.4,0.,1.);
+         // Three warm trader lanterns spaced down the underground canal.
+         float lampGlow=0.;
+         for(int i=0;i<3;i++){
+           float lz=-2.2-float(i)*2.65;
+           vec3 lp=vec3(sin(float(i)*2.1)*.28,.44,lz);
+           vec3 d=hit-lp;
+           lampGlow+=1./(.28+dot(d,d)*.65);
+         }
+         vec3 col;
+         if(tFloor<=tCeil&&tFloor<=tWall&&tFloor<=tBack){
+           // Shimmering subterranean cistern water reflecting the arch lanterns.
+           vec2 wp=hit.xz;
+           float w1=sin(wp.x*7.2+uTime*1.8+sin(wp.y*3.4-uTime*1.1));
+           float w2=cos(wp.y*5.6-uTime*1.4+cos(wp.x*6.1+uTime*.9));
+           float caustic=smoothstep(.15,.95,.5+.28*w1+.22*w2);
+           vec3 deepWater=mix(vec3(.04,.24,.30),vec3(.13,.56,.62),caustic*(1.-.4*depth));
+           float shimmer=pow(max(0.,1.-abs(hit.x)*.78),3.)*(.5+.5*w1)*lampGlow;
+           col=deepWater+vec3(.98,.72,.35)*shimmer*.42;
+         }else if(tBack<=tCeil&&tBack<=tWall){
+           // Far night-trade landing archway and warm gathering lights.
+           float arch=1.-smoothstep(.45,1.08,length(vec2(hit.x*.72,hit.y-.04)));
+           float lanterns=exp(-length(hit.xy-vec2(-.42,.18))*7.5)+exp(-length(hit.xy-vec2(.46,.22))*7.5)+exp(-length(hit.xy-vec2(0.,.31))*6.2);
+           col=vec3(.11,.08,.09)+vec3(.24,.15,.11)*arch+vec3(1.,.74,.36)*lanterns*1.25;
+           col+=vec3(.06,.24,.28)*smoothstep(.18,-.44,hit.y);
+         }else{
+           // Vaulted sandstone arches with turquoise water bounce from below.
+           float bay=fract(-hit.z*.38);
+           float rib=smoothstep(.42,.5,abs(bay-.5));
+           float courses=.9+.1*sin(hit.y*26.+hit.z*4.);
+           vec3 stone=mix(vec3(.31,.21,.16),vec3(.17,.12,.11),rib)*courses;
+           float waterBounce=smoothstep(.35,-.44,hit.y)*(.55+.45*sin(hit.z*4.8-uTime*2.1));
+           col=stone*(.28+.62*lampGlow)+vec3(.09,.44,.48)*waterBounce*.55+vec3(.95,.64,.31)*lampGlow*.16;
+         }
+         // Cool underground mist and vignette toward the window frame.
+         col=mix(col,vec3(.06,.17,.21),depth*.52);
+         float frameFade=smoothstep(1.33,1.16,abs(vLocal.x))*smoothstep(.66,.54,abs(vLocal.y));
+         col*=uOpen*(.35+.65*frameFade);
+         gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
+         #include <colorspace_fragment>
+       }`
+   });
+   const vista=new T.Mesh(new T.PlaneGeometry(2.68,1.34),vistaMat);
+   vista.position.set(0,1.62,-5.34);
+   vista.visible=false;
+   root.add(vista);
+
+   return (time,fill,open=0,still=false)=>{
      gauge.scale.y=.84-.49*fill;
-     rotor.rotation.z=-time*.38-fill*1.83
+     const lift=ease(open);
+     rotor.rotation.z=-time*.38-fill*1.83-lift*4.2;
+     shutter.position.y=1.62+lift*1.12;
+     shutter.scale.y=max(.08,1-lift*.86);
+     shutter.visible=lift<.98;
+     const show=lift>.02;
+     vista.visible=vault.visible=vaultLanterns.visible=show;
+     if(show){
+       vistaUniforms.uTime.value=still?0:time;
+       vistaUniforms.uOpen.value=lift;
+       vaultLanterns.rotation.z=still?0:.045*sin(time*1.9)
+     }
    }
  }
  // A shallow bed under the drip line, with an open drain at the front.

@@ -14,16 +14,31 @@ const pockets=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,
 
 export const wheelPeriod=8.2;
 export const croupier={x:-6.083,z:.451};
+export const ROULETTE_STAKES=[5,10,25];
+export const STARTING_CHIPS=100;
 const pocket=game=>(game*11+7)%pockets.length;
 export function spinResult(round,call,again=false){
  const n=pockets[pocket(round)];
  const colour=!n?'green':red.has(n)?'red':'black';
- const won=colour===call;
+ const won=call==='zero'?!n:colour===call;
  const reply=!n?'Zero. Boris likes to come out for this one.':
    !won?'Keep the napkin. It’s the only thing here on the house.':
    again?'How many people are you having over?':
    colour==='red'?'Red. One cocktail napkin for you.':'Black. One cocktail napkin for you.';
  return {number:n,colour,won,reply}
+}
+
+// Pure play-money chip resolution bound to the exact wheel pocket the 3D ball enters.
+export function resolveRouletteBet({round=0,pick='red',stake=10,bankroll=STARTING_CHIPS,again=false}={}){
+ const choice=pick==='black'?'black':pick==='zero'?'zero':'red';
+ const safeBank=max(0,Math.floor(Number(bankroll)||0));
+ const wager=safeBank>0?min(safeBank,max(1,Math.floor(Number(stake)||ROULETTE_STAKES[0]))):0;
+ const outcome=spinResult(round,choice,again);
+ const multiplier=choice==='zero'?35:1;
+ const delta=wager?(outcome.won?wager*multiplier:-wager):0;
+ const payout=wager&&outcome.won?wager+delta:0;
+ const nextBankroll=max(0,safeBank+delta);
+ return {...outcome,pick:choice,stake:wager,multiplier,delta,payout,bankroll:nextBankroll,broke:nextBankroll===0}
 }
 
 // Run the ball on the banked track, then let it strike the frets and
@@ -288,12 +303,15 @@ export function* salon(T,room,reduced,shadeAt,cast,brass){
    }
    round(x,y+n*.021+.007,z,.031,.007,cream)
  }
- for(let j=0;j<11;j++)chips(tx+.006+j*.085,top+.005,tz+.56+.069*sin(j*4.3),3+j%7,[scarlet,pine,0xffdc75,0x3768c1][j%4]);
+ for(let j=0;j<9;j++)chips(tx+.006+j*.085,top+.005,tz+.56+.069*sin(j*4.3),3+j%7,[scarlet,pine,0xffdc75,0x3768c1][j%4]);
  for(let j=0;j<6;j++)chips(tx+.381+j*.159,top+.01,tz-.497,6-j%4,j%2?gold:cream);
  for(const s of [-1,1]){
    box(tx+1.221,top+.004,tz+s*.443,.252,.011,.248,cream,0,PI/4);
    box(tx+1.221,top+.012,tz+s*.443,.235,.01,.231,s===1?dark:scarlet,0,PI/4)
  }
+ // Green Zero diamond beside the colour diamonds for 35:1 house-chip calls.
+ box(tx+.91,top+.004,tz+.443,.224,.011,.22,cream,0,PI/4);
+ box(tx+.91,top+.012,tz+.443,.207,.01,.203,felt,0,PI/4);
  glass(tx+.111,1.001,tz-.475);glass(tx-.991,1.017,tz+.618);
  round(wx,1.046,tz,.677,.137,oak);round(wx,1.119,tz,.626,.038,dark);
  const track=[[.535,1.155],[.535,1.181],[.573,1.209],[.61,1.244],[.63,1.255],[.641,1.276],[.673,1.287],[.675,1.093]];
@@ -326,7 +344,7 @@ export function* salon(T,room,reduced,shadeAt,cast,brass){
  napkin.rotation.set(-PI*.5,0,.169);room.add(napkin);
  let written='',slide=1,greet=0,at=0;
  const bets=group(room),stack=scenery(T,bets,wood);
- for(let j=0;j<4;j++)stack.box(0,.012+j*.02,0,.076,.018,.076,j%2?gold:cream,0,j*1.97);
+ for(let j=0;j<6;j++)stack.box(0,.012+j*.02,0,.076,.018,.076,j%2?gold:cream,0,j*1.97);
  stack.finish();shadeAt(tx,tz,4.213,3.061);
  cellar(T,room);
  for(const s of [-1,1]){
@@ -467,7 +485,7 @@ export function* salon(T,room,reduced,shadeAt,cast,brass){
  }
  point(sx-.941,3.13,sz+.81,0xffb47b,9.2,5.11);
  point(sx+.755,3.07,sz+.87,0x91c2ff,7.15,4.739);
- point(tx,2.53,tz,0xfbb950,7.473,4.45);
+ const tableLamp=point(tx,2.53,tz,0xfbb950,7.473,4.45);
  point(-1.83,1.531,-2.64,0x47ffad,1.193,1.816);
  // The brass chandelier leaves the view of Boris clear from the lift.
  for(const [x,z,y,r] of [[-4.537,-.184,3.418,.914],[0,-.776,4.393,1.587]]){
@@ -488,7 +506,7 @@ export function* salon(T,room,reduced,shadeAt,cast,brass){
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(c))});room.add(mesh)
  }
  staticProps.finish();warm.finish();
- return (dt,t,wheelTime,voice,spoken,encore,repeat,last,call,show,reaction,line)=>{
+ return (dt,t,wheelTime,voice,spoken,encore,repeat,last,call,show,reaction,line,stakeScale=1,tableCheer=0)=>{
    if(reduced)t=0;
    if(last&&last!==written){
      stamp.fillStyle='#ffeec4';stamp.fillRect(0,0,384,288);
@@ -510,18 +528,24 @@ export function* salon(T,room,reduced,shadeAt,cast,brass){
    ball.visible=pose.visible;
    ball.position.set(wx+pose.radius*sin(pose.angle),pose.height,tz+pose.radius*cos(pose.angle));
    const move=smooth((phase-.133)/.159)-smooth((phase-.874)/.117);
+   const cheerPulse=reduced?0:clamp(tableCheer);
+   tableLamp.intensity=7.473+4.6*cheerPulse;
    bets.visible=show;
-   bets.position.set(tx+1.221,top+.023,tz+(call==='black'?.443:-.443));
+   const betX=call==='zero'?tx+.91:tx+1.221;
+   const betZ=call==='red'?tz-.443:tz+.443;
+   const hop=cheerPulse?abs(sin(cheerPulse*PI*3))*.045:0;
+   bets.position.set(betX,top+.023+hop,betZ);
+   bets.scale.set(1,max(.4,min(1.15,stakeScale)),1);
    for(const [j,{a,seated}] of guests.entries()){
-     const check=sin(t*1.217+1.411*j),react=sin(clamp((phase-.733)/.266)*PI);
+     const check=sin(t*1.217+1.411*j),react=min(1.35,sin(clamp((phase-.733)/.266)*PI)+cheerPulse*.85);
      a.update(dt,t+j,0,0,0,j===2?-.081:.221*check);
-     if(j!==2)a.head.talk(0);
+     if(j!==2)a.head.talk(0,cheerPulse*.65);
      if(seated){
        a.seat(1,.257*check);
        for(const {s,arm,hip,knee,shoe,elbow} of a.limbs){
          hip.rotation.x=1.583;knee.rotation.x=-1.632;shoe.rotation.x=.05;
-         arm.rotation.x=.455+(s===1?.523*move:.22*react);
-         elbow.rotation.x=1.067+.427*react
+         arm.rotation.x=.455+(s===1?.523*move:.22*react)+cheerPulse*(.48+.24*sin(t*11+j));
+         elbow.rotation.x=1.067+.427*react+cheerPulse*.32
        }
        a.head.rotation.set(.152-.291*react,.337*check,.048*react);
        a.body.rotation.x=-.13+.181*react

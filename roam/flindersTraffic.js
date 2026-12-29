@@ -24,6 +24,12 @@ const poles=[[-10.317,-200.747,0,0],[10.483,-200.711,-PI/2,1],[-15.721,-221.321,
 function intersection(T,scene,mat){
  const rig=masonry(T,scene,mat),{at,box,turn,bar}=rig;
  const masks=[];
+ // Share one lens geometry per signal colour across all four poles.
+ const lensGeos=[0xff220c,0xffa20c,0x34fa81].map(ink=>{
+   const m=masonry(T,new T.Group(),mat);
+   m.bar(0,0,.25,0,0,.273,.131,lamp+ink,10);
+   return m.finish(false).geometry
+ });
  for(let i=0;i<poles.length;i++){
    const [x,z,a,lane]=poles[i];
    at(x,10.45,z,a);
@@ -37,10 +43,10 @@ function intersection(T,scene,mat){
      const v=3.489-j*.439;
      bar(0,v,.143,0,v,.257,.166,0x302d28,10);
      box(0,v+.152,.356,.307,.047,.342,0x201f1c);
-     const m=masonry(T,scene,mat);
-     m.at(x,10.45,z,a);
-     m.bar(0,v,.25,0,v,.273,.131,lamp+[0xff220c,0xffa20c,0x34fa81][j],10);
-     masks.push({lens:m.finish(false),lane,j})
+     const lens=new T.Mesh(lensGeos[j],mat);
+     lens.position.set(x,10.45+v,z);lens.rotation.y=a;
+     lens.castShadow=false;lens.receiveShadow=true;scene.add(lens);
+     masks.push({lens,lane,j})
    }
    box(1.381,4.309,0,2.735,.501,.102,0x364134);
    for(const s of [-1,1]){

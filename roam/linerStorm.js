@@ -1,6 +1,7 @@
 import {squall} from './squall.js';
 import {gale} from './gale.js';
 import {watchModels} from './linerWatch.js';
+import {telegraphState,deflectCheck} from './linerCombat.js';
 const {min,max,abs,hypot,PI,sin,cos,atan2,exp}=Math;
 const clamp=n=>max(0,min(1,n)),smooth=n=>clamp(n)**2*(3-2*clamp(n));
 const X=-13.6,Z=-3;
@@ -11,7 +12,7 @@ const point=(x,z)=>({x:X+x,z:Z+z});
 
 // The empty berth is also the weather crew's training floor. Amber circles
 // call the next discharge. The violet wave sweeps out across the whole pad.
-export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLight,growLight,apronLight){
+export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLight,growLight,apronLight,onImpact){
  const {root,suits}=watchModels(T,scene,tex,apronLight);
  // Moss and Clove meet new arrivals. After the cantina visit they
  // rejoin the night shift in Bay 02, out of sight of the band.
@@ -33,27 +34,43 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
    return {rig,i,...pos,hp:0,chat,wind:0,impact:0,hit:0,delay:0}
  });
  const chief=bots[4];
+ const guardBots=bots.slice(0,4);
  const booth=use(desk.x,desk.z,'Challenge the night shift',start,0,0);
  const panel=document.createElement('div');panel.hidden=true;panel.className='weatherWatch';
  panel.innerHTML='<style>.weatherWatch{position:absolute;top:calc(var(--top) + 57px);left:var(--left,16px);padding:10px 15px;color:#fff5ce;font:600 14px/1.3 var(--mono);white-space:nowrap;background:linear-gradient(100deg,#0d111dee,#11142dd9);border-radius:5px;box-shadow:0 4px 16px #0003}.weatherWatch strong{color:#ff795d;margin-right:12px}.weatherWatch small{display:block;color:#ffffff;font:18px/1.5 var(--serif)}.weatherWatch i{display:block;margin-top:6px;height:3px;background:#ffcd86;transform-origin:left}.nightwatch .linerCrew,.nightwatch #radar,.nightwatch #markers,.nightwatch #reticle,.nightwatch #thumbs [data-control=tool]{display:none!important}.nightwatch #toast{top:calc(var(--top) + 135px);font-size:16px}@media(pointer:coarse),(max-width:660px){.weatherWatch{top:calc(var(--top) + 87px);font-size:13px;left:50%;translate:-50% 0;text-align:center;padding:6px 14px}.nightwatch #toast{top:calc(var(--top) + 168px)}}@container(max-height:465px){.weatherWatch{top:calc(var(--top) + 42px);left:var(--left,16px);translate:0;text-align:left;padding:3px 9px;font-size:12px}.weatherWatch small{font-size:11px}.nightwatch #toast{top:calc(var(--top) + 109px)}}</style><strong></strong><b></b><small></small><i></i>';
  api.hud.append(panel);
  const [hearts,title,hint,meter]=panel.querySelectorAll('strong,b,small,i');
  function board(text){
-   const left=boss?chief.hp:bots.slice(0,4).reduce((n,b)=>n+b.hp,0);
+   let left=chief.hp,down=0;
+   if(!boss){
+     left=0;
+     for(const b of guardBots){left+=b.hp;if(!b.hp)down++}
+   }
    const status=lives+' '+left+' '+text+boss;
    if(status===line)return;
    line=status;hearts.textContent='♥'.repeat(lives)+'♡'.repeat(4-lives);
-   title.textContent=boss?'GALE   '+left+'/10':'NIGHT SHIFT   '+bots.slice(0,4).filter(b=>!b.hp).length+'/4';
+   title.textContent=boss?'GALE   '+left+'/10':'NIGHT SHIFT   '+down+'/4';
    hint.textContent=text;meter.style.transform='scaleX('+(left/(boss?10:12))+')'
  }
  const beams=squall(T,root,tex,reduced),scraps=debris(T,root);
+ const ringGeos=[],ringMats=[];
  const circle=(col,size=.027)=>{
-   const m=new T.Mesh(new T.TorusGeometry(1,size,5,64),new T.MeshBasicMaterial({color:col,toneMapped:false}));
+   const geo=new T.TorusGeometry(1,size,5,64),mat=new T.MeshBasicMaterial({color:col,toneMapped:false});
+   ringGeos.push(geo);ringMats.push(mat);
+   const m=new T.Mesh(geo,mat);
    m.rotation.x=PI/2;root.add(m);return m
  };
- const border=circle(0x90eaff,.008),warning=circle(0xff832b);
+ const fillGeo=new T.RingGeometry(.1,.96,48);ringGeos.push(fillGeo);
+ const fillDisc=col=>{
+   const mat=new T.MeshBasicMaterial({color:col,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false});
+   ringMats.push(mat);
+   const m=new T.Mesh(fillGeo,mat);
+   m.rotation.x=-PI/2;m.visible=false;root.add(m);return m
+ };
+ const border=circle(0x90eaff,.008),warning=circle(0xff832b),warnFill=fillDisc(0xff9b38);
  border.position.set(X,.083,Z);border.scale.setScalar(6.25);
  const rings=bots.map(()=>circle(0xff8a32));
+ const fillRings=bots.map(()=>fillDisc(0xff9b38));
  const rain=keepsake(T,scene,camera);
  function prepare(b){
    Object.assign(b,idle[b.i],{hp:b.i===4?10:3,delay:1.18+.56*b.i,wind:0,impact:0,hit:0,pace:0});
@@ -128,7 +145,7 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
  function next(){
    binds=0;
    boss=true;drop=0;lives=4;elapsed=cycle=phase=clock=0;hurt=0;prepare(chief);
-   for(const b of bots.slice(0,4))b.hp=0;
+   for(const b of guardBots)b.hp=0;
    api.speak('Gale','Do you know what time it is down there?',null,null,true);
    api.foley('gust',.7);board('Gale is coming down')
  }
@@ -161,19 +178,35 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
    if(boss&&(phase!==3||clock<.08))return;
    let look=null,nearest=Infinity;
    const spin=combo===3||drop;
-   const candidates=boss?[chief]:bots.slice(0,4).filter(b=>b.i<2||!bots[0].hp&&!bots[1].hp);
+   const hitRadius=drop?5:spin?4.52:3.75;
+   const candidates=boss?[chief]:guardBots.filter(b=>b.i<2||!bots[0].hp&&!bots[1].hp);
    candidates.sort((a,b)=>hypot(x-a.x,z-a.z)-hypot(x-b.x,z-b.z));
    for(const b of candidates){
      const d=hypot(x-b.x,z-b.z);
-     if(!b.hp||d>(drop?5:spin?4.52:3.75)||!spin&&look!==null)continue;
+     if(!b.hp||d>hitRadius||!spin&&look!==null)continue;
      if(d<nearest){look=atan2(x-b.x,z-b.z);nearest=d}
-     b.hp=max(0,b.hp-(spin?2:1));b.hit=.245;b.wind=0;b.delay=.73;
+     const parry=!boss&&deflectCheck(x,z,b.x,b.z,b.wind,.91,hitRadius);
+     const deflected=!!parry?.deflected;
+     if(deflected){
+       api.foley('snapRing',.94,max(-.8,min(.8,(b.x-x)*.27)));
+       api.foley('brace',.76)
+     }
+     b.hp=max(0,b.hp-(spin?2:1));b.hit=.245;b.wind=0;b.delay=deflected?1.26:.73;
      api.foley('plating',b.hp?.59:.93,max(-.81,min(.81,(b.x-x)*.27)));
-     kick=b.hp?.34:.61;scraps.scatter(b,b.hp?5:22)
+     kick=deflected?.52:b.hp?.34:.61;scraps.scatter(b,b.hp?(deflected?9:5):22);
+     onImpact?.({
+       x:parry?parry.midX:x+(b.x-x)*.55,
+       y:1.28,
+       z:parry?parry.midZ:z+(b.z-z)*.55,
+       floor:.05,
+       yaw:parry?parry.yaw:atan2(b.x-x,b.z-z),
+       deflect:deflected,
+       heavy:spin||!b.hp
+     })
    }
    if(boss&&chief.hp&&binds<2&&chief.hp<=(binds?3:8)&&look!==null)engage(x,z);
    if(boss&&!chief.hp)finish('won');
-   else if(!boss&&bots.slice(0,4).every(b=>!b.hp)){
+   else if(!boss&&guardBots.every(b=>!b.hp)){
      progress=true;api.discover('liner-watch','');next()
    }
    return look
@@ -185,8 +218,8 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
  }
  function sentries(dt,t,x,z,alt){
    const pair=bots[0].hp||bots[1].hp?0:2;
-   let caution=false;
-   for(const b of bots.slice(0,4)){
+   let caution=false,imminentNear=false;
+   for(const b of guardBots){
      const on=b.i>=pair&&b.i<pair+2&&!!b.hp;
      b.rig.full.visible=on;
      if(!on)continue;
@@ -198,16 +231,24 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
      if(!waiting&&d<2.74&&b.delay<=0){b.wind=.91;b.x0=x;b.z0=z;api.foley('clutch',.72,max(-.8,min(.8,-dx*.4)))}
      if(b.wind){
        caution=true;b.wind=max(0,b.wind-dt);
-       const ring=rings[b.i];ring.visible=true;ring.position.set(b.x0,.117,b.z0);ring.scale.setScalar(1.88);
+       const tele=telegraphState(b.wind,.91);
+       if(tele.imminent&&d<3.75)imminentNear=true;
+       const ring=rings[b.i],fill=fillRings[b.i];
+       ring.visible=true;ring.position.set(b.x0,.117,b.z0);ring.scale.setScalar(1.88);
+       ring.material.color.setHex(tele.colour);
+       fill.visible=true;fill.position.set(b.x0,.095,b.z0);
+       fill.scale.setScalar(1.88*tele.fillScale);
+       fill.material.color.setHex(tele.colour);
+       fill.material.opacity=.16+.34*tele.pulse;
        if(!b.wind){
          b.impact=.284;b.delay=1.3;api.foley('post',.28);
          if(hypot(x-b.x0,z-b.z0)<1.88&&alt<.61)damage()
        }
      }
-     b.rig.pose(b.x,b.z,atan2(dx,dz),t,pace>0?1:0,b.wind?1-b.wind:0,b.impact/.284,b.hit/.245,0,1);
+     b.rig.pose(b.x,b.z,atan2(dx,dz),t,pace>0?1:0,b.wind?1-b.wind/.91:0,b.impact/.284,b.hit/.245,0,1);
      if(!active)return
    }
-   board(caution?'Move clear of the orange circle':api.mobile()?'Tap Swing near a sentry':'Get close and press X')
+   board(imminentNear?(api.mobile()?'Tap Swing to deflect or step clear':'Press X to deflect or step clear'):caution?'Move clear of the orange circle':api.mobile()?'Tap Swing near a sentry':'Get close and press X')
  }
  // Gale alternates a fixed cloudburst and a low expanding wave. A short
  // recharge opens a window for the player. No damage happens on the cue.
@@ -226,7 +267,13 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
        beams.swell(g.x,g.z,phase===1?.79+charging*.59:1.38+radius,t,phase===1?.21+charging*.79:1-smooth(clock-1))
        if(phase===2&&abs(hypot(x-g.x,z-g.z)-1.38-radius)<.62&&alt<.57)damage()
      }else{
+       const tele=phase===1?telegraphState(prepareTime-clock,prepareTime):{colour:0xfff0a3,fillScale:1,pulse:1};
        warning.visible=true;warning.position.set(g.x0,.134,g.z0);warning.scale.setScalar(2.32);
+       warning.material.color.setHex(tele.colour);
+       warnFill.visible=true;warnFill.position.set(g.x0,.102,g.z0);
+       warnFill.scale.setScalar(2.32*tele.fillScale);
+       warnFill.material.color.setHex(tele.colour);
+       warnFill.material.opacity=.18+.36*tele.pulse;
        if(phase===2&&clock<.36&&hypot(x-g.x0,z-g.z0)<2.32&&alt<1.31)damage()
      }
      if(!active)return;
@@ -262,8 +309,8 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
    rain.update(t,x,base+alt,z,worn&&!active);
    chief.rig.illuminate(root.visible&&(active?boss:progress)&&z<18);
    if(!root.visible)return;
-   border.visible=active;warning.visible=false;
-   beams.hide();for(const r of rings)r.visible=false;
+   border.visible=active;warning.visible=warnFill.visible=false;
+   beams.hide();for(const r of rings)r.visible=false;for(const f of fillRings)f.visible=false;
    scraps.update(dt,!!lock);
    booth.r=visits()?3.21:0;
    booth.label=won?'Replay the night shift':progress?'Challenge Gale':'Challenge the night shift';
@@ -345,14 +392,21 @@ export function* weatherWatch(T,scene,camera,api,tex,use,arrive,defeated,chartLi
    toggle(){worn=!worn},
    brief(){api.foley('knock',.34);api.speak('Drummer',won?'“Gale’s finally got some sleep. Do you want to play the encore?”':'“Gale called in a storm because we skipped his request. Get past the four sentries in Bay 02 and find out what he wanted.”',
      'Ride to Bay 02',()=>arrive(desk.x+.18,desk.z))},
-   dispose(){push.remove();panel.remove();if(active)api.root.classList.remove('nightwatch')}}
+   dispose(){
+     push.remove();panel.remove();if(active)api.root.classList.remove('nightwatch');
+     spark.removeFromParent();spark.material.dispose();
+     flare.removeFromParent();sparks.dispose();flare.material.dispose();
+     scraps.dispose();rain.dispose();
+     for(const g of ringGeos)g.dispose();for(const m of ringMats)m.dispose()
+   }}
 }
 
 // Segments share a pale core and are bent in world space. Only opted-in
 // encounters use them, with no full-screen flashes or flicker.
 function debris(T,scene){
  const pool=Array.from({length:88},()=>({life:0}));
- const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshPhongMaterial({shininess:63}),pool.length);
+ const boxGeo=new T.BoxGeometry(),boxMat=new T.MeshPhongMaterial({shininess:63});
+ const batch=new T.InstancedMesh(boxGeo,boxMat,pool.length);
  batch.frustumCulled=false;scene.add(batch);
  const m=new T.Object3D(),c=new T.Color();
  let index=0;
@@ -375,7 +429,7 @@ function debris(T,scene){
    batch.count=n;
    if(n)batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true
  }
- return {scatter,update}
+ return {scatter,update,dispose(){batch.removeFromParent();boxGeo.dispose();boxMat.dispose()}}
 }
 function keepsake(T,scene,camera){
  const cloud=new T.Group();scene.add(cloud);
@@ -383,7 +437,8 @@ function keepsake(T,scene,camera){
  for(let j=-2;j<3;j++){
    const ball=new T.Mesh(puff,mat);ball.position.set(j*.187,.147*cos(j*1.571),.086*sin(j*2));ball.scale.set(.272,.222,.227);cloud.add(ball)
  }
- const drops=new T.InstancedMesh(new T.BoxGeometry(.018,.128,.017),new T.MeshBasicMaterial({color:0x96ddff}),12);
+ const dropGeo=new T.BoxGeometry(.018,.128,.017),dropMat=new T.MeshBasicMaterial({color:0x96ddff});
+ const drops=new T.InstancedMesh(dropGeo,dropMat,12);
  cloud.add(drops);drops.frustumCulled=false;
  const m=new T.Matrix4();
  function update(t,x,y,z,on){
@@ -394,5 +449,5 @@ function keepsake(T,scene,camera){
    for(let j=0;j<12;j++)drops.setMatrixAt(j,m.makeTranslation(.471*cos(j*2.39),-.27-(t*1.62+j*.388)%1,.183*sin(j*2.39)));
    drops.instanceMatrix.needsUpdate=true
  }
- return {cloud,update}
+ return {cloud,update,dispose(){cloud.removeFromParent();puff.dispose();mat.dispose();dropGeo.dispose();dropMat.dispose()}}
 }

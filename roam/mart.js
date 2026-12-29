@@ -139,7 +139,8 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
    }
    box(s*5.469,1.27,4.604,.576,2.467,.047,oak);
    box(s*5.77,2.507,0,1.24,.123,9.43,oak);
-   box(s*5.166,2.56,0,.146,.054,9.46,0xc79663)
+   box(s*5.166,2.56,0,.146,.054,9.46,0xc79663);
+   yield
  }
  // The rail returns through the lip of the seal, clear of the glass.
  const chrome=new T.MeshStandardMaterial({metalness:.66,roughness:.227});
@@ -265,6 +266,7 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
  sign(-3.51,3.102,-4.234,5.014,.974,'AFTERGLOW MART','#842228','#ffda74');
  sign(4.99,3.102,-4.234,2.25,.974,'24 H','#472642','#6cfff5');
  sign(2.49,3.102,-4.234,2.25,.974,'ICE','#472642','#6cfff5');
+ yield;
  for(const s of [-1,1]){
    const x=s*1.826;
    box(x,.059,.11,1.65,.04,3.39,0xb88d7e);
@@ -296,7 +298,8 @@ export function* market(T,scene,camera,api,hero,parcel,faces,shopGlass){
      for(const t of [-1,1])box(x+t*.697,.82,.06+1.598*d,.036,1.21,.083,0x51302a);
      for(let i=0;i<8;i++)box(x-.61+.174*i,1.271,.06+1.633*d,.081,.093,.009,0xb24e28)
    }
-   sign(x,.795,1.697,1.343,.483,s===1?'2 for 1':'99¢','#b63126','#ffdf93')
+   sign(x,.795,1.697,1.343,.483,s===1?'2 for 1':'99¢','#b63126','#ffdf93');
+   yield
  }
  sign(-4.229,2.96,2.87,1.93,.426,'CHECKOUT','#842827','#ffeab1',PI/2);
  yield;

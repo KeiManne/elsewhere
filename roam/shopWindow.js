@@ -108,9 +108,9 @@ export function shopWindow(T,scene,light){
          float offset=st.x-bay.w;
          if(bay.w>0.&&abs(offset)<${records.half}){
            vec4 delta=abs(offset-vec4(${records.lamps.join(',')}));
-           vec4 pools=1.-smoothstep(vec4(.19),vec4(1.31+st.y*.19),delta);
-           float lamp=dot(pools,vec4(.18)+reply*.82);
-           gl_FragColor=vec4(vec3(.29,.155,.062)*(.13+lamp),fall*(.49+.89*detail));
+           vec4 pools=1.-smoothstep(vec4(.19),vec4(1.42+st.y*.22),delta);
+           float lamp=dot(pools,vec4(.22)+reply*.94);
+           gl_FragColor=vec4(vec3(.34,.182,.072)*(.15+lamp),fall*(.52+.9*detail));
            return;
          }
          float end=min(st.x,bay.x-st.x);

@@ -115,3 +115,80 @@ export function graphicsSettings(storage,pilot,touch=false){
    get level(){return mode==='auto'?active().level:mode}
  }
 }
+
+// Collect every GPU resource owned by a scene or detached group (geometries,
+// materials, depth overrides, textures including uniform arrays, skeletons,
+// shadows, reflectors and non-shared 2D canvases) and return a single cleanup
+// callback that can run immediately or after pending shader links retire.
+export function disposeScene(resource,renderer){
+ const all=new Set();
+ const addMaterial=m=>{
+   if(!m)return;
+   all.add(m);
+   for(const v of Object.values(m))if(v?.isTexture)all.add(v);
+   for(const x of Object.values(m.uniforms||{})){
+     const val=x?.value;
+     if(val?.isTexture)all.add(val);
+     else if(Array.isArray(val))for(const item of val)if(item?.isTexture)all.add(item)
+   }
+ };
+ if(resource){
+   if(resource.background?.isTexture)all.add(resource.background);
+   if(resource.environment?.isTexture)all.add(resource.environment);
+   resource.traverse?.(o=>{
+     if(o.geometry)all.add(o.geometry);
+     if(o.isInstancedMesh||o.isReflector)all.add(o);
+     if(o.isSkinnedMesh&&o.skeleton)all.add(o.skeleton);
+     if(o.shadow)all.add(o.shadow);
+     for(const m of [].concat(o.material||[]))addMaterial(m);
+     addMaterial(o.customDepthMaterial);
+     addMaterial(o.customDistanceMaterial)
+   })
+ }
+ let done=false;
+ return ()=>{
+   if(done)return;
+   done=true;
+   for(const r of all){
+     r.dispose?.();
+     if(r.isCanvasTexture&&r.image?.tagName==='CANVAS'&&!r.userData?.sharedCanvas){
+       r.image.width=r.image.height=0
+     }
+   }
+   all.clear();
+   resource?.clear?.();
+   renderer?.renderLists?.dispose?.()
+ }
+}
+
+// Coordinate WebGL context loss and restoration on a canvas without leaking
+// listeners or letting duplicate loss events overwrite recovery state.
+export function contextRecovery(canvas,{onLost,onRestore,onRestoreFailed}={}){
+ let lost=false,disposed=false;
+ function handleLost(event){
+   event?.preventDefault?.();
+   if(disposed||lost)return;
+   lost=true;
+   onLost?.(event)
+ }
+ function handleRestored(event){
+   if(disposed||!lost)return;
+   lost=false;
+   try{onRestore?.(event)}
+   catch(error){
+     lost=true;
+     onRestoreFailed?.(error)
+   }
+ }
+ canvas?.addEventListener?.('webglcontextlost',handleLost);
+ canvas?.addEventListener?.('webglcontextrestored',handleRestored);
+ return {
+   get lost(){return lost},
+   dispose(){
+     if(disposed)return;
+     disposed=true;
+     canvas?.removeEventListener?.('webglcontextlost',handleLost);
+     canvas?.removeEventListener?.('webglcontextrestored',handleRestored)
+   }
+ }
+}

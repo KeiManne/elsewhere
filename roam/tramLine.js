@@ -52,6 +52,7 @@ export function platform(j,s){
 export function arrival(car,j){
  const gap=(platform(j,car.s)-car.z)*car.s;
  if(car.at===j){
+   if(car.hold>0)return car.hold<.77?'Closing':'Doors open';
    if(car.wait)return car.wait<.77?'Closing':car.open>.8?'Doors open':'Arriving';
    if(gap<40)return gap>11&&car.speed<.2?'Waiting':'Arriving'
  }
@@ -66,11 +67,20 @@ export function alongLine(p){
 }
 export function departing(s){
  return {s,x:s*1.654,cruise:10.436,speed:10.436,z:s<0?233:-1085,
-   wait:0,open:0,called:false,ringing:false,palm:0,wave:0,waved:false,at:s<0?0:2}
+   wait:0,open:0,hold:0,held:false,lean:0,courtesy:0,called:false,ringing:false,palm:0,wave:0,waved:false,at:s<0?0:2}
+}
+export function sprintToward(car,p,feet){
+ if(!feet||!(feet.speed>5.6))return false;
+ if(p.y!=null&&p.y<=9)return false;
+ const dx=car.x+car.s*1.27-p.x,dz=car.z-p.z,d=Math.hypot(dx,dz);
+ if(d<.5||d>14.5)return false;
+ const vx=feet.dx,vz=feet.dz;
+ if(vx==null||vz==null)return false;
+ return (dx*vx+dz*vz)/(d*feet.speed)>.35
 }
 // Limit braking by distance, including the pedestrian crossing. Never
 // move backwards to accommodate someone who stepped out in front.
-export function advance(car,dt,p,passenger,feet){
+export function advance(car,dt,p,passenger,feet,reduced=false){
  const {s,x,at}=car,stop=stops[at]?platform(at,s):null;
  const gap=stop===null?Infinity:(stop-car.z)*s;
  const ahead=(p.z-car.z)*s;
@@ -81,10 +91,20 @@ export function advance(car,dt,p,passenger,feet){
  const room=brake?min(approach,max(0,ahead-10.42)):approach;
  const speed=min(car.cruise,sqrt(2.716*max(0,gap)),sqrt(5.4*room));
  if(gap<.026){
-   if(!car.wait)car.wait=6.4;
-   car.z=stop;car.speed=0;car.wait-=dt;
-   if(car.wait<=0){
-     car.wait=0;car.at-=s;car.ringing=true;car.called=false
+   if(!car.wait&&!car.hold){car.wait=6.4;car.held=false}
+   car.z=stop;car.speed=0;
+   // Spot a runner dashing for the closing doors and hold an extra beat.
+   if(!car.held&&!passenger&&!car.hold&&car.wait>.12&&car.wait<.85&&sprintToward(car,p,feet)){
+     car.held=true;car.hold=2.55;car.ringing=true;car.courtesy=.24;
+     if(!reduced)car.wave=max(car.wave,1.95)
+   }
+   if(car.hold>0){
+     if(car.wait>.2)car.wait=max(.2,car.wait-dt);
+     car.hold=max(0,car.hold-dt);
+     if(car.hold<=0){car.wait=0;car.held=false;car.at-=s;car.ringing=true;car.called=false}
+   }else{
+     car.wait-=dt;
+     if(car.wait<=0){car.wait=0;car.held=false;car.at-=s;car.ringing=true;car.called=false}
    }
  }else{
    car.speed+=max(-(brake||car.yielding?3.69:1.46)*dt,min(1.165*dt,speed-car.speed));
@@ -96,9 +116,15 @@ export function advance(car,dt,p,passenger,feet){
    car.ringing=true;car.called=true
  }
  if(s<0?car.z< -1096:car.z>288)Object.assign(car,departing(s));
- if(car.speed>1.2)car.waved=false;
+ if(car.speed>1.2){car.waved=false;car.held=false}
  car.wave=max(0,car.wave-dt);
  const answer=car.wave<1.81?min(1,car.wave*4):0;
  car.palm+=(answer-car.palm)*(1-Math.exp(-dt*7.5));
- car.open=car.wait?max(0,min(1,(6.4-car.wait)*1.84,(car.wait-.287)*2.084)):0
+ const wantLean=!reduced&&car.hold>.45?1:0;
+ car.lean=(car.lean||0)+(wantLean-(car.lean||0))*(1-Math.exp(-dt*6.5));
+ if(car.hold>0){
+   car.open=car.hold>.77?(reduced?1:min(1,car.open+dt*2.4)):min(car.open,max(0,(car.hold-.287)*2.084))
+ }else{
+   car.open=car.wait?max(0,min(1,(6.4-car.wait)*1.84,(car.wait-.287)*2.084)):0
+ }
 }

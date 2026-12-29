@@ -269,19 +269,24 @@ export function saloon(T,parent,mat,glass){
  m.finish(false);panes.finish(false);
 }
 
-export function handholds(T,parent,mat){
- const stopBell=bell(T,parent,mat);
- const strap=masonry(T,new T.Group(),mat);
- for(const v of [-1,1])strap.bar(0,0,0,0,-.295,.072*v,.013,0xb553324,6);
- strap.bar(0,-.296,-.079,0,-.296,.079,.022,cream,10);
- for(const v of [-1,1])strap.bar(0,-.296,.073*v,0,-.296,.083*v,.024,brass,8);
- const loop=new T.InstancedMesh(strap.finish(false).geometry,mat,14),hinge=new T.Matrix4();
+export function handholds(T,parent,mat,shared){
+ const stopBell=bell(T,parent,mat,shared);
+ let geo=shared?.strap;
+ if(!geo){
+   const strap=masonry(T,new T.Group(),mat);
+   for(const v of [-1,1])strap.bar(0,0,0,0,-.295,.072*v,.013,0xb553324,6);
+   strap.bar(0,-.296,-.079,0,-.296,.079,.022,cream,10);
+   for(const v of [-1,1])strap.bar(0,-.296,.073*v,0,-.296,.083*v,.024,brass,8);
+   geo=strap.finish(false).geometry;
+   if(shared)shared.strap=geo
+ }
+ const loop=new T.InstancedMesh(geo,mat,14),hinge=new T.Matrix4();
  loop.receiveShadow=true;parent.add(loop);
  // The regular boards under the first east grip. Its bearing, the bar and
  // the hand all use this matrix, including while the body rocks on its trucks.
  const angles=new Float32Array(14),rates=new Float32Array(14),handle=new T.Matrix4();
  let last,z;
- return (car,dt,reduced=false)=>{
+ const update=(car,dt,reduced=false)=>{
    const reset=last===undefined||Math.abs(car.z-z)>1||dt>.12||reduced;
    const drive=dt&&!reset?Math.max(-3,Math.min(3,(car.speed-last)/dt))/.296:0;
    last=car.speed;z=car.z;
@@ -307,5 +312,7 @@ export function handholds(T,parent,mat){
    }
    loop.instanceMatrix.needsUpdate=true;
    stopBell(car,dt,reduced)
- }
+ };
+ update.loop=loop;
+ return update
 }

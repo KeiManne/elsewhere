@@ -44,10 +44,14 @@ export function river(T,scene,shared){
       float astern=dot(p.xz-wake.xy,vec2(-.978,-.207))*wake.z;
       float across=abs(dot(p.xz-wake.xy,vec2(-.207,.978)));
       float crest=across-1.71-max(0.,astern)*.33;
-      float train=smoothstep(-5.,4.,astern)*(1.-smoothstep(6.,65.,astern));
+      float innerCrest=across-.84-max(0.,astern)*.17;
+      float train=smoothstep(-5.,4.,astern)*(1.-smoothstep(6.,68.,astern));
       float wash=exp(-abs(crest)*.437)*train;
-      float boat=sin(crest*5.-t*2.36+sw*1.5)*wash;
-      vec2 wave=vec2((rill-sw)*.083,(sw-.5)*.11+(tide-.5)*.147+(chop-.5)*.073+boat*.094);
+      float innerWash=exp(-abs(innerCrest)*.64)*train*.58;
+      float prop=exp(-across*across*.58)*smoothstep(-1.5,3.5,astern)*(1.-smoothstep(6.,36.,astern));
+      float bow=exp(-((astern+13.2)*(astern+13.2)*.09+across*across*.36))*.34;
+      float boat=(sin(crest*5.-t*2.36+sw*1.5)*wash+sin(innerCrest*7.4-t*3.1+rill)*innerWash*.65+sin(astern*2.4-t*4.1)*prop*.28);
+      vec2 wave=vec2((rill-sw)*.083+boat*.042,(sw-.5)*.11+(tide-.5)*.147+(chop-.5)*.073+boat*.098+bow*.05);
       vec3 N=normalize(vec3(wave.x,1.,wave.y));
       vec3 ray=reflect(d,N);
       float fresnel=.057+.83*pow(1.-clamp(-dot(d,N),0.,1.),3.);
@@ -66,11 +70,14 @@ export function river(T,scene,shared){
       float under=smoothstep(15.,21.,abs(p.x-6.));
       vec3 bed=mix(vec3(.029,.081,.069),vec3(.048,.112,.089),deep);
       vec3 sun=normalize(west);
-      float glitter=pow(max(.0,dot(ray,sun)),210.);
-      float star=pow(max(.0,dot(ray,sun)),1666.);
+      float sunDot=max(.0,dot(ray,sun));
+      float glitter=pow(sunDot,210.);
+      float star=pow(sunDot,1666.);
+      float glintSweep=pow(sunDot,52.)*smoothstep(.54,.92,chop*.6+rill*.4+wash*.42)*(.28+.72*fresnel);
       vec3 colour=mix(bed*(.41+.59*under),reflection*.83,fresnel);
-      colour+=vec3(1.,.773,.429)*(glitter*.897+star*10.)*under*clears(p);
-      colour=mix(colour,vec3(.759,.803,.755),.58*smoothstep(.42,.94,wash*(.73+tide*.3+chop*.37)));
+      colour+=vec3(1.,.773,.429)*(glitter*.92+star*10.4+glintSweep*.34)*under*clears(p);
+      float foam=max(wash*(.73+tide*.3+chop*.37),max(innerWash*.72,prop*(.64+chop*.35)+bow));
+      colour=mix(colour,vec3(.759,.803,.755),.58*smoothstep(.40,.92,foam));
       gl_FragColor=vec4(mist(colour,v),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

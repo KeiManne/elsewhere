@@ -1,4 +1,5 @@
 import {flyby,ringCrossing} from './flyby.js';
+import {ringNearMiss} from './ringIce.js';
 import {earth,sun,inOrbit,cruiseSpeed,impactSpeed,rangeText} from './ephemeris.js';
 
 const {min,max,sqrt,cos,sin,exp,abs}=Math;
@@ -32,8 +33,9 @@ export function findPlanet(bodies,eye,ray,margin,held=null){
 export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
  const V=()=>new T.Vector3(),up=V().set(0,1,0),radial=V(),wanted=V(),side=V(),normal=V();
  const turn=new T.Quaternion(),zero=new T.Quaternion();
- const ship={course,mode:'flight',locked:true,bank:0,speed:620,heat:0,warning:'',loss:'',entry:false,range:0,nearest:0,sight:null};
- let touch=0,charging=false,ring=0,climb;
+ const ship={course,mode:'flight',locked:true,bank:0,speed:620,heat:0,warning:'',loss:'',entry:false,range:0,nearest:0,sight:null,nearMiss:null,inRingGap:false};
+ let touch=0,charging=false,ring=0,nearCool=0,gapCool=0,climb;
+ const saturnTilt={x:sin(bodies[8-earth].tilt*Math.PI/180),y:cos(bodies[8-earth].tilt*Math.PI/180)};
  const before=V();
  function startPass(){
    if(ship.mode!=='orbit'||ship.course<7||ship.course>10)return;
@@ -108,7 +110,7 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
    if(!ship.pass&&(abs(bank)>.0004||abs(tilt)>.0004)){
      climb=null;ship.mode='flight';ship.locked=false
    }
-   ship.entry=false;ship.warning='';touch-=dt;ring-=dt;
+   ship.entry=false;ship.warning='';ship.nearMiss=null;ship.inRingGap=false;touch-=dt;ring-=dt;nearCool=max(0,nearCool-dt);gapCool=max(0,gapCool-dt);
    const boost=input.boost||input.z>.25,braking=input.z<-.24;
    const d=p.distanceTo(b.centre),orbitRadius=inOrbit(b);
    if(climb)climbOut(dt);
@@ -237,10 +239,19 @@ export function solarPilot(T,bodies,p,forward,lift,course,api,orbit=false){
    const fast=ship.speed>2320;
    if(fast!==charging){charging=fast;api.foley(fast?'windup':'pressure',.6)}
    // Cross Saturn's ring plane, including on an inclined orbit.
-   if(ring<=0&&ringCrossing(bodies[8-earth],before,p)){
+   const saturn=bodies[8-earth];
+   if(ring<=0&&ringCrossing(saturn,before,p)){
      api.foley('ringIce',.84);ring=1.44
    }
    ship.ring=ring>1.12;
+   const skim=ringNearMiss(saturn,saturnTilt,p,ship.speed);
+   if(skim.near&&nearCool<=0){
+     nearCool=.52;ship.nearMiss=skim;
+     api.foley('flyby',.38+.42*skim.intensity,skim.side*.68)
+   }else if(skim.inGap&&gapCool<=0&&skim.intensity>0&&ship.speed>120){
+     gapCool=2.8;ship.inRingGap=true;
+     api.foley('survey',.52)
+   }
    ship.sight=ship.locked?null:findPlanet(bodies,p,forward,.036,ship.sight);
    ship.near=nearest.name;
    ship.detail=(ship.mode==='orbit'?'Altitude ':'')+rangeText(ship.range)+'  ·  '+rangeText(ship.speed)+'/s'

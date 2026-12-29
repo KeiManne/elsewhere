@@ -67,3 +67,32 @@ test('Break is held, Place repeats independently and stops on release or world c
  place.onpointerup(pointer(2));assert.ok(read(.25).mine);assert.equal(sent.length,3);
  c.buttons('stairs');assert.equal(read().mine,false)
 });
+
+test('Pointer capture failures cannot crash controls and hidden tabs unlock pointer lock cleanly',t=>{
+ const {stick,view,c,read,button,pointer}=setup(t,'city');
+ const failCapture=()=>{throw Error('InvalidStateError')};
+ stick.setPointerCapture=view.setPointerCapture=failCapture;
+ c.buttons('driving');
+ const gas=button('drive');
+ assert.equal(gas.type,'button');
+ gas.setPointerCapture=failCapture;
+ assert.doesNotThrow(()=>{
+   stick.onpointerdown(pointer(1,20,0));
+   view.onpointerdown(pointer(2,10,10));
+   gas.onpointerdown(pointer(3))
+ });
+ assert.equal(read().z,1);
+
+ let visHandler,unlocked=0;
+ document.addEventListener=(type,fn)=>{if(type==='visibilitychange')visHandler=fn};
+ document.pointerLockElement=view;
+ document.exitPointerLock=()=>{unlocked++;document.pointerLockElement=null};
+ const c2=controls(s=>({
+   '#world':view,'#departures':{hidden:true},'#joystick':stick,'#thumbs':{dataset:{},children:[],append(){},replaceChildren(){}},
+   '#stage':{addEventListener(){}},'#playing':{classList:{contains:()=>false}}
+ })[s],()=>{},()=>({id:'city'}));
+ document.hidden=true;
+ visHandler();
+ assert.equal(unlocked,1);
+ assert.equal(c2.read(.016).z,0)
+});

@@ -9,13 +9,26 @@ export function garden(T,scene,api,get,liquid,camera){
    const m=new T.InstancedMesh(cube,paint,n);
    m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.count=0;parent.add(m);return m
  }
- const woods=batch(1800),beds=batch(12400),blossoms=batch(225);
+ const woods=batch(1800),beds=batch(12400),blossoms=batch(280);
  const brass=0xeeb14c,ink=0x34202a,timber=0x733822,red=0xc2391c,cream=0xffecc0,tea=0x37694d;
  let group=woods;
  function box(x,y,z,w,h,d,c,turn=0,tilt=0){
-   if(group.count===group.instanceMatrix.count)return;
-   dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,turn,tilt);dummy.updateMatrix();
-   group.setMatrixAt(group.count,dummy.matrix);group.setColorAt(group.count++,tint.set(c))
+   const n=group.count;
+   if(n===group.instanceMatrix.count)return;
+   const arr=group.instanceMatrix.array,o=n*16;
+   if(!turn&&!tilt){
+     arr[o]=w;arr[o+1]=0;arr[o+2]=0;arr[o+3]=0;
+     arr[o+4]=0;arr[o+5]=h;arr[o+6]=0;arr[o+7]=0;
+     arr[o+8]=0;arr[o+9]=0;arr[o+10]=d;arr[o+11]=0
+   }else{
+     const cy=cos(turn),sy=sin(turn),cz=cos(tilt),sz=sin(tilt);
+     arr[o]=cy*cz*w;arr[o+1]=sz*w;arr[o+2]=-sy*cz*w;arr[o+3]=0;
+     arr[o+4]=-cy*sz*h;arr[o+5]=cz*h;arr[o+6]=sy*sz*h;arr[o+7]=0;
+     arr[o+8]=sy*d;arr[o+9]=0;arr[o+10]=cy*d;arr[o+11]=0
+   }
+   arr[o+12]=x;arr[o+13]=y;arr[o+14]=z;arr[o+15]=1;
+   group.setColorAt(n,tint.set(c));
+   group.count=n+1
  }
  function joinery(){
    group=woods;group.count=0;
@@ -171,16 +184,21 @@ export function garden(T,scene,api,get,liquid,camera){
  }
  // Scatter along the exposed edges of the actual leaves. The coordinate
  // seed keeps a new hole from moving petals on the far side of the valley.
- const fringe=batch(5600),wind={value:0};
+ const fringe=batch(5600),wind={value:0},wake={value:new T.Vector4(0,-100,0,0)};
  fringe.material=paint.clone();
  fringe.material.onBeforeCompile=s=>{
-   s.uniforms.gust=wind;
-   s.vertexShader='uniform float gust;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   s.uniforms.gust=wind;s.uniforms.wake=wake;
+   s.vertexShader='uniform float gust;uniform vec4 wake;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      vec3 q=instanceMatrix[3].xyz;
      float pulse=sin(gust*1.71+q.x*.81+q.z*.21);
-     transformed.x+=.042*pulse/max(.05,length(instanceMatrix[0].xyz));
-     transformed.y+=.018*pulse/max(.05,length(instanceMatrix[1].xyz));`);
+     vec3 away=q-wake.xyz;
+     float near=wake.w*(1.-smoothstep(.4,3.4,length(away)));
+     float rustle=near*sin(gust*8.5+q.x*2.1+q.z*1.7);
+     vec2 push=near>0.?normalize(away.xz+vec2(.001,.001))*near*.065:vec2(0.);
+     transformed.x+=(.042*pulse+push.x+.028*rustle)/max(.05,length(instanceMatrix[0].xyz));
+     transformed.y+=(.018*pulse+.024*near)/max(.05,length(instanceMatrix[1].xyz));
+     transformed.z+=push.y/max(.05,length(instanceMatrix[2].xyz));`);
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
      outgoingLight+=diffuseColor.rgb*vec3(.29,.221,.195);
      #include <opaque_fragment>`)
@@ -217,7 +235,7 @@ export function garden(T,scene,api,get,liquid,camera){
  const debris=[],pads=[],floating=batch(480);
  const stems=[],bent=beds.instanceMatrix;
  bent.setUsage(T.DynamicDrawUsage);
- let upright;
+ const upright=new Float32Array(beds.instanceMatrix.count*16);
  function stem(x,y,z,pieces){
    stems.push({x,y,z,first:(group.count-pieces)*16,last:group.count*16,bx:0,bz:0})
  }
@@ -342,16 +360,25 @@ export function garden(T,scene,api,get,liquid,camera){
      let canopy=y+1;while(canopy<y+10&&!get(x,canopy,z))canopy++;
      if(get(x,canopy,z)!==5)continue;
      for(let i=0;i<2;i++)box(x+next(),y+.012,z+next(),.11,.019,.075,i?0xf9afae:0xf4889e,next()*PI);
-     if(debris.length<blossoms.instanceMatrix.count&&next()<.55)debris.push([x+next(),y,z+next(),canopy-y,next()])
+     if(debris.length<225&&next()<.55)debris.push([x+next(),y,z+next(),canopy-y,next()])
    }
    group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true;
-   upright=bent.array.slice(0,beds.count*16);
+   upright.set(bent.array.subarray(0,beds.count*16));
    bent.clearUpdateRanges();bent.addUpdateRange(0,beds.count*16);
    floatPads(true)
  }
- function rebuild(x,y,z,previous,value){
-   if(y===undefined||Math.abs(x)<=21&&Math.abs(z)<=30&&y>=5&&y<=14)joinery();
-   if(y===undefined||y<=19&&Math.abs(x)<=25&&Math.abs(z)<=27)plants();
+ function nearJoinery(x,y,z){
+   if(y<5||y>14)return false;
+   if(z===30&&Math.abs(x)<=9)return true;
+   if(Math.abs(x)<=3&&z>=-13&&z<=11)return true;
+   if(x>=-22&&x<=-16&&z>=-2&&z<=14)return true;
+   if(x>=7&&x<=21&&z>=-17&&z<=-6)return true;
+   if(Math.abs(x)>=8&&Math.abs(x)<=16&&z>=20&&z<=30)return true;
+   return false
+ }
+ function rebuild(x,y,z,previous,value,waterChanged=true){
+   if(y===undefined||nearJoinery(x,y,z))joinery();
+   if(y===undefined||waterChanged||Math.abs(x)<=25&&Math.abs(z)<=27&&(y<=11||previous===5||value===5))plants();
    if(y===undefined||previous===5||value===5||y>=6&&y<=20&&(
      get(x-1,y,z)===5||get(x+1,y,z)===5||get(x,y+1,z)===5||get(x,y,z-1)===5||get(x,y,z+1)===5))fringeLeaves();
    last=undefined
@@ -555,10 +582,36 @@ export function garden(T,scene,api,get,liquid,camera){
    camera.quaternion.slerp(frame.setFromEuler(pourAngle),amount*u*u*(3-2*u))
  }
  function letter(){fall=2.46;mail=true}
- function update(dt,t,p,rings,third){
+ const gustPetals=Array.from({length:48},()=>({age:0,life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,phase:0,pink:0}));
+ let gustHead=0,gustCooldown=0,gustSeed=311;
+ const gustRand=()=>((gustSeed=Math.imul(1664525,gustSeed)+1013904223>>>0)/4294967296);
+ function update(dt,t,p,rings,third,vx=0,vz=0){
    partGrass(p,dt);
    floatPads(false,p,rings);
    wind.value=t;
+   const speed=api.reduced?0:hypot(vx,vz);
+   wake.value.set(p.x,p.y+1.45,p.z,min(1,speed/5.5));
+   if(!api.reduced&&dt>0){
+     gustCooldown=max(0,gustCooldown-dt);
+     if(speed>1.4&&gustCooldown<=0&&p.y>=5&&p.y<=18){
+       const ix=floor(p.x),iy=floor(p.y),iz=floor(p.z);
+       let canopyY=0;
+       for(let cy=iy+1;cy<=iy+8;cy++)if(get(ix,cy,iz)===5||get(ix+1,cy,iz)===5||get(ix-1,cy,iz)===5||get(ix,cy,iz+1)===5||get(ix,cy,iz-1)===5){canopyY=cy;break}
+       if(canopyY){
+         const count=speed>5.2?3:1;
+         for(let k=0;k<count;k++){
+           const q=gustPetals[gustHead++%gustPetals.length];
+           const fromGround=k===0&&gustRand()<.55;
+           q.x=p.x+(gustRand()-.5)*1.8;q.z=p.z+(gustRand()-.5)*1.8;
+           q.y=fromGround?p.y+.18+gustRand()*.55:canopyY-.15;
+           q.vx=vx*.28+(gustRand()-.5)*1.4;q.vz=vz*.28+(gustRand()-.5)*1.4;
+           q.vy=fromGround?.75+gustRand()*.95:-.25-gustRand()*.35;
+           q.age=0;q.life=1.35+gustRand()*1.1;q.phase=gustRand()*6.283;q.pink=gustRand()
+         }
+         gustCooldown=speed>5.2?.14:.28
+       }
+     }
+   }
    fall=max(0,fall-dt);
    print.visible=fall>0&&!get(0,7,-11)&&p.z>-10.65;
    const age=2.46-fall;
@@ -640,13 +693,40 @@ export function garden(T,scene,api,get,liquid,camera){
    for(const [x,y,z,span,phase] of debris){
      const gust=sin(.9*t+x*.4+z*.19);
      const altitude=(phase*span-t*.74+10000)%span;
-     const px=x+gust*.49,py=y+altitude,pz=z+.33*cos(t+phase*6);
+     let px=x+gust*.49,py=y+altitude,pz=z+.33*cos(t+phase*6);
+     if(speed>1.1){
+       const dx=px-p.x,dz=pz-p.z,dy=py-(p.y+1.1),d2=dx*dx+dz*dz+dy*dy;
+       if(d2<6.25){
+         const d=Math.sqrt(d2)+.08,f=(1-d/2.5)*min(1,speed/5.5);
+         px+=(dx/d*.45-vz*.08)*f;py+=.28*f;pz+=(dz/d*.45+vx*.08)*f
+       }
+     }
      const scale=min(1,max(0,(hypot(px-camera.position.x,py-camera.position.y,pz-camera.position.z)-.44)*1.7));
      if(!scale)continue;
      box(px,py,pz,.116*scale,.024*scale,.077*scale,phase>.5?0xffb2c5:0xffdae1,phase*6+t*.63,gust+t*1.61)
    }
+   for(const q of gustPetals){
+     if(q.life<=0)continue;
+     q.age+=dt;
+     if(q.age>=q.life){q.life=0;continue}
+     const drag=Math.exp(-dt*1.9);
+     q.vx*=drag;q.vz*=drag;
+     q.vy+=(-.58-q.vy)*(1-Math.exp(-dt*2.6));
+     q.x+=(q.vx+.38*sin(t*2.4+q.phase))*dt;
+     q.y+=q.vy*dt;
+     q.z+=(q.vz+.38*cos(t*2.1+q.phase))*dt;
+     const fade=min(1,q.age*5,(q.life-q.age)*2.2);
+     const scale=fade*min(1,max(0,(hypot(q.x-camera.position.x,q.y-camera.position.y,q.z-camera.position.z)-.38)*1.8));
+     if(!scale)continue;
+     box(q.x,q.y,q.z,.118*scale,.024*scale,.079*scale,q.pink>.45?0xffb2c5:0xffdae1,q.phase+t*1.8,sin(t*3.1+q.phase))
+   }
    if(group.count)group.instanceMatrix.needsUpdate=group.instanceColor.needsUpdate=true
  }
+ function dispose(){
+   for(const m of [woods,beds,blossoms,fringe,floating,flag,pot,tray,steam,cup,leaves,carriage,slide,grip,print,flower])m.dispose();
+   cube.dispose();paint.dispose();fringe.material.dispose();enamel.dispose();
+   liquidTea.geometry.dispose();liquidTea.material.dispose();sleeve.material.dispose()
+ }
  rebuild();
- return {update,rebuild,table,pour,followPour,letter,get sipping(){return raised},get serving(){return serve>0||sip>0}}
+ return {update,rebuild,table,pour,followPour,letter,dispose,get sipping(){return raised},get serving(){return serve>0||sip>0}}
 }

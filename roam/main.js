@@ -4,7 +4,7 @@ import {openWheel,weaponHud} from './weaponWheel.js';
 import {sceneLight} from './cityLight.js';
 import {cityHero} from './cityHero.js';
 import {sessions} from './sessions.js';
-import {players} from './players.js';
+import {players,captureSpot,validateSpot,toSavedState,loadSpot,saveSpot,clearSpot} from './players.js';
 import {postcards} from './postcard.js';
 import {director} from './arrival.js';
 import {modelView} from './modelView.js';
@@ -26,7 +26,7 @@ import {buildValley} from './valley.js';
 import {buildLiner} from './liner.js';
 import {openArcade} from '../sun/arcade.js';
 import {dialogue} from './dialogue.js';
-import {graphicsSettings,lens,renderFrame} from './graphics.js';
+import {graphicsSettings,lens,renderFrame,disposeScene,contextRecovery} from './graphics.js';
 import {motionSettings} from './motionSettings.js';
 import {simulationClock,renderPoses} from './simulation.js';
 import {makeSound} from './sound.js';
@@ -55,8 +55,6 @@ try{
  }else renderer=new T.WebGLRenderer({...options,canvas});
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.type=T.PCFSoftShadowMap;
  world.appendChild(renderer.domElement);
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#error').hidden=false});
- renderer.domElement.addEventListener('webglcontextrestored',()=>location.reload())
 }catch{$('#error').hidden=false}
 if(renderer)start();
 function start(){
@@ -79,7 +77,10 @@ function start(){
  };
  function note(text,seconds=3.9){
    const el=$('#toast');el.hidden=!text;el.textContent=text;clock=seconds;
-   if(text&&!reduced.matches)el.animate([{opacity:.15,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:175})
+   if(text&&!reduced.matches){
+     for(const a of el.getAnimations())a.cancel();
+     el.animate([{opacity:.1,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'})
+   }
  }
  const {foley}=sound;
  function audio(on){
@@ -153,25 +154,7 @@ function start(){
    if(!resource)return;
    instance?.lighting?.dispose();
    instance?.dispose?.();
-   const all=new Set();
-   resource.traverse(o=>{
-      if(o.geometry)all.add(o.geometry);
-      if(o.isInstancedMesh||o.isReflector)all.add(o);
-      if(o.shadow)all.add(o.shadow);
-      for(const m of [].concat(o.material||[])){
-        all.add(m);for(const v of Object.values(m))if(v?.isTexture)all.add(v);
-        for(const x of Object.values(m.uniforms||{}))if(x?.value?.isTexture)all.add(x.value)
-      }
-   });
-   const dispose=()=>{
-     for(const r of all){
-       r.dispose?.();
-       if(r.isCanvasTexture&&r.image?.tagName==='CANVAS'&&!r.userData?.sharedCanvas){
-         r.image.width=r.image.height=0
-       }
-     }
-     renderer.renderLists?.dispose()
-   };
+   const dispose=disposeScene(resource,renderer);
    // A jump can interrupt a village portrait or the next shop interior.
    // Stop that level now, retire its GL objects when linking finishes.
    if(instance?.preparePeople||instance&&instance===level&&id==='city')return afterLink(dispose,resume);
@@ -183,10 +166,12 @@ function start(){
  const here=new T.PerspectiveCamera(),forward=new T.Vector3(),rotate=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
  // Let pending ANGLE programs finish before Three deletes their handles.
  function afterLink(dispose,resume){
-   const linked=renderer.info.programs.filter(p=>!p.isReady());
+   const gl=renderer.getContext?.();
+   const linked=gl?.isContextLost?.()?[]:(renderer.info?.programs||[]).filter(p=>!p.isReady());
+   const deadline=performance.now()+2000;
    let deferred=false;
    function retire(){
-     if(linked.some(p=>p.program&&!p.isReady())&&!renderer.getContext().isContextLost()){
+     if(performance.now()<deadline&&linked.some(p=>p.program&&!p.isReady())&&!gl?.isContextLost?.()){
        deferred=true;requestAnimationFrame(retire);return
      }
      dispose();
@@ -328,7 +313,8 @@ function start(){
      arrival=null;
      if(before){
        before.style.opacity='';
-       before.animate([{opacity:1},{opacity:0}],{duration:dest==='dunes'?230:390,easing:'ease-in-out'})
+       const fadeOut=before.animate([{opacity:1},{opacity:0}],{duration:dest==='dunes'?230:390,easing:'ease-in-out'});
+       fadeOut.onfinish=()=>{if(!before.style.opacity)before.width=before.height=0}
      }
    }
  }
@@ -384,6 +370,8 @@ function start(){
      if(orbit&&!takeoff){release(orbit.scene,orbit.level);orbit=null}
    }
    ticks.reset();gear.reset(dest);id=dest;graphics.circuit(id==='circuit');level=null;then=t=0;
+   if(!cover&&dest!=='dunes'){resumeOffer=null;dunesMoved=false}
+   checkpointClock=0;
    const data=places[id],beach=id==='city'&&api.camp.beach,garage=id==='city'&&api.camp.garage,cantina=id==='liner'&&api.camp.cantina;
    root.dataset.place=id;root.classList.toggle('fp',firstPerson(id));root.classList.toggle('cover',cover);
    $('#where').textContent=data.name;$('#keys').textContent=data.keys;
@@ -426,7 +414,17 @@ function start(){
      fit()
    }else{
      camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
-     level=buildNow(builders[id](T,scene,camera,api,restore?paths[id]:undefined));fit()
+     try{
+       level=buildNow(builders[id](T,scene,camera,api,restore?paths[id]:undefined))
+     }catch(error){
+       if(!restore||!paths[id])throw error;
+       console.warn('Clearing incompatible saved spot for',id,error);
+       paths[id]=null;clearSpot(profiles.storage);
+       release(scene,null);
+       camera=new T.PerspectiveCamera(64,1,.046,1000);scene=new T.Scene();fit();
+       level=buildNow(builders[id](T,scene,camera,api,undefined))
+     }
+     fit()
    }
    if(!takeoff)level.mount?.();
    if(api.camp.earthVisit&&(id==='melbourne'||id==='nyc')){
@@ -550,18 +548,131 @@ function start(){
    if(releaseFirst&&fade)fade.onfinish=startBuild;
    else setTimeout(startBuild,0)
  }
- function begin(){
+ let resumeOffer=null,lastSpotSig='',checkpointClock=0,dunesMoved=false,lostSpot=null,previousRefresh=0,repaint=null;
+ const checkpointState=()=>({cover,busy,crossing:!!crossing,arcade:!!arcade,guide:guide.active(),film:film.playing});
+ function spotSignature(spot){
+   if(!spot)return '';
+   const r=n=>Math.round(n*20);
+   if(spot.id==='dunes')return 'dunes:'+r(spot.x)+':'+r(spot.z)+':'+r(spot.heading)+':'+Number(spot.ride);
+   if(spot.id==='city')return 'city:'+r(spot.x)+':'+r(spot.z)+':'+r(spot.yaw)+':'+spot.seat+':'+spot.berth+':'+Number(spot.fare)+':'+spot.cars.map(c=>r(c[0])+','+r(c[1])).join(';');
+   if(spot.id==='melbourne'&&spot.stop)return 'melbourne:'+r(spot.stop.x)+':'+r(spot.stop.z)+':'+r(spot.stop.yaw);
+   return spot.id
+ }
+ function saveCheckpoint(force=false){
+   if(cover||gpu.lost)return null;
+   if(id==='dunes'&&!dunesMoved&&!force&&resumeOffer)return null;
+   const spot=captureSpot(id,level,checkpointState());
+   if(!spot)return null;
+   const sig=spotSignature(spot);
+   if(!force&&sig===lastSpotSig)return spot;
+   if(saveSpot(profiles.storage,spot)){
+     lastSpotSig=sig;
+     if(id!=='dunes'||dunesMoved)resumeOffer=null
+   }
+   return spot
+ }
+ function resumeTo(spot){
+   const valid=validateSpot(spot);
+   if(!valid)return;
+   const saved=toSavedState(valid);
+   if(valid.id==='melbourne'){
+     travel('melbourne',true,saved?.stop?saved:null);
+     return
+   }
+   if(saved)paths[valid.id]=saved;
+   travel(valid.id,true)
+ }
+ const resumeBtn=document.createElement('button');
+ resumeBtn.id='resume-spot';resumeBtn.type='button';resumeBtn.hidden=true;
+ $('#signin').append(resumeBtn);
+ let titleSpot=null;
+ profiles.onStatus(spot=>{
+   titleSpot=spot&&spot.id!=='dunes'&&places[spot.id]?spot:null;
+   resumeBtn.hidden=!titleSpot;
+   if(titleSpot)resumeBtn.innerHTML='<span>Return to '+places[titleSpot.id].name+'</span> '+icons.arrow
+ });
+ resumeBtn.onclick=()=>{if(titleSpot)begin(titleSpot)};
+ const contextOverlay=document.createElement('section');
+ contextOverlay.id='context-lost';contextOverlay.setAttribute('role','alertdialog');contextOverlay.setAttribute('aria-modal','true');
+ contextOverlay.setAttribute('aria-labelledby','gpu-title');contextOverlay.hidden=true;
+ contextOverlay.innerHTML='<div class="gpu-card"><h2 id="gpu-title">Graphics paused</h2>'+
+   '<p id="gpu-copy">Your browser paused the 3D view while this tab was away. Waiting for it to resume, or reload to pick up where you left off.</p>'+
+   '<div class="gpu-actions"><button type="button" id="gpu-reload" class="paper">Reload now '+icons.reset+'</button>'+
+   '<a class="site-link" href="'+address('home')+'"'+(local?'':' target="_blank" rel="noopener"')+'>Enter site '+icons.out+'</a></div></div>';
+ root.append(contextOverlay);
+ const gpuCopy=contextOverlay.querySelector('#gpu-copy'),gpuReload=contextOverlay.querySelector('#gpu-reload');
+ gpuReload.onclick=()=>{saveCheckpoint(true);location.reload()};
+ const gpu=contextRecovery(renderer.domElement,{
+   onLost(){
+     lostSpot=captureSpot(id,level,checkpointState());
+     if(lostSpot)saveSpot(profiles.storage,lostSpot);
+     if(repaint!==null){cancelAnimationFrame(repaint);repaint=null}
+     then=previousRefresh=0;ticks.reset();
+     voices.stop();inputs.free();level?.pauseFilm?.();discardNext();
+     sound.enable(false);
+     gpuCopy.textContent='Your browser paused the 3D view while this tab was away. Waiting for it to resume, or reload to pick up where you left off.';
+     contextOverlay.hidden=false;gpuReload.focus({preventScroll:true})
+   },
+   onRestore(){
+     renderer.resetState?.();
+     viewWidth=viewHeight=0;
+     try{release()}catch{}
+     if(orbit){try{release(orbit.scene,orbit.level)}catch{}orbit=null}
+     level=scene=null;discardNext();
+     then=previousRefresh=0;ticks.reset();graphics.reset();
+     let restore=false;
+     if(lostSpot&&lostSpot.id===id){
+       const saved=toSavedState(lostSpot);
+       if(saved){paths[id]=saved;restore=true}
+     }
+     lostSpot=null;
+     enter(id,restore);
+     contextOverlay.hidden=true;
+     sound.enable(visible&&audible);
+     visibility();
+     if(!cover&&!book.open)focus();
+     if(!cover)note('Graphics restored.',2.6)
+   },
+   onRestoreFailed(error){
+     console.warn('WebGL recovery failed',error);
+     gpuCopy.textContent='Your browser could not restore the 3D view automatically. Reload to pick up where you left off.';
+     contextOverlay.hidden=false;gpuReload.focus({preventScroll:true})
+   }
+ });
+ function begin(resume){
    if(!cover)return;
-   if(profiles.select(found)){
+   const requested=resume&&typeof resume==='object'&&'v' in resume?validateSpot(resume):null;
+   const switched=profiles.select(found);
+   if(switched){
      motion.reload();graphics.load();sound.records.reload();
      found.clear();for(const item of profiles.load())found.add(item);
      discardNext();
-     mail.render();enter('dunes')
+     mail.render()
+   }
+   const savedSpot=requested||loadSpot(profiles.storage);
+   const restoreDunes=!requested&&savedSpot?.id==='dunes'&&(Math.hypot(savedSpot.x,savedSpot.z-2)>4||!savedSpot.ride);
+   if(switched||restoreDunes){
+     if(restoreDunes)paths.dunes=toSavedState(savedSpot);
+     enter('dunes',restoreDunes)
    }
    if($('#sound').hasAttribute('aria-pressed'))profiles.storage.setItem('km.mute',audible?'no':'yes');
    else audio(profiles.storage.getItem('km.mute')!=='yes');
    const first=!found.has('dunes')&&!mail.stamps.length&&!found.has('coordinates');
    cover=false;root.classList.remove('cover');foley('unfold',.73);focus();
+   lastSpotSig='';checkpointClock=0;dunesMoved=false;
+   if(requested&&requested.id!=='dunes'){
+     resumeOffer=null;
+     remember('dunes');stats.start();
+     resumeTo(requested);
+     return
+   }
+   resumeOffer=savedSpot&&savedSpot.id!=='dunes'?savedSpot:null;
+   if(restoreDunes){
+     remember('dunes');stats.start();
+     credits.arrive('dunes');
+     note('Back where you left off on Arrakis.',3.4);
+     return
+   }
    if(first)guide.show(true);else opening();
  }
  function stopArcade(){
@@ -622,7 +733,14 @@ function start(){
  function rescue(){
    if(book.open)close();
    begin();inputs.free();
-   if(level.recover)level.recover();else travel(id)
+   lastSpotSig='';checkpointClock=0;
+   if(level.recover){
+     level.recover();
+     if(!saveCheckpoint(true))clearSpot(profiles.storage)
+   }else{
+     clearSpot(profiles.storage);
+     travel(id)
+   }
  }
  function go(k,stop){
    if(busy)return;
@@ -645,7 +763,10 @@ function start(){
    if(k===id){close();begin()}else travel(k)
  }
  function atlas(local){
-   gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()},local);voices.settings();motion.settings();
+   const offer=resumeOffer&&resumeOffer.id!==id?resumeOffer:null;
+   gear.atlas(id,level,page,inside,go,rescue,()=>{close();begin()},local,offer,spot=>{
+     close();resumeOffer=null;resumeTo(spot)
+   });voices.settings();motion.settings();
    $('#records').onclick=()=>sound.records.settings(page,()=>atlas(local));
    const option=$('#graphics');
    option.value=graphics.mode;readout();
@@ -655,7 +776,7 @@ function start(){
    }
  }
  function send(cmd,local=false,tap){
-   if(busy||crossing||level?.caught)return;
+   if(gpu.lost||busy||crossing||level?.caught)return;
    if(guide.active())return;
    if(level?.entering&&!(level.wheel&&(cmd==='wheel'||cmd==='wheelTap'))){
      if(cmd==='switch'||cmd==='escape')level.cancelDoor?.();
@@ -726,7 +847,8 @@ function start(){
    const covered=voices.speaking&&(id==='dunes'||id==='valley'||captionsOnTop.matches);
    if(clock>0&&!covered&&(clock-=dt)<=0)$('#toast').hidden=true;
    if(!cover)stats.tick(id,wall,data);
-   if(!cover&&id==='dunes'&&(data.x||data.z))sound.records.setOut();
+   if(!cover&&id==='dunes'&&(data.x||data.z)){dunesMoved=true;sound.records.setOut()}
+   if(!cover&&dt>0&&(checkpointClock+=wall)>=10){checkpointClock=0;saveCheckpoint()}
    const current=level;
    let mix=1;
    if(dt){
@@ -774,17 +896,18 @@ function start(){
      }
    }catch(error){failedPreparation(error)}
  }
- let previousRefresh=0,repaint=null;
  function visibility(){
    // Browsers can stop callbacks before the first hidden frame. Discard
    // the elapsed time here so a return never plays four catch-up steps.
    then=previousRefresh=0;ticks.reset();
-   if(!visible||document.hidden){
+   if(gpu.lost||!visible||document.hidden){
+     if(!gpu.lost&&(document.hidden||!visible))saveCheckpoint(true);
      if(repaint!==null)cancelAnimationFrame(repaint);
      repaint=null;level?.pauseFilm?.()
    }else if(repaint===null)repaint=requestAnimationFrame(frame)
  }
  function frame(now){
+   if(gpu.lost){repaint=null;return}
    repaint=requestAnimationFrame(frame);
    const refresh=now-previousRefresh;previousRefresh=now;
    if(arcade){
@@ -812,8 +935,9 @@ function start(){
    if(!visible){voices.stop();inputs.free();stats.send()}
    // Scrolling an embedded game offscreen leaves the document visible.
    // Pause the mixer without changing the player's saved sound setting.
-   sound.enable(visible&&audible)
+   sound.enable(visible&&audible&&!gpu.lost)
  }).observe(root);
+ addEventListener('pagehide',()=>saveCheckpoint(true));
  document.addEventListener('visibilitychange',visibility);
  visibility()
 }

@@ -1,7 +1,14 @@
+// Format a millisecond split delta cleanly (e.g. "-0.34 s", "+0.18 s", "0.00 s").
+export function formatSplitDelta(ms){
+ const d=Math.round(ms/10)*10;
+ const sign=d>0?'+':d<0?'-':'';
+ return sign+(Math.abs(d)/1000).toFixed(2)+' s'
+}
+
 // Log crossings at fixed track distances rather than once per frame, so a
 // laptop and a phone produce equally small laps. Times are in milliseconds.
-export function lapBook({T,scene,road,length},storage,garage,drivers){
- const key='km.salt.splits.v1',n=512,step=length/n;
+export function lapBook({T,scene,road,roadAt,length},storage,garage,drivers){
+ const key='km.salt.splits.v1',n=512,step=length/n,quarter=n/4;
  const {min,max,abs,round,floor}=Math,lerp=(a,b,q)=>a+(b-a)*q;
  const mix=(a,b,s)=>min(1,max(0,(s-a)/(b-a)));
  let best=null;
@@ -17,7 +24,10 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
    abs(m[0])<=161&&abs(m[1])<=100&&m[2]>=0&&m[2]<=3&&(m[3]===0||m[3]===1));
  if(best&&(!Array.isArray(best.moves)||best.moves.length!==n+1||!best.moves.every(valid)))delete best.moves;
  let rows=[],moves=[],start=null,lap=0,ref=null,runUp=0,lastX=0,lastY=0,delta=null,newLap=false,model=null,pose='',enabled=true;
- const times=[];
+ let latestSplit=null,prevSectorMs=0;
+ const times=[],splits=[];
+ const ghostFrame=roadAt?{v:new T.Vector3(),f:new T.Vector3(),rot:new T.Quaternion(),right:new T.Vector3(),up:new T.Vector3(),bend:0}:null;
+ const ghostPos=new T.Vector3();
  const material=new T.ShaderMaterial({
    transparent:true,depthWrite:false,uniforms:{fade:{value:1}},
    vertexShader:`
@@ -40,7 +50,8 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
  });
  function hide(){if(model)model.visible=false}
  function reset(){
-   start=null;lap=0;ref=null;runUp=0;times.length=0;rows=[];moves=[];delta=null;newLap=false;hide()
+   start=null;lap=0;ref=null;runUp=0;times.length=0;splits.length=0;
+   rows=[];moves=[];delta=null;latestSplit=null;prevSectorMs=0;newLap=false;hide()
  }
  function cross(me,previous,clock,dt,lean,move=null){
    if(lap===2)return;
@@ -48,9 +59,26 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
    while(next<=me.s&&lap<2){
      const q=me.s>previous?mix(previous,me.s,next):1;
      const t=clock-dt*(1-q),x=round(100*lerp(lastX,me.x,q)),h=round(100*lerp(lastY,me.lift,q));
-     if(start===null){ref=best;start=t;runUp=round(t*1000)}
+     if(start===null){ref=best;start=t;runUp=round(t*1000);prevSectorMs=0}
      const sample=[round(1000*(t-start)),x,h,round(lean*100)];
+     const idx=rows.length;
      rows.push(sample);moves.push(move);
+     // Record live quarter-lap checkpoint split deltas against the saved PB ghost.
+     if(idx>0&&idx%quarter===0){
+       const sector=idx/quarter,elapsed=sample[0],sectorMs=elapsed-prevSectorMs;
+       if(ref){
+         const refElapsed=ref.rows[idx][0];
+         const refSectorMs=refElapsed-(idx>quarter?ref.rows[idx-quarter][0]:0);
+         latestSplit={
+           lap:lap+1,sector,elapsed,
+           delta:elapsed-refElapsed,
+           sectorMs,sectorDelta:sectorMs-refSectorMs,
+           clock:t
+         };
+         splits.push(latestSplit)
+       }
+       prevSectorMs=elapsed
+     }
      if(rows.length===n+1){
        const elapsed=sample[0];
        times.push(elapsed);
@@ -59,7 +87,7 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
          try{storage.setItem(key,JSON.stringify(best))}catch{}
          newLap=true
        }
-       lap++;start=t;rows=[[0,x,h,sample[3]]];moves=[move];
+       lap++;start=t;prevSectorMs=0;rows=[[0,x,h,sample[3]]];moves=[move];
        if(lap===1)ref=best
      }
      next=lap*length+rows.length*step
@@ -107,7 +135,8 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
    const ms=(clock-start)*1000,r=ref.rows;
    if(ms>=r[n][0])return;
    const {s,x,h,turn,twist,move}=sample(ms,ref);
-   const v=road(s,x,h+.055),gap=s+lap*length-me.s;
+   const v=roadAt?roadAt(s,x,h+.055,ghostFrame):road(s,x,h+.055);
+   const gap=s+lap*length-me.s;
    const fade=mix(1.85,5.8,Math.hypot(gap,me.x-x))*mix(-1,3,gap)*mix(97,64,gap);
    if(fade>.015){
      prepare(ref.driver,ref.bike);
@@ -115,9 +144,12 @@ export function lapBook({T,scene,road,length},storage,garage,drivers){
      model.scale.setScalar(1);model.position.copy(v.v);model.quaternion.copy(v.rot);
      model.rotateY(-turn*.28-Math.sign(move?.[0]||0)*(ref.bike?.185:.337)+Math.PI*2*(twist>0?1-twist*twist:-twist));model.rotateZ(turn*(ref.bike?-.45:.058))
    }
-   return v.v
+   return ghostPos.copy(v.v)
  }
- return {cross,show,prepare,reset,times,sample,get runUp(){return runUp},
+ return {cross,show,prepare,reset,times,splits,sample,get runUp(){return runUp},
    get finalLap(){return best?.lap===2},get driver(){return best?.driver},get bike(){return best?.bike},get enabled(){return enabled},toggle(){enabled=!enabled},
-   get delta(){return enabled?delta:null},get fastest(){return best?.rows[n][0]},get newLap(){return newLap}}
+   get delta(){return enabled?delta:null},
+   get latestSplit(){return latestSplit},
+   get pbSplits(){return best?[best.rows[quarter][0],best.rows[quarter*2][0],best.rows[quarter*3][0],best.rows[n][0]]:null},
+   get fastest(){return best?.rows[n][0]},get newLap(){return newLap}}
 }

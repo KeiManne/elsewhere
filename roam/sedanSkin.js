@@ -272,7 +272,8 @@ export function sedanSkin(T,{body,lit,lamps,doors,windshield,batch,shell,panes,p
    });
    panel.patch(0x8d9aab,12,1,(u,v)=>[s*(.993+.093*v*cos(u*2*PI)),.985+.046*v*sin(u*2*PI),-.778]);
    for(const [part,mat] of [[panel,finish],[window,glass],[handle,finish]]){
-     const mesh=new T.Mesh(part.geometry(),mat);mesh.position.copy(pivot.position).negate();pivot.add(mesh);
+     const geo=part.geometry();geo.computeBoundingSphere();
+     const mesh=new T.Mesh(geo,mat);mesh.position.copy(pivot.position).negate();pivot.add(mesh);
      if(part===handle)handles.push(mesh)
    }
    box(seal,s*.611,.246,2.017,.207,.103,.146);

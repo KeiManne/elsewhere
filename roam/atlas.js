@@ -1,4 +1,5 @@
 import {places,main} from './places.js';
+import {discoveryProgress} from './post.js';
 import {stills} from './departures.js';
 import {melbourneStops} from './melbourneStops.js';
 import {melbournePlan} from './melbournePlan.js';
@@ -21,7 +22,7 @@ const words=s=>s.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').
 function destinations(api,found){
  const garage=found.has('boss')||!found.has('altima')?'Lucky’s Garage':found.has('parcel')?'Volga Tower':'Afterglow Mart';
  const shortcuts={garage:[garage,'key'],ridge:['High Dunes','sun'],beach:['Ocean Drive','car'],cantina:['Cantina','vinyl']};
- const extra={dunes:'desert high dunes',city:'driving grand theft auto port',valley:'blocks crafting',circuit:'racing karts harbour run',liner:'space station',nyc:'New York NYC',gym:'boxing gym Phil',jazz:'jazz bar Ren',melbourne:'Southbank',beach:'South Beach',taqueria:'tacos dinner counter Melbourne',garage:'garage mission'};
+ const extra={dunes:'desert high dunes sirocco',city:'driving grand theft auto port nami',valley:'blocks crafting blossom vale',circuit:'racing karts harbour run salt',liner:'space station peregrine',nyc:'New York NYC broadway',gym:'boxing gym Phil integr8',jazz:'jazz bar Ren chiefs',melbourne:'Southbank yarra flinders',beach:'South Beach ocean drive',taqueria:'tacos dinner counter Melbourne',garage:'garage mission lucky altima',house:'home letter garden veranda'};
  function ticket(k){
    const [name,icon]=shortcuts[k]||[places[k].name,places[k].icon||'sun'];
    return {k,name,icon,find:extra[k]||''}
@@ -38,6 +39,7 @@ function destinations(api,found){
 function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
  const groups=destinations(api,found);
  const input=$('#find-place'),clear=$('#clear-place'),all=$('#places'),list=$('#matches'),count=$('#match-count');
+ const progress=$('.atlas-progress'),resumeBar=$('.atlas-resume');
  const entries=[];
  for(const [title,items] of groups){
    const section=document.createElement('section');
@@ -48,6 +50,7 @@ function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
      b.innerHTML=(stills[k]?'<img class="viewprint" alt="" draggable="false" src="'+stills[k]+'">':icons[icon])+
        '<span>'+name+'</span>'+(id===k?pointer:icons.out);
      if(id===k)b.setAttribute('aria-current','location');
+     if(found.has(k))b.dataset.visited='';
      b.onclick=()=>go(k);
      section.append(b);
      entries.push({...entry,find:entry.find+' '+title,action:b.onclick});
@@ -67,6 +70,8 @@ function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
  function filter(){
    const q=words(input.value),parts=q.split(' ');
    clear.hidden=!input.value;all.hidden=!!q;list.hidden=!q;
+   if(progress)progress.hidden=!!q;
+   if(resumeBar)resumeBar.hidden=!!q;
    list.replaceChildren();count.textContent='';
    if(!q)return;
    const score=({name})=>words(name)===q?0:words(name).startsWith(q)?1:words(name).includes(q)?2:3;
@@ -75,8 +80,9 @@ function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
      return parts.every(w=>text.includes(w))
    }).sort((a,b)=>score(a)-score(b));
    count.textContent=hits.length?hits.length+(hits.length===1?' place':' places'):'No places found. Try another name.';
-   for(const {name,where,action,k} of hits){
+   for(const [idx,{name,where,action,k}] of hits.entries()){
      const b=document.createElement('button');
+     if(idx===0)b.className='top-hit';
      const act=where==='Waypoint'?(name===target?.name?'Clear waypoint':'Mark on map'):where||(k===id?'Here':'Travel');
      b.innerHTML='<span></span><small>'+act+'</small>'+(where==='Waypoint'?pin:icons.out);
      b.querySelector('span').textContent=name;b.onclick=action;
@@ -90,8 +96,13 @@ function directory({$,icons,id,api,found,go,mark,target},s,showStops,turn){
    if(e.key==='/'&&e.target!==input){e.preventDefault();turn(false);input.focus();input.select();return}
    if(e.key==='Escape'&&input.value&&e.target.closest('#directory')){e.preventDefault();reset();return}
    if(e.key==='Enter'&&e.target===input&&!list.hidden){e.preventDefault();list.querySelector('button')?.click();return}
+   if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.target.closest('#leaf-nav')){
+     const nav=[...$('#leaf-nav').children],pos=nav.indexOf(e.target);
+     if(pos>=0){e.preventDefault();nav[(pos+(e.key==='ArrowLeft'?-1:1)+nav.length)%nav.length].focus();return}
+   }
    if(!['ArrowUp','ArrowDown'].includes(e.key)||!e.target.closest('#directory')||e.target.closest('[data-feedback]'))return;
-   const buttons=[input,...(list.hidden?all:list).querySelectorAll('button')];
+   const extras=list.hidden?[progress,resumeBar].filter(b=>b&&!b.hidden):[];
+   const buttons=[input,...extras,...(list.hidden?all:list).querySelectorAll('button')];
    e.preventDefault();
    buttons[(buttons.indexOf(e.target===clear?input:e.target)+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length].focus()
  }
@@ -165,11 +176,17 @@ function groundPlan(map,s,points,render,add){
 }
 
 export function openAtlas(options){
- const {$,api,found,icons,id,level,page,inside,go,recover,local,target,render,mark}=options;
+ const {$,api,found,icons,id,level,page,inside,go,recover,local,target,render,mark,resumeSpot,onResumeSpot}=options;
  const s=level.chart?.()||{x:0,z:2,yaw:0,points:[]};
  const melbourne=id==='melbourne';
  const guide=level.guide?.()||(level.airborne?'Drag to steer. The map shows where you took off.':api.mobile()?places[id].touch:places[id].guide);
  const clue=api.post.ready&&!found.has('coordinates')?'Your letter is waiting at Keith’s house.':!found.has('jazz')?'Look for the amber lanterns in GTA 5.5.':!found.has('house')?'Check the window table in the jazz bar.':'Keith’s house is southwest, beyond the high dunes.';
+ const progress=discoveryProgress(found);
+ const pips=progress.stampStates.map(st=>'<i class="'+(st.earned?'on':'')+'" style="--stamp:'+st.ink+'" title="'+st.title+(st.earned?': collected':': open')+'"></i>').join('');
+ const stampText=progress.stamps===progress.stampsTotal?'All 4 stamps':progress.stamps+' of '+progress.stampsTotal+' stamps';
+ const summary=`<button type="button" class="atlas-progress" title="Open missions"><span class="pips" aria-hidden="true">${pips}</span><span class="counts"><strong>${stampText}</strong><span>${progress.keepsakes} ${progress.keepsakes===1?'keepsake':'keepsakes'}</span><span>${progress.worlds} ${progress.worlds===1?'world':'worlds'}</span></span>${icons.arrow}</button>`;
+ const resumeHtml=resumeSpot&&resumeSpot.id!==id&&places[resumeSpot.id]&&onResumeSpot?
+   `<button type="button" class="atlas-resume"><span>Last visit</span><strong>Return to ${places[resumeSpot.id].name}</strong>${icons.arrow}</button>`:'';
  page('Quick travel',`<div class="spread">
    <section id="local-map" class="leaf" aria-labelledby="district">
     <div class="charthead"><h2 id="district" tabindex="-1"></h2><div id="map-mode"></div></div>
@@ -177,6 +194,7 @@ export function openAtlas(options){
    </section>
    <section id="directory" class="leaf" aria-label="Travel destinations">
     <div class="place-search">${glass}<input type="text" id="find-place" placeholder="Find a place" aria-label="Find a place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button id="clear-place" aria-label="Clear search" hidden>${icons.close}</button><kbd>/</kbd></div>
+    ${summary}${resumeHtml}
     <div id="places"></div><output id="match-count" aria-live="polite"></output><div id="matches" hidden></div>
     <div class="return-mail"><span>Elsewhere beta</span><button data-feedback>Give feedback ${icons.arrow}</button></div>
    </section>
@@ -203,26 +221,39 @@ export function openAtlas(options){
      '<div><label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="performance">Performance</option></select></label>'+
      '<output id="resolution"></output></div></details>');
  $('#rescue').onclick=recover;$('#jobs').onclick=api.post.open;
+ const progressBtn=$('.atlas-progress');if(progressBtn)progressBtn.onclick=api.post.open;
+ const resumeBtn=$('.atlas-resume');if(resumeBtn)resumeBtn.onclick=()=>onResumeSpot(resumeSpot);
  const spread=inside.querySelector('.spread'),tabs=$('#leaf-nav').children,map=$('#atlas'),note=$('.chartnote'),mode=$('#map-mode'),index=$('#map-names');
- let leftPage=melbourne||!!local,more=false,layout;
- function selected(){
+ let leftPage=melbourne||!!local,more=false,layout,gliding=0;
+ function syncTabs(){
    const single=spread.scrollWidth>spread.clientWidth+1;
-   if(single)leftPage=spread.scrollLeft<spread.clientWidth/2;
-   else more=false;
+   if(!single)more=false;
    spread.inert=more;
    const active=more?2:leftPage?0:1;
    for(const [i,b] of Array.from(tabs).entries())b.setAttribute('aria-pressed',String(i===active));
    for(const [i,leaf] of Array.from(spread.children).entries())leaf.inert=single&&active!==i
  }
- function turn(left){
+ function selected(){
+   const single=spread.scrollWidth>spread.clientWidth+1;
+   if(single&&performance.now()>=gliding)leftPage=spread.scrollLeft<spread.clientWidth/2;
+   syncTabs()
+ }
+ function turn(left,smooth=false){
    for(const section of inside.querySelectorAll('details[open]'))section.open=false;
    more=false;
    leftPage=left;
-   spread.scrollLeft=left?0:spread.scrollWidth-spread.clientWidth;
-   selected()
+   const dest=left?0:spread.scrollWidth-spread.clientWidth;
+   if(smooth&&!api.reduced&&spread.scrollTo){
+     gliding=performance.now()+360;
+     spread.scrollTo({left:dest,behavior:'smooth'})
+   }else{
+     gliding=0;
+     spread.scrollLeft=dest
+   }
+   syncTabs()
  }
- tabs[0].onclick=()=>turn(true);tabs[1].onclick=()=>turn(false);
- tabs[2].onclick=()=>{more=true;selected()};
+ tabs[0].onclick=()=>turn(true,true);tabs[1].onclick=()=>turn(false,true);
+ tabs[2].onclick=()=>{more=true;gliding=0;syncTabs();$('#map-tools').scrollTop=0};
  $('#map-search').onclick=()=>{turn(false);$('#find-place').focus()};
  spread.onscroll=selected;
  const resize=new ResizeObserver(()=>{
@@ -235,6 +266,7 @@ export function openAtlas(options){
    }else index.style.removeProperty('--row')
  });
  resize.observe(spread);resize.observe(map);resize.observe(index);
+ $('#book').addEventListener('close',()=>resize.disconnect(),{once:true});
  function chart(rail){
    const preview=rail&&!melbourne;
    layout=null;

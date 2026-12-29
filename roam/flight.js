@@ -15,6 +15,7 @@ import {iceRun} from './iceRun.js';
 import {mailFleet} from './mailFleet.js';
 import {cloudDeck} from './cloudDeck.js';
 import {bodies,stationSite,surfaceSun,orbitalSun,landingFrame} from './sky.js';
+import {detectDeepSpaceTarget} from './spaceComet.js';
 import {plateHull} from './airframe.js';
 import {glider} from './wings.js';
 
@@ -52,6 +53,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  const wings=glider(T,skiff,camera);
  plateHull(T,scene,wings.paint,'wing');
  const stream=particles(T,scene);
+ const plasma=entryPlasma(T,skiff.root);
  const where=api.root.querySelector('#where');
  const launch=document.createElement('button'),hud=document.createElement('div');
  launch.id='launch';launch.title=api.mobile()?'Take off or return to Arrakis':'Take off or return to Arrakis (T)';
@@ -188,6 +190,8 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    label();cut=true
  }
  let deep=null,stars=null,jump=null,pending=-1,loss=null,surveying=0,groundRun=null,transfer=null;
+ let spotId='',spotAge=0,ringFlash=0,ringSlalom=0;
+ const spotScratch={x:0,y:0,z:0};
  const haven=V(),arrivalView=V(),arrivalUp=V();
  const planetsFar=neighbours.map(b=>({...b,centre:V(b.x,b.y,b.z)}));
  const localStar=vacuumSun.clone().multiplyScalar(10500);
@@ -309,10 +313,18 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    loss.reason=reason;loss.age=0;loss.moving=showImpact();
    wings.hit(0,loss.moving);loss.update(0)
  }
- function heat(intensity){
+ function heat(intensity,kind='solar'){
    wings.heat(travel,intensity,showImpact());
-   flareScreen.style.background=intensity>.001?'radial-gradient(ellipse,transparent 12%,#f65a16a1 62%,#fc791b 96%)':'';
-   flareScreen.style.opacity=String(intensity)
+   plasma.update(travel,intensity,kind,!!api.reduced);
+   if(intensity>.001){
+     const tint=kind==='venus'?'radial-gradient(ellipse,transparent 14%,#e8a22999 64%,#ffc43b 96%)'
+       :kind==='earth'?'radial-gradient(ellipse,transparent 14%,#f5732ca6 60%,#ffd38a 96%)'
+       :kind==='mars'?'radial-gradient(ellipse,transparent 18%,#d95f3c88 64%,#f58c56 96%)'
+       :kind==='saturn'?'radial-gradient(ellipse,transparent 24%,#5ecbff52 68%,#a4ecff 96%)'
+       :'radial-gradient(ellipse,transparent 12%,#f65a16a1 62%,#fc791b 96%)';
+     flareScreen.style.background=tint
+   }else flareScreen.style.background='';
+   flareScreen.style.opacity=String(api.reduced?intensity*.45:intensity)
  }
  function deepLight(){
    sky.lightAxis.value.copy(p).normalize().negate();
@@ -348,33 +360,56 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    area.sun.intensity=.29+direct*clamp(5.38*Math.sqrt(36000/p.length()),2.3,9.4);
    area.sun.target.position.copy(p);area.sun.position.copy(p).addScaledVector(axis,76);
    area.sun.color.copy(white).lerp(sunset,deep.heat);
-   stars.tick(travel,forward,clamp((speed-1000)/6000,0,1),p)
+   const skyWarp=!api.reduced&&api.motion.speed?clamp((speed-1000)/6000,0,1):0;
+   stars.tick(travel,forward,skyWarp,p)
  }
  function steerDeep(dt,input){
    const before=deep.locked,pass=deep.pass,sight=deep.sight;deep.update(dt,input);
    if(deep.loss){crash(deep.loss);return}
    const b=selectedBody();
    if(before!==deep.locked||deep.entry){
-     surveying=0;deepLabel();
+     surveying=0;ringSlalom=0;deepLabel();
      if(deep.entry){
        api.remember('orbit-'+b.key);if(!pass)api.note(courseNote(b,api),3.8)
      }
    }
    if(!deep.locked&&(before||sight!==deep.sight))reticle();
    speed=deep.speed;bank=deep.bank;
+   ringFlash=max(0,ringFlash-dt*2.4);
    if(deep.ring)recoil=max(recoil,.11);
+   if(deep.nearMiss){
+     recoil=max(recoil,.19*deep.nearMiss.intensity);
+     ringFlash=max(ringFlash,.52+.42*deep.nearMiss.intensity);
+     ringSlalom++;
+     if(deep.pass&&ringSlalom%3===0)api.note('Close pass through the ice. '+ringSlalom+' clean dodges.',2.1)
+   }
+   if(deep.inRingGap)api.note('Clean through the Cassini gap.',2.5);
+   // Rare deep-space comet & Earth-to-Saturn mail-convoy beacon spotting/scanning.
+   let spotted=null;
+   if(!deep.pass&&!surveying){
+     spotted=detectDeepSpaceTarget(p,forward,travel,spotScratch);
+     if(spotted&&!api.has?.(spotted.id)){
+       if(spotId!==spotted.id){spotId=spotted.id;spotAge=0}
+       spotAge+=dt*(spotted.close?1.65:1);
+       if(spotAge>=1.15){
+         api.remember?.(spotted.id);api.foley(spotted.cue,.82);
+         api.note(spotted.log,4.4);spotId='';spotAge=0
+       }
+     }else{spotId='';spotAge=0}
+   }else{spotId='';spotAge=0}
    if(deep.pass){
      if(pass.gust>0){
        api.foley('buffet',pass.gust,pass.bank);recoil=max(recoil,.29*pass.gust)
      }
      if(!pass.reached){
-       readout.textContent=round(pass.distance).toLocaleString('en-US')+' km to signal'
+       const prefix=ringFlash>.2?'Close pass, ':'';
+       readout.textContent=prefix+round(pass.distance).toLocaleString('en-US')+' km to signal'
      }else{
        if(!pass.reported){
          pass.reported=true;api.remember('sol-'+b.key);
          api.foley('survey');api.note(b.key==='jupiter'?'The whole sky turned red. Still '+round(deep.range)+' km above the storm.':b.log,3.4)
        }
-       readout.textContent=deep.detail
+       readout.textContent=ringFlash>.2?'Close pass, '+deep.detail:deep.detail
      }
    }else if(surveying){
      surveying+=dt;readout.textContent=Math.round(min(1,surveying/2)*100)+'%  ·  Receiving signal';
@@ -384,12 +419,24 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      }
    }else{
      const sighted=!rear&&deep.sight&&deep.sight!==b;
-     const value=sighted?rangeText(p.distanceTo(deep.sight.centre)-deep.sight.r)+'  ·  '+rangeText(speed)+'/s':deep.detail;
+     const scanning=spotted&&!api.has?.(spotted.id)&&spotAge>.08;
+     const value=scanning?spotted.name+' '+Math.round(min(1,spotAge/1.15)*100)+'%'
+       :sighted?rangeText(p.distanceTo(deep.sight.centre)-deep.sight.r)+'  ·  '+rangeText(speed)+'/s':deep.detail;
      if(value!==readout.textContent)readout.textContent=value;
-     const state=deep.mode==='orbit'?'In orbit':deep.mode==='climb'?'Pulling up':!deep.locked?'Free flight':input.z<-.24?'Braking':speed>2320?'Cruising':'Approaching';
+     const state=scanning?'Tracking signal':deep.mode==='orbit'?'In orbit':deep.mode==='climb'?'Pulling up':!deep.locked?'Free flight':input.z<-.24?'Braking':speed>2320?'Cruising':'Approaching';
      if(status.textContent!==state)status.textContent=state
    }
-   caution(deep.warning,deep.heat);heat(deep.heat);deepLight()
+   caution(deep.warning,deep.heat);
+   // Subtle atmospheric entry plasma shimmer when skimming Earth, Venus or Saturn's rings.
+   const nearBody=planetsFar[deep.nearest-earth];
+   const altRatio=nearBody?(p.distanceTo(nearBody.centre)-nearBody.r)/nearBody.r:9;
+   let shimmer=deep.heat,kind='solar';
+   if(shimmer<=.02&&nearBody){
+     if(nearBody.key==='venus'&&altRatio<.32){shimmer=smooth((.32-altRatio)/.32)*.36;kind='venus'}
+     else if(nearBody.key==='earth'&&altRatio<.24){shimmer=smooth((.24-altRatio)/.24)*.28;kind='earth'}
+     else if(nearBody.key==='saturn'&&ringFlash>.02){shimmer=ringFlash*.42;kind='saturn'}
+   }
+   heat(shimmer,kind);deepLight()
  }
  let basin=null,clearing=0;
  function beginLanding(site){
@@ -474,7 +521,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    const atmosphere=b.index===earth||b.key==='mars'||b.key==='venus';
    if(!leg.crossed&&u>.51){leg.crossed=true;api.foley(atmosphere?'cloud':'pressure',.68)}
    if(api.reduced||!basin&&u>.77)cover(smooth((u-(api.reduced?0:.77))/(api.reduced?1:.23)));
-   else if(atmosphere)heat(sin(PI*v)*.73);
+   else if(atmosphere)heat(sin(PI*v)*(b.key==='venus'?.82:.73),b.key);
    if(u<1)return;
    if(!basin){
      leg.opening=true;api.prompt('');api.camp.earthVisit=true;
@@ -921,9 +968,12 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    // Load is filtered in ship space. Pitch the shoulders into acceleration
    // and absorb braking at the elbows, leaving the chase camera free.
    skiff.update(dt,t,4+power*22,-bank,-.27*load-.049*power);
-   stream.visible=!!api.motion.speed&&space>.9&&speed>92;
+   stream.visible=!api.reduced&&!!api.motion.speed&&space>.9&&speed>92;
    if(stream.visible){
-     stream.position.copy(p);stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(deep?min(1990,speed*.4):min(1180,speed))
+     const warp=deep?clamp((speed-850)/7500,0,1):0;
+     stream.position.copy(p);
+     stream.material.uniforms.warp.value=warp;
+     stream.material.uniforms.velocity.value.copy(forward).multiplyScalar(deep?min(2650,speed*.46):min(1180,speed))
    }
    wings(api.reduced?0:t,stage?smooth(h/21):1,power,bank,load,stage?h:0);
    // A visual chase spring is independent of steering. During orbit the radial
@@ -999,29 +1049,77 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    get onIce(){return !!ice?.outside},get walking(){return groundRun?.outside?(groundRun.site.air?'sulphur':'survey'):null},get motorSpeed(){return ice?ice.thrust:groundRun?groundRun.thrust:jump?30:transfer?21:deep?min(30,3+Math.sqrt(speed)*.34):min(30,speed*.055)},get active(){return !!mode},get outside(){return !deep&&!locked&&p.length()>8180&&p.distanceTo(localStar)>4100},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
    get speed(){return speed},get targetIndex(){return departFor??deep?.course??(pending>=earth?pending:selected)},
-   prepareLanding,dispose(){clearSurvey();ice?.dispose();loss?.dispose();groundRun?.dispose();basin?.dispose();stars?.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
+   prepareLanding,dispose(){clearSurvey();ice?.dispose();loss?.dispose();groundRun?.dispose();basin?.dispose();stars?.dispose();plasma.dispose();stream.removeFromParent();stream.geometry.dispose();stream.material.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
 }
 
-// A repeating volume of ice grains in fixed world coordinates. Each mark spans
-// a short exposure in the direction of travel, so a turn moves the vanishing point.
+// Bow-shock plasma shimmer wrapped around the skiff nose during atmospheric entry.
+function entryPlasma(T,parent){
+ const geom=new T.ConeGeometry(2.15,5.8,18,1,true);
+ geom.rotateX(-PI/2);geom.translate(0,.28,-1.4);
+ const mat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+   uniforms:{clock:{value:0},strength:{value:0},colour:{value:new T.Color(0xff7e33)}},
+   vertexShader:'varying vec2 u;varying vec3 n,v;void main(){u=uv;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
+   fragmentShader:`
+     varying vec2 u;varying vec3 n,v;
+     uniform float clock,strength;uniform vec3 colour;
+     void main(){
+       float rim=pow(1.-abs(dot(n,v)),1.6);
+       float wave=.72+.28*sin(u.x*37.7+u.y*16.-clock*19.);
+       float lead=smoothstep(.0,.28,u.y)*(1.-smoothstep(.55,1.,u.y));
+       float alpha=strength*lead*(.35+.85*rim)*wave;
+       vec3 col=mix(colour,vec3(1.,.96,.86),smoothstep(.45,1.,rim*wave)*lead);
+       gl_FragColor=vec4(col*alpha*1.35,alpha*.72);
+     }`
+ });
+ const mesh=new T.Mesh(geom,mat);
+ mesh.visible=false;mesh.frustumCulled=false;parent.add(mesh);
+ return {
+   update(t,intensity,kind,reduced){
+     mesh.visible=!reduced&&intensity>.03;
+     if(!mesh.visible)return;
+     mat.uniforms.clock.value=t;
+     mat.uniforms.strength.value=intensity;
+     mat.uniforms.colour.value.setHex(kind==='venus'?0xffbf38:kind==='saturn'?0x7ae3ff:kind==='mars'?0xf07a4a:0xff8236)
+   },
+   dispose(){mesh.removeFromParent();geom.dispose();mat.dispose()}
+ }
+}
+
+// A repeating volume of ice grains and deep-space star-parallax streaks in fixed
+// world coordinates. Each mark spans a short exposure along travel velocity.
 function particles(T,scene){
- const g=new T.BufferGeometry(),pairs=[];
- for(let i=0;i<650;i++){
-   const x=220*((i*.754878)%1-.5),y=220*((i*.56984)%1-.5),z=110*Math.sin(i*33.5);
-   pairs.push(x,y,z,x,y,z)
+ const g=new T.BufferGeometry(),pairs=[],layers=[];
+ const total=1040;
+ for(let i=0;i<total;i++){
+   const far=i>=650?1:0;
+   const span=far?340:220;
+   const x=span*((i*.754878)%1-.5),y=span*((i*.56984)%1-.5),z=(span*.5)*Math.sin(i*33.5);
+   pairs.push(x,y,z,x,y,z);
+   layers.push(far,far)
  }
  g.setAttribute('position',new T.Float32BufferAttribute(pairs,3));
+ g.setAttribute('aLayer',new T.Float32BufferAttribute(layers,1));
  const stream=new T.LineSegments(g,new T.ShaderMaterial({
-   uniforms:{velocity:{value:new T.Vector3()}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-   vertexShader:`uniform vec3 velocity;varying float fade;
+   uniforms:{velocity:{value:new T.Vector3()},warp:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`uniform vec3 velocity;uniform float warp;attribute float aLayer;varying float fade;varying float starTint;
      void main(){
-       vec3 p=mod(position-cameraPosition+110.,220.)-110.;
+       float span=mix(220.,340.,aLayer);
+       vec3 p=mod(position-cameraPosition+span*.5,span)-span*.5;
        float end=mod(float(gl_VertexID),2.);
        float d=length(p);
-       fade=(1.-end)*(1.-smoothstep(39.,104.,d))*smoothstep(8.,24.,d)*smoothstep(91.,345.,length(velocity));
-       gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p-.010*end*velocity,1.);
+       float speedLen=length(velocity);
+       float layerVis=mix(1.,smoothstep(.05,.45,warp),aLayer);
+       fade=(1.-end)*(1.-smoothstep(span*.18,span*.47,d))*smoothstep(8.,24.,d)*smoothstep(91.,345.,speedLen)*layerVis;
+       starTint=aLayer*warp;
+       float stretch=mix(.010,.0185,warp)*(1.+.45*aLayer);
+       gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p-stretch*end*velocity,1.);
      }`,
-   fragmentShader:'varying float fade; void main(){gl_FragColor=vec4(.89,.84,.70,fade*.65);}'
+   fragmentShader:`varying float fade;varying float starTint;
+     void main(){
+       vec3 col=mix(vec3(.89,.84,.70),vec3(.74,.89,1.08),starTint);
+       gl_FragColor=vec4(col,fade*(.65+.22*starTint));
+     }`
  }));
  stream.frustumCulled=false;stream.visible=false;scene.add(stream);
  return stream

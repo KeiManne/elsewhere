@@ -156,6 +156,15 @@
 .atlas .place-search kbd{padding:2px 6px;border:1px solid var(--rule);font:15px var(--mono);border-radius:3px}
 #clear-place{width:44px}
 #clear-place:not([hidden])+kbd{display:none}
+.atlas-progress,.atlas-resume{width:100%;justify-content:flex-start;text-align:left;gap:10px;border-bottom:1px solid var(--rule);padding:8px 4px;min-height:44px;transition:background-color 110ms ease,color 110ms ease,transform 95ms cubic-bezier(.2,.8,.2,1)}
+.atlas-progress{font:13px/1.25 var(--mono);color:var(--muted)}
+.atlas-progress .counts{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 11px;min-width:0}
+.atlas-progress strong{color:var(--ink);font-weight:400}
+.atlas-progress .ic,.atlas-resume .ic{margin-left:auto;width:15px;height:15px;color:var(--red);flex:none}
+.atlas-resume{background:#ae301c12;padding:8px 10px;margin-top:8px;border:1px solid #ae301c3b;border-radius:3px}
+.atlas-resume>span{font:11px/1.1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--red);flex:none}
+.atlas-resume strong{font:400 18px/1.15 var(--serif);color:var(--ink)}
+#matches button.top-hit{background:#ae301c0f;padding-inline:6px;border-radius:2px}
 #places,#places section:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(14px,2cqw,26px)}
 #places section:first-child,#places section:first-child h3{grid-column:1/-1}
 #places h3,#match-count{font:15px/1.1 var(--mono);color:var(--red);margin:17px 0 4px;letter-spacing:.035em}
@@ -193,10 +202,12 @@
 #atlas.rail [data-stop=station]{width:max-content;max-width:calc(var(--street) + 8px)}
 @media (hover:hover) and (pointer:fine){
  #book.atlas button:hover,#book.atlas summary:hover,#places button:hover .ic{color:var(--red)}
+ .atlas-progress:hover,.atlas-resume:hover{background:#ae301c1a}
  #atlas.terrain button:hover span{background:var(--red);color:var(--paper)}
  #atlas.rail button:hover span{text-shadow:none;-webkit-text-stroke:0;background:var(--red);color:var(--paper)}
 }
 #book.atlas button:active,#book.atlas summary:active{color:var(--red)}
+.atlas-progress:active,.atlas-resume:active,.atlas #leaf-nav button:active,.atlas #rescue:active{transform:scale(.975)}
 @container(max-width:950px){
  .atlas .mapfoot{column-gap:12px}
  #places button,#matches button{font-size:18px;gap:7px}
@@ -234,7 +245,8 @@
  .atlas #rescue{grid-area:3/4/4/5}
  .atlas #leaf-nav button,.atlas #rescue{
   flex-direction:column;min-height:var(--tools);gap:5px;font:16px/1 var(--serif);
-  border-top:1px solid var(--ink);color:var(--muted);position:relative
+  border-top:1px solid var(--ink);color:var(--muted);position:relative;
+  transition:color 120ms ease,border-color 120ms ease,box-shadow 120ms ease,transform 95ms cubic-bezier(.2,.8,.2,1)
  }
  .atlas #leaf-nav .ic,.atlas #rescue .ic{height:22px;width:22px;color:inherit}
  .atlas #leaf-nav button[aria-pressed=true]{color:var(--red);box-shadow:inset 0 2px var(--red);border-color:var(--red)}

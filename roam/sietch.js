@@ -69,7 +69,24 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    }
    return {part,add,box,pot,orb,line,sheet,finish}
  }
- const bounds=[],people=[],turbines=[],banners=[],canopies=[];
+ const bounds=[],people=[],turbines=[],banners=[],canopies=[],lanternRopes=[];
+ const mobile=!!(scene.userData.touchAuto||scene.userData.lowPower);
+ // Shared hanging lantern geometry (iron drop + glowing glass bulb) for swaying courtyard strings.
+ const lanternGeo=(()=>{
+   const pos=[],rgb=[],idx=[];
+   const add=(geo,tint,y,sx,sy,sz)=>{
+     d.position.set(0,y,0);d.rotation.set(0,0,0);d.scale.set(sx,sy,sz);d.updateMatrix();
+     appendPart(pos,rgb,idx,geo,d.matrix,c.set(tint))
+   };
+   add(wire,iron,-.134,.016,.268,.016);
+   add(globe,0xffffff,-.337,.084,.127,.084);
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+   g.setIndex(idx);g.computeBoundingSphere();
+   return g
+ })();
+ const lanternMat=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
  // A soft contact patch follows each person's actual triangle of sand,
  // including the parts of the courtyard that never see direct sunlight.
  const shadow=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false});
@@ -83,11 +100,14 @@ export function* buildSietches(T,scene,api,area,camera,cast){
  }
  const serviceWare=teaLight(T),flaskModel=flaskBody(T,serviceWare.metal);
  const mint={name:'Mint',bed:true,x:steps.x,y:steps.y,z:steps.z-4.916,height:1.531};
+ const cisternStore={name:'Cistern',cistern:true,x:well.x,y:well.y,z:well.z+4.916,height:1.531};
  let garden,cistern,watch=0,watering=false,bloom=api.has('mint-watered');
+ let cisternWatch=0,openingStore=false,storeOpen=api.has('water-store')?1:0,duskLevel=0;
  let flask,tea,stream,beads,needle,handle,level,fill=0,serving=0,sipping=0;
  let drink=api.has('water-run')?api.storage?.getItem(cupKey):null;
  function markCup(value){drink=value;api.storage?.setItem(cupKey,value)}
  function ready(){return near?.id===0&&drink==='full'&&!serving&&!sipping}
+ function canOpenStore(){return (visiting&&api.has('water-run'))||api.has('desert-chimes')||api.has('water-store')}
  const pump=V(bottle.x,surfaceY(bottle.x,bottle.z),bottle.z);
  // The changing water level and the valve use the same clock. The kettle
  // stays here after the errand, including when a saved game is loaded.
@@ -410,21 +430,32 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      pot(iron,x,floor+1.018+1.9*dy,.99,r*.62,.071,r*.62)
    }
    // A cord of warm lights also leads the eye in from the dark side of the ridge.
+   // Bulbs hang on articulated drops so they swing in the wind and skiff downdraft.
    let end;
+   const drops=[];
    for(let i=0;i<=29;i++){
      const f=i/29,x=-11.4+22.6*f,y=6.153-2.022*sin(f*PI),z=2.8*sin(f*PI)-.66;
      if(end)line(iron,...end,x,y,z,.016);end=[x,y,z];
-     if(i%2){
-       line(iron,x,y,z,x,y-.267,z,.017);lamps.orb(i%4===1?0xff9f46:0xffe4a2,x,y-.337,z,.084,.127,.084)
-     }
+     if(i%2)drops.push({x,y,z,tint:i%4===1?0xff9f46:0xffe4a2,phase:i*.73,lift:0,speed:0})
    }
+   const ropeMesh=new T.InstancedMesh(lanternGeo,lanternMat,drops.length);
+   ropeMesh.castShadow=false;ropeMesh.receiveShadow=false;
+   for(let i=0;i<drops.length;i++){
+     const p=drops[i];
+     d.position.set(p.x,p.y,p.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);d.updateMatrix();
+     ropeMesh.setMatrixAt(i,d.matrix);ropeMesh.setColorAt(i,c.set(p.tint))
+   }
+   ropeMesh.instanceMatrix.needsUpdate=true;
+   if(ropeMesh.instanceColor)ropeMesh.instanceColor.needsUpdate=true;
+   root.add(ropeMesh);
+   lanternRopes.push({origin,side,east,mesh:ropeMesh,drops,chimeCool:0});
    function pennant(u,h,w,length=4.13){
      pot(iron,u,h-3.7,w,.069,7.62,.069);
      pot(trim,u,h+.13,w,.103,.223,.103);
      const g=new T.PlaneGeometry(length,1.17,19,6);
      g.translate(-length*.5,-.67,0);
      const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:cloth,side:T.DoubleSide,roughness:.91}));
-     mesh.position.set(u,h,w);mesh.castShadow=true;root.add(mesh);
+     mesh.position.set(u,h,w);mesh.castShadow=!mobile;root.add(mesh);
      banners.push({mesh,original:g.attributes.position.array.slice(),side,origin})
    }
    yield;
@@ -514,7 +545,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      water.dispose();
      stream=pour.finish();stream.position.set(u,sill+1.62,w);
      beads=new T.InstancedMesh(new T.SphereGeometry(1,6,4),waterLight,15);
-     beads.position.set(u,sill+.685,w);beads.frustumCulled=false;root.add(beads)
+     beads.castShadow=false;beads.position.set(u,sill+.685,w);beads.frustumCulled=false;root.add(beads)
    }else{
      yield;
      tea=teaTable(root,-.8,.91,land(-.8,.91));counter(-.328,1.447,.417,.417,land(-.8,.91)+1.65);
@@ -665,20 +696,41 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      }
      if(watch>3.48)watch=0
    }
+   if(cisternWatch&&(ride||abs(player.x-well.x)>2.06||player.z<well.z+2.83))cisternWatch=0;
+   if(cisternWatch){
+     cisternWatch+=dt;
+     if(openingStore){
+       storeOpen=api.reduced?1:min(1,storeOpen+dt*.58);
+       if(storeOpen>=.92&&!api.has('water-store')){
+         api.discover?.('water-store','The shutter lifted. After dark, the traders meet below Saltwell.');
+         api.read?.({
+           title:'Saltwell Water Store',
+           kicker:'Lower Cistern',
+           body:'Beneath the condenser sits a stone canal lit by amber lanterns. Once the ridge throws shade across the basin, the traders from Sunport and Red Steps meet down here to trade ice, mint and star charts out of the heat.'
+         })
+       }
+     }
+     if(cisternWatch>5.6)cisternWatch=0
+   }
+   const wellDist=hypot(player.x-well.x,player.z-well.z);
+   const duskTarget=cisternWatch&&openingStore?.82:api.has('water-store')&&wellDist<30?.34*(1-T.MathUtils.smoothstep(wellDist,16,30)):0;
+   duskLevel+=(duskTarget-duskLevel)*(dt>0?1-Math.exp(-dt*2.4):1);
    const wet=api.has('mint-watered');
    if(wet&&hypot(player.x-steps.x,player.z-steps.z)>46)bloom=true;
    garden(time,watering?watch:0,wet,api.reduced,bloom);
-   cistern(time,held?1:fill);
+   cistern(time,held?1:fill,storeOpen,api.reduced);
    const reach=ride?4.9:3.49;
    let limit=reach;
    if(!held&&hypot(player.x-bottle.x,player.z-bottle.z)<limit){near=bottle;limit=0}
    for(const fan of turbines)fan.rotation.z=-.48*time;
-   const moveCloth=clothClock<0||!(scene.userData.touchAuto||scene.userData.lowPower)||time-clothClock>=1/30;
+   const throttled=!!(scene.userData.touchAuto||scene.userData.lowPower);
+   const moveCloth=clothClock<0||!throttled||time-clothClock>=1/30;
+   const clothDt=clothClock<0?dt:throttled?min(.1,max(dt,time-clothClock)):dt;
    if(moveCloth)clothClock=time;
    if(!api.reduced&&moveCloth)for(const sail of canopies){
      const {origin,u,w,roof,side,width,length,g,rest}=sail;
      if(hypot(player.x-origin.x,player.z-origin.z)>31)continue;
-     const lift=flutter(sail,dt,wash(origin.x+side*u-player.x,origin.z+side*w-player.z,vx,vz));
+     const lift=flutter(sail,clothDt,wash(origin.x+side*u-player.x,origin.z+side*w-player.z,vx,vz));
      const pos=g.attributes.position;
      for(let i=0,j=0;i<pos.count;i++,j+=3){
        const x=rest[j],y=rest[j+1],z=rest[j+2];
@@ -690,10 +742,37 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      }
      pos.needsUpdate=true;g.computeVertexNormals()
    }
+   if(!api.reduced&&moveCloth)for(let r=0;r<lanternRopes.length;r++){
+     const rope=lanternRopes[r];
+     if(rope.chimeCool>0)rope.chimeCool=max(0,rope.chimeCool-clothDt);
+     if(hypot(player.x-rope.origin.x,player.z-rope.origin.z)>44)continue;
+     let maxGust=0;
+     for(let i=0;i<rope.drops.length;i++){
+       const p=rope.drops[i];
+       const wx=rope.origin.x+rope.side*p.x,wz=rope.origin.z+rope.side*p.z;
+       const g=wash(wx-player.x,wz-player.z,vx,vz);
+       if(g>maxGust)maxGust=g;
+       const swing=flutter(p,clothDt,g);
+       const sway=.055*sin(time*2.3+p.phase)+swing*.58;
+       const pitch=.035*cos(time*1.9+p.phase*1.3)+swing*.34;
+       d.position.set(p.x,p.y,p.z);
+       d.rotation.set(pitch,0,sway,'YXZ');
+       const boost=rope.east&&storeOpen>.1?1+.14*storeOpen*(.85+.15*sin(time*3.1+p.phase)):1;
+       d.scale.set(boost,1,boost);
+       d.updateMatrix();
+       rope.mesh.setMatrixAt(i,d.matrix)
+     }
+     rope.mesh.instanceMatrix.needsUpdate=true;
+     if(maxGust>.42&&rope.chimeCool<=0){
+       rope.chimeCool=2.8;
+       api.foley?.('deskBell',.24*maxGust)
+     }
+   }
+   const bannerLimit=throttled?64:128;
    if(moveCloth)for(const {mesh,original,side,origin} of banners){
-     if((api.reduced&&mesh.userData.ready)||hypot(player.x-origin.x,player.z-origin.z)>128)continue;
+     if((api.reduced&&mesh.userData.ready)||hypot(player.x-origin.x,player.z-origin.z)>bannerLimit)continue;
      mesh.userData.ready=true;
-     const lift=flutter(mesh.userData,dt,wash(origin.x+side*mesh.position.x-player.x,origin.z+side*mesh.position.z-player.z,vx,vz));
+     const lift=flutter(mesh.userData,clothDt,wash(origin.x+side*mesh.position.x-player.x,origin.z+side*mesh.position.z-player.z,vx,vz));
      const pos=mesh.geometry.attributes.position;
      for(let i=0;i<pos.count;i++){
        const u=original[i*3],v=original[i*3+1],a=u*2.11+time*3.4+v*.57;
@@ -701,6 +780,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      }
      pos.needsUpdate=true;mesh.geometry.computeVertexNormals()
    }
+   const skiffSpeed=hypot(vx,vz);
    for(const n of people){
      if(visiting&&n.id===2&&n.site===well){
        n.worldX=steps.x+3.43;n.worldZ=steps.z+3.91;n.strap.visible=true;
@@ -725,9 +805,10 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      }
      const dx=tx-player.x,dz=tz-player.z,range=hypot(dx,dz);
      const home=walk?(stepping??atan2(-cos(u),-.66*cos(2*u))):id===2&&visiting?-1.85:side>0?PI:0;
-     const direction=!id&&serving?PI-.184:range<6.46&&!speed?atan2(dx,dz):home;
+     const trackRange=skiffSpeed>8?15:6.46;
+     const direction=!id&&serving?PI-.184:range<trackRange&&!speed?atan2(dx,dz):home;
      const voice=api.mouth(n.name);
-     n.pose(dt,time+id,speed,direction,range<5?.67:0,voice,wash(dx,dz,vx,vz,true));
+     n.pose(dt,time+id,speed,direction,range<(skiffSpeed>8?11:5)?.67:0,voice,wash(dx,dz,vx,vz,true));
      if(range<13){
        const quake=tremor?max(0,1-hypot(tx-tremor.x,tz-tremor.z)/89)*tremor.power:0;
        n.perform(dt,api.spokenTime?.(n.name)??-1,api.spokenLine,voice,quake,api.reduced)
@@ -738,16 +819,18 @@ export function* buildSietches(T,scene,api,area,camera,cast){
      if(range<limit){near=n;limit=range}
    }
    if(!ride&&abs(player.x-steps.x)<2.06&&player.z<steps.z-2.83&&player.z>steps.z-4.38)near=mint;
-   if(!near||serving||sipping||api.speaking||watch)return '';
+   if(!ride&&abs(player.x-well.x)<2.06&&player.z>well.z+2.83&&player.z<well.z+4.38)near=cisternStore;
+   if(!near||serving||sipping||api.speaking||watch||cisternWatch)return '';
    if(ready())return 'Take the tea';
    if(near===mint)return complete&&!wet?'Water the mint':'Check the mint';
+   if(near===cisternStore)return !canOpenStore()?'Check the cistern':api.has('water-store')?'Watch the cistern':'Open the water store';
    if(near===bottle)return !fill?'Fill the blue flask':fill<1?'':'Take the blue flask';
    if(near.id===0&&held&&!complete)return 'Give Ama her flask';
    return 'Talk to '+near.name
  }
  function use(){
    if(!near)return false;
-   if(serving||sipping||api.speaking||watch)return true;
+   if(serving||sipping||api.speaking||watch||cisternWatch)return true;
    if(ready()){
      sipping=.001;api.note('');
      if(api.reduced){markCup('empty');api.foley('sip');tea.sound('tea',.39)}
@@ -760,6 +843,30 @@ export function* buildSietches(T,scene,api,area,camera,cast){
        api.foley('spigot');
        if(api.reduced){api.remember('mint-watered');api.foley('drip');watch=.67}
      }else if(!api.has('water-run'))api.note('The leaves are dry. Ama needs her flask.',2.98);
+     return true
+   }
+   if(near===cisternStore){
+     openingStore=canOpenStore();
+     cisternWatch=.001;
+     if(!openingStore){
+       api.foley?.('spigot',.72);
+       api.note?.('The water store stays bolted till dusk. Finish Ama’s flask run and come back, or wake all five wind chimes across the dunes.',4.4)
+     }else if(!api.has('water-store')){
+       api.foley?.('hoist',.88);
+       api.foley?.('pour',.6,0,.36);
+       if(api.reduced){
+         storeOpen=1;
+         api.discover?.('water-store','The shutter lifted. After dark, the traders meet below Saltwell.');
+         api.read?.({
+           title:'Saltwell Water Store',
+           kicker:'Lower Cistern',
+           body:'Beneath the condenser sits a stone canal lit by amber lanterns. Once the ridge throws shade across the basin, the traders from Sunport and Red Steps meet down here to trade ice, mint and star charts out of the heat.'
+         })
+       }
+     }else{
+       storeOpen=1;
+       api.foley?.('drip',.64)
+     }
      return true
    }
    if(near===bottle){
@@ -796,8 +903,10 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    return true
  }
  return {blocked,update,use,rockTop,shoulder,
-   get checking(){return watch>0},
-   leave(){watch=serving=sipping=0;near=null;if(fill<1)fill=0},
+   get checking(){return watch>0||cisternWatch>0},
+   get dusk(){return duskLevel},
+   get storeOpen(){return storeOpen},
+   leave(){watch=cisternWatch=serving=sipping=0;near=null;if(fill<1)fill=0},
    figure:people[0].root,
    get host(){return people[0].root.position},
    get pouring(){return serving||sipping},
@@ -808,6 +917,7 @@ export function* buildSietches(T,scene,api,area,camera,cast){
    get filling(){return near===bottle&&fill>0&&!api.has('water-flask')},
    get focus(){
      if(near===mint)return mint;
+     if(near===cisternStore)return cisternStore;
      if(!near||near===bottle)return this.filling?{name:bottle.name,pump:true,x:pump.x,y:pump.y,z:pump.z}:null;
      const {name,root}=near;
      return {name,x:root.position.x,y:root.position.y,z:root.position.z,height:1.677*root.scale.y}

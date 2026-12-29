@@ -1,16 +1,17 @@
 import {B} from './seams.js';
-import {worn,equipment,icon,instruction,recipes,categories,owns,ready as canMake,match,validBag,validSupply} from './provisions.js';
+import {worn,equipment,icon,instruction,categories,owns} from './provisions.js';
+import {EXTRA,STOCK_LENGTH,isExtraBlock,isSupply,isValidBag,tileSlot,extraInstruction,allRecipes as recipes,matchAll as match,readyAny as canMake} from './valleyCraft.js';
 
 // A stack lives in exactly one slot. The first nine slots are the hotbar.
 const inventoryKey='km.valley.inventory.v2';
-function restore(api){
- const stock=Array(B.bat+1).fill(0),slots=Array(36).fill(0),pack={stock,slots,active:0,bags:[]};
- const counts=a=>Array.isArray(a)&&(a.length===16||a.length===stock.length)&&a.every(i=>Number.isSafeInteger(i)&&i>=0);
+export function restorePack(api){
+ const stock=Array(STOCK_LENGTH).fill(0),slots=Array(36).fill(0),pack={stock,slots,active:0,bags:[]};
+ const counts=a=>Array.isArray(a)&&(a.length===16||a.length===B.bat+1||a.length===stock.length)&&a.every(i=>Number.isSafeInteger(i)&&i>=0);
  try{
    const data=JSON.parse(api.storage.getItem(inventoryKey));
    if(data&&counts(data.stock)&&Array.isArray(data.slots)&&(data.slots.length===18||data.slots.length===slots.length)){
-     data.stock.forEach((n,b)=>{if(validSupply(b))stock[b]=n});
-     if(Array.isArray(data.bags))pack.bags=data.bags.filter(validBag);
+     data.stock.forEach((n,b)=>{if(isSupply(b))stock[b]=n});
+     if(Array.isArray(data.bags))pack.bags=data.bags.filter(isValidBag);
      if(Number.isInteger(data.active)&&data.active>=0&&data.active<9)pack.active=data.active;
      data.slots.forEach((b,i)=>{if(Number.isInteger(b)&&stock[b]&&!worn.includes(b)&&!slots.includes(b))slots[i]=b});
      if(counts(data.reserve))pack.reserve=data.reserve
@@ -28,8 +29,9 @@ function restore(api){
  for(let b=1;b<stock.length;b++)if(stock[b]&&!worn.includes(b)&&!slots.includes(b))slots[slots.indexOf(0)]=b;
  return pack
 }
+const guide=(b,touch)=>extraInstruction(b,touch)||instruction(b,touch);
 export function workshop(api,atlas,name,hold){
- const state=restore(api),{stock,slots}=state,tool=13;
+ const state=restorePack(api),{stock,slots}=state,tool=13;
  const belt=document.createElement('div');
  belt.className='valley-belt';
  belt.innerHTML='<style>'+style+'</style><output></output><div class="v-hint"></div>';
@@ -37,7 +39,7 @@ export function workshop(api,atlas,name,hold){
  function swatch(b){
    const tile=document.createElement('canvas');tile.width=tile.height=40;
    const g=tile.getContext('2d');g.imageSmoothingEnabled=false;
-   if(b>=28){icon(g,b);return tile}
+   if(b>=28&&!isExtraBlock(b)){icon(g,b);return tile}
    if(b===tool){
      g.translate(19,20);g.rotate(.72);
      const box=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
@@ -46,14 +48,15 @@ export function workshop(api,atlas,name,hold){
      box('#ffe89d',-18,-9,5,5);box('#ffe89d',13,-9,5,5);box('#902c21',-3,-10,6,6);
      return tile
    }
-   function face(a,c,d,e,x,y,shade,kind=b){
+   const tex=tileSlot(b);
+   function face(a,c,d,e,x,y,shade,kind=tex){
      g.setTransform(a,c,d,e,x,y);
      g.drawImage(atlas,kind*16,0,16,16,0,0,16,16);
      if(shade){g.fillStyle='rgba(31,13,12,'+shade+')';g.fillRect(0,0,16,16)}
    }
-   const side=b===1?13:b;
+   const side=b===1?13:tex;
    face(1,.5,0,1.23,4,10,.15,side);face(1,-.5,0,1.23,20,18,.38,side);
-   face(1,.5,-1,.5,20,2,0);
+   face(1,.5,-1,.5,20,2,0,tex);
    return tile
  }
  const label=belt.querySelector('output'),hint=belt.querySelector('.v-hint');
@@ -223,7 +226,7 @@ export function workshop(api,atlas,name,hold){
    });
    function refresh(message){
      const b=slots[state.active],empty=!slots.some(Boolean);
-     output.textContent=message||(empty?(touch?'Aim at the path and hold Break. Walk up to collect the block.':'Aim at the path and hold X. Walk up to collect the block.'):b?name(b)+' × '+stock[b]+'. '+instruction(b,touch):'Pick a stack and choose a hotbar slot.');
+     output.textContent=message||(empty?(touch?'Aim at the path and hold Break. Walk up to collect the block.':'Aim at the path and hold X. Walk up to collect the block.'):b?name(b)+' × '+stock[b]+'. '+guide(b,touch):'Pick a stack and choose a hotbar slot.');
      portrait(preview,stock[tool]||stock[B.drill]);
      const kit=find('.v-worn');
      kit.replaceChildren();
@@ -263,16 +266,16 @@ export function workshop(api,atlas,name,hold){
        item.textContent=name(id)+' '+stock[id]+'/'+n;
        cost.append(item)
      }
-     find('.v-plan small').textContent=have||ready(chosen)?instruction(chosen.product,touch):chosen.needsBench&&!stock[B.bench]?'First make a workbench under Smith.':chosen.tip;
+     find('.v-plan small').textContent=have||ready(chosen)?guide(chosen.product,touch):chosen.needsBench&&!stock[B.bench]?'First make a workbench under Smith.':chosen.tip;
    }
    make.onclick=()=>{
      if(!ready(chosen))return;
      for(const [b,n] of chosen.cost)take(b,n);
      add(chosen.product,chosen.count,true);moving=-1;save();
      if(chosen.product===2)api.storage.setItem('km.vale.planks','1');
-     api.foley(chosen.product===tool||chosen.product===15?'ratchet':chosen.product===6?'glass':chosen.product===3?'rock':'timber',.82);
+     api.foley(chosen.product===tool||chosen.product===15?'ratchet':chosen.product===6?'glass':chosen.product===EXTRA.lantern?'paper':chosen.product===EXTRA.chime?'deskBell':chosen.product===3?'rock':'timber',.82);
      const b=chosen.product;
-     refresh(worn.includes(b)?name(b)+' equipped. '+instruction(b,touch):name(b)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+instruction(b,touch))
+     refresh(worn.includes(b)?name(b)+' equipped. '+guide(b,touch):name(b)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+guide(b,touch))
    };
    if(state.reserve?.some(Boolean)){
      const claim=document.createElement('button');

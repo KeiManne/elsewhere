@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {players} from './players.js';
+import {players,SPOT_KEY,captureSpot,validateSpot,toSavedState,loadSpot,saveSpot,clearSpot} from './players.js';
 
 const directory='km.elsewhere.players.v1',story='km.elsewhere.v1';
 function device(t,seed={}){
@@ -110,4 +110,109 @@ test('old saves stay with Guest and blocked storage still permits play',t=>{
  assert.match(temp.saved.textContent,/can’t save/);
  temp.p.save(['dunes']);temp.p.save(['sand-song']);
  assert.deepEqual([...temp.p.load()],['dunes','sand-song'])
+});
+
+test('safe outdoor checkpoints validate, round-trip and stay isolated per player',t=>{
+ const {tab}=device(t);
+ const aster=tab();aster.start('Aster');aster.p.save(['dunes','city']);
+ const cars=[[-1.68,10,0],[9.5,-22,1.57],[30,-10,0]];
+ const cityLevel={
+   soundArea:'city',upstairs:false,caught:false,locked:false,entering:false,
+   chart:()=>({x:12,z:-8,yaw:.4,hide:false}),
+   snapshot:()=>({berth:1,x:12,z:-8,yaw:.4,fare:true,guest:[14,-7],side:-1,seat:2,cars})
+ };
+ const citySpot=captureSpot('city',cityLevel);
+ assert.ok(citySpot);
+ assert.equal(saveSpot(aster.p.storage,citySpot),true);
+ const loadedCity=loadSpot(aster.p.storage);
+ assert.equal(loadedCity.id,'city');
+ assert.equal(loadedCity.seat,2);
+ assert.equal(loadedCity.berth,1);
+ assert.deepEqual(loadedCity.guest,[14,-7]);
+ assert.deepEqual(toSavedState(loadedCity).cars,cars);
+
+ // Dunes snapshot heading is offset by -PI in toSavedState so buildDunes's +PI restores original facing.
+ const dunesSpot=captureSpot('dunes',{
+   soundArea:'dunes',caught:false,locked:false,airborne:false,
+   snapshot:()=>({x:88.5,z:41.2,heading:1.25,ride:false,crossed:null})
+ });
+ assert.ok(dunesSpot);
+ const dunesSaved=toSavedState(dunesSpot);
+ assert.equal(dunesSaved.x,88.5);
+ assert.equal(dunesSaved.z,41.2);
+ assert.equal(dunesSaved.ride,false);
+ assert.ok(Math.abs((dunesSaved.heading+Math.PI)-1.25)<1e-12);
+ assert.equal('crossed' in dunesSaved,false);
+
+ // Melbourne captures nearest stop label and converts to saved.stop for buildMelbourne.
+ const melbSpot=captureSpot('melbourne',{
+   caught:false,locked:false,wheel:{},
+   chart:()=>({x:19,z:-160,yaw:-1.6,hide:false,points:[{x:18.6,z:-161,name:'Fed Square'}]})
+ });
+ assert.equal(melbSpot.stop.name,'Fed Square');
+ assert.deepEqual(toSavedState(melbSpot).stop,melbSpot.stop);
+
+ // Valley, nyc and liner save clean outdoor area checkpoints.
+ for(const area of ['valley','nyc','liner']){
+   const spot=captureSpot(area,{caught:false,locked:false,berthing:false,soundArea:area,chart:()=>({hide:false})});
+   assert.equal(spot.id,area);
+   assert.equal(toSavedState(spot),undefined)
+ }
+
+ // Per-profile isolation on the title screen.
+ const other=tab();
+ assert.equal(other.p.spotForInput().id,'city');
+ other.type('Nico');
+ assert.equal(other.p.spotForInput(),null);
+ other.start();other.p.save(['dunes']);
+ assert.equal(loadSpot(other.p.storage),null);
+ other.type('Aster');
+ assert.equal(other.p.spotForInput().id,'city');
+
+ clearSpot(aster.p.storage);
+ assert.equal(loadSpot(aster.p.storage),null)
+});
+
+test('checkpoint capture and validation reject unsafe, indoor, mid-race or corrupt snapshots',()=>{
+ // Non-outdoor areas must never save or validate.
+ for(const indoor of ['circuit','house','jazz','gym','taqueria','moon','unknown']){
+   assert.equal(captureSpot(indoor,{snapshot:()=>({x:0,z:0})}),null);
+   assert.equal(validateSpot({v:1,id:indoor}),null)
+ }
+
+ const safeDunes={soundArea:'dunes',snapshot:()=>({x:10,z:20,heading:0,ride:true})};
+ // Unsafe runtime state flags block capture.
+ for(const flag of ['cover','busy','crossing','arcade','guide','film']){
+   assert.equal(captureSpot('dunes',safeDunes,{[flag]:true}),null)
+ }
+ for(const flag of ['caught','locked','entering','airborne','upstairs','berthing']){
+   assert.equal(captureSpot('dunes',{...safeDunes,[flag]:true}),null)
+ }
+ // Dunes unsafe locations: orbit soundArea, gate-crossed, or near worm boundary rim.
+ assert.equal(captureSpot('dunes',{...safeDunes,soundArea:'orbit'}),null);
+ assert.equal(captureSpot('dunes',{soundArea:'dunes',snapshot:()=>({x:10,z:20,heading:0,ride:true,crossed:'city'})}),null);
+ assert.equal(captureSpot('dunes',{soundArea:'dunes',snapshot:()=>({x:320,z:0,heading:0,ride:true})}),null);
+
+ // City indoors (shop/penthouse/studio) or invalid cars/seat rejected.
+ const cars=[[0,0,0],[5,5,1]];
+ assert.equal(captureSpot('city',{soundArea:'shop',snapshot:()=>({x:0,z:0,yaw:0,seat:-1,cars})}),null);
+ assert.equal(captureSpot('city',{soundArea:'penthouse',snapshot:()=>({x:0,z:0,yaw:0,seat:-1,cars})}),null);
+ assert.equal(captureSpot('city',{soundArea:'city',upstairs:true,snapshot:()=>({x:0,z:0,yaw:0,seat:-1,cars})}),null);
+ assert.equal(validateSpot({v:1,id:'city',x:0,z:0,yaw:0,seat:5,cars}),null);
+ assert.equal(validateSpot({v:1,id:'city',x:NaN,z:0,yaw:0,seat:-1,cars}),null);
+ assert.equal(validateSpot({v:1,id:'city',x:0,z:0,yaw:0,seat:-1,cars:[[999,0,0]]}),null);
+ assert.equal(validateSpot({v:1,id:'city',x:0,z:0,yaw:0,seat:-1,cars:[]}),null);
+
+ // Melbourne tram ride / queue / photo mode (wheel === null) and Liner orbit/minigames rejected.
+ assert.equal(captureSpot('melbourne',{wheel:null,chart:()=>({x:0,z:0,yaw:0,hide:false})}),null);
+ assert.equal(captureSpot('liner',{soundArea:'orbit',chart:()=>({hide:false})}),null);
+ assert.equal(captureSpot('liner',{soundArea:'liner',chart:()=>({hide:true})}),null);
+ assert.equal(captureSpot('nyc',{chart:()=>({hide:true})}),null);
+
+ // Corrupt JSON and bad schema versions fail cleanly.
+ assert.equal(loadSpot({getItem:k=>k===SPOT_KEY?'{bad json':null}),null);
+ assert.equal(validateSpot({v:2,id:'dunes',x:0,z:0,heading:0,ride:true}),null);
+ assert.equal(validateSpot({v:1,id:'dunes',x:0,z:0,heading:Infinity,ride:true}),null);
+ assert.equal(validateSpot({v:1,id:'dunes',x:0,z:0,heading:0,ride:true,caught:true}),null);
+ assert.equal(validateSpot({v:1,id:'melbourne',stop:{x:0,z:0,yaw:0,pitch:5,name:'Bad'}}),null)
 });

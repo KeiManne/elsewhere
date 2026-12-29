@@ -6,6 +6,24 @@ export const routes=[
  {id:'circuit',keys:['circuit-box','podium'],title:places.circuit.name,ink:'#a03d25',art:'race',job:'Drive through an item box on the first straight.',after:'Your time is in the record book.',extra:'Finish both laps. Sixth still counts.',done:'podium'},
  {id:'city',keys:['altima'],title:places.city.name,ink:'#80415e',art:'key',job:'Steal the battered Altima from Lucky’s Garage.',after:'Boris has his cooler. You still have his car.',done:'boss',destination:'garage'}
 ];
+export const KEEPSAKES=[
+ ['water-run','Ama’s tea'],['liner-storm','Night shift'],['phil-spar','Phil’s scorecard'],['phil-chase','Gym ban'],
+ ['coordinates','Alba coordinates'],['answer','Folded paper'],['alba','Alba rock'],['vesper','Vesper basalt'],
+ ['ice-log','Vesper weather log'],['liner-pin','Sparring pin'],['sand-song','Song of the dunes'],['grove-fox','Fox friend'],
+ ['soda','Pacific pass'],['valley-letter','Pressed blossom'],['pier','Ferry ticket'],['record','Jazz record'],
+ ['coffee','Coffee ring'],['orrery','Pocket planet'],['sunflower','Sunflower'],['port-orbit','Orbit token'],['port-jack','Mox’s token'],
+ ['desert-chimes','Wind chime key'],['water-store','Saltwell cistern'],['sol-comet','Passing comet'],['sol-convoy','Saturn mail convoy']
+];
+export const WORLD_KEYS=['dunes','valley','city','circuit','liner','melbourne','nyc','moon'];
+export function discoveryProgress(found){
+ const earned=q=>q.keys.some(k=>found.has(k));
+ const stampStates=routes.map(q=>({id:q.id,title:q.title,ink:q.ink,earned:earned(q)}));
+ const stamps=stampStates.filter(s=>s.earned).length;
+ const keepsakes=KEEPSAKES.filter(([k])=>found.has(k)).length;
+ const worlds=WORLD_KEYS.filter(k=>found.has(k)).length;
+ const placesVisited=Object.keys(places).filter(k=>found.has(k)).length;
+ return {stamps,stampsTotal:routes.length,keepsakes,keepsakesTotal:KEEPSAKES.length,worlds,worldsTotal:WORLD_KEYS.length,placesVisited,stampStates}
+}
 const coords='8°19′ S &nbsp; 31°12′ E';
 // The existing profile already keeps its discoveries in insertion order.
 export function stampOrder(found){
@@ -76,9 +94,14 @@ export function post($,api,found,remember,page,go,close){
        '<span class="stamp">'+api.icons[q.art]+'</span><span><strong>'+q.title+'</strong><small>'+(extra?'Optional · ':'')+task+'</small></span>'+
        (got?'<i aria-label="Stamp collected">'+api.icons.check+'</i>':api.icons.out)+'</button>'
    }).join('');
+   const progress=discoveryProgress(found);
+   const pips=progress.stampStates.map(s=>'<i class="'+(s.earned?'on':'')+'" style="--stamp:'+s.ink+'" title="'+s.title+(s.earned?': collected':': open')+'"></i>').join('');
+   const stampLabel=progress.stamps===progress.stampsTotal?'All 4 stamps':progress.stamps+' of '+progress.stampsTotal+' stamps';
+   const summary='<div class="post-progress" aria-label="Journey progress"><span class="pips" aria-hidden="true">'+pips+'</span><span>'+stampLabel+'</span><span>'+progress.keepsakes+' of '+progress.keepsakesTotal+' keepsakes</span><span>'+progress.worlds+(progress.worlds===1?' world visited':' worlds visited')+'</span></div>';
    page('Arrakis Post  /  '+count+' of 4 stamps',
      '<h2 id="heading">What’s the meaning of <em>life?</em></h2>'+
      (ready?'<section class="parcel">'+landing()+'<p>'+message+'</p><button class="action" data-job="'+dest+'">'+label+' '+api.icons.arrow+'</button></section>':'<p>'+message+'</p>')+
+     summary+
      '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="destinations-link">Worlds '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button><button data-feedback>Feedback '+api.icons.arrow+'</button></div>','postbook');
    $('#booktop').textContent=api.player+'  /  '+count+' of 4 stamps';
    $('#destinations-link').onclick=()=>{close();api.showWorlds()};

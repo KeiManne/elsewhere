@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {monitor,presets,graphicsSettings,lens,renderFrame} from './graphics.js';
+import * as T from 'three';
+import {monitor,presets,graphicsSettings,lens,renderFrame,disposeScene,contextRecovery} from './graphics.js';
 import {simulationClock} from './simulation.js';
 function replay(start,frames){
  const c=monitor(start),clock=simulationClock(),changes=[];
@@ -222,4 +223,95 @@ test('auto racing reduces actual render size even on a low density laptop',()=>{
  }
  g.circuit(false);
  assert.equal(g.ratio(1280,720,1),1)
+});
+
+test('disposeScene releases geometries, custom depth materials, uniform texture arrays, skeletons, backgrounds and non-shared canvases',()=>{
+ const scene=new T.Scene();
+ const disposed=[];
+ const track=(obj,label)=>{
+   const prev=obj.dispose?.bind(obj);
+   obj.dispose=()=>{disposed.push(label);prev?.()};
+   return obj
+ };
+ const bgTex=track(new T.Texture(),'bg');
+ const envTex=track(new T.Texture(),'env');
+ scene.background=bgTex;scene.environment=envTex;
+
+ const geo=track(new T.BoxGeometry(),'geo');
+ const mapTex=track(new T.Texture(),'map');
+ const uTexA=track(new T.Texture(),'uA'),uTexB=track(new T.Texture(),'uB');
+ const canvasOwned={tagName:'CANVAS',width:256,height:256};
+ const canvasShared={tagName:'CANVAS',width:128,height:128};
+ const ownedTex=track(new T.CanvasTexture(canvasOwned),'ownedCanvas');
+ const sharedTex=track(new T.CanvasTexture(canvasShared),'sharedCanvas');
+ sharedTex.userData.sharedCanvas=true;
+ const depthTex=track(new T.Texture(),'depthTex');
+ const mat=track(new T.ShaderMaterial({uniforms:{single:{value:ownedTex},arr:{value:[uTexA,uTexB]},shared:{value:sharedTex}}}),'mat');
+ mat.map=mapTex;
+ const depthMat=track(new T.MeshDepthMaterial({map:depthTex}),'depthMat');
+ const mesh=new T.Mesh(geo,mat);
+ mesh.customDepthMaterial=depthMat;
+
+ const skeleton={dispose(){disposed.push('skeleton')}};
+ const skinned=new T.SkinnedMesh(geo,mat);
+ skinned.skeleton=skeleton;
+
+ const sun=new T.DirectionalLight();
+ track(sun.shadow,'shadow');
+ scene.add(mesh,skinned,sun);
+
+ let listsCleared=0;
+ const renderer={renderLists:{dispose(){listsCleared++}}};
+ const cleanup=disposeScene(scene,renderer);
+ cleanup();
+ // Double call is a safe no-op.
+ cleanup();
+
+ for(const key of ['bg','env','geo','map','uA','uB','ownedCanvas','sharedCanvas','depthTex','mat','depthMat','skeleton','shadow']){
+   assert.equal(disposed.filter(k=>k===key).length,1,'expected one dispose for '+key)
+ }
+ assert.equal(canvasOwned.width,0);assert.equal(canvasOwned.height,0);
+ assert.equal(canvasShared.width,128);assert.equal(canvasShared.height,128);
+ assert.equal(scene.children.length,0);
+ assert.equal(listsCleared,1)
+});
+
+test('contextRecovery handles WebGL context loss, restore, failure fallback and listener cleanup',()=>{
+ const canvas=new EventTarget();
+ const log=[];
+ let shouldFail=false;
+ const guard=contextRecovery(canvas,{
+   onLost(){log.push('lost')},
+   onRestore(){
+     log.push('restore');
+     if(shouldFail)throw Error('gpu unavailable')
+   },
+   onRestoreFailed(err){log.push('failed:'+err.message)}
+ });
+ assert.equal(guard.lost,false);
+ let prevented=0;
+ const lostEvent=new Event('webglcontextlost');
+ lostEvent.preventDefault=()=>{prevented++};
+ canvas.dispatchEvent(lostEvent);
+ // Duplicate lost event while already lost still calls preventDefault but does not re-run onLost.
+ canvas.dispatchEvent(lostEvent);
+ assert.equal(prevented,2);
+ assert.equal(guard.lost,true);
+ assert.deepEqual(log,['lost']);
+
+ canvas.dispatchEvent(new Event('webglcontextrestored'));
+ assert.equal(guard.lost,false);
+ assert.deepEqual(log,['lost','restore']);
+
+ // Failed restore keeps lost === true and notifies onRestoreFailed.
+ shouldFail=true;
+ canvas.dispatchEvent(lostEvent);
+ canvas.dispatchEvent(new Event('webglcontextrestored'));
+ assert.equal(guard.lost,true);
+ assert.deepEqual(log,['lost','restore','lost','restore','failed:gpu unavailable']);
+
+ // Disposal detaches listeners cleanly.
+ guard.dispose();
+ canvas.dispatchEvent(new Event('webglcontextrestored'));
+ assert.equal(log.length,5)
 });

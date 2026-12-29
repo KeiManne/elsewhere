@@ -159,7 +159,7 @@ export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0})
    for(const [name,values] of Object.entries({position:positions,color:colours,normal:normals,uv})){
      g.setAttribute(name,new T.Float32BufferAttribute(values,name==='uv'?2:3))
    }
-   g.setIndex(indices);
+   g.setIndex(indices);g.computeBoundingSphere();
    const group=trees.filter((_,j)=>j%4===type),palms=[];
    group.forEach(([x,z,h])=>{
      const a=rand()*PI*2,l=h/13,b=cos(a),c=sin(a);

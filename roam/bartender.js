@@ -147,7 +147,7 @@ export function bartender(T,scene,camera,api,room,cast){
  const wide=new T.Quaternion(),from=V();
  const prior=api.storage.getItem(key);
  let round=max(0,parseInt(prior,10)||0)%lines.length;
- let jaw=0,gaze=0,glance=0,brow=0,leanIn=0,polish=0,close=0,age=Infinity,served=prior!=null,previous=false,steer=false;
+ let jaw=0,gaze=0,glance=0,brow=0,leanIn=0,polish=0,close=0,age=Infinity,served=prior!=null,previous=false,steer=false,vibe=0;
  // The glass in Ren’s call is still at the bar when you come back.
  let welcome=served,pending=false;
  let melted=served&&api.has('ren-call')&&!api.storage.getItem('km.chiefs.refill');
@@ -210,7 +210,7 @@ export function bartender(T,scene,camera,api,room,cast){
    subtitle.hidden=false;round=(round+1)%lines.length;api.storage.setItem(key,round);
    if(!api.reduced)subtitle.animate([{opacity:0},{opacity:1}],{duration:280})
  }
- function update(dt,t,input){
+ function update(dt,t,input,jam){
    const gone=room.player.distanceTo(target.pos)>3.66;
    if(gone&&(age<3.13||pending)){pending=steer=false;age=Infinity}
    const before=age;age+=dt;
@@ -273,22 +273,25 @@ export function bartender(T,scene,camera,api,room,cast){
    const thinking=quote?sin(PI*soften((time-.51)/1.02)):0;
    const checking=tilt+.53*thinking;
    glance+=(-checking+.13*jaw-glance)*(1-Math.exp(-dt*19));
-   brow+=((.71*jaw+.42*thinking)-brow)*(1-Math.exp(-dt*11));
+   const vibeTarget=jam&&!busy&&!api.reduced?max(jam.energy*.85,jam.answering*(.6+.4*(jam.quality||0))):0;
+   vibe+=(vibeTarget-vibe)*(1-Math.exp(-dt*5.5));
+   brow+=((.71*jaw+.42*thinking+.32*vibe)-brow)*(1-Math.exp(-dt*11));
    leanIn+=(((quote||pending)&&!gone?1:0)-leanIn)*(1-Math.exp(-dt*5));
    actor.update(dt,t,0);
-   const smile=quote?.29*thinking+.15*leanIn:time>=0?.59:.38*leanIn;
+   const smile=min(1,(quote?.29*thinking+.15*leanIn:time>=0?.59:.38*leanIn)+.42*vibe);
    express(dt,api.spokenLine,time,jaw,brow,glance,smile);
    const resting=api.reduced?0:leanIn;
    const aside=resting*thinking;
+   const jamNod=vibe&&!api.reduced?sin(t*6.38)*.058*vibe:0;
    body.rotation.x-=.164*lean+.105*sin(slide*PI)+.113*resting;
    body.rotation.z+=.054*resting-.026*aside;
-   head.rotation.x=-.026-.269*lean-.111*sin(PI*a(3.14,3.75));
-   head.rotation.y=gaze*.89*(1-lean)-.16*tilt-.143*aside;
+   head.rotation.x=-.026-.269*lean-.111*sin(PI*a(3.14,3.75))+jamNod;
+   head.rotation.y=gaze*.89*(1-lean)-.16*tilt-.143*aside+(jam?.answering?-.28*vibe:.16*vibe);
    if(!api.reduced){
      head.rotation.x-=.091*sin(Math.PI*a(3.22,3.87))+.053*jaw;
      head.rotation.z+=.089*tilt-.087*resting+.057*sin(Math.PI*a(3.49,5.77))
    }
-   const dry=!busy&&age>11&&player.distanceTo(target.pos)>2.52&&!api.reduced;
+   const dry=!busy&&vibe<.18&&age>11&&player.distanceTo(target.pos)>2.52&&!api.reduced;
    polish+=(Number(dry)-polish)*(1-Math.exp(-dt*6.1));
    const wipe=sin(4.68*t+.58*sin(.78*t))*polish;
    spare.position.set(-2.706-.365*polish,counter+.146*polish,-1.238);

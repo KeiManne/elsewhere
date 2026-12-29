@@ -28,7 +28,7 @@ function soundscape(api){
    }
    for(const t of trams){
      if(t.ringing){bell(t);t.ringing=false}
-     const state=t.open>0&&t.open<1?t.wait>3?1:-1:0;
+     const state=t.open>0&&t.open<1?(t.wait>3||t.hold>.77)?1:-1:0;
      if(state&&leaves.get(t)!==state&&dist(t)<33){
        const source={x:t.s*2.951,z:t.z};
        doors(t,position(source),1/(1+.135*dist(source)))

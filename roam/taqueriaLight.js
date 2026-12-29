@@ -59,7 +59,7 @@ const fragmentShader=`
  varying vec2 patchUV;
  uniform sampler2D atlas,wood,plaster,steel,fired;
  uniform float firedReady;
- uniform float kind,ready,clock,cook;
+ uniform float kind,ready,clock,cook,sizzle;
  uniform vec3 loaded,served;
  ${reflections}
  ${pendant}
@@ -206,6 +206,10 @@ const fragmentShader=`
      }else col+=sky*shine*(.19+rim*rim*1.94);
    }
    if(kind==4.)col+=vec3(.0064,.0041,.00235);
+   if(sizzle>.001&&(kind==6.||kind==7.)&&p.z>-5.76&&p.z<-4.86&&abs(p.x+.827)<.86&&p.y>1.&&p.y<1.38){
+     float nearCounter=(1.-smoothstep(.16,.84,abs(p.x+.827)))*(1.-smoothstep(.14,.48,abs(p.z+5.34)));
+     col+=c*vec3(.15,.072,.024)*sizzle*nearCounter;
+   }
    if(kind==9.){
      float flicker=.978+.028*sin(clock*8.17+point.x)+.022*sin(clock*14.28+point.z);
      col=c*(c.r>.96?6.:1.3)*flicker;
@@ -217,7 +221,7 @@ const fragmentShader=`
 // A few crossed wisps above the two pots and the griddle, and the amber
 // scattering around individual candles. Sample the air along the sightline
 // on each billboard. There is no exposure pulse on the rest of the room.
-function vapour(T,root,clock,tables,served,heat){
+function vapour(T,root,clock,tables,served,heat,sizzle){
  const vertexShader=`
  uniform vec3 served;
  varying vec2 pos;
@@ -233,7 +237,7 @@ function vapour(T,root,clock,tables,served,heat){
    gl_Position=projectionMatrix*at;
  }`;
  const fragmentShader=`
- uniform float clock,heat;
+ uniform float clock,heat,sizzle;
  varying vec2 pos;
  varying float candle,seed;
  void main(){
@@ -244,22 +248,25 @@ function vapour(T,root,clock,tables,served,heat){
    if(candle>.5){
      a=(.932+.081*sin(8.41*t)+.044*sin(11.957*t))*exp(-6.*fall)/(.117+fall);
    }else{
-     float h=y*7.1-t*2.626,shape=pos.x*5.+sin(h*.608+seed+y*1.7)*y;
+     float boost=candle<0.?1.:1.+.62*sizzle;
+     float h=y*7.1-t*(2.626+.48*sizzle*(1.-abs(candle))),shape=pos.x*5.+sin(h*.608+seed+y*1.7)*y;
      float curl=sin(h+.834*sin(1.7*h+shape));
      float x=shape+curl*(.47+.916*y)+.414*sin(3.*h+shape);
-     a=exp(-x*x/(.68+3.309*y))*sin(y*3.14159)*(1.-y)*(.25+.116*cos(h+shape));
+     a=exp(-x*x/(.68+3.309*y))*sin(y*3.14159)*(1.-y)*(.25+.116*cos(h+shape))*boost;
    }
    if(candle<0.)a*=.224*heat;
-   vec3 c=candle>.5?vec3(.133,.049,.008):vec3(.716,.628,.52);
+   vec3 steam=mix(vec3(.716,.628,.52),vec3(.92,.66,.44),smoothstep(.65,0.,y)*(.35+.55*sizzle)*(1.-abs(candle)));
+   vec3 c=candle>.5?vec3(.133,.049,.008):steam;
    gl_FragColor=vec4(c,a*(1.-smoothstep(.83,1.,abs(pos.x))));
    #include <colorspace_fragment>
  }`;
- const fog=new T.ShaderMaterial({uniforms:{clock,served,heat},vertexShader,fragmentShader,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
- const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),fog,17+votives.length);
+ const fog=new T.ShaderMaterial({uniforms:{clock,served,heat,sizzle},vertexShader,fragmentShader,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
+ const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),fog,21+votives.length);
  const matrix=new T.Matrix4();
  let i=0;
  const add=(x,y,z,w,h,glow)=>mesh.setMatrixAt(i++,matrix.makeScale(w,h,glow?1:.1).setPosition(x,y,z));
  for(const x of [-1.982,-1.23,.709,1.138])for(const s of [-1,1])add(x+.069*s,x<0?1.635:1.53,x<0?-8.067:-7.818,.638,.703+s*.082,false);
+ for(const x of [1.66,2.14])for(const s of [-1,1])add(x+.055*s,1.46,-7.94+.04*s,.52,.62+s*.07,false);
  for(const s of [-1,1])mesh.setMatrixAt(i++,matrix.makeScale(.118,.167+s*.014,-.1).setPosition(.026*s,.119,.005*s));
  for(const z of tables)add(4.459,.79,z,.431,.493,true);
  for(let k=0;k<4;k++)add(-4.214,1.188,-2.083-k*.759,.447,.548,true);
@@ -289,7 +296,7 @@ function laundry(T){
 }
 
 export function kitchenLight(T){
- const heat={value:0},served={value:new T.Vector3(0,0,0)},loaded={value:new T.Vector3()},clock={value:0},cook={value:-.683};
+ const heat={value:0},sizzle={value:0},served={value:new T.Vector3(0,0,0)},loaded={value:new T.Vector3()},clock={value:0},cook={value:-.683};
  function grain(url,key){
    const map=streetPlate(T,url,new T.Texture(),()=>loaded.value[key]=1);
    map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;return {value:map}
@@ -304,7 +311,7 @@ export function kitchenLight(T){
    const material=new T.ShaderMaterial({
      userData:{studio:kind!==9},vertexColors:true,side:T.DoubleSide,vertexShader,fragmentShader,
      lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),wood,plaster:stone,steel:metal,fired:{value:fired.plate},firedReady:fired.loaded,
-       barMap:{value:environment.plate},barReady:environment.loaded,loaded,served,ready,atlas,clock,cook,kind:{value:kind},studioVolume:atlas,studioReady:ready}
+       barMap:{value:environment.plate},barReady:environment.loaded,loaded,served,ready,atlas,clock,cook,sizzle,kind:{value:kind},studioVolume:atlas,studioReady:ready}
    });
    material.defaultAttributeValues.patchPoint=[0,0];
    for(const attr of ['chart0','chart1','chart2'])material.defaultAttributeValues[attr]=[0,0,0,0];
@@ -424,5 +431,5 @@ export function kitchenLight(T){
      }
    })
  }
- return {paint,cast,air:(root,tables)=>vapour(T,root,clock,tables,served,heat),heat,served:served.value,track(t,x){clock.value=t;cook.value=x}}
+ return {paint,cast,air:(root,tables)=>vapour(T,root,clock,tables,served,heat,sizzle),heat,sizzle,served:served.value,track(t,x){clock.value=t;cook.value=x}}
 }

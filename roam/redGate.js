@@ -8,6 +8,51 @@ const gold=0xfbc361,red=0xb62c1a,paint=0x8f2219,verdigris=0x07736c,indigo=0x1a33
 const base=0x807365,blue=0x234861,white=0xe9d2a7,slate=0x352c2c;
 const glow=lamp+0xff5221;
 
+export function lanternSwing(time,index,reduced=false){
+ if(reduced)return [0,0];
+ const phase=index*1.37+.42;
+ const gust=.72+.28*sin(time*.41+index*.53);
+ return [
+   (.052*sin(time*1.34+phase)+.021*sin(time*2.63+phase*1.7))*gust,
+   (.041*cos(time*1.12+phase*1.2)+.016*sin(time*2.17+phase))*gust
+ ]
+}
+
+function hangingLanterns(T,scene,mat){
+ const form=masonry(T,new T.Group(),mat),{turn,bar}=form;
+ // Pivot at the cord attachment so breeze sway swings like a pendulum.
+ bar(0,0,0,0,-.46,0,.016,onyx,4);
+ turn(0,-.84,0,[[-.38,.09],[-.34,.145],[-.29,.14],[-.23,.25,lamp+0xeb3710],[-.12,.33,lamp+0xff4b18],
+   [0,.355,lamp+0xff3c12],[.13,.33,lamp+0xff541b],[.24,.23,lamp+0xd62b0c],[.3,.14,red],[.34,.155],[.38,.13]],gold,10);
+ bar(0,-1.18,0,0,-1.31,0,.042,gold,5);
+ for(const s of [-1,1])bar(s*.085,-1.21,0,s*.058,-1.56,0,.019,red,4,.041);
+ const anchors=[
+   ...[[-2.52,7.42],[-1.26,7.42],[0,7.42],[1.26,7.42],[2.52,7.42]].map(([z,y])=>[gate,floor+y,littleBourke+z]),
+   [gate-.62,floor+6.94,littleBourke-3.741],[gate-.62,floor+6.94,littleBourke+3.741]
+ ];
+ const mesh=new T.InstancedMesh(form.finish(false).geometry,mat,anchors.length);
+ mesh.castShadow=false;mesh.receiveShadow=false;
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ scene.add(mesh);
+ const pivot=new T.Object3D();
+ let swayed=true;
+ function place(time,reduced){
+   for(let i=0;i<anchors.length;i++){
+     const [x,y,z]=anchors[i],[rx,rz]=lanternSwing(time,i,reduced);
+     pivot.position.set(x,y,z);pivot.rotation.set(rx,0,rz,'XYZ');
+     pivot.updateMatrix();mesh.setMatrixAt(i,pivot.matrix)
+   }
+   mesh.instanceMatrix.needsUpdate=true;
+   swayed=!reduced
+ }
+ place(0,true);
+ return (time,p,reduced=false)=>{
+   if(reduced){if(swayed)place(0,true);return}
+   if(p&&(p.x-gate)**2+(p.z-littleBourke)**2>110*110)return;
+   place(time,false)
+ }
+}
+
 function ridge(m){
  const {bar,box,face}=m;
  box(0,10.724,0,7.483,.312,2.014,paint);
@@ -106,6 +151,9 @@ export function redGate(T,scene,mat){
      bar(x+k*.152,12.328,.256,x+k*.147,12.894,.177,.089,base,6,.12);
      box(x+k*.094,13.094,.381,.05,.065,.087,onyx)
    }
+   // Short iron brackets beside the outer pillars for the flanking lanterns.
+   bar(x,6.94,.41,x,6.94,.66,.024,onyx,5);
+   bar(x,6.74,.41,x,6.94,.62,.019,gold,4)
  }
  box(0,7.809,0,7.038,.797,.676,paint);
  box(0,9.067,0,7.186,.973,.759,paint);
@@ -125,5 +173,6 @@ export function redGate(T,scene,mat){
      c.fillText('唐  人  街',w/2,h*.71)
    },256)
  }
- m.finish()
+ m.finish();
+ return hangingLanterns(T,scene,mat)
 }

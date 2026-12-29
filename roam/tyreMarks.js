@@ -2,7 +2,7 @@
 // its endpoints stay in the district even if the car changes direction.
 export function tyreMarks(T,scene,shade,pools){
  const {abs,min,max,hypot}=Math;
- const now={value:0},slots=288,drops=252;
+ const now={value:0},slots=384,drops=288;
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
  geo.instanceCount=slots;
  function inst(name){
@@ -62,7 +62,7 @@ export function tyreMarks(T,scene,shade,pools){
          return;
        }
        float mark=trace.z*edge*(.862+.251*noise);
-       float shade=trace.w==1.?.46-.368*tread:trace.w==2.?.345-.174*tread:.596-.082*rib;
+       float shade=trace.w==1.?.46-.368*tread:trace.w==2.?.345-.174*tread:.68-.092*rib;
        vec3 dye=trace.w==2.?vec3(1.14,1.,.76):vec3(1.);
        gl_FragColor=vec4(1.-mark*dye*shade,1.);
      }`
@@ -85,13 +85,14 @@ export function tyreMarks(T,scene,shade,pools){
      varying vec2 veil;
      void main(){
        float age=now-born.x;
-       float wet=born.y;
-       float mist=(1.-wet)*step(.79,born.z);
-       float life=mix(.78,1.19,mist)-wet*.316;
+       float smoke=step(born.y,-.5);
+       float wet=max(0.,born.y);
+       float mist=max(smoke,(1.-wet)*step(.79,born.z));
+       float life=mix(.78,1.24,mist)-wet*.316;
        if(born.z<=0.||age>life){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
        vec3 delta=speed*age;
        delta.xz*=1.-.44*age;
-       delta.y-=mix(4.905,.99,mist)*age*age;
+       delta.y-=mix(4.905,smoke>0.?-.35:.99,mist)*age*age;
        delta.y*=1.-.44*mist;
        vec3 p=position+delta;
        vec4 camera=viewMatrix*vec4(p,1.);
@@ -102,9 +103,9 @@ export function tyreMarks(T,scene,shade,pools){
        gl_PointSize=min(144.,size*(.73+.5*born.z)*projectionMatrix[1][1]/distance);
        float a=(1.-smoothstep(life*.23,life,age))*smoothstep(.002,.094,p.y);
        float sun=texture2D(sunlight,(p.xz-vec2(-55.,-84.))/vec2(132.,156.)).r;
-       vec3 colour=mix(vec3(.583,.35,.173),vec3(1.,.931,.798),wet);
+       vec3 colour=mix(mix(vec3(.583,.35,.173),vec3(1.,.931,.798),wet),vec3(.88,.84,.81),smoke);
        colour*=mix(vec3(.264,.305,.367),vec3(1.11,.925,.811),sun);
-       tint=vec4(colour,a*mix(.706,.142,mist));
+       tint=vec4(colour,a*mix(.706,smoke>0.?.195:.142,mist));
      }`,
    fragmentShader:`
      varying vec4 tint;
@@ -155,20 +156,32 @@ export function tyreMarks(T,scene,shade,pools){
      for(let side=0;side<2;side++){
        const end=ends[side],hit=state.wheels[side*2+1],{x,z,wet,sand}=hit;
        const kind=sand?1:wet>.15?2:0;
-       const depth=kind===1?.91:kind===2?wet:state.scrub;
+       const depth=kind===1?.91:kind===2?wet:min(1,state.scrub*(state.locked?1.24:1.08));
        const dx=x-end.x,dz=z-end.z,d=hypot(dx,dz);
-       if(source!==car||!(d<1.35)||end.kind!==kind||depth<.055||hit.y>.027){
+       if(source!==car||!(d<1.35)||end.kind!==kind||depth<.05||hit.y>.027){
          end.x=x;end.z=z;end.length=0;end.kind=kind;
          continue
        }
-       if(d<.159)continue;
+       if(d<.142)continue;
        line.setXYZW(cursor,end.x,end.z,x,z);
        rubber.setXYZW(cursor,stamp,depth,end.length,kind);
        cursor=(cursor+1)%slots;expires=stamp+23;
        if(kind===2&&Math.floor((end.length+d)*1.66)!==Math.floor(end.length*1.66))
          pools.tap(x,z,wet*min(1.37,pace*.18),true);
        end.length+=d;end.x=x;end.z=z;
-       if(!kind||reduced||scene.userData.lowPower||pace<3.1)continue;
+       if(reduced||scene.userData.lowPower||pace<3.1)continue;
+       if(!kind){
+         if(state.scrub<.34||pace<4.2)continue;
+         const puffs=Math.min(3,Math.ceil(state.scrub*2.2));
+         for(let i=0;i<puffs;i++){
+           const drift=(side?1:-1)*(.35+rand()*.95),back=pace*(.04+.14*rand()),lag=rand();
+           points.setXYZ(slot,x-lag*dx,.055,z-lag*dz);
+           speed.setXYZ(slot,(dz*drift-dx*back)/d,.38+rand()*.65,(dx*-drift-dz*back)/d);
+           born.setXYZ(slot,stamp,-1,.82+.18*rand());
+           slot=(slot+1)%drops;clear=stamp+1.25
+         }
+         continue
+       }
        const count=Math.ceil(depth*min(6,pace*.358));
        for(let i=0;i<count;i++){
          const drift=(side?1:-1)*(.4+rand()*1.8),back=pace*(.023+.218*rand());

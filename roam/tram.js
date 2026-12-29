@@ -198,11 +198,13 @@ function coach(T,mat,panes){
 
 export function trams(T,scene,shared,panes,reduced){
  const paint=coachPaint(T,scene,shared),trim=coachTrim(T,paint);
- const body=coach(T,paint,panes);
+ const body=coach(T,paint,panes),cabinShared={};
+ const compact=scene.userData.touchAuto||scene.userData.lowPower;
+ if(compact)body.trucks.castShadow=false;
  const fleet=[-1,1].map((s,i)=>{
    const frame=new T.Group(),rig=body.rig.clone(),doors=body.doors.map(d=>d.clone());
    frame.add(rig,body.trucks.clone());rig.add(...doors);
-   const sway=handholds(T,rig,paint),fittings=fitOut(T,rig,i,trim);
+   const sway=handholds(T,rig,paint,cabinShared),fittings=fitOut(T,rig,i,trim);
    for(const end of [-1,1]){
      plate(T,rig,i?'1041':'1040',0,1.24,7.386*end,end<0?PI:0,.404,.146,'#102d25','#ffdfa2');
      plate(T,rig,title[i],0,2.918,7.445*end,end<0?PI:0,1.446,.337,'#161714','#fff4c9')
@@ -215,12 +217,15 @@ export function trams(T,scene,shared,panes,reduced){
  // Southbank is 126 metres from the line. Start the close surfaces
  // as the player reaches the bridge, well before boarding.
  let stocked=false;
+ const trimRange=compact?36:51;
  function step(dt,p,riding,feet){
    if(!stocked&&abs(p.x)<55){paint.loadCabin();stocked=true}
    for(const car of fleet){
-     advance(car,dt,p,car===riding,feet);
+     advance(car,dt,p,car===riding,feet,reduced);
      car.springs(car,dt);car.sway(car,dt,reduced);
-     car.fittings.visible=abs(p.z-car.z)<51&&abs(p.x-car.x)<51;
+     const near=abs(p.z-car.z)<trimRange&&abs(p.x-car.x)<trimRange;
+     car.fittings.visible=near;
+     if(car.sway.loop)car.sway.loop.visible=near||car===riding;
      car.frame.position.set(car.x,road,car.z);
      car.rig.position.y=car.heave;
      car.rig.rotation.x=car.trim;

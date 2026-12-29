@@ -20,19 +20,20 @@ export function regulars(T,root,api,cast){
    return member
  });
  function blocked(x,z){return Math.abs(x+4.341)<.57&&rail.some(m=>Math.abs(z-m.root.position.z)<.52)}
- let watch=0,turns=0;
- function update(dt,t,player,remaining,fallen,camera){
+ let watch=0,turns=0,hype=0;
+ function update(dt,t,player,remaining,fallen,camera,cheer=0){
    const still=api.reduced;
    watch+=(Number(fallen)-watch)*(still?1:1-Math.exp(-dt*5));
-   coach.update(dt,t,0);coach.seat(1);coach.head.talk(0,watch);
+   hype+=(cheer-hype)*(still?1:1-Math.exp(-dt*9));
+   coach.update(dt,t,0);coach.seat(1);coach.head.talk(0,Math.max(watch,hype*.75));
    const lean=remaining===null?0:Math.min(1,(30-remaining)*.54,remaining*.21);
-   const beat=still?0:Math.cos(t*3.78);
-   coach.head.rotation.set(-.026+.07*beat+.155*watch,.194+watch*1.064,-watch*.137);
-   coach.body.rotation.set(-.196-lean*.093+.26*watch,.488*watch,0);
+   const beat=still?0:Math.cos(t*(3.78+hype*3.4));
+   coach.head.rotation.set(-.026+.07*beat+.155*watch-.09*hype,.194+watch*1.064,-watch*.137);
+   coach.body.rotation.set(-.196-lean*.093+.26*watch-.08*hype,.488*watch,0);
    for(const {s,arm,elbow,hip,knee,shoe} of coach.limbs){
      hip.rotation.x=1.49;knee.rotation.x=-1.944;shoe.rotation.x=.45;
-     arm.rotation.x=.511+(s===1?.175*beat+.67*watch:0);
-     arm.rotation.z=s*.128;elbow.rotation.x=.69+.286*lean+.461*watch
+     arm.rotation.x=.511+(s===1?.175*beat+.67*watch+.44*hype:.32*hype);
+     arm.rotation.z=s*(.128+.11*hype);elbow.rotation.x=.69+.286*lean+.461*watch+.38*hype
    }
    for(const [i,m] of rail.entries()){
      const l=m.root.position,interest=remaining!==null;
@@ -41,14 +42,15 @@ export function regulars(T,root,api,cast){
      const focus=Math.atan2(l.x-(interest?player.x:-.65),l.z-(interest?player.z:-11.4));
      m.root.rotation.y=-Math.PI/2+.43*(focus+Math.PI/2);
      m.update(dt,t+i*.51,0);
-     const bounce=still?0:Math.sin(6*t+i),bell=remaining!==null&&remaining<3;
+     const bounce=still?0:Math.sin((6+hype*5)*t+i),bell=remaining!==null&&remaining<3;
+     const pump=bell||hype>.25;
      m.head.rotation.y=focus-m.root.rotation.y;
-     m.head.talk(0,watch*.66,.6*m.head.rotation.y);
-     m.head.rotation.x=.059+lean*.032*bounce;
-     m.body.rotation.x=-.044-.086*lean;
+     m.head.talk(0,Math.max(watch*.66,hype*.55),.6*m.head.rotation.y);
+     m.head.rotation.x=.059+(lean*.032+.06*hype)*bounce;
+     m.body.rotation.x=-.044-.086*lean-.07*hype;
      for(const {arm,elbow,s} of m.limbs){
-       arm.rotation.set(bell?.95+.165*bounce:i?.4:.285,-.257*s,s*.215);
-       elbow.rotation.x=bell?1.69:i&&s===1?2.31:1.27
+       arm.rotation.set(pump?.95+.19*bounce:i?.4:.285,-.257*s,s*(.215+.12*hype));
+       elbow.rotation.x=pump?1.69:i&&s===1?2.31:1.27
      }
    }
    // One whistle of the cord per revolution, at the bottom of its arc.

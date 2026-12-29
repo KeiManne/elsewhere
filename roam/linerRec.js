@@ -782,7 +782,7 @@ export function* recreation(T,scene,camera,api,tex,use,plane,fleck){
  function update(dt,t,x,z,deck,free,first,alt){
    resting=screen=false;look=null;
    // The cantina and crew hatches share a sightline across the hold.
-   room.visible=!deck&&z>20;
+   room.visible=!deck&&z>20&&z<65;
    if(!room.visible)return;
    dishes.visible=!api.has('liner-dishes');
    const time=api.reduced?0:t;

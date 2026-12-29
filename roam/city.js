@@ -36,7 +36,7 @@ import {create} from '../sun/port.js';
 import {coast} from './coast.js';
 import {trunkMap} from './portPalms.js';
 import {cityHero} from './cityHero.js';
-import {motorPool,gearbox} from './cars.js';
+import {buildMotorPool,gearbox} from './cars.js';
 import {garage,bay,carryCooler} from './garage.js';
 import {printReceipt} from './garageReceipt.js';
 import {office} from './office.js';
@@ -75,8 +75,8 @@ export function* buildCity(T,scene,camera,api,saved){
  const staged=api.arrival?.from==='dunes'||!!api.camp.gymReturn;
  const night=nightShift(T,scene,api.reduced,shore.gloss,cutaway,shore.shade,shore.pools);
  const early=staged&&renderer?linkStreet(T,renderer,scene,camera):[];
- if(staged)yield;
- const pool=motorPool(T,scene);
+ yield;
+ const pool=yield* buildMotorPool(T,scene);
  yield;
  const streetHero=cityHero(T,api.reduced);
  let hero=streetHero,chase=null,parked,controls='city';
@@ -85,6 +85,7 @@ export function* buildCity(T,scene,camera,api,saved){
  yield;
  const firstDeck=scene.children.length;
  const pierfront=promenade(T,scene,town.blocked,trunkMap(shore.trees),shore,cutaway,cast);
+ yield;
  const altima=pool.cars.at(-1),shop=garage(T,scene);
  // Wood, painted steel and the garage walls share the same sunlight.
  const timber=new T.MeshStandardMaterial({roughness:.82});
@@ -99,12 +100,12 @@ export function* buildCity(T,scene,camera,api,saved){
  const road=lanes((x,z,vehicle)=>pierfront.collision(x,z,vehicle)||shop.blocked(x,z)||blockedWalk(x,z,vehicle),pool.cars,pool.traffic);
  const props=streetProps(T,scene,saved?.props,road,shore.gloss,cutaway),motion=api.motion,view=driveView(camera,motion);
  const motor=gearbox(),dash=cityHUD(api);
- let follow=0,cameraSpeed=0,braking=false,bodyRoll=0,crossing=false,wheel=0;
+ let follow=0,cameraSpeed=0,braking=false,drifting=false,bodyRoll=0,crossing=false,wheel=0;
  const floorAt=(x,z)=>pierfront.deck(x,z)?.033:x< -22?lookout(x,z):footpath(x,z);
  const feet=cityFoot(floorAt);
  let runCam=0,reverseCam=0,lookDelay=0,shoulderView=0;
  const warn=warnings(api);
- let shoulderStep=0,heelStep=0,lastPass=-1;
+ let shoulderStep=0,heelStep=0,lastPass=-1,lastSkid=-10,lastKerb=-10;
  yield;
  const parcel=carryCooler(T,hero);
  const groceries=market(T,scene,camera,api,hero,parcel,cast,town.windows.shopGlass);
@@ -115,6 +116,7 @@ export function* buildCity(T,scene,camera,api,saved){
  }
  if(!staged)while(!mart){stockShop();if(!mart)yield}
  const studio=office(T,scene,camera,api,town.office);
+ yield;
  const den=penthouse(T,scene,camera,api,hero,parcel,cast);
  const carrying=()=>api.has('parcel')&&!api.has('boss');
  const working=()=>api.has('altima')&&!api.has('parcel');
@@ -216,6 +218,7 @@ export function* buildCity(T,scene,camera,api,saved){
  yield;
  const reflection=passingTraffic(T,scene,[streetHero.root,...pool.cars.map(c=>c.root),pool.convoy,pool.beacons],town.windows);
  const light=sceneLight(T,scene,reflection,null,early);
+ yield;
  southPass(T,scene);
  const jazz=V(4.83,0,9.19),pier=V(-3.4,0,-59);
  const pin=document.createElement('button');pin.className='pin';pin.innerHTML='<span>'+api.icons.vinyl+' Chiefs</span>';api.markers.append(pin);
@@ -255,7 +258,7 @@ export function* buildCity(T,scene,camera,api,saved){
  }else if(api.arrival)arrive(api.arrival);
  function resetHandling(){
    resetContact(road);view.reset(velocity);impact=0;
-   motor.reset();follow=heading;cameraSpeed=abs(velocity);braking=false;bodyRoll=tilt=wheel=0;
+   motor.reset();follow=heading;cameraSpeed=abs(velocity);braking=drifting=false;bodyRoll=tilt=wheel=0;
    runCam=reverseCam=lookDelay=shoulderStep=heelStep=0;feet.reset(yaw)
  }
  resetHandling();
@@ -370,7 +373,8 @@ export function* buildCity(T,scene,camera,api,saved){
  function items(){
    const slip=api.storage.getItem('km.volga.receipt')?[{id:'invoice',name:'Garage receipt',icon:'ticket',description:'Eli’s bill for the dent in the Altima. Boris owes him $360.',action:'Read receipt'}]:[];
    const last=api.storage.getItem('km.volga.napkin');
-   if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called '+(api.storage.getItem('km.volga.call')==='black'?'black':'red')+'.'});
+   const callSaved=api.storage.getItem('km.volga.call');
+   if(last)slip.push({id:'napkin',name:'Volga napkin',icon:'ticket',description:'The croupier wrote “'+last+'” on the corner. You called '+(callSaved==='black'?'black':callSaved==='zero'?'zero':'red')+'.'});
    if(api.storage.getItem(receiptKey))slip.push({id:'martCopy',name:'Afterglow receipt',icon:'ticket',description:'The clerk kept the original. This one’s yours.',action:'Read receipt'});
    if(studio.active){
      const actions=[{id:'landing',name:'Fastlane',icon:'city',description:'Return to the stairs at the front of the office.',action:'Find stairs'}];
@@ -719,7 +723,7 @@ export function* buildCity(T,scene,camera,api,saved){
    if(chase?.finishing){chase.action(name);return}
    if(gesture||stopping||guest.busy||approach||feet.fall)return;
    if(studio.active){studio.use(name);return}
-   if(den.inside){if(name==='use')disembark(den.use());return}
+   if(den.inside){disembark(den.use(name));return}
    if(mart?.inside){if(mart.below)mart.command(name);else if(name==='use')shopping(mart.use());return}
    if(ride){if(name==='use')endRide();return}
    if(name==='switch')drive();
@@ -738,6 +742,12 @@ export function* buildCity(T,scene,camera,api,saved){
    if(name==='use')greet();
  }
  const ray=V(),dest=V(4.91,4.07,jazz.z);
+ function trafficHonk({x:hx,z:hz,reason}){
+   const dx=hx-p.x,dz=hz-p.z,r=hypot(dx,dz);
+   if(r>26)return;
+   const m=camera.matrixWorld.elements,pan=max(-.9,min(.9,(dx*m[0]+dz*m[2])/max(2,r)));
+   api.foley('horn',(reason==='cutoff'?.92:.74)*max(.25,1-r/28),pan)
+ }
  function update(dt,t,input){
    reflection.time=t;
    shore.pools.tick(dt,!api.reduced&&!scene.userData.lowPower);
@@ -851,7 +861,11 @@ export function* buildCity(T,scene,camera,api,saved){
        const step=motor.step(dt,stopping||guest.busy||chase?.braking?{x:0,z:0,jump:true}:input,car,velocity,onBeach());
        if(stopping||guest.busy||chase?.braking)step.velocity=Math.sign(velocity)*max(0,abs(velocity)-dt*max(32,abs(velocity)*4));
        yawStep=step.yaw;turn=step.turn;velocity=step.velocity;slide=step.slip;
-       braking=step.braking;bodyRoll=step.roll;wheel=step.wheel;
+       braking=step.braking;drifting=step.drifting;bodyRoll=step.roll;wheel=step.wheel;
+       if(drifting&&car.tyres.locked&&abs(velocity)>6&&t-lastSkid>1.15&&!onBeach()){
+         api.foley('skid',min(.72,abs(velocity)/22),Math.sign(slide)*.24);
+         lastSkid=t
+       }
        look-=lookX*.0046;
        lookDelay=lookX?.66:max(0,lookDelay-dt);
        impactTest=driveContact(road,p,car,heading,yawStep,slide,velocity,dt);
@@ -954,12 +968,20 @@ export function* buildCity(T,scene,camera,api,saved){
      if(dist<nearest){close=a;nearest=dist}
      a.update(dt,t,a===car?velocity:0,a===car?turn:0,a===car,a===car&&braking,a===car?bodyRoll:0,a===car?wheel:0)
    }
-   if(car)view.surface(car.tyres,velocity);
+   if(car){
+     view.surface(car.tyres,velocity);
+     if(abs(car.tyres.jolt)>.042&&abs(velocity)>3.5&&t-lastKerb>.24){
+       const side=Math.sign(car.tyres.bleed)||1,kick=min(.5,abs(car.tyres.jolt)*5.5);
+       car.impact(side*.45,Math.sign(velocity)*.3,kick);
+       api.foley('railJoint',min(.68,abs(velocity)/24),side*.25);
+       lastKerb=t
+     }
+   }
    // The shop accepts a stop up to seven metres away. The same car must be reachable on the way out.
    if(!car&&((carrying()&&atShop())||atLift())&&distTo(altima.root.position)<8.7)close=altima;
-   pool.update(dt,road,p,car,residents,guest.busy?b=>gesture?.reserve(b)||guest.reserve(b):gesture?.reserve,t,getaway&&!car&&p.x> -1.5?shopDoor:null,car||gesture?null:feet);legend();
+   pool.update(dt,road,p,car,residents,guest.busy?b=>gesture?.reserve(b)||guest.reserve(b):gesture?.reserve,t,getaway&&!car&&p.x> -1.5?shopDoor:null,car||gesture?null:feet,trafficHonk,car?velocity:0);legend();
    shore.tail.set(sin(heading),cos(heading),car?(braking?1:.115):0,car===altima?0:1);
-   dash.update(dt,p,car,velocity,braking,boost);
+   dash.update(dt,p,car,velocity,braking,boost,drifting);
    cameraSpeed+=(abs(velocity)-cameraSpeed)*(1-exp(-dt*4.2));
    const moving=min(1,cameraSpeed/30)*motion.speed;
    reverseCam+=((car?min(1,max(0,-velocity/4)):0)-reverseCam)*(1-exp(-dt*5.6));

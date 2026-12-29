@@ -39,8 +39,11 @@ export const surfaceWake=`
      if(hit.w>0.&&r2<1.44){
        float r=sqrt(r2+.00001);
        float front=.058+hit.z*1.31-r;
-       if(front>-.084&&front<.35){
-         float wave=sin(47.*front)*smoothstep(-.084,.012,front)*(1.-smoothstep(.015,.35,front));
+       if(front>-.084&&front<.38){
+         float env=smoothstep(-.084,.012,front)*(1.-smoothstep(.015,.38,front));
+         float primary=sin(54.*front);
+         float echo=.38*sin(92.*(front-.076))*smoothstep(.02,.12,front);
+         float wave=(primary+echo)*env;
          slope+=q/max(.051,r)*wave*hit.w*(1.-smoothstep(.025,.85,hit.z));
        }
      }

@@ -116,13 +116,17 @@ export function* ferries(T,scene,mat,water){
    for(const s of [-1,1])box(3.579*s,3.518,.208,.599,6.932,.587,0xc4865e)
  }
  m.finish();yield;
+ const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
  const root=new T.Group();scene.add(root);waterbus(T,root,mat);
+ const noMobileShadow=b=>{if(compact)b.traverse(o=>{if(o.isMesh)o.castShadow=false})};
  const parked=root.clone();
  parked.position.set(-171.3,.016,south(-171.3)-8.618);
  parked.rotation.y=PI*.5+slope;
+ noMobileShadow(parked);
  scene.add(parked);
  for(const x of [-80.43,-147.342,-222.568]){
    const moored=root.clone();moored.position.set(x,.04,north(x)+5.498);moored.rotation.y=PI*.5+slope;
+   noMobileShadow(moored);
    scene.add(moored)
  }
  root.rotation.y=PI*.5+slope;

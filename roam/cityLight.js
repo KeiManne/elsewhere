@@ -718,15 +718,19 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    if(room)yield* waitForGPU(renderer)
  }
  function* waitForGPU(renderer){
-   const gl=renderer.getContext(),fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   const gl=renderer.getContext?.();
+   if(!gl||gl.isContextLost?.())return;
+   const fence=gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
    if(!fence)return;
    try{
      gl.flush();
      const limit=performance.now()+360;
-     while(performance.now()<limit&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)yield 'linking'
+     while(performance.now()<limit&&!gl.isContextLost?.()&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)yield 'linking'
    }finally{gl.deleteSync(fence)}
  }
  function* settle(renderer,linked,textures,direct=false){
+   const gl=renderer.getContext?.();
+   if(gl?.isContextLost?.())return;
    // On a map jump the whole station links in one batch. Let the GPU
    // drain that queue before the first uniform check or canvas upload.
    if(direct&&area==='liner')yield* waitForGPU(renderer);
@@ -736,11 +740,13 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    if(desert)yield 'upload';
    const pending=desert?linked:[];
    if(!desert)for(const program of linked){
+     if(gl?.isContextLost?.())return;
      if(!program.isReady()){pending.push(program);continue}
      program.getUniforms();
      yield
    }
    for(const tex of textures){
+     if(gl?.isContextLost?.())return;
      renderer.initTexture(tex);
      yield
    }
@@ -749,9 +755,10 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    // another frame to finish, with a bound for a lost or stalled context.
    if(direct&&pending.length){
      const limit=performance.now()+570;
-     while(performance.now()<limit&&pending.some(p=>!p.isReady()))yield 'linking'
+     while(performance.now()<limit&&!gl?.isContextLost?.()&&pending.some(p=>!p.isReady()))yield 'linking'
    }
    for(const program of pending){
+     if(gl?.isContextLost?.())return;
      if(!program.isReady())continue;
      program.getUniforms();
      yield
@@ -800,19 +807,21 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
    warmed=true
  }
- let samples,pendantClock=-1,pendantTime=0;
+ let samples,pendantClock=-1,pendantTime=0,disposed=false;
  function matchSamples(renderer){
    if(samples!==undefined)return;
    // Changing sample count mid-visit can synchronously compile a second
    // pipeline for every visible material on Metal. Resize the buffers now
    // and pick the new sample count on the next district's first draw.
-   const gl=renderer.getContext();
+   const gl=renderer.getContext?.();
+   if(!gl||gl.isContextLost?.())return;
    const {clientWidth,clientHeight}=renderer.domElement;
    // At racing speed keep full-resolution colour, but leave the extra
    // multisampled colour and depth pair to an explicit High selection.
    const racing=area==='circuit'&&scene.userData.automatic;
    const high=!racing&&!scene.userData.touchAuto&&!scene.userData.lowPower&&!scene.userData.balanced&&clientWidth>=840&&clientHeight>=500;
-   samples=high&&gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).some(n=>n>=2)?2:0;
+   const supported=high?gl.getInternalformatParameter?.(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES):null;
+   samples=supported?.some?.(n=>n>=2)?2:0;
    if(samples){world.dispose();world.samples=samples}
  }
  // Keep the sun and the solid edges at full resolution. Only the
@@ -834,6 +843,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
  }
  function draw(renderer,eye,border,airborne,dt=0){
+   if(disposed||renderer.getContext?.()?.isContextLost?.())return;
    if(!renderer.extensions.has('EXT_color_buffer_float')){
      valid=false;renderer.render(scene,eye);border?.();return
    }
@@ -920,9 +930,23 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    renderer.render(display,camera)
  }
  function dispose(){
+   if(disposed)return;
+   disposed=true;
    for(const pass of depthPass.values())pass.dispose();
-   skyLayer?.dispose();history?.dispose();reading?.dispose();eyeMeter?.material.dispose();
-   reflection?.dispose();delete scene.userData.mainView;world.dispose();shade.dispose();ao.material.dispose();display.material.dispose();screen.dispose()
+   depthPass.clear();primedDepth.clear();early.length=0;queued=null;
+   skyLayer?.dispose();skyLayer=null;
+   history?.dispose();history=null;
+   reading?.dispose();reading=null;
+   eyeMeter?.material.dispose();
+   reflection?.dispose();
+   if(scene.userData.mainView===world)delete scene.userData.mainView;
+   // Three.js WebGLRenderTarget.dispose() does not dispose an attached DepthTexture.
+   world.depthTexture?.dispose();world.depthTexture=null;
+   world.dispose();shade.dispose();
+   ao.material.dispose();display.material.dispose();screen.dispose();
+   uniforms.frame.value=uniforms.depth.value=uniforms.contact.value=uniforms.sunMap.value=null;
+   if(uniforms.cloudColour)uniforms.cloudColour.value=null;
+   if(uniforms.adapted)uniforms.adapted.value=null
  }
  // No frame from orbit is sampled on the surface. Three recreates
  // these targets on the next draw when the player lifts off.

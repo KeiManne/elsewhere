@@ -1,4 +1,5 @@
 import {ringIce} from './ringIce.js';
+import {deepSpaceEvents} from './spaceComet.js';
 import {planetLight} from './planetLight.js';
 import earthMap from './surfaces/earth.webp';
 import sheet from './surfaces/sol.webp';
@@ -28,6 +29,7 @@ export function solarSky(T,scene,area){
    skyTint:{value:new T.Color()},haze:{value:0},veil:{value:1},
    origin:{value:origin},axes:{value:axes},speed:{value:0},axis:{value:new T.Vector3()}};
  const ice=ringIce(T,scene,positions[4],spin[4],uniforms.clock);
+ const events=deepSpaceEvents(T,scene);
  const sky=new T.Mesh(area.sky.geometry,new T.ShaderMaterial({
    uniforms,depthWrite:false,side:T.BackSide,
    vertexShader:`
@@ -76,8 +78,19 @@ export function solarSky(T,scene,area){
        vec2 eye=vec2(max(.04,length(d.xz)),1.);
        float sparkle=exp(-129.*dot(q*eye,q*eye))*eye.x;
        vec3 haze=plate(p/vec2(1060.,530.),vec2(1024.,1280.),vec2(1024.,256.));
-       return vec3(.007,.011,.027)+ready*haze*vec3(.81,.88,1.)+
-         sparkle*light*mix(vec3(.62,.73,1.3),vec3(1.72,1.47,.97),hash(id+19.));
+       vec3 stars=sparkle*light*mix(vec3(.62,.73,1.3),vec3(1.72,1.47,.97),hash(id+19.));
+       if(speed>.02&&grounded<.5){
+         // Subtle peripheral star-parallax stretch during interplanetary cruise.
+         float forwardDot=dot(d,axis);
+         float side=length(cross(d,axis));
+         vec3 streakDir=normalize(d-axis*(.032*speed*side));
+         vec2 ps=polar(streakDir)*vec2(1060.,530.);
+         vec2 ids=floor(ps),qs=fract(ps)-.5;
+         float ks=hash(ids);
+         float streaker=smoothstep(.962,1.,ks)*exp(-72.*dot(qs*eye,qs*eye))*eye.x;
+         stars+=streaker*speed*smoothstep(.15,.85,side)*(.35+.65*max(0.,forwardDot))*vec3(.84,.93,1.25)*.85;
+       }
+       return vec3(.007,.011,.027)+ready*haze*vec3(.81,.88,1.)+stars;
      }
      vec3 hot(vec3 n,float view){
        vec2 uv=polar(n);
@@ -268,10 +281,20 @@ export function solarSky(T,scene,area){
          vec3 off=v-dir*t;float q=dot(off,off);
          if(q>r*r*1.127)continue;
          float l=sqrt(q)/r;
-         if(i!=1&&i!=7&&i!=9&&l<1.06&&t<dist){
+         if(i!=1&&i!=7&&i!=9&&l<1.08&&t<dist){
            float sunward=clamp(.48-.64*dot(off/r,sun),0.,1.);
-           vec3 hue=i==0?vec3(.14,.52,1.23):i==2?vec3(.85,.24,.053):vec3(.51,.62,.76);
-           halo=hue*sunward*(.61*exp(-abs(1.-l)*189.)+.19*exp(-abs(1.-l)*62.));
+           float limbNear=1.-smoothstep(1.35,4.2,length(v)/r);
+           vec3 hue=i==0?vec3(.16,.58,1.34)
+             :i==2?vec3(.95,.32,.09)
+             :i==3?vec3(.92,.66,.41)
+             :i==4?vec3(1.,.81,.52)
+             :i==5?vec3(.22,.88,1.06)
+             :i==6?vec3(.2,.52,1.3)
+             :vec3(1.12,.78,.28);
+           float soft=i==8?38.:i==0?54.:62.;
+           float tight=i==8?132.:189.;
+           vec3 sunsetRim=i==0?vec3(1.,.42,.12)*exp(-abs(dot(off/r,sun))*9.)*.38:vec3(0.);
+           halo=(hue*sunward+sunsetRim)*(1.+.34*limbNear)*(.64*exp(-abs(1.-l)*tight)+.24*exp(-abs(1.-l)*soft));
            air=t;
          }
          if(l>1.)continue;
@@ -334,13 +357,14 @@ export function solarSky(T,scene,area){
  }));
  sky.renderOrder=-100;sky.frustumCulled=false;scene.add(sky);
  return {sky,uniforms,refine,tick(t,dir,speed,position){
-   ice.tick(position,uniforms.grounded.value);
+   ice.tick(position,uniforms.grounded.value,speed);
+   events.update(t,position,uniforms.grounded.value>.5);
    if(loaded&&detail.value<1){
      fade??=t;
      detail.value=Math.min(1,Math.max(0,t-fade)*1.85)
    }
    uniforms.clock.value=t;uniforms.axis.value.copy(dir);uniforms.speed.value=speed
  },dispose(){
-   ice.dispose();sky.removeFromParent();sky.material.dispose();atlas.dispose();weather.dispose()
+   events.dispose();ice.dispose();sky.removeFromParent();sky.material.dispose();atlas.dispose();weather.dispose()
  }}
 }

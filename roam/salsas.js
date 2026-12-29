@@ -65,6 +65,37 @@ export function pans(T,root,mat,x,top){
      [[0,.019,c],[.003,.023,c],[.02,.0324,c],[.024,.033,c],[.025,.031,c],
       [.017,.028,c],[.005,.021,c],[.004,0,c]],24,food.metal);
  }
+ // Warm counter accents beside the salsa rack: a glazed terracotta salt
+ // pinch bowl with chilli flakes and a small radish & herb garnish dish.
+ const sx=x-.286,sz=-5.535;
+ m.lathe(sx,top,sz,[[0,.022,0x8c3a22],[.005,.028,0x9e4326],[.026,.032,0xb34f2c],
+   [.029,.031,0xd47f4a],[.026,.027,0x8c3a22],[.015,.024,0xe8dcc4],[.016,0,0xf2e7d0]],24,food.clay);
+ for(let k=0;k<8;k++){
+   const a=k*tau/8+.3,r=.007+.011*(k%2);
+   m.lathe(sx+r*sin(a),top+.016,sz+r*cos(a),[[0,.0022,0xb62b12],[.0018,0,0xe85a22]],5,food.salsa)
+ }
+ const gx=x-.284,gz=-5.442;
+ m.lathe(gx,top,gz,[[0,.034,0x74331f],[.004,.044,0x964429],[.014,.048,0xc2703d],
+   [.016,.045,0xd8a16b],[.007,.036,0x612b1b],[.006,0,0x4e2216]],26,food.clay);
+ for(let k=0;k<5;k++){
+   const a=k*1.26+.2,r=.015+.008*(k%2);
+   m.lathe(gx+r*sin(a),top+.008+.002*(k%2),gz+r*cos(a),
+     [[0,.011,k%2?0xd74656:0x3f6e24],[.003,.012,k%2?0xf2dde0:0x588a30],[.004,0,k%2?0xf8eef0:0x3e6821]],10,food.onion)
+ }
+ // Compact brushed steel napkin holder with folded cream napkins on the right.
+ const nx=x+.292,nz=-5.532;
+ for(const s of [-1,1]){
+   m.grid(6,4,(u,v)=>{
+     const px=nx+s*.026,py=top+.004+v*.074,pz=nz+(u-.5)*.082;
+     m.vertex(px,py,pz,0xb9b2a7,.82+.18*v,food.metal)
+   },true)
+ }
+ for(let j=-2;j<=2;j++){
+   const dx=j*.0082;
+   m.grid(4,4,(u,v)=>{
+     m.vertex(nx+dx+.0015*sin(v*5+j),top+.005+v*.088,nz+(u-.5)*.074,0xf0e2c6,.9+.1*v,food.paper)
+   },true)
+ }
  return m.build()
 }
 

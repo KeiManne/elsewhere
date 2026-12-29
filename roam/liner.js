@@ -14,6 +14,7 @@ import {reflection} from './reflections.js';
 import {fleet,dockSun} from './linerFleet.js';
 import {knockout} from './knockout.js';
 import {sparring} from './linerSpar.js';
+import {combatFX,createHitStop} from './linerCombat.js';
 // Death Star. The cargo hold is aft of the ramp. Both decks share a glass lift.
 import {deckPaint,prism} from './linerLight.js';
 import {knight,follow} from './linerCourier.js';
@@ -26,9 +27,10 @@ import {weatherWatch} from './linerStorm.js';
 import {noiseMap} from '../src/sand.js';
 const {sin,cos,PI,min,max,abs,hypot,exp}=Math;
 const clamp=(n,a,b)=>min(b,max(a,n));
-function horizon(T,scene,random){
- const sky=new T.Mesh(new T.SphereGeometry(510,48,32),new T.ShaderMaterial({
-   uniforms:{grain:{value:noiseMap(T,random)},angle:{value:0}},
+function horizon(T,scene,random,lowPower){
+ const skyGrain=noiseMap(T,random);
+ const sky=new T.Mesh(new T.SphereGeometry(510,lowPower?32:48,lowPower?20:32),new T.ShaderMaterial({
+   uniforms:{grain:{value:skyGrain},angle:{value:0}},
    side:T.BackSide,depthWrite:false,
    vertexShader:`varying vec3 ray;
     void main(){
@@ -80,29 +82,33 @@ function horizon(T,scene,random){
  // Opaque walls reject the expensive sky shader before it samples the cloud map.
  sky.frustumCulled=false;sky.renderOrder=9;scene.add(sky);
  const stars=[];
- for(let i=0;i<11500;i++){
+ const starCount=lowPower?5600:11500;
+ for(let i=0;i<starCount;i++){
    const ang=random()*2*PI,v=random()*2-1,r=Math.sqrt(1-v*v),x=cos(ang)*r,z=sin(ang)*r;
    if(z<.21&&v-.057-.198*x+.284*x*x+1.32*(z+1)**3<0||z>.6&&hypot(.956*x+.293*z,v+.048)<.185)continue;
    stars.push(x*360,v*360,z*360)
  }
  const geometry=new T.BufferGeometry();
  geometry.setAttribute('position',new T.Float32BufferAttribute(stars,3));
- const field=new T.Points(geometry,new T.PointsMaterial({size:1.34,color:0xfff2db,opacity:.65,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false,toneMapped:false}));scene.add(field);
- return (t,camera)=>{sky.material.uniforms.angle.value=t*.0008;field.position.copy(camera.position);field.scale.setScalar(camera.far>660?camera.far/405:1)}
+ const starMat=new T.PointsMaterial({size:1.34,color:0xfff2db,opacity:.65,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false,toneMapped:false});
+ const field=new T.Points(geometry,starMat);scene.add(field);
+ const update=(t,camera)=>{sky.material.uniforms.angle.value=t*.0008;field.position.copy(camera.position);field.scale.setScalar(camera.far>660?camera.far/405:1)};
+ update.dispose=()=>{sky.removeFromParent();sky.geometry.dispose();sky.material.dispose();skyGrain.dispose();field.removeFromParent();geometry.dispose();starMat.dispose()};
+ return update
 }
 
 export function* buildLiner(T,scene,camera,api){
  let seed=8284;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const space=horizon(T,scene,random);
+ const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
+ const space=horizon(T,scene,random,mobileShadow);
  yield;
  scene.fog=new T.FogExp2(0x536479,.0076);
  camera.near=.05;camera.far=660;
  const copper=0xa54725,orange=0xee6729,steel=0x556478,hull=0xa8a4a0,ink=0x1d2636,dark=0x0e1523,cream=0xf4e2be,red=0xc3361f,gold=0xffbc67,ice=0x8edfff,white=0xfff4dc;
  const ambient=new T.HemisphereLight(0xb2d9ff,0xe19475,.86);
  const light=new T.DirectionalLight(0xffe1bf,4.79);light.position.set(-16,22,-68);
- const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
  light.target.position.set(0,0,-6);scene.add(light.target);
  light.castShadow=true;light.shadow.mapSize.set(mobileShadow?896:1280,mobileShadow?768:1152);
  let shadowClock=-1;
@@ -123,7 +129,7 @@ export function* buildLiner(T,scene,camera,api){
  const apronLight=roomMaps(T,'hangar');
  function metal(id){
    const mat=new T.MeshStandardMaterial({metalness:.31,roughness:.56});
-   deckPaint(mat,fleck,id==='hangar'?apronLight:roomMaps(T,id));
+   deckPaint(mat,fleck,id==='hangar'?apronLight:roomMaps(T,id),!!scene.userData.lowPower);
    return weather(mat,reliefMap(T,scene,steelPlate),3.8,1.67,1.16)
  }
  const bayMetal=metal('hangar'),aftMetal=metal('hold'),officerMetal=metal('bridge');
@@ -156,9 +162,15 @@ export function* buildLiner(T,scene,camera,api){
    });
    batches.clear()
  }
- const baySigns=[];
+ const baySigns=[],ownedTex=[],ownedMats=[];
+ // Broad bands of reflected light sit under the runners on the flight deck.
+ const halo=document.createElement('canvas');halo.width=halo.height=128;
+ const ctx=halo.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);
+ g.addColorStop(0,'#fff');g.addColorStop(.29,'#ffffff75');g.addColorStop(.68,'#ffffff15');g.addColorStop(1,'#ffffff00');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
+ const tex=new T.CanvasTexture(halo),plane=new T.PlaneGeometry(1,1);
+ const spotCache=new Map();
  function sign(text,x,y,z,w,h,colour='#ffe5b1',ry=0){
-   const mobileSign=scene.userData.touchAuto||scene.userData.lowPower;
+   const mobileSign=mobileShadow;
    const board=document.createElement('canvas');board.width=mobileSign?512:1024;board.height=mobileSign?128:256;
    const c=board.getContext('2d');
    if(mobileSign)c.scale(.5,.5);
@@ -168,8 +180,12 @@ export function* buildLiner(T,scene,camera,api){
    c.font='bold 163px monospace';c.fillText(text,512,136,943);
    // Only upload the letter coverage. The bay numbers use a clear
    // backing and the other panels use the same navy as the bulkhead.
-   const tex=new T.CanvasTexture(board);tex.format=T.RedFormat;tex.anisotropy=4;
-   const mat=new T.MeshBasicMaterial({map:tex,toneMapped:false,alphaTest:.37});
+   const map=new T.CanvasTexture(board);map.format=T.RedFormat;
+   if(mobileSign){map.generateMipmaps=false;map.minFilter=T.LinearFilter;map.anisotropy=1}
+   else map.anisotropy=4;
+   ownedTex.push(map);
+   const mat=new T.MeshBasicMaterial({map,toneMapped:false,alphaTest:.37});
+   mat.customProgramCacheKey=()=>'liner-sign';
    mat.onBeforeCompile=s=>{
      s.uniforms.ink={value:new T.Color(colour)};
      s.uniforms.panel={value:new T.Vector4(...new T.Color(0x0b121e).toArray(),cutout?0:1)};
@@ -179,18 +195,26 @@ export function* buildLiner(T,scene,camera,api){
        if(panel.a==0.)diffuseColor.rgb=ink;
      `)
    };
-   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);
-   mesh.position.set(x,y,z);mesh.rotation.y=ry;group.add(mesh);
+   ownedMats.push(mat);
+   const mesh=new T.Mesh(plane,mat);
+   mesh.scale.set(w,h,1);mesh.position.set(x,y,z);mesh.rotation.y=ry;group.add(mesh);
    if(text==='NIGHT SHIFT'||text==='02')baySigns.push(mesh);
    return mesh
  }
- // Broad bands of reflected light sit under the runners on the flight deck.
- const halo=document.createElement('canvas');halo.width=halo.height=128;
- const ctx=halo.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);
- g.addColorStop(0,'#fff');g.addColorStop(.29,'#ffffff75');g.addColorStop(.68,'#ffffff15');g.addColorStop(1,'#ffffff00');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
- const tex=new T.CanvasTexture(halo),plane=new T.PlaneGeometry(1,1);
- function spot(x,y,z,w,d,c,a,vertical=false){
-   const m=new T.Mesh(plane,new T.MeshBasicMaterial({map:tex,color:c,opacity:a,transparent:true,toneMapped:false,depthWrite:false,blending:c===0?T.NormalBlending:T.AdditiveBlending}));
+ function spot(x,y,z,w,d,c,a,vertical=false,shared=false){
+   let mat;
+   if(shared){
+     const key=c+':'+a;
+     mat=spotCache.get(key);
+     if(!mat){
+       mat=new T.MeshBasicMaterial({map:tex,color:c,opacity:a,transparent:true,toneMapped:false,depthWrite:false,blending:c===0?T.NormalBlending:T.AdditiveBlending});
+       spotCache.set(key,mat);ownedMats.push(mat)
+     }
+   }else{
+     mat=new T.MeshBasicMaterial({map:tex,color:c,opacity:a,transparent:true,toneMapped:false,depthWrite:false,blending:c===0?T.NormalBlending:T.AdditiveBlending});
+     ownedMats.push(mat)
+   }
+   const m=new T.Mesh(plane,mat);
    m.rotation.x=vertical?0:-PI/2;m.scale.set(w,d,1);m.position.set(x,y,z);group.add(m);return m
  }
  function consoleAt(x,y,z,colour=ice,face=1,readout=true){
@@ -251,9 +275,9 @@ export function* buildLiner(T,scene,camera,api){
    for(let j=0;j<5;j++){
      const z=17-j*12;
      neon(s*8.9,23.58,z,1.2,.39,10.2,white);
-     spot(s*8.9,23.26,z,6,8,white,.12);
-     spot(s*6.4,.055,z,2.1,15,orange,.28);
-     spot(s*21.9,.042,z,6,16,ice,.24);
+     spot(s*8.9,23.26,z,6,8,white,.12,false,true);
+     spot(s*6.4,.055,z,2.1,15,orange,.28,false,true);
+     spot(s*21.9,.042,z,6,16,ice,.24,false,true);
    }
    box(s*12.43,25.45,-5,19.06,.84,76,steel);
    for(let j=0;j<3;j++)part(cyl,s*(13+j*.84),24.3,-6,.36,73,.36,j===1?red:ink,0,PI/2)
@@ -489,7 +513,7 @@ export function* buildLiner(T,scene,camera,api){
    sign('0'+i,s*22.67,5.2,panelZ,4.89,3.03,'#fbb766',-s*PI/2);
    if(i===2)sign('NIGHT SHIFT',s*22.67,2.25,panelZ,4.81,1.38,'#d2afff',-s*PI/2);
    if(i===4)sign('ASTER 04',s*22.67,2.25,panelZ,4.81,1.61,'#a3f8ff',-s*PI/2);
-   spot(x,.065,z,17,16,0,.94);
+   spot(x,.065,z,17,16,0,.94,false,true);
    if(i===1){
      // Keep the centre aisle clear. Follow the nacelles, then the narrower
      // tail, so the player can round the corner to the boarding ramp.
@@ -967,13 +991,20 @@ export function* buildLiner(T,scene,camera,api){
  if(ringside){x=-7.18;z=45.68;yaw=PI/2}
  let lastLabel="",won=has('pin'),pinOn=won,chain=0,windowLeft=0,recovery=0,queued=false,drop=false;
  let loss=null;
- function defeated(caption){loss=knockout(api,caption)}
+ const fx=combatFX(T,scene,tex,reduced);
+ const hitStop=createHitStop();
+ function onCombatImpact(info){
+   fx.emit({...info,colour:selected==='amber'?0xff9b2e:0x45e8ff});
+   prismRig.clash(info.deflect?1.25:info.heavy?1:.72);
+   hitStop.trigger(info.deflect?.058:info.heavy?.048:.036,reduced,api.motion.impacts)
+ }
+ function defeated(caption){hitStop.reset();loss=knockout(api,caption)}
  const spar=sparring(T,scene,api,tex,()=>{
    bar.verdict(won?'The twins want a rematch.':'The twins give you a gold pin. You can take it off in your pack.');
    if(!won){won=pinOn=true;api.discover('liner-pin','')}
  },(dx,dz)=>{
    vx=dx*16;vz=dz*16;vy=4;alt=.01;api.foley('bagThud',.91)
- },defeated);
+ },defeated,onCombatImpact);
  // Bay 02 stays open to the rest of the hangar until a visitor volunteers.
  // Backing up to the nursery used to trap the camera against the shutter.
  // Swing beside the courier, then follow through the opening under its lintel.
@@ -981,14 +1012,14 @@ export function* buildLiner(T,scene,camera,api){
  yield;
  const watch=yield* weatherWatch(T,scene,camera,api,tex,use,(a,b)=>{
    x=a;z=b;deck=0;first=false;yaw=watch.active?watch.bearing:PI/2;pitch=-.105;
-   vx=vz=alt=vy=jumps=travel=chain=windowLeft=recovery=0;
+   vx=vz=alt=vy=jumps=travel=chain=windowLeft=recovery=0;hitStop.reset();
    current=null;lastLabel='';queued=drop=false;api.prompt('');
    if(watch.active){
      if(bar.playing)bar.equip('pip');
      // The night shift lends a practice saber, even if the player skipped the ramp.
      beforeWatch=equipped;equipped=true
    }else if(beforeWatch!==undefined){equipped=beforeWatch;beforeWatch=undefined}
- },defeated,chartLight,growLight,apronLight);
+ },defeated,chartLight,growLight,apronLight,onCombatImpact);
  // Give the shader warm-up the same crew and lights as the opening shot.
  watch.update(0,0,x,z,0,deck,0);
  use(-16.7,41.45,'Ask the drummer about Gale',()=>{bar.focus('Drummer');watch.brief()},0,2.83,'Drummer');
@@ -1035,7 +1066,7 @@ export function* buildLiner(T,scene,camera,api){
    if(!drop)look=contact(chain,false)??null
  }
  const ascend=()=>{
-   lastLabel="";current=null;
+   lastLabel="";current=null;hitStop.reset();
    drop=queued=false;travel=.001;vx=vz=alt=vy=jumps=0;api.prompt('');api.foley('liftRide',.8)
  };
  use(0,liftZ,'Ride up to the bridge',ascend,0,5.1);
@@ -1068,12 +1099,13 @@ export function* buildLiner(T,scene,camera,api){
  lightDeck();
  function showRooms(){
    const onDeck=!deck&&!travel&&!flotilla.active&&!sorter.active;
-   bridge.visible=!!(deck||travel||flotilla.active||z< -22);
-   hangar.visible=flotilla.active||(!deck||travel||z< -30)&&Math.abs(x)<30;
-   hold.visible=onDeck&&(z>5||cos(yaw)<0)||flotilla.active;
-   garden.visible=onDeck&&open;
+   const hiddenHangar=onDeck&&!watch.active&&(z>63||(z>37&&(x<-12||x>26)));
+   bridge.visible=!!(deck||travel||flotilla.active||(!watch.active&&z< -22));
+   hangar.visible=flotilla.active||(!hiddenHangar&&(!deck||travel||z< -30)&&Math.abs(x)<30);
+   hold.visible=flotilla.active||(onDeck&&!watch.active&&(z>5||cos(yaw)<0));
+   garden.visible=onDeck&&open&&!watch.active&&z>28&&x>-12&&x<16;
    const distance=T.MathUtils.smoothstep(z,29,42);
-   sheen.visible=onDeck&&distance<1;
+   sheen.visible=onDeck&&hangar.visible&&distance<1;
    sheen.userData.opacity=1-distance;
    globe.visible=!!deck||!!travel
  }
@@ -1081,8 +1113,9 @@ export function* buildLiner(T,scene,camera,api){
  let waitingForRelease=false;
  const contacts=deckContacts(sheen.material.uniforms);
  const sparks=shavings(T,hangar,sheen.material.uniforms.scar.value);
+ const actorState={pinOn:false,dance:null,twirl:0,chain:0,lock:null,look:null,hurt:0};
  function update(dt,t,input){
-   contacts.tick(dt);
+   contacts.tick(dt);fx.update(dt);
    sheen.userData.seconds=t;
    // A held stick can still be down when the other thumb taps the stool.
    // Let go once before treating the next step as a request to leave.
@@ -1204,8 +1237,9 @@ export function* buildLiner(T,scene,camera,api){
      const text=bar.reply||talking(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
-   spar.update(dt,time,x,z,alt,base,bar.rhythm(t,x,z,yaw,deck,tune));
-   watch.update(dt,time,x,z,alt,deck,base);
+   const combat=hitStop.step(dt,reduced,api.motion.impacts);
+   spar.update(combat.dt,time,x,z,alt,base,bar.rhythm(t,x,z,yaw,deck,tune));
+   watch.update(combat.dt,time,x,z,alt,deck,base);
    const guard=watch.greeting;
    const facing=guard&&current&&!first&&hypot(vx,vz)<.3?Math.atan2(x-guard.x,z-guard.z):null;
    for(const sign of baySigns)sign.visible=!watch.lock;
@@ -1219,7 +1253,7 @@ export function* buildLiner(T,scene,camera,api){
      chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:hypot(vx,vz),ringsideView&&!deck&&!travel);
    }
    space(time,camera);
-   if(light.shadow.autoUpdate===false&&(shadowClock<0||time-shadowClock>=(scene.userData.lowPower?1/12:1/20)||time<shadowClock)){
+   if(light.shadow.autoUpdate===false&&(shadowClock<0||(hangar.visible&&(time-shadowClock>=(scene.userData.lowPower?1/12:1/20)||time<shadowClock)))){
      light.shadow.needsUpdate=true;shadowClock=time
    }
    if(open&&door<1){
@@ -1228,9 +1262,8 @@ export function* buildLiner(T,scene,camera,api){
    }
    spill.material.opacity=.54*door;
    const impact=contacts.impact;
-   sparks(!reduced&&!scene.userData.lowPower&&!deck&&!travel);
-   if(garden.visible){grow(time,dt,z,x,vx,vz,impact);library.update(dt,x,z)}
-   motes.position.y=.31*sin(time*.65);
+   sparks(!reduced&&!scene.userData.lowPower&&hangar.visible&&!deck&&!travel);
+   if(garden.visible){grow(time,dt,z,x,vx,vz,impact);library.update(dt,x,z);motes.position.y=.31*sin(time*.65)}
    const still=(bar.seated||!input.lookX&&!input.lookY)&&!input.x&&!input.z&&!input.jump&&!recovery;
    bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,still&&!spar.active,impact);
    rec.update(dt,time,x,z,deck,still,first,alt);
@@ -1240,7 +1273,11 @@ export function* buildLiner(T,scene,camera,api){
    const mate=bar.playing,ax=mate?bar.partner.x:x,az=mate?bar.partner.z:z;
    const ramp=!deck&&abs(ax)<4.44&&az>6.55&&az<23.72;
    const ay=ramp?clamp((az-6.55)*.38,0,6.45):az>=30?floorAtBar(ax,az):base;
-   actor.update(dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,{pinOn,dance:bar.steps,twirl:prismRig.twirl,chain:recovery?chain:0,lock:watch.lock,look:watch.lock?.a??(recovery?look:facing??bar.look??rec.look),hurt:mate?0:watch.active?watch.hurt:spar.hurt});
+   actorState.pinOn=pinOn;actorState.dance=bar.steps;actorState.twirl=prismRig.twirl;
+   actorState.chain=recovery?chain:0;actorState.lock=watch.lock;
+   actorState.look=watch.lock?.a??(recovery?look:facing??bar.look??rec.look);
+   actorState.hurt=mate?0:watch.active?watch.hurt:spar.hurt;
+   actor.update(combat.dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,actorState);
    const moving=deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active;
    const printing=press.step(dt,!moving&&current===press.post);
    const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first,tune?bar:null);
@@ -1340,5 +1377,5 @@ export function* buildLiner(T,scene,camera,api){
    const m=camera.matrixWorld.elements,dx=source[0]-camera.position.x,dz=source[1]-camera.position.z;
    return {x,z,deck,range:hypot(source[0]-x,source[1]-z),pan:clamp((dx*m[0]+dz*m[2])/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':tune?'radio':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fleck.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove()}}
+ return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':tune?'radio':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fx.dispose();space.dispose();fleck.dispose();tex.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove();for(const g of [cube,cyl,lens,oct,ring,plane])g.dispose();for(const t of ownedTex)t.dispose();for(const m of ownedMats)m.dispose()}}
 }

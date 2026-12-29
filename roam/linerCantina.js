@@ -842,7 +842,7 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
        const k=blend*blend*(3-2*blend);
        camera.position.lerp(eye.position,k);camera.quaternion.slerp(eye.quaternion,k)
      }
-     club.visible=z>17;
+     club.visible=z>17&&z<65;
      dance.update(dt,count,here&&free&&!first&&!alt&&!playing&&!glance&&twins[0].hp&&twins[1].hp);
      const judges=!notice&&encore>=0&&encore<3.51&&floorShot>.99&&free;
      if(!judges)floorShot=dance.active?dance.pose?.amount??0:max(0,floorShot-dt*3.51);

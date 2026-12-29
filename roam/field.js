@@ -1,6 +1,7 @@
 import {loadout} from './loadout.js';
 import {places} from './places.js';
 import {openAtlas} from './atlas.js';
+import {KEEPSAKES} from './post.js';
 import {waterline} from './waterline.js';
 import {height,rim,border} from './terrain.js';
 
@@ -232,7 +233,11 @@ export function journal($,api,found,icons){
  function render(c,data,small,width){
    const rev=data.deck??data.revision??0;
    const compact=api.mobile();
-   if(!chart||version!==rev){chart=zone==='dunes'&&!compact?(desert??=drawBase(zone,data,null,false)):drawBase(zone,data,null,compact);version=rev}
+   if(!chart||version!==rev){
+     if(chart&&chart!==desert)chart.canvas.width=chart.canvas.height=0;
+     chart=zone==='dunes'&&!compact?(desert??=drawBase(zone,data,null,false)):drawBase(zone,data,null,compact);
+     version=rev
+   }
    const {span,base,canvas,cx,cz}=chart;
    const center=small?data:{x:cx,z:cz},sz=c.canvas.width;
    const unit=sz/(small?min(span,zone==='liner'?48:zone==='valley'?41:67):span);
@@ -288,18 +293,18 @@ export function journal($,api,found,icons){
    out.textContent=target?target.name+' · '+round(dist(s,target))+' m':s.speed!=null&&zone!=='city'?s.speed+' km/h':'';
    out.hidden=!out.textContent
  }
- function atlas(id,level,page,inside,go,recover,close,local){
+ function atlas(id,level,page,inside,go,recover,close,local,resumeSpot,onResumeSpot){
    function mark(p){
      target=target?.name===p.name?null:p;
      level.waypoint?.(target);close();
      api.note(target?'Follow the yellow dot to '+target.name+'.':'Waypoint cleared.',2.7)
    }
-   openAtlas({$,api,found,icons,id,level,page,inside,go,recover,local,target,render,mark})
+   openAtlas({$,api,found,icons,id,level,page,inside,go,recover,local,target,render,mark,resumeSpot,onResumeSpot})
  }
  function pack(id,level,page,inside,close){
    if(level.inventory){page(places[id].name,'','valleyPack');level.inventory(inside,close);return}
    const list=level.items?.()||[];
-   const relics=[['water-run','Ama’s tea'],['liner-storm','Night shift'],['phil-spar','Phil’s scorecard'],['phil-chase','Gym ban'],['coordinates','Alba coordinates'],['answer','Folded paper'],['alba','Alba rock'],['vesper','Vesper basalt'],['ice-log','Vesper weather log'],['liner-pin','Sparring pin'],['sand-song','Song of the dunes'],['grove-fox','Fox friend'],['soda','Pacific pass'],['valley-letter','Pressed blossom'],['pier','Ferry ticket'],['record','Jazz record'],['coffee','Coffee ring'],['orrery','Pocket planet'],['sunflower','Sunflower'],['port-orbit','Orbit token'],['port-jack','Mox’s token']].filter(([k])=>found.has(k));
+   const relics=KEEPSAKES.filter(([k])=>found.has(k));
    if(['city','liner','circuit','dunes','moon'].includes(id)){loadout(id,level,api,page,inside,close,relics);return}
    const slots=list.map((q,i)=>'<button data-item="'+q.id+'" aria-pressed="false" class="'+(q.locked?'locked':q.active?'on':'')+'"><span>'+ (icons[q.icon]||icons.stash)+'</span>'+q.name+'<small>'+(q.locked?'Find':q.active?'In use':q.count??'')+'</small></button>').join('');
    page(places[id].name+'  /  Inventory','<h2 id="heading">'+({city:'Glove box',melbourne:'Along the Yarra',nyc:'On Broadway',taqueria:'At the counter',liner:'Flight kit',circuit:'Pit box',gym:'Gym bag',jazz:'Record case',house:'Desk drawer'}[id]||'Saddlebag')+'</h2><div class="gear">'+slots+'</div><section class="inspect"><p></p><button class="action"></button></section>'+(relics.length?'<div class="relics">Keepsakes &nbsp; / &nbsp; '+relics.map(a=>a[1]).join(' · ')+'</div>':''),'inventory');

@@ -159,11 +159,12 @@ function* regolith(T,scene,ground,noise,sun){
        veins*=1.+ridge*clamp(fracture.r-.081,-.52,.13);
        veins*=1.+nearField*clamp(.82*gravel.r+.75*fines.r,-.48,.26);
        float back=pow(max(.0,dot(v,sun)),11.);
+       float sparkle=nearField*pow(max(0.,dot(grainN,normalize(sun+v))),44.)*smoothstep(.74,.97,fine.r);
        float horizon=pow(1.-clamp(dot(n,v),0.,1.),3.);
        vec3 ink=vec3(.08,.084,.105)*(.52+.48*n.y)+vec3(.36,.345,.332)*sqrt(indirect);
        vec3 lit=mix(vec3(.851,.827,.802),vec3(.698,.662,.639),shelf);
        vec3 stone=mix(ink,lit,light)*veins*(.5+.5*ao);
-       stone+=vec3(.17,.153,.124)*light*back+.021*vec3(.73,.81,1.)*horizon*light;
+       stone+=vec3(.17,.153,.124)*light*back+vec3(.24,.22,.19)*light*sparkle+.021*vec3(.73,.81,1.)*horizon*light;
        float pad=length((q-vec2(3.4,-2.8))*vec2(.76,.88));
        float seat=length((q-vec2(0.,5.6))*vec2(.86,1.13));
        stone*=1.-.52*exp(-seat*seat*1.36)-.18*exp(-pad*pad*1.21);
@@ -540,7 +541,7 @@ export function* buildMoon(T,scene,camera,api){
        vy-=1.62*dt;y+=vy*dt;
        if(y<=h){
          compression=max(-3,vy);air=false;vy=0;y=h;
-         if(!api.reduced)feet.kick(x,z,4);
+         if(!api.reduced)feet.kick(x,z,min(10,Math.round(3+abs(compression)*2.4)));
          api.foley('moonBoot',min(1,-compression/2.18))
        }
      }else{

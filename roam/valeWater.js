@@ -21,3 +21,26 @@ export function floodplain(get,inside,at,flooded,sources){
  }
  return queue
 }
+// Zero-allocation BFS using caller-provided Int16Array buffers for hot-path edits.
+export function floodplainFlat(get,inside,at,flooded,sources,qx,qz){
+ flooded.fill(0);
+ let tail=0;
+ function enqueue(x,z){
+   if(!inside(x,5,z))return;
+   const i=at(x,0,z);
+   if(flooded[i])return;
+   const b=get(x,5,z);
+   if(b&&!(b===2&&underBridge(x,z)&&!get(x,4,z)))return;
+   flooded[i]=b?2:1;
+   qx[tail]=x;qz[tail++]=z
+ }
+ for(let s=0;s<sources.length;s++){
+   const src=sources[s];
+   enqueue(src[0],src[1])
+ }
+ for(let head=0;head<tail;head++){
+   const x=qx[head],z=qz[head];
+   enqueue(x-1,z);enqueue(x+1,z);enqueue(x,z-1);enqueue(x,z+1)
+ }
+ return tail
+}

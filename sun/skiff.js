@@ -1,6 +1,8 @@
+import {applyGoldTrim} from '../roam/skiffTrim.js';
+
 // Twin ducted lift engines and a saddle built around the rider's contact points.
 // Forward is -Z. All suspension, wind and banking are local to the chassis.
-export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
+export function makeSkiff(T,scene,makeHead,{parked=false,dust=true,gold=false}={}){
   const {sin,cos,PI,abs,exp,min,max}=Math, V=(...a)=>new T.Vector3(...a);
   const still=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   function group(p,x=0,y=0,z=0){
@@ -27,7 +29,7 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
       #include <opaque_fragment>
     `)
   };
-  // Fine abrasions and dusty enamel in local coordinates, independent of speed.
+  // Fine abrasions and dusty matte vs scuffed enamel roughness contrast in local coordinates.
   smooth.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 localPoint;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalPoint=position;');
     s.fragmentShader='varying vec3 localPoint;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -36,9 +38,24 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
       vec3 tile=fract(floor(scaled)*.1031);
       tile+=dot(tile,tile.yzx+33.33);
       float erosion=fract((tile.x+tile.y)*tile.z);
-      diffuseColor.rgb*=mix(.95+.09*erosion-.29*step(.971,erosion),.983,smoothstep(.61,2.4,footprint));
+      float wearMask=1.-smoothstep(.61,2.4,footprint);
+      diffuseColor.rgb*=mix(.983,.95+.09*erosion-.29*step(.971,erosion),wearMask);
+    `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      vec3 rTile=fract(floor(localPoint*vec3(180.,140.,48.))*.1031);
+      rTile+=dot(rTile,rTile.yzx+33.33);
+      float rGrain=fract((rTile.x+rTile.y)*rTile.z);
+      roughnessFactor=clamp(roughnessFactor+(rGrain-.46)*.28*(1.-smoothstep(.5,2.2,length(fwidth(localPoint*120.)))),.24,.86);
     `)
   };
+  const goldTrim=applyGoldTrim(smooth,{gold});
+  function setGold(on){
+    const next=goldTrim.setGold(on);
+    root.traverse(o=>{
+      const m=o.material;
+      if(m&&m!==smooth&&typeof m.setGold==='function')m.setGold(next)
+    });
+    return next
+  }
   function mesh(p,g,m,shadows=false){
     const part=new T.Mesh(g,m);part.castShadow=shadows;part.receiveShadow=shadows;p.add(part);return part
   }
@@ -188,7 +205,7 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
     }
     batches.clear();
   }
-  if(parked){assemble();return {root}}
+  if(parked){assemble();return {root,fairing:smooth,setGold,get gold(){return goldTrim.isGold()}}}
   // Two bent legs and boots sit on the chassis. The body shifts against them on turns.
   for(const s of [-1,1]){
     const hip=[s*.107,1.12,.24],knee=[s*.253,.869,-.11],ankle=[s*.326,.611,.159];
@@ -347,7 +364,7 @@ export function makeSkiff(T,scene,makeHead,{parked=false,dust=true}={}){
     spray?.(dt,pace,bank)
   }
   const rider=[pilot,body.children.find(o=>o.material===fabric)];
-  update(0,0);return {root,fairing:smooth,update,rider,plumes:flares}
+  update(0,0);return {root,fairing:smooth,update,rider,plumes:flares,setGold,get gold(){return goldTrim.isGold()}}
 }
 
 // The original Sun ride has no terrain emitter. Elsewhere leaves its

@@ -28,7 +28,11 @@ export function makeTraveller(T,surfaceY=height,{lunar=false}={}){
      float nearEnough = 1.-smoothstep(1.8,5.7,length(vViewPosition));
      diffuseColor.rgb *= 1.+nearEnough*(.22*grain-.11);
      diffuseColor.rgb += .035*nearEnough*step(.964,grain);
-   `)
+   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+     roughnessFactor = clamp(roughnessFactor + nearEnough*(.14*grain-.07), .76, .98);
+   `).replace('#include <opaque_fragment>',`
+     outgoingLight += diffuseColor.rgb * .11 * pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.4);
+     #include <opaque_fragment>`)
  };
  const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,18,12);
  const batches=new Map(),d=new T.Object3D(),col=new T.Color(),q=new T.Vector3(),normal=new T.Matrix3();

@@ -6,6 +6,7 @@ import {decal} from './placements.js';
 import {separateField,railContact,footprints,roadTravel} from './kartContact.js';
 import {circuitLight,markerLight,brine,saltSpray} from './circuitLight.js';
 import {circuitSound} from './circuitSound.js';
+import {mountKeepsake} from './keepsakeProp.js';
 import {ferry} from './circuitFerry.js';
 import {harbour} from './harbour.js';
 import {kart,kartParts,riders} from './kart.js';
@@ -123,7 +124,7 @@ export function* buildCircuit(T,scene,camera,api){
  const cape=.646;
  const setup={T,scene,road,roadAt,prop,batch,random,terrain,length,samples,V,red,cream,black,brass,cylinder,pitExit,cape,parts:kartParts(T)};
  yield;
- const {animate,pennant,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise}=yield* harbour(setup);
+ const {animate,pennant,tunnelStart,tunnelEnd,volume,daylightAt,sunlight,noise,setAtmosphere}=yield* harbour(setup);
  yield;
  const spray=saltSpray(T,scene,sunlight,noise),offset=V();
  function wetUnder(heel,p,s,lane){
@@ -213,37 +214,39 @@ export function* buildCircuit(T,scene,camera,api){
  const asphalt=new T.BufferGeometry();
  asphalt.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  asphalt.setAttribute('color',new T.Float32BufferAttribute(colours,3));asphalt.computeVertexNormals();
- const grey=document.createElement('canvas');grey.width=512;grey.height=1024;
- const ink=grey.getContext('2d'),im=ink.createImageData(512,1024);
+ const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
+ const aw=compact?256:512,ah=compact?512:1024,asc=compact?.5:1;
+ const grey=document.createElement('canvas');grey.width=aw;grey.height=ah;
+ const ink=grey.getContext('2d'),im=ink.createImageData(aw,ah);
  // Aggregate, the two rubbered-in paths and tar seams run parallel to
  // the spline so the texture follows the bends and banks of the viaduct.
  // On landing beside the track, the preview builds during live steering.
  // Keep the seeded grain in scan order and give the skiff a frame per band.
- const edge=Float64Array.from({length:512},(_,x)=>22*(abs(x-256)/256)**4);
- const grit=Float64Array.from({length:512},(_,x)=>3*sin(x*.13));
- for(let y=0,j=0;y<1024;y++){
-   if(y%256===0)yield;
-   const shift=7*sin(y*PI/256),wave=cos(y*.061);
-   for(let x=0;x<512;x++,j+=4){
-     const tyre=(x-256+shift)%151;
+ const edge=Float64Array.from({length:aw},(_,x)=>22*(abs(x-aw*.5)/(aw*.5))**4);
+ const grit=Float64Array.from({length:aw},(_,x)=>3*sin(x/asc*.13));
+ for(let y=0,j=0;y<ah;y++){
+   if(y%(ah>>2)===0)yield;
+   const sy=y/asc,shift=7*sin(sy*PI/256),wave=cos(sy*.061);
+   for(let x=0;x<aw;x++,j+=4){
+     const sx=x/asc,tyre=(sx-256+shift)%151;
      const groove=max(0,1-abs(abs(tyre)-41)/21);
      const shade=147+floor(random()*97)-edge[x]-23*groove
-       +5*sin(x*.039+y*.021)*wave+grit[x];
+       +5*sin(sx*.039+sy*.021)*wave+grit[x];
      im.data[j]=im.data[j+1]=im.data[j+2]=shade;im.data[j+3]=255
    }
  }
  ink.putImageData(im,0,0);
  // Saw cuts between paving bays with a pale lip along the sealed edge.
- for(const y of [135,648]){
-   ink.fillStyle='#17171c75';ink.fillRect(0,y,512,1.6);
-   ink.fillStyle='#fffbe645';ink.fillRect(0,y+2,512,.73)
+ for(const y of [135*asc,648*asc]){
+   ink.fillStyle='#17171c75';ink.fillRect(0,y,aw,1.6*asc);
+   ink.fillStyle='#fffbe645';ink.fillRect(0,y+2*asc,aw,.73*asc)
  }
  ink.fillStyle='#332e391f';
- for(let j=0;j<1290;j++)ink.fillRect(random()*512,random()*1024,random()*1.6,random()*15);
- ink.strokeStyle='#29233635';ink.lineWidth=1.2;
+ for(let j=0;j<1290;j++)ink.fillRect(random()*aw,random()*ah,random()*1.6*asc,random()*15*asc);
+ ink.strokeStyle='#29233635';ink.lineWidth=1.2*asc;
  for(let j=0;j<12;j++){
-   let x=1+508*random(),y=random()*900;ink.beginPath();ink.moveTo(x,y);
-   for(let k=0;k<22;k++){x+=random()*7-3.5;y+=random()*7;ink.lineTo(x,y)}
+   let x=(1+508*random())*asc,y=random()*900*asc;ink.beginPath();ink.moveTo(x,y);
+   for(let k=0;k<22;k++){x+=(random()*7-3.5)*asc;y+=random()*7*asc;ink.lineTo(x,y)}
    ink.stroke()
  }
  const grain=new T.CanvasTexture(grey);grain.wrapS=grain.wrapT=T.RepeatWrapping;
@@ -1234,7 +1237,11 @@ export function* buildCircuit(T,scene,camera,api){
    const turn=trick?Math.round(100*me.air/trick):spin?-Math.round(100*spin/.714):0;
    const slide=driftState.side*(1+Math.round(100*driftState.charge));
    const thrust=flash?2:boost||auto||slipState.draft?1:0;
+   const prevLaps=laps.times.length;
    if(!roaming)laps.cross(me,before,clock,dt,lean,slide||turn||thrust||grip?[slide,turn,thrust,Number(!!grip)]:null);
+   if(!roaming&&laps.times.length>prevLaps){
+     api.passport?.submit('salt_lap',laps.times[laps.times.length-1]/1000)
+   }
    if(laps.latestSplit&&laps.latestSplit!==lastSeenSplit){
      lastSeenSplit=laps.latestSplit;splitFlash=2.4
    }
@@ -1290,6 +1297,7 @@ export function* buildCircuit(T,scene,camera,api){
        rank=result.rank;clock=me.finish;finished=true;
        api.speak('Race control',result.line,null,null,true);api.prompt('Race again');
        if(!best||clock<best){winTime=!!best;best=clock;try{api.storage.setItem('km.salt.harbour',String(best))}catch{}}
+       api.passport?.submit('salt_race',clock);
        api.discover('podium','');
        api.foley('finish',.92);
        if(rank<=3)api.foley('encore',rank===1?.45:.28)
@@ -1813,7 +1821,9 @@ export function* buildCircuit(T,scene,camera,api){
      hudPayload.hits=hits;hudPayload.best=best;hudPayload.winTime=winTime;hudPayload.watching=watching;
      display.update(hudPayload)
    }
-   if(waypoint&&hypot(frame.v.x-waypoint.x,frame.v.z-waypoint.z)<8)waypoint=null
+   if(waypoint&&hypot(frame.v.x-waypoint.x,frame.v.z-waypoint.z)<8)waypoint=null;
+   tape.update(dt,t,frame.v.x,frame.v.y,frame.v.z,Math.atan2(-frame.f.x,-frame.f.z));
+   if(!watching&&(started||roaming))tape.driveCheck(me.s,me.x)
  }
  function chart(){
    const p=road(me.s,me.x),points=[['Starting grid',0],['The tunnel',.218],['Marina jump',.58],['The hairpin',.84]].map(([name,k])=>{
@@ -1842,9 +1852,10 @@ export function* buildCircuit(T,scene,camera,api){
    if(id==='ride')action('switch');
    if(id==='item'||id==='replay')action('use')
  }
+ const tape=mountKeepsake(T,scene,api,'circuit',{position:road(length*.260,5.20,.90).v,driveLength:length,isPaused:()=>!!watching});
  reset();
- return {update,action,chart,items,equip,recover,get resultsReady(){return finished&&!watching&&finishTime>4},
-   get resting(){return waiting>4},salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,roaming,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
+ return {update,action,chart,items,equip,recover,atmosphere:setAtmosphere,get resultsReady(){return finished&&!watching&&finishTime>4},
+   get resting(){return waiting>4},salute:(...args)=>me.salute(...args),preview(on){me.root.visible=!on},get portrait(){return me.root},get portraitName(){return riders[driver].name},get timing(){return {started,finished,roaming,watching:!!watching,lap:checkpoint>=4?2:1,rank:place[rank-1],clock,best}},waypoint:target=>waypoint=target,get motorSpeed(){return started&&!finished&&!watching?.paused?speed:null},get speed(){return speed},dispose(){tape.dispose();sound.stop();hud.remove();selector.remove();camera.up.set(0,1,0)}}
 }
 
 function formatTime(ms){
@@ -1856,7 +1867,7 @@ function formatTime(ms){
 function raceDisplay(api,route,power,use,watch,reset){
  const hud=document.createElement('section');hud.id='racehud';hud.hidden=true;
  hud.innerHTML=`<style>
- #racehud{position:absolute;inset:0;--edge:#171928;--gold:#ffcf37;--ice:#30d9f6;--hi:calc(var(--top) + 54px);--lo:calc(var(--low) + 58px);--s:clamp(54px,min(8.6cqw,13cqh),108px);color:#fffdeb;font:italic 1000 16px/1 "Arial Black","Avenir Next",Arial,sans-serif;font-variant-numeric:tabular-nums;text-transform:uppercase}
+ #racehud{position:absolute;inset:0;--edge:#171928;--gold:#ffcf37;--ice:#30d9f6;--hi:calc(var(--top) + 66px);--lo:calc(var(--low) + 58px);--s:clamp(54px,min(8.6cqw,13cqh),108px);color:#fffdeb;font:italic 1000 16px/1 "Arial Black","Avenir Next",Arial,sans-serif;font-variant-numeric:tabular-nums;text-transform:uppercase}
  #racehud .podium,#racehud .timing,#racehud .gearbox,#racehud canvas,#racehud .drop{position:absolute;filter:drop-shadow(1px 3px 2px #04082072)}
  #racehud .podium{left:var(--pad);bottom:var(--lo);transform:rotate(-4deg)}
  #racehud .place,#racehud .drop{font-size:var(--s);display:block;color:var(--gold);letter-spacing:-.08em;-webkit-text-stroke:.106em var(--edge);paint-order:stroke fill;text-shadow:0 .046em 0 #ef7317,.034em .084em 0 var(--edge)}

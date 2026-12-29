@@ -92,6 +92,21 @@ export function office(T,scene,camera,api,doors){
  function retire(){
    if(!room||active)return;
    const old=room.root;
+   room.projector.retire?.();
+   old.traverse(o=>{
+     for(const m of [].concat(o.material||[])){
+       const clearVideo=tex=>{
+         const el=tex?.image;
+         if(el&&el.tagName==='VIDEO'){
+           el.pause();el.onerror=null;el.preload='none';el.srcObject=null;
+           el.removeAttribute('src');el.load();
+           tex.dispose?.()
+         }
+       };
+       for(const v of Object.values(m))if(v?.isTexture)clearVideo(v);
+       for(const u of Object.values(m.uniforms||{}))if(u?.value?.isTexture)clearVideo(u.value)
+     }
+   });
    dispose();api.retire(old);
    room=hiring=crew=shoot=linking=null
  }

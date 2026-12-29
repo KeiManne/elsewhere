@@ -212,6 +212,10 @@ export function trams(T,scene,shared,panes,reduced){
    const signal=plate(T,rig,'S T O P P I N G',1.027,1.667,.263,-PI/2,.684,.108,'#bd1c0f','#ffefb4');
    signal.material.color.setScalar(.083);
    frame.rotation.y=s<0?0:PI;scene.add(frame);
+   if(i===0){
+     frame.userData.warmAlways=true;
+     frame.traverse(o=>{if(o.isMesh)o.userData.warmAlways=true})
+   }
    return {frame,rig,doors,sway,signal,fittings,springs:carriageRide(),...departing(s),z:i===0?233:-300,at:0}
  });
  // Southbank is 126 metres from the line. Start the close surfaces
@@ -235,5 +239,11 @@ export function trams(T,scene,shared,panes,reduced){
      car.doors.forEach((door,k)=>{door.position.z=(k?1:-1)*1.99*car.open})
    }
  }
- return {fleet,step}
+ function shadows(batch,p){
+   for(const car of fleet){
+     if(abs(car.z-p.z)>115||abs(car.x-p.x)>115)continue;
+     batch.add(car.x,road,car.z,1.45,7.4,car.s<0?0:PI,.52)
+   }
+ }
+ return {fleet,step,shadows}
 }

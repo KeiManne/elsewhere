@@ -201,5 +201,11 @@ function headwaters(T,scene,clock,level,outcrop){
      transformed+=age*spout.xyz;
      transformed.y-=4.905*age*age;`)
  };
- const drops=new T.Points(dust,spray);drops.renderOrder=2;scene.add(drops)
+ const drops=new T.Points(dust,spray);drops.renderOrder=2;
+ const totalMist=mist.length/3;
+ drops.onBeforeRender=()=>{
+   const ps=scene.userData.perf?.particleScale??1;
+   dust.setDrawRange(0,Math.max(24,Math.round(totalMist*ps)))
+ };
+ scene.add(drops)
 }

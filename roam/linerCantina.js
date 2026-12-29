@@ -492,6 +492,29 @@ export function* cantina({T,scene,fleck,camera,box,neon,part,sign,spot,block,use
  }
  club.position.y=-drop;
  const room=vault(T,club,fleck,block,clayPlate),{doorway,walls}=room;
+ // Smooth the cantina spotlight volumetric shaft before first shader compile
+ // so the louvre cone has soft penumbra instead of checkerboard dither stippling.
+ const hazeOld=/float haze=0\.;[\s\S]*?colour\+=vec3\(\.031,\.025,\.0136\)\*haze\*length\(path\)\*\.095;/;
+ const hazeNew=`float haze=0.;
+       vec3 path=(cameraPosition-p)*min(1.,18./max(.001,length(cameraPosition-p)));
+       float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+       for(int i=0;i<12;i++){
+         vec3 q=p+(float(i)+.32+.36*dither)*(1./12.)*path;
+         vec2 luv=vec2(q.x-(54.-q.z)*.38,q.y+(54.-q.z)*.617);
+         float lframe=1.-smoothstep(.76,1.16,max(abs(luv.x+13.8)*.256,abs(luv.y-11.82)*1.06));
+         float lrib=.54+.46*cos((luv.x+13.8)*3.5814);
+         float lbar=smoothstep(0.,.18,abs(luv.y-11.72));
+         haze+=lframe*lrib*lbar*(1.-smoothstep(-8.,-6.,q.x));
+       }
+       colour+=vec3(.031,.025,.0136)*haze*length(path)*.063;`;
+ const patched=new Set();
+ club.traverse(o=>{
+   const m=o.material;
+   if(m?.isShaderMaterial&&!patched.has(m)&&typeof m.fragmentShader==='string'&&hazeOld.test(m.fragmentShader)){
+     m.fragmentShader=m.fragmentShader.replace(hazeOld,hazeNew);
+     patched.add(m)
+   }
+ });
  // Frame the person across the table, or the object being handled. The
  // chase camera keeps tracking underneath this shot. A look or step ends it.
  const eye=new T.PerspectiveCamera();

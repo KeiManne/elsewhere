@@ -1,3 +1,5 @@
+import {mountKeepsake} from './keepsakeProp.js';
+
 const {sin,cos,min,max,hypot,exp,floor,round}=Math;
 const smooth=v=>{v=min(1,max(0,v));return v*v*(3-2*v)};
 
@@ -19,7 +21,15 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
  const touch=4.32,park=5.33;
  let descent=0,age=0,climb=false,outbound=false,landed=false,walk=false,near='',pace=0;
  let yaw=0,pitch=0,x=0,z=-2.37,vx=0,vz=0,pan=0,glance=0,lastAlt=132;
- let time=0,entry=api.has('ice-log')?1:0,wind=0;
+ let time=0,entry=api.has('ice-log')?1:0,wind=0,lastGold=null;
+ const shelfScene=skiff?.root?.parent||null;
+ const tape=shelfScene?mountKeepsake(T,shelfScene,api,'vesper',{ground,isPaused:()=>!walk}):null;
+ function syncGold(){
+   if(typeof skiff?.setGold!=='function')return;
+   const next=api?.passport?.isGoldTrimActive?.()??api?.keepsakes?.goldActive;
+   if(typeof next==='boolean'&&next!==lastGold){lastGold=next;skiff.setGold(next)}
+ }
+ syncGold();
  const write=s=>{if(readout.textContent!==s)readout.textContent=s};
  api.note('');api.prompt('Pull up');status.textContent='Descending';api.foley('windup',.5);
  api.buttons('boarding');api.vehicle('Fly to Alba','');
@@ -40,6 +50,9 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
  function use(){
    if(climb){returnToIce();return}
    if(!walk||near==='skiff'){leave();return}
+   if(near==='tape'&&tape?.use()){
+     near='';api.prompt('');syncGold();return
+   }
    if(near==='station'){
      const lines=['The wind blew the weather report away.','Found yesterday’s report. It was windy.','Tied the report to the desk.','Has anyone seen a desk?'];
      if(!entry)api.discover('ice-log','Vesper weather log');
@@ -81,10 +94,13 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
      basin.feet.print({x:x-.12*side*uz,z:z+.12*side*ux,ux,uz,side},api.reduced);
      api.foley('iceStep',min(.83,.32+d/max(.001,dt)*.076),side*.24)
    }
+   const floorY=ground(x,z);
+   tape?.update(dt,time,x,floorY,z,yaw);
    const extent=hypot(x,z+26),home=hypot(x,z);
-   const next=extent<3.6?'station':home<4?'skiff':'';
+   const next=extent<3.6?'station':home<4?'skiff':tape?.prompt?'tape':'';
    if(next!==near){
-     near=next;api.prompt(near==='station'?(entry?'Read the next entry':'Read the weather log'):near?'Take off':'')
+     near=next;
+     api.prompt(near==='station'?(entry?'Read the next entry':'Read the weather log'):near==='skiff'?'Take off':near==='tape'?tape.prompt:'')
    }
    pan=(-cos(yaw)*x+sin(yaw)*(z+26))/extent;
    wind+=dt;
@@ -96,11 +112,11 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
    const front=((26+z)*cos(yaw)+x*sin(yaw))/extent;
    const read=smooth((6-extent)/3)*smooth((front-.65)/.35);
    glance+=(read-glance)*(1-exp(-dt*7));
-   where.set(x,ground(x,z)+1.63+.022*sin(pace*Math.PI)*api.motion.amount,z);
+   where.set(x,floorY+1.63+.022*sin(pace*Math.PI)*api.motion.amount,z);
    camera.position.copy(where);camera.rotation.set(pitch-.105*glance*api.motion.amount,yaw,0,'YXZ')
  }
  function update(dt,t,input){
-   time=t;
+   time=t;syncGold();
    const rate=climb?park/3.65:1;
    age=min(park,age+(climb?-rate:1)*dt);
    if(age<0)return true;
@@ -159,6 +175,7 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
        camera.quaternion.slerp(level,join)
      }
      where.copy(skiff.root.position);
+     tape?.update(dt,t,camera.position.x,camera.position.y,camera.position.z,0);
      write(h<1?(landed&&!climb?'Settling on the ice':climb?'Lifting off':'Landing gear down'):
        'Altitude '+round(h)+' m   ·   '+round(vertical)+' m/s')
    }
@@ -184,6 +201,7 @@ export function iceRun(T,camera,api,skiff,wings,clouds,readout,status,basin){
    return false
  }
  function dispose(){
+   tape?.dispose();
    clouds(0,0,centre,0,centre);
    for(const [o,visible] of saved)o.visible=visible;
    basin.dispose()

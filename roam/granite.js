@@ -115,6 +115,11 @@ const rain=neon+apron+movingLight+surfaceWake+`
      reflected=texture2D(puddle,uv).rgb*.343;
      reflected+=.16425*(texture2D(puddle,uv+vec2(dd.x,dd.y)).rgb+texture2D(puddle,uv+vec2(-dd.x,-dd.y)).rgb
                   +texture2D(puddle,uv+vec2(.51*dd.x,-dd.y*2.1)).rgb+texture2D(puddle,uv+vec2(-.51*dd.x,dd.y*2.1)).rgb);
+   }else{
+     vec3 reflDir=reflect(-view,normal);
+     float streak=smoothstep(.04,.55,abs(reflDir.x))*exp(-abs(reflDir.y)*3.2);
+     vec3 neonBand=mix(vec3(.24,.36,.68),vec3(.92,.44,.22),.5+.5*sin(p.z*.11+reflDir.x*2.4));
+     reflected=ambient*(.38+.52*wet)+neonBand*streak*(.28+.48*wet)*(1.-.6*rough);
    }
    float a=(.051+.594*grazing)*(.066+.646*wet)*(1.-.746*rough)*max(0.,N.y);
    vec3 c=mix(base,reflected,a);
@@ -158,8 +163,10 @@ export function granite(T,scene,street,light,passing,water,sight){
    if(low||camera.position.y<.081||sight.inside(camera)){reflecting.value=0;return}
    if(touch&&windowDrew&&reflecting.value)return;
    const t=1000*light.frame;
+   const rScale=Math.max(.25,scene.userData.perf?.reflectionScale??1);
+   const interval=(touch?66:29)/rScale;
    const {width,height}=renderer.domElement,scale=Math.min(touch?.30:.525,(touch?360:737)/Math.max(width,height));
-   if(reflecting.value&&t-since<(touch?66:29)&&Math.abs(last.dot(camera.quaternion))>(touch?.996:.99927)&&
+   if(reflecting.value&&t-since<interval&&Math.abs(last.dot(camera.quaternion))>(touch?.996:.99927)&&
       at.distanceToSquared(camera.position)<(touch?.25:.092)&&buffer.width===Math.round(width*scale)&&buffer.height===Math.round(height*scale))return;
    if(!r.set(camera,-.131)){reflecting.value=0;return}
    buffer.setSize(Math.max(2,Math.round(width*scale)),Math.max(2,Math.round(height*scale)));

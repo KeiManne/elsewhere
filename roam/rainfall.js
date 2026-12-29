@@ -174,20 +174,24 @@ export function rainfall(T,scene,light,office,water,api,street){
    if(!show)return;
    if(nearest!==active)gutter(nearest);
    const touch=scene.userData.touchAuto;
-   geo.instanceCount=touch?1670:3380;
-   const cap=touch?14:ambientRipples;
+   const pScale=Math.max(.25,Math.min(1,scene.userData.perf?.particleScale??1));
+   geo.instanceCount=Math.max(drops,Math.round((touch?1670:3380)*pScale));
+   const cap=Math.max(4,Math.min(ambientRipples,Math.round((touch?14:ambientRipples)*pScale)));
+   let dirty=false;
    for(let i=0;i<totalRipples;i++){
      const k=i*4;
      if(rState[k+2]>0){
        rState[k]+=dt;
-       if(rState[k]>=rState[k+1])rState[k+2]=0
+       if(rState[k]>=rState[k+1])rState[k+2]=0;
+       dirty=true
      }
    }
    dripTimer+=dt;tapTimer+=dt;
-   const rate=touch?.085:.042;
+   const rate=(touch?.085:.042)/Math.max(.35,pScale);
    while(dripTimer>=rate){
      dripTimer-=rate;
-     const angle=nextRand()*Math.PI*2,dist=1.1+Math.sqrt(nextRand())*8.4;
+     const angle=touch?-Math.PI*.5-yaw+(nextRand()-.5)*Math.PI*1.25:nextRand()*Math.PI*2;
+     const dist=1.1+Math.sqrt(nextRand())*(touch?7.0:8.4);
      const rx=p.x+Math.cos(angle)*dist,rz=p.z+Math.sin(angle)*dist;
      if(dryAt(rx,rz,nearest))continue;
      const gy=street?street.ground(rx,rz):-.131;
@@ -195,6 +199,7 @@ export function rainfall(T,scene,light,office,water,api,street){
      const slot=ambientSlot++%cap;
      const road=gy<-.05;
      setRing(slot,rx,gy+.006,rz,(road?.18:.14)+nextRand()*.11,.42+nextRand()*.24,road?.78:.56,0);
+     dirty=true;
      if(tapTimer>.26&&dist<6.8){
        tapTimer=0;water.tap(rx,rz,road?.32:.22,true)
      }
@@ -210,11 +215,14 @@ export function rainfall(T,scene,light,office,water,api,street){
      if(d<17){
        water.tap(a,b,.389,true);
        const gy=street?street.ground(a,b):0;
-       if(gy>-.2&&gy<.1)setRing(ambientSlot++%cap,a,gy+.006,b,.22+.08*k,.52,.84,0)
+       if(gy>-.2&&gy<.1){
+         setRing(ambientSlot++%cap,a,gy+.006,b,.22+.08*k,.52,.84,0);
+         dirty=true
+       }
      }
      if(d<5&&k>.52&&api.audible)api.foley('raindrop',(.33+.29*k)/(1+d),(Math.cos(yaw)*u-Math.sin(yaw)*v)/Math.max(1,Math.sqrt(d)))
    }
-   originAttr.needsUpdate=stateAttr.needsUpdate=true
+   if(dirty)originAttr.needsUpdate=stateAttr.needsUpdate=true
  };
  step.splash=splash;
  return step

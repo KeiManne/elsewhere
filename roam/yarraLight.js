@@ -16,7 +16,8 @@ import cloud from './surfaces/yarraSky.webp';
 export const sunlight=`
  const vec3 west=vec3(-1.,.254,.286);
  uniform sampler2D roofs;
- uniform float surveyed;
+ uniform float surveyed,uNight;
+ uniform vec3 uSkyTint,uMistTint;
  vec2 cover(vec3 p){
    vec2 coords=vec2(p.x+1440.,576.-(p.z+.286*p.x))/2304.;
    return texture2D(roofs,clamp(coords,0.,1.)).rg*(318.75*surveyed);
@@ -27,10 +28,10 @@ export const sunlight=`
  }
  vec3 air(vec3 d){
    float r=length(d-normalize(west));
-   float glare=exp(-r*3.);
+   float glare=exp(-r*3.)*(1.-.85*uNight);
    vec3 dusk=mix(vec3(.83,.595,.469),vec3(2.1,1.11,.52),glare);
-   return mix(dusk,vec3(.068,.213,.447),1.-exp(-max(d.y,0.)*4.3))+
-     vec3(1.5,.77,.26)*exp(-r*11.);
+   return (mix(dusk,vec3(.068,.213,.447),1.-exp(-max(d.y,0.)*4.3))+
+     vec3(1.5,.77,.26)*exp(-r*11.)*(1.-.85*uNight))*uSkyTint;
  }
  uniform sampler2D clouds;
  uniform float cloudReady;
@@ -42,12 +43,13 @@ export const sunlight=`
    vec3 hdr=(exp2(texture2D(clouds,vec2(u,h)).rgb*(255./36.))-1.)/6.;
    hdr*=mix(vec3(.792,.563,.46),vec3(.345,.42,.611),smoothstep(.03,.416,h));
    hdr+=.052*vec3(1.,.86,.76);
+   hdr*=uSkyTint;
    return mix(air(d),hdr,cloudReady);
  }
  vec3 mist(vec3 col,vec3 v){
    vec3 d=normalize(v);
-   float len=length(v),warm=pow(max(0.,dot(d,normalize(west))),6.);
-   vec3 ambient=mix(vec3(.303,.361,.465),vec3(.687,.501,.36),warm);
+   float len=length(v),warm=pow(max(0.,dot(d,normalize(west))),6.)*(1.-.8*uNight);
+   vec3 ambient=mix(vec3(.303,.361,.465),vec3(.687,.501,.36),warm)*uMistTint;
    return mix(col,ambient,1.-exp(-len*(.00039+warm*.00024)))+
     vec3(.22,.117,.05)*warm*(1.-exp(-len*.002));
  }
@@ -57,6 +59,7 @@ export function evening(T,scene){
  // The survey stores height in red and skyline occlusion in green.
  // Discard blue and alpha at upload, including their full mip chain.
  roofs.userData.exact=true;roofs.format=T.RGFormat;
+ roofs.generateMipmaps=false;roofs.minFilter=T.LinearFilter;
  const cloudReady={value:0},clouds=streetPlate(T,cloud,new T.Texture(),()=>cloudReady.value=1);
  clouds.wrapS=T.RepeatWrapping;
  // The sky is already soft. Keep the full horizon but save the 3 MiB
@@ -64,7 +67,8 @@ export function evening(T,scene){
  if(scene.userData.touchAuto||scene.userData.lowPower){
    clouds.generateMipmaps=false;clouds.minFilter=T.LinearFilter
  }
- const shared={roofs:{value:roofs},surveyed,clouds:{value:clouds},cloudReady,time:{value:0}};
+ const shared={roofs:{value:roofs},surveyed,clouds:{value:clouds},cloudReady,time:{value:0},
+   uSkyTint:{value:new T.Vector3(1,1,1)},uMistTint:{value:new T.Vector3(1,1,1)},uNight:{value:0}};
  streetLamps(T,shared,lamps,0,-205,0,-339,12);
  const mat=new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,
@@ -82,7 +86,12 @@ export function evening(T,scene){
        vec3 d=normalize(dir),s=normalize(west);
        float r=length(s-d);
        vec3 sky=atmosphere(d);
-       sky+=vec3(.38,.157,.067)*exp(-r*7.);
+       sky+=vec3(.38,.157,.067)*exp(-r*7.)*(1.-.85*uNight)*uSkyTint;
+       if(uNight>.01){
+         vec3 sc=floor(d*240.);
+         float ss=fract(sin(dot(sc,vec3(27.1,373.72,44.5)))*7942.2);
+         sky+=vec3(.82,.88,1.)*uNight*smoothstep(.9975,.9995,ss)*smoothstep(.08,.45,d.y);
+       }
        gl_FragColor=vec4(sky,1.);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
@@ -123,7 +132,7 @@ export function evening(T,scene){
    const period=scene.userData.lowPower?1/12:scene.userData.touchAuto?1/15:1/30;
    if(moving&&time-last>=period-.001){sh.needsUpdate=true;scene.userData.shadowUpdated=true;last=time}
  }
- return {shared,track}
+ return {shared,track,key,fill}
 }
 
 export function stone(T,uniforms,lowPower=false){
@@ -408,7 +417,7 @@ export function stone(T,uniforms,lowPower=false){
        vec3 across=mix(vec3(.061,.042,.032),vec3(.128,.188,.216),posts);
        vec3 sky=mix(across,air(r),smoothstep(.036,.277,r.y));
        if(kiosk&&streetReady>0.&&length(point-cameraPosition)<30.)sky=streetView(point,r,1.04);
-       outgoingLight=mix(display,sky,fresnel)+vec3(.013,.017,.019)+sun*vec3(1.,.68,.37);
+       outgoingLight=mix(display*(1.+.55*uNight),sky,fresnel)+vec3(.013,.017,.019)+sun*vec3(1.,.68,.37);
      }
      if(point.x< -24.&&point.x> -52.&&point.z< -171.&&point.z> -199.&&point.y<16.93&&tint.w!=1.){
        vec2 a=point.xz+vec2(33.56,188.19);
@@ -421,7 +430,7 @@ export function stone(T,uniforms,lowPower=false){
        vec2 bulb=vec2(mod(p.x+1.705,3.41)-1.705,mod(p.y+2.4215,2.283)-1.1415);
        float cone=exp(-dot(bulb,bulb)*.79);
        float bounce=.33+.46*cone+.59*max(0.,dot(n,normalize(vec3(bulb.x-bulb.y,5.1-y,bulb.x+bulb.y))));
-       outgoingLight+=(tint.rgb+.073)*vec3(1.,.593,.265)*(glow*1.89+aisle*bounce*.41);
+       outgoingLight+=(tint.rgb+.073)*vec3(1.,.593,.265)*(glow*1.89+aisle*bounce*.41)*(1.+.55*uNight);
        if(y<1.491&&y>1.38&&p.y<0.){
          vec2 foot=abs(vec2(mod(p.x+.4685,.937)-.4685,p.y+1.92));
          float occlusion=length(max(foot-vec2(.116,.609),0.));
@@ -441,7 +450,7 @@ export function stone(T,uniforms,lowPower=false){
        float side=smoothstep(-131.,-129.,point.x)*(1.-smoothstep(-101.,-99.,point.x));
        // The grate stores its local position in tint.xy, not albedo.
        vec3 bounce=tint.w==46.?outgoingLight*.81:tint.rgb;
-       outgoingLight+=vec3(1.,.548,.212)*side*(.064+bounce)*(.69*pool+room*(.31+2.12*spot));
+       outgoingLight+=vec3(1.,.548,.212)*side*(.064+bounce)*(.69*pool+room*(.31+2.12*spot))*(1.+.55*uNight);
        if(point.y<2.81){
          float pier=length(vec2(mod(point.x+112.206+4.299,8.598)-4.299,point.z-40.885))-.284;
          float tree=min(length(point.xz-vec2(-115.9,38.85))-.829,length(point.xz-vec2(-106.43,41.65))-.545);
@@ -456,12 +465,12 @@ export function stone(T,uniforms,lowPower=false){
        float lit=1.-smoothstep(.124,4.115,bulbs);
        float leak=(1.-smoothstep(.377,3.627,4.792-corner))*(1.-smoothstep(1.15,5.132,point.y-10.5));
        float weave=.742+.258*cos(point.x*.697);
-       outgoingLight+=vec3(.553,.207,.045)*(leak*weave+.271*lit)*(.168+tint.rgb)*.778;
+       outgoingLight+=vec3(.553,.207,.045)*(leak*weave+.271*lit)*(.168+tint.rgb)*.778*(1.+.55*uNight);
      }
      if((tint.w<4.5||tint.w>38.5)&&point.z< -65.&&point.z> -165.&&point.x< -10.&&point.x> -14.69&&point.y>10.38&&point.y<15.385){
        float window=1.-smoothstep(.91,2.64,abs(mod(point.z+70.557,5.34)-2.67));
        float spill=1.-smoothstep(.24,3.33,point.x+14.39);
-       outgoingLight+=tint.rgb*vec3(1.,.575,.241)*spill*(.146+.695*window);
+       outgoingLight+=tint.rgb*vec3(1.,.575,.241)*spill*(.146+.695*window)*(1.+.55*uNight);
        if(point.x< -14.03&&tint.w!=1.&&length(point-cameraPosition)<28.){
          // A dark edge under the counter and a polished band on the glazed tiles.
          float h=point.y-10.5;

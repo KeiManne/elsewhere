@@ -1,4 +1,6 @@
 import {officers,consoles} from './linerBridge.js';
+import {mountKeepsake} from './keepsakeProp.js';
+import {contactShadows} from './contactGround.js';
 import {deckContacts,shavings} from './deckMotion.js';
 import {nursery,seedLibrary} from './linerNursery.js';
 import {outgoing} from './linerPress.js';
@@ -673,7 +675,7 @@ export function* buildLiner(T,scene,camera,api){
  const nuts=fasteners(T,scene,api,tex,use,has,camera);
  block(2.42,0,2.65,2.26);
  let first=false,jumps=0;
- part(oct,dockX,4.53,dockZ,.44,.94,.44,dark);
+ part(oct,dockX,4.3,dockZ,.44,1.4,.44,dark);
  part(cyl,dockX,5,dockZ,.41,.083,.41,ice,0,0,0,true);
  part(oct,dockX,5.064,dockZ,.334,.069,.334,ink);
  spot(dockX,5,dockZ,2.2,.94,ice,.45,true);
@@ -718,6 +720,7 @@ export function* buildLiner(T,scene,camera,api){
  for(let i=0;i<508;i++)pollen.push((random()-.5)*20,random()*8+6,random()*18+62);
  const seedsGeom=new T.BufferGeometry();
  seedsGeom.setAttribute('position',new T.Float32BufferAttribute(pollen,3));
+ let lastMotes=508;
  const motes=new T.Points(seedsGeom,new T.PointsMaterial({color:0xffde85,size:.021,opacity:.52,transparent:true,depthWrite:false,toneMapped:false}));garden.add(motes);
  flush();group=scene;
 
@@ -992,6 +995,8 @@ export function* buildLiner(T,scene,camera,api){
  let lastLabel="",won=has('pin'),pinOn=won,chain=0,windowLeft=0,recovery=0,queued=false,drop=false;
  let loss=null;
  const fx=combatFX(T,scene,tex,reduced);
+ const tape=mountKeepsake(T,scene,api,'liner',{isPaused:()=>!!(deck!==0||watch.active||flotilla.active||sorter.active||bar.inside)});
+ const groundShadow=contactShadows(T,scene,16,{tint:0x0c1018,softness:3.1,lift:.022});
  const hitStop=createHitStop();
  function onCombatImpact(info){
    fx.emit({...info,colour:selected==='amber'?0xff9b2e:0x45e8ff});
@@ -1084,11 +1089,16 @@ export function* buildLiner(T,scene,camera,api){
  function wall(a,b,h){
    if(!deck&&a>20&&b>30)return rec.wall(a,b,h);
    if(deck)return abs(a)>21.2||b> -4.51;
-   if(b>56.94&&b<62.42&&(abs(a)>1.99||door<.79))return true;
-   if(b>62.42&&(abs(a)>6.22||b>=82.6))return true;
+   if(b>56.68&&b<62.66&&(abs(a)>1.82||door<.79))return true;
+   if(b>=62.66&&(abs(a)>6.22||b>=82.6))return true;
    if(b>30.16&&b<57.7&&abs(a)>20.34||b>23.68&&b<30.33&&abs(a)>4.07)return true;
    if(b<30&&abs(a)>24.31)return true;
-   if(b>30&&b<57.68&&a< -4.25&&a> -5.28&&abs(b-45.68)>2.44)return true;
+   if(b>30&&b<57.68&&a< -4.05&&a> -5.55){
+     const dz=abs(b-45.68);
+     if(dz>2.34)return true;
+     if(h>8.81&&hypot(dz,h-8.81)>2.38)return true
+   }
+   if(a< -17.3&&b>35.4&&b<54.6)return true;
    // The press has room for a boot around the belt. Only the two
    // uprights can catch the lens. Keep the cargo stacks continuous.
    if(b>30&&b<57.68&&h<12.42)return solids.some(([x,z,w,d,k,top])=>
@@ -1234,9 +1244,18 @@ export function* buildLiner(T,scene,camera,api){
      }
      if(!near&&!deck&&!first&&!watch.active&&!spar.active&&!recovery&&!alt&&spar.bots.every(b=>b.hp))near=bar.invitation(x,z)??null;
      current=near;
-     const text=bar.reply||talking(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||'';
+     tape.update(dt,time,x,base,z,yaw);
+     const text=bar.reply||talking(near)?'':freight.active?'Close the case':near===iris?(!blade&&!amber?'Check the blue seal':!equipped?'Equip the saber':'Open the seal'):near?.label||(!deck?tape.prompt:'');
      if(text!==lastLabel){lastLabel=text;api.prompt(text)}
    }
+   groundShadow.begin();
+   if(scene.userData.lowPower||scene.userData.touchAuto){
+     if(!first&&!travel)groundShadow.add(x,base,z,.55,.55,yaw,.42*Math.exp(-alt*.65));
+     if(!deck){
+       for(const b of spar.bots)if(b.hp)groundShadow.add(b.x,floorAtBar(b.x,b.z),b.z,.52,.52,0,.4)
+     }
+   }
+   groundShadow.end();
    const combat=hitStop.step(dt,reduced,api.motion.impacts);
    spar.update(combat.dt,time,x,z,alt,base,bar.rhythm(t,x,z,yaw,deck,tune));
    watch.update(combat.dt,time,x,z,alt,deck,base);
@@ -1244,13 +1263,14 @@ export function* buildLiner(T,scene,camera,api){
    const facing=guard&&current&&!first&&hypot(vx,vz)<.3?Math.atan2(x-guard.x,z-guard.z):null;
    for(const sign of baySigns)sign.visible=!watch.lock;
    const bob=!travel&&alt===0?api.motion.amount*.042*sin(elapsed*2.63)*min(1,hypot(vx,vz)*.24):0;
+   let boomReach=1;
    if(watch.active)watch.frame(dt,x,z);
    else if(first){
      camera.position.set(x,base+(bar.playing?1.09:input.crouch?1.19:1.89)+alt+bob,z);
      camera.rotation.set(pitch,yaw,0,'YXZ')
    }else{
      const ringsideView=x< -4.5&&z>35.75&&z<54.38;
-     chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:hypot(vx,vz),ringsideView&&!deck&&!travel);
+     boomReach=chase(dt,x,base,z,yaw,pitch,alt,deck,travel,wall,bar.playing,spar.active?8:hypot(vx,vz),ringsideView&&!deck&&!travel);
    }
    space(time,camera);
    if(light.shadow.autoUpdate===false&&(shadowClock<0||(hangar.visible&&(time-shadowClock>=(scene.userData.lowPower?1/12:1/20)||time<shadowClock)))){
@@ -1263,7 +1283,11 @@ export function* buildLiner(T,scene,camera,api){
    spill.material.opacity=.54*door;
    const impact=contacts.impact;
    sparks(!reduced&&!scene.userData.lowPower&&hangar.visible&&!deck&&!travel);
-   if(garden.visible){grow(time,dt,z,x,vx,vz,impact);library.update(dt,x,z);motes.position.y=.31*sin(time*.65)}
+   if(garden.visible){
+     grow(time,dt,z,x,vx,vz,impact);library.update(dt,x,z);motes.position.y=.31*sin(time*.65);
+     const mc=Math.max(0,Math.min(508,Math.round(508*(scene.userData.perf?.particleScale??1))));
+     if(mc!==lastMotes){seedsGeom.setDrawRange(0,mc);lastMotes=mc}
+   }
    const still=(bar.seated||!input.lookX&&!input.lookY)&&!input.x&&!input.z&&!input.jump&&!recovery;
    bar.update(dt,time,x,z,base,yaw,amber,first,alt,vx,vz,blocked,spar.bots,still&&!spar.active,impact);
    rec.update(dt,time,x,z,deck,still,first,alt);
@@ -1277,14 +1301,15 @@ export function* buildLiner(T,scene,camera,api){
    actorState.chain=recovery?chain:0;actorState.lock=watch.lock;
    actorState.look=watch.lock?.a??(recovery?look:facing??bar.look??rec.look);
    actorState.hurt=mate?0:watch.active?watch.hurt:spar.hurt;
-   actor.update(combat.dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),first&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,actorState);
+   const tightBoom=!first&&!mate&&!watch.active&&!travel&&boomReach<.18;
+   actor.update(combat.dt,time,ax,ay,az,mate?0:alt,vx,vz,elapsed,armed&&!mate,mate?0:prismRig.arc*(reduced?.42:1),(first||tightBoom)&&!mate,mate,ramp?Math.atan(.38):0,gliding&&alt>0,actorState);
    const moving=deck||travel||input.x||input.z||input.lookX||input.lookY||input.jump||watch.active;
    const printing=press.step(dt,!moving&&current===press.post);
    const atDesk=deck&&crew.frame(dt,time,x,z,travel||input.x||input.z||input.lookX||input.lookY||input.jump,first,tune?bar:null);
    sorter.update(dt,time,x,z,deck);
    const looking=atDesk||freight.frame(dt,moving,impact)||printing||exchange(dt,moving);
-   if(rec.screen||looking||bar.close){actor.hide();if(!bar.waking)bar.model.visible=false}
-   prismRig.update(dt,time,blade,armed&&!looking,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
+   if(rec.screen||looking||bar.close||tightBoom){actor.hide();if(!bar.waking&&!tightBoom)bar.model.visible=false}
+   prismRig.update(dt,time,blade,armed&&!looking&&!tightBoom,min(1,hypot(vx,vz)*.22),elapsed,input.lookX,reduced,selected==='amber',mate?bar.socket:actor.socket,first,watch.lock?watch.align:null);
    nuts.update(dt,time,x,base,z,deck,mate,sorter.magnetic,bar.floorShot,impact);
    aimDeck(camera,!deck&&!travel&&!flotilla.active&&!sorter.active);
    crewHUD?.update(first,equipped,selected==='amber',blade||amber)
@@ -1313,6 +1338,7 @@ export function* buildLiner(T,scene,camera,api){
      actor.spring(jumps===1);vy=jumps?8.5:9.4;alt=max(.001,alt);jumps++;
      api.foley(jumps===1?'jump':'swing',.64)
    }
+   if((name==='use'||name==='primary')&&!current&&!deck&&tape.use())return;
    if((name==='use'||name==='primary')&&current){
      if(talking(current))return;
      if(current.stop)vx=vz=0;
@@ -1377,5 +1403,5 @@ export function* buildLiner(T,scene,camera,api){
    const m=camera.matrixWorld.elements,dx=source[0]-camera.position.x,dz=source[1]-camera.position.z;
    return {x,z,deck,range:hypot(source[0]-x,source[1]-z),pan:clamp((dx*m[0]+dz*m[2])/max(2,hypot(dx,dz)),-.83,.83)}
  }
- return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':tune?'radio':'liner'},dispose(){loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fx.dispose();space.dispose();fleck.dispose();tex.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove();for(const g of [cube,cyl,lens,oct,ring,plane])g.dispose();for(const t of ownedTex)t.dispose();for(const m of ownedMats)m.dispose()}}
+ return {portrait:actor.model,arrive:flotilla.lock.enter,lighting,render:lighting?.draw,get berthing(){return flotilla.lock.active},update,action,chart,listener,items,equip,get caught(){return !!loss},get motorSpeed(){return flotilla.speed},get soundArea(){return flotilla.active?'orbit':bar.inside?'cantina':tune?'radio':'liner'},dispose(){tape.dispose();groundShadow.dispose();loss?.dispose();rec.dispose();watch.dispose();sorter.dispose();flotilla.stop();spar.dispose();fx.dispose();space.dispose();fleck.dispose();tex.dispose();bar.dispose();prismRig.dispose();crewHUD?.dispose();controls.remove();for(const g of [cube,cyl,lens,oct,ring,plane])g.dispose();for(const t of ownedTex)t.dispose();for(const m of ownedMats)m.dispose()}}
 }

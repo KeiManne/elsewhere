@@ -32,6 +32,9 @@ const paths={
  relay:'M12 7 8 21M12 7l4 14M9 17h6M7 4a6 6 0 0 0 0 8M17 4a6 6 0 0 1 0 8M4 1a10 10 0 0 0 0 14M20 1a10 10 0 0 1 0 14',
  orbit:'M19 10a7 7 0 1 1-4-4M5 11C-4 19 4 21 14 15S26 2 15 6',
  stash:'M3 7 12 2 21 7v10l-9 5-9-5ZM12 12v10M3 7l9 5 9-5M7 5l9 5v4',
+ camera:'M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+ film:'M3 5h18v14H3ZM7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4',
+ passport:'M5 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5ZM8 7h7M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 17h6',
  check:'M4 12l6 6L21 6'
 }
 const icons=Object.fromEntries(Object.entries(paths).map(([n,d])=>[n,wrap('<path d="'+d+'"/>',n)]));
@@ -63,7 +66,7 @@ if(require.main!==module)return;
 const logo=read('../assets/brand/icon-condensed.svg').replace(/^[\s\S]*?<svg/,'<svg').replace('id="Layer_1"','aria-hidden="true" fill="currentColor"');
 const lines=JSON.parse(read('voices/lines.json'));
 const voices=Object.fromEntries(Object.entries(lines).map(([line,id])=>[line,'data:audio/mpeg;base64,'+fs.readFileSync(local('voices/'+id+'.mp3')).toString('base64')]));
-const styles=(read('style.css')+read('atlas.css')+read('orbits.css')+read('departures.css')+read('loadout.css')+read('weaponWheel.css')+read('gym.css')+read('../sun/arcade.css')).replaceAll('@@GRAIN@@',asset('paper/grain-1.webp','image/webp')).replace('@@PAPER@@',asset('paper/clouds-1.jpg','image/jpeg'));
+const styles=(read('style.css')+read('atlas.css')+read('orbits.css')+read('departures.css')+read('loadout.css')+read('weaponWheel.css')+read('gym.css')+read('fieldCamera.css')+read('passport.css')+read('../sun/arcade.css')).replaceAll('@@GRAIN@@',asset('paper/grain-1.webp','image/webp')).replace('@@PAPER@@',asset('paper/clouds-1.jpg','image/jpeg'));
 const audio=bytes=>'data:audio/mpeg;base64,'+bytes.toString('base64');
 const music=recordings(audio),sfx=effects(audio);
 const code='(()=>{const SOUNDTRACK='+JSON.stringify(music)+',SFX='+JSON.stringify(sfx)+';'+es.buildSync(options).outputFiles[0].text+'})();';

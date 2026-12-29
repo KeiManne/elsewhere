@@ -97,7 +97,8 @@ export function river(T,scene,shared){
    if(at.z< -129||at.z>120||at.y<.035){surface.visible=false;reflecting.value=0;return}
    surface.visible=true;
    if(low){reflecting.value=0;return}
-   const period=touch?1/15:1/24;
+   const rScale=max(.25,scene.userData.perf?.reflectionScale??1);
+   const period=(touch?1/15:1/24)/rScale;
    if(reflecting.value&&scene.userData.shadowUpdated&&(touch||low))return;
    if(reflecting.value&&time.value<due-.0001&&last.distanceToSquared(at)<(touch?2.25:.92))return;
    const old=renderer.getRenderTarget(),update=renderer.shadowMap.autoUpdate;

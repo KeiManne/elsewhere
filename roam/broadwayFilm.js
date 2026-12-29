@@ -4,7 +4,12 @@ import reel from './surfaces/broadway.mp4';
 // until the first decoded frame, including if autoplay is unavailable.
 export function broadwayFilm(T,shared,api){
  const panels=[],frustum=new T.Frustum(),matrix=new T.Matrix4();
- const film=shared.launchFilm={value:null},live=shared.filmLive={value:0};
+ // Pre-bind a 1x1 linear RGBA texture so LED shaders link with the exact
+ // same sampler binding before the VideoTexture arrives on first view.
+ const placeholder=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+ placeholder.minFilter=placeholder.magFilter=T.LinearFilter;
+ placeholder.generateMipmaps=false;placeholder.needsUpdate=true;
+ const film=shared.launchFilm={value:placeholder},live=shared.filmLive={value:0};
  // The clear coat on a cab sees the same wall at its actual street address.
  shared.walls={value:[]};shared.edges={value:[]};
  const book=document.getElementById('book');
@@ -13,14 +18,20 @@ export function broadwayFilm(T,shared,api){
    if(!playing)return;
    playing=false;serial++;video.pause()
  }
- function release(){
+ function stopVideo(){
    if(!video)return;
    pause();live.value=0;
    document.removeEventListener('visibilitychange',pause);
    video.onerror=null;video.removeAttribute('src');video.load();video=null;
-   film.value.dispose();film.value=null
+   if(film.value&&film.value!==placeholder)film.value.dispose();
+   film.value=placeholder
  }
- function failed(){blocked=true;release()}
+ function release(){
+   stopVideo();
+   placeholder.dispose();
+   film.value=null
+ }
+ function failed(){blocked=true;stopVideo()}
  function screen(x,z,u,v,y,h){
    const r=Math.hypot(x-u,z-v,h)/2,w=Math.hypot(x-u,z-v);
    shared.walls.value.push(new T.Vector4(x,y,z,h));
@@ -38,7 +49,7 @@ export function broadwayFilm(T,shared,api){
  }
  function show(camera){
    if(blocked)return;
-   if(api.reduced){release();return}
+   if(api.reduced){stopVideo();return}
    if(document.hidden||book?.open||!inView(camera)){pause();return}
    if(!video){
      video=document.createElement('video');

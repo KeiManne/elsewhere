@@ -255,7 +255,16 @@ export function follow(T,camera,reduced){
    }
    const rise=sin(tilt)*length;
    const aimHeight=.81-.32*cruise;
-   const hit=u=>blocked(x+dx*u,z+dz*u,min(headroom,focus+aimHeight*(1-u)+rise*u));
+   const beamLen=max(.001,hypot(dx,dz)),nx=-dz/beamLen,nz=dx/beamLen;
+   const margin=room||(!deck&&z>34&&z<63)?.24:0;
+   const hit=u=>{
+     const cx=x+dx*u,cz=z+dz*u,ch=min(headroom,focus+aimHeight*(1-u)+rise*u);
+     if(blocked(cx,cz,ch))return true;
+     if(margin&&u>.14){
+       if(blocked(cx+nx*margin,cz+nz*margin,ch)||blocked(cx-nx*margin,cz-nz*margin,ch))return true
+     }
+     return false
+   };
    if(!travel)for(let i=1;i<=26;i++){
      let near=target*(i-1)/26,far=target*i/26;
      if(!hit(far))continue;
@@ -264,7 +273,7 @@ export function follow(T,camera,reduced){
        const mid=(near+far)*.5;
        if(hit(mid))far=mid;else near=mid
      }
-     target=max(.055,near-.16/length);
+     target=max(.055,near-.24/length);
      break
    }
    reach=target<reach||reduced?target:reach+(target-reach)*(1-exp(-dt*9.1));

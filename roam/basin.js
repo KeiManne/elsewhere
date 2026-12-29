@@ -18,18 +18,20 @@ export function* buildBasin(T,scene,camera){
  const V=(x,y,z)=>new T.Vector3(x,y,z);
  const noise=yield* noiseLayers(T,rand);
  yield;
- const {wind,sky,space,loadLunarAtlas}=firmament(T,scene,noise);
+ const {wind,sky,space,moodWarm,loadLunarAtlas}=firmament(T,scene,noise);
  yield;
  const foot=desertFloor(T,scene,noise,sky.material.uniforms);
  yield;
  const sun=new T.DirectionalLight(0xffdeb2,4.04);
+ const sunDir=new T.Vector3(...surfaceSun);
  sun.castShadow=true;
  const mobileShadow=scene.userData.touchAuto||scene.userData.lowPower;
  Object.assign(sun.shadow.camera,{left:-33,right:33,top:27,bottom:-27,near:1,far:165});
  sun.shadow.mapSize.set(mobileShadow?1024:2048,mobileShadow?1024:2048);
  sun.shadow.bias=-.00024;sun.shadow.normalBias=.026;
  if(mobileShadow){sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true}
- scene.add(sun,sun.target,new T.HemisphereLight(0xdbdef0,0xd39871,1.28));
+ const fill=new T.HemisphereLight(0xdbdef0,0xd39871,1.28);
+ scene.add(sun,sun.target,fill);
  scene.fog=new T.FogExp2(0xb99575,.00546);
  const solids=[],batches=new Map(),cube=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0);
  const dummy=new T.Object3D(),col=new T.Color();
@@ -225,7 +227,15 @@ export function* buildBasin(T,scene,camera){
    }
  }
  yield;
- const plaster=weather(new T.MeshStandardMaterial({roughness:.9}),reliefMap(T,scene,lime),5.4,1.9,1.32);
+ const plasterMat=new T.MeshStandardMaterial({roughness:.9});
+ plasterMat.customProgramCacheKey=()=>'adobeRim';
+ plasterMat.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 adobeView=normalize(vViewPosition);
+     outgoingLight+=pow(1.-saturate(dot(normal,adobeView)),3.6)*vec3(.11,.078,.052);
+     #include <opaque_fragment>`)
+ };
+ const plaster=weather(plasterMat,reliefMap(T,scene,lime),5.4,1.9,1.32);
  const cliffs=weather(new T.MeshStandardMaterial({roughness:.94,vertexColors:true}),reliefMap(T,scene,bluff),9.6,2.8,2.36);
  const debris=weather(new T.MeshStandardMaterial({roughness:.91}),reliefMap(T,scene,shale),2.6,2.14,1.78);
  for(const [geo,arr] of batches){
@@ -249,11 +259,11 @@ export function* buildBasin(T,scene,camera){
      const moved=Math.hypot(player.x-shadowX,player.z-shadowZ);
      const step=scene.userData.lowPower?3.5:2.2,period=scene.userData.lowPower?1/8:1/12;
      if(shadowClock<0||moved>step||t-shadowClock>=period){
-       sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player);
+       sun.target.position.copy(player);sun.position.copy(sunDir).add(player);
        sun.shadow.needsUpdate=true;shadowClock=t;shadowX=player.x;shadowZ=player.z
      }
    }else{
-     sun.target.position.copy(player);sun.position.set(...surfaceSun).add(player)
+     sun.target.position.copy(player);sun.position.copy(sunDir).add(player)
    }
    const moveFlags=flagClock<0||!(scene.userData.touchAuto||scene.userData.lowPower)||t-flagClock>=1/30;
    if(moveFlags&&Math.hypot(player.x-border.circuit.x,player.z)<130){
@@ -271,7 +281,7 @@ export function* buildBasin(T,scene,camera){
    foot.drift(dt,t,player,ride,reduced,contacts);
 
  }
- return {sky,space,loadLunarAtlas,sun,court:foot.court,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
+ return {sky,space,moodWarm,loadLunarAtlas,sun,fill,sunDir,court:foot.court,bloom,blocked,block,ground:h,pass:foot.pass,bed:foot.bed,surfaceY:foot.surfaceY,press:foot.drift.press,update}
 }
 
 // The last ray leaves a trail of wildflowers, starting at the sundial.

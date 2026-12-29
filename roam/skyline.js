@@ -37,7 +37,7 @@ const curtain=sunlight+`
    float away=smoothstep(.22,1.42,max(f.x,f.y));
    float strip=rand(vec2(id,room.y));
    float tenant=rand(room+vec2(id,.5*id));
-   float lit=step(mix(.913,.976,g),tenant)*step(.216,strip);
+   float lit=step(mix(mix(.913,.76,uNight),mix(.976,.86,uNight),g),tenant)*step(.216,strip);
    float mullion=edge(uv.x,.023+g*.014,f.x);
    float sill=edge(uv.y,.055+.044*step(.68,g),f.y);
    float pier=edge(uv.x,.17-.054*g,f.x);
@@ -64,7 +64,7 @@ const curtain=sunlight+`
    pane+=vec3(.926,.743,.551)*sunny*pow(sun,728.)*(1.-away)*(.76+tenant);
    pane+=indirect*mix((blind*.23+.051*strip),.082,away);
    pane+=mix(vec3(1.33,.783,.328),vec3(.644,.853,1.05),step(.69,strip))*
-     mix(lit*(.39+.59*strip),.044,away);
+     mix(lit*(.39+.59*strip)*(1.+1.55*uNight),.044*(1.+1.2*uNight),away);
    if(abs(id-815210.)<.5){
      pane*=vec3(.423,.696,.973);
      if(p.y>258.){pane*=vec3(2.17,1.22,.56);pane+=vec3(.38,.181,.049)*visible;}

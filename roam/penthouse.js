@@ -1,4 +1,5 @@
 import {banker,deskLight} from './volgaDesk.js';
+import {contactShadows} from './contactGround.js';
 import {entrance,liftEye} from './volgaLift.js';
 import {lens as streetLens} from './graphics.js';
 import {liftDoor} from './footpath.js';
@@ -82,9 +83,16 @@ function skyline(T,room,scale){
  const glow=c.createRadialGradient(1100,406,44,1100,406,376);
  glow.addColorStop(0,'#ffe2a1a8');glow.addColorStop(1,'#ff9b3000');
  const horizon=panel(T,room,0,2.85,-22,53,15.46,canvas);
- horizon.material.map.userData.keepCanvas=true;
+ const map=horizon.material.map;
+ map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+ map.userData.keepCanvas=true;
+ let disposed=false;
+ const freeCanvas=()=>{if(canvas.width||canvas.height){canvas.width=canvas.height=0}};
+ map.addEventListener('dispose',()=>{disposed=true;freeCanvas()});
  const photo=new Image();
+ photo.onerror=()=>{map.userData.keepCanvas=false;freeCanvas()};
  photo.onload=()=>{
+   if(disposed||!canvas.width){freeCanvas();return}
    // Keith's dusk skyline. The window only sees the middle exposure
    // head on. Continue the edges into the two oblique views.
    const w=1810,h=w*photo.height/photo.width;
@@ -98,16 +106,25 @@ function skyline(T,room,scale){
    for(let i=0;i<190;i++){
      c.fillStyle='rgba(255,230,199,.12)';c.fillRect(rand()*3072,260+rand()*198,9+rand()*94,.4+rand()*2)
    }
-   horizon.material.map.needsUpdate=true
+   map.userData.keepCanvas=false;
+   const prev=map.onUpdate;
+   map.onUpdate=t=>{
+     prev?.(t);
+     freeCanvas();
+     t.onUpdate=prev
+   };
+   map.needsUpdate=true
  };
  photo.src=cityPlate
 }
 
 // Two stamped fans meet at the centre of the runner. Bake the nap and
 // the window bars into the weave once, instead of drawing raised trim.
-function* runner(T,room){
- const canvas=document.createElement('canvas');canvas.width=768;canvas.height=1120;
+function* runner(T,room,compact=false){
+ const rw=compact?512:768,rh=compact?746:1120,sx=rw/768,sy=rh/1120;
+ const canvas=document.createElement('canvas');canvas.width=rw;canvas.height=rh;
  const c=canvas.getContext('2d',{willReadFrequently:true});
+ c.scale(sx,sy);
  c.fillStyle='#5e122d';c.fillRect(0,0,768,1120);
  for(const b of [14,23,38,84,94,100]){
    c.lineWidth=b===23||b===94?4:1.6;c.strokeStyle=b===38?'#9f492d':'#c27e48';
@@ -136,18 +153,19 @@ function* runner(T,room){
    }
    c.restore()
  }
- c.setTransform(1,0,0,1,0,0);
+ c.setTransform(sx,0,0,sy,0,0);
  const rays=c.createLinearGradient(0,0,0,1120);
  rays.addColorStop(0,'#24082eab');rays.addColorStop(.35,'#ffc06b1b');rays.addColorStop(1,'#22072188');
  c.fillStyle=rays;c.fillRect(0,0,768,1120);
  c.transform(1,0,.41,1,0,0);
  for(const x of [-366,-187,140,431]){c.fillStyle='#12032532';c.fillRect(x,0,15,1120)}
  // The weave used to read and tint 860,160 pixels in one street frame.
- for(let y=0;y<1120;y+=140){
+ const band=compact?94:140;
+ for(let y=0;y<rh;y+=band){
    yield;
-   const strip=c.getImageData(0,y,768,140),data=strip.data;
+   const h=min(band,rh-y),strip=c.getImageData(0,y,rw,h),data=strip.data;
    for(let i=0;i<data.length;i+=4){
-     const n=((Math.imul(i+y*768*4,2654435761)>>>27)-16)*.72;
+     const n=((Math.imul(i+y*rw*4,2654435761)>>>27)-16)*.72;
      data[i]+=n;data[i+1]+=n;data[i+2]+=n
    }
    c.putImageData(strip,0,y)
@@ -157,8 +175,9 @@ function* runner(T,room){
  rug.position.set(0,.024,.58);rug.rotation.x=-PI/2;room.add(rug)
 }
 
-export function* suite(T,scene,reduced,cast){
+export function* suite(T,scene,reduced,cast,onRoom){
  const room=group(T,scene);room.visible=false;
+ onRoom?.(room);
  const material=new T.MeshStandardMaterial({roughness:.68});
  weather(material,reliefMap(T,room,walnutPlate),2.57,1.25,1.04);
  function props(parent){
@@ -169,7 +188,8 @@ export function* suite(T,scene,reduced,cast){
    }}
  }
  const {box,dot,rod,finish}=props(room);
- skyline(T,room,scene.userData.touchAuto?.5:1);
+ const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
+ skyline(T,room,compact?.5:1);
  const lamp=new T.HemisphereLight(0xb2bce3,0x993342,.47);room.add(lamp);
  const rim=new T.DirectionalLight(0xffb164,5.53);
  // Match the azimuth and altitude used to bake the light reflected off the floor.
@@ -212,7 +232,7 @@ export function* suite(T,scene,reduced,cast){
    const light=new T.PointLight(0xff913b,6.8,5);light.position.set(x,2,-3.6);room.add(light)
  }
  yield;
- yield* runner(T,room);
+ yield* runner(T,room,compact);
  yield;
  for(const s of [-1,1])for(let i=-36;i<=36;i++)box(i*.074,.012,.58+s*4.13,.03,.012,.084,0xb98a65);
  // A garage invoice is tucked under the near catch on the cash case.
@@ -261,7 +281,9 @@ export function* suite(T,scene,reduced,cast){
    if(!o.material?.isMeshStandardMaterial)return;
    o.receiveShadow=true;o.castShadow=o.geometry.type!=='PlaneGeometry'
  });
- return {room,rim,city,boris,parcel,gift,play,glow,blotter,chain,receipt,dispose:roomLight(T,room,'volga'),shadow:shadeAt(0,0,1.32,1.02)}
+ const floorShadow=contactShadows(T,room,4,{tint:0x220c14,softness:3.1,lift:.018});
+ const disposeRoom=roomLight(T,room,'volga');
+ return {room,rim,city,boris,parcel,gift,play,glow,blotter,chain,receipt,floorShadow,dispose(){floorShadow.dispose();disposeRoom()},shadow:shadeAt(0,0,1.32,1.02)}
 }
 
 // Use the turning lid as the target, so the wrist follows the hinge as
@@ -394,17 +416,25 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
  }
  // Build while the courier is on the street. A nearby return can reach
  // the lift before the last step, so either path finishes the same room.
- let build,warm;
+ let build,warm,partialRoom;
  function part(){
-   build??=suite(T,scene,api.reduced,cast);
+   build??=suite(T,scene,api.reduced,cast,r=>{partialRoom=r});
    const step=build.next();
-   if(step.done){den=step.value;build=null}
+   if(step.done){den=step.value;build=null;partialRoom=null}
  }
  function prepare(renderer,light){
    if(den?.room.visible)return true;
    if(!den){part();return false}
    warm??=light.interior(renderer,camera,den.room,hero.root);
    return warm.next().done
+ }
+ function retire(){
+   if(den?.room.visible)return;
+   if(!den&&!build&&!partialRoom)return;
+   build?.return();warm?.return();build=warm=null;
+   const old=den?.room||partialRoom;
+   den?.dispose();den=partialRoom=null;
+   if(old)api.retire(old)
  }
  function enter(){
    if(den?.room.visible)return;
@@ -576,6 +606,13 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    den.glow.intensity=api.reduced?0:8*sin(applause*PI/2.08);
    const look=atan2(player.x-.18,3.64+player.z);
    den.boris.update(dt,t,0,look*.74);
+   den.floorShadow.begin();
+   if(scene.userData.lowPower||scene.userData.touchAuto){
+     den.floorShadow.add(player.x,.046,player.z,.52,.52,angle,.48);
+     den.floorShadow.add(.18,.046,-3.64,.56,.56,0,.46);
+     den.floorShadow.add(croupier.x,.046,croupier.z,.48,.48,0,.44)
+   }
+   den.floorShadow.end();
    const voice=api.mouth('Boris Orlov');
    if(api.reduced)den.boris.head.express(dt,api.spokenLine,api.spokenTime('Boris Orlov'),voice);
    den.parcel.visible=api.has('boss');
@@ -737,5 +774,5 @@ export function penthouse(T,scene,camera,api,hero,parcel,cast){
    const dx=4.58-x,dz=-.151-z;
    return .56*(m[0]*dx+m[2]*dz)/max(1,hypot(dx,dz))
  }
- return {prepare,soundPan,dispose(){betBar.remove();build?.return();warm?.return();den?.dispose()},get inside(){return !!den?.room.visible},get muffled(){return portal.closed},portal:portal.street,speaker:name=>name==='Croupier'?croupier:den.boris.root.position,enter,leave,update,use,home}
+ return {prepare,retire,soundPan,dispose(){betBar.remove();build?.return();warm?.return();den?.dispose()},get inside(){return !!den?.room.visible},get muffled(){return portal.closed},portal:portal.street,speaker:name=>name==='Croupier'?croupier:den.boris.root.position,enter,leave,update,use,home}
 }

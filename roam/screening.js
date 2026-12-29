@@ -60,7 +60,7 @@ export function screening(T,room,light){
  mount.finish();glass.finish();
  const book=document.getElementById('book'),failed=new Set();
  let movie,source,volume,live=false,paused=false,stillOnly=false,time=0;
- let silent=false,attempt=0;
+ let silent=false,attempt=0,retired=false;
  function suspend(){
    if(!movie||paused)return;
    paused=true;movie.pause()
@@ -69,10 +69,12 @@ export function screening(T,room,light){
  const observer=new MutationObserver(pause);
  function disconnect(){
    if(!movie)return;
-   movie.pause();movie.onerror=null;silent=false;
+   const v=movie;
+   movie=null;attempt++;
+   v.pause();v.onerror=null;v.preload='none';v.srcObject=null;silent=false;
    source?.disconnect();volume?.disconnect();
-   movie.removeAttribute('src');movie.load();
-   image.value.dispose();image.value=movie=source=volume=null;
+   v.removeAttribute('src');v.load();
+   image.value?.dispose();image.value=source=volume=null;
    paused=false;mix.value=0
  }
  function sound(output){
@@ -93,6 +95,7 @@ export function screening(T,room,light){
  }
  function play(){
    const v=movie;
+   if(retired||!v)return;
    if(document.hidden||book?.open){pause();return}
    paused=false;
    const token=++attempt;
@@ -104,6 +107,7 @@ export function screening(T,room,light){
    })
  }
  function tune(index,output){
+   if(retired)return;
    disconnect();frame.value=index;time=preview.value=0;
    if(stillOnly||failed.has(index))return;
    const v=movie=document.createElement('video');
@@ -134,8 +138,8 @@ export function screening(T,room,light){
    if(index===ferry)roll(saved);else tune(index,output)
  }
  function advance(dt,saved,reduced,watching,output){
-   if(!live)return;
-   loaded.value=still.value.image?1:0;
+   if(!live||retired)return;
+   loaded.value=still.value?.image?1:0;
    if(reduced&&!watching){
      if(!stillOnly)disconnect();
      stillOnly=true;preview.value=0
@@ -169,5 +173,11 @@ export function screening(T,room,light){
    disconnect();failed.clear();live=false;preview.value=0;
    light.wash.value.set(0,0,0)
  }
- return {start,roll,advance,stop,watch,next,suspend}
+ function retire(){
+   retired=true;
+   stop();
+   still.value?.dispose();
+   still.value=null
+ }
+ return {start,roll,advance,stop,retire,watch,next,suspend}
 }

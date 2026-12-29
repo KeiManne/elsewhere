@@ -8,7 +8,8 @@ import faces from './siroccoHeads.json' with {type:'json'};
 import {sunPatrol} from './sunPatrol.js';
 import {keithHead} from './keith.js';
 import {patrol} from './patrol.js';
-import {stationSite} from './sky.js';
+import {stationSite,surfaceSun} from './sky.js';
+import {contactShadows} from './contactGround.js';
 import {interceptors} from './interceptors.js';
 import {fieldItems} from './fieldLog.js';
 import {flight} from './flight.js';
@@ -21,6 +22,7 @@ import {lossCard} from './knockout.js';
 import {wildlife} from './worm.js';
 import {makeSkiff} from '../sun/skiff.js';
 import {plateHull} from './airframe.js';
+import {mountKeepsake} from './keepsakeProp.js';
 import {buildSietches} from './sietch.js';
 import {places,main} from './places.js';
 import {createFlow,resetFlow,crestLaunch,stepAir,landingFlow,targetSkiffSpeed} from './desertFlow.js';
@@ -100,8 +102,9 @@ export function* buildDunes(T,scene,camera,api,saved){
  if(api.has('sunflower'))area.bloom(api.cover||api.reduced);
  const V=(...a)=>new T.Vector3(...a);
  yield;
- const skiff=makeSkiff(T,scene,keithHead,{dust:false});
+ const skiff=makeSkiff(T,scene,keithHead,{dust:false,gold:!!api.keepsakes?.goldActive});
  plateHull(T,scene,skiff.fairing,'skiff');
+ const tape=mountKeepsake(T,scene,api,'dunes',{ground:h,isPaused:()=>!!(orbital.active||transit.active||caught||api.cover)});
  // Sample the moving fairing after the main draw, including suspension
  // and bank. Keep the effect off the pilot's view and out of vacuum.
  let heatTime=0;
@@ -197,14 +200,70 @@ export function* buildDunes(T,scene,camera,api,saved){
     trim=lean=heave=sink=pace=alt=rise=v=turn=dx=dz=look=tilt=roll=watch=bankView=riseView=0;pitch=-.109;player.y=h(player.x,player.z);
     hints();api.note('Back on the sand.',1.65)
  });
- const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x332b44);
+ const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x332b44),moodFog=new T.Color();
+ const duneMoods={
+   default:{twilight:0,moodWarm:0,sunY:surfaceSun[1],sunColor:0xffdeb2,sunIntensity:3.85,fillSky:0xdbdef0,fillGround:0xd39871,fillIntensity:1.28,fogColor:dayFog.getHex()},
+   golden:{twilight:.24,moodWarm:.45,sunY:6.5,sunColor:0xffa85a,sunIntensity:3.65,fillSky:0x8fa7e0,fillGround:0xdc8854,fillIntensity:1.22,fogColor:0xd48e58},
+   blue:{twilight:.70,moodWarm:-.25,sunY:4.5,sunColor:0x7c97d6,sunIntensity:1.45,fillSky:0x4b69ad,fillGround:0x664d62,fillIntensity:.95,fogColor:0x4d5478},
+   night:{twilight:.92,moodWarm:-.35,sunY:14,sunColor:0x8fb2e8,sunIntensity:.95,fillSky:0x2b4075,fillGround:0x362a40,fillIntensity:.68,fogColor:0x1e253d}
+ };
+ let mood=duneMoods.default;
+ function atmosphere(preset){
+   const key=typeof preset==='string'?preset:(preset?.mode||preset?.id||'default');
+   const base=duneMoods[key]||duneMoods.default;
+   mood=preset&&typeof preset==='object'?{
+     twilight:preset.twilight??base.twilight,
+     moodWarm:preset.moodWarm??base.moodWarm,
+     sunY:preset.sunY??base.sunY,
+     sunColor:preset.sunColor??base.sunColor,
+     sunIntensity:preset.sunIntensity??base.sunIntensity,
+     fillSky:preset.fillSky??base.fillSky,
+     fillGround:preset.fillGround??base.fillGround,
+     fillIntensity:preset.fillIntensity??base.fillIntensity,
+     fogColor:preset.fogColor??base.fogColor
+   }:base;
+   if(!orbital.active&&!transit.active)houseLight(heatTime)
+ }
  function houseLight(time=0){
+    if(orbital.active)return;
     const houseDusk=api.has('coordinates')?1-T.MathUtils.smoothstep(hypot(player.x-hx,player.z-hz),16,96):0;
-    const dusk=max(houseDusk,villages.dusk||0);
+    const storyDusk=max(houseDusk,villages.dusk||0);
+    const dusk=max(storyDusk,mood.twilight);
     shutter(camera,houseDusk,time);
     area.sky.material.uniforms.twilight.value=dusk;
-    area.sun.intensity=3.85-3.08*dusk;
-    scene.fog.color.copy(dayFog).lerp(nightFog,dusk)
+    area.moodWarm.value=mood.moodWarm;
+    area.sunDir.set(surfaceSun[0],mood.sunY,surfaceSun[2]);
+    area.sky.material.uniforms.lightAxis.value.copy(area.sunDir).normalize();
+    area.sun.color.setHex(mood.sunColor);
+    area.sun.intensity=mood.twilight>0?mood.sunIntensity*(mood.twilight>=.85?1:1-.8*storyDusk):3.85-3.08*dusk;
+    area.fill.color.setHex(mood.fillSky);
+    area.fill.groundColor.setHex(mood.fillGround);
+    area.fill.intensity=mood.fillIntensity;
+    moodFog.setHex(mood.fogColor);
+    scene.fog.color.copy(moodFog).lerp(nightFog,storyDusk*(1-mood.twilight))
+ }
+ const groundShadow=contactShadows(T,scene,32,{tint:0x361e12,softness:3.0,lift:.025});
+ const villageNames=['Ama','Stilgar','Tali','Rafi','Nim'],portNames=['Vell','Taro','Rook','Nila','Oren'];
+ function updateGroundShadows(){
+   groundShadow.begin();
+   if(!orbital.active&&!transit.active&&!caught){
+     if(ride&&skiff.root.visible){
+       const shadowOp=.46*exp(-max(0,alt)*.58);
+       groundShadow.add(player.x,surfaceY(player.x,player.z),player.z,1.25,2.25,heading,shadowOp)
+     }else if(!ride&&pilot.root.visible){
+       const shadowOp=.38*exp(-max(0,alt)*.7);
+       groundShadow.add(player.x,surfaceY(player.x,player.z),player.z,.5,.5,walkYaw,shadowOp)
+     }
+     for(let i=0;i<villageNames.length;i++){
+       const npc=villages.speaker(villageNames[i]);
+       if(npc&&hypot(npc.x-player.x,npc.z-player.z)<72)groundShadow.add(npc.x,npc.y,npc.z,.48,.48,0,.4)
+     }
+     for(let i=0;i<portNames.length;i++){
+       const npc=port.speaker(portNames[i]);
+       if(npc&&hypot(npc.x-player.x,npc.z-player.z)<72)groundShadow.add(npc.x,npc.y,npc.z,.52,.52,0,.42)
+     }
+   }
+   groundShadow.end()
  }
  function leaveMarket(){
     stopLinking();api.stopVoice();villages.leave();port.leave();
@@ -775,9 +834,10 @@ export function* buildDunes(T,scene,camera,api,saved){
  }
  function update(dt,t,input){
    heatTime=t;
-   if(transit.active){skyLife.root.visible=false;transit.update(dt);return}
-   if(caught){capture(dt,t);if(caught)return;dt=0}
+   if(transit.active){groundShadow.begin();groundShadow.end();skyLife.root.visible=false;transit.update(dt);return}
+   if(caught){groundShadow.begin();groundShadow.end();capture(dt,t);if(caught)return;dt=0}
    if(orbital.active){
+     groundShadow.begin();groundShadow.end();
      orbital.update(dt,t,input);
      skyLife.update(dt,t,player,area.space.value);
      if(orbital.active){
@@ -801,6 +861,7 @@ export function* buildDunes(T,scene,camera,api,saved){
    port.update(dt,t,player,ride,wakeVx,wakeVz);
    patrols.update(dt,t,player,ride,wakeVx,wakeVz);
    const local=villages.update(dt,t,player,ride,ride?skiff.root:pilot.root,worm.tremor,wakeVx,wakeVz);
+   updateGroundShadows();
    chimes.update(dt,t,player,camera,ride,wakeVx,wakeVz);
    skyLife.update(dt,t,player,area.space.value);
    const sec=api.reduced?0:t;
@@ -843,7 +904,8 @@ export function* buildDunes(T,scene,camera,api,saved){
      }
      if(s.shown!==show){el.hidden=!show;s.shown=show}
    }
-   api.prompt(api.speaking||villages.pouring||port.knocking?'':patrols.prompt||port.prompt||(near?near.p.label:local||chimes.prompt||(canCall()?'Call the worm':'')))
+   tape.update(dt,heatTime,player.x,player.y,player.z,ride?heading:walkYaw);
+   api.prompt(api.speaking||villages.pouring||port.knocking?'':patrols.prompt||port.prompt||(near?near.p.label:local||chimes.prompt||tape.prompt||(canCall()?'Call the worm':'')))
  }
  function action(cmd,tap){
    if(transit.active){if(['use','jump','primary'].includes(cmd))transit.dock();return}
@@ -860,6 +922,7 @@ export function* buildDunes(T,scene,camera,api,saved){
      else if(villages.use()){
        if(!portrait?.pump||!villages.filling)framePerson(villages.focus)
      }else if(chimes.use(heatTime))return;
+     else if(tape.use())return;
      else if(canCall()){calling=true;v=ride?4.9:3.6}
    }
  }
@@ -884,5 +947,5 @@ export function* buildDunes(T,scene,camera,api,saved){
    const footer=api.root.querySelector('#footer');
    footer.insertBefore(orbital.button,footer.querySelector('#switch'))
  }
- return {mount,resize,arrive,preparePeople,departure:transit.departure,park:orbital.park,prepareLanding:orbital.prepareLanding,departAlba:orbital.departAlba,departEarth(){launch(0);orbital.departEarth()},portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){api.root.classList.remove('at-table');stopLinking();transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught||orbital.lost},get ambience(){return orbital.active?orbital.distress:transit.active?null:listen()},get soundArea(){return orbital.lost?'silence':orbital.walking||(orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes')},get motorSpeed(){return orbital.active?orbital.motorSpeed:ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
+ return {mount,resize,arrive,atmosphere,setGold:on=>skiff.setGold?.(on),preparePeople,departure:transit.departure,park:orbital.park,prepareLanding:orbital.prepareLanding,departAlba:orbital.departAlba,departEarth(){launch(0);orbital.departEarth()},portrait:pilot.root,pass:area.pass,get vehicle(){return skiff.root},update,action,chart,listener,recover,items,equip,get locked(){return transit.active},dispose(){api.root.classList.remove('at-table');stopLinking();tape.dispose();groundShadow.dispose();transit.dispose();villages.dispose?.();orbital.dispose();alert.remove();film.remove();if(caught)api.root.classList.remove('caught')},get caught(){return !!caught||orbital.lost},get ambience(){return orbital.active?orbital.distress:transit.active?null:listen()},get soundArea(){return orbital.lost?'silence':orbital.walking||(orbital.onIce?'ice':orbital.active||transit.active?'orbit':'dunes')},get motorSpeed(){return orbital.active?orbital.motorSpeed:ride&&!caught&&!api.cover&&!transit.active?pace:null},get airborne(){return orbital.active},get speed(){return orbital.active?min(30,orbital.speed*.08):pace},snapshot:()=>({x:player.x,z:player.z,heading,ride,crossed})}
 }

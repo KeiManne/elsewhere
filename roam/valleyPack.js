@@ -4,6 +4,24 @@ import {EXTRA,STOCK_LENGTH,isExtraBlock,isSupply,isValidBag,tileSlot,extraInstru
 
 // A stack lives in exactly one slot. The first nine slots are the hotbar.
 const inventoryKey='km.valley.inventory.v2';
+const craftedKey='km.vale.crafted.v1';
+const craftableIds=new Set(recipes.map(r=>r.product));
+export function restoreCrafted(api,pack){
+ const seen=new Set();
+ try{
+   const saved=JSON.parse(api?.storage?.getItem?.(craftedKey)||'null');
+   if(Array.isArray(saved))for(const id of saved)if(Number.isInteger(id)&&craftableIds.has(id))seen.add(id)
+ }catch{}
+ const source=pack||restorePack(api);
+ if(source?.stock){
+   for(const id of craftableIds)if(source.stock[id]>0)seen.add(id)
+ }
+ if(Array.isArray(source?.bags)){
+   for(const bag of source.bags)for(const [id,n] of bag.loot||[])if(n>0&&craftableIds.has(id))seen.add(id)
+ }
+ try{if(api?.storage?.getItem?.('km.vale.planks')==='1')seen.add(2)}catch{}
+ return [...seen].sort((a,b)=>a-b)
+}
 export function restorePack(api){
  const stock=Array(STOCK_LENGTH).fill(0),slots=Array(36).fill(0),pack={stock,slots,active:0,bags:[]};
  const counts=a=>Array.isArray(a)&&(a.length===16||a.length===B.bat+1||a.length===stock.length)&&a.every(i=>Number.isSafeInteger(i)&&i>=0);
@@ -32,6 +50,10 @@ export function restorePack(api){
 const guide=(b,touch)=>extraInstruction(b,touch)||instruction(b,touch);
 export function workshop(api,atlas,name,hold){
  const state=restorePack(api),{stock,slots}=state,tool=13;
+ const crafted=new Set(restoreCrafted(api,state));
+ if(crafted.size&&!api.storage.getItem(craftedKey)){
+   try{api.storage.setItem(craftedKey,JSON.stringify([...crafted].sort((a,b)=>a-b)))}catch{}
+ }
  const belt=document.createElement('div');
  belt.className='valley-belt';
  belt.innerHTML='<style>'+style+'</style><output></output><div class="v-hint"></div>';
@@ -273,6 +295,12 @@ export function workshop(api,atlas,name,hold){
      for(const [b,n] of chosen.cost)take(b,n);
      add(chosen.product,chosen.count,true);moving=-1;save();
      if(chosen.product===2)api.storage.setItem('km.vale.planks','1');
+     if(craftableIds.has(chosen.product)){
+       crafted.add(chosen.product);
+       const list=[...crafted].sort((a,b)=>a-b);
+       try{api.storage.setItem(craftedKey,JSON.stringify(list))}catch{}
+       api.passport?.submit('vale_craft',list.length,{product:chosen.product,hasCrystalGear:Boolean(stock[B.drill]||stock[B.fang])})
+     }
      api.foley(chosen.product===tool||chosen.product===15?'ratchet':chosen.product===6?'glass':chosen.product===EXTRA.lantern?'paper':chosen.product===EXTRA.chime?'deskBell':chosen.product===3?'rock':'timber',.82);
      const b=chosen.product;
      refresh(worn.includes(b)?name(b)+' equipped. '+guide(b,touch):name(b)+' × '+chosen.count+' in slot '+(state.active+1)+'. '+guide(b,touch))
@@ -287,7 +315,7 @@ export function workshop(api,atlas,name,hold){
    }
    find('.v-foot button').onclick=close;refresh()
  }
- return {belt,label,hint,inventory,get selected(){return slots[state.active]},draw,earn,spend,choose,has:b=>stock[b]>0,amount:b=>stock[b],trade,consume,drop,retrieve,bags:state.bags,swatch,get active(){return state.active},get pick(){return stock[B.drill]?4:stock[tool]?2:1},get empty(){return !slots.some(Boolean)},get canCraft(){return recipes.some(r=>canMake(stock,r))}}
+ return {belt,label,hint,inventory,get selected(){return slots[state.active]},draw,earn,spend,choose,has:b=>stock[b]>0,amount:b=>stock[b],trade,consume,drop,retrieve,bags:state.bags,swatch,get active(){return state.active},get pick(){return stock[B.drill]?4:stock[tool]?2:1},get empty(){return !slots.some(Boolean)},get canCraft(){return recipes.some(r=>canMake(stock,r))},get crafted(){return [...crafted].sort((a,b)=>a-b)}}
 }
 
 // Small embroidered portrait of the courier on the inside cover.
@@ -398,7 +426,9 @@ const style=`
 #book.valleyPack button[data-block]:focus-visible,.valley-belt button:focus-visible{outline:2px dotted #fff8db;outline-offset:-5px}
 #book.valleyPack .recipes button:active,#book.valleyPack .v-make:not(:disabled):active{box-shadow:inset 0 3px #32191470}
 @media(pointer:coarse),(max-width:650px){
- .valley-belt{bottom:calc(var(--low) + 116px)}.valley-belt button{width:8.9cqw}
+ .valley-belt{bottom:calc(var(--low) + 116px);max-width:calc(100% - 12px);gap:2px;padding:4px}
+ .valley-belt button{width:clamp(28px,9.6cqw,46px);aspect-ratio:auto;min-height:44px;height:clamp(44px,9.6cqw,46px)}
+ .valley-belt canvas{width:84%;height:auto;aspect-ratio:1}
  .valley-belt output{bottom:calc(100% + 40px)}.v-hint{bottom:calc(100% + 8px);top:auto;font-size:12px}
  #stage[data-place=valley] #playing #conversation{top:calc(var(--top) + 80px);bottom:calc(var(--low) + 116px)!important}
  #stage[data-place=valley] #playing.choosing .valley-belt{visibility:hidden}
@@ -475,5 +505,5 @@ const style=`
  #book.valleyPack .v-foot span{font-size:11px}
  #book.valleyPack .v-foot button{white-space:nowrap}
 }
-@media(max-height:450px){.valley-belt{bottom:17px;width:45%}.valley-belt button{width:10.5%}.v-hint{font-size:11px}.valley-belt output{display:none}}
+@media(max-height:450px){.valley-belt{bottom:17px;width:45%}.valley-belt button{width:10.5%;min-height:36px;height:auto;aspect-ratio:1}.valley-belt canvas{width:87%;height:87%}.v-hint{font-size:11px}.valley-belt output{display:none}}
 `;

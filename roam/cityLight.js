@@ -288,7 +288,10 @@ const resolve=`
    #ifdef ADAPT
    lit*=exp2(texture2D(adapted,vec2(.5)).r);
    #endif
-   gl_FragColor=vec4(max(lit,vec3(0.))*finish.z,1.);
+   vec3 graded=max(lit,vec3(0.))*finish.z;
+   float gradedLuma=dot(graded,vec3(.2126,.7152,.0722));
+   graded+=vec3(.0012,.0014,.002)*(1.-smoothstep(0.,.055,gradedLuma));
+   gl_FragColor=vec4(graded,1.);
    #include <tonemapping_fragment>
    #else
    vec3 c=raw*(1.-occ.x)+min(glint,vec3(.88))*vec3(1.04,.98,.93);
@@ -305,12 +308,11 @@ const resolve=`
    #endif
    #include <colorspace_fragment>
  }`;
-// Contact, diffusion, exposure. Small rooms need less haze. Sparse points
-// of light should stay distinct against a black sky.
+// Contact, diffusion, exposure calibrated for AgX filmic response.
 const grades={
- dunes:[.72,.37,.99],flight:[.56,.18,1],moon:[.62,.17,1],
- valley:[.91,.24,1.06],circuit:[.87,.52,1.04],liner:[.79,.42,1.05],
- nyc:[.91,.582,1.015],taqueria:[.828,.41,1.07],melbourne:[.87,.26,1.06],jazz:[.72,.5,1.08],house:[.85,.38,1.02],gym:[.82,.34,1.02]
+ dunes:[.72,.37,1.04],flight:[.56,.18,1.04],moon:[.62,.17,1.05],
+ valley:[.91,.24,1.11],circuit:[.87,.52,1.09],liner:[.79,.42,1.11],
+ nyc:[.91,.582,1.07],taqueria:[.828,.41,1.12],melbourne:[.87,.26,1.10],jazz:[.72,.5,1.13],house:[.85,.38,1.06],gym:[.82,.34,1.07]
 };
 // Once through South Gate the buildings and all five lights are ready.
 // Queue their real offscreen variants while the CPU constructs the vehicles.
@@ -355,7 +357,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const pixel=new T.Vector2(),scale=new T.Vector2(),clips=new T.Vector2();
  const screen=new T.BufferGeometry(),camera=new T.Camera();
  screen.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
- const needsAlpha=!area||area==='circuit'||area==='melbourne';
+ const needsAlpha=(!area||area==='circuit'||area==='melbourne')&&!scene.userData.lowPower;
  const compactHDR=!needsAlpha&&(scene.userData.touchAuto||scene.userData.lowPower);
  const worldOpts={type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1),generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter};
  if(compactHDR){worldOpts.format=T.RGBFormat;worldOpts.internalFormat='R11F_G11F_B10F'}
@@ -429,7 +431,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // room during arrival, including materials on the far side of the door.
  // On the circuit the first boost, turn and pickup reveal hidden effects.
  function prepareMeshes(visit){
-   if(area==='liner'||area==='circuit')scene.traverse(visit);else scene.traverseVisible(visit)
+   if(area==='liner'||area==='circuit'||area==='nyc')scene.traverse(visit);else scene.traverseVisible(visit)
  }
  // While building the station, let the driver work on the finished rooms.
  // Keep textures on the CPU until the previous scene has retired.
@@ -536,36 +538,45 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      eye.updateMatrixWorld();
      view=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
    }
-   const grid=area==='circuit'&&source===scene;
+   const grid=(area==='circuit'||area==='nyc'||area==='liner')&&source===scene;
    function enqueue(o){
      if(o.isLight&&o.visible)batch.children.push(o);
-     if(o.material&&!o.isReflector&&(o.visible||grid)&&(!view||!o.frustumCulled||view.intersectsObject(o)))queue.push(o)
+     if(o.material&&!o.isReflector&&(o.visible||grid||o.userData?.warmAlways)&&(!view||!o.frustumCulled||o.userData?.warmAlways||view.intersectsObject(o)))queue.push(o)
    }
    // Departure is already a flat list. A walk through it would count
    // the shuttle's children twice, and include its hidden landing gear.
    if(all)source.children.forEach(enqueue);
    else{
      source.updateMatrixWorld(true);
-     if(grid)source.traverse(enqueue);else source.traverseVisible(enqueue)
+     const walk=o=>{
+       if(grid||o.visible||o.userData?.warmAlways){
+         enqueue(o);
+         for(const c of o.children)walk(c)
+       }
+     };
+     walk(source)
    }
    const lights=batch.children.length;
    for(let i=0;i<queue.length;){
-     const changed=[],hidden=[],empty=[];
+     const changed=[],hidden=[],empty=[],emptyGeo=[];
      let vertices=0;
      batch.children.length=lights;
      while(i<queue.length&&vertices<32000&&batch.children.length-lights<22){
        const o=queue[i++];
        vertices+=o.geometry?.attributes.position?.count||0;
        batch.children.push(o);
+       const wake=grid||!!o.userData?.warmAlways;
        if(o.frustumCulled)changed.push(o);
-       if(grid&&!o.visible)hidden.push(o);
-       if(grid&&o.isInstancedMesh&&o.count===0)empty.push(o)
+       if(wake&&!o.visible)hidden.push(o);
+       if(wake&&o.isInstancedMesh&&o.count===0)empty.push(o);
+       if(wake&&o.geometry?.isInstancedBufferGeometry&&o.geometry.instanceCount===0&&!emptyGeo.includes(o.geometry))emptyGeo.push(o.geometry)
      }
      const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
      try{
        for(const o of changed)o.frustumCulled=false;
        for(const o of hidden)o.visible=true;
        for(const o of empty)o.count=1;
+       for(const g of emptyGeo)g.instanceCount=1;
        renderer.shadowMap.autoUpdate=false;
        renderer.setRenderTarget(destination);
        flatBatch(batch,()=>renderer.render(batch,eye))
@@ -573,7 +584,8 @@ export function sceneLight(T,scene,reflection,area,early=[]){
        renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows;
        for(const o of changed)o.frustumCulled=true;
        for(const o of hidden)o.visible=false;
-       for(const o of empty)o.count=0
+       for(const o of empty)o.count=0;
+       for(const g of emptyGeo)g.instanceCount=0
      }
      yield
    }
@@ -609,7 +621,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
    yield* settle(renderer,linked,textures);
    if(direct)return;
-   const scratch=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
+   const opts={type:T.HalfFloatType,depthBuffer:false};
+   if(compactHDR){opts.format=T.RGBFormat;opts.internalFormat='R11F_G11F_B10F'}
+   const scratch=new T.WebGLRenderTarget(1,1,opts);
    try{yield* sendMeshes(renderer,eye,source,true,scratch)}
    finally{scratch.dispose()}
  }
@@ -673,7 +687,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    if(upload&&hdr){
      const source=new T.Scene();source.fog=scene.fog;
      scene.traverseVisible(o=>{if(o.isLight)source.children.push(o)});
-     root.traverse(o=>{if(o.material&&!o.isReflector&&o.visible)source.children.push(o)});
+     root.traverse(o=>{if(o.material&&!o.isReflector&&(o.visible||o.userData?.warmAlways))source.children.push(o)});
      const opts={type:T.HalfFloatType,depthBuffer:false};
      if(compactHDR){opts.format=T.RGBFormat;opts.internalFormat='R11F_G11F_B10F'}
      const scratch=new T.WebGLRenderTarget(1,1,opts);
@@ -694,7 +708,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
    // Boost, smoke and item effects are hidden at rest. Draw them once
    // into the 1px target so Metal sees each pipeline before the start.
-   const room=direct&&(area==='circuit'||counter||fromCounter&&area==='melbourne')&&renderer.extensions.has('EXT_color_buffer_float');
+   const room=direct&&(area==='circuit'||area==='nyc'||counter||fromCounter&&area==='melbourne')&&renderer.extensions.has('EXT_color_buffer_float');
    if(room)matchSamples(renderer);
    yield* compileScene(renderer,eye,textures);
    if(key&&(reflection||area==='liner'))primeShadows(renderer,eye);
@@ -861,9 +875,10 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      pixel.set(1/w,1/h);
      if(first&&reflection)for(const _ of compileScene(renderer,eye)){}
    }
-   uniforms.aoSteps.value=low?6:mobile?8:14;
-   uniforms.airSteps.value=low?0:mobile?6:12;
-   uniforms.ssrSteps.value=low?0:mobile?8:15;
+   const aoMul=scene.userData.perf?.aoScale??1;
+   uniforms.aoSteps.value=low?6:mobile?Math.max(6,Math.round(8*aoMul)):14;
+   uniforms.airSteps.value=low?0:mobile?(aoMul<.7?4:6):12;
+   uniforms.ssrSteps.value=low?0:mobile?(aoMul<.7?4:8):15;
    uniforms.tapScale.value=shadeDiv*.5;
    const pendant=scene.userData.pendantShadow;
    if(pendant){

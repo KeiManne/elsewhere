@@ -1,5 +1,6 @@
 import {gallery} from './saltGallery.js';
 import {reliefMap,weather} from './relief.js';
+import {streetPlate} from './streetPlate.js';
 import seabreeze from './surfaces/seabreeze.webp';
 import cliffFace from './surfaces/bluff.jpg';
 import renderFinish from './surfaces/clay.jpg';
@@ -8,7 +9,8 @@ import {noiseLayers} from '../src/sand.js';
 export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,V,red,cream,black,cylinder,pitExit,cape}){
  const {sin,cos,PI,hypot}=Math,water=-10.9;
  scene.fog=new T.FogExp2(0xffe3c6,.00375);
- scene.add(new T.HemisphereLight(0xc0e4ff,0xffbf88,1.68));
+ const hemi=new T.HemisphereLight(0xc0e4ff,0xffbf88,1.68);
+ scene.add(hemi);
  const sun=new T.DirectionalLight(0xffdfb0,5.24);
  sun.position.set(254,102,149);sun.target.position.set(51,0,0);scene.add(sun,sun.target);
  const shadowSize=scene.userData.touchAuto||scene.userData.lowPower?1024:2048;
@@ -18,8 +20,13 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 
  const sunlight=sun.position.clone().sub(sun.target.position).normalize();
- const clouds=new T.TextureLoader().load(seabreeze);clouds.wrapS=T.RepeatWrapping;
- const uniforms={clouds:{value:clouds},sunDirection:{value:sunlight},noise:{value:yield* noiseLayers(T,random)},time:{value:0}};
+ const clouds=streetPlate(T,seabreeze);
+ clouds.wrapS=T.RepeatWrapping;clouds.generateMipmaps=false;clouds.minFilter=T.LinearFilter;
+ const uSkyTop={value:new T.Color().setRGB(.011,.452,.824)};
+ const uSkyGlow={value:new T.Color().setRGB(1,.938,.809)};
+ const uSeaFog={value:new T.Color().setRGB(.89,.886,.765)};
+ const uNight={value:0};
+ const uniforms={clouds:{value:clouds},sunDirection:{value:sunlight},noise:{value:yield* noiseLayers(T,random)},time:{value:0},uSkyTop,uSkyGlow,uSeaFog,uNight};
  const sky=new T.Mesh(new T.SphereGeometry(1,24,12),new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,vertexShader:`
    varying vec3 ray;
@@ -27,14 +34,19 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
    fragmentShader:`
    varying vec3 ray;
    uniform sampler2D clouds;
-   uniform vec3 sunDirection;
-   uniform float time;
+   uniform vec3 sunDirection,uSkyTop,uSkyGlow;
+   uniform float time,uNight;
    void main(){
      vec3 d=normalize(ray);
      float a=max(.02,d.y),sun=distance(d,sunDirection);
-     vec3 c=mix(vec3(.011,.452,.824),vec3(1.,.938,.809),exp(-a*7.55));
+     vec3 c=mix(uSkyTop,uSkyGlow,exp(-a*7.55));
      float r=distance(d,normalize(vec3(.27,.29,-1.)));
-     c=mix(c,vec3(1.,.858,.714),.51*(1.-smoothstep(.117,.119,r)));
+     c=mix(c,vec3(1.,.858,.714),.51*(1.-.35*uNight)*(1.-smoothstep(.117,.119,r)));
+     if(uNight>.01){
+       vec3 sc=floor(d*230.);
+       float ss=fract(sin(dot(sc,vec3(27.1,373.72,44.5)))*7942.2);
+       c+=vec3(.88,.93,1.)*uNight*smoothstep(.9974,.9995,ss)*smoothstep(.12,.48,d.y);
+     }
      // The bake contains separate optical depth, sun and skylight. Keep
      // the seam's derivatives short as the camera looks down the straight.
      vec2 uv=vec2(atan(d.x,d.z)*.15915494+.5+sin(time*.052)*.006,asin(clamp(d.y,-1.,1.)));
@@ -44,8 +56,9 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
      float mask=smoothstep(.021,.12,d.y)*(1.-smoothstep(.77,1.,d.y))*smoothstep(.045,.255,sun);
      vec3 cloud=vec3(.663,.773,.875)*air.r+vec3(.185,.154,.134)*air.b;
      cloud+=air.g*(vec3(.46,.345,.19)+vec3(.19,.11,.046)*exp(-sun*1.9));
+     cloud*=mix(vec3(1.),vec3(.32,.38,.54),uNight);
      c+=mask*(cloud-c*air.r);
-     c+=vec3(1.,.68,.41)*(.48*exp(-sun*3.7)+.37*exp(-sun*15.))+.75*(1.-smoothstep(.038,.041,sun));
+     c+=(1.-.72*uNight)*(vec3(1.,.68,.41)*(.48*exp(-sun*3.7)+.37*exp(-sun*15.))+.75*(1.-smoothstep(.038,.041,sun)));
      gl_FragColor=vec4(c,1.);
      gl_FragColor=sRGBTransferEOTF(gl_FragColor);
      #include <colorspace_fragment>
@@ -78,8 +91,8 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
     }`,
    fragmentShader:`
     uniform sampler2D noise,depthMap;
-    uniform vec3 sunDirection;
-    uniform float time; varying vec3 at;
+    uniform vec3 sunDirection,uSkyTop,uSkyGlow,uSeaFog;
+    uniform float time,uNight; varying vec3 at;
     void main(){
       float d=length(at-cameraPosition);
       vec3 v=normalize(cameraPosition-at);
@@ -92,6 +105,7 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
       float shelf=texture2D(depthMap,(p-vec2(55.,0.))/512.+.005*ripple).r;
       vec3 deep=vec3(.019,.259,.411),lagoon=vec3(.124,.81,.788);
       vec3 c=mix(deep,lagoon,clamp(w.x*.86+shelf*.46+ripple.x*.19,0.,1.));
+      c*=mix(vec3(1.),vec3(.34,.42,.58),uNight);
       // Reflect the banks towards the camera. Sample the same shoals
       // that make the breakers, so open water keeps a clean horizon.
       vec3 reflection=reflect(-v,n);
@@ -100,17 +114,19 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
       float bank=texture2D(depthMap,coastUV+ray).r;
       float horizon=texture2D(depthMap,coastUV+ray*3.).r;
       float bankShade=smoothstep(.27,.93,max(bank,horizon*.89));
-      vec3 sky=mix(vec3(.974,.908,.764),vec3(.255,.725,.938),smoothstep(.01,.71,reflection.y));
-      c=mix(c,mix(sky,vec3(.103,.292,.36),bankShade),.12+.54*fresnel);
+      float moodShift=clamp(uNight+length(uSkyTop-vec3(.011,.452,.824)),0.,1.);
+      vec3 skyRefTop=mix(vec3(.255,.725,.938),uSkyTop*1.15,moodShift);
+      vec3 sky=mix(uSkyGlow*vec3(.974,.968,.944),skyRefTop,smoothstep(.01,.71,reflection.y));
+      c=mix(c,mix(sky,vec3(.103,.292,.36)*(1.-.55*uNight),bankShade),.12+.54*fresnel);
       c*=1.-.28*bankShade;
       float sparkle=max(0.,dot(reflect(-v,n),sunDirection));
-      c+=vec3(1.,.87,.63)*(1.29*pow(sparkle,156.)+.32*pow(sparkle,18.));
+      c+=vec3(1.,.87,.63)*(1.-.55*uNight)*(1.29*pow(sparkle,156.)+.32*pow(sparkle,18.));
       float ripples=smoothstep(.163,.225,ripple.x*.53+crest.x*.51+.074*sin(p.y*5.+time*1.4));
       float foam=smoothstep(.54,.79,shelf+.58*ripple.x+.45*crest.y)*(.45+.55*smoothstep(-.12,.13,crest.y));
       float wake=sin(48.*shelf-time*2.+ripple.y*4.);
       c*=1.-.38*smoothstep(.36,.79,shelf);
-      c=mix(c,vec3(.94,1.,.966),clamp((.59+.24*wake)*foam+.39*ripples,0.,.94));
-      gl_FragColor=vec4(mix(c,vec3(.89,.886,.765),smoothstep(62.,348.,d)),1.);
+      c=mix(c,vec3(.94,1.,.966)*mix(1.,.55,uNight),clamp((.59+.24*wake)*foam+.39*ripples,0.,.94));
+      gl_FragColor=vec4(mix(c,uSeaFog,smoothstep(62.,348.,d)),1.);
       gl_FragColor=sRGBTransferEOTF(gl_FragColor);
       #include <colorspace_fragment>
     }`}));
@@ -143,6 +159,8 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  const masonry=new T.BoxGeometry(),paneFace=new T.PlaneGeometry();
  const glass=new T.MeshPhongMaterial({shininess:91,specular:0x998780});
  glass.onBeforeCompile=shader=>{
+   shader.uniforms.uNight=uNight;
+   shader.uniforms.sunDirection=uniforms.sunDirection;
    shader.vertexShader='varying vec3 windowCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      // The glazing has a single outward face. Retain its handedness
@@ -150,7 +168,7 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
      float u=position.x*sign(instanceMatrix[2].z-instanceMatrix[2].x);
      windowCoord=vec3(u+.5,position.y+.5,fract(dot(instanceMatrix[3].xyz,vec3(.137,.782,.641))));
    `);
-   shader.fragmentShader='varying vec3 windowCoord;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader='uniform float uNight;uniform vec3 sunDirection;varying vec3 windowCoord;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
      float seed=windowCoord.z;
      float angle=abs(dot(normal,normalize(vViewPosition)));
@@ -162,9 +180,10 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
      vec3 shade=mix(vec3(.024,.043,.065),vec3(.168,.106,.055),step(.76,seed));
      outgoingLight=mix(shade,vec3(.246,.18,.108)*(.76+.24*fold),fabric)*(.39+.61*recess);
      float sky=smoothstep(-.09,.19,ray.y);
-     vec3 scene=mix(vec3(.202,.139,.092),vec3(.225,.494,.795),sky);
+     vec3 scene=mix(vec3(.202,.139,.092),vec3(.225,.494,.795),sky)*(1.-.65*uNight);
      outgoingLight+=scene*(.173+.57*pow(1.-angle,3.))*(.32+.68*recess);
-     outgoingLight+=vec3(.85,.671,.426)*pow(max(0.,dot(ray,normalize(vec3(203.,102.,149.)))),87.);
+     outgoingLight+=vec3(.85,.671,.426)*(1.-.6*uNight)*pow(max(0.,dot(ray,sunDirection)),87.);
+     outgoingLight+=vec3(1.15,.62,.24)*uNight*step(.45,seed)*(.45+.55*recess);
      #include <opaque_fragment>
    `)
  };
@@ -287,9 +306,19 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
      }
    }
  }
+ // Tapered coastal skerry plinth for lighthouses so the base shelves smoothly
+ // beneath the waterline instead of cutting a flat octagonal edge across the sea.
+ const skerry=new T.CylinderGeometry(.56,1.22,2,24,6),sp=skerry.attributes.position;
+ for(let i=0;i<sp.count;i++){
+   const x=sp.getX(i),y=sp.getY(i),z=sp.getZ(i),a=Math.atan2(z,x);
+   const skirt=.92+.11*sin(a*3+y*1.4)+.065*cos(a*5-y*2.1)-.08*y*y;
+   sp.setXYZ(i,x*skirt,y+.05*sin(a*4+y*2),z*skirt)
+ }
+ skerry.computeVertexNormals();
  function lighthouse(x,z,h){
-   shoal(x,z,15,14);
-   part(rock,0x8d7866,x,water-1,z,14,7,13,null,sandstone);
+   shoal(x,z,16,15);
+   part(skerry,0x8d7866,x,water-1.35,z,13.4,4.8,12.8,[0,(x+z)*.03,0],sandstone);
+   part(skerry,0x99806c,x,water+1.45,z,8.8,3.2,8.4,[0,(x-z)*.04,0],sandstone);
    for(let i=0;i<6;i++){
      const radius=3.8-i*.274;
      part(cylinder,i%2?red:cream,x,water+4+h*(i+.5)/6,z,radius,h/6,radius)
@@ -382,8 +411,11 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
  for(let j=0;j<14;j++){
    const p=road(62+j*13.5,-20);
    villa(p.v.x,p.v.z,-10,11,p.v.y+16+random()*13,12,j,true);
-   const q=road(62+j*13.5,-10);
-   palm(q.v.x,q.v.y-3,q.v.z,8+random()*3)
+   const q=road(62+j*13.5,-11.8);
+   const baseY=q.v.y-2.6,plinthH=Math.max(2,baseY-water+1.2);
+   box(0xbd9a7b,q.v.x,baseY-plinthH*.5,q.v.z,2.1,plinthH,2.1);
+   box(cream,q.v.x,baseY+.05,q.v.z,2.38,.34,2.38);
+   palm(q.v.x,baseY+.12,q.v.z,8+random()*3)
  }
  // Basalt shelves with crumbling edges, topped with salt grass. Keep
  // the widest part behind the rail, even at the apex of the right bend.
@@ -636,7 +668,11 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
      part(bunting,standFlagColours[(i/2)%4],-8.32,3.18,z,.9,1.02,.96,[0,-PI*.5+.18,0],cloth)
    }
  }
- for(let j=0;j<7;j++)palm(10,-12,23-j*13,18+random()*6);
+ for(let j=0;j<7;j++){
+   const pz=23-j*13;
+   box(0x9a8572,11.4,water-.4,pz,2.2,2.8,2.2);
+   palm(11.4,-11.2,pz,18+random()*6)
+ }
  // The first delivery comes from a packing bay beside the grid. Keep the
  // striped awning and its parcels behind the right-hand guardrail.
  const bay=pitExit-2;
@@ -697,5 +733,28 @@ export function* harbour({T,scene,road,prop,terrain,batch,random,length,samples,
      b.g.rotation.y=t*.058
    }
  }
- return {animate,pennant,...tunnel,sunlight,noise:uniforms.noise.value}
+ const circuitMoods={
+   default:{sunPos:[254,102,149],sunColor:0xffdfb0,sunIntensity:5.24,hemiSky:0xc0e4ff,hemiGround:0xffbf88,hemiIntensity:1.68,fogColor:0xffe3c6,skyTop:[.011,.452,.824],skyGlow:[1,.938,.809],seaFog:[.89,.886,.765],night:0},
+   golden:{sunPos:[268,46,158],sunColor:0xffa04f,sunIntensity:4.95,hemiSky:0x8ea9e6,hemiGround:0xd98452,hemiIntensity:1.48,fogColor:0xf2ab74,skyTop:0x1e4280,skyGlow:0xffaa64,seaFog:0xe69f6e,night:.22},
+   blue:{sunPos:[274,24,162],sunColor:0x7394d8,sunIntensity:1.85,hemiSky:0x4b6db0,hemiGround:0x624d66,hemiIntensity:1.15,fogColor:0x455a85,skyTop:0x11244d,skyGlow:0x7d657c,seaFog:0x3b4e73,night:.72},
+   night:{sunPos:[-140,118,-120],sunColor:0x8eb0e6,sunIntensity:1.25,hemiSky:0x2c4276,hemiGround:0x322b42,hemiIntensity:.88,fogColor:0x1b2847,skyTop:0x060d24,skyGlow:0x1d2b4f,seaFog:0x172440,night:1}
+ };
+ function setRaw(target,val){
+   if(Array.isArray(val))target.setRGB(val[0],val[1],val[2]);
+   else if(typeof val==='number')target.setHex(val,T.LinearSRGBColorSpace)
+ }
+ function setAtmosphere(preset){
+   const key=typeof preset==='string'?preset:(preset?.mode||preset?.id||'default');
+   const base=circuitMoods[key]||circuitMoods.default;
+   const m=preset&&typeof preset==='object'?{...base,...preset}:base;
+   sun.position.set(m.sunPos[0],m.sunPos[1],m.sunPos[2]);
+   sunlight.copy(sun.position).sub(sun.target.position).normalize();
+   sun.color.setHex(m.sunColor);sun.intensity=m.sunIntensity;
+   hemi.color.setHex(m.hemiSky);hemi.groundColor.setHex(m.hemiGround);hemi.intensity=m.hemiIntensity;
+   scene.fog.color.setHex(m.fogColor);
+   setRaw(uSkyTop.value,m.skyTop);setRaw(uSkyGlow.value,m.skyGlow);setRaw(uSeaFog.value,m.seaFog);
+   uNight.value=m.night;
+   sun.shadow.needsUpdate=true
+ }
+ return {animate,pennant,...tunnel,sunlight,noise:uniforms.noise.value,setAtmosphere}
 }

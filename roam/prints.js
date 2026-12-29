@@ -1,7 +1,7 @@
 // Photographs belong to the traveller on this browser. Keep the large
 // JPEGs out of localStorage so a full album can't crowd out a game save.
 const prints=new Map();
-async function photograph(key,value){
+async function photograph(key,value,remove=false){
  const db=await new Promise((resolve,reject)=>{
    const r=indexedDB.open('km.elsewhere.photos',1);
    r.onupgradeneeded=()=>r.result.createObjectStore('prints');
@@ -9,10 +9,10 @@ async function photograph(key,value){
  });
  try{
    return await new Promise((resolve,reject)=>{
-     const txn=db.transaction('prints',value?'readwrite':'readonly');
-     const rows=txn.objectStore('prints'),r=value?rows.put(value,key):rows.get(key);
+     const txn=db.transaction('prints',value||remove?'readwrite':'readonly');
+     const rows=txn.objectStore('prints'),r=remove?rows.delete(key):value?rows.put(value,key):rows.get(key);
      txn.oncomplete=()=>resolve(r.result);
-     txn.onabort=()=>reject(txn.error)
+     txn.onabort=txn.onerror=()=>reject(txn.error)
    })
  }finally{db.close()}
 }
@@ -22,6 +22,18 @@ export async function readPrint(ref){
  let file=await prints.get(ref);
  if(!file)try{file=await photograph(ref)}catch{}
  if(file instanceof Blob&&file.type==='image/jpeg')return file
+}
+
+export async function writePrint(key,blob){
+ if(!key||!blob)return;
+ prints.set(key,blob);
+ await photograph(key,blob)
+}
+
+export async function deletePrint(key){
+ if(!key)return;
+ prints.delete(key);
+ try{await photograph(key,null,true)}catch{}
 }
 
 function openPrint(api,url,name,title,body){

@@ -23,7 +23,38 @@ function linework(m,x,start,end,ink){
  }
  bar(x,wire,start,x,wire,end,.022,ink,5)
 }
-export function traction(m,start,count,step){
+// Distance-faded aerial catenary shader so thin overhead tram wires stay
+// crisp up close on Princes Bridge without aliasing into dashed black bars
+// across the sky from Southbank.
+function overheadWire(T){
+ const mat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,
+   vertexShader:`
+     attribute vec4 dye;
+     varying vec3 point,ink;
+     void main(){
+       vec3 c=dye.rgb/255.;
+       ink=mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045)));
+       vec4 wp=modelMatrix*vec4(position,1.);
+       point=wp.xyz;
+       gl_Position=projectionMatrix*viewMatrix*wp;
+     }`,
+   fragmentShader:`
+     varying vec3 point,ink;
+     void main(){
+       float dist=distance(point,cameraPosition);
+       float alpha=.86*(1.-smoothstep(38.,92.,dist));
+       if(alpha<.01)discard;
+       vec3 softened=mix(ink+vec3(.055,.05,.046),vec3(.24,.21,.20),smoothstep(18.,82.,dist));
+       gl_FragColor=vec4(softened,alpha);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ });
+ mat.userData.byteDye=true;
+ return mat
+}
+export function traction(m,start,count,step,cables=m){
  const {box,turn,bar}=m;
  for(let j=0;j<=count;j++){
    const z=start+j*step;
@@ -36,10 +67,10 @@ export function traction(m,start,count,step){
      box(b,wire+1.653,z,1.244,.176,.465,iron);
      box(b,wire+1.558,z,1.139,.055,.346,lamp+0xffe4a4);
      bar(s*3.018,wire+.728,z,s*1.67,wire+.773,z,.052,steel,5);
-     if(j<count)linework(m,s*1.654,z,z+step,contact)
+     if(j<count)linework(cables,s*1.654,z,z+step,contact)
    }
-   bar(-10.525,wire+.715,z,10.525,wire+.715,z,.017,iron,4);
-   bar(-8.83,wire+.709,z,8.83,wire+.709,z,.027,iron,4)
+   cables.bar(-10.525,wire+.715,z,10.525,wire+.715,z,.017,iron,4);
+   cables.bar(-8.83,wire+.709,z,8.83,wire+.709,z,.027,iron,4)
  }
 }
 export function track(m,a,b,lane=1){
@@ -61,6 +92,7 @@ export function track(m,a,b,lane=1){
 
 export function* roads(T,scene,mat){
  const m=masonry(T,scene,mat),{box,bar}=m;
+ const cables=masonry(T,scene,overheadWire(T));
  // Road paint sits clear of both the deck and the tile bevels.
  box(0,road-.037,58,20.79,.074,518,asphalt);
  box(0,road-.049,-211.018,963,.099,20.107,asphalt);
@@ -80,7 +112,7 @@ export function* roads(T,scene,mat){
      const z=-211+s*1.67+v*.718;
      box(0,road+.036,z,641,.017,.17,black);
      box(0,road+.048,z+.031,641,.012,.069,head+0xc1c1bc);
-     bar(-318,wire+.06,z,236,wire+.06,z,.021,black,4)
+     cables.bar(-318,wire+.06,z,236,wire+.06,z,.021,contact,4)
    }
    // Pedestrian crossings behind the stop lines on all four arms.
    for(const x of [10.468,14.662])
@@ -118,17 +150,17 @@ export function* roads(T,scene,mat){
  track(m,-218,288);
  m.finish(false);yield;
  const wires=masonry(T,scene,mat);
- traction(wires,-194.577,9,38.064);
+ traction(wires,-194.577,9,38.064,cables);
  for(const s of [-1,1]){
    for(let i=0;i<6;i++){
      const x=s*(28.821+i*38.45);
      wires.bar(x,10.5,-222.697,x,17.44,-222.697,.105,iron,6);
-     wires.bar(x,17.409,-222.694,x,17.156,-199.755,.019,iron,4);
+     cables.bar(x,17.409,-222.694,x,17.156,-199.755,.019,iron,4);
      wires.bar(x,10.5,-199.755,x,17.43,-199.755,.097,iron,6);
-     for(const z of [-212.667,-209.333])wires.bar(x,17.294,z,x,16.412,z,.023,iron,4)
+     for(const z of [-212.667,-209.333])cables.bar(x,17.294,z,x,16.412,z,.023,iron,4)
    }
  }
- wires.finish();yield
+ wires.finish();cables.finish(false);yield
 }
 
 // Each direction has one departures board, repeated along the canopy.
@@ -159,12 +191,20 @@ function departures(T,scene,m,s){
    if(!panel)panel=sign(T,scene,s*5.041,13.079,z,4.53,.741,-s*PI*.5,paint,640);
    else{const repeat=panel.clone();repeat.position.z=z;scene.add(repeat)}
  }
- const map=panel.material.map,{width,height}=map.image;map.userData.keepCanvas=true;
+ const map=panel.material.map;
+ const rawW=map.userData.logicalWidth||map.image.width,rawH=map.userData.logicalHeight||map.image.height;
+ map.userData.keepCanvas=true;
  return car=>{
    const state=arrival(car,0);
    if(state===current)return;
    current=state;
-   paint(map.image.getContext('2d'),width,height,state);map.needsUpdate=true
+   const ctx=map.image.getContext('2d');
+   const sx=map.image.width/rawW,sy=map.image.height/rawH;
+   ctx.save();
+   if(sx!==1||sy!==1)ctx.scale(sx,sy);
+   paint(ctx,rawW,rawH,state);
+   ctx.restore();
+   map.needsUpdate=true
  }
 }
 

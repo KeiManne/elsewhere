@@ -1,0 +1,800 @@
+/* Elsewhere 35mm Field Camera viewfinder, controls, and Film Roll contact sheet */
+
+#stage.field-cam #ui > header,
+#stage.field-cam #playing > :not(#toast) {
+  display: none !important;
+}
+#stage.field-cam #vignette {
+  opacity: 0;
+}
+#stage.field-cam #ui {
+  z-index: 8;
+}
+#stage.field-cam #toast {
+  top: calc(var(--top) + 56px);
+  bottom: auto;
+  z-index: 9;
+}
+
+#field-cam {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  color: #fff8e8;
+  font: 400 13px/1.25 var(--mono);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fc-tint,
+.fc-matte,
+.fc-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fc-tint {
+  z-index: 0;
+}
+
+.fc-gesture {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.fc-gesture:active {
+  cursor: grabbing;
+}
+
+.fc-matte {
+  z-index: 2;
+  overflow: hidden;
+}
+
+.fc-frame {
+  position: absolute;
+  box-shadow: 0 0 0 max(120cqw, 120cqh) #0f0b0ca6;
+  border: 1px solid #fff8e829;
+  transition: left 140ms ease-out, top 140ms ease-out, width 140ms ease-out, height 140ms ease-out;
+}
+
+.fc-frame[data-full='true'] {
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.fc-corner {
+  position: absolute;
+  width: clamp(18px, 3.6vmin, 30px);
+  height: clamp(18px, 3.6vmin, 30px);
+  border: solid #fff8e8;
+  border-width: 2px 0 0 2px;
+  filter: drop-shadow(0 1px 3px #140b08a6);
+}
+.fc-corner:nth-child(1) { left: 8px; top: 8px; }
+.fc-corner:nth-child(2) { right: 8px; top: 8px; transform: scaleX(-1); }
+.fc-corner:nth-child(3) { left: 8px; bottom: 8px; transform: scaleY(-1); }
+.fc-corner:nth-child(4) { right: 8px; bottom: 8px; transform: scale(-1, -1); }
+
+.fc-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background-image:
+    linear-gradient(to right, transparent 33.2%, #fff8e8 33.2% 33.4%, transparent 33.4% 66.5%, #fff8e8 66.5% 66.7%, transparent 66.7%),
+    linear-gradient(to bottom, transparent 33.2%, #fff8e8 33.2% 33.4%, transparent 33.4% 66.5%, #fff8e8 66.5% 66.7%, transparent 66.7%);
+}
+
+.fc-stamp-preview {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  font: 600 clamp(10px, 1.3cqw, 14px)/1 "Courier New", Courier, monospace;
+  letter-spacing: 0.06em;
+  color: #ffaa4c;
+  text-shadow: 0 1px 4px #120a06cc;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+.fc-flash {
+  z-index: 7;
+  background: #fff8ea;
+  opacity: 0;
+}
+
+.fc-top {
+  position: absolute;
+  top: var(--top);
+  left: var(--pad-l);
+  right: var(--pad-r);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.fc-readout {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: #140f12b8;
+  border: 1px solid #fff3dc2b;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  text-shadow: 0 1px 2px #0e0807;
+  min-width: 0;
+}
+
+.fc-place {
+  font: 400 17px/1 var(--serif);
+  letter-spacing: -0.02em;
+  color: #fff8e8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-meta {
+  font: 12px/1 var(--mono);
+  color: #f4dfbe;
+  white-space: nowrap;
+}
+
+.fc-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+#field-cam button {
+  pointer-events: auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font: 13px/1 var(--mono);
+  color: #fff8e8;
+  background: #161013c2;
+  border: 1px solid #fff2dc38;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform 90ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+#field-cam button:active {
+  transform: scale(0.95);
+}
+
+#field-cam button:focus-visible {
+  outline: 2px solid #ffe8bd;
+  outline-offset: 2px;
+}
+
+#field-cam button[aria-pressed='true'],
+#field-cam button[aria-expanded='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--paper);
+}
+
+#field-cam .fc-close-btn {
+  border-color: #ffddbd59;
+}
+
+.fc-show-btn {
+  display: none;
+  position: absolute;
+  top: var(--top);
+  right: var(--pad-r);
+  z-index: 5;
+  opacity: 0.45;
+}
+.fc-show-btn:hover,
+.fc-show-btn:focus-visible {
+  opacity: 0.95;
+}
+
+#stage.field-cam-clean .fc-matte,
+#stage.field-cam-clean .fc-top,
+#stage.field-cam-clean .fc-dock,
+#stage.field-cam-clean .fc-postshot {
+  display: none !important;
+}
+#stage.field-cam-clean .fc-show-btn {
+  display: inline-flex;
+}
+
+.fc-postshot {
+  position: absolute;
+  left: var(--pad-l);
+  bottom: calc(var(--low) + 86px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 5px;
+  background: #140f12db;
+  border: 1px solid #ffefd645;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px #08040680;
+  pointer-events: auto;
+}
+
+.fc-postshot-open {
+  gap: 8px;
+  padding: 2px 10px 2px 2px !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+.fc-postshot img {
+  display: block;
+  width: 54px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 2px;
+  border: 1px solid #fff5df44;
+}
+
+#field-cam .fc-postshot-save {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--paper);
+}
+
+.fc-dock {
+  position: absolute;
+  left: var(--pad-l);
+  right: var(--pad-r);
+  bottom: var(--low);
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+#field-cam .fc-roll-btn {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+
+.fc-roll-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.78;
+}
+
+.fc-roll-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+}
+
+.fc-roll-count {
+  position: relative;
+  z-index: 1;
+  font: 11px/1 var(--mono);
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #140e12cc;
+  color: #fff8e8;
+}
+
+.fc-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #140f12c9;
+  border: 1px solid #fff2dc30;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+  max-width: min(680px, calc(100% - 140px));
+}
+
+.fc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+}
+
+.fc-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.fc-mobile-tools {
+  display: none;
+}
+
+#field-cam .fc-controls button {
+  min-height: 36px;
+  min-width: 38px;
+  padding: 0 9px;
+  font-size: 12px;
+  background: #23191cb0;
+  border-color: #fff2dc24;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#field-cam .fc-controls button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--paper);
+}
+
+#field-cam .fc-tilt-read {
+  min-width: 72px;
+  font-variant-numeric: tabular-nums;
+}
+
+#field-cam .fc-shutter {
+  width: 60px;
+  height: 60px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  background: #181014cf;
+  border: 2.5px solid #fff8e8;
+  box-shadow: 0 4px 18px #0a050780;
+  flex: none;
+}
+
+.fc-shutter span {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid #2b1d1924;
+  transition: transform 90ms ease, background-color 110ms ease;
+}
+
+.fc-shutter:active span {
+  transform: scale(0.88);
+  background: #ffe0b5;
+}
+
+#field-cam .fc-drawer-btn {
+  display: none;
+  flex: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #field-cam button:hover {
+    border-color: #fff8e896;
+  }
+  #field-cam .fc-shutter:hover span {
+    background: #fffdf7;
+  }
+}
+
+/* Portrait and narrow screens: thumb-ergonomic bottom shutter + expandable Lens drawer */
+@container (max-width: 735px) {
+  .fc-readout {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .fc-place {
+    font-size: 15px;
+  }
+  .fc-meta {
+    font-size: 11px;
+  }
+  .fc-top-actions .fc-grid-btn,
+  .fc-top-actions .fc-stamp-btn,
+  .fc-top-actions .fc-reset-btn {
+    display: none;
+  }
+  .fc-mobile-tools {
+    display: inline-flex;
+  }
+  #field-cam .fc-drawer-btn {
+    display: inline-flex;
+    min-width: 56px;
+    min-height: 48px;
+  }
+  .fc-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 70px;
+    max-width: none;
+    max-height: 48cqh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+  .fc-controls[data-drawer='closed'] {
+    display: none;
+  }
+  #field-cam .fc-controls button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .fc-dock {
+    align-items: center;
+  }
+  .fc-postshot {
+    bottom: calc(var(--low) + 74px);
+  }
+}
+
+/* Landscape mobile: right-edge camera rail so 3:2 / 16:9 framing stays full height */
+@container (max-height: 500px) {
+  .fc-top {
+    right: calc(var(--pad-r) + 78px);
+  }
+  .fc-top-actions .fc-grid-btn,
+  .fc-top-actions .fc-stamp-btn,
+  .fc-top-actions .fc-reset-btn {
+    display: none;
+  }
+  .fc-mobile-tools {
+    display: inline-flex;
+  }
+  .fc-dock {
+    left: auto;
+    top: var(--top);
+    bottom: var(--low);
+    right: var(--pad-r);
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #field-cam .fc-drawer-btn {
+    display: inline-flex;
+    order: 1;
+    min-width: 56px;
+    min-height: 44px;
+  }
+  #field-cam .fc-shutter {
+    order: 2;
+    width: 56px;
+    height: 56px;
+  }
+  .fc-shutter span {
+    width: 38px;
+    height: 38px;
+  }
+  #field-cam .fc-roll-btn {
+    order: 3;
+    width: 52px;
+    height: 52px;
+  }
+  .fc-controls {
+    position: absolute;
+    right: 70px;
+    left: auto;
+    top: 0;
+    bottom: 0;
+    width: min(360px, 64cqw);
+    max-width: none;
+    max-height: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+    justify-content: center;
+    padding: 10px;
+  }
+  .fc-controls[data-drawer='closed'] {
+    display: none;
+  }
+  #field-cam .fc-controls button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+  }
+  .fc-postshot {
+    bottom: var(--low);
+    left: var(--pad-l);
+  }
+  #stage.field-cam #toast {
+    top: calc(var(--top) + 46px);
+    max-width: 52%;
+  }
+}
+
+@container (max-width: 420px) {
+  .fc-meta {
+    display: none;
+  }
+  #field-cam .fc-hide-btn {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+}
+
+/* Film Roll Contact Sheet and Lightbox inside #book.filmroll */
+#book.filmroll {
+  width: min(860px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  padding: max(6px, env(safe-area-inset-top)) max(clamp(16px, 3.4vw, 34px), env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(clamp(16px, 3.4vw, 34px), env(safe-area-inset-left));
+}
+
+#book.filmroll :focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.fc-roll-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 14px 0 12px;
+}
+
+#book.filmroll .fc-roll-head h2 {
+  margin: 0;
+}
+
+.fc-roll-open-cam {
+  padding: 0 14px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 14px/1 var(--mono);
+  min-height: 44px;
+}
+
+.fc-empty {
+  padding: 20px 0 10px;
+  border-top: 1px solid #48332235;
+}
+
+.fc-empty .fc-roll-open-cam {
+  background: var(--red);
+  margin-top: 6px;
+}
+
+.fc-sheet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 14px;
+}
+
+.fc-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 6px;
+  text-align: left;
+  background: #fff9ecba;
+  border: 1px solid #4d352336;
+  border-radius: 3px;
+  box-shadow: 0 2px 8px #26160c14;
+  transition: transform 95ms ease, border-color 120ms ease;
+}
+
+.fc-card:active {
+  transform: scale(0.975);
+}
+
+.fc-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  background: #231918;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.fc-card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fc-card-num {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: #171012c9;
+  color: #ffe8bd;
+  font: 11px/1 var(--mono);
+}
+
+.fc-card-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 2px 2px;
+}
+
+.fc-card-caption strong {
+  font: 400 18px/1.1 var(--serif);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-card-caption small {
+  font: 12px/1.2 var(--mono);
+  color: #6c5340;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-roll-foot {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #48332235;
+  font: italic 16px/1.3 var(--italic);
+  color: #654e3c;
+}
+
+/* Lightbox single-frame inspection */
+.fc-lightbox {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.fc-lightbox-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #1b1414;
+  border-radius: 3px;
+  padding: 10px;
+  min-height: 200px;
+}
+
+.fc-lightbox-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: min(56cqh, 520px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 2px;
+  box-shadow: 0 8px 28px #07040575;
+}
+
+.fc-lightbox-missing {
+  margin: 0;
+  color: #f3e2c6;
+  font: italic 17px/1.3 var(--italic);
+  text-align: center;
+  padding: 24px 12px;
+}
+
+.fc-lightbox-meta {
+  font: 14px/1.3 var(--mono);
+  color: #543e2f;
+  margin: 0;
+}
+
+.fc-lightbox-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fc-lightbox-actions,
+.fc-lightbox-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#book.filmroll .fc-lightbox-bar button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 3px;
+  font: 14px/1 var(--mono);
+  border: 1px solid #48332245;
+  background: #fff9ec96;
+  color: var(--ink);
+}
+
+#book.filmroll .fc-lightbox-bar button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+#book.filmroll .fc-lightbox-bar .fc-save-png {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+#book.filmroll .fc-lightbox-bar .fc-remove-shot {
+  color: var(--red);
+  border-color: #ae301c52;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fc-card:hover {
+    border-color: var(--red);
+  }
+  #book.filmroll .fc-lightbox-bar button:not(:disabled):hover {
+    border-color: var(--red);
+  }
+  #book.filmroll .fc-lightbox-bar .fc-save-png:hover {
+    background: var(--red);
+    border-color: var(--red);
+  }
+}
+
+@container (max-width: 640px) {
+  .fc-sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .fc-card-caption strong {
+    font-size: 16px;
+  }
+}
+
+@container (max-height: 500px) {
+  .fc-lightbox-stage img {
+    max-height: 44cqh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-frame,
+  .fc-shutter span,
+  .fc-card,
+  #field-cam button {
+    transition: none !important;
+    animation: none !important;
+  }
+}

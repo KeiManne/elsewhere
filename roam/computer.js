@@ -1,5 +1,6 @@
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {bookmark,titles} from './reading.js';
+import {streetPlate} from './streetPlate.js';
 import screen from './desktop.jpg';
 export function terminal(T,scene,api,x=2.55,y=.743,z=2.04){
  const root=new T.Group();root.position.set(x,y,z);root.rotation.y=-1.59;scene.add(root);
@@ -30,7 +31,7 @@ export function terminal(T,scene,api,x=2.55,y=.743,z=2.04){
  keys.forEach(([m,c],i)=>{machine.setMatrixAt(i,m);machine.setColorAt(i,c)});
  machine.castShadow=machine.receiveShadow=true;
  root.add(machine);
- const map=new T.TextureLoader().load(screen);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const map=streetPlate(T,screen);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  // Reflections follow the curve of the glass as the player crosses the room.
  const glass=new T.PlaneGeometry(.491,.319,24,16),point=glass.attributes.position;
  for(let i=0;i<point.count;i++){

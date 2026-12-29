@@ -1,4 +1,5 @@
 import {hunt} from './hunt.js';
+import {mountKeepsake} from './keepsakeProp.js';
 import {equipment} from './valleyTools.js';
 import {trail,trauma} from './valleyLife.js';
 import {meals,weapons,instruction} from './provisions.js';
@@ -12,6 +13,7 @@ import {carpenter,bench} from './joiner.js';
 import {garden} from './valleyGarden.js';
 import {daylight} from './valleyLight.js';
 import {range} from './valleyRange.js';
+import {streetPlate} from './streetPlate.js';
 import alpine from './surfaces/alpine.webp';
 import {underBridge} from './valeWater.js';
 import {stream} from './valleyStream.js';
@@ -88,6 +90,7 @@ export function* buildValley(T,scene,camera,api){
  colours.push(...pigments);
  palette.push(...pigments.map(c=>new T.Color(c)));
  decorateTiles(texel);paintExtraTiles(texel);
+ // Read by valleyLight.js:78 and valleyPack.js:51.
  const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.userData.keepCanvas=true;
  map.magFilter=T.NearestFilter;map.minFilter=T.NearestMipmapLinearFilter;
  for(const [id,hex] of Object.entries(EXTRA_COLOURS)){colours[+id]=hex;palette[+id]=new T.Color(hex)}
@@ -385,7 +388,8 @@ export function* buildValley(T,scene,camera,api){
  const dusk=new T.Color(0x191326),cave=new T.FogExp2(0x191326,.072);
  const air=new T.FogExp2(0xc9d9e9,.0144),submerged=new T.FogExp2(0x247b86,.139);
  scene.fog=air;
- const vapour=new T.TextureLoader().load(alpine);vapour.wrapS=T.RepeatWrapping;
+ const vapour=streetPlate(T,alpine);vapour.wrapS=T.RepeatWrapping;
+ vapour.generateMipmaps=false;vapour.minFilter=T.LinearFilter;
  const sky=new T.Mesh(new T.SphereGeometry(128,32,20),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,uniforms:{day:light.day,seconds:light.clock,vapour:{value:vapour}},vertexShader:`
     varying vec3 v;
@@ -549,10 +553,27 @@ export function* buildValley(T,scene,camera,api){
      for(let j=floor(y);j<=yTop;j++)if(get(i,j,k))return true;
    return false
  }
+ const vaultRunKey='km.vale.vaultRun.v1';
+ let vaultRunActive=false,vaultRunTime=0,vaultLiftUsed=false,vaultRunDone=false;
+ function resetVaultRun(){
+   vaultRunActive=false;vaultRunTime=0;vaultLiftUsed=false;vaultRunDone=false
+ }
+ function finishVaultRun(){
+   if(!vaultRunActive||vaultLiftUsed||vaultRunDone)return;
+   vaultRunDone=true;vaultRunActive=false;
+   const elapsed=Math.round(vaultRunTime*100)/100;
+   if(!(elapsed>0))return;
+   let prev=0;
+   try{prev=Number(api.storage.getItem(vaultRunKey))||0}catch{}
+   if(!prev||elapsed<prev){
+     try{api.storage.setItem(vaultRunKey,String(elapsed))}catch{}
+   }
+   api.passport?.submit('vale_vault',elapsed)
+ }
  let host=null,frame=0,watching=false;
  const portrait=new T.Quaternion(),look=new T.Euler(0,0,0,'YXZ');
  function spawn(){
-   host=null;frame=0;watching=false;
+   host=null;frame=0;watching=false;resetVaultRun();
    p.set(.5,6,20.5);
    if(!get(0,5,20)||blocked(.5,6,20.5)){
      // Select the closest dry spot with headroom if the old spawn is a
@@ -614,7 +635,61 @@ export function* buildValley(T,scene,camera,api){
  }
  const wild=hunt(T,scene,api,crowd.kit,get,liquid,p,life,pack,dig,blast,hurt);
  const tools=equipment(T,crowd.kit,held,pack);
+ const tape=mountKeepsake(T,scene,api,'valley',{isPaused:()=>!!(mine.riding||details.serving||life.lost||photo)});
  const dayColour=air.color.clone(),blueHour=new T.Color(0x182440);
+ const valleyMoods={
+   default:null,
+   golden:{day:.42,sunColor:0xffa457,sunIntensity:3.55,domeSky:0x889ed8,domeGround:0xe08d58,domeIntensity:1.25,airColor:0xd99f77},
+   blue:{day:.16,sunColor:0x6d89cc,sunIntensity:1.10,domeSky:0x46639e,domeGround:0x4e425e,domeIntensity:.92,airColor:0x2d3f69},
+   night:{day:.02,sunColor:0x7ca1de,sunIntensity:.62,domeSky:0x2d4375,domeGround:0x2b283d,domeIntensity:.72,airColor:0x162038}
+ };
+ let mood=null,photo=false,warmIndex=0,linking=null;
+ const warmQueue=[dig.meshes,wild.warmGroup].filter(Boolean);
+ function preparePeople(renderer,sceneLight){
+   if(!sceneLight?.firstFigure)return;
+   try{
+     if(linking){
+       if(linking.next().done)linking=null;
+       return
+     }
+     if(warmIndex<warmQueue.length){
+       linking=sceneLight.firstFigure(renderer,camera,warmQueue[warmIndex++])
+     }
+   }catch(error){
+     linking=null;console.warn('Preparing Blossom Vale shaders failed',error)
+   }
+ }
+ function applyMood(){
+   if(!mood){
+     light.day.value=life.sun;
+     crowd.kit.sun.intensity=.21+4.56*life.sun;
+     crowd.kit.dome.color.setHex(0xb2cff9);
+     crowd.kit.dome.groundColor.setHex(0xfac1a8);
+     crowd.kit.dome.intensity=.53+.98*life.sun;
+     crowd.kit.sun.color.setRGB(.26+.74*life.sun,.43+.33*life.sun,.97-.47*life.sun);
+     air.color.lerpColors(blueHour,dayColour,life.sun)
+   }else{
+     light.day.value=mood.day;
+     crowd.kit.sun.color.setHex(mood.sunColor);
+     crowd.kit.sun.intensity=mood.sunIntensity;
+     crowd.kit.dome.color.setHex(mood.domeSky);
+     crowd.kit.dome.groundColor.setHex(mood.domeGround);
+     crowd.kit.dome.intensity=mood.domeIntensity;
+     air.color.setHex(mood.airColor)
+   }
+   const h=camera.position.y,k=clamp((5-h)/8,0,1);
+   cave.color.lerpColors(air.color,dusk,Math.sqrt(k));cave.density=.0144+.058*k
+ }
+ function atmosphere(preset){
+   const key=typeof preset==='string'?preset:(preset?.mode||preset?.id||'default');
+   const base=valleyMoods[key]??null;
+   mood=key==='default'||!base?null:(preset&&typeof preset==='object'?{...base,...preset}:base);
+   applyMood()
+ }
+ function photoMode(on){
+   photo=!!on;
+   if(photo){held.visible=elbow.visible=border.visible=ghost.visible=outline.visible=false}
+ }
  function warp(x,y,z){
    for(let r=0;r<=3;r++)for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
      if(!get(floor(x)+i,y-1,floor(z)+j)||blocked(x+i,y,z+j))continue;
@@ -824,11 +899,14 @@ export function* buildValley(T,scene,camera,api){
    if(name==='use'){
      if(wild.pet(prompt))return;
      if(prompt==='Talk to Bea'){host=mine.position;watching=!third;frame=0}
+     if(prompt==='Lift to the vault'){vaultLiftUsed=true;vaultRunActive=false}
+     if(prompt==='Power the lift'&&vaultRunActive&&!vaultLiftUsed)finishVaultRun();
      if(mine.use(prompt,p,warp))return;
      if(prompt==='Read the letter')read();
      else if(prompt==='Ring cedar chime'&&target){chimeAt(target.x,target.y,target.z,.9);swipe=.65}
      else if(prompt==='Back to Arrakis')api.exit();
      else if(prompt==='Pour tea'||prompt==='Drink tea')details.pour();
+     else if(tape.prompt&&prompt===tape.prompt&&tape.use())return;
      else if(prompt&&!api.speaking){
        if(prompt==='Talk to Yui'||prompt==='Talk to Moss'){
          host=prompt==='Talk to Moss'?crowd.moss:crowd.yui;
@@ -905,18 +983,25 @@ export function* buildValley(T,scene,camera,api){
    const threat=wild.threat;
    life.threat(threat,p,yaw);
    if(life.lost)return;
-   light.day.value=life.sun;
-   crowd.kit.sun.intensity=.21+4.56*life.sun;
-   crowd.kit.dome.intensity=.53+.98*life.sun;
-   crowd.kit.sun.color.setRGB(.26+.74*life.sun,.43+.33*life.sun,.97-.47*life.sun);
-   air.color.lerpColors(blueHour,dayColour,life.sun);
-   border.visible=!!target&&!busy&&!weapons.includes(current)&&!fending;
+   if(p.y>2.5){
+     if(vaultRunActive||vaultLiftUsed||vaultRunDone)resetVaultRun()
+   }else{
+     if(!vaultRunActive&&!vaultLiftUsed&&!vaultRunDone&&p.x<=-12.5&&p.y>-1.5){
+       vaultRunActive=true;vaultRunTime=0
+     }
+     if(vaultRunActive&&dt>0){
+       vaultRunTime+=dt;
+       if(hypot(p.x-16.5,p.y+93,p.z+11.5)<=4)finishVaultRun()
+     }
+   }
+   applyMood();
+   border.visible=!photo&&!!target&&!busy&&!weapons.includes(current)&&!fending;
    if(target){
      border.position.set(target.x+.5,target.y+.5,target.z+.5);
      border.material.color.copy(borderDay);
      if(mining)border.material.color.lerp(borderHot,min(1,mining.progress))
    }
-   ghost.visible=outline.visible=!!(isPlaceable(current)&&target&&!details.serving&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
+   ghost.visible=outline.visible=!photo&&!!(isPlaceable(current)&&target&&!details.serving&&!mining&&get(target.x,target.y,target.z)!==14&&fits(target));
    if(ghost.visible){
      ghost.position.set(target.px+.5,target.py+.5,target.pz+.5);
      outline.position.copy(ghost.position)
@@ -940,8 +1025,9 @@ export function* buildValley(T,scene,camera,api){
    const tea=details.table(p);
    const atGate=p.y>4&&p.z>29&&abs(p.x)<10;
    const atChime=target&&get(target.x,target.y,target.z)===EXTRA.chime&&!mining&&!busy;
+   tape.update(dt,ambient,p.x,p.y,p.z,yaw);
    // Bea's radio call can play while the lift is running. Don't strand a player next to a live pod.
-   const text=ride?'Get out':details.serving||api.speaking&&!mine.liftPrompt(animal)?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal||(atChime?'Ring cedar chime':'');
+   const text=ride?'Get out':details.serving||api.speaking&&!mine.liftPrompt(animal)?'':animal==='Take the bell'?animal:inWater?'':nearMail?'Read the letter':atGate&&cos(yaw)<-.35?'Back to Arrakis':tea&&canReach(13.91,7.2,-11.92)?tea:animal||tape.prompt||(atChime?'Ring cedar chime':'');
    if(dt&&p.y>4&&p.z>31.4&&vz>.1)api.cross('dunes',{speed:0,lane:p.x});
    conversation(dt,input,amount);
    if(belt.classList.contains('listening')!==watching)belt.classList.toggle('listening',watching);
@@ -956,7 +1042,7 @@ export function* buildValley(T,scene,camera,api){
    // to break a log and should leave the pickup hint visible.
    const talking=details.serving||watching||api.speaking&&!!belt.closest('.choosing');
    if((animal||talking||walking===1||ride)&&!mining)border.visible=ghost.visible=outline.visible=false;
-   held.visible=!third&&!details.sipping&&!mine.riding;
+   held.visible=!photo&&!third&&!details.sipping&&!mine.riding;
    if(third&&mine.riding)mine.follow(camera);
    else if(third){
      camera.getWorldDirection(direction);
@@ -1027,15 +1113,15 @@ export function* buildValley(T,scene,camera,api){
    held.scale.setScalar(.77+.23*ratio);
    tools.update(digging||details.sipping||crowd.petting||ride?0:current,third,swing,wild.drawn,ratio);
    elbow.visible=pat.visible=false;
-   if(!third&&crowd.petting&&!digging)crowd.petHand(camera,held,elbow,pat,tips,thumb);
+   if(!photo&&!third&&crowd.petting&&!digging)crowd.petHand(camera,held,elbow,pat,tips,thumb);
    light.clock.value=ambient;light.torch.value=pack.has(B.lamp)?1:0;
    const h=camera.position.y,k=clamp((5-h)/8,0,1);
    cave.color.lerpColors(air.color,dusk,Math.sqrt(k));cave.density=.0144+.058*k;
    scene.fog=h<waterLevel&&liquid(camera.position.x,camera.position.z,h)?submerged:k?cave:air;
    brook.update(dt,ambient,p,yaw,revision,vx,vz)
  }
- return {get gateDistance(){return p.y>4?31.4-p.z:Infinity},get caught(){return life.lost},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,pauseFilm(){wild.lower();stop()},preview(on,fromSand){
+ return {get gateDistance(){return p.y>4?31.4-p.z:Infinity},get caught(){return life.lost},get portrait(){return crowd.model},update,action,inventory,chart,listener,arrive,atmosphere,photoMode,preparePeople,pauseFilm(){wild.lower();stop()},preview(on,fromSand){
    if(fromSand)scene.fog=on?approachFog:air;
    crowd.preview(on);held.visible=elbow.visible=false;border.visible=ghost.visible=outline.visible=false
- },recover(){api.stopVoice();life.recover();mine.cancel();wild.cancel();stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){details.dispose();motes.dispose();mesher.dispose();tools.dispose();life.dispose();dig.dispose();brook.dispose();light.dispose();border.geometry.dispose();border.material.dispose();ghost.material.dispose();outline.material.dispose();sky.geometry.dispose();sky.material.dispose();vapour.dispose();belt.remove()}}
+ },recover(){api.stopVoice();life.recover();mine.cancel();wild.cancel();stop();spawn();api.note('Back on the garden path.',1.4)},dispose(){linking?.return();linking=null;tape.dispose();details.dispose();motes.dispose();mesher.dispose();tools.dispose();life.dispose();dig.dispose();brook.dispose();light.dispose();border.geometry.dispose();border.material.dispose();ghost.material.dispose();outline.material.dispose();sky.geometry.dispose();sky.material.dispose();vapour.dispose();belt.remove()}}
 }

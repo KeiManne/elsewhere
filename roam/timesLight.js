@@ -127,12 +127,13 @@ const lampFragment=`
  varying vec4 side;
  varying vec3 section;
  uniform sampler2D blocks;
+ uniform vec2 sliceSize;
  float topAt(vec2 q){
    return texture2D(blocks,(q+vec2(256.,480.))*vec2(1./512.,1./1024.)).r*255.;
  }
  void main(){
    // Split draw regions at the boundaries of the directional slices.
-   if(abs(floor(gl_FragCoord.y/242.)-section.x)>.1||abs(floor(gl_FragCoord.x/88.)-section.z)>.1)discard;
+   if(abs(floor(gl_FragCoord.y/sliceSize.y)-section.x)>.1||abs(floor(gl_FragCoord.x/sliceSize.x)-section.z)>.1)discard;
    vec3 d=normalize(delta);
    float incidence=length(side.xy)>.5?max(0.,dot(-d.xz,side.xy)):1.;
    vec2 n=vec2(section.x==1.?-1.:section.x==2.?1.:0.,section.x==3.?-1.:section.x==4.?1.:0.);
@@ -176,7 +177,9 @@ export function night(T,scene,street,api){
  const shared={eave:{value:new T.Vector4()},roofSize:{value:new T.Vector2()},marqueeGlow:{value:new T.Vector3()},
    take:{value:take==='spin'?2:take==='straight'?1:0},postcard:{value:new T.Texture()},ratio:{value:1},clock:{value:0},change:{value:0},liveLight:{value:0},blocks:{value:roofMap(T,street)},radiance:{value:null}};
  const reduced=api.reduced;
- const target=new T.WebGLRenderTarget(88*4,242*5,{depthBuffer:false,generateMipmaps:false});
+ const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
+ const sliceW=compact?64:88,sliceH=compact?176:242;
+ const target=new T.WebGLRenderTarget(sliceW*4,sliceH*5,{depthBuffer:false,generateMipmaps:false});
  shared.radiance.value=target.texture;
  Object.assign(shared,beams.uniforms);
  function lamps(){
@@ -187,7 +190,7 @@ export function night(T,scene,street,api){
      g.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(data),4,false,20))
    }
    g.instanceCount=centres.length*5;
-   const shader=new T.ShaderMaterial({uniforms:{...shared,radiance:{value:null}},vertexShader:lampVertex,fragmentShader:lampFragment,
+   const shader=new T.ShaderMaterial({uniforms:{...shared,radiance:{value:null},sliceSize:{value:new T.Vector2(sliceW,sliceH)}},vertexShader:lampVertex,fragmentShader:lampFragment,
      blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,toneMapped:false});
    const mesh=new T.Mesh(g,shader);mesh.frustumCulled=false;
    return mesh

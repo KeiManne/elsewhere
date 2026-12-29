@@ -143,5 +143,11 @@ export function avenue(T,scene,mat,shared){
      pose(b.id,model.matrix,b,b.brake,dt,p)
    }
  }
- return {cars,step}
+ function shadows(batch,p){
+   for(const b of cars){
+     if(abs(b.x-p.x)>95||abs(b.z-p.z)>95)continue;
+     batch.add(b.x,asphalt,b.z,1.05,2.4,b.yaw,.52)
+   }
+ }
+ return {cars,step,shadows}
 }

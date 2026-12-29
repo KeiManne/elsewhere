@@ -1,10 +1,12 @@
 import alloy from './surfaces/alloy.webp';
 import {reliefMap} from './relief.js';
+import {applyGoldTrim} from './skiffTrim.js';
 
 // This metal travels with the airframe. On the curved cowls the joints
 // run round the engine instead of switching projection across the crown.
-export function plateHull(T,scene,material,cowls=false){
+export function plateHull(T,scene,material,cowls=false,opts={}){
  const skiff=cowls==='skiff',wing=cowls==='wing';
+ if(skiff||wing)applyGoldTrim(material,{gold:opts.gold});
  const {plate,loaded}=reliefMap(T,scene,alloy);
  const apply=material.onBeforeCompile,code=material.customProgramCacheKey();
  material.reliefMap=plate;
@@ -49,7 +51,8 @@ export function plateHull(T,scene,material,cowls=false){
      normal=normalize(normal+rotation*(detail-hullN*dot(hullN,detail))*1.62*influence);
      diffuseColor.rgb*=mix(1.,clamp(.9+2.28*face,.13,1.45),influence);
      ${material.isMeshStandardMaterial?`roughnessFactor=mix(roughnessFactor,clamp(.49-.74*face,.31,.85),influence);
-     roughnessFactor=mix(roughnessFactor,.161,windowPane);`:''}
+     roughnessFactor=mix(roughnessFactor,.161,windowPane);${skiff||wing?`
+     if(goldTrimMask>.001)roughnessFactor=mix(roughnessFactor,max(.22,roughnessFactor-.22),goldTrimMask);`:''}`:''}
    `).replace('#include <opaque_fragment>',`
      // Pale reflections from the overhead ribs break at each pressed seam.
      vec3 axis=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
@@ -64,7 +67,8 @@ export function plateHull(T,scene,material,cowls=false){
        float edge=roughnessFactor*roughnessFactor+.02+fwidth(altitude);
        vec3 reflected=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-edge,edge,altitude));
        float glint=1.-smoothstep(0.,edge,abs(altitude));
-       outgoingLight+=reflected*(.039+.47*spec+.102*glint)*max(.2,.83+face)*influence;
+       vec3 trimTint=mix(vec3(1.),vec3(1.24,1.08,.74),goldTrimMask);
+       outgoingLight+=reflected*trimTint*(.039+(.47+.18*goldTrimMask)*spec+.102*glint)*max(.2,.83+face)*influence;
      #endif`:`
      outgoingLight+=vec3(.66,.804,1.)*(.031+.44*spec+.31*windowPane)*(.084+.57*strip+.88*strip2)*max(0.,.81+face);`}
      #include <opaque_fragment>`)

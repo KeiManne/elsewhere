@@ -4,6 +4,7 @@ import {reliefMap,weather} from './relief.js';
 import steelPlate from './surfaces/steel.jpg';
 import {droidKit} from './linerDroids.js';
 import {seatedCrew} from './linerWatch.js';
+import {createSaucerSession} from './arcadeScore.js';
 
 const {PI,sin,cos,abs,min,max,hypot,atan2,exp,floor}=Math,turn=2*PI;
 const sides=[-1,1],floorY=6.45,ink=0x121627,steel=0x56677a,navy=0x24324b,blue=0x3593a0,
@@ -138,7 +139,30 @@ function saucers(T,room,camera,api,use,kit){
  const game=mount(room,34,0,43);game.scale.y=.825;
  pool(game,6,5,.039);
  const glowRing=pool(game,3.95,3.95,1.275,ice);
- const pieces=new T.InstancedMesh(new T.SphereGeometry(1,16,8),new T.MeshBasicMaterial({transparent:true,opacity:.84,depthWrite:false,toneMapped:false}),24);
+ // Diegetic brass shot-clock ring rendered onto the table mat with zero texture VRAM.
+ const clockUniforms={uFrac:{value:1},uUrgent:{value:0},uPulse:{value:0}};
+ const clockMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false});
+ clockMat.onBeforeCompile=shader=>{
+   shader.uniforms.uFrac=clockUniforms.uFrac;
+   shader.uniforms.uUrgent=clockUniforms.uUrgent;
+   shader.uniforms.uPulse=clockUniforms.uPulse;
+   shader.vertexShader='varying vec2 clockPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nclockPos=position.xy;');
+   shader.fragmentShader='uniform float uFrac;\nuniform float uUrgent;\nuniform float uPulse;\nvarying vec2 clockPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float ang=mod(atan(clockPos.y,-clockPos.x)+6.2831853,6.2831853)/6.2831853;
+     float active=step(ang,uFrac);
+     float tick=smoothstep(.92,.99,abs(cos(ang*37.69911)));
+     vec3 brassCol=mix(vec3(.88,.68,.35),vec3(.96,.38,.18),uUrgent);
+     vec3 trackCol=vec3(.24,.19,.13)+vec3(.16,.12,.06)*tick;
+     outgoingLight=mix(trackCol,brassCol*(1.+.25*uPulse+.18*tick),active);
+     diffuseColor.a=mix(.24,.88+.1*uPulse,active);
+     #include <opaque_fragment>
+   `)
+ };
+ const clockRing=new T.Mesh(new T.RingGeometry(1.31,1.42,64),clockMat);
+ clockRing.rotation.x=-PI/2;clockRing.position.y=1.278;clockRing.visible=false;
+ game.add(clockRing);
+ const maxSaucers=15;
+ const pieces=new T.InstancedMesh(new T.SphereGeometry(1,16,8),new T.MeshBasicMaterial({transparent:true,opacity:.84,depthWrite:false,toneMapped:false}),maxSaucers*3);
  pieces.material.onBeforeCompile=shader=>{
    shader.vertexShader='varying vec3 discNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndiscNormal=normal;');
    shader.fragmentShader='varying vec3 discNormal;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -151,7 +175,7 @@ function saucers(T,room,camera,api,use,kit){
  };
  const disc=new T.Object3D(),hue=new T.Color();
  pieces.frustumCulled=false;
- for(let j=0;j<8;j++)for(let i=0;i<3;i++)pieces.setColorAt(j*3+i,hue.set([0x0cd1fc,0xfffbdd,0x3283d7][i]));
+ for(let j=0;j<maxSaucers;j++)for(let i=0;i<3;i++)pieces.setColorAt(j*3+i,hue.set([0x0cd1fc,0xfffbdd,0x3283d7][i]));
  game.add(pieces);
  round(steel,1.55,1.217,.293,.456,.159,.852);
  round(ink,1.543,1.305,.293,.405,.065,.696);
@@ -175,75 +199,187 @@ function saucers(T,room,camera,api,use,kit){
  const tableView=new T.PerspectiveCamera(),centre=new T.Vector3(34,floorY+1.22,43);
  const face=new T.PerspectiveCamera();
  let speaker='',close=0,paxLook=-.24,bramLook=-.148;
- function invite(name,line,button){
+ function invite(name,line,button,action=start){
    speaker=name;
-   api.speak(name,line,button,button&&start)
+   api.speak(name,line,button,button&&action)
  }
+ const session=createSaucerSession(api.storage);
+ let roundCfg=session.currentRound(),pendingRaise=false,shotClock=0,lastTickSec=0,turnLostByClock=false;
  let focus=0,playing=false,left=8,wait=0,dealt=0,over=0,playerWon=false,idle=0;
- // Save only the start of a human turn. If the player leaves during a
+ // Save only the start of a human turn on Round 1. If the player leaves during a
  // throw, replay that turn instead of letting Pax take two turns in a row.
  const key='km.liner.saucers.v1';
  let saved=Number(api.storage.getItem(key));
  if(![3,4,5].includes(saved))saved=0;
  const finishTime=2.87,tossTime=.593;
+ function saucerSlot(index,total,spin){
+   if(total<=8){
+     const a=index*turn/8+spin;
+     return {a,u:1.096*cos(a),w:1.096*sin(a),s:1}
+   }
+   if(total<=10){
+     const a=index*turn/total+spin;
+     return {a,u:1.13*cos(a),w:1.13*sin(a),s:.94}
+   }
+   if(index<10){
+     const a=index*turn/10+spin;
+     return {a,u:1.14*cos(a),w:1.14*sin(a),s:.9}
+   }
+   const inner=total-10,a=(index-10)*turn/inner-spin*.7;
+   return {a,u:.46*cos(a),w:.46*sin(a),s:.84}
+ }
  function ask(){
    if(over>finishTime-tossTime)return;
    over=0;
-   if(saved)invite('Pax','I saved your seat. Still your turn.','Resume');
-   else invite('Pax','Care for a game of Last Saucer? Take one or two. Whoever takes the last one does the dishes.','Play')
+   if(saved)invite('Pax','I saved your seat. Still your turn.','Resume',()=>start(false));
+   else if(pendingRaise&&session.getState().streak>0){
+     const next=session.currentRound();
+     invite('Pax','Want to raise the stack to '+next.stackSize+' saucers? '+next.shotClock+' seconds a turn.','Raise the stack',()=>start(true))
+   }else invite('Pax','Care for a game of Last Saucer? Take one or two. Whoever takes the last one does the dishes.','Play',()=>start(false))
  }
  const pads=sides.map((s,i)=>use(32.21,43+s*.868,'Play Last Saucer',()=>playing?take(i+1):ask(),0,2.527));
  const captain=use(36.56,43,'Play Last Saucer with Pax',ask,0,2.46);
  use(34,46.1,'Talk to Bram',()=>invite('Bram','I’ve been keeping score. We’ve run out of numbers.'),0,2.46,'Bram');
  function labels(){
-   captain.label=playing?'Use the two lit pads':saved?'Resume Last Saucer with Pax':'Play Last Saucer with Pax';
+   const st=session.getState();
+   captain.label=playing?'Use the two lit pads':saved?'Resume Last Saucer with Pax':pendingRaise&&st.streak>0?'Raise the stack with Pax':'Play Last Saucer with Pax';
    captain.r=playing?0:2.46;
-   for(const [i,p] of pads.entries())p.label=!playing?(saved?'Resume Last Saucer':'Play Last Saucer'):wait?'Pax’s turn':('Take '+(i+1)+'  ·  '+left+' left')
+   const timedText=roundCfg.timed&&shotClock>0?', '+Math.ceil(shotClock)+'s':'';
+   for(const [i,p] of pads.entries())p.label=!playing?(saved?'Resume Last Saucer':pendingRaise&&st.streak>0?'Raise the stack':'Play Last Saucer'):wait?'Pax’s turn':('Take '+(i+1)+' ('+left+' left'+timedText+')')
  }
  labels();
- function start(){
-   speaker='';pickups.length=0;
-   playing=true;left=saved||8;wait=over=0;dealt=saved===3?2:saved?1:0;labels();
-   if(saved){api.note(left+' left. Make Pax take the last one.',3.2);return}
-   api.note('Blue takes one. Orange takes two. Leave the last one for Pax.',4.9)
+ function roundBanter(cfg){
+   if(cfg.round===2)return 'Nine on the felt. Clock is live.';
+   if(cfg.round===3)return 'Ten on the felt. Pax opens, seven seconds a turn.';
+   if(cfg.round===4)return 'Eleven saucers. Five seconds a turn.';
+   if(cfg.round===5)return "Twelve saucers now. Don't blink.";
+   return cfg.stackSize+' saucers on the felt. '+(cfg.paxOpens?'Pax opens, ':'')+cfg.shotClock+' seconds a turn.'
+ }
+ function winBanter(res){
+   if(res.streak===1)return 'Well played. Want to raise the stack?';
+   if(res.streak===2)return 'Two straight. Ready for '+res.next.stackSize+' saucers?';
+   if(res.streak===3)return 'Three straight. Bram is going to stop spotting you saucers.';
+   return res.streak+' straight. Raise the stack to '+res.next.stackSize+'?'
+ }
+ function start(raising=false){
+   speaker='';pickups.length=0;over=0;turnLostByClock=false;
+   if(!raising&&saved){
+     session.resetSitting();
+     roundCfg=session.currentRound();
+     playing=true;left=saved;wait=0;shotClock=0;lastTickSec=0;dealt=saved===3?2:saved?1:0;
+     labels();
+     api.note(left+' left. Make Pax take the last one.',3.2);
+     return
+   }
+   if(!raising){session.resetSitting();pendingRaise=false}
+   roundCfg=session.currentRound();
+   playing=true;left=roundCfg.stackSize;dealt=0;
+   shotClock=roundCfg.shotClock;lastTickSec=Math.ceil(shotClock);
+   wait=roundCfg.paxOpens?.85:0;
+   labels();
+   if(roundCfg.round===1){
+     api.note('Blue takes one. Orange takes two. Leave the last one for Pax.',4.9)
+   }else{
+     api.note(roundBanter(roundCfg),3.8)
+   }
  }
  function finishRound(win){
    saved=0;api.storage.setItem(key,0);
-   playing=false;playerWon=win;over=finishTime;left=wait=0;labels();
-   if(win&&!api.has('liner-dishes'))api.discover('liner-dishes','You beat Pax at Last Saucer.');
-   api.speak('Pax',win?'You win. I’ll get the gloves.':'You’re on dishes. The pans have been soaking since Tuesday.','Play again',start,false,'',tossTime)
+   playing=false;playerWon=win;over=finishTime;left=wait=0;shotClock=0;lastTickSec=0;turnLostByClock=false;
+   if(win){
+     if(!api.has('liner-dishes'))api.discover('liner-dishes','You beat Pax at Last Saucer.');
+     const res=session.recordWin();
+     pendingRaise=true;
+     roundCfg=session.currentRound();
+     api.passport?.submit('arcade_saucers',res.streak,{bestStreak:res.bestStreak,round:res.completedRound});
+     api.foley('token',.82);
+     labels();
+     api.speak('Pax',winBanter(res),'Raise the stack',()=>start(true),false,'',tossTime)
+   }else{
+     const loss=session.recordLoss();
+     pendingRaise=false;
+     roundCfg=session.currentRound();
+     labels();
+     if(loss.lostStreak>0)api.note('Streak ended at '+loss.lostStreak+'. Best is '+loss.bestStreak+'.',3.4);
+     api.speak('Pax','You’re on dishes. The pans have been soaking since Tuesday.','Play again',()=>start(false),false,'',tossTime)
+   }
  }
  // Each saucer flies to the pad that collected it. Pax uses the handle
  // directly in front of his right hand. Keep the turn clock independent.
  function collect(n,opponent){
-   if(!api.reduced)for(let i=0;i<n;i++)pickups.push({angle:(left-i-1)*turn/8,x:opponent?1.477:-1.52,z:opponent?.338:n===1?-.75:.75,t:-.063*i});
+   const total=roundCfg.stackSize;
+   if(!api.reduced)for(let i=0;i<n;i++){
+     const slot=saucerSlot(left-i-1,total,0);
+     pickups.push({angle:slot.a,u:slot.u,w:slot.w,s:slot.s,x:opponent?1.477:-1.52,z:opponent?.338:n===1?-.75:.75,t:-.063*i})
+   }
    left-=n
  }
  function take(n){
    if(wait||!playing)return;
+   turnLostByClock=false;
    collect(n,false);dealt++;api.foley(n===1?'cup':'saucers',.63,-.29);
    if(left<=0){finishRound(false);return}
    wait=.87;labels()
  }
  return function(dt,t,x,z,alt,first,free){
    if(!free||first||!api.speaking||api.speaker&&api.speaker!==speaker)speaker='';
-   if(playing&&hypot(x-34,z-43)>7){playing=false;wait=0;labels()}
+   const away=hypot(x-34,z-43)>7;
+   if(playing&&away){
+     playing=false;wait=0;shotClock=0;lastTickSec=0;turnLostByClock=false;
+     if(roundCfg.round>1){pendingRaise=false;roundCfg=session.resetSitting()}
+     labels()
+   }else if(!playing&&pendingRaise&&away){
+     pendingRaise=false;roundCfg=session.resetSitting();labels()
+   }
+   if(playing&&!wait&&roundCfg.timed){
+     shotClock=max(0,shotClock-dt);
+     const sec=Math.ceil(shotClock);
+     if(sec!==lastTickSec){
+       lastTickSec=sec;
+       if(sec>0&&sec<=2)api.foley('escapement',.45);
+       labels()
+     }
+     if(shotClock===0){
+       turnLostByClock=true;
+       wait=.65;
+       api.foley('tumble',.55);
+       api.note("Too slow. I'll take that one.",2.1);
+       labels()
+     }
+   }
    const reach=wait?sin(PI*wait/.87):0;
    if(wait&&(wait=max(0,wait-dt))===0){
      if(left===1)finishRound(true);
      else{
        // Leave 1 (mod 3) when possible. The losing position still offers
        // two legal replies, so a rematch isn't the same rehearsed sequence.
-       const n=(left-1)%3||1+dealt%2;
+       const n=(left-1)%3||1+(roundCfg.round===1?dealt:dealt+roundCfg.round)%2;
        collect(n,true);api.foley(n===1?'cup':'saucers',.47,.33);
        if(left===1)finishRound(false);
-       else{saved=left;api.storage.setItem(key,left);labels();api.note('Pax took '+n+'. Your turn.',1.26)}
+       else{
+         if(roundCfg.round===1){saved=left;api.storage.setItem(key,left)}
+         if(roundCfg.timed){shotClock=roundCfg.shotClock;lastTickSec=Math.ceil(shotClock)}
+         turnLostByClock=false;
+         labels();
+         api.note('Pax took '+n+'. Your turn.',1.26)
+       }
      }
+   }
+   // Diegetic brass shot-clock sweep around the table mat (hidden during untimed Round 1).
+   const showClock=playing&&roundCfg.timed&&(!wait||turnLostByClock);
+   clockRing.visible=showClock;
+   if(showClock){
+     const frac=roundCfg.shotClock>0?max(0,min(1,shotClock/roundCfg.shotClock)):0;
+     const urgent=shotClock<=2?max(0,min(1,(2-shotClock)/2)):0;
+     clockUniforms.uFrac.value=frac;
+     clockUniforms.uUrgent.value=urgent;
+     clockUniforms.uPulse.value=api.reduced||shotClock>2?0:.5+.5*sin(t*14)
    }
    // Hold the hat through the punchline, including a late web take.
    // The reply can start a rematch or release the camera at any time.
    if(over)over=api.speaker==='Pax'?max(.43,over-dt):max(0,over-dt);
    idle=api.reduced?0:t%7.8;
+   const layoutTotal=playing?roundCfg.stackSize:8;
    const visible=playing?left:over?0:saved||(speaker?8:8-floor(idle/.95)%8);
    const raised=api.reduced?0:over?sin(over*PI/finishTime):0;
    const onPax=over>0&&playerWon,onKeith=over>0&&!playerWon;
@@ -270,18 +406,20 @@ function saucers(T,room,camera,api,use,kit){
    }
    for(let i=pickups.length-1;i>=0;i--)if((pickups[i].t+=dt)>.38||!playing&&!over)pickups.splice(i,1);
    glowRing.material.opacity=.245+.057*sin(t*1.87)+.094*pickups.length;
-   const count=Math.min(8,visible+pickups.length);
+   const count=Math.min(maxSaucers,visible+pickups.length);
    pieces.count=count*3;
    for(let i=0;i<count;i++){
      const pickup=i>=visible?pickups[i-visible]:null,p=pickup?ease(pickup.t/.38):0;
-     const a=pickup?pickup.angle:i*turn/8+(playing?0:t*.187),v=1.588+.097*sin(t*2.61+i*.83)+.734*sin(PI*p)-.239*p;
-     let u=1.096*cos(a),w=1.096*sin(a);
+     const slot=pickup?null:saucerSlot(i,layoutTotal,playing?0:t*.187);
+     const a=pickup?pickup.angle:slot.a,scale=pickup?pickup.s:slot.s;
+     const v=1.588+.097*sin(t*2.61+i*.83)+.734*sin(PI*p)-.239*p;
+     let u=pickup?pickup.u:slot.u,w=pickup?pickup.w:slot.w;
      if(pickup){u+=(pickup.x-u)*p;w+=(pickup.z-w)*p}
      disc.rotation.set(.076*sin(t*1.7+i),a,.103*cos(t*2+i));
      for(let j=0;j<3;j++){
-       const r=j===0?.322:j===1?.169:.213;
+       const r=(j===0?.322:j===1?.169:.213)*scale;
        disc.position.set(u,v+(j===0?0:j===1?.051:-.056),w);
-       disc.scale.set(r,j===1?.137:.053,r).multiplyScalar(1-ease((p-.71)/.29));disc.updateMatrix();pieces.setMatrixAt(i*3+j,disc.matrix)
+       disc.scale.set(r,(j===1?.137:.053)*scale,r).multiplyScalar(1-ease((p-.71)/.29));disc.updateMatrix();pieces.setMatrixAt(i*3+j,disc.matrix)
      }
    }
    pieces.instanceMatrix.needsUpdate=true;

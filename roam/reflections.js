@@ -117,7 +117,8 @@ export function reflection(T,scene,geometry,surface){
    textureHeight:compact?(water?256:metal?180:192):(water?448:288),
    multisample:0,clipBias:.0001,shader
  });
- const pass=panel.onBeforeRender,u=panel.material.uniforms;
+ const pass=panel.onBeforeRender,u=panel.material.uniforms,rt=panel.getRenderTarget();
+ if(compact){rt.texture.format=T.RGBFormat;rt.texture.internalFormat='R11F_G11F_B10F'}
  const next=water?mirrorFrame(T,compact?15:24,1.16):metal?mirrorFrame(T,compact?15:24,1.1):mirrorFrame(T,15,1.08);
  panel.material.transparent=true;panel.material.depthWrite=false;panel.renderOrder=1;
  if(metal||water)panel.rotation.x=-Math.PI/2;
@@ -127,10 +128,14 @@ export function reflection(T,scene,geometry,surface){
    // The normal camera also renders to an offscreen colour buffer. Only skip
    // secondary views (including a reflection of this reflector).
    if(!renderer.autoClear||target&&target!==area.userData.mainView||area.userData.lowPower)return;
-   if(!renderer.extensions.has('EXT_color_buffer_float'))this.getRenderTarget().texture.type=T.UnsignedByteType;
+   if(!renderer.extensions.has('EXT_color_buffer_float')){
+     const tex=this.getRenderTarget().texture;
+     tex.format=T.RGBAFormat;tex.internalFormat=null;tex.type=T.UnsignedByteType
+   }
    if(water&&eye.position.y<=panel.position.y)return;
-   const paced=water||area.userData.touchAuto;
-   const view=paced?next(eye,panel.userData.seconds??performance.now()*.001,panel.userData.revision):eye;
+   const scale=area.userData.perf?.reflectionScale??1;
+   const paced=water||area.userData.touchAuto||scale<1;
+   const view=paced?next(eye,panel.userData.seconds??performance.now()*.001,panel.userData.revision,scale):eye;
    if(view){
      // The main camera has already updated every world transform.
      const update=area.matrixWorldAutoUpdate;

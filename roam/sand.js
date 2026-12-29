@@ -82,7 +82,7 @@ export function traceSun(T,geom,n=geom.parameters.widthSegments+1){
  return geom
 }
 
-export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
+export function desertFloor(T,scene,noise,{twilight,lightAxis,moodWarm}) {
  grid??=makeGrid(T);
  const pos=grid.attributes.position;
  const bed=sandBed(T);
@@ -123,7 +123,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
     uniform sampler2D map,quartz,daylight;
     uniform float scanned,dayReady;
     uniform vec3 hero,keel,lightAxis;
-    uniform float time,windTime,twilight,pass;
+    uniform float time,windTime,twilight,moodWarm,pass;
     uniform vec4 pulse;
     varying float pressure;
     varying float cover;
@@ -298,6 +298,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
       sand=mix(sand,vec3(.86,.681,.51),smoothstep(150.,438.,dist)*.67);
       sand=mix(sand,vec3(.989,.76,.52),aerial);
       sand+=vec3(.039,.027,.022)*gloss;
+      sand*=1.+moodWarm*vec3(.12,.035,-.08)*(.35+.65*beam)*(1.-twilight);
       sand*=mix(vec3(1.),vec3(.29,.35,.55),twilight);
       // The north window throws warm light onto sand past the sill.
       vec2 house=vPoint.xz-vec2(-146.,118.);
@@ -334,6 +335,7 @@ export function desertFloor(T,scene,noise,{twilight,lightAxis}) {
  const scan=reliefMap(T,scene,quartz);
  mat.uniforms.quartz={value:scan.plate};mat.uniforms.scanned=scan.loaded;
  mat.uniforms.twilight=twilight;mat.uniforms.lightAxis=lightAxis;
+ mat.uniforms.moodWarm=moodWarm||{value:0};
  const court=courtLighting(T);
  Object.assign(mat.uniforms,bed.uniforms,court.floors);
  const drift=spindrift(T,scene,pos,mat.uniforms,bed);

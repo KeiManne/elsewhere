@@ -1,4 +1,5 @@
 import {reliefMap,weather as weathered} from './relief.js';
+import {mirrorFrame} from './reflectPlane.js';
 import snowPlate from './surfaces/ice.jpg';
 import metalPlate from './surfaces/steel.jpg';
 import {weather} from './weather.js';
@@ -162,35 +163,46 @@ function dawn(T,root,uniforms){
 
 // Only the hardware above the clear ice needs a second view. Reuse its
 // world transforms and last shadow map. The glacier and sky stay out of it.
-function reflection(T,scene,models){
+function reflection(T,scene,models,getTime){
+ const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
  const target=new T.WebGLRenderTarget(1,1,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  const eye=new T.PerspectiveCamera(),flip=new T.Matrix4().makeScale(1,-1,1);
  const invert=new T.Vector3(-1,1,1),clear=new T.Color();
+ // Keep margin at 1 so lake() stays 1:1 registered with the camera projection.
+ const pace=mirrorFrame(T,compact?12:24,1);
  eye.matrixAutoUpdate=false;
  const image=new T.Scene(),amount={value:0},previous=scene.onBeforeRender;
  image.matrixWorldAutoUpdate=false;image.fog=scene.fog;
  image.children.push(...models);
+ let rendered=false;
  function draw(renderer,current,view,...rest){
    previous.call(this,renderer,current,view,...rest);
    amount.value=scene.userData.lowPower||!renderer.extensions.has('EXT_color_buffer_float')?0:1-smooth(12,24,view.position.y);
    if(amount.value<=0)return;
+   const cap=scene.userData.touchAuto||scene.userData.lowPower?256:420;
+   const k=cap/max(renderer.domElement.width,renderer.domElement.height);
+   const w=max(1,round(k*renderer.domElement.width)),h=max(1,round(k*renderer.domElement.height));
+   const rScale=max(.25,scene.userData.perf?.reflectionScale??1);
+   const resized=target.width!==w||target.height!==h;
+   const wide=pace(view,getTime(),w*8192+h,rScale);
+   if(rendered&&!wide&&!resized)return;
    const source=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),shadows=renderer.shadowMap.autoUpdate;
    renderer.getClearColor(clear);
    try{
-     const k=420/max(renderer.domElement.width,renderer.domElement.height);
-     target.setSize(max(1,round(k*renderer.domElement.width)),max(1,round(k*renderer.domElement.height)));
+     if(resized)target.setSize(w,h);
      eye.matrix.copy(view.matrixWorld).scale(invert).premultiply(flip);
      eye.matrixWorldNeedsUpdate=true;eye.projectionMatrix.copy(view.projectionMatrix);
      eye.projectionMatrixInverse.copy(view.projectionMatrixInverse);
      eye.near=view.near;eye.far=view.far;
      renderer.shadowMap.autoUpdate=false;
-     renderer.setClearColor(0,0);renderer.setRenderTarget(target);renderer.render(image,eye)
+     renderer.setClearColor(0,0);renderer.setRenderTarget(target);renderer.render(image,eye);
+     rendered=true
    }finally{
      renderer.setRenderTarget(source);renderer.setClearColor(clear,alpha);renderer.shadowMap.autoUpdate=shadows
    }
  };
  return {iceImage:{value:target.texture},amount,
-   mount(){image.fog=scene.fog;scene.onBeforeRender=draw},
+   mount(){image.fog=scene.fog;rendered=false;scene.onBeforeRender=draw},
    dispose(){if(scene.onBeforeRender===draw)scene.onBeforeRender=previous;target.dispose()}}
 }
 
@@ -493,7 +505,7 @@ function instruments(T,root,metal,ground){
 
 // Wind carries a thin layer of powder over the ice. World positions wrap
 // outside the visible radius, so a turn leaves the snow moving downwind.
-function spindrift(T,root,random){
+function spindrift(T,root,random,scene){
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:2700},random),3));
  const wind={value:0};
@@ -522,7 +534,11 @@ function spindrift(T,root,random){
  const powder=new T.Points(g,m);powder.frustumCulled=false;root.add(powder);
  return (dt,position,reduced,air)=>{
    powder.visible=!reduced&&(position?.y??0)<17;
-   if(powder.visible)wind.value+=dt*air/12
+   if(powder.visible){
+     const pScale=max(.1,min(1,scene.userData.perf?.particleScale??1));
+     g.setDrawRange(0,max(90,round(900*pScale)));
+     wind.value+=dt*air/12
+   }
  }
 }
 
@@ -551,10 +567,11 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
  const crust=reliefMap(T,root,snowPlate),metal=reliefMap(T,root,metalPlate);
  const uniforms={snow:{value:snow},sun:{value:direction},faults:{value:cracks},rind:{value:crust.plate},snowReady:crust.loaded};
  dawn(T,root,uniforms);
- const mirror=reflection(T,scene,[ship,equipment,key,skyLight]);
+ let clock=0;
+ const mirror=reflection(T,scene,[ship,equipment,key,skyLight],()=>clock);
  lake(T,root,grid,{...uniforms,iceImage:mirror.iceImage,amount:mirror.amount,craft:{value:ship.position}});
  seracs(T,root,ground,random,uniforms);
- const recorder=instruments(T,equipment,metal,ground),drift=spindrift(T,root,random);
+ const recorder=instruments(T,equipment,metal,ground),drift=spindrift(T,root,random,scene);
  const feet=tracks(T,root,ground,random,direction,true),gear=landingGear(T,equipment,ground,feet);
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
  return {
@@ -563,6 +580,7 @@ export function blueBasin(T,scene,ship,{snow,cracks,grid,ground,random}){
    mount(){scene.add(root);scene.fog=fog;mirror.mount()},
    cloudCover(amount){key.intensity=3.59*(1-.82*amount);skyLight.intensity=1.89*(1-.18*amount)},
    update(dt,t,position){
+     clock=t;
      const speed=recorder.update(dt,t,position,reduced?.matches);
      drift(dt,position,reduced?.matches,speed);feet.update(dt)
    },

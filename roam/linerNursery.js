@@ -227,8 +227,9 @@ function irrigation({T,api,garden,box,neon,part,cyl,age}){
      neon(x,10.354,z,.07,.016,.068,0xffdfbc)
    }
  }
+ const totalRain=1520;
  const geom=new T.BufferGeometry();
- geom.setAttribute('position',new T.BufferAttribute(new Float32Array(3*1520),3));
+ geom.setAttribute('position',new T.BufferAttribute(new Float32Array(3*totalRain),3));
  const rain=new T.Points(geom,new T.ShaderMaterial({
    uniforms:{age},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
    vertexShader:`uniform float age;varying float mist;
@@ -250,7 +251,7 @@ function irrigation({T,api,garden,box,neon,part,cyl,age}){
      }`
  }));
  rain.visible=false;rain.frustumCulled=false;garden.add(rain);
- let inside=false,phase=30;
+ let inside=false,phase=30,lastCount=totalRain;
  return (dt,z)=>{
    if(z>61.75&&!inside){
      inside=true;
@@ -258,7 +259,10 @@ function irrigation({T,api,garden,box,neon,part,cyl,age}){
    }else if(z<57)inside=false;
    if(phase<.68&&phase+dt>=.68)api.foley('mist',.75,.51);
    phase+=dt;
-   rain.visible=phase<2.87&&!api.reduced;
+   const scale=garden.parent?.userData?.perf?.particleScale??1;
+   const count=Math.max(0,Math.min(totalRain,Math.round(totalRain*scale)));
+   if(count!==lastCount){geom.setDrawRange(0,count);lastCount=count}
+   rain.visible=count>0&&phase<2.87&&!api.reduced;
    age.value=api.reduced?30:phase
  }
 }

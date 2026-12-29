@@ -1,4 +1,5 @@
 import {flock} from './flock.js';
+import {mountKeepsake} from './keepsakeProp.js';
 import {streetKit} from './streetKit.js';
 import {warnings} from './rightOfWay.js';
 import {melbourneStops} from './melbourneStops.js';
@@ -34,6 +35,7 @@ import {cityHero} from './cityHero.js';
 import {cityFoot} from './cityFoot.js';
 import {lanes} from './lanes.js';
 import {lens} from './graphics.js';
+import {contactShadows} from './contactGround.js';
 import {banks,bridge,lamps} from './princes.js';
 const {min,max,PI,cos,sin,exp,hypot}=Math;
 const prints=[
@@ -61,8 +63,8 @@ const prints=[
 ];
 export function* melbourne(T,scene,camera,api,saved){
  camera.far=2900;camera.near=.063;camera.updateProjectionMatrix();
- const dusk=evening(T,scene),mat=stone(T,dusk.shared,scene.userData.lowPower||scene.userData.touchAuto);
- const water=river(T,scene,dusk.shared);
+ const dusk=evening(T,scene),mat=stone(T,dusk.shared,scene.userData.lowPower||scene.userData.touchAuto);yield;
+ const water=river(T,scene,dusk.shared);yield;
  yield* skyline(T,scene,dusk.shared);
  banks(T,scene,mat);yield;
  bridge(T,scene,mat);yield;
@@ -70,7 +72,11 @@ export function* melbourne(T,scene,camera,api,saved){
  const panes=tramGlass(T,dusk.shared);
  yield* cityTram(T,scene,mat,panes);
  yield* arcades(T,scene,mat);
- const gateLanterns=redGate(T,scene,mat);yield;
+ const beforeGate=scene.children.length;
+ const gateLanterns=redGate(T,scene,mat);
+ const gateLanternMesh=scene.children.slice(beforeGate).find(o=>o.isInstancedMesh)||scene.children.at(-1);
+ if(gateLanternMesh)gateLanternMesh.userData.warmAlways=true;
+ yield;
  yield* littleBourkeStreet(T,scene,mat);
  const line=tableLine(),entranceDoor=yield* celestial(T,scene,mat);
  yield* townHall(T,scene,mat);
@@ -90,10 +96,12 @@ export function* melbourne(T,scene,camera,api,saved){
  const tramsAt=(x,z)=>service.fleet.some(car=>Math.abs(car.z-z)<7.96&&Math.abs(x-1.654*car.s)<1.336);
  const occupied=(x,z)=>blocksFoot(x,z)||x>117.8&&z< -818&&line.guests.some(q=>!q.fallen&&!q.hide&&(q.x-x)**2+(q.z-z)**2<.073)||tramsAt(x,z);
  const walk=yield* commuters(T,scene,dusk.shared,service.fleet,line.guests,{blocked:occupied,ground:elevation});yield;
- const hero=cityHero(T,api.reduced),feet=cityFoot(tread),road=lanes(occupied,[],traffic.cars);
+ const hero=cityHero(T,api.reduced),feet=cityFoot(tread),road=lanes(occupied,[],traffic.cars);yield;
  scene.add(hero.root);
- const gulls=flock(T,scene,api,[[-114.36,2.56,32.7,1.44,5],[-97,2.56,29.69,1.47,4]]);
- const light=sceneLight(T,scene,water,'melbourne');
+ const gulls=flock(T,scene,api,[[-114.36,2.56,32.7,1.44,5],[-97,2.56,29.69,1.47,4]]);yield;
+ const light=sceneLight(T,scene,water,'melbourne');yield;
+ const groundShadow=contactShadows(T,scene,24,{tint:0x12141c,softness:3.2,lift:.028});
+ const tape=mountKeepsake(T,scene,api,'melbourne',{ground:elevation,isPaused:()=>!!(journey.car||queue!==null||album.active||edge.caught)});
  const landscape=riverSound(api),album=printCamera(api,prints,gallery.replace);
  const p=new T.Vector3();
  const journey=tramRide(api,service,p);
@@ -166,12 +174,50 @@ export function* melbourne(T,scene,camera,api,saved){
    if(age<2.275&&queue>=2.275)api.go('taqueria',outside)
  }
  function atPort(){return hypot(p.x-port.x,p.z-port.z)<2.75}
+ const moods={
+   default:{keyColor:0xffd3a1,keyIntensity:3.84,skyColor:0xb4d2fd,groundColor:0xc1967f,fillIntensity:1.41,skyTint:[1,1,1],mistTint:[1,1,1],night:0},
+   golden:{keyColor:0xff9d4d,keyIntensity:4.20,skyColor:0x8ea9e6,groundColor:0xd68558,fillIntensity:1.28,skyTint:[1.14,.90,.74],mistTint:[1.18,.88,.70],night:.15},
+   blue:{keyColor:0x6f94d6,keyIntensity:1.25,skyColor:0x4b6db0,groundColor:0x5c475c,fillIntensity:1.02,skyTint:[.34,.45,.78],mistTint:[.42,.52,.82],night:.72},
+   night:{keyColor:0x7b9fd8,keyIntensity:.72,skyColor:0x293f6e,groundColor:0x3b2d42,fillIntensity:.78,skyTint:[.12,.17,.34],mistTint:[.20,.27,.46],night:1}
+ };
+ function atmosphere(preset){
+   const key=typeof preset==='string'?preset:(preset?.mode||preset?.id||'default');
+   const base=moods[key]||moods.default;
+   const m=preset&&typeof preset==='object'?{...base,...preset}:base;
+   dusk.key.color.setHex(m.keyColor);
+   dusk.key.intensity=m.keyIntensity;
+   dusk.fill.color.setHex(m.skyColor);
+   dusk.fill.groundColor.setHex(m.groundColor);
+   dusk.fill.intensity=m.fillIntensity;
+   dusk.shared.uSkyTint.value.set(...m.skyTint);
+   dusk.shared.uMistTint.value.set(...m.mistTint);
+   dusk.shared.uNight.value=m.night
+ }
+ const warmTargets=[service.fleet[0]?.frame,gateLanternMesh].filter(Boolean);
+ let warmLink=null,warmDone=false;
+ function stopWarming(){
+   try{warmLink?.return?.()}catch{}
+   warmLink=null;warmDone=true
+ }
+ function preparePeople(renderer,lighting){
+   if(warmDone||!lighting?.firstFigure)return;
+   try{
+     if(warmLink){
+       if(warmLink.next().done)warmLink=null;
+       return
+     }
+     const nextTarget=warmTargets.shift();
+     if(!nextTarget){warmDone=true;return}
+     warmLink=lighting.firstFigure(renderer,camera,nextTarget,true)
+   }catch{stopWarming()}
+ }
  const warn=warnings(api);
  function update(dt,time,input){
    mat.water.tick(dt,!api.reduced&&!scene.userData.lowPower);
    if(edge.caught){
      tide.step(time,dt);gateLanterns(time,p,api.reduced);stationClock(time,p,api.reduced);
      service.step(dt,p);traffic.step(dt,time,p,service.fleet);
+     groundShadow.begin();service.shadows(groundShadow,p);traffic.shadows(groundShadow,p);groundShadow.end();
      walk(dt,time,p,null,camera);dusk.track(p,time,true);
      const stop=edge.frame(dt,time);
      if(!stop)return;
@@ -188,6 +234,7 @@ export function* melbourne(T,scene,camera,api,saved){
    service.step(dt,p,journey.car,walking);
    departures(service.fleet);
    traffic.step(dt,time,p,service.fleet,walking);
+   groundShadow.begin();service.shadows(groundShadow,p);traffic.shadows(groundShadow,p);groundShadow.end();
    warn(traffic.cars,p,heading,time);
    const ride=journey.update(dt,time,input);
    if(ride){
@@ -245,8 +292,9 @@ export function* melbourne(T,scene,camera,api,saved){
    landscape.listen(p,heading,traffic.cars,service.fleet,tide.pos,time,journey.car);
    const frame=gallery.nearby(p,heading);
    gallery.tick(dt,p,heading);
+   tape.update(dt,time,p.x,p.y,p.z,heading);
    const prompt=queue!==null?'':journey.car?journey.prompt():atPort()?'Walk to South Beach':inLine()?'Join the queue':atTrain()?'Night train to Times Square':
-     frame&&!album.active?(frame.own?'View your photo · '+frame.view.name:'Travel to '+(frame.view.id==='clocks'?'the station clocks':frame.view.name)):journey.prompt(heading)||album.prompt;
+     frame&&!album.active?(frame.own?'View your photo · '+frame.view.name:'Travel to '+(frame.view.id==='clocks'?'the station clocks':frame.view.name)):journey.prompt(heading)||album.prompt||tape.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}
  }
  function action(name){
@@ -266,6 +314,7 @@ export function* melbourne(T,scene,camera,api,saved){
    if(name==='jump')feet.jump();
    if(name==='use'&&inLine())join();
    else if(name==='use'&&atPort())api.exit();
+   else if(name==='use'&&!album.active&&tape.use())return;
    else if(name==='use'||name==='primary'&&album.active)album.use(heading,pitch,p)
  }
  function chart(){return {x:p.x,z:p.z,yaw:heading,hide:!!journey.car,points:melbourneStops}}
@@ -283,10 +332,10 @@ export function* melbourne(T,scene,camera,api,saved){
    {name:'The clocks',id:'station',icon:'ticket',action:'Mark the station',description:'Cross Princes Bridge. Face the clocks on the station steps to take the night train to Times Square.'},
    {name:'Swanston Street',id:'tram',icon:'ticket',action:'Mark the tram stop',description:'From the station, cross to the platform in the middle of the road. Ride to Chinatown or ring the bell for Town Hall.'}
  ]}
- return {update,action,chart,guide,recover,visit,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,get caught(){return edge.caught},
+ return {update,action,chart,guide,recover,visit,atmosphere,preparePeople,portrait:hero.root,lighting:light,cancelPhoto:album.cancel,get caught(){return edge.caught},
    get wheel(){return edge.caught||queue!==null||journey.car||album.active?null:arms.kit},get weapons(){return arms.available},
    render(renderer,...args){arms.kit.align(camera);light.draw(renderer,...args);album.expose(renderer.domElement)},
-   dispose(){edge.dispose();journey.dispose();album.dispose();gallery.dispose();landscape.dispose()},
+   dispose(){stopWarming();tape.dispose();groundShadow.dispose();edge.dispose();journey.dispose();album.dispose();gallery.dispose();landscape.dispose()},
    items,equip(id){
      if(id==='steps'||id==='station')api.route(id==='steps'?'River Terrace':'Flinders Street Station');
      else if(id==='tram')api.route('Tram stop');

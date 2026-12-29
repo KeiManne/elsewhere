@@ -1,4 +1,5 @@
 import {homePrint} from './prints.js';
+import {streetPlate} from './streetPlate.js';
 import {sentInk} from './pressDrive.js';
 import nightMail from './surfaces/night-mail.webp';
 import {reliefMap,weather} from './relief.js';
@@ -119,12 +120,11 @@ export function* buildHouse(T,scene,camera,api){
  // Prints hang at eye level above a run of low cabinets.
  const latest=homePrint(T,api,scene);
  const places=['Nagano','Melbourne','Mazatlán','Tokyo','Mexico City'],countries=['Japan','Australia','Mexico','Japan','Mexico'];
- const loader=new T.TextureLoader();
  for(let i=0;i<5;i++){
    const z=-3.17+1.59*i,ratio=[.8,.5625,.8,.75,.8][i];
    box(ink,-5.53,2.04,z,.107,1.86,1.38);
    box(0xf5e4c6,-5.469,2.04,z,.013,1.795,1.31);
-   const tex=loader.load(api.photos[i]);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+   const tex=streetPlate(T,api.photos[i]);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
    image(tex,-5.457,2.06,z,1.45*ratio,1.45,PI/2);
    box(gold,-5.41,3.11,z,.36,.036,.073);
    box(walnut,-5.573,3.11,z,.056,.137,.18);
@@ -337,7 +337,7 @@ export function* buildHouse(T,scene,camera,api){
  const bookshelf=objects.at(-1);
  let express=null;
  if(api.has('liner-sent')){
-   const print=loader.load(nightMail);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
+   const print=streetPlate(T,nightMail);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
    box(paper,-3.219,1.524,4.126,.564,.359,.019,0,0,-.067);
    const card=image(print,-3.219,1.536,4.114,.519,.292,PI);card.rotation.z=.067;
    const mailed=sentInk(T);mailed.position.set(-3.438,1.557,4.112);
@@ -351,7 +351,7 @@ export function* buildHouse(T,scene,camera,api){
  }
  // A print from the actual walk across the brook, waiting to go up.
  if(api.has('valley-block')||api.has('valley-letter')){
-   const print=loader.load(valePrint);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
+   const print=streetPlate(T,valePrint);print.colorSpace=T.SRGBColorSpace;print.anisotropy=4;
    box(ink,3.18,.468,-4.47,1.205,.93,.058,-.236,-.09);
    box(0xffedd3,3.178,.475,-4.431,1.158,.878,.015,-.236,-.09);
    image(print,3.175,.505,-4.425,1.044,.767,-.09,-.236);

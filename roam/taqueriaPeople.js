@@ -4,7 +4,7 @@ import {grip} from './cityGags.js';
 import {utensils} from './comal.js';
 import {armPose,guestHair} from './houseShift.js';
 import {cook,uniform} from './kitchenShift.js';
-import {castMap} from './portFaces.js';
+import {castMap,headShape} from './portFaces.js';
 import {scenery} from './boardwalk.js';
 import {seats,tables,servingWare,agua} from './taqueriaRoom.js';
 import locals from './surfaces/nami.webp';
@@ -15,6 +15,108 @@ const {PI,sin,cos,atan2,hypot,acos,max,min,abs,exp}=Math;
 const clamp=x=>max(0,min(1,x));
 const smooth=x=>{const u=clamp(x);return u*u*(3-2*u)};
 const moment=(x,a,b,k)=>smooth((x-a)/k)*smooth((b-x)/k);
+const NOOP=()=>{};
+const skinBucket=hex=>{
+ const l=((hex>>16)&255)*.3+((hex>>8)&255)*.59+(hex&255)*.11;
+ return l<125?0:l<162?1:l<180?2:3
+};
+const shoeBucket=hex=>{
+ const r=(hex>>16)&255,g=(hex>>8)&255,b=hex&255,l=r*.3+g*.59+b*.11;
+ return l<90?0:l>175?3:r>b+14?2:1
+};
+function toU16Index(T,geo){
+ const idx=geo.index;
+ if(!idx||geo.attributes.position.count>65535||idx.array instanceof Uint16Array)return;
+ geo.setIndex(new T.Uint16BufferAttribute(Uint16Array.from(idx.array),1))
+}
+// Interleave portrait face attributes into 4 GPU buffers (position + Uint16 norm
+// uv/color + Float16 muscle/lid/normal/surface + Uint16 index) with 4-byte aligned
+// offsets for WebGL2/Metal, halving GL buffers per face (8 -> 4).
+function packFaceGeo(T,geo){
+ if(geo.userData.__packed||!geo.attributes.muscle)return geo;
+ const {position:pos,normal:norm,uv,color:col,muscle:mus,surface:surf,lid}=geo.attributes;
+ const n=pos.count,uvCol=new Uint16Array(n*6),hf=new Uint16Array(n*16);
+ const rawUV=uv.array,rawCol=col.array,u16UV=rawUV instanceof Uint16Array,u16Col=rawCol instanceof Uint16Array;
+ for(let i=0;i<n;i++){
+   const o=i*6,u2=i*2,c3=i*3;
+   if(u16UV){uvCol[o]=rawUV[u2];uvCol[o+1]=rawUV[u2+1]}
+   else{uvCol[o]=Math.round(clamp(rawUV[u2])*65535);uvCol[o+1]=Math.round(clamp(rawUV[u2+1])*65535)}
+   if(u16Col){uvCol[o+2]=rawCol[c3];uvCol[o+3]=rawCol[c3+1];uvCol[o+4]=rawCol[c3+2]}
+   else{
+     uvCol[o+2]=Math.round(clamp(rawCol[c3])*65535);
+     uvCol[o+3]=Math.round(clamp(rawCol[c3+1])*65535);
+     uvCol[o+4]=Math.round(clamp(rawCol[c3+2])*65535)
+   }
+ }
+ const rawMus=mus.array,rawLid=lid.array,rawSurf=surf.array,rawNorm=norm.array;
+ const u16Mus=rawMus instanceof Uint16Array,u16Lid=rawLid instanceof Uint16Array,u16Surf=rawSurf instanceof Uint16Array;
+ const i16Norm=rawNorm instanceof Int16Array;
+ const half=T.DataUtils.toHalfFloat;
+ for(let i=0;i<n;i++){
+   const o=i*16,m4=i*4,n3=i*3;
+   if(u16Mus){hf[o]=rawMus[m4];hf[o+1]=rawMus[m4+1];hf[o+2]=rawMus[m4+2];hf[o+3]=rawMus[m4+3]}
+   else{hf[o]=half(rawMus[m4]);hf[o+1]=half(rawMus[m4+1]);hf[o+2]=half(rawMus[m4+2]);hf[o+3]=half(rawMus[m4+3])}
+   if(u16Lid){hf[o+4]=rawLid[m4];hf[o+5]=rawLid[m4+1];hf[o+6]=rawLid[m4+2];hf[o+7]=rawLid[m4+3]}
+   else{hf[o+4]=half(rawLid[m4]);hf[o+5]=half(rawLid[m4+1]);hf[o+6]=half(rawLid[m4+2]);hf[o+7]=half(rawLid[m4+3])}
+   if(i16Norm){hf[o+8]=half(rawNorm[n3]/32767);hf[o+9]=half(rawNorm[n3+1]/32767);hf[o+10]=half(rawNorm[n3+2]/32767)}
+   else{hf[o+8]=half(rawNorm[n3]);hf[o+9]=half(rawNorm[n3+1]);hf[o+10]=half(rawNorm[n3+2])}
+   if(u16Surf){hf[o+12]=rawSurf[n3];hf[o+13]=rawSurf[n3+1];hf[o+14]=rawSurf[n3+2]}
+   else{hf[o+12]=half(rawSurf[n3]);hf[o+13]=half(rawSurf[n3+1]);hf[o+14]=half(rawSurf[n3+2])}
+ }
+ const uvBuf=new T.InterleavedBuffer(uvCol,6);
+ const hfBuf=new T.InterleavedBuffer(hf,16);
+ hfBuf.isFloat16BufferAttribute=true;
+ geo.setAttribute('uv',new T.InterleavedBufferAttribute(uvBuf,2,0,true));
+ geo.setAttribute('color',new T.InterleavedBufferAttribute(uvBuf,3,2,true));
+ geo.setAttribute('muscle',new T.InterleavedBufferAttribute(hfBuf,4,0));
+ geo.setAttribute('lid',new T.InterleavedBufferAttribute(hfBuf,4,4));
+ geo.setAttribute('normal',new T.InterleavedBufferAttribute(hfBuf,3,8));
+ geo.setAttribute('surface',new T.InterleavedBufferAttribute(hfBuf,3,12));
+ toU16Index(T,geo);
+ geo.userData.__packed=true;
+ return geo
+}
+// Interleave static body/limb/prop meshes into 2-3 GPU buffers while preserving
+// HDR vertex colours (Float16 on large meshes, Float32 on small/sewn meshes)
+// and skipping dynamic wrists or UV-mapped hero fabrics.
+function packMeshGeo(T,geo){
+ if(!geo||geo.userData.__packed)return geo;
+ const attrs=geo.attributes;
+ if(attrs.muscle)return packFaceGeo(T,geo);
+ const {position:pos,normal:norm,color:col,seam}=attrs;
+ if(!pos||!norm||!col||attrs.uv||pos.usage===T.DynamicDrawUsage)return geo;
+ for(const k in attrs)if(k!=='position'&&k!=='normal'&&k!=='color'&&k!=='seam')return geo;
+ const n=pos.count;
+ if(n<1000||seam){
+   const stride=seam?10:9,buf=new Float32Array(n*stride);
+   for(let i=0;i<n;i++){
+     const o=i*stride;
+     buf[o]=pos.getX(i);buf[o+1]=pos.getY(i);buf[o+2]=pos.getZ(i);
+     buf[o+3]=norm.getX(i);buf[o+4]=norm.getY(i);buf[o+5]=norm.getZ(i);
+     buf[o+6]=col.getX(i);buf[o+7]=col.getY(i);buf[o+8]=col.getZ(i);
+     if(seam)buf[o+9]=seam.getX(i)
+   }
+   const ib=new T.InterleavedBuffer(buf,stride);
+   geo.setAttribute('position',new T.InterleavedBufferAttribute(ib,3,0));
+   geo.setAttribute('normal',new T.InterleavedBufferAttribute(ib,3,3));
+   geo.setAttribute('color',new T.InterleavedBufferAttribute(ib,3,6));
+   if(seam)geo.setAttribute('seam',new T.InterleavedBufferAttribute(ib,1,9))
+ }else{
+   const hf=new Uint16Array(n*8),half=T.DataUtils.toHalfFloat;
+   for(let i=0;i<n;i++){
+     const o=i*8;
+     hf[o]=half(norm.getX(i));hf[o+1]=half(norm.getY(i));hf[o+2]=half(norm.getZ(i));
+     hf[o+4]=half(col.getX(i));hf[o+5]=half(col.getY(i));hf[o+6]=half(col.getZ(i))
+   }
+   const ib=new T.InterleavedBuffer(hf,8);
+   ib.isFloat16BufferAttribute=true;
+   geo.setAttribute('normal',new T.InterleavedBufferAttribute(ib,3,0));
+   geo.setAttribute('color',new T.InterleavedBufferAttribute(ib,3,4))
+ }
+ toU16Index(T,geo);
+ geo.userData.__packed=true;
+ return geo
+}
 const cast=[
  [0,0xc37d54,0x1c1410,0x527387,'bun','shirt',.947,.887],
  [1,0xd18c68,0x101114,0x9cbad1,'crop','shirt',.949,.97],
@@ -122,11 +224,20 @@ function sit(a,t,sway,lean){
 }
 // A glass starts in the room's frame. Bring its near rim to the lip in
 // the head's frame. Solve the elbow down even as the wrist passes the chin.
-function aguaFresca(T,company,paint,actor,i){
+function aguaFresca(T,company,paint,actor,i,glasses){
  const {root,limbs,body,head}=actor;
- const vessel=servingWare(T,company,paint(7));
- agua(vessel,0,0,0,[0xb7904c,0xb77654,0xd5ac6b][i%3]);
- const glass=vessel.finish();
+ const slot=i%3;
+ let glass;
+ if(glasses[slot]){
+   glass=new T.Mesh(glasses[slot],paint(7));
+   glass.userData.loose=true;
+   company.add(glass)
+ }else{
+   const vessel=servingWare(T,company,paint(7));
+   agua(vessel,0,0,0,[0xb7904c,0xb77654,0xd5ac6b][slot]);
+   glass=vessel.finish();
+   glasses[slot]=packMeshGeo(T,glass.geometry)
+ }
  const side=i===5||i===9?-1:1;
  const start=new T.Vector3(root.position.x+side*.191,1.068,-5.046+.039*sin(i*5.11));
  const mouth=new T.Vector3(),hand=new T.Vector3(),off=new T.Vector3(),turn=new T.Quaternion();
@@ -215,6 +326,7 @@ function dine(a,time,motion){
 }
 function onGrill(T,company,paint,pan){
  const tool=utensils(servingWare(T,company,paint(7)),pan);
+ packMeshGeo(T,tool.geometry);
  const v=new T.Vector3(),q=new T.Quaternion();
  function gripTool(a,s,x,y,z,fromTool){
    v.set(x,y,z);
@@ -265,6 +377,20 @@ function prep(a,t){
 export function* people(T,root,light,api){
  const company=new T.Group(),original=castMap(T,portraits,fitted.heads),visiting=castMap(T,locals);
  root.add(company);
+ const compact=!!(root.parent?.userData?.touchAuto||root.parent?.userData?.lowPower);
+ const shared=new Map(),glasses=[];
+ function shareMesh(group,key){
+   const mesh=group?.children.find(o=>o.isMesh);
+   if(!mesh)return;
+   const keep=shared.get(key);
+   if(keep){
+     const old=mesh.geometry;
+     mesh.geometry=keep;
+     if(old&&old!==keep)old.dispose()
+   }else{
+     shared.set(key,packMeshGeo(T,mesh.geometry))
+   }
+ }
  const roles=[
    [seats[3],-6.122,PI],[.53,-7.196,-.119],[2.177,-7.212,.074],[-3.123,-6.231,PI],
    ...seats.flatMap((x,i)=>i===3?[]:[[x,-4.491,0]]),
@@ -275,13 +401,36 @@ export function* people(T,root,light,api){
    const [face,skin,hair,top,style,fit,height,width]=cast[i];
    const cookLine=i===1||i===2;
    const sheet=face<8?original:visiting;
-   const length=i===5?.145:i===7?.321:i===16?.198:0;
+   const length=i===5?.145:i===7?.321:i===16&&!compact?.198:0;
    const crown=locks(guestHair(style,skin,sheet.rows),style,length);
-   const actor=cityHero(T,api.reduced,{cast:sheet,face,skin,hair,style:style==='curl'?'crop':style,crown,fit:i<4&&!cookLine?'apron':fit,hands:true,
-     workshirt:cookLine,waistcoat:cookLine?tie:null,
-     local:46+i,top,trim:i<4?i===3?0x462d25:0x242531:top,slim:width<.933,jean:i===9?0x3d608a:i%3===1?0x253449:0x292526,...i===0&&uniform});
+   const jean=i===9?0x3d608a:i%3===1?0x253449:0x292526;
+   const opts={cast:sheet,face,skin,hair,style:style==='curl'?'crop':style,crown:i?NOOP:crown,fit:i<4&&!cookLine?'apron':fit,hands:true,
+     workshirt:cookLine&&!compact,waistcoat:cookLine?tie:null,
+     local:46+i,top,trim:i<4?i===3?0x462d25:0x242531:top,slim:width<.933,jean,...i===0&&uniform};
+   const actor=cityHero(T,api.reduced,opts);
    const {root:node}=actor;
    if(i===0){node.name='Marisol';actor.service=cook(T,actor,light)}
+   else{
+     // Replace background diners' 4x-subdivided close faces with base landmark
+     // resolution (preserving vertices 0..467, talk, blink and hair crowns),
+     // and deduplicate shared lower limbs, forearms/hands and shoes immediately.
+     const faceMesh=actor.head.children.find(o=>o.geometry?.attributes.muscle);
+     if(faceMesh){
+       const oldFace=faceMesh.geometry;
+       faceMesh.geometry=packFaceGeo(T,headShape(T,{...opts,crown},false));
+       oldFace.dispose()
+     }
+     shareMesh(actor.pelvis,`p:${jean}`);
+     const sKey=skinBucket(skin),kShoe=shoeBucket(top);
+     for(const l of actor.limbs){
+       shareMesh(l.hip,`h:${l.s}:${jean}`);
+       shareMesh(l.knee,`k:${l.s}:${jean}`);
+       shareMesh(l.shoe,`s:${l.s}:${kShoe}`);
+       shareMesh(l.elbow,`e:${l.s}:${sKey}`);
+       shareMesh(l.wrist,`w:${l.s}:${sKey}`);
+       shareMesh(l.fingers,`f:${l.s}:${sKey}`)
+     }
+   }
    node.scale.set(width,height,height);node.position.set(x,0,z);node.rotation.y=yaw;
    if(cookLine){
      cap(T,actor,i);
@@ -291,8 +440,9 @@ export function* people(T,root,light,api){
    // Only the cook and her tray cross the moving pool of light.
    if(i)node.traverse(o=>o.castShadow=false);
    if(i>=4)wardrobe(T,actor,light.paint,i);
+   node.traverse(o=>{if(o.isMesh)packMeshGeo(T,o.geometry)});
    if(i>=4&&i<11){
-     actor.sip=aguaFresca(T,company,light.paint,actor,i)
+     actor.sip=aguaFresca(T,company,light.paint,actor,i,glasses)
    }
    company.add(node);
    team.push({...actor,i,x,z,yaw,height,width,hold:grip(T,actor),low:i>10,side:i===6||i===8||i===10?1:-1});

@@ -1,4 +1,5 @@
 // The colour and elevation maps are part of NASA SVS's CGI Moon Kit.
+import {streetPlate} from './streetPlate.js';
 import colour from './lroc_color_2k.jpg';
 import distant from './surfaces/lroc_1k.jpg';
 import heights from './ldem_3_8bit.jpg';
@@ -52,31 +53,46 @@ export function landingFrame(T){
 }
 // Painted with directions, not screen positions. The sky follows the lens all the way around.
 export function firmament(T,scene,noise,frame,atlas){
- const wind={value:0},space={value:0},twilight={value:0};
+ const wind={value:0},space={value:0},twilight={value:0},moodWarm={value:0};
+ const compact=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
  // The flight stays parked while the player walks on Alba. Three shares
  // the GPU storage of a cloned texture but tracks each owner's disposal.
- const map=(src,shared)=>{
-   const m=shared?.value.image?.width?shared.value.clone():new T.TextureLoader().load(src);
-   m.wrapS=T.RepeatWrapping;return {value:m}
+ const map=(src,shared,{red=false,noMip=false,cap=0,exact=false}={})=>{
+   if(shared?.value.image?.width){
+     const m=shared.value.clone();
+     m.wrapS=T.RepeatWrapping;
+     return {value:m}
+   }
+   const m=typeof createImageBitmap==='function'?new T.Texture():new T.TextureLoader().load(src);
+   m.wrapS=T.RepeatWrapping;
+   if(red)m.format=T.RedFormat;
+   if(exact)m.userData.exact=true;
+   if(noMip){m.generateMipmaps=false;m.minFilter=T.LinearFilter}
+   if(typeof createImageBitmap==='function')streetPlate(T,src,m,undefined,undefined,cap);
+   return {value:m}
  };
  // From the dunes each moon covers less than a sixth of the sky.
  // Request the full atlas at launch. Both sky layers share this uniform.
  const small=typeof colour==='string'&&!colour.startsWith('data:');
- const albedo=map(small?distant:colour,atlas?.albedo);
- let detail=!small,retired=false;
- const retire=()=>{retired=true};
+ const albedo=map(small?distant:colour,atlas?.albedo,{noMip:compact,cap:compact?1024*512:0});
+ let detail=!small,retired=false,pendingFull=null;
+ const retire=()=>{retired=true;if(pendingFull){pendingFull.dispose();pendingFull=null}};
  albedo.value.addEventListener('dispose',retire);
  function loadLunarAtlas(){
    if(detail||retired)return;
    detail=true;
-   new T.TextureLoader().load(colour,full=>{
-     if(retired||full.image.width!==2048||full.image.height!==1024){
+   const full=new T.Texture();
+   full.wrapS=T.RepeatWrapping;
+   if(compact){full.generateMipmaps=false;full.minFilter=T.LinearFilter}
+   pendingFull=full;
+   streetPlate(T,colour,full,()=>{
+     if(pendingFull===full)pendingFull=null;
+     if(retired||!(full.image?.width>=512)){
        full.dispose();detail=false;return
      }
-     full.wrapS=T.RepeatWrapping;
      const old=albedo.value;albedo.value=full;
      old.removeEventListener('dispose',retire);old.dispose()
-   },undefined,()=>{detail=false})
+   },undefined,compact?1024*512:0)
  }
  const [a,b,home]=bodies.map(p=>({value:new T.Vector4(p.x,p.y,p.z,p.r)}));
 
@@ -87,8 +103,8 @@ export function firmament(T,scene,noise,frame,atlas){
    depthWrite:false,side:T.BackSide,blending:T.NoBlending,uniforms:{
      skyAxes:{value:frame?.axes||new T.Matrix3()},skyOrigin:{value:frame?.origin||new T.Vector3()},
      starSize:{value:.027},lightAxis:{value:new T.Vector3(...(frame?orbitalSun:surfaceSun)).normalize()},station:{value:new T.Vector4(stationSite.x,stationSite.y,stationSite.z,stationSite.r)},
-     aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,ascent:{value:0},aerial:{value:1},foreground:{value:false},
-     uNoise:{value:noise},albedo,relief:map(heights,atlas?.relief)},
+     aMoon:a,bMoon:b,home,shuttle:{value:0},space,wind,twilight,moodWarm,ascent:{value:0},aerial:{value:1},foreground:{value:false},
+     uNoise:{value:noise},albedo,relief:map(heights,atlas?.relief,{red:true,noMip:true,exact:true})},
    vertexShader:`
    uniform mat3 skyAxes;
    uniform vec3 skyOrigin;
@@ -101,7 +117,7 @@ export function firmament(T,scene,noise,frame,atlas){
    }`,
    fragmentShader:`
    uniform bool foreground;
-   uniform float wind,space,shuttle,twilight,ascent,aerial;uniform sampler2D uNoise,albedo,relief;
+   uniform float wind,space,shuttle,twilight,moodWarm,ascent,aerial;uniform sampler2D uNoise,albedo,relief;
    uniform vec4 aMoon,bMoon,home,station;
    uniform float starSize;
    uniform vec3 lightAxis;
@@ -261,8 +277,8 @@ export function firmament(T,scene,noise,frame,atlas){
      float ds=distance(d,sun);
      float day=max(0.,dot(d,sun));
      float a=max(.0,d.y);
-     vec3 high=vec3(.149,.21,.249), glow=vec3(1.,.736,.412);
-     vec3 dusk=mix(vec3(.59,.513,.454),vec3(.965,.796,.61),.24+day*.72);
+     vec3 high=vec3(.149,.21,.249)+vec3(.02,-.01,.05)*max(0.,-moodWarm)-vec3(.04,.02,-.04)*max(0.,moodWarm), glow=vec3(1.,.736,.412);
+     vec3 dusk=mix(vec3(.59,.513,.454),vec3(.965,.796,.61),.24+day*.72)+moodWarm*vec3(.18,.045,-.12)*(1.-.6*twilight);
      vec3 c=mix(high,dusk,exp(-a*5.65));
      c+=vec3(.117,.109,.106)*exp(-pow(abs(a-.30)*4.,2.));
      float warmth=exp(-ds*2.7);
@@ -350,5 +366,5 @@ export function firmament(T,scene,noise,frame,atlas){
    }`
  });
  const sky=new T.Mesh(new T.SphereGeometry(1,32,18),material);
- sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);return {wind,sky,space,twilight,loadLunarAtlas};
+ sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);return {wind,sky,space,twilight,moodWarm,loadLunarAtlas};
 }

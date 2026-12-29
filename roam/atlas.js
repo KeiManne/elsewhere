@@ -17,6 +17,9 @@ const pin='<svg class="ic pin-mark" viewBox="0 0 24 24" aria-hidden="true"><path
 const pointer='<svg class="you" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 2 2 13l7-.7L12 19Z" fill="currentColor"/></svg>';
 const listIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h2m5 0h11M3 12h2m5 0h11M3 19h2m5 0h11"/></svg>';
 const optionsIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>';
+const cameraIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="14" r="3.5"/></svg>';
+const filmIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></svg>';
+const passportIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3.5"/><path d="M8 17h8"/></svg>';
 const words=s=>s.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 
 function destinations(api,found){
@@ -187,6 +190,13 @@ export function openAtlas(options){
  const summary=`<button type="button" class="atlas-progress" title="Open missions"><span class="pips" aria-hidden="true">${pips}</span><span class="counts"><strong>${stampText}</strong><span>${progress.keepsakes} ${progress.keepsakes===1?'keepsake':'keepsakes'}</span><span>${progress.worlds} ${progress.worlds===1?'world':'worlds'}</span></span>${icons.arrow}</button>`;
  const resumeHtml=resumeSpot&&resumeSpot.id!==id&&places[resumeSpot.id]&&onResumeSpot?
    `<button type="button" class="atlas-resume"><span>Last visit</span><strong>Return to ${places[resumeSpot.id].name}</strong>${icons.arrow}</button>`:'';
+ const pass=api.passport?.summary?.();
+ const passTapes=pass?.tapesFound??pass?.tapes;
+ const passCounts=pass&&Number.isFinite(pass.earned)&&Number.isFinite(pass.total)?
+   `<span class="passport-count">${pass.earned}/${pass.total}</span>`+
+   (Number.isFinite(passTapes)&&Number.isFinite(pass.tapesTotal)?`<span class="passport-tapes">${passTapes}/${pass.tapesTotal}</span>`:''):'';
+ const rollCount=options.rollCount??api.fieldCamera?.count??0;
+ const rollLabel=rollCount>0?`Film roll (${rollCount}/12)`:'Film roll';
  page('Quick travel',`<div class="spread">
    <section id="local-map" class="leaf" aria-labelledby="district">
     <div class="charthead"><h2 id="district" tabindex="-1"></h2><div id="map-mode"></div></div>
@@ -202,6 +212,9 @@ export function openAtlas(options){
   <div class="mapfoot">
    <div id="map-tools">
     <button id="jobs" title="Missions">${icons.mail} Missions</button>
+    <button id="passport-btn" title="Passport">${icons.passport||passportIcon}<span>Passport</span>${passCounts}</button>
+    <button id="open-camera" title="Field camera (O)">${icons.camera||cameraIcon} Camera</button>
+    <button id="open-roll" title="Film roll">${icons.film||filmIcon} ${rollLabel}</button>
     <button id="cc">Subtitles</button><button id="records">${icons.vinyl} Music</button>
     <details id="travel-help"><summary>Tips</summary><p></p><p>${clue}</p></details>
    </div>
@@ -218,9 +231,12 @@ export function openAtlas(options){
      '<label>Camera motion<select name="amount"><option value="1">Full</option><option value="0.4">Gentle</option><option value="0">Off</option></select></label>'+
      '<label>Impact camera<input type="checkbox" name="impacts"></label>'+
      '<label>Speed effects<input type="checkbox" name="speed"></label></div>'+
-     '<div><label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="performance">Performance</option></select></label>'+
-     '<output id="resolution"></output></div></details>');
+     '<div><label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="performance">Smooth</option><option value="high">Crisp</option></select></label>'+
+     '<output id="resolution"></output></div>'+
+     '<div><label>Atmosphere<select id="atmosphere"><option value="default">Original</option><option value="golden">Golden hour</option><option value="blue">Blue hour</option><option value="night">Late night</option></select></label>'+
+     '<output id="atmosphere-note" aria-live="polite"></output></div></details>');
  $('#rescue').onclick=recover;$('#jobs').onclick=api.post.open;
+ if(api.passport?.open)$('#passport-btn').onclick=()=>api.passport.open();
  const progressBtn=$('.atlas-progress');if(progressBtn)progressBtn.onclick=api.post.open;
  const resumeBtn=$('.atlas-resume');if(resumeBtn)resumeBtn.onclick=()=>onResumeSpot(resumeSpot);
  const spread=inside.querySelector('.spread'),tabs=$('#leaf-nav').children,map=$('#atlas'),note=$('.chartnote'),mode=$('#map-mode'),index=$('#map-names');

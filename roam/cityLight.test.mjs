@@ -624,3 +624,147 @@ test('sceneLight dispose frees world depthTexture, is idempotent and survives a 
  light.draw(nullFormatRenderer,eye);
  assert.equal(renderCalls,before)
 });
+
+test('interior scratch render target uses compactHDR on mobile to avoid duplicate WebKit pipelines',()=>{
+ const stage=new T.Scene(),camera=new T.PerspectiveCamera(),room=new T.Group(),actor=new T.Group();
+ stage.userData.touchAuto=true;
+ const bulb=new T.PointLight(),shelf=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
+ room.visible=false;room.add(bulb,shelf);stage.add(room,actor);
+ let current=null,scratch=null;
+ const renderer={
+   extensions:{has:()=>true},shadowMap:{autoUpdate:true},info:{programs:[]},
+   getRenderTarget:()=>current,setRenderTarget:t=>current=t,
+   compile(){},
+   render(){scratch=current}
+ };
+ const light=sceneLight(T,stage,null,'dunes');
+ try{
+   Array.from(light.interior(renderer,camera,room,actor));
+   assert.ok(scratch,'interior rendered into 1x1 scratch target');
+   assert.equal(scratch.width,1);assert.equal(scratch.height,1);
+   assert.equal(scratch.texture.format,T.RGBFormat);
+   assert.equal(scratch.texture.internalFormat,'R11F_G11F_B10F');
+   assert.equal(current,null)
+ }finally{light.dispose();shelf.geometry.dispose();shelf.material.dispose()}
+});
+
+test('lowPower enables R11F_G11F_B10F on city, circuit and melbourne while touchAuto keeps RGBAFormat for SSR',()=>{
+ for(const area of [undefined,'circuit','melbourne']){
+   const touchScene=new T.Scene();
+   touchScene.userData.touchAuto=true;
+   const touchLight=sceneLight(T,touchScene,null,area);
+   try{
+     assert.equal(touchScene.userData.mainView.texture.format,T.RGBAFormat);
+     assert.equal(touchScene.userData.mainView.texture.internalFormat,null)
+   }finally{touchLight.dispose()}
+
+   const lowScene=new T.Scene();
+   lowScene.userData.lowPower=true;
+   const lowLight=sceneLight(T,lowScene,null,area);
+   try{
+     assert.equal(lowScene.userData.mainView.texture.format,T.RGBFormat);
+     assert.equal(lowScene.userData.mainView.texture.internalFormat,'R11F_G11F_B10F')
+   }finally{lowLight.dispose()}
+ }
+});
+
+test('nyc and liner prime hidden meshes and zero-count InstancedBufferGeometry safely and restore on error',()=>{
+ for(const [area,useDeparture] of [['nyc',false],['liner',true]]){
+   for(const fail of [false,true]){
+     const scene=new T.Scene(),eye=new T.PerspectiveCamera();
+     const hidden=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
+     hidden.visible=false;
+     const instGeo=new T.InstancedBufferGeometry();
+     instGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+     instGeo.instanceCount=0;
+     const rain=new T.Mesh(instGeo,new T.ShaderMaterial());
+     const sparks=new T.InstancedMesh(hidden.geometry,new T.MeshBasicMaterial(),4);
+     sparks.count=0;
+     scene.add(hidden,rain,sparks);
+     const departure=useDeparture?new T.Scene():null;
+     const drawn=[];
+     let target=null;
+     const renderer={
+       domElement:{},info:{programs:[]},extensions:{has:()=>true},shadowMap:{enabled:true,autoUpdate:true},
+       getContext:()=>({fenceSync:()=>null,flush(){}}),
+       getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+       compile(){},
+       render(batch){
+         assert.equal(hidden.visible,true);
+         assert.equal(instGeo.instanceCount,1);
+         assert.equal(sparks.count,1);
+         drawn.push(...batch.children);
+         if(fail)throw Error('boom')
+       }
+     };
+     const light=sceneLight(T,scene,null,area);
+     try{
+       const run=()=>{
+         for(const _ of light.prime(renderer,eye,departure,!useDeparture)){
+           assert.equal(hidden.visible,false);
+           assert.equal(instGeo.instanceCount,0);
+           assert.equal(sparks.count,0)
+         }
+       };
+       if(fail)assert.throws(run,/boom/);else run();
+       assert.equal(hidden.visible,false);
+       assert.equal(instGeo.instanceCount,0);
+       assert.equal(sparks.count,0);
+       assert.equal(target,null);
+       assert.deepEqual(drawn,[hidden,rain,sparks])
+     }finally{
+       light.dispose();hidden.geometry.dispose();hidden.material.dispose();
+       instGeo.dispose();rain.material.dispose();sparks.material.dispose()
+     }
+   }
+ }
+});
+
+test('warmAlways bypasses melbourne frustum cull and governor aoScale scales mobile post steps smoothly',()=>{
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera(60,1,.1,100);
+ eye.position.set(0,0,0);eye.lookAt(0,0,-10);eye.updateMatrixWorld();
+ const box=new T.BoxGeometry(),mat=new T.MeshBasicMaterial();
+ const behind=new T.Mesh(box,mat);behind.position.set(0,0,50);
+ const instGeo=new T.InstancedBufferGeometry();
+ instGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ instGeo.instanceCount=0;
+ const warm=new T.Mesh(instGeo,mat);
+ warm.position.set(0,0,50);warm.visible=false;warm.userData.warmAlways=true;
+ scene.add(behind,warm);
+ scene.userData.touchAuto=true;
+ const light=sceneLight(T,scene,null,'melbourne');
+ const drawn=[];
+ let uniforms,target=null;
+ const renderer={
+   domElement:{width:588,height:1274,clientWidth:430,clientHeight:932},
+   info:{programs:[]},extensions:{has:()=>true},shadowMap:{autoUpdate:true},
+   getContext:()=>({fenceSync:()=>null,flush(){},getInternalformatParameter:()=>[2]}),
+   getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+   compile(){},
+   render(batch){
+     if(batch.material?.uniforms?.aoSteps){uniforms=batch.material.uniforms;return}
+     if(batch===scene||batch.isMesh)return;
+     assert.equal(warm.visible,true);
+     assert.equal(instGeo.instanceCount,1);
+     drawn.push(...batch.children)
+   }
+ };
+ try{
+   Array.from(light.prime(renderer,eye,null,true,true));
+   assert.deepEqual(drawn,[warm]);
+   assert.equal(warm.visible,false);
+   assert.equal(instGeo.instanceCount,0);
+
+   scene.userData.perf={aoScale:1};
+   light.draw(renderer,eye,null,false,1/60);
+   assert.equal(uniforms.aoSteps.value,8);
+   assert.equal(uniforms.airSteps.value,6);
+   assert.equal(uniforms.ssrSteps.value,8);
+
+   scene.userData.perf={aoScale:.5};
+   light.draw(renderer,eye,null,false,1/60);
+   assert.equal(uniforms.aoSteps.value,6);
+   assert.equal(uniforms.airSteps.value,4);
+   assert.equal(uniforms.ssrSteps.value,4)
+ }finally{light.dispose();box.dispose();instGeo.dispose();mat.dispose()}
+});

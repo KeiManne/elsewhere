@@ -72,15 +72,19 @@ export function* gym(T,scene,camera,api){
  `;
  const counterBar=document.createElement('div');counterBar.className='counter-bar';counterBar.innerHTML='<i></i>';counterBar.hidden=true;
  const counterFlash=document.createElement('div');counterFlash.className='counter-flash';
+ const stepOutBtn=document.createElement('button');stepOutBtn.type='button';stepOutBtn.className='spar-exit';stepOutBtn.hidden=true;
+ stepOutBtn.innerHTML='Step out <kbd>Esc</kbd>';stepOutBtn.setAttribute('aria-label','Step out of the ring');
  hud.className='round-clock';hud.hidden=true;
  hud.innerHTML='<div>Keith <em>0</em></div><b>0:30</b><div><em>0</em> Phil</div>';
  call.className='round-call';call.setAttribute('role','status');call.hidden=true;
- api.hud.append(sparStyle,counterFlash,hud,counterBar,call);
+ api.hud.append(sparStyle,counterFlash,hud,stepOutBtn,counterBar,call);
  const [mine,his]=hud.querySelectorAll('em'),clock=hud.querySelector('b');
  const bout=createSparState();
  const ringFighters=[{x:0,z:0,push:0},{x:0,z:0,push:0}];
  let breakaway=false,runTime=0,bagFocus=0,glow=0;
  let best=Number(api.storage.getItem('integr8.hits')||0);
+ let bestCleanStreak=Number(api.storage.getItem('km.gym.streak.v1')||0);
+ let cleanStreak=0,roundBestStreak=0;
  let state,age,heading,pitch,target,bag,tip,side,round,loss,score,tally,guard,next,combo,flash=0;
  let bet=false,won=false;
  let carry=0,back=0,rock=0,bump=0;
@@ -94,17 +98,33 @@ export function* gym(T,scene,camera,api){
  function phase(name){
    state=name;age=0;target='';api.prompt('');api.note('');say('',0);
    api.root.classList.toggle('phil',name!=='floor');api.root.classList.toggle('latte',name==='coffee');
-   hud.hidden=name!=='spar';counterBar.hidden=true;hud.classList.remove('counter');api.clear()
+   hud.hidden=name!=='spar';stepOutBtn.hidden=name!=='spar';counterBar.hidden=true;hud.classList.remove('counter');api.clear()
  }
  function reset(rematch=false){
    phase('floor');room.reset();coffee.reset();bout.reset();bet=won=false;api.vehicle('','WASD move  ·  E use  ·  X punch  ·  G kick  ·  Space guard');
    p.set(rematch?gate.x:0,0,rematch?-6.13:-1.53);q.set(ring.x,ring.y,rope);
    phil.root.rotation.y=PI;me.root.rotation.y=heading=0;pitch=.09;
    me.play('',0);phil.play('',0);bag=null;flash=glow=bagFocus=0;loss=null;
-   score=tally=combo=carry=back=rock=bump=0;guard=false;next=1.2;side=0;round=0;
+   score=tally=combo=carry=back=rock=bump=cleanStreak=roundBestStreak=0;guard=false;next=1.2;side=0;round=0;
    hud.classList.remove('late','counter');clock.textContent='0:30';mine.textContent=his.textContent='0';
    counterFlash.style.setProperty('--glow','0')
  }
+ function stepOut(){
+   if(state!=='spar'||loss)return;
+   reset(true);walkView();
+   api.foley('wood',.6);
+   api.note('Stepped out of the ring.',2.2)
+ }
+ stepOutBtn.onclick=stepOut;
+ function onKeyDown(e){
+   if(e.code!=='Escape'||state!=='spar'||loss)return;
+   if(document.querySelector('#book')?.open)return;
+   const dep=document.querySelector('#departures');
+   if(dep&&!dep.hidden)return;
+   e.preventDefault();e.stopPropagation();
+   stepOut()
+ }
+ window.addEventListener('keydown',onKeyDown);
  reset();
  function listener(){
    const m=camera.matrixWorld.elements,dx=q.x-camera.position.x,dz=q.z-camera.position.z;
@@ -160,16 +180,19 @@ export function* gym(T,scene,camera,api){
    const narrow=camera.aspect<.86,r=narrow?3.6:3.08;
    const s=sin(heading),c=cos(heading),off=narrow?.32:.58;
    const dx=s*r+c*off,dz=c*r-s*off;
+   const dist=hypot(dx,dz),ux=dx/dist,uz=dz/dist,nx=-uz,nz=ux;
+   const hit=(x,z)=>abs(x)>8.4||z< -24.4||z>-.35||room.blocked(x,z)||
+     (abs(x-ring.x)<3.55&&abs(z-ring.z)<3.55)||bags.some(b=>hypot(x-b.x,z-b.z)<.44);
    let f=1;
-   // Keep a clear boom inside the perimeter. At the foyer the wall cuts away.
-   for(let i=.14;i<1;i+=.046){
+   // Keep a clear boom inside the perimeter, reception desk and front wall.
+   for(let i=.04;i<=1;i+=.025){
      const x=p.x+dx*i,z=p.z+dz*i;
-     if(abs(x)>8.61||z< -24.61||z>-.33&&abs(x)>2.6||
-        (abs(x-ring.x)<3.49&&abs(z-ring.z)<3.49)||bags.some(b=>hypot(x-b.x,z-b.z)<.38)){
-       f=i;break
+     if(hit(x,z)||hit(x+ux*.24,z+uz*.24)||
+        (i>=.25&&(hit(x+nx*.14,z+nz*.14)||hit(x-nx*.14,z-nz*.14)))){
+       f=max(.04,i-.025);break
      }
    }
-   camera.position.set(p.x+dx*f,1.6+pitch*r+.95*(1-f),p.z+dz*f);
+   camera.position.set(clamp(p.x+dx*f,-8.35,8.35),1.6+pitch*r+.95*(1-f),min(-.35,p.z+dz*f));
    aim.set(p.x-s*2.45,1.31-pitch*1.65,p.z-c*2.45);
    if(narrow&&p.x>3.4){
      const pull=ease((3.65-distance(p,trouble))/1.7)*.57;
@@ -303,7 +326,7 @@ export function* gym(T,scene,camera,api){
      camera.lookAt(cornerAim);camera.quaternion.slerp(view,1-portrait)
    }
    if(u>=1){
-     bout.reset();
+     bout.reset();cleanStreak=roundBestStreak=0;
      phase('spar');api.vehicle('','W S move  ·  A D circle  ·  X punch  ·  G kick  ·  Space guard');room.ringBell();
      say(api.has('phil-spar')?'Beat your best of '+best+'. Time Space to counter.':'Land clean hits. Time Space to counter.',1.9);
      mine.textContent=his.textContent='0'
@@ -353,6 +376,12 @@ export function* gym(T,scene,camera,api){
        api.foley('leather',.43,.18);flash=.34;
        phil.play('block',.31);say('Phil blocked it.',.48);return
      }
+     cleanStreak++;
+     if(cleanStreak>roundBestStreak)roundBestStreak=cleanStreak;
+     if(cleanStreak>bestCleanStreak){
+       bestCleanStreak=cleanStreak;
+       api.storage.setItem('km.gym.streak.v1',String(bestCleanStreak))
+     }
      score+=hit.points;
      mine.textContent=String(score);
      if(hit.counter){
@@ -388,6 +417,7 @@ export function* gym(T,scene,camera,api){
      api.foley('leather',defence.outcome==='blocked'?.37:1,-.18);
      flash=defence.outcome==='blocked'?.23:1;
      if(defence.outcome==='blocked'){say('Blocked',.38);return}
+     cleanStreak=0;
      his.textContent=String(++tally);me.play('hit',.286);
      back=kind==='kick'?.35:.12
    });
@@ -406,6 +436,8 @@ export function* gym(T,scene,camera,api){
      won=bet&&score>best;
      if(won)api.remember('phil-coffee');
      best=max(best,score);api.storage.setItem('integr8.hits',String(best));room.scorecard(best);
+     api.passport?.submit('gym_spar',score);
+     api.passport?.submit('gym_streak',roundBestStreak);
      const line=api.has('phil-spar')?'I reckon you had me that time.':'You warmed up yet?';
      api.speak('Phil',line);loss=knockout(api,'“'+line+'”')
    }
@@ -511,6 +543,6 @@ export function* gym(T,scene,camera,api){
    ringFighters[1].x=q.x;ringFighters[1].z=q.z;ringFighters[1].push=carry;
    room.update(dt,t,p,inRing||state==='climb'&&p.y>=ring.y&&p.z< -8.11,inRing?Math.ceil(max(0,30-round)):null,onRopes(),inRing?ringFighters:null)
  }
- function dispose(){freeLight();loss?.dispose();api.root.classList.remove('phil','latte');room.dispose?.()}
+ function dispose(){window.removeEventListener('keydown',onKeyDown);stepOutBtn.remove();sparStyle.remove();counterFlash.remove();hud.remove();counterBar.remove();call.remove();freeLight();loss?.dispose();api.root.classList.remove('phil','latte');room.dispose?.()}
  return {portrait:me.root,update,listener,items,equip,action,chart,dispose,recover:()=>reset(),get locked(){return state!=='floor'},get caught(){return !!loss}}
 }

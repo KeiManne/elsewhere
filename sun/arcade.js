@@ -1,4 +1,11 @@
 // Two self-contained machines. Both live inside the current game session.
+import {
+  createSunjackSession,
+  createOrbitSession,
+  formatScore,
+  ORBIT_RING_RADIUS
+} from '../roam/arcadeScore.js';
+
 const arrow = '<svg viewBox="0 0 26 20" width="24" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11 2l-8 8 8 8M3 10h22"/></svg>';
 const sunburst = Array.from({length:24},(_,i)=>'<path transform="rotate('+i*15+')" d="M0 12L1.2 10 0 '+(i%2?21:29)+' -1.2 10Z"/>').join('');
 const seal = '<svg viewBox="-33 -33 66 66" fill="currentColor" aria-hidden="true">'+sunburst+'<circle r="8"/></svg>';
@@ -53,13 +60,29 @@ const over=[
   "Fifteen. Fancy a game of darts?"
 ];
 
-export function openArcade(type,host,{onWin,onExit,speak,foley=()=>{},returning=false}){
+function memoryStorage(){
+  const map=new Map();
+  return {
+    getItem:k=>map.has(k)?map.get(k):null,
+    setItem:(k,v)=>{map.set(k,String(v))}
+  }
+}
+
+function pipMarkup(medal){
+  const label=medal.name
+    ?(medal.nextName?medal.name+' earned, '+medal.nextName+' at '+formatScore(medal.nextTarget):'Gold earned')
+    :(medal.nextName?medal.nextName+' at '+formatScore(medal.nextTarget):'');
+  return '<i class="sa-pip sa-tier'+medal.tier+'" title="'+label+'" aria-label="'+label+'"></i>'
+}
+
+export function openArcade(type,host,{onWin,onExit,onScore,storage,speak,foley=()=>{},returning=false}={}){
   const orbit=type==='orbit';
   const root=document.createElement('section');
   const title=orbit?'Low Orbit':'Sunjack';
+  const store=storage||memoryStorage();
   root.className='sa-root sa-'+type;
   root.setAttribute('aria-label',title);
-  root.innerHTML='<header class="sa-bar"><button class="sa-leave">'+arrow+'Leave</button><h2>'+title+'</h2><div class="sa-meter"></div></header>';
+  root.innerHTML='<header class="sa-bar"><button class="sa-leave" type="button">'+arrow+'Leave</button><h2>'+title+'</h2><div class="sa-meter" aria-live="off"></div></header>';
   host.replaceChildren(root);
   const $=query=>root.querySelector(query);
   const abort=new AbortController();
@@ -70,15 +93,15 @@ export function openArcade(type,host,{onWin,onExit,speak,foley=()=>{},returning=
     timed.add(id)
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const button=(text,key,css='')=>'<button class="'+css+'">'+text+(key?'<kbd>'+key+'</kbd>':'')+'</button>';
+  const button=(text,key,css='')=>'<button type="button" class="'+css+'">'+text+(key?'<kbd>'+key+'</kbd>':'')+'</button>';
   const done=(bar,replay)=>{
     bar.innerHTML=button('Play again','R','sa-strong')+button('Leave',null,'sa-back');
     bar.firstChild.onclick=replay;
-    bar.lastChild.onclick=()=>onExit();
+    bar.lastChild.onclick=()=>onExit?.();
     bar.firstChild.focus({preventScroll:true})
   };
-  $('.sa-leave').onclick=()=>onExit();
-  const cleanup=(orbit?lowOrbit:sunjack)({$,root,button,done,delay,reduced,signal,onWin,speak,returning,foley});
+  $('.sa-leave').onclick=()=>onExit?.();
+  const cleanup=(orbit?lowOrbit:sunjack)({$,root,button,done,delay,reduced,signal,onWin,onScore,store,speak,returning,foley});
   const leave=()=>{
     abort.abort();timed.forEach(clearTimeout);cleanup?.();root.remove()
   };
@@ -95,23 +118,36 @@ export function openArcade(type,host,{onWin,onExit,speak,foley=()=>{},returning=
   return leave
 }
 
-function sunjack({$,root,button,done,delay,reduced,signal,onWin,speak,returning,foley}){
-  $('.sa-meter').textContent='Target 11';
+function sunjack({$,root,button,done,delay,reduced,signal,onWin,onScore,store,speak,returning,foley}){
+  const session=createSunjackSession(store);
+  const meter=$('.sa-meter');
   root.insertAdjacentHTML('beforeend',`
     <div class="sa-dealer">${bot}<p aria-live="polite"></p></div>
     <div class="sa-table">
       <div class="sa-row"><div class="sa-who">Mox <b></b></div><div class="sa-hand" role="group"></div></div>
-      <div class="sa-line">${seal}</div>
+      <div class="sa-line">${seal}<span class="sa-target">Target 11</span>${seal}</div>
       <div class="sa-row"><div class="sa-who">You <b></b></div><div class="sa-hand" role="group"></div></div>
     </div>
     <footer class="sa-foot"><p class="sa-rule" aria-live="polite"></p><div class="sa-keys"></div></footer>`);
   const say=text=>{$('.sa-dealer p').textContent='“'+text+'”';speak?.('Mox',text)};
-  const rule=text=>$('.sa-rule').textContent=text;
+  const rule=text=>{$('.sa-rule').textContent=text};
   const deal=()=>Math.floor(Math.random()*5)+1;
   const sum=cards=>cards.reduce((total,v)=>total+v,0);
   const bar=$('.sa-keys'),hands=root.querySelectorAll('.sa-hand'),scores=root.querySelectorAll('.sa-who b');
-  let dealer,you,swapped,stage,game=0;
-  function hand(n,cards){
+  const moxSvg=$('.sa-bot');
+  let dealer,you,swapped,stage,game=0,lastBanked=0,firstWinFired=false;
+
+  function renderHud(){
+    const st=session.getState();
+    const shownScore=st.pot>0?st.pot:lastBanked;
+    const streakText=st.streak>0?st.streak+' ('+st.nextMultiplier+'x)':'0';
+    meter.innerHTML=
+      '<span class="sa-chip"><em>Score</em><b>'+formatScore(shownScore)+'</b></span>'+
+      '<span class="sa-chip'+(st.streak>0?' sa-hot':'')+'"><em>Streak</em><b>'+streakText+'</b></span>'+
+      '<span class="sa-chip sa-best"><em>Best</em><b>'+formatScore(st.best)+'</b>'+pipMarkup(st.medal)+'</span>';
+  }
+
+  function hand(n,cards,stagger=false){
     const row=hands[n],length=cards.length;
     row.style.setProperty('--count',length);
     const concealed=!n&&stage==='play';
@@ -132,43 +168,139 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,speak,returning,
         if(face)face.replaceWith(el);else row.appendChild(el);
         if(!reduced){
           const reveal=face?.dataset.rank==='0';
-          const from=reveal?'perspective(350px) rotateY(85deg)':'translate(22%,-27%) rotate(8deg)';
-          el.animate([{transform:from,opacity:reveal?1:.2},{transform:'none',opacity:1}],{duration:224,easing:'cubic-bezier(.2,1,.3,1)'})
+          const from=reveal?'perspective(350px) rotateY(85deg)':'translate(22%,-27%) rotate(8deg) scale(.92)';
+          const waitMs=stagger?(n*2+i)*60:0;
+          el.animate([{transform:from,opacity:reveal?1:.15},{transform:'none',opacity:1}],{
+            duration:216,delay:waitMs,fill:waitMs?'backwards':'none',easing:'cubic-bezier(.2,1,.3,1)'
+          })
         }
         face=el
       }
       const offset=i-(length-1)/2;
       face.style.rotate=(offset*Math.min(7,25/length))+'deg';
-      face.style.top=(offset*offset/(length*length)*14)+'%';
+      face.style.top=(offset*offset/(length*length)*14)+'%'
     }
   }
-  const paint=()=>{hand(0,dealer);hand(1,you)};
+  const paint=(stagger=false)=>{hand(0,dealer,stagger);hand(1,you,stagger)};
   const hint='Get closest to 11 without going over. Cards run from 1 to 5. You win ties.';
-  function reset(){
+
+  function dealHand(pressing=false){
     stage='play';swapped=false;
+    if(!pressing)lastBanked=0;
     you=[deal(),deal()];dealer=[deal(),deal()];
     hands.forEach(el=>el.replaceChildren());
-    say(game===0&&returning?'You’re back? I see you kept my token.':openers[game%openers.length]);
+    if(!pressing){
+      say(game===0&&returning?'You’re back? I see you kept my token.':openers[game%openers.length]);
+    }else{
+      const st=session.getState();
+      say(openers[game%openers.length]);
+      rule('Pot '+formatScore(st.pot)+' on the table. Next win pays at '+st.nextMultiplier+'x.');
+    }
     game++;
-    foley?.('deal',1);
-    rule(hint);paint();
-    bar.innerHTML=button('Draw','D','sa-strong')+button('Swap','S','sa-swap')+button('Hold','H','sa-stay');
+    foley('deal',1);
+    if(!pressing)rule(hint);
+    paint(true);
+    renderHud();
+    bar.innerHTML=button('Draw','1','sa-strong')+button('Swap','2','sa-swap')+button('Stick','3','sa-stay');
     bar.firstChild.onclick=draw;$('.sa-swap').onclick=swap;$('.sa-stay').onclick=hold;
     bar.firstChild.focus({preventScroll:true})
   }
-  function finish(){
+
+  function bankPot(){
+    if(stage!=='between')return;
+    const res=session.bank();
+    lastBanked=res.total;
     stage='done';
+    foley('token',.88);
+    onScore?.(res.total,{
+      game:'sunjack',
+      trackId:'arcade_sunjack',
+      streak:res.handsWon,
+      banked:true,
+      exact11Count:res.exact11Count,
+      best:res.best
+    });
+    renderHud();
+    rule('Banked '+formatScore(res.total)+' points. Mox looks mildly annoyed.');
+    done(bar,()=>dealHand(false))
+  }
+
+  function flashSunjack(){
+    if(!reduced){
+      root.classList.remove('sa-shake');
+      void root.offsetWidth;
+      root.classList.add('sa-shake');
+      delay(()=>root.classList.remove('sa-shake'),160)
+    }
+    moxSvg.classList.add('sa-mox-gold');
+    delay(()=>moxSvg.classList.remove('sa-mox-gold'),600)
+  }
+
+  function finish(){
     const a=sum(you),b=sum(dealer),won=a<=11&&(a>=b||b>11);
-    say(a>11?over[a-12]:b>11?'Too many. Saw that coming.':a===b?'Ties go to you. Who wrote that rule?':
-      won?'Go on, take it. Tell them I put up a fight.':'That’s my tea break paid for.');
-    rule(won?'You won. Mirror key earned.':a>11?'You went over 11. Mox wins.':'Mox wins with '+b+' to your '+a+'.');
-    done(bar,reset);
-    foley(won?'token':'card',.81);
-    if(won)onWin(a)
+    const exact11=won&&a===11;
+
+    function resolveOutcome(){
+      if(won){
+        const res=session.winHand({total:a,swapped});
+        stage='between';
+        say(b>11?'Too many. Saw that coming.':a===b?'Ties go to you. Who wrote that rule?':'Go on, take it. Tell them I put up a fight.');
+        const firstToken=!firstWinFired;
+        if(firstToken){
+          firstWinFired=true;
+          onWin?.(res.pot)
+        }
+        if(exact11){
+          flashSunjack();
+          foley('stamp',.88);
+          foley('deskBell',.82)
+        }else{
+          foley('token',.81)
+        }
+        const tokenBit=firstToken&&!returning?'Mox’s token is in your bag. ':'';
+        const streakPrompt='Pot is '+formatScore(res.pot)+'. Press the streak at '+res.nextMultiplier+'x, or bank it clean.';
+        rule((exact11?'Sunjack! Exact eleven. ':'')+tokenBit+streakPrompt);
+        renderHud();
+        bar.innerHTML=button('Press the streak ('+res.nextMultiplier+'x)','Enter','sa-strong sa-press')+button('Bank','B','sa-bank');
+        $('.sa-press').onclick=()=>dealHand(true);
+        $('.sa-bank').onclick=bankPot;
+        $('.sa-press').focus({preventScroll:true});
+        return
+      }
+      stage='done';
+      const bust=session.loseHand();
+      say(a>11?over[a-12]:'That’s my tea break paid for.');
+      if(bust.hadPot){
+        lastBanked=bust.salvaged;
+        foley('tumble',.76);
+        onScore?.(bust.salvaged,{
+          game:'sunjack',
+          trackId:'arcade_sunjack',
+          streak:0,
+          banked:false,
+          exact11Count:bust.exact11Count,
+          best:bust.best
+        });
+        rule(a>11
+          ?'Over eleven. You walk away with half the pot ('+formatScore(bust.salvaged)+').'
+          :'Mox wins with '+b+' to your '+a+'. You walk away with half the pot ('+formatScore(bust.salvaged)+').')
+      }else{
+        foley('card',.81);
+        rule(a>11?'You went over 11. Mox wins.':'Mox wins with '+b+' to your '+a+'.')
+      }
+      renderHud();
+      done(bar,()=>dealHand(false))
+    }
+
+    if(exact11&&!reduced){
+      stage='hitstop';
+      delay(resolveOutcome,45)
+    }else{
+      resolveOutcome()
+    }
   }
-  function slide(pan){
-    foley('card',1,pan)
-  }
+
+  function slide(pan){foley('card',1,pan)}
   function house(){
     if(sum(dealer)>=9||sum(you)>11){finish();return}
     dealer.push(deal());hand(0,dealer);slide(-.26);delay(house,reduced?65:450)
@@ -209,12 +341,35 @@ function sunjack({$,root,button,done,delay,reduced,signal,onWin,speak,returning,
       anim.onfinish=anim.oncancel=()=>{card.style.zIndex=''}
     }
   }
+
   window.addEventListener('keydown',e=>{
     if(e.repeat||e.altKey||e.metaKey||e.ctrlKey)return;
-    if(stage==='done'&&e.code==='KeyR')reset();
-    else if(stage==='play')({KeyD:draw,KeyS:swap,KeyH:hold})[e.code]?.()
+    if(stage==='done'&&e.code==='KeyR'){dealHand(false);return}
+    if(stage==='between'){
+      if((e.code==='Enter'||e.code==='Space')&&e.target?.closest?.('.sa-bank, .sa-leave'))return;
+      if(e.code==='Enter'||e.code==='Space'||e.code==='KeyP'||e.code==='Digit1'){e.preventDefault();dealHand(true)}
+      else if(e.code==='KeyB'||e.code==='Digit2'){e.preventDefault();bankPot()}
+      return
+    }
+    if(stage==='play'){
+      ({KeyD:draw,Digit1:draw,KeyS:swap,Digit2:swap,KeyH:hold,Digit3:hold})[e.code]?.()
+    }
   },{signal});
-  reset()
+
+  dealHand(false);
+  return ()=>{
+    const st=session.getState();
+    if(st.pot<=0)return;
+    if(stage==='between'){
+      const res=session.bank();
+      onScore?.(res.total,{game:'sunjack',trackId:'arcade_sunjack',streak:res.handsWon,banked:true,exact11Count:res.exact11Count,best:res.best})
+    }else{
+      const bust=session.loseHand();
+      if(bust.hadPot){
+        onScore?.(bust.salvaged,{game:'sunjack',trackId:'arcade_sunjack',streak:0,banked:false,exact11Count:bust.exact11Count,best:bust.best})
+      }
+    }
+  }
 }
 
 // Draw the skyline once at the machine's native pixel scale.
@@ -245,7 +400,7 @@ function skyline(w,h){
     box(x-width,y+j,floor(2*width),1,planet);
     if(j%4===1||j%9===0)box(x-width,y+j,floor(width*2),1,'#ffb67273');
     const stop=width*(1.49+j/r*.46);
-    box(x-width,y+j,floor(stop),1,'#67315c99');
+    box(x-width,y+j,floor(stop),1,'#67315c99')
   }
   for(let i=0;i<800;i++){
     const theta=PI*(.93+i/800);
@@ -255,7 +410,7 @@ function skyline(w,h){
   }
   for(let i=0;i<65;i++){
     const z=w*rnd(),t=h*(.34+rnd()*.31);
-    box(z,t,floor(4+w*rnd()*.28),rnd()>.75?2:1,'#ffc5a128');
+    box(z,t,floor(4+w*rnd()*.28),rnd()>.75?2:1,'#ffc5a128')
   }
   for(let k=0;k<3;k++){
     const shade=['#ad5061','#6c3760','#4b294f'][k];
@@ -290,12 +445,14 @@ function skyline(w,h){
   return bmp
 }
 
-function lowOrbit({$,root,button,done,reduced,signal,onWin,foley}){
-  root.insertAdjacentHTML('afterbegin','<canvas class="sa-sky" role="img" aria-label="Fly through five golden hoops over the city. Hold to rise, release to drop."></canvas>');
+function lowOrbit({$,root,button,done,reduced,signal,onWin,onScore,store,foley}){
+  root.insertAdjacentHTML('afterbegin','<canvas class="sa-sky sa-stage" role="img" aria-label="Fly through golden hoops over the city. Hold anywhere to rise, release to drop."></canvas>');
   root.insertAdjacentHTML('beforeend','<footer class="sa-foot"><p class="sa-rule" aria-live="polite"></p><div class="sa-keys"></div></footer>');
-  const canvas=$('.sa-sky'),c=canvas.getContext('2d'),bar=$('.sa-keys'),message=$('.sa-rule'),meter=$('.sa-meter');
-  let w,h,bg,frame,then=0,t=0,stage,pressed,score,seconds,y,velocity,clock,hoops,sparks;
-  const rnd=Math.random,{round,sin,cos,PI}=Math;
+  const canvas=$('.sa-stage'),c=canvas.getContext('2d'),bar=$('.sa-keys'),message=$('.sa-rule'),meter=$('.sa-meter');
+  const session=createOrbitSession(store);
+  let w,h,bg,frame,then=0,t=0,stage,pressed,y,velocity,clock,hoops;
+  let hitstop=0,recoil=0,recoilDir=0,lastGraze=-1,puffClock=0,bannerText='',bannerTimer=0,lastSlalom=false;
+  const rnd=Math.random,{round,sin,cos,PI,abs,min,max}=Math;
   const colour=['#201933','#ffa943','#ffefbd','#bd311e','#a6e3ff'];
   const ship=[
     '  11               ',
@@ -307,78 +464,268 @@ function lowOrbit({$,root,button,done,reduced,signal,onWin,foley}){
     '   00000000000000  ',
     '      00   00      '
   ];
+
+  // Fixed 24-particle thruster puff pool and 32-particle ring spark pool for steady 60 fps.
+  const puffs=Array.from({length:24},()=>({life:0,max:.3,x:0,y:0,vx:0,vy:0,c:'#60d8fd'}));
+  let puffNext=0;
+  const sparks=Array.from({length:32},()=>({life:0,x:0,y:0,vx:0,vy:0,c:'#fff6cc'}));
+  let sparkNext=0;
+  const shockwaves=[];
+  const callouts=[];
+
+  function emitPuff(px,py,vx,vy,tint,maxLife=.26){
+    const p=puffs[puffNext];
+    puffNext=(puffNext+1)%puffs.length;
+    p.x=px;p.y=py;p.vx=vx;p.vy=vy;p.c=tint;p.life=maxLife;p.max=maxLife
+  }
+
+  function emitSparks(sx,sy,count,bullseye){
+    for(let i=0;i<count;i++){
+      const p=sparks[sparkNext];
+      sparkNext=(sparkNext+1)%sparks.length;
+      const a=rnd()*2*PI,mag=(bullseye?.24:.16)*(0.35+rnd());
+      p.x=sx;p.y=sy;p.vx=cos(a)*mag;p.vy=sin(a)*mag*1.85;
+      p.life=.18+rnd()*(bullseye?.46:.34);
+      p.c=bullseye?(i%3===0?'#ffffff':i%2?'#ffe58a':'#ffaf1d'):(i%2?'#fff6cc':'#fbb137')
+    }
+  }
+
   function scale(){
     const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight);
     h=round(Math.min(328,Math.max(184,340/Math.max(1,ratio))));
     w=round(h*ratio);if(w<3)return;
     canvas.width=w;canvas.height=h;c.imageSmoothingEnabled=false;bg=skyline(w,h)
   }
-  function rect(x,y,a,b,colour){c.fillStyle=colour;c.fillRect(round(x),round(y),a,b)}
-  function ring(x,y,r){
+
+  function rect(x,y,a,b,tint){c.fillStyle=tint;c.fillRect(round(x),round(y),a,b)}
+
+  function ring(x,y,r,slalom){
     c.beginPath();c.ellipse(x,y,.48*r,r,-.17,0,PI*2);
     c.lineWidth=5;c.strokeStyle='#612c23';c.stroke();
-    c.lineWidth=3;c.strokeStyle='#ffaf1d';c.stroke();
-    c.lineWidth=1.5;c.strokeStyle='#fff7b6';c.stroke();
-    rect(x-2,y-r-1,6,1,'#fffce3');rect(x,y-r-3,1,6,'#fffce3')
+    c.lineWidth=3;c.strokeStyle=slalom?'#ff9836':'#ffaf1d';c.stroke();
+    c.lineWidth=1.5;c.strokeStyle=slalom?'#fff0c2':'#fff7b6';c.stroke();
+    rect(x-2,y-r-1,6,1,'#fffce3');rect(x,y-r-3,1,6,'#fffce3');
+    // Subtle centre pip to read bullseye line cleanly.
+    rect(x-1,y,2,1,'#fff7b688')
   }
+
   function draw(){
     if(!bg)return;
+    const st=session.getState(),diff=st.difficulty;
+    const shakeY=recoil>0&&!reduced?round(sin(recoil*58)*recoil*12)*recoilDir:0;
+    c.save();
+    if(shakeY)c.translate(0,shakeY);
     c.drawImage(bg,0,0);
     const truckX=.21*w,truckY=y*h,sz=Math.max(.96,Math.min(w/175,h/166,2));
+
     if(!reduced){
-      for(let i=0;i<19;i++)rect(w*(1-(i*.137+t*(.33+i*.019))%1),h*(.22+(i*.19)%.48),3+i%9,1,'#ffdbc33d');
+      const driftScale=diff.overdrive?1.45:1;
+      for(let i=0;i<19;i++){
+        rect(w*(1-(i*.137+t*driftScale*(.33+i*.019))%1),h*(.22+(i*.19)%.48),3+i%9,1,'#ffdbc33d')
+      }
       for(let k=0;k<3;k++){
-        const x=(w*(t*.08+k*.36)%w),v=h*(.644+.031*k);
-        rect(x,v,10,2,'#27142c');rect(x-9,v,10,1,'#ff5e33');rect(x+7,v,3,1,'#fff0a7')
+        const tx=(w*(t*.08+k*.36)%w),v=h*(.644+.031*k);
+        rect(tx,v,10,2,'#27142c');rect(tx-9,v,10,1,'#ff5e33');rect(tx+7,v,3,1,'#fff0a7')
+      }
+      // Subtle amber thermal updraft streaks above ring 10.
+      if(diff.thermalLift>0){
+        for(let i=0;i<10;i++){
+          const ux=w*(1-((i*.23+t*.28)%1));
+          const uy=h*(.78-((i*.17+t*.34)%.58));
+          rect(ux,uy,1,6,'#ffca783b');
+          rect(ux+1,uy-2,1,4,'#ffe5a824')
+        }
+      }
+      // Radial speed lines along top and bottom margins above ring 8.
+      if(diff.speedLines){
+        for(let i=0;i<14;i++){
+          const sx=w*(1-((i*.193+t*1.65)%1));
+          const top=i%2===0;
+          const sy=top?h*(.04+(i%5)*.022):h*(.94-(i%5)*.022);
+          const len=10+(i%4)*7;
+          rect(sx,sy,len,1,'#ffe9b84a')
+        }
       }
     }
+
     for(const q of hoops){
-      if(!q.hit)ring(q.x*w,q.y*h,.071*h);
+      if(!q.hit)ring(q.x*w,q.y*h,.078*h,q.slalom)
     }
-    for(const p of sparks)rect(p.x*w,p.y*h,p.life>.17?2:1,2,p.c);
+
+    // Expanding gold shockwave rings on bullseye passes.
+    for(const sw of shockwaves){
+      const p=sw.age/sw.max;
+      const r=(.078+p*.155)*h;
+      c.save();
+      c.globalAlpha=max(0,1-p);
+      c.beginPath();c.ellipse(sw.x*w,sw.y*h,.52*r,r,-.17,0,PI*2);
+      c.lineWidth=3*(1-p)+.8;c.strokeStyle='#ffcf59';c.stroke();
+      c.lineWidth=1.2;c.strokeStyle='#fffbe0';c.stroke();
+      c.restore()
+    }
+
+    // Pooled thruster puffs.
+    for(const p of puffs){
+      if(p.life<=0)continue;
+      c.globalAlpha=max(0,min(1,p.life/p.max));
+      const size=p.life>p.max*.45?2:1;
+      rect(p.x*w,p.y*h,size,size,p.c)
+    }
+    c.globalAlpha=1;
+
+    // Pooled ring sparks.
+    for(const p of sparks){
+      if(p.life<=0)continue;
+      rect(p.x*w,p.y*h,p.life>.17?2:1,2,p.c)
+    }
+
+    // Ship sprite.
     c.save();c.translate(round(truckX),round(truckY));c.rotate(velocity*.32);
     c.scale(sz,sz);c.translate(-10,-4);
-    const flicker=reduced?1:Math.sin(t*27);
+    const flicker=reduced?1:sin(t*27);
     rect(-4+flicker,4,6,2,'#ff6827');rect(-1,4,3,1,'#ffde89');
-    if(pressed){for(let i=0;i<2;i++){rect(6+i*5,8,2,5,'#60d8fd');rect(6+i*5,7,1,5+round(flicker),'#fff9cd')}}
+    if(pressed){
+      for(let i=0;i<2;i++){
+        rect(6+i*5,8,2,5,'#60d8fd');rect(6+i*5,7,1,5+round(flicker),'#fff9cd')
+      }
+    }
     ship.forEach((row,i)=>{for(let j=0;j<row.length;j++)if(row[j]!==' ')rect(j,i,1,1,colour[+row[j]])});
+    c.restore();
+
+    // Floating score and bullseye callouts.
+    if(callouts.length){
+      c.save();
+      c.textAlign='center';
+      c.textBaseline='middle';
+      for(const item of callouts){
+        const p=item.age/item.max;
+        const alpha=p<.18?p/.18:max(0,1-(p-.18)/.82);
+        c.globalAlpha=alpha;
+        c.font=(item.gold?'bold 10px':'9px')+' monospace';
+        const cx=round(item.x*w),cy=round((item.y-p*.085)*h);
+        c.fillStyle='#140d1d';
+        c.fillText(item.text,cx+1,cy+1);
+        c.fillStyle=item.gold?'#ffe58a':'#fff5d8';
+        c.fillText(item.text,cx,cy)
+      }
+      c.restore()
+    }
+
+    // In-flight ring-5 Overdrive banner.
+    if(bannerTimer>0&&bannerText){
+      const fade=min(1,bannerTimer/.45);
+      c.save();
+      c.globalAlpha=fade;
+      c.font='bold 9px monospace';
+      const padX=10,tw=c.measureText(bannerText).width;
+      const bw=min(w-16,round(tw+padX*2)),bh=18;
+      const bx=round((w-bw)/2),by=round(h*.165);
+      c.fillStyle='#160f20de';
+      c.fillRect(bx,by,bw,bh);
+      c.strokeStyle='#ffc074';
+      c.lineWidth=1;
+      c.strokeRect(bx+.5,by+.5,bw-1,bh-1);
+      c.fillStyle='#ffebaa';
+      c.textAlign='center';
+      c.textBaseline='middle';
+      c.fillText(bannerText,round(w/2),by+bh/2+.5,bw-8);
+      c.restore()
+    }
+
     c.restore()
   }
+
   function hud(){
-    const label=score+' / 5 &nbsp; '+Math.ceil(seconds)+'s';
-    if(meter.dataset.v===label)return;
-    meter.innerHTML=label;meter.dataset.v=label
+    const st=session.getState();
+    const sec=Math.ceil(st.seconds);
+    const sig=st.score+'|'+st.combo+'|'+st.best+'|'+sec+'|'+st.medal.tier;
+    if(meter.dataset.v===sig)return;
+    meter.dataset.v=sig;
+    const lowTime=stage==='fly'&&sec<=5;
+    meter.innerHTML=
+      '<span class="sa-chip"><em>Score</em><b>'+formatScore(st.score)+'</b></span>'+
+      '<span class="sa-chip'+(st.combo>1?' sa-hot':'')+'"><em>Combo</em><b>x'+st.combo+'</b></span>'+
+      '<span class="sa-chip sa-best"><em>Best</em><b>'+formatScore(st.best)+'</b>'+pipMarkup(st.medal)+'</span>'+
+      '<span class="sa-chip sa-clock'+(lowTime?' sa-low':'')+'"><em>Time</em><b>'+sec+'s</b></span>'
   }
+
   function reset(){
-    y=.473;velocity=0;score=0;seconds=35;stage='ready';pressed=false;sparks=[];
-    hoops=[{x:.58,y:.4},{x:1.03,y:.566}];clock=.09;
-    hud();message.textContent='Fly through five gold rings. Release to drop.';
-    bar.innerHTML=button('Hold to rise','Space','sa-strong sa-thrust');
-    bar.firstChild.focus({preventScroll:true});
-    bar.firstChild.addEventListener('pointerdown',down);
-    bar.firstChild.onclick=e=>{if(e.detail===0&&stage==='ready'){start();pressed=false;velocity=-.3}};
+    session.reset();
+    y=.473;velocity=0;stage='ready';pressed=false;hitstop=0;recoil=0;recoilDir=0;
+    lastGraze=-1;puffClock=0;bannerText='';bannerTimer=0;lastSlalom=false;
+    for(const p of puffs)p.life=0;
+    for(const p of sparks)p.life=0;
+    shockwaves.length=0;callouts.length=0;
+    hoops=[
+      {x:.58,y:.4,baseY:.4,bobAmp:0,bobSpeed:0,phase:0,slalom:false,hit:false,missed:false},
+      {x:1.05,y:.55,baseY:.55,bobAmp:0,bobSpeed:0,phase:1.1,slalom:false,hit:false,missed:false}
+    ];
+    clock=.09;
+    root.classList.remove('sa-done');
+    meter.dataset.v='';
+    hud();
+    message.textContent='Fly through gold rings. Hit centre for Bullseye bonus. Release to drop.';
+    bar.innerHTML=button('Hold to thrust','Space','sa-strong sa-thrust');
+    const thrustBtn=bar.firstChild;
+    thrustBtn.focus({preventScroll:true});
+    thrustBtn.addEventListener('pointerdown',down);
+    thrustBtn.addEventListener('lostpointercapture',()=>releasePointer(pointer));
+    thrustBtn.onclick=e=>{if(e.detail===0&&stage==='ready'){start();pressed=false;velocity=-.3}}
   }
-  function finish(won){
-    stage='done';pressed=false;
-    const points=won?500+Math.ceil(seconds*10):score*100;
-    message.textContent=won?'Mirror key earned. You scored '+points+'.':'Time’s up. You flew through '+score+' of 5 rings.';
-    done(bar,reset);foley(won?'token':'tumble',.71);
-    if(won)onWin(points)
+
+  function finishRun(){
+    stage='done';pressed=false;pointer=null;
+    root.classList.add('sa-done');
+    const res=session.finish();
+    onScore?.(res.score,{
+      game:'orbit',
+      trackId:'arcade_orbit',
+      rings:res.rings,
+      maxCombo:res.maxCombo,
+      bullseyes:res.bullseyes,
+      best:res.best
+    });
+    hud();
+    message.textContent=formatScore(res.score)+' points across '+res.rings+' ring'+(res.rings===1?'':'s')+'. Best is '+formatScore(res.best)+'.';
+    done(bar,reset);
+    foley(res.rings>=5?'token':'tumble',.75)
   }
+
+  function burstIgnite(){
+    if(reduced)return;
+    for(let i=0;i<4;i++){
+      emitPuff(.21+(i%2?-.008:.014),y+.028,-.14-rnd()*.09,.08+rnd()*.14,i%2?'#fff9cd':'#60d8fd',.24+rnd()*.12)
+    }
+  }
+
   function start(){
+    const wasPressed=pressed;
     if(stage==='ready'){stage='fly';foley('latch',.65)}
-    if(stage==='fly')pressed=true
+    if(stage==='fly'){
+      pressed=true;
+      if(!wasPressed)burstIgnite()
+    }
   }
+
   let pointer=null;
   function down(e){
-    if(e.button!==0||stage==='done')return;
-    pointer=e.pointerId;e.currentTarget.setPointerCapture(pointer);start()
+    if(e.button!==0&&e.pointerType==='mouse')return;
+    if(stage==='done')return;
+    e.preventDefault();
+    pointer=e.pointerId;
+    try{e.currentTarget.setPointerCapture(pointer)}catch{}
+    start()
   }
-  function release(e){if(e.pointerId===pointer){pressed=false;pointer=null}}
+  function releasePointer(id){
+    if(id!==null&&id===pointer){pressed=false;pointer=null}
+  }
+  function release(e){releasePointer(e.pointerId)}
+
   canvas.addEventListener('pointerdown',down,{signal});
+  canvas.addEventListener('lostpointercapture',()=>releasePointer(pointer),{signal});
   window.addEventListener('pointerup',release,{signal});
   window.addEventListener('pointercancel',release,{signal});
-  window.addEventListener('blur',()=>{pressed=false;then=0},{signal});
+  window.addEventListener('blur',()=>{pressed=false;pointer=null;then=0},{signal});
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey)return;
     if(stage==='done'){if(e.code==='KeyR'&&!e.repeat)reset();return}
@@ -388,45 +735,155 @@ function lowOrbit({$,root,button,done,reduced,signal,onWin,foley}){
   window.addEventListener('keyup',e=>{
     if(['Space','KeyW','ArrowUp'].includes(e.code))pressed=false
   },{signal});
-  function fly(dt){
-    seconds=Math.max(0,seconds-dt);
-    const speed=.276+score*.009;
-    clock+=speed*dt;
-    if(clock>=.532){
-      clock-=.532;
-      const last=hoops[hoops.length-1];
-      hoops.push({x:1.12,y:(last?.y>.465?.27:.50)+rnd()*.133})
+
+  function spawnHoop(diff){
+    const last=hoops[hoops.length-1];
+    const doSlalom=diff.slalomChance>0&&!lastSlalom&&rnd()<diff.slalomChance;
+    if(doSlalom){
+      lastSlalom=true;
+      const highFirst=last?last.baseY>.45:rnd()<.5;
+      const y1=highFirst?.28+rnd()*.06:.55+rnd()*.06;
+      const y2=highFirst?.55+rnd()*.06:.28+rnd()*.06;
+      hoops.push({x:1.12,y:y1,baseY:y1,bobAmp:diff.bobAmp*.45,bobSpeed:2.3,phase:rnd()*2*PI,slalom:true,hit:false,missed:false});
+      hoops.push({x:1.38,y:y2,baseY:y2,bobAmp:diff.bobAmp*.45,bobSpeed:2.3,phase:rnd()*2*PI,slalom:true,hit:false,missed:false});
+      clock-=.28;
+      return
     }
-    velocity=Math.max(-.43,Math.min(.39,velocity+(pressed?-1.86:1.35)*dt));
+    lastSlalom=false;
+    const baseY=(last?.baseY>.465?.27:.50)+rnd()*.133;
+    hoops.push({
+      x:1.12,y:baseY,baseY,
+      bobAmp:diff.bobAmp,bobSpeed:2.1+rnd()*.9,phase:rnd()*2*PI,
+      slalom:false,hit:false,missed:false
+    })
+  }
+
+  function fly(dt){
+    const clockTick=session.tick(dt);
+    const st=session.getState(),diff=st.difficulty;
+    const speed=diff.speed;
+    clock+=speed*dt;
+    const spacing=diff.overdrive?.56:.532;
+    if(clock>=spacing){
+      clock-=spacing;
+      spawnHoop(diff)
+    }
+
+    // Apply thruster, gravity, and subtle Overdrive thermal lift.
+    const liftForce=diff.thermalLift;
+    velocity=max(-.46,min(.42,velocity+((pressed?-1.92:1.36)-liftForce)*dt));
     y+=velocity*dt;
-    if(y<.23||y>.66){y=Math.max(.23,Math.min(.66,y));velocity=0}
+
+    // Ceiling/floor bounds with tactile recoil bump.
+    if(y<.21||y>.67){
+      const hitTop=y<.21;
+      const impact=abs(velocity);
+      y=hitTop?.21:.67;
+      if(impact>.06&&t-lastGraze>.45){
+        lastGraze=t;
+        if(!reduced){recoil=.14;recoilDir=hitTop?1:-1}
+        foley('tumble',.28)
+      }
+      velocity=0
+    }
+
+    // Continuous pooled thruster puffs while holding thrust.
+    if(pressed&&!reduced){
+      puffClock+=dt;
+      if(puffClock>=.028){
+        puffClock-=.028;
+        const nozzle=puffNext%2===0?-.008:.014;
+        emitPuff(.21+nozzle,y+.026,-.16-rnd()*.08,.12+rnd()*.1,puffNext%3===0?'#fff9cd':'#60d8fd',.22+rnd()*.1)
+      }
+    }else{
+      puffClock=0
+    }
+
     for(const q of hoops){
       q.x-=speed*dt;
-      if(!q.hit&&Math.abs(q.x-.21)<.046&&Math.abs(q.y-y)<.079){
-        q.hit=true;score++;foley('checkpoint',.57+.04*score);
-        if(!reduced)for(let i=0;i<25;i++){
-          const a=rnd()*2*PI;
-          sparks.push({x:q.x,y:q.y,vx:cos(a)*rnd()*.17,vy:sin(a)*rnd()*.35,life:.15+rnd()*.45,c:i%2?'#fff6cc':'#fbb137'})
+      if(q.bobAmp>0&&!reduced){
+        q.y=max(.23,min(.65,q.baseY+sin(t*q.bobSpeed+q.phase)*q.bobAmp))
+      }
+      if(!q.hit&&abs(q.x-.21)<.048&&abs(q.y-y)<ORBIT_RING_RADIUS){
+        q.hit=true;
+        const res=session.passRing(abs(y-q.y));
+        if(res.bullseye){
+          if(!reduced)hitstop=.035;
+          shockwaves.push({x:q.x,y:q.y,age:0,max:.42});
+          callouts.push({text:'Bullseye x'+res.combo,x:q.x,y:q.y-.035,age:0,max:.88,gold:true});
+          foley('deskBell',.65)
+        }else{
+          callouts.push({text:'+'+res.points,x:q.x,y:q.y-.025,age:0,max:.64,gold:false});
+          foley('washer',min(.95,.56+.04*res.combo))
+        }
+        if(!reduced)emitSparks(q.x,q.y,res.bullseye?22:14,res.bullseye);
+        if(res.justUnlockedToken){
+          bannerText='Orbit token pocketed. Overdrive open.';
+          bannerTimer=3.4;
+          onWin?.(res.score);
+          message.textContent=bannerText;
+          foley('token',.88)
+        }
+      }else if(!q.hit&&!q.missed&&q.x<.155){
+        q.missed=true;
+        const miss=session.missRing();
+        if(miss.reset){
+          callouts.push({text:'Combo x1',x:.21,y:y-.05,age:0,max:.6,gold:false})
         }
       }
     }
     hoops=hoops.filter(q=>q.x>-.14);
     hud();
-    if(score>=5||seconds===0)finish(score>=5)
+    if(clockTick.expired)finishRun()
   }
+
   function tick(now){
-    const dt=then?Math.min(.06,(now-then)*.001):0;then=now;
+    const dt=then?min(.06,(now-then)*.001):0;then=now;
     if(!document.hidden){
       t+=dt;
-      if(stage==='fly')fly(dt);
-      for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=dt*.76;p.life-=dt}
-      sparks=sparks.filter(p=>p.life>0);
+      if(recoil>0)recoil=max(0,recoil-dt);
+      if(bannerTimer>0)bannerTimer=max(0,bannerTimer-dt);
+      if(hitstop>0){
+        hitstop=max(0,hitstop-dt)
+      }else if(stage==='fly'){
+        fly(dt)
+      }
+      for(const p of puffs){
+        if(p.life<=0)continue;
+        p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt
+      }
+      for(const p of sparks){
+        if(p.life<=0)continue;
+        p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=dt*.76;p.life-=dt
+      }
+      for(let i=shockwaves.length-1;i>=0;i--){
+        shockwaves[i].age+=dt;
+        if(shockwaves[i].age>=shockwaves[i].max)shockwaves.splice(i,1)
+      }
+      for(let i=callouts.length-1;i>=0;i--){
+        callouts[i].age+=dt;
+        if(callouts[i].age>=callouts[i].max)callouts.splice(i,1)
+      }
       draw()
     }
     frame=requestAnimationFrame(tick)
   }
+
   reset();scale();
   const resize=new ResizeObserver(scale);resize.observe(root);
   frame=requestAnimationFrame(tick);
-  return ()=>{cancelAnimationFrame(frame);resize.disconnect()}
+  return ()=>{
+    cancelAnimationFrame(frame);resize.disconnect();
+    if(stage==='fly'&&session.getState().rings>0){
+      const res=session.finish();
+      onScore?.(res.score,{
+        game:'orbit',
+        trackId:'arcade_orbit',
+        rings:res.rings,
+        maxCombo:res.maxCombo,
+        bullseyes:res.bullseyes,
+        best:res.best
+      })
+    }
+  }
 }

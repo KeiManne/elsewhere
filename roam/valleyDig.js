@@ -104,12 +104,13 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
  const gChip=new T.BoxGeometry(),chipCount=220;
  const chipMat=new T.MeshLambertMaterial();
  const chips=new T.InstancedMesh(gChip,chipMat,chipCount+3);
+ const waterTint=new T.Color(0x99e8e2);
+ chips.setColorAt(0,waterTint);
  chips.receiveShadow=true;
  chips.frustumCulled=false;chips.count=0;scene.add(chips);
  const part=Array.from({length:chipCount},()=>({time:0,tint:new T.Color(),cube:0,float:0}));
  let head=0;
  const dummy=new T.Object3D();
- const waterTint=new T.Color(0x99e8e2);
  const chimeTints=[new T.Color(0xffe58f),new T.Color(0xffbd6b),new T.Color(0xfff7d6),new T.Color(0xdba05c)];
  const accentColors=new Map();
  for(const [id,hexes] of Object.entries(ACCENTS)){
@@ -260,6 +261,15 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
    const mesh=new T.Mesh(models.get(b),material);
    mesh.castShadow=mesh.receiveShadow=true;return mesh
  }
+ // Keep one hidden loose-block sample so background warmup can compile
+ // the drop shader and shadow depth pass before the player digs a block.
+ const looseSample=miniature(1);
+ looseSample.visible=false;
+ const meshes=[decal,chips,settles[0].mesh,looseSample];
+ for(const m of meshes)m.userData.warmAlways=true;
+ const warmGroup=new T.Group();
+ warmGroup.visible=false;
+ warmGroup.children.push(...meshes);
  const key='km.valley.loose',glint=new T.Color(0xfff4b9);
  let nearest=null;
  function save(){
@@ -406,6 +416,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
  }
  function dispose(){
    if(loose.length)save();
+   warmGroup.children.length=0;
    for(const geo of models.values())geo.dispose();
    material.dispose();
    decalGeo.dispose();decalMat.dispose();crackMap.dispose();
@@ -414,7 +425,7 @@ export function quarry(T,scene,api,map,palette,get,waterLevel,liquid,splash,coll
    for(const slot of settles){scene.remove(slot.mesh);slot.geo.dispose()}
    settleMat.dispose()
  }
- return {burst,chime,fracture,hit,add,step,update,dispose,place,get nearest(){
+ return {burst,chime,fracture,hit,add,step,update,dispose,place,meshes,warmGroup,get nearest(){
    if(!nearest)return null;
    const {x,y,z}=nearest.mesh.position;
    return {x,y,z,b:nearest.b}

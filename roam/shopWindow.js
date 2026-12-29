@@ -48,7 +48,8 @@ export function shopWindow(T,scene,light){
      const weight=1-T.MathUtils.smoothstep(box.distanceToPoint(eye.position),5.43,9.46);
      if(weight<=0)return false;
      amount.value=weight;
-     const wide=pace(eye,light.frame,chosen);
+     const rScale=Math.max(.25,scene.userData.perf?.reflectionScale??1);
+     const wide=pace(eye,light.frame,chosen,rScale);
      if(!wide)return false;
      const n=plane.normal;
      wall.set(n.x,0,n.z,plane.constant);

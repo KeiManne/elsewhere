@@ -15,13 +15,28 @@ export function print(T,key,aspect){
  g.font='bold '+size+'px Georgia';g.fillText(name,w/2,h*.52);
  if(/^data:image\/(png|jpeg|webp);base64,/.test(slot.image)){
    texture.userData.keepCanvas=true;
+   let disposed=false;
    const image=new Image();
+   const releaseAfterUpload=()=>{
+     texture.userData.keepCanvas=false;
+     const prev=texture.onUpdate;
+     texture.onUpdate=t=>{
+       prev?.(t);
+       if(t.image===art){art.width=art.height=0;t.onUpdate=prev}
+     };
+     texture.needsUpdate=true
+   };
+   texture.addEventListener('dispose',()=>{
+     disposed=true;image.onload=image.onerror=null;art.width=art.height=0
+   });
    image.onload=()=>{
+     if(disposed||!art.width||!art.height)return;
      const fit=Math.min(w/image.width,h/image.height);
      g.fillStyle=slot.paper||'#ffefcf';g.fillRect(0,0,w,h);
      g.drawImage(image,(w-fit*image.width)/2,(h-fit*image.height)/2,fit*image.width,fit*image.height);
-     texture.needsUpdate=true
+     releaseAfterUpload()
    };
+   image.onerror=()=>{if(!disposed&&art.width&&art.height)releaseAfterUpload()};
    image.src=slot.image
  }
  return texture

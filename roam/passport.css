@@ -1,0 +1,240 @@
+/* Tactile Elsewhere Passport spread and PB / medal toast styling. */
+#book.passport{
+ --pp-rule:#5b422d3d;
+ --pp-muted:#654c3b;
+ --pp-card:#fbf5e9cc;
+ --pp-card-strong:#fffaf0eb;
+ --pp-bronze:#b97443;
+ --pp-bronze-hi:#e7ad7d;
+ --pp-bronze-lo:#794521;
+ --pp-silver:#7e8b99;
+ --pp-silver-hi:#cfd9e3;
+ --pp-silver-lo:#4e5a67;
+ --pp-gold:#cc9220;
+ --pp-gold-hi:#f7d56c;
+ --pp-gold-lo:#80560a;
+ width:min(920px,calc(100% - 26px));
+ max-height:calc(100% - 24px);
+ padding:6px clamp(16px,3.2vw,34px) 24px;
+ container-type:inline-size
+}
+#book.passport .bar{border-bottom:1px solid var(--ink)}
+#book.passport :is(button,article[tabindex]):focus-visible{outline:2px solid var(--red);outline-offset:2px}
+#book.passport .pp-head{margin:14px 0 14px;border-bottom:1px solid var(--pp-rule);padding-bottom:10px}
+#book.passport .pp-title-wrap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 18px}
+#book.passport h2{margin:0;font:400 clamp(30px,4.2vw,44px)/1 var(--serif);letter-spacing:-.04em}
+#book.passport h2 em{font-family:var(--italic);font-style:italic}
+#book.passport .pp-tally{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font:13px/1.2 var(--mono);color:var(--pp-muted)}
+#book.passport .pp-pill{display:inline-flex;align-items:baseline;gap:4px;padding:4px 9px;border:1px solid var(--pp-rule);border-radius:3px;background:var(--pp-card)}
+#book.passport .pp-pill strong{color:var(--ink);font-weight:700}
+#book.passport .pp-tier-counts{display:inline-flex;align-items:center;gap:9px;padding:4px 8px}
+#book.passport .pp-mini{display:inline-flex;align-items:center;gap:4px;font:12px/1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+#book.passport .pp-mini i{display:block;width:9px;height:9px;border-radius:50%;border:1px solid #2b1e1640}
+#book.passport .pp-mini.pp-gold i{background:radial-gradient(circle at 32% 30%,var(--pp-gold-hi),var(--pp-gold) 70%,var(--pp-gold-lo))}
+#book.passport .pp-mini.pp-silver i{background:radial-gradient(circle at 32% 30%,var(--pp-silver-hi),var(--pp-silver) 70%,var(--pp-silver-lo))}
+#book.passport .pp-mini.pp-bronze i{background:radial-gradient(circle at 32% 30%,var(--pp-bronze-hi),var(--pp-bronze) 70%,var(--pp-bronze-lo))}
+
+#book.passport .pp-tabs{display:flex;gap:8px;margin-top:12px}
+#book.passport .pp-tabs button{
+ flex:1 1 0;min-height:44px;padding:6px 14px;border:1px solid var(--pp-rule);border-radius:3px;
+ background:var(--pp-card);color:var(--pp-muted);font:14px/1.15 var(--mono);justify-content:space-between;
+ transition:background-color 120ms ease,color 120ms ease,border-color 120ms ease,transform 90ms ease
+}
+#book.passport .pp-tabs button small{font:12px/1 var(--mono);opacity:.86;font-variant-numeric:tabular-nums}
+#book.passport .pp-tabs button[aria-selected=true]{
+ background:var(--ink);color:var(--paper);border-color:var(--ink);
+ box-shadow:inset 0 -3px 0 var(--red)
+}
+#book.passport .pp-tabs button:active{transform:scale(.98)}
+
+#book.passport .pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#book.passport .pp-track{
+ min-width:0;display:flex;flex-direction:column;gap:5px;padding:12px 13px 10px;
+ background:var(--pp-card);border:1px solid #2a221c33;border-radius:3px;
+ box-shadow:inset 0 0 0 1px #fffaf099
+}
+#book.passport .pp-track.is-stamped{background:var(--pp-card-strong);border-color:#2a221c52}
+#book.passport .pp-track.is-gold{
+ background:linear-gradient(155deg,#fffbf0,#f6ead0);
+ border-color:#b6811d8c;
+ box-shadow:inset 0 0 0 1px #ffe7a399
+}
+#book.passport .pp-track-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#book.passport .pp-group{font:11px/1.1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--red)}
+#book.passport .pp-pips{display:inline-flex;align-items:center;gap:6px;flex:none}
+#book.passport .pp-pip{
+ width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+ border:1.5px dashed #6b523e66;color:#7a614d8c;font:700 10px/1 var(--mono);
+ background:transparent
+}
+#book.passport .pp-pip i{font-style:normal;display:block;line-height:1}
+#book.passport .pp-pip.is-earned{border-style:solid;color:#fffaf0;text-shadow:0 1px 1px #1d120a66;animation:pp-stamp 260ms cubic-bezier(.2,.85,.3,1.15)}
+#book.passport .pp-pip.pp-bronze.is-earned{
+ border-color:var(--pp-bronze-lo);
+ background:radial-gradient(circle at 32% 28%,var(--pp-bronze-hi),var(--pp-bronze) 65%,var(--pp-bronze-lo));
+ box-shadow:inset 0 0 0 1.5px #fff3df59
+}
+#book.passport .pp-pip.pp-silver.is-earned{
+ border-color:var(--pp-silver-lo);
+ background:radial-gradient(circle at 32% 28%,var(--pp-silver-hi),var(--pp-silver) 65%,var(--pp-silver-lo));
+ box-shadow:inset 0 0 0 1.5px #ffffff73
+}
+#book.passport .pp-pip.pp-gold.is-earned{
+ border-color:var(--pp-gold-lo);
+ background:radial-gradient(circle at 32% 28%,var(--pp-gold-hi),var(--pp-gold) 65%,var(--pp-gold-lo));
+ box-shadow:inset 0 0 0 1.5px #fff8d688
+}
+@keyframes pp-stamp{
+ 0%{transform:scale(1.32) rotate(-10deg);opacity:.35}
+ 100%{transform:scale(1) rotate(0);opacity:1}
+}
+
+#book.passport .pp-track h3{margin:0;font:400 20px/1.12 var(--serif);letter-spacing:-.02em;color:var(--ink)}
+#book.passport .pp-sub{margin:0;font:15px/1.25 var(--serif);color:var(--pp-muted);text-wrap:pretty}
+#book.passport .pp-track-foot{
+ margin-top:auto;padding-top:8px;border-top:1px dotted var(--pp-rule);
+ display:flex;align-items:center;justify-content:space-between;gap:10px
+}
+#book.passport .pp-mark{min-width:0;display:flex;flex-direction:column;gap:2px}
+#book.passport .pp-val{font:700 15px/1.15 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+#book.passport .pp-val.is-empty{font-weight:400;font-style:italic;font-family:var(--italic);font-size:16px;color:var(--pp-muted)}
+#book.passport .pp-next{font:12px/1.2 var(--mono);color:var(--pp-muted);font-variant-numeric:tabular-nums}
+#book.passport .pp-go{
+ flex:none;min-height:44px;min-width:44px;padding:0 11px;gap:5px;border-radius:3px;
+ border:1px solid #2a221c47;background:#efe4ce;color:var(--ink);
+ font:13px/1 var(--mono);transition:background-color 110ms ease,color 110ms ease,border-color 110ms ease,transform 90ms ease
+}
+#book.passport .pp-go .ic{width:14px;height:14px}
+#book.passport .pp-go:active{transform:scale(.96);background:var(--ink);color:var(--paper)}
+
+#book.passport .pp-tape-intro{margin:0 0 11px;font:italic 17px/1.26 var(--italic);color:var(--pp-muted)}
+#book.passport .pp-tapes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#book.passport .pp-tape{
+ min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px 13px;border-radius:3px
+}
+#book.passport .pp-tape.is-locked{
+ background:#efe6d57a;border:1.5px dashed #5d432e59;color:var(--pp-muted)
+}
+#book.passport .pp-tape.is-found{
+ background:var(--pp-card-strong);border:1px solid #284b5266;
+ box-shadow:inset 0 3px 0 #c98a38,inset 0 0 0 1px #fff9ea
+}
+#book.passport .pp-tape-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:11px/1.15 var(--mono)}
+#book.passport .pp-tape-code{letter-spacing:.07em;color:var(--ink);font-weight:700}
+#book.passport .pp-tape.is-locked .pp-tape-code{color:var(--pp-muted)}
+#book.passport .pp-tape-hub{color:#1f515b;text-transform:uppercase;letter-spacing:.05em}
+#book.passport .pp-tape.is-locked .pp-tape-hub{color:var(--red)}
+#book.passport .pp-tape-state{margin-left:auto;color:var(--pp-muted);opacity:.85}
+#book.passport .pp-tape-stamp{
+ margin-left:auto;display:inline-flex;align-items:center;gap:4px;
+ color:#1f515b;font-weight:700
+}
+#book.passport .pp-tape-stamp .ic{width:13px;height:13px}
+#book.passport .pp-cassette{
+ display:flex;align-items:center;justify-content:center;gap:14px;
+ padding:5px 10px;border-radius:2px;background:#262124;border:1px solid #4a3b2e
+}
+#book.passport .pp-cassette i{
+ width:12px;height:12px;border-radius:50%;border:2px solid #e3a845;
+ background:#3a3136;box-shadow:inset 0 0 0 2px #1b1719
+}
+#book.passport .pp-cassette span{flex:1;max-width:46px;height:6px;border-radius:2px;background:#efe5cc}
+#book.passport .pp-tape h3{margin:2px 0 0;font:400 19px/1.14 var(--serif);color:var(--ink)}
+#book.passport .pp-tape-clue{margin:2px 0 0;font:italic 16px/1.3 var(--italic);color:var(--pp-muted);text-wrap:pretty}
+#book.passport .pp-tape-note{margin:0;font:400 16px/1.32 var(--serif);color:var(--ink);text-wrap:pretty}
+#book.passport .pp-tape-foot{
+ margin:14px 0 0;padding-top:11px;border-top:1px dotted var(--pp-rule);
+ font:italic 16px/1.3 var(--italic);color:var(--pp-muted)
+}
+
+#book.passport .pp-reward{
+ margin-top:14px;padding:15px 16px;border-radius:3px;
+ background:linear-gradient(145deg,#fffbf0,#f4e4be);
+ border:1.5px solid #b57e1f;
+ box-shadow:inset 0 0 0 2px #fff8df,0 4px 16px #2a180a1a
+}
+#book.passport .pp-reward-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px}
+#book.passport .pp-reward-top>div{flex:1 1 260px;min-width:0}
+#book.passport .pp-reward-kicker{display:block;font:11px/1.1 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:#8a5a0d;margin-bottom:3px}
+#book.passport .pp-reward h3{margin:0 0 4px;font:400 24px/1.1 var(--serif);color:var(--ink)}
+#book.passport .pp-reward p{margin:0;font:16px/1.3 var(--serif);color:#473423}
+#book.passport .pp-switch{
+ flex:none;min-height:44px;padding:6px 12px;gap:10px;border-radius:3px;
+ border:1px solid #8a5a0d78;background:#fffaf0;color:var(--ink);font:13px/1.1 var(--mono)
+}
+#book.passport .pp-switch-track{
+ width:38px;height:22px;border-radius:99px;padding:2px;display:flex;align-items:center;
+ background:#a89680;transition:background-color 140ms ease
+}
+#book.passport .pp-switch-track i{
+ width:18px;height:18px;border-radius:50%;background:#fffaf0;
+ box-shadow:0 1px 3px #1b120a55;transition:transform 140ms ease
+}
+#book.passport .pp-switch[aria-checked=true] .pp-switch-track{background:var(--pp-gold)}
+#book.passport .pp-switch[aria-checked=true] .pp-switch-track i{transform:translateX(16px)}
+#book.passport .pp-reward-actions{margin-top:11px;display:flex;flex-wrap:wrap;gap:8px}
+#book.passport .pp-postscript-btn{
+ min-height:44px;padding:0 14px;border-radius:3px;background:var(--ink);color:var(--paper);
+ font:13px/1.1 var(--mono)
+}
+#book.passport .pp-postscript-btn .ic{width:15px;height:15px}
+#book.passport .pp-postscript{
+ margin-top:12px;padding:12px 14px;border-top:1px dashed #8a5a0d7a;
+ background:#fffbf2b5;border-radius:2px
+}
+#book.passport .pp-postscript.is-reading{animation:pp-note-flash 520ms ease}
+@keyframes pp-note-flash{
+ 0%{box-shadow:0 0 0 2px var(--pp-gold)}
+ 100%{box-shadow:0 0 0 0 transparent}
+}
+#book.passport .pp-postscript-head{font:12px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--red);margin-bottom:5px}
+#book.passport .pp-postscript p{font:italic 17px/1.36 var(--italic);color:var(--ink)}
+
+/* Non-blocking stamped PB / medal toast upgrade on #toast */
+#toast.pb-toast{
+ --pp-stripe:var(--red);
+ background:var(--paper);
+ color:var(--ink);
+ border:1px solid #593e2855;
+ border-left:5px solid var(--pp-stripe);
+ font:400 16px/1.26 var(--serif);
+ font-style:normal;
+ text-shadow:none;
+ box-shadow:0 8px 24px #12080a57;
+ backdrop-filter:none;
+ -webkit-backdrop-filter:none;
+ pointer-events:none;
+ max-width:min(520px,calc(100% - 28px))
+}
+#toast.pb-toast[data-medal=bronze]{--pp-stripe:#b97443}
+#toast.pb-toast[data-medal=silver]{--pp-stripe:#7e8b99}
+#toast.pb-toast[data-medal=gold]{
+ --pp-stripe:#cc9220;
+ box-shadow:0 0 0 1px #e2b04688,0 8px 26px #12080a66
+}
+
+@media (hover:hover) and (pointer:fine){
+ #book.passport .pp-tabs button:not([aria-selected=true]):hover{border-color:var(--ink);color:var(--ink)}
+ #book.passport .pp-go:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+ #book.passport .pp-postscript-btn:hover{background:var(--red)}
+ #book.passport .pp-switch:hover{border-color:var(--ink)}
+}
+
+@container (max-width:600px){
+ #book.passport .pp-grid,#book.passport .pp-tapes-grid{grid-template-columns:minmax(0,1fr)}
+ #book.passport .pp-tabs{gap:6px}
+ #book.passport .pp-tabs button{padding:6px 10px;font-size:13px}
+}
+@container (max-width:420px){
+ #book.passport{padding:4px 12px 18px;width:calc(100% - 12px)}
+ #book.passport .pp-head{margin:10px 0 11px}
+ #book.passport .pp-tabs button{flex-direction:column;align-items:flex-start;gap:2px;padding:7px 10px}
+ #book.passport .pp-track,#book.passport .pp-tape{padding:10px 11px}
+ #book.passport .pp-track h3{font-size:18px}
+ #book.passport .pp-reward{padding:12px}
+ #book.passport .pp-switch{width:100%;justify-content:space-between}
+}
+@media (prefers-reduced-motion:reduce){
+ #book.passport .pp-pip.is-earned,#book.passport .pp-postscript.is-reading{animation:none}
+ #book.passport .pp-tabs button,#book.passport .pp-go,#book.passport .pp-switch-track,#book.passport .pp-switch-track i{transition:none}
+}

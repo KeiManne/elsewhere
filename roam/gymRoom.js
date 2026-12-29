@@ -1,5 +1,6 @@
 import {finish as surface} from './stock.js';
 import {streetView} from './streetView.js';
+import {streetPlate} from './streetPlate.js';
 import streets from './surfaces/ocean-drive.webp';
 import {gymDoor,slidingFrame} from './gymWindow.js';
 import {grainPixels} from './grain.js';
@@ -666,7 +667,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
  const entrance=group(root);
  // Keep the car the player left outside. A map jump has no outgoing street.
  const outside=api.fromStreet?.((renderer,city)=>streetView(T,renderer,city,gymDoor.z,.38,96));
- const pane=outside?.texture||new T.TextureLoader().load(streets);
+ const pane=outside?.texture||streetPlate(T,streets);
  if(!outside)pane.colorSpace=T.SRGBColorSpace;
  const view=panel(entrance,0,1.659,.196,9.176,3.381,pane,PI,true);
  if(outside)view.material.addEventListener('dispose',()=>outside.dispose());
@@ -718,7 +719,7 @@ export function* gymRoom(T,scene,camera,api={},cast){
  }
  // Wall fans sit above the cubbies. The wire guards stay fixed as the rotors turn.
  const fans=[],guardRing=new T.TorusGeometry(1,.021,4,26);
- for(const z of [-4.73,-10.53,-16.958,-21.234]){
+ for(const z of [-4.73,-9.5,-16.958,-21.234]){
    const x=8.224,y=2.931;
    pipe(x,y,z,8.869,y,z,.111,steel);
    for(let i=1;i<7;i++)piece(guardRing,steelWork,x-.133,y,z,i*.072,i*.072,i*.072,steel,-PI/2);

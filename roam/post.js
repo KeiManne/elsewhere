@@ -1,4 +1,5 @@
 import {places} from './places.js';
+import {ALBA_POSTSCRIPT} from './keepsakes.js';
 // A stamp records a first interaction. The longer jobs are for anyone who stays.
 export const routes=[
  {id:'liner',keys:['liner-blade','liner-pin','liner-swing','liner-amber'],title:places.liner.name,ink:'#194f66',art:'blade',job:'Pick up the blue saber on the ramp.',after:'Gale called off the storm.',extra:'Visit the cantina and ask about the night shift.',done:'liner-storm',destination:'cantina'},
@@ -102,9 +103,10 @@ export function post($,api,found,remember,page,go,close){
      '<h2 id="heading">What’s the meaning of <em>life?</em></h2>'+
      (ready?'<section class="parcel">'+landing()+'<p>'+message+'</p><button class="action" data-job="'+dest+'">'+label+' '+api.icons.arrow+'</button></section>':'<p>'+message+'</p>')+
      summary+
-     '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="destinations-link">Worlds '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button><button data-feedback>Feedback '+api.icons.arrow+'</button></div>','postbook');
+     '<div class="postlist">'+lines+'</div><div class="postlinks"><button id="portrait">Player '+api.icons.arrow+'</button><button id="destinations-link">Worlds '+api.icons.arrow+'</button><button id="passport-link">Passport '+api.icons.arrow+'</button><button id="roll">Credits '+api.icons.arrow+'</button><button data-feedback>Feedback '+api.icons.arrow+'</button></div>','postbook');
    $('#booktop').textContent=api.player+'  /  '+count+' of 4 stamps';
    $('#destinations-link').onclick=()=>{close();api.showWorlds()};
+   const passLink=$('#passport-link');if(passLink)passLink.onclick=()=>api.passport?.open('medals');
    $('#roll').onclick=api.credits;$('#portrait').onclick=api.portrait;
    for(const b of document.querySelectorAll('[data-job]'))b.onclick=()=>{
      const key=b.dataset.job;
@@ -143,6 +145,9 @@ export function post($,api,found,remember,page,go,close){
        if(!api.reduced)paper.animate([{transform:'perspective(740px) rotateY('+(show?-84:84)+'deg)'},{transform:'perspective(740px) rotateY(0)'}],{duration:360,easing:'cubic-bezier(.16,.74,.23,1)'});
        api.foley('paper')
      }
+   }
+   if(api.keepsakes?.count?.()===8){
+     scrap.insertAdjacentHTML('afterend','<section class="pp-postscript-card alba-answer-postscript"><h3>'+ALBA_POSTSCRIPT.heading+'</h3><p>'+ALBA_POSTSCRIPT.body+'</p></section>')
    }
    if(!api.reduced)scrap.animate([{transform:'translateY(43px) rotate(3deg) scale(.78)',opacity:0},{transform:'translateY(0) rotate(-4deg) scale(1)',opacity:1}],{duration:670,easing:'cubic-bezier(.15,.73,.21,1)'})
  }

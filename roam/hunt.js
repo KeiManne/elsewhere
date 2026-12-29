@@ -19,7 +19,13 @@ const routes=[
  ['miner','huntsman'],['sentry','pod'],['huntsman','miner'],['pod','sentry','miner'],['sentry','huntsman','pod'],['miner','pod']
 ];
 export function hunt(T,scene,api,kit,get,liquid,p,life,pack,dig,blast,hurt){
+ const before=scene.children.length;
  const models=burrowModels(T,scene,kit),actors=[],arrows=[],moths=[];
+ const meshes=scene.children.slice(before);
+ for(const m of meshes)m.userData.warmAlways=true;
+ const warmGroup=new T.Group();
+ warmGroup.visible=false;
+ warmGroup.children.push(...meshes);
  const lamp=new T.Vector4(0,0,0,0);
  let fallen={};
  try{
@@ -348,5 +354,5 @@ export function hunt(T,scene,api,kit,get,liquid,p,life,pack,dig,blast,hurt){
  function cancel(){
    lower();threat=null;cooldown=0;arrows.length=0;quiet=2.88
  }
- return {attack,control,update,lamp,cancel,lower,pet,occupied,get threat(){return threat?.hp>0?threat:null},get drawn(){return draw},swing(){const fire=swung;swung=false;return fire}}
+ return {attack,control,update,lamp,cancel,lower,pet,occupied,meshes,warmGroup,get threat(){return threat?.hp>0?threat:null},get drawn(){return draw},swing(){const fire=swung;swung=false;return fire}}
 }

@@ -3,7 +3,7 @@ export function controls($,send,status){
   const thumbs=$('#thumbs'),pressed=new Map();
   let mode='',steering=false,cancelJump=false;
   let drag=null,dx=0,dy=0,x=0,z=0,joy=null,lastForward=-1,sprint=false,repeat=0;
-  const match={KeyP:'post',KeyT:'launch',KeyV:'view',KeyX:'swing',KeyI:'bag',KeyB:'bag',KeyG:'tool',KeyM:'map',KeyQ:'exit',Escape:'escape',KeyE:'use',KeyF:'switch',Space:'jump',Enter:'use',KeyR:'reset'};
+  const match={KeyP:'post',KeyT:'launch',KeyV:'view',KeyX:'swing',KeyI:'bag',KeyB:'bag',KeyG:'tool',KeyM:'map',KeyO:'camera',KeyQ:'exit',Escape:'escape',KeyE:'use',KeyF:'switch',Space:'jump',Enter:'use',KeyR:'reset'};
   const street=()=>['city','melbourne','nyc'].includes(status().id);
   const key=k=>Number(held.has(k));
   function center(){joy=null;x=z=0;knob.style.transform='';delete stick.dataset.down}
@@ -24,7 +24,7 @@ export function controls($,send,status){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)free();else clear()});
   addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='KeyW')sprint=false});
   addEventListener('keydown',e=>{
-    if(!guide.hidden||e.target?.matches?.('input,textarea,select'))return;
+    if(!guide.hidden||status().photo||e.target?.matches?.('input,textarea,select'))return;
     const k=e.code||e.key;
     if(status().id==='valley'&&k.startsWith('Control')){held.add(k);return}
     if(e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||e.repeat&&k!=='Space'&&!k.startsWith('Arrow'))return;
@@ -50,7 +50,7 @@ export function controls($,send,status){
   });
   view.addEventListener('contextmenu',e=>e.preventDefault());
   view.addEventListener('wheel',e=>{
-    if(status().id==='valley'&&!status().modal){e.preventDefault();send(e.deltaY>0?'next':'prev')}
+    if(status().id==='valley'&&!status().modal&&!status().photo){e.preventDefault();send(e.deltaY>0?'next':'prev')}
   },{passive:false});
   // macOS can report a Control-click as either button. Remember the
   // physical button until release, even if Control comes up first.
@@ -61,7 +61,7 @@ export function controls($,send,status){
     send('secondary');return true
   }
   view.onpointerdown=e=>{
-    if(drag||e.button===1||$('#playing').classList.contains('choosing'))return;
+    if(drag||e.button===1||status().photo||$('#playing').classList.contains('choosing'))return;
     view.focus({preventScroll:true});
     if(document.pointerLockElement===view)return;
     if(place(e))return

@@ -168,7 +168,12 @@ const fragmentShader=`
        contact*=1.-.64*under*(1.-smoothstep(.005,.037,p.y-served.y));
      }
    }
-   vec3 col=c*(vec3(.024,.018,.021)+light)*contact;
+   // Subtle warm under-counter toe-kick floor bounce lifts bar stools and
+   // lower floor out of crushed black while keeping the upper room untouched.
+   float toeHeight=1.-smoothstep(.16,.96,p.y);
+   float toeBand=smoothstep(-5.65,-4.92,p.z)*(1.-smoothstep(-4.35,-2.45,p.z))*smoothstep(-3.85,-3.1,p.x)*(1.-smoothstep(2.45,3.55,p.x));
+   float toeKick=toeHeight*(.38+.62*toeBand);
+   vec3 col=c*(vec3(.024,.018,.021)+light+vec3(.06,.038,.021)*toeKick)*contact;
    vec3 norm=normalize(n+v);
    vec3 r=reflect(-eye,norm);
    float rim=1.-clamp(dot(norm,eye),0.,1.);
@@ -205,6 +210,7 @@ const fragmentShader=`
        col+=sky*shine*(.344+rim*rim*1.48)*contact;
      }else col+=sky*shine*(.19+rim*rim*1.94);
    }
+   if(kind==7.&&toeKick>.001)col+=vec3(.018,.011,.006)*toeKick*(.28+rim*rim*1.1)*contact;
    if(kind==4.)col+=vec3(.0064,.0041,.00235);
    if(sizzle>.001&&(kind==6.||kind==7.)&&p.z>-5.76&&p.z<-4.86&&abs(p.x+.827)<.86&&p.y>1.&&p.y<1.38){
      float nearCounter=(1.-smoothstep(.16,.84,abs(p.x+.827)))*(1.-smoothstep(.14,.48,abs(p.z+5.34)));
@@ -414,6 +420,13 @@ export function kitchenLight(T){
          outgoingLight=fill*(room*(1.-.34*key)+(.117+.57*key)*outgoingLight
            +key*(dye*.384*cooling+fringe)+.017*velvet*shade);
          outgoingLight+=audience*knee*(.288*edge*diffuseColor.rgb+.086*velvet)*shade;
+         // Subtle warm under-counter toe-kick floor bounce lifts diners'
+         // lower legs, knees and shoes out of crushed black below y ~ 0.94.
+         float toeHeight=1.-smoothstep(.14,.94,diningPoint.y);
+         float toeBand=smoothstep(-5.65,-4.92,diningPoint.z)*(1.-smoothstep(-4.35,-2.45,diningPoint.z))*smoothstep(-3.85,-3.1,diningPoint.x)*(1.-smoothstep(2.45,3.55,diningPoint.x));
+         float toeKick=audience*toeHeight*(.42+.58*toeBand);
+         float lowLift=.55+.45*max(0.,-behind.y);
+         outgoingLight+=(dye*vec3(.06,.038,.021)+vec3(.0042,.0026,.0014)*(.35+velvet))*toeKick*lowLift;
          if(diningPoint.x>3.4){
            // The nearest votive lights faces and palms from below.
            vec3 dz=candleZ-diningPoint.z;

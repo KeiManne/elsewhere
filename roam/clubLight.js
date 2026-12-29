@@ -344,6 +344,7 @@ function frenchPolish(T,scene,counter){
    }
  });
  const pass=panel.onBeforeRender,u=panel.material.uniforms,target=panel.getRenderTarget();
+ if(compact){target.texture.format=T.RGBFormat;target.texture.internalFormat='R11F_G11F_B10F'}
  const pace=mirrorFrame(T,15,1.08);
  let hasFrame=false;
  u.oiled={value:counter.plate};u.counterReady=counter.loaded;
@@ -356,8 +357,12 @@ function frenchPolish(T,scene,counter){
    u.strength.value=0;
    const active=renderer.getRenderTarget();
    if(!renderer.autoClear||active&&active!==area.userData.mainView||area.userData.lowPower||eye.position.y<=1.076)return;
-   if(!renderer.extensions.has('EXT_color_buffer_float'))target.texture.type=T.UnsignedByteType;
-   const view=area.userData.touchAuto?(hasFrame&&area.userData.shadowUpdated?null:pace(eye,performance.now()*.001,0)):eye;
+   if(!renderer.extensions.has('EXT_color_buffer_float')){
+     target.texture.format=T.RGBAFormat;target.texture.internalFormat=null;target.texture.type=T.UnsignedByteType
+   }
+   const scale=area.userData.perf?.reflectionScale??1;
+   const paced=area.userData.touchAuto||scale<1;
+   const view=paced?(hasFrame&&area.userData.shadowUpdated?null:pace(eye,performance.now()*.001,0,scale)):eye;
    if(view){
      const update=area.matrixWorldAutoUpdate;
      area.matrixWorldAutoUpdate=false;
@@ -402,15 +407,30 @@ function tonearm(T,scene,pivot){
 }
 
 export function* listeningRoom(T,scene,records,arm,glow){
- const counter=reliefMap(T,scene,top);
- const walnut=reliefMap(T,scene,wood),leather=reliefMap(T,scene,hide);
+ const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
+ const plateCap=compact?512*512:undefined;
+ // Cap tiled surface maps on touch/low-power tiers to keep Chiefs' single-room
+ // VRAM footprint lean without introducing softness on counter grain or prints.
+ function roomRelief(url){
+   if(!compact)return reliefMap(T,scene,url);
+   const loaded={value:0},plate=new T.Texture();
+   plate.wrapS=plate.wrapT=T.RepeatWrapping;plate.anisotropy=4;
+   if(typeof url==='string'&&url&&typeof document!=='undefined'){
+     streetPlate(T,url,plate,()=>{loaded.value=1},undefined,plateCap)
+   }
+   return {plate,loaded}
+ }
+ const counter=roomRelief(top);
+ const walnut=roomRelief(wood),leather=reliefMap(T,scene,hide);
  const lit={value:0},printed={value:0},exposed={value:0};
- const photos=streetPlate(T,session,new T.Texture(),()=>{exposed.value=1});
+ const photos=streetPlate(T,session,new T.Texture(),()=>{exposed.value=1},undefined,plateCap);
  photos.colorSpace=T.SRGBColorSpace;photos.anisotropy=4;
- const atlas=streetPlate(T,lighting,new T.Texture(),()=>{lit.value=1});
- atlas.userData.exact=true;atlas.generateMipmaps=false;atlas.minFilter=atlas.magFilter=T.LinearFilter;
- const press=streetPlate(T,print,new T.Texture(),()=>{printed.value=1});
- press.colorSpace=T.SRGBColorSpace;press.anisotropy=8;
+ const atlasTex=new T.Texture();
+ if(!compact)atlasTex.userData.exact=true;
+ const atlas=streetPlate(T,lighting,atlasTex,()=>{lit.value=1},undefined,compact?832*592:undefined);
+ atlas.generateMipmaps=false;atlas.minFilter=atlas.magFilter=T.LinearFilter;
+ const press=streetPlate(T,print,new T.Texture(),()=>{printed.value=1},undefined,plateCap);
+ press.colorSpace=T.SRGBColorSpace;press.anisotropy=compact?4:8;
  const {pieces}=yield* soundRoom(T);
  scene.userData.rightHand={value:1};
  arm.userData.mechanism={value:new T.Vector4(0,-.889,-.446,0)};
@@ -430,8 +450,10 @@ export function* listeningRoom(T,scene,records,arm,glow){
  }
  yield;
  const ready={value:0};
- const stairAtlas=streetPlate(T,landing,new T.Texture(),()=>{ready.value=1});
- stairAtlas.userData.exact=true;stairAtlas.generateMipmaps=false;stairAtlas.minFilter=stairAtlas.magFilter=T.LinearFilter;
+ const stairTex=new T.Texture();
+ if(!compact)stairTex.userData.exact=true;
+ const stairAtlas=streetPlate(T,landing,stairTex,()=>{ready.value=1},undefined,compact?480*384:undefined);
+ stairAtlas.generateMipmaps=false;stairAtlas.minFilter=stairAtlas.magFilter=T.LinearFilter;
  const flight=new T.ShaderMaterial({vertexShader,fragmentShader,lights:true,uniforms:{
    ...material.uniforms,atlas:{value:stairAtlas},lit:ready
  }});

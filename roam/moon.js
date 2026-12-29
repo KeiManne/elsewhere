@@ -434,7 +434,7 @@ export function* buildMoon(T,scene,camera,api){
  scene.add(sun,sun.target,new T.HemisphereLight(0x899cc2,0x776156,.38));
  yield;
  const page=delivery(T,scene,ground,noise,api),feet=tracks(T,scene,ground,rand,frame.sun,false,stones);
- const ship=makeSkiff(T,scene,keithHead,{dust:false}),wings=glider(T,ship);
+ const ship=makeSkiff(T,scene,keithHead,{dust:false,gold:!!api.keepsakes?.goldActive}),wings=glider(T,ship);
  const gear=landingGear(T,scene,ground,feet);
  plateHull(T,scene,ship.fairing,'skiff');
  plateHull(T,scene,wings.paint,'wing');
@@ -614,7 +614,7 @@ export function* buildMoon(T,scene,camera,api){
    approach=runIn(info);age=api.reduced?3:-approach;
    landed=api.reduced
  }
- return {get approach(){return approach},arrive,portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():api.exit(),
+ return {get approach(){return approach},arrive,setGold:on=>ship.setGold?.(on),portrait:explorer.root,update,action,items,recover:start,equip:id=>id==='paper'?api.answer():api.exit(),
    get soundArea(){return age<1.34||departure>.38?'orbit':'moon'},
    get motorSpeed(){return departure?11*smooth(.36,2.62,departure):age<1.86?8*(1-smooth(-2.31,1.34,age)):null},
    chart:()=>({x,z,yaw,hide:true,ground,points:api.has('answer')?[pad]:[paper,pad]})}

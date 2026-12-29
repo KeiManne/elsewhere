@@ -127,11 +127,20 @@ export function sign(T,room,x,y,z,w,h,yaw,paint,width=512,key){
    const print=editions.get(room).get(key);
    if(print)return place(print.clone())
  }
- const canvas=document.createElement('canvas');canvas.width=width;
- canvas.height=Math.max(16,Math.round(width*h/w));
+ const rawH=Math.max(16,Math.round(width*h/w));
+ let host=room;
+ while(host&&!host.isScene)host=host.parent;
+ const compact=!!(host?.userData?.touchAuto||host?.userData?.lowPower);
+ const scale=compact&&width>=128?.62:1;
+ const canvas=document.createElement('canvas');
+ canvas.width=Math.max(16,Math.round(width*scale));
+ canvas.height=Math.max(16,Math.round(rawH*scale));
  const ctx=canvas.getContext('2d');
- paint(ctx,width,canvas.height);
+ if(scale!==1){ctx.save?.();ctx.scale?.(scale,scale)}
+ paint(ctx,width,rawH);
+ if(scale!==1)ctx.restore?.();
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ map.userData.logicalWidth=width;map.userData.logicalHeight=rawH;
  map.anisotropy=4;
  const mat=new T.MeshBasicMaterial({map,alphaTest:.4});
  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);

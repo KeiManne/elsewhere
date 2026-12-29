@@ -18,11 +18,13 @@ import concreteFinish from './surfaces/footpathR.jpg';
 const sky=`
  varying vec3 ray;
  uniform sampler2D clouds;
+ uniform float uSunElev,uNight;
+ uniform vec3 uMoodSky,uMoodHorizon;
  void main(){
-   vec3 d=normalize(ray),sun=normalize(vec3(-.21,.205,-1.));
+   vec3 d=normalize(ray),sun=normalize(vec3(-.21,uSunElev,-1.));
    float h=max(0.,d.y),r=length(d-sun);
    vec2 bearing=normalize(d.xz+vec2(.000001));
-   float warm=exp(-r*2.47);
+   float warm=exp(-r*2.47)*(1.-.82*uNight);
    // The plate is the top half of Keith's photograph. Remap the original
    // sky row (.596) and its vertical pitch into the cropped texture.
    // Two continuous horizontal projections keep the seam out of the sky.
@@ -30,25 +32,31 @@ const sky=`
    vec3 cloud=texture2D(clouds,uv).rgb;
    vec3 reverse=texture2D(clouds,vec2(.5+.46*bearing.y,uv.y+.027)).rgb;
    cloud=mix(cloud,reverse,.45*smoothstep(.45,.95,abs(bearing.x)));
-   vec3 zenith=mix(vec3(.044,.154,.366),vec3(.276,.474,.832),exp(-h*2.43));
+   vec3 zenith=mix(vec3(.044,.154,.366),vec3(.276,.474,.832),exp(-h*2.43))*uMoodSky;
    float deck=(1.-smoothstep(.49,.72,h))*smoothstep(.022,.118,h)*step(.01,dot(cloud,cloud));
-   vec3 c=mix(zenith,cloud*cloud*vec3(1.01,1.,1.09),.62*deck);
-   c=mix(c,vec3(.94,.628,.414),.81*exp(-h*7.3));
-   c+=vec3(.415,.187,.062)*warm+vec3(.06,.042,.034)*exp(-h*10.);
-   c+=vec3(1.31,.77,.32)*exp(-r*13.)+vec3(1.66,.799,.353)*exp(-r*41.);
-   c=mix(c,vec3(28.,20.,12.),1.-smoothstep(.0108,.013,r));
+   vec3 c=mix(zenith,cloud*cloud*vec3(1.01,1.,1.09)*mix(vec3(1.),uMoodSky,.85),.62*deck);
+   c=mix(c,uMoodHorizon,.81*exp(-h*7.3));
+   float sunVis=smoothstep(-.05,.06,uSunElev);
+   c+=vec3(.415,.187,.062)*warm+vec3(.06,.042,.034)*exp(-h*10.)*(1.-.65*uNight);
+   c+=(vec3(1.31,.77,.32)*exp(-r*13.)+vec3(1.66,.799,.353)*exp(-r*41.))*sunVis;
+   c=mix(c,vec3(28.,20.,12.),(1.-smoothstep(.0108,.013,r))*sunVis);
+   if(uNight>.01){
+     vec2 sp=vec2(atan(d.x,d.z),asin(clamp(d.y,-1.,1.)))*210.;
+     float st=step(.989,hash(floor(sp)))*(1.-smoothstep(0.,.42,length(fract(sp)-.5)));
+     c+=vec3(.88,.93,1.)*st*smoothstep(.14,.38,h)*uNight*.85;
+   }
    // The mountains beyond the coast. Leave open sky over the western bay.
    for(int i=0;i<3;i++){
      float k=float(i);
      vec2 ridge=bearing*(4.4+1.6*k)+vec2(2.9,6.7)*k;
      float high=(.042+.123*strata(ridge)-.033*k)*(.58+.42*smoothstep(-.93,-.17,bearing.x));
      float facets=n(ridge*6.+vec2(15.,-8.)*h);
-     vec3 rock=mix(vec3(.601,.428,.412),vec3(.102,.131,.183),.315*k);
-     rock+=warm*vec3(.405,.2,.096)+.039*(facets-.5);
-     rock=mix(rock,vec3(.76,.471,.378),.32*smoothstep(.0,.058,high-h));
+     vec3 rock=mix(vec3(.601,.428,.412),vec3(.102,.131,.183),.315*k)*mix(vec3(1.),uMoodSky,.72);
+     rock+=warm*vec3(.405,.2,.096)+.039*(facets-.5)*(1.-.5*uNight);
+     rock=mix(rock,mix(vec3(.76,.471,.378),uMoodHorizon,clamp(uNight*1.1,0.,1.)),.32*smoothstep(.0,.058,high-h));
      c=mix(c,rock,(1.-smoothstep(high-.0008,high+.0008,d.y))*.93);
    }
-   if(d.y<0.)c=mix(c,vec3(.21,.322,.445),smoothstep(.0,.032,-d.y));
+   if(d.y<0.)c=mix(c,vec3(.21,.322,.445)*mix(vec3(1.),uMoodSky,.8),smoothstep(.0,.032,-d.y));
    gl_FragColor=vec4(max(c,0.),1.);
    #include <colorspace_fragment>
  }`;
@@ -63,6 +71,8 @@ const asphalt=repairs+surfaceWake+`
  uniform sampler2D reflections;
  uniform sampler2D shade;
  uniform sampler2D pavement,pavementR,concrete,concreteR;
+ uniform float uSunElev,uNight;
+ uniform vec3 uMoodHorizon;
  // The scan stores albedo variation in R and tangent-space normal XY in GB.
  // The larger, rotated second sample breaks the repetition on a long drive.
  vec3 mineral(sampler2D scan,vec2 uv){
@@ -72,7 +82,7 @@ const asphalt=repairs+surfaceWake+`
    return dot(surface,surface)<.001?vec3(.5):surface;
  }
  float highlight(vec3 eye,vec2 slope,float rough){
-   vec3 halfway=normalize(eye+normalize(vec3(-.21,.205,-1.)));
+   vec3 halfway=normalize(eye+normalize(vec3(-.21,max(.04,uSunElev),-1.)));
    float nh=max(0.,dot(halfway,normalize(vec3(slope.x,1.,slope.y))));
    float a2=rough*rough*rough*rough;
    float div=nh*nh*(a2-1.)+1.;
@@ -259,7 +269,7 @@ const asphalt=repairs+surfaceWake+`
        float sheen=highlight(v,(stone.gb-.5)*1.3,clamp(.64+wear,.55,.74));
        c+=vec3(1.,.73,.48)*light*.026*sheen;
      }
-     c*=mix(vec3(.487,.597,.739),vec3(1.218,1.084,.945),light);
+     c*=mix(mix(vec3(.487,.597,.739),vec3(.24,.30,.44),uNight),mix(vec3(1.218,1.084,.945),vec3(.52,.60,.82),uNight),light);
      c*=1.-.19*exp(-2.1*dot(visitor-p,visitor-p));
    }else if(p.x>=71.){
      c=mix(vec3(.262,.218,.175),vec3(.722,.568,.439),.3+.47*aggregate);
@@ -280,8 +290,8 @@ const asphalt=repairs+surfaceWake+`
      c=mix(vec3(.083,.266,.341),vec3(.315,.658,.586),depth)*(.854+.246*aggregate+.16*swell.y);
      c=mix(c,reflected,.204+.531*fresnel);
      // Sun flecks have one direction, shared with the boulevard.
-     float h=clamp(dot(normal,normalize(v+normalize(vec3(-.21,.205,-1.)))),0.,1.);
-     c+=vec3(1.,.762,.439)*(2.26*pow(h,836.)+.36*pow(h,77.));
+     float h=clamp(dot(normal,normalize(v+normalize(vec3(-.21,max(.04,uSunElev),-1.)))),0.,1.);
+     c+=vec3(1.,.762,.439)*(2.26*pow(h,836.)+.36*pow(h,77.))*(1.-.72*uNight);
      vec2 local=p-wake.xy;
      if(dot(local,local)<3025.){
        vec2 axis=vec2(sin(wake.z),cos(wake.z));
@@ -308,21 +318,24 @@ const asphalt=repairs+surfaceWake+`
      float foam=smoothstep(-2.74,.1,dist+.52*wave)*smoothstep(.3,2.5,roll);
      c=mix(c,vec3(.939,.968,.914),foam*(.267+.37*salt+.34*smoothstep(.58,.94,wave)));
    }
-   c=mix(c,vec3(.95,.718,.603),smoothstep(36.,220.,d)*.71);
+   vec3 mistTint=uMoodHorizon*mix(vec3(1.0106,1.1433,1.4565),vec3(1.),clamp(uNight,0.,1.));
+   c=mix(c,mistTint,smoothstep(36.,220.,d)*.71);
    gl_FragColor=vec4(pow(max(c+.007*(hash(gl_FragCoord.xy)-.5),vec3(0.)),vec3(2.2)),1.);
    #include <colorspace_fragment>
  }`;
 
 const facade=`
  varying vec2 face; varying vec3 tint; varying vec3 pos; varying float west;
+ uniform float uNight;
+ uniform vec3 uMoodSky,uMoodHorizon;
  void main(){
-   vec3 base=pow(tint,vec3(.4545))*(1.75-west);
+   vec3 base=pow(tint,vec3(.4545))*(1.75-west)*mix(vec3(1.),uMoodSky,.68);
    float distanceToLens=distance(pos,cameraPosition);
    vec2 p=face*vec2(.69,.324);
    float h=hash(floor(p)),row=hash(vec2(floor(p.y),9.));
    vec2 f=fract(p);float aperture=step(.18,f.y)*step(f.y,.827)*step(.08,f.x)*step(f.x,.866)*step(west,1.42);
-   vec3 pane=mix(vec3(.162,.232,.285),vec3(.547,.633,.656),.55*h+.2*row+.12*west);
-   pane=mix(pane,vec3(1.,.628,.332),step(.791,h)*.65);
+   vec3 pane=mix(vec3(.162,.232,.285),vec3(.547,.633,.656),.55*h+.2*row+.12*west)*mix(vec3(1.),uMoodSky,.65);
+   pane=mix(pane,mix(vec3(1.,.628,.332),vec3(1.15,.68,.32),uNight),step(.791-.24*uNight,h)*(.65+.75*uNight));
    pane*=.66+.31*step(f.y,.76)+.06*step(.57,f.x);
    // Real window recesses at street level. The view into a room moves
    // behind the frame as a driver passes. Fade before blinds start to alias.
@@ -337,11 +350,11 @@ const facade=`
      float rail=smoothstep(.009,.029,abs(f.x-.483));
      float blind=1.-smoothstep(.0,.052,inside.y-(.24+h*.88));
      float slat=smoothstep(.1,.42,fract(inside.y*13.))*.34;
-     float neon=step(.84,h)*smoothstep(.72,.743,inside.y)*(1.-smoothstep(.778,.83,inside.y));
+     float neon=step(.84-.22*uNight,h)*smoothstep(.72,.743,inside.y)*(1.-smoothstep(.778,.83,inside.y));
      vec3 interior=pane*(.24+.52*opening)*(.77+.23*lintel);
-     interior+=vec3(1.,.618,.247)*neon*opening;
-     interior=mix(vec3(.43,.367,.301)*(.68+slat),interior,blind);
-     vec3 reflected=mix(vec3(.986,.684,.493),vec3(.314,.481,.657),smoothstep(-.02,.5,look.y));
+     interior+=vec3(1.,.618,.247)*neon*opening*(1.+.65*uNight);
+     interior=mix(vec3(.43,.367,.301)*(.68+slat)*mix(vec3(1.),uMoodSky,.55),interior,blind);
+     vec3 reflected=mix(mix(vec3(.986,.684,.493),uMoodHorizon,clamp(uNight*1.1,0.,1.)),vec3(.314,.481,.657)*uMoodSky,smoothstep(-.02,.5,look.y));
      float rim=smoothstep(.017,.04,min(min(f.x-.08,.866-f.x),min(f.y-.18,.827-f.y)));
      pane=mix(pane,mix(vec3(.143,.118,.11),mix(interior,reflected,.098+.68*pow(glancing,3.)),rim*rail),detail);
      float sill=1.-smoothstep(.004,.033,abs(f.y-.167));
@@ -349,11 +362,19 @@ const facade=`
    }
    base=mix(base,pane,aperture);
    base*=.85+.134*step(f.y,.927)+.041*n(face*6.);
-   vec3 haze=mix(vec3(.982,.663,.476),vec3(.708,.643,.587),smoothstep(.0,48.,pos.y));
+   float hazeMix=clamp(uNight*1.2,0.,1.);
+   vec3 haze=mix(mix(vec3(.982,.663,.476),uMoodHorizon,hazeMix),mix(vec3(.708,.643,.587),uMoodHorizon*.85,hazeMix),smoothstep(.0,48.,pos.y));
    base=mix(base,haze,1.-exp(-.000079*distanceToLens*distanceToLens));
    gl_FragColor=vec4(pow(max(base,vec3(.0)),vec3(2.2)),1.);
    #include <colorspace_fragment>
  }`;
+
+const moodPresets={
+ default:{uSunElev:.205,uMoodSky:[1,1,1],uMoodHorizon:[.94,.628,.414],uNight:0,key:[0xffcd92,6.25],fill:[0x82abf9,.48],skyLight:[0xb8cff5,0xb57759,1.23],fog:[0xb6a698,.0054]},
+ golden:{uSunElev:.09,uMoodSky:[.88,.8,.92],uMoodHorizon:[1.02,.56,.3],uNight:.25,key:[0xff9b52,5.6],fill:[0x7a8ee0,.62],skyLight:[0x8ea9e6,0xd17e52,1.18],fog:[0xd48e66,.0061]},
+ blue:{uSunElev:-.02,uMoodSky:[.36,.44,.78],uMoodHorizon:[.66,.42,.46],uNight:.72,key:[0x6f96dc,1.75],fill:[0xff8b52,1.05],skyLight:[0x4b6cb0,0x6b4d63,.98],fog:[0x3b486e,.0066]},
+ night:{uSunElev:-.16,uMoodSky:[.12,.16,.34],uMoodHorizon:[.15,.2,.34],uNight:1,key:[0x7ea2dc,1.15],fill:[0x4db5ff,1.15],skyLight:[0x2a3f72,0x3e2d45,.76],fog:[0x19223b,.0074]}
+};
 
 // The shadow map is baked once. A whole avenue of feathery palm crowns
 // costs four instanced draws and a single lookup on the pavement.
@@ -407,7 +428,55 @@ export function coast(T,scene,cutaway){
  const right=new T.Vector3(sun.z,0,-sun.x).normalize();
  const up=new T.Vector3().crossVectors(sun,right),anchor=new T.Vector3();
  const dock=new Set();
- let key,shadowTime=-1,lastShadowX=1e9,lastShadowZ=1e9;
+ const mood={
+   uSunElev:{value:.205},
+   uMoodSky:{value:new T.Vector3(1,1,1)},
+   uMoodHorizon:{value:new T.Vector3(.94,.628,.414)},
+   uNight:{value:0}
+ };
+ let key,fillLight,skyLight,streetFog,shadowTime=-1,lastShadowX=1e9,lastShadowZ=1e9;
+ function setVec3(target,v){
+   if(Array.isArray(v))target.set(v[0],v[1],v[2]);
+   else if(v&&typeof v==='object'){
+     if('x' in v)target.set(v.x,v.y,v.z);
+     else if('r' in v)target.set(v.r,v.g,v.b)
+   }
+ }
+ function applyMood(preset,indoors=false){
+   if(indoors)return;
+   const id=typeof preset==='string'?preset:preset?.mode??preset?.id??'default';
+   const base=moodPresets[id]||moodPresets.default;
+   const obj=preset&&typeof preset==='object'?preset:null;
+   mood.uSunElev.value=obj?.uSunElev??obj?.sunElev??base.uSunElev;
+   mood.uNight.value=obj?.uNight??obj?.night??base.uNight;
+   setVec3(mood.uMoodSky.value,obj?.uMoodSky??obj?.moodSky??base.uMoodSky);
+   setVec3(mood.uMoodHorizon.value,obj?.uMoodHorizon??obj?.moodHorizon??base.uMoodHorizon);
+   if(key){
+     const k=obj?.key;
+     const kc=obj?.keyColor??(Array.isArray(k)?k[0]:k?.color)??base.key[0];
+     const ki=obj?.keyIntensity??(Array.isArray(k)?k[1]:k?.intensity)??base.key[1];
+     key.color.set(kc);key.intensity=ki
+   }
+   if(fillLight){
+     const f=obj?.fill;
+     const fc=obj?.fillColor??(Array.isArray(f)?f[0]:f?.color)??base.fill[0];
+     const fi=obj?.fillIntensity??(Array.isArray(f)?f[1]:f?.intensity)??base.fill[1];
+     fillLight.color.set(fc);fillLight.intensity=fi
+   }
+   if(skyLight){
+     const s=obj?.skyLight??obj?.hemi;
+     const sc=obj?.skyColor??(Array.isArray(s)?s[0]:s?.color??s?.sky)??base.skyLight[0];
+     const gc=obj?.groundColor??(Array.isArray(s)?s[1]:s?.groundColor??s?.ground)??base.skyLight[1];
+     const si=obj?.skyIntensity??(Array.isArray(s)?s[2]:s?.intensity)??base.skyLight[2];
+     skyLight.color.set(sc);skyLight.groundColor.set(gc);skyLight.intensity=si
+   }
+   if(streetFog){
+     const fg=obj?.fog;
+     const fc=obj?.fogColor??(Array.isArray(fg)?fg[0]:fg?.color)??base.fog[0];
+     const fd=obj?.fogDensity??(Array.isArray(fg)?fg[1]:fg?.density)??base.fog[1];
+     streetFog.color.set(fc);streetFog.density=fd
+   }
+ }
  function track(p,t=0){
    if(p.x< -11&&dock.size){
      dock.forEach(load=>load());
@@ -431,12 +500,13 @@ export function coast(T,scene,cutaway){
    }else scene.userData.shadowUpdated=false
  }
  function setup(source,fill,ground){
-   key=source;key.castShadow=true;scene.add(key.target);
+   key=source;fillLight=fill;key.castShadow=true;scene.add(key.target);
    key.color.setHex(0xffcd92);key.intensity=6.25;
    fill.color.setHex(0x82abf9);fill.position.set(31,34,18);fill.intensity=.48;
-   const skyLight=scene.children.find(o=>o.isHemisphereLight);
+   skyLight=scene.children.find(o=>o.isHemisphereLight);
    skyLight.color.setHex(0xb8cff5);skyLight.groundColor.setHex(0xb57759);skyLight.intensity=1.23;
-   scene.fog.color.setHex(0xb6a698);scene.fog.density=.0054;boulevard(T,scene,cutaway,gloss);
+   streetFog=scene.fog;
+   streetFog.color.setHex(0xb6a698);streetFog.density=.0054;boulevard(T,scene,cutaway,gloss);
    const shadow=key.shadow;shadow.autoUpdate=false;shadow.mapSize.set(size,size);
    Object.assign(shadow.camera,{left:-26,right:26,top:16,bottom:-16,near:1,far:177});
    shadow.camera.updateProjectionMatrix();shadow.bias=-.000134;shadow.normalBias=.022;
@@ -469,7 +539,7 @@ export function coast(T,scene,cutaway){
  }
  const clouds=streetPlate(T,cloudPlate);
  function surface(material,kind){return finish(T,scene,material,kind,gloss,dock)}
- return {sky,clouds,tail,wake,pools,gloss,surface,motionTime,asphalt,facade,shade,setup,track,trees}
+ return {sky,clouds,tail,wake,pools,gloss,surface,motionTime,asphalt,facade,shade,setup,track,trees,mood,applyMood}
 }
 
 // Crossarms and sagging spans share one draw along all three avenues.

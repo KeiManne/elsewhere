@@ -148,6 +148,15 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  // Cross the cloud in orbit. Only switch the fog, lights and reflection
  // once the camera is inside it. A pull-up can happen between any steps.
  function prepareLanding(renderer,light){
+   if(jump&&!jump.crossed&&!jump.warmed&&jump.i>=earth&&stars&&!stars.sky.visible&&jump.t<.45&&light?.firstFigure){
+     try{
+       jump.warm??=light.firstFigure(renderer,camera,stars.sky);
+       if(jump.warm.next().done){jump.warm=null;jump.warmed=true}
+     }catch(error){
+       jump.warm=null;jump.warmed=true;console.warn('Solar sky preparation skipped',error)
+     }
+     return
+   }
    if(transfer&&basin)return basin.prepare(renderer,camera,light);
    if(!site||iceUpload===null)return;
    try{
@@ -244,6 +253,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
  }
  function crossSky(index,fromEarth=false){
    if(rear)reverse();
+   if(jump?.warm){jump.warm.return();jump.warm=null}
    api.discardNext();clearSurvey();
    if(index>=earth){
      haven.copy(p);arrivalView.copy(forward);arrivalUp.copy(lift);
@@ -254,13 +264,14 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
      }
      area.sky.visible=area.station.visible=canopy.visible=false;
      fleet.hide();
-     stars=solarSky(T,scene,area);
+     stars??=solarSky(T,scene,area);
+     stars.sky.visible=true;
      if(index===earth||index===earth+1)stars.refine();
      deep=solarPilot(T,planetsFar,p,forward,lift,index,api,fromEarth);
      speed=previous=deep.speed;mode='flight';sky.ascent.value=0;area.space.value=1;
      deepLabel()
    }else{
-     stars.dispose();stars=deep=null;
+     stars?.dispose();stars=deep=null;
      area.sky.visible=area.station.visible=true;
      p.copy(haven);forward.copy(arrivalView);lift.copy(arrivalUp);
      speed=previous=176;mode='flight';
@@ -278,8 +289,15 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    }
    if(descent||brake)target(selected);
    if(deep&&i>=earth){if(i===earth||i===earth+1)stars.refine();api.note('');deep.target(i);deepLabel();api.foley('switch');return}
-   if(i>=earth)fetchPlates([solarMap]);
-   jump={i,t:0,crossed:false};
+   if(i>=earth){
+     fetchPlates([solarMap]);
+     if(!stars){
+       stars=solarSky(T,scene,area);
+       stars.sky.visible=false;
+       if(i===earth||i===earth+1)stars.refine()
+     }
+   }
+   jump={i,t:0,crossed:false,warm:null,warmed:false};
    api.clear();api.discardNext();api.note('');api.prompt('');
    api.foley('windup',.9);chart.hidden=view.hidden=true;caution('');
    status.textContent='Jumping to';title.textContent=i>=earth?neighbours[i-earth].name:planets[i].name;
@@ -618,6 +636,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    label();if(pending>=earth)title.textContent=neighbours[pending-earth].name
  }
  function finish(){
+   jump?.warm?.return();
    stars?.dispose();stars=deep=null;
    area.sky.visible=true;heat(0);caution('');jump=transfer=null;surveying=0;pending=-1;
    groundRun?.dispose();basin?.dispose();groundRun=basin=null;clearing=0;
@@ -654,8 +673,11 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    if(transfer)restoreOrbit();
    if(groundRun){departFor=i;groundRun.leave();return}
    if(jump){
-     const swapped=jump.crossed;jump=null;chart.hidden=view.hidden=false;heat(0);
-     if(!swapped){api.foley('switch');label()}
+     const swapped=jump.crossed;jump.warm?.return();jump=null;chart.hidden=view.hidden=false;heat(0);
+     if(!swapped){
+       if(!deep&&stars){stars.dispose();stars=null}
+       api.foley('switch');label()
+     }
    }
    pending=-1;surveying=0;
    if(i>=earth&&ice){departFor=i;ice.leave();return}
@@ -1049,7 +1071,7 @@ export function flight(T,scene,camera,api,area,skiff,player,onLand){
    get onIce(){return !!ice?.outside},get walking(){return groundRun?.outside?(groundRun.site.air?'sulphur':'survey'):null},get motorSpeed(){return ice?ice.thrust:groundRun?groundRun.thrust:jump?30:transfer?21:deep?min(30,3+Math.sqrt(speed)*.34):min(30,speed*.055)},get active(){return !!mode},get outside(){return !deep&&!locked&&p.length()>8180&&p.distanceTo(localStar)>4100},
    intercept(){stream.visible=false},get position(){return p},get escortedAway(){return locked&&selected!==3},
    get speed(){return speed},get targetIndex(){return departFor??deep?.course??(pending>=earth?pending:selected)},
-   prepareLanding,dispose(){clearSurvey();ice?.dispose();loss?.dispose();groundRun?.dispose();basin?.dispose();stars?.dispose();plasma.dispose();stream.removeFromParent();stream.geometry.dispose();stream.material.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
+   prepareLanding,dispose(){jump?.warm?.return();clearSurvey();ice?.dispose();loss?.dispose();groundRun?.dispose();basin?.dispose();stars?.dispose();plasma.dispose();stream.removeFromParent();stream.geometry.dispose();stream.material.dispose();launch.remove();if(mode){api.root.classList.remove('airborne');api.markers.hidden=false}}}
 }
 
 // Bow-shock plasma shimmer wrapped around the skiff nose during atmospheric entry.

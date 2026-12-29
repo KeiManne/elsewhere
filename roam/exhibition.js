@@ -54,6 +54,7 @@ function projection(T,scene,frames,reduced){
      c.beginPath();c.moveTo(x,y);c.lineTo(x+58,y);c.lineTo(x+29,y+56);c.closePath();c.fill()
    }
  });
+ board.userData.warmAlways=true;
  const older={value:frames[0].map},current={value:frames[0].map},fade={value:1},ready={value:0};
  board.material.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{older,current,fade,ready});
@@ -146,15 +147,32 @@ export function exhibition(T,scene,wall,glass,api,prints){
    panes.at(x,floor,glassZ);
    panes.face([-2.2,.195,0],[2.2,.195,0],[2.2,3.618,0],[-2.2,3.618,0],0);
    const print=sign(T,scene,x,floor+1.71,glassZ-1.661,3.536,2.271,0,(c,w,h)=>hang(c,w,h,view.name,i),408);
-   print.material.map.userData.keepCanvas=true;
-   return {view,x,i,map:print.material.map,own:false,version:0}
+   const map=print.material.map;
+   const canvasW=map.image.width,canvasH=map.image.height;
+   const logicalW=map.userData.logicalWidth||canvasW,logicalH=map.userData.logicalHeight||canvasH;
+   armRelease(map,map.image);
+   return {view,x,i,map,w:canvasW,h:canvasH,logicalW,logicalH,own:false,version:0}
  });
+ function armRelease(map,canvas){
+   const prev=map.onUpdate;
+   map.onUpdate=t=>{
+     prev?.(t);
+     if(t.image===canvas){canvas.width=canvas.height=0;map.onUpdate=prev}
+   }
+ }
  panes.finish(false);
  const screen=projection(T,scene,frames,api.reduced);
  function paint(frame,img,own){
-   const {map,view,i}=frame,c=map.image;
+   const {map,view,i,w,h,logicalW,logicalH}=frame;
    if(closed||frame.own&&!own)return;
-   hang(c.getContext('2d'),c.width,c.height,view.name,i,img,own);
+   const old=map.image;
+   if(old&&old.tagName==='CANVAS'&&old.width>0){old.width=old.height=0}
+   const c=document.createElement('canvas');c.width=w;c.height=h;
+   const ctx=c.getContext('2d'),sx=w/logicalW,sy=h/logicalH;
+   ctx.save();if(sx!==1||sy!==1)ctx.scale(sx,sy);
+   hang(ctx,logicalW,logicalH,view.name,i,img,own);
+   ctx.restore();
+   map.image=c;armRelease(map,c);
    frame.own=own;map.needsUpdate=true;frame.exposed=true;
    screen.developed(frame,own&&api.storage.getItem('km.print.last')===api.storage.getItem('km.print.'+view.id))
  }

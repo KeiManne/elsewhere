@@ -33,16 +33,18 @@ export function clipMirror(eye,clip,q){
 
 // Reuse the last image together with its projection. The spare border keeps
 // a pan from revealing the edge. Repaint immediately on a cut or resize.
-export function mirrorFrame(T,hz,margin){
+export function mirrorFrame(T,hz,margin,baseCadence=1){
  const wide=new T.Camera(),position=new T.Vector3(),direction=new T.Quaternion();
  let until=-1,revision,x=0,y=0;
- return (eye,time,change)=>{
+ return (eye,time,change,cadenceScale)=>{
+   const scale=cadenceScale??(typeof baseCadence==='function'?baseCadence():baseCadence)??1;
+   const step=1/Math.max(4,hz*scale);
    const p=eye.projectionMatrix.elements;
-   if(time<until-1e-6&&time>=until-1/hz-1e-6&&revision===change&&
+   if(time<until-1e-6&&time>=until-step-1e-6&&revision===change&&
       Math.abs(p[0]-x)<.002&&Math.abs(p[5]-y)<.002&&
       position.distanceToSquared(eye.position)<.26*.26&&
       Math.abs(direction.dot(eye.quaternion))>.9984)return;
-   until=(time>=until-1e-6&&time-until<1/hz?until:time)+1/hz;revision=change;
+   until=(time>=until-1e-6&&time-until<step?until:time)+step;revision=change;
    position.copy(eye.position);direction.copy(eye.quaternion);
    wide.far=eye.far;wide.matrixWorld.copy(eye.matrixWorld);
    const m=wide.projectionMatrix.copy(eye.projectionMatrix).elements;

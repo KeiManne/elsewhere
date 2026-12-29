@@ -53,8 +53,39 @@ test('discoveryProgress tracks stamps, keepsakes and visited worlds accurately',
 
 test('core UI modules contain zero banned dashes',()=>{
  const dir=import.meta.dirname;
- for(const file of ['main.js','players.js','post.js','atlas.js','field.js','graphics.js','input.js','dialogue.js']){
+ for(const file of ['main.js','players.js','post.js','atlas.js','field.js','graphics.js','atmosphere.js','input.js','dialogue.js']){
    const text=fs.readFileSync(path.join(dir,file),'utf8');
    assert.doesNotMatch(text,/[\u2012\u2013\u2014\u2015]/,file+' contains a banned dash')
  }
+});
+
+test('Quick Travel exposes 3-choice graphics, atmosphere dial and Wave 2 map tools',()=>{
+ const dir=import.meta.dirname;
+ const atlasJs=fs.readFileSync(path.join(dir,'atlas.js'),'utf8');
+ assert.match(atlasJs,/<select id="graphics"><option value="auto">Auto<\/option><option value="performance">Smooth<\/option><option value="high">Crisp<\/option><\/select>/);
+ assert.doesNotMatch(atlasJs,/<option value="balanced">/);
+ assert.match(atlasJs,/<select id="atmosphere"><option value="default">Original<\/option><option value="golden">Golden hour<\/option><option value="blue">Blue hour<\/option><option value="night">Late night<\/option><\/select>/);
+ assert.match(atlasJs,/<output id="atmosphere-note"/);
+ for(const id of ['jobs','passport-btn','open-camera','open-roll']){
+   assert.match(atlasJs,new RegExp('id="'+id+'"'),'missing #'+id+' in atlas.js')
+ }
+});
+
+test('style.css includes Wave 2 HUD, contrast, touch target and transition fixes',()=>{
+ const dir=import.meta.dirname;
+ const css=fs.readFileSync(path.join(dir,'style.css'),'utf8');
+ // Upgrade 4: color-keyed radial veil transition
+ assert.match(css,/#transition\{[^}]*--veil-hi[^}]*--veil-lo/);
+ // P1.3: Blossom Vale #interact scales with --low instead of hardcoded 136px
+ assert.match(css,/#stage\[data-place=valley\] #interact\{bottom:calc\(var\(--low\) \+ 128px\)\}/);
+ assert.doesNotMatch(css,/#stage\[data-place=valley\] #interact\{bottom:136px\}/);
+ // P2.2: Global dark translucent pill on #subtitles
+ assert.match(css,/#subtitles\{[^}]*background:#111612c8;border-radius:4px/);
+ // P2.5: 44px touch targets apply to .cover nav buttons and #camera-btn hides on .cover
+ assert.match(css,/#stage nav button\{min-width:44px\}/);
+ assert.match(css,/\.cover #camera-btn\{display:none\}/);
+ // P0.2: Landscape short viewport clears #footer instead of placing #toast at 44px/55px
+ assert.match(css,/@container\(max-height:465px\)\{[^\n]*#toast\{[^}]*top:calc\(var\(--top\) \+ 96px\)/);
+ // P1.2: Narrow portrait #inspired sits below header with pointer-events:none
+ assert.match(css,/#stage:not\(\.cover\) #inspired\{[^}]*top:46px[^}]*pointer-events:none/)
 });

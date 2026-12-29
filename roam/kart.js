@@ -1,6 +1,7 @@
 import {racingFoil,foilStamp} from './racingFoil.js';
 import {racingGloves} from './racingGloves.js';
 import {kartAxle,kartTrack,bikeAxle,bikeRadius,bikeHalfWidth,treadProfile,seatBike} from './kartContact.js';
+import {streetPlate} from './streetPlate.js';
 import harbourSky from './surfaces/harbour.webp';
 // Painted open-wheel racers. The driver leans independently of the chassis.
 export const riders=[
@@ -31,8 +32,10 @@ function sidewall(T){
 // Capture the actual stand, cliffs and tunnel at axle height. Each kart
 // blends the two neighbouring views without rendering another camera.
 function paintShop(T,tyre){
- const map=new T.TextureLoader().load(harbourSky);
+ const map=new T.Texture();
+ map.userData.exact=true;
  map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+ streetPlate(T,harbourSky,map);
  function coat(cell,lens=false){
    const paint=new T.MeshPhongMaterial({shininess:166,specular:0xa99583});
    if(lens){
@@ -64,6 +67,10 @@ function paintShop(T,tyre){
        vec3 resin=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
        vec3 under=resin*(1.26+.23*diffuseColor.rgb);
        outgoingLight=mix(under,reflected,f)+reflectedLight.directSpecular;
+       #ifndef VISOR
+         float flake=fract(sin(dot(floor(vViewPosition.xy*160.+normal.xz*90.),vec2(12.9898,78.233)))*43758.5453);
+         outgoingLight+=vec3(.07,.068,.062)*smoothstep(.92,.995,flake)*f*(1.-smoothstep(4.,14.,length(vViewPosition)));
+       #endif
        #ifdef VISOR
          outgoingLight=vec3(.035,.097,.145)+.31*reflected+.74*reflectedLight.directSpecular;
          diffuseColor.a=.089+.19*f+.053*smoothstep(.62,1.7,sky);
@@ -80,6 +87,8 @@ function paintShop(T,tyre){
      vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
      float bounce=max(0.,dot(worldNormal,vec3(.64,.64,-.41)));
      outgoingLight*=1.+.228*bounce;
+     float stipple=fract(sin(dot(floor(vViewPosition.xy*140.+worldNormal.xz*70.),vec2(12.9898,78.233)))*43758.5453);
+     outgoingLight*=.97+.06*stipple*(1.-smoothstep(3.,12.,length(vViewPosition)));
      outgoingLight+=mix(vec3(.052,.096,.174),vec3(.54,.31,.168),bounce)*rim;
      #include <opaque_fragment>
    `)

@@ -39,9 +39,11 @@ const bed=`
 `;
 
 export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,windTime,lightAxis,daylight,dayReady},bedforms){
- const n=Math.sqrt(pos.count),heights=new Float32Array(pos.count);
- for(let i=0;i<pos.count;i++)heights[i]=pos.getY(i);
- const atlas=new T.DataTexture(heights,n,n,T.RedFormat,T.FloatType);
+ const n=Math.sqrt(pos.count),heights=new Float32Array(pos.count),halfHeights=new Uint16Array(pos.count);
+ for(let i=0;i<pos.count;i++){
+   const y=pos.getY(i);heights[i]=y;halfHeights[i]=T.DataUtils.toHalfFloat(y)
+ }
+ const atlas=new T.DataTexture(halfHeights,n,n,T.RedFormat,T.HalfFloatType);
  atlas.needsUpdate=true;
  const uniforms={...bedforms.uniforms,keel,lightAxis,daylight,dayReady,time,hero,map,reliefMap:{value:atlas},visibility:{value:1},lee:{value:0}};
  const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
@@ -324,6 +326,10 @@ export function spindrift(T,scene,pos,{time,hero,map,soleA,soleB,pulse,keel,wind
    uniforms.lee.value=shelter(p.x,p.z);
    uniforms.visibility.value=1-T.MathUtils.smoothstep(above,2,10);
    const near=above<10;
+   const ps=scene.userData.perf?.particleScale??1;
+   cloud.setDrawRange(0,Math.max(80,Math.round(grainCount*ps)));
+   veil.geometry.instanceCount=Math.max(12,Math.round(winds*ps));
+   grit.instanceCount=Math.max(24,Math.round(max*ps));
    grains.visible=veil.visible=plumes.visible=debris.visible=near&&!reduced;
    marks.visible=near;
    if(!last)last=p.clone();

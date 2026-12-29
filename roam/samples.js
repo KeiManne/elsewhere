@@ -20,6 +20,7 @@ export const rooms={
  liner:['deck','tools','action','weather'],cantina:['deck','tools','water','audience'],
  valley:['wild','soles','tools','action'],gym:['deck','soles','tools','action'],
  circuit:['tools','action','motor','grid'],orbit:['tools','action','motor'],
+ arcade:['tools','action','audience'],
  moon:['space','soles','tools','action'],ice:['space','tools','action','weather'],
  survey:['space','soles','tools','action'],sulphur:['space','ground','tools','action'],jazz:['soles','deck','tools','water'],
  pressing:['soles','deck','tools','water'],lounge:['soles','deck','tools','water']

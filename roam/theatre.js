@@ -220,7 +220,7 @@ export function* theatre(T,scene,light,shops,street,api){
  const brushed=reliefMap(T,scene,metal),lit={value:0},printed={value:0},issued={value:0};
  const shelf=streetPlate(T,atlas,undefined,()=>lit.value=1);shelf.userData.exact=true;
  const press=streetPlate(T,tickets,undefined,()=>printed.value=1,()=>letterpress(.5));
- press.anisotropy=4;
+ press.generateMipmaps=false;press.minFilter=T.LinearFilter;
  const closed={value:0};
  const uniforms={...light.shared,...shops.uniforms,metal:{value:brushed.plate},brushed:brushed.loaded,issued,closed,paperAt:{value:new T.Vector4(2,0,0,0)},
    lit,printed,atlas:{value:shelf},stock:{value:press},entrance:{value:new T.Vector2(centre,stair.back)}};

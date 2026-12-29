@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {monitor,presets,graphicsSettings,lens,renderFrame,disposeScene,contextRecovery} from './graphics.js';
+import {monitor,createGovernor,presets,graphicsSettings,lens,renderFrame,disposeScene,contextRecovery} from './graphics.js';
+import {mirrorFrame} from './reflectPlane.js';
 import {simulationClock} from './simulation.js';
 function replay(start,frames){
  const c=monitor(start),clock=simulationClock(),changes=[];
@@ -133,25 +134,31 @@ test('phone Auto cuts the pixels actually drawn on dense screens and holds at 30
    const high=pixels();
    assert.ok(high<=750000&&high>0);
    assert.equal(g.ratio(w,h,dpr),g.ratio(h,w,dpr));
-   for(let n=0;n<900;n++)g.sample(1000/30);
+   for(let n=0;n<900;n++)assert.equal(g.sample(1000/30),false);
    assert.equal(pixels(),high);
+   assert.equal(g.telemetry().droppedFrames,0);
    const steps=[];
-   for(let n=0;n<550;n++)if(g.sample(50))steps.push(pixels());
-   assert.equal(steps.length,2);
-   assert.ok(steps[0]<=.8*high&&steps[1]<=.7*steps[0]);
+   for(let n=0;n<550;n++)if(g.sample(50))steps.push([pixels(),g.telemetry().pixelScale]);
+   assert.ok(steps.length>=2&&steps.length<=9,'expected 2..9 quantized steps, got '+steps.length);
+   for(const [,ps] of steps)assert.ok(Math.abs(Math.round(ps*25)-ps*25)<1e-6,'quantized 0.04 step');
+   const finalScale=steps[steps.length-1][1],finalPixels=steps[steps.length-1][0];
+   assert.ok(finalScale<=.68,'reached <=0.68 pixelScale, got '+finalScale);
+   assert.ok(finalPixels<=.56*high,'reduced pixels <= 0.56 * high');
    for(let n=0;n<1600;n++)g.sample(1000/30);
-   assert.equal(pixels(),steps[1])
+   assert.equal(pixels(),finalPixels)
  }
 });
 test('touch Auto handles missed refreshes without overriding manual High or changing the save',()=>{
  let saved;
  const g=graphicsSettings({getItem:()=>saved,setItem:(_,v)=>saved=v},false,true);
- for(let n=0;n<420;n++)g.sample(n%3?1000/60:1000/30);
+ for(let n=0;n<210;n++)g.sample(n%3?1000/60:1000/30);
  assert.equal(g.level,'balanced');
  assert.equal(saved,undefined);
+ const heldScale=g.telemetry().pixelScale;
  g.reset();
  for(let n=0;n<10;n++)g.sample(70);
  assert.equal(g.level,'balanced');
+ assert.equal(g.telemetry().pixelScale,heldScale);
  g.select('high');
  assert.equal(g.ratio(430,932,3),1.75);
  for(let n=0;n<620;n++)g.sample(50);
@@ -180,13 +187,107 @@ test('phone Auto responds to sustained overload before the first flight',()=>{
  for(const ms of [35,36,38,40,50,1000/15,100,200]){
    const g=graphicsSettings({getItem:()=>null},false,true);
    const changes=[];
-   for(let i=0;i<190;i++){
-     if(g.sample(ms))changes.push([(i+1)*ms,g.level])
+   for(let i=0;i<240;i++){
+     if(g.sample(ms))changes.push([(i+1)*ms,g.level,g.telemetry().pixelScale])
    }
-   assert.deepEqual(changes.map(a=>a[1]),['balanced','performance']);
-   assert.ok(changes[0][0]>=2000&&changes[0][0]<=Math.max(2100,20*ms));
-   assert.ok(changes[1][0]<=Math.max(4200,40*ms))
+   assert.ok(changes.length>=2&&changes.length<=6,'expected quantized steps for '+ms+' ms');
+   assert.ok(changes[0][0]>=1800&&changes[0][0]<=Math.max(2000,20*ms),'first step timing for '+ms+' ms');
+   assert.equal(g.level,'performance');
+   assert.ok(g.telemetry().pixelScale<=.68)
  }
+});
+
+test('burst detector responds to intermittent 42 ms bursts within 2000 ms, respects down-cooldown and recovers after 6000 ms',()=>{
+ const gov=createGovernor(true);
+ let elapsed=0,firstDropAt=-1,drops=0;
+ // Every 4th frame stalls at 42 ms while other frames run at 16.67 ms.
+ for(let i=0;i<160;i++){
+   const dt=i%4===3?42:1000/60;
+   elapsed+=dt;
+   if(gov.sample(dt)){
+     drops++;
+     if(firstDropAt<0)firstDropAt=elapsed
+   }
+   if(firstDropAt>0&&elapsed-firstDropAt>=1600)break
+ }
+ assert.ok(firstDropAt>0&&firstDropAt<=2000,'expected burst response <= 2000 ms, got '+firstDropAt);
+ assert.equal(drops,1,'down-cooldown prevents thrash within 1800 ms');
+ assert.equal(gov.metrics.burstCount,1);
+ const droppedScale=gov.scale;
+ assert.ok(droppedScale<1&&droppedScale>=.64);
+
+ // Clean 60 fps frames: must hold at least 6000 ms from the drop before stepping up +0.04,
+ // and must never spuriously step down on clean 16.67 ms frames.
+ let sinceDrop=elapsed-firstDropAt,steppedUpAt=-1;
+ for(let i=0;i<420;i++){
+   const dt=1000/60;
+   sinceDrop+=dt;
+   if(gov.sample(dt)){
+     assert.ok(gov.scale>droppedScale,'clean frames must step up, not down');
+     steppedUpAt=sinceDrop;
+     break
+   }
+ }
+ assert.ok(steppedUpAt>=5990,'must wait 6000 ms since drop before step-up, got '+steppedUpAt);
+ assert.ok(Math.abs(gov.scale-(droppedScale+.04))<1e-6)
+});
+
+test('observeMemory high pressure clamps touch Auto without overriding manual Crisp or storage',()=>{
+ let saved;
+ const storage={getItem:()=>saved,setItem:(_,v)=>saved=v};
+ const g=graphicsSettings(storage,false,true);
+ assert.equal(g.observeMemory({textures:80,geometries:100}),false);
+ assert.equal(g.telemetry().memoryPressure,'elevated');
+ assert.equal(g.budget().pixelScale,1);
+
+ // High texture pressure immediately clamps pixelScale <= 0.76 and reflection/particle <= 0.35.
+ assert.equal(g.observeMemory({textures:110,geometries:100}),true);
+ const b=g.budget();
+ assert.ok(b.pixelScale<=.76);
+ assert.ok(b.reflectionScale<=.35);
+ assert.ok(b.particleScale<=.35);
+ assert.equal(g.telemetry().memoryPressure,'high');
+ assert.equal(saved,undefined);
+
+ // Manual Crisp ('high') is never clamped by memory pressure.
+ g.select('high');
+ assert.equal(g.observeMemory({textures:140,geometries:320,jsHeapMiB:260}),false);
+ assert.equal(g.budget().pixelScale,1);
+ assert.equal(g.budget().reflectionScale,1);
+ assert.equal(g.budget().particleScale,1);
+ assert.equal(g.telemetry().memoryPressure,'high')
+});
+
+test('telemetry() returns finite deterministic fields and budget() reuses one object',()=>{
+ const g=graphicsSettings({getItem:()=>null},false,true);
+ const b1=g.budget();
+ for(let i=0;i<70;i++)g.sample(16.67);
+ const b2=g.budget();
+ assert.equal(b1,b2,'budget() reuses mutable object without per-frame allocations');
+ const t=g.telemetry();
+ for(const k of ['emaMs','p75Ms','burstCount','droppedFrames','pixelScale','particleScale','reflectionScale']){
+   assert.equal(typeof t[k],'number',k);
+   assert.ok(Number.isFinite(t[k]),k+' finite')
+ }
+ assert.equal(t.mode,'auto');
+ assert.equal(t.tier,'high');
+ assert.equal(t.memoryPressure,'normal')
+});
+
+test('mirrorFrame optional cadenceScale throttles reflection frequency and clamps at 4 Hz',()=>{
+ const eye=new T.PerspectiveCamera(68,.46,.04,500);
+ eye.position.set(0,1.72,0);eye.updateMatrixWorld();
+ const countAt=scale=>{
+   const frame=mirrorFrame(T,15,1.1);
+   let n=0;
+   for(let i=0;i<120;i++)if(frame(eye,i/60,0,scale))n++;
+   return n
+ };
+ assert.equal(countAt(undefined),30);
+ assert.equal(countAt(1),30);
+ assert.equal(countAt(.4),12);
+ // Floor clamp at 4 Hz over 2 seconds = 8 refreshes
+ assert.equal(countAt(.1),8)
 });
 test('short stalls, pauses and resizes cannot add up to a phone quality cut',()=>{
  const g=graphicsSettings({getItem:()=>null},false,true);

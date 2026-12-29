@@ -153,6 +153,8 @@ export function daylight(T,blocks,width,height,map,flooded,waterLevel,palette,de
      outgoingLight=direct+sky+glow*(diffuseColor.rgb+.065)*vec3(2.1,.864,.198);
      float blue=spillLight.a*spillLight.a;
      outgoingLight+=blue*(diffuseColor.rgb+.078)*vec3(.12,1.56,3.21);
+     float skyRim=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.5);
+     outgoingLight+=diffuseColor.rgb*mix(vec3(.07,.10,.15),vec3(.14,.16,.19),day)*skyRim*vAir.r;
      if(tile==6.){
        // Face the square paper light with dark cedar rails. At arm's
        // length the weave and corners should survive the warm glow.

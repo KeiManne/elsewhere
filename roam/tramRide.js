@@ -32,7 +32,15 @@ export function tramRide(api,service,p){
    api.storage.setItem(key(t),'waved');
    reply(t,again?'Still on rails, mate.':'Yeah, righto. I’ll just chuck a left.')
  }
+ function onKey(e){
+   if(e.code==='Escape'&&(phase==='wait'||phase==='platform')){
+     e.preventDefault?.();
+     clear();
+     api.note('Boarding cancelled.',1.4)
+   }
+ }
  function clear(){
+   globalThis.removeEventListener?.('keydown',onKey);
    if(api.speaker==='Driver')api.stopVoice();
    if(car){car.requestStop=false;car.pull=0}
    car=phase=change=null;request=heard=driver=null;wave=close=0;
@@ -44,7 +52,7 @@ export function tramRide(api,service,p){
    request=run;clock=0;cut.hidden=false
  }
  function moveTo(j,short){
-   const gap=short?0:8.116;
+   const gap=short?0:3.6;
    car.z=platform(j,car.s)-gap*car.s;
    car.at=j;car.wait=short?6.4:0;car.hold=0;car.held=false;car.courtesy=0;car.lean=0;
    car.speed=sqrt(gap*2.716);car.called=false;car.open=0;
@@ -52,6 +60,7 @@ export function tramRide(api,service,p){
  }
  const speak=line=>api.speak('Driver',line,null,null,true);
  function aboard(){
+   globalThis.removeEventListener?.('keydown',onKey);
    phase='ride';age=0;calling=false;
    if(api.storage.getItem(key(car))==='waved')heard=reply(car,'Much prefer you on this side of the windscreen.');
    else if(!api.reduced)speak(car.s<0?'Righto. Hold tight, please.':'Hold tight, please.');
@@ -61,24 +70,27 @@ export function tramRide(api,service,p){
  function ride(){
    stop=alongLine(p);
    if(!stop||car)return;
-   api.clear();api.note('');
+   api.clear();
    if(document.pointerLockElement)document.exitPointerLock?.();
    car=service.fleet.find(t=>t.s===stop.s);boarding=stop.j;
    alight=car.s<0?2:0;look=tilt=speed=bob=age=0;
    api.hud.classList.add('riding');
    phase='wait';
+   globalThis.addEventListener?.('keydown',onKey);
    const held=car.at===boarding&&car.hold>.35&&Math.abs(stop.z-car.z)<.5;
    if(held&&!api.reduced&&api.motion.amount){
      // Keep the doors held open for a sprinter who just caught the tram.
      car.hold=max(car.hold,3.05);
+     api.note('Tram doors open.',1.6);
      phase='platform';return
    }
+   api.note('Tram arriving.',2.2);
    flash(()=>{
      // The player has chosen to wait for a service. Keep an arriving
      // tram if it has time to board. Otherwise cut to the next arrival.
      const d=(stop.z-car.z)*car.s;
      const instant=api.reduced||!api.motion.amount;
-     if(car.at!==boarding||d>16||d<0||car.wait>0&&car.wait<3.1&&!held||instant)moveTo(boarding,instant);
+     if(car.at!==boarding||d>12||d<0||car.wait>0&&car.wait<3.1&&!held||instant)moveTo(boarding,instant);
      phase='platform'
    })
  }
@@ -132,7 +144,7 @@ export function tramRide(api,service,p){
    if(phase==='platform'&&car.open>.902){
      phase='in';age=0
    }
-   if(phase==='in'&&(age>=1.83||api.reduced||!api.motion.amount))aboard();
+   if(phase==='in'&&(age>=1.15||api.reduced||!api.motion.amount))aboard();
    if(phase==='ride'){
      look-=input.lookX*.0049;tilt=max(-.883,min(1.127,tilt-input.lookY*.0036));
      const end=car.at===alight;
@@ -149,7 +161,7 @@ export function tramRide(api,service,p){
      }
    }
    const approach=phase==='platform',out=phase==='out';
-   const t=approach?0:phase==='in'?ease(age/1.83):out?1-ease((age-.537)/1.626):1;
+   const t=approach?0:phase==='in'?ease(age/1.15):out?1-ease((age-.537)/1.626):1;
    const ground=out?platform(alight,dir):stop.z;
    const board=dir<0?-PI/2:PI/2;
    const across=dir<0?-1.226:PI-1.226;

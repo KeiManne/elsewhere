@@ -45,7 +45,7 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
   float strata(vec2 p){return .54*n(p)+.28*n(p*2.13)+.13*n(p*5.5)+.05*n(p*14.3);}
   `;
   const sky=mesh(new T.SphereGeometry(1,24,16),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:coast?{time,clouds:{value:coast.clouds}}:{time},
+    side:T.BackSide,depthWrite:false,uniforms:coast?{time,clouds:{value:coast.clouds},...coast.mood}:{time},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -94,7 +94,7 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
   eye.matrixAutoUpdate=false;
   const invert=V(-1,1,1);
   const ground=mesh(new T.PlaneGeometry(580,580),new T.ShaderMaterial({
-    uniforms:{time,visitor,reflections:{value:mirror.texture},shade:{value:coast?.shade}},
+    uniforms:{time,visitor,reflections:{value:mirror.texture},shade:{value:coast?.shade},...(coast?coast.mood:{})},
     vertexShader:`
       varying vec3 wp;varying vec4 clip;
       void main(){
@@ -147,14 +147,17 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
   if(promenade)coast?.setup?.(key,neon,ground);
   const pavement=ground.material.uniforms.reflectionVP;
   const refresh=pavement&&mirrorFrame(T,15,1.1),refreshLow=pavement&&mirrorFrame(T,10,1.1);
-  let reflecting=false,hasMirror=false;
+  let reflecting=false,hasMirror=false,lastMirror=-1;
   scene.onBeforeRender=(renderer,s,cam)=>{
     if(reflecting||cam.position.y<.03||!cam.isPerspectiveCamera)return;
     const low=!!scene.userData.lowPower,touch=!!scene.userData.touchAuto;
-    const paced=low||touch;
+    const refScale=Math.max(.25,Math.min(1,scene.userData.perf?.reflectionScale??1));
+    const paced=low||touch||refScale<.99;
     // Never run the 249-call reflection pass on the same frame as the sun
     // shadow update on mobile; stagger them across consecutive frames.
     if(pavement&&paced&&hasMirror&&key.shadow.needsUpdate)return;
+    const baseHz=low?10:touch?15:30;
+    if(pavement&&paced&&hasMirror&&time.value>=lastMirror&&time.value-lastMirror<1/Math.max(4,baseHz*refScale))return;
     const view=pavement&&paced?(low?refreshLow:refresh)(cam,time.value):cam;
     if(!view)return;
     if(pavement)pavement.value.multiplyMatrices(view.projectionMatrix,cam.matrixWorldInverse);
@@ -162,7 +165,9 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
     const target=renderer.getRenderTarget(),update=scene.matrixWorldAutoUpdate,shadows=renderer.shadowMap.autoUpdate;
     try{
       ground.visible=false;
-      const h=low?192:touch?256:320;
+      const highMem=scene.userData.perf?.memoryPressure==='high';
+      const baseH=low?192:touch?256:320;
+      const h=highMem?160:Math.max(144,Math.round(baseH*(.5+.5*refScale)));
       const w=Math.max(Math.round(h*.66),Math.min(Math.round(h*1.78),Math.round(h*cam.aspect)));
       if(mirror.width!==w||mirror.height!==h)mirror.setSize(w,h);
       eye.matrix.copy(cam.matrixWorld).scale(invert).premultiply(flip);
@@ -171,7 +176,7 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
       eye.near=cam.near;eye.far=cam.far;
       scene.matrixWorldAutoUpdate=false;renderer.shadowMap.autoUpdate=false;
       renderer.setRenderTarget(mirror);renderer.render(scene,eye);
-      hasMirror=true
+      hasMirror=true;lastMirror=time.value
     }finally{renderer.shadowMap.autoUpdate=shadows;scene.matrixWorldAutoUpdate=update;renderer.setRenderTarget(target);ground.visible=true;reflecting=false}
   };
   function dispose(){scene.onBeforeRender=()=>{};mirror.dispose()}
@@ -230,6 +235,7 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
     add(flat,x,y,z,w,h,1,0xffffff,signM.get(id),0,yaw);
   }
   const buildings=new T.ShaderMaterial({
+    uniforms:coast?coast.mood:{},
     vertexShader:`
       varying vec2 face;varying vec3 tint;varying vec3 pos;varying float west;
       void main(){
@@ -300,6 +306,13 @@ export function create(T,scene,camera,{promenade=false,coast=null,foley}={}){
   }
   if(!coast)for(let j=0;j<19;j++)tower(-67-rand()*13,j*9-81,11,8,6+rand()**1.5*40)
   const architecture=promenade&&coast?waterfront(T,scene,foley,ground.material.uniforms):null;
+  if(coast&&architecture?.windows){
+    const w=architecture.windows;
+    if(w.mood){w.mood.uNight=coast.mood.uNight;w.mood.uMoodSky=coast.mood.uMoodSky}
+    for(const mat of [w.room,w.clear]){
+      if(mat?.uniforms){mat.uniforms.uNight=coast.mood.uNight;mat.uniforms.uMoodSky=coast.mood.uMoodSky}
+    }
+  }
   const boundaries=[];
   const names=coast?['MOTEL','VINYL','TACOS','WAVES','DINER','POOL','SURF','PALMS']:['音楽喫茶','ネオン','深夜食堂','レコード','ナミ港','レモン','市場','カラオケ'];
   const labels=coast?['The Palms','Sunset Inn','Lido','Westside','Sun Club','Taco Stop','Beach Motel','Surf & Skate']:['SIDE B','NIGHT SWIM','ROKU','ORBIT','NEON TAXI','COFFEE','PAPER MOON','CASSETTES'];

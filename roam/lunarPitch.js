@@ -404,7 +404,9 @@ export function lunarPitch(T,kit,site,base,height){
              :res.six
                ?'Six. '+hit.carry+' metres.'+bestLine+streakLine
                :hit.label+'. '+hit.carry+' metres. Best '+res.best+' metres.';
-           api.note(message,3.6)
+           api.note(message,3.6);
+           const carryRes=api.passport?.submit('moon_six',hit.carry);
+           if(res.streak>0)api.passport?.submit('moon_streak',res.streak,{silent:Boolean(carryRes?.newTier)})
          }
          count+=dt
        }

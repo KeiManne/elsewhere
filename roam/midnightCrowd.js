@@ -15,6 +15,7 @@ const random=i=>{const f=sin(i*247.784+72.454)*42435.894;return f-floor(f)};
 
 function reflected(T,light){
  const ink=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ ink.customProgramCacheKey=()=>'nyc-crowd-ink';
  ink.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,light.shared);
    shader.vertexShader='varying vec3 address;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -255,25 +256,27 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
    for(let i=0;i<before;i++){
      const n=waiting[i];
      body.center.set(n.x,n.y+1.2,n.z);
-     if(clip.intersectsSphere(body))figures.add(n,poseTime,false,Infinity,true);
+     if(clip.intersectsSphere(body))figures.add(n,n._poseTime??poseTime,false,n._r??Infinity,false);
      else waiting[kept++]=n
    }
    waiting.length=kept;
    if(kept!==before){gear.finish();figures.finish()}
  }
- let placed=false;
- const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
- const maxRange=compact?145*145:206*206,nearRange=compact?16*16:21*21,coatRange=compact?24*24:32*32;
- function update(dt,time,p,feet,water,lastStep=true){
-   waiting.length=0;poseTime=time;
+ let placed=false,crowdTick=0;
+ function update(dt,time,p,feet,water,lastStep=true,heading=null){
+   waiting.length=0;poseTime=time;crowdTick++;
    gear.begin();figures.begin();crossers.length=0;close.length=0;
+   const compact=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
+   const maxRange=compact?78*78:206*206,nearRange=compact?13*13:21*21,coatRange=compact?20*20:32*32;
+   const nearBox=compact?28:40,roomRange=compact?24*24:32*32;
+   const hasHead=heading!=null,hs=hasHead?sin(heading):0,hc=hasHead?cos(heading):0;
    // A walker within 32 m can only pass someone within another 4 m.
    // Leave an extra 4 m for both sidesteps and this tick's movement.
    // Keep street order for the shoe contact check. Before the first
    // tick walkers still share the starting points of their paths.
    nearby.length=0;
    if(placed)for(const n of crowd){
-     if(abs(n.z-p.z)<40&&abs(n.x-p.x)<40)nearby.push(n)
+     if(abs(n.z-p.z)<nearBox&&abs(n.x-p.x)<nearBox)nearby.push(n)
    }
    if(office.issued.value!==sold){
      sold=office.issued.value;
@@ -288,23 +291,53 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
        if(!n.down&&d<3.72*3.72)close.push(n);
        continue
      }
+     let stepDt=dt;
+     if(compact&&placed&&dt>0&&!n.peer&&n!==date&&n!==friend){
+       const px=n.x-p.x,pz=n.z-p.z;
+       if(abs(px)>92||abs(pz)>92){
+         n._accDt=(n._accDt||0)+dt;
+         if((n.key+crowdTick)%6!==0){
+           if(n.cross&&!n.await)crossers.push(n);
+           continue
+         }
+         stepDt=n._accDt;n._accDt=0
+       }else{
+         const pr=px*px+pz*pz;
+         const behindPre=hasHead&&pr>12*12&&(px*hs+pz*hc)>.3*Math.sqrt(pr);
+         if(pr>38*38||behindPre){
+           n._accDt=(n._accDt||0)+dt;
+           if((n.key+crowdTick)%3!==0){
+             if(n.cross&&!n.await)crossers.push(n);
+             if(lastStep&&pr<=maxRange&&!(behindPre&&pr>18*18)){
+               n._r=pr;waiting.push(n)
+             }
+             continue
+           }
+           stepDt=n._accDt;n._accDt=0
+         }else if(n._accDt){
+           stepDt+=n._accDt;n._accDt=0
+         }
+       }
+     }else if(n._accDt){
+       stepDt+=n._accDt;n._accDt=0
+     }
      if(n.cross){
        n.x=n.lane;n.z=n.homeZ;
        const b=n.cross;
        if(!b.walk)n.wait=0;
-       else n.wait+=dt;
+       else n.wait+=stepDt;
        if(n.await&&n.wait>n.start&&n.wait<3&&!b.vertical&&!n.crossed){n.await=false;n.crossed=true}
        if(!b.walk)n.crossed=false;
        if(!n.await){
-         n.speed=min(n.cruise,n.speed+3.16*dt);
-         n.x+=n.side*n.speed*dt;
+         n.speed=min(n.cruise,n.speed+3.16*stepDt);
+         n.x+=n.side*n.speed*stepDt;
          if(n.side===1?n.x>=n.to:n.x<=n.from){
            n.x=n.side>0?n.to:n.from;n.side*=-1;n.await=true;n.speed=0
          }else crossers.push(n)
        }
        n.lane=n.x;
        const facing=-n.side*PI*.5;
-       n.yaw+=(facing-n.yaw)*(1-exp(-4.7*dt));
+       n.yaw+=(facing-n.yaw)*(1-exp(-4.7*stepDt));
        n.y=street.ground(n.x,n.z)
      }else if(n.path){
        const half=n.path+2.41,step=n.s%half,side=n.s<half?1:-1,d=min(n.path,step);
@@ -312,30 +345,30 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
        const turn=max(0,(step-n.path)/2.41);
        const lastX=n.x-n.spaceX,lastZ=n.z-n.spaceZ;
        const yaw=atan2(-n.dx*side,-n.dz*side)+turn*PI;
-       n.yaw+=atan2(sin(yaw-n.yaw),cos(yaw-n.yaw))*(1-exp(-7.5*dt));
-       n.s=(n.s+dt*n.cruise)%(half*2);
+       n.yaw+=atan2(sin(yaw-n.yaw),cos(yaw-n.yaw))*(1-exp(-7.5*stepDt));
+       n.s=(n.s+stepDt*n.cruise)%(half*2);
        n.x=n.homeX+n.dx*offset-.468*cos(n.yaw);
        n.z=n.homeZ+n.dz*offset+.468*sin(n.yaw);
-       n.speed=dt?min(n.cruise*1.14,hypot(n.x-lastX,n.z-lastZ)/dt):n.speed
+       n.speed=stepDt?min(n.cruise*1.14,hypot(n.x-lastX,n.z-lastZ)/stepDt):n.speed
      }else{n.x=n.homeX;n.z=n.homeZ}
      const x=n.x-p.x,z=n.z-p.z,r=x*x+z*z;
      if(r>maxRange)continue;
      const k=time*.788+n.key*43.7;
      let pace=n.speed;
-     if(!n.step&&(r<(n.path?1024:96)||n.spaceX||n.spaceZ)){
-       pace=makeRoom(n,p,feet,dt,street,placed&&r<1024?nearby:crowd);
+     if(!n.step&&(r<(n.path?roomRange:96)||n.spaceX||n.spaceZ)){
+       pace=makeRoom(n,p,feet,stepDt,street,placed&&r<roomRange?nearby:crowd);
        n.y=street.ground(n.x,n.z)
      }
      n.pace=min(1,pace*.811);
      const left=n.phase<PI;
-     n.phase=(n.phase+dt*tau*pace/(1.307*n.scale.y*max(.41,n.pace)))%tau;
+     n.phase=(n.phase+stepDt*tau*pace/(1.307*n.scale.y*max(.41,n.pace)))%tau;
      n.look=.26*sin(k)+(n.passing||0);
      // A few people notice the picture before the rest. On the steps
      // their feet stay planted while eyes and shoulders follow the light.
      if(n.step){
        const change=light.shared.change.value;
        const interest=max(0,min(1,(change-.518*random(n.key*3))/.416));
-       n.turn=(n.turn||0)+(interest-(n.turn||0))*(1-exp(-(2.7+random(n.key)*3)*dt));
+       n.turn=(n.turn||0)+(interest-(n.turn||0))*(1-exp(-(2.7+random(n.key)*3)*stepDt));
        const a=atan2(n.x-12,n.z+116.27)-n.facing;
        const turn=n.turn*atan2(sin(a),cos(a));
        n.twist=(n.seat?.229:.53)*turn;
@@ -354,7 +387,7 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
        const lookUp=see||!sold&&n===date&&sin(time*.598)>.46;
        const q=lookUp?office.root.position:n.peer;
        const a=atan2(n.x-q.x,n.z-q.z)-n.yaw;
-       const turn=atan2(sin(a),cos(a)),shift=1-exp(-dt*4.3);
+       const turn=atan2(sin(a),cos(a)),shift=1-exp(-stepDt*4.3);
        n.yaw+=turn*shift*.677;
        n.twist=min(.53,max(-.53,turn*.37));
        n.look=.36*n.look+min(1.29,max(-1.29,turn));
@@ -362,19 +395,20 @@ export function* midnightCrowd(T,scene,light,street,traffic,office,roofs){
        n.gaze+=((lookUp?.248:0)-n.gaze)*shift;
      }
      if(n.peer)n.talking=max(0,sin(time*1.438+(n.key<n.peer.key?0:PI)+min(n.key,n.peer.key)));
-     if(Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,dt);
+     if(Math.abs(n.y-p.y)<1.6&&(r<64||n.attention))notice(n,p,feet,stepDt);
      else n.attention=n.brace=n.surprise=0;
      if(n.canopy){
-       if(n.path&&r<32*32)umbrella(n,nearestAwning(roofs,n.x,n.z),dt);
+       if(n.path&&r<32*32)umbrella(n,nearestAwning(roofs,n.x,n.z),stepDt);
        const evade=Math.max(-1,Math.min(1,x*cos(n.yaw)-z*sin(n.yaw)))*max(0,1-r*.23);
        const gust=sin(.41*time+n.z*.23)*.051+.013*sin(3.7*time-n.x*.589);
-       n.wind=(n.wind||0)+(gust*(1-(n.reef||0))-.31*evade-(n.wind||0))*(1-exp(-6.36*dt))
+       n.wind=(n.wind||0)+(gust*(1-(n.reef||0))-.31*evade-(n.wind||0))*(1-exp(-6.36*stepDt))
      }
      if(r<3.72*3.72)close.push(n);
      n.jacket=n.coat&&r<coatRange;
+     n._poseTime=time;n._r=r;
+     const behind=compact&&hasHead&&r>18*18&&(x*hs+z*hc)>.3*Math.sqrt(r);
      if(!lastStep||dt&&r>=nearRange&&!n.peer){
-       figures.plant(n);
-       if(lastStep)waiting.push(n)
+       if(lastStep&&!behind)waiting.push(n)
      }else figures.add(n,time,r<nearRange,r);
      if(water&&r<34&&!n.step&&pace>.57&&left!==(n.phase<PI)){
        const f=left?n.rightFoot:n.leftFoot;

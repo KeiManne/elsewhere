@@ -10,8 +10,9 @@ Move with WASD and drag to look around. On a phone, steer with your left thumb a
 
 | Key | What it does |
 | --- | --- |
-| P | Open the envelope. Pick a job or choose Player to inspect your 3D character and outfit. |
-| M | Open **Quick travel**. Search for a stop or drop a waypoint on the local map. |
+| P | Open the envelope. Pick a job, open your Passport, or choose Player to inspect your 3D character and outfit. |
+| M | Open **Quick travel**. Search for a stop, switch lighting atmosphere, open your film roll, or drop a waypoint on the local map. |
+| O | Open the 35mm field camera anywhere. Choose a film stock, prime lens, aspect guide, and tilt, then press Space to save to your film roll. |
 | I or B | Open **Inventory**. What you carry depends on where you are. |
 | E | Use whatever is in front of you. In Blossom Vale this opens inventory and crafting. |
 | F | Get in or out of a car. In Blossom Vale, press F to talk. |
@@ -25,9 +26,9 @@ Open the envelope and pick any job. You can leave a world as soon as you collect
 | World | How to get the stamp | What else to try |
 | --- | --- | --- |
 | Death Star | Pick up the blue saber on the ramp. | Smash a crate with X, collect five gold nuts to repair the little mail plane, or take the lift up to the bridge. |
-| Minecraft | Hold the left mouse button or X to break a block. | Walk over the block, press E to open crafting, and press G to place it where the outline appears. On a phone, use Break, Inventory, and Place. Tap Jump or Space on Yui's springboard to reach the skylight, or hold it for the roof. |
-| Mario Kart | Hold W or tap Start to race. On a phone, the kart accelerates automatically. | Steer with A and D or the left stick. Hold Space or Drift into a corner, steer further in to tighten the line or counter-steer to widen it, and release when the sparks turn blue, orange, or pink for a mini-turbo. Press E or tap your item to use it, or choose Free ride on the grid to explore the circuit. |
-| GTA 5.5 | Find the Altima at Lucky's Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower, or look for the amber lanterns by the arcade to find Chiefs. |
+| Minecraft | Hold the left mouse button or X to break a block. | Walk over the block, press E to open crafting (including Paper lanterns and Cedar chimes), and press G to place it where the outline appears. On a phone, use Break, Inventory, and Place. Tap Jump or Space on Yui's springboard to reach the skylight, or hold it for the roof. |
+| Mario Kart | Hold W or tap Start to race. On a phone, the kart accelerates automatically. | Steer with A and D or the left stick. Time Space or Drift on countdown 1 for a start boost, hold into a corner to charge blue, orange, or pink sparks, tap off ramps for 360 tricks, and draft rivals for a slipstream surge. Press E or tap your item to use it, or choose Free ride on the grid. |
+| GTA 5.5 | Find the Altima at Lucky's Garage and press F. | Visit Afterglow Mart and follow the delivery to Volga Tower (where you can play house-chip roulette), or look for the amber lanterns by the arcade to find Chiefs. |
 
 Once you have all four stamps, visit Keith's house on Arrakis and read the forwarding notice on the table. The skiff can fly itself to Alba, or you can drag to steer manually and press E to resume guidance. Land when prompted and look under the rock. You can re-read the folded paper from the envelope afterwards.
 
@@ -43,7 +44,7 @@ Hold C to stroll along Ocean Drive or Shift to sprint. Jumping uses Space, and a
 
 ## Sparring with Phil
 
-Choose **Integr8 MMA** on the map or walk through the glass doors beside High Tide on Ocean Drive. Climb the steps into the ring and hit E to spar for 30 seconds: X punches, G kicks, and Space guards (on a phone, tap **Punch** or **Kick** and hold **Guard**). Your gym bag keeps your best score.
+Choose **Integr8 MMA** on the map or walk through the glass doors beside High Tide on Ocean Drive. Climb the steps into the ring and hit E to spar for 30 seconds: X punches, G kicks, and Space guards (on a phone, tap **Punch** or **Kick** and hold **Guard**). Raising your guard right as Phil swings opens a golden counter-strike window, and you can press Escape or tap **Step out** to leave early. Your gym bag and Passport keep your best score and clean counter streak.
 
 Knock over the kick shields Phil stacked by the turf on the right, then run outside with W (or tap **Run outside**) to find the navy coupe waiting by the door. Hop in with F. If Phil catches up first, you have five seconds to fight back. Either way, you wake up outside with your stamps and keepsakes intact.
 
@@ -73,13 +74,19 @@ Find Bea beside the cart on the left as you enter Blossom Vale. Press **F** to t
 
 Pack food and a weapon before heading down the steps beside the seam. If you die down there, the map marks where you dropped your pack. A blue star crystal from the bottom of the mine powers the lift between the vault and the village, and you can ride it up while Bea is still on the radio. On a Mac, press **G** or Control-click to place blocks (hold **G** to keep placing).
 
-## Detours
+## Detours, Passport, and Field Camera
 
-At Red Steps on Arrakis, look for Ama. She has been waiting a while for Rafi to return her flask.
+On Arrakis, look for Ama at Red Steps (she has been waiting a while for Rafi to return her flask), and buzz past the five brass wind-chime cairns on your skiff to wake them and unlock Saltwell's lower cistern water store. Safe outdoor spots save automatically across reloads so you can return where you left off.
 
-Aboard the Death Star (via the shuttle from Sunport), head up the ramp to the crew room to play Last Saucer, help Latch sort the mail, or follow Dot to the cantina. Asking the drummer about the night shift starts the Bay 02 sentry run, and your checkpoint survives reloads if you come back for Gale later.
+Aboard the Death Star (via the shuttle from Sunport), head up the ramp to the crew room to play Last Saucer (with escalating shot-clock rounds after your first win), help Latch sort the mail, or follow Dot to the cantina. Asking the drummer about the night shift starts the Bay 02 sentry run, where timed saber strikes deflect incoming swings and your checkpoint survives reloads.
 
-At Chiefs, order a drink from Ren and he will quote from [Keith's Cosmos collection](https://www.cosmos.so/keithjmenezes/quotes). A computer in the corner here (and another at Keith's house) lets you read the site in-world.
+At Chiefs, order a drink from Ren and he will quote from [Keith's Cosmos collection](https://www.cosmos.so/keithjmenezes/quotes), or play keys 1 to 8 alongside the band and the saxophonist will pick up your phrase. A computer in the corner here (and another at Keith's house) lets you read the site in-world. Outside on Ocean Drive, Sunjack offers multi-hand Table Streaks and Low Orbit runs an endless Overdrive mode once you clear ring five.
+
+In Melbourne, sprinting toward closing Swanston Street tram doors makes the driver ding the bell and hold them open for you.
+
+Open **Passport** from the envelope or Quick travel to track 36 Bronze, Silver, and Gold medals across racing, sparring, Moon Cricket, Blossom Vale, arcades, and exploration, plus eight hidden Lost Tapes tucked across the worlds. Finding all eight tapes unlocks a toggleable **Golden Skiff Hull Trim** and a postscript from Alba.
+
+Press **O** (or tap the camera button) anywhere to open the 35mm field camera with five film stocks (`Natural`, `Portra Warm`, `Kodak Gold`, `Monochrome Silver`, and `Night Tungsten`), prime lenses, aspect guides, and a 12-shot film roll with one-tap PNG export. Your latest shot also hangs in the frame on the cabinet at Keith's house. Inside **Camera and graphics** in Quick travel, you can switch outdoor worlds between `Original`, `Golden hour`, `Blue hour`, and `Late night`, and choose `Auto`, `Smooth`, or `Crisp` graphics.
 
 ## Sound and dialogue
 

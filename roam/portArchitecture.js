@@ -209,6 +209,7 @@ function lettering(T,scene){
    geo.setAttribute('ink',new T.Float32BufferAttribute(ink,3));
    geo.computeBoundingSphere();
    const paint=new T.MeshBasicMaterial({map:tex,toneMapped:false});
+   paint.customProgramCacheKey=()=>'port-lettering';
    paint.onBeforeCompile=s=>{
      const vary='varying vec3 vPaper, vInk;\n';
      s.vertexShader=vary+'attribute vec3 paper, ink;\n'+s.vertexShader.replace('#include <uv_vertex>',
@@ -236,8 +237,9 @@ export function waterfront(T,scene,foley,paving){
  for(const g of Object.values(parts))g.computeBoundingSphere();
  const mats={surfboard:stone,wall:stone,brick:masonry,bulb:lamp,room,pane:glass,pole:stone,round:lamp};
  const signs=lettering(T,scene),dummy=new T.Object3D(),tint=new T.Color(),hinges=[];
- const set=new Map();
- let frame=new T.Matrix4();
+ const compact=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
+ const set=new Map(),stagedBlock=new Map(),blocks=[];
+ let frame=new T.Matrix4(),inBlock=false;
  function aim(x,z,a){frame.makeRotationY(a);frame.setPosition(x,0,z)}
  function add(kind,x,y,z,w,h,d,color,yaw=0,roll=0,pitch=0,canvas=false){
    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(pitch,yaw,roll,'YXZ');dummy.updateMatrix();
@@ -247,8 +249,16 @@ export function waterfront(T,scene,foley,paving){
      (color===ink||color===teal||color===blue||min(w,h)<.098)?3:0;
    set.get(kind).push([dummy.matrix.clone().premultiply(frame),color,finish])
  }
- function flush(parent=scene){
+ function mergeInto(target){
    for(const [kind,items] of set){
+     let list=target.get(kind);
+     if(!list){list=[];target.set(kind,list)}
+     for(let i=0;i<items.length;i++)list.push(items[i])
+   }
+   set.clear()
+ }
+ function emit(source,parent,record){
+   for(const [kind,items] of source){
      const shape=parts[kind],coat=mats[kind]===stone||mats[kind]===masonry;
      const geo=coat&&shape.hasAttribute('facing')?shape.clone():shape;
      const n=items.length;
@@ -261,10 +271,25 @@ export function waterfront(T,scene,foley,paving){
      }
      if(facing)geo.setAttribute('facing',new T.InstancedBufferAttribute(facing,1));
      o.computeBoundingSphere?.();
-     o.castShadow=o.receiveShadow=coat;
-     parent.add(o)
+     o.castShadow=coat&&(!compact||kind==='wall'||kind==='brick');
+     o.receiveShadow=coat;
+     parent.add(o);
+     if(record){
+       record.all.push(o);
+       if(kind==='surfboard'||kind==='pole'||kind==='round'||kind==='pane'||(record.inland&&kind==='bulb'))record.detail.push(o)
+     }
    }
-   set.clear()
+   source.clear()
+ }
+ function flush(parent=scene){
+   if(parent===scene&&inBlock){mergeInto(stagedBlock);return}
+   emit(set,parent,null)
+ }
+ function flushBlock(cx,cz,inland){
+   mergeInto(stagedBlock);
+   const record={cx,cz,inland,all:[],detail:[],allVis:true,detailVis:true};
+   emit(stagedBlock,scene,record);
+   blocks.push(record)
  }
  function box(...p){add('wall',...p)}
  function light(...p){add('bulb',...p)}
@@ -788,6 +813,7 @@ export function waterfront(T,scene,foley,paving){
  ];
  let id=0,office;
  for(const middle of [15,45])for(const row of [-40,0,40]){
+   inBlock=true;
    for(const direction of [-1,1])for(const end of [-1,1]){
      const [use,style,levels,name]=plans[id];
      const x=middle+direction*9.39,z=row+end*6.45,angle=direction*PI/2;
@@ -825,7 +851,8 @@ export function waterfront(T,scene,foley,paving){
      }
      id++
    }
-   flush()
+   flushBlock(middle,row,middle>30);
+   inBlock=false
  }
  wayfinding({aim,box,post,label});
  aim(passage.x,passage.z,-PI/2);
@@ -842,7 +869,25 @@ export function waterfront(T,scene,foley,paving){
    if(opening&&visitor.x>5.3)slide=1;
    for(const {leaf,s} of sliders)leaf.position.set(5.729,0,gymDoor.z+s*(.581+slide*1.135));
    // A passer-by can brush the front without opening a leaf into a shoulder.
-   for(const {hinge,s} of hinges)hinge.rotation.y=-PI/2+s*swing*chiefs
+   for(const {hinge,s} of hinges)hinge.rotation.y=-PI/2+s*swing*chiefs;
+   if(visitor&&(scene.userData.touchAuto||scene.userData.lowPower)){
+     const vx=visitor.x,vz=visitor.z;
+     for(let i=0;i<blocks.length;i++){
+       const b=blocks[i],dx=vx-b.cx,dz=vz-b.cz,d2=dx*dx+dz*dz;
+       const showAll=!(b.inland&&vx<11&&d2>92*92);
+       const showDetail=showAll&&(b.inland?(vx>=11?d2<68*68:(abs(dz)<26&&d2<48*48)):d2<70*70);
+       if(b.allVis!==showAll){
+         b.allVis=showAll;
+         for(let j=0;j<b.all.length;j++)b.all[j].visible=showAll
+       }
+       if(showAll&&b.detailVis!==showDetail){
+         b.detailVis=showDetail;
+         for(let j=0;j<b.detail.length;j++)b.detail[j].visible=showDetail
+       }else if(!showAll){
+         b.detailVis=false
+       }
+     }
+   }
  }
  return {update,windows,office}
 }

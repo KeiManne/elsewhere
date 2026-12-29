@@ -373,15 +373,24 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const key=scene.children.find(x=>x.isDirectionalLight&&x.castShadow);
  const haze=area==='melbourne'?.32:area==='dunes'?.29:area==='circuit'?.43:area==='liner'?.68:area==='moon'?0:1;
  const finish=new T.Vector3();
+ const renderStats={calls:0,triangles:0};
+ function captureStats(renderer){
+   const info=renderer.info?.render;
+   if(!info)return;
+   renderStats.calls=info.calls|0;
+   renderStats.triangles=info.triangles|0;
+   scene.userData.renderStats=renderStats
+ }
  const uniforms={finish:{value:finish},focus:{value:new T.Vector3()},sunMap:{value:null},eyeToSun:{value:new T.Matrix4()},toSun:{value:new T.Vector3()},scatter:{value:0},aoSteps:{value:14},airSteps:{value:12},ssrSteps:{value:15},tapScale:{value:1},frame:{value:world.texture},depth:{value:world.depthTexture},contact:{value:shade.texture},pixel:{value:pixel},scale:{value:scale},clipPlanes:{value:clips}};
- function pass(fragmentShader){
+ function pass(fragmentShader,cacheKey){
    const m=new T.ShaderMaterial({fragmentShader,uniforms,vertexShader:`
      varying vec2 uvv;
      void main(){uvv=.5+.5*position.xy;gl_Position=vec4(position,1.);}
    `,depthWrite:false,depthTest:false,toneMapped:false});
+   m.customProgramCacheKey=()=>cacheKey;
    const mesh=new T.Mesh(screen,m);mesh.frustumCulled=false;return mesh
  }
- const ao=pass(contact),display=pass(resolve);
+ const ao=pass(contact,'ew-light-contact'),display=pass(resolve,'ew-light-resolve');
  if(area==='house')ao.material.defines={INTERIOR:1};
  if(area){display.material.defines={LOCAL_LIGHT:1};display.material.toneMapped=true}
  let skyLayer;
@@ -395,7 +404,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  const canFocus=counter||area==='dunes';
  if(canFocus)display.material.defines.LISTENING_ROOM=1;
  if(!area||area==='circuit'||area==='melbourne')display.material.defines.SURFACE_REFLECTION=1;
- const eyeMeter=area==='liner'?pass(meter):null;
+ const eyeMeter=area==='liner'?pass(meter,'ew-light-meter'):null;
  let history,reading,valid=false;
  if(eyeMeter||!area){
    uniforms.pane={value:new T.Vector4(0,0,0,-1)};
@@ -437,6 +446,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // Keep textures on the CPU until the previous scene has retired.
  let queued;
  function* section(renderer,eye){
+   if(disposed)return;
    const programs=renderer.info.programs,first=programs.length;
    queued??=new WeakMap();
    yield* compileScene(renderer,eye,null,true);
@@ -445,7 +455,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    yield
  }
  function* compileScene(renderer,eye,textures,partial=false){
-   if(warmed)return;
+   if(warmed||disposed)return;
    const direct=!renderer.extensions.has('EXT_color_buffer_float');
    let mirror=!!reflection;
    const batch=new T.Group(),seen=queued||new Map(),queue=[];
@@ -497,6 +507,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // Link one opaque depth variant per face orientation and instance format.
  const depthPass=new Map(),primedDepth=new Set();
  function collectShadowCasters(visit){
+   if(disposed)return [];
    const casters=[];
    visit(o=>{
      if(!o.isMesh||!o.castShadow||o.customDepthMaterial||o.isSkinnedMesh)return;
@@ -593,6 +604,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // Compile with the destination's lights and fog while the player is
  // still outside. Keep its meshes off the main framebuffer until entry.
  function* interior(renderer,eye,room,player,fog=null,textures=new Set()){
+   if(disposed)return;
    const direct=!renderer.extensions.has('EXT_color_buffer_float');
    const source=new T.Scene();source.fog=fog;
    for(const group of [room,player]){
@@ -631,6 +643,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // visor programs as the others. Link them in small slices before the
  // crowd or skyline comes into view so mobile frames never stall.
  function* firstFigure(renderer,eye,root,upload=false){
+   if(disposed)return;
    const seen=new Map(),queue=[];
    root.traverse(o=>{
      prepareShadow(o);
@@ -696,6 +709,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    }
  }
  function* prime(renderer,eye,departure,direct,fromCounter=false){
+   if(disposed)return;
    const textures=new Set(),programs=renderer.info.programs,first=programs.length;
    const inFlight=departure&&renderer.extensions.has('EXT_color_buffer_float');
    if(inFlight){
@@ -782,7 +796,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  // into the unused 1x1 colour target. Linking alone leaves uniform lookups,
  // textures and vertex buffers waiting for the first visible frame.
  function* approach(renderer){
-   if(!renderer.extensions.has('EXT_color_buffer_float'))return;
+   if(disposed||!renderer.extensions.has('EXT_color_buffer_float'))return;
    const batch=new T.Scene(),eye=new T.PerspectiveCamera(110,1,.05,900);
    eye.position.set(0,12,141);
    scene.updateMatrixWorld();
@@ -859,7 +873,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  function draw(renderer,eye,border,airborne,dt=0){
    if(disposed||renderer.getContext?.()?.isContextLost?.())return;
    if(!renderer.extensions.has('EXT_color_buffer_float')){
-     valid=false;renderer.render(scene,eye);border?.();return
+     valid=false;renderer.render(scene,eye);captureStats(renderer);border?.();return
    }
    if(area)finish.fromArray(grades[airborne?'flight':area]);
    const {width:w,height:h}=renderer.domElement;
@@ -902,9 +916,9 @@ export function sceneLight(T,scene,reflection,area,early=[]){
      renderer.setRenderTarget(world);
      if(bank?.visible){
        bank.visible=false;
-       try{renderer.render(scene,eye);border?.()}finally{bank.visible=true}
+       try{renderer.render(scene,eye);captureStats(renderer);border?.()}finally{bank.visible=true}
        drawBank(renderer,eye,bank)
-     }else{renderer.render(scene,eye);border?.()}
+     }else{renderer.render(scene,eye);captureStats(renderer);border?.()}
      if(uniforms.throttle){
        const u=uniforms.throttle.value;
        u.x=0;
@@ -955,6 +969,7 @@ export function sceneLight(T,scene,reflection,area,early=[]){
    eyeMeter?.material.dispose();
    reflection?.dispose();
    if(scene.userData.mainView===world)delete scene.userData.mainView;
+   if(scene.userData.renderStats===renderStats)delete scene.userData.renderStats;
    // Three.js WebGLRenderTarget.dispose() does not dispose an attached DepthTexture.
    world.depthTexture?.dispose();world.depthTexture=null;
    world.dispose();shade.dispose();
@@ -965,6 +980,6 @@ export function sceneLight(T,scene,reflection,area,early=[]){
  }
  // No frame from orbit is sampled on the surface. Three recreates
  // these targets on the next draw when the player lifts off.
- function park(){key?.shadow?.dispose();skyLayer?.setSize(1,1);world.setSize(1,1);shade.setSize(1,1);valid=false}
+ function park(){if(disposed)return;key?.shadow?.dispose();skyLayer?.setSize(1,1);world.setSize(1,1);shade.setSize(1,1);valid=false}
  return {draw,dispose,section,approach,prime,interior,firstFigure,park}
 }

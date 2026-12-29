@@ -734,6 +734,7 @@ export function createFieldCamera(T,$,api,inputs,hooks={}){
    ctx.level?.cancelPhoto?.();
    inputs?.free?.();
    api.stopVoice?.();
+   api.note?.('');
    ctx.level?.photoMode?.(true);
 
    saved={

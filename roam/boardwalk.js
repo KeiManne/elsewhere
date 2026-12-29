@@ -44,6 +44,7 @@ export function scenery(T,root,finishMaterial){
      // lettering without uploading four copies of the same mask.
      const map=new T.CanvasTexture(canvas);map.format=T.RedFormat;map.anisotropy=4;
      paint=new T.MeshBasicMaterial({map,toneMapped:false});
+     paint.customProgramCacheKey=()=>'port-boardwalk-sign';
      paint.onBeforeCompile=s=>{
        s.uniforms.paper={value:new T.Color(bg).convertLinearToSRGB()};
        s.uniforms.ink={value:new T.Color(fg).convertLinearToSRGB()};
@@ -54,7 +55,8 @@ export function scenery(T,root,finishMaterial){
    }
    const panel=new T.Mesh(new T.PlaneGeometry(w,h),paint);
    panel.geometry.computeBoundingSphere();
-   panel.position.set(x,y,z);panel.rotation.y=yaw;root.add(panel)
+   panel.position.set(x,y,z);panel.rotation.y=yaw;root.add(panel);
+   return panel
  }
  function finish(receive=false){
    const material=finishMaterial||new T.MeshBasicMaterial({toneMapped:false});
@@ -73,6 +75,7 @@ export function scenery(T,root,finishMaterial){
 // The narrow dark band is splash, rather than a second plane over the pier.
 function pierWood(T,shore){
  const wood=new T.MeshStandardMaterial({roughness:.63});
+ wood.customProgramCacheKey=()=>'port-pier-wood';
  wood.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
@@ -191,14 +194,25 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway,cast){
  for(const x of [-36,-28])box(x,1.13,-30,.081,2.26,.081,ink);
  for(let i=0;i<8;i++)box(-32,1.453+i*.111,-30,8,.025,.014,i===7?0xffdb97:ink);
  for(let i=0;i<59;i++)box(-36+i*.138,1.818,-30,.019,.779,.019,ink);
- for(const z of [-52,-23,27,39]){
-   box(-7.03,2.168,z,.116,4.34,.116,0x473434);
-   for(const s of [-1,1])sign(-7.03,3.516,z+.066*s,3.592,.938,s>0?'← BEACH':'BEACH →','#17464a','#fff4d5',s>0?0:PI)
+ for(const z of [-52,-23,27,39])box(-7.03,2.168,z,.116,4.34,.116,0x473434);
+ // Batch the 8 repeated beach direction signs into 2 instanced draws.
+ for(const s of [-1,1]){
+   const sample=sign(-7.03,3.516,-52+.066*s,3.592,.938,s>0?'← BEACH':'BEACH →','#17464a','#fff4d5',s>0?0:PI);
+   scene.remove(sample);
+   const batch=new T.InstancedMesh(sample.geometry,sample.material,4),m=new T.Object3D();
+   const zs=[-52,-23,27,39];
+   for(let i=0;i<4;i++){
+     m.position.set(-7.03,3.516,zs[i]+.066*s);m.rotation.set(0,s>0?0:PI,0);m.scale.set(1,1,1);m.updateMatrix();
+     batch.setMatrixAt(i,m.matrix)
+   }
+   batch.computeBoundingSphere?.();scene.add(batch)
  }
  // The beach turns right at the south end of the pier. The garage is ahead.
  box(-7.03,2.667,27,3.03,.665,.147,0x952b22);
  sign(-7.03,2.667,26.918,2.98,.626,'Lucky’s Garage  ↑','#a02d21','#ffde9a',PI,true);
+ const kStart=scene.children.length;
  const kiosks=concessions(T,scene,cast,shore.gloss);
+ const vendorRoots=scene.children.slice(kStart).filter(o=>o.isGroup);
  // Build a lit truss and two independent rings around a fixed axle.
  const mount=new T.Group();mount.position.set(-21.46,11.8,-13.92);mount.rotation.y=.69;scene.add(mount);
  const base=scenery(T,mount),rotor=new T.Group();mount.add(rotor);
@@ -222,15 +236,32 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway,cast){
    }
  }
  ring.finish();base.finish();
- const pods=[];
+ for(const o of rotor.children)o.userData.noMobileShadow=true;
+ for(const o of mount.children)if(o.isInstancedMesh)o.userData.noMobileShadow=true;
+ // Pack all 18 Ferris wheel pods into a single InstancedMesh (1 draw call vs 18).
+ const podBoxes=[
+   [0,-.86,0,1.8,.75,1.82,0],[0,-1.19,0,1.86,.12,1.89,1],
+   [0,-.45,0,1.837,.074,1.878,2],[0,.71,0,2.15,.18,2.2,0],
+   [-.791,.17,-.838,.076,1.24,.076,1],[-.791,.17,.838,.076,1.24,.076,1],
+   [.791,.17,-.838,.076,1.24,.076,1],[.791,.17,.838,.076,1.24,.076,1],
+   [0,0,0,.13,.13,2.28,3]
+ ];
+ const podGeo=new T.BoxGeometry();podGeo.computeBoundingSphere();
+ const podMat=new T.MeshBasicMaterial({toneMapped:false});
+ const podMesh=new T.InstancedMesh(podGeo,podMat,N*podBoxes.length);
+ podMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ podMesh.userData.noMobileShadow=true;
+ const podCol=new T.Color(),podM=new T.Matrix4(),podArr=podMesh.instanceMatrix.array;
  for(let i=0;i<N;i++){
-   const node=new T.Group(),pod=scenery(T,node);mount.add(node);pods.push(node);
-   const col=palette[i%4];
-   pod.box(0,-.86,0,1.8,.75,1.82,col);pod.box(0,-1.19,0,1.86,.12,1.89,ink);
-   pod.box(0,-.45,0,1.837,.074,1.878,lemon);pod.box(0,.71,0,2.15,.18,2.2,col);
-   for(const x of [-.791,.791])for(const z of [-.838,.838])pod.box(x,.17,z,.076,1.24,.076,ink);
-   pod.box(0,0,0,.13,.13,2.28,brass);pod.finish()
+   const pal=[palette[i%4],ink,lemon,brass],a=i*step,px=cos(a)*R,py=sin(a)*R;
+   for(let j=0;j<podBoxes.length;j++){
+     const [ox,oy,oz,sx,sy,sz,ci]=podBoxes[j],slot=i*podBoxes.length+j;
+     podM.makeScale(sx,sy,sz);podM.setPosition(px+ox,py+oy,oz);
+     podMesh.setMatrixAt(slot,podM);podMesh.setColorAt(slot,podCol.set(pal[ci]))
+   }
  }
+ podMesh.boundingSphere=new T.Sphere(new T.Vector3(0,0,0),R+2.5);
+ mount.add(podMesh);
  const qx=queue.x,qz=queue.z,angle=.69;
  for(const s of [-1,1])box(qx+cos(angle)*2.4*s,1.69,qz-sin(angle)*2.4*s,.131,3.39,.131,ink);
  sign(qx,3.51,qz,5.27,1.17,'Pacific Wheel','#5b1939','#ffc168',angle,true);
@@ -251,17 +282,44 @@ export function promenade(T,scene,blocked,trunk,shore,cutaway,cast){
  sign(0,5.99,63.987,8.91,1.465,'G T A   5 . 5','#482742','#8af7da');
  finish();
  const blimp=coastalBlimp(T,scene);
- let angleNow=0,seat=0,clock=0;
+ let angleNow=0,seat=0,clock=0,podsPlaced=false,kioskDt=0,vendorsVisible=true;
  function board(){seat=Math.round((-PI/2-angleNow)/step)}
- function update(dt,reduced,riding,player){
+ function update(dt,reduced,riding,player,eyePos=player){
    blimp?.(dt,reduced);
    if(!reduced)angleNow=(angleNow+dt*(riding?PI/10:.183))%(2*PI);
    rotor.rotation.z=angleNow;
    if(!reduced)clock+=dt;
-   kiosks.update(dt,clock,reduced,player);
-   pods.forEach((pod,i)=>{
-     const a=angleNow+i*step;pod.position.set(cos(a)*R,sin(a)*R,0)
-   })
+   const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
+   if(compact&&!riding&&eyePos){
+     const dx=eyePos.x+24.84,dz=eyePos.z-5.08,d2=dx*dx+dz*dz;
+     const showVendors=d2<42*42;
+     if(vendorsVisible!==showVendors){
+       vendorsVisible=showVendors;
+       for(let i=0;i<vendorRoots.length;i++)vendorRoots[i].visible=showVendors
+     }
+     if(showVendors){
+       kioskDt+=dt;
+       if(d2<24*24||kioskDt>=.05){kiosks.update(kioskDt,clock,reduced,player);kioskDt=0}
+     }else kioskDt=0
+   }else{
+     if(!vendorsVisible){
+       vendorsVisible=true;
+       for(let i=0;i<vendorRoots.length;i++)vendorRoots[i].visible=true
+     }
+     kiosks.update(dt,clock,reduced,player);kioskDt=0
+   }
+   if(!reduced||!podsPlaced){
+     podsPlaced=true;
+     for(let i=0;i<N;i++){
+       const a=angleNow+i*step,px=cos(a)*R,py=sin(a)*R;
+       for(let j=0;j<podBoxes.length;j++){
+         const baseIdx=(i*podBoxes.length+j)*16;
+         podArr[baseIdx+12]=px+podBoxes[j][0];
+         podArr[baseIdx+13]=py+podBoxes[j][1]
+       }
+     }
+     podMesh.instanceMatrix.needsUpdate=true
+   }
  }
  function ride(camera,reduced,look,pitch){
    const a=reduced?PI/2:angleNow+seat*step;

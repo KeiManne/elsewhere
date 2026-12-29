@@ -81,7 +81,7 @@ function start(){
    if(name==='answer'||name==='coordinates')stats.send()
  };
  function note(text,seconds=3.9){
-   const el=$('#toast');el.hidden=!text;el.textContent=text;clock=seconds;
+   const el=$('#toast');el.hidden=!text;el.textContent=text;clock=text?seconds:0;
    if(text&&!reduced.matches){
      for(const a of el.getAnimations())a.cancel();
      el.animate([{opacity:.1,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'})
@@ -135,8 +135,8 @@ function start(){
    place:id,touch,
    pixelRatio:+renderer.getPixelRatio().toFixed(3),
    resolution:Object.freeze([renderer.domElement.width,renderer.domElement.height]),
-   drawCalls:renderer.info.render.calls,
-   triangles:renderer.info.render.triangles,
+   drawCalls:scene?.userData?.renderStats?.calls??renderer.info.render.calls,
+   triangles:scene?.userData?.renderStats?.triangles??renderer.info.render.triangles,
    geometries:renderer.info.memory.geometries,
    textures:renderer.info.memory.textures,
    programs:renderer.info.programs?.length||0
@@ -180,9 +180,9 @@ function start(){
  }
  function release(resource=scene,instance=level,resume){
    if(!resource)return;
+   const dispose=disposeScene(resource,renderer);
    instance?.lighting?.dispose();
    instance?.dispose?.();
-   const dispose=disposeScene(resource,renderer);
    // A jump can interrupt a village portrait or the next shop interior.
    // Stop that level now, retire its GL objects when linking finishes.
    if(instance?.preparePeople||instance&&instance===level&&id==='city')return afterLink(dispose,resume);
@@ -387,7 +387,7 @@ function start(){
    failedApproach=null;
    voices.stop();
    film.stop();
-   if(level?.snapshot)paths[id]=level.snapshot();
+   if(level?.snapshot&&!(dest===id&&restore))paths[id]=level.snapshot();
    // Preserve the launch site, controls and warm sky for the physical
    // return flight. Shortcuts out of the basin release both scenes.
    const takeoff=orbit&&dest==='dunes'&&arrival?.ascent;
@@ -548,7 +548,7 @@ function start(){
          // The last rendered frame stays under the fade. Free its GPU
          // resources before uploading the destination's large textures.
          if(level&&next.direct&&next.warming){
-           if(level.snapshot)paths[id]=level.snapshot();
+           if(level.snapshot&&!(dest===id&&restore))paths[id]=level.snapshot();
            const waiting=release(scene,level,()=>chunk(false));
            level=scene=null;
            if(waiting)return
@@ -573,7 +573,7 @@ function start(){
    const releaseFirst=touch&&!prepared&&!driving&&!(id==='city'&&(dest==='jazz'||dest==='gym')&&level?.entering);
    function startBuild(){
      if(releaseFirst&&level){
-       if(level.snapshot)paths[id]=level.snapshot();
+       if(level.snapshot&&!(dest===id&&restore))paths[id]=level.snapshot();
        const waiting=release(scene,level,()=>chunk(true));
        level=scene=null;
        if(waiting)return
@@ -883,6 +883,7 @@ function start(){
  function draw(dt,wall=dt){
    const data=inputs.read(dt);
    if(fieldCam?.active){
+     if(clock>0&&(clock-=dt)<=0)$('#toast').hidden=true;
      fieldCam.update(dt,data,camera,id,level);
      camera.updateMatrixWorld();renderLevel(0);
      return

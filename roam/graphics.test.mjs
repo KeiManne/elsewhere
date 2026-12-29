@@ -197,6 +197,32 @@ test('phone Auto responds to sustained overload before the first flight',()=>{
  }
 });
 
+test('mid-session 60 to 30 Hz switch holds pixelScale without false downgrade and still catches real overload',()=>{
+ // Test both exact 30 Hz and realistic +/-0.8 ms cadence jitter after 60 Hz warmup.
+ for(const jitter of [0,0.8]){
+   const gov=createGovernor(true);
+   for(let i=0;i<150;i++)assert.equal(gov.sample(1000/60),false);
+   assert.equal(gov.scale,1);
+   assert.equal(gov.level,'high');
+   for(let i=0;i<300;i++){
+     const dt=1000/30+(jitter?((i%3)-1)*jitter:0);
+     assert.equal(gov.sample(dt),false,'unexpected resize at 30 Hz frame '+i);
+   }
+   assert.equal(gov.scale,1);
+   assert.equal(gov.level,'high');
+   assert.equal(gov.metrics.burstCount,0);
+   // Returning to 60 Hz must also stay clean without spurious downgrades.
+   for(let i=0;i<120;i++)assert.equal(gov.sample(1000/60),false,'unexpected resize on 30 to 60 Hz return '+i);
+   assert.equal(gov.scale,1);
+   // Switching back to 30 Hz and then encountering real 45 ms overload must downgrade cleanly.
+   for(let i=0;i<90;i++)assert.equal(gov.sample(1000/30),false);
+   let dropped=false;
+   for(let i=0;i<120;i++)if(gov.sample(45)){dropped=true;break}
+   assert.equal(dropped,true,'real 45 ms overload after steady 30 Hz must still downgrade');
+   assert.ok(gov.scale<1)
+ }
+});
+
 test('burst detector responds to intermittent 42 ms bursts within 2000 ms, respects down-cooldown and recovers after 6000 ms',()=>{
  const gov=createGovernor(true);
  let elapsed=0,firstDropAt=-1,drops=0;
@@ -350,8 +376,20 @@ test('disposeScene releases geometries, custom depth materials, uniform texture 
  const mat=track(new T.ShaderMaterial({uniforms:{single:{value:ownedTex},arr:{value:[uTexA,uTexB]},shared:{value:sharedTex}}}),'mat');
  mat.map=mapTex;
  const depthMat=track(new T.MeshDepthMaterial({map:depthTex}),'depthMat');
+ const distMat=track(new T.MeshDistanceMaterial(),'distMat');
+ const overrideMat=track(new T.MeshBasicMaterial(),'overrideMat');
+ scene.overrideMaterial=overrideMat;
  const mesh=new T.Mesh(geo,mat);
  mesh.customDepthMaterial=depthMat;
+ mesh.customDistanceMaterial=distMat;
+
+ const reflDepthTex=track(new T.Texture(),'reflDepthTex');
+ const reflRt=track({depthTexture:reflDepthTex,dispose(){}},'reflRt');
+ const reflMat=track(new T.ShaderMaterial(),'reflMat');
+ const reflector=new T.Mesh(track(new T.PlaneGeometry(),'reflGeo'),reflMat);
+ reflector.isReflector=true;
+ reflector.getRenderTarget=()=>reflRt;
+ reflector.dispose=()=>{disposed.push('reflector')};
 
  const skeleton={dispose(){disposed.push('skeleton')}};
  const skinned=new T.SkinnedMesh(geo,mat);
@@ -359,7 +397,7 @@ test('disposeScene releases geometries, custom depth materials, uniform texture 
 
  const sun=new T.DirectionalLight();
  track(sun.shadow,'shadow');
- scene.add(mesh,skinned,sun);
+ scene.add(mesh,skinned,sun,reflector);
 
  let listsCleared=0;
  const renderer={renderLists:{dispose(){listsCleared++}}};
@@ -368,7 +406,7 @@ test('disposeScene releases geometries, custom depth materials, uniform texture 
  // Double call is a safe no-op.
  cleanup();
 
- for(const key of ['bg','env','geo','map','uA','uB','ownedCanvas','sharedCanvas','depthTex','mat','depthMat','skeleton','shadow']){
+ for(const key of ['bg','env','geo','map','uA','uB','ownedCanvas','sharedCanvas','depthTex','mat','depthMat','distMat','overrideMat','reflGeo','reflMat','reflRt','reflDepthTex','reflector','skeleton','shadow']){
    assert.equal(disposed.filter(k=>k===key).length,1,'expected one dispose for '+key)
  }
  assert.equal(canvasOwned.width,0);assert.equal(canvasOwned.height,0);

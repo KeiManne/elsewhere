@@ -72,6 +72,9 @@ const css=`
  #stage[data-place=city] #special #nami-hud[hidden]~.port-route{top:calc(var(--top) + 51px)!important;max-width:calc(100% - 110px)}
  #stage[data-place=city] #playing:has(#nami-dial:not([hidden])) #toast{right:auto;left:50%;translate:-50% 0;max-width:calc(100% - clamp(218px,58cqw,254px));top:calc(var(--top) + 109px);box-sizing:border-box;padding:5px 6px;font-size:15px;line-height:1.13}
 }
+@container (max-width: 480px){
+ #nami-dial{top:calc(var(--top) + 114px);bottom:auto}
+}
 @container(max-height:460px){
  #nami-place{top:calc(var(--top) + 51px);bottom:auto;left:50%;text-align:center;translate:-50% 0;max-width:38cqw}
  #nami-place em{font-size:27px;transform-origin:center}

@@ -768,3 +768,43 @@ test('warmAlways bypasses melbourne frustum cull and governor aoScale scales mob
    assert.equal(uniforms.ssrSteps.value,4)
  }finally{light.dispose();box.dispose();instGeo.dispose();mat.dispose()}
 });
+
+test('draw captures main scene drawCalls and triangles into a reused scene.userData.renderStats before post passes reset renderer.info.render',()=>{
+ for(const [hdr,area] of [[true,null],[true,'nyc'],[false,null]]){
+   const scene=new T.Scene(),eye=new T.PerspectiveCamera();
+   const light=sceneLight(T,scene,null,area);
+   let frame=0;
+   const renderer={
+     domElement:{width:816,height:376,clientWidth:852,clientHeight:393},
+     info:{render:{calls:0,triangles:0},programs:[]},
+     extensions:{has:()=>hdr},
+     getContext:()=>({isContextLost:()=>false,getInternalformatParameter:()=>[2]}),
+     getRenderTarget:()=>null,setRenderTarget(){},
+     render(s){
+       if(s===scene){
+         this.info.render.calls=142+frame*10;
+         this.info.render.triangles=245000+frame*1000
+       }else{
+         // Simulate Three.js resetting renderer.info.render on fullscreen post quads.
+         this.info.render.calls=1;
+         this.info.render.triangles=1
+       }
+     }
+   };
+   try{
+     light.draw(renderer,eye);
+     const statsRef=scene.userData.renderStats;
+     assert.ok(statsRef,'renderStats populated after draw');
+     assert.equal(statsRef.calls,142);
+     assert.equal(statsRef.triangles,245000);
+     if(hdr)assert.equal(renderer.info.render.calls,1,'post quad reset renderer.info.render');
+
+     frame=1;
+     light.draw(renderer,eye);
+     assert.equal(scene.userData.renderStats,statsRef,'reuses the same mutable renderStats object with zero per-frame allocation');
+     assert.equal(statsRef.calls,152);
+     assert.equal(statsRef.triangles,246000)
+   }finally{light.dispose()}
+   assert.equal(scene.userData.renderStats,undefined,'dispose clears renderStats reference')
+ }
+});

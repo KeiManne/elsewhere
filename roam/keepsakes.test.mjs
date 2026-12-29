@@ -120,9 +120,15 @@ test('all 8 Lost Tape coordinates satisfy live world collision-clearance proofs'
   assert.equal(site.blocked(arrakis.x, arrakis.z, false), false);
   assert.ok(Math.hypot(arrakis.x - steps.x, arrakis.z - steps.z) > 10);
 
-  // 2. Port Nami: Chiefs south corner kerb
+  // 2. Port Nami: Chiefs south corner kerb (clear of signal pole base)
   const nami = findTape('nami');
+  assert.equal(nami.x, 5.45);
+  assert.equal(nami.y, 0.08);
+  assert.equal(nami.z, 13.80);
+  assert.equal(nami.anchor.x, 5.45);
   assert.equal(blockedWalk(nami.x, nami.z, false), false, 'Port Nami kerb clear of passage');
+  assert.equal(Math.abs(nami.x - 15) < 9.62 && Math.abs(nami.z - 0) < 13.6, false, 'clear of Chiefs corner building block');
+  assert.ok(nami.x - 4.85 >= 0.55, 'clear east of the traffic-signal pole pedestal');
   const road = lanes((x, z, vehicle) => blockedWalk(x, z, vehicle), [], []);
   assert.equal(road.safe(nami.x, nami.z, null, 0), true, 'Port Nami anchor walkable via lanes.safe');
   assert.ok(Math.hypot(nami.x - 4.83, nami.z - 9.19) > 3.4, 'clear of Chiefs door prompt');

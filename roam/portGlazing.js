@@ -12,7 +12,7 @@ export function glazing(T){
  const mirror={passing:{value:null},mirrorVP:{value:new T.Matrix4()},windowPlane:{value:new T.Vector2(1000,0)}};
  const mood={uNight:{value:0},uMoodSky:{value:new T.Vector3(1,1,1)}};
  function sheet(rooms,enamel){
-   return new T.ShaderMaterial({
+   const mat=new T.ShaderMaterial({
      transparent:!rooms,depthWrite:rooms,fog:true,
      uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),street:{value:plate},
        ...mirror,...mood,...(enamel?{wear:{value:enamel.plate},etched:enamel.loaded}:{})},
@@ -156,7 +156,9 @@ export function glazing(T){
          #include <colorspace_fragment>
          #include <fog_fragment>
        }`
-   })
+   });
+   mat.customProgramCacheKey=()=>rooms?'port-glass-room':enamel?'port-glass-shop':'port-glass-clear';
+   return mat
  }
  // The shop can finish building after the rest of the street. Register
  // its actual frontage then, keeping one mirror pass for every window.
@@ -170,21 +172,23 @@ export function glazing(T){
 
 // Match storefront mirror cost to the active graphics tier without dropping
 // passing reflections from the pavement or shop windows.
-export function reflectionBudget({touchAuto=false,balanced=false,lowPower=false,width=1280,height=720,reflectionScale=1,speedKmh=0}={}){
- if(lowPower||touchAuto&&speedKmh>30)return {enabled:false,hz:0,margin:1,reach:0,fadeStart:0,width:1,height:1};
+export function reflectionBudget({touchAuto=false,balanced=false,lowPower=false,width=1280,height=720,reflectionScale=1,speedKmh=0}={},out={}){
+ if(lowPower||touchAuto&&(speedKmh>22||reflectionScale<=.4)){
+   out.enabled=false;out.hz=0;out.margin=1;out.reach=0;out.fadeStart=0;out.width=1;out.height=1;
+   return out
+ }
  const maxSide=Math.max(1,width,height);
  const refMul=Math.max(.35,Math.min(1,reflectionScale));
  const scale=(touchAuto?Math.min(.36,420/maxSide):balanced?Math.min(.48,640/maxSide):Math.min(.55,768/maxSide))*(.6+.4*refMul);
  const baseHz=touchAuto?12:balanced?20:30;
- return {
-   enabled:true,
-   hz:Math.max(4,Math.round(baseHz*refMul)),
-   margin:touchAuto?1.14:balanced?1.1:1.08,
-   reach:(touchAuto?10.5:balanced?12:13)*(.75+.25*refMul),
-   fadeStart:(touchAuto?6.5:balanced?7.5:8)*(.75+.25*refMul),
-   width:Math.max(1,Math.round(width*scale)),
-   height:Math.max(1,Math.round(height*scale))
- }
+ out.enabled=true;
+ out.hz=Math.max(4,Math.round(baseHz*refMul));
+ out.margin=touchAuto?1.14:balanced?1.1:1.08;
+ out.reach=(touchAuto?10.5:balanced?12:13)*(.75+.25*refMul);
+ out.fadeStart=(touchAuto?6.5:balanced?7.5:8)*(.75+.25*refMul);
+ out.width=Math.max(1,Math.round(width*scale));
+ out.height=Math.max(1,Math.round(height*scale));
+ return out
 }
 
 // One virtual camera serves a whole side of the street. Only the people and
@@ -207,6 +211,8 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
  mirror.layers.set(2);
  const renderActors=actorPass(T,scene,actors);
  const paceMobile=mirrorFrame(T,12,1.14),paceBalanced=mirrorFrame(T,20,1.1);
+ const budgetOpts={touchAuto:false,balanced:false,lowPower:false,width:1,height:1,reflectionScale:1,speedKmh:0};
+ const budgetOut={enabled:false,hz:0,margin:1,reach:0,fadeStart:0,width:1,height:1};
  let time=0,speedKmh=0,lastDraw=-1,hasFrame=false,lastWall=null;
  function draw(renderer,eye){
    const line=glass.windowPlane.value;
@@ -219,8 +225,10 @@ export function passingTraffic(T,scene,actors,{clear,walls}){
    }
    if(eye.position.y>7)return;
    const {width,height}=renderer.domElement;
-   const budget=reflectionBudget({touchAuto,balanced,lowPower,width,height,reflectionScale,speedKmh});
-   if(!budget.enabled)return;
+   budgetOpts.touchAuto=!!touchAuto;budgetOpts.balanced=!!balanced;budgetOpts.lowPower=false;
+   budgetOpts.width=width;budgetOpts.height=height;budgetOpts.reflectionScale=reflectionScale;budgetOpts.speedKmh=speedKmh;
+   const budget=reflectionBudget(budgetOpts,budgetOut);
+   if(!budget.enabled){hasFrame=false;lastWall=null;return}
    visible.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
    let wall,best=budget.reach;
    const ex=eye.position.x,ez=eye.position.z;

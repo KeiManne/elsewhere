@@ -83,7 +83,7 @@ export function* nyc(T,scene,camera,api,saved){
  const grade=sceneLight(T,scene,floor,'nyc');yield;
  const tape=mountKeepsake(T,scene,api,'nyc',{ground:street.ground,isPaused:()=>!!(tickets.active||album.active||display.running||lunch.close)});
  const p=new T.Vector3();
- let heading,pitch,fp=true,boom=0,last='',ambientTick=0,ambientDt=0;
+ let heading,pitch,fp=true,boom=0,last='',ambientTick=0,ambientDt=0,kitchenDt=0;
  road.ground=street.ground;road.solid=street.blocked;
  const arms=streetKit(T,scene,camera,api,'nyc',hero,p,road,[...crowd.people,...kitchen.cooks],traffic.fleet,
    ()=>!album.active&&!display.running&&!lunch.close&&!api.speaking&&!tickets.active);
@@ -107,12 +107,18 @@ export function* nyc(T,scene,camera,api,saved){
    const adt=compact?ambientDt:dt;
    if(runAmbient)ambientDt=0;
    const wet=!api.reduced&&!scene.userData.lowPower&&p.y>-.39;
-   floor.water.tick(dt,wet);
+   if(runAmbient)floor.water.tick(adt,wet);
    const roof=nearestAwning(shops.roofs,p.x,p.z);
    streetLamp(light.shared,roof,p);
    rain(dt,p,heading,roof);
-   crowd.update(dt,time,p,feet,wet?floor.water:null,lastStep);kitchen.step(dt,time,p,lunch.facing);lunch.pose(dt);
-   traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);crossings();
+   crowd.update(dt,time,p,feet,wet?floor.water:null,lastStep,heading);
+   kitchenDt+=dt;
+   if(!compact||lunch.close||runAmbient){
+     kitchen.step(kitchenDt,time,p,lunch.facing);kitchenDt=0
+   }
+   lunch.pose(dt);
+   traffic.step(dt,time,p,crowd.crossers,p.y>-.5?feet:null);
+   if(runAmbient)crossings();
    if(runAmbient)steam(adt,traffic.fleet,p,api.reduced);
    if(wet&&runAmbient)for(const taxi of traffic.fleet){
      if(taxi.speed<1.5||(taxi.x-p.x)**2+(taxi.z-p.z)**2>9*9)continue;
@@ -162,7 +168,7 @@ export function* nyc(T,scene,camera,api,saved){
    const eye=fp||album.active||display.watching;
    const f=lunch.frame(dt,input,camera,lens(camera.aspect,eye?69-12*display.zoom:61,eye?86-3*display.zoom:76));
    if(tickets.frame(dt,time,p,input,camera,f)||lunch.close)hero.root.visible=false;
-   shadows(p);
+   if(!compact||!fp||runAmbient)shadows(p);
    if(runAmbient)flyers(adt,time,p,feet,crowd.people,traffic.fleet);
    const uses=arms.kit.uses;
    arms.update(dt,input,feet);
@@ -170,7 +176,7 @@ export function* nyc(T,scene,camera,api,saved){
    if(runAmbient)pigeons(adt,p,heading,feet.speed,arms.kit.uses,crowd.people,wet?floor.water:null);
    sounds.listen(p,heading,traffic.fleet,crowd.close,carriage(time,p),time,light.shared.change.value,roof);
    light.tick(time);
-   tape.update(dt,time,p.x,p.y,p.z,heading);
+   if(runAmbient)tape.update(adt,time,p.x,p.y,p.z,heading);
    const choice=tickets.prompt(p,heading)||lunch.prompt(p);
    const prompt=tickets.active?choice:atTrain()?'Return to Flinders Street':display.running?display.stop:display.offer(p)||album.prompt||choice||tape.prompt;
    if(prompt!==last){last=prompt;api.prompt(prompt)}

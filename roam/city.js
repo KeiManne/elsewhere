@@ -90,10 +90,16 @@ export function* buildCity(T,scene,camera,api,saved){
  const altima=pool.cars.at(-1),shop=garage(T,scene);
  // Wood, painted steel and the garage walls share the same sunlight.
  const timber=new T.MeshStandardMaterial({roughness:.82});
+ const compactBuild=!!(scene.userData.touchAuto||scene.userData.lowPower);
+ const replacedBasics=new Set();
  for(const part of scene.children.slice(firstDeck))part.traverse(o=>{
    if(!o.isInstancedMesh||!o.material.isMeshBasicMaterial||o.material.map)return;
-   o.material=timber;o.castShadow=o.receiveShadow=true
+   replacedBasics.add(o.material);
+   o.material=timber;
+   o.castShadow=!(compactBuild&&o.userData.noMobileShadow);
+   o.receiveShadow=true
  });
+ for(const m of replacedBasics)m.dispose();
  yield;
  const shuttle=waterBus(T,scene,camera,api,shore,streetHero,p,saved?.berth);
  const ferryView=lookoutView(T,camera,api,shore,shuttle,p);
@@ -770,6 +776,7 @@ export function* buildCity(T,scene,camera,api,saved){
    api.foley('horn',(reason==='cutoff'?.92:.74)*max(.25,1-r/28),pan)
  }
  let activeAtmosphere='default',wasIndoors=false,photoActive=false;
+ let cityTick=0,poolAccDt=0,gullAccDt=0,tapeAccDt=0;
  const indoorsNow=()=>!!(mart?.inside||den.inside||studio.active);
  function atmosphere(preset){
    activeAtmosphere=preset||'default';
@@ -785,7 +792,12 @@ export function* buildCity(T,scene,camera,api,saved){
    wasIndoors=insideNow;
    reflection.time=t;
    reflection.speed=car?abs(velocity)*3.6:0;
-   shore.pools.tick(dt,!api.reduced&&!scene.userData.lowPower);
+   const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
+   cityTick++;
+   if(!compact||(cityTick&1)===0){
+     shore.pools.tick(dt+poolAccDt,!api.reduced&&!scene.userData.lowPower);
+     poolAccDt=0
+   }else poolAccDt+=dt;
    scene.userData.focusAmount=0;
    advance(dt,t,input);
    if(!mart?.inside){
@@ -856,7 +868,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    const sailing=shuttle.active;
    const ashore=shuttle.operate(dt,t,input);
-   pierfront.update(dt,api.reduced,ride,car||ride?null:p);
+   pierfront.update(dt,api.reduced,ride,car||ride?null:p,p);
    if(sailing){
      dash.suspend();arrow.hidden=pin.hidden=true;
      town.update(dt,t,shuttle.position);
@@ -1002,7 +1014,7 @@ export function* buildCity(T,scene,camera,api,saved){
    for(const a of pool.cars){
      const dist=a.root.position.distanceTo(p);
      if(dist<nearest){close=a;nearest=dist}
-     a.update(dt,t,a===car?velocity:0,a===car?turn:0,a===car,a===car&&braking,a===car?bodyRoll:0,a===car?wheel:0)
+     a.update(dt,t,a===car?velocity:0,a===car?turn:0,a===car,a===car&&braking,a===car?bodyRoll:0,a===car?wheel:0,dist)
    }
    if(car){
      view.surface(car.tyres,velocity);
@@ -1015,7 +1027,7 @@ export function* buildCity(T,scene,camera,api,saved){
    }
    // The shop accepts a stop up to seven metres away. The same car must be reachable on the way out.
    if(!car&&((carrying()&&atShop())||atLift())&&distTo(altima.root.position)<8.7)close=altima;
-   pool.update(dt,road,p,car,residents,guest.busy?b=>gesture?.reserve(b)||guest.reserve(b):gesture?.reserve,t,getaway&&!car&&p.x> -1.5?shopDoor:null,car||gesture?null:feet,trafficHonk,car?velocity:0);legend();
+   pool.update(dt,road,p,car,residents,guest.busy?b=>gesture?.reserve(b)||guest.reserve(b):gesture?.reserve,t,getaway&&!car&&p.x> -1.5?shopDoor:null,car||gesture?null:feet,trafficHonk,car?velocity:0,follow+look);legend();
    shore.tail.set(sin(heading),cos(heading),car?(braking?1:.115):0,car===altima?0:1);
    dash.update(dt,p,car,velocity,braking,boost,drifting);
    cameraSpeed+=(abs(velocity)-cameraSpeed)*(1-exp(-dt*4.2));
@@ -1130,19 +1142,26 @@ export function* buildCity(T,scene,camera,api,saved){
    const fov=closeUp||ferryLens||baseLens()+runCam*3.25*motion.speed+(car?moving*7:0);
    if(abs(fov-camera.fov)>.03){camera.fov=fov;camera.updateProjectionMatrix()}
    town.update(dt,t,p);camera.updateMatrixWorld();
+   const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
    for(const n of residents){
+     const a=n.root.position;
      if(n!==talk.speaker){
        if(n.down)n.head.talk(0);
-       else n.head.express(dt,api.spokenLine,api.spokenTime(n.name),api.mouth(n.name))
+       else if(n.root.visible&&(!compact||api.speaker===n.name||(a.x-p.x)**2+(a.z-p.z)**2<16*16)){
+         n.head.express(dt,api.spokenLine,api.spokenTime(n.name),api.mouth(n.name))
+       }
      }
      const thud=n.down&&n.down.time>=.409&&n.down.time-dt<.409;
      if(!n.root.visible||!thud&&!(n.fright&&n.root.userData.footfall))continue;
-     const a=n.root.position,dx=a.x-p.x,dz=a.z-p.z,r=hypot(dx,dz);
+     const dx=a.x-p.x,dz=a.z-p.z,r=hypot(dx,dz);
      if(r>14)continue;
      const m=camera.matrixWorld.elements,pan=(dx*m[0]+dz*m[2])/max(1,r);
      api.foley(thud?'tumble':pierfront.deck(a.x,a.z)?'boards':'running',(thud?1.3:.87)*(1-r/15),pan)
    }
-   gulls(dt,p,angle,car?abs(velocity):feet.speed,kit.uses,residents);
+   if(!compact||(cityTick&1)===0){
+     gulls(dt+gullAccDt,p,angle,car?abs(velocity):feet.speed,kit.uses,residents);
+     gullAccDt=0
+   }else gullAccDt+=dt;
    night.update(dt,t,p,car,velocity,turn,api.reduced,residents,hero);
    if(chase){
      pin.hidden=arrow.hidden=true;api.prompt('');
@@ -1162,7 +1181,10 @@ export function* buildCity(T,scene,camera,api,saved){
    if(signal){pin.hidden=arrow.hidden=true;api.prompt(signal);return}
    const sailingTo=!car&&!getaway&&shuttle.prompt();
    if(closeUp){pin.hidden=arrow.hidden=true;api.prompt('');return}
-   tape.update(dt,t,p.x,p.y,p.z,angle);
+   if(!compact||(cityTick&1)===0){
+     tape.update(dt+tapeAccDt,t,p.x,p.y,p.z,angle);
+     tapeAccDt=0
+   }else tapeAccDt+=dt;
    api.prompt(sailingTo||(atPassage()?'Walk to Melbourne':atOffice()?'Go upstairs to Fastlane':atGym()?'Enter Integr8 MMA':returning()?'Get back in the Altima':atLift()&&!getaway?'Take the lift to Boris':offerShop()?'Enter Afterglow Mart':atRide()&&!getaway?'Ride the Pacific Wheel':drop?'Drop Zia at the pier':board?'Go upstairs':game?'Play '+(game==='jack'?'Sunjack':'Low Orbit'):near&&!api.speaking?'Talk to '+near.name:!car?tape.prompt:''));
    const job=carrying()&&!atLift()?liftDoor:working()&&!atShop()?shopDoor:!api.has('altima')&&!ready()&&!atOffice()&&distTo(bay)<35?bay:null;
    arrow.classList.toggle('driving',!!car);
@@ -1182,6 +1204,7 @@ export function* buildCity(T,scene,camera,api,saved){
    pin.style.left='clamp(85px,'+(1+ray.x)*50+'%,calc(100% - 85px))';pin.style.top=(1-ray.y)*50+'%'
  }
  let upstairs=false,firstStreet=true,stageStarted=false,martLinking=false,stageGen;
+ let lastRenderAt=0,lastRenderWork=0,stagePace=0;
  function* stageStreet(renderer){
    if(staged){
      while(later.length){
@@ -1210,27 +1233,39 @@ export function* buildCity(T,scene,camera,api,saved){
    }
  }
  function render(renderer,...args){
+   const now=performance.now();
+   const frameDt=typeof args[3]==='number'?args[3]:0;
+   const wallGap=lastRenderAt?now-lastRenderAt:0;
+   const compact=!!(scene.userData.touchAuto||scene.userData.lowPower);
+   const calm=frameDt<=.024&&wallGap<=24&&lastRenderWork<=12;
    if(!firstStreet){
      if(!stageStarted){
        stageStarted=true;
        stageGen=stageStreet(renderer)
      }
-     if(stageGen&&stageGen.next().done)stageGen=null;
+     const drivingFast=compact&&!!car&&abs(velocity)>3&&distTo(shopDoor)>35;
+     if(stageGen&&calm&&!drivingFast&&(!compact||(++stagePace%3===0))){
+       if(stageGen.next().done)stageGen=null
+     }
      if(martLinking&&mart&&!mart.inside&&distTo(shopDoor)>32)mart.room.visible=false
    }
    firstStreet=false;
    if(!approach&&distTo(fastlaneDoor)>9.6)studio.retire();
-   if((scene.userData.touchAuto||scene.userData.lowPower)&&!approach&&!den.inside&&!carrying()&&distTo(liftDoor)>36){
+   if(compact&&!approach&&!den.inside&&!carrying()&&distTo(liftDoor)>36){
      den.retire();upstairs=false
    }
-   studio.prepare(renderer,light);
-   mart?.prime(renderer,light);
+   if(!compact||calm||approach){
+     studio.prepare(renderer,light);
+     mart?.prime(renderer,light)
+   }
    // A courier needs the suite as soon as the basement lights come off.
    // After delivery, the old 43 m radius also covered the shop and till.
    if(!upstairs&&!mart?.below&&api.has('parcel')&&(carrying()||distTo(liftDoor)<(car?32:21))){
      upstairs=den.prepare(renderer,light)
    }
-   light.draw(renderer,...args)
+   light.draw(renderer,...args);
+   lastRenderWork=performance.now()-now;
+   lastRenderAt=now
  }
  return {lighting:light,render,portrait:hero.root,update,action,arrive,chart,listener,items,equip,recover:rescue,atmosphere,photoMode,
    cancelDoor(){if(!chase){gesture?.cancel();if(gesture?.cancelled)guest.cancel()}},
@@ -1241,5 +1276,5 @@ export function* buildCity(T,scene,camera,api,saved){
    leaveOffice(){if(!studio.active)return false;studio.down();return true},
    get wheel(){return studio.active||chase||mart?.below||((car||gesture)&&api.mobile())?null:kit},
    get vehicle(){return car?.root},get character(){return hero.root},
-   get locked(){return !!chase||mart?.lost},get caught(){return !!chase?.cinematic||mart?.lost},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return den.inside?den.muffled:mart?.inside?mart.depth:listen()},get soundArea(){return mart?.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart?.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){stageGen?.return();stageGen=null;tape.dispose();routeStyle.remove();studio.dispose();groceries.return();mart?.dispose();den.dispose();chase?.dispose();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
+   get locked(){return !!chase||mart?.lost},get caught(){return !!chase?.cinematic||mart?.lost},get entering(){return !!(gesture||stopping||guest.busy||approach)},get soundPan(){return den.inside?den.soundPan():0},get ambience(){return den.inside?den.muffled:mart?.inside?mart.depth:listen()},get soundArea(){return mart?.inside?'shop':den.inside?'penthouse':'city'},get motorSpeed(){return car&&!chase?.finishing&&!mart?.inside&&!den.inside?velocity:null},get speed(){return velocity},dispose(){stageGen?.return();stageGen=null;tape.dispose();routeStyle.remove();studio.dispose();groceries.return();mart?.dispose();den.dispose();chase?.dispose();pool.dispose?.();town.dispose?.()},snapshot:()=>({berth:shuttle.pier,x:p.x,z:p.z,yaw:heading,fare,guest:fare?[residents[0].root.position.x,residents[0].root.position.z]:null,side:car?.side,props:props.snapshot(),seat:pool.cars.indexOf(car),cars:pool.cars.map(({root})=>[root.position.x,root.position.z,root.rotation.y])})}
 }

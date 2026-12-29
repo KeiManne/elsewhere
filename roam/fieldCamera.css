@@ -10,10 +10,23 @@
 #stage.field-cam #ui {
   z-index: 8;
 }
-#stage.field-cam #toast {
-  top: calc(var(--top) + 56px);
-  bottom: auto;
+#stage.field-cam[data-place] #playing #toast,
+#stage.field-cam[data-place]:not(.airborne) #playing #toast {
+  top: calc(var(--top) + 52px) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  translate: -50% 0 !important;
+  max-width: min(530px, 76%) !important;
   z-index: 9;
+}
+#stage.field-cam:not(.field-cam-clean)[data-place] #playing #toast:not([hidden]) {
+  display: block !important;
+  visibility: visible !important;
+}
+#stage.field-cam.field-cam-clean #toast,
+#stage.field-cam.field-cam-clean #playing #toast {
+  display: none !important;
 }
 
 #field-cam {
@@ -92,8 +105,8 @@
 
 .fc-stamp-preview {
   position: absolute;
-  right: 16px;
-  bottom: 14px;
+  right: 26px;
+  bottom: 22px;
   font: 600 clamp(10px, 1.3cqw, 14px)/1 "Courier New", Courier, monospace;
   letter-spacing: 0.06em;
   color: #ffaa4c;
@@ -508,15 +521,15 @@
     position: absolute;
     right: 70px;
     left: auto;
-    top: 0;
+    top: 52px;
     bottom: 0;
     width: min(360px, 64cqw);
     max-width: none;
     max-height: none;
     overflow: auto;
     overscroll-behavior: contain;
-    justify-content: center;
-    padding: 10px;
+    justify-content: flex-start;
+    padding: 8px 10px;
   }
   .fc-controls[data-drawer='closed'] {
     display: none;
@@ -530,9 +543,10 @@
     bottom: var(--low);
     left: var(--pad-l);
   }
-  #stage.field-cam #toast {
-    top: calc(var(--top) + 46px);
-    max-width: 52%;
+  #stage.field-cam[data-place] #playing #toast,
+  #stage.field-cam[data-place]:not(.airborne) #playing #toast {
+    top: calc(var(--top) + 52px) !important;
+    max-width: 52% !important;
   }
 }
 

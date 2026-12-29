@@ -81,7 +81,7 @@ export function lens(aspect,wide=58,narrow=69){
 // WebKit IOSurfaces never thrash while preventing >33 ms frame-time spikes.
 export function createGovernor(touch=false){
  const ring=new Float32Array(90),sorted=new Float32Array(90);
- let filled=0,head=0,emaMs=0,p75Ms=0,p10Ms=0,p90Ms=0;
+ let filled=0,head=0,emaMs=0,p75Ms=0,p10Ms=0,p90Ms=0,run30=0;
  let burstScore=0,burstCount=0,droppedFrames=0;
  let downCooldown=1800,upCooldown=6000,peakFailed=1.01;
  let pixelScale=1,memoryPressure='normal';
@@ -89,7 +89,7 @@ export function createGovernor(touch=false){
  function reset(ms=1800){
    downCooldown=Math.max(downCooldown,ms);
    upCooldown=Math.max(upCooldown,ms+3600);
-   burstScore=0;filled=head=0;emaMs=p75Ms=p10Ms=p90Ms=0
+   burstScore=0;filled=head=run30=0;emaMs=p75Ms=p10Ms=p90Ms=0
  }
  function setMemoryPressure(level,clamp=true){
    memoryPressure=level;
@@ -111,17 +111,37 @@ export function createGovernor(touch=false){
      p75Ms=sorted[Math.floor(filled*.75)];
      p90Ms=sorted[Math.floor(filled*.9)]
    }
-   const steady30=filled>=30&&p10Ms>=29&&p75Ms<=34.5&&(p90Ms-p10Ms)<2.8&&emaMs<=34.5;
+   const recentN=Math.min(filled,12);
+   let rMin=Infinity,rMax=0;
+   for(let i=0;i<recentN;i++){
+     const v=ring[(head-1-i+90)%90];
+     if(v<rMin)rMin=v;
+     if(v>rMax)rMax=v
+   }
+   const recentSteady30=recentN===12&&rMin>=29&&rMax<=34.5&&(rMax-rMin)<2.8;
+   if(dt>=29&&dt<=34.5){
+     run30=Math.min(12,run30+1);
+     let sMin=Infinity,sMax=0;
+     for(let i=0;i<run30;i++){
+       const v=ring[(head-1-i+90)%90];
+       if(v<sMin)sMin=v;
+       if(v>sMax)sMax=v
+     }
+     if(sMax-sMin>=2.8)run30=1
+   }else run30=0;
+   const steady30=(filled>=30&&p10Ms>=29&&p75Ms<=34.5&&(p90Ms-p10Ms)<2.8&&emaMs<=34.5)||recentSteady30;
+   const settling30=!steady30&&run30>=4;
    const warming30=filled<30&&dt>=29&&dt<=35&&(!prevEma||Math.abs(prevEma-dt)<2.8);
-   if(!steady30&&!warming30&&dt>25)droppedFrames++;
+   if(!steady30&&!settling30&&!warming30&&dt>25)droppedFrames++;
    if(downCooldown>0)downCooldown=Math.max(0,downCooldown-dt);
    if(upCooldown>0)upCooldown=Math.max(0,upCooldown-dt);
-   if(touch&&!steady30){
+   if(recentSteady30)burstScore=0;
+   else if(touch&&!steady30&&!settling30){
      if(dt>36)burstScore=Math.min(10,burstScore+2.5);
      else if(dt>24.5&&emaMs<29)burstScore=Math.min(10,burstScore+1);
      else if(dt<=19.5)burstScore=Math.max(0,burstScore-.35)
    }
-   const overloaded=touch&&!steady30&&(dt>20||emaMs>23.5)&&(burstScore>=6||emaMs>34.5||(filled>=45&&emaMs>23.5&&p75Ms>24.5));
+   const overloaded=touch&&!steady30&&!settling30&&(dt>20||emaMs>23.5)&&(burstScore>=6||emaMs>34.5||(filled>=45&&emaMs>23.5&&p75Ms>24.5));
    if(overloaded&&downCooldown<=0&&pixelScale>.64){
      if(burstScore>=6)burstCount++;
      const step=emaMs>44?.12:.08;
@@ -242,9 +262,17 @@ export function disposeScene(resource,renderer){
  if(resource){
    if(resource.background?.isTexture)all.add(resource.background);
    if(resource.environment?.isTexture)all.add(resource.environment);
+   addMaterial(resource.overrideMaterial);
    resource.traverse?.(o=>{
      if(o.geometry)all.add(o.geometry);
      if(o.isInstancedMesh||o.isReflector)all.add(o);
+     if(o.isReflector){
+       const rt=o.getRenderTarget?.();
+       if(rt){
+         all.add(rt);
+         if(rt.depthTexture)all.add(rt.depthTexture)
+       }
+     }
      if(o.isSkinnedMesh&&o.skeleton)all.add(o.skeleton);
      if(o.shadow)all.add(o.shadow);
      for(const m of [].concat(o.material||[]))addMaterial(m);

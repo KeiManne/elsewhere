@@ -454,7 +454,7 @@ kbd{font:13px var(--mono);border:1px solid;border-radius:4px;padding:3px 5px}
 .tribute .stats label{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer}
 .tribute .stats input{margin:0;width:18px;height:18px;accent-color:var(--red)}
 @container(max-width:500px){#traveller{width:34cqw}#book.web{width:100%;max-width:100%;height:100%;max-height:100%;padding:0}#book.web .monitor{height:calc(100cqh - 47px)}.reader{width:88%;padding-top:23px}.reader .shelf{margin-bottom:7px}.reader .prints{grid-template-columns:1fr 1fr}}
-@container(max-height:465px){#signin .signature>*{height:38px;min-height:38px}#signin{gap:2px}#resume-spot{min-height:38px;padding:0 11px;font-size:12px}#stage.cover #intro{bottom:max(12px,env(safe-area-inset-bottom))}}
+@container(max-height:465px){#signin .signature>*{height:44px;min-height:44px}#signin{gap:2px}#resume-spot{min-height:44px;padding:0 11px;font-size:12px}#stage.cover #intro{bottom:max(12px,env(safe-area-inset-bottom))}}
 
 /* Cast dialogue stays in the scene. Only an offered response takes input. */
 #conversation{position:absolute;bottom:calc(var(--low) + 62px);left:50%;translate:-50% 0;display:grid;justify-items:center;gap:12px;z-index:5;width:min(93%,650px);text-align:center}

@@ -6,7 +6,9 @@ Elsewhere is a browser game I built for my personal site. You start on a sand sk
 
 I wanted a personal site that felt like a place you walk around rather than a static list of links. You can drive Ocean Drive and spar at Integr8 MMA in GTA 5.5, drift karts on Salt Circuit, mine and build in Blossom Vale, or catch a tram down Swanston Street in Melbourne. Times Square and the Death Star are in there too. If you want a detour before chasing stamps, fly straight to the weather station on Vesper and land without a single one.
 
-Everything runs in WebGL 2 with Three.js. There are 162 sampled sound effects across 172 cues (four takes per walking surface) and 279 voiced lines with room reflections tuned to each venue. It runs on desktop and mobile browsers, and it also compiles down to one self-contained HTML file that works offline.
+Everything runs in WebGL 2 with Three.js and AgX tone mapping. There are 162 sampled sound effects across 176 cues (four takes per walking surface) and 279 voiced lines with room reflections tuned to each venue. It runs on desktop and mobile browsers with an adaptive frame-time governor, and it also compiles down to one self-contained HTML file that works offline.
+
+Across the worlds you can pull out a 35mm field camera (`O` or the camera icon) with five film stocks and a 12-shot film roll, shift outdoor worlds between Original, Golden hour, Blue hour, and Late night, chase 36 Bronze, Silver, and Gold medals in the Elsewhere Passport, or hunt down eight hidden Lost Tapes to unlock Golden Skiff hull trim and a postscript from Alba.
 
 ## Play locally
 
@@ -43,7 +45,7 @@ npm run build
 npm test
 ```
 
-The unit suite covers 459 checks across physics, drifting, camera framing, lighting, mobile controls, container queries, audio banks, and flight mechanics. Browser checks cover the opening flow, all four stamps, the Vesper detour, the Alba landing, saved progress, and session reporting.
+The unit suite covers 591 checks across physics, drifting, camera framing, lighting, mobile controls, container queries, audio banks, the 35mm field camera, Passport medals, Lost Tapes, arcade scoring, and flight mechanics. Browser checks cover the opening flow, all four stamps, the Vesper detour, the Alba landing, saved progress, and session reporting.
 
 Audio and cross-browser runs from the repository root:
 

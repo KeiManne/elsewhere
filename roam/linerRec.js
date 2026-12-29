@@ -149,12 +149,12 @@ function saucers(T,room,camera,api,use,kit){
    shader.vertexShader='varying vec2 clockPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nclockPos=position.xy;');
    shader.fragmentShader='uniform float uFrac;\nuniform float uUrgent;\nuniform float uPulse;\nvarying vec2 clockPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      float ang=mod(atan(clockPos.y,-clockPos.x)+6.2831853,6.2831853)/6.2831853;
-     float active=step(ang,uFrac);
+     float lit=step(ang,uFrac);
      float tick=smoothstep(.92,.99,abs(cos(ang*37.69911)));
      vec3 brassCol=mix(vec3(.88,.68,.35),vec3(.96,.38,.18),uUrgent);
      vec3 trackCol=vec3(.24,.19,.13)+vec3(.16,.12,.06)*tick;
-     outgoingLight=mix(trackCol,brassCol*(1.+.25*uPulse+.18*tick),active);
-     diffuseColor.a=mix(.24,.88+.1*uPulse,active);
+     outgoingLight=mix(trackCol,brassCol*(1.+.25*uPulse+.18*tick),lit);
+     diffuseColor.a=mix(.24,.88+.1*uPulse,lit);
      #include <opaque_fragment>
    `)
  };

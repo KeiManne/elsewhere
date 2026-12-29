@@ -46,7 +46,7 @@ async function visit(browser,phone,id){
    // Tag non-finite HDR samples before they reach the tone curve.
    const gl=WebGL2RenderingContext.prototype,compile=gl.shaderSource;
    gl.shaderSource=function(shader,src){
-     const out='gl_FragColor=vec4(max(lit,vec3(0.))*finish.z,1.);';
+     const out='vec3 graded=max(lit,vec3(0.))*finish.z;';
      if(src.includes(out)){
        window.testNight=true;
        src=src.replace(out,`
@@ -412,7 +412,7 @@ async function visit(browser,phone,id){
 }
 (async()=>{
  if(engine!=='chromium')assert(process.argv.includes('--desk'),'Use --desk outside Chromium. The touch swipes require CDP.');
- const browser=await pw.launch(engine==='chromium'?{channel:'chromium',args:['--enable-gpu',process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}:{});
+ const browser=await pw.launch(engine==='chromium'?{channel:'chromium',executablePath:process.env.BROWSER_BIN,args:['--enable-gpu',process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}:{});
  try{
    for(const touch of process.argv.includes('--desk')?[false]:process.argv.includes('--touch')?[true]:[false,true])
     for(const id of route?[route]:['city','beach','garage'])await visit(browser,touch,id)

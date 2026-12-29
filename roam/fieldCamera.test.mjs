@@ -364,6 +364,7 @@ test('opening, orbiting, zooming to 85mm, tilting 12 deg, then closing restores 
  assert.equal(rig.cam.active,true);
  assert.equal(rig.freeCalls,1);
  assert.equal(rig.stopVoiceCalls,1);
+ assert.equal(rig.notes[0],'');
  assert.equal(rig.cancelPhotoCalls,1);
  assert.deepEqual(rig.photoModeLog,[true]);
  assert.ok(rig.classes.has('field-cam'));
@@ -518,4 +519,9 @@ test('Field Camera modules satisfy Keith-voice hard invariants (zero banned dash
    assert.doesNotMatch(text,/\u00b7/,file+' contains an inline middle dot');
    assert.doesNotMatch(text,/\bbeep\s*\(/,file+' calls beep()')
  }
+ const css=fs.readFileSync(path.join(dir,'fieldCamera.css'),'utf8');
+ assert.match(css,/#stage\.field-cam\[data-place\] #playing #toast/);
+ assert.match(css,/#stage\.field-cam\.field-cam-clean #toast/);
+ assert.match(css,/\.fc-stamp-preview\s*\{[^}]*right:\s*26px;[^}]*bottom:\s*22px;/);
+ assert.match(css,/@container\s*\(max-height:\s*500px\)[\s\S]*\.fc-controls\s*\{[^}]*top:\s*52px;/)
 });

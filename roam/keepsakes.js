@@ -38,11 +38,11 @@ export const TAPES = Object.freeze([
     title: 'Tape 02: Chiefs Late Set',
     clue: 'Port Nami, Ocean Drive. Look near the south corner kerb outside Chiefs.',
     note: 'Recorded from the pavement outside Chiefs at 1:14 am with the doors propped open on a milk crate. You can hear Ren counting in the tenor solo, a taxi braking too late on wet asphalt, and somebody dropping a pocket full of Mox\'s tokens into the gutter.',
-    x: 4.85,
+    x: 5.45,
     y: 0.08,
     z: 13.80,
     groundOffset: 0.08,
-    anchor: Object.freeze({x: 4.85, y: 0.08, z: 13.80})
+    anchor: Object.freeze({x: 5.45, y: 0.08, z: 13.80})
   }),
   Object.freeze({
     id: 'salt',

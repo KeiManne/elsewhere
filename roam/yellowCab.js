@@ -7,6 +7,7 @@ import {traffic} from './seventh.js';
 
 const {PI,abs}=Math;
 const colours=[0xc1c5ce,0x1f2531,0xf5f2e2,0x783734,0x424343,0x173350,0xa5a19f,0x272733];
+const wheelSides=[-1,1];
 
 // The door vinyl sits below the clear coat. Each side reads from the
 // pavement. Keep a single greyscale mip chain for the fleet.
@@ -32,8 +33,9 @@ function livery(T){
 // The roof meter and the door stripe give the cabs their silhouette.
 // Lamps and glass read the same patch of sky as the street underneath.
 function body(T,light,windows=false){
- return new T.ShaderMaterial({uniforms:light.shared,vertexColors:true,side:windows?T.FrontSide:T.DoubleSide,transparent:windows,depthWrite:!windows,
-   defines:{LAUNCH_WALLS:light.shared.walls.value.length},
+ const wallCount=light.shared.walls.value.length;
+ const mat=new T.ShaderMaterial({uniforms:light.shared,vertexColors:true,side:windows?T.FrontSide:T.DoubleSide,transparent:windows,depthWrite:!windows,
+   defines:{LAUNCH_WALLS:wallCount},
    vertexShader:`
      varying vec3 p,N,base,local;
      varying float coat;
@@ -104,11 +106,13 @@ function body(T,light,windows=false){
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
- })
+ });
+ mat.customProgramCacheKey=()=>(windows?'nyc-cab-glass-':'nyc-cab-body-')+wallCount;
+ return mat
 }
 
 function marker(T){
- return new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,
+ const mat=new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,
    vertexShader:`
      varying vec3 col;
      void main(){
@@ -124,7 +128,9 @@ function marker(T){
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`
- })
+ });
+ mat.customProgramCacheKey=()=>'nyc-cab-marker';
+ return mat
 }
 
 function meter(part,sign,estate){
@@ -175,6 +181,7 @@ function spill(T){
        gl_FragColor=vec4(vec3(.079,.082,.093)*cone+vec3(.146,.005,.001)*red*(.49+brake),shade*.91);
      }`
  });
+ mat.customProgramCacheKey=()=>'nyc-cab-spill';
  return [g,mat]
 }
 
@@ -203,13 +210,14 @@ export function yellowCabs(T,scene,light){
  function place(mesh,paint,m=matrix.matrix){
    mesh.setMatrixAt(mesh.count,m);mesh.setColorAt(mesh.count++,paint)
  }
- const compact=scene.userData?.touchAuto||scene.userData?.lowPower;
- const maxRange=compact?185*185:244*244,nearRange=compact?48*48:68*68,cabinRange=compact?24*24:36*36;
  function step(dt,time,p,walkers,feet){
+   const compact=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
+   const maxRange=compact?135*135:244*244,nearRange=compact?38*38:68*68,cabinRange=compact?18*18:36*36,detailRange=compact?80*80:110*110;
    engine.step(dt,time,p,walkers,feet);
    light.beams.step(dt,fleet,p);
-   for(const m of all)m.count=0;
-   for(const car of fleet){
+   for(let i=0;i<all.length;i++)all[i].count=0;
+   for(let ci=0;ci<fleet.length;ci++){
+     const car=fleet[ci];
      const range=(car.x-p.x)**2+(car.z-p.z)**2;
      if(range>maxRange)continue;
      const estate=car.id%7<3,model=models[+estate],near=range<nearRange;
@@ -220,25 +228,30 @@ export function yellowCabs(T,scene,light){
      if(range<cabinRange)inside.place(inside.mesh.count,matrix.matrix,car.id,car,dt,p);
      colour.setRGB(car.brake,0,0);
      place(fronts,colour);
-     if(car.cab){
+     if(car.cab&&(!compact||range<detailRange)){
        colour.setRGB(1,1,1);place(model.cab,colour);place(model.meter,colour)
      }
      // Only the sprung mass pitches. Keep all four contact patches
      // and the lamps' spill fixed to the road as the body compresses.
-     if(range>=110*110)continue;
+     if(range>=detailRange)continue;
      matrix.position.y=-.129;
      matrix.rotation.x=0;matrix.updateMatrix();
      place(shadows,colour.setRGB(car.brake,0,0));colour.setRGB(1,1,1);
-     if(near)for(const x of [-1,1])for(const z of [-1,1]){
-       hub.position.set(.826*x,.321,1.22*z);hub.scale.setScalar(.321);
-       hub.rotation.set(-car.travel/.321,z<0?car.steer:0,0,'YXZ');
-       if(x<0)hub.rotateY(PI);
-       hub.updateMatrix();
-       place(wheels,colour,hub.matrix.premultiply(matrix.matrix))
+     if(near)for(let xi=0;xi<2;xi++){
+       const x=wheelSides[xi];
+       for(let zi=0;zi<2;zi++){
+         const z=wheelSides[zi];
+         hub.position.set(.826*x,.321,1.22*z);hub.scale.setScalar(.321);
+         hub.rotation.set(-car.travel/.321,z<0?car.steer:0,0,'YXZ');
+         if(x<0)hub.rotateY(PI);
+         hub.updateMatrix();
+         place(wheels,colour,hub.matrix.premultiply(matrix.matrix))
+       }
      }
    }
-   for(const mesh of all)if(mesh.count){
-     mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
+   for(let i=0;i<all.length;i++){
+     const mesh=all[i];
+     if(mesh.count){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}
    }
  }
  return {...engine,step,actors:all}

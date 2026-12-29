@@ -128,6 +128,8 @@ export function* buildMotorPool(T,scene){
  const panes=new T.MeshStandardMaterial({color:0x182c41,transparent:true,opacity:.61,metalness:.21,roughness:.16,depthWrite:false,side:T.DoubleSide});
  panes.forceSinglePass=true;
  const reflections=scene.children.find(o=>o.material?.uniforms?.street)?.material.uniforms.street;
+ shell.customProgramCacheKey=()=>reflections?'port-car-shell-ref':'port-car-shell';
+ panes.customProgramCacheKey=()=>reflections?'port-car-panes-ref':'port-car-panes';
  // Project the reflected ray onto the nearest row of buildings. Passing
  // windows slide across paint and glazing without another scene render.
  shell.onBeforeCompile=panes.onBeforeCompile=shader=>{
@@ -184,7 +186,7 @@ export function* buildMotorPool(T,scene){
  };
  const enamel=shell.clone();
  enamel.roughness=.24;enamel.metalness=.34;
- enamel.customProgramCacheKey=()=>'coupe-paint';
+ enamel.customProgramCacheKey=()=>reflections?'coupe-paint-ref':'coupe-paint';
  enamel.onBeforeCompile=shader=>{
    shell.onBeforeCompile(shader);
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -384,6 +386,7 @@ export function* buildMotorPool(T,scene){
      pane.scale.y=1-amount;pane.visible=amount<.995
    }
    function door(side,amount,seat,passenger=false){
+     settled=false;
      doors[side<0?0:1].rotation.y=side*amount*1.093;
      details?.pull(side,amount);
      if(passenger){
@@ -395,29 +398,71 @@ export function* buildMotorPool(T,scene){
      seated=seat
    }
    const wheels=new T.InstancedMesh(details?.wheel||wheelGeo,shell,4);root.add(wheels);
-   root.traverse(o=>{if(o.material===shell||o.material===finish)o.receiveShadow=o.castShadow=true});
+   const subCasters=[];
+   root.traverse(o=>{
+     if(o.material===shell||o.material===finish){
+       o.receiveShadow=o.castShadow=true;
+       if(o!==chassis)subCasters.push(o)
+     }
+   });
    const pad=new T.Mesh(flat,shadow),beam=new T.Mesh(flat,roadLight);
    for(const [o,z,w,l] of [[pad,0,3.02,5.76],[beam,-3.52,3.46,5]]){
      o.rotation.x=-PI/2;o.position.set(0,o===pad?.041:.014,z);o.scale.set(w,l,1);root.add(o)
    }
    const bloom=new T.SpriteMaterial({map:lightPool,color:0xfe260f,transparent:true,opacity:.38,blending:T.AdditiveBlending,toneMapped:false,depthWrite:false});
    const tail=new T.MeshBasicMaterial({map:lightPool,color:0xff2e15,transparent:true,opacity:.39,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
+   const flares=[],spills=[];
    for(const s of [-1,1]){
      if(altima&&s<0)continue;
      const flare=new T.Sprite(bloom);
-     flare.scale.set(.77,.431,1);flare.position.set(s*.579,belt-.09,2.055);chassis.add(flare);
-     const spill=new T.Mesh(flat,tail);spill.rotation.x=-PI/2;spill.scale.set(1.16,3.47,1);spill.position.set(s*.60,.022,2.87);root.add(spill)
+     flare.scale.set(.77,.431,1);flare.position.set(s*.579,belt-.09,2.055);chassis.add(flare);flares.push(flare);
+     const spill=new T.Mesh(flat,tail);spill.rotation.x=-PI/2;spill.scale.set(1.16,3.47,1);spill.position.set(s*.60,.022,2.87);root.add(spill);spills.push(spill)
    }
    const handling=coupe?{lock:.688,grip:10.8,force:15.5,brake:30}:sedan?{lock:.787,grip:13.5,force:12.2,brake:27}:{lock:.648,grip:9.7,force:10.7,brake:23};
    const tyres=runningGear();
    // The knuckles follow the road. The suspension moves the body
    // without changing the collision hull or contact patches.
    let rearSpin=0,spin=0,last=0,seated,loaded=false,guest=0,driver=-1,heave=0,pitchRate=0,rollRate=0;
+   let settled=false,wasOccupied=false,lastX=1e9,lastZ=1e9,lastYaw=1e9,subShadowOn=true,fxVisible=true;
    function impact(side,forward,strength){
+     settled=false;
      const kick=min(1,max(0,strength));
      heave-=.65*kick;pitchRate-=1.48*kick*forward;rollRate-=1.64*kick*side
    }
-   function update(dt,t,pace,turn,occupied,brake,roll=0,wheel=turn*.37){
+   function update(dt,t,pace,turn,occupied,brake,roll=0,wheel=turn*.37,dist=null){
+     const compact=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
+     if(compact){
+       const showCar=occupied||dist==null||dist<78;
+       if(root.visible!==showCar)root.visible=showCar;
+       const wantMainShadow=occupied||dist==null||dist<28;
+       if(chassis.castShadow!==wantMainShadow)chassis.castShadow=wantMainShadow;
+       if(subShadowOn!==occupied){
+         subShadowOn=occupied;
+         for(let k=0;k<subCasters.length;k++)subCasters[k].castShadow=occupied
+       }
+       if(fxVisible!==occupied){
+         fxVisible=occupied;
+         for(let k=0;k<flares.length;k++)flares[k].visible=occupied;
+         for(let k=0;k<spills.length;k++)spills[k].visible=occupied
+       }
+     }else{
+       if(!root.visible)root.visible=true;
+       if(!chassis.castShadow)chassis.castShadow=true;
+       if(!subShadowOn){
+         subShadowOn=true;
+         for(let k=0;k<subCasters.length;k++)subCasters[k].castShadow=true
+       }
+       if(!fxVisible){
+         fxVisible=true;
+         for(let k=0;k<flares.length;k++)flares[k].visible=true;
+         for(let k=0;k<spills.length;k++)spills[k].visible=true
+       }
+     }
+     if(!occupied&&!wasOccupied&&settled&&pace===0&&last===0&&!loaded&&!guest&&
+        root.position.x===lastX&&root.position.z===lastZ&&root.rotation.y===lastYaw){
+       return
+     }
+     wasOccupied=occupied;
      const rotation=(pace+last)*.5*dt/radius;
      spin-=rotation;
      if(!occupied||!tyres.locked)rearSpin-=rotation;
@@ -460,7 +505,11 @@ export function* buildMotorPool(T,scene){
        const lock=end<0?Math.atan(tangent/(1-side*.886*tangent/2.566)):0;
        d.rotation.set(altima||side>0?angle:-angle,-lock+(!altima&&side<0?PI:0),0,'YXZ');d.updateMatrix();wheels.setMatrixAt(i++,d.matrix)
      }
-     wheels.instanceMatrix.needsUpdate=true
+     wheels.instanceMatrix.needsUpdate=true;
+     settled=!occupied&&pace===0&&last===0&&!loaded&&!guest&&
+       abs(heave)<1e-4&&abs(pitchRate)<1e-4&&abs(rollRate)<1e-4&&
+       abs(chassis.rotation.x-pitch)<1e-4&&abs(chassis.rotation.z-lean)<1e-4&&abs(chassis.position.y-height)<1e-4;
+     if(settled){lastX=root.position.x;lastZ=root.position.z;lastYaw=root.rotation.y}
    }
    update(0,0,0,0,false);
    return {root,chassis,name,speed,update,handling,tyres,door,lowerGlass,impact,width:1.04,length:off?2.18:2.145,seatHeight,roof,side:-1}
@@ -500,12 +549,30 @@ export function* buildMotorPool(T,scene){
      [1.18,-44],[1.42,-54],[3.15,-59],[6,-61.8],[12,-62.29],[29,-62.29]);
    return new T.CatmullRomCurve3(points.map(([u,v])=>new T.Vector3(u,0,v)),true)
  });
- const here=new T.Vector3(),ahead=new T.Vector3(),test={width:.965,length:1.99};
+ const here=new T.Vector3(),test={width:.965,length:1.99};
+ // Pre-bake uniform arc-length lookup tables so traffic sampling runs in O(1)
+ // without per-call CatmullRomCurve3 binary searches.
+ const LUT_N=1024;
+ const laneTables=lanes.map(curve=>{
+   const pts=new Float32Array(LUT_N*2);
+   for(let i=0;i<LUT_N;i++){
+     curve.getPointAt(i/LUT_N,here);
+     pts[i*2]=here.x;pts[i*2+1]=here.z
+   }
+   return pts
+ });
  const traffic=[];
  function sample(b,travel,out){
+   const lut=b.lut;
    const u=((travel/b.distance)%1+1)%1;
-   b.line.getPointAt(u,here);b.line.getPointAt((u+.001*b.direction+1)%1,ahead);
-   out.x=here.x;out.z=here.z;out.yaw=Math.atan2(here.x-ahead.x,here.z-ahead.z);
+   const f=u*LUT_N,i0=f|0,i1=(i0+1)&(LUT_N-1),a=f-i0;
+   const hx=lut[i0*2]+(lut[i1*2]-lut[i0*2])*a;
+   const hz=lut[i0*2+1]+(lut[i1*2+1]-lut[i0*2+1])*a;
+   const u2=(u+.001*b.direction+1)%1;
+   const f2=u2*LUT_N,j0=f2|0,j1=(j0+1)&(LUT_N-1),a2=f2-j0;
+   const ax=lut[j0*2]+(lut[j1*2]-lut[j0*2])*a2;
+   const az=lut[j0*2+1]+(lut[j1*2+1]-lut[j0*2+1])*a2;
+   out.x=hx;out.z=hz;out.yaw=Math.atan2(hx-ax,hz-az);
    if(!b.pass)return;
    const {start,length,shift}=b.pass,d=(travel-start)*b.direction;
    const phase=d<length?d/length:1-max(0,d-length-10)/8;
@@ -517,7 +584,7 @@ export function* buildMotorPool(T,scene){
  function parking(x,z,a,car){
    // A gap between moving cars is not a parking space. Test both loops.
    for(const b of traffic.slice(0,2)){
-     const line={line:b.line,distance:b.distance,direction:b.direction};
+     const line={line:b.line,lut:b.lut,distance:b.distance,direction:b.direction};
      for(let m=0;m<b.distance;m+=1.5){
        sample(line,m,test);
        if(overlap(x,z,a,car?.width||.44,car?.length||0,{...test,length:2.82}))return false
@@ -556,9 +623,9 @@ export function* buildMotorPool(T,scene){
  function start(road,p,car){
    traffic.length=0;
    for(let i=0;i<count;i++){
-     const line=lanes[i%2],distance=line.getLength();
+     const idx=i%2,line=lanes[idx],lut=laneTables[idx],distance=line.getLength();
      // Leave room at the opening crosswalk while the traveller gets their bearings.
-     const b={...test,line,distance,check:i*.022,travel:i/count*distance+(i%2?0:19),direction:i%2?-1:1,pace:0,cruise:min(14,distance*(i%2?.039:.033))};
+     const b={...test,line,lut,distance,check:i*.022,travel:i/count*distance+(idx?0:19),direction:idx?-1:1,pace:0,cruise:min(14,distance*(idx?.039:.033)),_accDt:0};
      // Saved parking spots can be anywhere on the loop. Only choose a free
      // spawn here, never advance or respawn a blocked car during play.
      for(let j=0;j<80;j++){
@@ -592,7 +659,9 @@ export function* buildMotorPool(T,scene){
    }
  }
  const pushShape={x:0,z:0,yaw:0,width:0,length:0};
- let lastHonk=-10;
+ let lastHonk=-10,trafficTick=0,convoyShadowOn=true;
+ const convoyMeshes=[...convoy.children,beacons];
+ const cabinMesh=convoy.children[0];
  function isFree(b,delta,padding,road,car,p,reserve,residents){
    sample(b,b.travel+delta*b.direction,test);
    const {x,z,yaw,width,length}=test;
@@ -605,7 +674,15 @@ export function* buildMotorPool(T,scene){
    }
    return true
  }
- function update(dt,road,p,car,residents=[],reserve,t=0,crossing=null,feet,react,playerSpeed=0){
+ function update(dt,road,p,car,residents=[],reserve,t=0,crossing=null,feet,react,playerSpeed=0,viewAngle=null){
+   const compact=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
+   if(convoyShadowOn===compact){
+     convoyShadowOn=!compact;
+     for(let i=0;i<convoy.children.length;i++){
+       const m=convoy.children[i];
+       if(m.isInstancedMesh&&m!==cabinMesh&&!m.material?.transparent)m.castShadow=convoyShadowOn
+     }
+   }
    for(let ci=0;ci<cars.length;ci++){
      const b=cars[ci];
      if(!b.push)continue;
@@ -630,18 +707,38 @@ export function* buildMotorPool(T,scene){
        if(Math.hypot(b.push.x,b.push.z)<.048)b.push=null
      }
    }
-   let flashes=0;
+   trafficTick++;
+   const hasView=viewAngle!=null;
+   const vs=hasView?sin(viewAngle):0,vc=hasView?cos(viewAngle):0;
+   if(cabinMesh)cabinMesh.count=0;
+   let flashes=0,anyPosed=false,posedLast=false;
    for(let i=0;i<traffic.length;i++){
      const b=traffic[i];
-     if((b.check-=dt)<=0){plan(b,road,car,residents);b.check=.21}
+     const dx=b.x-p.x,dz=b.z-p.z,d2=dx*dx+dz*dz;
+     const behind=compact&&hasView&&d2>45*45&&(dx*vs+dz*vc)>.35*Math.sqrt(d2);
+     const veryFar=compact&&dt>0&&(d2>95*95||behind);
+     const midFar=compact&&dt>0&&!veryFar&&d2>52*52;
+     let stepDt=dt;
+     if(veryFar){
+       b._accDt=(b._accDt||0)+dt;
+       if((trafficTick+i)&3)continue;
+       stepDt=b._accDt;b._accDt=0
+     }else if(midFar){
+       b._accDt=(b._accDt||0)+dt;
+       if((trafficTick+i)&1)continue;
+       stepDt=b._accDt;b._accDt=0
+     }else if(b._accDt){
+       stepDt+=b._accDt;b._accDt=0
+     }
+     if(!veryFar&&(b.check-=stepDt)<=0){plan(b,road,car,residents);b.check=midFar?.45:.21}
      // Local distance, rather than elapsed world time, drives each vehicle.
      // Look ahead to brake for traffic and check the next pose before committing.
-     const walk=pedestrian(b,p,feet,-sin(b.yaw),-cos(b.yaw),b.length+.97,b.width+.48);
+     const walk=d2<40*40?pedestrian(b,p,feet,-sin(b.yaw),-cos(b.yaw),b.length+.97,b.width+.48):Infinity;
      let target=min(signalLimit(b,t),b.pass?7.2:b.cruise,Math.sqrt(12*walk));
      // Drivers nearest a commotion brake once. Keep the separation and
      // signal checks active when they pull away again.
      if(b.alarm>0){
-       b.alarm=max(0,b.alarm-dt);
+       b.alarm=max(0,b.alarm-stepDt);
        if(b.alarm>4.16)target=0
      }
      // Leave space for the runner outside the mart. Let cars already on
@@ -650,26 +747,28 @@ export function* buildMotorPool(T,scene){
        const room=b.z-b.length-crossing.z-1.48;
        if(room>=-.12&&room>=b.pace*b.pace/20-.12)target=min(target,Math.sqrt(12*max(0,room)))
      }
-     for(let m=1;m<=b.pace*b.pace/12+2.2;m+=1.15){
+     const lookStep=veryFar?2.4:midFar?1.8:1.15;
+     for(let m=1;m<=b.pace*b.pace/12+2.2;m+=lookStep){
        if(isFree(b,m,.11,road,car,p,reserve,residents))continue;
        target=min(target,Math.sqrt(12*max(0,m-2.2)));break
      }
      const braking=target<b.pace-.03;
-     if(car&&dt>0){
-       const reason=detectCutoff(b,p,car,playerSpeed,dt,braking);
+     if(car&&stepDt>0&&!veryFar&&d2<28*28){
+       const reason=detectCutoff(b,p,car,playerSpeed,stepDt,braking);
        if(reason){
          b.flash=.68;b.honkCooldown=6.5;
          if(t-lastHonk>2.1){lastHonk=t;react?.({x:b.x,z:b.z,reason,pace:b.pace})}
        }
      }
-     b.pace=max(b.pace-10*dt,min(target,b.pace+4.7*dt));
+     b.pace=max(b.pace-10*stepDt,min(target,b.pace+4.7*stepDt));
      if(b.pause>0){
-       b.pause=max(0,b.pause-dt);b.pace=0;
-       b.kick=b.pause?b.kick*Math.exp(-4.7*dt):0
+       b.pause=max(0,b.pause-stepDt);b.pace=0;
+       b.kick=b.pause?b.kick*Math.exp(-4.7*stepDt):0
      }
      const speed=b.kick||b.pace;
-     if(speed&&dt){
-       const steps=Math.ceil(abs(speed)*dt/.17),stride=speed*dt/steps;
+     if(speed&&stepDt){
+       const subLen=veryFar?.38:midFar?.28:.17;
+       const steps=Math.ceil(abs(speed)*stepDt/subLen),stride=speed*stepDt/steps;
        for(let n=0;n<steps;n++){
          // Brake with a margin ahead, but allow a touching bumper to pull clear after a shunt.
          if(!isFree(b,stride,0,road,car,p,reserve,residents)){b.pace=b.kick=0;break}
@@ -677,10 +776,12 @@ export function* buildMotorPool(T,scene){
        }
      }
      d.position.set(b.x,0,b.z);d.scale.set(1,1,1);d.rotation.set(0,b.yaw,0);d.updateMatrix();
-     pose(i,d.matrix,b,braking||b.pace<.25,dt,p);shadows.setMatrixAt(i,d.matrix.multiply(imprint));
+     pose(i,d.matrix,b,braking||b.pace<.25,stepDt,p);shadows.setMatrixAt(i,d.matrix.multiply(imprint));
+     anyPosed=true;
+     if(i===traffic.length-1)posedLast=true;
      if(b.flash>0){
-       b.flash=max(0,b.flash-dt);
-       if(b.flash>.48||(b.flash>.12&&b.flash<.34)){
+       b.flash=max(0,b.flash-stepDt);
+       if(!veryFar&&(b.flash>.48||(b.flash>.12&&b.flash<.34))){
          const sy=sin(b.yaw),cy=cos(b.yaw);
          // Crisp double-beam headlamp flash onto the bonnet line and asphalt ahead.
          d.position.set(b.x-sy*2.04,0.58,b.z-cy*2.04);d.rotation.set(0,b.yaw,0);d.scale.set(1.65,.62,1);d.updateMatrix();
@@ -690,10 +791,26 @@ export function* buildMotorPool(T,scene){
        }
      }
    }
-   shadows.instanceMatrix.needsUpdate=true;
+   if(anyPosed){
+     shadows.instanceMatrix.needsUpdate=true;
+     if(!posedLast){
+       for(let i=0;i<convoyMeshes.length;i++)convoyMeshes[i].instanceMatrix.needsUpdate=true;
+       if(beacons.instanceColor)beacons.instanceColor.needsUpdate=true;
+       if(cabinMesh?.instanceColor)cabinMesh.instanceColor.needsUpdate=true
+     }
+   }
    headFlash.visible=flashes>0;
    if(flashes){headFlash.count=flashes;headFlash.instanceMatrix.needsUpdate=true}
  }
+ function disposePool(){
+   for(const kind of [0,2]){
+     const shape=forms[kind];
+     if(!shape)continue;
+     shape.body?.dispose();
+     for(const frame of shape.doors)for(const m of frame.children)if(m.material===shape.finish)m.geometry?.dispose()
+   }
+   forms.length=0
+ }
  dispose();
- return {cars,traffic,convoy,beacons,start,update,parking,shunt}
+ return {cars,traffic,convoy,beacons,start,update,parking,shunt,dispose:disposePool}
 }

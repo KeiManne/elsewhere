@@ -67,6 +67,7 @@ export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0})
  const {PI,sin,cos,pow,min}=Math;
  const tint=new T.Color(),transform=new T.Object3D();
  const mat=new T.MeshBasicMaterial({map:palmAtlas(T,rand),vertexColors:true,side:T.DoubleSide,alphaTest:.36,toneMapped:false});
+ mat.customProgramCacheKey=()=>'port-palms';
  mat.onBeforeCompile=shader=>{
    cutaway(shader);
    shader.uniforms.breeze=motionTime;
@@ -102,6 +103,8 @@ export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0})
      diffuseColor.rgb/=max(.39,diffuseColor.a);
    `)
  };
+ const compact=!!(scene.userData?.touchAuto||scene.userData?.lowPower);
+ const radial=compact?10:14;
  for(let type=0;type<4;type++){
    const positions=[],colours=[],normals=[],uv=[],indices=[],shadows=[];
    const bend=.38+rand()*1.1;
@@ -115,28 +118,28 @@ export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0})
    for(let part=0;part<4;part++)for(let k=0;k<=7;k++){
      const t=(part+k/7)/4;
      const r=.141+.144*pow(1-t,5)+.12*pow(t,11)+.105*Math.exp(-t*46)+.009*sin(t*63);
-     for(let j=0;j<=14;j++){
-       const a=j*PI/7,b=r*(1+.055*sin(5*a+4*t)+.04*sin(3*a-t));
+     for(let j=0;j<=radial;j++){
+       const a=j*2*PI/radial,b=r*(1+.055*sin(5*a+4*t)+.04*sin(3*a-t));
        const y=t*13+.039*sin(a*2+t*11)*sin(t*PI);
-       const i=point(bend*t*t+b*cos(a),y,b*sin(a),cos(a),0,sin(a),j/14,(3+k*72)/1024,
+       const i=point(bend*t*t+b*cos(a),y,b*sin(a),cos(a),0,sin(a),j/radial,(3+k*72)/1024,
          type%2?0x977b61:0x9c8671,(.39+.61*min(1,t*8))*(1-.54*pow(t,12)));
-       if(k&&j)join(i,15)
+       if(k&&j)join(i,radial+1)
      }
    }
    // New leaves point upwards. The older tiers bend under their own weight
    // and gather around the trunk before drying into a hanging skirt.
-   const count=35+type*2;
+   const count=(compact?25:35)+type*2;
    for(let k=0;k<count;k++){
      const a=k*2.4+rand()*.32,cs=cos(a),sn=sin(a),age=k/(count-1);
      const dry=age>.79;
      const reach=(.61+3.52*sin(PI*age)**1.24)*(.76+rand()*.37)*[.88,.76,1.,.77][type];
      const rise=2.47-5.94*age+rand()*.84;
      const arch=1.02+sin(PI*age)*3.79+rand()*.95;
-     const width=.58+rand()*.4,sway=(rand()-.5)*1.6;
+     const width=(.58+rand()*.4)*(compact?1.14:1),sway=(rand()-.5)*1.6;
      const green=dry?[0x614c2e,0x543c29,0x4a3b2c][k%3]:[0x53643f,0x617334,0x435d35,0x505d2a][k%4];
      const light=(.77+rand()*.5)*(1-age*.56);
      const row=600+(k%3)*168;
-     const segments=dry?6:11;
+     const segments=dry?(compact?4:6):(compact?7:11);
      const rib=[];
      for(let j=0;j<=segments;j++){
        const u=j/segments,d=u*reach;
@@ -189,6 +192,6 @@ export function avenuePalms(T,scene,trees,ctx,cutaway,rand,motionTime={value:0})
      }
      ctx.strokeStyle='#363636';ctx.lineWidth=.24;ctx.stroke();ctx.restore()
    });
-   staticGroups(T,scene,g,mat,palms,scene.userData.touchAuto?60:0)
+   staticGroups(T,scene,g,mat,palms,compact?90:0)
  }
 }

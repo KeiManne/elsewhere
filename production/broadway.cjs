@@ -75,7 +75,7 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
  }
  const lunch=process.argv.includes('--lunch'),steady=process.argv.includes('--reduce');
  const state=expected=>page.evaluate(k=>test(localStorage.getItem('km.broadway.lunch')===k,'Lunch '+k),expected);
- const walkUp=async prompt=>{await move('A',25);await move('W',387,prompt)};
+ const walkUp=async prompt=>{await move('A',50);await move('W',405,prompt)};
  if(lunch){
    await walkUp('Talk to Rita');
    // Reduced motion leaves the camera where the player pointed it.
@@ -92,6 +92,7 @@ module.exports=async function broadway({page,phone,resize,tick,act,turn,use,stop
    await arrive('nyc');await tick(61);await state('carrying')
  }
  await view('arrival');
+ await move('A',26);await move('W',8);
  await turn(-50,12);await move('W',437);await view('block');
  // Take the crosswalk ahead of the line of cabs on 43rd.
  await turn(88,-10);await move('A',43);await move('W',206);await view('crossing');
